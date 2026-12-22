@@ -235,6 +235,10 @@ const SINCE: Record<string, Record<string, string>> = {
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
   agents: { spaces: 'TEXT', without: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
+  // What the change took the place of, and what its writer sent where it came to something else.
+  log: { was: 'TEXT', sent: 'TEXT' },
+  // The keys that open, for a while also those before the last one.
+  sites: { ring: 'TEXT' },
 };
 
 /** Makes what is not there yet. */

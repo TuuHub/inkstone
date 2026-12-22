@@ -13,6 +13,9 @@ import type { Texts } from './text.ts';
 const MOST = 200;
 const LINE = '\n';
 
+/** What agents call a field of a post. */
+export const argumentFor = (field: string): string => ({ langs: 'translations', lang: 'language' })[field] ?? field.split(':', 1)[0]!.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
+
 const once = (all: string, part: string) => (part ? all.split(part).length - 1 : 0);
 
 export class Remarks {
@@ -74,34 +77,44 @@ export class Remarks {
 
   close(id: string, text: string | null, by: string): void {
     const thread = this.get(id);
-    if (thread.closed) throw new Mistake('That thread is closed already.');
-    if (thread.edit && thread.by !== by) throw new Mistake('Only the owner takes or leaves a suggestion.');
+    const suggests = thread.edit ?? thread.wish;
+    if (suggests && thread.by !== by && !thread.closed) throw new Mistake('Only the owner takes or leaves a suggestion.');
     if (text?.trim()) this.reply(id, text, by);
-    this.store.set('remark', thread.id, { closed: thread.edit ? 'left' : 'done' }, by);
+    // Somebody else may have done it already.
+    if (!thread.closed) this.store.set('remark', thread.id, { closed: suggests ? 'left' : 'done' }, by);
   }
 
-  /** Makes a suggested change in the text, as the owner does with a click. Gives back what was written. */
-  take(id: string, by: string): { body: string; state: Uint8Array; change: Uint8Array } | null {
-    const { id: thread, body, edit, closed, ...place } = this.get(id);
-    if (!edit) throw new Mistake('That is a comment, not a suggestion.');
-    if (closed) throw new Mistake('That suggestion is closed already.');
+  /** Makes a suggested change in the text, as the owner does with a click. Gives back what was written. A second yes changes nothing. */
+  take(id: string, by: string): { body: string; state: Uint8Array; change: Uint8Array } | { before: Post; set: Record<string, string> } | null {
+    const { id: thread, post, body, edit, wish, closed, ...place } = this.get(id);
+    if (!edit && !wish) throw new Mistake('That is a comment, not a suggestion.');
+    if (closed === 'taken') return null;
+    if (wish) {
+      const [before, set] = [this.store.get('post', post)!, { [wish.field]: wish.words }];
+      const done = this.store.apply({ id: crypto.randomUUID(), model: 'post', record: post, op: 'update', set, at: new Date().toISOString() }, by);
+      if ('refused' in done) throw new Mistake('Those words cannot stand there.');
+      this.store.set('remark', thread, { closed: 'taken' }, by);
+      return { before, set };
+    }
     const { state } = this.store.body(body);
     const doc = this.store.docFrom(state);
     const node = this.texts.read(doc);
     const range = findPlace(this.texts.fragment(doc), node, place);
     if (!range || (place.quote && range.from === range.to)) throw new Mistake('The words it was about have changed since.');
-    const content = Fragment.fromJSON(this.texts.schema, edit.content);
-    const change = this.texts.difference(doc, steps(node, { ...range, content, inline: edit.inline }).reduce(makeHunk, node));
+    const content = Fragment.fromJSON(this.texts.schema, edit!.content);
+    const change = this.texts.difference(doc, steps(node, { ...range, content, inline: edit!.inline }).reduce(makeHunk, node));
     if (change) this.store.write(body, change, by);
     this.store.set('remark', thread, { closed: 'taken' }, by);
     return change && { body, state, change };
   }
 
-  leave(id: string, by: string): void {
-    const { id: thread, edit, closed } = this.get(id);
-    if (!edit) throw new Mistake('That is a comment, not a suggestion.');
-    if (closed) throw new Mistake('That suggestion is closed already.');
-    this.store.set('remark', thread, { closed: 'left' }, by);
+  /** Gives back how it stands: one that was taken before is in the text. */
+  leave(id: string, by: string): 'taken' | 'left' {
+    const { id: thread, edit, wish, closed } = this.get(id);
+    if (!edit && !wish) throw new Mistake('That is a comment, not a suggestion.');
+    if (closed === 'taken') return closed;
+    if (!closed) this.store.set('remark', thread, { closed: 'left' }, by);
+    return 'left';
   }
 
   private quote = (node: ProseMirrorNode, { from, to }: Range) => node.textBetween(from, to, LINE).slice(0, 2000);
@@ -177,6 +190,7 @@ export class Remarks {
         ...(remark.quote && now !== remark.quote ? { reads_now: now || null } : {}),
         ...(remark.text ? { text: remark.text } : {}),
         ...(remark.edit ? { suggests: this.becomes({ inline: remark.edit.inline, content: Fragment.fromJSON(this.texts.schema, remark.edit.content) }) } : {}),
+        ...(remark.wish ? { field: argumentFor(remark.wish.field), reads_now: about[remark.wish.field as 'title'] ?? '', suggests: remark.wish.words } : {}),
         replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ by, ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: asks } : {}), at: createdAt, text })),
         ...(remark.closed ? { closed: { done: 'resolved', taken: 'taken', left: 'left' }[remark.closed] } : {}),
       };

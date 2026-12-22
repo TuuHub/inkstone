@@ -143,7 +143,7 @@ test('a server put back to an older copy is given what it lacks', async () => {
   expect(tab.sync.list('tag').length).toBe(12);
 }, 15_000);
 
-test('an address that is taken does not take the title down with it', async () => {
+test('an address that is taken gets a number, and the title is not lost over it', async () => {
   const at = await place();
   const mine = browser(at);
   const tab = await mine.open();
@@ -156,7 +156,7 @@ test('an address that is taken does not take the title down with it', async () =
   mine.goOnline();
   await quiet();
   await until(() => tab.sync.status === 'synced');
-  expect(at.store.get('post', id)).toMatchObject({ title: 'New title', slug: '' });
+  expect(at.store.get('post', id)).toMatchObject({ title: 'New title', slug: 'taken-2' });
 });
 
 test('words written offline into a paragraph that was deleted meanwhile are in the history', async () => {

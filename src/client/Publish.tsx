@@ -88,7 +88,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
   const publish = () => act(async () => {
     // What was typed a moment ago has to be there before it is sent out.
     for (let tries = 0; sync.status === 'sending' && tries < 40; tries += 1) await new Promise((resolve) => { window.setTimeout(resolve, 100); });
-    await api.publish(post.id);
+    await api.publish(post.id, sync.sight(post.id));
   });
 
   const label = { draft: t('Publish'), news: t('Update'), live: t('Live'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Publish') }[standing];

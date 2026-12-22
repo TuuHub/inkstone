@@ -811,9 +811,11 @@ test('no two spaces go by the same name', async () => {
     const tx = owner.tx(id, set, 'update', undefined, 'space');
     return (await until(() => owner.heard.find((message) => message.type === 'refused' && message.tx === tx)) as { reason: string }).reason;
   };
-  expect(await refused('space-name-2', { name: '厨房' })).toBe('name');
-  expect(await refused('space-name-2', { name: '文章' })).toBe('name');
   expect(await refused('space-name-2', { name: '' })).toBe('nameless');
+  owner.tx('space-name-2', { name: '文章' }, 'update', undefined, 'space');
+  await until(() => store.get('space', 'space-name-2')!.name === '文章 2');
+  owner.tx('space-name-2', { name: '厨 房' }, 'update', undefined, 'space');
+  await until(() => store.get('space', 'space-name-2')!.name === '厨 房 2');
   agentKey = ((await (await post('/api/agents', { name: 'Namer', may: 'publish' })).json()) as { key: string }).key;
   expect((await tool('save_space', { name: '厨房' })).error).toContain('goes by that name');
   expect((await tool('save_space', { space: '厨 房 2', name: 'KITCHEN' })).error).toBeNull();
@@ -887,11 +889,11 @@ test('each site has its own address, hook and key, and reads only what is its ow
   expect((await ask(`drafts/${ticket}`, key)).status).toBe(200);
   expect((await post(`/api/posts/${first.id}/draft`).then((answer) => answer.json()) as { url: string }).url).toStartWith(`${origin}/draft/`);
 
-  // A new key ends the one before. An agent can do all of it, but not point inside the network.
+  // A new key does not end the one before until the site has it. An agent can do all of it, but not point inside the network.
   expect((await tool('connect_site', { space: '第二站', hook: 'http://127.0.0.1:9/x' })).error).toContain('out on the web');
   const { data } = await tool('connect_site', { space: '第二站', new_key: true });
   expect(data).toMatchObject({ name: '第二站', address: 'https://second.example/{slug}', key: true, reads_from: `${origin}/api/site/posts` });
-  expect((await ask('posts', key)).status).toBe(401);
+  expect((await ask('posts', key)).status).toBe(200);
   expect((await ask('posts', data.new_key)).status).toBe(200);
   expect((await tool('connect_site', { space: '公开笔记' })).error).toContain('never go out');
   expect((await tool('connect_site', { space: '第二站', hook: '' })).data).toMatchObject({ hook: null });

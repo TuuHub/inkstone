@@ -5,27 +5,8 @@
 
 import { createHash } from 'node:crypto';
 
+import { stays } from '../shared/merge.ts';
 import type { Database } from './db.ts';
-
-/** Pairs of blocks beyond which nobody looks which one is which. */
-const MOST = 9_000_000;
-
-/** For each of `was`, which of `now` it still is. */
-function stays(was: string[], now: string[]): (number | null)[] {
-  let start = 0;
-  while (start < was.length && start < now.length && was[start] === now[start]) start += 1;
-  let end = 0;
-  while (end < was.length - start && end < now.length - start && was[was.length - 1 - end] === now[now.length - 1 - end]) end += 1;
-  const [a, b] = [was.slice(start, was.length - end), now.slice(start, now.length - end)];
-  if (a.length * b.length > MOST) return was.map((_, index) => (index < start ? index : index >= was.length - end ? index - was.length + now.length : null));
-  const longest = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
-  for (let i = a.length - 1; i >= 0; i -= 1) for (let j = b.length - 1; j >= 0; j -= 1) longest[i]![j] = a[i] === b[j] ? longest[i + 1]![j + 1]! + 1 : Math.max(longest[i + 1]![j]!, longest[i]![j + 1]!);
-  const found: (number | null)[] = was.map((_, index) => (index < start ? index : index >= was.length - end ? index - was.length + now.length : null));
-  for (let i = 0, j = 0; i < a.length && j < b.length;) {
-    if (a[i] === b[j]) { found[start + i] = start + j; i += 1; j += 1; } else if (longest[i + 1]![j]! >= longest[i]![j + 1]!) i += 1; else j += 1;
-  }
-  return found;
-}
 
 interface Script {
   /** What stands where each block did, or null for the block itself. */
@@ -107,7 +88,19 @@ export class Seen {
 
   /** By its name, or the last one. */
   find(agent: string, body: string, version?: string): string[] | null {
-    const row = this.db.query<{ blocks: string }, [string, string, string | null]>('SELECT blocks FROM seen WHERE agent = ?1 AND body = ?2 AND (?3 IS NULL OR version = ?3) ORDER BY at DESC, rowid DESC LIMIT 1').get(agent, body, version ?? null);
-    return row && JSON.parse(row.blocks) as string[];
+    return this.last(agent, body, version)?.blocks ?? null;
+  }
+  last(agent: string, body: string, version?: string): { blocks: string[]; at: string } | null {
+    const row = this.db.query<{ blocks: string; at: string }, [string, string, string | null]>('SELECT blocks, at FROM seen WHERE agent = ?1 AND body = ?2 AND (?3 IS NULL OR version = ?3) ORDER BY at DESC, rowid DESC LIMIT 1').get(agent, body, version ?? null);
+    return row && { ...row, blocks: JSON.parse(row.blocks) as string[] };
+  }
+
+  /** Fields are not kept twice: how long the log was when an agent was shown a record, or a list of them, says all. */
+  look(agent: string, what: string, sync: number): void {
+    this.db.query("INSERT INTO seen (agent, body, version, blocks, at) VALUES (?, ?, 'fields', ?, ?) ON CONFLICT DO UPDATE SET blocks = excluded.blocks, at = excluded.at").run(agent, `${what}:fields`, String(sync), new Date().toISOString());
+  }
+  looked(agent: string, what: string): { sync: number; at: string } | null {
+    const row = this.db.query<{ blocks: string; at: string }, [string, string]>('SELECT blocks, at FROM seen WHERE agent = ? AND body = ?').get(agent, `${what}:fields`);
+    return row && { sync: Number(row.blocks), at: row.at };
   }
 }

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 
+import { mixWords } from '../shared/merge.ts';
 import type { Author, Post } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import type { Permission } from './api.ts';
@@ -133,6 +134,23 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
   );
 }
 
+/** What the fields of a post are called, by the name before the language. */
+export const FIELD_NAMES: Record<string, string> = {
+  authors: t('Author'),
+  title: t('Title'), excerpt: t('Excerpt'), seoTitle: t('Search title'), seoDescription: t('Search description'), slug: t('Address'), tags: t('Tags'), featured: t('Pin'), visibility: t('Visibility'),
+  credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'),
+};
+
+/** Where a place in a line is after others wrote in it. */
+function follow(was: string, now: string, at: number): number {
+  let start = 0;
+  while (start < was.length && was[start] === now[start]) start += 1;
+  if (at <= start) return at;
+  let end = 0;
+  while (end < was.length - start && end < now.length - start && was[was.length - 1 - end] === now[now.length - 1 - end]) end += 1;
+  return Math.max(start, at >= was.length - end ? at + now.length - was.length : now.length - end);
+}
+
 /** Text that grows with what is in it and is saved as it is typed. */
 export function Area({ value, onChange, label, placeholder, lang, className = '', lines, onDown, onBlur, ref }: {
   value: string;
@@ -151,8 +169,19 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
   const own = React.useRef<HTMLTextAreaElement>(null);
   const field = ref ?? own;
   const composing = React.useRef(false);
+  /** What stood here when the composing began. */
+  const from = React.useRef(value);
   const [draft, setDraft] = React.useState<string | null>(null);
   const shown = draft ?? value;
+  // Somebody else may write in it too, and must not take the caret along.
+  const caret = React.useRef({ text: value, start: 0, end: 0 });
+  const note = (element: HTMLTextAreaElement) => { caret.current = { text: element.value, start: element.selectionStart, end: element.selectionEnd }; };
+  React.useLayoutEffect(() => {
+    const [element, { text, start, end }] = [field.current, caret.current];
+    if (!element || text === shown) return;
+    if (document.activeElement === element) element.setSelectionRange(follow(text, shown, start), follow(text, shown, end));
+    note(element);
+  }, [shown, field]);
   React.useLayoutEffect(() => {
     const element = field.current;
     if (!element || CSS.supports('field-sizing', 'content')) return;
@@ -178,9 +207,15 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
       aria-label={label}
       spellCheck={!lang?.startsWith('zh')}
       // Half-typed pinyin is nobody else's business yet.
-      onCompositionStart={(event) => { composing.current = true; setDraft(event.currentTarget.value); }}
-      onCompositionEnd={(event) => { composing.current = false; setDraft(null); onChange(clean(event.currentTarget.value)); }}
-      onChange={(event) => (composing.current ? setDraft(event.target.value) : onChange(clean(event.target.value)))}
+      onCompositionStart={(event) => { composing.current = true; from.current = value; setDraft(event.currentTarget.value); }}
+      onCompositionEnd={(event) => {
+        composing.current = false;
+        setDraft(null);
+        const text = clean(event.currentTarget.value);
+        onChange(mixWords(from.current, text, value) ?? text);
+      }}
+      onSelect={(event) => note(event.currentTarget)}
+      onChange={(event) => { note(event.target); if (composing.current) setDraft(event.target.value); else onChange(clean(event.target.value)); }}
       onBlur={onBlur}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.keyCode === 229 || lines) return;

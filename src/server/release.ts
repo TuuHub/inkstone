@@ -50,6 +50,17 @@ export interface Published {
   titles: Record<string, string>;
 }
 
+/** What whoever publishes has before them. What is not said goes out as it stands. */
+export interface Sight {
+  /** How long the log was. */
+  sync?: number;
+  /** The revision of each text. */
+  revisions?: Record<string, number>;
+  /** The texts themselves, by language. */
+  texts?: Record<string, CheckedText['node']>;
+}
+type Read = CheckedText & { rev: number };
+
 const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node.childCount <= 1 && !text.node.firstChild?.isAtom;
 
@@ -86,10 +97,15 @@ export class Releases {
     }
   }
 
-  private read(post: Post): CheckedText[] {
+  private read(post: Post, { revisions = {}, texts = {} }: Sight = {}): Read[] {
     return langsOf(post).map((lang) => {
-      const node = this.texts.read(this.store.doc(bodyId(post, lang)));
-      return { lang, node, opening: this.texts.opening(node) };
+      const body = bodyId(post, lang);
+      const now = this.store.body(body);
+      const wanted = Number(revisions[body]);
+      const then = wanted < now.rev ? this.store.bodyAt(body, wanted) : null;
+      const read = this.texts.read(this.store.docFrom(then ?? now.state));
+      const node = texts[lang] ?? read;
+      return { lang, node, opening: this.texts.opening(node), rev: !node.eq(read) ? 0 : then ? wanted : now.rev };
     });
   }
 
@@ -104,15 +120,26 @@ export class Releases {
   /** Asks elsewhere for what the post needs to be composed whole. */
   ready = (post: Post): Promise<void> => this.shelf.ready(this.read(post).map(({ node }) => node));
 
-  /** Null for a note: those stay in. */
-  async publish(id: string, by: string): Promise<{ release: string } | { issues: Issue[] } | null> {
-    const before = this.store.get('post', id);
-    if (before) await this.ready(before);
+  private outgoing(id: string): Post | null {
     const post = this.store.get('post', id);
-    if (!post || this.store.kindOf(post) !== 'site') return null;
-    const issues = this.check(post).filter((issue) => issue.level === 'stop');
+    return post && this.store.kindOf(post) === 'site' ? post : null;
+  }
+
+  /**
+   * What goes out is what whoever asked for it had before them, and not the
+   * half of a sentence somebody else is at. Null for a note: those stay in.
+   */
+  async publish(id: string, by: string, seen: Sight = {}): Promise<{ release: string } | { issues: Issue[] } | null> {
+    const now = this.outgoing(id);
+    const post = now && seen.sync !== undefined ? this.store.then('post', id, seen.sync) : now;
+    if (!post) return null;
+    const texts = this.read(post, seen);
+    await this.shelf.ready(texts.map(({ node }) => node));
+    // While others were asked it may have been moved to where nothing goes out from.
+    if (!this.outgoing(id)) return null;
+    const issues = checkPost(post, texts, this.shelf.now.grammar).filter((issue) => issue.level === 'stop');
     if (issues.length) return { issues };
-    const { release, url } = this.record(post, by);
+    const { release, url } = this.record(post, texts, by);
     this.begin(release, { post: id, space: post.space, kind: 'publish', by, url });
     return { release };
   }
@@ -123,15 +150,14 @@ export class Releases {
     if (before) await this.ready(before);
     const post = this.store.get('post', id);
     if (!post || post.live || !post.slug || !post.publishedAt || this.store.kindOf(post) !== 'site') return false;
-    const { release, url } = this.record(post, 'owner');
+    const { release, url } = this.record(post, this.read(post), 'owner');
     this.store.add('release', release, { post: id, space: post.space, kind: 'publish', by: 'owner', url, state: 'live', error: null, liveAt: post.publishedAt });
     this.store.backdate(id, post.publishedAt);
     return true;
   }
 
   /** A post as the site gets it. */
-  compose(post: Post, release: string, now = new Date().toISOString()): Published {
-    const texts = this.read(post);
+  compose(post: Post, release: string, now = new Date().toISOString(), texts: CheckedText[] = this.read(post)): Published {
     const written = texts.filter((text) => text.lang === post.lang || !isBlank(text));
     const tags = this.store.list('tag');
     const absolute = (address: string) => (address.startsWith('/') ? new URL(address, this.config.origin).href : address);
@@ -171,11 +197,11 @@ export class Releases {
   }
 
   /** Puts by what readers get from now on. */
-  private record(post: Post, by: string): { release: string; url: string | null } {
+  private record(post: Post, texts: Read[], by: string): { release: string; url: string | null } {
     const { id } = post;
     const now = new Date().toISOString();
     const release = newId();
-    const content = this.compose(post, release, now);
+    const content = this.compose(post, release, now, texts);
     const { publishedAt } = content;
     const out = { ...post, publishedAt };
     const url = content.texts[post.lang]!.url;
@@ -183,8 +209,9 @@ export class Releases {
       .run(id, post.space, release, post.slug, JSON.stringify(content), now);
     const revisions = this.store.revisions();
     const bodies = Object.fromEntries(Object.entries(revisions).filter(([body]) => body === id || body.startsWith(`${id}:`)));
+    for (const { lang, rev } of texts) if (bodies[bodyId(post, lang)]) bodies[bodyId(post, lang)] = rev;
     this.store.set('post', id, {
-      status: 'published', publishedAt, asked: null, live: { release, at: now, url, fields: outward(out), bodies },
+      status: 'published', ...(this.store.get('post', id)!.publishedAt ? {} : { publishedAt }), asked: null, live: { release, at: now, url, fields: outward(out), bodies },
     }, by);
     return { release, url };
   }
@@ -259,19 +286,23 @@ export class Releases {
 
   /** Tells the site something. Says what went wrong, or nothing. */
   private async call(site: string, message: object): Promise<string | null> {
-    const [hook, key] = [this.sites.hook(site), this.sites.key(site)];
+    const hook = this.sites.hook(site);
     if (!hook) return null;
     const body = JSON.stringify(message);
+    const send = (key: string | null) => fetch(hook, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(key ? { 'X-Inkstone-Signature': `sha256=${createHmac('sha256', key).update(body).digest('hex')}` } : {}),
+      },
+      body,
+      signal: AbortSignal.timeout(20_000),
+    });
     try {
-      const response = await fetch(hook, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(key ? { 'X-Inkstone-Signature': `sha256=${createHmac('sha256', key).update(body).digest('hex')}` } : {}),
-        },
-        body,
-        signal: AbortSignal.timeout(20_000),
-      });
+      const [key = null, ...others] = this.sites.keys(site);
+      let response = await send(key);
+      // It may have another key already, and not have used it yet.
+      for (const other of others) if (response.status === 401 || response.status === 403) response = await send(other);
       return response.ok ? null : `The site answered ${response.status}`;
     } catch {
       return 'The site did not answer';

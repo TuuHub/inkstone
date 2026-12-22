@@ -28,7 +28,7 @@ import { allModels, providerMark, searchModels } from './outside.ts';
 import { Photos } from './photos.ts';
 import { previewPiece } from './preview.ts';
 import { FOLLOW, renderList, renderPost } from './reader.ts';
-import { Releases, type Published } from './release.ts';
+import { Releases, type Published, type Sight } from './release.ts';
 import { Remarks } from './remarks.ts';
 import type { BucketInput } from './s3.ts';
 import { Sites } from './sites.ts';
@@ -434,7 +434,8 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       case 'posts': {
         if (method !== 'POST' || !id || !ID.test(id)) return no(404);
         if (more === 'publish') {
-          const done = await releases.publish(id, 'owner');
+          const { seen } = await read<{ seen?: Pick<Sight, 'sync' | 'revisions'> }>();
+          const done = await releases.publish(id, 'owner', { sync: Number.isInteger(seen?.sync) ? seen!.sync : undefined, revisions: seen?.revisions ?? {} });
           if (done && 'release' in done) unread.keep(id);
           return done ? json(done, 'issues' in done ? 422 : 200) : no(404);
         }

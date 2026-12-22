@@ -14,7 +14,6 @@ import { Icon } from './icons.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
 import { nameTrouble, openSpace, spaceName, useSpaces } from './spaces.tsx';
-import { sure } from './ui/Over.tsx';
 import { Button, Menu, Pop, say } from './ui/ui.tsx';
 
 const showWhole = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -62,13 +61,14 @@ function Site({ space, named, links, onLinks }: { space: Space; named: boolean; 
   const settings = useSettings();
   const [editing, setEditing] = React.useState(false);
   const [key, setKey] = React.useState<string | null>(null);
+  const [replaced, setReplaced] = React.useState(false);
   const main = space.id === MAIN;
   const set = (fields: Partial<Space>) => sync.update('space', space.id, fields);
   /** What it comes to while nothing is said here. */
   const here = `${library.origin}/read/~${space.id}/{slug}`;
   const usual = main ? library.site : { post: here, translation: `${here}/{lang}` };
   const newKey = async () => {
-    if (links?.key && !await sure(t('Replace the key?'), t('Replace'), t('The old one stops working at once'))) return;
+    setReplaced(Boolean(links?.key));
     await api.newSiteKey(space.id).then((made) => { setKey(made); onLinks(); }, failed);
   };
   return (
@@ -112,7 +112,7 @@ function Site({ space, named, links, onLinks }: { space: Space; named: boolean; 
       <Row name={t('Drawn by the site')}><Draws space={space} onChange={(draws) => set({ draws })} /></Row>
       {key && (
         <div className="set-key" ref={showWhole}>
-          <p>{t('The key is shown only once')}</p>
+          <p>{t('The key is shown only once')}{replaced && <><br />{t('The old one goes on until a day after the site has this one')}</>}</p>
           <Copied name={t('Address@link')} text={library.origin} />
           <Copied name={t('Key')} text={key} />
           <div><Button kind="main" onClick={() => setKey(null)}>{t('Done')}</Button></div>

@@ -18,7 +18,7 @@ import { AgentMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
-import { Area, Face, Head, lengthOf } from './parts.tsx';
+import { Area, Face, Head, lengthOf, FIELD_NAMES } from './parts.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { Publish } from './Publish.tsx';
 import { go, Link, shelfPath } from './route.ts';
@@ -384,12 +384,6 @@ function Translate({ post, lang, editor }: { post: Post; lang: string; editor: E
     </p>
   );
 }
-
-const FIELD_NAMES: Record<string, string> = {
-  authors: t('Author'),
-  title: t('Title'), excerpt: t('Excerpt'), seoTitle: t('Search title'), seoDescription: t('Search description'), slug: t('Address'), tags: t('Tags'), featured: t('Pin'), visibility: t('Visibility'),
-  credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'),
-};
 
 /** Waits at the foot of the page until the owner has looked at what an agent did. */
 function Agents({ post, lang, looking, onLook, onPublish }: { post: Post; lang: string; looking: boolean; onLook: (before: object | null) => void; onPublish: () => void }) {

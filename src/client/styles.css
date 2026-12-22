@@ -1382,6 +1382,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .remark-quote { padding-left: 9px; box-shadow: inset 2px 0 0 color-mix(in oklab, var(--remark) 65%, transparent); color: var(--ink-3); }
 .remark-change del { color: var(--ink-3); text-decoration-color: color-mix(in oklab, var(--danger) 60%, transparent); }
 .remark-change ins { text-decoration: none; }
+.remark-field-name { margin-right: 6px; color: var(--ink-3); }
 .remark-lost { color: var(--warn); }
 .remark-asked { display: flex; align-items: center; gap: 6px; min-height: 26px; margin-top: 2px; color: var(--ink-3); }
 .remark-asked .mark { scale: 0.86; }

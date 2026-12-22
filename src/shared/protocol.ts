@@ -2,7 +2,8 @@
 //
 // Fields travel as transactions and come back as a log. Each change the server
 // takes gets the next number; a browser remembers the last number it has and
-// asks for what came after. The later write to a field wins.
+// asks for what came after. A change says what its writer had before them, so
+// that two made apart both count: see merge.ts.
 //
 // Text travels as Yjs updates in binary frames, so two edits of one paragraph
 // made apart both survive.
@@ -24,12 +25,17 @@ type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';
 
 export interface Tx {
-  /** Sent again after a lost answer, so the server must know it by name. */
+  /**
+   * Sent again after a lost answer, so the server must know it by name. With `.1`, `.2` behind it, it is
+   * the same change as its writer went on with it, when another tab may have sent it as it was before.
+   */
   id: string;
   model: Writable;
   record: string;
   op: Op;
   set: Fields;
+  /** What its writer had before them in those fields. Without it the change lands as it is. */
+  was?: Fields;
   at: string;
 }
 

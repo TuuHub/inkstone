@@ -44,3 +44,7 @@ Add a language to a post with `⌘K`, and write the two side by side. Which lang
 ## Comment in the margin
 
 Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. Readers see none of this.
+
+## Several at once
+
+Another device, another person or an agent can work on the same post at the same time, also while offline. Words, tags and authors that each of you added all stay. Where two gave one title different words, the later ones stand and the others wait in the margin, a click away. An agent never writes over what you have just written.

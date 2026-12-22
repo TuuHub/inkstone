@@ -13,6 +13,7 @@ import * as Y from 'yjs';
 import type { BlockFields } from '../../shared/blocks/define.ts';
 import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
+import { bring, pick } from '../../shared/merge.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
 import { renew, staysNew } from './renew.ts';
@@ -27,7 +28,7 @@ type AnyRecord = Fields & { id: string };
  */
 export type Trouble = 'unkept' | 'old' | 'stuck';
 /** Something happened to writing that its writer should hear of. */
-export type Turned = { what: 'revived'; post: string } | { what: 'both'; body: string } | { what: 'aside' };
+export type Turned = { what: 'revived'; post: string } | { what: 'both'; body: string } | { what: 'aside' } | { what: 'address'; post: string; slug: string };
 /** Makes a text that two sides wrote fit together again, inside the change that brought them together. `lost`: not without leaving something out. */
 export type Mend = (doc: Y.Doc) => { mended: boolean; lost: boolean };
 type FromTab = { body: string; data: Uint8Array } | { pending: true };
@@ -222,7 +223,7 @@ export class Sync {
     for (const { tx } of mine) {
       const record = records.get(tx.record);
       if (tx.op === 'delete') records.delete(tx.record);
-      else if (record) records.set(tx.record, { ...record, ...tx.set, updatedAt: tx.at });
+      else if (record) records.set(tx.record, laid(record, tx));
       else if (tx.op === 'create') records.set(tx.record, { ...NEW[model], ...tx.set, id: tx.record, createdAt: tx.at, updatedAt: tx.at });
     }
     return [...records.values()];
@@ -276,31 +277,47 @@ export class Sync {
     const record = this.list(model).find((entry) => entry.id === id) as unknown as Fields | undefined;
     if (!record) return;
     const news = Object.fromEntries(Object.entries(set).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(record[key] ?? (key.includes(':') ? '' : undefined))));
-    if (Object.keys(news).length) this.add(model, id, 'update', news);
+    if (Object.keys(news).length) this.add(model, id, 'update', news, pick(record, Object.keys(news)));
+  }
+
+  /** What of a post is on this screen, for what goes out to be just that. A text this page has yet to catch up with is not said. */
+  sight(post: string): { sync: number; revisions: Record<string, number> } {
+    const texts = [...this.meta.values()].filter((meta) => postOfBody(meta.body) === post && !isDirty(meta) && meta.rev >= (this.revisions[meta.body] ?? 0));
+    return { sync: this.lastSync, revisions: Object.fromEntries(texts.map(({ body, rev }) => [body, rev])) };
   }
 
   remove(model: 'post' | 'tag' | 'remark' | 'space' | 'block', id: string): void {
     this.add(model, id, 'delete', {});
   }
 
-  private add(model: Writable, record: string, op: Tx['op'], set: Fields): void {
+  private add(model: Writable, record: string, op: Tx['op'], set: Fields, was?: Fields): void {
     const at = new Date().toISOString();
     const last = this.pending.findLast(({ tx }) => tx.model === model && tx.record === record);
     let entry: PendingTx;
     // Not one that ever left: the server may have taken it, and knows it by name.
     if (op === 'update' && last?.tx.op === 'update' && this.mine.has(last.tx.id) && !this.sentOnce.has(last.tx.id)) {
-      // Letters typed one after another into a title are one change.
-      entry = { ...last, tx: { ...last.tx, id: crypto.randomUUID(), set: { ...last.tx.set, ...set }, at } };
+      // Letters typed one after another into a title are one change, made of what stood there before the first.
+      entry = { ...last, tx: { ...last.tx, id: goneOn(last.tx.id), set: { ...last.tx.set, ...set }, was: { ...last.tx.was, ...this.under(last.tx, Object.keys(set)) }, at } };
       this.pending = this.pending.map((other) => (other === last ? entry : other));
       this.keepPending(entry, last.tx.id);
     } else {
-      entry = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record, op, set, at } };
+      entry = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record, op, set, ...(was ? { was } : {}), at } };
       this.pending = [...this.pending, entry];
       this.keepPending(entry);
     }
     this.changed(model);
     window.clearTimeout(this.sendTimer);
     this.sendTimer = window.setTimeout(() => this.sendPending(), op === 'update' ? SEND_AFTER_MS : 0);
+  }
+
+  /** What stands under a change not sent yet, as far as its writer was shown it: what they go on from holds that too. */
+  private under({ id, model, record, was = {}, set }: Tx, keys: string[]): Fields {
+    const now = this.pending.filter(({ tx }) => tx.model === model && tx.record === record && tx.id !== id)
+      .reduce<AnyRecord | undefined>((there, { tx }) => (tx.op === 'create' ? { ...NEW[model], ...tx.set, id: tx.record } : there && laid(there, tx)), this.base[model].get(record));
+    if (!now) return {};
+    // Others wrote the same words over since. This screen has theirs yet to show, so they cannot count as seen.
+    const { over } = bring(was, set, now);
+    return pick(now, keys.filter((key) => !(key in over)));
   }
 
   private keepPending(entry: PendingTx, inPlaceOf?: string): void {
@@ -535,9 +552,11 @@ export class Sync {
       if (text && news) await this.fill(meta.body, text).catch(() => undefined);
       else if (!text) this.learn(meta);
     }
-    const there = new Set(pending.map(({ tx }) => tx.id));
+    const later = new Map(pending.map(({ tx }) => [changeOf(tx.id), tx.id]));
     const known = new Set(this.pending.map(({ tx }) => tx.id));
-    this.pending = [...this.pending.filter(({ tx }) => there.has(tx.id) || this.mine.has(tx.id)), ...pending.filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id))]
+    // One that is not there any more has gone out from another tab. It stays on this screen until the server
+    // has told this tab too what came of it, or what is written next would take it back.
+    this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...pending.filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id))]
       .sort((a, b) => a.order - b.order || a.tx.at.localeCompare(b.tx.at));
     this.order = Math.max(this.order, ...this.pending.map(({ order }) => order));
   }
@@ -882,13 +901,13 @@ export class Sync {
   }
 
   /** One field that will not do must not take the others down with it. */
-  private without({ model, record, op, set, at }: Tx, reason: string): void {
+  private without({ model, record, op, set, was, at }: Tx, reason: string): void {
     const refused = reason === 'live' ? ['space', 'under'] : [reason];
     const rest = Object.fromEntries(Object.entries(set).filter(([key]) => !refused.includes(key)));
     // Two browsers brought back the same post: whatever differs is a change to it.
     if (op === 'create' && reason === 'exists' && model !== 'remark') this.update(model, record, rest);
     else if (refused.some((key) => key in set) && (op === 'create' || Object.keys(rest).length)) {
-      const entry: PendingTx = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record, op, set: rest, at } };
+      const entry: PendingTx = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record, op, set: rest, ...(was ? { was } : {}), at } };
       this.pending = [...this.pending, entry];
       this.keepPending(entry);
       this.sendPending();
@@ -902,7 +921,7 @@ export class Sync {
     const mine = this.pending.filter(({ tx }) => tx.model === model && tx.record === record.id);
     if (mine.some(({ tx }) => tx.op !== 'update')) return;
     for (const { tx } of mine) this.settle(tx.id);
-    const whole: Fields = Object.assign({}, record, ...mine.map(({ tx }) => tx.set));
+    const whole: Fields = mine.reduce((now, { tx }) => laid(now, tx), record);
     const entry: PendingTx = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record: record.id, op: 'create', set: writable(model, whole), at: String(record.createdAt) } };
     this.pending = [...this.pending, entry];
     this.keepPending(entry);
@@ -932,8 +951,9 @@ export class Sync {
         } else if (String(record.updatedAt) > String(now.updatedAt) && model !== 'remark') {
           const set = Object.fromEntries(Object.entries(writable(model, record)).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(now[key])));
           if (!Object.keys(set).length) continue;
+          const was = pick(now, Object.keys(set));
           const first = Math.min(this.order + 1, ...this.pending.map(({ order }) => order)) - 1;
-          const entry: PendingTx = { order: first, tx: { id: crypto.randomUUID(), model, record: record.id, op: 'update', set, at: String(record.updatedAt) } };
+          const entry: PendingTx = { order: first, tx: { id: crypto.randomUUID(), model, record: record.id, op: 'update', set, was, at: String(record.updatedAt) } };
           this.pending = [entry, ...this.pending];
           this.keepPending(entry);
         }
@@ -970,7 +990,7 @@ export class Sync {
         const key = `${tx.model}/${tx.record}`;
         const there = base.get(key);
         if (tx.op === 'delete') base.delete(key);
-        else if (there) Object.assign(there.record, tx.set);
+        else if (there) there.record = laid(there.record, tx);
         else if (tx.op === 'create') base.set(key, { model: tx.model, record: { ...NEW[tx.model], ...tx.set, id: tx.record, createdAt: tx.at, updatedAt: tx.at } });
       }
       const has = (body: string) => base.has(`post/${postOfBody(body)}`);
@@ -1004,7 +1024,9 @@ export class Sync {
     const revived: string[] = [];
     const touched = new Map<string, Snapshot | null>();
     for (const action of actions) {
-      if (action.tx) this.settle(action.tx);
+      const tx = action.tx ? this.settle(action.tx) : null;
+      // Somebody was there first, so it has a number behind it now.
+      if (tx?.model === 'post' && tx.set.slug && action.set.slug !== tx.set.slug && String(action.set.slug).startsWith(String(tx.set.slug))) this.say({ what: 'address', post: tx.record, slug: String(action.set.slug) });
       if (action.sync <= this.lastSync) continue;
       this.lastSync = action.sync;
       const { model, record: id, op, set } = action;
@@ -1083,5 +1105,11 @@ function topFirst(records: AnyRecord[]): AnyRecord[] {
   return records.map((record) => ({ record, at: depth(record) })).sort((a, b) => a.at - b.at).map(({ record }) => record);
 }
 
+/** A record with a change of this browser's on it, as the server will put it there. */
+const laid = (record: AnyRecord, { set, was, at }: Tx): AnyRecord => ({ ...record, ...bring(was ?? {}, set, record).set, updatedAt: at });
+
+const changeOf = (id: string) => id.split('.', 1)[0]!;
+/** The name of a change that its writer goes on with. */
+const goneOn = (id: string) => `${changeOf(id)}.${Number(id.split('.')[1] ?? 0) + 1}`;
 /** The part of a record that a browser may say. */
 const writable = (model: Writable, record: Fields): Fields => Object.fromEntries(Object.entries(record).filter(([key, value]) => !('bad' in readFields(model, { [key]: value }))));
