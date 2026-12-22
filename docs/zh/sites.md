@@ -7,7 +7,7 @@
 - [Hugo](hugo.md)
 - [Hexo](hexo.md)
 
-其他用 Markdown 文件生成的网站，接法和 Hugo、Hexo 一样。自己写的网站可以[从接口](https://github.com/TuuHub/inkstone#from-the-api)读文章。
+其他用 Markdown 文件生成的网站，接法和 Hugo、Hexo 一样。自己写的网站可以[从接口](https://github.com/TuuHub/inkstone/blob/main/docs/reference/site.md)读文章。
 
 ## 每一行是什么
 

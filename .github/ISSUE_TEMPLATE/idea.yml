@@ -1,0 +1,10 @@
+name: An idea
+description: Something Inkstone should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The need first, then the solution if you have one in mind.
+    validations: { required: true }

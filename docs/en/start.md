@@ -30,4 +30,6 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 
 The library is kept in your browser too. Inkstone opens and takes what you write without a network, and sends it when there is one again. The sidebar says **Offline** in the meantime. Publishing has to wait.
 
+Until then what you wrote is in this browser alone, so do not clear its data or use a private window. Safari clears sites that you do not open for seven days.
+
 Signing out clears the browser's copy. If something has not been sent yet, you are asked first.

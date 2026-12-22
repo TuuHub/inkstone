@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      # These only work in step with each other, so also their major versions come together.
+      editor:
+        patterns: ['@tiptap/*', 'yjs', 'y-protocols', 'lib0']
+      react:
+        patterns: ['react', 'react-dom', 'react-is', '@types/react', '@types/react-dom']
+      small:
+        update-types: [minor, patch]
+
+  - package-ecosystem: bun
+    directories: [/packages/astro, /packages/site]
+    schedule: { interval: monthly }
+    groups:
+      packages:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ['*']

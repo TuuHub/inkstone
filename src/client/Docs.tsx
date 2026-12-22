@@ -12,7 +12,7 @@ import { KEYS } from './shortcuts.ts';
 import { closeShortcuts, useEscape, useShortcutsOpen } from './Shortcuts.tsx';
 import { Button, composing, fadeOut, keys, Menu, NARROW, Pop, useMedia } from './ui/ui.tsx';
 
-const FILES = import.meta.glob<string>('../../docs/*/*.md', { query: '?raw', import: 'default' });
+const FILES = import.meta.glob<string>('../../docs/{en,zh}/*.md', { query: '?raw', import: 'default' });
 const fileOf = (id: string) => FILES[`../../docs/${tongue}/${id}.md`] ?? FILES[`../../docs/en/${id}.md`];
 
 /** What there may be, in the order it is read. Those without a file are left out. */
