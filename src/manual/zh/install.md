@@ -34,6 +34,8 @@ LISTEN=4680
 
 `docker compose down` 可以停掉它，写的东西下次还在。
 
+页面打不开时，运行 `docker compose logs inkstone` 可以看到原因。
+
 ## 用 Docker 放在服务器上
 
 1. 把一个域名指向服务器，比如 `write.example.com`。在服务器上装好 [Docker](https://docs.docker.com/engine/install/) 和 [Caddy](https://caddyserver.com/docs/install)。
@@ -45,7 +47,7 @@ LISTEN=4680
    curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
    ```
 
-3. 写好以后要打开的网址，带上 `https://`，末尾不要斜杠，然后启动：
+3. 写好以后要打开的网址，带上 `https://`，然后启动。Inkstone 要用单独的域名，不能放在路径下，比如 `example.com/write`：
 
    ```sh
    echo 'ORIGIN=https://write.example.com' > .env

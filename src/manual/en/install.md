@@ -34,6 +34,8 @@ Without HTTPS a browser allows no passkeys and does not keep the app for when th
 
 `docker compose down` stops it, and what you wrote is still there the next time.
 
+If the page does not open, `docker compose logs inkstone` says why.
+
 ## On a server, with Docker
 
 1. Point a domain name such as `write.example.com` at the server, and install [Docker](https://docs.docker.com/engine/install/) and [Caddy](https://caddyserver.com/docs/install) on it.
@@ -45,7 +47,7 @@ Without HTTPS a browser allows no passkeys and does not keep the app for when th
    curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
    ```
 
-3. Say which address you will open, with `https://` and no slash at the end, and start it:
+3. Say which address you will open, with `https://`, and start it. Inkstone needs a name of its own, and not a path such as `example.com/write`:
 
    ```sh
    echo 'ORIGIN=https://write.example.com' > .env

@@ -67,7 +67,7 @@ const { visitors, at, home, stop } = await place({ each: 3, code: 1500 });
 
 test('whoever comes is in at once, in a library of their own', async () => {
   const [one, other] = [browser(at), browser(at)];
-  expect(await one.me()).toMatchObject({ in: true, demo: { hours: 24, first: 'demo-start' }, person: { password: true } });
+  expect(await one.me()).toMatchObject({ in: true, demo: { hours: 24 }, person: { password: true } });
   expect((await other.me()).in).toBe(true);
   const { key } = await (await one.ask('POST', '/api/agents', { name: 'Writer', may: 'publish' })).json() as { key: string };
   const wrote = await one.ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_post', arguments: { title: 'Only mine', markdown: 'Words' } } }, { authorization: `Bearer ${key}`, cookie: '' });

@@ -4,25 +4,19 @@
 import type { SettingsFields, SpaceFields, TagFields } from '../src/shared/model.ts';
 import type { Song } from '../src/shared/outside.ts';
 
-/** Somebody who writes along in the public demo: colleague.ts. */
-export const WREN = 'p_0e4a7c52-6b1d-4f38-9c27-5a8e13d0b964';
-/** The name says it wherever it stands: at the caret, in the margin, on the face. */
-export const WREN_HERE = { zh: 'Wren（演示）', en: 'Wren (demo)', email: 'wren@example.com', avatar: '/face/7.svg' };
-
 export const SETTINGS_HERE: Partial<SettingsFields> = {
   name: 'Rain Check', languages: ['zh', 'en'], music: true, credits: true, comments: true,
   authors: [
     { id: 'demo-yan', name: '阿檐', url: '', avatar: '', bio: '住过几座多雨的城市。', person: 'owner' },
     { id: 'demo-moss', name: 'Moss Keller', url: 'https://example.com/moss', avatar: '', bio: 'Keeps a bucket on the roof.' },
-    { id: 'demo-wren', name: 'Wren', url: '', avatar: '', bio: '', person: WREN },
   ],
 };
 export const OWNER_HERE = { name: '阿檐', email: 'yan@example.com', avatar: 'cat-face.jpg' };
 
-/** By the folder their posts are in. `en`: its name for whoever reads English. */
-export const SPACES: Record<string, { id: string; en?: string; set: Partial<SpaceFields> }> = {
-  notes: { id: 'demo-notes', en: 'Notes', set: { name: '笔记', icon: '🌧️', kind: 'notes', order: 1 } },
-  diary: { id: 'demo-diary', en: 'Diary', set: { name: '日记', kind: 'notes', sort: 'date', order: 2 } },
+/** By the folder their posts are in. */
+export const SPACES: Record<string, { id: string; set: Partial<SpaceFields> }> = {
+  notes: { id: 'demo-notes', set: { name: '笔记', icon: '🌧️', kind: 'notes', order: 1 } },
+  diary: { id: 'demo-diary', set: { name: '日记', kind: 'notes', sort: 'date', order: 2 } },
   gauge: { id: 'demo-gauge', set: { name: 'The Gauge', icon: '🪣', kind: 'site', order: 3 } },
   manual: { id: 'demo-manual', set: { name: 'Gauge Manual', kind: 'site', sort: 'hand', order: 4 } },
 };
@@ -63,9 +57,6 @@ export const SONGS: Song[] = [{
   url: 'https://music.apple.com/us/album/24-pr%C3%A9ludes-op-28-no-15-in-d-flat-major-sostenuto-raindrop/1481992380?i=1481992568',
 }];
 
-/** The post that says what Inkstone does. Whoever comes in for the first time begins there. */
-export const FIRST = 'demo-start';
-
 /** What an agent does once everything is there, as it would over MCP. */
 export const AGENT = 'Drizzle';
 /** Others that work on the same texts, so that there is a crowd somewhere. */
@@ -86,8 +77,6 @@ export const AGENT_DOES: { by?: string; name: string; arguments: Record<string, 
     { find: 'his sign and and lights', replace: 'his sign and lights', why: '“and” is there twice.' },
     { find: 'The dogs knew an hour ago.', replace: 'The dogs **knew** an hour ago.' },
   ] } },
-  { name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '昨天夜里的雨下得非常非常大。', replace: '昨天夜里的雨，盖过了整条街的声音。', why: '写听见的，比写有多大更具体' }] } },
-  { name: 'suggest_edits', arguments: { post: FIRST, lang: 'en', edits: [{ find: 'Last night the rain was very, very heavy.', replace: 'Last night the rain drowned out the whole street.', why: 'What was heard says more than how heavy it was' }] } },
   { name: 'publish_post', arguments: { post: 'demo-asked', note: 'One typo left, see the suggestion. Otherwise ready.' } },
 ];
 /** What it asks the owner for: these two are done only once somebody says yes. */
@@ -96,11 +85,7 @@ export const AGENT_ASKS = [
   { name: 'delete', arguments: { post: 'demo-archived' } },
 ];
 export const ANSWERS = [{ post: 'demo-asked', quote: 'petrichor', text: 'Half a sentence, yes. Not more.' }];
-export const GUEST = {
-  post: 'demo-note-lines',
-  zh: { name: '路过的人', on: '伞是一小块可以带走的屋檐', text: '这句可以用。' },
-  en: { name: 'Somebody passing', on: 'An umbrella is a small piece of roof', text: 'This one works.' },
-};
+export const GUEST = { post: 'demo-note-lines', name: '路过的人', on: '伞是一小块可以带走的屋檐', text: '这句可以用。' };
 
 /** Something long, to scroll through: forty days, a heading each. */
 export function fortyDays(): string {

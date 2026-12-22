@@ -14,9 +14,7 @@ import type { Config } from '../src/server/config.ts';
 import type { Coming } from '../src/server/files.ts';
 import { SETTINGS } from '../src/shared/model.ts';
 import { Folder, openDatabase, sockets, type Peer } from '../src/server/machine.ts';
-import { Colleague } from './colleague.ts';
 import { fill } from './fill.ts';
-import { FIRST } from './library.ts';
 import { readyHere } from './ready.ts';
 
 const MB = 1024 * 1024;
@@ -70,7 +68,7 @@ class Shelf extends Folder {
   has = (name: string) => existsSync(join(this.own, name));
 }
 
-interface Visitor { id: string; app: App; wren: Colleague; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number }
+interface Visitor { id: string; app: App; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number }
 
 export class Visitors {
   private open = new Map<string, Visitor>();
@@ -83,7 +81,7 @@ export class Visitors {
 
   private constructor(private folder: string, private config: Config, private pages: Pages, limits: Partial<Limits>, private now: () => number) {
     this.limits = { ...LIMITS, ...limits };
-    this.config = { ...config, demo: { hours: this.limits.hours, first: FIRST } };
+    this.config = { ...config, demo: { hours: this.limits.hours } };
     this.shared = new Folder(join(folder, 'media'));
     this.list = new sqlite.Database(join(folder, 'visitors.db'), { create: true, strict: true });
     this.list.exec(`PRAGMA journal_mode = WAL;
@@ -102,25 +100,15 @@ export class Visitors {
     const db = openDatabase(':memory:');
     all.demo = createApp(all.config, { db, ground: all.shared, pages });
     for (const [name, address] of await fill(all.demo)) media.set(name, address);
-    await all.setAside(db, 'zh');
-    // The same for those who read English, whose notes are in English too.
-    const other = openDatabase(':memory:');
-    const english = createApp(all.config, { db: other, ground: all.shared, pages });
-    await fill(english, 'en');
-    await all.setAside(other, 'en', english);
-    english.close();
-    other.close();
+    // With a way to sign in, the app does not ask for one. Nobody knows it, and nobody needs to.
+    await all.demo.auth.setPassword(OWNER, randomBytes(24).toString('base64url'));
+    rmSync(all.pattern, { force: true });
+    db.query('VACUUM INTO ?').run(all.pattern);
     all.sweep();
     return all;
   }
   private demo!: App;
-  private pattern = (lang: 'zh' | 'en') => join(this.folder, `demo-${lang}.db`);
-  private async setAside(db: ReturnType<typeof openDatabase>, lang: 'zh' | 'en', app = this.demo): Promise<void> {
-    // With a way to sign in, the app does not ask for one. Nobody knows it, and nobody needs to.
-    await app.auth.setPassword(OWNER, randomBytes(24).toString('base64url'));
-    rmSync(this.pattern(lang), { force: true });
-    db.query('VACUUM INTO ?').run(this.pattern(lang));
-  }
+  private get pattern(): string { return join(this.folder, 'demo.db'); }
   private home = (id: string) => join(this.folder, 'visitors', id);
 
   // --- One and all -------------------------------------------------------------------
@@ -146,7 +134,7 @@ export class Visitors {
   }
 
   /** Gives what the browser has to keep, or null when there is no room. */
-  private make(from: string, lang: 'zh' | 'en'): string | null {
+  private make(from: string): string | null {
     if (!this.room(from)) return null;
     this.came.set(from, [...(this.came.get(from) ?? []), this.now()]);
     if (this.count >= this.limits.visitors) { const old = this.oldest(); if (old) this.remove(old); }
@@ -154,7 +142,7 @@ export class Visitors {
     const id = hash(token);
     mkdirSync(this.home(id), { recursive: true });
     const path = join(this.home(id), 'inkstone.db');
-    copyFileSync(this.pattern(lang), path);
+    copyFileSync(this.pattern, path);
     // A browser that had another copy has to see that this is not the same.
     const db = new sqlite.Database(path);
     db.query('UPDATE about SET id = ?').run(crypto.randomUUID());
@@ -195,7 +183,7 @@ export class Visitors {
       const offer = app.exports.offer.bind(app.exports);
       app.exports.offer = (agent) => { const address = offer(agent); this.keep(address.split('/').at(-1)!, id); return address; };
       app.resume();
-      this.open.set(id, visitor = { id, app, wren: new Colleague(app), backups, db, usedAt: 0, going: 0 });
+      this.open.set(id, visitor = { id, app, backups, db, usedAt: 0, going: 0 });
       this.backUp(visitor);
     }
     visitor.usedAt = this.now();
@@ -224,7 +212,6 @@ export class Visitors {
   private shut(visitor: Visitor): void {
     this.note(visitor);
     this.open.delete(visitor.id);
-    visitor.wren.go();
     visitor.app.close();
     visitor.db.close();
   }
@@ -304,8 +291,8 @@ export class Visitors {
       if (request.method !== 'POST') return Response.json({ error: '' }, { status: 405 });
       // Another tab was faster.
       if (id) return this.enter(request, id);
-      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown; lang?: unknown };
-      const token = this.make(from, said.lang === 'en' ? 'en' : 'zh');
+      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown };
+      const token = this.make(from);
       if (!token) return Response.json({ error: 'full' }, { status: 503 });
       this.introduce(hash(token), said);
       return this.enter(request, hash(token), token);
@@ -390,10 +377,9 @@ export class Visitors {
     const visitor = this.visitor(id);
     const { app } = visitor;
     // Writing keeps it, a page that is only left open does not.
-    const to: Peer['to'] = { lines: app.lines, leave: (line) => { app.leave(line); visitor.wren.look(); }, hear: (line, message) => {
+    const to: Peer['to'] = { lines: app.lines, leave: app.leave, hear: (line, message) => {
       if (message !== '{"type":"ping"}') visitor.usedAt = this.now();
       app.hear(line, message);
-      if (typeof message === 'string' && message.startsWith('{"type":"here"')) visitor.wren.look();
     } };
     const { pathname } = new URL(request.url);
     visitor.going += 1;

@@ -49,8 +49,8 @@ export interface Config {
   /** Where browsers reach this server. */
   origin: string;
   port: number;
-  /** Where everybody who comes by has a library of their own: for how many hours it waits for them, and the post they are shown first. */
-  demo?: { hours: number; first?: string };
+  /** Where everybody who comes by has a library of their own: for how many hours it waits for them. */
+  demo?: { hours: number };
   /** What lies ready in place of services that are not asked here. */
   ready?: Ready;
 }
@@ -82,9 +82,20 @@ export function configFrom(file: ConfigFile, env: Record<string, string | undefi
       gemini: bare(env.SPEECH_GEMINI_URL) || REACH.gemini, openai: bare(env.SPEECH_OPENAI_URL) || REACH.openai,
       inside: (env.SPEECH_INSIDE ?? '').split(',').map(bare).filter(Boolean),
     },
-    origin: (env.ORIGIN ?? `http://localhost:${port}`).replace(/\/$/u, ''),
+    origin: originFrom(env.ORIGIN, port),
     port,
   };
+}
+
+/** Links, sign-ins and passkeys all hang on it, so with a wrong one it is better not to start. */
+function originFrom(said: string | undefined, port: number): string {
+  const address = said?.trim();
+  if (!address) return `http://localhost:${port}`;
+  const wrong = (what: string) => new Error(`ORIGIN ${what}, such as https://write.example.com. It is ${address}`);
+  if (!/^https?:\/\//iu.test(address) || !URL.canParse(address)) throw wrong('has to be the whole address that is opened in the browser');
+  const { origin, pathname, search, hash, username } = new URL(address);
+  if (/[^/]/u.test(pathname) || search || hash || username) throw wrong('has to be a host of its own, without a path');
+  return origin;
 }
 
 const bare = (address = '') => address.trim().replace(/\/+$/u, '');

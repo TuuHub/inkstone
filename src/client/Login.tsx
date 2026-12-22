@@ -271,7 +271,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" key={step}>
         {step === 'site' && (
           <>
-            <header><Title of={t('What is your site called?')} /><p>{me.demo ? t('Inkstone is a writing app that runs on your own server. This is a demo, so put in anything, only you will see it') : t('Readers see this. You can change it later')}</p></header>
+            <header><Title of={t('What is your site called?')} /><p>{me.demo ? t('This is a demo, so put in anything. Only you will see it') : t('Readers see this. You can change it later')}</p></header>
             <Field label={t('Site name')} wrong={at('site')} name="site" maxLength={80} autoComplete="off" data-1p-ignore="" autoCapitalize="on" value={site} onChange={typing(setSite)} />
             <footer>{main(t('Continue'))}</footer>
           </>

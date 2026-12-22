@@ -13,8 +13,7 @@ import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
 import { linkTo } from '../src/shared/text/posts.ts';
-import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, FIRST, fortyDays, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, WREN, WREN_HERE } from './library.ts';
-import { ASKS } from './colleague.ts';
+import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, fortyDays, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS } from './library.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
 
@@ -32,8 +31,6 @@ interface Front extends Partial<Omit<Post, 'tags' | 'authors'>> {
   unfilled?: string[];
   /** Whether a link to the note is out. */
   open?: boolean;
-  /** Of a translation: it stands in place of the text for those who read it, and not beside it. */
-  instead?: boolean;
   /** When it was begun, where that is told by nothing else. */
   at?: string;
   /** For how many days from now it is put off. */
@@ -65,12 +62,8 @@ export function demoPosts(): DemoPost[] {
   }));
 }
 
-/**
- * Gives where each file from `media` is found in it. `spoken`: what whoever comes in reads.
- * It comes first in posts, and notes have
- * only that one.
- */
-export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<string, string>> {
+/** Gives where each file from `media` is found in it. */
+export async function fill(app: App): Promise<Map<string, string>> {
   const { store, texts, files, releases, auth, agents, speech, notices, config } = app;
   if (store.list('post').length) throw new Error('There are posts in it already');
 
@@ -114,11 +107,10 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
   // --- What stands around ------------------------------------------------------------
 
   for (const song of SONGS) store.db.query('INSERT INTO songs (key, song, at) VALUES (?, ?, ?)').run(`:${song.id}`, JSON.stringify(song), Date.now());
-  put('settings', SETTINGS, { ...SETTINGS_HERE, languages: spoken === 'en' ? ['en', 'zh'] : ['zh', 'en'], authors: SETTINGS_HERE.authors!.map((author) => ({ ...author, avatar: author.avatar && find(author.avatar.replace('media/', '')) })) }, 'update');
+  put('settings', SETTINGS, { ...SETTINGS_HERE, authors: SETTINGS_HERE.authors!.map((author) => ({ ...author, avatar: author.avatar && find(author.avatar.replace('media/', '')) })) }, 'update');
   auth.setPerson(OWNER, OWNER_HERE.name, OWNER_HERE.email, find(OWNER_HERE.avatar));
-  store.db.query("INSERT INTO people (id, name, email, created_at, may, let_in, avatar) VALUES (?, ?, ?, ?, 'write', ?, ?)").run(WREN, WREN_HERE[spoken], WREN_HERE.email, '2026-06-01T09:00:00+08:00', store.last(), WREN_HERE.avatar);
-  for (const { id, en, set } of Object.values(SPACES)) put('space', id, { ...set, ...(en && spoken === 'en' ? { name: en } : {}) });
-  for (const { name, 'name:en': en, ...tag } of TAGS) put('tag', `demo-tag-${tag.slug}`, { ...tag, ...(spoken === 'en' ? { name: en!, 'name:zh': name } : { name, 'name:en': en }) });
+  for (const { id, set } of Object.values(SPACES)) put('space', id, set);
+  for (const tag of TAGS) put('tag', `demo-tag-${tag.slug}`, { ...tag });
   for (const file of readdirSync(join(HERE, 'blocks'))) {
     const block = takeBlock(readFileSync(join(HERE, 'blocks', file), 'utf8'));
     if (!block) throw new Error(`blocks/${file} cannot be read`);
@@ -130,17 +122,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
 
   // --- Posts ---------------------------------------------------------------------------
 
-  const posts = demoPosts().map((post) => {
-    const { en, ...others } = post.others;
-    if (!en) return post;
-    const { instead, ...front } = en.front;
-    const alone = instead || SPACES[post.folder]?.set.kind === 'notes';
-    if (spoken !== 'en') return alone ? { ...post, others } : post;
-    // One whose translation is not finished stays as it is.
-    if (!front.title) return post;
-    const { title, excerpt } = post.front;
-    return { ...post, front: { ...post.front, ...front, lang: 'en' }, text: en.text, others: alone ? others : { ...others, zh: { front: { ...(title ? { title } : {}), ...(excerpt ? { excerpt } : {}) }, text: post.text } } };
-  });
+  const posts = demoPosts();
   /** Files beside a post go by their path, so that it reads well where it lies too. */
   const linked = async (text: string, lang: string): Promise<string> => {
     const names = new Set([...text.matchAll(/(?:\.\.\/)+widgets\/([\w.-]+)/gu)].map(([, name]) => name!));
@@ -149,9 +131,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
     return text
       .replace(/(?:\.\.\/)+widgets\/([\w.-]+)/gu, (_, name: string) => code.get(name)!)
       .replace(/(?:\.\.\/)+media\/([\w.-]+)/gu, (_, name: string) => find(name))
-      .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => linkTo(config.origin, posts.find((post) => post.slug === slug)!.front.id!))
-      .replace(/(?:\.\.\/)+p\/([\w-]+)/gu, (_, id: string) => linkTo(config.origin, id) + (lang === spoken ? '' : `/${lang}`))
-      .replace(/(?:\.\.\/)+docs\/([\w-]+)\.md/gu, (_, doc: string) => `${config.origin}/docs/${lang}/${doc}`);
+      .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => linkTo(config.origin, posts.find((post) => post.slug === slug)!.front.id!));
   };
   /** Markdown says nothing of sizes, and a page without them jumps. */
   const sized = (json: JSONContent): JSONContent => {
@@ -207,11 +187,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
 
   // --- What others did ----------------------------------------------------------------
 
-  for (const { by, name, arguments: given } of AGENT_DOES) {
-    // In the introduction only what they can read, since both would stand beside its button to publish.
-    if (given.post === FIRST && ('lang' in given) !== (spoken === 'en')) continue;
-    await ask(name, given, by);
-  }
+  for (const { by, name, arguments: given } of AGENT_DOES) await ask(name, given, by);
   auth.allowAgent(helpers.get(AGENT)!.id, { asks: ['publish', 'delete', 'manage'] });
   helpers.set(AGENT, auth.agent(helpers.get(AGENT)!.id)!);
   for (const { name, arguments: given } of AGENT_ASKS) await ask(name, given);
@@ -219,13 +195,11 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
     const first = store.list('remark').find((remark) => remark.post === post && remark.quote === quote)!;
     put('remark', `${first.id}-answer`, { post, body: first.body, parent: first.id, text });
   }
-  for (const { post, lang, on, text } of ASKS) app.remarks.add(store.get('post', post)!, lang, on, text, WREN);
-  const { on, name, text } = GUEST[spoken];
   const doc = store.doc(GUEST.post);
   const node = texts.read(doc);
   store.add('remark', 'demo-guest-remark', {
-    post: GUEST.post, body: GUEST.post, parent: null, ...makePlace(texts.fragment(doc), node, findWords(node, on)!), quote: on,
-    text, edit: null, closed: null, by: 'guest', guest: { id: 'demo-guest', name },
+    post: GUEST.post, body: GUEST.post, parent: null, ...makePlace(texts.fragment(doc), node, findWords(node, GUEST.on)!), quote: GUEST.on,
+    text: GUEST.text, edit: null, closed: null, by: 'guest', guest: { id: 'demo-guest', name: GUEST.name },
   }, 'guest');
   for (const { front: { id, under, deleted } } of posts) if (deleted && !posts.some(({ front }) => front.deleted && front.id === under)) {
     const done = store.apply({ id: crypto.randomUUID(), model: 'post', record: id!, op: 'delete', set: {}, at: new Date().toISOString() }, deleted);
