@@ -6,7 +6,7 @@ import { api, type Agent, type Permission } from './api.ts';
 import { Icon } from './icons.tsx';
 import { importGhost, readGhost, type GhostExport, type Imported } from './import-ghost.ts';
 import { languageName, ownName, useSettings, useWorld } from './library.tsx';
-import { FONT_NAMES, loadFace } from './look.ts';
+import { FONT_NAMES, isInk, loadFace } from './look.ts';
 import { AgentMark, Logo } from './Marks.tsx';
 import { Head, Line } from './parts.tsx';
 import { keepPicture } from './sync/files.ts';
@@ -41,18 +41,19 @@ function Tabs<Id extends string>({ label, value, options, onChange, className = 
 
 function Site() {
   const { sync } = useWorld();
-  const { name, logo } = useSettings();
+  const settings = useSettings();
+  const { name, logo } = settings;
   const files = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState(false);
   const take = (file: File | undefined) => {
     if (!file?.type.startsWith('image/')) return;
     setBusy(true);
-    keepPicture(file).then((src) => sync.set({ logo: src }), () => say('上传失败，再试一次', { bad: true })).finally(() => setBusy(false));
+    Promise.all([keepPicture(file), isInk(file)]).then(([src, logoInk]) => sync.set({ logo: src, logoInk }), () => say('上传失败，再试一次', { bad: true })).finally(() => setBusy(false));
   };
   return (
     <Section name="站点">
       <Row name="Logo">
-        {logo && <Button onClick={() => sync.set({ logo: '' })}>移除</Button>}
+        {logo && <Button onClick={() => sync.set({ logo: '', logoInk: false })}>移除</Button>}
         <button
           type="button"
           className="set-logo"
@@ -62,7 +63,7 @@ function Site() {
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => { event.preventDefault(); take(event.dataTransfer.files[0]); }}
         >
-          <Logo src={logo} size={28} />
+          <Logo of={settings} size={28} />
         </button>
         <input ref={files} type="file" accept="image/*" hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
       </Row>

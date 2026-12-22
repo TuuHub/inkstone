@@ -31,7 +31,8 @@ function Room({ text, most }: { text: string; most: number }) {
 
 export function Seo({ post, lang, opening }: { post: Post; lang: string; opening: string }) {
   const { sync, library } = useWorld();
-  const { name, logo } = useSettings();
+  const settings = useSettings();
+  const { name } = settings;
   const [picking, setPicking] = React.useState(false);
   const set = (fields: Partial<PostFields>) => sync.update('post', post.id, fields);
   const seen = said(post, lang, opening);
@@ -46,7 +47,7 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
         : (
           <figure className="look">
             <div className="serp" lang={lang}>
-              <span className="serp-site"><i>{logo ? <Logo src={logo} size={16} /> : name.charAt(0)}</i><span><b>{name}</b><span>{[url?.host, ...path].join(' › ')}</span></span></span>
+              <span className="serp-site"><i>{settings.logo ? <Logo of={settings} size={16} /> : name.charAt(0)}</i><span><b>{name}</b><span>{[url?.host, ...path].join(' › ')}</span></span></span>
               <strong>{cut(seen.title || '标题', TITLE_ROOM)}</strong>
               <p data-empty={!seen.description || undefined}>{cut(seen.description || '描述', DESCRIPTION_ROOM)}</p>
             </div>

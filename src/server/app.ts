@@ -129,7 +129,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     if (area === 'me' && method === 'GET') {
       const owner = auth.isOwner(request);
       return json({
-        owner, passkeys: auth.passkeys(), name: store.settings.name, logo: store.settings.logo,
+        owner, passkeys: auth.passkeys(), name: store.settings.name, logo: store.settings.logo, logoInk: store.settings.logoInk,
         ...(owner ? {
           directives: config.directives,
           code: config.code,

@@ -34,7 +34,7 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
   const { openCommand } = useShell();
   const route = useRoute();
   const posts = usePosts();
-  const { name, logo } = useSettings();
+  const settings = useSettings();
   const status = useStatus();
   const here = route.page === 'post' ? route.id : null;
   const drafts = posts.filter((post) => !post.live && !post.archivedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -51,7 +51,7 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
   return (
     <nav aria-label="文章">
       <div className="side-top">
-        <Link to="/" className="side-name"><Logo src={logo} /><span>{name}</span></Link>
+        <Link to="/" className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
         <Button icon="search" label={`搜索 ${keys('⌘K')}`} onClick={openCommand} />
         <Button icon="compose" label="新文章" onClick={() => newPost(world)} />
       </div>

@@ -32,7 +32,7 @@ export function Login({ me, onIn }: { me: Me; onIn: () => void }) {
 
   return (
     <main className="login">
-      <Logo src={me.logo} size={44} />
+      <Logo of={me} size={44} />
       <h1>{me.name}</h1>
       {me.passkeys > 0
         ? <Button kind="main" icon="key" disabled={state === 'busy'} onClick={() => void usePasskey()}>用通行密钥登录</Button>

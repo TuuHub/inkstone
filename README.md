@@ -48,7 +48,7 @@ Under settings, and the same on every device:
 
 | Setting | What it does |
 | --- | --- |
-| Logo, name | Top left, on the sign-in page, in the browser tab, and as the installed app. |
+| Logo, name | Top left, on the sign-in page, in the browser tab, and as the installed app. A logo in a single grey on nothing turns light in the dark theme. |
 | Accent | Ink by default, so nothing is coloured. A colour of your own is made lighter or darker where it would be hard to read. |
 | Writing face | Sans, serif, kai or mono, each with a Chinese and a Latin part. The ones for Chinese load only when chosen. |
 | Languages | The one you write in, the others a post may have, and whether new posts start with them. |

@@ -73,6 +73,8 @@ export interface SettingsFields {
   name: string;
   /** The site's own, shown in the corner. Inkstone's when empty. */
   logo: string;
+  /** The logo is one ink on nothing, so it takes the colour of the text. */
+  logoInk: boolean;
   /** `#rrggbb`, or empty for plain ink. */
   accent: string;
   /** The languages posts can come in, the usual one first. */
@@ -89,7 +91,7 @@ export interface SettingsFields {
 /** The one record of its kind. */
 export const SETTINGS = 'settings';
 export const NEW_SETTINGS: SettingsFields = {
-  name: 'Inkstone', logo: '', accent: '', languages: ['en'], translate: false, font: 'sans', music: false, credits: false, comments: false,
+  name: 'Inkstone', logo: '', logoInk: false, accent: '', languages: ['en'], translate: false, font: 'sans', music: false, credits: false, comments: false,
 };
 
 export type ReleaseState =
@@ -207,6 +209,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
   settings: {
     name: (value) => text(80)(value) && value !== '',
     logo: address,
+    logoInk: flag,
     accent: (value) => value === '' || (typeof value === 'string' && /^#[0-9a-f]{6}$/u.test(value)),
     languages: (value) => languages(value) && (value as string[]).length > 0,
     translate: flag,

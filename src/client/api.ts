@@ -7,6 +7,7 @@ export interface Me {
   passkeys: number;
   name: string;
   logo: string;
+  logoInk: boolean;
 }
 
 export interface Library extends Me {
