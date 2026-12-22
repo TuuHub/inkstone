@@ -28,6 +28,7 @@ import { CardKeys } from './cards/keys.ts';
 import { Audio, Video } from './cards/Media.tsx';
 import { Bookmark, Embed } from './cards/Pages.tsx';
 import { Tables } from './cards/Tables.tsx';
+import { Carets, type CaretHost } from './carets.ts';
 import { Changes, showChanges } from './changes.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
@@ -62,6 +63,8 @@ export interface WritingProps {
   onSave?: () => void;
   onCredit?: () => void;
   onEditor?: (editor: Editor | null) => void;
+  /** Where the others are in it, and where this page tells them that it is. */
+  carets?: CaretHost;
   /** What is said beside the text. Left out where nothing is. */
   remarks?: {
     shown: Shown[];
@@ -83,7 +86,7 @@ const cards = (files: Parameters<typeof insertFiles>[2]) => {
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, space, before = null, edit, onTop, onSave, onCredit, onEditor, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, editable = true, scroller, space, before = null, edit, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -135,13 +138,14 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
       HtmlBlock,
       Lint.configure({ grammar: grammarNow }),
       Changes,
+      Carets.configure({ host: carets ?? null }),
       Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ lang, host: piecesNow }),
       Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken]),
+    ], [doc, lang, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken, carets]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({

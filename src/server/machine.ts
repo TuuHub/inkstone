@@ -149,7 +149,9 @@ export function start(config: Config, { db = openDatabase(), dist = join(import.
       open(socket) {
         const line: Line = {
           session: socket.data.session,
+          id: crypto.randomUUID(),
           ready: false,
+          here: null,
           // 0: too much was waiting, and this was left out. The page has to start over, or it would never know.
           send: (message) => { if (socket.send(message as string) === 0) socket.terminate(); },
           close: (code, reason) => socket.close(code, reason),
@@ -157,7 +159,7 @@ export function start(config: Config, { db = openDatabase(), dist = join(import.
         socket.data.line = line;
         app.lines.add(line);
       },
-      close(socket) { app.lines.delete(socket.data.line!); },
+      close(socket) { app.leave(socket.data.line!); },
       message(socket, message) { app.hear(socket.data.line!, message); },
     },
   });

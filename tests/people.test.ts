@@ -8,6 +8,7 @@ import * as Y from 'yjs';
 import { openDatabase, readConfig, start } from '../src/server/machine.ts';
 import { People, Sight } from '../src/server/people.ts';
 import { isPerson, MAIN, NEW_REMARK, OWNER } from '../src/shared/model.ts';
+import { RealSocket } from './fakes.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromServer, type SyncAction, type Tx } from '../src/shared/protocol.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-people-'));
@@ -176,7 +177,7 @@ const until = async <T>(read: () => T | undefined | null | false): Promise<T> =>
 async function line(cookie: string, sync = 0) {
   const heard: FromServer[] = [];
   const frames: ReturnType<typeof readBody>[] = [];
-  const socket = new WebSocket(`${origin.replace('http', 'ws')}/sync`, { headers: { cookie } } as never);
+  const socket = new RealSocket(`${origin.replace('http', 'ws')}/sync`, { headers: { cookie } } as never);
   socket.binaryType = 'arraybuffer';
   socket.onmessage = ({ data }) => { if (typeof data === 'string') heard.push(JSON.parse(data)); else frames.push(readBody(new Uint8Array(data as ArrayBuffer))); };
   let closed = 0;
@@ -253,6 +254,30 @@ test('over the socket a person hears, reads and changes only what is theirs', as
   await until(() => third.closed);
   expect(third.closed).toBe(4401);
   await expect(line(cookie)).rejects.toBeDefined();
+});
+
+test('who has a post open is told to those who may see it, and to nobody else', async () => {
+  const come = async (email: string, spaces: string[]) => {
+    const { id, link } = await invite(email, { may: 'write', spaces });
+    return { id, ...await line((await enter(link))!) };
+  };
+  const [one, two, far] = [await come('one@example.com', ['space-shared']), await come('two@example.com', ['space-shared']), await come('far@example.com', ['space-secret'])];
+  const here = (who: typeof one) => who.heard.filter((message) => message.type === 'here');
+  const say = (who: typeof one, what: object) => who.socket.send(JSON.stringify({ type: 'here', ...what }));
+  say(one, { body: 'post-shared', caret: ['a', 'b'] });
+  const heard = await until(() => here(two)[0]);
+  expect(heard).toMatchObject({ by: one.id, body: 'post-shared', caret: ['a', 'b'] });
+  // A post they may not see is not a place to be, and a caret is two short strings.
+  say(far, { body: 'post-shared' });
+  say(two, { body: 'post-shared', caret: ['x'.repeat(500), 'y'] });
+  expect(await until(() => here(one)[0])).toEqual({ type: 'here', line: expect.any(String) as never, by: two.id, body: 'post-shared' });
+  // Whoever comes later is told of those who are there.
+  const late = await come('late@example.com', ['space-shared']);
+  await until(() => here(late).length === 2);
+  one.socket.close();
+  expect(await until(() => here(two)[1])).toEqual({ type: 'here', line: (heard as { line: string }).line, by: one.id, body: null });
+  expect(here(far)).toEqual([]);
+  for (const { socket } of [two, far, late]) socket.close();
 });
 
 test('two who write at once are one version each, an agent in between makes more', () => {

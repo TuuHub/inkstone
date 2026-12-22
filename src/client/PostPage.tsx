@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import type { Issue } from '../shared/checks.ts';
 import { authorsOf, bodyId, inLang, langField, langsOf, type Post } from '../shared/model.ts';
+import type { Caret } from '../shared/protocol.ts';
 import { listed, t } from '../shared/words.ts';
 import { postMenu, takePublishing, takeTitling } from './actions.ts';
 import { api } from './api.ts';
@@ -12,14 +13,15 @@ import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from './icons.tsx';
 import {
-  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useKnows, useText, useTrouble, useWorld, type Reading,
+  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useKnows, useOthers, useText, useTrouble, useWorld, type Reading,
 } from './library.tsx';
-import { AgentMark } from './Marks.tsx';
+import { AgentMark, ByMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
 import { Area, Face, Head, lengthOf } from './parts.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
+import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
 import { go, Link, shelfPath } from './route.ts';
 import { Share } from './Share.tsx';
@@ -141,6 +143,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // --- The margin ---
 
   const body = bodyId(post, lang);
+  const { others } = world;
+  React.useEffect(() => others?.open(body), [others, body]);
+  const worldNow = useLatest(() => world);
+  const carets = React.useMemo(() => (others ? {
+    list: () => others.in(post.id).flatMap(({ line, by, body: at, caret, moves }) => (at === body && caret ? [{ line, caret, moves, name: nameOf(worldNow(), by), hue: hueOf(by, worldNow().library.people) }] : [])),
+    subscribe: others.subscribe,
+    move: (caret: Caret | undefined) => others.move(body, caret),
+  } : undefined), [others, body, post.id, worldNow]);
   const threads = useThreads(body);
   const [active, setActive] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<Draft | null>(null);
@@ -240,6 +250,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                   title.current?.setSelectionRange(title.current.value.length, title.current.value.length);
                 }}
                 onCredit={() => { if (!note) openField('credits'); }}
+                carets={carets}
                 remarks={{ shown, active: draft ? DRAFT : active, onPick: look, onRemark: speaks ? begin : undefined, onTaken: retake }}
               />
             )}
@@ -322,14 +333,22 @@ function Views({ view, wide, onView, onOpen }: { view: View; wide: boolean; onVi
 /** What else is going on: an agent at work, a line that is down. */
 function Around({ post, sideOpen }: { post: Post; sideOpen: boolean }) {
   const agent = usePresence(post.id);
+  const others = useOthers(post.id);
   const status = useStatus();
   const trouble = useTrouble();
   return (
     <span className="around" role="status">
+      {others.length > 0 && <span className="around-people">{others.slice(0, 4).map((one) => <Here key={one.by} by={one.by} name={one.name} hue={one.hue} />)}{others.length > 4 && <span>+{others.length - 4}</span>}</span>}
       {agent && <span className="around-agent"><AgentMark name={agent} />{t('{by} is here', { by: agent })}</span>}
       {trouble && !sideOpen ? <span>{TROUBLE[trouble]()}</span> : status === 'offline' && !sideOpen && <span>{t('Offline')}</span>}
     </span>
   );
+}
+
+/** Somebody else who has it open, in the colour of their caret. */
+function Here({ by, name, hue }: { by: string; name: string; hue: number }) {
+  const { props, tip } = useTip(t('{by} is here', { by: name }));
+  return <><span className="around-one" role="img" aria-label={t('{by} is here', { by: name })} style={{ '--hue': hue } as React.CSSProperties} {...props}><ByMark by={by} size={22} /></span>{tip}</>;
 }
 
 function Languages({ post, lang, reading }: { post: Post; lang: string; reading: Reading }) {

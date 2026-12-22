@@ -57,6 +57,17 @@ export interface Presence {
   doing: 'reading' | 'writing';
 }
 
+/** Where the caret stands in a text and what is picked, as places in the shared document. */
+export type Caret = [anchor: string, head: string];
+
+/** Somebody has a text open. It is told to those who may see the post, and never stored. */
+export interface Whereabouts {
+  /** The text they have open, or null when they left. */
+  body: string | null;
+  /** Left out while they only look. */
+  caret?: Caret;
+}
+
 /** An agent that can answer in the margin, and whether a word to it would reach it now. */
 export interface AgentState {
   name: string;
@@ -80,6 +91,7 @@ export type FromClient =
   /** `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. */
   | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number }
   | { type: 'ping' }
+  | ({ type: 'here' } & Whereabouts)
   | { type: 'tx'; tx: Tx };
 
 export type FromServer =
@@ -97,6 +109,8 @@ export type FromServer =
   /** This page is of an earlier version and has to be loaded again. */
   | { type: 'old' }
   | { type: 'presence'; presence: Presence }
+  /** `line` is one page of theirs: somebody can have two. */
+  | ({ type: 'here'; line: string; by: string } & Whereabouts)
   | { type: 'agents'; agents: AgentState[] };
 
 export const BODY = {

@@ -84,6 +84,9 @@ export const Keys = ({ of }: { of: string }) => (
 /** Whether it is a shortcut and not signs to be typed. */
 export const isKeys = (text: string) => /[⌘⌥⇧]/u.test(text);
 
+/** An open dialog lies above the whole page, so what opens from inside it has to live in it. */
+const homeOf = (anchor: HTMLElement | Spot | null): HTMLElement => (anchor instanceof HTMLElement ? anchor.closest('dialog') : null) ?? document.body;
+
 /** Hangs the words on an element for as long as the pointer rests there. */
 export function useTip(label: string | undefined, shortcut?: string) {
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
@@ -116,7 +119,7 @@ function Tip({ anchor, label, shortcut }: { anchor: HTMLElement; label: string; 
     void computePosition(anchor, element, { placement: isOpen ? 'top' : 'bottom', strategy: 'fixed', middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })] })
       .then(({ x, y }) => { element.style.translate = `${Math.round(x)}px ${Math.round(y)}px`; element.dataset.placed = ''; });
   }, [anchor]);
-  return createPortal(<div ref={tip} className="tip" role="tooltip">{label}{shortcut && <Keys of={shortcut} />}</div>, document.body);
+  return createPortal(<div ref={tip} className="tip" role="tooltip">{label}{shortcut && <Keys of={shortcut} />}</div>, homeOf(anchor));
 }
 
 export function Button({ icon, label, shortcut, kind = 'quiet', children, className = '', onPointerEnter, onPointerLeave, onPointerDown, ...rest }: {
@@ -211,7 +214,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
     >
       {children}
     </div>,
-    document.body,
+    homeOf(anchor),
   );
 }
 

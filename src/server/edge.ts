@@ -170,12 +170,16 @@ export class Inkstone {
   private line(socket: EdgeSocket): Line {
     const there = this.known.get(socket);
     if (there) return there;
+    const kept = () => socket.deserializeAttachment() as Pick<Line, 'session' | 'id' | 'ready' | 'here'>;
     const line: Line = {
-      ...(socket.deserializeAttachment() as { session: string }),
-      get ready() { return (socket.deserializeAttachment() as { ready: boolean }).ready; },
-      set ready(ready) { socket.serializeAttachment({ session: this.session, ready }); },
+      session: kept().session,
+      id: kept().id,
+      get ready() { return kept().ready; },
+      set ready(ready) { socket.serializeAttachment({ ...kept(), ready }); },
+      get here() { return kept().here; },
+      set here(here) { socket.serializeAttachment({ ...kept(), here }); },
       // One that is on its way out has nothing to say to the others.
-      send: (message) => { try { socket.send(message); } catch { this.app.lines.delete(line); } },
+      send: (message) => { try { socket.send(message); } catch { this.app.leave(line); } },
       close: (code, reason) => socket.close(code, reason),
     };
     this.known.set(socket, line);
@@ -190,7 +194,7 @@ export class Inkstone {
       upgrade: (session) => {
         if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return null;
         const { 0: browser, 1: socket } = new WebSocketPair();
-        socket.serializeAttachment({ session, ready: false });
+        socket.serializeAttachment({ session, id: crypto.randomUUID(), ready: false, here: null });
         this.state.acceptWebSocket(socket);
         this.line(socket);
         return new Response(null, { status: 101, webSocket: browser } as ResponseInit);
@@ -220,7 +224,7 @@ export class Inkstone {
   webSocketError(socket: EdgeSocket): void { this.gone(socket); }
   private gone(socket: EdgeSocket): void {
     const line = this.known.get(socket);
-    if (line) this.app.lines.delete(line);
+    if (line) this.app.leave(line);
   }
 
   /** While a page is watched or files move, nobody may be asking for anything. */

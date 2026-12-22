@@ -22,6 +22,7 @@ import { HostProvider, type EditorHost } from './editor/host.ts';
 import { Glimpses, type Glimpse } from './glimpses.ts';
 import type { GuestRoom } from './guest.ts';
 import { knows } from './sync/mend.ts';
+import { hueOf, Others, type Other } from './others.ts';
 import type { Sync } from './sync/sync.ts';
 
 export interface World {
@@ -33,16 +34,23 @@ export interface World {
   readMarkdown: (markdown: string) => JSONContent[];
   read: (doc: Y.Doc) => ProseMirrorNode;
   glimpses: Glimpses;
+  /** Who else is in which text. Nobody that a guest would be told of. */
+  others: Others | null;
   /** Set where a guest reads one note, and not the owner everything. */
   guest?: GuestRoom;
 }
 
 const WorldContext = React.createContext<World | null>(null);
-/** The blocks there are can change while everything else stands. */
+/** The blocks there are, and what whoever is here may do, can change while everything else stands. */
 export function WorldProvider({ value, children }: { value: World; children: React.ReactNode }) {
   const { sync } = value;
   const blocks = React.useSyncExternalStore(sync.subscribe, () => sync.blocks);
-  const world = React.useMemo(() => ({ ...value, host: value.hostOf(blocks) }), [value, blocks]);
+  const you = React.useSyncExternalStore(sync.subscribe, () => sync.you ?? null);
+  const host = React.useMemo(() => value.hostOf(blocks), [value, blocks]);
+  const world = React.useMemo(() => {
+    const { may: level, without, spaces, people } = you ?? value.library;
+    return { ...value, host, library: { ...value.library, may: level, without, spaces, people } };
+  }, [value, host, you]);
   return <WorldContext.Provider value={world}><HostProvider value={world.host}>{children}</HostProvider></WorldContext.Provider>;
 }
 export function useWorld(): World {
@@ -80,7 +88,7 @@ export function makeReader(library: Pick<Library, 'songSources' | 'directives' |
 }
 
 export function makeWorld(library: Library, sync: Sync, reader = makeReader(library)): World {
-  return { ...reader, host: reader.hostOf(sync.blocks), library, sync, glimpses: new Glimpses(sync, reader.read) };
+  return { ...reader, host: reader.hostOf(sync.blocks), library, sync, glimpses: new Glimpses(sync, reader.read), others: new Others(sync) };
 }
 
 export const usePosts = (): Post[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.posts); };
@@ -169,6 +177,15 @@ export function usePresence(post: string): string | null {
     for (const { by, post: at, at: when } of sync.presence.values()) if (at === post && Date.now() - when < 20_000) return by;
     return null;
   });
+}
+
+const ALONE: Other[] = [];
+/** The other people who have a post open, each once. */
+export function useOthers(post: string): (Other & { name: string; hue: number })[] {
+  const world = useWorld();
+  const { others, library } = world;
+  const there = React.useSyncExternalStore(others?.subscribe ?? (() => () => undefined), () => others?.in(post) ?? ALONE);
+  return React.useMemo(() => [...new Map(there.map((one) => [one.by, one])).values()].map((one) => ({ ...one, name: nameOf(world, one.by), hue: hueOf(one.by, library.people) })), [there, world, library.people]);
 }
 
 /** The agents that can answer in the margin of a post, or everywhere when none is given. */

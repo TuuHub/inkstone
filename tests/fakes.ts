@@ -13,7 +13,7 @@ import type { Sync } from '../src/client/sync/sync.ts';
 
 type Any = Record<string, any>;
 
-const RealSocket = globalThis.WebSocket;
+export const RealSocket = globalThis.WebSocket;
 const RealChannel = globalThis.BroadcastChannel;
 
 export class Place {

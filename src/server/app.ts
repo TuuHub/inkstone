@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 
 import { SKILL, skillFor } from '../shared/blocks/guide.ts';
 import { ID, isBody, langsOf, MAIN, NEW_SETTINGS, postOfBody, SETTINGS, type Post } from '../shared/model.ts';
-import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
+import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents, instructions, ownBlocks } from './agents.ts';
 import { answerQuestion, designBlock } from './ask.ts';
 import { Auth, hash, may, OWNER, type Ability, type Leave, type Permission } from './auth.ts';
@@ -38,12 +38,19 @@ import { UnreadEdits } from './unread.ts';
 
 /** One browser that is connected. */
 export interface Line {
+  /** What the others call it. */
+  readonly id: string;
   readonly session: string;
   /** It said what it has, and hears of everything from then on. */
   ready: boolean;
+  /** Which text is open there. */
+  here: Whereabouts | null;
   send(message: string | Uint8Array): void;
   close(code: number, reason?: string): void;
 }
+
+/** Longer than any place in a text is. */
+const CARET_LIMIT = 400;
 
 /** What only the server underneath can do with a request. */
 export interface Hold<Taken> {
@@ -117,6 +124,29 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names() } });
   const photos = new Photos(config);
 
+  /** To the others who may see the post it is in. Whoever may see only the one before hears that they left. */
+  function tellHere(line: Line, by: string, now: Whereabouts | null, was: Whereabouts | null): void {
+    const sees = (sight: Sight, there: Whereabouts | null) => Boolean(there?.body && sight.post(postOfBody(there.body)));
+    tell(({ me, sight }) => (me.id === by ? null
+      : sees(sight, now) ? { type: 'here', line: line.id, by, ...now! }
+      : sees(sight, was) ? { type: 'here', line: line.id, by, body: null } : null), line);
+  }
+  function hearHere(line: Line, { body, caret }: Whereabouts, { me, sight }: { me: Member; sight: Sight }): void {
+    if (!line.ready) return;
+    const was = line.here;
+    const place = (value: unknown) => typeof value === 'string' && value.length <= CARET_LIMIT;
+    const there = typeof body === 'string' && isBody(body) && sight.post(postOfBody(body));
+    line.here = there ? { body, ...(Array.isArray(caret) && caret.length === 2 && caret.every(place) ? { caret: [caret[0], caret[1]] } : {}) } : null;
+    if (line.here || was) tellHere(line, me.id, line.here, was);
+  }
+  /** The browser at the other end is gone. */
+  function leave(line: Line): void {
+    if (!lines.delete(line) || !line.here) return;
+    // They may have been shut out, so who it was is not asked for again.
+    const by = ends.get(line)?.me.id ?? auth.personIn(line.session);
+    if (by) tellHere(line, by, null, line.here);
+  }
+
   // First, so that a page has heard of a comment before it hears that an agent has.
   store.onActions((actions) => tell(({ sight }) => {
     const theirs = sight.actions(actions);
@@ -170,8 +200,14 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       if (ours && !strayed && people.current(me, has)) answer({ type: 'since', run, sync: last, actions: sight.actions(store.since(has)), bodies });
       else answer({ type: 'all', db: store.id, run, sync: last, records: sight.records(), bodies, ...(strayed ? { gone: sight.gone() } : {}) });
       answer({ type: 'agents', agents: sight.agents(events.states()) });
+      for (const other of lines) {
+        const by = other !== line && other.here?.body && sight.post(postOfBody(other.here.body)) ? endOf(other)?.me.id : null;
+        if (by && by !== me.id) answer({ type: 'here', line: other.id, by, ...other.here! });
+      }
     } else if (message.type === 'ping') {
       answer({ type: 'pong' });
+    } else if (message.type === 'here') {
+      hearHere(line, message, end);
     } else if (message.type === 'tx') {
       let done: ReturnType<typeof store.apply>;
       try {
@@ -694,7 +730,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   }
 
   return {
-    config, store, texts, releases, auth, agents, files, lines, hear, fetch,
+    config, store, texts, releases, auth, agents, files, lines, leave, hear, fetch,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); releases.resume(); events.resume(); },
     /** Whether something is going on that no request waits for. */

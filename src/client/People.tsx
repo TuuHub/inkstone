@@ -8,7 +8,7 @@ import { Abilities } from './Agents.tsx';
 import { api, Refused, type Member } from './api.ts';
 import { Icon } from './icons.tsx';
 import { useWorld } from './library.tsx';
-import { Copied, Face, Group, Levels, MAY, SetRow as Row, type Level } from './parts.tsx';
+import { Copied, Face, Group, Levels, MAY, type Level } from './parts.tsx';
 import { Reach } from './Reach.tsx';
 import { useSpaces } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
@@ -51,7 +51,7 @@ function Invite({ onClose, onMade }: { onClose: () => void; onMade: (id: string)
       {link ? (
         <div className="invite">
           <Handed link={link} />
-          <div><Button kind="main" onClick={onClose}>{t('Done')}</Button></div>
+          <div className="invite-end"><Button kind="main" onClick={onClose}>{t('Done')}</Button></div>
         </div>
       ) : (
         <form className="invite" onSubmit={make} noValidate>
@@ -59,7 +59,7 @@ function Invite({ onClose, onMade }: { onClose: () => void; onMade: (id: string)
           {wrong && <p role="alert">{wrong}</p>}
           <Levels value={level} names={NAMES} onChange={setLevel} />
           {spaces.length > 1 && <div className="invite-reach"><span>{t('Spaces')}</span><Reach rooms={spaces} value={reach} onChange={setReach} /></div>}
-          <div><Button onClick={onClose}>{t('Cancel')}</Button><Button kind="main" type="submit" disabled={busy || !email.trim()}>{t('Create link')}</Button></div>
+          <div className="invite-end"><Button onClick={onClose}>{t('Cancel')}</Button><Button kind="main" type="submit" disabled={busy || !email.trim()}>{t('Create link')}</Button></div>
         </form>
       )}
     </Dialog>
@@ -124,7 +124,6 @@ export function People() {
 
   return (
     <Group>
-      <Row name={t('Invite')}><Button kind="plain" icon="plus" onClick={() => setInviting(true)}>{t('Invite')}</Button></Row>
       <ul className="agents">
         <li className="agent">
           <div className="agent-top">
@@ -146,6 +145,7 @@ export function People() {
           />
         ))}
       </ul>
+      <Button kind="plain" icon="plus" className="invite-new" onClick={() => setInviting(true)}>{t('Invite')}</Button>
       {inviting && <Invite onClose={close} onMade={load} />}
     </Group>
   );

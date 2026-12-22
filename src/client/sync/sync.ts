@@ -12,7 +12,7 @@ import * as Y from 'yjs';
 
 import type { BlockFields } from '../../shared/blocks/define.ts';
 import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
-import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
+import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Whereabouts, type You } from '../../shared/protocol.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
 import { renew, staysNew } from './renew.ts';
@@ -68,6 +68,8 @@ interface Text {
   closed: boolean;
 }
 
+export type Here = Extract<FromServer, { type: 'here' }>;
+
 export interface Text$ { doc: Y.Doc; ready: Promise<void>; release: () => void }
 
 export class Sync {
@@ -77,6 +79,8 @@ export class Sync {
   presence = new Map<string, Presence & { at: number }>();
   /** Who can answer in the margin, and who would hear of it now. */
   agents: AgentState[] = [];
+  /** Who the person at this screen is, by the server's last word. */
+  you: You | null = null;
 
   private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map(), settings: new Map(), remark: new Map(), space: new Map(), block: new Map() };
   private pending: PendingTx[] = [];
@@ -107,6 +111,7 @@ export class Sync {
   private old = false;
   private shut = false;
   private left = new Set<string>();
+  private heres = new Set<(here: Here) => void>();
   private news = new Set<(turned: Turned) => void>();
   private tabs: BroadcastChannel;
 
@@ -128,11 +133,12 @@ export class Sync {
   static async start(url: string, mend: Mend = () => ({ mended: false, lost: false }), person?: string): Promise<Sync> {
     const sync = new Sync(await Disk.open(person), url, mend);
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
-    const [records, pending, bodies, last, db, run] = await Promise.all([
-      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<string>('run'),
+    const [records, pending, bodies, last, db, run, you] = await Promise.all([
+      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<string>('run'), sync.disk.get<You>('you'),
     ]);
     sync.db = db ?? '';
     sync.run = run ?? '';
+    sync.you = you ?? null;
     // A copy made by an earlier version lacks the fields that came since.
     for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
     sync.pending = pending;
@@ -183,6 +189,14 @@ export class Sync {
     this.news.add(listener);
     return () => this.news.delete(listener);
   }
+  /** Somebody opened a text, moved in it or left it. */
+  onHere(listener: (here: Here) => void): () => void {
+    this.heres.add(listener);
+    return () => this.heres.delete(listener);
+  }
+  /** Where this page is. Told again when the line is back. */
+  tellHere(here: Whereabouts): void { if (this.greeted) this.send(JSON.stringify({ type: 'here', ...here })); }
+
   private say(turned: Turned): void { for (const listener of this.news) listener(turned); }
 
   /** Somebody else changed a text. */
@@ -775,9 +789,9 @@ export class Sync {
   private async again(): Promise<void> {
     // With the server gone, what stands in front of it may answer, and not in JSON.
     const answer = await fetch('/api/me', { cache: 'no-store' })
-      .then((response) => response.json() as Promise<{ owner?: boolean }>)
+      .then((response) => response.json() as Promise<{ in?: boolean }>)
       .catch(() => null);
-    if (answer && answer.owner === false) {
+    if (answer && answer.in === false) {
       this.status = 'signed-out';
       this.changed();
       return;
@@ -829,6 +843,14 @@ export class Sync {
         break;
       case 'old':
         void renew();
+        break;
+      case 'you':
+        this.you = message.you;
+        void this.disk.set('you', message.you);
+        this.changed();
+        break;
+      case 'here':
+        for (const listener of this.heres) listener(message);
         break;
       case 'agents':
         this.agents = message.agents;
