@@ -15,6 +15,7 @@ import { Mistake } from './mistake.ts';
 import type { Photos } from './photos.ts';
 import type { Releases } from './release.ts';
 import type { Remarks } from './remarks.ts';
+import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import { flag, list, string, type Input, type Tool } from './tool.ts';
@@ -89,6 +90,7 @@ export class Agents {
     private drafts: Drafts,
     private exports: Exports,
     private guests: Guests,
+    private sites: Sites,
   ) {}
 
   // --- Helpers ---------------------------------------------------------------
@@ -608,7 +610,7 @@ export class Agents {
           return { taken_back: { by: post.unread.by, fields: post.unread.fields, texts: post.unread.bodies.length } };
         },
       },
-      ...libraryTools({ store: this.store, texts: this.texts, config: this.config, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), change: this.change }, agent),
+      ...libraryTools({ store: this.store, sites: this.sites, texts: this.texts, config: this.config, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), change: this.change }, agent),
     ];
   }
 

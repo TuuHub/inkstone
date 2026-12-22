@@ -51,10 +51,12 @@ export interface SpaceFields {
   address: string;
   /** The same for a translation: `https://example.com/{lang}/blog/{slug}`. */
   translation: string;
+  /** The site's page for a post that is not out yet: `https://example.com/draft/{key}/{lang}`. Empty for this server's own. */
+  draft: string;
 }
 /** The one that is always there: the site this server was set up for. */
 export const MAIN = 'default';
-export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '' };
+export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '' };
 
 export interface PostFields {
   /** The space it is kept in. */
@@ -151,6 +153,8 @@ export type ReleaseState =
 
 export interface ReleaseFields {
   post: string;
+  /** The site it went to. */
+  space: string;
   kind: 'publish' | 'unpublish';
   state: ReleaseState;
   by: string;
@@ -336,7 +340,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     seoDescription: text(2000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), translation: pattern('{slug}', '{lang}') },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}') },
   settings: {
     name: (value) => text(80)(value) && value !== '',
     logo: address,

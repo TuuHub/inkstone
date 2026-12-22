@@ -72,6 +72,13 @@ CREATE TABLE IF NOT EXISTS published (
   at TEXT NOT NULL
 ) STRICT;
 
+/* How a site is told, and what it is known by. */
+CREATE TABLE IF NOT EXISTS sites (
+  space TEXT PRIMARY KEY,
+  hook TEXT,
+  key TEXT
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS sessions (
   hash TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL

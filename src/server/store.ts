@@ -150,6 +150,7 @@ export class Store {
       for (const table of ['bodies', 'body_updates', 'versions']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
     }
     this.db.query('DELETE FROM records WHERE model = ? AND id = ?').run(model, id);
+    if (model === 'space') this.db.query('DELETE FROM sites WHERE space = ?').run(id);
     if (model !== 'post' && model !== 'remark') return [];
     return this.db.query<{ id: string }, [string, string]>("DELETE FROM records WHERE model = 'remark' AND fields ->> ? = ? RETURNING id").all(model === 'post' ? 'post' : 'parent', id)
       .map((remark) => this.log('delete', 'remark', remark.id, {}, by, null));

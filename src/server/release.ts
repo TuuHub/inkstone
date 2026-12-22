@@ -7,6 +7,7 @@ import { createHmac } from 'node:crypto';
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { addressOf, authorsOf, bodyId, inLang, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Config } from './config.ts';
+import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
@@ -56,6 +57,7 @@ export class Releases {
     private store: Store,
     private texts: Texts,
     private config: Config,
+    private sites: Sites,
     private times = { every: 4_000, late: 12 * 60_000 },
   ) {}
 
@@ -88,7 +90,7 @@ export class Releases {
     const issues = this.check(post).filter((issue) => issue.level === 'stop');
     if (issues.length) return { issues };
     const { release, url } = this.record(post, by);
-    this.begin(release, { post: id, kind: 'publish', by, url });
+    this.begin(release, { post: id, space: post.space, kind: 'publish', by, url });
     return { release };
   }
 
@@ -97,7 +99,7 @@ export class Releases {
     const post = this.store.get('post', id);
     if (!post || post.live || !post.slug || !post.publishedAt || this.store.kindOf(post) !== 'site') return false;
     const { release, url } = this.record(post, 'owner');
-    this.store.add('release', release, { post: id, kind: 'publish', by: 'owner', url, state: 'live', error: null, liveAt: post.publishedAt });
+    this.store.add('release', release, { post: id, space: post.space, kind: 'publish', by: 'owner', url, state: 'live', error: null, liveAt: post.publishedAt });
     this.store.backdate(id, post.publishedAt);
     return true;
   }
@@ -168,7 +170,7 @@ export class Releases {
     const release = newId();
     this.store.db.query('DELETE FROM published WHERE post = ?').run(id);
     this.store.set('post', id, { status: 'draft', live: null, asked: null }, by);
-    this.begin(release, { post: id, kind: 'unpublish', by, url: post.live.url });
+    this.begin(release, { post: id, space: post.space, kind: 'unpublish', by, url: post.live.url });
     return { release };
   }
 
@@ -182,15 +184,15 @@ export class Releases {
   }
 
   /** The site's own word on how it went. */
-  report(id: string, state: 'live' | 'failed', error: string | null): boolean {
+  report(id: string, space: string, state: 'live' | 'failed', error: string | null): boolean {
     const release = this.store.get('release', id);
-    if (!release || release.state === 'replaced') return false;
+    if (!release || release.state === 'replaced' || this.siteOf(release) !== space) return false;
     // Its word that it worked still has to be true at the public address.
     if (state === 'failed') this.settle(id, 'failed', error?.slice(0, 500) || 'The site reported a failure');
     return true;
   }
 
-  private begin(id: string, fields: Pick<Release, 'post' | 'kind' | 'by' | 'url'>): void {
+  private begin(id: string, fields: Pick<Release, 'post' | 'space' | 'kind' | 'by' | 'url'>): void {
     for (const earlier of this.store.list('release')) {
       if (earlier.post === fields.post && earlier.state !== 'live' && earlier.state !== 'replaced') this.settle(earlier.id, 'replaced', null);
     }
@@ -204,16 +206,23 @@ export class Releases {
     this.store.set('release', id, { state, error, ...(state === 'live' ? { liveAt: new Date().toISOString() } : {}) });
   }
 
+  /** The one it went to, wherever the post is by now. Releases of before there were several do not say. */
+  private siteOf({ space, post }: Release): string {
+    return space ?? this.store.get('post', post)?.space ?? MAIN;
+  }
+
   private async send(release: Release): Promise<void> {
-    if (this.config.hook) {
+    const site = this.siteOf(release);
+    const [hook, key] = [this.sites.hook(site), this.sites.key(site)];
+    if (hook) {
       const post = this.store.get('post', release.post);
       const body = JSON.stringify({ event: release.kind, release: release.id, post: { id: release.post, slug: post?.slug ?? '', url: release.url } });
       try {
-        const response = await fetch(this.config.hook, {
+        const response = await fetch(hook, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            ...(this.config.siteToken ? { 'X-Inkstone-Signature': `sha256=${createHmac('sha256', this.config.siteToken).update(body).digest('hex')}` } : {}),
+            ...(key ? { 'X-Inkstone-Signature': `sha256=${createHmac('sha256', key).update(body).digest('hex')}` } : {}),
           },
           body,
           signal: AbortSignal.timeout(20_000),

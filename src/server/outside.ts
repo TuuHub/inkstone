@@ -45,7 +45,7 @@ async function itunes(path: string): Promise<ItunesTrack[]> {
   return ((await response.json()) as { results?: ItunesTrack[] }).results ?? [];
 }
 
-export async function findSong(id: string, source: string | null, config: Config): Promise<SongAnswer> {
+export async function findSong(id: string, source: string | null, config: Config, site: string | null): Promise<SongAnswer> {
   const key = `${source ?? ''}:${id}`;
   const known = kept.get(key);
   if (known) return { ok: true, song: known };
@@ -55,7 +55,7 @@ export async function findSong(id: string, source: string | null, config: Config
       const from = config.songSources.find((entry) => entry.key === source);
       if (!from) return { ok: false, reason: 'missing' };
       const response = await fetch(from.lookup.replaceAll('{id}', id), {
-        headers: config.siteToken ? { Authorization: `Bearer ${config.siteToken}` } : {},
+        headers: site ? { Authorization: `Bearer ${site}` } : {},
         signal: AbortSignal.timeout(TIMEOUT),
       });
       if (response.status === 404) return { ok: false, reason: 'missing' };

@@ -5,10 +5,11 @@ import { below, MAIN, slugify, type Models, type Post, type SettingsFields, type
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { Agent } from './auth.ts';
 import type { Config } from './config.ts';
-import { faceOf, fetchOut } from './face.ts';
+import { faceOf, fetchOut, leadsOut } from './face.ts';
 import { keepMedia } from './media.ts';
 import { Mistake } from './mistake.ts';
 import { searchModels, searchSongs } from './outside.ts';
+import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import { flag, list, string, type Input, type Tool } from './tool.ts';
@@ -18,6 +19,7 @@ const FILE_TIMEOUT = 60_000;
 
 export interface Desk {
   store: Store;
+  sites: Sites;
   texts: Texts;
   config: Config;
   post: (input: Input, agent: Agent) => Post;
@@ -60,7 +62,7 @@ const readSettings = (settings: SettingsFields) => Object.fromEntries(Object.ent
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, texts, config, post, posts, share, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, texts, config, post, posts, share, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -68,8 +70,13 @@ export function libraryTools({ store, texts, config, post, posts, share, change 
     if (!found) throw new Mistake(`There is no tag "${String(name)}". list_tags shows them.`);
     return found;
   };
+  /** What it goes by, also where the owner has set that up outside. */
+  const addresses = ({ id, address, translation }: Space) => {
+    const home = id === MAIN && !address ? config.site : null;
+    return { address: home?.post ?? address, translation: home?.translation ?? translation, draft: sites.draft(id) ?? '' };
+  };
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { address: space.address } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), hook: sites.links(space.id).hook, key: sites.links(space.id).key } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
   });
 
@@ -87,7 +94,8 @@ export function libraryTools({ store, texts, config, post, posts, share, change 
       needs: 'publish',
       properties: {
         space: string('The one to change: its id or name. A new one when left out.'), name: string('What it is called.'), icon: string('One emoji, or empty.'),
-        kind: string('For a new one. It stays what it is.', { enum: ['notes', 'site'] }), address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}.'), order: { type: 'number', description: 'The lowest stands first.' },
+        kind: string('For a new one. It stays what it is.', { enum: ['notes', 'site'] }), address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. Empty for pages of this server.'),
+        translation: string('For a site: the same for a translation, with {lang} in it too.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), order: { type: 'number', description: 'The lowest stands first.' },
       },
       run: (input) => {
         const { space: name, ...set } = input;
@@ -101,6 +109,28 @@ export function libraryTools({ store, texts, config, post, posts, share, change 
         const id = crypto.randomUUID();
         change({ model: 'space', record: id, op: 'create', set: { order: Math.max(0, ...store.list('space').map(({ order }) => order)) + 1, ...set } }, agent);
         return describe(store.get('space', id)!);
+      },
+    },
+    {
+      name: 'connect_site',
+      description: 'Ties a site to its space here: the hook that is called when a post goes out or comes back in, and the key the site reads posts with. Says how it stands when neither is given. The addresses are set with save_space.',
+      needs: 'publish',
+      properties: {
+        space: string('Id or name of the site\'s space. The first site when left out.'),
+        hook: string('A deploy hook or any address that takes a POST. Empty for none.'),
+        new_key: flag('Makes a key and gives it, this once. The one before stops working, so the site needs the new one right away.'),
+      },
+      run: async (input) => {
+        const { id, kind } = spaceOf(store, input.space ?? MAIN, agent);
+        if (kind !== 'site') throw new Mistake('That is a space for notes. Those never go out.');
+        if (input.hook !== undefined) {
+          const hook = String(input.hook).trim();
+          // What only this machine can reach is the owner's to point at.
+          if (hook && !await leadsOut(hook)) throw new Mistake('A hook has to be an https address out on the web. The owner can set one inside their own network under settings.');
+          if (!sites.setHook(id, hook)) throw new Mistake('That is not an address.');
+        }
+        const key = input.new_key === true ? { new_key: sites.newKey(id) } : {};
+        return { ...describe(store.get('space', id)!), reads_from: `${config.origin}/api/site/posts`, ...key };
       },
     },
     {

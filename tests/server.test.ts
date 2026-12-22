@@ -20,7 +20,7 @@ const { hasNews } = await import('../src/shared/model.ts');
 const { BLOCKS, BODY, readBody, writeBody } = await import('../src/shared/protocol.ts');
 type FromServer = import('../src/shared/protocol.ts').FromServer;
 
-const hooks: { body: string; signature: string | null }[] = [];
+const hooks: { path: string; body: string; signature: string | null }[] = [];
 let hookStatus = 200;
 let shows: (piece: { html: string; lang: string }) => Response = () => new Response(null, { status: 404 });
 const photosAsked: string[] = [];
@@ -35,7 +35,7 @@ const site = Bun.serve({ port: 0, async fetch(request): Promise<Response> {
     return Response.json(pathname.includes('/search/') ? { results: [photo], total_pages: 3 } : [photo]);
   }
   if (new URL(request.url).pathname === '/preview') return request.headers.get('authorization') === 'Bearer secret' ? shows(await request.json() as { html: string; lang: string }) : new Response(null, { status: 401 });
-  hooks.push({ body: await request.text(), signature: request.headers.get('x-inkstone-signature') });
+  hooks.push({ path: pathname, body: await request.text(), signature: request.headers.get('x-inkstone-signature') });
   return new Response(null, { status: hookStatus });
 } });
 
@@ -728,6 +728,79 @@ test('an agent let into some spaces knows nothing of the others', async () => {
   // Nothing said where: it goes where the agent is.
   const { data } = await tool('create_post', { title: '红烧肉' });
   expect(data).toMatchObject({ kind: 'note', space: '公开笔记' });
+});
+
+test('each site has its own address, hook and key, and reads only what is its own', async () => {
+  const store = app.store;
+  const by = 'owner';
+  const id = 'post-second-1';
+  const elsewhere = `http://localhost:${site.port}`;
+  store.add('space', 'space-second', { name: '第二站', icon: '', kind: 'site', order: 3, address: '', translation: '', draft: '' }, by);
+  const owner = connect();
+  await owner.hello();
+  owner.tx(id, { title: '另一处', space: 'space-second', slug: 'both-sites', lang: 'zh', langs: [] }, 'create');
+  await until(() => store.get('post', id));
+  owner.socket.close();
+  agentKey = ((await (await post('/api/agents', { name: 'Courier', may: 'publish' })).json()) as { key: string }).key;
+  await tool('edit_post', { post: id, markdown: '这边只有这一篇。' });
+  const { data: first } = await tool('create_post', { title: '头一处', space: store.settings.name, markdown: '那边的一篇。' });
+  await tool('set_post', { post: first.id, slug: 'both-sites' });
+  expect(await (await post(`/api/posts/${first.id}/publish`)).json()).toHaveProperty('release');
+
+  const links = async () => ((await (await call('/api/sites')).json()) as { sites: { space: string; hook: string | null; key: boolean; own: object }[] }).sites.find(({ space }) => space === 'space-second');
+  const patch = (space: string, hook: string) => call(`/api/sites/${space}`, { method: 'PATCH', body: JSON.stringify({ hook }) });
+  expect((await fetch(`${origin}/api/sites`)).status).toBe(401);
+  expect(await links()).toEqual({ space: 'space-second', hook: null, key: false, own: { hook: false, key: false } });
+  expect((await patch('space-second', 'javascript:alert(1)')).status).toBe(400);
+  expect((await patch('space-open', `${elsewhere}/hook`)).status).toBe(404);
+  // The address of a hook is not told in full again.
+  expect(await (await patch('space-second', `${elsewhere}/second/a-long-secret-9f3K`)).json()).toMatchObject({ hook: `localhost:${site.port}/…9f3K`, own: { hook: true } });
+
+  const { key } = (await (await post('/api/sites/space-second/key')).json()) as { key: string };
+  expect(await links()).toMatchObject({ key: true, own: { key: true } });
+  expect(JSON.stringify(store.all())).not.toContain(key);
+  const out = (await (await post(`/api/posts/${id}/publish`)).json()) as { release: string };
+  const { release } = out;
+  expect(out).not.toHaveProperty('issues');
+  await until(() => store.get('release', release)?.state === 'live');
+  const hook = hooks.at(-1)!;
+  expect(hook.path).toBe('/second/a-long-secret-9f3K');
+  expect(hook.signature).toBe(`sha256=${new Bun.CryptoHasher('sha256', key).update(hook.body).digest('hex')}`);
+  expect(store.get('release', release)).toMatchObject({ space: 'space-second', url: `${origin}/read/~space-second/both-sites` });
+
+  const ask = (path: string, token: string, init: RequestInit = {}) => fetch(`${origin}/api/site/${path}`, { ...init, headers: { authorization: `Bearer ${token}` } });
+  const read = async (path: string, token: string) => (await (await ask(path, token)).json()) as { posts: { id: string }[]; post: { id: string } };
+  expect((await read('posts', key)).posts.map((entry) => entry.id)).toEqual([id]);
+  expect((await read('posts', 'secret')).posts.map((entry) => entry.id)).not.toContain(id);
+  // The same address on both, and each gets its own.
+  expect((await read('posts/both-sites', key)).post.id).toBe(id);
+  expect((await read('posts/both-sites', 'secret')).post.id).toBe(first.id);
+  expect((await ask(`posts/${first.id}`, key)).status).toBe(404);
+  expect((await ask(`releases/${release}`, 'secret', { method: 'POST', body: '{"state":"failed"}' })).status).toBe(404);
+  expect((await ask(`releases/${release}`, key, { method: 'POST', body: '{"state":"failed"}' })).status).toBe(200);
+
+  store.set('space', 'space-second', { address: 'https://second.example/{slug}', draft: 'https://second.example/draft/{key}/{lang}' }, by);
+  const { url } = (await (await post(`/api/posts/${id}/draft`)).json()) as { url: string };
+  expect(url).toStartWith('https://second.example/draft/');
+  const ticket = new URL(url).pathname.split('/')[2]!;
+  expect((await ask(`drafts/${ticket}`, 'secret')).status).toBe(404);
+  expect((await ask(`drafts/${ticket}`, key)).status).toBe(200);
+  expect((await post(`/api/posts/${first.id}/draft`).then((answer) => answer.json()) as { url: string }).url).toStartWith(`${origin}/draft/`);
+
+  // A new key ends the one before. An agent can do all of it, but not point inside the network.
+  expect((await tool('connect_site', { space: '第二站', hook: 'http://127.0.0.1:9/x' })).error).toContain('out on the web');
+  const { data } = await tool('connect_site', { space: '第二站', new_key: true });
+  expect(data).toMatchObject({ name: '第二站', address: 'https://second.example/{slug}', key: true, reads_from: `${origin}/api/site/posts` });
+  expect((await ask('posts', key)).status).toBe(401);
+  expect((await ask('posts', data.new_key)).status).toBe(200);
+  expect((await tool('connect_site', { space: '公开笔记' })).error).toContain('never go out');
+  expect((await tool('connect_site', { space: '第二站', hook: '' })).data).toMatchObject({ hook: null });
+  await tool('unpublish_post', { post: first.id });
+  await tool('unpublish_post', { post: id });
+  await tool('set_post', { post: id, archived: true });
+  await tool('delete', { post: id });
+  await tool('delete', { space: '第二站' });
+  expect((await ask('posts', data.new_key)).status).toBe(401);
 });
 
 test('a note is read by whoever has its link, and guests speak under a name they give', async () => {

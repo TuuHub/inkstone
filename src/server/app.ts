@@ -4,7 +4,6 @@
 import type { Server, ServerWebSocket, WebSocketHandler } from 'bun';
 import { existsSync } from 'node:fs';
 import { join, normalize } from 'node:path';
-import { timingSafeEqual } from 'node:crypto';
 import * as Y from 'yjs';
 
 import { ID, isBody, langsOf, MAIN, SETTINGS } from '../shared/model.ts';
@@ -28,6 +27,7 @@ import { previewPiece } from './preview.ts';
 import { FOLLOW, renderList, renderPost } from './reader.ts';
 import { Releases, type Published } from './release.ts';
 import { Remarks } from './remarks.ts';
+import { Sites } from './sites.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
@@ -39,10 +39,6 @@ const EVERYONE = 'all';
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 const no = (status: number, error = '') => json({ error }, status);
-const same = (a: string, b: string) => {
-  const [left, right] = [Buffer.from(a), Buffer.from(b)];
-  return left.length === right.length && timingSafeEqual(left, right);
-};
 
 /** A draft is shown in a frame, and says when it is there. */
 const DRAFT_POLICY = (reader: string) => `${reader}; script-src 'sha256-${new Bun.CryptoHasher('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
@@ -57,21 +53,21 @@ const appPolicy = (site: string) => [
 export function createApp(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times }: { db?: ReturnType<typeof openDatabase>; dist?: string; times?: { every: number; late: number } } = {}) {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
-  const releases = new Releases(store, texts, config, times);
-  const drafts = new Drafts(db, store, releases, config);
+  const sites = new Sites(store, config);
+  const releases = new Releases(store, texts, config, sites, times);
+  const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config);
   const unread = new UnreadEdits(store);
   const guests = new Guests(db, store, texts, new URL(config.origin).protocol === 'https:');
   const auth = new Auth(db, config.origin);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
-  const policy = appPolicy([...new Set([config.preview, config.draft, config.site?.post].flatMap((address) => (address ? new URL(address).origin : [])))].join(' '));
-  const guard = { 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+  const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   let server: Server<Peer> | undefined;
 
   const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
   const present = (presence: Presence) => send({ type: 'presence', presence });
   const photos = new Photos(config);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites);
 
   store.onActions((actions) => send({ type: 'sync', actions }));
   store.onBody(({ from, ...change }) => {
@@ -222,10 +218,23 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         if (method === 'PATCH' && id) return auth.allowAgent(id, leave) ? json({ ok: true }) : no(400);
         return no(405);
       }
+      case 'sites': {
+        if (!id) return method === 'GET' ? json({ sites: sites.all() }) : no(405);
+        if (!sites.get(id)) return no(404);
+        if (more === 'key') {
+          if (method === 'POST') return json({ key: sites.newKey(id) }, 201);
+          if (method !== 'DELETE') return no(405);
+          sites.dropKey(id);
+        } else {
+          if (method !== 'PATCH') return no(405);
+          if (!sites.setHook(id, String((await read<{ hook?: string }>()).hook ?? '').trim())) return no(400, 'hook');
+        }
+        return json(sites.links(id));
+      }
       case 'piece': {
         if (method !== 'POST') return no(405);
         const { node, lang } = await read<{ node?: object; lang?: string }>();
-        const answer = await previewPiece(node ?? {}, String(lang ?? ''), texts, config);
+        const answer = await previewPiece(node ?? {}, String(lang ?? ''), texts, config, sites.key());
         return answer ? json(answer) : no(502, 'preview');
       }
       case 'ask': {
@@ -249,7 +258,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
       case 'songs':
         if (id === 'search') return json({ songs: await searchSongs(url.searchParams.get('q') ?? '').catch(() => []) });
         if (!id || !/^\d{1,20}$/u.test(id)) return no(400, 'id');
-        return json(await findSong(id, url.searchParams.get('source'), config));
+        return json(await findSong(id, url.searchParams.get('source'), config, sites.key()));
       case 'face':
         return json({ face: await faceOf(url.searchParams.get('url') ?? '') });
       case 'photos':
@@ -341,7 +350,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     }
     if (area === 'songs' && method === 'GET' && id) {
       const source = url.searchParams.get('source');
-      return guests.hasSong(note, id, source) ? json(await findSong(id, source, config)) : no(404);
+      return guests.hasSong(note, id, source) ? json(await findSong(id, source, config, sites.key())) : no(404);
     }
     if (area !== 'remarks') return no(404);
     const said = method === 'DELETE' ? {} : await request.json().catch(() => ({})) as Record<string, unknown>;
@@ -364,28 +373,29 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     const page = (await Bun.file(join(dist, 'index.html')).text())
       .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(face ? `${face.title || name} · ${name}` : name)}</title>${head}`)
       .replace(/<link rel="manifest"[^>]*>/u, '');
-    return new Response(page, { status: note ? 200 : 404, headers: { ...guard, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+    return new Response(page, { status: note ? 200 : 404, headers: { ...guard(), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
   }
 
   // --- The site's requests: what is published, and how it went ---------------------------
 
   async function siteApi(request: Request, path: string[], url: URL): Promise<Response> {
     const token = request.headers.get('authorization')?.replace(/^Bearer\s+/u, '') ?? '';
-    if (!config.siteToken || !same(token, config.siteToken)) return no(401);
+    const space = sites.whose(token);
+    if (!space) return no(401);
     const [area, id] = path;
     if (area === 'posts' && request.method === 'GET') {
-      if (!id) return json({ posts: releases.published() });
-      const post = releases.publishedAs(decodeURIComponent(id));
+      if (!id) return json({ posts: releases.published(space) });
+      const post = releases.publishedAs(decodeURIComponent(id), space);
       return post ? json({ post }) : no(404);
     }
     if (area === 'drafts' && request.method === 'GET' && id) {
-      const post = drafts.read(id);
+      const post = drafts.read(id, space);
       return post ? json({ post }, 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
     }
     if (area === 'releases' && request.method === 'POST' && id) {
       const { state, error } = (await request.json().catch(() => ({}))) as { state?: string; error?: string };
       if (state !== 'live' && state !== 'failed') return no(400, 'state');
-      return releases.report(id, state, error ?? null) ? json({ ok: true }) : no(404);
+      return releases.report(id, space, state, error ?? null) ? json({ ok: true }) : no(404);
     }
     void url;
     return no(404);
@@ -404,7 +414,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     const space = store.get('space', parts[0]?.startsWith('~') ? parts.shift()!.slice(1) : MAIN);
     if (!space) return nothing();
     const [slug, lang] = parts;
-    if (!slug) return html(renderList(releases.published(space.id), { ...store.settings, ...(space.name ? { name: space.name } : {}) }));
+    if (!slug) return html(renderList(releases.published(space.id), { ...store.settings, ...(space.id !== MAIN && space.name ? { name: space.name } : {}) }));
     const post = releases.publishedAs(slug, space.id);
     return post ? show(post, lang ?? post.lang) : nothing();
   }
@@ -421,7 +431,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     const ids = [...text.html.matchAll(/\[!music (\w+)=(\d+)\]/gu)].map((match) => [match[1]!, match[2]!] as const);
     const songs = new Map<string, Song>();
     await Promise.all(ids.map(async ([source, id]) => {
-      const answer = await findSong(id, source === 'id' ? null : source, config);
+      const answer = await findSong(id, source === 'id' ? null : source, config, sites.key());
       if (answer.ok) songs.set(`${source}:${id}`, answer.song);
     }));
     return html(renderPost(post, lang, text, songs, config, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(READER_POLICY), 'X-Robots-Tag': 'noindex' } : {});
@@ -454,7 +464,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         ...(zips ? { 'Content-Encoding': 'gzip', 'Content-Type': file.type } : {}),
         Vary: 'Accept-Encoding',
         'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-        ...guard,
+        ...guard(),
       },
     });
   }
