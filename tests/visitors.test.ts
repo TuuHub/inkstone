@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +27,8 @@ let homes = 0;
 const running: { stop(): void }[] = [];
 // As where it runs: nobody is asked but whom a test puts here.
 onlyTo([], elsewhere);
+// Each fills a whole demo first, and one waits its turn sixty times: on a busy machine that takes longer than five seconds.
+setDefaultTimeout(60_000);
 async function place(limits = {}, home = join(folder, `home-${homes++}`)) {
   const visitors = await Visitors.start(home, configFrom({}, { ORIGIN: 'http://localhost:4798' }), shared(pagesFrom(dist), 'http://localhost:4798'), { addressIn: 'cf-connecting-ip', ...limits }, () => Date.now() + ahead);
   const server = visitors.serve(0);
