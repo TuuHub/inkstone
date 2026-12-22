@@ -89,6 +89,16 @@ CREATE TABLE IF NOT EXISTS sites (
   key TEXT
 ) STRICT;
 
+/* The pages a site built from files was given, each by the post it shows. */
+CREATE TABLE IF NOT EXISTS filed (
+  space TEXT NOT NULL,
+  path TEXT NOT NULL,
+  post TEXT NOT NULL,
+  /* Of what was put there, to tell when somebody else has changed it. */
+  hash TEXT NOT NULL,
+  PRIMARY KEY (space, path)
+) STRICT;
+
 /* Buckets that files lie in, or did. New ones go to the one in use, if any. */
 CREATE TABLE IF NOT EXISTS buckets (
   id TEXT PRIMARY KEY,
@@ -225,6 +235,8 @@ const SINCE: Record<string, Record<string, string>> = {
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
   agents: { spaces: 'TEXT', without: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
+  // A repository, its key, and how pages in it are written.
+  sites: { outlet: 'TEXT' },
 };
 
 /** Makes what is not there yet. */

@@ -7,11 +7,15 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { cardStyles, CARDS } from '../shared/blocks/cards.ts';
 import type { BlockFields } from '../shared/blocks/define.ts';
-import { betweenHeld, blocksOf, drawData, drawNode, exampleOf, held, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
+import { betweenHeld, blocksOf, drawData, drawNode, exampleOf, held, fieldsOf, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
+import { typedOf } from '../shared/blocks/read.ts';
 import { escapeHtml } from '../shared/blocks/safe.ts';
 import { MAIN } from '../shared/model.ts';
+import { untrailed } from '../shared/text/html.ts';
 import { widgetPage, withRoom } from '../shared/text/widgets.ts';
+import type { Part, Whole } from './body.ts';
 import type { Config } from './config.ts';
+import { saysTheSame } from './pages.ts';
 import type { Published, PublishedText } from './release.ts';
 import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
@@ -26,6 +30,8 @@ export interface Placed {
   plain: string;
   /** Enough to draw it again. Styles have none. */
   data?: BlockData;
+  /** Not a block, but where a part of the text begins, with its Markdown: null when that would not say the same. */
+  part?: { markdown: string | null };
 }
 
 type Piece = string | (Omit<Placed, 'at'> & { html: string });
@@ -43,6 +49,9 @@ function join(pieces: Piece[]): { html: string; blocks: Placed[] } {
   return { html, blocks };
 }
 const styles = (name: string, css: string): Piece => ({ name, html: `<style>${css}</style>`, source: '', plain: '' });
+const isStyles = (piece: Piece): boolean => typeof piece !== 'string' && !piece.data && !piece.part && piece.html.startsWith('<style>');
+/** All that no definition drew. */
+const besides = (pieces: Piece[]) => pieces.map((piece) => (typeof piece === 'string' ? piece : isStyles(piece) || piece.data ? '' : piece.html)).join('');
 
 function apart({ html, blocks = [] }: PublishedText): Piece[] {
   let last = 0;
@@ -77,19 +86,51 @@ export class Shelf {
     const found: Piece[] = [];
     // The letters that mark a place below are nobody else's.
     const { content = [] } = JSON.parse(JSON.stringify(node.toJSON()).replace(/[\uE000-\uE01F]/gu, '')) as JSONContent;
-    const body = this.texts.markup(swapped(content, (json) => {
-      if (json.type === 'widget') return held(found.push(this.widget(json)) - 1);
-      const it = drawNode(json, this.now, { markup: this.texts.markup, song: this.songs.known, css });
-      if (!it) return null;
-      const { name, html, plain, data } = it;
-      return held(found.push({ name, html, plain, data, source: this.texts.markup([json]) }) - 1);
+    const body = this.texts.markup(untrailed(content).flatMap((node) => {
+      const before = found.length;
+      const [drawn] = swapped([node], (json) => {
+        if (json.type === 'widget') return held(found.push(this.widget(json)) - 1);
+        const it = drawNode(json, this.now, { markup: this.texts.markup, song: this.songs.known, css });
+        if (!it) return null;
+        const { name, html, plain, data } = it;
+        return held(found.push({ name, html, plain, data, source: this.texts.markup([json]) }) - 1);
+      });
+      const part = { markdown: found.length > before ? null : this.plainly(node) };
+      return [{ type: 'htmlBlock', attrs: { html: held(found.push({ name: '', html: '', source: '', plain: '', part }) - 1) } }, drawn!];
     }));
-    const cards = cardStyles(body + found.map((piece) => (typeof piece !== 'string' && piece.name === 'widget' ? piece.html : '')).join(''));
+    const cards = cardStyles(body + besides(found));
     return join([
       ...[...css].map(([name, sheet]) => styles(name, sheet)),
       ...(cards ? [styles(CARDS, cards)] : []),
       ...betweenHeld(body, found),
     ]);
+  }
+
+  /** A part of a text as Markdown that any site reads the same way. */
+  private plainly(node: JSONContent): string | null {
+    if (node.type === 'htmlBlock') return null;
+    const markdown = this.texts.blockMarkdown(node);
+    // A heading or code is worth more to a theme as what it is, whatever small thing is lost.
+    return node.type === 'codeBlock' || node.type === 'heading' || saysTheSame(markdown, this.texts.markup([node])) ? markdown : null;
+  }
+
+  /** A text part by part. What went out before there were parts is one. */
+  whole(text: PublishedText): Whole {
+    const styles: Record<string, string> = {};
+    const parts: Part[] = [];
+    for (const piece of apart(text)) {
+      if (typeof piece !== 'string' && piece.part) { parts.push({ html: '', markdown: piece.part.markdown, plain: '' }); continue; }
+      if (typeof piece !== 'string' && isStyles(piece)) { styles[piece.name] = piece.html.replace(/^<style>|<\/style>$/gu, ''); continue; }
+      if (!piece) continue;
+      if (!parts.length) parts.push({ html: '', markdown: null, plain: '' });
+      const part = parts.at(-1)!;
+      if (typeof piece === 'string') { part.html += piece; part.plain += piece; continue; }
+      // One that is all of its part, and not somewhere in a list or a quote.
+      if (!part.html && piece.data) part.module = { name: piece.name, fields: { ...fieldsOf(piece.data), ...typedOf(this.now.all.get(piece.name)?.fields ?? [], piece.data.given) } };
+      part.html += piece.html;
+      part.plain += piece.plain;
+    }
+    return { styles, parts: parts.map((part) => ({ ...part, html: withRoom(part.html, this.heights) })) };
   }
 
   /** How tall a widget is, once a browser has looked. */
@@ -119,8 +160,11 @@ export class Shelf {
     const pieces = apart(text).map((piece): Piece => {
       const it = typeof piece !== 'string' && piece.data ? drawData(piece.data, this.now, css, only ? (name) => name === only : undefined) : null;
       return it && typeof piece !== 'string' ? { ...piece, html: it.html, plain: it.plain, data: it.data } : piece;
-    }).map((piece) => (typeof piece !== 'string' && !piece.data && css.has(piece.name) ? styles(piece.name, css.get(piece.name)!) : piece));
-    return { ...text, ...join(pieces) };
+    });
+    // Those of galleries and the like come with Inkstone, and are brought up to date with everything else.
+    if (!only) css.set(CARDS, cardStyles(besides(pieces)));
+    const dressed = pieces.map((piece) => (typeof piece !== 'string' && isStyles(piece) && css.has(piece.name) ? styles(piece.name, css.get(piece.name)!) : piece));
+    return { ...text, ...join(dressed) };
   }
 
   /** What the site of a space draws itself. */
@@ -130,11 +174,11 @@ export class Shelf {
   }
 
   /** `draws`: names of what whoever asked will draw, or `*` for all of it. */
-  give(post: Published, { draws, plain = false }: { draws: ReadonlySet<string>; plain?: boolean }): Published {
+  give(post: Published, { draws, plain = false, parts = false }: { draws: ReadonlySet<string>; plain?: boolean; /** Also in its order, piece by piece. */ parts?: boolean }): Published {
     const as = (piece: Piece) => (typeof piece === 'string' ? piece : draws.has('*') || draws.has(piece.name) ? piece.source : plain ? piece.plain : piece.html);
     return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => {
       const { blocks: _, ...rest } = text;
-      return [lang, { ...rest, html: withRoom(apart(text).map(as).join(''), this.heights) }];
+      return [lang, { ...rest, html: withRoom(apart(text).map(as).join(''), this.heights), ...(parts ? this.whole(text) : {}) }];
     })) };
   }
 }

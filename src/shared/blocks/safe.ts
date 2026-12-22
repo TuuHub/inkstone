@@ -3,6 +3,8 @@
 // holds no scripts, it cannot reach past its own box, and it is always whole,
 // whatever its author left open.
 
+import { themed } from './theme.ts';
+
 const HTML = 'a abbr address article aside audio b bdi bdo blockquote br caption cite code col colgroup data dd del details dfn div dl dt em figcaption figure footer h2 h3 h4 h5 h6 header hr i img ins kbd li mark meter ol p picture pre progress q rp rt ruby s samp section small source span strong sub summary sup table tbody td tfoot th thead time tr u ul var video wbr';
 const DRAWN = 'circle defs ellipse g line lineargradient path polygon polyline radialgradient rect stop svg text tspan';
 const TAGS = new Set(`${HTML} ${DRAWN}`.split(' '));
@@ -150,11 +152,11 @@ function split(text: string, mark: string): string[] {
 }
 
 function declarations(body: string): string {
-  return split(body, ';').flatMap((one) => {
+  return themed(split(body, ';').flatMap((one) => {
     const colon = one.indexOf(':');
     const [name, value] = [one.slice(0, colon).trim(), one.slice(colon + 1).trim()];
     return colon > 0 && value && isGood(name, value) ? [`${name}:${value}`] : [];
-  }).join(';');
+  }).join(';'));
 }
 
 interface Rule { head: string; body: string; block: boolean }

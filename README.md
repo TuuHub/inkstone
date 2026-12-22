@@ -12,6 +12,9 @@ keeps every version, and a way out to the site that shows the posts.
 - **Blocks of your own.** Say what one is called, what goes in it and how it
   looks. It then has a form to fill in and is drawn where you write, on your
   site, in the feed and in mail, with nothing to install at the other end.
+- **For the site you have.** A package for Astro, Markdown files in the
+  repository of a Hugo or Hexo site, plain JSON for anything else. Blocks take
+  on the colours, corners and type of the theme, light and dark.
 - **From writing to live, watched.** Publishing tells your site, then reads the
   public page until the new version is really there, and says so.
 - **Agents are writers too.** Give Claude or ChatGPT the address and let it in,
@@ -252,12 +255,93 @@ The first site can be set up from outside instead: `site.post` and
 before that. Hooks and keys set in the app are in the database, and so in its
 backups: keep the folder to yourself.
 
-Your site then does three things:
+How the posts get there depends on what your site is made with:
+
+| Made with | What to do |
+| --- | --- |
+| Astro | Put in [the package](#astro). |
+| Hugo, Hexo, or anything else that reads Markdown files | Connect [its repository](#hugo-hexo-and-other-sites-made-of-files). |
+| Something of your own | Read them from [the API](#from-the-api). |
+
+### Astro
+
+```sh
+npm install inkstone-astro
+```
+
+```ts
+// src/inkstone.ts
+import { inkstone } from 'inkstone-astro';
+
+export const ink = inkstone({ url: 'https://your-inkstone', key: import.meta.env.INKSTONE_KEY });
+```
+
+```ts
+// src/content.config.ts
+const blog = defineCollection({ loader: ink.posts(), schema: … });
+```
+
+The collection stays what it was to the rest of the site: `getCollection`,
+`render` and the theme's pages need no change. More in
+[the package](packages/astro/README.md), also on drafts.
+
+### Hugo, Hexo and other sites made of files
+
+Under Settings, Connection, Repository, give the address of the site's
+repository at GitHub, Gitea or Forgejo, and an access token that may write to
+its contents (on GitHub a fine-grained one, Contents: Read and write, for that
+repository alone). Inkstone tries both, sees what the site is made with, and
+finds the folder its posts are in.
+
+From then on each post that goes out is one commit, and so is one that comes
+back in. Whatever builds the site when somebody pushes builds it now too. Only
+files that Inkstone wrote are ever changed or taken away. One that somebody has
+changed there since, or that was there before, stays as it is and the post says
+so: delete the file to have it written again. "Send all posts" writes
+what is already out.
+
+- **The text is Markdown** as far as Markdown can say it, so headings, code and
+  pictures are the theme's own. Blocks stand in it as finished HTML.
+- **For Hugo** a small shortcode, `layouts/shortcodes/inkstone.html`, comes along
+  and lets that HTML through. Nothing in the site's settings has to change.
+- **The file and the lines on top** can be changed, as themes differ:
+  `content/posts/{slug}.{lang}.md`, and YAML with blanks to fill in. A line with
+  nothing to say is left out.
+
+  ```yaml
+  title: {title}
+  date: {date}
+  tags: {tags}
+  cover: { image: {cover}, alt: {cover_alt} }
+  layout: essay
+  ```
+
+  Blanks: `{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}`
+  `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}`
+  `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}`
+  `{words}`.
+- **Unlisted posts** need a line with `{unlisted}` or `{list}` that the theme
+  goes by, as Hugo does. Without one, as in Hexo, they are not sent: better no
+  page than one in every list.
+- **The usual language** of your settings has no `{lang}` in its file's name;
+  translations do. To Hexo they are posts of their own.
+- **Pictures** stay with Inkstone, or in [a bucket](#keep-files-in-a-bucket) with
+  a public address. Your readers need to reach one of them.
+
+Set the post address too, as the site makes it. Every page carries its version,
+so Inkstone sees when it is live.
+
+### From the API
+
+Your site does three things:
 
 1. **Reads the posts.** `GET /api/site/posts` lists what is published, and
    `GET /api/site/posts/{id or slug}` gives one, with
    `Authorization: Bearer <site key>`. A post carries its HTML and Markdown
-   per language, tags, credits, and everything for the page's head.
+   per language, tags, credits, and everything for the page's head. With
+   `?parts` each text also comes in its order: `styles`, and `parts` with the
+   `html` of each, its `markdown` where that says the same, and for a block
+   its `module`: `{ "name": "eatery", "fields": { "score": 4 } }`.
 2. **Says which version it shows.** Put the post's `release` in the page:
    `<meta name="inkstone-release" content="…">`. Inkstone looks for it to know
    that a version is live.
@@ -285,7 +369,8 @@ Any other service will do whose address says what goes where:
 `{accent}`, `{lang}` and `{ts}`, which changes with every version.
 
 For your page's `og:image`, use `seo.image` of the text: the cover, or else
-this picture, or empty. `shareImage` stays the cover alone.
+this picture, or empty. `shareImage` stays the cover alone. In the files of a site it is
+`{share_image}`, and `shareImage` in the package for Astro.
 
 ### Show a draft on your own page
 
@@ -320,13 +405,42 @@ Blocks go out under the class names Ghost uses, which many themes style:
 of things to do are `contains-task-list`, as on GitHub. The styles of the
 built-in reader, `src/server/reader.ts`, are a short start to copy.
 
+### Blocks in the colours of your theme
+
+Blocks take the type and colour of the text around them, so they fit without
+doing anything. To make them match, tell them more, in the site's own styles:
+
+```css
+body {
+  --ink-accent: var(--brand);
+  --ink-radius: 4px;
+}
+```
+
+| Variable | What it is | Without it |
+| --- | --- | --- |
+| `--ink-accent` | What stands out, such as your side of a chat | the text colour |
+| `--ink-on-accent` | Words on that | black or white, whichever reads |
+| `--ink-fill` | Behind a card | a breath of the text colour |
+| `--ink-line` | Lines around and between | a little of the text colour |
+| `--ink-soft` | Quieter words | the text colour, paler |
+| `--ink-radius` | Corners | `12px` |
+| `--ink-font` | Type | as around it |
+| `--ink-serif` | Type for verse | Songti, Noto Serif, Georgia |
+| `--ink-space` | Room above and below | `1.5em` to `2em` |
+
+Set them where the theme sets its own colours, or further in. One that is made
+of the theme's variables, as above, then changes with its dark mode. They do not
+reach into frames. In a block of your own, write `var(--ink-accent)` and leave
+the rest to this table.
+
 ### Blocks on your site
 
 They arrive finished: the styles of each kind once, then the block, with what
 was filled in around it for whoever wants to do more with it.
 
 ```html
-<style>.ink-eatery .eatery-title{…}</style>
+<style>.ink-block.ink-eatery .eatery-title{…}</style>
 <div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}">…</div>
 ```
 

@@ -32,12 +32,12 @@ example: '[!eatery name="Ah Po Noodles" score=4 when=Noon note="Clear broth, ask
 </div>
 
 <style>
-.card { display: flex; gap: 1em; padding: 1em; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 12px; line-height: 1.6; }
+.card { display: flex; gap: 1em; padding: 1em; border: 1px solid var(--ink-line); border-radius: var(--ink-radius); line-height: 1.6; }
 img { width: 7em; height: 7em; margin: 0; border-radius: 8px; object-fit: cover; }
 .words { min-width: 0; }
 h3 { margin: 0; font-size: 1.1em; }
 p { margin: .2em 0 0; }
-.facts { font-size: .85em; opacity: .7; }
+.facts { font-size: .85em; color: var(--ink-soft); }
 </style>
 \`\`\`
 
@@ -83,7 +83,8 @@ Fields work in all three. Take \`mark\` unless there are several of something or
 - \`@media\`, \`@container\` and \`@keyframes\` work. \`@import\`, \`@font-face\` and \`position: fixed\` do not.
 - It stands in the middle of somebody's article, on a site you do not know: any typeface, light or dark, from 320 to 800 pixels wide. So:
   - Set no typeface. Give sizes in \`em\`.
-  - Make lines and fills from the text's colour: \`color-mix(in srgb, currentColor 12%, transparent)\`. Quieter words by \`opacity\`. A colour of its own only where it means something, and then one that can be read on white and on black.
+  - Take colours and corners from the site: \`var(--ink-fill)\` behind a card, \`var(--ink-line)\` for lines, \`var(--ink-soft)\` for quieter words, \`var(--ink-accent)\` for the one thing that stands out, \`var(--ink-radius)\` for corners. Each follows the site's theme, light and dark, and stands in for itself where the site says nothing: write them just so, without a second value. Never put words on the accent.
+  - A colour of its own only where it means something, and then one that can be read on white and on black.
   - Sites style \`h3\`, \`p\`, \`img\`, \`a\`, \`ul\` too: set \`margin\` on each you use, and \`list-style\` and \`padding\` on lists.
   - Nothing of a fixed width that is wider than a phone. \`flex-wrap: wrap\`, \`min-width: 0\` on what holds words.
 
