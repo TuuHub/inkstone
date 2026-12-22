@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS records (
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS about (id TEXT NOT NULL) STRICT;
-INSERT INTO about SELECT lower(hex(randomblob(8))) WHERE NOT EXISTS (SELECT 1 FROM about);
+INSERT INTO about (id) SELECT lower(hex(randomblob(8))) WHERE NOT EXISTS (SELECT 1 FROM about);
 
 CREATE TABLE IF NOT EXISTS log (
   sync INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -144,6 +144,18 @@ CREATE TABLE IF NOT EXISTS agents (
   seen_at TEXT
 ) STRICT;
 
+/* Where an agent wants to be told of something, and how far it has been told. */
+CREATE TABLE IF NOT EXISTS hooks (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL,
+  name TEXT NOT NULL,
+  wanted TEXT NOT NULL,
+  url TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  told INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
 /* Whoever said something on a note they had a link to. */
 CREATE TABLE IF NOT EXISTS guests (
   id TEXT PRIMARY KEY,
@@ -171,6 +183,7 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 
 /** What a table made by an earlier version lacks. */
 const SINCE: Record<string, Record<string, string>> = {
+  about: { home: 'TEXT' },
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT' },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''" },
   agents: { spaces: 'TEXT' },

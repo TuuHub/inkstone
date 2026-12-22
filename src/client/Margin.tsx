@@ -8,7 +8,8 @@ import type { Edit, Post, Remark } from '../shared/model.ts';
 import type { Quoted } from '../shared/text/places.ts';
 import { t } from '../shared/words.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
-import { useSettings, useWorld, type World } from './library.tsx';
+import { useAgents, usePost, useSettings, useWorld, type World } from './library.tsx';
+import { Icon } from './icons.tsx';
 import { AgentMark, Logo } from './Marks.tsx';
 import { ago, Button, composing, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
 
@@ -106,10 +107,86 @@ function Change({ quote, edit }: { quote: string; edit: Edit }) {
   );
 }
 
+// --- Whom it is put to -------------------------------------------------------------------------
+
+const ASKED = 'asks';
+const CALL = t('Listen for the comments I put to you in Inkstone, and answer each as it comes.');
+
+/**
+ * Who it would be put to: whoever is in this thread, or was asked last, or
+ * listens. Null for nobody. With no agent around there is nothing to choose.
+ */
+function useAsk(post: string, thread?: Thread) {
+  const agents = useAgents(usePost(post));
+  const [picked, setPicked] = React.useState<string | null>();
+  const here = (name: string | null | undefined) => agents.some((agent) => agent.name === name);
+  const inside = thread && [thread.first, ...thread.answers].reverse().flatMap(({ by, asks }) => [by, asks]).find(here);
+  const last = localStorage.getItem(ASKED);
+  const usual = inside ?? (last === '' ? null : here(last) ? last : (agents.find(({ listens }) => listens) ?? agents[0])?.name ?? null);
+  const asks = picked === undefined || (picked && !here(picked)) ? usual : picked;
+  const pick = (name: string | null) => { setPicked(name); localStorage.setItem(ASKED, name ?? ''); };
+  // A guest would read an agent's answer in their own thread.
+  return { agents: thread?.first.guest ? [] : agents, asks: thread?.first.guest ? null : asks ?? null, pick };
+}
+type Ask = ReturnType<typeof useAsk>;
+
+function Whom({ ask: { agents, asks, pick }, open, onOpen }: { ask: Ask; open: boolean; onOpen: (open: boolean) => void }) {
+  if (!agents.length) return null;
+  return (
+    <Pop
+      label={t('Who to ask')}
+      placement="bottom-start"
+      open={open}
+      onOpen={onOpen}
+      button={(props) => <Button className="remark-whom" {...props}>{asks ? <><AgentMark name={asks} />{t('Ask {name}', { name: asks })}</> : t('Ask nobody')}<Icon name="down" size={12} /></Button>}
+    >
+      {(shut) => (
+        <Menu
+          onDone={shut}
+          items={[
+            ...agents.map(({ name, listens }) => ({ id: name, label: name, icon: <AgentMark name={name} />, hint: listens ? t('Listening') : undefined, checked: name === asks, run: () => pick(name) })),
+            { id: '', label: t('Ask nobody'), icon: 'comment' as const, checked: asks === null, apart: true, run: () => pick(null) },
+          ]}
+        />
+      )}
+    </Pop>
+  );
+}
+
+/** Long enough for it to think between one look and the next. */
+const AT_WORK = 60_000;
+
+/** What became of it, until the answer is there. */
+function Asked({ remark }: { remark: Remark }) {
+  const { sync } = useWorld();
+  const name = remark.asks!;
+  const listens = useAgents().find((agent) => agent.name === name)?.listens;
+  const looked = React.useSyncExternalStore(sync.subscribe, () => { const here = sync.presence.get(name); return here?.post === remark.post ? here.at : 0; });
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setTimeout(() => setNow(Date.now()), AT_WORK + 100);
+    return () => clearTimeout(timer);
+  }, [looked, remark.heard]);
+  const state = remark.heard ? (now - looked < AT_WORK ? 'busy' : 'heard') : listens ? 'soon' : 'away';
+  return (
+    <p className="remark-asked" data-state={state} role="status">
+      <AgentMark name={name} />
+      <span>
+        {state === 'busy' ? t('{by} is here', { by: name })
+          : state === 'heard' ? <>{t('{name} got it', { name })}<time dateTime={remark.heard!}>{ago(remark.heard!)}</time></>
+            : state === 'soon' ? t('Waiting for {name}', { name }) : t('{name} is not listening', { name })}
+      </span>
+      {state === 'away' && <Button onClick={(event) => { event.stopPropagation(); void navigator.clipboard.writeText(CALL).then(() => say(t('Copied, now send it to {name}', { name }))); }}>{t('Call it over')}</Button>}
+    </p>
+  );
+}
+
 /** A field that grows, sends with ⌘⏎ and gives up with Escape. */
-function Field({ label, start = '', send, onSend, onQuit, focus }: { label: string; start?: string; send: string; onSend: (text: string) => void; onQuit?: () => void; focus?: boolean }) {
+function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label: string; start?: string; send: string; onSend: (text: string) => void; onQuit?: () => void; focus?: boolean; ask?: Ask }) {
   const { guest } = useWorld();
   const [text, setText] = React.useState(start);
+  const [choosing, setChoosing] = React.useState(false);
   const [name, setName] = React.useState('');
   const field = React.useRef<HTMLTextAreaElement>(null);
   const caller = React.useRef<HTMLInputElement>(null);
@@ -143,20 +220,23 @@ function Field({ label, start = '', send, onSend, onQuit, focus }: { label: stri
           if (composing(event)) return;
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); done(); }
           if (event.key === 'Escape') { event.stopPropagation(); setText(''); field.current?.blur(); onQuit?.(); }
+          // As one calls somebody anywhere else.
+          if (event.key === '@' && ask?.agents.length && /(?:^|\s)$/u.test(text.slice(0, event.currentTarget.selectionStart))) { event.preventDefault(); setChoosing(true); }
         }}
-        onBlur={(event) => { if (!text.trim() && !event.currentTarget.form!.contains(event.relatedTarget)) onQuit?.(); }}
+        onBlur={(event) => { if (!text.trim() && !choosing && !event.currentTarget.form!.contains(event.relatedTarget)) onQuit?.(); }}
       />
-      {text.trim() && (
+      {(text.trim() || choosing) && (
         <div className="remark-send">
+          {ask && <Whom ask={ask} open={choosing} onOpen={(open) => { setChoosing(open); if (!open) field.current?.focus({ preventScroll: true }); }} />}
           {nameless && <input ref={caller} value={name} aria-label={t('Your name')} placeholder={t('Your name')} maxLength={40} autoComplete="name" onChange={(event) => setName(event.target.value)} />}
-          <Button type="submit" kind="main">{send}</Button>
+          <Button type="submit" kind="main" disabled={!text.trim()}>{send}</Button>
         </div>
       )}
     </form>
   );
 }
 
-function Entry({ remark, active, tools }: { remark: Remark; active: boolean; tools?: React.ReactNode }) {
+function Entry({ remark, active, tools, waits = false }: { remark: Remark; active: boolean; tools?: React.ReactNode; /** An agent has not answered it yet. */ waits?: boolean }) {
   const world = useWorld();
   const { sync } = world;
   const [editing, setEditing] = React.useState(false);
@@ -179,6 +259,7 @@ function Entry({ remark, active, tools }: { remark: Remark; active: boolean; too
       {editing
         ? <Field label={t('Comment@margin')} start={remark.text} send={t('Save')} focus onSend={(text) => { sync.update('remark', remark.id, { text }); setEditing(false); }} onQuit={() => setEditing(false)} />
         : remark.text && <Said text={remark.text} />}
+      {waits && <Asked remark={remark} />}
     </div>
   );
 }
@@ -186,6 +267,10 @@ function Entry({ remark, active, tools }: { remark: Remark; active: boolean; too
 function Card({ thread, editor, active, lost, plain = false }: { thread: Thread; editor: Editor | null; active: boolean; lost: boolean; plain?: boolean }) {
   const world = useWorld();
   const { first, answers } = thread;
+  const ask = useAsk(first.post, thread);
+  // Only the last word to an agent is still waiting for one.
+  const asked = answers.findLast((remark) => remark.asks) ?? (first.asks ? first : null);
+  const waits = !world.guest && asked && !answers.some(({ by, createdAt }) => by === asked.asks && createdAt > asked.createdAt) ? asked.id : null;
   const change = first.edit;
   const drop = () => close(world, thread, 'left');
   const accept = () => take(world, editor!, [thread]);
@@ -198,12 +283,12 @@ function Card({ thread, editor, active, lost, plain = false }: { thread: Thread;
   ) : <Button icon="check" label={t('Resolve')} onClick={(event) => { event.stopPropagation(); done(); }} />;
   return (
     <>
-      <Entry remark={first} active={active} tools={tools} />
+      <Entry remark={first} active={active} tools={tools} waits={waits === first.id} />
       {change && (plain || lost || !first.text) && <Change quote={first.quote} edit={change} />}
       {!change && (plain || lost) && first.quote && <p className="remark-quote">{first.quote}</p>}
       {lost && <p className="remark-lost">{t('The words here have changed')}</p>}
-      {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} />)}
-      {active && <Field label={first.guest && !world.guest ? t('Reply to {name}', { name: first.guest.name }) : t('Reply')} send={t('Reply')} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text }); }} />}
+      {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} waits={waits === remark.id} />)}
+      {active && <Field label={first.guest && !world.guest ? t('Reply to {name}', { name: first.guest.name }) : t('Reply')} send={t('Reply')} ask={ask} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text, asks: ask.asks }); }} />}
       {plain && !world.guest && (
         <div className="remark-do">
           {change ? (
@@ -233,10 +318,12 @@ export interface MarginProps {
 
 function useSend({ post, body, draft, onDraft, onActive }: MarginProps) {
   const { sync } = useWorld();
-  return (text: string) => {
-    onActive(sync.createRemark({ post: post.id, body, ...draft, text }));
+  const ask = useAsk(post.id);
+  const send = (text: string) => {
+    onActive(sync.createRemark({ post: post.id, body, ...draft, text, asks: ask.asks }));
     onDraft(null);
   };
+  return { ask, send };
 }
 
 /** Where each would like to stand, in the scroller's own measure. */
@@ -255,7 +342,7 @@ function wishes(editor: Editor | null, threads: Thread[], draft: Draft | null, t
 export function Margin(props: MarginProps & { shown: boolean }) {
   const { editor, threads, active, onActive, draft, onDraft, shown } = props;
   const world = useWorld();
-  const send = useSend(props);
+  const { ask, send } = useSend(props);
   const column = React.useRef<HTMLDivElement>(null);
   const [tops, setTops] = React.useState<{ at: ReadonlyMap<string, number>; lost: ReadonlySet<string>; height: number } | null>(null);
   const changes = threads.filter(({ first }) => first.edit);
@@ -340,7 +427,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
         })}
         {draft && (
           <section className="remark" data-id={DRAFT} data-active="" style={place(DRAFT)}>
-            <Field label={t('Comment@margin')} send={t('Send')} focus onSend={send} onQuit={() => onDraft(null)} />
+            <Field label={t('Comment@margin')} send={t('Send')} focus ask={ask} onSend={send} onQuit={() => onDraft(null)} />
           </section>
         )}
       </div>
@@ -352,7 +439,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
 /** On a phone: one at a time under the text, with a way to the next. */
 export function Dock(props: MarginProps & { onClose: () => void }) {
   const { editor, threads, active, onActive, draft, onDraft, onClose } = props;
-  const send = useSend(props);
+  const { ask, send } = useSend(props);
   const at = editor ? placesOf(editor.view) : new Map<string, { from: number }>();
   const order = [...threads].sort((a, b) => (at.get(a.first.id)?.from ?? 0) - (at.get(b.first.id)?.from ?? 0));
   const index = Math.max(0, order.findIndex(({ first }) => first.id === active));
@@ -370,7 +457,7 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
       {draft ? (
         <section className="remark" data-active="">
           <p className="remark-quote">{draft.quote}</p>
-          <Field label={t('Comment@margin')} send={t('Send')} focus onSend={send} onQuit={() => { onDraft(null); onClose(); }} />
+          <Field label={t('Comment@margin')} send={t('Send')} focus ask={ask} onSend={send} onQuit={() => { onDraft(null); onClose(); }} />
         </section>
       ) : (
         <>

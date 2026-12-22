@@ -6,11 +6,16 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import * as Y from 'yjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-files-'));
 process.env.DATA_DIR ??= folder;
 const { Files } = await import('../src/server/files.ts');
 const { Folder, openDatabase } = await import('../src/server/machine.ts');
+const { NEW } = await import('../src/shared/model.ts');
+const { moveIn } = await import('../src/server/home.ts');
+const { Store } = await import('../src/server/store.ts');
+const { Texts } = await import('../src/server/text.ts');
 const { bucketFrom, regionOf } = await import('../src/server/s3.ts');
 
 interface Kept { body: Uint8Array; type: string }
@@ -189,3 +194,30 @@ test.skipIf(Boolean(real))('while the bucket is away nothing is lost or taken fo
   expect(there()).toEqual([old.slice(7)]);
 });
 
+
+test('at another address every file is named by the new one, and nothing else changes', async () => {
+  const { db, keep } = room();
+  const store = new Store(db);
+  const texts = new Texts([]);
+  const url = address(await keep(bytes(10), 'image/png'));
+  const [old, now] = [`http://localhost:4680${url}`, `${origin}${url}`];
+  const strange = `https://other.example/media/${'b'.repeat(32)}.png`;
+  store.set('settings', 'settings', { logo: old }, 'owner');
+  store.add('post', 'a-walk', { ...NEW.post, title: 'A walk', slug: 'walk', shareImage: old } as never);
+  const markdown = (at: string) => `![one](${at})\n\n[to it](${at}) and **on**\n\n![two](${strange})`;
+  const doc = new Y.Doc();
+  store.write('a-walk', texts.difference(doc, texts.piece(markdown(old)))!);
+  const { rev } = store.body('a-walk');
+  store.set('post', 'a-walk', { live: { bodies: { 'a-walk': rev } } as never });
+  moveIn(store, origin);
+  expect(store.settings.logo).toBe(now);
+  expect(store.get('post', 'a-walk')!.shareImage).toBe(now);
+  expect(texts.toMarkdown(texts.read(store.doc('a-walk'))).trim()).toBe(markdown(now));
+  // Readers have what is there, so there is nothing new to send out.
+  expect(store.get('post', 'a-walk')!.live!.bodies['a-walk']).toBe(store.body('a-walk').rev);
+  const last = store.last();
+  moveIn(store, origin);
+  expect(store.last()).toBe(last);
+  moveIn(store, 'https://new.example');
+  expect(store.settings.logo).toBe(`https://new.example${url}`);
+});

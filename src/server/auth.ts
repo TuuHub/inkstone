@@ -213,6 +213,8 @@ export class Auth {
     return this.db.query<AgentRow, []>(`SELECT ${COLUMNS} FROM agents ORDER BY created_at`).all().map(toAgent);
   }
 
+  agent = (id: string): Agent | null => this.agents().find((agent) => agent.id === id) ?? null;
+
   /** The key is shown once; only its hash stays. */
   addAgent(name: string, may: Permission, spaces: string[] | null = null): { agent: Agent; key: string } | null {
     const clean = cleanName(name);

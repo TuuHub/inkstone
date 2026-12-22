@@ -116,14 +116,17 @@ const lists = {
 
 interface Peer { session: string; line?: Line }
 
-export function start(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times, ground = new Folder(), port = config.port }: { db?: Database; dist?: string; times?: { every: number; late: number }; ground?: Folder; port?: number } = {}): { app: App; server: Bun.Server<Peer> } {
+export function start(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times, reach, ground = new Folder(), port = config.port }: { db?: Database; dist?: string; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number } = {}): { app: App; server: Bun.Server<Peer> } {
   keepListIn(lists);
-  const app = createApp(config, { db, ground, pages: pagesFrom(dist), times });
+  const app = createApp(config, { db, ground, pages: pagesFrom(dist), times, reach });
   app.files.learn(ground.list());
   const server = Bun.serve<Peer>({
     port,
     maxRequestBodySize: MEDIA_LIMIT,
-    fetch: (request, running) => app.fetch(request, (session) => (running.upgrade(request, { data: { session } }) ? undefined : null)),
+    fetch: (request, running) => app.fetch(request, {
+      upgrade: (session) => (running.upgrade(request, { data: { session } }) ? undefined : null),
+      wait: () => running.timeout(request, 0),
+    }),
     websocket: {
       maxPayloadLength: 8 * 1024 * 1024,
       idleTimeout: 60,

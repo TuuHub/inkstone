@@ -184,13 +184,16 @@ export class Inkstone {
   async fetch(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === '/link' && request.method === 'POST') return this.link(request);
-    const answer = await this.app.fetch(request, (session) => {
-      if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return null;
-      const { 0: browser, 1: socket } = new WebSocketPair();
-      socket.serializeAttachment({ session, ready: false });
-      this.state.acceptWebSocket(socket);
-      this.line(socket);
-      return new Response(null, { status: 101, webSocket: browser } as ResponseInit);
+    const answer = await this.app.fetch(request, {
+      upgrade: (session) => {
+        if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return null;
+        const { 0: browser, 1: socket } = new WebSocketPair();
+        socket.serializeAttachment({ session, ready: false });
+        this.state.acceptWebSocket(socket);
+        this.line(socket);
+        return new Response(null, { status: 101, webSocket: browser } as ResponseInit);
+      },
+      wait: () => undefined,
     });
     await this.stayAwake();
     return answer;

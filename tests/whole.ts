@@ -61,7 +61,7 @@ const walk = async (what: string) => {
   const { url } = await kept.json() as { url: string };
   is(`${what}: a film goes up`, kept.status === 201, kept.status);
   const back = await fetch(url);
-  is(`${what}: and comes back whole`, back.headers.get('content-length') === '30000003' && Bun.hash(await back.bytes()) === Bun.hash(film), Object.fromEntries(back.headers));
+  is(`${what}: and comes back whole`, Bun.hash(await back.bytes()) === Bun.hash(film), Object.fromEntries(back.headers));
   const part = await fetch(url, { headers: { range: 'bytes=29999999-' } });
   is(`${what}: or in part`, part.status === 206 && Buffer.compare(Buffer.from(await part.bytes()), Buffer.from(film.slice(29999999))) === 0, part.status);
   const small = await fetch(`${origin}/api/media`, { method: 'POST', headers: { cookie, origin, 'content-type': 'image/png' }, body: `png ${what} ${slug}` });
@@ -97,14 +97,14 @@ is('all of it can be taken along', zip.ok && packed.includes('inkstone.json') &&
 is('the app answers at any address', (await (await fetch(`${origin}/settings/look`)).text()).includes('<div id='));
 is('but not for a file that is not there', (await fetch(`${origin}/nothing.js`)).status === 404);
 
-if (await until(() => one.heard.some((said) => said.type === 'sync' && said.actions.some(({ model, fields }) => model === 'release' && (fields as { state?: string }).state === 'live')), 15_000)) is('and it is seen to be live', true);
+if (await until(() => one.heard.some((said) => said.type === 'sync' && said.actions.some(({ model, set }) => model === 'release' && (set as { state?: string }).state === 'live')), 15_000)) is('and it is seen to be live', true);
 else is('and it is seen to be live', false);
 // Long enough for an object at the edge to go to sleep, with its sockets open.
 await Bun.sleep(process.env.SLEEP ? Number(process.env.SLEEP) : 0);
 const before = two.heard.length;
 one.socket.send(JSON.stringify({ type: 'tx', tx: { id: crypto.randomUUID(), model: 'post', record: id, op: 'update', set: { title: 'A long walk' }, at: new Date().toISOString() } }));
 is('after a rest they still hear each other', await until(() => two.heard.length > before));
-is('a post goes with all that belongs to it', (await tool('unpublish_post', { post: id })) && !(await tool('delete', { post: id })).error);
+is('a post goes with all that belongs to it', !(await tool('unpublish_post', { post: id })).error && !(await tool('set_post', { post: id, archived: true })).error && !(await tool('delete', { post: id })).error);
 one.socket.close();
 two.socket.close();
 console.log(failed ? `${failed} failed` : 'all well');

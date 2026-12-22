@@ -27,7 +27,11 @@ export function isInside(address: string): boolean {
     || (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || b === 0)) || (a === 198 && (b === 18 || b === 19));
 }
 
-const throughProxy = () => Boolean(process.env.HTTPS_PROXY ?? process.env.https_proxy);
+/**
+ * Where a proxy does the asking, names are its business. At the edge there is
+ * no network around this to look into, and nobody to ask for a name.
+ */
+export const namesAreElsewhere = () => Boolean(process.env.HTTPS_PROXY ?? process.env.https_proxy) || navigator.userAgent === 'Cloudflare-Workers';
 
 /** Whether an address leads out of here. */
 export async function leadsOut(address: string, find: typeof lookup = lookup): Promise<boolean> {
@@ -40,9 +44,7 @@ export async function leadsOut(address: string, find: typeof lookup = lookup): P
     const found = await find(host, { all: true });
     return found.length > 0 && found.every((entry) => !isInside(entry.address));
   } catch {
-    // Where a proxy does the asking, names are its business. At the edge there
-    // is no network around this to look into, and nobody to ask for a name.
-    return throughProxy() || navigator.userAgent === 'Cloudflare-Workers';
+    return namesAreElsewhere();
   }
 }
 

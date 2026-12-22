@@ -13,10 +13,12 @@ import { Auth, hash, type Leave, type Permission } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { Drafts } from './drafts.ts';
+import { Events } from './events.ts';
 import { Exports, zip } from './export.ts';
 import { faceOf } from './face.ts';
 import { Files, type Ground } from './files.ts';
 import { Guests } from './guests.ts';
+import { moveIn } from './home.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
 import { OAuth, type AskedFor } from './oauth.ts';
 import { allModels, findSong, providerMark, searchModels, searchSongs } from './outside.ts';
@@ -38,6 +40,14 @@ export interface Line {
   ready: boolean;
   send(message: string | Uint8Array): void;
   close(code: number, reason?: string): void;
+}
+
+/** What only the server underneath can do with a request. */
+export interface Hold<Taken> {
+  /** Makes it a line for that session: an answer to give, nothing when it is taken care of, null when it cannot be done. */
+  upgrade(session: string): Taken | null;
+  /** Its answer may take as long as it likes. */
+  wait(): void;
 }
 
 /** The app's own files. An address without one of its own gets the page. */
@@ -62,7 +72,7 @@ const appPolicy = (site: string) => [
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 
-export function createApp(config: Config, { db, ground, pages, times }: { db: Database; ground: Ground; pages: Pages; times?: { every: number; late: number } }) {
+export function createApp(config: Config, { db, ground, pages, times, reach }: { db: Database; ground: Ground; pages: Pages; times?: { every: number; late: number }; /** How agents that wait at an address are told. */ reach?: ConstructorParameters<typeof Events>[4] }) {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
@@ -81,9 +91,11 @@ export function createApp(config: Config, { db, ground, pages, times }: { db: Da
   const send = (message: FromServer) => tell(JSON.stringify(message));
   const present = (presence: Presence) => send({ type: 'presence', presence });
   const photos = new Photos(config);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files);
 
+  // First, so that a page has heard of a comment before it hears that an agent has.
   store.onActions((actions) => send({ type: 'sync', actions }));
+  const events = new Events(store, auth, config.origin, (states) => send({ type: 'agents', agents: states }), reach);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events);
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     tell(writeBody({ kind: BODY.update, ...change }), from);
@@ -118,6 +130,7 @@ export function createApp(config: Config, { db, ground, pages, times }: { db: Da
       const has = Number(message.sync) || 0;
       if (message.db === store.id && has > 0 && has <= last) answer({ type: 'since', sync: last, actions: store.since(has), bodies });
       else answer({ type: 'all', db: store.id, sync: last, records: store.all(), bodies });
+      answer({ type: 'agents', agents: events.states() });
     } else if (message.type === 'tx') {
       const done = store.apply(message.tx);
       if ('refused' in done) answer({ type: 'refused', tx: message.tx.id, reason: done.refused });
@@ -209,17 +222,24 @@ export function createApp(config: Config, { db, ground, pages, times }: { db: Da
         if (method !== 'POST') return no(405);
         const { asked = {}, name, may, spaces } = await read<{ asked?: AskedFor; name?: string; may?: Permission | null; spaces?: string[] | null }>();
         if (id === 'look') return json({ ...await oauth.look(asked), rooms: store.list('space').sort((a, b) => a.order - b.order).map(({ id: space, name: called, icon, kind }) => ({ id: space, name: called, icon, kind })) });
-        return json(await oauth.answer(asked, String(name ?? ''), may ?? null, spaces ?? null));
+        const answered = await oauth.answer(asked, String(name ?? ''), may ?? null, spaces ?? null);
+        events.review();
+        return json(answered);
       }
       case 'agents': {
         if (method === 'GET') return json({ agents: auth.agents() });
-        if (method === 'DELETE' && id) { auth.removeAgent(id); return json({ ok: true }); }
+        if (method === 'DELETE' && id) { auth.removeAgent(id); events.review(); return json({ ok: true }); }
         const { name, ...leave } = await read<{ name?: string } & Leave>();
         if (method === 'POST') {
           const made = auth.addAgent(String(name ?? ''), leave.may ?? 'write', leave.spaces ?? null);
+          events.review();
           return made ? json(made, 201) : no(400, 'name');
         }
-        if (method === 'PATCH' && id) return auth.allowAgent(id, leave) ? json({ ok: true }) : no(400);
+        if (method === 'PATCH' && id) {
+          const done = auth.allowAgent(id, leave);
+          events.review();
+          return done ? json({ ok: true }) : no(400);
+        }
         return no(405);
       }
       case 'sites': {
@@ -464,21 +484,22 @@ export function createApp(config: Config, { db, ground, pages, times }: { db: Da
     }, { headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache' } });
   }
 
-  /** `upgrade` turns a request into a line for that session: an answer to give, nothing when it is taken care of, null when it cannot be done. */
-  async function fetch<Taken>(request: Request, upgrade: (session: string) => Taken | null): Promise<Response | Taken> {
+  async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
     const url = new URL(request.url);
     const [, area, ...rest] = url.pathname.split('/');
     try {
       switch (area) {
         case 'sync':
           if (!auth.isOwner(request) || !auth.sameOrigin(request)) return no(401);
-          return upgrade(auth.sessionOf(request)!) ?? no(426);
+          return hold.upgrade(auth.sessionOf(request)!) ?? no(426);
         case 'api':
           return await (rest[0] === 'site' ? siteApi(request, rest.slice(1), url) : rest[0] === 'note' ? guestApi(request, rest.slice(1), url) : api(request, rest, url));
         case 'mcp': {
           if (comesFromElsewhere(request, config.origin)) return no(403, 'origin');
           const agent = auth.agentOf(request);
-          return agent ? await answerMcp(request, agent, agents) : json({ error: 'key' }, 401, { 'WWW-Authenticate': oauth.challenge(request.headers.has('authorization')) });
+          // What waits for the owner may wait long.
+          hold.wait();
+          return agent ? await answerMcp(request, agent, agents, events) : json({ error: 'key' }, 401, { 'WWW-Authenticate': oauth.challenge(request.headers.has('authorization')) });
         }
         case 'oauth':
           return await oauth.handle(request, rest[0]);
@@ -507,9 +528,9 @@ export function createApp(config: Config, { db, ground, pages, times }: { db: Da
 
   return {
     config, store, texts, releases, auth, agents, files, lines, hear, fetch,
-    /** What a stop cut short goes on. */
-    resume: () => releases.resume(),
+    /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
+    resume: () => { moveIn(store, config.origin); releases.resume(); events.resume(); },
     /** Whether something is going on that no request waits for. */
-    get busy() { return releases.busy || files.busy; },
+    get busy() { return releases.busy || files.busy || events.busy; },
   };
 }

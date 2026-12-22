@@ -187,8 +187,10 @@ export interface RemarkFields {
   edit: Edit | null;
   /** How the thread ended: talked out, the change made, or the change turned down. */
   closed: 'done' | 'taken' | 'left' | null;
+  /** The agent it is put to, by name. Null when it is put to nobody. */
+  asks: string | null;
 }
-export const NEW_REMARK: RemarkFields = { post: '', body: '', parent: null, start: '', end: '', quote: '', text: '', edit: null, closed: null };
+export const NEW_REMARK: RemarkFields = { post: '', body: '', parent: null, start: '', end: '', quote: '', text: '', edit: null, closed: null, asks: null };
 
 /** A link that lets anyone who has it read a note. */
 export interface Shared {
@@ -221,8 +223,11 @@ export type Space = SpaceFields & Dated;
 export type Tag = TagFields & Dated;
 export type Release = ReleaseFields & Dated;
 export type Settings = SettingsFields & Dated;
-/** `by`: `owner`, an agent's name, or `guest` for one who came by a link and is who they say. */
-export type Remark = RemarkFields & Dated & { by: string; guest: { id: string; name: string } | null };
+/**
+ * `by`: `owner`, an agent's name, or `guest` for one who came by a link and is who they say.
+ * `heard`: when it reached the agent it is put to.
+ */
+export type Remark = RemarkFields & Dated & { by: string; guest: { id: string; name: string } | null; heard: string | null };
 
 export interface Models { post: Post; tag: Tag; release: Release; settings: Settings; remark: Remark; space: Space }
 export type ModelName = keyof Models;
@@ -239,7 +244,7 @@ export const NEW_POST: PostFields = {
 
 /** What each kind of record starts with, the server's part of it too. */
 export const NEW: Record<ModelName, Record<string, unknown>> = {
-  post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null }, space: { ...NEW_SPACE },
+  post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE },
 };
 
 export const ID = /^[A-Za-z0-9_-]{6,64}$/u;
@@ -364,6 +369,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     quote: text(2000),
     text: (value) => text(5000)(value) && (value as string).trim() !== '',
     closed: (value) => value === null || oneOf('done', 'taken', 'left')(value),
+    asks: (value) => value === null || (text(100)(value) && value !== ''),
   },
 };
 const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [], remark: [], space: [] };

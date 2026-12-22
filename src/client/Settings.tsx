@@ -4,7 +4,7 @@ import { MAIN, type Author, type SettingsFields } from '../shared/model.ts';
 import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
 import { api, type Agent, type Device, type Passkey, type Permission } from './api.ts';
 import { Icon } from './icons.tsx';
-import { languageName, ownName, usePosts, useSettings, useWorld } from './library.tsx';
+import { languageName, ownName, useAgents, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
 import { AgentMark, Logo } from './Marks.tsx';
 import type { Imported, Shelf } from './outside/import.ts';
@@ -272,6 +272,7 @@ function May({ value, onChange }: { value: Permission; onChange: (may: Permissio
 function Agents() {
   const { library } = useWorld();
   const settings = useSettings();
+  const ears = useAgents();
   const [agents, setAgents] = React.useState<Agent[] | null>(null);
   const [name, setName] = React.useState('');
   const [level, setLevel] = React.useState<Permission>('publish');
@@ -292,7 +293,7 @@ function Agents() {
       {agents?.map((agent) => (
         <div key={agent.id} className="set-row set-agent">
           <AgentMark name={agent.name} />
-          <span>{agent.name}<span>{agent.seenAt ? ago(agent.seenAt) : t('Not used yet')}</span></span>
+          <span>{agent.name}<span>{ears.some(({ name: called, listens }) => called === agent.name && listens) ? t('Listening') : agent.seenAt ? ago(agent.seenAt) : t('Not used yet')}</span></span>
           <div>
             {spaces.length > 1 && <Reach rooms={spaces} value={agent.spaces} onChange={(open) => void api.allowAgent(agent.id, { spaces: open }).then(load, failed)} />}
             <May value={agent.may} onChange={(may) => void api.allowAgent(agent.id, { may }).then(load, failed)} />

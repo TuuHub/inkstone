@@ -8,6 +8,7 @@ import type * as Y from 'yjs';
 
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
 import { addressOf, bodyId, hasNews, inLang, langsOf, MAIN, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
+import type { AgentState } from '../shared/protocol.ts';
 import { grammarFor } from '../shared/text/grammar.ts';
 import { openingOf, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
@@ -107,6 +108,8 @@ export function useGlimpses(): Record<string, Glimpse> {
   return React.useSyncExternalStore(glimpses.subscribe, () => glimpses.seen);
 }
 
+const NOBODY: AgentState[] = [];
+
 /** The agent at work on this post right now. */
 export function usePresence(post: string): string | null {
   const { sync } = useWorld();
@@ -114,6 +117,13 @@ export function usePresence(post: string): string | null {
     for (const { by, post: at, at: when } of sync.presence.values()) if (at === post && Date.now() - when < 20_000) return by;
     return null;
   });
+}
+
+/** The agents that can answer in the margin of a post, or everywhere when none is given. */
+export function useAgents(post?: Post): AgentState[] {
+  const { sync, guest } = useWorld();
+  const agents = React.useSyncExternalStore(sync.subscribe, () => (guest ? NOBODY : sync.agents));
+  return post ? agents.filter(({ spaces }) => !spaces || spaces.includes(post.space)) : agents;
 }
 
 export function useNews(post: Post): boolean {

@@ -281,7 +281,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
   const root = React.useRef<HTMLDivElement>(null);
   const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
   useMore(root);
-  React.useEffect(() => { root.current?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')?.focus({ preventScroll: true }); }, []);
+  React.useEffect(() => { (root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true }); }, []);
   const open = beside && items.find((item) => item.id === beside.id)?.more;
   return (
     <>

@@ -10,7 +10,8 @@ export interface Tool {
   needs: Permission;
   properties: Record<string, object>;
   required?: string[];
-  run: (input: Input) => unknown;
+  /** `signal`: whoever asked has gone. */
+  run: (input: Input, signal?: AbortSignal) => unknown;
   /** Answers from somewhere else, or is seen there, so it may be new each time. */
   outside?: boolean;
   /** Takes away something that is not kept anywhere else. */
