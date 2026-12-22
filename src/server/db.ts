@@ -108,6 +108,16 @@ CREATE TABLE IF NOT EXISTS files (
   place TEXT NOT NULL
 ) STRICT;
 
+/* A text as an agent last had it before it, block by block. */
+CREATE TABLE IF NOT EXISTS seen (
+  agent TEXT NOT NULL,
+  body TEXT NOT NULL,
+  version TEXT NOT NULL,
+  blocks TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (agent, body, version)
+) STRICT;
+
 /* What was written for one place in a text, made into a page of its own. */
 CREATE TABLE IF NOT EXISTS widgets (
   name TEXT PRIMARY KEY,

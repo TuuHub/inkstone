@@ -63,6 +63,9 @@ export class Texts {
     return this.blocks(node).map((block) => block.markdown).join('\n\n').trim();
   }
 
+  /** Each block by itself, but for those that say nothing. */
+  inBlocks = (node: ProseMirrorNode): string[] => this.blocks(node).map(({ markdown }) => markdown.trim()).filter(Boolean);
+
   /**
    * Markdown as a document. A block that still reads as it did in `before` is
    * taken from there whole, so what Markdown cannot say survives an edit
