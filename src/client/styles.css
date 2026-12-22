@@ -318,18 +318,13 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .caps-then { margin: 0 2px; font-size: 11px; opacity: .6; }
 .caps kbd { transition: background 80ms, color 80ms, border-color 80ms; }
 :root[data-held] { --lit: var(--ink); --lit-ink: var(--raise); }
-:root[data-held] .tip { --lit: var(--raise); --lit-ink: var(--ink); }
-:root[data-held~='mod'] kbd[data-hold='mod'], :root[data-held~='shift'] kbd[data-hold='shift'], :root[data-held~='alt'] kbd[data-hold='alt'] { border-color: transparent; background: var(--lit); color: var(--lit-ink); }
+:root[data-held~='mod'] :is(.guide-list, .awaited) kbd[data-hold='mod'], :root[data-held~='shift'] :is(.guide-list, .awaited) kbd[data-hold='shift'], :root[data-held~='alt'] :is(.guide-list, .awaited) kbd[data-hold='alt'] { border-color: transparent; background: var(--lit); color: var(--lit-ink); }
 .menu .caps { margin-left: 20px; }
 /* Beside what they do they are only a small word. Caps are for the guide, which is about them. */
-:is(.row, .side-search, .tip, .help-keys) > .caps { gap: 3px; color: var(--ink-3); }
-:is(.row, .side-search, .tip, .help-keys) > .caps kbd { min-width: 0; height: auto; padding: 0; border: 0; background: none; box-shadow: none; font: 450 12px / 16px var(--sans); }
-:is(.row, .side-search, .tip, .help-keys) > .caps svg { width: 11px; height: 11px; stroke-width: 2; }
+:is(.row, .side-search, .tip, .help-keys) > .caps { gap: 2px; color: var(--ink-3); }
+:is(.row, .side-search, .tip, .help-keys) > .caps kbd { min-width: 14px; height: 16px; padding: 0; border: 0; background: none; box-shadow: none; font: 450 12px / 16px var(--sans); }
+:is(.row, .side-search, .tip, .help-keys) > .caps svg { width: 12px; height: 12px; stroke-width: 2.2; }
 .tip > .caps { color: inherit; opacity: .65; }
-:root[data-held] :is(.row, .side-search, .help-keys) > .caps kbd { --lit: none; --lit-ink: var(--ink); }
-:root[data-held] .tip > .caps { opacity: 1; }
-:root[data-held] .tip > .caps kbd { --lit: none; --lit-ink: currentColor; }
-:root[data-held] .tip > .caps kbd:not([data-hold]) { opacity: .65; }
 .help-keys { display: inline-flex; flex: none; gap: 10px; color: var(--ink-2); }
 .hang:not([data-placed]), .ed-floating:not([data-placed]) { opacity: 0; }
 @keyframes appear { from { opacity: 0; } }

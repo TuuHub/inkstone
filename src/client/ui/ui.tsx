@@ -57,14 +57,15 @@ const TIP_AFTER_MS = 500;
 const TIP_WARM_MS = 400;
 let warmUntil = 0;
 
+/** All as high and as wide as each other, in a box of 24: they stand in one line and are seen as one set. */
 const SIGNS: Record<string, string> = {
   '⌘': 'M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3',
-  '⇧': 'M9 19v-7H5l7-7 7 7h-4v7H9Z',
-  '⌥': 'M3 5h6l6 14h6M14 5h7',
-  '↑': 'M12 19V5M6 11l6-6 6 6',
-  '↓': 'M12 5v14M18 13l-6 6-6-6',
-  '↵': 'M19 5v6a3 3 0 0 1-3 3H5M9 10l-4 4 4 4',
-  '⌫': 'M9 5h11v14H9l-6-7 6-7ZM17 9.500l-5 5M12 9.500l5 5',
+  '⇧': 'M8 20.500v-8H3.500L12 3.500l8.500 9H16v8Z',
+  '⌥': 'M3 5h5.500l7 14H21M14 5h7',
+  '↑': 'M12 20.500v-17M4.500 11 12 3.500l7.500 7.500',
+  '↓': 'M12 3.500v17M4.500 13l7.500 7.500 7.500-7.500',
+  '↵': 'M20.500 4v7a3 3 0 0 1-3 3H3.500M9 8.500 3.500 14 9 19.500',
+  '⌫': 'M9 4.500h12v15H9L2.500 12ZM17.500 9l-6 6M11.500 9l6 6',
 };
 const HELD: Record<string, string> = { '⌘': 'mod', Ctrl: 'mod', '⇧': 'shift', Shift: 'shift', '⌥': 'alt', Alt: 'alt' };
 /** The keys of a shortcut, each on its own cap. Signs are drawn, as high as the letters beside them. One that is held down lights up. */
