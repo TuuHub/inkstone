@@ -12,7 +12,7 @@ import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.ts
 import { go } from './route.ts';
 import { moveTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
-import { Button, Menu, moment, Picker, Pop, Switch } from './ui/ui.tsx';
+import { Button, Menu, moment, Picker, Pop, Switch, Unfold } from './ui/ui.tsx';
 
 function Section({ name, id, start = false, force, children }: { name: string; id: string; start?: boolean; force?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = React.useState(() => (localStorage.getItem(`section:${id}`) ?? (start ? '1' : '0')) === '1');
@@ -20,7 +20,7 @@ function Section({ name, id, start = false, force, children }: { name: string; i
   return (
     <section className="prop-section">
       <h3><button type="button" aria-expanded={open} onClick={() => { localStorage.setItem(`section:${id}`, open ? '0' : '1'); setOpen(!open); }}>{name}<Icon name="right" size={12} /></button></h3>
-      {open && children}
+      <Unfold open={open} className="prop-fold">{children}</Unfold>
     </section>
   );
 }

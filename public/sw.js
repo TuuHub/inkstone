@@ -13,7 +13,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const { origin, pathname } = new URL(request.url);
   if (request.method !== 'GET' || origin !== self.location.origin) return;
-  if (/^\/(?:api|mcp|sync|read|n|draft|health|oauth|\.well-known)(?:\/|$)/u.test(pathname)) return;
+  if (/^\/(?:api|mcp|sync|read|n|draft|widget|widgets\.js|health|oauth|\.well-known)(?:\/|$)/u.test(pathname)) return;
   if (request.mode === 'navigate') event.respondWith(page(event));
   else if (pathname.startsWith('/assets/')) event.respondWith(kept(APP, request));
   else if (pathname.startsWith('/media/')) event.respondWith(kept(MEDIA, request));

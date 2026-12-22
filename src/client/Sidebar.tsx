@@ -15,7 +15,7 @@ import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, SCOPES } from './settings.ts';
 import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
 import { openMenu } from './ui/Over.tsx';
-import { Button, composing, Keys, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
+import { Button, composing, Keys, Menu, Pop, say, type MenuItem, Unfold } from './ui/ui.tsx';
 
 const Row = ({ to, icon, name, count, current, away }: { to: string; icon?: IconName; name: string; count?: number; current?: boolean; away?: boolean }) => {
   const inside = (
@@ -93,7 +93,7 @@ function Note({ post, space }: { post: Post; space: Space }) {
         {inside && <Fold open={open} always onTurn={() => turn([post.id])} />}
         <Button icon="plus" label={t('New note under it')} shortcut={KEYS.under} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />
       </div>
-      {inside && open && <Notes space={space} under={post.id} />}
+      {inside && <Unfold open={open}><Notes space={space} under={post.id} /></Unfold>}
     </li>
   );
 }
@@ -150,8 +150,10 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
           </>
         )}
       </div>
-      {!folded && notes && <Notes space={space} />}
-      {!folded && shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <li key={shelf}><Row to={shelfPath(shelf, space.id)} name={SHELF_NAMES[shelf]} count={count(shelf)} current={at === shelf} /></li>)}</ul>}
+      <Unfold open={!folded}>
+        {notes && <Notes space={space} />}
+        {shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <li key={shelf}><Row to={shelfPath(shelf, space.id)} name={SHELF_NAMES[shelf]} count={count(shelf)} current={at === shelf} /></li>)}</ul>}
+      </Unfold>
     </li>
   );
 }

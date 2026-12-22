@@ -13,6 +13,7 @@ const STYLES: Record<string, string> = {
   'kg-button': `.kg-button-card{margin:1.75em 0}.kg-button-card.kg-align-center{text-align:center}.kg-btn{display:inline-block;padding:.45em 1.1em;border-radius:10px;background:${tint(12)};color:inherit;text-decoration:none}`,
   'kg-video': '.kg-video-card{margin:2em 0}.kg-video-card video{display:block;max-width:100%;height:auto;max-height:80vh;margin-inline:auto;border-radius:8px}',
   'kg-embed': '.kg-embed-card{margin:2em 0}.kg-embed-card iframe{display:block;width:100%;border:0;border-radius:8px}',
+  'kg-widget': '.kg-widget-card{margin:2em 0;container-type:inline-size}.kg-widget-card iframe{display:block;width:100%;border:0;border-radius:8px}',
   'contains-task-list': '.contains-task-list{list-style:none;padding:0}.contains-task-list .contains-task-list{padding-inline-start:1.7em}.task-list-item{display:flex;gap:.6em}.task-list-item>div{flex:1;min-width:0}.task-list-item p{margin:.25em 0}.task-list-item>input{flex:none;width:1em;height:1em;margin:.72em 0 0}',
 };
 

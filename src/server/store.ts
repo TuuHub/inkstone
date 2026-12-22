@@ -197,7 +197,7 @@ export class Store {
   private drop(model: ModelName, id: string, by: string): SyncAction[] {
     if (model === 'post') {
       this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
-      for (const table of ['bodies', 'body_updates', 'versions']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
+      for (const table of ['bodies', 'body_updates', 'versions', 'seen']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
     }
     this.db.query('DELETE FROM records WHERE model = ? AND id = ?').run(model, id);
     if (model === 'space') this.db.query('DELETE FROM sites WHERE space = ?').run(id);
