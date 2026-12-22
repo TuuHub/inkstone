@@ -60,7 +60,8 @@ export async function openFirst(world: World, entered: boolean): Promise<void> {
       if (!allows(world, 'write', MAIN)) return;
       // The one that was opened the last time and never written in will do.
       const blank = sync.posts.find((post) => isBlank(world, post));
-      return blank ? go(to.post(blank.id), 'replace') : newPost(world);
+      if (blank) go(to.post(blank.id), 'replace'); else newPost(world);
+      return;
     }
     case 'last': {
       const route = last && last !== '/' ? workAt(last) : null;

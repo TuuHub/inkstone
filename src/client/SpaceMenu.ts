@@ -5,6 +5,7 @@
 import { hasSteps, isByHand, isLent, MAIN, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { newPost } from './actions.ts';
+import { openConventions } from './conventions.tsx';
 import { allows, homeUrl, type World } from './library.tsx';
 import { go, to } from './route.ts';
 import { shareSpace } from './Share.tsx';
@@ -35,7 +36,8 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
     space.id !== MAIN && { id: 'site', label: t('Publish to site'), checked: out, disabled: live, hint: live ? t('Unpublish first') : undefined, run: set({ kind: out ? 'notes' : 'site' }) },
     { id: 'hand', label: t('Manual order'), checked: isByHand(space), run: set({ sort: isByHand(space) ? 'date' : 'hand' }) },
     { id: 'steps', label: t('Writing status'), checked: hasSteps(space), run: set({ steps: !hasSteps(space) }) },
-    out && { id: 'connect', label: t('Site settings'), apart: true, run: () => go(to.settings('site', space.id === MAIN ? undefined : space.id)) },
+    { id: 'conventions', label: t('Writing conventions'), apart: true, run: () => openConventions(world, space) },
+    out && { id: 'connect', label: t('Site settings'), run: () => go(to.settings('site', space.id === MAIN ? undefined : space.id)) },
   ];
   const items: (MenuItem | false)[] = [
     { id: 'new', label: newLabel(space), icon: 'plus', keys: KEYS.create, run: () => newPost(world, { space: space.id }) },

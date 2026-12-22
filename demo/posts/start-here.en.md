@@ -67,6 +67,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 :::toggle Agents
 - **[Connect](../docs/agents.md)**: Claude, ChatGPT and any client that supports MCP
 - **Permissions one by one**: allow, ask or refuse editing, publishing, deleting and settings
+- **Conventions**: a page for each space that agents read before they write
 - **Comments**: hand over a sentence, and get an answer or a suggested edit
 - **Clear authorship**: who changed what, listed by agent
 :::

@@ -18,6 +18,8 @@ export interface Tool {
   run: (input: Input, signal?: AbortSignal) => unknown;
   /** Puts it to the owner in a way of its own, where the agent may only ask. */
   ask?: (input: Input) => unknown;
+  /** Whether this once the owner is asked in any case, also where the agent may do it. */
+  first?: (input: Input) => boolean;
   /** Answers from somewhere else, or is seen there, so it may be new each time. */
   outside?: boolean;
   /** Takes away something that is not kept anywhere else. */

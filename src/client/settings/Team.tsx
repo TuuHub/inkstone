@@ -9,6 +9,7 @@ import { t } from '../../shared/words.ts';
 import { abilitiesOf, leaveFor } from '../abilities.ts';
 import { ask, askAgain, useAskAgain, useChange } from '../answers.ts';
 import { api, type Agent } from '../api.ts';
+import { Conventions } from '../conventions.tsx';
 import { Ask } from '../Docs.tsx';
 import { Icon, type IconName } from '../icons.tsx';
 import { useAgents, useWorld } from '../library.tsx';
@@ -122,6 +123,7 @@ export function Team() {
   const ears = useAgents();
   const agents = useQuery(ask.agents);
   const change = useChange<Agent, Leave>(ask.agents, api.allowAgent, failed);
+  const spaces = useSpaces();
   const [open, setOpen] = React.useState<string | null | undefined>();
   // The only one there is stands open.
   if (agents.data && open === undefined) setOpen(agents.data.length === 1 ? agents.data[0]!.id : null);
@@ -152,6 +154,7 @@ export function Team() {
           </ul>
         </Group>
       )}
+      {(Boolean(agents.data?.length) || spaces.some(({ conventions }) => conventions)) && <Conventions />}
       <Connect onAdded={() => askAgain(ask.agents)} />
     </>
   );

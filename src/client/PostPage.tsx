@@ -5,9 +5,10 @@ import * as React from 'react';
 import type { Issue } from '../shared/checks.ts';
 import { authorsOf, bodyId, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '../shared/model.ts';
 import type { Caret } from '../shared/protocol.ts';
-import { t } from '../shared/words.ts';
+import { listed, t } from '../shared/words.ts';
 import { openAt, postMenu, takePublishing, takeThread, takeTitling } from './actions.ts';
 import { Changes, type Looking } from './Changes.tsx';
+import { takeBegun, useSpeaksFor } from './conventions.tsx';
 import { Cover, CoverPicker } from './Cover.tsx';
 import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
@@ -97,6 +98,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // A note has no readers, so there is nothing to put out or to look at.
   const room = useRoom(post);
   const note = room.kind === 'notes';
+  const speaksFor = useSpeaksFor(post);
   const panelOpen = narrow ? sheet === 'panel' : side === 'panel';
   const speechOpen = writes && (narrow ? sheet === 'speech' : side === 'speech');
   const marginOpen = !narrow && side === 'margin';
@@ -108,6 +110,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     if (takeTitling(post.id)) { title.current?.focus({ preventScroll: true }); title.current?.select(); }
     else if (!inLang(post, 'title', lang)) title.current?.focus({ preventScroll: true });
   }, [post.id, lang]);
+  // Unless it has one already.
+  React.useEffect(() => { if (editor && takeBegun(post.id)) editor.commands.focus('end'); }, [editor, post.id]);
 
   React.useEffect(() => {
     if (!scroller) return;
@@ -271,6 +275,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
               {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} />}
               {count && <span>{lengthOf(info?.words ?? 0, lang)}</span>}
+              {speaksFor.length > 0 && <span className="meta-for"><Icon name="bot" size={14} />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
               <Saved post={post} onHistory={() => setHistory(true)} />
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
               {!note && writes && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />{t('Add cover')}</button>}
@@ -288,6 +293,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 scroller={scroller}
                 before={looking?.before}
                 edit={looking?.edit}
+                hint={speaksFor.length ? t('Tone, how tags are used, what to avoid') : undefined}
                 onEditor={setEditor}
                 onSave={() => say(sync.safety === 'saved' || sync.safety === 'saving' ? t('Saved as you type') : toldOf(sync.safety), { action: { label: t('Version history'), run: () => setHistory(true) } })}
                 onTop={() => {

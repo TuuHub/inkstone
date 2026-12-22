@@ -30,6 +30,20 @@ What it would do stands at the top of **For you**, in plain words and with all i
 
 Asking to publish a post is said at that post, where you can read it first.
 
+## Writing conventions
+
+A page can say how things are written in a space: the tone, how tags are used, what to avoid. Press **Add** beside the space under **Writing conventions**, on the same settings page, and write. An agent is given that page before it writes in the space, and again once you change it.
+
+- It is a page like any other, with its history and its comments, and several spaces can share one. Any page you already have will do.
+- No agent changes its text. One that would have it otherwise leaves a suggestion there, for you to take or leave.
+- An agent can choose the page for a space, or take it away, only with your yes.
+- With the page deleted there are no conventions, and restoring it brings them back.
+- They are about writing. What an agent may do is still what you allowed above.
+
+Whoever may write in the space that keeps the page can change it too, so keep it where that is only you.
+
+A script is not stopped. It finds the text in `conventions` of `list_spaces` and `read_post`.
+
 ## How it works
 
 An agent works in Markdown, with `:::gallery`, `:::callout`, `:::widget` and the like for what Markdown has no signs for. Its edits go into the open document live, and the parts it did not touch stay exactly as they were. What you wrote while it worked stays too, even when it sends the whole text back. Where you both changed the same paragraph yours stands, and what the agent wanted waits beside it as a suggestion.

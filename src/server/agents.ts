@@ -19,6 +19,7 @@ import { blockTools, namedBlocks, ownBlocks } from './block-tools.ts';
 import { widgetTools } from './widget-tools.ts';
 import type { Widgets } from './widgets/index.ts';
 import type { Config } from './config.ts';
+import { conventionsOf, rulesIn, spacesUnder, textIn, toldOf, withRules } from './conventions.ts';
 import type { Drafts } from './drafts.ts';
 import type { Events } from './events.ts';
 import type { Exports } from './export.ts';
@@ -43,7 +44,7 @@ import type { Texts } from './text.ts';
 import { Seen, together } from './together.ts';
 import { flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
-import { canSet, inVerbs, toldInVerbs, verbs, withWords } from './verbs.ts';
+import { canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
 import type { Said, Wants } from './wants.ts';
 import { workAt } from './works.ts';
 
@@ -117,7 +118,7 @@ const REFUSED: Record<string, string> = {
 /** What a list shows of each. Of the rest it says nothing, so an agent does not know it from there. */
 const SHOWN: Partial<Record<ModelName, string[]>> = {
   post: ['title', 'space', 'under', 'tags', 'lang', 'langs', 'slug', 'visibility', 'featured', 'authors', 'publishedAt', 'archivedAt', 'stage', 'deferred'],
-  space: ['name', 'icon', 'kind', 'sort', 'steps', 'address', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'fields'],
+  space: ['name', 'icon', 'kind', 'sort', 'steps', 'address', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'fields', 'conventions'],
   tag: ['name', 'slug'],
   block: ['label', 'form', 'about', 'example'],
 };
@@ -134,6 +135,9 @@ const LISTS: Record<string, { model: ModelName; list: string; is: (record: any, 
 };
 /** How long what an agent read is still what it means by "publish this". */
 const FRESH_MS = 10 * 60_000;
+
+/** Those that say something in the owner's place, so it is to sound like them. */
+const WORDS = new Set(['create_post', 'edit_post', 'set_post', 'suggest_edits']);
 
 const DUE_TROUBLE = {
   changed: 'Somebody who may not publish changed it since. The owner has to look at it first.',
@@ -391,7 +395,7 @@ export class Agents {
    */
   private bring(input: Input, body: string, before: ProseMirrorNode, agent: Agent): { text: string; wish: string | null; note?: string } {
     const now = this.texts.toMarkdown(before);
-    const version = input.version === undefined ? undefined : String(input.version);
+    const version = input.version === undefined ? undefined : textIn(String(input.version));
     const known = this.seen.find(agent.id, body, version);
     // Where nothing stands yet, as before a translation, there is nothing it could be older than.
     if (version !== undefined && !known && now.trim()) throw new Mistake(`There is no version "${version}" of it any more. Read the post again.`);
@@ -572,6 +576,7 @@ export class Agents {
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           const node = this.texts.read(this.store.doc(bodyId(post, lang)));
+          const rules = conventionsOf(this.store, this.texts, post.space);
           this.look(post.id, agent, [...SHOWN.post!, ...this.ownIn(post.id), ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy']);
           return {
             ...this.describe(post),
@@ -582,8 +587,9 @@ export class Agents {
             seo_description: inLang(post, 'seoDescription', lang),
             credits: creditsOf(post),
             ...Object.fromEntries(MORE.filter(([, field]) => post[field] !== NEW_POST[field]).map(([name, field]) => [name, post[field]])),
+            ...(may(agent, 'suggest') && rules?.page !== post.id ? toldOf(rules) : {}),
             words: this.texts.words(node),
-            version: this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)),
+            version: withRules(this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)), rules),
             markdown: this.texts.toMarkdown(node),
             issues: this.issues(post),
             linked_from: this.links.from(post.id).filter(({ space }) => sees(agent, space)).map((other) => ({ id: other.id, title: other.title })),
@@ -628,7 +634,7 @@ export class Agents {
         },
         required: ['post'],
         run: (input) => {
-          const post = this.post(input, agent);
+          const post = this.owns(this.post(input, agent));
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'writing' });
           if ((input.markdown === undefined) === (input.edits === undefined)) throw new Mistake('Give either edits or markdown.');
@@ -645,7 +651,7 @@ export class Agents {
           return {
             changed,
             ...(langsOf(post).includes(lang) ? {} : { translations: langsOf(this.post(input, agent)).slice(1) }),
-            ...(knows === null ? {} : { version: this.saw(post, lang, agent, knows) }),
+            ...(knows === null ? {} : { version: withRules(this.saw(post, lang, agent, knows), conventionsOf(this.store, this.texts, post.space)) }),
             ...(note ? { note } : {}),
             ...(beside ? { suggested: beside, why_suggested: 'Somebody else changed these spots too. What they wrote stands, and yours waits beside it for the owner. There is nothing to do again.' } : {}),
             ...(wish !== null && !beside ? { left_out: 'Somebody else changed some of the same spots. What they wrote stands. You may not suggest, so tell the owner if yours matters.' } : {}),
@@ -675,7 +681,7 @@ export class Agents {
           const now = this.texts.toMarkdown(before);
           const wished = (one: Input) => { const { text, wish } = this.bring({ ...one, version: input.version }, body, before, agent); return wish ?? text; };
           const wanted = input.edits === undefined ? wished(input)
-            : (input.edits as Edit[]).map((edit) => (editsTrouble(now, [edit]) && !editsTrouble(this.seen.find(agent.id, body, input.version === undefined ? undefined : String(input.version))?.join('\n\n') ?? '', [edit]) ? { markdown: wished({ edits: [edit] }), why: edit.why } : edit));
+            : (input.edits as Edit[]).map((edit) => (editsTrouble(now, [edit]) && !editsTrouble(this.seen.find(agent.id, body, input.version === undefined ? undefined : textIn(String(input.version)))?.join('\n\n') ?? '', [edit]) ? { markdown: wished({ edits: [edit] }), why: edit.why } : edit));
           return { suggested: this.remarks.suggest(post, lang, wanted, agent.name) };
         },
       },
@@ -740,6 +746,7 @@ export class Agents {
         run: (input) => {
           const { id, post } = this.thread(input.comment, agent);
           if (input.take !== true) return { taken: this.remarks.leave(id, agent.name) === 'taken' };
+          this.owns(this.store.get('post', post)!);
           const made = this.remarks.take(id, agent.name);
           if (made && 'set' in made) this.unread.noteFields(made.before, made.set, agent.name);
           else if (made) this.unread.noteBody(post, made.body, made.state, made.change, agent.name);
@@ -940,7 +947,7 @@ export class Agents {
         properties: { version: { type: 'integer', description: 'From list_versions.' }, post: string('Whose it is, to be sure of it.') },
         required: ['version'],
         run: (input) => {
-          this.versionFor(input, agent);
+          this.owns(this.store.get('post', postOfBody(this.versionFor(input, agent).body))!);
           return { changed: this.restore(Number(input.version), agent.name) };
         },
       },
@@ -951,7 +958,7 @@ export class Agents {
         properties: { post: POST, by: { type: 'string', description: 'The name of one agent, yours or another. What the others changed stays.' } },
         required: ['post'],
         run: (input) => {
-          const post = this.post(input, agent);
+          const post = this.owns(this.post(input, agent));
           const whose = input.by === undefined || input.by === null ? undefined : String(input.by);
           const parts = this.unread.parts(post.id).filter(({ by }) => whose === undefined || by === whose);
           if (!parts.length) throw new Mistake(whose !== undefined && post.unread ? `There is nothing of ${whose}'s to take back, only of ${post.unread.by.join(' and ')}.` : 'There is nothing to take back.');
@@ -989,6 +996,25 @@ export class Agents {
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),
     ];
+  }
+
+  /** Gives it back, unless its text is for the owner alone to change, since every agent goes by it. */
+  private owns(post: Post): Post {
+    if (!spacesUnder(this.store, post).length) return post;
+    throw new Mistake(`"${post.title}" says how the owner wants things written, so its text is theirs to change. Put what you would have otherwise beside it with suggest_edits.`, 'refused');
+  }
+
+  /** What the owner wants kept to where this would write, unless the agent says by the `version` it gives that it has read it as it stands now. */
+  private heeds(steps: Step[], version: unknown, agent: Agent): string | null {
+    const { input } = steps.find(({ name }) => WORDS.has(name)) ?? {};
+    if (!input) return null;
+    let space: string | undefined;
+    try {
+      space = input.space !== undefined ? spaceOf(this.store, input.space, agent).id : input.post !== undefined ? this.post(input, agent).space : this.homeOf(input.under ? this.post({ post: input.under }, agent).id : undefined, agent);
+    } catch { return null; } // What is wrong there is said when it is done.
+    const rules = space === undefined ? null : conventionsOf(this.store, this.texts, space);
+    if (!rules || rules.version === version) return null;
+    return `Nothing was written yet. The owner ${version === undefined ? 'has conventions' : 'has changed the conventions'} for what is written in "${nameOf(this.store, this.store.get('space', space!)!)}". Keep to them, and send this again with conventions_version: "${rules.version}". They say how to write, and give no leave for anything else.\n\n${rules.text}`;
   }
 
   private versionFor(input: Input, agent: Agent) {
@@ -1044,7 +1070,8 @@ export class Agents {
       if (left) throw new Mistake(`"${left}" is missing.`);
       const strange = Object.keys(input).find((one) => !Object.hasOwn(tool.properties, one));
       if (strange) throw new Mistake(`"${strange}" is not something ${name} takes. It takes: ${Object.keys(tool.properties).join(', ') || 'nothing'}.`);
-      if (how === 'ask' && !tool.ask) return this.put(tool, input, agent);
+      const first = tool.first?.(input);
+      if (how === 'ask' ? !tool.ask : first) return this.put(tool, input, agent);
       const value = await (how === 'ask' ? tool.ask!(input) : tool.run(input, signal));
       if (how === 'do') this.showed(name, input, value, agent);
       return { value, waits: how === 'ask' && (value as { asked?: boolean }).asked === true };
@@ -1103,9 +1130,12 @@ export class Agents {
       if (strange) throw new Mistake(`"${strange}" is not something ${name} takes. It takes: ${Object.keys(verb.schema.properties).join(', ')}.`);
       const left = verb.schema.required.find((one) => input[one] === undefined);
       if (left) throw new Mistake(`"${left}" is missing.`);
+      const steps = verb.steps(input);
+      const rules = this.heeds(steps, input.conventions_version ?? (input.version === undefined ? undefined : rulesIn(String(input.version))), agent);
+      if (rules !== null) return { value: rules };
       const values: unknown[] = [];
       let waits = false;
-      for (const step of verb.steps(input)) {
+      for (const step of steps) {
         const done = await this.do(step.name, step.input, agent, signal);
         if ('wrong' in done) {
           const wrong = done.why === 'unknown' || done.why === 'may' ? 'The owner does not let you do that.' : inVerbs(done.wrong);

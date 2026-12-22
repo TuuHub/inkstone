@@ -23,6 +23,7 @@ Right-click a space, or press the dots at the top right of its page, and choose 
 - **Publish to site**: everything in it is a draft, and readers see a post once you publish it. Unpublish its posts before you switch this off. The first site always goes out.
 - **Manual order**: switched off, it goes by date. What lay under something is remembered for when you switch it on again.
 - **Writing status**: each says [how far along it is](publish.md#how-far-along-it-is).
+- **Writing conventions**: the page that says how things are written there, which [agents read first](agents.md#writing-conventions).
 
 ## Manual order
 

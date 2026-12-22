@@ -28,6 +28,9 @@ export const SPACES: Record<string, { id: string; en?: string; set: Partial<Spac
   manual: { id: 'demo-manual', set: { name: 'Gauge Manual', kind: 'site', sort: 'hand', order: 4 } },
 };
 
+/** Which page says how things are written in a space, by the space. */
+export const CONVENTIONS: Record<string, string> = { default: 'demo-note-conventions' };
+
 /** What the site of The Gauge says of itself: every week has two numbers it shows in a chart. */
 export const GAUGE_SAYS: Says = {
   at: 'https://gauge.example.com/.well-known/inkstone.json',

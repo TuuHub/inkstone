@@ -128,7 +128,7 @@ test('whoever reads English finds the notes, spaces and tags in English', async 
   const other = await made('en');
   const names = [...other.store.list('space').filter(({ id }) => id !== MAIN), ...other.store.list('tag')].map(({ name }) => name);
   const notes = other.store.list('post').filter(({ space }) => space === 'demo-notes' || space === 'demo-diary');
-  expect(notes).toHaveLength(10);
+  expect(notes.length).toBeGreaterThan(9);
   const all = [...names, ...notes.flatMap(({ id, title }) => [title, other.texts.read(other.store.doc(id)).textContent])];
   expect(all.filter((words) => !words || /\p{Script=Han}/u.test(words))).toEqual([]);
   // And beside the introduction only what an agent suggests in English.

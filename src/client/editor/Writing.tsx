@@ -79,6 +79,8 @@ export interface WritingProps {
   before?: object | null;
   /** Shows every edit since `before`, word by word, with this one picked. */
   edit?: number;
+  /** What to write in it, where that is not anybody's own idea. */
+  hint?: string;
   onTop?: () => void;
   onSave?: () => void;
   onCredit?: () => void;
@@ -106,7 +108,7 @@ const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, '
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, bare = false, space, before = null, edit, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, editable = true, scroller, bare = false, space, before = null, edit, hint, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -123,6 +125,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const [ready, setReady] = React.useState(false);
   const top = useLatest(() => onTop?.());
   const save = useLatest(() => onSave?.());
+  const blank = useLatest(() => hint ?? t('Write, or press / to insert'));
   const { openHelp } = useShell();
   const credit = useLatest(() => onCredit?.());
   const pick = useLatest((id: string | null) => remarks?.onPick(id));
@@ -159,7 +162,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
         includeChildren: false,
         placeholder: ({ editor: ed, node }) => {
           if (node.type.name === 'heading') return t('Title');
-          return ed.state.doc.childCount === 1 ? t('Write, or press / to insert') : '';
+          return ed.state.doc.childCount === 1 ? blank() : '';
         },
         showOnlyCurrent: true,
       }),

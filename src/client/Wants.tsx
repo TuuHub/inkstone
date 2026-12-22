@@ -50,9 +50,16 @@ function tell(world: World, { what, given }: Want): Told {
     case 'share_note': return given.open === true
       ? { icon: 'link', said: t('Share {title} by link', { title: post() }), told: ['post', 'open'] }
       : { icon: 'link', said: t('Stop sharing {title}', { title: post() }), told: ['post', 'open'] };
-    case 'save_space': return given.space === undefined
+    case 'save_space': {
+      if (given.space !== undefined && given.conventions_page !== undefined && Object.keys(given).length === 2) {
+        const page = sync.posts.find(({ id }) => id === given.conventions_page);
+        const [name, told] = [space(given.space), ['space', 'conventions_page']];
+        return { icon: 'bot', told, said: given.conventions_page ? t('Use {title} as the writing conventions of {name}', { title: titled(page ? titleOf(page) : text(given.conventions_page)), name }) : t('Remove the writing conventions of {name}', { name }) };
+      }
+      return given.space === undefined
       ? { icon: 'grid', said: given.kind === 'site' ? t('Add the site {name}', { name: text(given.name) }) : t('Add the space {name}', { name: text(given.name) }), told: ['name', 'kind'] }
       : { icon: 'grid', said: t('Change the space {name}', { name: space(given.space) }), told: ['space'] };
+    }
     case 'connect_site': return { icon: 'link', said: t('Change the connection of {name}', { name: space(given.space) }), told: ['space'] };
     case 'connect_storage': return { icon: 'disk', said: t('Change where files are stored'), told: [] };
     case 'set_settings': return Object.keys(given).length === 1 && given.name !== undefined
@@ -77,7 +84,7 @@ function tell(world: World, { what, given }: Want): Told {
 const NAMES: Record<string, string> = {
   name: t('Name'), icon: t('Icon'), logo: t('Icon'), accent: t('Accent'), languages: t('Language'), translate: t('Translate new posts'), authors: t('Authors'), font: t('Writing font'),
   music: 'Apple Music', credits: t('AI credits'), comments: t('Comments'), address: t('Post address'), translation: t('Translation address'), draft: t('Draft preview'), card: t('Share images'), card_theme: t('Share image look'),
-  hook: t('Deploy hook'), repository: t('Repository'), branch: t('Branch'), generator: t('Generator'), new_key: t('Access key@site'), drop_key: t('Revoke the access key'), notify: t('Notifications'), stop_notifying: t('Remove the notification'), try_notifying: t('Send a test'), endpoint: t('Endpoint'), bucket: t('Bucket'), region: t('Region'), folder: t('Folder'), public: t('Public address'),
+  hook: t('Deploy hook'), conventions_page: t('Writing conventions'), repository: t('Repository'), branch: t('Branch'), generator: t('Generator'), new_key: t('Access key@site'), drop_key: t('Revoke the access key'), notify: t('Notifications'), stop_notifying: t('Remove the notification'), try_notifying: t('Send a test'), endpoint: t('Endpoint'), bucket: t('Bucket'), region: t('Region'), folder: t('Folder'), public: t('Public address'),
   every: t('Back up'), keep: t('Keep@copies'), with_notes_under: t('With the notes under it'), opens: t('Open at start'), list_is_dense: t('Compact'), list_covers: t('Cover'), list_excerpts: t('Excerpt'), list_tags: t('Tags'), text_size: t('Font size'), line_height: t('Line height'), line_width: t('Line width'),
   indent: t('First-line indent'), space_between_scripts: t('Space between Chinese and Latin'), focus: t('Focus mode'), typewriter: t('Typewriter scrolling'), length: t('Word count'), spelling: t('Spell check'), author: t('Author'),
   lang: t('Language'), out: t('Publish'), model: t('Model'), voice: t('Voice'), style: t('Reading style'), pronunciation: t('Pronunciation'), reads: t('What is read'), make_on_publish: t('Generate on publishing'), player: t('Player'), try: t('Preview text'),

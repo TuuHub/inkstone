@@ -1370,4 +1370,11 @@ export const zh = {
   'A formula is empty': '公式未填写',
   'A formula cannot be drawn': '公式有误',
   '“{key}” is not in this text': '文中没有“{key}”',
+  'Writing conventions': '写作约定',
+  'Conventions for {name}': '写作约定：{name}',
+  'Search pages': '搜索页面',
+  'Agents read this before writing in {name}': 'Agent 在“{name}”中写作前会先阅读',
+  'Tone, how tags are used, what to avoid': '语气、标签的用法、要避免的写法',
+  'Use {title} as the writing conventions of {name}': '将{title}用作“{name}”的写作约定',
+  'Remove the writing conventions of {name}': '移除“{name}”的写作约定',
 };
