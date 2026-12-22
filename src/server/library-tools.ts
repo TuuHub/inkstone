@@ -8,8 +8,9 @@ import type { Config } from './config.ts';
 import { faceOf, fetchOut, leadsOut } from './face.ts';
 import type { Files } from './files.ts';
 import { Mistake } from './mistake.ts';
-import { searchModels, searchSongs } from './outside.ts';
+import { searchModels } from './outside.ts';
 import type { Sites } from './sites.ts';
+import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import { flag, list, string, type Input, type Tool } from './tool.ts';
@@ -23,12 +24,13 @@ export interface Desk {
   files: Files;
   texts: Texts;
   config: Config;
+  songs: Songs;
   post: (input: Input, agent: Agent) => Post;
   /** The posts and notes this agent may know of. */
   posts: (agent: Agent) => Post[];
   /** Opens a note to whoever has its link, or shuts it. */
   share: (id: string, open: boolean, remarks: boolean | undefined, by: string) => Shared | null | undefined;
-  change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => void;
+  change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => void;
 }
 
 export const nameOf = (store: Store, space: Space) => space.name || (space.id === MAIN ? store.settings.name : space.kind === 'site' ? 'Site' : 'Notes');
@@ -63,7 +65,7 @@ const readSettings = (settings: SettingsFields) => Object.fromEntries(Object.ent
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, sites, files, texts, config, post, posts, share, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, files, texts, config, songs: shop, post, posts, share, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -77,7 +79,7 @@ export function libraryTools({ store, sites, files, texts, config, post, posts, 
     return { address: home?.post ?? address, translation: home?.translation ?? translation, draft: sites.draft(id) ?? '' };
   };
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), hook: sites.links(space.id).hook, key: sites.links(space.id).key } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), draws: space.draws, hook: sites.links(space.id).hook, key: sites.links(space.id).key } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
   });
 
@@ -96,7 +98,7 @@ export function libraryTools({ store, sites, files, texts, config, post, posts, 
       properties: {
         space: string('The one to change: its id or name. A new one when left out.'), name: string('What it is called.'), icon: string('One emoji, or empty.'),
         kind: string('For a new one. It stays what it is.', { enum: ['notes', 'site'] }), address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. Empty for pages of this server.'),
-        translation: string('For a site: the same for a translation, with {lang} in it too.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), order: { type: 'number', description: 'The lowest stands first.' },
+        translation: string('For a site: the same for a translation, with {lang} in it too.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
       },
       run: (input) => {
         const { space: name, ...set } = input;
@@ -262,7 +264,7 @@ export function libraryTools({ store, sites, files, texts, config, post, posts, 
       properties: { query: string('Title, artist, or both.') },
       required: ['query'],
       run: async (input) => {
-        const songs = await searchSongs(String(input.query)).catch(() => { throw new Mistake('Apple Music cannot be asked right now.'); });
+        const songs = await shop.search(String(input.query)).catch(() => { throw new Mistake('Apple Music cannot be asked right now.'); });
         return { songs: songs.map(({ id, title, artist, album, year }) => ({ title, artist, album, year, markdown: `[!music id=${id}]` })) };
       },
     } satisfies Tool] : []),
@@ -280,7 +282,7 @@ export function libraryTools({ store, sites, files, texts, config, post, posts, 
       description: 'Removes one thing for good; nothing brings it back. Only when the owner asked for that very thing to be deleted. A post or note has to be archived first (set_post), a space has to be empty.',
       needs: 'publish',
       final: true,
-      properties: { post: string('A post or note: its id.'), with_notes_under: flag('Needed when other notes lie under it: they go too.'), tag: string('Its name, slug or id.'), space: string('Its id or name.'), comment: string('Its id.') },
+      properties: { post: string('A post or note: its id.'), with_notes_under: flag('Needed when other notes lie under it: they go too.'), tag: string('Its name, slug or id.'), space: string('Its id or name.'), comment: string('Its id.'), block: string('One made here: its name. Texts that hold it keep its words.') },
       run: (input) => {
         const { with_notes_under: under, ...which } = input;
         const [[model, name] = [], more] = Object.entries(which);
@@ -297,7 +299,12 @@ export function libraryTools({ store, sites, files, texts, config, post, posts, 
           if (used.length) throw new Mistake(`"${called}" is on ${used.length} ${used.length === 1 ? 'post' : 'posts'}. Take it off them first.`);
           change({ model, record: id, op: 'delete', set: {} }, agent);
         } else if (model === 'space') change({ model, record: spaceOf(store, name, agent).id, op: 'delete', set: {} }, agent);
-        else {
+        else if (model === 'block') {
+          const block = store.list('block').find((entry) => entry.name === String(name).toLowerCase());
+          if (!block) throw new Mistake(`There is no block "${String(name)}" that was made here.`);
+          if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
+          change({ model, record: block.id, op: 'delete', set: {} }, agent);
+        } else {
           const remark = store.get('remark', String(name));
           if (!remark || !posts(agent).some(({ id }) => id === remark.post)) throw new Mistake(`There is no comment "${String(name)}".`);
           change({ model: 'remark', record: remark.id, op: 'delete', set: {} }, agent);

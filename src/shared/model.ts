@@ -5,6 +5,8 @@
 // as small as what one person changes at a time. What differs by language is a
 // field per language: `title` in the post's own, `title:en` in English.
 
+import { BLOCK_CHECKS, NEW_BLOCK, type BlockFields } from './blocks/define.ts';
+
 export interface Credit {
   /** `provider/model`. */
   ai: string;
@@ -53,10 +55,12 @@ export interface SpaceFields {
   translation: string;
   /** The site's page for a post that is not out yet: `https://example.com/draft/{key}/{lang}`. Empty for this server's own. */
   draft: string;
+  /** Names of the blocks the site draws in its own way. It gets those as they are written, the others finished. */
+  draws: string[];
 }
 /** The one that is always there: the site this server was set up for. */
 export const MAIN = 'default';
-export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '' };
+export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '', draws: [] };
 
 export interface PostFields {
   /** The space it is kept in. */
@@ -223,13 +227,14 @@ export type Space = SpaceFields & Dated;
 export type Tag = TagFields & Dated;
 export type Release = ReleaseFields & Dated;
 export type Settings = SettingsFields & Dated;
+export type Block = BlockFields & Dated;
 /**
  * `by`: `owner`, an agent's name, or `guest` for one who came by a link and is who they say.
  * `heard`: when it reached the agent it is put to.
  */
 export type Remark = RemarkFields & Dated & { by: string; guest: { id: string; name: string } | null; heard: string | null };
 
-export interface Models { post: Post; tag: Tag; release: Release; settings: Settings; remark: Remark; space: Space }
+export interface Models { post: Post; tag: Tag; release: Release; settings: Settings; remark: Remark; space: Space; block: Block }
 export type ModelName = keyof Models;
 /** The ones a browser or an agent may change. */
 export type Writable = Exclude<ModelName, 'release'>;
@@ -245,6 +250,7 @@ export const NEW_POST: PostFields = {
 /** What each kind of record starts with, the server's part of it too. */
 export const NEW: Record<ModelName, Record<string, unknown>> = {
   post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE },
+  block: { ...NEW_BLOCK },
 };
 
 export const ID = /^[A-Za-z0-9_-]{6,64}$/u;
@@ -345,7 +351,8 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     seoDescription: text(2000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}') },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)) },
+  block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',
     logo: address,
@@ -372,7 +379,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     asks: (value) => value === null || (text(100)(value) && value !== ''),
   },
 };
-const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [], remark: [], space: [] };
+const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [], remark: [], space: [], block: [] };
 
 /** What of `input` the record may take, or the name of the first field it may not. */
 export function readFields(model: Writable, input: unknown): { fields: Record<string, unknown> } | { bad: string } {

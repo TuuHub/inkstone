@@ -46,13 +46,15 @@ export class Texts {
     return yXmlFragmentToProseMirrorRootNode(fragment, this.schema);
   }
 
-  html(node: ProseMirrorNode): string {
-    const { content = [], ...doc } = node.toJSON() as JSONContent;
+  html = (node: ProseMirrorNode): string => this.markup((node.toJSON() as JSONContent).content ?? []);
+
+  markup(blocks: JSONContent[]): string {
+    const content = [...blocks];
     // The empty lines a text was left with are not part of it.
     while (content.at(-1)?.type === 'paragraph' && !(content.at(-1)!.content ?? []).some((child) => child.type !== 'hardBreak')) content.pop();
     return renderToHTMLString({
       extensions: this.extensions,
-      content: { ...doc, content },
+      content: { type: 'doc', content },
       options: { nodeMapping: { htmlBlock: ({ node: block }) => String(block.attrs.html), tableCell: cell('td'), tableHeader: cell('th') } },
     });
   }

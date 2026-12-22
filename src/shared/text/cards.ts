@@ -100,7 +100,8 @@ export const GalleryNode = Node.create({
   renderHTML({ node }) {
     const { pictures, width } = node.attrs as { pictures: Picture[]; width: Width };
     const image = ({ src, alt, w, h }: Picture) =>
-      ['div', { class: 'kg-gallery-image' }, ['img', { src, alt, loading: 'lazy', ...(w && h ? { width: w, height: h } : {}) }]];
+      // A row is as high as its pictures are when they fill it side by side.
+      ['div', { class: 'kg-gallery-image', ...(w && h ? { style: `flex:${Math.round((w / h) * 1000) / 1000} 1 0` } : {}) }, ['img', { src, alt, loading: 'lazy', ...(w && h ? { width: w, height: h } : {}) }]];
     const rows = rowsOf(pictures).map((row) => ['div', { class: 'kg-gallery-row' }, ...row.map(image)]);
     const box = { class: classes('kg-card', 'kg-gallery-card', widthClass(width), node.childCount > 0 && 'kg-card-hascaption') };
     const inside = ['div', { class: 'kg-gallery-container' }, ...rows];

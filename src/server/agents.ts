@@ -2,10 +2,13 @@
 // and the same history the owner has, under the agent's own name, so what it
 // wrote can be seen and undone. Spoken over MCP at /mcp.
 
+import type { Blocks } from '../shared/blocks/draw.ts';
 import { authorsOf, bodyId, inLang, langField, langsOf, MAIN, newLangs, postOfBody, slugify, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
 import { may, type Agent } from './auth.ts';
+import type { Shelf } from './blocks.ts';
+import { blockTools } from './block-tools.ts';
 import type { Config } from './config.ts';
 import type { Drafts } from './drafts.ts';
 import type { Events } from './events.ts';
@@ -59,16 +62,16 @@ Before you call a post done, run check_post and fix what says stop.${credits ? '
 
 Whatever the owner can do here you can do too, as far as they let you: what you are not offered, they kept to themselves. Publishing, sharing, deleting and changing settings are for when they asked for it.`;
 
-/** The blocks only this site has, so an agent can use them as the owner does. */
-export function ownBlocks({ directives, code }: Config): string {
+/** The blocks only this library has, so an agent can use them as the owner does. */
+export function ownBlocks({ grammar, code }: Blocks): string {
   const lines = [
-    ...Object.entries(directives).filter(([, rule]) => !rule.moves).map(([name, { kind, attributes = {}, about }]) => {
+    ...Object.entries(grammar).filter(([name, rule]) => !rule.moves && name !== 'music').map(([name, { kind, attributes = {}, about }]) => {
       const takes = Object.entries(attributes).map(([key, rule]) => (rule.required ? ` ${key}=…` : ` (${key}=…)`)).join('');
       return `- [!${name}${takes}] ${kind === 'inline' ? 'opens the first line of a quote' : 'on a line of its own'}${about ? `. ${about}` : ''}`;
     }),
     ...Object.entries(code).map(([language, { about, start }]) => `- A fenced block marked "${language}"${about ? `. ${about}` : ''}${start ? ` For example:\n\`\`\`${language}\n${start}\n\`\`\`` : ''}`),
   ];
-  return lines.length ? `\n\nThis site also has:\n${lines.join('\n')}` : '';
+  return lines.length ? `\n\nThere is also:\n${lines.join('\n')}` : '';
 }
 
 const REFUSED: Record<string, string> = {
@@ -76,8 +79,8 @@ const REFUSED: Record<string, string> = {
   live: 'Readers have it. Unpublish it first.',
   full: 'The space still holds something. Move or delete that first.',
   main: 'The first space stays.',
-  name: 'Another space goes by that name. Pick one that nobody can mix up with it.',
-  nameless: 'A space needs a name.',
+  name: 'Another one goes by that name. Pick one that nobody can mix up with it.',
+  nameless: 'It needs a name.',
   kind: 'A space stays what it was made as.',
   under: 'It can only lie under another note of the same space, and not under itself.',
 };
@@ -98,6 +101,7 @@ export class Agents {
     private sites: Sites,
     private files: Files,
     private events: Events,
+    private shelf: Shelf,
   ) {}
 
   // --- Helpers ---------------------------------------------------------------
@@ -539,7 +543,7 @@ export class Agents {
         needs: 'write',
         properties: { post: POST, note: string('For the owner: what changed and why it is ready.') },
         required: ['post'],
-        run: (input) => {
+        run: async (input) => {
           const post = this.outgoing(input, agent);
           if (!may(agent, 'publish')) {
             const stops = this.issues(post).filter((issue) => issue.level === 'stop');
@@ -547,7 +551,7 @@ export class Agents {
             this.store.set('post', post.id, { asked: { by: agent.name, at: new Date().toISOString(), note: String(input.note ?? '').slice(0, 500) } }, agent.name);
             return { published: false, asked: true, message: 'The owner has been asked to publish it.' };
           }
-          const done = this.releases.publish(post.id, agent.name)!;
+          const done = (await this.releases.publish(post.id, agent.name))!;
           if ('issues' in done) return { published: false, issues: done.issues };
           return { published: true, release: done.release, message: 'On its way. release_status says when readers can see it.' };
         },
@@ -639,7 +643,8 @@ export class Agents {
           return { taken_back: { by: post.unread.by, fields: post.unread.fields, texts: post.unread.bodies.length } };
         },
       },
-      ...libraryTools({ store: this.store, sites: this.sites, files: this.files, texts: this.texts, config: this.config, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), change: this.change }, agent),
+      ...libraryTools({ store: this.store, sites: this.sites, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), change: this.change }, agent),
+      ...blockTools({ store: this.store, change: this.change }, this.shelf, this.releases, agent),
     ];
   }
 
@@ -666,7 +671,7 @@ export class Agents {
   /** One JSON-RPC message in, one answer out (none for a notification). */
   about = () => ({ name: 'inkstone', title: this.store.settings.name, version: VERSION });
 
-  instructions = () => instructions(this.store.settings) + ownBlocks(this.config);
+  instructions = () => instructions(this.store.settings) + ownBlocks(this.shelf.now);
 
   async answer({ method, params = {} }: Message, agent: Agent, signal?: AbortSignal): Promise<Answer> {
     const error = (code: number, message: string) => ({ error: { code, message } });

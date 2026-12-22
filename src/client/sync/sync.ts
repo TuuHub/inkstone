@@ -48,7 +48,7 @@ export class Sync {
   /** Who can answer in the margin, and who would hear of it now. */
   agents: AgentState[] = [];
 
-  private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map(), settings: new Map(), remark: new Map(), space: new Map() };
+  private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map(), settings: new Map(), remark: new Map(), space: new Map(), block: new Map() };
   private pending: PendingTx[] = [];
   private inFlight = new Set<string>();
   private lastSync = 0;

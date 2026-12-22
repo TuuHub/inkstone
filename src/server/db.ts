@@ -108,6 +108,13 @@ CREATE TABLE IF NOT EXISTS files (
   place TEXT NOT NULL
 ) STRICT;
 
+/* Songs that were looked up, so that a post can go out while their catalogue is away. */
+CREATE TABLE IF NOT EXISTS songs (
+  key TEXT PRIMARY KEY,
+  song TEXT NOT NULL,
+  at INTEGER NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS sessions (
   hash TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL

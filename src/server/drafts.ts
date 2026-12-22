@@ -25,9 +25,11 @@ export class Drafts {
   }
 
   /** `space`: only for the site it is meant for. */
-  read(key: string, space?: string): Published | null {
+  async read(key: string, space?: string): Promise<Published | null> {
     const row = this.db.query<{ post: string }, [string, number]>('SELECT post FROM drafts WHERE hash = ? AND expires_at > ?').get(hash(key), Date.now());
     const post = row && this.store.get('post', row.post);
-    return post && (space === undefined || post.space === space) ? this.releases.compose(post, 'draft') : null;
+    if (!post || (space !== undefined && post.space !== space)) return null;
+    await this.releases.ready(post);
+    return this.releases.compose(post, 'draft');
   }
 }

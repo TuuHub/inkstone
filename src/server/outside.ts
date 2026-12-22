@@ -1,6 +1,6 @@
 // Songs from Apple's public iTunes catalogue (or a source the config names),
-// and the list of AI models from models.dev. Both are kept for a while, and
-// only good answers are: a timeout is not "no such song".
+// and the list of AI models from models.dev. That list is kept for a while; songs
+// are kept in songs.ts.
 
 import type { CreditModel, Song, SongAnswer } from '../shared/outside.ts';
 import type { Config } from './config.ts';
@@ -33,18 +33,14 @@ const toSong = (track: ItunesTrack): Song => ({
   url: track.trackViewUrl ?? track.collectionViewUrl ?? '',
 });
 
-const kept = new Map<string, Song>();
-
 async function itunes(path: string): Promise<ItunesTrack[]> {
   const response = await fetch(`https://itunes.apple.com/${path}`, { signal: AbortSignal.timeout(TIMEOUT) });
   if (!response.ok) throw new Error(`iTunes answered ${response.status}`);
   return ((await response.json()) as { results?: ItunesTrack[] }).results ?? [];
 }
 
-export async function findSong(id: string, source: string | null, config: Config, site: string | null): Promise<SongAnswer> {
-  const key = `${source ?? ''}:${id}`;
-  const known = kept.get(key);
-  if (known) return { ok: true, song: known };
+/** Asks the catalogue, or the source the configuration names. */
+export async function lookUp(id: string, source: string | null, config: Config, site: string | null): Promise<SongAnswer> {
   try {
     let song: Song | null;
     if (source) {
@@ -61,19 +57,14 @@ export async function findSong(id: string, source: string | null, config: Config
       const track = (await itunes(`lookup?id=${id}&country=${STORE}`))[0];
       song = track ? toSong(track) : null;
     }
-    if (!song?.title) return { ok: false, reason: 'missing' };
-    kept.set(key, song);
-    return { ok: true, song };
+    return song?.title ? { ok: true, song } : { ok: false, reason: 'missing' };
   } catch {
     return { ok: false, reason: 'unavailable' };
   }
 }
 
-export async function searchSongs(words: string): Promise<Song[]> {
-  const songs = (await itunes(`search?${new URLSearchParams({ term: words, media: 'music', entity: 'song', limit: '8', country: STORE })}`)).map(toSong);
-  for (const song of songs) kept.set(`:${song.id}`, song);
-  return songs;
-}
+export const search = async (words: string): Promise<Song[]> =>
+  (await itunes(`search?${new URLSearchParams({ term: words, media: 'music', entity: 'song', limit: '8', country: STORE })}`)).map(toSong);
 
 // --- Models --------------------------------------------------------------------
 

@@ -5,11 +5,11 @@ import { createHash } from 'node:crypto';
 import * as Y from 'yjs';
 
 import { ID, isBody, langsOf, MAIN, SETTINGS } from '../shared/model.ts';
-import type { Song } from '../shared/outside.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents, instructions, ownBlocks } from './agents.ts';
 import { answerQuestion } from './ask.ts';
 import { Auth, hash, type Leave, type Permission } from './auth.ts';
+import { Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { Drafts } from './drafts.ts';
@@ -21,7 +21,7 @@ import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
 import { OAuth, type AskedFor } from './oauth.ts';
-import { allModels, findSong, providerMark, searchModels, searchSongs } from './outside.ts';
+import { allModels, providerMark, searchModels } from './outside.ts';
 import { Photos } from './photos.ts';
 import { previewPiece } from './preview.ts';
 import { FOLLOW, renderList, renderPost } from './reader.ts';
@@ -29,6 +29,7 @@ import { Releases, type Published } from './release.ts';
 import { Remarks } from './remarks.ts';
 import type { BucketInput } from './s3.ts';
 import { Sites } from './sites.ts';
+import { Songs } from './songs.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
@@ -76,7 +77,9 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
-  const releases = new Releases(store, texts, config, sites, times);
+  const songs = new Songs(db, config, sites);
+  const shelf = new Shelf(store, texts, config, songs);
+  const releases = new Releases(store, texts, shelf, config, sites, times);
   const drafts = new Drafts(db, store, releases, sites, config);
   const files = new Files(db, ground, config.bucket, config.origin);
   const exports = new Exports(store, texts, config, files);
@@ -95,7 +98,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   // First, so that a page has heard of a comment before it hears that an agent has.
   store.onActions((actions) => send({ type: 'sync', actions }));
   const events = new Events(store, auth, config.origin, (states) => send({ type: 'agents', agents: states }), reach);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events, shelf);
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     tell(writeBody({ kind: BODY.update, ...change }), from);
@@ -266,7 +269,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         const asked = await read<{ question?: string; around?: string; problem?: string; lang?: string }>();
         const question = String(asked.question ?? '').trim();
         if (!question) return no(400, 'question');
-        const parts = await answerQuestion({ ...asked, question }, instructions(store.settings) + ownBlocks(config), texts, config).catch((error: unknown) => { console.error('ask', error); return null; });
+        const parts = await answerQuestion({ ...asked, question }, instructions(store.settings) + ownBlocks(shelf.now), texts, config).catch((error: unknown) => { console.error('ask', error); return null; });
         return parts ? json({ parts }) : no(502, 'ask');
       }
       case 'export': {
@@ -280,9 +283,9 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         return new Response(zip(await exports.entries(post ? [post] : store.list('post'), url.searchParams.get('media') !== '0')), file(`${name}.zip`, 'application/zip'));
       }
       case 'songs':
-        if (id === 'search') return json({ songs: await searchSongs(url.searchParams.get('q') ?? '').catch(() => []) });
+        if (id === 'search') return json({ songs: await songs.search(url.searchParams.get('q') ?? '').catch(() => []) });
         if (!id || !/^\d{1,20}$/u.test(id)) return no(400, 'id');
-        return json(await findSong(id, url.searchParams.get('source'), config, sites.key()));
+        return json(await songs.find(id, url.searchParams.get('source')));
       case 'face':
         return json({ face: await faceOf(url.searchParams.get('url') ?? '') });
       case 'photos':
@@ -333,7 +336,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       case 'posts': {
         if (method !== 'POST' || !id || !ID.test(id)) return no(404);
         if (more === 'publish') {
-          const done = releases.publish(id, 'owner');
+          const done = await releases.publish(id, 'owner');
           if (done && 'release' in done) unread.keep(id);
           return done ? json(done, 'issues' in done ? 422 : 200) : no(404);
         }
@@ -346,7 +349,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
           const shared = guests.share(id, open === true, typeof remarks === 'boolean' ? remarks : undefined, 'owner');
           return shared === undefined ? no(404) : json({ shared });
         }
-        if (more === 'adopt') return json({ ok: releases.adopt(id) });
+        if (more === 'adopt') return json({ ok: await releases.adopt(id) });
         if (more === 'unpublish') return json(releases.unpublish(id, 'owner') ?? {});
         if (more === 'keep') { unread.keep(id); return json({ ok: true }); }
         if (more === 'take-back') { unread.takeBack(id); return json({ ok: true }); }
@@ -375,7 +378,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     if (!area && method === 'GET') {
       const answer = JSON.stringify({
         ...guests.read(note, guest),
-        library: { directives: config.directives, code: config.code, songSources: config.songSources.map(({ key: name, label, address }) => ({ key: name, label, address: address.source })) },
+        library: { directives: config.directives, code: config.code, blocks: store.list('block'), songSources: config.songSources.map(({ key: name, label, address }) => ({ key: name, label, address: address.source })) },
         // The owner looking at their own link finds the way back.
         ...(auth.isOwner(request) ? { own: note.id } : {}),
       });
@@ -385,7 +388,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     }
     if (area === 'songs' && method === 'GET' && id) {
       const source = url.searchParams.get('source');
-      return guests.hasSong(note, id, source) ? json(await findSong(id, source, config, sites.key())) : no(404);
+      return guests.hasSong(note, id, source) ? json(await songs.find(id, source)) : no(404);
     }
     if (area !== 'remarks') return no(404);
     const said = method === 'DELETE' ? {} : await request.json().catch(() => ({})) as Record<string, unknown>;
@@ -418,21 +421,23 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     const space = sites.whose(token);
     if (!space) return no(401);
     const [area, id] = path;
+    // The site says what it draws itself, or somebody set that up for it.
+    const said = url.searchParams.get('draws');
+    const way = { draws: said === null ? shelf.drawnBy(space) : new Set(said.split(',').map((name) => name.trim())), plain: url.searchParams.has('plain') };
     if (area === 'posts' && request.method === 'GET') {
-      if (!id) return json(files.outside({ posts: releases.published(space) }));
+      if (!id) return json(files.outside({ posts: releases.published(space).map((post) => shelf.give(post, way)) }));
       const post = releases.publishedAs(decodeURIComponent(id), space);
-      return post ? json(files.outside({ post })) : no(404);
+      return post ? json(files.outside({ post: shelf.give(post, way) })) : no(404);
     }
     if (area === 'drafts' && request.method === 'GET' && id) {
-      const post = drafts.read(id, space);
-      return post ? json(files.outside({ post }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
+      const post = await drafts.read(id, space);
+      return post ? json(files.outside({ post: shelf.give(post, way) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
     }
     if (area === 'releases' && request.method === 'POST' && id) {
       const { state, error } = (await request.json().catch(() => ({}))) as { state?: string; error?: string };
       if (state !== 'live' && state !== 'failed') return no(400, 'state');
       return releases.report(id, space, state, error ?? null) ? json({ ok: true }) : no(404);
     }
-    void url;
     return no(404);
   }
 
@@ -456,21 +461,15 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
 
   /** A post by the key to it, as the reader will show it once it is out. */
   async function draft([key = '', lang]: string[]): Promise<Response> {
-    const post = drafts.read(key);
+    const post = await drafts.read(key);
     return post ? show(post, lang && post.texts[lang] ? lang : post.lang, true) : nothing();
   }
 
   async function show(published: Published, lang: string, isDraft = false): Promise<Response> {
-    const post = files.outside(published);
+    const post = files.outside(shelf.give(published, { draws: new Set() }));
     const text = post.texts[lang];
     if (!text) return nothing();
-    const ids = [...text.html.matchAll(/\[!music (\w+)=(\d+)\]/gu)].map((match) => [match[1]!, match[2]!] as const);
-    const songs = new Map<string, Song>();
-    await Promise.all(ids.map(async ([source, id]) => {
-      const answer = await findSong(id, source === 'id' ? null : source, config, sites.key());
-      if (answer.ok) songs.set(`${source}:${id}`, answer.song);
-    }));
-    return html(renderPost(post, lang, text, songs, config, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(READER_POLICY), 'X-Robots-Tag': 'noindex' } : {});
+    return html(renderPost(post, lang, text, config, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(READER_POLICY), 'X-Robots-Tag': 'noindex' } : {});
   }
 
   // --- The app's own files --------------------------------------------------------------------

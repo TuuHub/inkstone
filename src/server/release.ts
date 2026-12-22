@@ -5,7 +5,8 @@
 import { createHmac } from 'node:crypto';
 
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
-import { addressOf, authorsOf, bodyId, inLang, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { addressOf, authorsOf, bodyId, hasNews, inLang, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';
@@ -17,6 +18,8 @@ export interface PublishedText {
   /** What to put in <title> and the description, stand-ins filled in. */
   seo: { title: string; description: string };
   html: string;
+  /** Where the blocks are in it. Not for the site: see `Shelf.give`. */
+  blocks?: Placed[];
   markdown: string;
   words: number;
   url: string | null;
@@ -57,6 +60,7 @@ export class Releases {
   constructor(
     private store: Store,
     private texts: Texts,
+    private shelf: Shelf,
     private config: Config,
     private sites: Sites,
     private times = { every: 4_000, late: 12 * 60_000 },
@@ -66,6 +70,19 @@ export class Releases {
   resume(): void {
     for (const release of this.store.list('release')) {
       if (release.state === 'sent') void this.watch(release);
+    }
+    void this.catchUp().catch((error: unknown) => console.error('blocks', error));
+  }
+
+  /** What went out before blocks were finished here, as far as nobody has written on since. */
+  private async catchUp(): Promise<void> {
+    const revisions = this.store.revisions();
+    for (const { post: id, content: was } of this.store.db.query<{ post: string; content: string }, []>('SELECT post, content FROM published').all()) {
+      const content = JSON.parse(was) as Published;
+      const post = this.store.get('post', id);
+      if (!post?.live || Object.values(content.texts).every(({ blocks }) => blocks) || hasNews(post, revisions)) continue;
+      await this.ready(post);
+      this.store.db.query('UPDATE published SET content = ? WHERE post = ? AND content = ?').run(JSON.stringify(this.compose(post, content.release, content.updatedAt)), id, was);
     }
   }
 
@@ -77,15 +94,20 @@ export class Releases {
   }
 
   check(post: Post): Issue[] {
-    return checkPost(post, this.read(post), this.config.grammar);
+    return checkPost(post, this.read(post), this.shelf.now.grammar);
   }
 
   url(post: Post, lang: string): string {
     return addressOf(post, lang, this.store.get('space', post.space), this.config.site, this.config.origin);
   }
 
+  /** Asks elsewhere for what the post needs to be composed whole. */
+  ready = (post: Post): Promise<void> => this.shelf.ready(this.read(post).map(({ node }) => node));
+
   /** Null for a note: those stay in. */
-  publish(id: string, by: string): { release: string } | { issues: Issue[] } | null {
+  async publish(id: string, by: string): Promise<{ release: string } | { issues: Issue[] } | null> {
+    const before = this.store.get('post', id);
+    if (before) await this.ready(before);
     const post = this.store.get('post', id);
     if (!post || this.store.kindOf(post) !== 'site') return null;
     const issues = this.check(post).filter((issue) => issue.level === 'stop');
@@ -96,7 +118,9 @@ export class Releases {
   }
 
   /** A post brought in from elsewhere that readers already have: nothing to send. */
-  adopt(id: string): boolean {
+  async adopt(id: string): Promise<boolean> {
+    const before = this.store.get('post', id);
+    if (before) await this.ready(before);
     const post = this.store.get('post', id);
     if (!post || post.live || !post.slug || !post.publishedAt || this.store.kindOf(post) !== 'site') return false;
     const { release, url } = this.record(post, 'owner');
@@ -137,7 +161,7 @@ export class Releases {
           title: (main ? post.title : post[`title:${lang}`]) ?? '',
           excerpt: (main ? post.excerpt : post[`excerpt:${lang}`]) ?? '',
           seo: said(post, lang, opening),
-          html: this.texts.html(node),
+          ...this.shelf.finish(node),
           markdown: this.texts.toMarkdown(node),
           words: this.texts.words(node),
           url: this.url(post, lang),
@@ -163,6 +187,27 @@ export class Releases {
       status: 'published', publishedAt, asked: null, live: { release, at: now, url, fields: outward(out), bodies },
     }, by);
     return { release, url };
+  }
+
+  /** Posts that are out and would look different by the blocks as they are defined now. */
+  private outdated(): { row: { post: string; space: string }; content: Published }[] {
+    return this.store.db.query<{ post: string; space: string; content: string }, []>('SELECT post, space, content FROM published').all().flatMap(({ content: was, ...row }) => {
+      const content = JSON.parse(was) as Published;
+      const next = { ...content, texts: Object.fromEntries(Object.entries(content.texts).map(([lang, text]) => [lang, this.shelf.redone(text)])) };
+      return JSON.stringify(next) === was ? [] : [{ row, content: next }];
+    });
+  }
+  /** Their ids. */
+  waiting = (): string[] => this.outdated().map(({ row }) => row.post);
+
+  /** Gives readers of what is out the blocks as they are defined now. */
+  redraw(): string[] {
+    const all = this.outdated();
+    this.store.db.transaction(() => {
+      for (const { row, content } of all) this.store.db.query('UPDATE published SET content = ? WHERE post = ?').run(JSON.stringify(content), row.post);
+    })();
+    for (const space of new Set(all.map(({ row }) => row.space))) void this.call(space, { event: 'blocks', posts: all.filter(({ row }) => row.space === space).map(({ row, content }) => ({ id: row.post, slug: content.slug })) });
+    return all.map(({ row }) => row.post);
   }
 
   unpublish(id: string, by: string): { release: string } | null {
@@ -212,28 +257,32 @@ export class Releases {
     return space ?? this.store.get('post', post)?.space ?? MAIN;
   }
 
-  private async send(release: Release): Promise<void> {
-    const site = this.siteOf(release);
+  /** Tells the site something. Says what went wrong, or nothing. */
+  private async call(site: string, message: object): Promise<string | null> {
     const [hook, key] = [this.sites.hook(site), this.sites.key(site)];
-    if (hook) {
-      const post = this.store.get('post', release.post);
-      const body = JSON.stringify({ event: release.kind, release: release.id, post: { id: release.post, slug: post?.slug ?? '', url: release.url } });
-      try {
-        const response = await fetch(hook, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(key ? { 'X-Inkstone-Signature': `sha256=${createHmac('sha256', key).update(body).digest('hex')}` } : {}),
-          },
-          body,
-          signal: AbortSignal.timeout(20_000),
-        });
-        if (!response.ok) return this.settle(release.id, 'failed', `The site answered ${response.status}`);
-      } catch {
-        return this.settle(release.id, 'failed', 'The site did not answer');
-      }
+    if (!hook) return null;
+    const body = JSON.stringify(message);
+    try {
+      const response = await fetch(hook, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(key ? { 'X-Inkstone-Signature': `sha256=${createHmac('sha256', key).update(body).digest('hex')}` } : {}),
+        },
+        body,
+        signal: AbortSignal.timeout(20_000),
+      });
+      return response.ok ? null : `The site answered ${response.status}`;
+    } catch {
+      return 'The site did not answer';
     }
-    await this.watch(release);
+  }
+
+  private async send(release: Release): Promise<void> {
+    const post = this.store.get('post', release.post);
+    const trouble = await this.call(this.siteOf(release), { event: release.kind, release: release.id, post: { id: release.post, slug: post?.slug ?? '', url: release.url } });
+    if (trouble) this.settle(release.id, 'failed', trouble);
+    else await this.watch(release);
   }
 
   private async isThere(release: Release, signal: AbortSignal): Promise<boolean> {

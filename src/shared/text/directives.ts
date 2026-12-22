@@ -7,6 +7,7 @@ import { t } from '../words.ts';
 const FULL_WIDTH_RE = /^\s*[[【［]\s*[!！]\s*([a-z]*)/iu;
 const NAME_RE = /^\s*\[!\s*([a-z][a-z0-9-]*)?/iu;
 const WHOLE_RE = /^\s*\[!([a-z][a-z0-9-]*)(?:\s+((?:[^"'\]]|"[^"]*"|'[^']*')*))?\]\s*$/iu;
+const HEAD_RE = /^\s*\[!([a-z][a-z0-9-]*)(?:\s+((?:[^"'\]]|"[^"]*"|'[^']*')*))?\]/iu;
 const ATTRIBUTE_RE = /([a-z][a-z0-9-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))/iuy;
 
 export interface DirectiveRead {
@@ -87,9 +88,9 @@ export function checkDirective(text: string, rules: DirectiveGrammar): Directive
     };
   }
   // A poem's marker opens a line of its own title; the rest is verse.
-  if (rule.kind === 'inline') return { status: 'ok', directive: { name, attributes: {} } };
+  if (rule.kind === 'inline' && !rule.reads) return { status: 'ok', directive: { name, attributes: {} } };
 
-  const whole = text.match(WHOLE_RE);
+  const whole = text.match(rule.kind === 'inline' ? HEAD_RE : WHOLE_RE);
   if (!whole) {
     if (/=\s*[“”]/u.test(text)) return { status: 'bad', message: t('Use straight quotes: "') };
     if (((text.match(/"/gu)?.length ?? 0) % 2) === 1) return { status: 'bad', message: t('A quote is missing') };
@@ -119,6 +120,7 @@ export function checkDirective(text: string, rules: DirectiveGrammar): Directive
     if (spec.enum && !spec.enum.includes(value)) {
       return { status: 'bad', message: t('{key} can only be {values}', { key, values: spec.enum.join(', ') }) };
     }
+    if (spec.min !== undefined && value !== '' && Number(value) < spec.min) return { status: 'bad', message: t('{key} is too small', { key }) };
     if (spec.max !== undefined && Number(value) > spec.max) return { status: 'bad', message: t('{key} is too large', { key }) };
   }
   for (const group of rule.exactlyOneOf ?? []) {

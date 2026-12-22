@@ -121,7 +121,8 @@ export class Store {
       const at = this.now().toISOString();
       const record = this.get(tx.model, tx.record);
       const trouble = tx.model === 'remark' ? this.remarkTrouble(tx.op, record as Remark | null, set, by, all)
-        : tx.model === 'space' ? this.spaceTrouble(tx.op, record as Space | null, set, by) : null;
+        : tx.model === 'space' ? this.spaceTrouble(tx.op, record as Space | null, set, by)
+          : tx.model === 'block' ? this.blockTrouble(tx.op, tx.record, set) : null;
       if (trouble) return { refused: trouble };
       if (tx.op === 'create') {
         if (record) return { refused: 'exists' };
@@ -183,6 +184,12 @@ export class Store {
     if (op !== 'delete' || !space) return null;
     if (space.id === MAIN) return 'main';
     return this.list('post').some((post) => post.space === space.id) ? 'full' : null;
+  }
+
+  /** Its name is what texts call it by. */
+  private blockTrouble(op: Op, id: string, set: Fields): string | null {
+    if (op === 'create' && !set.name) return 'nameless';
+    return op !== 'delete' && 'name' in set && this.list('block').some((block) => block.name === set.name && block.id !== id) ? 'name' : null;
   }
 
   private canLieUnder(id: string, under: string, space: string): boolean {
