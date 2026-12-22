@@ -7,6 +7,7 @@ import { api, Refused, type Me } from './api.ts';
 import { FacePicker } from './face/FacePicker.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
+import { go, to } from './route.ts';
 import { FILLS, Stone } from './ui/Stone.tsx';
 import { Button } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
@@ -84,7 +85,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     code.current = '';
     setBusy(true);
     // Good once, so it should not stay in the address or the history.
-    window.history.replaceState(null, '', '/');
+    go(to.shelf(), 'replace');
     api.useLink(secret).then(onIn, () => { setBusy(false); setWrong(<Rich of="The link has expired. Ask for a new one, or run {command}" with={{ command: COMMAND }} />); });
   }, [onIn]);
 

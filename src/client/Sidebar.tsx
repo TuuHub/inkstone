@@ -12,7 +12,7 @@ import { allows, homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, u
 import { TROUBLE } from './trouble.ts';
 import { Logo } from './Marks.tsx';
 import { Face, inShelf, SHELF_NAMES } from './parts.tsx';
-import { go, leaveSettings, Link, shelfPath, useRoute, type Section, type Shelf } from './route.ts';
+import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
@@ -20,18 +20,13 @@ import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readNam
 import { openMenu, sure } from './ui/Over.tsx';
 import { Button, composing, Keys, Menu, Pop, say, type MenuItem, Unfold } from './ui/ui.tsx';
 
-const Row = ({ to, icon, name, count, current, away }: { to: string; icon?: IconName; name: string; count?: number; current?: boolean; away?: boolean }) => {
-  const inside = (
-    <>
-      {icon && <Icon name={icon} />}
-      <span className="row-label">{name}</span>
-      {Boolean(count) && <span className="side-count">{count}</span>}
-    </>
-  );
-  return away
-    ? <a href={to} target="_blank" rel="noopener" className="side-row">{inside}</a>
-    : <Link to={to} className="side-row" aria-current={current ? 'page' : undefined}>{inside}</Link>;
-};
+const Row = ({ to: place, icon, name, count, current }: { to: Place; icon?: IconName; name: string; count?: number; current?: boolean }) => (
+  <Link to={place} className="side-row" aria-current={current ? 'page' : undefined}>
+    {icon && <Icon name={icon} />}
+    <span className="row-label">{name}</span>
+    {Boolean(count) && <span className="side-count">{count}</span>}
+  </Link>
+);
 
 /** What is being dragged can go here: `where` says how, if it may. */
 function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (event: React.DragEvent) => Where) {
@@ -70,7 +65,7 @@ function Notes({ space, under = '' }: { space: Space; under?: string }) {
   return (
     <ul>
       {some.map((post) => <Note key={post.id} post={post} space={space} />)}
-      {some.length < notes.length && <li><Row to={shelfPath('all', space.id)} name={t('{n} more', { n: notes.length - some.length })} /></li>}
+      {some.length < notes.length && <li><button type="button" className="side-row" onClick={() => go(to.shelf('all', space.id))}><span className="row-label">{t('{n} more', { n: notes.length - some.length })}</span></button></li>}
     </ul>
   );
 }
@@ -87,7 +82,7 @@ function Note({ post, space }: { post: Post; space: Space }) {
   return (
     <li>
       <div className="side-note" {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop}>
-        <Link to={`/p/${post.id}`} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
+        <Link to={to.post(post.id)} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
           <Icon name="posts" />
           <span className="row-label">{titleOf(post)}</span>
           {needs.has(post.id) && <span className="side-dot" title={t('{by} waits for an answer', { by: needs.get(post.id)!.name })} />}
@@ -131,13 +126,13 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
     { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: () => onName(space.id) },
     ...(notes ? [] : [
       { id: 'see', label: t('View site'), icon: 'globe', keys: KEYS.page, apart: true, run: () => void window.open(homeUrl(world.library, space), '_blank', 'noopener') },
-      { id: 'connect', label: t('Connection'), icon: 'link', run: () => go('/settings/sites') },
+      { id: 'connect', label: t('Connection'), icon: 'link', run: () => go(to.settings('sites')) },
     ] satisfies MenuItem[]),
     ...(index > 0 ? [{ id: 'up', label: t('Move up'), icon: 'up', apart: true, run: () => swap(others[index - 1]!) }] satisfies MenuItem[] : []),
     ...(index >= 0 && index < others.length - 1 ? [{ id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => swap(others[index + 1]!) }] satisfies MenuItem[] : []),
     ...(space.id === MAIN ? [] : [{
       id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
-      run: () => { if (at) go('/'); sync.remove('space', space.id); },
+      run: () => { if (at) go(to.shelf()); sync.remove('space', space.id); },
     }] satisfies MenuItem[]),
   ] satisfies MenuItem[] as MenuItem[]).filter(({ id }) => id === 'see' || (id === 'new' ? allows(world, 'write') : runs));
   const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) moveTo(world, post, space); }, () => 'in');
@@ -146,7 +141,7 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
       <div className="side-space" {...rowKeys(() => items, spaceName(space))} onContextMenu={(event) => openMenu(event, items, spaceName(space))} {...drop}>
         {naming ? <Naming space={space} onDone={() => onName(null)} /> : (
           <>
-            <Link to={shelfPath('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (runs) onName(space.id); }} draggable={false}>
+            <Link to={to.shelf('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (runs) onName(space.id); }} draggable={false}>
               <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>
             </Link>
             <Fold open={!folded} onTurn={() => turn([space.id])} />
@@ -156,7 +151,7 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
       </div>
       <Unfold open={!folded}>
         {notes && <Notes space={space} />}
-        {shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <li key={shelf}><Row to={shelfPath(shelf, space.id)} name={SHELF_NAMES[shelf]} count={count(shelf)} current={at === shelf} /></li>)}</ul>}
+        {shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <li key={shelf}><Row to={to.shelf(shelf, space.id)} name={SHELF_NAMES[shelf]} count={count(shelf)} current={at === shelf} /></li>)}</ul>}
       </Unfold>
     </li>
   );
@@ -231,7 +226,7 @@ function Library({ onHide }: { onHide: () => void }) {
   return (
     <>
       <div className="side-top">
-        <Link to="/" className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
+        <Link to={to.shelf()} className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
         <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />
       </div>
       <button type="button" className="side-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of={KEYS.commands} /></button>
@@ -253,8 +248,8 @@ function Library({ onHide }: { onHide: () => void }) {
           </li>}
         </ul>
         <ul className="side-more">
-          <li><Row to="/tags" icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>
-          <li><Row to={homeUrl(library, spaces.find(({ id }) => id === MAIN))} icon="globe" name={t('View site')} away /></li>
+          <li><Row to={to.tags()} icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>
+          <li><a href={homeUrl(library, spaces.find(({ id }) => id === MAIN))} target="_blank" rel="noopener" className="side-row"><Icon name="globe" /><span className="row-label">{t('View site')}</span></a></li>
         </ul>
       </div>
       <Status />
@@ -266,7 +261,7 @@ function Library({ onHide }: { onHide: () => void }) {
               <Menu
                 onDone={close}
                 items={[
-                  { id: 'docs', label: t('Docs'), icon: 'book', run: () => go('/docs/start') },
+                  { id: 'docs', label: t('Docs'), icon: 'book', run: () => go(to.doc()) },
                   { id: 'writing', label: t('Writing help'), icon: 'text', keys: KEYS.help, run: openHelp },
                   { id: 'shortcuts', label: t('Shortcuts'), icon: 'keyboard', keys: KEYS.guide, run: openShortcuts },
                 ]}
@@ -274,8 +269,8 @@ function Library({ onHide }: { onHide: () => void }) {
             )}
           </Pop>
         </li>
-        <li><Row to="/settings/look" icon="gear" name={t('Settings')} /></li>
-        {me && <li><Link to="/settings/account" className="side-row side-me">{person && !me.avatar ? <Drawn face={person.face} size={22} /> : <Face of={me} size={22} />}<span className="row-label">{me.name}</span></Link></li>}
+        <li><Row to={to.settings()} icon="gear" name={t('Settings')} /></li>
+        {me && <li><Link to={to.settings('account')} className="side-row side-me">{person && !me.avatar ? <Drawn face={person.face} size={22} /> : <Face of={me} size={22} />}<span className="row-label">{me.name}</span></Link></li>}
       </ul>
     </>
   );
@@ -355,7 +350,7 @@ function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
         ) : scopesFor(world).map(({ name, sections }) => (
           <section key={name}>
             <h2>{name}</h2>
-            <ul>{sections.map(([id, label, icon]) => <li key={id}><Row to={`/settings/${id}`} icon={icon} name={label} current={id === section} /></li>)}</ul>
+            <ul>{sections.map(([id, label, icon]) => <li key={id}><Row to={to.settings(id)} icon={icon} name={label} current={id === section} /></li>)}</ul>
           </section>
         ))}
       </div>

@@ -9,7 +9,7 @@ import { Icon, type IconName } from './icons.tsx';
 import { allows, languageName, titleOf, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
-import { go, useRoute } from './route.ts';
+import { go, to, useRoute } from './route.ts';
 import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
 import { KEYS } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
@@ -40,20 +40,20 @@ export function Command({ onClose }: { onClose: () => void }) {
           words: 'language translate yuyan qiehuan fanyi',
           run: () => {
             if (!langsOf(here).includes(lang)) sync.update('post', here.id, { langs: [...here.langs, lang] });
-            go(lang === here.lang ? `/p/${here.id}` : `/p/${here.id}/${lang}`);
+            go(to.text(here, lang));
           },
         })),
       { id: 'copy', keys: KEYS.copy, name: 'copy', label: t('Copy link'), words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act,
       ...(!writes ? [] : [{ id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
       { id: 'list', keys: KEYS.unlisted, name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,
-      ...(here.live || here.archivedAt ? [] : [{ id: 'archive', keys: KEYS.archive, name: 'archive', label: t('Archive'), words: 'archive guidang', run: () => { archive(world, here); go('/'); } } satisfies Act]),
+      ...(here.live || here.archivedAt ? [] : [{ id: 'archive', keys: KEYS.archive, name: 'archive', label: t('Archive'), words: 'archive guidang', run: () => { archive(world, here); go(to.shelf()); } } satisfies Act]),
       ]),
     ] : []),
     ...(writes ? [{ id: 'new', keys: KEYS.create, name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world, { space: sync.spaces.some(({ id }) => id === MAIN) ? MAIN : sync.spaces[0]?.id ?? MAIN }) } satisfies Act] : []),
-    { id: 'tags', keys: KEYS.tags, name: 'tag', label: t('Manage tags'), words: 'tags biaoqian', run: () => go('/tags') },
-    { id: 'settings', keys: KEYS.settings, name: 'gear', label: t('Settings'), words: 'settings shezhi', run: () => go('/settings/look') },
+    { id: 'tags', keys: KEYS.tags, name: 'tag', label: t('Manage tags'), words: 'tags biaoqian', run: () => go(to.tags()) },
+    { id: 'settings', keys: KEYS.settings, name: 'gear', label: t('Settings'), words: 'settings shezhi', run: () => go(to.settings()) },
     { id: 'help', keys: KEYS.help, name: 'help', label: t('Writing help'), words: 'help syntax markdown yufa bangzhu', run: openHelp },
-    ...DOCS.map(([doc, label, name], index): Act => ({ id: `doc:${doc}`, name: index ? name : 'book', label: index ? `${t('Docs')} › ${label}` : t('Docs'), words: 'docs manual help wendang bangzhu', run: () => go(`/docs/${doc}`) })).slice(0, words ? undefined : 1),
+    ...DOCS.map(([doc, label, name], index): Act => ({ id: `doc:${doc}`, name: index ? name : 'book', label: index ? `${t('Docs')} › ${label}` : t('Docs'), words: 'docs manual help wendang bangzhu', run: () => go(to.doc(doc)) })).slice(0, words ? undefined : 1),
     { id: 'shortcuts', keys: KEYS.guide, name: 'keyboard', label: t('Shortcuts'), words: 'shortcuts keyboard kuaijiejian', run: openShortcuts },
     ...findSettings(world, query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
     ...FONT_NAMES.filter(([font]) => font !== settings.font && allows(world, 'manage', true)).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => sync.set({ font }) })),
@@ -103,7 +103,7 @@ export function Command({ onClose }: { onClose: () => void }) {
         note={choices.length ? null : t('No results')}
         onPick={(id) => {
           onClose();
-          if (id.startsWith('post:')) go(`/p/${id.slice(5)}`);
+          if (id.startsWith('post:')) go(to.post(id.slice(5)));
           else acts.find((act) => act.id === id)?.run();
         }}
       />

@@ -9,7 +9,7 @@ import { Icon } from './icons.tsx';
 import { allows, titleOf, useGlimpses, useNeeds, usePosts, useTags, useWaiting, useWorld } from './library.tsx';
 import { AgentMark } from './Marks.tsx';
 import { Dot, Head, inShelf, SHELF_NAMES, STATE_NAMES, useStanding } from './parts.tsx';
-import { go, Link, shelfPath, type Shelf } from './route.ts';
+import { go, Link, to, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { drag, shelvesOf, spaceName, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
@@ -43,7 +43,7 @@ function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>;
       <time className="entry-date" dateTime={date} title={moment(date)}><b>{new Date(date).getDate()}</b><span>{inMonth.format(new Date(date))}</span></time>
       <div className="entry-text">
         <h3 className="entry-title">
-          <Link to={`/p/${post.id}`} lang={post.lang}>{titleOf(post)}</Link>
+          <Link to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link>
           {post.featured && <span className="entry-mark" title={t('Pinned')}><Icon name="pin" size={14} /></span>}
           {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
           {(standing === 'news' || standing === 'going' || standing === 'trouble') && <span className="entry-state" data-state={standing}><Dot state={standing} />{STATE_NAMES[standing]}</span>}
@@ -53,7 +53,7 @@ function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>;
         </h3>
         <p className="entry-opening" lang={post.lang}>{post.excerpt || glimpse?.opening || ''}</p>
       </div>
-      <span className="entry-tags">{mine.map((id) => <Link key={id} to={`/tags/${id}`}>{tags.get(id)}</Link>)}</span>
+      <span className="entry-tags">{mine.map((id) => <Link key={id} to={to.tag(id)}>{tags.get(id)}</Link>)}</span>
       {cover && <Cover src={cover} />}
       <span className="entry-more">
         <Pop label={titleOf(post)} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
@@ -108,7 +108,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
             {(['all', ...shelvesOf(space.kind)] as Shelf[]).map((id) => {
               const count = within(id).length;
               if (!count && id !== 'all' && id !== shelf) return null;
-              return <button key={id} type="button" aria-pressed={shelf === id} onClick={() => go(shelfPath(id, at))}>{id === 'all' ? name : SHELF_NAMES[id]}<span className="tab-count">{count}</span></button>;
+              return <button key={id} type="button" aria-pressed={shelf === id} onClick={() => go(to.shelf(id, at))}>{id === 'all' ? name : SHELF_NAMES[id]}<span className="tab-count">{count}</span></button>;
             })}
           </div>
         )}
@@ -121,7 +121,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
             <Ink />
             <h2>{notes ? t('No notes yet') : EMPTY[shelf] ?? t('Nothing here yet')}</h2>
             {writes && (shelf === 'all' || shelf === 'drafts') && <Button kind="main" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
-            {!notes && writes && !posts.length && <Link to="/settings/transfer">{t('Import')}</Link>}
+            {!notes && writes && !posts.length && <Link to={to.settings('transfer')}>{t('Import')}</Link>}
           </div>
         )}
       </div>

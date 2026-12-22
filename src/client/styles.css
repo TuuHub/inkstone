@@ -502,6 +502,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .wall li:is(:hover, :focus-within)::after, .wall li:is(:hover, :focus-within) a { opacity: 1; }
 .pictures-blank { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 100%; padding: 24px; color: var(--ink-2); text-align: center; }
 .pictures-why { max-width: 420px; margin-top: 18px; color: var(--ink-3); line-height: 1.7; }
+.wall ~ .pictures-why { margin-inline: auto; text-align: center; }
 .pictures-why :is(a, button) { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
 .pictures-why code { font: inherit; color: var(--ink-2); user-select: all; }
 .pictures-address { display: grid; justify-items: center; align-content: center; gap: 16px; min-height: 100%; color: var(--ink-3); }
@@ -552,6 +553,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-more { top: 14px; right: -8px; }
 
 .blank { display: grid; justify-items: center; gap: 12px; padding: 22vh 24px 0; color: var(--ink-2); }
+/* What was just deleted is on its way out, and nobody is told that it is gone. */
+.blank[data-late] { animation: late 0s 300ms backwards; }
 .blank-ink { gap: 0; padding-top: 11vh; }
 .blank-ink h2 { margin-top: -18px; font-size: 19px; font-weight: 550; letter-spacing: .01em; color: var(--ink); }
 .blank-ink .button { margin-top: 18px; }
@@ -623,6 +626,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .set-logo:disabled { opacity: 0.4; }
 .set-drop[data-over] { border-radius: 8px; outline: 2px solid var(--accent); outline-offset: 4px; }
 .set-note { padding: 10px 0; color: var(--ink-3); }
+.set-none { display: flex; align-items: center; gap: 6px; }
 .set-sample { padding: 6px 0 14px; overflow: hidden; font: 420 17px/1.75 var(--writing); color: var(--ink-2); }
 
 /* Who is connected, and what each of them may do. */

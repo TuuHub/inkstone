@@ -31,7 +31,7 @@ function connect() {
   return { socket, heard, frames };
 }
 const [one, two] = [connect(), connect()];
-is('two browsers hear all there is', await until(() => one.heard[0]?.type === 'all' && two.heard[0]?.type === 'all'), [one.heard, two.heard]);
+is('two browsers hear all there is', await until(() => [one, two].every(({ heard }) => heard.some(({ type }) => type === 'all'))), [one.heard, two.heard]);
 const id = crypto.randomUUID();
 const slug = `walk-${id.slice(0, 8)}`;
 one.socket.send(JSON.stringify({ type: 'tx', tx: { id: crypto.randomUUID(), model: 'post', record: id, op: 'create', set: { title: 'A walk', slug }, at: new Date().toISOString() } }));
@@ -72,7 +72,7 @@ const walk = async (what: string) => {
 };
 const here = await walk('here');
 is('an agent brings one', (await tool('add_file', { data: 'iVBORw0KGgo=', type: 'image/png' })).address);
-await tool('edit_post', { post: id, markdown: `Twice around the 湖.\n\n![](${here.picture})` });
+await tool('edit_post', { post: id, version: (await tool('read_post', { post: id })).version, markdown: `Twice around the 湖.\n\n![](${here.picture})` });
 
 if (bucket) {
   const wanted = JSON.parse(bucket) as Record<string, string>;

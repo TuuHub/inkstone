@@ -715,6 +715,11 @@ uses neither `Bun` nor `node:fs`, and starts nothing when a module loads.
 `tests/whole.ts` walks through a running one from outside, whichever it is. Posts, tags and settings travel as small changes with a
 number each; texts are [Yjs](https://yjs.dev) documents.
 
+Requests come in through [Hono](https://hono.dev), a file per subject in
+`src/server/doors`. A route names who may use it before it says what it does. In
+the app, `route.ts` has every address, and links are made with `to` from there;
+`answers.ts` has what the server is asked while somebody looks at it.
+
 The manual is Markdown in `docs/`, a file per page and language. Name a new page
 in `SHELF` in `src/client/Docs.tsx`; one called like a page of settings (`sites`,
 `agents`, `blocks`) gives that page its question mark. A change to what somebody

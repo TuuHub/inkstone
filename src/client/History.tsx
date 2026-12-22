@@ -1,12 +1,14 @@
 // How a text stood before, over the whole window: the text with everything
 // marked that one version changed, and the versions beside it.
 
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
 import { bodyId, inLang, type Post } from '../shared/model.ts';
 import { locale, t } from '../shared/words.ts';
+import { answers, ask } from './answers.ts';
 import { api, type VersionInfo } from './api.ts';
 import { countEdits, findEdits } from './editor/changes.ts';
 import { Writing } from './editor/Writing.tsx';
@@ -29,8 +31,11 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   const world = useWorld();
   const { sync, read } = world;
   const body = bodyId(post, lang);
-  const [versions, setVersions] = React.useState<VersionInfo[] | null>(null);
-  const [trouble, setTrouble] = React.useState(false);
+  const { data: earlier, isError, isPaused } = useQuery(ask.versions(body));
+  const trouble = !earlier && (isError || isPaused);
+  // As it stood when this was opened.
+  const [first] = React.useState((): VersionInfo => ({ id: NOW, title: inLang(post, 'title', lang), before: world.library.person?.id ?? 'owner', at: post.updatedAt }));
+  const versions = React.useMemo(() => (earlier || trouble ? [first, ...earlier ?? []] : null), [first, earlier, trouble]);
   const [picked, setPicked] = React.useState(NOW);
   const [against, setAgainst] = React.useState<Against>('earlier');
   const [shown, setShown] = React.useState<Shown | null>(null);
@@ -38,11 +43,6 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   const [counts, setCounts] = React.useState(new Map<number, Count>());
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const texts = React.useRef(new Map<number, Promise<Text>>());
-  React.useEffect(() => {
-    const now: VersionInfo = { id: NOW, title: inLang(post, 'title', lang), before: world.library.person?.id ?? 'owner', at: post.updatedAt };
-    api.versions(body).then((list) => setVersions([now, ...list]), () => { setVersions([now]); setTrouble(true); });
-    // As it stood when this was opened.
-  }, [body]);
 
   const now = React.useCallback(async () => {
     const held = sync.open(body);
@@ -54,7 +54,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   const load = React.useCallback((id: number): Promise<Text> => {
     let text = texts.current.get(id);
     if (!text) {
-      text = (id === NOW ? now() : api.version(id)).then((state) => {
+      text = (id === NOW ? now() : answers.fetchQuery(ask.version(id))).then((state) => {
         const doc = new Y.Doc();
         Y.applyUpdate(doc, state);
         return { doc, node: read(doc) };
