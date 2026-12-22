@@ -693,16 +693,20 @@ there. Nothing in the demo is about anybody. Pictures and sounds are free to pas
 on, and `demo/media/credits.ts` says whose they are.
 
 The same demo can stand open to everybody. `docker build --target demo` makes a
-server where whoever opens the page is in at once, in a copy of their own that is
-deleted when they have been away for a day; the sidebar has a button to start over.
-Give it `ORIGIN`, a volume at `/data`, and something in front that speaks https.
-Nobody sees what another writes: without the cookie of a copy there is only the
-demo itself, to be read. A visitor can put in 40 MB of files and write 32 MB, an
+server where whoever says what to call them at the door has a copy of their own,
+which is deleted when they have been away for a day; the sidebar has a button to
+start over. Give it `ORIGIN`, a volume at `/data`, and something in front that
+speaks https. Its address brings `demo/share.png` when it is passed on; other
+installs have no card. Nobody sees what another writes: without the cookie of a
+copy there is only the demo itself, to be read. The pictures, sounds and film
+are there once for all of them, and nobody can put in files of their own: a
+picture somebody adds stays in their browser. A visitor can write 8 MB, an
 address gets 20 copies an hour, and there are 300 at most; the server asks no
 address that a visitor names, so buckets, repositories and hooks do not connect
 there. Behind a proxy, name the header it puts a visitor's address in as
-`ADDRESS_HEADER`, such as `CF-Connecting-IP`, or all of them count as one. All of
-it is in `demo/visitors.ts`.
+`ADDRESS_HEADER`, such as `CF-Connecting-IP`, or all of them count as one. All
+of it is in `demo/visitors.ts`. `demo/compose.yaml` runs it with limits on
+memory and processor, for Dokploy and the like.
 
 `src/shared` is what both sides agree on, `src/server` the server,
 `src/client` the app. In the server, `machine.ts` is what is only true with Bun

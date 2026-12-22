@@ -11,6 +11,7 @@ import { createApp, type App, type Pages } from '../src/server/app.ts';
 import { hash, OWNER } from '../src/server/auth.ts';
 import type { Config } from '../src/server/config.ts';
 import type { Coming } from '../src/server/files.ts';
+import { SETTINGS } from '../src/shared/model.ts';
 import { Folder, openDatabase, sockets, type Peer } from '../src/server/machine.ts';
 import { fill } from './fill.ts';
 
@@ -26,20 +27,19 @@ export interface Limits {
   open: number;
   /** New ones for one address in an hour. */
   each: number;
-  /** Of one file, of all that a visitor puts in, and of what they write. */
-  file: number;
-  files: number;
+  /** What the code of widgets may take, and what they write. Files of their own nobody can put in. */
+  code: number;
   writing: number;
   /** The header that whatever stands in front puts a visitor's address in. Without one, whoever connects is the visitor. */
   addressIn: string | null;
 }
-const LIMITS: Limits = { hours: 24, visitors: 300, open: 60, each: 20, file: 10 * MB, files: 40 * MB, writing: 32 * MB, addressIn: null };
+const LIMITS: Limits = { hours: 24, visitors: 300, open: 60, each: 20, code: 4 * MB, writing: 8 * MB, addressIn: null };
 /** Whoever was here this lately is not sent away for somebody new. */
 const LATELY = HOUR;
 /** One that is closed again so soon would only be opened again. */
 const RESTS = 2 * 60_000;
 
-/** What a visitor puts in lies apart from the demo's own files, which are there for all. */
+/** The demo's own files lie in one place for all, and nobody can change them. Only the code of a visitor's own widgets is kept beside. */
 class Shelf extends Folder {
   constructor(private own: string, private shared: Folder, private limits: Limits) { super(own); }
   private last: Promise<unknown> = Promise.resolve();
@@ -51,8 +51,8 @@ class Shelf extends Folder {
   }
   private async takeOne(body: ReadableStream<Uint8Array>, limit: number): Promise<Coming | null> {
     // With those that came whole and have no name yet.
-    const room = this.limits.files - readdirSync(this.own).reduce((sum, name) => sum + (statSync(join(this.own, name), { throwIfNoEntry: false })?.size ?? 0), 0);
-    return room > 0 ? super.take(body, Math.min(limit, this.limits.file, room)) : null;
+    const room = this.limits.code - readdirSync(this.own).reduce((sum, name) => sum + (statSync(join(this.own, name), { throwIfNoEntry: false })?.size ?? 0), 0);
+    return room > 0 ? super.take(body, Math.min(limit, room)) : null;
   }
   override read = async (name: string, part?: [number, number]) => await super.read(name, part) ?? await this.shared.read(name, part);
   override size = async (name: string) => await super.size(name) ?? await this.shared.size(name);
@@ -120,11 +120,9 @@ export class Visitors {
   }
 
   /** Gives what the browser has to keep, or null when there is no room. */
-  private make(from: string | null): string | null {
-    if (from !== null) {
-      if (!this.room(from)) return null;
-      this.came.set(from, [...(this.came.get(from) ?? []), this.now()]);
-    }
+  private make(from: string): string | null {
+    if (!this.room(from)) return null;
+    this.came.set(from, [...(this.came.get(from) ?? []), this.now()]);
     if (this.count >= this.limits.visitors) { const old = this.oldest(); if (old) this.remove(old); }
     const token = randomBytes(24).toString('base64url');
     const id = hash(token);
@@ -139,6 +137,20 @@ export class Visitors {
     return token;
   }
 
+  /** What the visitor said at the door: the site goes by it, and they are who wrote the posts. */
+  private introduce(id: string, { site, name, face }: { site?: unknown; name?: unknown; face?: unknown }): void {
+    const { auth, store } = this.visitor(id).app;
+    const words = (said: unknown) => String(typeof said === 'string' ? said : '').trim().slice(0, 80);
+    const before = auth.person(OWNER)!;
+    const [first, ...others] = store.settings.authors;
+    auth.setPerson(OWNER, words(name) || before.name, before.email, face);
+    const called = auth.person(OWNER)!.name;
+    store.set('settings', SETTINGS, {
+      ...(words(site) ? { name: words(site) } : {}),
+      ...(called !== before.name ? { authors: [{ ...first!, name: called, avatar: '', bio: '' }, ...others] } : {}),
+    }, OWNER);
+  }
+
   private visitor(id: string): Visitor {
     let visitor = this.open.get(id);
     if (!visitor) {
@@ -150,6 +162,8 @@ export class Visitors {
       const { page_size: page } = db.query<{ page_size: number }, []>('PRAGMA page_size').get()!;
       db.exec(`PRAGMA max_page_count = ${Math.floor(this.limits.writing / page)}`);
       const app = createApp(this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages });
+      // Pictures, sound and film stay in the visitor's browser. A public server that takes them in holds anything.
+      app.files.keep = () => Promise.resolve({ error: 'demo', status: 403 });
       app.resume();
       this.open.set(id, visitor = { id, app, db, usedAt: 0, going: 0 });
     }
@@ -223,14 +237,24 @@ export class Visitors {
     const inside = /^(?:same-origin|none)$/u.test(request.headers.get('sec-fetch-site') ?? 'none') && [null, this.config.origin].includes(request.headers.get('origin'));
     if (asks === 'me' && request.method === 'GET') {
       if (id) return this.enter(request, id);
-      // Only a page that runs asks this, so whatever crawls the web gets no copy.
-      const token = inside ? this.make(this.from(request, server)) : null;
-      return token ? this.enter(request, hash(token), token) : Response.json({ error: 'full' }, { status: 503 });
+      const { name, logo, logoInk } = this.demo.store.settings;
+      return Response.json({ in: false, owner: false, passkeys: 0, passwords: false, named: false, name, logo, logoInk, demo: this.config.demo }, { headers: { 'Cache-Control': 'no-store' } });
     }
-    if (asks === 'demo' && request.method === 'POST') {
-      if (!id || !inside) return Response.json({ error: 'demo' }, { status: 403 });
-      this.remove(id);
-      const token = this.make(null)!;
+    if (asks === 'demo') {
+      if (!inside) return Response.json({ error: 'origin' }, { status: 403 });
+      const from = this.from(request, server);
+      if (request.method === 'DELETE') {
+        // Whoever starts over has not come twice.
+        if (id) { this.remove(id); this.came.get(from)?.pop(); }
+        return Response.json({ ok: true });
+      }
+      if (request.method !== 'POST') return Response.json({ error: '' }, { status: 405 });
+      // Another tab was faster.
+      if (id) return this.enter(request, id);
+      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; face?: unknown };
+      const token = this.make(from);
+      if (!token) return Response.json({ error: 'full' }, { status: 503 });
+      this.introduce(hash(token), said);
       return this.enter(request, hash(token), token);
     }
     if (id) return this.pass(request, id, server);
@@ -283,7 +307,7 @@ export class Visitors {
 
   serve(port: number): Bun.Server<Peer> {
     return Bun.serve<Peer>({
-      port, maxRequestBodySize: this.limits.file + MB,
+      port, maxRequestBodySize: MB,
       fetch: (request, server) => this.fetch(request, server).catch((error: unknown) => { console.error(request.method, new URL(request.url).pathname, error); return new Response(null, { status: 500 }); }),
       websocket: { ...sockets, maxPayloadLength: 4 * MB },
     });
