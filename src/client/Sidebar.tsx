@@ -295,7 +295,7 @@ function OwnCopy({ hours }: { hours: number }) {
   const { sync } = useWorld();
   const again = async () => {
     if (!await sure(t('Start over?'), t('Start over'), t('What you wrote here will be deleted'))) return;
-    await api.startOver().then(() => sync.signOut()).then(() => {
+    await api.dropDemo().then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
       window.location.assign('/');
     }, () => say(t('That did not work, try again'), { bad: true }));

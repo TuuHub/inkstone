@@ -11,12 +11,14 @@ import { FILLS, Stone } from './ui/Stone.tsx';
 import { Button } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
 
-/** What the door asks: `link` waits for the one the server printed, `in` is for whoever has an account, the rest make one. */
-type Step = 'link' | 'in' | 'site' | 'you' | 'way';
+/** What the door asks: `link` waits for the one the server printed, `in` is for whoever has an account, the rest make one. In a demo `making` stands for the last of it. */
+type Step = 'link' | 'in' | 'site' | 'you' | 'way' | 'making';
 /** The water darkens with every answer. */
-const INK: Record<Step, number> = { link: 0.3, in: 0.95, site: 0.16, you: 0.5, way: 0.86 };
+const INK: Record<Step, number> = { link: 0.3, in: 0.95, site: 0.16, you: 0.5, way: 0.86, making: 0.95 };
 const LEAST_PASSWORD = 8;
 const LEAVES_MS = 1500;
+/** A copy is made in no time. This is for the ink to spread, and to read what is going on. */
+const MAKING_MS = 2200;
 /** The ring in the logo's drawing, as a part of its width. */
 const RING = 28 / 32;
 const COMMAND = <code>bun run link</code>;
@@ -26,6 +28,7 @@ const isReady = (me: Me) => Boolean(me.person?.name) && ((me.ways ?? me.passkeys
 export const isNew = (me: Me) => me.in && !isReady(me);
 
 function firstStep(me: Me): Step {
+  if (!me.in && me.demo) return 'site';
   if (!me.in) return me.passkeys > 0 || me.passwords ? 'in' : 'link';
   if (me.person?.name) return 'way';
   // The site is there already for whoever was invited to it.
@@ -56,9 +59,9 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   // Where whoever makes an account has got to, past what `me` says.
   const [before] = React.useState(typedBefore);
   React.useEffect(() => sessionStorage.removeItem(KEPT), []);
-  const [went, setWent] = React.useState<Step | null>(me.in ? before.went ?? null : null);
+  const [went, setWent] = React.useState<Step | null>(me.in || me.demo ? before.went ?? null : null);
   const step = went ?? firstStep(me);
-  const [site, setSite] = React.useState(before.site ?? '');
+  const [site, setSite] = React.useState(before.site ?? (me.demo ? me.name : ''));
   const [name, setName] = React.useState(before.name || (me.person?.name ?? ''));
   const [email, setEmail] = React.useState(me.person?.email || (before.email ?? ''));
   const [picked, setFace] = React.useState(before.face);
@@ -121,6 +124,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       setWrong(said.error === 'password' && step === 'in' ? t('Wrong email or password')
         : said.error === 'wait' ? t('Too many tries. Wait {n} second|Too many tries. Wait {n} seconds', { n: Number(said.seconds) })
         : said.error === 'passkey' ? t('This passkey is not known here')
+        : said.error === 'full' ? t('Too many people are here right now. Come back in a while')
         : said.error === 'email' ? t('Check the email address')
         : t('That did not work, try again'));
     }
@@ -131,6 +135,16 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     const empty = [...form.current!.querySelectorAll('input')].find((input) => !input.hidden && !input.value.trim());
     if (empty) return empty.focus();
     if (step === 'site') return turn('you');
+    if (step === 'you' && me.demo) return void attempt(async () => {
+      setWent('making');
+      try {
+        await Promise.all([api.makeDemo({ site, name, face }), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
+      } catch (error) {
+        setWent('you');
+        throw error;
+      }
+      onIn();
+    });
     if (step === 'you') return void attempt(async () => {
       await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, face });
       setBusy(false);
@@ -175,23 +189,23 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       <form className="door-ask" ref={form} onSubmit={submit} noValidate key={step}>
         {step === 'site' && (
           <>
-            <header><h1>{t('What is your site called?')}</h1><p>{t('Readers see this. You can change it later')}</p></header>
+            <header><h1>{t('What is your site called?')}</h1><p>{me.demo ? t('This is a demo, so put in anything. Only you will see it') : t('Readers see this. You can change it later')}</p></header>
             <Field label={t('Site name')} maxLength={80} autoComplete="off" autoCapitalize="on" value={site} onChange={(event) => setSite(event.target.value)} />
             <div>{main(t('Continue'))}</div>
           </>
         )}
         {step === 'you' && (
           <>
-            {me.owner
+            {me.demo ? <header><h1>{t('Who writes {name}?', { name: called })}</h1><p>{t('Your name goes on posts. A demo needs no email and no password')}</p></header> : me.owner
               ? <header><h1>{t('Who writes {name}?', { name: called })}</h1><p>{t('Your name goes on posts, the email is to sign in with')}</p></header>
               : <header><h1>{me.people?.owner ? t('{name} invites you to write {site}', { name: me.people.owner, site: called }) : t('You are invited to write {site}', { site: called })}</h1><p>{t('What should the others call you?')}</p></header>}
             <div className="door-you">
               <FacePicker face={face} onChange={setFace} />
               <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)} />
             </div>
-            {address}
+            {!me.demo && address}
             <div>{main(t('Continue'))}</div>
-            {me.owner && !me.named && back('site')}
+            {(me.owner || me.demo) && !me.named && back('site')}
           </>
         )}
         {step === 'way' && (
@@ -202,6 +216,9 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
             <div>{typed ? main(t('Done')) : main(t('Add a passkey'), true)}{other(t('Use a password'))}</div>
             {back('you')}
           </>
+        )}
+        {step === 'making' && me.demo && (
+          <header role="status"><h1>{t('Making an Inkstone of your own')}</h1><p>{t('It is deleted once you are away for {n} hour|It is deleted once you are away for {n} hours', { n: me.demo.hours })}</p></header>
         )}
         {step === 'in' && (
           <>
