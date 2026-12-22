@@ -213,13 +213,14 @@ export class Disk {
   }
 
   /** A text and how it stands, both as of one moment. */
-  async text(body: string): Promise<{ meta: BodyMeta | null; updates: Uint8Array[] }> {
+  async text(body: string): Promise<{ meta: BodyMeta | null; updates: Uint8Array[]; keys: IDBValidKey[] }> {
     const tx = this.db.transaction(['bodies', 'updates']);
-    const [meta, rows] = await Promise.all([
+    const [meta, keys, rows] = await Promise.all([
       done(tx.objectStore('bodies').get(body)) as Promise<BodyMeta | undefined>,
+      done(tx.objectStore('updates').index('body').getAllKeys(body)),
       done(tx.objectStore('updates').index('body').getAll(body)) as Promise<{ data: Uint8Array }[]>,
     ]);
-    return { meta: meta ? readMeta(meta) : null, updates: rows.map(({ data }) => data) };
+    return { meta: meta ? readMeta(meta) : null, updates: rows.map(({ data }) => data), keys };
   }
 
   keeps(): Promise<Keep[]> {
@@ -232,18 +233,25 @@ export class Disk {
     return rows.map((row) => row.data);
   }
 
-  /** Swaps a text's many small changes for one. Another tab's, added since, stay. */
-  async fold(body: string, merge: (updates: Uint8Array[]) => Uint8Array): Promise<void> {
-    const tx = this.db.transaction('updates', 'readwrite');
-    const updates = tx.objectStore('updates');
-    const keys = updates.index('body').getAllKeys(body);
-    const rows = updates.index('body').getAll(body);
-    rows.onsuccess = () => {
-      const data = merge((rows.result as { data: Uint8Array }[]).map((row) => row.data));
-      for (const key of keys.result) updates.delete(key);
-      updates.add({ body, data });
-    };
-    await finished(tx);
+  /**
+   * Swaps many small changes of a text for one. Only those that were read: in
+   * one, what was thrown out unseen no longer shows, and another tab's newer
+   * change has not been looked at yet.
+   */
+  fold(body: string, keys: IDBValidKey[], merge: (updates: Uint8Array[]) => Uint8Array): Promise<void> {
+    return this.write(['updates'], (tx) => {
+      const updates = tx.objectStore('updates');
+      const rows = keys.map((key) => updates.get(key) as IDBRequest<{ data: Uint8Array } | undefined>);
+      if (rows.length) rows.at(-1)!.onsuccess = () => {
+        // Folded by another tab meanwhile.
+        if (rows.some(({ result }) => !result)) return;
+        let data: Uint8Array;
+        // With a damaged one among them they stay as they are.
+        try { data = merge(rows.map(({ result }) => result!.data)); } catch { return; }
+        for (const key of keys) updates.delete(key);
+        updates.add({ body, data });
+      };
+    });
   }
 
   /** Lets a text go, unless a tab still has something in it to send. */

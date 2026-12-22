@@ -405,26 +405,26 @@ export class Sync {
 
   /** Brings a text up to what the disk has, whichever tab put it there. */
   private async fill(body: string, text: Text): Promise<void> {
-    const { meta, updates } = await this.disk.text(body);
+    const { meta, updates, keys } = await this.disk.text(body);
     if (text.closed) return;
     let unfit = false;
     const work = () => { unfit = this.bring(text, updates); };
     const keep: Uint8Array[] = [];
+    let settled = false;
     const open = isDirty(meta ?? undefined);
     if (open || this.wroteHere(text)) {
       const before = Y.encodeStateAsUpdate(text.doc);
       const found = overruledBy(text.doc, updates, work);
       if (found.gone) keep.push(before);
       // Two tabs put it there and neither lived to see what the one did to the other.
-      if (open && found.unborn) {
-        keep.push(...lostIn(updates));
-        void this.disk.fold(body, compact).catch(() => undefined);
-      }
+      settled = open && found.unborn;
+      if (settled) keep.push(...lostIn(updates));
     } else work();
     if (unfit) keep.push(Y.encodeStateAsUpdate(text.doc));
     for (const state of keep) this.putBy(body, {}, state, true);
     if (meta) this.learn(meta);
-    if (updates.length > FOLD_AFTER) void this.disk.fold(body, compact).catch(() => undefined);
+    // After what it would hide is put by.
+    if (settled || updates.length > FOLD_AFTER) void this.disk.fold(body, keys, compact).catch(() => undefined);
   }
 
   /** Whether words of this tab, or of one beside it, may be in there with nobody else to look after them. */
@@ -479,8 +479,8 @@ export class Sync {
       // The next comparison would name these words as if whoever threw them out had read them.
       const unborn = found.unborn && rev !== null && (owes || text.near);
       if (found.own || ((owes || text.near) && found.gone) || unborn || unfit) before = state ?? Y.encodeStateAsUpdate(text.doc);
-      // Written in another tab into what was thrown out in this one. Only the disk has seen it whole.
-      else if (rev === null && found.unborn) void this.disk.text(body).then(({ updates }) => { for (const lost of lostIn(updates)) this.putBy(body, {}, lost, true); }, () => undefined);
+      // Written in another tab into what was thrown out in this one. The disk has the rest, and perhaps not this yet.
+      else if (rev === null && found.unborn) void this.disk.text(body).then(({ updates }) => { for (const lost of lostIn([...updates, update])) this.putBy(body, {}, lost, true); }, () => undefined);
     } else work();
     // From a tab, it is on the disk already.
     const known = rev === null ? {} : { rev, update };
