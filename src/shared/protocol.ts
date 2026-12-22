@@ -85,6 +85,8 @@ export interface You {
   spaces: string[] | null;
   /** The name of everybody who writes or wrote here, by id. */
   people: Record<string, string>;
+  /** What each looks like: shared/face.ts. */
+  faces: Record<string, number>;
 }
 
 export type FromClient =

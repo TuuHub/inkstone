@@ -1,8 +1,10 @@
 import { startAuthentication } from '@simplewebauthn/browser';
 import * as React from 'react';
 
-import { t } from '../shared/words.ts';
+import { newFaces } from '../shared/face.ts';
+import { chooseTongue, t, tongue, TONGUES } from '../shared/words.ts';
 import { api, Refused, type Me } from './api.ts';
+import { FacePicker } from './face/FacePicker.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
 import { FILLS, Stone } from './ui/Stone.tsx';
@@ -30,6 +32,17 @@ function firstStep(me: Me): Step {
   return me.named || !me.owner ? 'you' : 'site';
 }
 
+/** What was typed before the page was loaded anew in another language. A password is typed again. */
+const KEPT = 'door';
+interface Typed { went: Step | null; site: string; name: string; email: string; face: number }
+function typedBefore(): Partial<Typed> {
+  try {
+    return JSON.parse(sessionStorage.getItem(KEPT) ?? '{}') as Partial<Typed>;
+  } catch {
+    return {};
+  }
+}
+
 function Field({ label, ...rest }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <label>{label}<input required spellCheck={false} autoCapitalize="off" {...rest} /></label>;
 }
@@ -41,11 +54,16 @@ function Field({ label, ...rest }: { label: string } & React.InputHTMLAttributes
 export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn: () => void; onGone: () => void }) {
   const code = React.useRef(window.location.pathname === '/login' ? window.location.hash.slice(1) : '');
   // Where whoever makes an account has got to, past what `me` says.
-  const [went, setWent] = React.useState<Step | null>(null);
+  const [before] = React.useState(typedBefore);
+  React.useEffect(() => sessionStorage.removeItem(KEPT), []);
+  const [went, setWent] = React.useState<Step | null>(me.in ? before.went ?? null : null);
   const step = went ?? firstStep(me);
-  const [site, setSite] = React.useState('');
-  const [name, setName] = React.useState(me.person?.name ?? '');
-  const [email, setEmail] = React.useState(me.person?.email ?? '');
+  const [site, setSite] = React.useState(before.site ?? '');
+  const [name, setName] = React.useState(before.name || (me.person?.name ?? ''));
+  const [email, setEmail] = React.useState(me.person?.email || (before.email ?? ''));
+  const [picked, setFace] = React.useState(before.face);
+  const [first] = React.useState(() => newFaces(1)[0]!);
+  const face = picked ?? me.person?.face ?? first;
   const [password, setPassword] = React.useState('');
   const able = hasPasskeys();
   const [typed, setTyped] = React.useState(!able || (!me.in && me.passkeys === 0));
@@ -114,7 +132,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (empty) return empty.focus();
     if (step === 'site') return turn('you');
     if (step === 'you') return void attempt(async () => {
-      await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email });
+      await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, face });
       setBusy(false);
       if (me.ways) onIn(); else turn('way');
     });
@@ -144,6 +162,15 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   return (
     <main className="door" data-open={open || undefined}>
       <p className="door-brand"><Logo of={{ logo: '', logoInk: false }} size={22} />Inkstone</p>
+      <div className="door-tongue tabs" role="group" aria-label={t('Interface language')}>
+        {TONGUES.map(([id, own]) => (
+          <button key={id} type="button" lang={id} aria-pressed={id === tongue} disabled={busy} onClick={() => {
+            if (id === tongue) return;
+            sessionStorage.setItem(KEPT, JSON.stringify({ went, site, name, email, face } satisfies Typed));
+            chooseTongue(id);
+          }}>{own}</button>
+        ))}
+      </div>
       <div className="door-well" ref={well}><Stone ink={INK[step]} mark={open} /></div>
       <form className="door-ask" ref={form} onSubmit={submit} noValidate key={step}>
         {step === 'site' && (
@@ -158,7 +185,10 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
             {me.owner
               ? <header><h1>{t('Who writes {name}?', { name: called })}</h1><p>{t('Your name goes on posts, the email is to sign in with')}</p></header>
               : <header><h1>{me.people?.owner ? t('{name} invites you to write {site}', { name: me.people.owner, site: called }) : t('You are invited to write {site}', { site: called })}</h1><p>{t('What should the others call you?')}</p></header>}
-            <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)} />
+            <div className="door-you">
+              <FacePicker face={face} onChange={setFace} />
+              <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)} />
+            </div>
             {address}
             <div>{main(t('Continue'))}</div>
             {me.owner && !me.named && back('site')}

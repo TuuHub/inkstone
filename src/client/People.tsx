@@ -3,12 +3,14 @@
 
 import * as React from 'react';
 
+import { OWNER } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { Abilities } from './Agents.tsx';
 import { api, Refused, type Member } from './api.ts';
 import { Icon } from './icons.tsx';
 import { useWorld } from './library.tsx';
-import { Copied, Face, Group, Levels, MAY, type Level } from './parts.tsx';
+import { ByMark } from './Marks.tsx';
+import { Copied, Group, Levels, MAY, type Level } from './parts.tsx';
 import { Reach } from './Reach.tsx';
 import { useSpaces } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
@@ -76,7 +78,7 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
   return (
     <li className="agent" data-open={open || undefined}>
       <button type="button" className="agent-top" aria-expanded={open} aria-controls={inside} onClick={onOpen}>
-        <Face of={{ name, avatar: '' }} size={24} />
+        <ByMark by={person.id} size={24} />
         <span className="agent-name">{name}</span>
         <span className="agent-seen">{person.name ? (person.seenAt ? ago(person.seenAt) : '') : person.waits ? t('Invited') : t('Link expired')}</span>
         <span className="agent-may">{level ? NAMES[level] : t('Custom@may')}</span>
@@ -127,7 +129,7 @@ export function People() {
       <ul className="agents">
         <li className="agent">
           <div className="agent-top">
-            <Face of={{ name: library.person?.name ?? library.name, avatar: '' }} size={24} />
+            <ByMark by={OWNER} size={24} />
             <span className="agent-name">{library.person?.name}</span>
             <span className="agent-seen">{t('Me')}</span>
             <span className="agent-may">{t('Owner')}</span>

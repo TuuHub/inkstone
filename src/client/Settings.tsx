@@ -4,6 +4,7 @@ import { MAIN, type Author, type SettingsFields } from '../shared/model.ts';
 import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
 import { Agents } from './Agents.tsx';
 import { api, Refused, type Device, type Passkey, type Person } from './api.ts';
+import { FacePicker } from './face/FacePicker.tsx';
 import { Icon } from './icons.tsx';
 import { languageName, ownName, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
@@ -433,7 +434,7 @@ function Account() {
   const who = React.useCallback(() => { api.me().then((me) => setPerson(me.person ?? null), () => undefined); }, []);
   React.useEffect(who, [who]);
   const { sync } = useWorld();
-  const rename = (set: Partial<Pick<Person, 'name' | 'email'>>) => {
+  const rename = (set: Partial<Pick<Person, 'name' | 'email' | 'face'>>) => {
     if (!person) return;
     api.saveAccount({ name: person.name, email: person.email, ...set }).then(setPerson, (error) => {
       if (error instanceof Refused && error.data.error === 'email') say(t('Check the email address'), { bad: true });
@@ -464,6 +465,7 @@ function Account() {
     <Group>
       {person && (
         <>
+          <Row name={t('Face')}><FacePicker face={person.face} size={36} onChange={(face) => { setPerson({ ...person, face }); rename({ face }); }} /></Row>
           <Row name={t('Your name')}><Line label={t('Your name')} value={person.name} check={(name) => (name ? { good: name } : { bad: t('Required') })} onSave={(name) => rename({ name })} /></Row>
           <Row name={t('Email')}><Line label={t('Email')} value={person.email} check={(email) => (email ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
           <Row name={t('Password')}>

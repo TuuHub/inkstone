@@ -7,7 +7,7 @@ import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { Room } from './Reach.tsx';
 
-export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean }
+export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** The number their face is drawn from. */ face: number }
 /** Somebody who was let in, as the owner sees them. */
 export interface Member { id: string; /** Empty until they have come in. */ name: string; email: string; may: Permission; without: Ability[]; spaces: string[] | null; createdAt: string; seenAt: string | null; /** Until when their link is good, while it was not used. */ waits: number | null }
 export interface Me {
@@ -28,6 +28,7 @@ export interface Me {
   spaces?: string[] | null;
   /** What everybody who writes here goes by, by id. */
   people?: Record<string, string>;
+  faces?: Record<string, number>;
   name: string;
   logo: string;
   logoInk: boolean;
@@ -105,7 +106,7 @@ export const api = {
   loginOptions: () => post<never>('login/options'),
   login: (answer: unknown) => post('login/passkey', answer),
   loginWith: (email: string, password: string) => post('login/password', { email, password }),
-  saveAccount: (said: { site?: string; name: string; email: string }) => post<{ person: Person }>('account', said).then(({ person }) => person),
+  saveAccount: (said: { site?: string; name: string; email: string; face?: number }) => post<{ person: Person }>('account', said).then(({ person }) => person),
   setPassword: (password: string) => post('account/password', { password }),
   dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),

@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { isPerson } from '../shared/model.ts';
 import { makerOf } from '../shared/outside.ts';
+import { Drawn } from './face/FacePicker.tsx';
 import { Face } from './parts.tsx';
 import { nameOf, useSettings, useWorld } from './library.tsx';
 
@@ -27,7 +28,7 @@ export function Mark({ provider, name }: { provider: string; name: string }) {
 /** An agent goes by its maker's mark, which its name usually tells. A guest can say any name, so theirs stays a letter. */
 export const AgentMark = ({ name, guest = false }: { name: string; guest?: boolean }) => <Mark key={name} provider={guest ? '' : makerOf(name)} name={name} />;
 
-/** Whoever did something: a person's picture or first letter, an agent's mark. */
+/** Whoever did something: a person's picture or drawn face, an agent's mark. */
 export function ByMark({ by, guest, size = 16 }: { by: string; guest?: string; size?: number }) {
   const world = useWorld();
   const settings = useSettings();
@@ -35,5 +36,7 @@ export function ByMark({ by, guest, size = 16 }: { by: string; guest?: string; s
   const name = nameOf(world, by);
   // A guest is told what the site is called, not who its people are.
   if (world.guest) return <Logo of={settings} size={size} />;
-  return <Face of={{ name, avatar: settings.authors.find((author) => author.name === name)?.avatar ?? '' }} size={size} />;
+  const avatar = settings.authors.find((author) => author.name === name)?.avatar;
+  const face = world.library.faces?.[by];
+  return avatar || face === undefined ? <Face of={{ name, avatar: avatar ?? '' }} size={size} /> : <Drawn face={face} size={size} />;
 }

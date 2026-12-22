@@ -121,7 +121,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   }
   const introduce = () => tell(({ me }) => youAre(me));
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
-  const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names() } });
+  const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names(), faces: people.faces() } });
   const photos = new Photos(config);
 
   /** To the others who may see the post it is in. Whoever may see only the one before hears that they left. */
@@ -296,6 +296,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
           ways: auth.passkeys(me.id),
           may: me.may, without: me.without, spaces: me.spaces,
           people: people.names(),
+          faces: people.faces(),
           directives: config.directives,
           code: config.code,
           previews: Boolean(config.preview),
@@ -346,9 +347,9 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
           return method !== 'POST' ? no(405) : await auth.setPassword(me.id, String(password ?? '')) ? json({ ok: true }) : no(400, 'password');
         }
         if (method !== 'POST') return no(405);
-        const { site, name, email } = await read<{ site?: string; name?: string; email?: string }>();
+        const { site, name, email, face } = await read<{ site?: string; name?: string; email?: string; face?: number }>();
         const first = !auth.person(me.id);
-        const wrong = auth.setPerson(me.id, String(name ?? ''), String(email ?? ''));
+        const wrong = auth.setPerson(me.id, String(name ?? ''), String(email ?? ''), face);
         if (wrong) return no(400, wrong);
         const person = auth.person(me.id)!;
         introduce();

@@ -813,6 +813,12 @@ export const zh = {
   'perhaps frost on the ground': '举头望明月，低头思故乡',
   'Li Bai': '李白',
 
+  // Faces
+  'Face': '头像',
+  'Choose a face': '换头像',
+  'Face {n}': '头像 {n}',
+  'More faces': '换一批',
+
   // People
   'People': '成员',
   'Invite': '邀请',

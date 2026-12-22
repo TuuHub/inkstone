@@ -4,6 +4,7 @@
 
 import { ID, isPerson, MAIN, OWNER, newPerson, postOfBody, type Post, type Remark, type Writable } from '../shared/model.ts';
 import type { AgentState, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
+import { newFaces } from '../shared/face.ts';
 import { ABILITIES } from '../shared/may.ts';
 import { cleanEmail, isLeave, may, type Ability, type Auth, type Leave, type Permission } from './auth.ts';
 import { sees } from './library-tools.ts';
@@ -61,6 +62,11 @@ export class People {
     return Object.fromEntries(this.store.db.query<{ id: string; name: string }, []>("SELECT id, name FROM people WHERE name <> ''").all().map(({ id, name }) => [id, name]));
   }
 
+  /** What each looks like. */
+  faces(): Record<string, number> {
+    return Object.fromEntries(this.store.db.query<{ id: string; face: number }, []>('SELECT id, face FROM people').all().map(({ id, face }) => [id, face]));
+  }
+
   voice(by: string): Voice {
     if (by === OWNER || !isPerson(by)) return { by };
     const member = this.member(by);
@@ -85,8 +91,8 @@ export class People {
     if (this.store.db.query('SELECT 1 FROM people WHERE email = ?').get(address)) return { wrong: 'taken' };
     if (!this.fits({ may: level, without, spaces })) return { wrong: 'leave' };
     const id = newPerson();
-    this.store.db.query('INSERT INTO people (id, name, email, created_at, may, without, spaces, let_in) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, '', address, new Date().toISOString(), level, without.length ? JSON.stringify(without) : null, spaces && JSON.stringify(spaces), this.store.last());
+    this.store.db.query('INSERT INTO people (id, name, email, created_at, may, without, spaces, let_in, face) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, '', address, new Date().toISOString(), level, without.length ? JSON.stringify(without) : null, spaces && JSON.stringify(spaces), this.store.last(), newFaces(1, this.auth.faces())[0]!);
     return { id };
   }
 

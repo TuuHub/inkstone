@@ -49,7 +49,7 @@ keeps every version, and a way out to the site that shows the posts.
   of the result, canonical address, version history.
 
 The interface is in English and Chinese, and follows your browser until you
-choose one.
+choose one, there on the page where you sign in or later in the settings.
 
 ## Run it
 
@@ -146,7 +146,9 @@ ORIGIN:http://localhost:8787`.
 
 Settings, People, Invite: give their email, what they may do and which spaces
 they see, and send them the link you get, in whatever way you talk. It works once,
-within seven days. They say what they go by and choose a passkey or a password.
+within seven days. They say what they go by, pick a face and choose a passkey or a password.
+Faces are drawn, with shapes from [boring-avatars](https://github.com/boringdesigners/boring-avatars)
+and colours from [Nice Color Palettes](https://github.com/Jam3/nice-color-palettes), both MIT.
 
 | They may | |
 | --- | --- |

@@ -4,6 +4,7 @@ import { authorsOf, MAIN, type Post, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { useShell } from './App.tsx';
+import { Drawn } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { allows, homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useTrouble, useWorld } from './library.tsx';
 import { TROUBLE } from './trouble.ts';
@@ -257,7 +258,7 @@ function Library({ onHide }: { onHide: () => void }) {
         <li><button type="button" className="side-row" onClick={openHelp}><Icon name="help" /><span className="row-label">{t('Writing help')}</span></button></li>
         <li><button type="button" className="side-row" onClick={openShortcuts}><Icon name="keyboard" /><span className="row-label">{t('Shortcuts')}</span></button></li>
         <li><Row to="/settings/look" icon="gear" name={t('Settings')} /></li>
-        {me && <li><Link to="/settings/account" className="side-row side-me"><Face of={me} size={22} /><span className="row-label">{me.name}</span></Link></li>}
+        {me && <li><Link to="/settings/account" className="side-row side-me">{person && !me.avatar ? <Drawn face={person.face} size={22} /> : <Face of={me} size={22} />}<span className="row-label">{me.name}</span></Link></li>}
       </ul>
     </>
   );

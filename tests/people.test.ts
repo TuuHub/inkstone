@@ -7,6 +7,7 @@ import * as Y from 'yjs';
 
 import { openDatabase, readConfig, start } from '../src/server/machine.ts';
 import { People, Sight } from '../src/server/people.ts';
+import { isFace, newFaces, PAIRS } from '../src/shared/face.ts';
 import { isPerson, MAIN, NEW_REMARK, OWNER } from '../src/shared/model.ts';
 import { RealSocket } from './fakes.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromServer, type SyncAction, type Tx } from '../src/shared/protocol.ts';
@@ -313,4 +314,20 @@ test('two who write at once are one version each, an agent in between makes more
   store.write('post-turns', letters('a'), 'Agent');
   store.write('post-turns', letters('b'), 'owner');
   expect(store.versions('post-turns').map(({ before }) => before)).toEqual(['owner', 'Agent', 'owner', other]);
+});
+
+test('everybody has a face from the start, and can choose another', async () => {
+  const { id, link } = await invite('face@example.com', { may: 'read' });
+  const them = as((await enter(link))!);
+  const { person, faces } = (await them('GET', 'me')).data;
+  expect(isFace(person.face)).toBe(true);
+  expect(faces[id]).toBe(person.face);
+  // Nobody starts in the colours of somebody else, while there are colours left.
+  const [last, ...taken] = newFaces(PAIRS);
+  expect(newFaces(1, taken)[0]! % PAIRS).toBe(last! % PAIRS);
+  const said = { name: '圆圆', email: 'face@example.com' };
+  expect((await them('POST', 'account', { ...said, face: 7 })).data.person.face).toBe(7);
+  // What is no face, or none given, leaves the one there is.
+  for (const face of [undefined, -1, 1.5, '9', 2 ** 32]) expect((await them('POST', 'account', { ...said, face })).data.person.face).toBe(7);
+  expect((await owner('GET', 'me')).data.faces[id]).toBe(7);
 });
