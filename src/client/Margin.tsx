@@ -4,13 +4,14 @@
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
-import type { Edit, Post, Remark } from '../shared/model.ts';
+import type { Edit, Post, Remark, Wish } from '../shared/model.ts';
 import type { Quoted } from '../shared/text/places.ts';
 import { t } from '../shared/words.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
 import { allows, isMe, nameOf, NOBODY, useAgents, useAllows, usePost, useWorld, type World } from './library.tsx';
 import { Icon } from './icons.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
+import { FIELD_NAMES } from './parts.tsx';
 import { ago, Button, composing, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
 
 export interface Thread { first: Remark; answers: Remark[] }
@@ -47,7 +48,22 @@ function close({ sync }: World, { first }: Thread, how: 'done' | 'left'): void {
   say(t(how === 'done' ? 'Resolved' : 'Rejected'), { action: { label: t('Undo'), run: () => sync.update('remark', first.id, { closed: null }) } });
 }
 
-function take({ sync }: World, editor: Editor, threads: Thread[]): void {
+/** Whether it can be taken or left with a click. */
+const offers = ({ first }: Thread) => Boolean(first.edit ?? first.wish);
+
+function takeWish({ sync }: World, { id, post, wish }: Remark): void {
+  const { field, words } = wish!;
+  const before = (sync.posts.find((entry) => entry.id === post) as Record<string, unknown> | undefined)?.[field] ?? '';
+  sync.update('post', post, { [field]: words });
+  sync.update('remark', id, { closed: 'taken' });
+  say(t('Changed'), { action: { label: t('Undo'), run: () => { sync.update('post', post, { [field]: before }); sync.update('remark', id, { closed: null }); } } });
+}
+
+function take(world: World, editor: Editor | null, all: Thread[]): void {
+  const { sync } = world;
+  for (const { first } of all) if (first.wish) takeWish(world, first);
+  const threads = all.filter(({ first }) => first.edit);
+  if (!editor || !threads.length) return;
   // From the end, so that what is made leaves the places before it alone.
   const at = placesOf(editor.view);
   const ids = threads.map(({ first }) => first.id).sort((a, b) => (at.get(b)?.from ?? 0) - (at.get(a)?.from ?? 0));
@@ -102,6 +118,18 @@ function Change({ quote, edit }: { quote: string; edit: Edit }) {
       {quote && come && ' '}
       {come && <ins>{come}</ins>}
       {!quote && !come && t('Another block')}
+    </p>
+  );
+}
+
+/** Other words for a field, as somebody wrote them while somebody else did. */
+function Other({ post, wish }: { post: string; wish: Wish }) {
+  const now = (usePost(post) as Record<string, unknown> | undefined)?.[wish.field];
+  return (
+    <p className="remark-change">
+      <span className="remark-field-name">{FIELD_NAMES[wish.field.split(':')[0]!]}</span>
+      {now ? <><del>{String(now)}</del> </> : null}
+      <ins>{wish.words}</ins>
     </p>
   );
 }
@@ -251,7 +279,7 @@ function Entry({ remark, active, tools, waits = false }: { remark: Remark; activ
     <div className="remark-entry">
       <div className="remark-top">
         <Who remark={remark} />
-        {active && !remark.edit && items.length > 0 && (
+        {active && !remark.edit && !remark.wish && items.length > 0 && (
           <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
             {(shut) => <Menu items={items} onDone={shut} />}
           </Pop>
@@ -274,32 +302,35 @@ function Card({ thread, editor, active, lost, plain = false }: { thread: Thread;
   const asked = answers.findLast((remark) => remark.asks) ?? (first.asks ? first : null);
   const waits = !world.guest && asked && !answers.some(({ by, createdAt }) => by === asked.asks && createdAt > asked.createdAt) ? asked.id : null;
   const change = first.edit;
+  const offer = offers(thread);
+  const stuck = change !== null && (!editor || lost);
   const drop = () => close(world, thread, 'left');
-  const accept = () => take(world, editor!, [thread]);
+  const accept = () => take(world, editor, [thread]);
   const done = () => close(world, thread, 'done');
   const speaks = world.guest !== undefined || allows(world, 'suggest');
   // A change is made by whoever may write.
-  const settles = change ? allows(world, 'write') : allows(world, 'suggest');
-  const tools = plain || !settles ? null : change ? (
+  const settles = offer ? allows(world, 'write') : allows(world, 'suggest');
+  const tools = plain || !settles ? null : offer ? (
     <>
       <Button icon="close" label={t('Reject')} onClick={(event) => { event.stopPropagation(); drop(); }} />
-      <Button icon="check" label={t('Accept')} disabled={!editor || lost} onClick={(event) => { event.stopPropagation(); accept(); }} />
+      <Button icon="check" label={t('Accept')} disabled={stuck} onClick={(event) => { event.stopPropagation(); accept(); }} />
     </>
   ) : <Button icon="check" label={t('Resolve')} onClick={(event) => { event.stopPropagation(); done(); }} />;
   return (
     <>
       <Entry remark={first} active={active} tools={tools} waits={waits === first.id} />
       {change && (plain || lost || !first.text) && <Change quote={first.quote} edit={change} />}
+      {first.wish && <Other post={first.post} wish={first.wish} />}
       {!change && (plain || lost) && first.quote && <p className="remark-quote">{first.quote}</p>}
       {lost && <p className="remark-lost">{t('The words here have changed')}</p>}
       {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} waits={waits === remark.id} />)}
       {active && speaks && <Field label={first.guest && !world.guest ? t('Reply to {name}', { name: first.guest.name }) : t('Reply')} send={t('Reply')} ask={ask} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text, asks: ask.asks }); }} />}
       {plain && settles && (
         <div className="remark-do">
-          {change ? (
+          {offer ? (
             <>
               <Button onClick={drop}>{t('Reject')}</Button>
-              <Button kind="plain" disabled={!editor || lost} onClick={accept}>{t('Accept')}</Button>
+              <Button kind="plain" disabled={stuck} onClick={accept}>{t('Accept')}</Button>
             </>
           ) : <Button onClick={done}>{t('Resolve')}</Button>}
         </div>
@@ -332,10 +363,12 @@ function useSend({ post, body, draft, onDraft, onActive }: MarginProps) {
 }
 
 /** Where each would like to stand, in the scroller's own measure. */
-function wishes(editor: Editor | null, threads: Thread[], draft: Draft | null, top: number): Map<string, number> {
+function wishes(editor: Editor | null, threads: Thread[], draft: Draft | null, top: number, title: Element | null | undefined): Map<string, number> {
   const at = editor && !editor.isDestroyed ? placesOf(editor.view) : new Map<string, { from: number }>();
   const ids = [...threads.map(({ first }) => first.id), ...(draft ? [DRAFT] : [])];
+  const fields = new Set(threads.filter(({ first }) => first.wish).map(({ first }) => first.id));
   return new Map(ids.flatMap((id) => {
+    if (fields.has(id) && title) return [[id, title.getBoundingClientRect().top - top] as const];
     const place = at.get(id);
     if (!place) return [];
     const dom = editor!.view.nodeDOM(place.from);
@@ -350,12 +383,12 @@ export function Margin(props: MarginProps & { shown: boolean }) {
   const { ask, send } = useSend(props);
   const column = React.useRef<HTMLDivElement>(null);
   const [tops, setTops] = React.useState<{ at: ReadonlyMap<string, number>; lost: ReadonlySet<string>; height: number } | null>(null);
-  const changes = threads.filter(({ first }) => first.edit);
+  const changes = threads.filter(offers);
 
   const settle = useLatest(() => {
     const box = column.current;
     if (!box) return;
-    const wish = wishes(editor, threads, draft, box.getBoundingClientRect().top);
+    const wish = wishes(editor, threads, draft, box.getBoundingClientRect().top, box.closest('.scroll')?.querySelector('.title'));
     const cards = [...box.querySelectorAll<HTMLElement>(':scope > .remark')].map((card) => ({ id: card.dataset.id!, height: card.offsetHeight }));
     const lost = new Set(threads.filter(({ first }) => first.start && !wish.has(first.id)).map(({ first }) => first.id));
     // What is about the whole comes first, what has lost its words last.
@@ -408,7 +441,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
         <div className="margin-top">
           <span>{t('{n} change|{n} changes', { n: changes.length })}</span>
           <Button onClick={() => { for (const { first } of changes) world.sync.update('remark', first.id, { closed: 'left' }); }}>{t('Reject all')}</Button>
-          <Button kind="plain" disabled={!editor} onClick={() => take(world, editor!, changes)}>{t('Accept all')}</Button>
+          <Button kind="plain" disabled={!editor} onClick={() => take(world, editor, changes)}>{t('Accept all')}</Button>
         </div>
       )}
       <div ref={column} className="margin-in" style={{ minHeight: tops?.height }}>

@@ -16,7 +16,7 @@ import type { Sites } from './sites.ts';
 import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
-import { flag, list, string, type Input, type Tool } from './tool.ts';
+import { flag, list, string, type Input, type Outcome, type Tool } from './tool.ts';
 
 const FILE_LIMIT = 50 * 1024 * 1024;
 const FILE_TIMEOUT = 60_000;
@@ -34,7 +34,7 @@ export interface Desk {
   posts: (agent: Agent) => Post[];
   /** Opens a note to whoever has its link, or shuts it. */
   share: (id: string, open: boolean, remarks: boolean | undefined, by: string) => Shared | null | undefined;
-  change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => void;
+  change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => Outcome;
 }
 
 export const nameOf = (store: Store, space: Space) => space.name || (space.id === MAIN ? store.settings.name : space.kind === 'site' ? 'Site' : 'Notes');
@@ -111,8 +111,8 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         const set = { ...rest, ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
         if (name !== undefined) {
           const { id } = spaceOf(store, name, agent);
-          change({ model: 'space', record: id, op: 'update', set }, agent);
-          return describe(store.get('space', id)!);
+          const said = change({ model: 'space', record: id, op: 'update', set }, agent);
+          return { ...describe(store.get('space', id)!), ...said };
         }
         if (agent.spaces) throw new Mistake('You are only let into some spaces, so you cannot open another.');
         if (!String(input.name ?? '').trim()) throw new Mistake('A new space needs a name.');
@@ -135,7 +135,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         place: string('Where a post goes, such as content/posts/{slug}.{lang}.md. The site\'s usual language does without the {lang} part.'),
         front: string(`The lines on top of a page, in YAML, as the site's theme wants them. Blanks: ${BLANKS.map((name) => `{${name}}`).join(' ')}. A line with nothing to say is left out.`),
         send_all: flag('Writes every published post to the repository, in one commit. For after connecting it or changing how pages are written.'),
-        new_key: flag('Makes a key and gives it, this once. The one before stops working, so the site needs the new one right away.'),
+        new_key: flag('Makes a key and gives it, this once. The one before goes on until a day after the site first used the new one.'),
       },
       run: async (input) => {
         const { id, kind } = spaceOf(store, input.space ?? MAIN, agent);
@@ -218,12 +218,13 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         if (input.name !== undefined) set[input.lang === undefined || input.lang === languages[0] ? 'name' : `name:${String(input.lang)}`] = String(input.name).trim();
         if (input.slug !== undefined) set.slug = input.slug;
         if (set.name === '') throw new Mistake('A tag needs a name.');
-        const known = input.tag === undefined ? null : tagOf(input.tag);
+        // One that is there already is not made twice.
+        const known = input.tag === undefined ? store.list('tag').find(({ name }) => name.toLowerCase() === String(set.name ?? '').toLowerCase()) : tagOf(input.tag);
         if (!known && !set.name) throw new Mistake('A new tag needs a name in the first language.');
         const id = known?.id ?? crypto.randomUUID();
-        change({ model: 'tag', record: id, op: known ? 'update' : 'create', set: known ? set : { slug: slugify(String(set.name)), ...set } }, agent);
+        const said = change({ model: 'tag', record: id, op: known ? 'update' : 'create', set: known ? set : { slug: slugify(String(set.name)), ...set } }, agent);
         const { createdAt: _c, updatedAt: _u, ...tag } = store.get('tag', id)!;
-        return tag;
+        return { ...tag, ...said };
       },
     },
     {
@@ -244,8 +245,8 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
           const blank = { id: '', name: '', url: '', avatar: '', bio: '' };
           set.authors = (set.authors as object[]).map((author) => { const whole = { ...blank, ...author }; return { ...whole, id: whole.id || crypto.randomUUID() }; });
         }
-        change({ model: 'settings', record: 'settings', op: 'update', set }, agent);
-        return readSettings(store.settings);
+        const said = change({ model: 'settings', record: 'settings', op: 'update', set }, agent);
+        return { ...readSettings(store.settings), ...said };
       },
     },
     {

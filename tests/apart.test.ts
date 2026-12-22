@@ -1,0 +1,194 @@
+// Two that wrote in one sentence while there was no line between them. What
+// comes of it reads like something one of them wrote, and the words of the
+// other wait beside it.
+
+import { afterEach, expect, setSystemTime, test } from 'bun:test';
+import * as Y from 'yjs';
+
+import { add, all, Browser, drop, part, Place, settled, swap, turn, until, words, write } from './fakes.ts';
+
+const places: Place[] = [];
+const browsers: Browser[] = [];
+const place = async () => { const made = await new Place().start(); places.push(made); return made; };
+const browser = (at: Place) => { const made = new Browser(at); browsers.push(made); return made; };
+afterEach(() => {
+  setSystemTime();
+  for (const made of browsers.splice(0)) for (const tab of [...made.tabs]) tab.kill();
+  for (const made of places.splice(0)) made.stop();
+});
+const quiet = () => Bun.sleep(250);
+
+/** Sets the clock to so many minutes ago. */
+const ago = (minutes: number) => { setSystemTime(); if (minutes) setSystemTime(new Date(Date.now() - minutes * 60_000)); };
+const FIRST = 'The rain fell on the roof all night.';
+/** Two devices with the same text open, the first of which goes offline. */
+const apart = async (...lines: string[]) => {
+  ago(60);
+  const at = await place();
+  const [mine, other] = [browser(at), browser(at)];
+  const [here, there] = [await mine.open(), await other.open()];
+  const id = here.sync.createPost({ title: 'One' });
+  const doc = await here.text(id);
+  for (const said of lines) write(doc, said);
+  await settled(here);
+  await until(() => there.sync.posts.length === 1);
+  const far = await there.text(id);
+  await until(() => words(far) === lines.join('|'));
+  const said: string[] = [];
+  for (const tab of [here, there]) tab.sync.onNews(({ what }) => { said.push(what); });
+  mine.goOffline();
+  await quiet();
+  ago(0);
+  return {
+    at, mine, here, there, id, doc, far, said,
+    /** Everyone reads the same afterwards. */
+    back: async () => {
+      await settled(there);
+      mine.goOnline();
+      await settled(here, there);
+      await quiet();
+      expect(words(doc)).toBe(at.text(id));
+      expect(words(far)).toBe(at.text(id));
+      return at.text(id);
+    },
+    /** Who wrote what waits in the margin, and what it would read there. */
+    beside: () => at.store.list('remark').filter(({ edit, closed }: any) => edit && !closed).map(({ by, edit }: any) => [by, edit.content.map(reading).join('|')]),
+    kept: () => at.store.versions(id).map((version: { id: number }) => words(at.store.docFrom(at.store.version(version.id).state))),
+  };
+};
+const reading = (node: any): string => node.text ?? (node.content ?? []).map(reading).join('');
+
+test('the words written later stand, the others wait beside them', async () => {
+  const { doc, far, back, beside, said } = await apart(FIRST);
+  swap('on the roof', 'over the harbour')(far);
+  await quiet();
+  swap('on the roof', 'against the window')(doc);
+  expect(await back()).toBe('The rain fell against the window all night.');
+  expect(beside()).toEqual([['owner', 'over the harbour']]);
+  expect(said).toEqual([]);
+});
+
+test('what was written offline earlier gives way to what was written since', async () => {
+  const { doc, far, back, beside, said } = await apart(FIRST);
+  ago(10);
+  swap('on the roof', 'against the window')(doc);
+  await quiet();
+  ago(0);
+  swap('on the roof', 'over the harbour')(far);
+  expect(await back()).toBe('The rain fell over the harbour all night.');
+  expect(beside()).toEqual([['owner', 'against the window']]);
+  expect(said).toEqual([]);
+});
+
+test('a person\'s words stand over those of an agent, however old', async () => {
+  const { at, id, doc, back, beside } = await apart(FIRST);
+  ago(10);
+  swap('on the roof', 'against the window')(doc);
+  await quiet();
+  ago(0);
+  const there = at.store.doc(id);
+  const before = Y.encodeStateVector(there);
+  swap('on the roof', 'over the harbour')(there);
+  at.store.write(id, Y.encodeStateAsUpdate(there, before), 'Ada');
+  expect(await back()).toBe('The rain fell against the window all night.');
+  expect(beside()).toEqual([['Ada', 'over the harbour']]);
+});
+
+test('three that come back one after the other: the latest writing stands, not the latest to come', async () => {
+  const { at, mine, id, doc, far, there, back, beside } = await apart(FIRST);
+  const other = [...browsers][1]!;
+  other.goOffline();
+  const third = await browser(at).open();
+  const last = await third.text(id);
+  await until(() => words(last) === FIRST);
+  ago(20);
+  swap('on the roof', 'against the window')(doc);
+  await quiet();
+  ago(10);
+  swap('on the roof', 'over the harbour')(far);
+  await quiet();
+  ago(0);
+  // Written first, and the first to be back.
+  mine.goOnline();
+  await quiet();
+  other.goOnline();
+  await settled(there);
+  expect(await back()).toBe('The rain fell over the harbour all night.');
+  expect(words(last)).toBe('The rain fell over the harbour all night.');
+  expect(beside()).toEqual([['owner', 'against the window']]);
+});
+
+test('what one did elsewhere in the text, and to where it stands, goes with what the other wrote', async () => {
+  const { doc, far, back, beside, said } = await apart('The rain fell on the roof. We stayed in.', 'Then it stopped.');
+  all(swap('stayed in', 'stayed inside'), swap('Then', 'At noon', 1))(doc);
+  all(part('We stayed'), turn('heading', 2))(far);
+  expect(await back()).toBe('The rain fell on the roof. |We stayed inside.|At noon it stopped.');
+  expect(beside()).toEqual([]);
+  expect(said).toEqual([]);
+});
+
+test('a line that one took out and the other wrote in: both are kept, and that is said', async () => {
+  const { doc, far, back, kept, said } = await apart('The rain fell on the roof.', 'Then it stopped.');
+  add('stopped', ' for good', 1)(doc);
+  drop(1)(far);
+  await back();
+  expect(kept().join('\n')).toContain('Then it stopped for good.');
+  expect(said).toEqual(['both']);
+});
+
+test('two tabs of one browser bring it once', async () => {
+  const { mine, id, doc, far, here, back, beside, said } = await apart(FIRST);
+  const next = await mine.open();
+  const beneath = await next.text(id);
+  swap('on the roof', 'against the window')(doc);
+  await until(() => words(beneath) === words(doc));
+  swap('fell', 'drummed')(beneath);
+  swap('on the roof', 'over the harbour')(far);
+  await quiet();
+  await back();
+  await settled(here, next);
+  expect(await back()).toBe('The rain drummed against the window all night.');
+  expect(words(beneath)).toBe(words(doc));
+  expect(beside()).toEqual([['owner', 'fell over the harbour']]);
+  expect(said).toEqual([]);
+});
+
+test('a line that goes again before the server has said so, and more written until it is back', async () => {
+  const { at, mine, id, doc, far, back, beside, said } = await apart(FIRST);
+  swap('on the roof', 'over the harbour')(far);
+  await quiet();
+  swap('on the roof', 'against the window')(doc);
+  // The server never sees what comes, and the browser has what the server had.
+  const real = at.store.write.bind(at.store);
+  at.store.write = () => { mine.goOffline(); throw new Error('gone'); };
+  mine.goOnline();
+  await until(() => !mine.online);
+  at.store.write = real;
+  await until(() => words(doc).includes('harbour'));
+  add('night.', ' We slept.')(doc);
+  await quiet();
+  expect(await back()).toBe('The rain fell against the window all night. We slept.');
+  expect(beside()).toEqual([['owner', 'over the harbour']]);
+  expect(said).toEqual([]);
+  expect(words(at.store.doc(id))).toBe(words(doc));
+});
+
+test('and a tab that is closed right then leaves it to the next', async () => {
+  const { at, mine, id, doc, far, here, beside } = await apart(FIRST);
+  swap('on the roof', 'over the harbour')(far);
+  await quiet();
+  swap('on the roof', 'against the window')(doc);
+  const real = at.store.write.bind(at.store);
+  at.store.write = () => { mine.goOffline(); throw new Error('gone'); };
+  mine.goOnline();
+  await until(() => !mine.online);
+  at.store.write = real;
+  await quiet();
+  here.kill();
+  mine.online = true;
+  const next = await mine.open();
+  await settled(next);
+  await until(() => at.text(id) === 'The rain fell against the window all night.', at.text(id));
+  expect(words(await next.text(id))).toBe(at.text(id));
+  expect(beside()).toEqual([['owner', 'over the harbour']]);
+});

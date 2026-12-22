@@ -57,6 +57,38 @@ test('what one tab wrote offline goes out from another when it is closed', async
   await until(() => at.store.get('post', id).title === 'Offline title', 'the title');
 });
 
+test('what one tab takes back of another\'s stays back, however long that other one goes on', async () => {
+  const at = await place();
+  const first = await browser(at).open();
+  const id = await begin(first);
+  first.sync.update('post', id, { tags: ['tag-old-one'] });
+  // Both have done as much so far: nothing.
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  await until(() => [one, two].every(({ sync }) => sync.posts[0]?.tags.length === 1), 'the first tag');
+  mine.goOffline();
+  await quiet();
+  // Neither looks at what the other does at first, as one that still takes its line for alive does not.
+  const deaf = ({ sync }: Tab) => { (sync as unknown as { recall(): Promise<void> }).recall = async () => undefined; };
+  const hears = async ({ sync }: Tab) => { const tab = sync as unknown as { recall?(): Promise<void> }; delete tab.recall; await tab.recall!(); };
+  deaf(one);
+  deaf(two);
+  one.sync.update('post', id, { tags: ['tag-old-one', 'tag-new-one'] });
+  await Bun.sleep(5);
+  two.sync.update('post', id, { tags: [] });
+  await Bun.sleep(50);
+  await hears(two);
+  expect(two.sync.posts[0]!.tags).toEqual(['tag-new-one']);
+  two.sync.update('post', id, { tags: [] });
+  await Bun.sleep(5);
+  one.sync.update('post', id, { title: 'Went on' });
+  await quiet();
+  one.kill();
+  mine.goOnline();
+  await until(() => at.store.get('post', id).title === 'Went on' && two.sync.status === 'synced');
+  expect(at.store.get('post', id).tags).toEqual([]);
+});
+
 test('writing offline in a post that was deleted elsewhere brings it back', async () => {
   const at = await place();
   const [mine, other] = [browser(at), browser(at)];
@@ -143,7 +175,7 @@ test('a server put back to an older copy is given what it lacks', async () => {
   expect(tab.sync.list('tag').length).toBe(12);
 }, 15_000);
 
-test('an address that is taken does not take the title down with it', async () => {
+test('an address that is taken gets a number, and the title is not lost over it', async () => {
   const at = await place();
   const mine = browser(at);
   const tab = await mine.open();
@@ -156,7 +188,7 @@ test('an address that is taken does not take the title down with it', async () =
   mine.goOnline();
   await quiet();
   await until(() => tab.sync.status === 'synced');
-  expect(at.store.get('post', id)).toMatchObject({ title: 'New title', slug: '' });
+  expect(at.store.get('post', id)).toMatchObject({ title: 'New title', slug: 'taken-2' });
 });
 
 test('words written offline into a paragraph that was deleted meanwhile are in the history', async () => {

@@ -2,7 +2,12 @@
 
 import type { Ability, Permission } from './auth.ts';
 
+/** What became of a change where others had changed the same: how the fields that came out otherwise stand now. */
+export interface Outcome { stands_now?: Record<string, unknown>; note?: string }
 export type Input = Record<string, unknown>;
+
+/** What became of a change. `stands_now`: the fields that came out otherwise than they were sent, because others had changed the same. */
+export interface Outcome { stands_now?: Record<string, unknown>; note?: string }
 
 export interface Tool {
   name: string;

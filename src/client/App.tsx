@@ -34,10 +34,8 @@ const ShellContext = React.createContext<Shell>({ openSide: () => undefined, ope
 export const useShell = () => React.useContext(ShellContext);
 
 const REFUSED: Record<string, string> = {
-  slug: t('The address is taken'),
   live: t('Unpublish first'),
   full: t('Empty the space first'),
-  name: t('Another space has this name'),
   under: t('It cannot go under itself'),
   may: t('You may not do this'),
   space: t('That space is gone'),
@@ -68,6 +66,7 @@ export function App() {
 
   React.useEffect(() => sync.onNews((turned) => {
     if (turned.what === 'aside') { void offerBack(world); return; }
+    if (turned.what === 'address') { say(t('That address was taken, this one is {slug}', { slug: turned.slug })); return; }
     if (turned.what === 'shut') { void handBack(world); return; }
     const id = turned.what === 'revived' ? turned.post : postOfBody(turned.body);
     const title = sync.posts.find((post) => post.id === id)?.title.trim() || t('Untitled');

@@ -42,8 +42,8 @@ const meets = (struct: { id: Y.ID; length: number }, spans: Span[]) => spans.som
 /** Whether a change takes anything away, which is all that has to be looked at closely. */
 export const takesAway = (update: Uint8Array): boolean => Y.decodeUpdate(update).ds.clients.size > 0;
 
-/** Does `work`, which brings in `updates`, and tells what was thrown out unseen. */
-export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void): Overruled {
+/** What changes put in that matters, and what they say is gone. */
+function said(updates: Uint8Array[]): { named: Spans; came: Y.Item[] } {
   const named: Spans = new Map();
   const came: Y.Item[] = [];
   for (const update of updates) {
@@ -55,6 +55,12 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
       else if (struct instanceof Y.Item && matters(struct)) came.push(struct);
     }
   }
+  return { named, came };
+}
+
+/** Does `work`, which brings in `updates`, and tells what was thrown out unseen. */
+export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void): Overruled {
+  const { named, came } = said(updates);
   const found: Overruled = { gone: false, own: false, unborn: false };
   const look = (transaction: Y.Transaction) => {
     for (const [client, spans] of transaction.deleteSet.clients as Spans) {
@@ -71,11 +77,11 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
   // Where its place is long cleared away, it never became part of the text at all.
   found.unborn = came.some((struct) => {
     const { client, clock } = struct.id;
-    const spans = without([{ clock, len: struct.length }], [...(named.get(client) ?? []), { clock: 0, len: had.get(client)! }]);
-    return spans.length > 0 && (structsOf(doc).get(client) ?? []).some((there) => there.deleted && meets(there, spans));
+    return deadIn(doc, client, without([{ clock, len: struct.length }], [...(named.get(client) ?? []), { clock: 0, len: had.get(client)! }]));
   });
   return found;
 }
+const deadIn = (doc: Y.Doc, client: number, spans: Span[]) => spans.length > 0 && (structsOf(doc).get(client) ?? []).some((there) => there.deleted && meets(there, spans));
 
 /** Whether `doc` has anything a side with this state vector lacks. */
 export function ahead(doc: Y.Doc, vector: Uint8Array): boolean {
@@ -108,16 +114,25 @@ function written(update: Uint8Array): Uint8Array {
   return rest;
 }
 
-/** Puts all that was written before all that was thrown out, for how the text stood before each change that threw out something unseen. */
+/** Puts all that was written before all that was thrown out, for how the text stood before each change that threw out something unseen. What has no place left at all goes to the end. */
 export function lostIn(updates: Uint8Array[]): Uint8Array[] {
   const doc = new Y.Doc();
   const states: Uint8Array[] = [];
   // One change can do both, as when Enter moves half a paragraph into a new one.
   for (const update of updates) Y.applyUpdate(doc, written(update));
+  // Written into what was cleared away so long ago that nobody has it any more. The words are all there is left.
+  const { named, came } = said(updates);
+  const words = came.flatMap(({ id: { client, clock }, length, content }) => (content instanceof Y.ContentString && deadIn(doc, client, without([{ clock, len: length }], named.get(client))) ? [content.str] : [])).join('');
   for (const update of updates.filter(takesAway)) {
     const work = () => Y.applyUpdate(doc, update);
     const before = Y.encodeStateAsUpdate(doc);
     if (overruledBy(doc, [update], work).gone) states.push(before);
+  }
+  if (words.trim()) {
+    const paragraph = new Y.XmlElement('paragraph');
+    paragraph.insert(0, [new Y.XmlText(words)]);
+    doc.getXmlFragment('default').push([paragraph]);
+    states.push(Y.encodeStateAsUpdate(doc));
   }
   doc.destroy();
   return states;

@@ -256,8 +256,14 @@ const SINCE: Record<string, Record<string, string>> = {
   people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', face: 'INTEGER' },
   agents: { spaces: 'TEXT', without: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
-  // A repository, its key, and how pages in it are written.
-  sites: { outlet: 'TEXT' },
+  // What the change took the place of, and what its writer sent where it came to something else.
+  log: { was: 'TEXT', sent: 'TEXT' },
+  // Who wrote in a text last, and when.
+  bodies: { by: 'TEXT', at: 'TEXT' },
+  body_updates: { by: 'TEXT', at: 'TEXT' },
+  // The keys that open, for a while also those before the last one.
+  // And a repository, its key, and how pages in it are written.
+  sites: { ring: 'TEXT', outlet: 'TEXT' },
 };
 
 /** Makes what is not there yet. */
