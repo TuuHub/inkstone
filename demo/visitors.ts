@@ -4,7 +4,7 @@
 
 import * as sqlite from 'bun:sqlite';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createApp, type App, type Pages } from '../src/server/app.ts';
@@ -30,8 +30,10 @@ export interface Limits {
   file: number;
   files: number;
   writing: number;
+  /** The header that whatever stands in front puts a visitor's address in. Without one, whoever connects is the visitor. */
+  addressIn: string | null;
 }
-const LIMITS: Limits = { hours: 24, visitors: 300, open: 60, each: 20, file: 10 * MB, files: 40 * MB, writing: 32 * MB };
+const LIMITS: Limits = { hours: 24, visitors: 300, open: 60, each: 20, file: 10 * MB, files: 40 * MB, writing: 32 * MB, addressIn: null };
 /** Whoever was here this lately is not sent away for somebody new. */
 const LATELY = HOUR;
 /** One that is closed again so soon would only be opened again. */
@@ -40,8 +42,16 @@ const RESTS = 2 * 60_000;
 /** What a visitor puts in lies apart from the demo's own files, which are there for all. */
 class Shelf extends Folder {
   constructor(private own: string, private shared: Folder, private limits: Limits) { super(own); }
-  override async take(body: ReadableStream<Uint8Array>, limit: number): Promise<Coming | null> {
-    const room = this.limits.files - this.list().reduce((sum, { size }) => sum + size, 0);
+  private last: Promise<unknown> = Promise.resolve();
+  /** One after another, or each of many at once would find the same room. */
+  override take(body: ReadableStream<Uint8Array>, limit: number): Promise<Coming | null> {
+    const next = this.last.then(() => this.takeOne(body, limit));
+    this.last = next.catch(() => undefined);
+    return next;
+  }
+  private async takeOne(body: ReadableStream<Uint8Array>, limit: number): Promise<Coming | null> {
+    // With those that came whole and have no name yet.
+    const room = this.limits.files - readdirSync(this.own).reduce((sum, name) => sum + (statSync(join(this.own, name), { throwIfNoEntry: false })?.size ?? 0), 0);
     return room > 0 ? super.take(body, Math.min(limit, this.limits.file, room)) : null;
   }
   override read = async (name: string, part?: [number, number]) => await super.read(name, part) ?? await this.shared.read(name, part);
@@ -233,7 +243,7 @@ export class Visitors {
   }
 
   private from = (request: Request, server: Bun.Server<Peer>): string => {
-    const address = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() ?? server.requestIP(request)?.address ?? '';
+    const address = (this.limits.addressIn && request.headers.get(this.limits.addressIn)?.split(',').at(-1)?.trim()) || server.requestIP(request)?.address || '';
     // Whoever has one address of the long kind has a whole network of them.
     return address.includes(':') ? address.split(':').slice(0, 4).join(':') : address;
   };

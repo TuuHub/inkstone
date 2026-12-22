@@ -13,9 +13,9 @@ onlyTo(['itunes.apple.com', 'models.dev']);
 const folder = join(DATA, 'visitors-demo');
 mkdirSync(folder, { recursive: true });
 // Nothing of the environment but where it stands: no keys, no buckets.
-const { ORIGIN, PORT } = process.env;
+const { ORIGIN, PORT, ADDRESS_HEADER } = process.env;
 const config = configFrom({}, { ORIGIN, PORT });
-const visitors = await Visitors.start(folder, config, pagesFrom(join(import.meta.dir, '../dist')));
+const visitors = await Visitors.start(folder, config, pagesFrom(join(import.meta.dir, '../dist')), { addressIn: ADDRESS_HEADER || null });
 const server = visitors.serve(config.port);
 setInterval(() => visitors.sweep(), 5 * 60_000);
 console.log(`The demo is on ${config.origin} (port ${server.port}), with ${visitors.count} visitors`);

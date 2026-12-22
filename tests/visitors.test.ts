@@ -24,7 +24,7 @@ let ahead = 0;
 let homes = 0;
 const running: { stop(): void }[] = [];
 async function place(limits = {}, home = join(folder, `home-${homes++}`)) {
-  const visitors = await Visitors.start(home, configFrom({}, { ORIGIN: 'http://localhost:4798' }), pagesFrom(dist), limits, () => Date.now() + ahead);
+  const visitors = await Visitors.start(home, configFrom({}, { ORIGIN: 'http://localhost:4798' }), pagesFrom(dist), { addressIn: 'cf-connecting-ip', ...limits }, () => Date.now() + ahead);
   const server = visitors.serve(0);
   const at = `http://localhost:${server.port}`;
   const stop = () => { void server.stop(true); visitors.stop(); };
@@ -94,6 +94,13 @@ test('files are theirs alone, and the demo has its own for all', async () => {
   for (const each of [one, other, browser(at)]) expect((await each.ask('GET', `/media/${shown}`)).status).toBe(200);
 });
 
+test('many files at once find no more room than there is', async () => {
+  const one = browser(at);
+  await one.me();
+  const answers = await Promise.all([5, 6, 7, 8].map((first) => one.ask('POST', '/api/media', png(700, first))));
+  expect(answers.map(({ status }) => status).sort()).toEqual([201, 201, 413, 413]);
+});
+
 test('without a copy there is the demo to read, and nothing to change', async () => {
   const before = visitors.count;
   const crawler = browser(at);
@@ -110,6 +117,11 @@ test('one address gets only so many', async () => {
   expect((await browser(at, '2001:db8:1:2:9::7').me()).error).toBe('full');
   const page = await browser(at, '2001:db8:1:2::1').ask('GET', '/', undefined, { 'sec-fetch-dest': 'document', 'accept-language': 'zh-CN' });
   expect([page.status, (await page.text()).includes('过一会儿再来')]).toEqual([503, true]);
+});
+
+test('an address that a visitor names themselves counts for nothing', async () => {
+  const bare = await place({ each: 2, addressIn: null });
+  for (const right of [true, true, undefined]) expect((await browser(bare.at).me()).in).toBe(right);
 });
 
 test('starting over gives the demo as it was, and what was there is gone', async () => {
