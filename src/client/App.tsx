@@ -69,7 +69,7 @@ export function App() {
     if (turned.what === 'aside') { void offerBack(sync); return; }
     if (turned.what === 'shut') { void handBack(world); return; }
     const id = turned.what === 'revived' ? turned.post : postOfBody(turned.body);
-    const { title = '' } = sync.posts.find((post) => post.id === id) ?? {};
+    const title = sync.posts.find((post) => post.id === id)?.title.trim() || t('Untitled');
     say(turned.what === 'revived' ? t('{title} was deleted elsewhere. You wrote in it, so it is back', { title: titled(title) }) : t('{title} changed in the same place elsewhere. Both are in its versions', { title: titled(title) }), { action: { label: t('Open'), run: () => go(`/p/${id}`) } });
   }), [sync]);
   // Asked again each time until there is an answer.
@@ -166,8 +166,8 @@ async function handBack({ sync, asMarkdown }: World): Promise<void> {
   if (!texts.length) return;
   const yes = await sure(t('You can no longer write there'), t('Save as a file'), t('{n} text was not sent in time and is only in this browser|{n} texts were not sent in time and are only in this browser', { n: texts.length }), t('Later'), 'main');
   if (!yes) return;
-  const whole = texts.map(({ title, doc }) => `# ${titled(title)}\n\n${asMarkdown(doc)}\n`).join('\n---\n\n');
-  save(new Blob([whole], { type: 'text/markdown' }), `${titled(texts.length === 1 ? texts[0]!.title : 'inkstone').replace(/[\\/:*?"<>|]/gu, '-')}.md`);
+  const whole = texts.map(({ title, doc }) => `# ${title.trim() || t('Untitled')}\n\n${asMarkdown(doc)}\n`).join('\n---\n\n');
+  save(new Blob([whole], { type: 'text/markdown' }), `${((texts.length === 1 && texts[0]!.title.trim()) || 'inkstone').replace(/[\\/:*?"<>|]/gu, '-')}.md`);
   await sync.dropShut();
 }
 

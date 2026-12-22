@@ -1117,8 +1117,10 @@ export class Sync {
   /** Texts that take nothing from here any more. What they were not sent is put aside for its writer. */
   private shutOut(bodies: string[], titles = new Map(this.posts.map(({ id, title }) => [id, title]))): void {
     if (!bodies.length) return;
-    const unsent = bodies.some((body) => isDirty(this.meta.get(body)));
-    void this.disk.putAway(bodies.map((body) => ({ body, title: titles.get(postOfBody(body)) ?? '' })), Y.mergeUpdates).then(() => { if (unsent) this.say({ what: 'shut' }); });
+    const keeps = [...this.kept.values()].filter(({ body }) => bodies.includes(body));
+    for (const { id } of keeps) this.kept.delete(id);
+    const unsent = keeps.length > 0 || bodies.some((body) => isDirty(this.meta.get(body)));
+    void this.disk.putAway(bodies.map((body) => ({ body, title: titles.get(postOfBody(body)) ?? '', keeps: keeps.filter((keep) => keep.body === body) })), Y.mergeUpdates).then(() => { if (unsent) this.say({ what: 'shut' }); });
     for (const body of bodies) {
       this.meta.delete(body);
       delete this.revisions[body];

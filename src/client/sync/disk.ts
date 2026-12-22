@@ -293,11 +293,15 @@ export class Disk {
   dropAsides = (): Promise<void> => this.write(['meta'], (tx) => { tx.objectStore('meta').delete(ASIDE); });
 
   /** Takes texts nobody here may write in any more out of the library. Those with something unsent go aside in the same stroke. */
-  putAway(texts: { body: string; title: string }[], merge: (updates: Uint8Array[]) => Uint8Array): Promise<void> {
+  putAway(texts: { body: string; title: string; keeps: Keep[] }[], merge: (updates: Uint8Array[]) => Uint8Array): Promise<void> {
     return this.write(['bodies', 'updates', 'meta'], (tx) => {
       const [meta, bodies, updates] = (['meta', 'bodies', 'updates'] as const).map((name) => tx.objectStore(name)) as [IDBObjectStore, IDBObjectStore, IDBObjectStore];
       const shut: Shut[] = [];
-      for (const { body, title } of texts) {
+      for (const { body, title, keeps } of texts) {
+        for (const { id, data } of keeps) {
+          shut.push({ body, title, at: new Date().toISOString(), data });
+          meta.delete(`${KEEP}${id}`);
+        }
         const [there, rows, keys] = [bodies.get(body), updates.index('body').getAll(body), updates.index('body').getAllKeys(body)];
         keys.onsuccess = () => {
           const data = (rows.result as { data: Uint8Array }[]).map((row) => row.data);
