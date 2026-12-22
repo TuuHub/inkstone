@@ -7,7 +7,7 @@ import { go, type Section } from './route.ts';
 /** Whose each setting is: this person's, the site's, or somebody else's way in. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
   { name: t('You'), sections: [['look', t('Appearance'), 'brush'], ['account', t('Sign-in'), 'key']] },
-  { name: t('Site'), sections: [['site', t('General'), 'home'], ['sites', t('Connection'), 'link'], ['authors', t('Authors'), 'user'], ['languages', t('Languages'), 'tongue'], ['features', t('Features'), 'grid']] },
+  { name: t('Site'), sections: [['site', t('General'), 'home'], ['sites', t('Connection'), 'link'], ['authors', t('Authors'), 'user'], ['languages', t('Languages'), 'tongue'], ['blocks', t('Blocks'), 'block'], ['features', t('Features'), 'grid']] },
   { name: t('Data'), sections: [['agents', 'MCP', 'bot'], ['storage', t('Storage'), 'disk'], ['import', t('Import'), 'down-tray'], ['export', t('Export'), 'upload']] },
 ];
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;
@@ -31,9 +31,12 @@ const ROWS: [Section, string, string][] = [
   ['sites', t('Share images'), 'og ogis share card cover fenxiang fengmian 分享 封面 卡片'],
   ['sites', t('Deploy hook'), 'deploy hook webhook build bushu gouzi 部署'],
   ['sites', t('Site key'), 'token key secret api miyao 密钥'],
+  ['sites', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 块 样式'],
   ['authors', t('Authors'), 'author byline writer name avatar zuozhe 署名 头像'],
   ['languages', t('Writing language'), 'language writing yuyan xiezuo'],
   ['languages', t('Translations'), 'translation bilingual fanyi 双语'],
+  ['blocks', t('Blocks'), 'block component shortcode syntax template css kuai zidingyi yufa mokuai 语法 组件 模板 自定义'],
+  ['blocks', t('Import a block'), 'block import kuai daoru'],
   ['features', 'Apple Music', 'music songs yinyue 音乐'],
   ['features', t('AI credits'), 'ai credit credits model 署名 致谢'],
   ['features', t('Comments'), 'comments replies pinglun'],

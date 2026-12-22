@@ -1,7 +1,8 @@
 // What every page needs: the library's settings and its live copy.
 
 import * as React from 'react';
-import { getSchema } from '@tiptap/core';
+import { getSchema, type JSONContent } from '@tiptap/core';
+import { MarkdownManager } from '@tiptap/markdown';
 import { yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap';
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import type * as Y from 'yjs';
@@ -12,7 +13,7 @@ import { checkPost, languageName, type CheckedText, type Issue } from '../shared
 import { addressOf, bodyId, hasNews, inLang, langsOf, MAIN, type Block, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
 import type { AgentState } from '../shared/protocol.ts';
 import { markupOf } from '../shared/text/html.ts';
-import { openingOf, wordsIn } from '../shared/text/markdown.ts';
+import { openingOf, settle, teachMarkdown, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
 import { t } from '../shared/words.ts';
 import type { Library } from './api.ts';
@@ -27,6 +28,7 @@ export interface World {
   host: EditorHost;
   hostOf: (blocks: BlockFields[]) => EditorHost;
   schema: Schema;
+  readMarkdown: (markdown: string) => JSONContent[];
   read: (doc: Y.Doc) => ProseMirrorNode;
   glimpses: Glimpses;
   /** Set where a guest reads one note, and not the owner everything. */
@@ -48,7 +50,7 @@ export function useWorld(): World {
 }
 
 /** What reads a text here, and what its blocks may ask about. */
-export function makeReader(library: Pick<Library, 'songSources' | 'directives' | 'code' | 'previews'>): Pick<World, 'schema' | 'hostOf' | 'read'> {
+export function makeReader(library: Pick<Library, 'songSources' | 'directives' | 'code' | 'previews'>): Pick<World, 'schema' | 'hostOf' | 'read' | 'readMarkdown'> {
   const songSources = library.songSources.map(({ address, ...source }) => ({ ...source, address: new RegExp(address, 'iu') }));
   const nodes = bareNodes(songSources);
   const schema = getSchema(nodes);
@@ -61,7 +63,15 @@ export function makeReader(library: Pick<Library, 'songSources' | 'directives' |
     const blocks = blocksOf(made, library, songSources);
     return { ...site, blocks, grammar: blocks.grammar, code: blocks.code };
   };
-  return { schema, hostOf, read };
+  let markdown: MarkdownManager | null = null;
+  const readMarkdown = (text: string) => {
+    if (!markdown) {
+      markdown = new MarkdownManager({ extensions: nodes, markedOptions: { gfm: true, breaks: true } });
+      teachMarkdown(markdown.instance);
+    }
+    return settle(markdown.parse(text).content ?? [], songSources);
+  };
+  return { schema, hostOf, read, readMarkdown };
 }
 
 export function makeWorld(library: Library, sync: Sync): World {
