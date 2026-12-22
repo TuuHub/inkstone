@@ -92,13 +92,29 @@ export function compact(updates: Uint8Array[]): Uint8Array {
   return whole;
 }
 
+/** How many bytes a number takes up in an update. */
+const sizeOf = (number: number): number => { let size = 1; for (let rest = number; rest > 127; rest = Math.floor(rest / 128)) size += 1; return size; };
+
+/** What a change puts in, without what it takes away: that stands at its end, and nothing at all is a zero. */
+function written(update: Uint8Array): Uint8Array {
+  const { structs, ds } = Y.decodeUpdate(update);
+  const clients = [...ds.clients as Spans];
+  if (!clients.length) return update;
+  const size = clients.reduce((sum, [client, spans]) => sum + sizeOf(client) + sizeOf(spans.length) + spans.reduce((all, { clock, len }) => all + sizeOf(clock) + sizeOf(len), 0), sizeOf(clients.length));
+  const rest = new Uint8Array(update.length - size + 1);
+  rest.set(update.subarray(0, -size));
+  const check = Y.decodeUpdate(rest);
+  if (check.structs.length !== structs.length || check.ds.clients.size) throw new Error('An update that ends otherwise than thought');
+  return rest;
+}
+
 /** Puts all that was written before all that was thrown out, for how the text stood before each change that threw out something unseen. */
 export function lostIn(updates: Uint8Array[]): Uint8Array[] {
   const doc = new Y.Doc();
   const states: Uint8Array[] = [];
-  const { true: taking = [], false: adding = [] } = Object.groupBy(updates, (update) => String(takesAway(update)) as 'true' | 'false');
-  for (const update of adding) Y.applyUpdate(doc, update);
-  for (const update of taking) {
+  // One change can do both, as when Enter moves half a paragraph into a new one.
+  for (const update of updates) Y.applyUpdate(doc, written(update));
+  for (const update of updates.filter(takesAway)) {
     const work = () => Y.applyUpdate(doc, update);
     const before = Y.encodeStateAsUpdate(doc);
     if (overruledBy(doc, [update], work).gone) states.push(before);
