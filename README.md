@@ -118,7 +118,7 @@ curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>
 ```
 
 The last line answers with the link that signs you in, and does so again whenever
-you need one. What this page calls environment variables are vars and secrets
+you need one. Put `?minutes=` behind it for one that is good for longer, up to a day. What this page calls environment variables are vars and secrets
 there, and `config.json` is `CONFIG` in `wrangler.jsonc`.
 
 What is different:

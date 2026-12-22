@@ -207,7 +207,8 @@ export class Inkstone {
     const digest = (text: string) => createHash('sha256').update(text).digest('hex');
     if (key.length < 24) return new Response('Set LINK_KEY to 24 letters or more first.\n', { status: 503 });
     if (digest(request.headers.get('authorization') ?? '') !== digest(`Bearer ${key}`)) return new Response('Not the key.\n', { status: 401 });
-    return new Response(`Good once, for ${LINK_MINUTES} minutes: ${this.app.auth.makeLink()}\n`, { headers: { 'Cache-Control': 'no-store' } });
+    const minutes = Math.min(24 * 60, Math.max(1, Number(new URL(request.url).searchParams.get('minutes')) || LINK_MINUTES));
+    return new Response(`Good once, for ${minutes} minutes: ${this.app.auth.makeLink(minutes)}\n`, { headers: { 'Cache-Control': 'no-store' } });
   }
 
   webSocketMessage(socket: EdgeSocket, message: string | ArrayBuffer): Promise<void> {
