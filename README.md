@@ -697,7 +697,8 @@ address gets 20 copies an hour, and there are 300 at most; the server asks no
 address that a visitor names, so buckets, repositories and hooks do not connect
 there. Behind a proxy, name the header it puts a visitor's address in as
 `ADDRESS_HEADER`, such as `CF-Connecting-IP`, or all of them count as one. All
-of it is in `demo/visitors.ts`.
+of it is in `demo/visitors.ts`. `demo/compose.yaml` runs it with limits on
+memory and processor, for Dokploy and the like.
 
 `src/shared` is what both sides agree on, `src/server` the server,
 `src/client` the app. In the server, `machine.ts` is what is only true with Bun
