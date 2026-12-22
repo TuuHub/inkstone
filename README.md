@@ -26,10 +26,18 @@ keeps every version, and a way out to the site that shows the posts.
   Unsplash without leaving the page. The photographer is credited for you.
 - **Bring what you have.** WordPress, Ghost, Markdown and HTML come in as the
   same blocks you would have made here, not as markup you cannot touch.
-- Tags, covers, featured, unlisted, search title and description with a preview
+- **Notes that stay in.** Next to the site, open spaces of your own for a
+  knowledge base or a diary: name them, nest their pages, drag them about. A
+  note never goes out; move it into the site's space and it becomes a draft.
+- **See it in your own theme.** The preview is your site's real page, at full
+  width, on a phone or beside the text, and follows what you type.
+- **Take it with you.** One post as Markdown, or everything as a zip that can be
+  brought in again.
+- Tags, covers, authors, featured, unlisted, search title and description with a preview
   of the result, canonical address, version history.
 
-The interface is in Chinese for now.
+The interface is in English and Chinese, and follows your browser until you
+choose one.
 
 ## Run it
 
@@ -123,6 +131,32 @@ Your site then does three things:
 A site that builds itself can report a failed build to
 `POST /api/site/releases/{release}` with `{ "state": "failed", "error": "…" }`.
 
+### Show a draft on your own page
+
+Without this, the preview is the built-in reader. To see a post in your theme
+before it is out, tell Inkstone where the page for drafts is:
+
+```json
+{ "draft": "https://example.com/draft/{key}/{lang}" }
+```
+
+That page asks `GET /api/site/drafts/{key}` with `Authorization: Bearer
+$SITE_TOKEN`, gets `{ "post": … }` in the shape of a published post, and renders
+it like one. A key opens one post for 12 hours. Keep the page out of caches and
+search engines, and let it be framed by the address of your Inkstone.
+
+To keep its place while you write, the page talks to the frame around it:
+
+```js
+const editor = 'https://your-inkstone';
+addEventListener('message', (event) => {
+  if (event.origin === editor && event.data === 'inkstone:changed') location.reload();
+});
+parent.postMessage('inkstone:ready', editor);
+```
+
+A page that never says `inkstone:ready` is loaded again from outside instead.
+
 ### What the HTML looks like
 
 Blocks go out under the class names Ghost uses, which many themes style:
@@ -196,6 +230,17 @@ the caption names the photographer, and Unsplash hears which ones you use. A
 cover's photographer is in the published post as `shareImageBy`, for your site
 to show.
 
+## Ask while you write
+
+Writing help lists what the editor understands. With a model behind it, it also
+answers questions. Any service with an OpenAI-style chat address will do:
+
+| Variable | |
+| --- | --- |
+| `ASK_URL` | The address of its chat completions. |
+| `ASK_KEY` | The key, sent as a bearer token. |
+| `ASK_MODEL` | The model's name there. |
+
 ## Connect an agent
 
 Give it the address `https://your-inkstone/mcp`:
@@ -206,9 +251,9 @@ Give it the address `https://your-inkstone/mcp`:
 - **Anything else** that speaks MCP over HTTP works the same way.
 
 A page of yours opens, says who asks and where it goes back to, and you choose
-what it may do. Change that or show it out under Settings, Agent.
+what it may do. Change that or show it out under Settings, MCP.
 
-A client that cannot open a browser takes a key instead: Settings, Agent,
+A client that cannot open a browser takes a key instead: Settings, MCP,
 Connect with a key. It goes in the `Authorization` header as a bearer token.
 
 | It may | |
