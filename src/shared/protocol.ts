@@ -1,0 +1,113 @@
+// The one socket between a browser and the server.
+//
+// Fields travel as transactions and come back as a log. Each change the server
+// takes gets the next number; a browser remembers the last number it has and
+// asks for what came after. The later write to a field wins.
+//
+// Text travels as Yjs updates in binary frames, so two edits of one paragraph
+// made apart both survive.
+
+import * as decoding from 'lib0/decoding';
+import * as encoding from 'lib0/encoding';
+
+import type { ModelName } from './model.ts';
+
+type Fields = Record<string, unknown>;
+export type Op = 'create' | 'update' | 'delete';
+
+export interface Tx {
+  /** Sent again after a lost answer, so the server must know it by name. */
+  id: string;
+  model: 'post' | 'tag';
+  record: string;
+  op: Op;
+  set: Fields;
+  at: string;
+}
+
+export interface SyncAction {
+  sync: number;
+  tx: string | null;
+  model: ModelName;
+  record: string;
+  op: Op;
+  set: Fields;
+  /** `owner`, or the name an agent goes by. */
+  by: string;
+}
+
+export interface Snapshot {
+  model: ModelName;
+  record: Fields & { id: string };
+}
+
+/** Someone other than the person at this screen is at work on a post. */
+export interface Presence {
+  by: string;
+  post: string;
+  doing: 'reading' | 'writing';
+}
+
+export type FromClient =
+  | { type: 'hello'; sync: number }
+  | { type: 'tx'; tx: Tx };
+
+export type FromServer =
+  | { type: 'all'; sync: number; records: Snapshot[]; bodies: Record<string, number> }
+  | { type: 'since'; sync: number; actions: SyncAction[]; bodies: Record<string, number> }
+  | { type: 'sync'; actions: SyncAction[] }
+  | { type: 'refused'; tx: string; reason: string }
+  | { type: 'presence'; presence: Presence };
+
+export const BODY = {
+  /** Browser: here is what I have (a state vector). */
+  ask: 0,
+  /** Server: here is what you lack, and what I have. */
+  answer: 1,
+  /** Either way: a change. */
+  update: 2,
+  /** Server: your change number n is on disk, as this revision. */
+  ack: 3,
+} as const;
+
+export interface BodyFrame {
+  kind: number;
+  body: string;
+  /** The browser's own count, sent back in the ack. */
+  number: number;
+  /** The text's revision on the server. */
+  rev: number;
+  /** Who made the change. */
+  by: string;
+  data: Uint8Array;
+  /** `answer`: the server's state vector. */
+  vector: Uint8Array;
+}
+
+const NONE = new Uint8Array();
+
+export function writeBody(frame: Partial<BodyFrame> & Pick<BodyFrame, 'kind' | 'body'>): Uint8Array<ArrayBuffer> {
+  const out = encoding.createEncoder();
+  encoding.writeVarUint(out, frame.kind);
+  encoding.writeVarString(out, frame.body);
+  encoding.writeVarUint(out, frame.number ?? 0);
+  encoding.writeVarUint(out, frame.rev ?? 0);
+  encoding.writeVarString(out, frame.by ?? '');
+  encoding.writeVarUint8Array(out, frame.data ?? NONE);
+  encoding.writeVarUint8Array(out, frame.vector ?? NONE);
+  return encoding.toUint8Array(out) as Uint8Array<ArrayBuffer>;
+}
+
+export function readBody(bytes: Uint8Array): BodyFrame {
+  const input = decoding.createDecoder(bytes);
+  return {
+    kind: decoding.readVarUint(input),
+    body: decoding.readVarString(input),
+    number: decoding.readVarUint(input),
+    rev: decoding.readVarUint(input),
+    by: decoding.readVarString(input),
+    // Copies: the frame's own buffer is reused by the socket.
+    data: decoding.readVarUint8Array(input).slice(),
+    vector: decoding.readVarUint8Array(input).slice(),
+  };
+}

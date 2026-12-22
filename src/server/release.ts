@@ -1,0 +1,254 @@
+// From "publish" to a page a reader can open. Sending is not enough: a post is
+// live when the public address answers with this very release, and the writer is
+// told when it does, or why it did not.
+
+import { createHmac } from 'node:crypto';
+
+import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
+import { bodyId, outward, said, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import type { Config } from './config.ts';
+import type { Store } from './store.ts';
+import type { Texts } from './text.ts';
+
+export interface PublishedText {
+  title: string;
+  excerpt: string;
+  /** What to put in <title> and the description, stand-ins filled in. */
+  seo: { title: string; description: string };
+  html: string;
+  markdown: string;
+  words: number;
+  url: string | null;
+}
+
+export interface Published {
+  release: string;
+  id: string;
+  slug: string;
+  visibility: Post['visibility'];
+  featured: boolean;
+  tags: { slug: string; name: string; names: Record<string, string> }[];
+  credits: Post['credits'];
+  shareImage: string;
+  canonical: string;
+  noindex: boolean;
+  comments: Post['comments'];
+  publishedAt: string;
+  updatedAt: string;
+  lang: string;
+  /** Every language it can be read in. A title alone is not one of them. */
+  texts: Record<string, PublishedText>;
+  /** Titles, also in languages with no text yet. */
+  titles: Record<string, string>;
+}
+
+const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
+const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node.childCount <= 1 && !text.node.firstChild?.isAtom;
+
+export class Releases {
+  private watching = new Map<string, AbortController>();
+
+  constructor(
+    private store: Store,
+    private texts: Texts,
+    private config: Config,
+    private times = { every: 4_000, late: 12 * 60_000 },
+  ) {}
+
+  /** Picks up what a restart interrupted. */
+  resume(): void {
+    for (const release of this.store.list('release')) {
+      if (release.state === 'sent') void this.watch(release);
+    }
+  }
+
+  private read(post: Post): CheckedText[] {
+    const langs = new Set([post.lang, ...this.config.languages]);
+    return [...langs].map((lang) => {
+      const node = this.texts.read(this.store.doc(bodyId(post, lang)));
+      return { lang, node, opening: this.texts.opening(node) };
+    });
+  }
+
+  check(post: Post): Issue[] {
+    return checkPost(post, this.read(post), this.config.grammar);
+  }
+
+  url(slug: string, lang: string, main: string): string {
+    const pattern = this.config.site ? this.config.site[lang === main ? 'post' : 'translation'] : `${this.config.origin}/read/{slug}${lang === main ? '' : '/{lang}'}`;
+    return pattern.replaceAll('{slug}', encodeURIComponent(slug)).replaceAll('{lang}', lang);
+  }
+
+  publish(id: string, by: string): { release: string } | { issues: Issue[] } | null {
+    const post = this.store.get('post', id);
+    if (!post) return null;
+    const texts = this.read(post);
+    const issues = checkPost(post, texts, this.config.grammar).filter((issue) => issue.level === 'stop');
+    if (issues.length) return { issues };
+
+    const now = new Date().toISOString();
+    const publishedAt = post.publishedAt ?? now;
+    const release = newId();
+    const out = { ...post, publishedAt };
+    const written = texts.filter((text) => text.lang === post.lang || !isBlank(text));
+    const tags = this.store.list('tag');
+    const content: Published = {
+      release,
+      id,
+      slug: post.slug,
+      visibility: post.visibility,
+      featured: post.featured,
+      tags: post.tags.flatMap((tag) => tags.filter((known) => known.id === tag)).map((tag) => ({ slug: tag.slug, name: tag.name, names: perLanguage(tag, 'name') })),
+      credits: post.credits,
+      shareImage: post.shareImage,
+      canonical: post.canonical,
+      noindex: post.noindex,
+      comments: post.comments,
+      publishedAt,
+      updatedAt: now,
+      lang: post.lang,
+      titles: { [post.lang]: post.title, ...perLanguage(post, 'title') },
+      texts: Object.fromEntries(written.map(({ lang, node, opening }) => {
+        const main = lang === post.lang;
+        return [lang, {
+          title: (main ? post.title : post[`title:${lang}`]) ?? '',
+          excerpt: (main ? post.excerpt : post[`excerpt:${lang}`]) ?? '',
+          seo: said(post, lang, opening),
+          html: this.texts.html(node),
+          markdown: this.texts.toMarkdown(node),
+          words: this.texts.words(node),
+          url: this.url(post.slug, lang, post.lang),
+        } satisfies PublishedText];
+      })),
+    };
+    const url = content.texts[post.lang]!.url;
+    this.store.db.query('INSERT INTO published (post, release, slug, content, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (post) DO UPDATE SET release = excluded.release, slug = excluded.slug, content = excluded.content, at = excluded.at')
+      .run(id, release, post.slug, JSON.stringify(content), now);
+    const revisions = this.store.revisions();
+    const bodies = Object.fromEntries(Object.entries(revisions).filter(([body]) => body === id || body.startsWith(`${id}:`)));
+    this.store.set('post', id, {
+      status: 'published', publishedAt, asked: null, live: { release, at: now, url, fields: outward(out), bodies },
+    }, by);
+    this.begin(release, { post: id, kind: 'publish', by, url });
+    return { release };
+  }
+
+  unpublish(id: string, by: string): { release: string } | null {
+    const post = this.store.get('post', id);
+    if (!post?.live) return null;
+    const release = newId();
+    this.store.db.query('DELETE FROM published WHERE post = ?').run(id);
+    this.store.set('post', id, { status: 'draft', live: null, asked: null }, by);
+    this.begin(release, { post: id, kind: 'unpublish', by, url: post.live.url });
+    return { release };
+  }
+
+  /** The same release once more, after a failure on the other side. */
+  retry(id: string): boolean {
+    const release = this.store.get('release', id);
+    if (!release || release.state === 'live' || release.state === 'replaced') return false;
+    this.store.set('release', id, { state: 'sent', error: null, sentAt: new Date().toISOString() });
+    void this.send(this.store.get('release', id)!);
+    return true;
+  }
+
+  /** The site's own word on how it went. */
+  report(id: string, state: 'live' | 'failed', error: string | null): boolean {
+    const release = this.store.get('release', id);
+    if (!release || release.state === 'replaced') return false;
+    // Its word that it worked still has to be true at the public address.
+    if (state === 'failed') this.settle(id, 'failed', error?.slice(0, 500) || '网站说没有成功');
+    return true;
+  }
+
+  private begin(id: string, fields: Pick<Release, 'post' | 'kind' | 'by' | 'url'>): void {
+    for (const earlier of this.store.list('release')) {
+      if (earlier.post === fields.post && earlier.state !== 'live' && earlier.state !== 'replaced') this.settle(earlier.id, 'replaced', null);
+    }
+    this.store.add('release', id, { ...fields, state: 'sent', error: null, liveAt: null, sentAt: new Date().toISOString() });
+    void this.send(this.store.get('release', id)!);
+  }
+
+  private settle(id: string, state: ReleaseState, error: string | null): void {
+    this.watching.get(id)?.abort();
+    this.watching.delete(id);
+    this.store.set('release', id, { state, error, ...(state === 'live' ? { liveAt: new Date().toISOString() } : {}) });
+  }
+
+  private async send(release: Release): Promise<void> {
+    if (this.config.hook) {
+      const post = this.store.get('post', release.post);
+      const body = JSON.stringify({ event: release.kind, release: release.id, post: { id: release.post, slug: post?.slug ?? '', url: release.url } });
+      try {
+        const response = await fetch(this.config.hook, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(this.config.siteToken ? { 'X-Inkstone-Signature': `sha256=${createHmac('sha256', this.config.siteToken).update(body).digest('hex')}` } : {}),
+          },
+          body,
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (!response.ok) return this.settle(release.id, 'failed', `通知网站时，它回答了 ${response.status}`);
+      } catch {
+        return this.settle(release.id, 'failed', '通知不到网站，它没有回应');
+      }
+    }
+    await this.watch(release);
+  }
+
+  private async isThere(release: Release, signal: AbortSignal): Promise<boolean> {
+    if (!release.url) return false;
+    const url = new URL(release.url);
+    // Past any cache between here and the page.
+    url.searchParams.set('inkstone', release.id);
+    try {
+      const response = await fetch(url, { headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'inkstone' }, signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) });
+      if (release.kind === 'unpublish') return response.status === 404 || response.status === 410;
+      return response.ok && (await response.text()).includes(release.id);
+    } catch {
+      return false;
+    }
+  }
+
+  private async watch(release: Release): Promise<void> {
+    const stop = new AbortController();
+    this.watching.get(release.id)?.abort();
+    this.watching.set(release.id, stop);
+    const until = Date.parse((release as Release & { sentAt?: string }).sentAt ?? release.createdAt) + this.times.late;
+    let wait = this.times.every / 8;
+    while (!stop.signal.aborted) {
+      if (await this.isThere(release, stop.signal)) {
+        if (!stop.signal.aborted) this.settle(release.id, 'live', null);
+        return;
+      }
+      if (Date.now() > until) {
+        if (!stop.signal.aborted) this.settle(release.id, 'late', '网站收到了通知，但到现在页面还是旧的');
+        return;
+      }
+      await Bun.sleep(wait);
+      wait = Math.min(this.times.every, wait * 2);
+    }
+  }
+
+  published(): Published[] {
+    return this.store.db.query<{ content: string }, []>('SELECT content FROM published').all()
+      .map((row) => JSON.parse(row.content) as Published)
+      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  }
+
+  publishedById(id: string): Published | null {
+    const row = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(id);
+    return row ? (JSON.parse(row.content) as Published) : null;
+  }
+
+  publishedBySlug(slug: string): Published | null {
+    const row = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE slug = ?').get(slug);
+    return row ? (JSON.parse(row.content) as Published) : null;
+  }
+}
+
+function perLanguage(record: Post | Tag, field: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(record).flatMap(([key, value]) =>
+    (key.startsWith(`${field}:`) && typeof value === 'string' && value ? [[key.slice(field.length + 1), value]] : [])));
+}

@@ -1,0 +1,206 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as Y from 'yjs';
+
+const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
+process.env.DATA_DIR = folder;
+writeFileSync(join(folder, 'config.json'), JSON.stringify({ name: 'Test' }));
+
+const { createApp } = await import('../src/server/app.ts');
+const { readConfig } = await import('../src/server/config.ts');
+const { openDatabase } = await import('../src/server/db.ts');
+const { BODY, readBody, writeBody } = await import('../src/shared/protocol.ts');
+type FromServer = import('../src/shared/protocol.ts').FromServer;
+
+const hooks: { body: string; signature: string | null }[] = [];
+let hookStatus = 200;
+const site = Bun.serve({ port: 0, async fetch(request) {
+  hooks.push({ body: await request.text(), signature: request.headers.get('x-inkstone-signature') });
+  return new Response(null, { status: hookStatus });
+} });
+
+const port = 4699;
+const origin = `http://localhost:${port}`;
+const app = createApp(
+  readConfig({ PORT: String(port), ORIGIN: origin, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret' }, folder),
+  { db: openDatabase(':memory:'), times: { every: 40, late: 400 } },
+);
+let server: ReturnType<typeof app.start>;
+let cookie = '';
+
+const call = (path: string, init: RequestInit = {}) => fetch(`${origin}${path}`, { ...init, headers: { cookie, ...(init.headers as Record<string, string>) } });
+const post = (path: string, body?: unknown, headers: Record<string, string> = {}) => call(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), headers });
+const until = async <T>(read: () => T | undefined | null | false, ms = 2000): Promise<T> => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = read();
+    if (value) return value;
+    if (Date.now() > end) throw new Error('waited too long');
+    await Bun.sleep(5);
+  }
+};
+
+function connect(sync = 0) {
+  const heard: FromServer[] = [];
+  const frames: ReturnType<typeof readBody>[] = [];
+  const socket = new WebSocket(`${origin.replace('http', 'ws')}/sync`, { headers: { cookie } } as never);
+  socket.binaryType = 'arraybuffer';
+  socket.onmessage = ({ data }) => {
+    if (typeof data === 'string') heard.push(JSON.parse(data));
+    else frames.push(readBody(new Uint8Array(data as ArrayBuffer)));
+  };
+  const open = new Promise<void>((resolve, reject) => { socket.onopen = () => resolve(); socket.onerror = () => reject(new Error('refused')); });
+  return {
+    socket, heard, frames,
+    async hello() { await open; socket.send(JSON.stringify({ type: 'hello', sync })); await until(() => heard.length); },
+    tx(record: string, set: object, op = 'update', id: string = crypto.randomUUID()) {
+      socket.send(JSON.stringify({ type: 'tx', tx: { id, model: 'post', record, op, set, at: new Date().toISOString() } }));
+      return id;
+    },
+  };
+}
+
+let agentKey = '';
+let rpc = 0;
+const mcp = async (method: string, params: object = {}) => {
+  const response = await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${agentKey}` }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpc, method, params }) });
+  return (await response.json()) as { result: { content: { text: string }[]; isError?: boolean; tools?: { name: string }[] } };
+};
+const tool = async (name: string, args: object = {}) => {
+  const { result } = await mcp('tools/call', { name, arguments: args });
+  return { error: result.isError ? result.content[0]!.text : null, data: result.isError ? null : JSON.parse(result.content[0]!.text) };
+};
+
+beforeAll(() => { server = app.start(); });
+afterAll(() => { void server.stop(true); void site.stop(true); });
+
+test('the link signs in once, and nothing answers without it', async () => {
+  expect((await call('/api/agents')).status).toBe(401);
+  expect((await call('/sync')).status).toBe(401);
+  expect((await call('/api/site/posts')).status).toBe(401);
+  const code = app.auth.makeLink().split('#')[1]!;
+  const first = await post('/api/login/link', { code });
+  expect(first.status).toBe(200);
+  expect((await post('/api/login/link', { code })).status).toBe(401);
+  cookie = first.headers.get('set-cookie')!.split(';')[0]!;
+  expect((await call('/api/agents')).status).toBe(200);
+  expect((await post('/api/agents', { name: 'x' }, { origin: 'https://elsewhere.example' })).status).toBe(403);
+});
+
+test('two browsers agree, a change sent twice counts once', async () => {
+  const [a, b] = [connect(), connect()];
+  await Promise.all([a.hello(), b.hello()]);
+  const id = 'post-one-1';
+  const tx = a.tx(id, { title: '砚台', slug: 'yantai' }, 'create');
+  await until(() => b.heard.find((message) => message.type === 'sync'));
+  a.tx(id, { title: '砚台', slug: 'yantai' }, 'create', tx);
+  a.tx(id, { title: '甲' });
+  b.tx(id, { excerpt: '乙' });
+  await until(() => app.store.get('post', id)?.title === '甲' && app.store.get('post', id)?.excerpt === '乙');
+  expect(app.store.since(0).filter((action) => action.op === 'create')).toHaveLength(1);
+  a.tx(id, { slug: 'Not A Slug' });
+  expect((await until(() => a.heard.find((message) => message.type === 'refused')))).toMatchObject({ reason: 'slug' });
+
+  const late = connect(1);
+  await late.hello();
+  expect(late.heard[0]).toMatchObject({ type: 'since' });
+  for (const one of [a, b, late]) one.socket.close();
+});
+
+test('text written in one browser reaches the other and the disk', async () => {
+  const [a, b] = [connect(), connect()];
+  await Promise.all([a.hello(), b.hello()]);
+  const doc = new Y.Doc();
+  const fragment = doc.getXmlFragment('default');
+  const paragraph = new Y.XmlElement('paragraph');
+  paragraph.insert(0, [new Y.XmlText('墨分五色。')]);
+  fragment.insert(0, [paragraph]);
+  a.socket.send(writeBody({ kind: BODY.update, body: 'post-one-1', number: 7, data: Y.encodeStateAsUpdate(doc) }));
+  expect(await until(() => a.frames[0])).toMatchObject({ kind: BODY.ack, number: 7 });
+  expect(await until(() => b.frames[0])).toMatchObject({ kind: BODY.update, body: 'post-one-1', by: 'owner' });
+  b.socket.send(writeBody({ kind: BODY.ask, body: 'post-one-1' }));
+  const answer = await until(() => b.frames[1]);
+  const copy = new Y.Doc();
+  Y.applyUpdate(copy, answer.data);
+  expect(app.texts.read(copy).textContent).toBe('墨分五色。');
+  a.socket.close(); b.socket.close();
+});
+
+test('an agent writes under its own name and asks to publish', async () => {
+  const made = (await (await post('/api/agents', { name: 'Quill', may: 'write' })).json()) as { key: string; agent: { id: string } };
+  agentKey = made.key;
+  expect((await mcp('tools/list')).result.tools!.map((entry) => entry.name)).toContain('edit_post');
+
+  const read = await tool('read_post', { post: 'yantai' });
+  expect(read.data).toMatchObject({ title: '甲', markdown: '墨分五色。' });
+  const watcher = connect();
+  await watcher.hello();
+  expect((await tool('edit_post', { post: 'yantai', edits: [{ find: '五色', replace: '**六彩**' }] })).data.changed).toBe(true);
+  const frame = await until(() => watcher.frames[0]);
+  expect(frame.by).toBe('Quill');
+  expect(watcher.heard.some((message) => message.type === 'presence' && message.presence.by === 'Quill')).toBe(true);
+  watcher.socket.close();
+  expect((await tool('read_post', { post: 'yantai' })).data.markdown).toBe('墨分**六彩**。');
+  expect((await tool('edit_post', { post: 'yantai', edits: [{ find: '没有', replace: '' }] })).error).toContain('0 times');
+  expect((await tool('set_post', { post: 'yantai', tags: ['笔记'], featured: true, seo_title: '砚' })).data).toMatchObject({ tags: ['笔记'], featured: true });
+  expect((await tool('set_post', { post: 'yantai', lang: 'en', title: 'Inkstone' })).error).toBeNull();
+  expect(app.store.get('post', 'post-one-1')).toMatchObject({ title: '甲', 'title:en': 'Inkstone', seoTitle: '砚' });
+
+  expect((await tool('publish_post', { post: 'yantai', note: '改完了' })).data).toMatchObject({ published: false, asked: true });
+  expect(app.store.get('post', 'post-one-1')!.asked).toMatchObject({ by: 'Quill', note: '改完了' });
+
+  const versions = (await tool('list_versions', { post: 'yantai' })).data.versions;
+  expect(versions[0].then_changed_by).toBe('Quill');
+  expect((await tool('restore_version', { version: versions[0].version })).data.changed).toBe(true);
+  expect((await tool('read_post', { post: 'yantai' })).data.markdown).toBe('墨分五色。');
+});
+
+test('publishing is over when a reader can see it', async () => {
+  const answer = (await (await post('/api/posts/post-one-1/publish')).json()) as { release: string };
+  expect(app.store.get('post', 'post-one-1')).toMatchObject({ status: 'published', asked: null });
+  await until(() => app.store.get('release', answer.release)?.state === 'live');
+  const hook = hooks.at(-1)!;
+  expect(JSON.parse(hook.body)).toMatchObject({ event: 'publish', release: answer.release, post: { slug: 'yantai' } });
+  expect(hook.signature).toBe(`sha256=${new Bun.CryptoHasher('sha256', 'secret').update(hook.body).digest('hex')}`);
+
+  const page = await (await fetch(`${origin}/read/yantai`)).text();
+  expect(page).toContain('<title>砚</title>');
+  expect(page).toContain('墨分五色');
+  const { posts } = (await (await fetch(`${origin}/api/site/posts`, { headers: { authorization: 'Bearer secret' } })).json()) as { posts: { id: string; featured: boolean }[] };
+  expect(posts).toMatchObject([{ id: 'post-one-1', featured: true }]);
+  expect((await tool('release_status', { post: 'yantai' })).data.state).toBe('live');
+});
+
+test('a site that refuses is reported, and can be tried again', async () => {
+  hookStatus = 500;
+  const { release } = (await (await post('/api/posts/post-one-1/publish')).json()) as { release: string };
+  await until(() => app.store.get('release', release)?.state === 'failed');
+  expect(app.store.get('release', release)!.error).toContain('500');
+  hookStatus = 200;
+  expect((await post(`/api/releases/${release}/retry`)).status).toBe(200);
+  await until(() => app.store.get('release', release)?.state === 'live');
+});
+
+test('taking it down is checked too, and a post with a gap does not go out', async () => {
+  const { release } = (await (await post('/api/posts/post-one-1/unpublish')).json()) as { release: string };
+  await until(() => app.store.get('release', release)?.state === 'live');
+  expect((await fetch(`${origin}/read/yantai`)).status).toBe(404);
+  app.store.set('post', 'post-one-1', { slug: '' });
+  const refused = await post('/api/posts/post-one-1/publish');
+  expect(refused.status).toBe(422);
+  expect(((await refused.json()) as { issues: { field: string }[] }).issues[0]!.field).toBe('slug');
+});
+
+test('a picture is kept by its content and served without scripts', async () => {
+  const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const keep = () => call('/api/media', { method: 'POST', body: bytes, headers: { 'content-type': 'image/png' } });
+  const { url } = (await (await keep()).json()) as { url: string };
+  expect(((await (await keep()).json()) as { url: string }).url).toBe(url);
+  const served = await fetch(url);
+  expect(served.headers.get('content-type')).toBe('image/png');
+  expect(served.headers.get('content-security-policy')).toContain('sandbox');
+  expect((await call('/api/media', { method: 'POST', body: 'x', headers: { 'content-type': 'text/html' } })).status).toBe(415);
+  expect((await fetch(`${origin}/media/..%2Finkstone.db`)).status).toBe(404);
+});

@@ -1,0 +1,94 @@
+import { Database } from 'bun:sqlite';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const DATA = process.env.DATA_DIR ?? 'data';
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS records (
+  model TEXT NOT NULL,
+  id TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (model, id)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS log (
+  sync INTEGER PRIMARY KEY AUTOINCREMENT,
+  tx TEXT UNIQUE,
+  model TEXT NOT NULL,
+  record TEXT NOT NULL,
+  op TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  by TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS body_updates (
+  rev INTEGER PRIMARY KEY AUTOINCREMENT,
+  body TEXT NOT NULL,
+  data BLOB NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS body_updates_body ON body_updates (body, rev);
+
+CREATE TABLE IF NOT EXISTS bodies (
+  body TEXT PRIMARY KEY,
+  rev INTEGER NOT NULL,
+  state BLOB NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  body TEXT NOT NULL,
+  title TEXT NOT NULL,
+  state BLOB NOT NULL,
+  /** Whose writing came next, which is what this version undoes. */
+  before TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS versions_body ON versions (body, id);
+
+/* What readers get: the post as it stood when it was sent out. */
+CREATE TABLE IF NOT EXISTS published (
+  post TEXT PRIMARY KEY,
+  release TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  content TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS links (
+  hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS passkeys (
+  id TEXT PRIMARY KEY,
+  public_key BLOB NOT NULL,
+  counter INTEGER NOT NULL,
+  transports TEXT NOT NULL,
+  created_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS agents (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  hash TEXT NOT NULL UNIQUE,
+  may TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  seen_at TEXT
+) STRICT;
+`;
+
+export function openDatabase(path?: string): Database {
+  if (!path) mkdirSync(DATA, { recursive: true });
+  const db = new Database(path ?? join(DATA, 'inkstone.db'), { create: true, strict: true });
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
+  db.exec(SCHEMA);
+  return db;
+}

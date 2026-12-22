@@ -1,0 +1,46 @@
+{
+  "name": "inkstone",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --parallel --no-orphans 'dev:*'",
+    "dev:client": "vite",
+    "dev:server": "bun --watch src/server/main.ts",
+    "build": "vite build",
+    "start": "NODE_ENV=production bun src/server/main.ts",
+    "link": "bun src/server/link.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@floating-ui/dom": "^1.8.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-collaboration": "3.35.3",
+    "@tiptap/extension-heading": "3.35.3",
+    "@tiptap/extensions": "3.35.3",
+    "@tiptap/markdown": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/react": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "@tiptap/static-renderer": "3.35.3",
+    "@tiptap/y-tiptap": "3.3.3",
+    "dompurify": "3.5.2",
+    "lib0": "^0.2.121",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.5"
+  }
+}

@@ -1,0 +1,313 @@
+// Everything the server answers, on one port: the app, its socket, the agents'
+// door, the site's door and the built-in reader.
+
+import type { Server, ServerWebSocket, WebSocketHandler } from 'bun';
+import { existsSync } from 'node:fs';
+import { join, normalize } from 'node:path';
+import { timingSafeEqual } from 'node:crypto';
+import * as Y from 'yjs';
+
+import { ID } from '../shared/model.ts';
+import type { Song } from '../shared/outside.ts';
+import { BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
+import { Agents } from './agents.ts';
+import { Auth, type Permission } from './auth.ts';
+import type { Config } from './config.ts';
+import { openDatabase } from './db.ts';
+import { keepMedia, MEDIA_LIMIT, serveMedia } from './media.ts';
+import { allModels, findSong, providerMark, searchModels, searchSongs } from './outside.ts';
+import { renderList, renderPost } from './reader.ts';
+import { Releases } from './release.ts';
+import { isBody, Store } from './store.ts';
+import { Texts } from './text.ts';
+
+interface Peer { ready: boolean }
+type Socket = ServerWebSocket<Peer>;
+
+const EVERYONE = 'all';
+const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
+  Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
+const no = (status: number, error = '') => json({ error }, status);
+const same = (a: string, b: string) => {
+  const [left, right] = [Buffer.from(a), Buffer.from(b)];
+  return left.length === right.length && timingSafeEqual(left, right);
+};
+
+const READER_POLICY = "default-src 'none'; img-src * data:; media-src *; frame-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+const APP_POLICY = [
+  "default-src 'self'", "img-src 'self' https: data: blob:", "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
+  "style-src 'self' 'unsafe-inline'", 'frame-src https: blob: data:', "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
+
+export function createApp(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times }: { db?: ReturnType<typeof openDatabase>; dist?: string; times?: { every: number; late: number } } = {}) {
+  const store = new Store(db);
+  const texts = new Texts(config.songSources);
+  const releases = new Releases(store, texts, config, times);
+  const auth = new Auth(db, config.origin);
+  let server: Server<Peer> | undefined;
+
+  const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
+  const present = (presence: Presence) => send({ type: 'presence', presence });
+  const agents = new Agents(store, texts, releases, config, present);
+
+  store.onActions((actions) => send({ type: 'sync', actions }));
+  store.onBody(({ from, ...change }) => {
+    const frame = writeBody({ kind: BODY.update, ...change });
+    // A socket's own publish leaves itself out.
+    if (from) (from as Socket).publish(EVERYONE, frame);
+    else server?.publish(EVERYONE, frame);
+  });
+
+  // --- The socket ------------------------------------------------------------------
+
+  const websocket: WebSocketHandler<Peer> = {
+    maxPayloadLength: 8 * 1024 * 1024,
+    idleTimeout: 60,
+    perMessageDeflate: true,
+    message(socket, message) {
+      try {
+        if (typeof message === 'string') hear(socket, JSON.parse(message) as FromClient);
+        else hearBody(socket, message);
+      } catch (error) {
+        console.error('socket', error);
+        socket.close(1003);
+      }
+    },
+  };
+
+  function hear(socket: Socket, message: FromClient): void {
+    const answer = (reply: FromServer) => socket.send(JSON.stringify(reply));
+    if (message.type === 'hello') {
+      socket.subscribe(EVERYONE);
+      socket.data.ready = true;
+      const last = store.last();
+      const bodies = store.revisions();
+      const has = Number(message.sync) || 0;
+      // A number from the future is from another database: start over.
+      if (has > 0 && has <= last) answer({ type: 'since', sync: last, actions: store.since(has), bodies });
+      else answer({ type: 'all', sync: last, records: store.all(), bodies });
+    } else if (message.type === 'tx') {
+      const done = store.apply(message.tx);
+      if ('refused' in done) answer({ type: 'refused', tx: message.tx.id, reason: done.refused });
+      // One sent twice was told to everyone the first time.
+      else answer({ type: 'sync', actions: [done] });
+    }
+  }
+
+  function hearBody(socket: Socket, bytes: Uint8Array): void {
+    const frame = readBody(bytes);
+    if (!socket.data.ready || !isBody(frame.body)) return;
+    if (frame.kind === BODY.ask) {
+      const { rev, state } = store.body(frame.body);
+      socket.send(writeBody({
+        kind: BODY.answer, body: frame.body, rev,
+        data: frame.data.length ? Y.diffUpdate(state, frame.data) : state,
+        vector: Y.encodeStateVectorFromUpdate(state),
+      }));
+    } else if (frame.kind === BODY.update) {
+      const rev = store.write(frame.body, frame.data, 'owner', socket);
+      if (rev !== null) socket.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev }));
+    }
+  }
+
+  // --- The owner's requests ------------------------------------------------------------
+
+  async function api(request: Request, path: string[], url: URL): Promise<Response> {
+    const { method } = request;
+    if (method !== 'GET' && !auth.sameOrigin(request)) return no(403, 'origin');
+    const read = async <T>() => (await request.json().catch(() => ({}))) as T;
+    const [area, id, more] = path;
+
+    if (area === 'me' && method === 'GET') {
+      const owner = auth.isOwner(request);
+      return json({
+        owner, passkeys: auth.passkeys(), name: config.name,
+        ...(owner ? {
+          languages: config.languages,
+          directives: config.directives,
+          songSources: config.songSources.map(({ key, label, address }) => ({ key, label, address: address.source })),
+          site: config.site ?? { post: `${config.origin}/read/{slug}`, translation: `${config.origin}/read/{slug}/{lang}` },
+          origin: config.origin,
+        } : {}),
+      });
+    }
+    if (area === 'login' && method === 'POST') {
+      if (id === 'link') {
+        const { code } = await read<{ code?: string }>();
+        return auth.useLink(String(code ?? '')) ? json({ ok: true }, 200, { 'Set-Cookie': auth.startSession() }) : no(401, 'link');
+      }
+      if (id === 'options') return json(await auth.loginOptions());
+      if (id === 'passkey') {
+        const good = await auth.login(await read()).catch(() => false);
+        return good ? json({ ok: true }, 200, { 'Set-Cookie': auth.startSession() }) : no(401, 'passkey');
+      }
+      return no(404);
+    }
+
+    if (!auth.isOwner(request)) return no(401, 'login');
+
+    switch (area) {
+      case 'logout':
+        return method === 'POST' ? json({ ok: true }, 200, { 'Set-Cookie': auth.endSession(request) }) : no(405);
+      case 'passkey':
+        if (method !== 'POST') return no(405);
+        if (id === 'options') return json(await auth.registerOptions(config.name));
+        return (await auth.register(await read()).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
+      case 'agents': {
+        if (method === 'GET') return json({ agents: auth.agents() });
+        if (method === 'DELETE' && id) { auth.removeAgent(id); return json({ ok: true }); }
+        const { name, may } = await read<{ name?: string; may?: Permission }>();
+        if (method === 'POST') {
+          const made = auth.addAgent(String(name ?? ''), may ?? 'write');
+          return made ? json(made, 201) : no(400, 'name');
+        }
+        if (method === 'PATCH' && id) return auth.allowAgent(id, may!) ? json({ ok: true }) : no(400);
+        return no(405);
+      }
+      case 'songs':
+        if (id === 'search') return json({ songs: await searchSongs(url.searchParams.get('q') ?? '').catch(() => []) });
+        if (!id || !/^\d{1,20}$/u.test(id)) return no(400, 'id');
+        return json(await findSong(id, url.searchParams.get('source'), config));
+      case 'models':
+        return json({ models: await searchModels(url.searchParams.get('q') ?? '').catch(() => []) });
+      case 'model': {
+        const wanted = url.searchParams.get('id');
+        return json({ model: (await allModels().catch(() => [])).find((entry) => entry.id === wanted) ?? null });
+      }
+      case 'mark': {
+        const mark = await providerMark(id ?? '').catch(() => null);
+        return mark
+          ? new Response(mark, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, max-age=604800', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } })
+          : no(404);
+      }
+      case 'media': {
+        if (method !== 'POST') return no(405);
+        const kept = await keepMedia(request);
+        return 'error' in kept ? no(kept.status, kept.error) : json({ url: new URL(kept.url, config.origin).href }, 201);
+      }
+      case 'versions': {
+        const body = decodeURIComponent(id ?? '');
+        if (method === 'POST') return json({ changed: agents.restore(Number(id), 'owner') });
+        if (/^\d+$/u.test(body)) {
+          const version = store.version(Number(body));
+          return version ? json({ html: texts.html(texts.read(store.docFrom(version.state))) }) : no(404);
+        }
+        return isBody(body) ? json({ versions: store.versions(body) }) : no(400);
+      }
+      case 'posts': {
+        if (method !== 'POST' || !id || !ID.test(id)) return no(404);
+        if (more === 'publish') {
+          const done = releases.publish(id, 'owner');
+          return done ? json(done, 'issues' in done ? 422 : 200) : no(404);
+        }
+        if (more === 'unpublish') return json(releases.unpublish(id, 'owner') ?? {});
+        if (more === 'dismiss') { store.set('post', id, { asked: null }, 'owner'); return json({ ok: true }); }
+        return no(404);
+      }
+      case 'releases':
+        return method === 'POST' && id && more === 'retry' && releases.retry(id) ? json({ ok: true }) : no(404);
+      default:
+        return no(404);
+    }
+  }
+
+  // --- The site's requests: what is published, and how it went ---------------------------
+
+  async function siteApi(request: Request, path: string[], url: URL): Promise<Response> {
+    const token = request.headers.get('authorization')?.replace(/^Bearer\s+/u, '') ?? '';
+    if (!config.siteToken || !same(token, config.siteToken)) return no(401);
+    const [area, id] = path;
+    if (area === 'posts' && request.method === 'GET') {
+      if (!id) return json({ posts: releases.published() });
+      const post = releases.publishedById(id) ?? releases.publishedBySlug(decodeURIComponent(id));
+      return post ? json({ post }) : no(404);
+    }
+    if (area === 'releases' && request.method === 'POST' && id) {
+      const { state, error } = (await request.json().catch(() => ({}))) as { state?: string; error?: string };
+      if (state !== 'live' && state !== 'failed') return no(400, 'state');
+      return releases.report(id, state, error ?? null) ? json({ ok: true }) : no(404);
+    }
+    void url;
+    return no(404);
+  }
+
+  // --- The built-in reader ------------------------------------------------------------------
+
+  async function reader(path: string[]): Promise<Response> {
+    const html = (body: string, status = 200) => new Response(body, {
+      status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': READER_POLICY, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },
+    });
+    const [slug, lang] = path.map(decodeURIComponent);
+    if (!slug) return html(renderList(releases.published(), config));
+    const post = releases.publishedBySlug(slug);
+    const text = post?.texts[lang ?? post.lang];
+    if (!post || !text) return html('<!doctype html><title>404</title>404', 404);
+    const ids = [...text.html.matchAll(/\[!music (\w+)=(\d+)\]/gu)].map((match) => [match[1]!, match[2]!] as const);
+    const songs = new Map<string, Song>();
+    await Promise.all(ids.map(async ([source, id]) => {
+      const answer = await findSong(id, source === 'id' ? null : source, config);
+      if (answer.ok) songs.set(`${source}:${id}`, answer.song);
+    }));
+    return html(renderPost(post, lang ?? post.lang, text, songs, config));
+  }
+
+  // --- The app's own files --------------------------------------------------------------------
+
+  function files(path: string): Response {
+    const wanted = normalize(join(dist, decodeURIComponent(path)));
+    const isFile = wanted.startsWith(`${dist}/`) && existsSync(wanted) && path !== '/' && !path.endsWith('/');
+    const file = Bun.file(isFile ? wanted : join(dist, 'index.html'));
+    if (!isFile && /\.\w+$/u.test(path)) return new Response(null, { status: 404 });
+    return new Response(file, {
+      headers: {
+        'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+        'Content-Security-Policy': APP_POLICY,
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      },
+    });
+  }
+
+  async function fetch(request: Request, running: Server<Peer>): Promise<Response | undefined> {
+    const url = new URL(request.url);
+    const [, area, ...rest] = url.pathname.split('/');
+    try {
+      switch (area) {
+        case 'sync':
+          if (!auth.isOwner(request) || !auth.sameOrigin(request)) return no(401);
+          return running.upgrade(request, { data: { ready: false } }) ? undefined : no(426);
+        case 'api':
+          return await (rest[0] === 'site' ? siteApi(request, rest.slice(1), url) : api(request, rest, url));
+        case 'mcp': {
+          const agent = auth.agentOf(request);
+          if (!agent) return json({ error: 'key' }, 401, { 'WWW-Authenticate': 'Bearer' });
+          if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+          const message = (await request.json().catch(() => null)) as Parameters<Agents['answer']>[0] | Parameters<Agents['answer']>[0][] | null;
+          if (!message) return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Not JSON' } }, 400);
+          const answers = (Array.isArray(message) ? message : [message]).flatMap((one) => agents.answer(one, agent) ?? []);
+          return answers.length ? json(Array.isArray(message) ? answers : answers[0]) : new Response(null, { status: 202 });
+        }
+        case 'media':
+          return await serveMedia(rest[0] ?? '');
+        case 'read':
+          return await reader(rest.filter(Boolean));
+        case 'health':
+          return new Response('ok');
+        default:
+          return files(url.pathname);
+      }
+    } catch (error) {
+      console.error(request.method, url.pathname, error);
+      return no(500);
+    }
+  }
+
+  return {
+    config, store, texts, releases, auth, agents,
+    start(port = config.port) {
+      server = Bun.serve<Peer>({ port, fetch, websocket, maxRequestBodySize: MEDIA_LIMIT });
+      releases.resume();
+      return server;
+    },
+  };
+}

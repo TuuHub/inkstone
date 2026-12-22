@@ -1,0 +1,398 @@
+// What an agent can do here. Not a side door: the same posts, the same checks
+// and the same history the owner has, under the agent's own name, so what it
+// wrote can be seen and undone. Spoken over MCP at /mcp.
+
+import { bodyId, inLang, langField, slugify, type Post, type PostFields, type Tag } from '../shared/model.ts';
+import type { Presence, Tx } from '../shared/protocol.ts';
+import { may, type Agent } from './auth.ts';
+import type { Config } from './config.ts';
+import type { Releases } from './release.ts';
+import type { Store } from './store.ts';
+import type { Texts } from './text.ts';
+
+/** Something the agent can put right; its message goes back as the answer. */
+class Mistake extends Error {}
+
+type Input = Record<string, unknown>;
+interface Tool {
+  name: string;
+  description: string;
+  needs: 'read' | 'write';
+  properties: Record<string, object>;
+  required?: string[];
+  run: (input: Input, agent: Agent) => unknown;
+}
+
+const string = (description: string, more: object = {}) => ({ type: 'string', description, ...more });
+const POST = string('The post: its id or its slug.');
+
+const INSTRUCTIONS = `This is where the owner writes and publishes. You are a user here with a name of your own: the owner sees what you change as it happens and can undo it.
+
+Texts are Markdown on the way in and out. Read a post before you edit it. Prefer edit_post with small find/replace edits over sending the whole text: the owner may be typing in it at the same moment, and small edits merge.
+
+Writing notes:
+- The title is a field, not a heading. Headings in the text are ## to ####.
+- Chinese needs no space around **bold**, links or code.
+- A song is a line of its own: [!music id=<Apple Music song id>]
+- A picture is ![what it shows](address "caption"). Say what it shows.
+- A footnote is [^1] in the text and a paragraph "[^1]: note".
+- A fenced block marked "html raw" is kept as it is. Leave those alone unless asked.
+
+Before you call a post done, run check_post and fix what says stop. If you wrote or rewrote a good part of a text, add yourself to its credits. You may only publish when your key allows it; otherwise publish_post asks the owner for you.`;
+
+export class Agents {
+  private tools: Tool[];
+
+  constructor(
+    private store: Store,
+    private texts: Texts,
+    private releases: Releases,
+    private config: Config,
+    private present: (presence: Presence) => void,
+  ) {
+    this.tools = this.list();
+  }
+
+  // --- Helpers ---------------------------------------------------------------
+
+  private post(input: Input): Post {
+    const name = String(input.post ?? '');
+    const post = this.store.get('post', name) ?? this.store.postBySlug(name);
+    if (!post) throw new Mistake(`There is no post "${name}". list_posts shows them.`);
+    return post;
+  }
+
+  private lang(input: Input, post: Post): string {
+    if (input.lang === undefined) return post.lang;
+    const lang = String(input.lang);
+    if (lang !== post.lang && !this.config.languages.includes(lang)) {
+      throw new Mistake(`Posts here come in ${this.config.languages.join(', ')}, not "${lang}".`);
+    }
+    return lang;
+  }
+
+  private change(tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent): void {
+    const done = this.store.apply({ ...tx, id: crypto.randomUUID(), at: new Date().toISOString() }, agent.name);
+    if ('refused' in done) {
+      throw new Mistake(done.refused === 'slug' ? 'Another post already has this slug.' : `The value for "${done.refused}" cannot be used.`);
+    }
+  }
+
+  private tagIds(names: unknown, agent: Agent): string[] {
+    if (!Array.isArray(names)) throw new Mistake('tags is a list of tag names.');
+    const known = this.store.list('tag');
+    return names.map((raw) => {
+      const name = String(raw).trim();
+      const found = known.find((tag) => [tag.name, tag.slug, ...Object.entries(tag).flatMap(([key, value]) => (key.startsWith('name:') ? [value] : []))]
+        .some((other) => String(other).toLowerCase() === name.toLowerCase()));
+      if (found) return found.id;
+      const id = crypto.randomUUID();
+      this.change({ model: 'tag', record: id, op: 'create', set: { name, slug: slugify(name) } }, agent);
+      return id;
+    });
+  }
+
+  private readField(input: Input, post: Post | null, lang: string, agent: Agent): Partial<PostFields> {
+    const set: Record<string, unknown> = {};
+    const at = post ?? { lang };
+    for (const [from, to] of [['title', 'title'], ['excerpt', 'excerpt'], ['seo_title', 'seoTitle'], ['seo_description', 'seoDescription']] as const) {
+      if (input[from] !== undefined) set[langField(at, to, lang)] = String(input[from]);
+    }
+    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments']] as const) {
+      if (input[from] !== undefined) set[to] = input[from];
+    }
+    if (Array.isArray(set.credits)) set.credits = set.credits.map((credit: { model?: string; note?: string }) => ({ ai: String(credit.model ?? ''), note: String(credit.note ?? '') }));
+    if (input.tags !== undefined) set.tags = this.tagIds(input.tags, agent);
+    return set as Partial<PostFields>;
+  }
+
+  private write(post: Post, lang: string, agent: Agent, make: (markdown: string) => string): boolean {
+    const body = bodyId(post, lang);
+    const doc = this.store.doc(body);
+    const before = this.texts.read(doc);
+    const change = this.texts.difference(doc, this.texts.fromMarkdown(make(this.texts.toMarkdown(before)), before));
+    if (change) this.store.write(body, change, agent.name);
+    return change !== null;
+  }
+
+  private describe(post: Post) {
+    const tags = this.store.list('tag');
+    return {
+      id: post.id,
+      title: post.title,
+      slug: post.slug,
+      status: post.archivedAt ? 'archived' : post.status,
+      visibility: post.visibility,
+      featured: post.featured,
+      tags: post.tags.map((id) => tags.find((tag) => tag.id === id)?.name).filter(Boolean),
+      lang: post.lang,
+      updated_at: post.updatedAt,
+      published_at: post.publishedAt,
+      url: post.live?.url ?? null,
+    };
+  }
+
+  private issues(post: Post) {
+    return this.releases.check(post).map(({ level, lang, message, field }) => ({ level, lang, message, ...(field ? { field } : {}) }));
+  }
+
+  private lastRelease(post: Post) {
+    const release = this.store.list('release').filter((entry) => entry.post === post.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    return release ? { release: release.id, kind: release.kind, state: release.state, url: release.url, error: release.error, live_at: release.liveAt } : null;
+  }
+
+  // --- Tools -------------------------------------------------------------------
+
+  private list(): Tool[] {
+    const { languages } = this.config;
+    const LANG = string(`Which language of it: ${languages.join(', ')}. The post's own when left out.`, { enum: languages });
+    const FIELDS = {
+      title: string('In the given language.'),
+      excerpt: string('One or two sentences for lists and search results.'),
+      seo_title: string('Only when search results should say something else than the title.'),
+      seo_description: string('Only when search results should say something else than the excerpt.'),
+      slug: string('The last part of the address, one for all languages. Words joined by hyphens.'),
+      tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, the main one first. New names become new tags; look at list_tags before making one.' },
+      featured: { type: 'boolean', description: 'Kept at the top of lists.' },
+      visibility: string('unlisted: anyone with the address can read it, no list or search shows it.', { enum: ['public', 'unlisted'] }),
+      share_image: string('Address of the picture for link previews.'),
+      canonical: string('Where this text first appeared, when that is elsewhere.'),
+      noindex: { type: 'boolean', description: 'Ask search engines to leave it out.' },
+      comments: string('Who may comment.', { enum: ['open', 'verified', 'closed'] }),
+      credits: {
+        type: 'array',
+        description: 'The AI models that helped, replacing the present list.',
+        items: { type: 'object', properties: { model: string('provider/model, as models.dev names it'), note: string('What it helped with, in a few words') }, required: ['model'] },
+      },
+    };
+    return [
+      {
+        name: 'list_posts',
+        description: 'Posts with their fields, the last changed first.',
+        needs: 'read',
+        properties: { status: string('Only these.', { enum: ['draft', 'published', 'archived'] }), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
+        run: (input) => {
+          const words = String(input.query ?? '').toLowerCase().split(/\s+/u).filter(Boolean);
+          const posts = this.store.list('post')
+            .filter((post) => (input.status ? (post.archivedAt ? 'archived' : post.status) === input.status : !post.archivedAt))
+            .filter((post) => {
+              if (!words.length) return true;
+              const text = `${Object.entries(post).filter(([key]) => /^(?:title|slug|excerpt)/u.test(key)).map(([, value]) => value).join(' ')} ${this.texts.read(this.store.doc(post.id)).textContent}`.toLowerCase();
+              return words.every((word) => text.includes(word));
+            })
+            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+          return { total: posts.length, posts: posts.slice(0, Math.min(200, Number(input.limit) || 50)).map((post) => this.describe(post)) };
+        },
+      },
+      {
+        name: 'read_post',
+        description: 'One post: its fields, its text in Markdown, and what still stands in the way of publishing it.',
+        needs: 'read',
+        properties: { post: POST, lang: LANG },
+        required: ['post'],
+        run: (input, agent) => {
+          const post = this.post(input);
+          const lang = this.lang(input, post);
+          this.present({ by: agent.name, post: post.id, doing: 'reading' });
+          const node = this.texts.read(this.store.doc(bodyId(post, lang)));
+          return {
+            ...this.describe(post),
+            reading: lang,
+            title: inLang(post, 'title', lang),
+            excerpt: inLang(post, 'excerpt', lang),
+            seo_title: inLang(post, 'seoTitle', lang),
+            seo_description: inLang(post, 'seoDescription', lang),
+            credits: post.credits.map((credit) => ({ model: credit.ai, note: credit.note })),
+            written_in: [post.lang, ...languages].filter((code, index, all) => all.indexOf(code) === index && this.texts.read(this.store.doc(bodyId(post, code))).textContent),
+            words: this.texts.words(node),
+            markdown: this.texts.toMarkdown(node),
+            issues: this.issues(post),
+          };
+        },
+      },
+      {
+        name: 'create_post',
+        description: 'A new draft. Nobody but the owner sees it until it is published.',
+        needs: 'write',
+        properties: { ...FIELDS, markdown: string('The text.'), lang: LANG },
+        required: ['title'],
+        run: (input, agent) => {
+          const lang = input.lang === undefined ? languages[0]! : String(input.lang);
+          if (!languages.includes(lang)) throw new Mistake(`Posts here come in ${languages.join(', ')}.`);
+          const id = crypto.randomUUID();
+          this.change({ model: 'post', record: id, op: 'create', set: { ...this.readField(input, null, lang, agent), lang } }, agent);
+          const post = this.store.get('post', id)!;
+          this.present({ by: agent.name, post: id, doing: 'writing' });
+          if (input.markdown) this.write(post, lang, agent, () => String(input.markdown));
+          return { ...this.describe(this.store.get('post', id)!), issues: this.issues(this.store.get('post', id)!) };
+        },
+      },
+      {
+        name: 'edit_post',
+        description: 'Changes the text. Give edits (each find must occur exactly once in the Markdown read_post returned) or the whole markdown. To translate a post, write its other language with lang and markdown.',
+        needs: 'write',
+        properties: {
+          post: POST,
+          lang: LANG,
+          edits: { type: 'array', items: { type: 'object', properties: { find: string('Exact text.'), replace: string('What takes its place. Empty deletes it.') }, required: ['find', 'replace'] } },
+          markdown: string('The whole text, instead of edits.'),
+        },
+        required: ['post'],
+        run: (input, agent) => {
+          const post = this.post(input);
+          const lang = this.lang(input, post);
+          this.present({ by: agent.name, post: post.id, doing: 'writing' });
+          if ((input.markdown === undefined) === (input.edits === undefined)) throw new Mistake('Give either edits or markdown.');
+          const changed = this.write(post, lang, agent, (before) => {
+            if (input.markdown !== undefined) return String(input.markdown);
+            let text = before;
+            for (const [index, edit] of (input.edits as { find?: unknown; replace?: unknown }[]).entries()) {
+              const find = String(edit.find ?? '');
+              const times = find ? text.split(find).length - 1 : 0;
+              if (times !== 1) throw new Mistake(`Edit ${index + 1}: its find text occurs ${times} times, so nothing was changed. ${times ? 'Add words around it.' : 'Read the post again; it may have changed.'}`);
+              text = text.replace(find, () => String(edit.replace ?? ''));
+            }
+            return text;
+          });
+          return { changed, issues: this.issues(this.store.get('post', post.id)!) };
+        },
+      },
+      {
+        name: 'set_post',
+        description: 'Changes fields of a post: titles, address, tags, search and sharing, visibility.',
+        needs: 'write',
+        properties: { post: POST, lang: LANG, ...FIELDS },
+        required: ['post'],
+        run: (input, agent) => {
+          const post = this.post(input);
+          const lang = this.lang(input, post);
+          this.present({ by: agent.name, post: post.id, doing: 'writing' });
+          this.change({ model: 'post', record: post.id, op: 'update', set: this.readField(input, post, lang, agent) }, agent);
+          const now = this.store.get('post', post.id)!;
+          return { ...this.describe(now), issues: this.issues(now) };
+        },
+      },
+      {
+        name: 'list_tags',
+        description: 'The tags in use, with how many posts carry each.',
+        needs: 'read',
+        properties: {},
+        run: () => {
+          const posts = this.store.list('post');
+          return { tags: this.store.list('tag').map((tag: Tag) => ({ name: tag.name, slug: tag.slug, posts: posts.filter((post) => post.tags.includes(tag.id)).length })) };
+        },
+      },
+      {
+        name: 'check_post',
+        description: 'What stands in the way of publishing (stop) and what is worth a look (warn).',
+        needs: 'read',
+        properties: { post: POST },
+        required: ['post'],
+        run: (input) => ({ issues: this.issues(this.post(input)) }),
+      },
+      {
+        name: 'publish_post',
+        description: 'Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead.',
+        needs: 'write',
+        properties: { post: POST, note: string('For the owner: what changed and why it is ready.') },
+        required: ['post'],
+        run: (input, agent) => {
+          const post = this.post(input);
+          if (!may(agent, 'publish')) {
+            const stops = this.issues(post).filter((issue) => issue.level === 'stop');
+            if (stops.length) return { published: false, issues: stops };
+            this.store.set('post', post.id, { asked: { by: agent.name, at: new Date().toISOString(), note: String(input.note ?? '').slice(0, 500) } }, agent.name);
+            return { published: false, asked: true, message: 'The owner has been asked to publish it.' };
+          }
+          const done = this.releases.publish(post.id, agent.name)!;
+          if ('issues' in done) return { published: false, issues: done.issues };
+          return { published: true, release: done.release, message: 'On its way. release_status says when readers can see it.' };
+        },
+      },
+      {
+        name: 'release_status',
+        description: 'Whether the last publish has reached readers: sent, live, late or failed.',
+        needs: 'read',
+        properties: { post: POST },
+        required: ['post'],
+        run: (input) => this.lastRelease(this.post(input)) ?? { state: 'never published' },
+      },
+      {
+        name: 'list_versions',
+        description: 'Earlier states of a text, each from just before someone changed it.',
+        needs: 'read',
+        properties: { post: POST, lang: LANG },
+        required: ['post'],
+        run: (input) => {
+          const post = this.post(input);
+          return { versions: this.store.versions(bodyId(post, this.lang(input, post))).slice(0, 30).map(({ id, at, before }) => ({ version: id, at, then_changed_by: before })) };
+        },
+      },
+      {
+        name: 'restore_version',
+        description: 'Brings a text back to an earlier version. The present state is kept as a version too.',
+        needs: 'write',
+        properties: { version: { type: 'integer', description: 'From list_versions.' } },
+        required: ['version'],
+        run: (input, agent) => ({ changed: this.restore(Number(input.version), agent.name) }),
+      },
+    ];
+  }
+
+  restore(id: number, by: string): boolean {
+    const version = this.store.version(id);
+    if (!version) throw new Mistake('There is no such version.');
+    const then = this.store.docFrom(version.state);
+    const change = this.texts.difference(this.store.doc(version.body), this.texts.read(then));
+    if (change) this.store.write(version.body, change, by);
+    return change !== null;
+  }
+
+  // --- MCP ---------------------------------------------------------------------
+
+  /** One JSON-RPC message in, one answer out (none for a notification). */
+  answer(message: { id?: string | number | null; method?: string; params?: Input }, agent: Agent): object | null {
+    const { id, method, params = {} } = message;
+    if (id === undefined || id === null) return null;
+    const result = (value: object) => ({ jsonrpc: '2.0', id, result: value });
+    const error = (code: number, text: string) => ({ jsonrpc: '2.0', id, error: { code, message: text } });
+    switch (method) {
+      case 'initialize':
+        return result({
+          protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : '2025-06-18',
+          capabilities: { tools: {} },
+          serverInfo: { name: 'inkstone', title: this.config.name, version: '0.0.0' },
+          instructions: INSTRUCTIONS,
+        });
+      case 'ping':
+        return result({});
+      case 'tools/list':
+        return result({
+          tools: this.tools.filter((tool) => may(agent, tool.needs)).map((tool) => ({
+            name: tool.name,
+            description: tool.description,
+            inputSchema: { type: 'object', properties: tool.properties, required: tool.required ?? [], additionalProperties: false },
+            annotations: { readOnlyHint: tool.needs === 'read', destructiveHint: false, openWorldHint: tool.name === 'publish_post' },
+          })),
+        });
+      case 'tools/call': {
+        const tool = this.tools.find((entry) => entry.name === params.name);
+        if (!tool || !may(agent, tool.needs)) return error(-32602, `No tool "${String(params.name)}"`);
+        const input = (params.arguments ?? {}) as Input;
+        const missing = tool.required?.find((name) => input[name] === undefined);
+        const strange = Object.keys(input).find((name) => !Object.hasOwn(tool.properties, name));
+        try {
+          if (missing) throw new Mistake(`"${missing}" is missing.`);
+          if (strange) throw new Mistake(`"${strange}" is not something ${tool.name} takes.`);
+          return result({ content: [{ type: 'text', text: JSON.stringify(tool.run(input, agent), null, 2) }] });
+        } catch (trouble) {
+          if (!(trouble instanceof Mistake)) console.error(trouble);
+          return result({ isError: true, content: [{ type: 'text', text: trouble instanceof Mistake ? trouble.message : 'That did not work. The text may hold something this cannot write.' }] });
+        }
+      }
+      default:
+        return error(-32601, `No method "${String(method)}"`);
+    }
+  }
+}
+
