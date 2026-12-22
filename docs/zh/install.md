@@ -15,7 +15,7 @@
 先打开 [Docker](https://docs.docker.com/get-started/get-docker/)，再运行：
 
 ```sh
-git clone https://github.com/bunizao/inkstone
+git clone https://github.com/TuuHub/inkstone
 cd inkstone
 ```
 
@@ -37,7 +37,7 @@ docker compose exec inkstone bun build/server/link.js
 2. 下载 Inkstone：
 
    ```sh
-   git clone https://github.com/bunizao/inkstone
+   git clone https://github.com/TuuHub/inkstone
    cd inkstone
    ```
 
@@ -72,7 +72,7 @@ docker compose exec inkstone bun build/server/link.js
 先在账号里开通一次 R2，电脑上装好 Bun，然后：
 
 ```sh
-git clone https://github.com/bunizao/inkstone
+git clone https://github.com/TuuHub/inkstone
 cd inkstone
 bun install
 bunx wrangler login

@@ -21,7 +21,7 @@ cd blog
 它还没发布到 npm，要从 Inkstone 的代码里打包。需要先装 [Bun](https://bun.sh)，下面的 `~/blog` 换成你网站的位置：
 
 ```sh
-git clone https://github.com/bunizao/inkstone
+git clone https://github.com/TuuHub/inkstone
 cd inkstone/packages/astro
 bun install && bun run build
 mkdir -p ~/blog/vendor && bun pm pack --destination ~/blog/vendor
@@ -95,7 +95,7 @@ export const collections = { blog };
 
 ## 用自己的样式预览草稿
 
-这一步可以不做。草稿页是打开时才生成的，所以网站要装了[适配器](https://docs.astro.build/zh-cn/guides/on-demand-rendering/)才行。做法写在[这个包的说明](https://github.com/bunizao/inkstone/tree/main/packages/astro#drafts-in-your-own-theme)里。
+这一步可以不做。草稿页是打开时才生成的，所以网站要装了[适配器](https://docs.astro.build/zh-cn/guides/on-demand-rendering/)才行。做法写在[这个包的说明](https://github.com/TuuHub/inkstone/tree/main/packages/astro#drafts-in-your-own-theme)里。
 
 ## 出了问题
 

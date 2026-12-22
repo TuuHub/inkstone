@@ -1,6 +1,6 @@
 # inkstone-astro
 
-Posts written in [Inkstone](https://github.com/bunizao/inkstone), as a content
+Posts written in [Inkstone](https://github.com/TuuHub/inkstone), as a content
 collection of an Astro site. For Astro 6 and later.
 
 ```sh

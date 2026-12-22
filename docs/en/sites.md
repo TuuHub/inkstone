@@ -7,7 +7,7 @@ Until a site is connected, posts appear at `/read`, on Inkstone itself. How to c
 - [Hugo](hugo.md)
 - [Hexo](hexo.md)
 
-Anything else made of Markdown files is connected as Hugo and Hexo are. A site of your own making reads the posts [from the API](https://github.com/bunizao/inkstone#from-the-api).
+Anything else made of Markdown files is connected as Hugo and Hexo are. A site of your own making reads the posts [from the API](https://github.com/TuuHub/inkstone#from-the-api).
 
 ## What the rows are for
 

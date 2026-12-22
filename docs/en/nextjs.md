@@ -21,7 +21,7 @@ cd blog
 It is not on npm yet, so make it from Inkstone itself. That takes [Bun](https://bun.sh), and `~/blog` is where your site is:
 
 ```sh
-git clone https://github.com/bunizao/inkstone
+git clone https://github.com/TuuHub/inkstone
 cd inkstone/packages/site
 bun install && bun run build
 mkdir -p ~/blog/vendor && bun pm pack --destination ~/blog/vendor

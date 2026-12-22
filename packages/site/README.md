@@ -1,6 +1,6 @@
 # inkstone-site
 
-Posts written in [Inkstone](https://github.com/bunizao/inkstone), for a site made
+Posts written in [Inkstone](https://github.com/TuuHub/inkstone), for a site made
 with Next.js or anything else that runs JavaScript on a server or when it is
 built. From nothing to a published post with Next.js:
 [English](../../docs/en/nextjs.md), [中文](../../docs/zh/nextjs.md). For Astro

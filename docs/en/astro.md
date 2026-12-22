@@ -21,7 +21,7 @@ cd blog
 It is not on npm yet, so make it from Inkstone itself. That takes [Bun](https://bun.sh), and `~/blog` is where your site is:
 
 ```sh
-git clone https://github.com/bunizao/inkstone
+git clone https://github.com/TuuHub/inkstone
 cd inkstone/packages/astro
 bun install && bun run build
 mkdir -p ~/blog/vendor && bun pm pack --destination ~/blog/vendor
@@ -95,7 +95,7 @@ Write a second post and press **Publish**. Inkstone calls the hook, the host bui
 
 ## See drafts in your own design
 
-This is optional, and needs a site with an [adapter](https://docs.astro.build/en/guides/on-demand-rendering/), as the page is made when it is asked for. How is in [the package](https://github.com/bunizao/inkstone/tree/main/packages/astro#drafts-in-your-own-theme).
+This is optional, and needs a site with an [adapter](https://docs.astro.build/en/guides/on-demand-rendering/), as the page is made when it is asked for. How is in [the package](https://github.com/TuuHub/inkstone/tree/main/packages/astro#drafts-in-your-own-theme).
 
 ## When something is wrong
 

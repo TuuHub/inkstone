@@ -21,7 +21,7 @@ cd blog
 它还没发布到 npm，要从 Inkstone 的代码里打包。需要先装 [Bun](https://bun.sh)，下面的 `~/blog` 换成你网站的位置：
 
 ```sh
-git clone https://github.com/bunizao/inkstone
+git clone https://github.com/TuuHub/inkstone
 cd inkstone/packages/site
 bun install && bun run build
 mkdir -p ~/blog/vendor && bun pm pack --destination ~/blog/vendor
