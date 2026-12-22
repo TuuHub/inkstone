@@ -1,13 +1,17 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as Y from 'yjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
 process.env.DATA_DIR = folder;
-writeFileSync(join(folder, 'config.json'), JSON.stringify({ name: 'Test' }));
+writeFileSync(join(folder, 'config.json'), JSON.stringify({
+  name: 'Test',
+  directives: { video: { kind: 'block', attributes: { id: { required: true }, start: {} } } },
+  code: { chat: { label: 'Chat', about: 'One line per message.', start: 'me: hi' } },
+}));
 
 const { createApp } = await import('../src/server/app.ts');
 const { backUp } = await import('../src/server/backup.ts');
@@ -18,13 +22,17 @@ type FromServer = import('../src/shared/protocol.ts').FromServer;
 
 const hooks: { body: string; signature: string | null }[] = [];
 let hookStatus = 200;
+let shows: (piece: { html: string; lang: string }) => Response = () => new Response(null, { status: 404 });
 const site = Bun.serve({ port: 0, async fetch(request) {
+  if (new URL(request.url).pathname === '/preview') return request.headers.get('authorization') === 'Bearer secret' ? shows(await request.json() as { html: string; lang: string }) : new Response(null, { status: 401 });
   hooks.push({ body: await request.text(), signature: request.headers.get('x-inkstone-signature') });
   return new Response(null, { status: hookStatus });
 } });
 
 const port = 4789;
 const origin = `http://localhost:${port}`;
+const config = JSON.parse(readFileSync(join(folder, 'config.json'), 'utf8')) as object;
+writeFileSync(join(folder, 'config.json'), JSON.stringify({ ...config, preview: `http://localhost:${site.port}/preview` }));
 const app = createApp(
   readConfig({ PORT: String(port), ORIGIN: origin, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret' }, folder),
   { db: openDatabase(':memory:'), times: { every: 40, late: 400 } },
@@ -232,6 +240,36 @@ test('a day is backed up once, whole, and only two weeks are kept', () => {
   expect(readdirSync(at)).toHaveLength(14);
   const copy = new Database(join(at, '2026-01-16.db'), { readonly: true });
   expect(copy.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM records').get()!.n).toBeGreaterThan(0);
+});
+
+test('the site shows a block the way it would go out, or says what is wrong', async () => {
+  const chat = { type: 'codeBlock', attrs: { language: 'chat' }, content: [{ type: 'text', text: 'me: <hi>' }] };
+  const piece = async (node: object) => { const answer = await post('/api/piece', { node, lang: 'zh' }); return { status: answer.status, data: await answer.json() }; };
+  let asked = {};
+  shows = (question) => { asked = question; return Response.json({ html: '<p>hi</p>' }); };
+  expect(await piece(chat)).toEqual({ status: 200, data: { html: '<p>hi</p>' } });
+  expect(asked).toEqual({ html: '<pre><code class="language-chat">me: &lt;hi&gt;</code></pre>', lang: 'zh' });
+  shows = () => Response.json({ frame: 'https://example.com/embed?theme={theme}', height: 200, extra: 1 });
+  expect((await piece(chat)).data).toEqual({ frame: 'https://example.com/embed?theme={theme}', height: 200 });
+  shows = () => Response.json({ problem: 'no such video' });
+  expect((await piece({ type: 'paragraph', content: [{ type: 'text', text: '[!video id=1]' }] })).data).toEqual({ problem: 'no such video' });
+  // A page that could run in the app's own place, no answer, and a block that is none.
+  shows = () => Response.json({ frame: 'javascript:alert(1)' });
+  expect((await piece(chat)).status).toBe(502);
+  shows = () => new Response(null, { status: 500 });
+  expect((await piece(chat)).status).toBe(502);
+  expect((await piece({ type: 'nothing' })).status).toBe(502);
+  expect((await fetch(`${origin}/api/piece`, { method: 'POST', body: '{}' })).status).toBe(401);
+  const policy = (await fetch(`${origin}/`)).headers.get('content-security-policy')!;
+  expect(policy).toContain(`style-src 'self' 'unsafe-inline' http://localhost:${site.port};`);
+  expect(policy).not.toContain('script-src');
+});
+
+test('an agent is told of the blocks only this site has', () => {
+  const agent = { id: 'a', name: 'Quill', may: 'read' } as never;
+  const answer = app.agents.answer({ id: 1, method: 'initialize' }, agent) as { result: { instructions: string } };
+  expect(answer.result.instructions).toContain('[!video id=… (start=…)] on a line of its own');
+  expect(answer.result.instructions).toContain('A fenced block marked "chat". One line per message. For example:\n```chat\nme: hi\n```');
 });
 
 test('a picture is kept by its content and served without scripts', async () => {

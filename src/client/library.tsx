@@ -38,7 +38,7 @@ export function makeWorld(library: Library, sync: Sync): World {
     library,
     sync,
     schema,
-    host: { songSources, grammar: grammarFor(library.directives, songSources) },
+    host: { songSources, grammar: grammarFor(library.directives, songSources), code: library.code, previews: library.previews },
     read: (doc) => {
       const fragment = doc.getXmlFragment('default');
       return fragment.length ? yXmlFragmentToProseMirrorRootNode(fragment, schema) : schema.nodes.doc!.createAndFill()!;

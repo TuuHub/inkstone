@@ -1,9 +1,11 @@
 import { Extension, type Editor } from '@tiptap/core';
-import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import * as React from 'react';
 
+import type { CodeRule, DirectiveGrammar } from '../../shared/text/grammar.ts';
 import { Icon, type IconName } from '../icons.tsx';
+import { insertBlock } from './blocks.ts';
 import { useFloating } from './floating.ts';
 
 // The insert menu. Own plugin rather than a stock suggestion because of what a
@@ -18,6 +20,8 @@ export interface SlashItem {
   words: string[];
   icon: React.ReactNode;
   run: (editor: Editor) => void;
+  /** One of the site's: what it is called there goes before what it is close to here. */
+  own?: boolean;
 }
 
 const icon = (name: IconName) => <Icon name={name} />;
@@ -34,7 +38,35 @@ function addFootnote(editor: Editor): void {
   }).focus('end').run();
 }
 
-export function slashItems(actions: { pickImage: () => void; credit: () => void }): SlashItem[] {
+/** The site's own blocks, as far as it gave them a name. */
+function ownItems({ grammar, code }: { grammar: DirectiveGrammar; code: Record<string, CodeRule> }): SlashItem[] {
+  const languages = Object.entries(code).flatMap(([language, { label, words = [], start = '' }]): SlashItem[] => (label ? [{
+    id: `code-${language}`, own: true, label, words: [language, ...words], icon: icon('block'),
+    run: (editor) => editor.commands.command(insertBlock(editor.schema.nodes.codeBlock!.create({ language }, start ? editor.schema.text(start) : null))),
+  }] : []));
+  const marks = Object.entries(grammar).flatMap(([name, { label, words = [], kind, attributes = {} }]): SlashItem[] => {
+    if (!label) return [];
+    const needs = Object.entries(attributes).filter(([, rule]) => rule.required).map(([attribute]) => ` ${attribute}=`);
+    const opening = `[!${name}${needs[0] ?? ''}`;
+    return [{
+      id: `mark-${name}`, own: true, label, words: [name, ...words], icon: icon('block'),
+      run: (editor) => {
+        const { paragraph, blockquote } = editor.schema.nodes;
+        const line = paragraph!.create(null, editor.schema.text(`${opening}${needs.slice(1).join('')}]`));
+        const node = kind === 'inline' ? blockquote!.create(null, line) : line;
+        // The caret goes where the first answer goes, or after the mark.
+        editor.chain().command(insertBlock(node)).command(({ tr }) => {
+          const start = tr.selection.$from.start();
+          tr.setSelection(TextSelection.create(tr.doc, start + opening.length + (needs.length ? 0 : 1)));
+          return true;
+        }).run();
+      },
+    }];
+  });
+  return [...languages, ...marks];
+}
+
+export function slashItems(actions: { pickImage: () => void; credit: () => void }, own: Parameters<typeof ownItems>[0]): SlashItem[] {
   return [
     { id: 'h2', label: '大标题', hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
     { id: 'h3', label: '小标题', hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
@@ -47,6 +79,7 @@ export function slashItems(actions: { pickImage: () => void; credit: () => void 
     { id: 'note', label: '脚注', hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },
     { id: 'rule', label: '分隔线', hint: '---', words: ['rule', 'divider', 'hr', 'line', 'fengexian', 'fgx'], icon: icon('rule'), run: (editor) => editor.commands.setHorizontalRule() },
     { id: 'credit', label: 'AI 声明', words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: icon('spark'), run: () => actions.credit() },
+    ...ownItems(own),
   ];
 }
 
@@ -87,7 +120,7 @@ export function matchItems(items: SlashItem[], raw: string): SlashItem[] {
   return items
     .map((item, index) => ({ item, index, rank: score(item) }))
     .filter((entry) => entry.rank < 3)
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .sort((a, b) => a.rank - b.rank || Number(b.item.own ?? false) - Number(a.item.own ?? false) || a.index - b.index)
     .map((entry) => entry.item);
 }
 

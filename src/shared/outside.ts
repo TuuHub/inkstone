@@ -21,3 +21,11 @@ export interface CreditModel {
   provider: string;
   providerName: string;
 }
+
+/** How the site shows one piece of a text. */
+export type PieceAnswer =
+  /** Markup, with the styles it needs. Shown without its scripts. */
+  | { html: string; problem?: string }
+  /** A page of its own. `{theme}` in the address becomes light or dark. */
+  | { frame: string; height?: number; problem?: string }
+  | { problem: string };

@@ -1,6 +1,6 @@
 import type { Issue } from '../shared/checks.ts';
-import type { CreditModel, Song, SongAnswer } from '../shared/outside.ts';
-import type { DirectiveGrammar } from '../shared/text/grammar.ts';
+import type { CreditModel, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
+import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
 
 export interface Me {
   owner: boolean;
@@ -11,6 +11,9 @@ export interface Me {
 export interface Library extends Me {
   languages: string[];
   directives: DirectiveGrammar;
+  code: Record<string, CodeRule>;
+  /** Whether the site shows pieces of a text on request. */
+  previews: boolean;
   songSources: { key: string; label: string; address: string }[];
   site: { post: string; translation: string };
   origin: string;
@@ -82,6 +85,7 @@ export const api = {
     const kept = localStorage.getItem(key);
     return kept ? JSON.parse(kept) as SongAnswer : { ok: false, reason: 'unavailable' };
   },
+  piece: (node: object, lang: string) => post<PieceAnswer>('piece', { node, lang }),
   searchSongs: (words: string, signal?: AbortSignal) => get<{ songs: Song[] }>(`songs/search?q=${encodeURIComponent(words)}`, signal).then(({ songs }) => songs),
   searchModels: (words: string, signal?: AbortSignal) => get<{ models: CreditModel[] }>(`models?q=${encodeURIComponent(words)}`, signal).then(({ models }) => models),
   model: (id: string) => get<{ model: CreditModel | null }>(`model?id=${encodeURIComponent(id)}`).then(({ model }) => model),

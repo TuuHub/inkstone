@@ -49,6 +49,8 @@ function readAttributes(raw: string): Record<string, string> | string {
     if (cursor >= raw.length) return attributes;
     ATTRIBUTE_RE.lastIndex = cursor;
     const match = ATTRIBUTE_RE.exec(raw);
+    const empty = match ? null : raw.slice(cursor).match(/^([a-z][a-z0-9-]*)\s*=\s*(?:$|(?=[a-z][a-z0-9-]*\s*=))/iu)?.[1];
+    if (empty) return `${empty} 还没填。`;
     if (!match) return `「${raw.slice(cursor).split(/\s/u)[0]}」读不懂，要写成 名字=值。`;
     const name = match[1]!.toLowerCase();
     if (Object.hasOwn(attributes, name)) return `${name} 写了两遍。`;

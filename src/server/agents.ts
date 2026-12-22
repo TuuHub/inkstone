@@ -41,6 +41,18 @@ Writing notes:
 
 Before you call a post done, run check_post and fix what says stop. If you wrote or rewrote a good part of a text, add yourself to its credits. You may only publish when your key allows it; otherwise publish_post asks the owner for you.`;
 
+/** The blocks only this site has, so an agent can use them as the owner does. */
+function ownBlocks({ directives, code }: Config): string {
+  const lines = [
+    ...Object.entries(directives).filter(([, rule]) => !rule.moves).map(([name, { kind, attributes = {}, about }]) => {
+      const takes = Object.entries(attributes).map(([key, rule]) => (rule.required ? ` ${key}=…` : ` (${key}=…)`)).join('');
+      return `- [!${name}${takes}] ${kind === 'inline' ? 'opens the first line of a quote' : 'on a line of its own'}${about ? `. ${about}` : ''}`;
+    }),
+    ...Object.entries(code).map(([language, { about, start }]) => `- A fenced block marked "${language}"${about ? `. ${about}` : ''}${start ? ` For example:\n\`\`\`${language}\n${start}\n\`\`\`` : ''}`),
+  ];
+  return lines.length ? `\n\nThis site also has:\n${lines.join('\n')}` : '';
+}
+
 export class Agents {
   private tools: Tool[];
 
@@ -371,7 +383,7 @@ export class Agents {
           protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : '2025-06-18',
           capabilities: { tools: {} },
           serverInfo: { name: 'inkstone', title: this.config.name, version: '0.0.0' },
-          instructions: INSTRUCTIONS,
+          instructions: INSTRUCTIONS + ownBlocks(this.config),
         });
       case 'ping':
         return result({});

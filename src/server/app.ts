@@ -16,6 +16,7 @@ import type { Config } from './config.ts';
 import { openDatabase } from './db.ts';
 import { keepMedia, MEDIA_LIMIT, serveMedia } from './media.ts';
 import { allModels, findSong, providerMark, searchModels, searchSongs } from './outside.ts';
+import { previewPiece } from './preview.ts';
 import { renderList, renderPost } from './reader.ts';
 import { Releases } from './release.ts';
 import { isBody, Store } from './store.ts';
@@ -35,9 +36,11 @@ const same = (a: string, b: string) => {
 };
 
 const READER_POLICY = "default-src 'none'; img-src * data:; media-src *; frame-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
-const APP_POLICY = [
+/** `site`: where the styles and letters of previews come from. They run no scripts. */
+const appPolicy = (site: string) => [
   "default-src 'self'", "img-src 'self' https: data: blob:", "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
-  "style-src 'self' 'unsafe-inline'", 'frame-src https: blob: data:', "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+  `style-src 'self' 'unsafe-inline' ${site}`, `font-src 'self' data: ${site}`, `frame-src https: blob: data: ${site}`,
+  "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 
 export function createApp(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times }: { db?: ReturnType<typeof openDatabase>; dist?: string; times?: { every: number; late: number } } = {}) {
@@ -46,6 +49,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   const releases = new Releases(store, texts, config, times);
   const unread = new UnreadEdits(store);
   const auth = new Auth(db, config.origin);
+  const policy = appPolicy([...new Set([config.preview, config.site?.post].flatMap((address) => (address ? new URL(address).origin : [])))].join(' '));
   let server: Server<Peer> | undefined;
 
   const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
@@ -127,6 +131,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         ...(owner ? {
           languages: config.languages,
           directives: config.directives,
+          code: config.code,
+          previews: Boolean(config.preview),
           songSources: config.songSources.map(({ key, label, address }) => ({ key, label, address: address.source })),
           site: config.site ?? { post: `${config.origin}/read/{slug}`, translation: `${config.origin}/read/{slug}/{lang}` },
           origin: config.origin,
@@ -165,6 +171,12 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         }
         if (method === 'PATCH' && id) return auth.allowAgent(id, may!) ? json({ ok: true }) : no(400);
         return no(405);
+      }
+      case 'piece': {
+        if (method !== 'POST') return no(405);
+        const { node, lang } = await read<{ node?: object; lang?: string }>();
+        const answer = await previewPiece(node ?? {}, String(lang ?? ''), texts, config);
+        return answer ? json(answer) : no(502, 'preview');
       }
       case 'songs':
         if (id === 'search') return json({ songs: await searchSongs(url.searchParams.get('q') ?? '').catch(() => []) });
@@ -279,7 +291,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         ...(zips ? { 'Content-Encoding': 'gzip', 'Content-Type': file.type } : {}),
         Vary: 'Accept-Encoding',
         'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-        'Content-Security-Policy': APP_POLICY,
+        'Content-Security-Policy': policy,
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
       },

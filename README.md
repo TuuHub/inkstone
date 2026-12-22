@@ -91,11 +91,40 @@ them and Inkstone checks them while you write:
       "attributes": {
         "id": { "required": true, "pattern": "^[A-Za-z0-9_-]{11}$" },
         "start": { "pattern": "^\\d+$" }
-      }
+      },
+      "label": "YouTube",
+      "about": "A video, by the id in its address."
     }
+  },
+  "code": {
+    "chat": { "label": "Chat", "about": "One line per message.", "start": "me: hello" }
   }
 }
 ```
+
+`code` is for code blocks that your site draws as something else. A `label` puts
+a block in the insert menu; `about` and `start` tell agents how to write one.
+
+### See your blocks while you write
+
+Give Inkstone an address that shows a block, and it takes the place of the
+source in the text. The source comes back when the caret is in it.
+
+```json
+{ "preview": "https://example.com/api/preview" }
+```
+
+It is asked with `POST { "html": "<p>[!youtube id=…]</p>", "lang": "en" }`, the
+same HTML a published post would have, with `SITE_TOKEN` as a bearer token. So
+the answer is often one call to the code your site already renders posts with:
+
+| Answer | What happens |
+| --- | --- |
+| `{ "html": "<link rel=\"stylesheet\" href=\"https://…\"><div>…</div>" }` | Shown with the styles it brings, and without scripts. Write addresses in full. In the dark theme the page around it is `<html class="dark" data-theme="dark">`. |
+| `{ "frame": "https://…/embed?id=1&theme={theme}", "height": 320 }` | A page of its own, scripts and all. It can set its height by posting a message with a `height` to its parent. |
+| `{ "problem": "There is no such video." }` | Said under the source. Goes with either of the others too. |
+
+Styles and fonts may come from the address of the preview and of your posts.
 
 ## Connect an agent
 

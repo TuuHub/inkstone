@@ -74,3 +74,9 @@ test('footnotes written line under line are notes of their own', () => {
   const { node } = through('甲[^1]乙[^2]\n\n[^1]: 注一\n[^2]: 注二');
   expect(texts.toMarkdown(node)).toBe('甲[^1]乙[^2]\n\n[^1]: 注一\n\n[^2]: 注二');
 });
+
+test('marks are not part of what a text says', () => {
+  const { node } = through('[!mood id=12]\n\n正文从这里开始[^1]\n\n[^1]: 注');
+  expect(texts.opening(node)).toBe('正文从这里开始');
+  expect(texts.words(through('[!mood id=12]\n\n四个字啊').node)).toBe(4);
+});

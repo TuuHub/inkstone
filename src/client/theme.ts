@@ -24,3 +24,11 @@ export function useKept(name: string, start: boolean): [boolean, (value: boolean
   });
   return [value, (next) => { localStorage.setItem(name, next ? '1' : '0'); setValue(next); }];
 }
+
+const system = matchMedia('(prefers-color-scheme: dark)');
+export const isDark = (): boolean => (read() === 'system' ? system.matches : read() === 'dark');
+export function onDark(listener: () => void): () => void {
+  listeners.add(listener);
+  system.addEventListener('change', listener);
+  return () => { listeners.delete(listener); system.removeEventListener('change', listener); };
+}

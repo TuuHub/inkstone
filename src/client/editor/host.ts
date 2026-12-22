@@ -2,12 +2,14 @@
 
 import * as React from 'react';
 
-import type { DirectiveGrammar } from '../../shared/text/grammar.ts';
+import type { CodeRule, DirectiveGrammar } from '../../shared/text/grammar.ts';
 import type { SongSource } from '../../shared/text/music-input.ts';
 
 export interface EditorHost {
   grammar: DirectiveGrammar;
   songSources: SongSource[];
+  code: Record<string, CodeRule>;
+  previews: boolean;
 }
 
 const HostContext = React.createContext<EditorHost | null>(null);

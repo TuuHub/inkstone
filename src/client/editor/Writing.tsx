@@ -19,6 +19,7 @@ import { Lint } from './Lint.ts';
 import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
+import { Pieces } from './Pieces.ts';
 import { Slash, SlashMenu, slashItems, type SlashOptions } from './Slash.tsx';
 import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
 
@@ -36,7 +37,7 @@ export interface WritingProps {
 }
 
 export function Writing({ body, doc, lang, editable = true, scroller, before = null, onTop, onCredit, onEditor }: WritingProps) {
-  const { grammar, songSources } = useHost();
+  const { grammar, songSources, code, previews } = useHost();
   const files = React.useRef<HTMLInputElement>(null);
   const toolbar = React.useRef<ToolbarHandle>(null);
   const slashKey = React.useRef<SlashOptions['onKey'] | null>(null);
@@ -64,10 +65,11 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       HtmlBlock,
       Lint.configure({ grammar }),
       Changes,
+      Pieces.configure({ on: previews, lang, grammar, code }),
       Paste.configure({ sources: songSources }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top }),
-    ], [doc, grammar, songSources, picture, top]),
+    ], [doc, lang, grammar, songSources, code, previews, picture, top]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
@@ -94,7 +96,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
     if (before) requestAnimationFrame(() => editor.view.dom.querySelector('.ed-changed, .ed-gone')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }, [editor, ready, before]);
 
-  const items = React.useMemo(() => slashItems({ pickImage: () => files.current?.click(), credit }), [credit]);
+  const items = React.useMemo(() => slashItems({ pickImage: () => files.current?.click(), credit }, { grammar, code }), [credit, grammar, code]);
 
   /** The empty page under the last line is still the page: a click there writes. */
   const goOn = (event: React.MouseEvent) => {

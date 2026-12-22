@@ -462,6 +462,21 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-figure-tools input { width: 210px; height: 28px; padding: 0 8px; }
 .ed-figure-tools input::placeholder { color: inherit; opacity: 0.55; }
 
+/* The site's own blocks. The source keeps a line of no height, so the caret can
+   still walk into it. Until the first answer it is there but not shown. */
+.ed-piece { position: relative; margin-block: 1.3em; cursor: default; }
+.ed-piece iframe { display: block; width: 100%; border: 0; pointer-events: none; }
+.ed-piece iframe[data-kind='frame'] { aspect-ratio: 16 / 9; }
+.ed-piece[data-state='waiting'] { height: 0; margin-block: 0; overflow: hidden; }
+.ed-piece[data-state='plain'] { margin-block: -0.6em 1.3em; }
+.ed-piece-note { margin: 0; font: 450 12px/18px var(--sans); color: var(--ink-3); }
+.ed-piece-note[data-bad] { color: var(--danger); }
+.ed-source:has(+ .ed-piece[data-state='shown']) { height: 0; min-height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; opacity: 0; }
+.ed-source:has(+ .ed-piece[data-state='waiting']) { animation: late 0s 700ms backwards; }
+@keyframes late { from { opacity: 0; } }
+.ed-source-open + .ed-piece { margin-top: 0; }
+:is(.ed-source, .ed-source-open) .ed-html-hint { display: none; }
+
 .ed-html { position: relative; margin-block: 1.6em; }
 .ed-html:not([data-selected]) :is(iframe, video, a) { pointer-events: none; }
 .ed-html-body iframe { width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: 8px; }

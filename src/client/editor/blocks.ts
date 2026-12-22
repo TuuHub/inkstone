@@ -24,8 +24,9 @@ export function insertBlock(node: ProseMirrorNode): Command {
     const start = Math.max(0, from - 2);
     const end = Math.min(tr.doc.content.size, from + node.nodeSize + 2);
     tr.doc.nodesBetween(start, end, (candidate, pos) => {
-      if (at === null && candidate.type === node.type && candidate.sameMarkup(node)) at = pos;
-      return at === null;
+      // The neighbour may be the very same.
+      if (candidate.eq(node) && (at === null || Math.abs(pos - from) < Math.abs(at - from))) at = pos;
+      return true;
     });
     if (at !== null) {
       const after = at + node.nodeSize;

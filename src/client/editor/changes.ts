@@ -3,7 +3,7 @@
 
 import { Extension } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 export interface Change {
@@ -68,6 +68,7 @@ export function findChanges(before: ProseMirrorNode, after: ProseMirrorNode): Ch
 }
 
 const key = new PluginKey<{ before: ProseMirrorNode | null }>('changes');
+export const changesShown = (state: EditorState) => Boolean(key.getState(state)?.before);
 export const showChanges = (before: ProseMirrorNode | null) => ({ key, meta: { before } });
 
 export const Changes = Extension.create({

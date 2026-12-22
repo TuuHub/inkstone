@@ -85,11 +85,11 @@ export function openingOf(node: ProseMirrorNode, length = 120): string {
   node.forEach((block) => {
     if (text.length >= length || block.type.name !== 'paragraph') return;
     const line = plainText(block.toJSON() as JSONContent);
-    // Notes are not where a text begins, and their marks say nothing here.
-    if (!/^\s*\[\^[^\]]+\]:/u.test(line)) text += `${line.replace(/\[\^[^\]]+\]/gu, '')} `;
+    // Notes and marks are not where a text begins, nor do references say anything here.
+    if (!/^\s*\[(?:\^[^\]]+\]:|![^\n]*\]\s*$)/u.test(line)) text += `${line.replace(/\[\^[^\]]+\]/gu, '')} `;
   });
   text = text.replace(/\s+/gu, ' ').trim();
   return text.length > length ? `${text.slice(0, length).trimEnd()}…` : text;
 }
 
-export const wordsIn = (node: ProseMirrorNode) => countWords(node.textBetween(0, node.content.size, '\n', ''));
+export const wordsIn = (node: ProseMirrorNode) => countWords(node.textBetween(0, node.content.size, '\n', '').replace(/^\s*\[![^\n]*\]\s*$/gmu, ''));

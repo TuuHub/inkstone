@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { LANG } from '../shared/model.ts';
-import { grammarFor, type DirectiveGrammar } from '../shared/text/grammar.ts';
+import { grammarFor, type CodeRule, type DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { SongSource } from '../shared/text/music-input.ts';
 import { DATA } from './db.ts';
 
@@ -16,6 +16,10 @@ interface File {
   languages?: string[];
   /** Marks of the site's own that a text may hold. */
   directives?: DirectiveGrammar;
+  /** Code languages that the site draws as something of its own. */
+  code?: Record<string, CodeRule>;
+  /** Shows a piece of a text the way the site will. */
+  preview?: string;
   songSources?: { key: string; label: string; address: string; lookup: string }[];
   site?: {
     /** Where a post ends up: `https://example.com/blog/{slug}`. */
@@ -30,6 +34,8 @@ export interface Config {
   languages: string[];
   directives: DirectiveGrammar;
   grammar: DirectiveGrammar;
+  code: Record<string, CodeRule>;
+  preview: string | null;
   songSources: (SongSource & { lookup: string })[];
   site: { post: string; translation: string } | null;
   /** Called when something goes out or comes back in. A deploy hook will do. */
@@ -54,6 +60,8 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     languages,
     directives: file.directives ?? {},
     grammar: grammarFor(file.directives, songSources),
+    code: file.code ?? {},
+    preview: file.preview ?? null,
     songSources,
     site: file.site ? { post: file.site.post, translation: file.site.translation ?? file.site.post } : null,
     hook: env.SITE_HOOK || null,
