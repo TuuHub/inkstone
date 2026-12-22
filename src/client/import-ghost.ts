@@ -4,7 +4,7 @@
 import { DOMParser as ProseMirrorParser } from '@tiptap/pm/model';
 import { updateYFragment } from '@tiptap/y-tiptap';
 
-import { bodyId, langField, SLUG, slugify, type Credit, type PostFields } from '../shared/model.ts';
+import { bodyId, langField, SLUG, slugify, type Credit, type PictureBy, type PostFields } from '../shared/model.ts';
 import { checkDirective } from '../shared/text/directives.ts';
 import type { DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { World } from './library.tsx';
@@ -23,7 +23,7 @@ interface GhostPost {
   published_at?: string | null;
 }
 interface GhostTag { id: string; name: string; slug: string; visibility?: string }
-interface GhostMeta { post_id: string; og_image?: string | null; meta_title?: string | null; meta_description?: string | null }
+interface GhostMeta { post_id: string; og_image?: string | null; feature_image_alt?: string | null; feature_image_caption?: string | null; meta_title?: string | null; meta_description?: string | null }
 interface GhostData { posts?: GhostPost[]; tags?: GhostTag[]; posts_tags?: { post_id: string; tag_id: string; sort_order?: number }[]; posts_meta?: GhostMeta[] }
 
 export interface GhostExport { posts: GhostPost[]; tagsOf: Map<string, GhostTag[]>; meta: Map<string, GhostMeta> }
@@ -39,6 +39,14 @@ export function readGhost(text: string): GhostExport {
     if (tag) tagsOf.set(link.post_id, [...(tagsOf.get(link.post_id) ?? []), tag]);
   }
   return { posts: data.posts.filter((post) => (post.type ?? 'post') === 'post'), tagsOf, meta: new Map((data.posts_meta ?? []).map((meta) => [meta.post_id, meta])) };
+}
+
+/** `Photo by <a …>Ada</a> / <a …>Unsplash</a>` names Ada. */
+function whose(caption: string | null | undefined): PictureBy | null {
+  const said = new DOMParser().parseFromString(caption ?? '', 'text/html').body;
+  const link = said.querySelector<HTMLAnchorElement>('a[href^="http"]');
+  const name = (link ?? said).textContent.trim().slice(0, 200);
+  return name ? { name, url: link?.href ?? '' } : null;
 }
 
 // A Chinese keyboard's quotes around a value. Ones inside straight quotes are text.
@@ -181,6 +189,8 @@ export async function importGhost(world: World, file: GhostExport, home: string,
     }
     const tags = file.tagsOf.get(post.id) ?? [];
     const image = full(meta?.og_image || post.feature_image, home);
+    // What Ghost knows of a picture, it knows of the one on top of the page.
+    const known = meta?.og_image && meta.og_image !== post.feature_image ? undefined : meta;
     sync.createPost({
       ...about,
       lang: main,
@@ -189,7 +199,7 @@ export async function importGhost(world: World, file: GhostExport, home: string,
       visibility: tags.some((tag) => tag.name.toLowerCase() === '#unlisted') ? 'unlisted' : 'public',
       tags: tags.filter((tag) => tag.visibility !== 'internal' && !tag.name.startsWith('#')).map(tagId),
       canonical: post.canonical_url ?? '',
-      shareImage: /^https?:\/\//u.test(image) ? image : '',
+      ...(/^https?:\/\//u.test(image) ? { shareImage: image, shareImageAlt: known?.feature_image_alt ?? '', shareImageBy: whose(known?.feature_image_caption) } : {}),
       publishedAt: post.published_at ? new Date(post.published_at).toISOString() : null,
     }, post.id);
     const { fields, credits } = await write(post.id, post.html ?? '');

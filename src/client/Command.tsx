@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { bodyId, type Post } from '../shared/model.ts';
+import { postOfBody, type Post } from '../shared/model.ts';
 import { archive, copyUrl, newPost } from './actions.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { ownName, titleOf, usePosts, useWorld } from './library.tsx';
@@ -42,21 +42,15 @@ export function Command({ onClose }: { onClose: () => void }) {
     let current = true;
     void (async () => {
       const found = new Map<string, string>();
-      for (const post of sync.posts) {
-        for (const lang of new Set([post.lang, ...library.languages])) {
-          const body = bodyId(post, lang);
-          if (!sync.revisions[body]) continue;
-          const held = sync.open(body);
-          await held.ready;
-          found.set(post.id, `${found.get(post.id) ?? ''} ${read(held.doc).textContent}`);
-          held.release();
-          if (!current) return;
-        }
+      for (const body of sync.copies().keys()) {
+        const post = postOfBody(body);
+        found.set(post, `${found.get(post) ?? ''} ${await sync.glance(body, (doc) => read(doc).textContent)}`);
+        if (!current) return;
       }
       setTexts(found);
     })();
     return () => { current = false; };
-  }, [sync, library, read]);
+  }, [sync, read]);
 
   const names = (post: Post) => Object.entries(post).filter(([key]) => /^(?:title|slug)/u.test(key)).map(([, value]) => value).join(' ').toLowerCase();
   const inTitle = posts.filter((post) => !words || names(post).includes(words)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

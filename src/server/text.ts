@@ -99,6 +99,11 @@ export class Texts {
     return changed ? Y.encodeStateAsUpdate(doc, before) : null;
   }
 
+  /** One block given as JSON, in Markdown. */
+  blockMarkdown(json: JSONContent): string {
+    return this.write(json);
+  }
+
   words = wordsIn;
   opening = openingOf;
 }

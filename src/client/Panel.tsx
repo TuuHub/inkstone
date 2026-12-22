@@ -28,7 +28,7 @@ function Section({ name, id, start = false, force, children }: { name: string; i
   );
 }
 
-const SEO_FIELDS = ['seoTitle', 'seoDescription', 'shareImage', 'canonical', 'noindex'];
+const SEO_FIELDS = ['seoTitle', 'seoDescription', 'shareImage', 'shareImageAlt', 'canonical', 'noindex'];
 
 export function Panel({ post, lang, reading, focus, onFocused, onIssue }: {
   post: Post;

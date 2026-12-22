@@ -12,6 +12,9 @@ export interface Credit {
   note: string;
 }
 
+/** Whose picture it is, and where they are found. */
+export interface PictureBy { name: string; url: string }
+
 export interface Live {
   release: string;
   at: string;
@@ -33,7 +36,10 @@ export interface PostFields {
   /** The language it is written in. */
   lang: string;
   credits: Credit[];
+  /** The cover: in lists, on shared cards, and on top of the page where the site puts one. */
   shareImage: string;
+  shareImageAlt: string;
+  shareImageBy: PictureBy | null;
   /** Where this text first appeared, when that is elsewhere. */
   canonical: string;
   noindex: boolean;
@@ -104,7 +110,7 @@ export type ModelName = keyof Models;
 
 export const NEW_POST: PostFields = {
   slug: '', status: 'draft', visibility: 'public', featured: false, tags: [], lang: 'zh', credits: [],
-  shareImage: '', canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null,
+  shareImage: '', shareImageAlt: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null,
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
 
@@ -142,6 +148,8 @@ const CHECKS: { post: Record<string, Check>; tag: Record<string, Check> } = {
     credits: (value) => Array.isArray(value) && value.length <= 20 && value.every((credit) =>
       typeof credit === 'object' && credit !== null && text(200)((credit as Credit).ai) && text(500)((credit as Credit).note)),
     shareImage: address,
+    shareImageAlt: text(1000),
+    shareImageBy: (value) => value === null || (typeof value === 'object' && text(200)((value as PictureBy).name) && address((value as PictureBy).url)),
     canonical: address,
     noindex: flag,
     comments: oneOf('open', 'verified', 'closed'),

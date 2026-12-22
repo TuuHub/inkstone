@@ -16,7 +16,9 @@ const KEPT = 'library';
 async function openWorld(library: Library): Promise<World> {
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`);
   startFiles(sync);
-  return makeWorld(library, sync);
+  const world = makeWorld(library, sync);
+  await world.glimpses.ready;
+  return world;
 }
 
 function Root() {

@@ -14,7 +14,8 @@ export function insertBlock(node: ProseMirrorNode): Command {
   return ({ tr, dispatch }) => {
     const { $from } = tr.selection;
     const block = $from.depth > 0 ? $from.node($from.depth) : null;
-    const blank = Boolean(block?.isTextblock && block.content.size === 0);
+    // A picture without a caption is not an empty line.
+    const blank = Boolean(block?.isTextblock && block.content.size === 0 && block.type.name !== 'figure');
     const from = $from.depth > 0 ? (blank ? $from.before() : $from.after()) : tr.selection.to;
     const to = blank ? $from.after() : from;
     if (!dispatch) return true;

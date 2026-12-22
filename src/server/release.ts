@@ -5,7 +5,7 @@
 import { createHmac } from 'node:crypto';
 
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
-import { bodyId, outward, said, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { bodyId, outward, said, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -30,6 +30,8 @@ export interface Published {
   tags: { slug: string; name: string; names: Record<string, string> }[];
   credits: Post['credits'];
   shareImage: string;
+  shareImageAlt: string;
+  shareImageBy: PictureBy | null;
   canonical: string;
   noindex: boolean;
   comments: Post['comments'];
@@ -118,6 +120,8 @@ export class Releases {
       tags: post.tags.flatMap((tag) => tags.filter((known) => known.id === tag)).map((tag) => ({ slug: tag.slug, name: tag.name, names: perLanguage(tag, 'name') })),
       credits: post.credits,
       shareImage: post.shareImage,
+      shareImageAlt: post.shareImageAlt,
+      shareImageBy: post.shareImageBy,
       canonical: post.canonical,
       noindex: post.noindex,
       comments: post.comments,

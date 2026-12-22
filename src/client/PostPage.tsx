@@ -5,6 +5,7 @@ import type { Issue } from '../shared/checks.ts';
 import { bodyId, inLang, langField, type Post } from '../shared/model.ts';
 import { archive, copyUrl } from './actions.ts';
 import { api } from './api.ts';
+import { Cover, CoverPicker } from './Cover.tsx';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from './icons.tsx';
 import {
@@ -47,6 +48,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const [before, setBefore] = React.useState<object | null>(null);
   const [focusField, setFocusField] = React.useState<string | null>(null);
   const [publishing, setPublishing] = React.useState(false);
+  const [picking, setPicking] = React.useState(false);
   const title = React.useRef<HTMLTextAreaElement>(null);
   const main = lang === post.lang;
   const panelOpen = narrow ? sheet : panel;
@@ -59,7 +61,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
 
   React.useEffect(() => {
     if (!scroller) return;
-    const read = () => setScrolled(scroller.scrollTop > (title.current?.offsetHeight ?? 40) + 24);
+    // Once the title has left at the top, whatever stands over it.
+    const read = () => setScrolled((title.current?.getBoundingClientRect().bottom ?? 0) < scroller.getBoundingClientRect().top + 4);
     scroller.addEventListener('scroll', read, { passive: true });
     return () => scroller.removeEventListener('scroll', read);
   }, [scroller]);
@@ -117,6 +120,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {besideOpen && <Original post={post} />}
         <div ref={setScroller} className="scroll page">
           <article className="column">
+            <Cover post={post} onChange={() => setPicking(true)} />
             <Area
               ref={title}
               className="title"
@@ -131,6 +135,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               <span>{(info?.words ?? 0).toLocaleString('zh')} {/^(?:zh|ja)/u.test(lang) ? '字' : '词'}</span>
               <span>{ago(post.updatedAt)}改过</span>
               {post.madeBy && <span>{post.madeBy} 起的稿</span>}
+              {!post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />加封面</button>}
             </p>
             {text && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
             {text && (
@@ -153,6 +158,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         </div>
         {!narrow && <aside className="panel" aria-label="属性" inert={!panelOpen}>{panelNode}</aside>}
       </div>
+      {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
       <Agents post={post} lang={lang} looking={before !== null} onLook={setBefore} onPublish={() => setPublishing(true)} />
       {narrow && sheet && (
         <div className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) setSheet(false); }}>
@@ -260,7 +266,7 @@ function Translate({ post, lang, editor }: { post: Post; lang: string; editor: E
 
 const FIELD_NAMES: Record<string, string> = {
   title: '标题', excerpt: '摘要', seoTitle: '搜索标题', seoDescription: '搜索描述', slug: '网址', tags: '标签', featured: '置顶', visibility: '公开范围',
-  credits: 'AI 声明', shareImage: '分享图', canonical: '原文地址', noindex: '收录', comments: '评论', publishedAt: '日期', archivedAt: '归档', lang: '语言',
+  credits: 'AI 声明', shareImage: '封面', shareImageAlt: '封面', shareImageBy: '封面', canonical: '原文地址', noindex: '收录', comments: '评论', publishedAt: '日期', archivedAt: '归档', lang: '语言',
 };
 
 /** Waits at the foot of the page until the owner has looked at what an agent did. */

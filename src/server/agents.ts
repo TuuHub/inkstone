@@ -3,9 +3,11 @@
 // wrote can be seen and undone. Spoken over MCP at /mcp.
 
 import { bodyId, inLang, langField, postOfBody, slugify, type Post, type PostFields, type Tag } from '../shared/model.ts';
+import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
 import { may, type Agent } from './auth.ts';
 import type { Config } from './config.ts';
+import type { Photos } from './photos.ts';
 import type { Releases } from './release.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -22,6 +24,8 @@ interface Tool {
   properties: Record<string, object>;
   required?: string[];
   run: (input: Input, agent: Agent) => unknown;
+  /** Answers from somewhere else, so the answer may be new each time. */
+  outside?: boolean;
 }
 
 const string = (description: string, more: object = {}) => ({ type: 'string', description, ...more });
@@ -63,6 +67,7 @@ export class Agents {
     private config: Config,
     private unread: UnreadEdits,
     private present: (presence: Presence) => void,
+    private photos: Photos,
   ) {
     this.tools = this.list();
   }
@@ -114,10 +119,16 @@ export class Agents {
     for (const [from, to] of [['title', 'title'], ['excerpt', 'excerpt'], ['seo_title', 'seoTitle'], ['seo_description', 'seoDescription']] as const) {
       if (input[from] !== undefined) set[langField(at, to, lang)] = String(input[from]);
     }
-    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments']] as const) {
+    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments']] as const) {
       if (input[from] !== undefined) set[to] = input[from];
     }
     if (Array.isArray(set.credits)) set.credits = set.credits.map((credit: { model?: string; note?: string }) => ({ ai: String(credit.model ?? ''), note: String(credit.note ?? '') }));
+    if (set.shareImage !== undefined) {
+      const photo = this.photos.about(String(set.shareImage));
+      set.shareImageBy = photo?.by ?? null;
+      set.shareImageAlt ??= photo?.alt ?? '';
+      if (photo) this.photos.use(photo.src);
+    }
     if (input.tags !== undefined) set.tags = this.tagIds(input.tags, agent);
     return set as Partial<PostFields>;
   }
@@ -127,9 +138,12 @@ export class Agents {
     const { state } = this.store.body(body);
     const doc = this.store.docFrom(state);
     const before = this.texts.read(doc);
-    const change = this.texts.difference(doc, this.texts.fromMarkdown(make(this.texts.toMarkdown(before)), before));
+    const was = this.texts.toMarkdown(before);
+    const markdown = make(was);
+    const change = this.texts.difference(doc, this.texts.fromMarkdown(markdown, before));
     if (!change) return false;
     this.store.write(body, change, agent.name);
+    this.photos.useNew(was, markdown);
     if (!isNew) this.unread.noteBody(post.id, body, state, change, agent.name);
     return true;
   }
@@ -174,7 +188,8 @@ export class Agents {
       tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, the main one first. New names become new tags; look at list_tags before making one.' },
       featured: { type: 'boolean', description: 'Kept at the top of lists.' },
       visibility: string('unlisted: anyone with the address can read it, no list or search shows it.', { enum: ['public', 'unlisted'] }),
-      share_image: string('Address of the picture for link previews.'),
+      share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),
+      share_image_alt: string('What the cover shows.'),
       canonical: string('Where this text first appeared, when that is elsewhere.'),
       noindex: { type: 'boolean', description: 'Ask search engines to leave it out.' },
       comments: string('Who may comment.', { enum: ['open', 'verified', 'closed'] }),
@@ -301,6 +316,20 @@ export class Agents {
           return { tags: this.store.list('tag').map((tag: Tag) => ({ name: tag.name, slug: tag.slug, posts: posts.filter((post) => post.tags.includes(tag.id)).length })) };
         },
       },
+      ...(this.photos.ready ? [{
+        name: 'find_photos',
+        description: 'Searches Unsplash. Each picture comes with the Markdown that puts it in a text, credit included (keep the credit), and an address for share_image. English words find the most.',
+        needs: 'read',
+        outside: true,
+        properties: { query: string('What it should show.'), lang: LANG },
+        required: ['query'],
+        run: async (input) => {
+          const answer = await this.photos.search(String(input.query));
+          if (!answer.ok) throw new Mistake(answer.reason === 'limit' ? 'The searches for this hour are used up. Try again later.' : 'Unsplash cannot be asked right now.');
+          const lang = String(input.lang ?? languages[0]);
+          return { photos: answer.photos.slice(0, 12).map((photo) => ({ shows: photo.alt, by: photo.by.name, size: `${photo.w}x${photo.h}`, share_image: photo.src, markdown: this.texts.blockMarkdown(photoBlock(photo, lang)) })) };
+        },
+      } satisfies Tool] : []),
       {
         name: 'check_post',
         description: 'What stands in the way of publishing (stop) and what is worth a look (warn).',
@@ -372,7 +401,7 @@ export class Agents {
   // --- MCP ---------------------------------------------------------------------
 
   /** One JSON-RPC message in, one answer out (none for a notification). */
-  answer(message: { id?: string | number | null; method?: string; params?: Input }, agent: Agent): object | null {
+  async answer(message: { id?: string | number | null; method?: string; params?: Input }, agent: Agent): Promise<object | null> {
     const { id, method, params = {} } = message;
     if (id === undefined || id === null) return null;
     const result = (value: object) => ({ jsonrpc: '2.0', id, result: value });
@@ -393,7 +422,7 @@ export class Agents {
             name: tool.name,
             description: tool.description,
             inputSchema: { type: 'object', properties: tool.properties, required: tool.required ?? [], additionalProperties: false },
-            annotations: { readOnlyHint: tool.needs === 'read', destructiveHint: false, openWorldHint: tool.name === 'publish_post' },
+            annotations: { readOnlyHint: tool.needs === 'read', destructiveHint: false, openWorldHint: tool.outside === true || tool.name === 'publish_post' },
           })),
         });
       case 'tools/call': {
@@ -405,7 +434,7 @@ export class Agents {
         try {
           if (missing) throw new Mistake(`"${missing}" is missing.`);
           if (strange) throw new Mistake(`"${strange}" is not something ${tool.name} takes.`);
-          return result({ content: [{ type: 'text', text: JSON.stringify(tool.run(input, agent), null, 2) }] });
+          return result({ content: [{ type: 'text', text: JSON.stringify(await tool.run(input, agent), null, 2) }] });
         } catch (trouble) {
           if (!(trouble instanceof Mistake)) console.error(trouble);
           return result({ isError: true, content: [{ type: 'text', text: trouble instanceof Mistake ? trouble.message : 'That did not work. The text may hold something this cannot write.' }] });

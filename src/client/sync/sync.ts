@@ -61,6 +61,7 @@ export class Sync {
   private listeners = new Set<() => void>();
   private refusals = new Set<(reason: string, tx: Tx) => void>();
   private edits = new Set<(body: string, by: string) => void>();
+  private turns = new Set<(body: string) => void>();
 
   private texts = new Map<string, Text>();
   private meta = new Map<string, BodyMeta>();
@@ -113,6 +114,12 @@ export class Sync {
   onEdit(listener: (body: string, by: string) => void): () => void {
     this.edits.add(listener);
     return () => this.edits.delete(listener);
+  }
+
+  /** A text here is no longer what it was, by whoever's hand. */
+  onTurn(listener: (body: string) => void): () => void {
+    this.turns.add(listener);
+    return () => this.turns.delete(listener);
   }
 
   list<M extends ModelName>(model: M): Models[M][] {
@@ -231,6 +238,32 @@ export class Sync {
     };
   }
 
+  /** The texts this browser has, each with the revision it stands at; null while it is ahead of the server. */
+  copies(): Map<string, number | null> {
+    return new Map([...this.meta.values()].map(({ body, rev, dirty }) => [body, dirty ? null : rev]));
+  }
+
+  /** A look at a text as it is here, without holding it open or asking the server. */
+  async glance<T>(body: string, look: (doc: Y.Doc) => T): Promise<T> {
+    const open = this.texts.get(body);
+    if (open) {
+      await open.loaded;
+      return look(open.doc);
+    }
+    const updates = await this.disk.updates(body);
+    const doc = new Y.Doc();
+    Y.transact(doc, () => { for (const update of updates) Y.applyUpdate(doc, update); });
+    try {
+      return look(doc);
+    } finally {
+      doc.destroy();
+    }
+  }
+
+  /** Small things worked out from the copy, kept beside it and gone with it. */
+  note = <T>(key: string, value: T): Promise<void> => this.disk.set(`note:${key}`, value);
+  noted = <T>(key: string): Promise<T | undefined> => this.disk.get<T>(`note:${key}`);
+
   private load(body: string): Text {
     const doc = new Y.Doc();
     const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, sent: 0, acked: 0, level: false };
@@ -248,8 +281,13 @@ export class Sync {
       text.waiting.push(update);
       if (!text.timer) text.timer = window.setTimeout(() => this.sendText(body, text), TEXT_AFTER_MS);
       if (text.waiting.length === 1) this.changed();
+      this.turned(body);
     });
     return text;
+  }
+
+  private turned(body: string): void {
+    for (const listener of this.turns) listener(body);
   }
 
   private letGo(body: string): void {
@@ -313,6 +351,7 @@ export class Sync {
       this.behind = this.behind.filter((other) => other !== body);
       this.catchUp();
       this.changed();
+      this.turned(body);
       this.letGo(body);
       return;
     }
@@ -326,6 +365,7 @@ export class Sync {
       if (text) Y.applyUpdate(text.doc, frame.data, REMOTE);
       if (frame.by !== 'owner') for (const listener of this.edits) listener(body, frame.by);
       this.changed();
+      this.turned(body);
     }
   }
 

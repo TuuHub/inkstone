@@ -18,8 +18,10 @@ export interface SlashItem {
   hint?: string;
   /** Latin and pinyin spellings, lower case. */
   words: string[];
-  icon: React.ReactNode;
+  icon: React.ReactElement;
   run: (editor: Editor) => void;
+  /** Turns the line the caret is on into something, rather than adding a block. */
+  turns?: boolean;
   /** One of the site's: what it is called there goes before what it is close to here. */
   own?: boolean;
 }
@@ -68,16 +70,16 @@ function ownItems({ grammar, code }: { grammar: DirectiveGrammar; code: Record<s
 
 export function slashItems(actions: { pickImage: () => void; credit: () => void }, own: Parameters<typeof ownItems>[0]): SlashItem[] {
   return [
-    { id: 'h2', label: '大标题', hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
-    { id: 'h3', label: '小标题', hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
     { id: 'image', label: '图片', words: ['image', 'picture', 'photo', 'tupian', 'tp', 'zhaopian', '照片'], icon: icon('image'), run: () => actions.pickImage() },
     { id: 'music', label: '音乐', words: ['music', 'song', 'apple', 'yinyue', 'yy', 'ge', 'gequ', '歌'], icon: icon('music'), run: (editor) => editor.commands.insertMusic() },
-    { id: 'quote', label: '引用', hint: '>', words: ['quote', 'blockquote', 'poem', 'yinyong', 'yy', 'shi', '诗'], icon: icon('quote'), run: (editor) => editor.commands.setBlockquote() },
-    { id: 'bullet', label: '列表', hint: '-', words: ['list', 'bullet', 'ul', 'liebiao', 'lb', 'wuxu'], icon: icon('bullet'), run: (editor) => editor.commands.toggleBulletList() },
-    { id: 'ordered', label: '编号列表', hint: '1.', words: ['ordered', 'number', 'ol', 'list', 'bianhao', 'bhlb', 'youxu', '有序'], icon: icon('ordered'), run: (editor) => editor.commands.toggleOrderedList() },
-    { id: 'code', label: '代码', hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock() },
+    { id: 'h2', turns: true, label: '大标题', hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
+    { id: 'h3', turns: true, label: '小标题', hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
+    { id: 'quote', turns: true, label: '引用', hint: '>', words: ['quote', 'blockquote', 'poem', 'yinyong', 'yy', 'shi', '诗'], icon: icon('quote'), run: (editor) => editor.commands.setBlockquote() },
+    { id: 'bullet', turns: true, label: '列表', hint: '-', words: ['list', 'bullet', 'ul', 'liebiao', 'lb', 'wuxu'], icon: icon('bullet'), run: (editor) => editor.commands.toggleBulletList() },
+    { id: 'ordered', turns: true, label: '编号列表', hint: '1.', words: ['ordered', 'number', 'ol', 'list', 'bianhao', 'bhlb', 'youxu', '有序'], icon: icon('ordered'), run: (editor) => editor.commands.toggleOrderedList() },
+    { id: 'code', turns: true, label: '代码', hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock() },
     { id: 'note', label: '脚注', hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },
-    { id: 'rule', label: '分隔线', hint: '---', words: ['rule', 'divider', 'hr', 'line', 'fengexian', 'fgx'], icon: icon('rule'), run: (editor) => editor.commands.setHorizontalRule() },
+    { id: 'rule', turns: true, label: '分隔线', hint: '---', words: ['rule', 'divider', 'hr', 'line', 'fengexian', 'fgx'], icon: icon('rule'), run: (editor) => editor.commands.setHorizontalRule() },
     { id: 'credit', label: 'AI 声明', words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: icon('spark'), run: () => actions.credit() },
     ...ownItems(own),
   ];

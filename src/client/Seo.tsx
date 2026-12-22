@@ -2,11 +2,12 @@ import * as React from 'react';
 
 import { DESCRIPTION_ROOM, room, TITLE_ROOM } from '../shared/checks.ts';
 import { inLang, langField, said, type Post, type PostFields } from '../shared/model.ts';
+import { atWidth } from '../shared/pictures.ts';
+import { CoverPicker, NO_COVER } from './Cover.tsx';
 import { Icon } from './icons.tsx';
 import { publicUrl, useWorld } from './library.tsx';
 import { Area, Line } from './parts.tsx';
-import { keepPicture } from './sync/files.ts';
-import { Button, say, Switch } from './ui/ui.tsx';
+import { Button, Switch } from './ui/ui.tsx';
 
 /** Cuts where a results page would. */
 const cut = (text: string, most: number) => {
@@ -29,25 +30,12 @@ function Room({ text, most }: { text: string; most: number }) {
 
 export function Seo({ post, lang, opening }: { post: Post; lang: string; opening: string }) {
   const { sync, library } = useWorld();
-  const files = React.useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = React.useState(false);
+  const [picking, setPicking] = React.useState(false);
   const set = (fields: Partial<PostFields>) => sync.update('post', post.id, fields);
   const seen = said(post, lang, opening);
   const url = URL.parse(publicUrl(library, post, lang));
   const path = url ? decodeURIComponent(url.pathname).split('/').filter(Boolean) : [];
   const hidden = post.noindex || post.visibility === 'unlisted';
-
-  const takeImage = async (file: File | undefined) => {
-    if (!file) return;
-    setBusy(true);
-    try {
-      set({ shareImage: await keepPicture(file) });
-    } catch {
-      say('这张图没传上去，换一张或等一下再试', { bad: true });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <div className="seo">
@@ -64,23 +52,24 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
           </figure>
         )}
       <figure className="look">
-        <div
-          className="share"
-          lang={lang}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => { event.preventDefault(); void takeImage(event.dataTransfer.files[0]); }}
-        >
-          <button type="button" className="share-image" data-field="shareImage" disabled={busy} aria-label={post.shareImage ? '换分享图' : '选分享图'} onClick={() => files.current?.click()}>
-            {post.shareImage ? <img src={post.shareImage} alt="" referrerPolicy="no-referrer" /> : <span><Icon name="image" />{busy ? '正在上传' : '选一张分享图'}</span>}
+        <div className="share" lang={lang}>
+          <button type="button" className="share-image" data-field="shareImage" aria-label={post.shareImage ? '换封面' : '选封面'} onClick={() => setPicking(true)}>
+            {post.shareImage ? <img src={atWidth(post.shareImage, 800)} alt="" referrerPolicy="no-referrer" /> : <span><Icon name="image" />选封面</span>}
           </button>
           <span className="share-text"><span>{url?.host}</span><b>{seen.title || '标题'}</b></span>
         </div>
         <figcaption>
           发到聊天和社交平台时
-          {post.shareImage && <Button onClick={() => set({ shareImage: '' })}>去掉图</Button>}
+          {post.shareImage && <Button onClick={() => set(NO_COVER)}>去掉封面</Button>}
         </figcaption>
-        <input ref={files} type="file" accept="image/*" hidden onChange={(event) => { void takeImage(event.target.files?.[0]); event.target.value = ''; }} />
       </figure>
+      {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
+      {post.shareImage && (
+        <div className="prop prop-tall" data-field="shareImageAlt">
+          <span className="prop-name">封面上是什么</span>
+          <Area label="封面上是什么" className="field" placeholder="读屏和图片搜索会用到" value={post.shareImageAlt} onChange={(shareImageAlt) => set({ shareImageAlt })} />
+        </div>
+      )}
       <div className="prop prop-tall" data-field="seoTitle">
         <span className="prop-name">搜索标题<Room text={seen.title} most={TITLE_ROOM} /></span>
         <Area label="搜索标题" lang={lang} className="field" placeholder={inLang(post, 'title', lang) || '和标题一样'} value={inLang(post, 'seoTitle', lang)} onChange={(text) => set({ [langField(post, 'seoTitle', lang)]: text })} />

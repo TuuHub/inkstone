@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
+import { pictureIn } from '../src/client/glimpses.ts';
 import { withFootnotes } from '../src/server/reader.ts';
 import { Texts } from '../src/server/text.ts';
 
@@ -18,6 +19,7 @@ describe('Markdown through Yjs and back', () => {
     '- 一\n- 二\n  - 二之一\n\n1. 甲\n2. 乙',
     '> 引用的话\n\n---\n\n[链接](https://example.com/a) 后面',
     '![窗外](https://example.com/a.jpg "傍晚 {wide}")\n\n后面一段',
+    '![海](https://example.com/a.jpg "摄影：[Ada](https://example.com/ada?a=1&b=2) / [Unsplash](https://unsplash.com/)")',
     '[!music id=1158040840]',
     '[!mood id="a_b" title=*]\n\n甲[^1]，*乙*[^2]\n\n[^1]: 注一\n\n[^2]: 注*二*',
     '```ts\nconst a = 1;\n```',
@@ -79,4 +81,10 @@ test('marks are not part of what a text says', () => {
   const { node } = through('[!mood id=12]\n\n正文从这里开始[^1]\n\n[^1]: 注');
   expect(texts.opening(node)).toBe('正文从这里开始');
   expect(texts.words(through('[!mood id=12]\n\n四个字啊').node)).toBe(4);
+});
+
+test('a list shows the first picture of a text, one inside kept markup too', () => {
+  expect(pictureIn(through('没有图').node)).toBe('');
+  expect(pictureIn(through('先写字\n\n![甲](https://example.com/a.jpg)\n\n![乙](https://example.com/b.jpg)').node)).toBe('https://example.com/a.jpg');
+  expect(pictureIn(through('```html raw\n<div class="gallery"><img width="9" src="https://example.com/c.jpg?a=1&amp;b=2"></div>\n```').node)).toBe('https://example.com/c.jpg?a=1&b=2');
 });

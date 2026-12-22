@@ -1,5 +1,7 @@
 // What the server looks up elsewhere on the writer's behalf.
 
+import type { PictureBy } from './model.ts';
+
 export interface Song {
   id: string;
   title: string;
@@ -21,6 +23,22 @@ export interface CreditModel {
   provider: string;
   providerName: string;
 }
+
+/** A picture from Unsplash. */
+export interface Photo {
+  src: string;
+  w: number;
+  h: number;
+  /** What to show in its place while it loads. */
+  color: string;
+  alt: string;
+  by: PictureBy;
+}
+
+export type PhotosAnswer =
+  | { ok: true; photos: Photo[]; more: boolean }
+  /** `key`: this server has none. `limit`: its searches for this hour are used up. */
+  | { ok: false; reason: 'key' | 'limit' | 'unavailable' };
 
 /** How the site shows one piece of a text. */
 export type PieceAnswer =

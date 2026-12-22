@@ -13,6 +13,7 @@ import { openingOf, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
 import type { Library } from './api.ts';
 import type { EditorHost } from './editor/host.ts';
+import { Glimpses, type Glimpse } from './glimpses.ts';
 import type { Sync } from './sync/sync.ts';
 
 export interface World {
@@ -21,6 +22,7 @@ export interface World {
   host: EditorHost;
   schema: Schema;
   read: (doc: Y.Doc) => ProseMirrorNode;
+  glimpses: Glimpses;
 }
 
 const WorldContext = React.createContext<World | null>(null);
@@ -34,15 +36,17 @@ export function useWorld(): World {
 export function makeWorld(library: Library, sync: Sync): World {
   const songSources = library.songSources.map(({ address, ...source }) => ({ ...source, address: new RegExp(address, 'iu') }));
   const schema = getSchema(bareNodes(songSources));
+  const read = (doc: Y.Doc) => {
+    const fragment = doc.getXmlFragment('default');
+    return fragment.length ? yXmlFragmentToProseMirrorRootNode(fragment, schema) : schema.nodes.doc!.createAndFill()!;
+  };
   return {
     library,
     sync,
     schema,
     host: { songSources, grammar: grammarFor(library.directives, songSources), code: library.code, previews: library.previews },
-    read: (doc) => {
-      const fragment = doc.getXmlFragment('default');
-      return fragment.length ? yXmlFragmentToProseMirrorRootNode(fragment, schema) : schema.nodes.doc!.createAndFill()!;
-    },
+    read,
+    glimpses: new Glimpses(sync, read),
   };
 }
 
@@ -54,6 +58,12 @@ export const usePost = (id: string) => usePosts().find((post) => post.id === id)
 
 export function useLastRelease(post: string): Release | undefined {
   return useReleases().filter((release) => release.post === post).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+}
+
+/** How each text begins, its first picture and its length, by the text's id. */
+export function useGlimpses(): Record<string, Glimpse> {
+  const { glimpses } = useWorld();
+  return React.useSyncExternalStore(glimpses.subscribe, () => glimpses.seen);
 }
 
 /** The agent at work on this post right now. */

@@ -11,6 +11,8 @@ services:
       # Optional: the site that shows the posts.
       SITE_HOOK: ${SITE_HOOK:-}
       SITE_TOKEN: ${SITE_TOKEN:-}
+      # Optional: search Unsplash for pictures.
+      UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
 
 volumes:
   data:

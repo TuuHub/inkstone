@@ -16,6 +16,7 @@ import type { Config } from './config.ts';
 import { openDatabase } from './db.ts';
 import { keepMedia, MEDIA_LIMIT, serveMedia } from './media.ts';
 import { allModels, findSong, providerMark, searchModels, searchSongs } from './outside.ts';
+import { Photos } from './photos.ts';
 import { previewPiece } from './preview.ts';
 import { renderList, renderPost } from './reader.ts';
 import { Releases } from './release.ts';
@@ -54,7 +55,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
 
   const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
   const present = (presence: Presence) => send({ type: 'presence', presence });
-  const agents = new Agents(store, texts, releases, config, unread, present);
+  const photos = new Photos(config);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos);
 
   store.onActions((actions) => send({ type: 'sync', actions }));
   store.onBody(({ from, ...change }) => {
@@ -182,6 +184,9 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         if (id === 'search') return json({ songs: await searchSongs(url.searchParams.get('q') ?? '').catch(() => []) });
         if (!id || !/^\d{1,20}$/u.test(id)) return no(400, 'id');
         return json(await findSong(id, url.searchParams.get('source'), config));
+      case 'photos':
+        if (method === 'POST') { photos.use(String((await read<{ src?: string }>()).src ?? '')); return json({ ok: true }); }
+        return json(await photos.search(url.searchParams.get('q') ?? '', Math.max(1, Math.min(200, Math.trunc(Number(url.searchParams.get('page'))) || 1))));
       case 'models':
         return json({ models: await searchModels(url.searchParams.get('q') ?? '').catch(() => []) });
       case 'model': {
@@ -314,7 +319,12 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
           if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
           const message = (await request.json().catch(() => null)) as Parameters<Agents['answer']>[0] | Parameters<Agents['answer']>[0][] | null;
           if (!message) return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Not JSON' } }, 400);
-          const answers = (Array.isArray(message) ? message : [message]).flatMap((one) => agents.answer(one, agent) ?? []);
+          // One after another: the second may build on what the first did.
+          const answers: object[] = [];
+          for (const one of Array.isArray(message) ? message : [message]) {
+            const said = await agents.answer(one, agent);
+            if (said) answers.push(said);
+          }
           return answers.length ? json(Array.isArray(message) ? answers : answers[0]) : new Response(null, { status: 202 });
         }
         case 'media':

@@ -16,8 +16,10 @@ keeps every version, and a way out to the site that shows the posts.
   go without touching what you wrote in between.
 - **More than one language.** Every post can have a text per language, written
   side by side.
-- Tags, featured, unlisted, search title and description with a preview of the
-  result, share image, canonical address, version history, Ghost import.
+- **Pictures from anywhere.** Drop them, paste them, give an address, or search
+  Unsplash without leaving the page. The photographer is credited for you.
+- Tags, covers, featured, unlisted, search title and description with a preview
+  of the result, canonical address, version history, Ghost import.
 
 The interface is in Chinese for now.
 
@@ -125,6 +127,18 @@ the answer is often one call to the code your site already renders posts with:
 | `{ "problem": "There is no such video." }` | Said under the source. Goes with either of the others too. |
 
 Styles and fonts may come from the address of the preview and of your posts.
+
+## Pictures from Unsplash
+
+Make an application at [unsplash.com/oauth/applications](https://unsplash.com/oauth/applications)
+(it is free) and give its Access Key to the server as `UNSPLASH_ACCESS_KEY`. A
+new application may ask 50 times an hour, 1,000 once Unsplash has approved it.
+
+Inkstone keeps to [their rules](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines):
+the key never reaches a browser, pictures come from Unsplash's own addresses,
+the caption names the photographer, and Unsplash hears which ones you use. A
+cover's photographer is in the published post as `shareImageBy`, for your site
+to show.
 
 ## Connect an agent
 

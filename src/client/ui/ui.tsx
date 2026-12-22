@@ -133,7 +133,7 @@ export function Pop({ button, children, label, placement, className, open: held,
 export interface MenuItem {
   id: string;
   label: string;
-  icon?: IconName;
+  icon?: IconName | React.ReactElement;
   hint?: string;
   checked?: boolean;
   danger?: boolean;
@@ -173,7 +173,7 @@ export function Menu({ items, onDone }: { items: MenuItem[]; onDone: () => void 
           onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
           onClick={() => { onDone(); item.run(); }}
         >
-          {item.icon && <Icon name={item.icon} />}
+          {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
           <span className="row-label">{item.label}</span>
           {item.hint && <span className="row-hint">{item.hint}</span>}
           {item.checked && <Icon name="check" />}
@@ -270,7 +270,8 @@ export function Picker({ choices, query, onQuery, onPick, placeholder, note, onB
 /** The browser's own dialog: it holds the focus and gives it back. */
 export function Dialog({ onClose, className = '', label, children }: { onClose: () => void; className?: string; label: string; children: React.ReactNode }) {
   const dialog = React.useRef<HTMLDialogElement>(null);
-  React.useEffect(() => {
+  // Before the element is gone: only a dialog that is still there gives the focus back.
+  React.useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
     return () => element.close();

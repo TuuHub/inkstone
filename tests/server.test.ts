@@ -23,7 +23,17 @@ type FromServer = import('../src/shared/protocol.ts').FromServer;
 const hooks: { body: string; signature: string | null }[] = [];
 let hookStatus = 200;
 let shows: (piece: { html: string; lang: string }) => Response = () => new Response(null, { status: 404 });
-const site = Bun.serve({ port: 0, async fetch(request) {
+const photosAsked: string[] = [];
+let photosStatus = 200;
+const site = Bun.serve({ port: 0, async fetch(request): Promise<Response> {
+  const { pathname, search } = new URL(request.url);
+  if (pathname.startsWith('/unsplash/')) {
+    photosAsked.push(`${pathname.slice(10)}${search}`);
+    if (request.headers.get('authorization') !== 'Client-ID photo-key' || photosStatus !== 200) return new Response(null, { status: photosStatus === 200 ? 401 : photosStatus });
+    if (pathname.endsWith('/download')) return Response.json({ url: '' });
+    const photo = { width: 6000, height: 4000, color: '#26404d', alt_description: 'waves "at" dusk', description: null, urls: { raw: 'https://images.unsplash.com/photo-1?ixid=M3w&ixlib=rb-4.1.0' }, links: { download_location: `http://localhost:${site.port}/unsplash/photos/one/download?ixid=M3w` }, user: { name: 'Ada (Sea)', links: { html: 'https://unsplash.com/@ada' } } };
+    return Response.json(pathname.includes('/search/') ? { results: [photo], total_pages: 3 } : [photo]);
+  }
   if (new URL(request.url).pathname === '/preview') return request.headers.get('authorization') === 'Bearer secret' ? shows(await request.json() as { html: string; lang: string }) : new Response(null, { status: 401 });
   hooks.push({ body: await request.text(), signature: request.headers.get('x-inkstone-signature') });
   return new Response(null, { status: hookStatus });
@@ -34,7 +44,7 @@ const origin = `http://localhost:${port}`;
 const config = JSON.parse(readFileSync(join(folder, 'config.json'), 'utf8')) as object;
 writeFileSync(join(folder, 'config.json'), JSON.stringify({ ...config, preview: `http://localhost:${site.port}/preview` }));
 const app = createApp(
-  readConfig({ PORT: String(port), ORIGIN: origin, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret' }, folder),
+  readConfig({ PORT: String(port), ORIGIN: origin, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret', UNSPLASH_ACCESS_KEY: 'photo-key', UNSPLASH_ADDRESS: `http://localhost:${site.port}/unsplash` }, folder),
   { db: openDatabase(':memory:'), times: { every: 40, late: 400 } },
 );
 let server: ReturnType<typeof app.start>;
@@ -265,9 +275,9 @@ test('the site shows a block the way it would go out, or says what is wrong', as
   expect(policy).not.toContain('script-src');
 });
 
-test('an agent is told of the blocks only this site has', () => {
+test('an agent is told of the blocks only this site has', async () => {
   const agent = { id: 'a', name: 'Quill', may: 'read' } as never;
-  const answer = app.agents.answer({ id: 1, method: 'initialize' }, agent) as { result: { instructions: string } };
+  const answer = await app.agents.answer({ id: 1, method: 'initialize' }, agent) as { result: { instructions: string } };
   expect(answer.result.instructions).toContain('[!video id=… (start=…)] on a line of its own');
   expect(answer.result.instructions).toContain('A fenced block marked "chat". One line per message. For example:\n```chat\nme: hi\n```');
 });
@@ -282,4 +292,45 @@ test('a picture is kept by its content and served without scripts', async () => 
   expect(served.headers.get('content-security-policy')).toContain('sandbox');
   expect((await call('/api/media', { method: 'POST', body: 'x', headers: { 'content-type': 'text/html' } })).status).toBe(415);
   expect((await fetch(`${origin}/media/..%2Finkstone.db`)).status).toBe(404);
+});
+
+test('pictures come from Unsplash by its rules, for the owner and for agents', async () => {
+  const find = async (query: string) => (await call(`/api/photos?${query}`)).json() as Promise<{ ok: boolean; reason?: string; more?: boolean; photos?: { src: string; w: number; h: number; alt: string; by: { name: string; url: string } }[] }>;
+  expect((await fetch(`${origin}/api/photos?q=sea`)).status).toBe(401);
+
+  const found = await find('q=Sea');
+  expect(found).toMatchObject({ ok: true, more: true });
+  const [photo] = found.photos!;
+  expect(photo).toMatchObject({ w: 2000, h: 1333, alt: 'waves "at" dusk', by: { name: 'Ada (Sea)', url: 'https://unsplash.com/@ada?utm_source=inkstone&utm_medium=referral' } });
+  // Its own address, with what it counts views by.
+  expect(photo!.src).toStartWith('https://images.unsplash.com/photo-1?ixid=M3w');
+  // The key stays here, and the same words are asked for once.
+  expect(JSON.stringify(found)).not.toContain('photo-key');
+  await find('q=sea');
+  expect(photosAsked.filter((asked) => asked.includes('query=sea'))).toHaveLength(1);
+
+  await post('/api/photos', { src: photo!.src });
+  await until(() => photosAsked.includes('photos/one/download?ixid=M3w'));
+  // Only what was found here is asked about.
+  photosAsked.length = 0;
+  await post('/api/photos', { src: `http://localhost:${site.port}/unsplash/anything` });
+  await Bun.sleep(30);
+  expect(photosAsked).toHaveLength(0);
+
+  const { photos } = (await tool('find_photos', { query: 'sea', lang: 'en' })).data as { photos: { markdown: string; share_image: string }[] };
+  expect(photos[0]!.markdown).toContain('Photo by [Ada (Sea)](https://unsplash.com/@ada?utm_source=inkstone&utm_medium=referral) / [Unsplash](');
+  const made = (await tool('create_post', { title: 'With a picture', slug: 'with-a-picture', share_image: photos[0]!.share_image, markdown: photos[0]!.markdown })).data as { id: string };
+  expect(app.store.get('post', made.id)).toMatchObject({ shareImageAlt: 'waves "at" dusk', shareImageBy: { name: 'Ada (Sea)' } });
+  await until(() => photosAsked.filter((asked) => asked === 'photos/one/download?ixid=M3w').length === 2);
+  const figure = app.texts.read(app.store.doc(made.id)).firstChild!;
+  expect(figure.type.name).toBe('figure');
+  expect(figure.textContent).toBe('Photo by Ada (Sea) / Unsplash');
+  expect(figure.child(1).marks[0]!.attrs.href).toBe('https://unsplash.com/@ada?utm_source=inkstone&utm_medium=referral');
+
+  photosStatus = 403;
+  expect(await find('q=hills')).toEqual({ ok: false, reason: 'limit' });
+  photosStatus = 500;
+  expect(await find('q=hills')).toEqual({ ok: false, reason: 'unavailable' });
+  photosStatus = 200;
+  expect(await find('q=hills')).toMatchObject({ ok: true });
 });

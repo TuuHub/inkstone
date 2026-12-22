@@ -1,19 +1,25 @@
 // The text itself: one language of one post, on its shared document.
 
 import type { Editor } from '@tiptap/core';
+import { TextSelection } from '@tiptap/pm/state';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor } from '@tiptap/react';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
+import { photoBlock } from '../../shared/pictures.ts';
 import { textNodes } from '../../shared/text/nodes.ts';
+import { api } from '../api.ts';
+import { Pictures } from '../Pictures.tsx';
 import { takePicture } from '../sync/files.ts';
 import { say, useLatest } from '../ui/ui.tsx';
+import { insertBlock } from './blocks.ts';
 import { Changes, showChanges } from './changes.ts';
 import { Figure, insertPictures } from './Figure.tsx';
 import { HtmlBlock } from './HtmlBlock.tsx';
 import { useHost } from './host.ts';
+import { Insert } from './Insert.tsx';
 import { Keys } from './keys.ts';
 import { Lint } from './Lint.ts';
 import { Music } from './Music.tsx';
@@ -38,7 +44,8 @@ export interface WritingProps {
 
 export function Writing({ body, doc, lang, editable = true, scroller, before = null, onTop, onCredit, onEditor }: WritingProps) {
   const { grammar, songSources, code, previews } = useHost();
-  const files = React.useRef<HTMLInputElement>(null);
+  const host = React.useRef<HTMLDivElement>(null);
+  const [picking, setPicking] = React.useState(false);
   const toolbar = React.useRef<ToolbarHandle>(null);
   const slashKey = React.useRef<SlashOptions['onKey'] | null>(null);
   // The panels read the text's own element, which exists once it is mounted.
@@ -56,7 +63,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
         includeChildren: false,
         placeholder: ({ editor: ed, node }) => {
           if (node.type.name === 'heading') return '标题';
-          return ed.state.doc.childCount === 1 ? '写点什么，按 / 插入' : '';
+          return ed.state.doc.childCount === 1 ? '写点什么，按 / 或点 + 插入图片、音乐' : '';
         },
         showOnlyCurrent: true,
       }),
@@ -96,7 +103,20 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
     if (before) requestAnimationFrame(() => editor.view.dom.querySelector('.ed-changed, .ed-gone')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }, [editor, ready, before]);
 
-  const items = React.useMemo(() => slashItems({ pickImage: () => files.current?.click(), credit }, { grammar, code }), [credit, grammar, code]);
+  const items = React.useMemo(() => slashItems({ pickImage: () => setPicking(true), credit }, { grammar, code }), [credit, grammar, code]);
+
+  /** A picture that needs nothing more: writing goes on under it. */
+  const insertPicture = (node: object) => {
+    editor.chain().command(insertBlock(editor.schema.nodeFromJSON(node))).command(({ tr }) => {
+      const { $from } = tr.selection;
+      if ($from.parent.type.name !== 'figure') return true;
+      const after = $from.after();
+      if (tr.doc.nodeAt(after)?.type.name !== 'paragraph') tr.insert(after, editor.schema.nodes.paragraph!.create());
+      tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView();
+      return true;
+    }).run();
+    editor.view.focus();
+  };
 
   /** The empty page under the last line is still the page: a click there writes. */
   const goOn = (event: React.MouseEvent) => {
@@ -108,23 +128,23 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
   };
 
   return (
-    <div className="ed">
+    <div ref={host} className="ed">
       <EditorContent editor={editor} className="ed-host" />
       {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && editable && <Toolbar editor={editor} handle={toolbar} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
-      {editable && (
-        <input
-          ref={files}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(event) => {
-            const picked = [...(event.target.files ?? [])];
-            event.target.value = '';
-            void insertPictures(editor.view, picked, picture).then(() => editor.view.focus());
+      {ready && editable && <Insert editor={editor} items={items} host={host} />}
+      {picking && (
+        <Pictures
+          label="插入图片"
+          many
+          onClose={() => setPicking(false)}
+          onFiles={(files) => void insertPictures(editor.view, files, picture).then(() => editor.view.focus())}
+          onAddress={({ src, w, h }) => insertPicture({ type: 'figure', attrs: { src, alt: '', width: 'regular', w, h } })}
+          onPhoto={(photo) => {
+            insertPicture(photoBlock(photo, lang));
+            void api.usePhoto(photo.src).catch(() => undefined);
           }}
         />
       )}

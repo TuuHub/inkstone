@@ -38,6 +38,8 @@ export interface Config {
   preview: string | null;
   songSources: (SongSource & { lookup: string })[];
   site: { post: string; translation: string } | null;
+  /** Where the picture search asks, and as whom. */
+  unsplash: { key: string; address: string } | null;
   /** Called when something goes out or comes back in. A deploy hook will do. */
   hook: string | null;
   /** Signs calls to the hook, and lets the site read what is published. */
@@ -64,6 +66,7 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     preview: file.preview ?? null,
     songSources,
     site: file.site ? { post: file.site.post, translation: file.site.translation ?? file.site.post } : null,
+    unsplash: env.UNSPLASH_ACCESS_KEY ? { key: env.UNSPLASH_ACCESS_KEY, address: env.UNSPLASH_ADDRESS || 'https://api.unsplash.com' } : null,
     hook: env.SITE_HOOK || null,
     siteToken: env.SITE_TOKEN || null,
     origin: (env.ORIGIN ?? `http://localhost:${port}`).replace(/\/$/u, ''),

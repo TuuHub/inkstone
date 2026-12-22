@@ -123,7 +123,12 @@ export const FigureNode = Node.create({
     const title = token.title ?? '';
     const width = title.match(/\{(wide|full)\}\s*$/u)?.[1] ?? 'regular';
     const caption = title.replace(/\s*\{(?:wide|full)\}\s*$/u, '');
-    return helpers.createNode('figure', { src: token.href, alt: token.text ?? '', width }, caption ? [helpers.createTextNode(caption)] : []);
+    // A title is plain text to Markdown. A credit in it still has its links.
+    const said = caption.split(/(\[[^\]]+\]\(https?:\/\/[^\s)]+\))/u).filter(Boolean).map((part: string) => {
+      const [, text, href] = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/u) ?? [];
+      return text ? helpers.createTextNode(text, [{ type: 'link', attrs: { href } }]) : helpers.createTextNode(part);
+    });
+    return helpers.createNode('figure', { src: token.href, alt: token.text ?? '', width }, said);
   },
 });
 

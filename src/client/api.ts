@@ -1,5 +1,5 @@
 import type { Issue } from '../shared/checks.ts';
-import type { CreditModel, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
+import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
 
 export interface Me {
@@ -85,6 +85,9 @@ export const api = {
     const kept = localStorage.getItem(key);
     return kept ? JSON.parse(kept) as SongAnswer : { ok: false, reason: 'unavailable' };
   },
+  photos: (words: string, page: number, signal?: AbortSignal) => get<PhotosAnswer>(`photos?q=${encodeURIComponent(words)}&page=${page}`, signal),
+  /** Unsplash asks to hear which of its pictures end up somewhere. */
+  usePhoto: (src: string) => post('photos', { src }),
   piece: (node: object, lang: string) => post<PieceAnswer>('piece', { node, lang }),
   searchSongs: (words: string, signal?: AbortSignal) => get<{ songs: Song[] }>(`songs/search?q=${encodeURIComponent(words)}`, signal).then(({ songs }) => songs),
   searchModels: (words: string, signal?: AbortSignal) => get<{ models: CreditModel[] }>(`models?q=${encodeURIComponent(words)}`, signal).then(({ models }) => models),
