@@ -72,6 +72,9 @@ export const FigureNode = Node.create({
       src: { default: '', rendered: false, parseHTML: () => null },
       alt: { default: '', rendered: false, parseHTML: () => null },
       width: { default: 'regular', rendered: false, parseHTML: () => null },
+      // The picture's own size, so that a page can keep its place while it loads.
+      w: { default: null, rendered: false, parseHTML: () => null },
+      h: { default: null, rendered: false, parseHTML: () => null },
     };
   },
 
@@ -81,7 +84,8 @@ export const FigureNode = Node.create({
       if (!src) return false;
       const width: FigureWidth = box?.classList.contains('kg-width-full') ? 'full'
         : box?.classList.contains('kg-width-wide') ? 'wide' : 'regular';
-      return { src, alt: image!.getAttribute('alt') ?? '', width };
+      const [w, h] = ['width', 'height'].map((name) => Number(image!.getAttribute(name)) || null);
+      return { src, alt: image!.getAttribute('alt') ?? '', width, w, h };
     };
     return [
       {
@@ -96,11 +100,11 @@ export const FigureNode = Node.create({
 
   // The class names are Ghost's, which many themes already style.
   renderHTML({ node }) {
-    const { src, alt, width } = node.attrs as { src: string; alt: string; width: FigureWidth };
+    const { src, alt, width, w, h } = node.attrs as { src: string; alt: string; width: FigureWidth; w: number | null; h: number | null };
     const captioned = node.childCount > 0;
     const classes = ['kg-card', 'kg-image-card', width === 'regular' ? '' : `kg-width-${width}`, captioned ? 'kg-card-hascaption' : '']
       .filter(Boolean).join(' ');
-    const image = ['img', { src, alt, class: 'kg-image', loading: 'lazy' }] as const;
+    const image = ['img', { src, alt, class: 'kg-image', loading: 'lazy', ...(w && h ? { width: w, height: h } : {}) }] as const;
     return captioned
       ? ['figure', { class: classes }, image, ['figcaption', 0]]
       : ['figure', { class: classes }, image];
@@ -159,7 +163,7 @@ export const HtmlBlockNode = Node.create({
     ];
   },
 
-  // For the clipboard. The server writes the source itself (see write.ts).
+  // For the clipboard. The server writes the source itself (see text.ts).
   renderHTML({ node }) {
     const template = document.createElement('template');
     template.innerHTML = String(node.attrs.html);
@@ -191,6 +195,8 @@ export function textNodes(): Extensions {
       underline: false,
       // Yjs keeps the history, one per person.
       undoRedo: false,
+      // Opening a text must not change it.
+      trailingNode: false,
       link: { openOnClick: false, defaultProtocol: 'https', HTMLAttributes: { target: null, rel: null } },
       codeBlock: { enableTabIndentation: true, tabSize: 2 },
       dropcursor: { color: false, class: 'ed-dropcursor', width: 2 },

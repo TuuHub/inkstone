@@ -1,0 +1,337 @@
+// The few parts everything else is made of.
+
+import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
+import * as React from 'react';
+import { createPortal } from 'react-dom';
+
+import { Icon, type IconName } from '../icons.tsx';
+
+/** A callback whose identity never changes and whose body is always the latest. */
+export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) => Result): (...args: Args) => Result {
+  const latest = React.useRef(fn);
+  React.useLayoutEffect(() => { latest.current = fn; });
+  return React.useCallback((...args: Args) => latest.current(...args), []);
+}
+
+export const isMac = /Mac|iPhone|iPad/u.test(navigator.platform);
+export const keys = (text: string) => (isMac ? text : text.replace('⌘', 'Ctrl ').replace('⇧', 'Shift ').replace('⌥', 'Alt '));
+/** The input method is still using this key. */
+export const composing = (event: React.KeyboardEvent) => event.nativeEvent.isComposing || event.keyCode === 229;
+
+export function useMedia(query: string): boolean {
+  return React.useSyncExternalStore(
+    (listener) => {
+      const list = window.matchMedia(query);
+      list.addEventListener('change', listener);
+      return () => list.removeEventListener('change', listener);
+    },
+    () => window.matchMedia(query).matches,
+  );
+}
+export const NARROW = '(max-width: 860px)';
+
+export function Button({ icon, label, kind = 'quiet', children, className = '', ...rest }: {
+  icon?: IconName;
+  /** For a button that is only an icon: what it does, read out and on hover. */
+  label?: string;
+  kind?: 'quiet' | 'plain' | 'main' | 'danger';
+} & React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> }) {
+  return (
+    <button type="button" className={`button button-${kind} ${children ? '' : 'button-icon'} ${className}`} aria-label={label} title={children ? undefined : label} {...rest}>
+      {icon && <Icon name={icon} />}
+      {children}
+    </button>
+  );
+}
+
+export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => onChange(!on)}><span /></button>
+  );
+}
+
+/** A panel hung on something. Closes on a click elsewhere, on Escape and when focus leaves. */
+export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, className = '', children, label }: {
+  anchor: HTMLElement | null;
+  onClose: () => void;
+  placement?: Placement;
+  gap?: number;
+  className?: string;
+  children: React.ReactNode;
+  label: string;
+}) {
+  const panel = React.useRef<HTMLDivElement>(null);
+  const close = useLatest(onClose);
+  React.useLayoutEffect(() => {
+    const element = panel.current;
+    if (!element || !anchor) return;
+    return autoUpdate(anchor, element, () => {
+      void computePosition(anchor, element, {
+        placement,
+        strategy: 'fixed',
+        middleware: [offset(gap), flip({ padding: 12 }), shift({ padding: 8 }), size({
+          padding: 12,
+          apply: ({ availableHeight }) => element.style.setProperty('--room', `${Math.floor(availableHeight)}px`),
+        })],
+      }).then(({ x, y, placement: side }) => {
+        element.style.left = `${Math.round(x)}px`;
+        element.style.top = `${Math.round(y)}px`;
+        element.dataset.side = side;
+        element.dataset.placed = '';
+      });
+    });
+  }, [anchor, placement, gap]);
+  React.useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (!panel.current?.contains(target) && !anchor?.contains(target)) close();
+    };
+    document.addEventListener('pointerdown', outside, true);
+    return () => document.removeEventListener('pointerdown', outside, true);
+  }, [anchor, close]);
+  return createPortal(
+    <div
+      ref={panel}
+      className={`hang ${className}`}
+      role="dialog"
+      aria-label={label}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || composing(event)) return;
+        event.stopPropagation();
+        close();
+        anchor?.focus();
+      }}
+    >
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
+/** A button and what it opens. */
+export function Pop({ button, children, label, placement, className, open: held, onOpen }: {
+  button: (props: { ref: React.RefCallback<HTMLElement>; onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'dialog' }) => React.ReactNode;
+  children: (close: () => void) => React.ReactNode;
+  label: string;
+  placement?: Placement;
+  className?: string;
+  open?: boolean;
+  onOpen?: (open: boolean) => void;
+}) {
+  const [own, setOwn] = React.useState(false);
+  const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
+  const open = held ?? own;
+  const set = (next: boolean) => { setOwn(next); onOpen?.(next); };
+  return (
+    <>
+      {button({ ref: setAnchor, onClick: () => set(!open), 'aria-expanded': open, 'aria-haspopup': 'dialog' })}
+      {open && anchor && <Hang anchor={anchor} label={label} placement={placement} className={className} onClose={() => set(false)}>{children(() => set(false))}</Hang>}
+    </>
+  );
+}
+
+export interface MenuItem {
+  id: string;
+  label: string;
+  icon?: IconName;
+  hint?: string;
+  checked?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+  /** A thin gap above. */
+  apart?: boolean;
+  run: () => void;
+}
+
+export function Menu({ items, onDone }: { items: MenuItem[]; onDone: () => void }) {
+  const root = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { root.current?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')?.focus({ preventScroll: true }); }, []);
+  return (
+    <div
+      ref={root}
+      role="menu"
+      className="menu"
+      onKeyDown={(event) => {
+        const rows = [...root.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
+        const at = rows.indexOf(document.activeElement as HTMLElement);
+        if (event.key === 'ArrowDown') rows[(at + 1) % rows.length]?.focus();
+        else if (event.key === 'ArrowUp') rows[(at - 1 + rows.length) % rows.length]?.focus();
+        else return;
+        event.preventDefault();
+      }}
+    >
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+          aria-checked={item.checked}
+          disabled={item.disabled}
+          className="row"
+          data-apart={item.apart || undefined}
+          data-danger={item.danger || undefined}
+          onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
+          onClick={() => { onDone(); item.run(); }}
+        >
+          {item.icon && <Icon name={item.icon} />}
+          <span className="row-label">{item.label}</span>
+          {item.hint && <span className="row-hint">{item.hint}</span>}
+          {item.checked && <Icon name="check" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export interface Choice {
+  id: string;
+  label: string;
+  hint?: string;
+  icon?: React.ReactNode;
+  checked?: boolean;
+  /** Starts a new part of the list, under this name. */
+  group?: string;
+}
+
+/** A field that searches a list: arrows move, Enter takes, the pointer does both. */
+export function Picker({ choices, query, onQuery, onPick, placeholder, note, onBack }: {
+  choices: Choice[];
+  query: string;
+  onQuery: (query: string) => void;
+  onPick: (id: string) => void;
+  placeholder: string;
+  note?: string | null;
+  onBack?: () => void;
+}) {
+  const [active, setActive] = React.useState(0);
+  const input = React.useRef<HTMLInputElement>(null);
+  const list = React.useRef<HTMLUListElement>(null);
+  const listId = React.useId();
+  React.useEffect(() => input.current?.focus({ preventScroll: true }), []);
+  React.useEffect(() => setActive(0), [query]);
+  const at = Math.min(active, choices.length - 1);
+  React.useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [at]);
+  return (
+    <div className="picker">
+      <input
+        ref={input}
+        value={query}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        role="combobox"
+        aria-expanded={choices.length > 0}
+        aria-controls={listId}
+        aria-activedescendant={choices.length ? `${listId}-${at}` : undefined}
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(event) => onQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (composing(event)) return;
+          if (event.key === 'Backspace' && !query && onBack) onBack();
+          else if (!choices.length) return;
+          else if (event.key === 'ArrowDown') setActive((at + 1) % choices.length);
+          else if (event.key === 'ArrowUp') setActive((at - 1 + choices.length) % choices.length);
+          else if (event.key === 'Enter') onPick(choices[at]!.id);
+          else return;
+          event.preventDefault();
+        }}
+      />
+      {note && <p className="picker-note" role="status">{note}</p>}
+      {choices.length > 0 && (
+        <ul ref={list} id={listId} role="listbox" aria-label={placeholder}>
+          {choices.map((choice, index) => (
+            <React.Fragment key={choice.id}>
+              {choice.group && choice.group !== choices[index - 1]?.group && <li role="presentation" className="picker-group">{choice.group}</li>}
+              <li
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={index === at}
+                className="row"
+                // Not enter: a list that opens under a resting mouse keeps its own highlight.
+                onPointerMove={() => setActive(index)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onPick(choice.id)}
+              >
+                {choice.icon}
+                <span className="row-label">{choice.label}</span>
+                {choice.hint && <span className="row-hint">{choice.hint}</span>}
+                {choice.checked && <Icon name="check" />}
+              </li>
+            </React.Fragment>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** The browser's own dialog: it holds the focus and gives it back. */
+export function Dialog({ onClose, className = '', label, children }: { onClose: () => void; className?: string; label: string; children: React.ReactNode }) {
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  React.useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className={`dialog ${className}`}
+      aria-label={label}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      // The backdrop is the dialog's own box outside its content.
+      onPointerDown={(event) => { if (event.target === dialog.current) onClose(); }}
+    >
+      <div className="dialog-in">{children}</div>
+    </dialog>
+  );
+}
+
+// --- A line at the bottom that says what just happened -----------------------------
+
+interface Note { id: number; text: string; bad?: boolean; action?: { label: string; run: () => void } }
+let notes: Note[] = [];
+let count = 0;
+const noteListeners = new Set<() => void>();
+const setNotes = (next: Note[]) => {
+  notes = next;
+  for (const listener of noteListeners) listener();
+};
+
+export function say(text: string, more: Omit<Note, 'id' | 'text'> = {}): void {
+  const note = { id: ++count, text, ...more };
+  setNotes([...notes.slice(-2), note]);
+  window.setTimeout(() => setNotes(notes.filter((other) => other !== note)), more.bad || more.action ? 8000 : 3000);
+}
+
+export function Notes() {
+  const shown = React.useSyncExternalStore((listener) => { noteListeners.add(listener); return () => noteListeners.delete(listener); }, () => notes);
+  return (
+    <div className="notes" role="status" aria-live="polite">
+      {shown.map((note) => (
+        <p key={note.id} data-bad={note.bad || undefined}>
+          {note.text}
+          {note.action && <button type="button" onClick={() => { note.action!.run(); setNotes(notes.filter((other) => other !== note)); }}>{note.action.label}</button>}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+// --- Time, said the way people say it ------------------------------------------------
+
+const RELATIVE = new Intl.RelativeTimeFormat('zh', { numeric: 'auto' });
+export function ago(date: string, now = Date.now()): string {
+  const minutes = Math.round((Date.parse(date) - now) / 60_000);
+  if (minutes > -1) return '刚刚';
+  if (minutes > -60) return RELATIVE.format(minutes, 'minute');
+  if (minutes > -60 * 24) return RELATIVE.format(Math.round(minutes / 60), 'hour');
+  if (minutes > -60 * 24 * 7) return RELATIVE.format(Math.round(minutes / 60 / 24), 'day');
+  return day(date);
+}
+export const day = (date: string) => new Intl.DateTimeFormat('zh', {
+  ...(new Date(date).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }), month: 'long', day: 'numeric',
+}).format(new Date(date));
+export const moment = (date: string) => new Intl.DateTimeFormat('zh', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(date));

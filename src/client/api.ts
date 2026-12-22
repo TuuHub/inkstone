@@ -1,0 +1,76 @@
+import type { Issue } from '../shared/checks.ts';
+import type { CreditModel, Song, SongAnswer } from '../shared/outside.ts';
+import type { DirectiveGrammar } from '../shared/text/grammar.ts';
+
+export interface Me {
+  owner: boolean;
+  passkeys: number;
+  name: string;
+}
+
+export interface Library extends Me {
+  languages: string[];
+  directives: DirectiveGrammar;
+  songSources: { key: string; label: string; address: string }[];
+  site: { post: string; translation: string };
+  origin: string;
+}
+
+export type Permission = 'read' | 'write' | 'publish';
+export interface Agent { id: string; name: string; may: Permission; createdAt: string; seenAt: string | null }
+export interface VersionInfo { id: number; title: string; before: string; at: string }
+
+export class Refused extends Error {
+  constructor(readonly status: number, readonly data: Record<string, unknown>) { super(String(data.error ?? status)); }
+}
+
+async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`/api/${path}`, {
+    method,
+    signal,
+    cache: 'no-store',
+    ...(body instanceof Blob ? { body, headers: { 'Content-Type': body.type } }
+      : body === undefined ? {} : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+  });
+  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) throw new Refused(response.status, data);
+  return data as T;
+}
+
+const get = <T>(path: string, signal?: AbortSignal) => ask<T>('GET', path, undefined, signal);
+const post = <T>(path: string, body?: unknown) => ask<T>('POST', path, body);
+
+export const api = {
+  me: () => get<Me | Library>('me'),
+  useLink: (code: string) => post('login/link', { code }),
+  loginOptions: () => post<never>('login/options'),
+  login: (answer: unknown) => post('login/passkey', answer),
+  logout: () => post('logout'),
+  passkeyOptions: () => post<never>('passkey/options'),
+  addPasskey: (answer: unknown) => post('passkey/register', answer),
+
+  agents: () => get<{ agents: Agent[] }>('agents').then(({ agents }) => agents),
+  addAgent: (name: string, may: Permission) => post<{ agent: Agent; key: string }>('agents', { name, may }),
+  allowAgent: (id: string, may: Permission) => ask('PATCH', `agents/${id}`, { may }),
+  removeAgent: (id: string) => ask('DELETE', `agents/${id}`),
+
+  publish: (post_: string) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`),
+  unpublish: (id: string) => post(`posts/${id}/unpublish`),
+  adopt: (id: string) => post<{ ok: boolean }>(`posts/${id}/adopt`),
+  dismiss: (id: string) => post(`posts/${id}/dismiss`),
+  keep: (id: string) => post(`posts/${id}/keep`),
+  takeBack: (id: string) => post(`posts/${id}/take-back`),
+  without: (id: string, body: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body }),
+  retry: (release: string) => post(`releases/${release}/retry`),
+
+  versions: (body: string) => get<{ versions: VersionInfo[] }>(`versions/${encodeURIComponent(body)}`).then(({ versions }) => versions),
+  version: (id: number) => get<{ html: string }>(`versions/${id}`).then(({ html }) => html),
+  restore: (id: number) => post(`versions/${id}`),
+
+  keepMedia: (file: Blob) => post<{ url: string }>('media', file).then(({ url }) => url),
+  song: (id: string, source: string | null) => get<SongAnswer>(`songs/${id}${source ? `?source=${encodeURIComponent(source)}` : ''}`)
+    .catch((): SongAnswer => ({ ok: false, reason: 'unavailable' })),
+  searchSongs: (words: string, signal?: AbortSignal) => get<{ songs: Song[] }>(`songs/search?q=${encodeURIComponent(words)}`, signal).then(({ songs }) => songs),
+  searchModels: (words: string, signal?: AbortSignal) => get<{ models: CreditModel[] }>(`models?q=${encodeURIComponent(words)}`, signal).then(({ models }) => models),
+  model: (id: string) => get<{ model: CreditModel | null }>(`model?id=${encodeURIComponent(id)}`).then(({ model }) => model),
+};

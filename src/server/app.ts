@@ -20,6 +20,7 @@ import { renderList, renderPost } from './reader.ts';
 import { Releases } from './release.ts';
 import { isBody, Store } from './store.ts';
 import { Texts } from './text.ts';
+import { UnreadEdits } from './unread.ts';
 
 interface Peer { ready: boolean }
 type Socket = ServerWebSocket<Peer>;
@@ -43,12 +44,13 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const releases = new Releases(store, texts, config, times);
+  const unread = new UnreadEdits(store);
   const auth = new Auth(db, config.origin);
   let server: Server<Peer> | undefined;
 
   const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
   const present = (presence: Presence) => send({ type: 'presence', presence });
-  const agents = new Agents(store, texts, releases, config, present);
+  const agents = new Agents(store, texts, releases, config, unread, present);
 
   store.onActions((actions) => send({ type: 'sync', actions }));
   store.onBody(({ from, ...change }) => {
@@ -83,9 +85,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
       const last = store.last();
       const bodies = store.revisions();
       const has = Number(message.sync) || 0;
-      // A number from the future is from another database: start over.
-      if (has > 0 && has <= last) answer({ type: 'since', sync: last, actions: store.since(has), bodies });
-      else answer({ type: 'all', sync: last, records: store.all(), bodies });
+      if (message.db === store.id && has > 0 && has <= last) answer({ type: 'since', sync: last, actions: store.since(has), bodies });
+      else answer({ type: 'all', db: store.id, sync: last, records: store.all(), bodies });
     } else if (message.type === 'tx') {
       const done = store.apply(message.tx);
       if ('refused' in done) answer({ type: 'refused', tx: message.tx.id, reason: done.refused });
@@ -106,7 +107,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
       }));
     } else if (frame.kind === BODY.update) {
       const rev = store.write(frame.body, frame.data, 'owner', socket);
-      if (rev !== null) socket.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev }));
+      // Also when its post is gone: there is nothing left to wait for.
+      socket.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0 }));
     }
   }
 
@@ -198,9 +200,17 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         if (method !== 'POST' || !id || !ID.test(id)) return no(404);
         if (more === 'publish') {
           const done = releases.publish(id, 'owner');
+          if (done && 'release' in done) unread.keep(id);
           return done ? json(done, 'issues' in done ? 422 : 200) : no(404);
         }
+        if (more === 'adopt') return json({ ok: releases.adopt(id) });
         if (more === 'unpublish') return json(releases.unpublish(id, 'owner') ?? {});
+        if (more === 'keep') { unread.keep(id); return json({ ok: true }); }
+        if (more === 'take-back') { unread.takeBack(id); return json({ ok: true }); }
+        if (more === 'without') {
+          const doc = unread.without(id, String((await read<{ body?: string }>()).body ?? ''));
+          return json({ doc: doc && texts.read(doc).toJSON() });
+        }
         if (more === 'dismiss') { store.set('post', id, { asked: null }, 'owner'); return json({ ok: true }); }
         return no(404);
       }

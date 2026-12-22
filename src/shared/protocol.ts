@@ -49,11 +49,11 @@ export interface Presence {
 }
 
 export type FromClient =
-  | { type: 'hello'; sync: number }
+  | { type: 'hello'; sync: number; db: string }
   | { type: 'tx'; tx: Tx };
 
 export type FromServer =
-  | { type: 'all'; sync: number; records: Snapshot[]; bodies: Record<string, number> }
+  | { type: 'all'; db: string; sync: number; records: Snapshot[]; bodies: Record<string, number> }
   | { type: 'since'; sync: number; actions: SyncAction[]; bodies: Record<string, number> }
   | { type: 'sync'; actions: SyncAction[] }
   | { type: 'refused'; tx: string; reason: string }

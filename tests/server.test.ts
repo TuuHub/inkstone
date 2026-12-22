@@ -54,7 +54,7 @@ function connect(sync = 0) {
   const open = new Promise<void>((resolve, reject) => { socket.onopen = () => resolve(); socket.onerror = () => reject(new Error('refused')); });
   return {
     socket, heard, frames,
-    async hello() { await open; socket.send(JSON.stringify({ type: 'hello', sync })); await until(() => heard.length); },
+    async hello() { await open; socket.send(JSON.stringify({ type: 'hello', sync, db: sync ? app.store.id : '' })); await until(() => heard.length); },
     tx(record: string, set: object, op = 'update', id: string = crypto.randomUUID()) {
       socket.send(JSON.stringify({ type: 'tx', tx: { id, model: 'post', record, op, set, at: new Date().toISOString() } }));
       return id;
@@ -155,6 +155,35 @@ test('an agent writes under its own name and asks to publish', async () => {
   expect(versions[0].then_changed_by).toBe('Quill');
   expect((await tool('restore_version', { version: versions[0].version })).data.changed).toBe(true);
   expect((await tool('read_post', { post: 'yantai' })).data.markdown).toBe('墨分五色。');
+});
+
+test('what an agent did can be taken back without touching what the owner wrote', async () => {
+  const id = 'post-two-2';
+  const watcher = connect();
+  await watcher.hello();
+  watcher.tx(id, { title: '两只手', slug: 'two-hands' }, 'create');
+  await until(() => app.store.get('post', id));
+  const doc = new Y.Doc();
+  doc.on('update', (data: Uint8Array, from: unknown) => { if (from !== 'server') watcher.socket.send(writeBody({ kind: BODY.update, body: id, data })); });
+  const lines = (...texts: string[]) => texts.map((text) => { const line = new Y.XmlElement('paragraph'); line.insert(0, [new Y.XmlText(text)]); return line; });
+  doc.getXmlFragment('default').insert(0, lines('第一段。', '第二段。'));
+  await until(() => app.texts.read(app.store.doc(id)).childCount === 2);
+
+  await tool('edit_post', { post: 'two-hands', edits: [{ find: '第一段。', replace: '第一段，改过。' }, { find: '第二段。', replace: '第二段。\n\n多出来的。' }] });
+  await tool('set_post', { post: 'two-hands', excerpt: '摘要', title: '四只手' });
+  for (const frame of await until(() => watcher.frames.filter((entry) => entry.by === 'Quill'))) Y.applyUpdate(doc, frame.data, 'server');
+  // The owner goes on in the very paragraph the agent changed.
+  ((doc.getXmlFragment('default').get(0) as Y.XmlElement).get(0) as Y.XmlText).insert(0, '【我】');
+  watcher.tx(id, { title: '六只手' });
+  await until(() => app.store.get('post', id)!.title === '六只手' && app.texts.read(app.store.doc(id)).textContent.includes('【我】'));
+  expect(app.store.get('post', id)!.unread).toMatchObject({ by: ['Quill'], bodies: [id], fields: ['title', 'excerpt'].sort((a, b) => b.localeCompare(a)) });
+
+  const { doc: without } = (await (await post(`/api/posts/${id}/without`, { body: id })).json()) as { doc: object };
+  expect(JSON.stringify(without)).toContain('【我】第一段。');
+  expect((await post(`/api/posts/${id}/take-back`)).status).toBe(200);
+  expect(app.texts.toMarkdown(app.texts.read(app.store.doc(id)))).toBe('【我】第一段。\n\n第二段。');
+  expect(app.store.get('post', id)).toMatchObject({ title: '六只手', excerpt: '', unread: null });
+  watcher.socket.close();
 });
 
 test('publishing is over when a reader can see it', async () => {

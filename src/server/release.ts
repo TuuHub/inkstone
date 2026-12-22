@@ -82,10 +82,26 @@ export class Releases {
   publish(id: string, by: string): { release: string } | { issues: Issue[] } | null {
     const post = this.store.get('post', id);
     if (!post) return null;
-    const texts = this.read(post);
-    const issues = checkPost(post, texts, this.config.grammar).filter((issue) => issue.level === 'stop');
+    const issues = this.check(post).filter((issue) => issue.level === 'stop');
     if (issues.length) return { issues };
+    const { release, url } = this.record(post, by);
+    this.begin(release, { post: id, kind: 'publish', by, url });
+    return { release };
+  }
 
+  /** A post brought in from elsewhere that readers already have: nothing to send. */
+  adopt(id: string): boolean {
+    const post = this.store.get('post', id);
+    if (!post || post.live || !post.slug || !post.publishedAt) return false;
+    const { release, url } = this.record(post, 'owner');
+    this.store.add('release', release, { post: id, kind: 'publish', by: 'owner', url, state: 'live', error: null, liveAt: post.publishedAt });
+    return true;
+  }
+
+  /** Puts by what readers get from now on. */
+  private record(post: Post, by: string): { release: string; url: string | null } {
+    const { id } = post;
+    const texts = this.read(post);
     const now = new Date().toISOString();
     const publishedAt = post.publishedAt ?? now;
     const release = newId();
@@ -129,8 +145,7 @@ export class Releases {
     this.store.set('post', id, {
       status: 'published', publishedAt, asked: null, live: { release, at: now, url, fields: outward(out), bodies },
     }, by);
-    this.begin(release, { post: id, kind: 'publish', by, url });
-    return { release };
+    return { release, url };
   }
 
   unpublish(id: string, by: string): { release: string } | null {

@@ -16,7 +16,7 @@ const VERSION_EVERY_MS = 10 * 60_000;
 interface Row { model: ModelName; id: string; fields: string; created_at: string; updated_at: string }
 interface LogRow { sync: number; tx: string | null; model: ModelName; record: string; op: Op; fields: string; by: string }
 
-const DEFAULTS: Record<ModelName, Fields> = { post: { ...NEW_POST, live: null, asked: null }, tag: { slug: '', name: '' }, release: {} };
+const DEFAULTS: Record<ModelName, Fields> = { post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null }, tag: { slug: '', name: '' }, release: {} };
 const toRecord = (row: Row): Fields & { id: string } => ({
   ...DEFAULTS[row.model], ...(JSON.parse(row.fields) as Fields), id: row.id, createdAt: row.created_at, updatedAt: row.updated_at,
 });
@@ -38,6 +38,11 @@ export class Store {
   onBody(listen: (change: { body: string; rev: number; by: string; data: Uint8Array; from: unknown }) => void): void { this.bodyListeners.add(listen); }
 
   // --- Records ---------------------------------------------------------------
+
+  /** Tells one library from another at the same address. */
+  get id(): string {
+    return this.db.query<{ id: string }, []>('SELECT id FROM about').get()!.id;
+  }
 
   last(): number {
     return this.db.query<{ sync: number | null }, []>('SELECT MAX(sync) AS sync FROM log').get()?.sync ?? 0;
@@ -94,7 +99,7 @@ export class Store {
         if (record) return { refused: 'exists' };
         // The writer's clock, so a post begun offline keeps its own hour.
         const made = Number.isNaN(Date.parse(tx.at)) || Date.parse(tx.at) > Date.parse(at) ? at : new Date(tx.at).toISOString();
-        const fields: Fields = { ...DEFAULTS[tx.model], ...set };
+        const fields: Fields = { ...DEFAULTS[tx.model], ...set, ...(tx.model === 'post' && by !== 'owner' ? { madeBy: by } : {}) };
         if (this.slugTaken(tx.model, tx.record, fields.slug)) fields.slug = '';
         this.db.query('INSERT INTO records (model, id, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
           .run(tx.model, tx.record, JSON.stringify(fields), made, made);
@@ -104,6 +109,7 @@ export class Store {
       if (tx.op === 'delete') {
         if (tx.model === 'post') {
           if ((record as Post).live) return { refused: 'live' };
+          this.db.query('DELETE FROM agent_edits WHERE post = ?').run(tx.record);
           for (const table of ['bodies', 'body_updates', 'versions']) {
             this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(tx.record);
           }
@@ -120,8 +126,9 @@ export class Store {
 
   /** Writes fields without asking whether a browser may: the server's own hand. */
   private change(model: ModelName, id: string, set: Fields, by: string, tx: string | null): SyncAction {
-    const at = this.now().toISOString();
     const row = this.db.query<Row, [string, string]>('SELECT * FROM records WHERE model = ? AND id = ?').get(model, id)!;
+    // The server's own notes on a post are not a change to it.
+    const at = by === 'server' ? row.updated_at : this.now().toISOString();
     this.db.query('UPDATE records SET fields = ?, updated_at = ? WHERE model = ? AND id = ?')
       .run(JSON.stringify({ ...(JSON.parse(row.fields) as Fields), ...set }), at, model, id);
     return this.log('update', model, id, { ...set, updatedAt: at }, by, tx);

@@ -1,0 +1,160 @@
+// Pieces several pages share.
+
+import * as React from 'react';
+
+import type { Post } from '../shared/model.ts';
+import { useShell } from './App.tsx';
+import { useLastRelease, useNews } from './library.tsx';
+import { Button } from './ui/ui.tsx';
+
+export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
+  const { openSide } = useShell();
+  return (
+    <header className="head">
+      {!sideOpen && <Button icon="sidebar" label="打开侧栏" onClick={openSide} />}
+      {children}
+    </header>
+  );
+}
+
+export type Standing = 'draft' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
+export const STATE_NAMES: Record<Standing, string> = {
+  draft: '草稿', live: '已上线', news: '有改动没发', going: '正在上线', trouble: '没上线', archived: '归档',
+};
+
+/** How a post stands with its readers, in one word. */
+export function useStanding(post: Post): Standing {
+  const news = useNews(post);
+  const release = useLastRelease(post.id);
+  if (post.archivedAt) return 'archived';
+  if (release && post.live?.release === release.id) {
+    if (release.state === 'sent') return 'going';
+    if (release.state === 'failed' || release.state === 'late') return 'trouble';
+  }
+  if (!post.live) return 'draft';
+  return news ? 'news' : 'live';
+}
+
+export function Dot({ state }: { state: Standing }) {
+  return (
+    <svg className="dot" data-state={state} viewBox="0 0 14 14" width="14" height="14" role="img" aria-label={STATE_NAMES[state]}>
+      <circle cx="7" cy="7" r="5.25" />
+      {state === 'live' && <path d="m4.6 7.2 1.7 1.7 3.2-3.6" />}
+      {(state === 'news' || state === 'trouble') && <circle cx="7" cy="7" r="2" className="dot-in" />}
+    </svg>
+  );
+}
+
+export const PostDot = ({ post }: { post: Post }) => <Dot state={useStanding(post)} />;
+
+/** A one-line field that keeps what is typed to itself until it is done. */
+export function Line({ value, onSave, label, placeholder, prefix, lang, check, autoFocus, ref }: {
+  value: string;
+  onSave: (value: string) => void;
+  label: string;
+  placeholder?: string;
+  prefix?: string;
+  lang?: string;
+  /** Says what is wrong with it, or gives it back as it should be. */
+  check?: (value: string) => { bad: string } | { good: string };
+  autoFocus?: boolean;
+  ref?: React.Ref<HTMLInputElement>;
+}) {
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const [bad, setBad] = React.useState<string | null>(null);
+  const save = () => {
+    if (draft === null) return;
+    const checked = check ? check(draft.trim()) : { good: draft.trim() };
+    if ('bad' in checked) {
+      setBad(checked.bad);
+      return;
+    }
+    if (checked.good !== value) onSave(checked.good);
+    setDraft(null);
+  };
+  return (
+    <span className="line" data-bad={bad ? '' : undefined}>
+      {prefix && <span className="line-prefix">{prefix}</span>}
+      <input
+        ref={ref}
+        value={draft ?? value}
+        aria-label={label}
+        aria-invalid={bad ? true : undefined}
+        placeholder={placeholder}
+        lang={lang}
+        spellCheck={false}
+        autoComplete="off"
+        autoFocus={autoFocus}
+        onChange={(event) => { setBad(null); setDraft(event.target.value); }}
+        onBlur={save}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === 'Enter') event.currentTarget.blur();
+          if (event.key === 'Escape' && draft !== null) {
+            event.stopPropagation();
+            setBad(null);
+            setDraft(null);
+          }
+        }}
+      />
+      {bad && <span className="line-bad" role="alert">{bad}</span>}
+    </span>
+  );
+}
+
+/** Text that grows with what is in it and is saved as it is typed. */
+export function Area({ value, onChange, label, placeholder, lang, className = '', onDown, ref }: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  placeholder?: string;
+  lang?: string;
+  className?: string;
+  /** Enter, or ↓ from the end: on to whatever comes next. */
+  onDown?: () => void;
+  ref?: React.RefObject<HTMLTextAreaElement | null>;
+}) {
+  const own = React.useRef<HTMLTextAreaElement>(null);
+  const field = ref ?? own;
+  const composing = React.useRef(false);
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const shown = draft ?? value;
+  React.useLayoutEffect(() => {
+    const element = field.current;
+    if (!element || CSS.supports('field-sizing', 'content')) return;
+    const fit = () => {
+      element.style.height = 'auto';
+      element.style.height = `${element.scrollHeight}px`;
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(element.parentElement!);
+    return () => watch.disconnect();
+  }, [shown, field]);
+  const clean = (text: string) => text.replace(/\s*\n\s*/gu, ' ');
+  return (
+    <textarea
+      ref={field}
+      rows={1}
+      lang={lang}
+      className={`area ${className}`}
+      value={shown}
+      placeholder={placeholder}
+      aria-label={label}
+      spellCheck={!lang?.startsWith('zh')}
+      // Half-typed pinyin is nobody else's business yet.
+      onCompositionStart={(event) => { composing.current = true; setDraft(event.currentTarget.value); }}
+      onCompositionEnd={(event) => { composing.current = false; setDraft(null); onChange(clean(event.currentTarget.value)); }}
+      onChange={(event) => (composing.current ? setDraft(event.target.value) : onChange(clean(event.target.value)))}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+        const { selectionStart, selectionEnd, value: text } = event.currentTarget;
+        const atEnd = selectionStart === text.length && selectionEnd === text.length;
+        if (event.key === 'Enter' || (event.key === 'ArrowDown' && atEnd && onDown)) {
+          event.preventDefault();
+          onDown?.();
+        }
+      }}
+    />
+  );
+}

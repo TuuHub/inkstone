@@ -1,0 +1,59 @@
+import '@fontsource-variable/inter/index.css';
+import * as React from 'react';
+import { createRoot } from 'react-dom/client';
+
+import { api, type Library, type Me } from './api.ts';
+import { App } from './App.tsx';
+import { makeWorld, WorldProvider, type World } from './library.tsx';
+import { Login } from './Login.tsx';
+import './styles.css';
+import { startFiles } from './sync/files.ts';
+import { Sync } from './sync/sync.ts';
+import { Notes } from './ui/ui.tsx';
+
+const KEPT = 'library';
+
+async function openWorld(library: Library): Promise<World> {
+  const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`);
+  startFiles(sync);
+  return makeWorld(library, sync);
+}
+
+function Root() {
+  const [world, setWorld] = React.useState<World | null>(null);
+  const [me, setMe] = React.useState<Me | null>(null);
+
+  const start = React.useCallback(async () => {
+    const kept = localStorage.getItem(KEPT);
+    const asked = window.location.pathname !== '/login' ? api.me().catch(() => null) : api.me();
+    // Known here already: open from this browser's copy and ask on the way.
+    if (kept && window.location.pathname !== '/login') {
+      setWorld(await openWorld(JSON.parse(kept) as Library));
+      const answer = await asked;
+      if (answer?.owner) localStorage.setItem(KEPT, JSON.stringify(answer));
+      else if (answer) setMe(answer);
+      return;
+    }
+    const answer = await asked;
+    if (!answer) return;
+    if (!answer.owner) {
+      setMe(answer);
+      return;
+    }
+    localStorage.setItem(KEPT, JSON.stringify(answer));
+    setMe(null);
+    setWorld(await openWorld(answer as Library));
+  }, []);
+  React.useEffect(() => { void start(); }, [start]);
+
+  // The session ran out while the page was open.
+  React.useEffect(() => world?.sync.subscribe(() => {
+    if (world.sync.status === 'signed-out') void api.me().then((answer) => { if (!answer.owner) setMe(answer); });
+  }), [world]);
+
+  if (me) return <Login me={me} onIn={() => { if (world) window.location.reload(); else void start(); }} />;
+  if (!world) return null;
+  return <WorldProvider value={world}><App /></WorldProvider>;
+}
+
+createRoot(document.getElementById('root')!).render(<><Root /><Notes /></>);

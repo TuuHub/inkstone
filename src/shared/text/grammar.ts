@@ -16,6 +16,12 @@ export interface DirectiveRule {
   kind: 'block' | 'inline';
   attributes?: Record<string, AttributeRule>;
   exactlyOneOf?: string[][];
+  /**
+   * For marks that said something about the whole post, which has a field for it
+   * now: where each attribute goes when an old post is brought in. `title:en`,
+   * `excerpt`, or `credit.ai` and `credit.note` for an entry in the credits.
+   */
+  moves?: Record<string, string>;
 }
 
 export type DirectiveGrammar = Record<string, DirectiveRule>;

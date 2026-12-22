@@ -2,13 +2,14 @@
 // and the same history the owner has, under the agent's own name, so what it
 // wrote can be seen and undone. Spoken over MCP at /mcp.
 
-import { bodyId, inLang, langField, slugify, type Post, type PostFields, type Tag } from '../shared/model.ts';
+import { bodyId, inLang, langField, postOfBody, slugify, type Post, type PostFields, type Tag } from '../shared/model.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
 import { may, type Agent } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Releases } from './release.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
+import type { UnreadEdits } from './unread.ts';
 
 /** Something the agent can put right; its message goes back as the answer. */
 class Mistake extends Error {}
@@ -48,6 +49,7 @@ export class Agents {
     private texts: Texts,
     private releases: Releases,
     private config: Config,
+    private unread: UnreadEdits,
     private present: (presence: Presence) => void,
   ) {
     this.tools = this.list();
@@ -72,10 +74,12 @@ export class Agents {
   }
 
   private change(tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent): void {
+    const before = tx.model === 'post' ? this.store.get('post', tx.record) : null;
     const done = this.store.apply({ ...tx, id: crypto.randomUUID(), at: new Date().toISOString() }, agent.name);
     if ('refused' in done) {
       throw new Mistake(done.refused === 'slug' ? 'Another post already has this slug.' : `The value for "${done.refused}" cannot be used.`);
     }
+    if (before) this.unread.noteFields(before, tx.set, agent.name);
   }
 
   private tagIds(names: unknown, agent: Agent): string[] {
@@ -106,13 +110,16 @@ export class Agents {
     return set as Partial<PostFields>;
   }
 
-  private write(post: Post, lang: string, agent: Agent, make: (markdown: string) => string): boolean {
+  private write(post: Post, lang: string, agent: Agent, make: (markdown: string) => string, isNew = false): boolean {
     const body = bodyId(post, lang);
-    const doc = this.store.doc(body);
+    const { state } = this.store.body(body);
+    const doc = this.store.docFrom(state);
     const before = this.texts.read(doc);
     const change = this.texts.difference(doc, this.texts.fromMarkdown(make(this.texts.toMarkdown(before)), before));
-    if (change) this.store.write(body, change, agent.name);
-    return change !== null;
+    if (!change) return false;
+    this.store.write(body, change, agent.name);
+    if (!isNew) this.unread.noteBody(post.id, body, state, change, agent.name);
+    return true;
   }
 
   private describe(post: Post) {
@@ -223,7 +230,7 @@ export class Agents {
           this.change({ model: 'post', record: id, op: 'create', set: { ...this.readField(input, null, lang, agent), lang } }, agent);
           const post = this.store.get('post', id)!;
           this.present({ by: agent.name, post: id, doing: 'writing' });
-          if (input.markdown) this.write(post, lang, agent, () => String(input.markdown));
+          if (input.markdown) this.write(post, lang, agent, () => String(input.markdown), true);
           return { ...this.describe(this.store.get('post', id)!), issues: this.issues(this.store.get('post', id)!) };
         },
       },
@@ -342,10 +349,12 @@ export class Agents {
   restore(id: number, by: string): boolean {
     const version = this.store.version(id);
     if (!version) throw new Mistake('There is no such version.');
-    const then = this.store.docFrom(version.state);
-    const change = this.texts.difference(this.store.doc(version.body), this.texts.read(then));
-    if (change) this.store.write(version.body, change, by);
-    return change !== null;
+    const { state } = this.store.body(version.body);
+    const change = this.texts.difference(this.store.docFrom(state), this.texts.read(this.store.docFrom(version.state)));
+    if (!change) return false;
+    this.store.write(version.body, change, by);
+    if (by !== 'owner') this.unread.noteBody(postOfBody(version.body), version.body, state, change, by);
+    return true;
   }
 
   // --- MCP ---------------------------------------------------------------------

@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS records (
   PRIMARY KEY (model, id)
 ) STRICT;
 
+CREATE TABLE IF NOT EXISTS about (id TEXT NOT NULL) STRICT;
+INSERT INTO about SELECT lower(hex(randomblob(8))) WHERE NOT EXISTS (SELECT 1 FROM about);
+
 CREATE TABLE IF NOT EXISTS log (
   sync INTEGER PRIMARY KEY AUTOINCREMENT,
   tx TEXT UNIQUE,
@@ -49,6 +52,17 @@ CREATE TABLE IF NOT EXISTS versions (
 CREATE INDEX IF NOT EXISTS versions_body ON versions (body, id);
 
 /* What readers get: the post as it stood when it was sent out. */
+CREATE TABLE IF NOT EXISTS agent_edits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  post TEXT NOT NULL,
+  body TEXT,
+  before BLOB,
+  data BLOB,
+  fields TEXT,
+  by TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS published (
   post TEXT PRIMARY KEY,
   release TEXT NOT NULL,

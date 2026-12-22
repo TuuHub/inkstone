@@ -8,7 +8,7 @@ import { renderToHTMLString } from '@tiptap/static-renderer/pm/html-string';
 import { updateYFragment, yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 
-import { countWords, plainText, settle, teachChineseBold } from '../shared/text/markdown.ts';
+import { openingOf, settle, teachChineseBold, wordsIn } from '../shared/text/markdown.ts';
 import type { SongSource } from '../shared/text/music-input.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
 
@@ -81,17 +81,6 @@ export class Texts {
     return changed ? Y.encodeStateAsUpdate(doc, before) : null;
   }
 
-  words(node: ProseMirrorNode): number {
-    return countWords(node.textBetween(0, node.content.size, '\n', ''));
-  }
-
-  /** The first lines a reader gets, for lists and search. */
-  opening(node: ProseMirrorNode, length = 120): string {
-    let text = '';
-    node.forEach((block) => {
-      if (text.length < length && block.type.name === 'paragraph') text += `${plainText(block.toJSON() as JSONContent)} `;
-    });
-    text = text.replace(/\s+/gu, ' ').trim();
-    return text.length > length ? `${text.slice(0, length).trimEnd()}…` : text;
-  }
+  words = wordsIn;
+  opening = openingOf;
 }

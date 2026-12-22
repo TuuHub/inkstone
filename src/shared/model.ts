@@ -81,7 +81,21 @@ export interface ReleaseFields {
 interface Dated { id: string; createdAt: string; updatedAt: string }
 /** An agent that may not publish asks the owner to. */
 export interface Asked { by: string; at: string; note: string }
-export type Post = PostFields & Dated & { live: Live | null; asked: Asked | null };
+/** What agents changed that the owner has not looked at yet. */
+export interface Unread {
+  by: string[];
+  at: string;
+  /** The texts and the fields they touched. */
+  bodies: string[];
+  fields: string[];
+}
+export type Post = PostFields & Dated & {
+  live: Live | null;
+  asked: Asked | null;
+  unread: Unread | null;
+  /** The agent that began it, or null when the owner did. */
+  madeBy: string | null;
+};
 export type Tag = TagFields & Dated;
 export type Release = ReleaseFields & Dated;
 
@@ -171,7 +185,7 @@ export function said(post: Post, lang: string, opening = '') {
 
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
-  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, status: _s, archivedAt: _a, ...fields } = post;
+  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, unread: _r, madeBy: _m, status: _s, archivedAt: _a, ...fields } = post;
   return fields;
 }
 

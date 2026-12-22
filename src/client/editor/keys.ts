@@ -1,0 +1,78 @@
+import { Extension } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
+
+import { moveBlock } from './blocks.ts';
+
+export interface KeysOptions {
+  /** ⌘K. False hands the key back to the page, for its command menu. */
+  onLink: () => boolean;
+  /** The caret left through the top of the text. */
+  onTop: () => void;
+}
+
+export const Keys = Extension.create<KeysOptions>({
+  name: 'keys',
+  priority: 900,
+
+  addOptions() {
+    return { onLink: () => false, onTop: () => undefined };
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      'Alt-ArrowUp': () => this.editor.commands.command(moveBlock(-1)) || true,
+      'Alt-ArrowDown': () => this.editor.commands.command(moveBlock(1)) || true,
+      'Mod-Shift-9': () => this.editor.commands.toggleOrderedList(),
+      'Mod-Shift-x': () => this.editor.commands.toggleStrike(),
+      'Mod-Shift-\\': () => this.editor.commands.toggleCodeBlock(),
+      // Everything is saved as it is typed; the key must not open the browser's dialog.
+      'Mod-s': () => true,
+      Backspace: () => {
+        const { $from, empty } = this.editor.state.selection;
+        if (!empty || $from.parentOffset > 0) return false;
+        // One step at a time: a heading becomes text, a quoted line leaves the quote.
+        if ($from.parent.type.name === 'heading') return this.editor.commands.setParagraph();
+        if ($from.depth > 1 && $from.node(-1).type.name === 'blockquote' && $from.index(-1) === 0) {
+          return this.editor.commands.lift('blockquote');
+        }
+        if ($from.depth === 1 && $from.index(0) === 0 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0) {
+          this.options.onTop();
+          return true;
+        }
+        return false;
+      },
+    };
+  },
+
+  addProseMirrorPlugins() {
+    const { onLink, onTop } = this.options;
+    return [
+      new Plugin({
+        props: {
+          handleKeyDown(view, event) {
+            if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
+              if (!onLink()) return false;
+              event.preventDefault();
+              // The page listens for the same key.
+              event.stopPropagation();
+              return true;
+            }
+            const { selection } = view.state;
+            if (event.key === 'ArrowUp' && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && !view.composing
+              && selection.empty && selection.$from.index(0) === 0 && view.endOfTextblock('up')) {
+              onTop();
+              return true;
+            }
+            return false;
+          },
+          handleClick(_view, _pos, event) {
+            const link = (event.target as Element).closest?.('a[href]');
+            if (!link || !(event.metaKey || event.ctrlKey)) return false;
+            window.open((link as HTMLAnchorElement).href, '_blank', 'noopener,noreferrer');
+            return true;
+          },
+        },
+      }),
+    ];
+  },
+});

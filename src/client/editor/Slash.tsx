@@ -1,0 +1,247 @@
+import { Extension, type Editor } from '@tiptap/core';
+import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
+import * as React from 'react';
+
+import { Icon, type IconName } from '../icons.tsx';
+import { useFloating } from './floating.ts';
+
+// The insert menu. Own plugin rather than a stock suggestion because of what a
+// Chinese keyboard does: `/` arrives as 、, the query arrives as half-typed
+// pinyin, and Enter belongs to the input method until it lets go.
+
+export interface SlashItem {
+  id: string;
+  label: string;
+  hint?: string;
+  /** Latin and pinyin spellings, lower case. */
+  words: string[];
+  icon: React.ReactNode;
+  run: (editor: Editor) => void;
+}
+
+const icon = (name: IconName) => <Icon name={name} />;
+const glyph = (text: string) => <span className="glyph" aria-hidden="true">{text}</span>;
+
+/** A `[^n]` here and its note at the end, with the caret in the note. */
+function addFootnote(editor: Editor): void {
+  const used = new Set([...editor.state.doc.textContent.matchAll(/\[\^([^\]]+)\]/gu)].map((match) => match[1]));
+  let label = 1;
+  while (used.has(String(label))) label += 1;
+  editor.chain().insertContent(`[^${label}]`).command(({ tr, state }) => {
+    tr.insert(tr.doc.content.size, state.schema.nodes.paragraph!.create(null, state.schema.text(`[^${label}]: `)));
+    return true;
+  }).focus('end').run();
+}
+
+export function slashItems(actions: { pickImage: () => void; credit: () => void }): SlashItem[] {
+  return [
+    { id: 'h2', label: '大标题', hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
+    { id: 'h3', label: '小标题', hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
+    { id: 'image', label: '图片', words: ['image', 'picture', 'photo', 'tupian', 'tp', 'zhaopian', '照片'], icon: icon('image'), run: () => actions.pickImage() },
+    { id: 'music', label: '音乐', words: ['music', 'song', 'apple', 'yinyue', 'yy', 'ge', 'gequ', '歌'], icon: icon('music'), run: (editor) => editor.commands.insertMusic() },
+    { id: 'quote', label: '引用', hint: '>', words: ['quote', 'blockquote', 'poem', 'yinyong', 'yy', 'shi', '诗'], icon: icon('quote'), run: (editor) => editor.commands.setBlockquote() },
+    { id: 'bullet', label: '列表', hint: '-', words: ['list', 'bullet', 'ul', 'liebiao', 'lb', 'wuxu'], icon: icon('bullet'), run: (editor) => editor.commands.toggleBulletList() },
+    { id: 'ordered', label: '编号列表', hint: '1.', words: ['ordered', 'number', 'ol', 'list', 'bianhao', 'bhlb', 'youxu', '有序'], icon: icon('ordered'), run: (editor) => editor.commands.toggleOrderedList() },
+    { id: 'code', label: '代码', hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock() },
+    { id: 'note', label: '脚注', hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },
+    { id: 'rule', label: '分隔线', hint: '---', words: ['rule', 'divider', 'hr', 'line', 'fengexian', 'fgx'], icon: icon('rule'), run: (editor) => editor.commands.setHorizontalRule() },
+    { id: 'credit', label: 'AI 声明', words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: icon('spark'), run: () => actions.credit() },
+  ];
+}
+
+interface SlashState {
+  open: boolean;
+  from: number;
+  to: number;
+  query: string;
+}
+
+const CLOSED: SlashState = { open: false, from: 0, to: 0, query: '' };
+const key = new PluginKey<SlashState>('slash');
+
+/** What sits before the caret, when it is a `/…` that may open or keep the menu. */
+function readTrigger(state: EditorState): Omit<SlashState, 'open'> | null {
+  const { $from, empty } = state.selection;
+  if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code || $from.parent.type.name === 'figure') return null;
+  if ($from.marks().some((mark) => mark.type.name === 'code')) return null;
+  const text = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc');
+  // 、 is a comma in the middle of a sentence; only on an empty line is it a slash.
+  const match = text.match(/(?:^|[\s\u3000-\u303F\u4E00-\u9FFF\uFF00-\uFFEF\ufffc])(\/((?!\s)[^/\n]{0,24}))$/u)
+    ?? text.match(/^(、((?!\s)[^、，。\n]{0,24}))$/u);
+  if (!match) return null;
+  const to = $from.pos;
+  return { from: to - match[1]!.length, to, query: match[2]! };
+}
+
+export function matchItems(items: SlashItem[], raw: string): SlashItem[] {
+  // An input method shows pinyin with spaces or apostrophes between syllables.
+  const query = raw.toLowerCase().replace(/[\s\u2006'’]/gu, '');
+  if (!query) return items;
+  const score = (item: SlashItem) => {
+    const names = [item.label.toLowerCase().replace(/\s/gu, ''), ...item.words];
+    if (names.some((name) => name === query)) return 0;
+    if (names.some((name) => name.startsWith(query))) return 1;
+    return names.some((name) => name.length > 2 && name.includes(query)) ? 2 : 3;
+  };
+  return items
+    .map((item, index) => ({ item, index, rank: score(item) }))
+    .filter((entry) => entry.rank < 3)
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.item);
+}
+
+type KeyHandler = (event: KeyboardEvent) => boolean;
+
+export interface SlashOptions {
+  /** Offered every key while the menu is up; true when the menu used it. */
+  onKey: KeyHandler;
+}
+
+export const Slash = Extension.create<SlashOptions>({
+  name: 'slash',
+  // Above the list and paragraph keymaps: while the menu is up, Enter is its own.
+  priority: 1000,
+
+  addOptions() {
+    return { onKey: () => false };
+  },
+
+  addProseMirrorPlugins() {
+    const { onKey } = this.options;
+    return [
+      new Plugin<SlashState>({
+        key,
+        state: {
+          init: () => CLOSED,
+          apply(tr, previous, _old, state) {
+            if (tr.getMeta(key) === 'close') return CLOSED;
+            if (!tr.docChanged && !tr.selectionSet) return previous;
+            const trigger = readTrigger(state);
+            if (!trigger) return CLOSED;
+            if (previous.open) return trigger.from === tr.mapping.map(previous.from, -1) ? { open: true, ...trigger } : CLOSED;
+            // Opens on the keystroke, not when the caret walks past an old slash
+            // or when a paste happens to end in one.
+            const typed = tr.docChanged && trigger.query === '' && !tr.getMeta('paste') && !tr.getMeta('y-sync$')
+              && tr.steps.length === 1;
+            return typed ? { open: true, ...trigger } : CLOSED;
+          },
+        },
+        props: {
+          handleKeyDown(view, event) {
+            if (!key.getState(view.state)?.open) return false;
+            // The input method is still using this key.
+            if (view.composing || event.isComposing || event.keyCode === 229) return false;
+            return onKey(event);
+          },
+          handleDOMEvents: {
+            blur(view) {
+              if (key.getState(view.state)?.open) closeSlash(view);
+              return false;
+            },
+          },
+        },
+      }),
+    ];
+  },
+});
+
+const closeSlash = (view: EditorView) => view.dispatch(view.state.tr.setMeta(key, 'close').setMeta('addToHistory', false));
+
+export function SlashMenu({ editor, items, onKey }: { editor: Editor; items: SlashItem[]; onKey: React.RefObject<KeyHandler | null> }) {
+  const [state, setState] = React.useState<SlashState>(CLOSED);
+  const [active, setActive] = React.useState(0);
+  const listId = React.useId();
+
+  React.useEffect(() => {
+    const read = () => {
+      const next = key.getState(editor.state) ?? CLOSED;
+      setState((previous) => {
+        if (previous.open === next.open && previous.query === next.query && previous.from === next.from) return previous;
+        if (previous.query !== next.query || !previous.open) setActive(0);
+        return next;
+      });
+    };
+    editor.on('transaction', read);
+    return () => { editor.off('transaction', read); };
+  }, [editor]);
+
+  const found = React.useMemo(() => (state.open ? matchItems(items, state.query) : []), [items, state]);
+  const open = state.open && found.length > 0;
+
+  const choose = (item: SlashItem) => {
+    const range = key.getState(editor.state) ?? state;
+    // The text already has the focus. Asking for it again would land a frame
+    // later and take it back from a block that opened to ask something.
+    editor.commands.deleteRange({ from: range.from, to: range.to });
+    item.run(editor);
+  };
+
+  React.useEffect(() => {
+    onKey.current = (event) => {
+      if (event.key === 'Escape') {
+        closeSlash(editor.view);
+        return true;
+      }
+      if (!open) return false;
+      if (event.key === 'ArrowDown' || (event.ctrlKey && event.key === 'n')) setActive((index) => (index + 1) % found.length);
+      else if (event.key === 'ArrowUp' || (event.ctrlKey && event.key === 'p')) setActive((index) => (index - 1 + found.length) % found.length);
+      else if (event.key === 'Enter' || event.key === 'Tab') choose(found[Math.min(active, found.length - 1)]!);
+      else return false;
+      return true;
+    };
+    return () => { onKey.current = null; };
+  });
+
+  // Screen readers follow the highlighted row while focus stays in the text.
+  React.useEffect(() => {
+    const { dom } = editor.view;
+    if (open) {
+      dom.setAttribute('aria-controls', listId);
+      dom.setAttribute('aria-activedescendant', `${listId}-${active}`);
+    } else {
+      dom.removeAttribute('aria-controls');
+      dom.removeAttribute('aria-activedescendant');
+    }
+  }, [editor, open, active, listId]);
+
+  const panel = useFloating<HTMLUListElement>({
+    open,
+    context: editor.view.dom,
+    gap: 8,
+    watch: `${state.from}:${found.length}`,
+    anchor: () => {
+      const size = editor.state.doc.content.size;
+      const at = editor.view.coordsAtPos(Math.min(state.from, size));
+      return new DOMRect(at.left, at.top, 0, at.bottom - at.top);
+    },
+  });
+
+  React.useEffect(() => {
+    panel.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [active, panel]);
+
+  if (!open) return null;
+  return (
+    <ul ref={panel} id={listId} className="menu ed-floating" role="listbox" aria-label="插入">
+      {found.map((item, index) => (
+        <li
+          key={item.id}
+          id={`${listId}-${index}`}
+          role="option"
+          aria-selected={index === active}
+          className="row"
+          // pointermove, not enter: a menu that opens under a resting mouse
+          // must not take its highlight from it.
+          onPointerMove={() => setActive(index)}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => choose(item)}
+        >
+          {item.icon}
+          <span className="row-label">{item.label}</span>
+          {item.hint && <span className="row-hint">{item.hint}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}

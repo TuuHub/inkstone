@@ -2,6 +2,7 @@
 // a post is kept as.
 
 import type { JSONContent } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { CJK } from './cjk.ts';
 import { parseMusicDirective, type SongSource } from './music-input.ts';
@@ -61,3 +62,15 @@ export function settle(content: JSONContent[], sources: SongSource[]): JSONConte
 export function countWords(text: string): number {
   return text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}])+(?:['’.-](?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}])+)*/gu)?.length ?? 0;
 }
+
+/** The first lines a reader gets, for lists and search results. */
+export function openingOf(node: ProseMirrorNode, length = 120): string {
+  let text = '';
+  node.forEach((block) => {
+    if (text.length < length && block.type.name === 'paragraph') text += `${plainText(block.toJSON() as JSONContent)} `;
+  });
+  text = text.replace(/\s+/gu, ' ').trim();
+  return text.length > length ? `${text.slice(0, length).trimEnd()}…` : text;
+}
+
+export const wordsIn = (node: ProseMirrorNode) => countWords(node.textBetween(0, node.content.size, '\n', ''));
