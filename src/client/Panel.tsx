@@ -6,10 +6,11 @@ import { t, titled } from '../shared/words.ts';
 import { takeDown } from './actions.ts';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
-import { languageName, publicUrl, useGlimpses, usePosts, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
+import { languageName, publicUrl, useGlimpses, useKind, usePosts, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
 import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.tsx';
 import { go } from './route.ts';
+import { moveTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
 import { Button, Menu, moment, Picker, Pop, Switch } from './ui/ui.tsx';
 
@@ -35,6 +36,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
   onFocused: () => void;
 }) {
   const { sync } = useWorld();
+  const note = useKind(post) === 'notes';
   const { languages, credits, comments } = useSettings();
   const glimpses = useGlimpses();
   const posts = usePosts();
@@ -68,65 +70,91 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
 
   return (
     <div ref={root} className="panel-in">
-      <Status post={post} lang={lang} />
-      <Row icon="user" name={t('Author')} field="authors"><Authors post={post} onChange={(authors) => set({ authors })} /></Row>
-      <Row icon="tag" name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
-      <Row icon="clock" name={t('Date')} field="publishedAt"><When post={post} onChange={(publishedAt) => set({ publishedAt })} /></Row>
-      <Row icon="link" name={t('Address')} field="slug">
-        <Line label={t('Address')} value={post.slug} placeholder={free ? suggested : 'my-post'} check={readSlug} onSave={(slug) => set({ slug })} />
-        {!post.slug && free && <Button className="prop-use" onClick={() => set({ slug: suggested })}>{t('Use this')}</Button>}
-        {moved && <p className="prop-note">{t('The old address stops working')}</p>}
-      </Row>
-      <Row icon="eye" name={t('Visibility')} field="visibility">
-        <Choose
-          label={t('Who can read')}
-          value={post.visibility}
-          options={[{ id: 'public', label: t('Everyone') }, { id: 'unlisted', label: t('Unlisted'), hint: t('Anyone with the link') }]}
-          onChange={(visibility) => set({ visibility })}
-        />
-      </Row>
-      <Row icon="pin" name={t('Pin')} field="featured"><Switch label={t('Pin')} on={post.featured} onChange={(featured) => set({ featured })} /></Row>
-      {comments && (
-        <Row icon="comment" name={t('Comments')} field="comments">
-          <Choose
-            label={t('Who can comment')}
-            value={post.comments}
-            options={[{ id: 'open', label: t('Everyone') }, { id: 'verified', label: t('Verified people') }, { id: 'closed', label: t('Close') }]}
-            onChange={(value) => set({ comments: value })}
-          />
-        </Row>
+      {note ? (
+        <>
+          <Place post={post} />
+          <Row icon="tag" name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
+          <Row icon="clock" name={t('Created')}><span className="prop-text">{moment(post.createdAt)}</span></Row>
+        </>
+      ) : (
+        <>
+          <Status post={post} lang={lang} />
+          <Place post={post} />
+          <Row icon="user" name={t('Author')} field="authors"><Authors post={post} onChange={(authors) => set({ authors })} /></Row>
+          <Row icon="tag" name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
+          <Row icon="clock" name={t('Date')} field="publishedAt"><When post={post} onChange={(publishedAt) => set({ publishedAt })} /></Row>
+          <Row icon="link" name={t('Address')} field="slug">
+            <Line label={t('Address')} value={post.slug} placeholder={free ? suggested : 'my-post'} check={readSlug} onSave={(slug) => set({ slug })} />
+            {!post.slug && free && <Button className="prop-use" onClick={() => set({ slug: suggested })}>{t('Use this')}</Button>}
+            {moved && <p className="prop-note">{t('The old address stops working')}</p>}
+          </Row>
+          <Row icon="eye" name={t('Visibility')} field="visibility">
+            <Choose
+              label={t('Who can read')}
+              value={post.visibility}
+              options={[{ id: 'public', label: t('Everyone') }, { id: 'unlisted', label: t('Unlisted'), hint: t('Anyone with the link') }]}
+              onChange={(visibility) => set({ visibility })}
+            />
+          </Row>
+          <Row icon="pin" name={t('Pin')} field="featured"><Switch label={t('Pin')} on={post.featured} onChange={(featured) => set({ featured })} /></Row>
+          {comments && (
+            <Row icon="comment" name={t('Comments')} field="comments">
+              <Choose
+                label={t('Who can comment')}
+                value={post.comments}
+                options={[{ id: 'open', label: t('Everyone') }, { id: 'verified', label: t('Verified people') }, { id: 'closed', label: t('Close') }]}
+                onChange={(value) => set({ comments: value })}
+              />
+            </Row>
+          )}
+          {others.length > 0 && !settled && (
+            <Row icon="tongue" name={t('Language')} field="lang">
+              <Choose
+                label={t('Language')}
+                value={post.lang}
+                options={[post.lang, ...others].map((code) => ({ id: code, label: languageName(code) }))}
+                onChange={(code) => set({ lang: code, langs: post.langs.map((other) => (other === code ? post.lang : other)) })}
+              />
+            </Row>
+          )}
+          {others.map((code, index) => (
+            <Row key={code} icon={index || !settled ? undefined : 'tongue'} name={languageName(code)} field="langs">
+              <Switch label={languageName(code)} on={post.langs.includes(code)} onChange={(on) => set({ langs: on ? [...post.langs, code] : post.langs.filter((other) => other !== code) })} />
+            </Row>
+          ))}
+          <div className="prop prop-tall" data-field="excerpt">
+            <span className="prop-name">{t('Excerpt')}</span>
+            <Area
+              label={t('Excerpt')}
+              lang={lang}
+              className="field"
+              placeholder={reading.texts[lang]?.opening}
+              value={inLang(post, 'excerpt', lang)}
+              onChange={(text) => set({ [langField(post, 'excerpt', lang)]: text })}
+            />
+          </div>
+          {(credits || post.credits.length > 0) && <Credits credits={post.credits} onChange={(value) => set({ credits: value })} />}
+          <Section name={t('Search and sharing')} id="seo" start force={focus !== null && SEO_FIELDS.includes(focus)}>
+            <Seo post={post} lang={lang} opening={reading.texts[lang]?.opening ?? ''} />
+          </Section>
+        </>
       )}
-      {others.length > 0 && !settled && (
-        <Row icon="tongue" name={t('Language')} field="lang">
-          <Choose
-            label={t('Language')}
-            value={post.lang}
-            options={[post.lang, ...others].map((code) => ({ id: code, label: languageName(code) }))}
-            onChange={(code) => set({ lang: code, langs: post.langs.map((other) => (other === code ? post.lang : other)) })}
-          />
-        </Row>
-      )}
-      {others.map((code, index) => (
-        <Row key={code} icon={index || !settled ? undefined : 'tongue'} name={languageName(code)} field="langs">
-          <Switch label={languageName(code)} on={post.langs.includes(code)} onChange={(on) => set({ langs: on ? [...post.langs, code] : post.langs.filter((other) => other !== code) })} />
-        </Row>
-      ))}
-      <div className="prop prop-tall" data-field="excerpt">
-        <span className="prop-name">{t('Excerpt')}</span>
-        <Area
-          label={t('Excerpt')}
-          lang={lang}
-          className="field"
-          placeholder={reading.texts[lang]?.opening}
-          value={inLang(post, 'excerpt', lang)}
-          onChange={(text) => set({ [langField(post, 'excerpt', lang)]: text })}
-        />
-      </div>
-      {(credits || post.credits.length > 0) && <Credits credits={post.credits} onChange={(value) => set({ credits: value })} />}
-      <Section name={t('Search and sharing')} id="seo" start force={focus !== null && SEO_FIELDS.includes(focus)}>
-        <Seo post={post} lang={lang} opening={reading.texts[lang]?.opening ?? ''} />
-      </Section>
     </div>
+  );
+}
+
+/** The space it is kept in, once there is another. */
+function Place({ post }: { post: Post }) {
+  const world = useWorld();
+  const spaces = useSpaces();
+  const space = spaces.find(({ id }) => id === post.space);
+  if (spaces.length < 2 || !space) return null;
+  return (
+    <Row icon="folder" name={t('Space')} field="space">
+      <Pop label={t('Space')} button={(props) => <button type="button" className="prop-button" disabled={Boolean(post.live)} title={post.live ? t('Unpublish first') : undefined} {...props}>{spaceName(space)}<Icon name="down" size={12} /></button>}>
+        {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === post.space, run: () => moveTo(world, post, other) }))} />}
+      </Pop>
+    </Row>
   );
 }
 

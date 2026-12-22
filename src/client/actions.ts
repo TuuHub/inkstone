@@ -1,22 +1,26 @@
 // The things that can be done from more than one place.
 
-import { bodyId, langsOf, MAIN, newLangs, type Post, type PostFields } from '../shared/model.ts';
+import * as React from 'react';
+
+import { below, bodyId, langsOf, MAIN, newLangs, type Post, type PostFields } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { api } from './api.ts';
 import type { World } from './library.tsx';
 import { publicUrl, titleOf } from './library.tsx';
-import { go } from './route.ts';
+import { go, shelfPath } from './route.ts';
+import { isNote, lastIn, moveTo, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
 /** `set.space`: the space it begins in, the first site when left out. `set.under`: the note it lies under there. */
-export function newPost({ sync }: World, set: Partial<PostFields> = {}): void {
+export function newPost(world: World, set: Partial<PostFields> = {}): void {
+  const { sync } = world;
   const { lang, langs } = newLangs(sync.settings);
   const kind = sync.spaces.find((space) => space.id === (set.space ?? MAIN))?.kind;
   // A note comes in the one language it is written in.
-  go(`/p/${sync.createPost({ lang, langs: kind === 'notes' ? [] : langs, ...set })}`);
+  go(`/p/${sync.createPost({ lang, ...(kind === 'notes' ? { langs: [], order: lastIn(world, set.space!, set.under) } : { langs }), ...set })}`);
 }
 
 export function archive({ sync }: World, post: Post): void {
@@ -31,7 +35,7 @@ export async function copyUrl(world: World, post: Post, lang?: string): Promise<
 
 /** Readers lose the page the moment this is done, so it asks first. */
 export async function takeDown(post: Post): Promise<void> {
-  if (!await sure(t('Unpublish {title}?', { title: titled(titleOf(post)) }), t('Unpublish'), t('Readers can no longer open it. The post stays here as a draft'))) return;
+  if (!await sure(t('Unpublish {title}?', { title: titled(titleOf(post)) }), t('Unpublish'), t('Readers can no longer open it. The post stays here as a draft'), t('Leave it up'))) return;
   await api.unpublish(post.id).then(() => say(t('Unpublished')), failed);
 }
 
@@ -41,9 +45,11 @@ const isBlank = ({ glimpses }: World, post: Post) =>
 
 export async function removePost(world: World, post: Post): Promise<void> {
   const { sync } = world;
-  if (!isBlank(world, post)) {
+  // The server takes those along with it.
+  const inside = below(sync.posts, post.id).length;
+  if (inside || !isBlank(world, post)) {
     const title = titled(titleOf(post));
-    if (!await sure(post.live ? t('Unpublish and delete {title}?', { title }) : t('Delete {title}?', { title }), t('Delete'), t('It cannot be brought back'))) return;
+    if (!await sure(post.live ? t('Unpublish and delete {title}?', { title }) : t('Delete {title}?', { title }), t('Delete'), inside ? t('{n} note under it goes too|{n} notes under it go too', { n: inside }) : t('It cannot be brought back'))) return;
   }
   if (post.live) {
     try {
@@ -58,7 +64,7 @@ export async function removePost(world: World, post: Post): Promise<void> {
       return;
     }
   }
-  if (window.location.pathname.startsWith(`/p/${post.id}`)) go('/');
+  if (window.location.pathname.startsWith(`/p/${post.id}`)) go(post.under ? `/p/${post.under}` : shelfPath('all', post.space));
   sync.remove('post', post.id);
   say(t('Deleted'));
 }
@@ -78,6 +84,28 @@ export function postMenu(world: World, post: Post, here?: { lang: string; onPubl
   const { sync } = world;
   const offline = sync.status === 'offline';
   const path = `/p/${post.id}`;
+  const note = isNote(world, post);
+  const spaces = spacesOf(world);
+  const move: MenuItem[] = spaces.length < 2 ? [] : [{
+    id: 'move', label: t('Move to'), icon: 'folder', apart: true, disabled: Boolean(post.live), hint: post.live ? t('Unpublish first') : undefined,
+    ...(post.live ? {} : { more: spaces.map((space) => ({ id: space.id, label: spaceName(space), icon: React.createElement(SpaceIcon, { space }), checked: space.id === post.space, run: () => moveTo(world, post, space) })) }),
+  }];
+  if (note) {
+    return [
+      ...(here ? [] : [
+        { id: 'edit', label: t('Open'), icon: 'pencil', run: () => go(path) },
+        { id: 'tab', label: t('Open in new tab'), icon: 'apart', run: () => void window.open(path, '_blank') },
+      ] satisfies MenuItem[]),
+      { id: 'under', label: t('New note under it'), icon: 'plus', apart: !here, run: () => newPost(world, { space: post.space, under: post.id }) },
+      ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', run: here.onHistory }] satisfies MenuItem[] : []),
+      { id: 'export', label: t('Export Markdown'), icon: 'down-tray', disabled: offline, run: () => download(`/api/export/${post.id}`) },
+      ...move,
+      post.archivedAt
+        ? { id: 'back', label: t('Unarchive'), icon: 'archive', apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
+        : { id: 'archive', label: t('Archive'), icon: 'archive', apart: !move.length, run: () => { archive(world, post); if (here) go(shelfPath('all', post.space)); } },
+      { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, apart: true, run: () => void removePost(world, post) },
+    ];
+  }
   return [
     ...(here ? [] : [
       { id: 'edit', label: t('Open'), icon: 'pencil', run: () => go(path) },
@@ -91,6 +119,7 @@ export function postMenu(world: World, post: Post, here?: { lang: string; onPubl
     post.visibility === 'public'
       ? { id: 'hide', label: t('Make unlisted'), icon: 'hidden', run: () => sync.update('post', post.id, { visibility: 'unlisted' }) }
       : { id: 'show', label: t('Make public'), icon: 'eye', run: () => sync.update('post', post.id, { visibility: 'public' }) },
+    ...move,
     ...(post.live
       ? [{ id: 'down', label: t('Unpublish'), icon: 'lower', apart: true, disabled: offline, run: () => void takeDown(post) }] satisfies MenuItem[]
       : [

@@ -15,7 +15,7 @@ export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) =>
 }
 
 export const isMac = /Mac|iPhone|iPad/u.test(navigator.platform);
-export const keys = (text: string) => (isMac ? text : text.replace('⌘', 'Ctrl ').replace('⇧', 'Shift ').replace('⌥', 'Alt '));
+export const keys = (text: string) => (isMac ? text : text.replaceAll('⌘', 'Ctrl ').replaceAll('⇧', 'Shift ').replaceAll('⌥', 'Alt '));
 /** The input method is still using this key. */
 export const composing = (event: React.KeyboardEvent) => event.nativeEvent.isComposing || event.keyCode === 229;
 
@@ -282,7 +282,7 @@ export function Menu({ items, onDone }: { items: MenuItem[]; onDone: () => void 
           >
             {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
             <span className="row-label">{item.label}</span>
-            {item.hint && <span className="row-hint">{item.hint}</span>}
+            {item.hint && <span className="row-hint">{keys(item.hint)}</span>}
             {item.checked && <Icon name="check" />}
             {item.more && <Icon name="right" size={12} />}
           </button>
@@ -434,7 +434,9 @@ export function Notes() {
 
 // --- Time, said the way people say it ------------------------------------------------
 
-const RELATIVE = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+const RELATIVE_FORMAT = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+// A thin line of air between figures and Han, as in the rest of the interface.
+const RELATIVE = { format: (n: number, unit: Intl.RelativeTimeFormatUnit) => RELATIVE_FORMAT.format(n, unit).replace(/(\d)(?=\p{Script=Han})/gu, '$1 ') };
 export function ago(date: string, now = Date.now()): string {
   const minutes = Math.trunc((Date.parse(date) - now) / 60_000);
   if (minutes > -1) return t('Just now');
