@@ -29,6 +29,8 @@ export interface Incoming {
   lang?: string;
   /** Where its own file stood, for pictures named from there. */
   folder?: string;
+  /** And what it was called, without the ending. */
+  file?: string;
 }
 
 export interface Shelf {

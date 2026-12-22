@@ -20,6 +20,7 @@ afterAll(() => { for (const [name, value] of before) (globalThis as Record<strin
 const { readHtml, settleMarkdown, withoutMarkup } = await import('../src/client/outside/text.ts');
 const { readWordPressText } = await import('../src/client/outside/wordpress.ts');
 const { readFront, readMarkdown } = await import('../src/client/outside/pages.ts');
+const { layOut } = await import('../src/client/outside/tree.ts');
 
 const schema = getSchema(bareNodes([]));
 const grammar = grammarFor({ clip: { kind: 'block', attributes: { id: { required: true } }, from: '^https://example\\.com/clip\\?id=(?<id>\\d+)' } });
@@ -85,6 +86,22 @@ test('a file of Markdown says what it is on top', () => {
   expect(readFront('---\ntitle: "A: b"\ntags: [one, two]\ndraft: true\ncategories:\n  - three\n---\nText').about).toEqual({ title: 'A: b', tags: ['one', 'two'], draft: true, categories: ['three'] });
   const post = readMarkdown('posts/2024-05-01-by-the-sea.md', '# By the sea\n\nIt was ![[shore.png|300]] late.');
   expect(post).toMatchObject({ title: 'By the sea', slug: 'by-the-sea', publishedAt: '2024-05-01T00:00:00.000Z', folder: 'posts', markdown: '\nIt was ![](<shore.png>) late.' });
+});
+
+test('folders become notes that lie under one another', () => {
+  const lay = (...paths: string[]) => {
+    const name = (laid: ReturnType<typeof layOut>[number]): string => `${laid.under ? `${name(laid.under)} > ` : ''}${laid.title}${laid.post ? '' : ' (folder)'}`;
+    return layOut(paths.map((path) => readMarkdown(path, 'x'))).map(name);
+  };
+  // As Obsidian keeps them, in the folder they were packed in.
+  expect(lay('Vault/Servers/backup.md', 'Vault/Servers.md', 'Vault/Kitchen/stew.md', 'Vault/Kitchen/Kitchen.md', 'Vault/Trips/2024/Rome.md', 'Vault/Trips/2024/index.md')).toEqual([
+    'Kitchen', 'Kitchen > stew', 'Servers', 'Servers > backup', 'Trips (folder)', 'Trips (folder) > 2024', 'Trips (folder) > 2024 > Rome',
+  ]);
+  // As Notion does, with an id behind every name.
+  const id = 'f'.repeat(32);
+  expect(lay(`Export/Home ${id}.md`, `Export/Home ${id}/Plans ${id}.md`)).toEqual(['Home', 'Home > Plans']);
+  expect(lay('one.md', 'two.md', 'Vault/README.md')).toEqual(['one', 'two', 'Vault']);
+  expect(layOut([readMarkdown('a.md', 'x'), { ...readMarkdown('b.md', 'y'), folder: undefined, file: undefined }]).length).toBe(2);
 });
 
 test('a file made here says everything it needs to come back', () => {

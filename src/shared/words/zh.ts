@@ -227,6 +227,7 @@ export const zh = {
   'Import interrupted, choose the files again to go on': '导入中断，重选文件可继续',
   'Import': '导入',
   'Choose files': '选择文件',
+  'Into': '导入到',
   'Old site': '原站网址',
   'Keep published ones published': '保留已发布状态',
   'Sign in on another device': '登录其他设备',

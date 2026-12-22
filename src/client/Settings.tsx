@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import type { Author, SettingsFields } from '../shared/model.ts';
+import { MAIN, type Author, type SettingsFields } from '../shared/model.ts';
 import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
 import { api, type Agent, type Device, type Passkey, type Permission } from './api.ts';
 import { Icon } from './icons.tsx';
@@ -12,7 +12,7 @@ import { Area, Copied, Face, Group, Head, Line, MAY, SetRow as Row, Tabs, type L
 import { addPasskey } from './passkey.ts';
 import { Reach } from './Reach.tsx';
 import { go, type Section } from './route.ts';
-import { useSpaces } from './spaces.tsx';
+import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { SCOPES, SECTION_NAMES } from './settings.ts';
 import { Sites } from './Sites.tsx';
 import { keepPicture } from './sync/files.ts';
@@ -345,6 +345,10 @@ function Import() {
   const [over, setOver] = React.useState(false);
   const [home, setHome] = React.useState(() => URL.parse(world.library.site.post)?.origin ?? '');
   const [adopt, setAdopt] = React.useState(true);
+  const spaces = useSpaces();
+  const [into, setInto] = React.useState<string>(MAIN);
+  const space = spaces.find(({ id }) => id === into) ?? spaces[0];
+  const goesOut = space?.kind !== 'notes';
   const [step, setStep] = React.useState<number | null>(null);
   const [done, setDone] = React.useState<Imported | null>(null);
   const live = shelf?.posts.filter((post) => post.live).length ?? 0;
@@ -365,11 +369,11 @@ function Import() {
   };
 
   const run = async () => {
-    if (!shelf) return;
+    if (!shelf || !space) return;
     setStep(0);
     try {
       const { bringIn } = await import('./outside/import.ts');
-      const result = await bringIn(world, shelf, home.replace(/\/$/u, ''), setStep);
+      const result = await bringIn(world, shelf, home.replace(/\/$/u, ''), space, setStep);
       // The server has to have every text before it can call them published.
       while (world.sync.status !== 'synced') await new Promise((resolve) => { window.setTimeout(resolve, 200); });
       if (adopt) for (const id of result.live) await api.adopt(id);
@@ -399,9 +403,17 @@ function Import() {
       )}
       {shelf && (
         <div className="set-key">
-          <p>{listed([shelf.from, t('{n} post|{n} posts', { n: count }), ...(live ? [t('{n} published', { n: live })] : [])])}</p>
+          <p>{listed([shelf.from, t('{n} post|{n} posts', { n: count }), ...(live && goesOut ? [t('{n} published', { n: live })] : [])])}</p>
           {shelf.home && <label>{t('Old site')}<input className="field" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
-          {live > 0 && <label className="set-check"><input type="checkbox" checked={adopt} onChange={(event) => setAdopt(event.target.checked)} />{t('Keep published ones published')}</label>}
+          {spaces.length > 1 && space && (
+            <div className="set-into">
+              <span>{t('Into')}</span>
+              <Pop label={t('Into')} button={(props) => <Button {...props}><SpaceIcon space={space} />{spaceName(space)}<Icon name="down" size={12} /></Button>}>
+                {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === space.id, run: () => setInto(other.id) }))} />}
+              </Pop>
+            </div>
+          )}
+          {live > 0 && goesOut && <label className="set-check"><input type="checkbox" checked={adopt} onChange={(event) => setAdopt(event.target.checked)} />{t('Keep published ones published')}</label>}
           <div>
             <Button kind="main" disabled={step !== null} onClick={() => void run()}>{step === null ? t('Import') : `${step}/${count}`}</Button>
             <Button disabled={step !== null} onClick={() => setShelf(null)}>{t('Cancel')}</Button>

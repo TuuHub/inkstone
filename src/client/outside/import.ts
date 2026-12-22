@@ -6,15 +6,17 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { api } from '../api.ts';
 import type { World } from '../library.tsx';
-import { bodyId, langField, newLangs, SLUG, slugify, type PostFields } from '../../shared/model.ts';
+import { bodyId, langField, newLangs, SLUG, slugify, type PostFields, type Space } from '../../shared/model.ts';
 import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { bareNodes } from '../../shared/text/nodes.ts';
 import { listed } from '../../shared/words.ts';
+import { lastIn, notesIn } from '../spaces.tsx';
 import { readGhost } from './ghost.ts';
 import { readMarkdown, readPage } from './pages.ts';
 import type { Incoming, Shelf } from './shelf.ts';
 import { readHtml, settleMarkdown, write, type Said } from './text.ts';
 import { readWordPress } from './wordpress.ts';
+import { layOut, type Laid } from './tree.ts';
 import { unzip } from './zip.ts';
 
 export type { Shelf } from './shelf.ts';
@@ -59,10 +61,10 @@ export async function readShelf(picked: File[]): Promise<Shelf> {
 
 export interface Imported { posts: number; translations: number; skipped: string[]; live: string[] }
 
-export async function bringIn(world: World, shelf: Shelf, home: string, onStep: (done: number) => void): Promise<Imported> {
+export async function bringIn(world: World, shelf: Shelf, home: string, space: Space, onStep: (done: number) => void): Promise<Imported> {
   const { sync, host, schema } = world;
   const result: Imported = { posts: 0, translations: 0, skipped: [], live: [] };
-  const taken = new Set(sync.posts.map((post) => post.slug).filter(Boolean));
+  const taken = new Set(sync.posts.filter((post) => post.space === space.id).map((post) => post.slug).filter(Boolean));
   const whole = (text: string) => (shelf.home ? text.replaceAll(shelf.home, home) : text);
   let markdown: MarkdownManager | null = null;
 
@@ -140,7 +142,37 @@ export async function bringIn(world: World, shelf: Shelf, home: string, onStep: 
     sync.set({ authors: [...sync.settings.authors, { id, name: name.slice(0, 80), url: '', avatar: '', bio: '' }] });
     return id;
   });
+  const tagIds = (post: Incoming) => [...new Set(post.tags.filter((tag) => tag.name).map(tagId))].slice(0, 30);
   const cleanSlug = (post: Incoming) => (SLUG.test(post.slug) ? post.slug : slugify(post.slug || post.title));
+
+  if (space.kind === 'notes') {
+    const ids = new Map<Laid, string>();
+    // Brought in twice, a note stays one. Two of the same name in one go are two.
+    const old = new Set(sync.posts.map(({ id }) => id));
+    const laid = layOut(shelf.posts.filter((post) => !post.translates));
+    for (const [index, entry] of laid.entries()) {
+      onStep(Math.min(index, shelf.posts.length));
+      const { post, title } = entry;
+      const under = entry.under ? ids.get(entry.under)! : '';
+      const there = sync.posts.find((other) => other.id === post?.id && other.space === space.id) ?? notesIn(sync.posts, space.id, under).find((other) => old.has(other.id) && other.title === title);
+      if (there) {
+        ids.set(entry, there.id);
+        if (post) result.skipped.push(title);
+        continue;
+      }
+      const lang = post?.lang ?? sync.settings.languages[0]!;
+      const id = sync.createPost({
+        space: space.id, under, order: lastIn(world, space.id, under), title: title.slice(0, 500), lang, langs: [],
+        ...(post ? { excerpt: post.excerpt.slice(0, 2000), tags: tagIds(post), ...(post.archived ? { archivedAt: new Date().toISOString() } : {}) } : {}),
+      }, sync.posts.some((other) => other.id === post?.id) ? undefined : post?.id);
+      ids.set(entry, id);
+      if (!post) continue;
+      await put(id, post);
+      result.posts += 1;
+    }
+    onStep(shelf.posts.length);
+    return result;
+  }
 
   // The originals first, so that a translation finds the post it belongs to.
   const posts = [...shelf.posts].sort((a, b) => Number(Boolean(a.translates)) - Number(Boolean(b.translates)));
@@ -175,11 +207,12 @@ export async function bringIn(world: World, shelf: Shelf, home: string, onStep: 
     const lang = post.lang ?? sync.settings.languages[0]!;
     const id = sync.createPost({
       ...about,
+      space: space.id,
       ...newLangs({ ...sync.settings, translate: false }, lang),
       slug,
       featured: post.featured,
       visibility: post.unlisted ? 'unlisted' : 'public',
-      tags: [...new Set(post.tags.filter((tag) => tag.name).map(tagId))].slice(0, 30),
+      tags: tagIds(post),
       canonical: /^https?:\/\/\S+$/iu.test(post.canonical) ? post.canonical : '',
       ...(/^https?:\/\/\S+$/iu.test(src) ? { shareImage: src, shareImageAlt: post.cover.alt.slice(0, 1000), shareImageCaption: post.cover.caption.slice(0, 1000), shareImageBy: post.cover.by } : {}),
       publishedAt: post.publishedAt,

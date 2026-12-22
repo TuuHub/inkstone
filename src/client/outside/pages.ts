@@ -71,6 +71,7 @@ export function readMarkdown(path: string, text: string): Incoming {
     // The site these come from is most often built from them, and stays.
     live: false,
     folder: folderOf(path),
+    file: nameOf(path),
     ...(ID.test(say('id')) ? { id: say('id') } : {}),
     authors: several('authors', 'author'),
     archived: /^archived$/iu.test(say('status')),
@@ -98,5 +99,6 @@ export function readPage(path: string, text: string): Incoming {
     cover: { ...BLANK.cover, src: meta('og:image') },
     publishedAt: /^draft/iu.test(nameOf(path)) ? null : dateOf(page.querySelector('time[datetime]')?.getAttribute('datetime') ?? (meta('article:published_time') || nameOf(path).match(/^\d{4}-\d{2}-\d{2}/u)?.[0])),
     folder: folderOf(path),
+    file: nameOf(path),
   };
 }
