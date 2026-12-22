@@ -7,7 +7,7 @@
 import * as Y from 'yjs';
 
 import { NEW, NEW_SETTINGS, postOfBody, SETTINGS, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
-import { BLOCKS, BODY, readBody, writeBody, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
+import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
 import { Disk, type BodyMeta, type PendingTx } from './disk.ts';
 import { renew, staysNew } from './renew.ts';
 
@@ -45,6 +45,8 @@ export class Sync {
   /** The server's last word on what there is. */
   revisions: Record<string, number> = {};
   presence = new Map<string, Presence & { at: number }>();
+  /** Who can answer in the margin, and who would hear of it now. */
+  agents: AgentState[] = [];
 
   private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map(), settings: new Map(), remark: new Map(), space: new Map() };
   private pending: PendingTx[] = [];
@@ -479,6 +481,10 @@ export class Sync {
       }
       case 'old':
         void renew();
+        break;
+      case 'agents':
+        this.agents = message.agents;
+        this.changed();
         break;
       case 'presence':
         this.presence.set(message.presence.by, { ...message.presence, at: Date.now() });

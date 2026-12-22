@@ -274,6 +274,25 @@ Markdown has no signs for. Its edits go into the open document live, and the
 parts it did not touch stay exactly as they were. One without permission to
 publish can ask you to.
 
+### Ask it something
+
+A comment in the margin is put to one agent, or to none. Under it you see
+whether the agent has it, is looking, or is not listening. To have one listen,
+tell it to in your own words, such as "listen for my comments in Inkstone and
+answer each as it comes". It then does one of these:
+
+- It subscribes to the event `comment.created` of
+  [MCP Events](https://modelcontextprotocol.io/extensions/events/overview), and
+  a comment starts a turn of its own. Poll, stream and webhook are all there.
+  Which clients can do this is still changing; Claude Code from 2.1.345 wants
+  `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1` and the server added with
+  `claude mcp add`. A webhook needs your server to reach the open web.
+- It calls the tool `wait_for_comments`, which comes back when there is one.
+  Any client can, for as long as its turn lasts.
+
+What was said while nobody listened waits, and `list_comments` with `for_me`
+shows it.
+
 ## Work on it
 
 ```sh

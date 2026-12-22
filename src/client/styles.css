@@ -1190,6 +1190,13 @@ textarea.title::placeholder { opacity: 0.45; }
 .remark-change del { color: var(--ink-3); text-decoration-color: color-mix(in oklab, var(--danger) 60%, transparent); }
 .remark-change ins { text-decoration: none; }
 .remark-lost { color: var(--warn); }
+.remark-asked { display: flex; align-items: center; gap: 6px; min-height: 26px; margin-top: 2px; color: var(--ink-3); }
+.remark-asked .mark { scale: 0.86; }
+.remark-asked time { margin-left: 7px; }
+.remark-asked .button { height: 24px; margin-left: auto; margin-right: -4px; padding: 0 7px; }
+.remark-asked[data-state='busy'] span:not(.mark) { color: transparent; background: linear-gradient(90deg, var(--ink-3) 35%, var(--ink) 50%, var(--ink-3) 65%) 100% 0 / 300% 100% text; animation: remark-busy 2.4s linear infinite; }
+@keyframes remark-busy { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .remark-asked[data-state='busy'] span:not(.mark) { animation: none; background-position: 50% 0; } }
 .remark-do { display: flex; justify-content: flex-end; gap: 4px; margin: 6px -4px 0 0; }
 .remark-do .button { height: 26px; }
 .remark-field { display: grid; gap: 6px; margin-top: 8px; padding: 6px 6px 6px 10px; border-radius: 9px; background: var(--hover); }
@@ -1198,6 +1205,8 @@ textarea.title::placeholder { opacity: 0.45; }
 .remark-field .button { height: 26px; }
 .remark-send { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .remark-send input { flex: 1; min-width: 0; height: 26px; }
+.remark-whom { flex: 0 1 auto; gap: 6px; min-width: 0; margin: 0 auto 0 -6px; padding: 0 6px; }
+.remark-whom .mark { scale: 0.86; }
 .remark-guest { flex: none; padding: 0 5px; border-radius: 5px; background: var(--hover); color: var(--ink-3); font-size: 11px; line-height: 17px; }
 
 .dock { position: absolute; z-index: 30; right: 0; bottom: 0; left: 0; max-height: 52dvh; padding: 4px 8px max(8px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; border-radius: 16px 16px 0 0; background: var(--raise); box-shadow: var(--shadow); animation: rise 200ms var(--ease); }
