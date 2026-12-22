@@ -14,10 +14,15 @@ const cell = (tag: 'td' | 'th') => ({ node, children }: { node: ProseMirrorNode;
 
 export type Markup = (blocks: JSONContent[]) => string;
 
-export const markupOf = (extensions: Extensions): Markup => (blocks) => {
+/** Without the empty lines a text was left with, which are not part of it. */
+export function untrailed(blocks: JSONContent[]): JSONContent[] {
   const content = [...blocks];
-  // The empty lines a text was left with are not part of it.
   while (content.at(-1)?.type === 'paragraph' && !(content.at(-1)!.content ?? []).some((child) => child.type !== 'hardBreak')) content.pop();
+  return content;
+}
+
+export const markupOf = (extensions: Extensions): Markup => (blocks) => {
+  const content = untrailed(blocks);
   return renderToHTMLString({
     extensions,
     content: { type: 'doc', content },
