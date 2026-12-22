@@ -290,7 +290,9 @@ finds the folder its posts are in.
 
 From then on each post that goes out is one commit, and so is one that comes
 back in. Whatever builds the site when somebody pushes builds it now too. Only
-files that Inkstone wrote are ever changed or taken away. "Send all posts" writes
+files that Inkstone wrote are ever changed or taken away. One that somebody has
+changed there since, or that was there before, stays as it is and the post says
+so: delete the file to have it written again. "Send all posts" writes
 what is already out.
 
 - **The text is Markdown** as far as Markdown can say it, so headings, code and

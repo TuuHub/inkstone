@@ -9,7 +9,7 @@ import type { Cards } from './cards.ts';
 import type { Files } from './files.ts';
 import { canHide, frontTrouble, GENERATORS, isPlace, pagesOf, PROFILES, recognise, type Form, type Generator } from './pages.ts';
 import type { Published } from './release.ts';
-import { commit, listed, openRepo, RepoTrouble, type Changes, type Repo, type RepoField } from './repos.ts';
+import { commit, listed, nameOf, openRepo, RepoTrouble, type Changes, type Repo, type RepoField } from './repos.ts';
 import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';
 
@@ -79,7 +79,10 @@ export class Outlets {
     if (!outlet) return null;
     const { db } = this.store;
     const usual = this.store.settings.languages[0]!;
-    const changes: Changes = new Map((PROFILES[outlet.generator].files ?? []).map((file) => [file.path, file.text]));
+    const own = PROFILES[outlet.generator].files ?? [];
+    const changes: Changes = new Map(own.map((file) => [file.path, file.text]));
+    const mine = new Map(db.query<{ path: string; hash: string }, [string]>('SELECT path, hash FROM filed WHERE space = ?').all(space).map(({ path, hash }) => [path, hash]));
+    let theirs: string[] = [];
     const owner = new Map<string, string>();
     let hidden = 0;
     try {
@@ -94,16 +97,20 @@ export class Outlets {
       for (const post of posts) {
         for (const { path } of db.query<{ path: string }, [string, string]>('SELECT path FROM filed WHERE space = ? AND post = ?').all(space, post)) if (!changes.has(path)) changes.set(path, null);
       }
-      await commit(outlet, changes, message);
+      theirs = (await commit(outlet, changes, message, mine)).filter((path) => !own.some((file) => file.path === path));
       db.transaction(() => {
-        for (const post of posts) db.query('DELETE FROM filed WHERE space = ? AND post = ?').run(space, post);
-        for (const [path, post] of owner) db.query('INSERT INTO filed (space, path, post) VALUES (?, ?, ?) ON CONFLICT (space, path) DO UPDATE SET post = excluded.post').run(space, path, post);
+        for (const [path, text] of changes) {
+          if (theirs.includes(path)) continue;
+          if (text === null) db.query('DELETE FROM filed WHERE space = ? AND path = ?').run(space, path);
+          else if (owner.has(path)) db.query('INSERT INTO filed (space, path, post, hash) VALUES (?, ?, ?, ?) ON CONFLICT (space, path) DO UPDATE SET post = excluded.post, hash = excluded.hash').run(space, path, owner.get(path)!, nameOf(text));
+        }
       })();
     } catch (error) {
       if (error instanceof RepoTrouble) return error.message;
       console.error('outlet', error);
       return 'The repository could not be written to';
     }
+    if (theirs.length) return `Somebody else wrote ${theirs[0]}: delete it there to have it from here`;
     return hidden ? 'This site cannot keep a post out of its lists' : null;
   }
 

@@ -29,7 +29,7 @@ const TRIES = 4;
 const NEARBY = 8;
 const inPath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
 /** What git calls a file with this in it. */
-const nameOf = (text: string) => { const bytes = Buffer.from(text); return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex'); };
+export const nameOf = (text: string) => { const bytes = Buffer.from(text); return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex'); };
 
 interface Answer<T> { status: number; ok: boolean; data: T }
 
@@ -116,14 +116,20 @@ async function newsIn(repo: Repo, changes: Changes): Promise<{ path: string; tex
   return news;
 }
 
-/** Puts it all there as one commit. False when all of it was there already. */
-export async function commit(repo: Repo, changes: Changes, message: string): Promise<boolean> {
+/**
+ * Puts it there as one commit, or makes none when all of it was there already.
+ * `mine`: the names of what was last put there. A file that is anything else is
+ * somebody's own by now: it stays as it is, and its path is given back.
+ */
+export async function commit(repo: Repo, changes: Changes, message: string, mine: ReadonlyMap<string, string>): Promise<string[]> {
   for (let tries = 1; ; tries += 1) {
     const tip = await tipOf(repo);
-    const news = await newsIn(repo, changes);
-    if (!news.length) return false;
+    const all = await newsIn(repo, changes);
+    const theirs = all.filter(({ path, was }) => was !== null && was !== mine.get(path)).map(({ path }) => path);
+    const news = all.filter(({ path }) => !theirs.includes(path));
+    if (!news.length) return theirs;
     const done = await (repo.host === 'github' ? onGitHub : onGitea)(repo, tip, news, message);
-    if (done.ok) return true;
+    if (done.ok) return theirs;
     // Somebody else was faster. What they did stays: this goes on top of it.
     if (tries === TRIES || await tipOf(repo) === tip) throw wrong(done);
     await new Promise((resolve) => { setTimeout(resolve, 300 * tries); });

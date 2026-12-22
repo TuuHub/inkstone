@@ -189,6 +189,21 @@ test('a post is a page there, moves with its address, and goes when it does', as
   expect(await owner('POST')).toMatchObject({ sent: 1, error: null });
   expect(commits).toHaveLength(before);
 
+  // What somebody changed there is theirs, also when the post goes.
+  const page2 = lies.get('source/_posts/late-summer.md')!;
+  lies.set('source/_posts/late-summer.md', 'their words');
+  const said = 'Somebody else wrote source/_posts/late-summer.md: delete it there to have it from here';
+  expect(await owner('POST')).toMatchObject({ sent: 1, error: said });
+  await tool('unpublish_post', { post: id });
+  await settled();
+  expect(lies.get('source/_posts/late-summer.md')).toBe('their words');
+  expect(commits).toHaveLength(before);
+  // Deleted there, it is written again.
+  lies.delete('source/_posts/late-summer.md');
+  await tool('publish_post', { post: id });
+  await settled();
+  expect(lies.get('source/_posts/late-summer.md')).toContain(page2.split('---')[2]!.slice(0, 20));
+
   await tool('unpublish_post', { post: id });
   await settled();
   expect(commits.at(-1)!.message).toBe('Unpublish: Summer');
@@ -215,7 +230,7 @@ test('GitHub is told of a commit piece by piece, and again when somebody was fas
     const { commit, openRepo } = await import('../src/server/repos.ts');
     const repo = await openRepo({ address: 'github.com/ada/blog.git', branch: 'new/look', key: 'k' });
     asked.length = 0;
-    expect(await commit(repo, new Map([['a/夏.md', 'x'], ['old.md', null], ['same.md', 'same'], ['never.md', null]]), 'Publish: x')).toBe(true);
+    expect(await commit(repo, new Map([['a/夏.md', 'x'], ['old.md', null], ['same.md', 'same'], ['never.md', null]]), 'Publish: x', new Map([['old.md', 'aaa']]))).toEqual([]);
     const pieces = [{ path: 'a/夏.md', mode: '100644', type: 'blob', content: 'x' }, { path: 'old.md', mode: '100644', type: 'blob', sha: null }];
     expect(asked).toEqual(['tip1', 'tip2'].flatMap((tip, index): [string, any][] => [
       ['POST /git/trees', { base_tree: `tree of ${tip}`, tree: pieces }],
@@ -223,7 +238,7 @@ test('GitHub is told of a commit piece by piece, and again when somebody was fas
       ['PATCH /git/refs/heads/new/look', { sha: `/git/commits ${index * 3 + 2}`, force: false }],
     ]));
     asked.length = 0;
-    expect(await commit(repo, new Map([['same.md', 'same']]), 'x')).toBe(false);
+    expect(await commit(repo, new Map([['same.md', 'same'], ['old.md', 'new']]), 'x', new Map())).toEqual(['old.md']);
     expect(asked).toEqual([]);
   } finally { globalThis.fetch = real; }
 });

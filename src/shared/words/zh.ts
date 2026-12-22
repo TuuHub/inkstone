@@ -833,6 +833,7 @@ export const zh = {
   'Only GitHub, Gitea and Forgejo so far': '目前只支持 GitHub、Gitea 和 Forgejo',
   'A path with {slug} in it that ends in .md': '路径要有 {slug}，以 .md 结尾',
   'This site cannot keep a post out of its lists': '这个网站没法把文章藏出列表，不公开的文章没有写入',
+  'Somebody else wrote {path}: delete it there to have it from here': '{path} 在仓库里被别人改过，没有覆盖。要用这里的版本，先在仓库里删掉它',
   'The repository could not be written to': '写入仓库失败',
 
   // The manual

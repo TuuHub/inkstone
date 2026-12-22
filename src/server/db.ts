@@ -94,6 +94,8 @@ CREATE TABLE IF NOT EXISTS filed (
   space TEXT NOT NULL,
   path TEXT NOT NULL,
   post TEXT NOT NULL,
+  /* Of what was put there, to tell when somebody else has changed it. */
+  hash TEXT NOT NULL,
   PRIMARY KEY (space, path)
 ) STRICT;
 
