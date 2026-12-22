@@ -527,7 +527,12 @@ export class Sync {
     if (this.old) return;
     if ('body' in message) {
       const text = this.texts.get(message.body);
-      if (text) void text.loaded.then(() => { this.receive(message.body, text, message.data, null); text.near = true; this.turned(message.body); });
+      if (text) void text.loaded.then(() => {
+        // First: what the other tab did unseen is not known to the server either.
+        text.near = true;
+        this.receive(message.body, text, message.data, null);
+        this.turned(message.body);
+      });
     } else if (!this.greeted) {
       // With a line, the server tells of it soon enough.
       void this.recall().then(() => this.changed(...MODELS));

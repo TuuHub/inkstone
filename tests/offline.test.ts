@@ -267,3 +267,34 @@ test('a post does not lose fields to a page that knows fewer', async () => {
   tab.sync.update('post', id, { title: 'Kept', nonsense: 1 } as never);
   await until(() => at.store.get('post', id).title === 'Kept', 'the title');
 });
+
+test('a tab that only looks on does not pass a deletion off as one made knowingly', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [writer, looker] = [await mine.open(), await mine.open()];
+  const id = await begin(writer);
+  await until(() => looker.sync.posts.length === 1);
+  const seen = await looker.text(id);
+  await until(() => words(seen) === 'first' && looker.sync.status === 'synced', 'the text');
+  // The one that writes has no line; the one that looks on hears of a new word.
+  const inside = writer.sync as unknown as { connect(): void };
+  const { connect } = inside;
+  inside.connect = () => undefined;
+  writer.cut();
+  await until(() => writer.sync.status === 'offline');
+  const doc = at.store.doc(id);
+  const from = Y.encodeStateVector(doc);
+  line(doc, 0).insert(5, ' unseen');
+  at.store.write(id, Y.encodeStateAsUpdate(doc, from));
+  await until(() => words(seen) === 'first unseen', 'the new word');
+  (await writer.text(id)).getXmlFragment('default').delete(0, 1);
+  await until(() => words(seen) === '', 'the deletion');
+  await quiet();
+  writer.kill();
+  inside.connect = connect;
+  looker.cut();
+  await until(() => at.text(id) === '', 'the deletion at the server');
+  await settled(looker);
+  const kept = at.store.versions(id).map((version: { id: number }) => words(at.store.docFrom(at.store.version(version.id).state)));
+  expect(kept).toContain('first unseen');
+});
