@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 需要 | 一台一直开着的机器，一个域名 | Cloudflare 账号，还有 [Bun](https://bun.sh) |
 | 文章存在 | 那台机器上 | 你的 Cloudflare 账号里 |
-| 备份 | 每天一份，自己复制到别处 | 可以退回最近 30 天里的任何时刻 |
+| 备份 | 每天一份，也可以备份到[云盘](backups.md) | 可以退回最近 30 天里的任何时刻 |
 
 只想先看看，做完[下一步](#先在自己电脑上试试)就够了。
 
@@ -106,4 +106,4 @@ curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>
 
 ## 接下来
 
-把文章接到你的网站：[Next.js](nextjs.md)、[Astro](astro.md)、[Hugo](hugo.md) 或 [Hexo](hexo.md)。[以前的文章](transfer.md)可以导入。也别忘了[备份](server.md#备份)。
+把文章接到你的网站：[Next.js](nextjs.md)、[Astro](astro.md)、[Hugo](hugo.md) 或 [Hexo](hexo.md)。[以前的文章](transfer.md)可以导入。也别忘了[备份](backups.md)。

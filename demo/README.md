@@ -58,6 +58,8 @@ ORIGIN=https://demo.example.com docker compose -f demo/compose.yaml up -d --buil
   already, to see how it looks: `demo/elsewhere.ts` answers for them.
 - Nothing is asked that costs money or wants a key. Some posts have readings made
   ahead, a search for pictures finds the demo's own, and nobody can leave a key.
-- Two backups are kept of each copy that was changed, for as long as the copy is.
+- Two backups are kept of each copy that was changed, for as long as the copy is, and
+  two more in a drive that is only played: `demo/drive.ts` signs in nowhere and sends
+  nothing.
 
 The rules are in `demo/visitors.ts`.

@@ -73,7 +73,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 
 :::toggle People and notes
 - **Write together**: see each other's cursor, with changes synced at once
-- **Share a link**: no account needed, to read or to comment
+- **Share a link**: to one page or a whole space, to read or to comment, with no account needed
 - **[Invite](../docs/people.md)**: to one post or to a whole space
 - **[Notes](../docs/notes.md)**: kept apart from posts and never published
 :::
@@ -83,7 +83,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 - **[Storage](../docs/storage.md)**: the server itself, or a bucket on R2, S3 and others
 - **[Import](../docs/transfer.md)**: WordPress, Ghost, Markdown, HTML
 - **[Export](../docs/transfer.md)**: Word, PDF or Markdown, or everything at once with its pictures
-- **Automatic backups**, daily or weekly
+- **[Backups](../docs/backups.md)**: daily or weekly, encrypted, to Dropbox, OneDrive, Google Drive and others, sending only what is new
 :::
 
 :::button {href="../docs/install.md"}

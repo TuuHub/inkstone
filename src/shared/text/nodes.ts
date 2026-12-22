@@ -3,6 +3,7 @@
 // uses these as they are.
 
 import { Node, mergeAttributes, type Extensions, type JSONContent } from '@tiptap/core';
+import CodeBlock from '@tiptap/extension-code-block';
 import { Heading } from '@tiptap/extension-heading';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
@@ -10,6 +11,7 @@ import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 
 import { captionOf, cardNodes, idOf, labelIn, labelled, own, sizeOf, widthOf, type Width } from './cards.ts';
+import { codeInfo, withName } from './info.ts';
 import { paperNodes } from './paper.ts';
 import { HighlightMark, UnderlineMark } from './marks.ts';
 import { WidgetNode } from './widgets.ts';
@@ -225,6 +227,28 @@ const HeadingNode = Heading.extend({
 /** What a tab is in code. */
 export const CODE = { enableTabIndentation: true, tabSize: 2 };
 
+/** With the name of its file over it, in the box Ghost has for code that says something. */
+export const CodeNode = CodeBlock.extend({
+  parseHTML() {
+    const nameOf = (box: HTMLElement) => box.querySelector('figcaption')?.textContent?.trim() ?? '';
+    return [
+      {
+        tag: 'figure.kg-code-card',
+        priority: 90,
+        preserveWhitespace: 'full',
+        contentElement: 'pre',
+        getAttrs: (box) => (box.querySelector('pre') ? { language: withName(box.querySelector('code')?.className.match(/\blanguage-(\S+)/u)?.[1], nameOf(box)) } : false),
+      },
+      ...this.parent?.() ?? [],
+    ];
+  },
+  renderHTML({ node }) {
+    const { language, name } = codeInfo(node.attrs.language);
+    const code = ['pre', {}, ['code', language ? { class: `language-${language}` } : {}, 0]];
+    return (name ? ['figure', { class: 'kg-card kg-code-card' }, ['figcaption', {}, name], code] : code) as never;
+  },
+});
+
 /** `code`: whether a block of code is among them; the editor has one of its own. */
 export function textNodes(code = true): Extensions {
   return [
@@ -236,10 +260,11 @@ export function textNodes(code = true): Extensions {
       // Opening a text must not change it.
       trailingNode: false,
       link: { openOnClick: false, defaultProtocol: 'https', HTMLAttributes: { target: null, rel: null } },
-      codeBlock: code && CODE,
+      codeBlock: false,
       dropcursor: { color: false, class: 'ed-dropcursor', width: 2 },
     }),
     Markdown.configure({ markedOptions: { gfm: true, breaks: true } }),
+    ...(code ? [CodeNode.configure(CODE)] : []),
     UnderlineMark,
     HighlightMark,
     HeadingNode,

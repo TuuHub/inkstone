@@ -1,11 +1,12 @@
-// A whole copy of the database every so often, beside it. Copy the data folder
-// somewhere else and the copies go along.
+// A whole copy of the database every so often, beside it, and with the files in
+// a drive elsewhere, if there is one: drive.ts.
 
 import * as sqlite from 'bun:sqlite';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Database } from './db.ts';
+import type { Away } from './drive.ts';
 import { DATA } from './machine.ts';
 
 const HOUR_MS = 60 * 60_000;
@@ -23,8 +24,12 @@ const isPlan = ({ every, keep }: Partial<Plan>): boolean =>
   ['day', 'week', 'off'].includes(every!) && (keep === null || (Number.isInteger(keep) && keep! >= 1 && keep! <= 3650));
 
 export class Backups {
-  /** `most`: how many there is room for, whatever the plan says. */
-  constructor(private db: Database, private folder = join(DATA, 'backups'), private most = Infinity) {}
+  private clock?: Timer;
+  /** Tells one library from the one that took its place. */
+  private readonly since = Date.now();
+
+  /** `most`: how many there is room for, whatever the plan says. `takeBack`: puts that database in the place of the one in use, and does away with the file. */
+  constructor(private db: Database, private folder = join(DATA, 'backups'), private most = Infinity, readonly drive?: Away, private takeBack?: (path: string) => void) {}
 
   get plan(): Plan {
     const kept = this.db.query<{ copies: string | null }, []>('SELECT copies FROM about').get()?.copies;
@@ -52,6 +57,18 @@ export class Backups {
   /** One of them, or nothing when there is none of that name. */
   open = (name: string): Blob | null => (this.names().includes(name) ? Bun.file(join(this.folder, name)) : null);
 
+  /** How all of it stands, for whoever asks. */
+  now = () => ({ ...this.plan, copies: this.list(), since: this.since, restores: Boolean(this.takeBack), drive: this.drive?.state() ?? null });
+
+  /** Takes the library back to one of them, once the answer is on its way. The files stay as they are. Whether it began. */
+  restore(name: string): boolean {
+    if (!this.takeBack || !this.names().includes(name) || this.drive?.state().busy) return false;
+    const path = join(this.folder, 'back.db');
+    copyFileSync(join(this.folder, name), path);
+    setTimeout(() => { try { this.takeBack!(path); } catch (error) { console.error('Going back failed:', error); } }, 100);
+    return true;
+  }
+
   /** Makes one when it is time for it. */
   run(now = new Date()): string | null {
     const { every, keep } = this.plan;
@@ -78,10 +95,17 @@ export class Backups {
         // A full disk should not take the editor down with it.
         console.error('Backup failed:', error);
       }
+      this.drive?.keepTime(new Date(), this.plan.every, this.plan.keep);
     };
     run();
     // Every hour, for a server that is off at midnight.
-    setInterval(run, HOUR_MS).unref();
+    this.clock = setInterval(run, HOUR_MS);
+    this.clock.unref();
     return this;
+  }
+
+  close(): void {
+    clearInterval(this.clock);
+    this.drive?.close();
   }
 }

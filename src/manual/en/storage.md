@@ -41,6 +41,4 @@ Choose the server under **Store files in**. New files go to Inkstone again. File
 
 ## Backups
 
-The bucket holds files only, never your texts. Those are in the database, and Inkstone keeps copies of it on the server: every day or every week, and as many as you choose under **Backups**. **Download** takes the last one with you. It holds your keys too, so keep it to yourself. How to go back to a copy is under [Running it](server.md#backups).
-
-On Cloudflare there is nothing to set: it keeps the last 30 days by itself.
+The bucket holds files only, never your texts. Those are in the database: see [Backups](backups.md).

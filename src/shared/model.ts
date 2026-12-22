@@ -258,6 +258,8 @@ export interface Shared {
   at: string;
   /** Whether they may answer in the margin, under a name they give. */
   remarks: boolean;
+  /** Whether all the pages under it come along, also those made later. */
+  under?: boolean;
 }
 
 interface Dated { id: string; createdAt: string; updatedAt: string }
@@ -291,8 +293,8 @@ export type Post = PostFields & Dated & {
   madeBy: string | null;
   shared: Shared | null;
 };
-/** `says`: what its site says of itself, for all that is not set here. See says.ts. */
-export type Space = SpaceFields & Dated & { says?: Says | null };
+/** `says`: what its site says of itself, for all that is not set here. See says.ts. `shared`: the link that opens all of it. */
+export type Space = SpaceFields & Dated & { says?: Says | null; shared?: Shared | null };
 export type Tag = TagFields & Dated;
 export type Release = ReleaseFields & Dated;
 export type Settings = SettingsFields & Dated;
@@ -318,7 +320,7 @@ export const NEW_POST: PostFields = {
 
 /** What each kind of record starts with, the server's part of it too. */
 export const NEW: Record<ModelName, Record<string, unknown>> = {
-  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE, says: null },
+  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE, says: null, shared: null },
   block: { ...NEW_BLOCK },
 };
 
@@ -361,6 +363,10 @@ export const byPlace = (a: Post, b: Post): number => a.order - b.order || a.crea
 
 /** How many days a deleted post can still be had back. */
 export const TRASH_DAYS = 30;
+
+/** The pages right under one, or at the top of a space, as somebody put them in order. */
+export const notesIn = (posts: readonly Post[], space: string, under = ''): Post[] =>
+  posts.filter((post) => post.space === space && post.under === under && !post.archivedAt).sort(byPlace);
 
 /** Everything that lies under a note, however deep. */
 export function below(posts: readonly Post[], id: string): Post[] {

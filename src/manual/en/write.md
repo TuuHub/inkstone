@@ -27,7 +27,7 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | `$x^2$` | A formula |
 | `$$` and a space | A formula on its own line |
 
-A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning.
+A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 

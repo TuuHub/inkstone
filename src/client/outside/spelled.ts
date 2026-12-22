@@ -3,6 +3,7 @@
 // Docusaurus, VuePress and MkDocs, the comments of Obsidian. Each becomes what
 // a text here is written with. One that is not known stays as it stands.
 
+import { withName } from '../../shared/text/info.ts';
 import { ALERTS } from '../../shared/text/markdown.ts';
 
 /** Code is what it is, with whatever signs are in it. */
@@ -26,6 +27,9 @@ function said(text: string): { named: Record<string, string>; rest: string[] } {
   }
   return { named, rest };
 }
+
+/** Hexo has the name of a file first, then the rest. */
+const titled = (given: string): string => ` ${given}`.split(/\s(?:\w+:|https?:)/u)[0]!.trim();
 
 const picture = (src: string, alt = '', under = '') => `${GAP}![${bare(alt).replace(/[[\]]/gu, '')}](<${src}>)${under.trim() ? `\n*${under.trim().replace(/\*/gu, '')}*` : ''}${GAP}`;
 const alone = (address: string) => `${GAP}${address}${GAP}`;
@@ -60,7 +64,7 @@ export function spelled(text: string, mdx = false): string {
   let out = text.replace(CODE, hide)
     .replace(/\{\{([<%])\s*highlight\s+([^\n]*?)\s*[%>]\}\}([\s\S]*?)\{\{\1\s*\/\s*highlight\s*[%>]\}\}/giu, (_match, _kind, given: string, inside: string) => code(said(given).rest[0], inside))
     .replace(/\{%-?\s*highlight\b([^\n]*?)-?%\}([\s\S]*?)\{%-?\s*endhighlight\s*-?%\}/giu, (_match, given: string, inside: string) => code(said(given).rest[0], inside))
-    .replace(/\{%\s*(code|codeblock)\b([^\n]*?)%\}([\s\S]*?)\{%\s*end\1\s*%\}/giu, (_match, _name, given: string, inside: string) => code(said(given).named.lang, inside));
+    .replace(/\{%\s*(code|codeblock)\b([^\n]*?)%\}([\s\S]*?)\{%\s*end\1\s*%\}/giu, (_match, _name, given: string, inside: string) => code(withName(said(given).named.lang, titled(given)) ?? undefined, inside));
 
   if (mdx) out = out.replace(/^(?:import\s[^\n]*?['"][^'"\n]+['"];?|export\s+(?:const|let|function|default)\b(?:[^\n]*[({[]\n[\s\S]*?^[)}\]]+;?|[^\n]*))$/gmu, GAP);
   out = out

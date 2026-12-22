@@ -4,9 +4,9 @@ What to know once Inkstone runs. How to get there is under [Installing Inkstone]
 
 ## Backups
 
-**With Docker** everything is in the `/data` volume: the database, the files in `media/`, and whole copies of the database in `backups/`: one a day for the last 14 days, unless you choose otherwise under **Settings, Data**. Copy that folder to another machine regularly, a copy on the same disk does not help when the disk fails.
+**With Docker** everything is in the `/data` volume: the database, the files in `media/`, and whole copies of the database in `backups/`: one a day for the last 14 days, unless you choose otherwise under **Settings, Data**. A copy on the same disk does not help when the disk fails: [add a cloud drive](backups.md#add-a-drive), or copy that folder to another machine regularly.
 
-To go back to a copy, stop Inkstone, put the copy in the place of `inkstone.db`, delete `inkstone.db-wal` and `inkstone.db-shm` if they are there, and start it again.
+A copy can be [gone back to](backups.md#go-back) from the settings. When Inkstone does not start any more, stop it, put the copy in the place of `inkstone.db`, delete `inkstone.db-wal` and `inkstone.db-shm` if they are there, and start it again.
 
 **On Cloudflare** the database can be taken back to any moment of the last 30 days.
 

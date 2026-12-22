@@ -157,7 +157,7 @@ function Group({ space }: { space: Space }) {
         {naming ? <Naming space={space} onDone={() => nameSpace(null)} /> : (
           <>
             <Link to={to.shelf('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (allows(world, 'manage', 'all')) nameSpace(space.id); }} draggable={false}>
-              <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>
+              <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>{space.shared && <Icon name="link" size={12} />}
             </Link>
             <Fold open={!folded} onTurn={() => turn([space.id])} />
             {allows(world, 'write', space.id) && <Button icon="plus" label={newLabel(space)} onClick={() => newPost(world, { space: space.id })} />}

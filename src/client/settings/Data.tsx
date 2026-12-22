@@ -1,63 +1,22 @@
 // All that is kept: files and where they lie, copies of the library, and the
 // ways in from another place and out again.
 
-import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { MAIN } from '../../shared/model.ts';
 import { listed, sentence, t } from '../../shared/words.ts';
-import { ask, heard } from '../answers.ts';
-import { api, type Backups as Plan } from '../api.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '../icons.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
 import type { Imported, Shelf } from '../outside/import.ts';
-import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
+import { Group, SetRow as Row } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { late } from '../sync/renew.ts';
-import { Button, Menu, moment, Pop, say } from '../ui/ui.tsx';
+import { Button, Menu, Pop, say } from '../ui/ui.tsx';
 import { bring } from './bring.ts';
-import { failed, Pic, Pics, SwitchRow } from './parts.tsx';
+import { Backups } from './Copies.tsx';
+import { Pic, Pics, SwitchRow } from './parts.tsx';
 import { Storage } from './Storage.tsx';
-
-// --- Copies ------------------------------------------------------------------------------
-
-const EVERY: [Plan['every'], string][] = [['day', t('Daily')], ['week', t('Weekly')], ['off', t('Off')]];
-const ALL = 'all';
-const KEEPS = [14, 30];
-
-function Backups() {
-  const { data } = useQuery(ask.backups);
-  const [picked, setPicked] = React.useState<string | null>(null);
-  // At the edge the platform keeps its own.
-  if (!data) return null;
-  const { every, keep, copies } = data;
-  const plan = (set: Partial<Pick<Plan, 'every' | 'keep'>>) => void api.planBackups(set).then((next) => heard(ask.backups, next), failed);
-  const copy = copies.find(({ name }) => name === picked) ?? copies[0];
-  return (
-    <Group name={t('Backups')}>
-      <Row name={t('Back up')} icon="loop"><Tabs label={t('Back up')} value={every} options={EVERY} onChange={(next) => plan({ every: next })} /></Row>
-      <Row name={t('Keep@copies')} icon="archive">
-        <Choose
-          label={t('Keep@copies')}
-          value={keep === null ? ALL : String(keep)}
-          options={[...[...new Set([...KEEPS, ...(keep === null ? [] : [keep])])].sort((a, b) => a - b).map((n): [string, string] => [String(n), t('{n} copy|{n} copies', { n })]), [ALL, t('All@copies')]]}
-          onChange={(next) => plan({ keep: next === ALL ? null : Number(next) })}
-        />
-      </Row>
-      <Row name={t('Last backup')} icon="clock">
-        {copy ? (
-          <>
-            {copies.length > 1
-              ? <Choose label={t('Last backup')} value={copy.name} options={copies.map(({ name, at }) => [name, moment(at)])} onChange={setPicked} />
-              : <span className="set-aside">{moment(copy.at)}</span>}
-            <a className="button button-plain" href={`/api/backups/${copy.name}`} download>{t('Download')}</a>
-          </>
-        ) : <span className="set-aside">{t('None yet')}</span>}
-      </Row>
-    </Group>
-  );
-}
 
 // --- In --------------------------------------------------------------------------------------
 

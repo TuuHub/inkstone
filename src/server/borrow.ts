@@ -186,7 +186,7 @@ function colour(coming: Child[], old: Child[]): boolean {
   const pattern = frame && serialize({ ...parseFragment(''), childNodes: [frame] } as Parent);
 
   // A card is finished before the site gets it.
-  const cards = new Set<Node>(coming.flatMap((node) => elements(node)).filter((element) => /(?:^|\s)(?:kg|ink)-/u.test(attr(element, 'class') ?? '')));
+  const cards = new Set<Node>(coming.flatMap((node) => elements(node)).filter((element) => /(?:^|\s)(?:kg|ink)-/u.test((attr(element, 'class') ?? '').replace('kg-card kg-code-card', ''))));
   let any = false;
   for (const pre of coming.flatMap((node) => elements(node, cards)).filter((element) => element.tagName === 'pre' && isCode(element))) {
     const code = inside(pre, 'code')[0]!;

@@ -250,7 +250,9 @@ export function keepDollars(manager: unknown): void {
   const writer = manager as { escapeMarkdownSyntax: (text: string) => string };
   const usual = writer.escapeMarkdownSyntax.bind(writer);
   writer.escapeMarkdownSyntax = (text) => {
-    const said = usual(text).replace(/\$/gu, (sign, at: number, whole: string) => (whole[at + 1] === '$' || whole[at - 1] === '$' || readInline(whole.slice(at).replaceAll('\\\\', '\\')) ? '\\$' : sign));
+    // One that is left alone could end what the next begins.
+    const signs = [...text.matchAll(/\$/gu)].some(({ index }) => text[index + 1] === '$' || readInline(text.slice(index)));
+    const said = signs ? usual(text).replaceAll('$', '\\$') : usual(text);
     // An escaped bracket would begin a formula.
     return readDisplay(said) ? said.replace('\\[', '&#91;') : said;
   };

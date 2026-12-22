@@ -11,7 +11,7 @@ import { DOCX, isKind, type Kind } from '../sheets/index.ts';
 import { PRINT_POLICY } from '../sheets/print.ts';
 import type { Sight } from '../people.ts';
 import type { Sighting } from '../release.ts';
-import { deletes, done, json, no, publishes, reads, sent, writes, type Env } from './door.ts';
+import { deletes, done, json, no, owner, publishes, reads, sent, writes, type Env } from './door.ts';
 
 /** Which version it is, where that is asked for and not a text. */
 const VERSION = '/versions/:version{[0-9]+}';
@@ -37,6 +37,12 @@ export const posts = (house: House) => {
   /** Whoever may publish it has looked at what an agent did, or at what all did, so that no longer keeps it from going out at its time. */
   const agreed = (c: Context<Env>, by?: string) => { const post = store.get('post', c.req.param('id')!); if (post && mayAt(c.get('me'), 'publish', post)) schedule.agree(post.id, by); };
 
+  const share = async (c: Context<Env, '/:id'>, model: 'post' | 'space') => {
+    const { open, remarks, under } = await sent<{ open: boolean; remarks: boolean; under: boolean }>(c);
+    const flag = (value: unknown) => (typeof value === 'boolean' ? value : undefined);
+    const shared = guests.share(model, c.req.param('id'), open === true, { remarks: flag(remarks), under: flag(under) }, c.get('me').id);
+    return shared === undefined ? no(404) : json({ shared });
+  };
   const thrown = (c: Context<Env>, need: 'write' | 'delete') => people.trash(c.get('me'), need).map(({ id }) => id);
 
   return new Hono<Env>()
@@ -57,11 +63,9 @@ export const posts = (house: House) => {
     .post('/posts/:id/unschedule', publishes, out, (c) => { schedule.cancel(c.req.param('id'), c.get('me').id); return done(); })
     .post('/posts/:id/unpublish', publishes, out, (c) => json(releases.unpublish(c.req.param('id'), c.get('me').id) ?? {}))
     .post('/posts/:id/adopt', publishes, out, async (c) => json({ ok: await releases.adopt(c.req.param('id'), c.get('me').id) }))
-    .post('/posts/:id/share', publishes, out, async (c) => {
-      const { open, remarks } = await sent<{ open: boolean; remarks: boolean }>(c);
-      const shared = guests.share(c.req.param('id'), open === true, typeof remarks === 'boolean' ? remarks : undefined, c.get('me').id);
-      return shared === undefined ? no(404) : json({ shared });
-    })
+    .post('/posts/:id/share', publishes, out, (c) => share(c, 'post'))
+    // All of it, and all that will be in it: for whoever decides who gets in.
+    .post('/spaces/:id/share', owner, (c) => share(c, 'space'))
     .post('/posts/:id/draft', writes, written, async (c) => {
       const id = c.req.param('id');
       const { lang } = await sent<{ lang: string }>(c);

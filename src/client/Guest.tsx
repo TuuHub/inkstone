@@ -9,6 +9,7 @@ import { t } from '../shared/words.ts';
 import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { GuestRoom, NOTE } from './guest.ts';
+import { Icon } from './icons.tsx';
 import { useWorld, WorldProvider, type World } from './library.tsx';
 import { useLook, writeIn } from './look.ts';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
@@ -18,26 +19,92 @@ import type { Post } from '../shared/model.ts';
 import { callTab } from './tab.ts';
 import { ago, Button, NARROW, useLatest, useMedia } from './ui/ui.tsx';
 
+const addressOf = (key: string, page = '') => `/n/${key}${page && `/${page}`}`;
+/** The page of a link that the address asks for. */
+const asked = () => /^\/n\/[\w-]+\/([\w-]+)/u.exec(window.location.pathname)?.[1] ?? '';
+
 export function GuestDoor({ of: key }: { of: string }) {
+  const [page, setPage] = React.useState(asked);
   const [world, setWorld] = React.useState<World | 'gone' | null>(null);
   React.useEffect(() => {
-    GuestRoom.enter(key).then(async (found) => {
+    const back = () => setPage(asked());
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, []);
+  // The page before stays until the next one is here.
+  React.useEffect(() => {
+    let here = true;
+    let room: GuestRoom | null = null;
+    GuestRoom.enter(key, page).then(async (found) => {
       if (found) await writeIn(found.sync.settings.font);
-      setWorld(found ?? 'gone');
-    }, () => setWorld('gone'));
+      room = found?.guest ?? null;
+      if (here) setWorld(found ?? 'gone'); else room?.leave();
+    }, () => { if (here) setWorld('gone'); });
+    return () => { here = false; room?.leave(); };
+  }, [key, page]);
+  const turn = React.useCallback((to: string, hash = '') => {
+    if (to !== asked() || hash) window.history.pushState(null, '', addressOf(key, to) + hash);
+    setPage(to);
   }, [key]);
   if (!world) return null;
   if (world === 'gone') return <Gone />;
-  return <WorldProvider value={world}><Note /></WorldProvider>;
+  return <WorldProvider key={world.guest!.page} value={world}><Note onTurn={turn} /></WorldProvider>;
+}
+
+type Turn = (page: string, hash?: string) => void;
+type Pages = GuestRoom['pages'];
+const nameOf = ({ title }: Pages[number]) => title.trim() || t('Untitled');
+
+/** A link that turns the page. A new tab is still a new tab. */
+function PageLink({ page, first, onTurn, ...rest }: { page: Pages[number]; first: string; onTurn: Turn } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+  const key = useWorld().guest!.key;
+  const to = page.id === first ? '' : page.id;
+  return (
+    <a
+      {...rest}
+      href={addressOf(key, to)}
+      lang={page.lang}
+      onClick={(event) => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onTurn(to); }}
+    />
+  );
+}
+
+/** Everything the link leads to, one under the other. */
+function PageList({ pages, now, under = '', depth = 0, onTurn }: { pages: Pages; now: string; under?: string; depth?: number; onTurn: Turn }) {
+  const here = pages.filter((page) => page.under === under);
+  if (!here.length) return null;
+  return (
+    <ul>
+      {here.map((page) => (
+        <li key={page.id}>
+          <PageLink page={page} first={pages[0]!.id} onTurn={onTurn} className="side-row" style={{ '--depth': depth } as React.CSSProperties} aria-current={page.id === now ? 'page' : undefined}><span className="row-label">{nameOf(page)}</span></PageLink>
+          <PageList pages={pages} now={now} under={page.id} depth={depth + 1} onTurn={onTurn} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The pages before and after. */
+function Near({ pages, now, onTurn }: { pages: Pages; now: string; onTurn: Turn }) {
+  const at = pages.findIndex(({ id }) => id === now);
+  const [before, after] = [pages[at - 1], pages[at + 1]];
+  return (
+    <nav className="doc-near" aria-label={t('Next, previous')}>
+      {before && <PageLink page={before} first={pages[0]!.id} onTurn={onTurn} data-side="left"><Icon name="left" />{nameOf(before)}</PageLink>}
+      {after && <PageLink page={after} first={pages[0]!.id} onTurn={onTurn} data-side="right">{nameOf(after)}<Icon name="right" /></PageLink>}
+    </nav>
+  );
 }
 
 const Gone = () => <main className="login"><h1>{t('This link no longer works')}</h1></main>;
 
-function Note() {
+function Note({ onTurn }: { onTurn: Turn }) {
   const world = useWorld();
   const room = world.guest!;
   const note = React.useSyncExternalStore(room.subscribe, () => room.note);
   const settings = React.useSyncExternalStore(room.subscribe, () => room.settings);
+  const pages = React.useSyncExternalStore(room.subscribe, () => room.pages);
   const gone = React.useSyncExternalStore(room.subscribe, () => room.gone);
   const speaks = React.useSyncExternalStore(room.subscribe, () => room.open);
   // As whoever wrote it has it here, also for them.
@@ -70,9 +137,19 @@ function Note() {
   const margin = { post: { id: NOTE } as Post, body: NOTE, editor, threads, active, onActive: goTo, draft, onDraft: setDraft };
   const words = editor ? wordsIn(editor.state.doc) : 0;
 
+  // A link in the text to another of these pages turns to it.
+  const follow = (event: React.MouseEvent) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+    if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const [, page] = link.href.startsWith(`${window.location.origin}/n/${room.key}/`) ? /^\/n\/[\w-]+\/([\w-]+)$/u.exec(link.pathname) ?? [] : [];
+    if (!page || link.hash) return;
+    event.preventDefault();
+    onTurn(page === pages[0]?.id ? '' : page);
+  };
+
   if (gone) return <Gone />;
   return (
-    <div className="guest">
+    <div className="guest" data-pages={(!narrow && pages.length > 0) || undefined}>
       <header className="head">
         <Logo of={settings} />
         <span className="head-title">{settings.name}</span>
@@ -82,9 +159,11 @@ function Note() {
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={beside || docked} onClick={() => { if (!narrow) setWanted(!beside); else if (docked) undock(); else goTo(threads[0]!.first.id); }}>{threads.length || undefined}</Button>
         )}
       </header>
+      {!narrow && pages.length > 0 && <nav className="guest-pages" aria-label={t('Contents')}>{room.whole && <h2>{room.whole}</h2>}<PageList pages={pages} now={room.page} onTurn={onTurn} /></nav>}
       <div className="desk" data-side={beside ? 'margin' : 'none'}>
         <div ref={setScroller} className="scroll spread">
-          <div className="page"><article className="column">
+          <div className="page"><article className="column" onClick={follow}>
+            {narrow && pages.length > 0 && <details className="guest-fold"><summary>{room.whole || t('Contents')}<Icon name="down" size={12} /></summary><nav aria-label={t('Contents')}><PageList pages={pages} now={room.page} onTurn={onTurn} /></nav></details>}
             <h1 className="title" lang={note.lang}>{title}</h1>
             <p className="meta"><span>{lengthOf(words, note.lang)}</span><span>{t('Edited {when}', { when: ago(note.updatedAt) })}</span></p>
             <Writing
@@ -96,6 +175,7 @@ function Note() {
               onEditor={setEditor}
               remarks={speaks ? { shown, active: draft ? DRAFT : active, onPick: look, onRemark: begin, onTaken: () => undefined } : undefined}
             />
+            {pages.length > 0 && <Near pages={pages} now={room.page} onTurn={onTurn} />}
           </article></div>
           {!narrow && speaks && <Margin {...margin} shown={beside} />}
         </div>

@@ -345,6 +345,24 @@ test('there are copies of a library, and not many', async () => {
   } finally { ahead = 0; }
 });
 
+test('a drive is played, and going back is not', async () => {
+  const { at } = await place();
+  const one = browser(at);
+  await one.me();
+  const now = async () => (await (await one.ask('GET', '/api/backups')).json()) as { keep: number; drive: { busy: object | null; copies: { id: string }[]; kinds: string[] } };
+  expect((await now()).drive.kinds).toEqual(['dropbox', 'onedrive']);
+  expect(await (await one.ask('POST', '/api/drive/sign-in', { kind: 'dropbox' })).json()).toMatchObject({ address: null });
+  expect(await (await one.ask('PUT', '/api/drive', { kind: 'dropbox' })).json()).toMatchObject({ key: expect.any(String), drive: { drive: { kind: 'dropbox' } } });
+  expect((await one.ask('PUT', '/api/drive', { kind: 'webdav', address: 'http://127.0.0.1' })).status).toBe(400);
+  await one.ask('POST', '/api/drive/copies');
+  await soon(async () => (await now()).drive.copies.length === 1);
+  // What was chosen lies in the library itself, so it goes back too.
+  await one.ask('PATCH', '/api/backups', { keep: 3 });
+  await one.ask('POST', `/api/drive/copies/${(await now()).drive.copies[0]!.id}/restore`);
+  await soon(async () => (await now()).keep === 14);
+  expect((await now()).drive.copies).toHaveLength(1);
+});
+
 test('a post goes out at its time, also when nobody is there', async () => {
   const { at, visitors } = await place();
   const one = browser(at);
@@ -450,6 +468,11 @@ test('a link to one text opens it for others, and nothing else', async () => {
   expect([await seen('iframe'), await seen('document')]).toEqual([200, 404]);
   await share(false);
   expect((await stranger.ask('GET', `/api/note/${link}`)).status).toBe(404);
+  // The same for a whole space, page after page.
+  const { shared } = await (await one.ask('POST', '/api/spaces/demo-manual/share', { open: true })).json() as { shared: { key: string } };
+  const { pages } = await (await stranger.ask('GET', `/api/note/${shared.key}`)).json() as { pages: { id: string }[] };
+  expect(pages.length).toBeGreaterThan(3);
+  expect((await stranger.ask('GET', `/n/${shared.key}/${pages[3]!.id}`)).status).toBe(200);
 });
 
 test('whoever only looked makes room before whoever wrote, and waits for nobody', async () => {

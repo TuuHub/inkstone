@@ -6,7 +6,7 @@ Pick where it is to run. Both ways give you the same Inkstone, and take about a 
 | --- | --- | --- |
 | You need | A machine that is always on, and a domain name | A Cloudflare account and [Bun](https://bun.sh) |
 | Your texts are | On that machine | In your Cloudflare account |
-| Backups | A copy a day, which you take elsewhere | Any moment of the last 30 days |
+| Backups | A copy a day, also to your [cloud drive](backups.md) | Any moment of the last 30 days |
 
 To look at it first, do [the next step](#try-it-on-your-computer) and nothing else.
 
@@ -106,4 +106,4 @@ Then press `C` and write something. Until a site is connected, what you publish 
 
 ## Next
 
-Bring your posts to your site: [Next.js](nextjs.md), [Astro](astro.md), [Hugo](hugo.md) or [Hexo](hexo.md). Bring in [what you already have](transfer.md). And before long, see to [backups](server.md#backups).
+Bring your posts to your site: [Next.js](nextjs.md), [Astro](astro.md), [Hugo](hugo.md) or [Hexo](hexo.md). Bring in [what you already have](transfer.md). And before long, see to [backups](backups.md).

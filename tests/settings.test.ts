@@ -107,7 +107,7 @@ test('an agent can set it for the owner, with leave and for the whole library', 
 
 test('copies are made as planned, and only the owner takes one away', async () => {
   const backups = at.up!.backups!;
-  expect((await call('GET', 'backups')).data).toEqual({ every: 'day', keep: 14, copies: [] });
+  expect((await call('GET', 'backups')).data).toEqual({ every: 'day', keep: 14, copies: [], since: expect.any(Number), restores: false, drive: null });
   const day = (n: number) => new Date(Date.UTC(2026, 0, n, 9));
   for (const n of [1, 2, 3]) expect(backups.run(day(n))).not.toBeNull();
   expect((await call('PATCH', 'backups', { every: 'week' })).data).toMatchObject({ every: 'week', keep: 14 });
@@ -138,6 +138,7 @@ test('copies are made as planned, and only the owner takes one away', async () =
   const crane = await agent('Crane', { may: 'publish' });
   expect(await crane('tools/call', { name: 'set_backups', arguments: { every: 'week', keep: 4 } })).toMatchObject({ every: 'week', keep: 4, copies: expect.any(Array) });
   expect(await crane('tools/call', { name: 'set_backups', arguments: { keep: 0 } })).toContain('number of copies');
+  expect(await crane('tools/call', { name: 'set_backups', arguments: { now: true } })).toContain('Only the owner can connect one');
 });
 
 test('where the platform keeps copies there is nothing to set', async () => {

@@ -22,6 +22,8 @@ interface Tokenizer {
   lexer: { inlineTokens: (source: string) => unknown[]; blockTokens: (source: string) => unknown[] };
   html: (source: string) => { raw: string; text: string } | undefined;
   tag: (source: string) => { raw: string } | undefined;
+  link: (source: string) => unknown;
+  rules: { other: Record<string, RegExp> };
 }
 /** What `use` put its own in front of. */
 const usual = (tokenizer: Tokenizer) => Object.getPrototypeOf(tokenizer) as Tokenizer;
@@ -30,6 +32,10 @@ const usual = (tokenizer: Tokenizer) => Object.getPrototypeOf(tokenizer) as Toke
 const TAG = /^<\/?(?:a|abbr|address|article|aside|audio|b|bdi|bdo|big|blockquote|br|button|canvas|center|cite|code|dd|del|details|dfn|div|dl|dt|em|embed|fieldset|figcaption|figure|font|footer|form|h[1-6]|header|hr|i|iframe|img|input|ins|kbd|label|li|link|main|mark|math|nav|noscript|object|ol|p|picture|pre|q|s|samp|script|section|select|small|source|span|strike|strong|style|sub|summary|sup|svg|table|tbody|td|textarea|tfoot|th|thead|time|tr|tt|u|ul|var|video|wbr)(?=[\s/>])/iu;
 /** Of these, the ones a text has a mark for. */
 const MARKS = /^<\/?(?:a|b|code|del|em|i|s|strike|strong)(?=[\s/>])/iu;
+
+/** Within a line, and not so far on that many of them that never close would take long. */
+const MARKED = /^<(b|strong|i|em|s|strike|del|code)(?:\s[^>]*)?>([^\n]{0,4000}?)<\/\1\s*>/iu;
+const TOKENS: Record<string, string> = { b: 'strong', strong: 'strong', i: 'em', em: 'em', s: 'del', strike: 'del', del: 'del', code: 'codespan' };
 
 /** And the ones that are a thing themselves: never dropped for having no words. */
 const THING = /^ {0,3}<\/?(audio|button|canvas|embed|form|iframe|math|object|picture|select|svg|video)(?=[\s/>])/iu;
@@ -122,8 +128,27 @@ export function teachMarkdown(marked: unknown): void {
         if (/^<br\b/iu.test(token.raw)) return { type: 'br', raw: token.raw };
         if (/^<img\b/iu.test(token.raw) && attribute(token.raw, 'src')) return { type: 'image', raw: token.raw, href: attribute(token.raw, 'src'), title: null, text: attribute(token.raw, 'alt') };
         if (THING.test(token.raw)) return { type: 'text', raw: token.raw, text: token.raw };
+        // Read here, since Tiptap asks a browser and the server has none.
+        const [raw, name, text = ''] = src.match(MARKED) ?? [];
+        if (raw && text.trim()) return { type: TOKENS[name!.toLowerCase()], raw, text: name!.toLowerCase() === 'code' ? text.replace(/&lt;/gu, '<').replace(/&gt;/gu, '>').replace(/&amp;/gu, '&') : text, tokens: this.lexer.inlineTokens(text) };
         // The words of a tag there is no mark for are what it was about.
         return MARKS.test(token.raw) ? false : { type: 'nothing', raw: token.raw };
+      },
+      // Brackets in the words of a link lose their backslashes before the words are
+      // read, and `[\[a\](b)](c)` would be a link inside a link.
+      link(this: Tokenizer, src: string) {
+        if (src.startsWith('!')) return false;
+        const { rules } = this;
+        this.rules = { ...rules, other: { ...rules.other, outputLinkReplace: /(?!)/u } };
+        try {
+          const token = usual(this).link.call(this, src) as { href: string; raw: string; tokens?: { type: string; title?: string | null }[] } | undefined;
+          // A picture that leads somewhere is one picture, and where it leads is told in its title.
+          const [picture, ...others] = token?.tokens ?? [];
+          if (picture?.type !== 'image' || others.length || /\{[^}]*\}\s*$/u.test(picture.title ?? '')) return token;
+          return { ...picture, raw: token!.raw, title: `${picture.title ?? ''} {link=${token!.href.replace(/\s/gu, '%20')}}`.trim() };
+        } finally {
+          this.rules = rules;
+        }
       },
       emStrong(this: { lexer: { inlineTokens: (src: string) => unknown[] } }, src: string, _masked: string, previous = '') {
         const match = src.match(STRONG);
@@ -222,10 +247,20 @@ function readAlert(node: JSONContent): JSONContent[] | null {
 
 const HOLDERS = new Set(['blockquote', 'toggle', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'table', 'tableRow', 'tableCell', 'tableHeader']);
 
+/** A title or a name, which is words alone. */
+const PLAIN = new Set(['button', 'file']);
+
 /** Code stands by itself in a text, and in Markdown inside bold or a link. The link is worth more than the look of it. */
 function parted(node: JSONContent): JSONContent {
-  const { marks, content } = node;
+  const { content } = node;
+  if (content && PLAIN.has(node.type!)) {
+    const text = plainText(node).replace(/\s+/gu, ' ');
+    return { ...node, content: text ? [{ type: 'text', text }] : [] };
+  }
   if (content) return { ...node, content: content.map(parted) };
+  // Italics inside italics are italics.
+  const marks = node.marks?.filter(({ type }, at, all) => all.findIndex((mark) => mark.type === type) === at);
+  if (marks && marks.length < node.marks!.length) return parted({ ...node, marks });
   if (!marks || marks.length < 2 || !marks.some(({ type }) => type === 'code')) return node;
   const link = marks.some(({ type }) => type === 'link');
   return { ...node, marks: marks.filter(({ type }) => (type === 'code') !== link) };

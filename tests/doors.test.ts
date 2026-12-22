@@ -43,9 +43,9 @@ test('every address of the app says who may, and lets nobody else in', async () 
 /** What an agent asks for instead, by the names of agents.ts. Whoever adds an address says so here, or below why it is for people alone. */
 const SAME: Record<string, string> = {
   'POST /api/posts/:id/publish': 'publish_post', 'POST /api/posts/:id/schedule': 'publish_post', 'POST /api/posts/:id/unschedule': 'publish_post', 'POST /api/posts/:id/adopt': 'publish_post',
-  'POST /api/posts/:id/unpublish': 'unpublish_post', 'POST /api/posts/:id/share': 'share_note', 'POST /api/posts/:id/draft': 'preview_post', 'POST /api/releases/:id/retry': 'retry_release',
+  'POST /api/posts/:id/unpublish': 'unpublish_post', 'POST /api/posts/:id/share': 'share_note', 'POST /api/spaces/:id/share': 'share_note', 'POST /api/posts/:id/draft': 'preview_post', 'POST /api/releases/:id/retry': 'retry_release',
   'GET /api/posts/:id/links': 'read_post', 'POST /api/posts/:id/take-back': 'undo_changes', 'GET /api/versions/:body': 'list_versions', 'GET /api/versions/:version{[0-9]+}': 'read_version', 'POST /api/versions/:version{[0-9]+}': 'restore_version',
-  'POST /api/trash/:id': 'restore_post', 'GET /api/export': 'export_all', 'GET /api/export/:id': 'export_post', 'PATCH /api/account/prefs': 'set_preferences', 'GET /api/backups': 'set_backups', 'PATCH /api/backups': 'set_backups',
+  'POST /api/trash/:id': 'restore_post', 'GET /api/export': 'export_all', 'GET /api/export/:id': 'export_post', 'PATCH /api/account/prefs': 'set_preferences', 'GET /api/backups': 'set_backups', 'PATCH /api/backups': 'set_backups', 'POST /api/drive/copies': 'set_backups',
   'GET /api/sites': 'list_spaces', 'POST /api/sites/look': 'save_space', 'POST /api/sites/:id/says': 'connect_site', 'DELETE /api/sites/:id/says': 'connect_site', 'PATCH /api/sites/:id': 'connect_site', 'POST /api/sites/:id/notices': 'connect_site', 'POST /api/sites/:id/notices/:listener/test': 'connect_site', 'DELETE /api/sites/:id/notices/:listener': 'connect_site', 'POST /api/sites/:id/key': 'connect_site', 'DELETE /api/sites/:id/key': 'connect_site',
   'POST /api/sites/:id/outlet': 'connect_site', 'PUT /api/sites/:id/outlet': 'connect_site', 'DELETE /api/sites/:id/outlet': 'connect_site',
   'GET /api/storage': 'connect_storage', 'PUT /api/storage': 'connect_storage', 'DELETE /api/storage': 'connect_storage', 'POST /api/storage/buckets/:id': 'connect_storage', 'POST /api/storage/move': 'connect_storage',
@@ -58,6 +58,8 @@ const PEOPLE: [RegExp, string][] = [
   [/ \/api\/wants\//u, 'the word an agent waits for'],
   [/ \/api\/posts\/:id\/(?:keep|dismiss|parts|without)$/u, 'looking over what agents did'],
   [/^DELETE \/api\/trash/u, 'after which nothing brings it back'],
+  [/^(?:PUT|DELETE) \/api\/drive$|^POST \/api\/drive\/(?:sign-in|key|key\/safe)$/u, 'where everything is copied to, and the key that opens it'],
+  [/\/restore$/u, 'takes back all that anybody did since, and who may do what'],
   [/ \/api\/(?:backups\/:name|speech\/key\/:maker)$/u, 'the keys to everything, and to what costs money'],
   [/ \/api\/(?:restate\/:body|media\/:name\/preview|photos|mark\/:name|piece|speech\/tries\/:id|widgets\/:name)$/u, 'what an open page needs to draw, or says of what it drew'],
   [/ \/api\/(?:ask|blocks\/design|widgets\/design)$/u, 'asking a model, which an agent is'],

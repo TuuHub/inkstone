@@ -726,6 +726,11 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entries h2 { display: flex; align-items: center; gap: 20px; padding: 28px 0 6px; font-size: 13px; line-height: 20px; color: var(--ink-3); }
 .entries h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .entry { display: grid; grid-template: 'date text cover' auto 'date tags cover' 1fr / 76px minmax(0, 1fr) auto; row-gap: 10px; padding: 18px 0; }
+/* Not looked at yet, and about as high as it will be. */
+.entry[data-far] { --one: 0px; --two: 0px; --three: 0px; content-visibility: auto; contain-intrinsic-height: auto max(calc(28px + var(--one) + var(--two)), var(--three)); }
+.entry[data-far~='opening'] { --one: 22px; }
+.entry[data-far~='tags'] { --two: 32px; }
+.entry[data-far~='cover'] { --three: 84px; }
 .entry-date { grid-area: date; display: flex; flex-direction: column; gap: 3px; padding-top: 1px; line-height: 1; }
 .entry-date b { font-size: 24px; font-weight: 350; letter-spacing: -.02em; line-height: 26px; color: var(--ink); }
 .entry-date span { font-size: 11.5px; color: var(--ink-3); }
@@ -887,6 +892,10 @@ button.set-row:hover { background: var(--hover); }
 /* What of each post is in the list. */
 .entries[data-no-covers] .entry-cover, .entries[data-no-openings] .entry-opening, .entries[data-no-tags] .entry-tags { display: none; }
 .entries[data-dense] .entry:not(.chapter) { padding: 10px 0; row-gap: 4px; }
+.entries[data-dense] .entry[data-far] { contain-intrinsic-height: auto max(calc(24px + var(--one) + var(--two) * 0.8), var(--three) * 0.667); }
+.entries[data-no-openings] .entry[data-far] { --one: 0px; }
+.entries[data-no-tags] .entry[data-far] { --two: 0px; }
+.entries[data-no-covers] .entry[data-far] { --three: 0px; }
 .entries[data-dense] .entry:not(.chapter) .entry-title { font-size: 15.5px; line-height: 24px; }
 .entries[data-dense] .entry-date b { font-size: 19px; line-height: 22px; }
 .entries[data-dense] .entry-cover { width: 84px; height: 56px; }
@@ -1108,6 +1117,9 @@ button.agent-top:hover { background: var(--hover); }
 .set-key > .set-copy { gap: 12px; align-items: center; }
 .set-copy > span { flex: none; width: 60px; color: var(--ink-3); }
 .set-copy code { flex: 1; min-width: 0; overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
+/* Somebody may write it down, so all of it shows. */
+.drive-key .set-copy > span { width: auto; }
+.drive-key .set-copy code { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
 
 .swatches { display: flex; gap: 12px; }
 .swatch { position: relative; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); }
@@ -1361,6 +1373,10 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-code pre :is(code, [data-node-view-content-react]) { display: block; width: max-content; min-width: 100%; white-space: pre !important; }
 .ed-code[data-lines] pre { padding-inline-start: 0; }
 .ed-code-lines { grid-column: 1; min-width: 48px; padding: 14px 16px; font: 12px/22.1px var(--code); color: var(--ink-3); opacity: 0.55; text-align: end; white-space: pre !important; font-variant-numeric: tabular-nums; user-select: none; }
+.ed-code-head { grid-column: 1 / -1; padding: 8px 84px 0 16px; font: 450 13px/22px var(--sans); color: var(--ink-2); }
+.ed-code-head ~ :is(pre, .ed-code-lines) { padding-top: 8px; }
+.ed-code-name { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-code-name::placeholder { color: var(--ink-3); }
 .ed-code-top { position: absolute; z-index: 1; top: 6px; right: 6px; display: flex; align-items: center; border-radius: 8px; font-family: var(--sans); }
 .ed-code-top .button { opacity: 0; color: var(--ink-3); }
 .ed-code-kind { height: 28px; padding: 0 8px; border-radius: 7px; background: var(--code-back); font-size: 12px; line-height: 28px; color: var(--ink-3); transition: opacity var(--quick), translate 160ms var(--ease); translate: 28px 0; }
@@ -2253,6 +2269,16 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .guest { position: relative; display: flex; flex-direction: column; height: 100dvh; background: var(--page); --aside: 312px; }
 .guest .head-title { font-weight: 500; }
 .guest .column { padding-bottom: 120px; }
+.guest[data-pages] { display: grid; grid-template: auto minmax(0, 1fr) / 248px minmax(0, 1fr); }
+.guest[data-pages] > .head { grid-column: 1 / -1; }
+.guest-pages { padding: 8px 10px 24px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; color: var(--ink-2); }
+.guest-pages h2 { padding: 4px 8px 8px; font-weight: 550; color: var(--ink); }
+:is(.guest-pages, .guest-fold) .side-row { padding-left: calc(8px + var(--depth) * 14px); }
+.guest-fold { margin-bottom: 24px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink-2); }
+.guest-fold summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; list-style: none; cursor: pointer; }
+.guest-fold summary::-webkit-details-marker { display: none; }
+.guest-fold[open] summary .icon { rotate: 180deg; }
+.guest-fold nav { padding: 0 6px 6px; }
 .ed-bar-say { display: flex; align-items: center; gap: 6px; padding: 0 10px 0 8px; }
 
 .lend { width: min(360px, calc(100vw - 16px)); padding: 12px; }
@@ -2282,6 +2308,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-made .set-copy > span { display: none; }
 .lend-made .set-copy code { flex: 1; min-width: 0; overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .lend-people + .lend-link { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.lend-under { min-height: 32px; padding: 0 3px 0 10px; }
+.lend-under .lend-name { color: var(--ink-2); }
 .lend-mark { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--hover); color: var(--ink-2); }
 .lend-address { display: flex; align-items: center; gap: 4px; margin: 2px 0 4px; padding: 3px 3px 3px 10px; border-radius: 9px; background: var(--hover); }
 .lend-address code { flex: 1; overflow: hidden; font: inherit; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }

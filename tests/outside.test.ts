@@ -150,7 +150,7 @@ test('what generators read beside Markdown becomes what it shows', () => {
     ['## Title {#my-id}\n\n[TOC]\n\nb', '## Title\n\n\n\nb'],
     // Hexo
     ['{% asset_img left a.jpg 300 200 "说 明" %}', '![说 明](<a.jpg>)'],
-    ['{% codeblock 标题 lang:js %}\nlet a\n{% endcodeblock %}', '```js\nlet a\n```'],
+    ['{% codeblock 标题 lang:js %}\nlet a\n{% endcodeblock %}', '```js title="标题"\nlet a\n```'],
     ['一\n{% note info %}\n提示\n{% endnote %}\n二', '一\n\n> [!info]\n> 提示\n\n二'],
     ['{% blockquote 某人 %}\n引用\n{% endblockquote %}', '> 引用\n>\n> — 某人'],
     // Docusaurus, VuePress, MkDocs

@@ -2,7 +2,6 @@
 // The grammars come with the first block there is.
 
 import { Extension, type NodeViewProps } from '@tiptap/core';
-import CodeBlock from '@tiptap/extension-code-block';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
@@ -10,7 +9,9 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap
 import * as React from 'react';
 
 import type { Part } from '../../shared/text/code.ts';
+import { codeInfo, withLanguage, withName } from '../../shared/text/info.ts';
 import { languageOf, LANGUAGES, languageTitle } from '../../shared/text/languages.ts';
+import { CodeNode } from '../../shared/text/nodes.ts';
 import { t } from '../../shared/words.ts';
 import { Button, Picker, Pop, say } from '../ui/ui.tsx';
 
@@ -66,8 +67,38 @@ export const CodeColours = Extension.create({
 
 const PLAIN = 'plain';
 
-function CodeView({ node, editor, updateAttributes, selected }: NodeViewProps) {
-  const language = String(node.attrs.language ?? '');
+/** Written where it stands. */
+function FileName({ name, onDone, onLeave }: { name: string; onDone: (name: string) => void; onLeave: () => void }) {
+  const [draft, setDraft] = React.useState(name);
+  React.useEffect(() => setDraft(name), [name]);
+  const box = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => { if (!name) box.current?.focus(); }, []);
+  return (
+    <input
+      ref={box}
+      className="ed-code-name"
+      value={draft}
+      placeholder={t('File name')}
+      aria-label={t('File name')}
+      spellCheck={false}
+      autoCapitalize="none"
+      autoComplete="off"
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => onDone(draft)}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+        event.preventDefault();
+        // Said here, since leaving a field that is going away tells nobody.
+        onDone(event.key === 'Enter' ? draft : name);
+        onLeave();
+      }}
+    />
+  );
+}
+
+function CodeView({ node, editor, getPos, updateAttributes, selected }: NodeViewProps) {
+  const { language, name } = codeInfo(node.attrs.language);
+  const [naming, setNaming] = React.useState(false);
   const [query, setQuery] = React.useState('');
   const code = node.textContent;
   const lines = code.split('\n').length;
@@ -88,14 +119,22 @@ function CodeView({ node, editor, updateAttributes, selected }: NodeViewProps) {
                   query={query}
                   onQuery={setQuery}
                   placeholder={t('Language@code')}
-                  onPick={(id) => { updateAttributes({ language: id === PLAIN ? null : id }); close(); editor.commands.focus(); }}
+                  onPick={(id) => { updateAttributes({ language: withLanguage(node.attrs.language, id === PLAIN ? null : id) }); close(); editor.commands.focus(); }}
                 />
               )}
             </Pop>
           )
           : language && <span className="ed-code-kind">{said}</span>}
+        {live && !name && !naming && <Button icon="file" label={t('File name')} onMouseDown={(event) => event.preventDefault()} onClick={() => setNaming(true)} />}
         <Button icon="copy" label={t('Copy')} onMouseDown={(event) => event.preventDefault()} onClick={() => void navigator.clipboard.writeText(code).then(() => say(t('Copied')))} />
       </div>
+      {(name || naming) && (
+        <div className="ed-code-head" contentEditable={false}>
+          {live
+            ? <FileName name={name} onDone={(said) => { setNaming(false); if (said.trim() !== name) updateAttributes({ language: withName(node.attrs.language, said) }); }} onLeave={() => { const at = getPos(); editor.commands.focus(at === undefined ? null : at + 1); }} />
+            : <span className="ed-code-name">{name}</span>}
+        </div>
+      )}
       {lines > 1 && <div className="ed-code-lines" contentEditable={false} aria-hidden="true">{Array.from({ length: lines }, (_, index) => index + 1).join('\n')}</div>}
       <pre spellCheck={false}><NodeViewContent<'code'> as="code" /></pre>
     </NodeViewWrapper>
@@ -103,7 +142,7 @@ function CodeView({ node, editor, updateAttributes, selected }: NodeViewProps) {
 }
 
 /** `isOwn`: the languages for blocks that are something of their own, which show as that. Their source stays bare. */
-export const Code = CodeBlock.extend<{ isOwn: (language: unknown) => boolean }>({
+export const Code = CodeNode.extend<{ isOwn: (language: unknown) => boolean }>({
   addOptions() { return { ...this.parent?.(), isOwn: () => false } as never; },
   addNodeView() {
     const { isOwn } = this.options;

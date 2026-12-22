@@ -81,7 +81,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   publish_post: [['publish', { post: 'p', at: '2027-01-01', note: 'n', already_out: true }]],
   retry_release: [['publish', { post: 'p', again: true }]],
   unpublish_post: [['publish', { post: 'p', off: true }]],
-  share_note: [['publish', { post: 'p', link: true, comments: false }]],
+  share_note: [['publish', { post: 'p', link: true, comments: false, below: true }], ['publish', { space: 's', link: true }]],
   undo_changes: [['undo', { post: 'p', by: 'me' }]],
   restore_version: [['undo', { post: 'p', to: 3 }]],
   restore_post: [['undo', { deleted: 'p' }]],

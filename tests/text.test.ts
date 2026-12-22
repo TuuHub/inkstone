@@ -3,6 +3,7 @@ import { footnotes } from '../src/client/editor/Lint.ts';
 import * as Y from 'yjs';
 
 import { pictureIn } from '../src/client/glimpses.ts';
+import { codeInfo, withLanguage, withName } from '../src/shared/text/info.ts';
 import { withFootnotes } from '../src/server/body.ts';
 import { Texts } from '../src/server/text.ts';
 
@@ -64,7 +65,7 @@ test('blocks of more than text go out as markup that needs no script', () => {
 
 test('a file goes out as a link that says what it is and keeps its name', () => {
   const kept = `https://ink.example/media/${'a'.repeat(32)}.pdf`;
-  const html = texts.html(through(`:::file {src="${kept}" name="雨 季.pdf" size="1200000"}\n雨季 <b>报告</b>\n:::`).node);
+  const html = texts.html(through(`:::file {src="${kept}" name="雨 季.pdf" size="1200000"}\n雨季 &lt;b&gt;报告&lt;/b&gt;\n:::`).node);
   expect(html).toContain(`href="${kept}?name=${encodeURIComponent('雨 季.pdf')}" download="雨 季.pdf"`);
   expect(html).toContain('<div class="kg-file-card-title">雨季 &lt;b&gt;报告&lt;/b&gt;</div>');
   expect(html).toContain('PDF · 1.2 MB');
@@ -173,4 +174,108 @@ test('code inside bold or a link is read as one of the two', () => {
 
 test('a list of things to do goes out the way themes know it', () => {
   expect(texts.html(texts.fromMarkdown('- [x] a', blank()))).toBe('<ul class="contains-task-list" data-type="taskList"><li class="task-list-item" data-type="taskItem" data-checked="true"><input type="checkbox" disabled="" checked=""/><div><p>a</p></div></li></ul>');
+});
+
+/** What was said, with the marks on it. */
+const said = (node: ReturnType<typeof texts.piece>) => {
+  const parts: string[] = [];
+  node.descendants((child) => {
+    parts.push(child.isText ? `${child.text}${child.marks.map((mark) => `|${mark.type.name}`).join('')}` : `<${child.type.name}>`);
+  });
+  return parts;
+};
+const line = (text: string, ...marks: object[]) => ({ type: 'text', text, ...(marks.length ? { marks } : {}) });
+const [bold, italic, strike] = ['bold', 'italic', 'strike'].map((type) => ({ type }));
+const link = { type: 'link', attrs: { href: 'https://example.com/' } };
+
+test.each([
+  ...['# not a heading', '## x', '#', '- not a list', '+ x', '-', '---', '=', '1. not a list', '2026. x', '12) x', '|---|'].map((text) => [text, [line(text)]] as const),
+  ['a rule under a line', [line('a'), { type: 'hardBreak' }, line('---')]],
+  ['a table under a line', [line('a | b'), { type: 'hardBreak' }, line('--- | ---')]],
+  ['formulas that are none', [line('$x$ and $y$ and $5')]],
+  ['a link whose words look like one', [line('see '), line('[a](b) and [@key]', link)]],
+  ['a note before a bracket', [line('so [^1](as said)')]],
+  ['an address', [line('files at C:\\a_b')]],
+  ['italics between a sign and a letter', [line('（注）', italic!), line('后面')]],
+  ['bold between a sign and a letter', [line('it'), line('"so"', bold!), line('far')]],
+  ['struck out between a sign and a letter', [line('a'), line('(b)', strike!), line('c')]],
+  ['bold right after italics', [line('a -', italic!), line('[b]', bold!)]],
+] as const)('words that look like Markdown stay words: %s', (_name, content) => {
+  for (const type of ['paragraph', 'blockquote', 'bulletList']) {
+    const paragraph = { type: 'paragraph', content: [...content] };
+    const block = type === 'paragraph' ? paragraph : { type, content: [type === 'blockquote' ? paragraph : { type: 'listItem', content: [paragraph] }] };
+    const node = texts.schema.nodeFromJSON({ type: 'doc', content: [block] });
+    expect(said(texts.piece(texts.toMarkdown(node)))).toEqual(said(node));
+  }
+});
+
+test('an address with no link on it keeps its letters', () => {
+  for (const text of ['see https://example.com/a_b_c?x=*y* now', 'www.example.com/_a_', 'write to john_smith@example.com']) {
+    const node = texts.schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [line(text)] }] });
+    expect(texts.toMarkdown(node)).toBe(text);
+    expect(texts.piece(text).textContent).toBe(text);
+  }
+});
+
+test('code that holds a fence stays in one block', () => {
+  const node = texts.schema.nodeFromJSON({ type: 'doc', content: [
+    { type: 'codeBlock', attrs: { language: 'md' }, content: [line('```js\n1\n```\n````')] },
+    { type: 'htmlBlock', attrs: { html: '<pre>\n```\n</pre>' } },
+  ] });
+  expect(texts.toMarkdown(node)).toStartWith('`````md\n');
+  expect(texts.piece(texts.toMarkdown(node)).toJSON()).toEqual(node.toJSON());
+});
+
+test('tags for bold, italics and code are read, also one inside another', () => {
+  expect(said(texts.piece('<b>a</b> <em>b *c*</em> <del>d</del> <code>&lt;p&gt;</code> <T>'))).toEqual(['<paragraph>', 'a|bold', ' ', 'b c|italic', ' ', 'd|strike', ' ', '<p>|code', ' <T>']);
+  // A title is words alone.
+  expect(texts.piece(':::button {href="https://example.com/"}\nGo **on**\n:::').firstChild!.textContent).toBe('Go on');
+});
+
+test('a picture that is a link leads there', () => {
+  const node = texts.piece('[![雨](https://example.com/a.png "下雨")](https://example.com/b)');
+  expect(node.firstChild!.attrs).toMatchObject({ src: 'https://example.com/a.png', alt: '雨', href: 'https://example.com/b' });
+  expect(node.textContent).toBe('下雨');
+  expect(texts.html(node)).toContain('<a href="https://example.com/b"><img src="https://example.com/a.png"');
+});
+
+describe('what stands after the three marks of code', () => {
+  test.each([
+    ['js', 'js', ''], ['', '', ''], ['c++', 'c++', ''], ['text', '', ''],
+    ['js title="src/a b.js" {1,3}', 'js', 'src/a b.js'],
+    ["ts {1} filename='a.ts'", 'ts', 'a.ts'],
+    ['go {linenos=true, title="main.go"}', 'go', 'main.go'],
+    ['js{1,3}', 'js', ''],
+    ['js [vite.config.js]', 'js', 'vite.config.js'],
+    ['ts:src/a.ts', 'ts', 'src/a.ts'],
+    ['title="notes"', '', 'notes'],
+  ])('%s', (said, language, name) => {
+    expect(codeInfo(said)).toEqual({ language, name });
+    // The name can be changed and taken away, and nothing else goes with it.
+    expect(codeInfo(withName(said, 'b "1".js'))).toEqual({ language, name: "b '1'.js" });
+    expect(codeInfo(withName(said, ''))).toEqual({ language, name: '' });
+    expect(codeInfo(withLanguage(said, 'rust'))).toEqual({ language: 'rust', name });
+    expect(codeInfo(withLanguage(said, null))).toEqual({ language: '', name });
+  });
+
+  test('the rest stays', () => {
+    expect(withName('js {1,3} showLineNumbers', 'a.js')).toBe('js {1,3} showLineNumbers title="a.js"');
+    expect(withName('go {linenos=true, title="main.go"}', 'b.go')).toBe('go {linenos=true, title="b.go"}');
+    expect(withName(null, '')).toBe(null);
+  });
+
+  test('a site gets the name over the code, and the language alone', () => {
+    const markdown = '```js title="src/a.js" {1}\nlet a\n```';
+    const { node } = through(markdown);
+    expect(texts.html(node)).toBe('<figure class="kg-card kg-code-card"><figcaption>src/a.js</figcaption><pre><code class="language-js">let a</code></pre></figure>');
+    expect(texts.toMarkdown(node)).toBe(markdown);
+  });
+
+});
+
+test('a long text with no address in it is written at once', () => {
+  const node = texts.schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [line('a'.repeat(200_000))] }] });
+  const from = performance.now();
+  texts.toMarkdown(node);
+  expect(performance.now() - from).toBeLessThan(1000);
 });

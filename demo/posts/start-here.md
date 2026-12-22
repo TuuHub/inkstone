@@ -77,7 +77,7 @@ $$
 
 :::toggle 协作和笔记
 - **一起写**：看得到彼此的光标，改动马上同步
-- **分享链接**：对方无需注册，可以只读，也可以批注
+- **分享链接**：一篇，或者整个空间，对方无需注册，可以只读，也可以批注
 - **[邀请](../docs/people.md)**：只开放一篇，或者一个空间
 - **[笔记](../docs/notes.md)**：和文章分开存放，不会发布
 :::
@@ -87,7 +87,7 @@ $$
 - **[存储](../docs/storage.md)**：本机，或者 R2、S3 等存储桶
 - **[导入](../docs/transfer.md)**：WordPress、Ghost、Markdown、HTML
 - **[导出](../docs/transfer.md)**：Word、PDF 或 Markdown，也可以连同图片一起全部带走
-- **自动备份**，每天或每周一次
+- **[备份](../docs/backups.md)**：每天或每周一次，加密存到 Dropbox、OneDrive、Google Drive 等云盘，只传新增的部分
 :::
 
 :::button {href="../docs/install.md"}

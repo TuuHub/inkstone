@@ -13,7 +13,7 @@ import { hunks, makeHunk, steps } from '../shared/text/hunks.ts';
 import { openingOf, plainText, settle, teachMarkdown, wordsIn } from '../shared/text/markdown.ts';
 import type { SongSource } from '../shared/text/music-input.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
-import { keepDollars } from '../shared/text/paper.ts';
+import { keepWords } from '../shared/text/spell.ts';
 import '../shared/text/temml.ts';
 
 /** The name Tiptap's collaboration keeps the text under. */
@@ -32,7 +32,7 @@ export class Texts {
     this.markup = markupOf(this.extensions);
     this.markdown = new MarkdownManager({ extensions: this.extensions, markedOptions: { gfm: true, breaks: true } });
     teachMarkdown(this.markdown.instance);
-    keepDollars(this.markdown);
+    keepWords(this.markdown);
   }
 
   fragment = (doc: Y.Doc): Y.XmlFragment => doc.getXmlFragment(FIELD);
@@ -52,7 +52,7 @@ export class Texts {
     if (json.type === 'codeBlock' || json.type === 'htmlBlock' || !markdown.includes('\\[')) return markdown;
     const said = plainText(json);
     if (json.type === 'paragraph' && /^\[!\w[^\n]*\]$/u.test(said) && plainText({ content: this.markdown.parse(said).content }) === said) return said;
-    return markdown.replace(/\\\[\^([^\]\\\n]+)\\\]/gu, '[^$1]');
+    return markdown.replace(/\\\[\^([^\]\\\n]+)\\\](?!\()/gu, '[^$1]');
   }
 
   /** One Markdown block per block of the text. */

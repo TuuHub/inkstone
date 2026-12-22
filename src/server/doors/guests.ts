@@ -1,27 +1,27 @@
-// A guest's requests: the one note they have a link to.
+// A guest's requests: the note they have a link to, and what lies under it where that comes along.
 
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
-import type { Post } from '../../shared/model.ts';
 import type { House } from '../app.ts';
 import { hash } from '../auth.ts';
+import type { Lent } from '../guests.ts';
 import { Sight } from '../people.ts';
 import { done, json, no, sent } from './door.ts';
 
-interface GuestEnv { Variables: { note: Post } }
+interface GuestEnv { Variables: { note: Lent } }
 /** Said too quickly after the last one, or not said well. */
 const wrong = (what: string) => no(what === 'pace' ? 429 : 400, what);
 
 export const guests = ({ config, store, songs, guests: visitors, whoIs }: House) => {
   const shared: MiddlewareHandler<GuestEnv, '/:key'> = async (c, next) => {
-    const note = visitors.note(c.req.param('key'));
+    const note = visitors.lent(c.req.param('key'), c.req.query('page'));
     if (!note) return no(404, 'gone');
     c.set('note', note);
     return next();
   };
   const writesHere = (c: Context<GuestEnv>) => {
     const me = whoIs(c.req.raw);
-    return Boolean(me && new Sight(store, me).post(c.get('note').id));
+    return Boolean(me && new Sight(store, me).post(c.get('note').post.id));
   };
 
   return new Hono<GuestEnv>()
@@ -31,7 +31,7 @@ export const guests = ({ config, store, songs, guests: visitors, whoIs }: House)
         ...visitors.read(note, visitors.guestOf(c.req.raw)),
         library: { directives: config.directives, code: config.code, blocks: store.list('block'), songSources: config.songSources.map(({ key, label, address }) => ({ key, label, address: address.source })) },
         // Somebody who writes here finds the way back.
-        ...(writesHere(c) ? { own: note.id } : {}),
+        ...(writesHere(c) ? { own: note.post.id } : {}),
       });
       const tag = `"${hash(answer).slice(0, 24)}"`;
       const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-cache', ETag: tag, 'X-Robots-Tag': 'noindex' };

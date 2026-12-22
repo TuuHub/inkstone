@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { below, byPlace, hasSteps, isByHand, isLent, MAIN, type Post, type Space } from '../shared/model.ts';
+import { below, hasSteps, isByHand, isLent, MAIN, notesIn, type Post, type Space } from '../shared/model.ts';
 import { seesPost, seesSpace } from '../shared/may.ts';
 import { freeName, nameTaken } from '../shared/spaces.ts';
 import { listed, t, titled } from '../shared/words.ts';
@@ -43,9 +43,7 @@ export const isNote = ({ sync }: World, post: Post): boolean => sync.spaces.find
 /** What stands under a space's name, in this order. Where the titles stand there themselves, only what is not among them. */
 export const shelvesOf = (space: Manner): Exclude<Shelf, 'all'>[] => (space.kind === 'site' ? isByHand(space) ? ['waiting', 'archived'] : ['waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] : ['archived']);
 
-/** Those right under another, or at the top of a space, as they are ordered. */
-export const notesIn = (posts: readonly Post[], space: string, under = ''): Post[] =>
-  posts.filter((post) => post.space === space && post.under === under && !post.archivedAt).sort(byPlace);
+export { notesIn };
 
 /** The place after everything that is there. */
 export const lastIn = ({ sync }: World, space: string, under = ''): number => (notesIn(sync.posts, space, under).at(-1)?.order ?? 0) + 1;

@@ -18,7 +18,7 @@ import type { AgentState } from '../shared/protocol.ts';
 import { markupOf } from '../shared/text/html.ts';
 import { openingOf, settle, teachMarkdown, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
-import { keepDollars } from '../shared/text/paper.ts';
+import { keepWords } from '../shared/text/spell.ts';
 import { t } from '../shared/words.ts';
 import type { Library } from './api.ts';
 import { HostProvider, type EditorHost } from './editor/host.ts';
@@ -85,7 +85,7 @@ export function makeReader(library: Pick<Library, 'songSources' | 'directives' |
     if (!markdown) {
       markdown = new MarkdownManager({ extensions: nodes, markedOptions: { gfm: true, breaks: true } });
       teachMarkdown(markdown.instance);
-      keepDollars(markdown);
+      keepWords(markdown);
     }
     return markdown;
   };
@@ -174,8 +174,16 @@ const tick = (listener: () => void) => {
 /** The day it is, also on a page left open over midnight. */
 export const useToday = (): string => React.useSyncExternalStore(tick, () => dayOf());
 
-export function useLastRelease(post: string): Release | undefined {
-  return useReleases().filter((release) => release.post === post).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+export const useLastRelease = (post: string): Release | undefined => lastOf(useReleases()).get(post);
+const lasts = new WeakMap<Release[], Map<string, Release>>();
+/** The last of each post. Gathered once for all who ask, or each row of a long list would go through every one. */
+function lastOf(releases: Release[]): Map<string, Release> {
+  const known = lasts.get(releases);
+  if (known) return known;
+  const last = new Map<string, Release>();
+  for (const release of releases) { const other = last.get(release.post); if (!other || release.createdAt > other.createdAt) last.set(release.post, release); }
+  lasts.set(releases, last);
+  return last;
 }
 
 /** How each text begins, its first picture and its length, by the text's id. */

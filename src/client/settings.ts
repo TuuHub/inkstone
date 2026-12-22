@@ -14,7 +14,8 @@ export const SCOPES: { name: string; sections: [Section, string, IconName][] }[]
 export function opensTo(world: World, section: Section): boolean {
   if (section === 'account' || section === 'look' || section === 'write') return true;
   if (section === 'team') return world.library.owner;
-  return section === 'data' ? world.sync.spaces.some(({ id }) => allows(world, 'write', id)) : allows(world, 'manage', 'all');
+  // Which spaces there are is not known yet when a page is opened by its address.
+  return section === 'data' ? allows(world, 'write', 'all') || world.sync.spaces.some(({ id }) => allows(world, 'write', id)) : allows(world, 'manage', 'all');
 }
 export const scopesFor = (world: World) => SCOPES.map((scope) => ({ ...scope, sections: scope.sections.filter(([id]) => opensTo(world, id)) })).filter(({ sections }) => sections.length);
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;
@@ -80,6 +81,7 @@ const ROWS: [Section, string, string][] = [
   ['team', t('MCP address'), 'mcp connect api lianjie 连接'],
   ['data', t('Storage'), 'storage bucket s3 r2 minio disk files media cunchu tong 存储桶 图床 硬盘'],
   ['data', t('Backups'), 'backup copies restore beifen 副本 恢复'],
+  ['data', t('Cloud drive'), 'dropbox onedrive google drive webdav nextcloud jianguoyun backup yunpan beifen 云盘 网盘 坚果云 备份'],
   ['data', t('Import'), 'import wordpress ghost markdown html daoru'],
   ['data', t('Export'), 'export backup download markdown zip daochu 下载'],
 ];

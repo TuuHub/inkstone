@@ -38,6 +38,11 @@ export class GuestRoom {
   /** Whether anything can be said here. */
   open = false;
   gone = false;
+  /** All that the link leads to, and which of it this is. */
+  pages: GuestNote['pages'] = [];
+  page = '';
+  /** What the space is called, where all of one was shared. */
+  whole = '';
   remarks: Remark[] = [];
   /** The library's own kinds of blocks. */
   blocks: Block[] = [];
@@ -49,21 +54,27 @@ export class GuestRoom {
   private waiting = new Map<string, Remark>();
   private listeners = new Set<() => void>();
 
-  private constructor(private key: string, private schema: Schema) {}
+  private stop = () => undefined as void;
 
-  static async enter(key: string): Promise<World | null> {
-    const seen = await api.readNote(key);
+  private constructor(readonly key: string, /** As it was asked for. */ private asked: string, private schema: Schema) {}
+
+  static async enter(key: string, page = ''): Promise<World | null> {
+    const seen = await api.readNote(key, page);
     if (!seen) return null;
     songsFrom(`note/${key}/songs`);
     const reader = makeReader({ ...seen.library, previews: false });
-    const room = new GuestRoom(key, reader.schema);
+    const room = new GuestRoom(key, page, reader.schema);
     room.blocks = seen.library.blocks;
     room.take(seen);
     const again = () => { if (document.visibilityState === 'visible') void room.look(); };
-    window.setInterval(again, AGAIN_MS);
+    const timer = window.setInterval(again, AGAIN_MS);
     document.addEventListener('visibilitychange', again);
+    room.stop = () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', again); };
     return { ...reader, host: reader.hostOf(room.blocks), library: { ...seen.library, origin: window.location.origin } as unknown as World['library'], sync: room as unknown as Sync, glimpses: null as never, others: null, guest: room };
   }
+
+  /** On to another page: nothing more is asked about this one. */
+  leave(): void { this.stop(); }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -94,6 +105,9 @@ export class GuestRoom {
     this.settings = { ...NEW_SETTINGS, ...seen.of };
     this.note = seen.note;
     this.own = seen.own ?? null;
+    this.pages = seen.pages;
+    this.page = seen.page;
+    this.whole = seen.space;
     this.name = seen.me;
     this.open = seen.remarks !== null;
     this.theirs = seen.remarks ?? [];
@@ -105,7 +119,7 @@ export class GuestRoom {
   }
 
   private async look(): Promise<void> {
-    const seen = await api.readNote(this.key).catch(() => undefined);
+    const seen = await api.readNote(this.key, this.asked).catch(() => undefined);
     if (seen) this.take(seen);
     else if (seen === null && !this.gone) {
       this.gone = true;
@@ -125,7 +139,7 @@ export class GuestRoom {
     const now = new Date().toISOString();
     this.waiting.set(id, { ...NEW_REMARK, heard: null, id, post: NOTE, body: NOTE, parent, start, end, quote, text, by: 'guest', guest: { id: 'me', name: this.name ?? '' }, createdAt: now, updatedAt: now });
     this.tell();
-    const send = () => void this.run(() => api.sayOnNote(this.key, { id, name: this.name, parent, at, quote, text }), send, () => this.waiting.delete(id));
+    const send = () => void this.run(() => api.sayOnNote(this.key, this.asked, { id, name: this.name, parent, at, quote, text }), send, () => this.waiting.delete(id));
     send();
     return id;
   }
@@ -134,13 +148,13 @@ export class GuestRoom {
     if (text === undefined) return;
     this.theirs = this.theirs.map((remark) => (remark.id === id ? { ...remark, text } : remark));
     this.tell();
-    void this.run(() => api.changeOnNote(this.key, id, text));
+    void this.run(() => api.changeOnNote(this.key, this.asked, id, text));
   }
 
   remove(_model: 'remark', id: string): void {
     this.theirs = this.theirs.filter((remark) => remark.id !== id);
     this.tell();
-    void this.run(() => api.removeOnNote(this.key, id));
+    void this.run(() => api.removeOnNote(this.key, this.asked, id));
   }
 
   private async run(work: () => Promise<unknown>, again?: () => void, over?: () => void): Promise<void> {

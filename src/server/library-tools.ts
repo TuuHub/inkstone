@@ -54,7 +54,7 @@ export interface Desk {
   /** The posts and notes this agent may know of. */
   posts: (agent: Agent) => Post[];
   /** Opens a note to whoever has its link, or shuts it. */
-  share: (id: string, open: boolean, remarks: boolean | undefined, by: string) => Shared | null | undefined;
+  share: (model: 'post' | 'space', id: string, open: boolean, how: { remarks?: boolean; under?: boolean }, by: string) => Shared | null | undefined;
   own: Own;
   change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => Outcome;
 }
@@ -285,14 +285,17 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     },
     {
       name: 'share_note',
-      description: 'Lets whoever has the link read a note, without signing in, or takes that back. Shared again it gets another link. Only that note: not what lies under it.',
+      description: 'Lets whoever has the link read a note, or a whole space in an order of its own, without signing in, or takes that back. Shared again it gets another link.',
       needs: 'publish',
-      properties: { post: string('The note: its id.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.') },
-      required: ['post', 'open'],
+      properties: { post: string('The note: its id.'), space: string('Instead of a note: the space, by its id or name. All that is in it, also what comes later.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.'), below: flag('Whether every page under it comes along, also those made later. Only the note itself when left out.') },
+      required: ['open'],
       run: (input) => {
-        const shared = share(post(input, agent).id, input.open === true, input.comments === undefined ? undefined : input.comments === true, agent.name);
+        if ((input.post === undefined) === (input.space === undefined)) throw new Mistake('Say which: a post or a space.');
+        const room = input.space === undefined ? null : spaceOf(store, input.space, agent);
+        if (room && !isByHand(room) && input.open === true) throw new Mistake('Only a space in an order of its own can be shared whole. save_space with sort hand makes it one.');
+        const shared = share(room ? 'space' : 'post', room?.id ?? post(input, agent).id, input.open === true, { ...(input.comments === undefined ? {} : { remarks: input.comments === true }), ...(input.below === undefined ? {} : { under: input.below === true }) }, agent.name);
         if (shared === undefined) throw new Mistake('Only notes are shared by a link. A post is published, or shown early with preview_post.');
-        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks } : { shared: false };
+        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks, below: shared.under === true } : { shared: false };
       },
     },
     {
@@ -361,13 +364,16 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     },
     ...(backups ? [{
       name: 'set_backups',
-      description: 'How often all of this is copied, and how many copies stay. Says how it stands and which copies there are. They lie beside the library, and only the owner can take one away.',
+      description: 'How often all of this is copied, and how many copies stay. Says how it stands and which copies there are: beside the library, and in a drive elsewhere when the owner has connected one. Only the owner can connect a drive, take a copy away or go back to one.',
       needs: 'manage',
-      properties: { every: string('A day, a week, or not at all.', { enum: ['day', 'week', 'off'] }), keep: { type: ['integer', 'null'], description: 'How many. null for all of them.' } },
-      run: (input) => {
+      properties: { every: string('A day, a week, or not at all.', { enum: ['day', 'week', 'off'] }), keep: { type: ['integer', 'null'], description: 'How many. null for all of them.' }, now: { type: 'boolean', description: 'Sends a copy to the drive now.' } },
+      run: ({ now, ...input }) => {
         if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
         if (!backups.set(input as Partial<Plan>)) throw new Mistake('every is day, week or off, and keep is a number of copies or null.');
-        return { ...backups.plan, copies: backups.list() };
+        if (now === true && !backups.drive?.state().drive) throw new Mistake('No drive is connected. Only the owner can connect one.');
+        if (now === true) backups.drive!.copy();
+        const { drive, ...rest } = backups.now();
+        return { ...rest, drive: drive?.drive ? { ...drive, kinds: undefined } : null };
       },
     } satisfies Tool] : []),
     {

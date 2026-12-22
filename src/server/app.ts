@@ -112,7 +112,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const unread = new UnreadEdits(store);
   const widgets = new Widgets(db, files, pages, config.origin);
   shelf.heights = (name) => widgets.known(name);
-  const guests = new Guests(db, store, texts, new URL(config.origin).protocol === 'https:');
+  const guests = new Guests(db, store, texts, links, config.origin);
   const auth = new Auth(db, config.origin);
   const people = new People(store, auth);
   const prefs = new Preferences(db);

@@ -94,7 +94,31 @@ export interface Storage {
   failed: number;
 }
 /** Copies of the database, and how often another one is made. */
-export interface Backups { every: 'day' | 'week' | 'off'; keep: number | null; copies: { name: string; bytes: number; at: string }[] }
+export interface Backups {
+  every: 'day' | 'week' | 'off';
+  keep: number | null;
+  copies: { name: string; bytes: number; at: string }[];
+  /** Another one once the library has gone back. */
+  since: number;
+  /** Whether it can go back to one from here. */
+  restores: boolean;
+  /** Null where there are no programs for it. */
+  drive: Drive | null;
+}
+/** Copies in a drive elsewhere: server/drive.ts. */
+export type DriveKind = 'dropbox' | 'onedrive' | 'google' | 'webdav' | 's3';
+export type DriveTrouble = 'full' | 'denied' | 'unreachable' | 'key' | 'found' | 'none' | 'damaged' | 'busy' | 'code' | 'media' | 'other';
+export interface Drive {
+  kinds: DriveKind[];
+  drive: { kind: DriveKind; folder: string; at: string } | null;
+  busy: { what: 'copy' | 'restore'; part: number | null } | null;
+  last: string | null;
+  trouble: DriveTrouble | null;
+  copies: { id: string; at: string }[];
+  keySafe: boolean;
+}
+export type DriveField = 'came' | 'client' | 'clientSecret' | 'address' | 'user' | 'password' | 'endpoint' | 'bucket' | 'region' | 'access' | 'secret' | 'folder' | 'key';
+export type DriveForm = { kind: DriveKind } & Partial<Record<DriveField, string>>;
 export type BucketForm = Record<'endpoint' | 'bucket' | 'key' | 'secret' | 'public' | 'prefix' | 'region', string>;
 
 /** What is said, and what can go into the text as it is. */
@@ -140,6 +164,9 @@ const post = <T>(path: string, body?: unknown) => ask<T>('POST', path, body);
 /** Where songs are looked up. A guest may only ask for those in the note. */
 let songs = 'songs';
 export const songsFrom = (path: string) => { songs = path; };
+
+/** One of the pages that a link leads to. Without it, the one that was shared. */
+const onPage = (page: string) => (page ? `?page=${encodeURIComponent(page)}` : '');
 
 export const api = {
   me: () => get<Me | Library>('me'),
@@ -240,14 +267,24 @@ export const api = {
   /** Null where the server has nowhere to put any. */
   backups: () => get<Backups>('backups').catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
   planBackups: (set: Partial<Pick<Backups, 'every' | 'keep'>>) => ask<Backups>('PATCH', 'backups', set),
+  goBackTo: (name: string) => post<unknown>(`backups/${name}/restore`),
+  /** Null when there is nowhere to go for it. */
+  driveSignIn: (form: DriveForm) => post<{ address: string | null }>('drive/sign-in', form),
+  connectDrive: (form: DriveForm) => ask<Backups & { key: string | null }>('PUT', 'drive', form),
+  leaveDrive: () => ask<Backups>('DELETE', 'drive'),
+  newDriveKey: () => post<Backups & { key: string }>('drive/key'),
+  driveKeySafe: () => post<Backups>('drive/key/safe'),
+  copyToDrive: () => post<Backups>('drive/copies'),
+  goBackToDrive: (id: string) => post<unknown>(`drive/copies/${id}/restore`),
 
-  share: (id: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
+  share: (id: string, how: { open: boolean; remarks?: boolean; under?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
   /** A note by its link. Null when the link leads nowhere, or no longer does. */
-  readNote: (key: string) => ask<GuestNote & { own?: string; library: GuestLibrary }>('GET', `note/${key}`, undefined, undefined, 'no-cache')
+  shareAll: (space: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`spaces/${space}/share`, how),
+  readNote: (key: string, page: string) => ask<GuestNote & { own?: string; library: GuestLibrary }>('GET', `note/${key}${onPage(page)}`, undefined, undefined, 'no-cache')
     .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
-  sayOnNote: (key: string, said: object) => post(`note/${key}/remarks`, said),
-  changeOnNote: (key: string, id: string, text: string) => ask('PATCH', `note/${key}/remarks/${id}`, { text }),
-  removeOnNote: (key: string, id: string) => ask('DELETE', `note/${key}/remarks/${id}`),
+  sayOnNote: (key: string, page: string, said: object) => post(`note/${key}/remarks${onPage(page)}`, said),
+  changeOnNote: (key: string, page: string, id: string, text: string) => ask('PATCH', `note/${key}/remarks/${id}${onPage(page)}`, { text }),
+  removeOnNote: (key: string, page: string, id: string) => ask('DELETE', `note/${key}/remarks/${id}${onPage(page)}`),
 
   /** `seen`: what of it was on the screen, which is what goes out. */
   publish: (post_: string, seen: { sync: number; revisions: Record<string, number> }) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`, { seen }),

@@ -44,18 +44,38 @@ function Cover({ src }: { src: string }) {
 }
 
 const STILL: ReadonlySet<Standing> = new Set(['writing', 'live', 'archived']);
-export function Entry({ post, tags, glimpse, steps, needs, diary = false }: { post: Post; diary?: boolean; tags: Map<string, string>; glimpse: Glimpse | undefined; steps: boolean; needs: Need[] }) {
+interface Told { post: Post; diary?: boolean; tags: Map<string, string>; glimpse: Glimpse | undefined; needs: Need[]; steps: boolean }
+
+// A library can hold thousands. Each is there with its title and its opening,
+// so that the browser finds it, and gets the rest once it is about to be seen.
+const AT_ONCE = 24;
+const NONE: Need[] = [];
+const waiting = new WeakMap<Element, () => void>();
+const watches = new WeakMap<Element, IntersectionObserver>();
+/** Once this is near what is seen of the list. */
+function nearing(element: Element, then: () => void): () => void {
+  const root = element.closest('.scroll') ?? document.documentElement;
+  const watch = watches.get(root) ?? new IntersectionObserver((seen, self) => {
+    for (const { isIntersecting, target } of seen) if (isIntersecting) { self.unobserve(target); waiting.get(target)?.(); }
+  }, { root: root === document.documentElement ? null : root, rootMargin: '1200px 0px' });
+  watches.set(root, watch);
+  waiting.set(element, then);
+  watch.observe(element);
+  return () => watch.unobserve(element);
+}
+
+export function Entry({ far = false, ...told }: Told & { /** Too far down to be seen at first. */ far?: boolean }) {
   const world = useWorld();
-  const standing = useStanding(post);
-  const date = diary ? post.createdAt : dateOf(post);
-  const words = useStandingWords(post);
-  const today = useToday();
-  const back = useRoom(post).kind === 'site' && isBack(post, today);
-  const cover = pictureUrl(post.shareImage || glimpse?.picture || '');
-  const mine = post.tags.filter((id) => tags.has(id));
+  const row = React.useRef<HTMLLIElement>(null);
+  const [near, setNear] = React.useState(!far);
+  React.useEffect(() => (near ? undefined : nearing(row.current!, () => setNear(true))), [near]);
+  const { post, glimpse, diary } = told;
+  const opening = post.excerpt || glimpse?.opening || '';
+  // What will be there makes its height.
+  const like = near ? undefined : [opening && 'opening', post.tags.length > 0 && 'tags', (post.shareImage || glimpse?.picture) && 'cover'].filter(Boolean).join(' ');
   return (
-    <li className="entry" draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
-      <time className="entry-date" dateTime={date} title={moment(date)}><b>{new Date(date).getDate()}</b><span>{(diary ? inWeek : inMonth).format(new Date(date))}</span></time>
+    <li ref={row} className="entry" data-far={like} draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
+      {near && <Day date={diary ? post.createdAt : dateOf(post)} diary={diary} />}
       <div className="entry-text">
         <h3 className="entry-title">
           <Link to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link>
@@ -63,8 +83,26 @@ export function Entry({ post, tags, glimpse, steps, needs, diary = false }: { po
           {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" size={14} /></span>}
           {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
         </h3>
-        <p className="entry-opening" lang={post.lang}>{post.excerpt || glimpse?.opening || ''}</p>
+        <p className="entry-opening" lang={post.lang}>{opening}</p>
       </div>
+      {near && <Rest {...told} />}
+    </li>
+  );
+}
+
+const Day = ({ date, diary }: { date: string; diary?: boolean }) => <time className="entry-date" dateTime={date} title={moment(date)}><b>{new Date(date).getDate()}</b><span>{(diary ? inWeek : inMonth).format(new Date(date))}</span></time>;
+
+/** How it stands, its picture, and what can be done with it. */
+function Rest({ post, tags, glimpse, steps, needs }: Told) {
+  const world = useWorld();
+  const standing = useStanding(post);
+  const words = useStandingWords(post);
+  const today = useToday();
+  const back = useRoom(post).kind === 'site' && isBack(post, today);
+  const cover = pictureUrl(post.shareImage || glimpse?.picture || '');
+  const mine = post.tags.filter((id) => tags.has(id));
+  return (
+    <>
       <div className="entry-foot">
         {/* Most are being written, or out and settled, and those say nothing. */}
         {(back || standing === 'deferred' || post.due || !(steps || STILL.has(standing))) && <span className="entry-state" data-state={standing}><Dot state={back ? 'deferred' : standing} /><span>{words}</span></span>}
@@ -77,7 +115,7 @@ export function Entry({ post, tags, glimpse, steps, needs, diary = false }: { po
           {(close) => <Menu items={postMenu(world, post)} onDone={close} />}
         </Pop>
       </span>
-    </li>
+    </>
   );
 }
 
@@ -98,12 +136,13 @@ export function Entries({ posts, space, shelf, named = false }: { posts: Post[];
   const diary = space?.kind === 'notes' && !isByHand(space);
   // What waits for somebody comes with the most pressing first.
   const groups = urgent ? new Map(posts.length ? [[named ? t('Posts@site') : '', posts.toSorted(byNeed(needs))]] : []) : diary ? Map.groupBy(byDay(posts), monthOf) : Map.groupBy(inOrder(posts, staged), (post) => groupOf(post, steps));
+  let nth = 0;
   return (
     <>
       {[...groups].map(([name, list]) => (
         <section key={name}>
           {name && (urgent || groups.size > 1 || diary || list[0]!.live) && <h2>{name}</h2>}
-          <ul>{list.map((post) => <Entry key={post.id} post={post} diary={diary} tags={names} glimpse={glimpses[bodyId(post, post.lang)]} steps={steps} needs={needs.get(post.id) ?? []} />)}</ul>
+          <ul>{list.map((post) => <Entry key={post.id} post={post} diary={diary} tags={names} glimpse={glimpses[bodyId(post, post.lang)]} steps={steps} needs={needs.get(post.id) ?? NONE} far={(nth += 1) > AT_ONCE} />)}</ul>
         </section>
       ))}
     </>

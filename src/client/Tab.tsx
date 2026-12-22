@@ -44,7 +44,10 @@ export function Tab() {
   const trouble = useAlarm() !== null;
   const offline = useOffline();
 
-  const states = posts.flatMap(({ id, live }) => { const release = releases.find((one) => one.id === live?.release); return release ? [[id, release.state] as const] : []; });
+  const states = React.useMemo(() => {
+    const of = new Map(releases.map(({ id, state }) => [id, state]));
+    return posts.flatMap(({ id, live }) => { const state = live && of.get(live.release); return state ? [[id, state] as const] : []; });
+  }, [posts, releases]);
   const going = states.some(([, state]) => state === 'sent');
   const calls = useCalls([...needs.keys(), ...wants.map(({ id }) => id), ...states.filter(([, state]) => state === 'failed' || state === 'late').map(([id]) => `${id}!`)].sort().join(' '));
   React.useEffect(() => signTab(trouble ? 'trouble' : offline ? 'offline' : going ? 'going' : calls ? 'calls' : null), [trouble, offline, going, calls]);

@@ -24,6 +24,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run build
+      # The same as in the image.
+      - name: restic and rclone
+        run: |
+          for tool in restic:/usr/bin/restic rclone:/usr/local/bin/rclone; do
+            image=$(awk -v name="${tool%%:*}" '$1 == "FROM" && $4 == name { print $2 }' Dockerfile)
+            sudo docker cp "$(docker create "$image"):${tool#*:}" /usr/local/bin/
+          done
       - run: bun test
       - name: Packages
         run: |

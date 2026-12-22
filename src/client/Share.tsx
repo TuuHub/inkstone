@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { LENDS, seesPost, seesSpace, type Permission } from '../shared/may.ts';
-import { below, isLent, OWNER, type Post, type Space } from '../shared/model.ts';
+import { below, isByHand, isLent, OWNER, type Post, type Shared, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { ask, askAgain, useAskAgain } from './answers.ts';
 import { api, Refused, type Member } from './api.ts';
@@ -16,7 +16,7 @@ import { ByMark } from './Marks.tsx';
 import { Copied, MAY, NoAnswer, type Level } from './parts.tsx';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
-import { Button, Dialog, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
+import { Button, Dialog, Menu, Pop, say, Switch, type MenuItem } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 /** People say what they think in words. Only agents suggest a change as such. */
@@ -126,17 +126,17 @@ function WithPeople({ place, isIn, sees }: { place: string; /** Whether they see
 }
 
 type Open = 'off' | 'read' | 'suggest';
-/** Hands a post to whoever has its link, until it is taken back. */
-function WithLink({ post, onHelp }: { post: Post; onHelp: () => void }) {
+type How = { open: boolean; remarks?: boolean; under?: boolean };
+/** Hands a post, or a whole space, to whoever has its link, until it is taken back. */
+function WithLink({ shared, onSend, under = false, onHelp }: { shared: Shared | null; onSend: (how: How) => Promise<unknown>; /** Whether there is something under it to take along. */ under?: boolean; onHelp: () => void }) {
   const { library } = useWorld();
-  const posts = usePosts();
-  const { shared } = post;
   const [busy, setBusy] = React.useState(false);
-  const set = (open: Open) => {
+  const send = (how: How) => {
     if (busy) return;
     setBusy(true);
-    api.share(post.id, { open: open !== 'off', remarks: open === 'suggest' }).catch(failed).finally(() => setBusy(false));
+    onSend(how).catch(failed).finally(() => setBusy(false));
   };
+  const set = (open: Open) => send({ open: open !== 'off', remarks: open === 'suggest' });
   const now: Open = !shared ? 'off' : shared.remarks ? 'suggest' : 'read';
   const names: Record<Open, string> = { off: t('Off@link'), read: PERSON_MAY.read, suggest: PERSON_MAY.suggest };
   const address = shared && `${library.origin}/n/${shared.key}`;
@@ -152,7 +152,7 @@ function WithLink({ post, onHelp }: { post: Post; onHelp: () => void }) {
       {address && (
         <>
           <div className="lend-address"><code>{address.replace(/^https?:\/\//u, '')}</code><Button onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button></div>
-          {below(posts, post.id).length > 0 && <p>{t('Pages under it are not included')}</p>}
+          {under && <div className="lend-one lend-under"><span className="lend-name">{t('Include all pages under it')}</span><Switch label={t('Include all pages under it')} on={shared.under === true} onChange={(on) => send({ open: true, under: on })} /></div>}
         </>
       )}
     </div>
@@ -183,10 +183,11 @@ export function useShared(post: Post): { may: boolean; out: boolean; word: strin
 /** What sharing one post takes, for whatever it hangs on. */
 export function Sharers({ post, onHelp }: { post: Post; onHelp: () => void }) {
   const { library } = useWorld();
+  const posts = usePosts();
   return (
     <>
       {library.owner && <WithPeople place={post.id} isIn={(person) => seesSpace(person, post.space)} sees={(person) => seesPost(person, post)} />}
-      <WithLink post={post} onHelp={onHelp} />
+      <WithLink shared={post.shared} onSend={(how) => api.share(post.id, how)} under={post.shared?.under === true || below(posts, post.id).length > 0} onHelp={onHelp} />
     </>
   );
 }
@@ -211,6 +212,7 @@ function ShareSpace({ space, onClose }: { space: Space; onClose: () => void }) {
       <h2>{t('Share {name}', { name: spaceName(space) })}</h2>
       <div className="lend-all">
         <WithPeople place={space.id} isIn={() => false} sees={(person) => seesSpace(person, space.id)} />
+        {(isByHand(space) || space.shared) && <WithLink shared={space.shared ?? null} onSend={(how) => api.shareAll(space.id, how)} onHelp={onClose} />}
       </div>
     </Dialog>
   );

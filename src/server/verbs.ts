@@ -233,16 +233,19 @@ function plans(offers: Map<string, Offer>): Plan[] {
         again: [flag('Sends the last publish to the site once more, after read said that its release failed or is late.'), 'retry_release'],
         already_out: [of('publish_post', 'already_out'), 'publish_post'],
         link: [flag('For a note, which never goes out: true makes a link with which anybody can read that one note, false ends it.'), 'share_note'],
+        below: [flag('With link: whether every page under it comes along, also those made later.'), 'share_note'],
+        space: [string('With link, instead of a post: a whole space in an order of its own, by its id or name.'), 'share_note'],
         comments: [flag('With link: whether they may write in the margin. They may when left out.'), 'share_note'],
       },
-      required: ['post'],
       steps: (input) => {
         const post = only(input, 'post');
+        if (input.space !== undefined && input.link === undefined) throw new Mistake('A space is only shared by a link. Say link too.');
+        if (input.post === undefined && input.space === undefined) throw new Mistake('Say which post.');
         const ways = [input.off === true && 'off', input.again === true && 'again', input.link !== undefined && 'link'].filter(Boolean);
         if (ways.length > 1) throw new Mistake(`One thing at a time: ${ways.join(' or ')}.`);
         if (ways[0] === 'off') return [{ name: 'unpublish_post', input: post }];
         if (ways[0] === 'again') return [{ name: 'retry_release', input: post }];
-        if (ways[0] === 'link') return [{ name: 'share_note', input: { ...post, open: input.link, ...only(input, 'comments') } }];
+        if (ways[0] === 'link') return [{ name: 'share_note', input: { ...post, open: input.link, ...only(input, 'comments', 'below', 'space') } }];
         return [{ name: 'publish_post', input: without(input, 'off', 'again') }];
       },
     },
