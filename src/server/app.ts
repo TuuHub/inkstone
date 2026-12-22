@@ -205,7 +205,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
       case 'oauth': {
         if (method !== 'POST') return no(405);
         const { asked = {}, name, may, spaces } = await read<{ asked?: AskedFor; name?: string; may?: Permission | null; spaces?: string[] | null }>();
-        return json(id === 'look' ? await oauth.look(asked) : await oauth.answer(asked, String(name ?? ''), may ?? null, spaces ?? null));
+        if (id === 'look') return json({ ...await oauth.look(asked), rooms: store.list('space').sort((a, b) => a.order - b.order).map(({ id: space, name: called, icon, kind }) => ({ id: space, name: called, icon, kind })) });
+        return json(await oauth.answer(asked, String(name ?? ''), may ?? null, spaces ?? null));
       }
       case 'agents': {
         if (method === 'GET') return json({ agents: auth.agents() });

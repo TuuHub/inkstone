@@ -478,7 +478,7 @@ test('an app is let in by the owner on a page, and keeps its own keys', async ()
   const asked = { response_type: 'code', client_id, redirect_uri: 'http://localhost:9999/callback', state: 's&1', code_challenge_method: 'S256', code_challenge: new Bun.CryptoHasher('sha256').update(verifier).digest('base64url'), resource: about.resource };
   // Only the owner's own browser can say yes.
   expect((await fetch(`${origin}/api/oauth/allow`, { method: 'POST', body: JSON.stringify({ asked, may: 'write' }) })).status).toBe(401);
-  expect(await (await post('/api/oauth/look', { asked })).json()).toEqual({ name: 'Writer', local: true, host: 'localhost', may: null, spaces: null });
+  expect(await (await post('/api/oauth/look', { asked })).json()).toMatchObject({ name: 'Writer', local: true, host: 'localhost', may: null, spaces: null, rooms: [{ id: 'default', kind: 'site' }] });
   for (const [change, problem] of [[{ client_id: 'x' }, 'app'], [{ redirect_uri: 'http://localhost:9999/other' }, 'address'], [{ redirect_uri: 'https://elsewhere.example/callback' }, 'address'], [{ code_challenge: '' }, 'request'], [{ code_challenge_method: 'plain' }, 'request'], [{ resource: 'https://elsewhere.example/mcp' }, 'request']] as const) {
     expect(await (await post('/api/oauth/allow', { asked: { ...asked, ...change }, may: 'write' })).json()).toEqual({ problem });
   }

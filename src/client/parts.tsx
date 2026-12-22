@@ -204,6 +204,6 @@ export function Tabs<Id extends string>({ label, value, options, onChange, class
 
 export type Level = Permission;
 /** What an agent may do. */
-export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Publish@may') };
+export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Everything@may') };
 export const Levels = ({ value, onChange }: { value: Level; onChange: (level: Level) => void }) =>
   <Tabs label={t('Permission')} className="levels" value={value} options={Object.entries(MAY) as [Level, string][]} onChange={onChange} />;
