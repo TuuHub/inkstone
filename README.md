@@ -36,6 +36,8 @@ keeps every version, and a way out to the site that shows the posts.
   and key.
 - **See it in your own theme.** The preview is your site's real page, at full
   width, on a phone or beside the text, and follows what you type.
+- **Files where you want them.** On your disk, in Cloudflare R2, or in any bucket
+  that speaks S3. Change your mind later and no address in a text changes.
 - **Take it with you.** One post as Markdown, or everything as a zip that can be
   brought in again.
 - Tags, covers, authors, featured, unlisted, search title and description with a preview
@@ -45,6 +47,8 @@ The interface is in English and Chinese, and follows your browser until you
 choose one.
 
 ## Run it
+
+On a machine of your own, as below, or [at the edge](#at-the-edge) on Cloudflare.
 
 You need Docker, and an address with HTTPS for passkeys.
 
@@ -62,9 +66,71 @@ for the next one. A device you do not use for 90 days is signed out.
 With the server down, a browser that has been here opens the app all the same.
 What you write is sent when the server is back.
 
-Everything is in the `/data` volume: the database, the pictures in `media/`,
+Everything is in the `/data` volume: the database, the pictures in `media/`
+(unless they go to [a bucket](#keep-files-in-a-bucket)),
 and a whole copy of the database per day in `backups/`, for two weeks. Copy the
 folder somewhere else to be safe.
+
+Moving to another address is a matter of changing `ORIGIN`: pictures in texts and
+settings are given the new one when it starts. Passkeys belong to an address, so
+add a new one there, by a link.
+
+## Keep files in a bucket
+
+Settings, Storage, Connect a bucket. It takes four things: the address of the S3
+API, the bucket's name, an access key and its secret. The key has to read and
+write there; it need not list or delete.
+
+| | Address |
+| --- | --- |
+| Cloudflare R2 | `https://<account>.r2.cloudflarestorage.com` |
+| AWS | `https://s3.<region>.amazonaws.com` |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
+| MinIO, Garage, RustFS and others | Where yours runs, such as `http://minio:9000` |
+
+Inkstone writes a file there, reads it back and takes it away before it uses the
+bucket, and says which field is wrong if one is. The region is found out by
+itself. New files go there from then on; Move brings those you have.
+
+The bucket can stay private: files are read through Inkstone, under the address
+they always had. With a **public address**, such as a domain on an R2 bucket,
+published posts name their files there instead, and readers no longer need your
+Inkstone to be up. Drafts and the editor go on as before.
+
+It can be set from outside too, with `S3_ENDPOINT`, `S3_BUCKET`,
+`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and if you like `S3_REGION`,
+`S3_PREFIX` (a folder) and `S3_PUBLIC_URL`. A bucket connected in the app goes
+before that, and its key is in the database, and so in its backups. The backups
+themselves are never put in the bucket, which may be open to anybody.
+
+## At the edge
+
+The same Inkstone runs on Cloudflare without a server: the database and the
+sockets in a Durable Object, files in R2, the app's pages on their network.
+
+```sh
+bun install
+# Set ORIGIN in wrangler.jsonc to where your browser will reach it.
+bunx wrangler r2 bucket create inkstone-media
+bunx wrangler secret put LINK_KEY      # 24 letters or more, that you make up
+bun run deploy
+curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>'
+```
+
+The last line answers with the link that signs you in, and does so again whenever
+you need one. What this page calls environment variables are vars and secrets
+there, and `config.json` is `CONFIG` in `wrangler.jsonc`.
+
+What is different:
+
+- One upload can be 100 MB at most, or 200 MB on a Business plan. That is
+  Cloudflare's limit for a request.
+- There is no folder of daily backups. Cloudflare can take the database back to
+  any moment of the last 30 days, and Settings, Export gives you all of it.
+- A bucket other than the R2 one can be connected as well.
+
+To try it on your own machine: `bun run build`, then `bunx wrangler dev --var
+ORIGIN:http://localhost:8787`.
 
 ## Make it yours
 
@@ -303,7 +369,10 @@ bun run check
 ```
 
 `src/shared` is what both sides agree on, `src/server` the server,
-`src/client` the app. Posts, tags and settings travel as small changes with a
+`src/client` the app. In the server, `machine.ts` is what is only true with Bun
+and a disk, `edge.ts` what is only true on Cloudflare; the rest runs on both, so it
+uses neither `Bun` nor `node:fs`, and starts nothing when a module loads.
+`tests/whole.ts` walks through a running one from outside, whichever it is. Posts, tags and settings travel as small changes with a
 number each; texts are [Yjs](https://yjs.dev) documents.
 
 Colours, faces and spacing are custom properties at the top of

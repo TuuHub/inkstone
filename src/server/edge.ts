@@ -77,6 +77,8 @@ const PASSING = 'coming/';
 const measured = (body: ReadableStream<Uint8Array>, size: number) => body.pipeThrough(new FixedLengthStream(size));
 
 class BoundBucket implements Ground {
+  readonly kind = 'r2';
+
   constructor(private r2: R2) {}
 
   async take(body: ReadableStream<Uint8Array>, limit: number, length: number | null): Promise<Coming | null> {

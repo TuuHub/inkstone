@@ -29,6 +29,8 @@ export function openDatabase(path?: string): Database & { close(): void } {
 
 /** A folder for the files, and for those on their way through. */
 export class Folder implements Ground {
+  readonly kind = 'disk';
+
   constructor(private folder = join(DATA, 'media')) {
     mkdirSync(folder, { recursive: true });
   }

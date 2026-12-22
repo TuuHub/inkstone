@@ -8,6 +8,7 @@
     "dev:client": "vite",
     "dev:server": "bun --watch src/server/main.ts",
     "build": "vite build && bun build src/server/main.ts src/server/link.ts --target=bun --outdir=build/server",
+    "deploy": "vite build && bunx wrangler deploy",
     "start": "NODE_ENV=production bun build/server/main.js",
     "link": "bun build/server/link.js",
     "check": "tsc --noEmit",

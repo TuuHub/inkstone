@@ -40,6 +40,18 @@ export interface VersionInfo { id: number; title: string; before: string; at: st
 /** How a site is told of a post, and whether it can read them. */
 export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean } }
 
+/** Where files lie. Null for a bucket: with Inkstone itself. */
+export interface Storage {
+  here: 'disk' | 'r2';
+  bucket: { address: string; region: string; prefix: string; key: string; public: string; fixed: boolean } | null;
+  files: number;
+  bytes: number;
+  elsewhere: number;
+  moving: { done: number; of: number } | null;
+  failed: number;
+}
+export type BucketForm = Record<'endpoint' | 'bucket' | 'key' | 'secret' | 'public' | 'prefix' | 'region', string>;
+
 /** What is said, and what can go into the text as it is. */
 export type GuestLibrary = Pick<Library, 'directives' | 'code' | 'songSources'>;
 export type AnswerPart = { said: string } | { markdown: string; nodes: object[] };
@@ -93,6 +105,11 @@ export const api = {
   setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
   newSiteKey: (space: string) => post<{ key: string }>(`sites/${space}/key`).then(({ key }) => key),
   dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
+
+  storage: () => get<Storage>('storage'),
+  connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),
+  leaveBucket: () => ask<Storage>('DELETE', 'storage'),
+  moveFiles: () => post<Storage>('storage/move'),
 
   share: (id: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
   /** A note by its link. Null when the link leads nowhere, or no longer does. */

@@ -35,6 +35,7 @@ export interface Coming {
 
 /** What Inkstone stands on: a disk, or a bucket bound to it at the edge. */
 export interface Ground {
+  readonly kind: 'disk' | 'r2';
   /** Takes in a file of any size without holding it whole. Null when it is empty or larger than the limit. */
   take(body: ReadableStream<Uint8Array>, limit: number, length: number | null): Promise<Coming | null>;
   put(name: string, coming: Coming, type: string): Promise<void>;
@@ -48,6 +49,7 @@ interface BucketRow extends Bucket { id: string; used: number }
 
 /** What the owner sees of it. The secret stays here. */
 export interface Storage {
+  here: Ground['kind'];
   /** Null when files stay on the ground. */
   bucket: { address: string; region: string; prefix: string; key: string; public: string; /** From the environment, so not to be changed here. */ fixed: boolean } | null;
   files: number;
@@ -216,6 +218,7 @@ export class Files {
     const { n, bytes } = this.db.query<{ n: number; bytes: number | null }, []>('SELECT COUNT(*) AS n, SUM(size) AS bytes FROM files').get()!;
     const fixed = Boolean(used && this.fixed && !this.db.query('SELECT 1 FROM buckets WHERE used = 1').get());
     return {
+      here: this.ground.kind,
       bucket: used && { address: used.address, region: used.region, prefix: used.prefix, key: used.key, public: used.public, fixed },
       files: n,
       bytes: bytes ?? 0,

@@ -8,7 +8,7 @@ import { go, type Section } from './route.ts';
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
   { name: t('You'), sections: [['look', t('Appearance'), 'brush'], ['account', t('Sign-in'), 'key']] },
   { name: t('Site'), sections: [['site', t('General'), 'home'], ['sites', t('Connection'), 'link'], ['authors', t('Authors'), 'user'], ['languages', t('Languages'), 'tongue'], ['features', t('Features'), 'grid']] },
-  { name: t('Data'), sections: [['agents', 'MCP', 'bot'], ['import', t('Import'), 'down-tray'], ['export', t('Export'), 'upload']] },
+  { name: t('Data'), sections: [['agents', 'MCP', 'bot'], ['storage', t('Storage'), 'disk'], ['import', t('Import'), 'down-tray'], ['export', t('Export'), 'upload']] },
 ];
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;
 const ICONS = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, , icon]) => [id, icon]))) as Record<Section, IconName>;
@@ -37,6 +37,7 @@ const ROWS: [Section, string, string][] = [
   ['features', t('AI credits'), 'ai credit credits model 署名 致谢'],
   ['features', t('Comments'), 'comments replies pinglun'],
   ['agents', 'MCP', 'agent mcp claude chatgpt key api connect lianjie 密钥 连接'],
+  ['storage', t('New files go to'), 'storage bucket s3 r2 minio disk files media cunchu tong 存储桶 图床 硬盘'],
   ['import', t('Import'), 'import wordpress ghost markdown html daoru'],
   ['export', t('Export'), 'export backup download markdown zip daochu beifen 备份 下载'],
 ];

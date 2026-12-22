@@ -17,6 +17,7 @@ import { openShortcuts } from './Shortcuts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { SCOPES, SECTION_NAMES } from './settings.ts';
 import { Sites } from './Sites.tsx';
+import { StoragePage } from './Storage.tsx';
 import { keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
 import { sure } from './ui/Over.tsx';
@@ -528,7 +529,7 @@ function Account() {
   );
 }
 
-const PAGES: Record<Section, () => React.ReactNode> = { look: Look, account: Account, site: Site, sites: Sites, authors: Authors, languages: Languages, features: Extras, agents: Agents, import: Import, export: Export };
+const PAGES: Record<Section, () => React.ReactNode> = { look: Look, account: Account, site: Site, sites: Sites, authors: Authors, languages: Languages, features: Extras, agents: Agents, storage: StoragePage, import: Import, export: Export };
 
 export function Settings({ section, sideOpen }: { section: Section; sideOpen: boolean }) {
   const Page = PAGES[section];
