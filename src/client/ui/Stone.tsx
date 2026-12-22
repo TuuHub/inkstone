@@ -10,6 +10,7 @@ const VERTEX = 'attribute vec2 corner; void main() { gl_Position = vec4(corner, 
 const FRAGMENT = `
 precision highp float;
 uniform vec2 size;uniform float rain,time,drop,much,mark_,night;uniform vec3 ink,stir;
+uniform vec3 taps[3];
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
 float cloud(vec2 p){float s=0.,m=.5;for(int i=0;i<5;i++){s+=m*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;m*=.5;}return s;}
@@ -46,6 +47,7 @@ void main(){
     float way=6.2832*hash(vec2(n_,o)),off=.88*sqrt(hash(vec2(o+.5,n_)));
     lean+=rain*wake(q,vec2(cos(way),sin(way))*off,fract(turn_)*every,.34,1.7)*(.45+.55*hash(vec2(n_+.3,o)));
   }
+  for(int i=0;i<3;i++)lean+=wake(q,taps[i].xy,time-taps[i].z,.42,2.2)*.5;
   // It never lies quite still.
   lean+=(vec2(noise(q*3.2+time*.22),noise(q*3.2+7.-time*.19))-.5)*.1*rain;
   // What is under it is seen bent.
@@ -100,7 +102,9 @@ const MOST_PIXELS = 1300;
 /** Slower than this for a while, and it is drawn with fewer pixels. */
 const SLOW_MS = 24;
 const FEWEST = 0.45;
-const NAMES = ['rain', 'size', 'time', 'drop', 'much', 'mark_', 'night', 'ink', 'stir'] as const;
+const NAMES = ['rain', 'size', 'time', 'drop', 'much', 'mark_', 'night', 'ink', 'stir', 'taps'] as const;
+const TAPS = 3;
+const LONG_AGO = -99;
 
 /** `ink`: how dark the water is to get, 0 to 1; a drop falls whenever that changes. `mark`: turn into the flat logo. */
 export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
@@ -131,6 +135,8 @@ export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
     const at = Object.fromEntries(NAMES.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<typeof NAMES[number], WebGLUniformLocation | null>;
+
+    const taps = Array.from({ length: TAPS }, () => [0, 0, LONG_AGO]);
 
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const begun = performance.now();
@@ -164,6 +170,7 @@ export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
       gl.uniform1f(at.night, r > 128 ? 1 : 0);
       gl.uniform3f(at.ink, r / 255, g / 255, b / 255);
       gl.uniform3f(at.stir, pointer.x, pointer.y, pointer.much);
+      gl.uniform3fv(at.taps, taps.flat());
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       frame = requestAnimationFrame(draw);
     };
@@ -174,8 +181,8 @@ export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
       pointer.y = ((1 - (event.clientY - top) * 2 / height) / FILLS - WELL.y) / WELL.wide;
       pointer.push = Math.max(-1.4, Math.min(1.4, pointer.push + event.movementX * 0.012));
     };
-    // What is typed beside it makes the water tremble.
-    const type = () => { pointer.x = 0.2; pointer.y = -0.1; pointer.push = Math.min(1, pointer.push + 0.12); };
+    // Every letter that is typed beside it falls into the water.
+    const type = () => { taps.shift(); taps.push([Math.random() - 0.5, Math.random() - 0.5, still ? LONG_AGO : clock.current()]); };
     element.addEventListener('pointermove', move);
     window.addEventListener('input', type);
     return () => { cancelAnimationFrame(frame); element.removeEventListener('pointermove', move); window.removeEventListener('input', type); };
