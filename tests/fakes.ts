@@ -64,6 +64,9 @@ export class Place {
   /** At once, with whatever was under way. */
   stop(): void {
     void this.up?.server.stop(true);
+    // Nobody is told goodbye, but no timer may find the database closed.
+    this.up?.app.lines.clear();
+    this.up?.app.close();
     this.up?.db.close();
     this.up = null;
   }

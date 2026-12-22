@@ -155,3 +155,18 @@ test('somebody let out altogether can still save what was never sent', async () 
   expect(await tab.sync.unsent()).toBe(true);
   expect(at.text(post)).toBe('first');
 });
+
+test('a server that stopped asks its database nothing any more', async () => {
+  const place = await new Place().start();
+  const real = globalThis.setTimeout;
+  const later: (() => void)[] = [];
+  // Whoever asked is forgotten after a minute, which nobody waits for here.
+  globalThis.setTimeout = Object.assign(((does: () => void, ms?: number) => { if ((ms ?? 0) > 30_000) later.push(does); return real(does, ms); }), real) as typeof setTimeout;
+  try {
+    const { key } = await (await fetch(`${place.origin}/api/agents`, { method: 'POST', headers: { origin: place.origin, cookie: place.cookie }, body: JSON.stringify({ name: 'Ear', may: 'suggest' }) })).json() as { key: string };
+    await (await fetch(`${place.origin}/v1/wait_for_comments`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ seconds: 1 }) })).text();
+  } finally { globalThis.setTimeout = real; }
+  expect(later.length).toBeGreaterThan(0);
+  place.stop();
+  for (const does of later) expect(does).not.toThrow();
+});

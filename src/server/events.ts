@@ -72,6 +72,8 @@ export class Events {
   private told = '';
   private check: ReturnType<typeof setTimeout> | undefined;
   private hooks: Hooks;
+  /** Stopped. Answers that were open may still end after that, and the database is closed by then. */
+  private over = false;
 
   constructor(private store: Store, private auth: Auth, private people: People, private origin: string, private tell: (agents: AgentState[]) => void, reach: { send?: Send; waits?: number[] } = {}) {
     this.hooks = new Hooks(
@@ -93,6 +95,7 @@ export class Events {
 
   /** Nobody is told anything any more. */
   stop(): void {
+    this.over = true;
     for (const { end } of [...this.streams]) end(null);
     clearTimeout(this.check);
   }
@@ -117,6 +120,7 @@ export class Events {
 
   /** Tells the owner's pages when somebody came, went or was let into more. */
   changed(): void {
+    if (this.over) return;
     const states = this.states();
     const said = JSON.stringify(states);
     if (said !== this.told) { this.told = said; this.tell(states); }
