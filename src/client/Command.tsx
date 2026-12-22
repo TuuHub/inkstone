@@ -1,12 +1,12 @@
 import * as React from 'react';
 
-import { langsOf, postOfBody, type Post } from '../shared/model.ts';
+import { langsOf, MAIN, postOfBody, type Post } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { archive, copyUrl, newPost } from './actions.ts';
 import { useShell } from './App.tsx';
 import { DOCS } from './Docs.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { languageName, titleOf, usePosts, useSettings, useWorld } from './library.tsx';
+import { allows, languageName, titleOf, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
 import { go, useRoute } from './route.ts';
@@ -29,9 +29,10 @@ export function Command({ onClose }: { onClose: () => void }) {
   const here = route.page === 'post' ? posts.find((post) => post.id === route.id) : undefined;
   const words = query.trim().toLowerCase();
 
+  const writes = allows(world, 'write');
   const acts: Act[] = [
     ...(here ? [
-      ...[...new Set([...langsOf(here), ...settings.languages])].filter((lang) => lang !== (route.page === 'post' ? route.lang ?? here.lang : ''))
+      ...[...new Set([...langsOf(here), ...(writes ? settings.languages : [])])].filter((lang) => lang !== (route.page === 'post' ? route.lang ?? here.lang : ''))
         .map((lang): Act => ({
           id: `lang:${lang}`,
           name: 'split',
@@ -43,18 +44,19 @@ export function Command({ onClose }: { onClose: () => void }) {
           },
         })),
       { id: 'copy', keys: KEYS.copy, name: 'copy', label: t('Copy link'), words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act,
-      { id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
+      ...(!writes ? [] : [{ id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
       { id: 'list', keys: KEYS.unlisted, name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,
       ...(here.live || here.archivedAt ? [] : [{ id: 'archive', keys: KEYS.archive, name: 'archive', label: t('Archive'), words: 'archive guidang', run: () => { archive(world, here); go('/'); } } satisfies Act]),
+      ]),
     ] : []),
-    { id: 'new', keys: KEYS.create, name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world) },
+    ...(writes ? [{ id: 'new', keys: KEYS.create, name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world, { space: sync.spaces.some(({ id }) => id === MAIN) ? MAIN : sync.spaces[0]?.id ?? MAIN }) } satisfies Act] : []),
     { id: 'tags', keys: KEYS.tags, name: 'tag', label: t('Manage tags'), words: 'tags biaoqian', run: () => go('/tags') },
     { id: 'settings', keys: KEYS.settings, name: 'gear', label: t('Settings'), words: 'settings shezhi', run: () => go('/settings/look') },
     { id: 'help', keys: KEYS.help, name: 'help', label: t('Writing help'), words: 'help syntax markdown yufa bangzhu', run: openHelp },
     ...DOCS.map(([doc, label, name], index): Act => ({ id: `doc:${doc}`, name: index ? name : 'book', label: index ? `${t('Docs')} › ${label}` : t('Docs'), words: 'docs manual help wendang bangzhu', run: () => go(`/docs/${doc}`) })).slice(0, words ? undefined : 1),
     { id: 'shortcuts', keys: KEYS.guide, name: 'keyboard', label: t('Shortcuts'), words: 'shortcuts keyboard kuaijiejian', run: openShortcuts },
-    ...findSettings(query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
-    ...FONT_NAMES.filter(([font]) => font !== settings.font).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => sync.set({ font }) })),
+    ...findSettings(world, query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
+    ...FONT_NAMES.filter(([font]) => font !== settings.font && allows(world, 'manage', true)).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => sync.set({ font }) })),
     { id: 'light', name: 'sun', label: t('Light'), words: 'light theme qianse', run: () => setTheme('light') },
     { id: 'dark', name: 'moon', label: t('Dark'), words: 'dark theme shense', run: () => setTheme('dark') },
   ];

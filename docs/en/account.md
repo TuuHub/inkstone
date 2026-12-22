@@ -1,5 +1,11 @@
 # Sign-in
 
+## Face and name
+
+Press your face for five others, and the arrow in the middle for five more. An author of the same name who has a picture under **Authors** lends you that picture instead.
+
+Choose the language at the top right of the sign-in page, or later under **Settings → Appearance**.
+
 ## Passkeys
 
 A passkey lets you in with your fingerprint, your face or your device's PIN. Add one on each device you use, unless your devices already share them, as they do through iCloud Keychain or a password manager.

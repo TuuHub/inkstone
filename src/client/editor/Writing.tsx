@@ -29,6 +29,7 @@ import { Audio, Video } from './cards/Media.tsx';
 import { Bookmark, Embed } from './cards/Pages.tsx';
 import { Tables } from './cards/Tables.tsx';
 import { hand, Widget } from './cards/Widget.tsx';
+import { Carets, type CaretHost } from './carets.ts';
 import { Changes, showChanges } from './changes.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
@@ -63,12 +64,15 @@ export interface WritingProps {
   onSave?: () => void;
   onCredit?: () => void;
   onEditor?: (editor: Editor | null) => void;
+  /** Where the others are in it, and where this page tells them that it is. */
+  carets?: CaretHost;
   /** What is said beside the text. Left out where nothing is. */
   remarks?: {
     shown: Shown[];
     active: string | null;
     onPick: (id: string | null) => void;
-    onRemark: (place: Draft) => void;
+    /** Left out for whoever may only read it. */
+    onRemark?: (place: Draft) => void;
     onTaken: (ids: string[], taken: boolean) => void;
   };
 }
@@ -83,7 +87,7 @@ const cards = (files: Parameters<typeof insertFiles>[2]) => {
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, space, before = null, edit, onTop, onSave, onCredit, onEditor, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, editable = true, scroller, space, before = null, edit, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -105,7 +109,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
   const taken = useLatest((ids: string[], made: boolean) => remarks?.onTaken(ids, made));
   const remark = useLatest(() => {
     const place = editor && remarks ? placeHere(editor.view, doc.getXmlFragment('default')) : null;
-    if (place) remarks!.onRemark(place);
+    if (place) remarks!.onRemark?.(place);
   });
   const { music, credits } = useSettings();
   const takesSongs = useLatest(() => music);
@@ -136,13 +140,14 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
       HtmlBlock,
       Lint.configure({ grammar: grammarNow }),
       Changes,
+      Carets.configure({ host: carets ?? null }),
       Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ lang, host: piecesNow }),
       Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken]),
+    ], [doc, lang, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken, carets]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
@@ -236,7 +241,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
       <EditorContent editor={editor} className="ed-host" />
       {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
       {ready && <Outline editor={editor} scroller={scroller} />}
-      {ready && !editable && remarks && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
+      {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Toolbar editor={editor} handle={toolbar} onRemark={remarks && remark} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}

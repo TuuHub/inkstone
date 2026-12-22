@@ -34,7 +34,7 @@ export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void
 }
 
 /** On top of the page, the way most sites show it. */
-export function Cover({ post, onChange, onDown }: { post: Post; onChange: () => void; onDown: () => void }) {
+export function Cover({ post, fixed, onChange, onDown }: { post: Post; fixed: boolean; onChange: () => void; onDown: () => void }) {
   const { sync } = useWorld();
   const [bad, setBad] = React.useState<string | null>(null);
   const { shareImage: src, shareImageBy: by } = post;
@@ -44,13 +44,13 @@ export function Cover({ post, onChange, onDown }: { post: Post; onChange: () => 
       {bad === src
         ? <p className="cover-bad" title={src}>{t('The cover will not open')}</p>
         : <img src={atWidth(src, 1600)} alt={post.shareImageAlt} referrerPolicy="no-referrer" onError={() => setBad(src)} />}
-      <div className="ed-tools">
+      {!fixed && <div className="ed-tools">
         <Alt value={post.shareImageAlt} onSave={(shareImageAlt) => sync.update('post', post.id, { shareImageAlt })} />
         <Button icon="swap" label={t('Replace')} onClick={onChange} />
         <Button icon="close" label={t('Remove')} onClick={() => sync.update('post', post.id, NO_COVER)} />
-      </div>
+      </div>}
       <figcaption className="ed-caption">
-        <Area label={t('Cover caption')} placeholder={t('Add a caption')} value={post.shareImageCaption} onChange={(shareImageCaption) => sync.update('post', post.id, { shareImageCaption })} onDown={onDown} />
+        <Area label={t('Cover caption')} fixed={fixed} placeholder={fixed ? '' : t('Add a caption')} value={post.shareImageCaption} onChange={(shareImageCaption) => sync.update('post', post.id, { shareImageCaption })} onDown={onDown} />
         {by && <span>{by.url ? <a href={by.url} target="_blank" rel="noreferrer">{by.name}</a> : by.name}{isUnsplash(by.url) && <> / <a href={UNSPLASH_HOME} target="_blank" rel="noreferrer">Unsplash</a></>}</span>}
       </figcaption>
     </figure>

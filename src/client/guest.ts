@@ -61,7 +61,7 @@ export class GuestRoom {
     const again = () => { if (document.visibilityState === 'visible') void room.look(); };
     window.setInterval(again, AGAIN_MS);
     document.addEventListener('visibilitychange', again);
-    return { ...reader, host: reader.hostOf(room.blocks), library: { ...seen.library, origin: window.location.origin } as unknown as World['library'], sync: room as unknown as Sync, glimpses: null as never, guest: room };
+    return { ...reader, host: reader.hostOf(room.blocks), library: { ...seen.library, origin: window.location.origin } as unknown as World['library'], sync: room as unknown as Sync, glimpses: null as never, others: null, guest: room };
   }
 
   subscribe = (listener: () => void): (() => void) => {

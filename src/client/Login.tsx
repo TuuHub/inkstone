@@ -1,8 +1,10 @@
 import { startAuthentication } from '@simplewebauthn/browser';
 import * as React from 'react';
 
-import { t } from '../shared/words.ts';
+import { newFaces } from '../shared/face.ts';
+import { chooseTongue, t, tongue, TONGUES } from '../shared/words.ts';
 import { api, Refused, type Me } from './api.ts';
+import { FacePicker } from './face/FacePicker.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
 import { FILLS, Stone } from './ui/Stone.tsx';
@@ -19,14 +21,26 @@ const LEAVES_MS = 1500;
 const RING = 28 / 32;
 const COMMAND = <code>bun run link</code>;
 
-const isReady = (me: Me) => me.person !== null && me.person !== undefined && (me.passkeys > 0 || me.person.password);
+const isReady = (me: Me) => Boolean(me.person?.name) && ((me.ways ?? me.passkeys) > 0 || me.person!.password);
 /** Somebody is in, but there is no account to come back with yet. */
-export const isNew = (me: Me) => me.owner && !isReady(me);
+export const isNew = (me: Me) => me.in && !isReady(me);
 
 function firstStep(me: Me): Step {
-  if (!me.owner) return me.passkeys > 0 || me.passwords ? 'in' : 'link';
-  if (me.person) return 'way';
-  return me.named ? 'you' : 'site';
+  if (!me.in) return me.passkeys > 0 || me.passwords ? 'in' : 'link';
+  if (me.person?.name) return 'way';
+  // The site is there already for whoever was invited to it.
+  return me.named || !me.owner ? 'you' : 'site';
+}
+
+/** What was typed before the page was loaded anew in another language. A password is typed again. */
+const KEPT = 'door';
+interface Typed { went: Step | null; site: string; name: string; email: string; face: number }
+function typedBefore(): Partial<Typed> {
+  try {
+    return JSON.parse(sessionStorage.getItem(KEPT) ?? '{}') as Partial<Typed>;
+  } catch {
+    return {};
+  }
 }
 
 function Field({ label, ...rest }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
@@ -40,14 +54,19 @@ function Field({ label, ...rest }: { label: string } & React.InputHTMLAttributes
 export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn: () => void; onGone: () => void }) {
   const code = React.useRef(window.location.pathname === '/login' ? window.location.hash.slice(1) : '');
   // Where whoever makes an account has got to, past what `me` says.
-  const [went, setWent] = React.useState<Step | null>(null);
+  const [before] = React.useState(typedBefore);
+  React.useEffect(() => sessionStorage.removeItem(KEPT), []);
+  const [went, setWent] = React.useState<Step | null>(me.in ? before.went ?? null : null);
   const step = went ?? firstStep(me);
-  const [site, setSite] = React.useState('');
-  const [name, setName] = React.useState(me.person?.name ?? '');
-  const [email, setEmail] = React.useState(me.person?.email ?? '');
+  const [site, setSite] = React.useState(before.site ?? '');
+  const [name, setName] = React.useState(before.name || (me.person?.name ?? ''));
+  const [email, setEmail] = React.useState(me.person?.email || (before.email ?? ''));
+  const [picked, setFace] = React.useState(before.face);
+  const [first] = React.useState(() => newFaces(1)[0]!);
+  const face = picked ?? me.person?.face ?? first;
   const [password, setPassword] = React.useState('');
   const able = hasPasskeys();
-  const [typed, setTyped] = React.useState(!able || (!me.owner && me.passkeys === 0));
+  const [typed, setTyped] = React.useState(!able || (!me.in && me.passkeys === 0));
   const [busy, setBusy] = React.useState(Boolean(code.current));
   const [wrong, setWrong] = React.useState<React.ReactNode>(null);
   const [lost, setLost] = React.useState(false);
@@ -55,7 +74,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const well = React.useRef<HTMLDivElement>(null);
 
   // Signed in since: what was typed to get there is not what makes an account.
-  React.useEffect(() => { setBusy(false); if (me.owner) { setTyped(!able); setPassword(''); } }, [me, able]);
+  React.useEffect(() => { setBusy(false); if (me.in) { setTyped(!able); setPassword(''); setName((typed_) => typed_ || (me.person?.name ?? '')); setEmail((typed_) => me.person?.email || typed_); } }, [me, able]);
   React.useEffect(() => {
     if (!code.current) return;
     const secret = code.current;
@@ -63,7 +82,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     setBusy(true);
     // Good once, so it should not stay in the address or the history.
     window.history.replaceState(null, '', '/');
-    api.useLink(secret).then(onIn, () => { setBusy(false); setWrong(<Rich of="The link has expired. Run {command} for another" with={{ command: COMMAND }} />); });
+    api.useLink(secret).then(onIn, () => { setBusy(false); setWrong(<Rich of="The link has expired. Ask for a new one, or run {command}" with={{ command: COMMAND }} />); });
   }, [onIn]);
 
   // On a phone the keyboard would cover half of it before anything was read.
@@ -113,9 +132,9 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (empty) return empty.focus();
     if (step === 'site') return turn('you');
     if (step === 'you') return void attempt(async () => {
-      await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email });
+      await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, face });
       setBusy(false);
-      if (me.passkeys) onIn(); else turn('way');
+      if (me.ways) onIn(); else turn('way');
     });
     if (step === 'way') {
       if (typed && password.length < LEAST_PASSWORD) return setWrong(t('At least {n} characters', { n: LEAST_PASSWORD }));
@@ -133,7 +152,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   };
 
   const secret = (label: string, use: string) => <Field label={label} type="password" name="password" autoComplete={use} value={password} onChange={(event) => { setWrong(null); setPassword(event.target.value); }} />;
-  const address = <Field label={t('Email')} type="email" name="email" inputMode="email" autoComplete="username" value={email} onChange={(event) => { setWrong(null); setEmail(event.target.value); }} />;
+  const address = <Field label={t('Email')} readOnly={me.in && !me.owner} type="email" name="email" inputMode="email" autoComplete="username" value={email} onChange={(event) => { setWrong(null); setEmail(event.target.value); }} />;
   const other = (words: string) => able && (step === 'way' || me.passkeys > 0) && (step === 'way' || me.passwords || !typed)
     && <Button kind="plain" disabled={busy} onClick={() => { setWrong(null); setTyped(!typed); }}>{typed ? t('Use a passkey') : words}</Button>;
   const main = (words: string, key = false) => <Button kind="main" type="submit" icon={key ? 'key' : undefined} disabled={busy}>{words}</Button>;
@@ -143,6 +162,15 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   return (
     <main className="door" data-open={open || undefined}>
       <p className="door-brand"><Logo of={{ logo: '', logoInk: false }} size={22} />Inkstone</p>
+      <div className="door-tongue tabs" role="group" aria-label={t('Interface language')}>
+        {TONGUES.map(([id, own]) => (
+          <button key={id} type="button" lang={id} aria-pressed={id === tongue} disabled={busy} onClick={() => {
+            if (id === tongue) return;
+            sessionStorage.setItem(KEPT, JSON.stringify({ went, site, name, email, face } satisfies Typed));
+            chooseTongue(id);
+          }}>{own}</button>
+        ))}
+      </div>
       <div className="door-well" ref={well}><Stone ink={INK[step]} mark={open} /></div>
       <form className="door-ask" ref={form} onSubmit={submit} noValidate key={step}>
         {step === 'site' && (
@@ -154,11 +182,16 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         )}
         {step === 'you' && (
           <>
-            <header><h1>{t('Who writes {name}?', { name: called })}</h1><p>{t('Your name goes on posts, the email is to sign in with')}</p></header>
-            <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)} />
+            {me.owner
+              ? <header><h1>{t('Who writes {name}?', { name: called })}</h1><p>{t('Your name goes on posts, the email is to sign in with')}</p></header>
+              : <header><h1>{me.people?.owner ? t('{name} invites you to write {site}', { name: me.people.owner, site: called }) : t('You are invited to write {site}', { site: called })}</h1><p>{t('What should the others call you?')}</p></header>}
+            <div className="door-you">
+              <FacePicker face={face} onChange={setFace} />
+              <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)} />
+            </div>
             {address}
             <div>{main(t('Continue'))}</div>
-            {!me.named && back('site')}
+            {me.owner && !me.named && back('site')}
           </>
         )}
         {step === 'way' && (
@@ -176,7 +209,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
             {typed && <>{address}{secret(t('Password'), 'current-password')}</>}
             <div>{typed ? main(t('Sign in')) : main(t('Sign in with a passkey'), true)}{me.passwords && other(t('Use email and password'))}</div>
             <Button className="door-less" aria-expanded={lost} onClick={() => setLost(!lost)}>{t('Cannot get in?')}</Button>
-            {lost && <p><Rich of="Run {command} on the server, it prints a link that signs you in" with={{ command: COMMAND }} /></p>}
+            {lost && <p><Rich of="Ask whoever invited you for a link, or run {command} on the server" with={{ command: COMMAND }} /></p>}
           </>
         )}
         {step === 'link' && (

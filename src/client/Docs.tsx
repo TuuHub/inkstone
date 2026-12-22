@@ -18,7 +18,7 @@ const fileOf = (id: string) => FILES[`../../docs/${tongue}/${id}.md`] ?? FILES[`
 /** What there may be, in the order it is read. Those without a file are left out. */
 const SHELF: { name: string; docs: [string, string, IconName][] }[] = [
   { name: t('Writing'), docs: [['start', t('Getting started'), 'home'], ['write', t('Writing'), 'pencil'], ['publish', t('Publishing'), 'upload'], ['notes', t('Notes and spaces'), 'book']] },
-  { name: t('Settings'), docs: [['account', t('Sign-in'), 'key'], ['blocks', t('Blocks'), 'block'], ['sites', t('Connection'), 'link'], ['agents', 'MCP', 'bot'], ['storage', t('Storage'), 'disk'], ['transfer', t('Import and export'), 'swap']] },
+  { name: t('Settings'), docs: [['account', t('Sign-in'), 'key'], ['people', t('People'), 'people'], ['blocks', t('Blocks'), 'block'], ['sites', t('Connection'), 'link'], ['agents', 'MCP', 'bot'], ['storage', t('Storage'), 'disk'], ['transfer', t('Import and export'), 'swap']] },
   { name: t('Server'), docs: [['server', t('Running it'), 'device']] },
 ];
 const GROUPS = SHELF.map(({ name, docs }) => ({ name, docs: docs.filter(([id]) => fileOf(id)) })).filter(({ docs }) => docs.length);

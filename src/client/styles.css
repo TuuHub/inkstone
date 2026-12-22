@@ -35,6 +35,7 @@
   /* The one on the left. */
   --side: 248px;
   --quick: 120ms;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.25, 0.8, 0.35, 1);
 }
 :root { --more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 8' fill='none' stroke='%23888580' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 2 4 4 4-4'/%3E%3C/svg%3E"); }
@@ -211,7 +212,30 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-status:is([data-status='offline'], [data-status='unkept'], [data-status='stuck'], [data-status='old']) { color: var(--warn); }
 .side-foot { flex: none; padding: 8px 10px 12px; }
 .side-me { height: 38px; padding-left: 5px; gap: 7px; color: var(--ink); }
-.face { display: inline-grid; flex: none; place-items: center; border-radius: 50%; background: var(--press); font-weight: 600; line-height: 1; color: var(--ink-2); object-fit: cover; }
+.face { display: inline-grid; flex: none; place-items: center; text-align: center; border-radius: 50%; background: var(--press); font-weight: 600; line-height: 1; color: var(--ink-2); object-fit: cover; }
+/* A drawn one: face/draw.ts makes hard shapes, and a wash is softened here, by the same part of its size everywhere. */
+.face-drawn { display: block; overflow: hidden; background: none; clip-path: circle(50%); }
+.face-drawn svg { display: block; width: 100%; height: 100%; }
+.face-wash { overflow: visible; filter: blur(calc(var(--face, 24px) * 0.088)); }
+.face-own { flex: none; border-radius: 50%; touch-action: none; user-select: none; -webkit-touch-callout: none; transition: scale 160ms var(--ease); }
+.face-own:is(:active, [aria-expanded='true']) { scale: 0.88; }
+.face-own .face { animation: face-lands 360ms var(--spring); }
+@keyframes face-lands { from { opacity: 0.3; scale: 0.6; } }
+/* No size of its own: it stands on the middle of the face it came from, and they go out from there. */
+.face-fan { position: fixed; z-index: 90; inset: auto; width: 0; height: 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; pointer-events: none; }
+/* What lies under them goes soft, with no edge to see where that ends. */
+.face-fan::before {
+  content: ''; position: absolute; top: -170px; left: -110px; width: 300px; height: 340px; opacity: 0; backdrop-filter: blur(10px); transition: opacity 180ms;
+  mask-image: radial-gradient(ellipse 110px 140px at 150px 172px, #000 50%, transparent), radial-gradient(circle 84px at 128px 82px, #000 25%, transparent), radial-gradient(ellipse 96px 72px at 206px 128px, #000 20%, transparent), radial-gradient(circle 66px at 92px 196px, #000 30%, transparent), radial-gradient(ellipse 80px 70px at 168px 256px, #000 25%, transparent), radial-gradient(circle 58px at 222px 214px, #000 15%, transparent);
+}
+.face-fan[data-left]::before { transform-origin: 110px; scale: -1 1; }
+.face-fan[data-out]::before { opacity: 1; }
+.face-fan button { position: absolute; top: -22px; left: -22px; width: 44px; height: 44px; border-radius: 50%; pointer-events: auto; touch-action: none; user-select: none; -webkit-touch-callout: none; transform: translate(var(--x, 0), var(--y, 0)); transition: transform 380ms var(--spring) calc(var(--i, 0) * 28ms), scale 140ms var(--ease), opacity 140ms calc(var(--i, 0) * 28ms); }
+.face-fan button:hover { scale: 1.1; }
+.face-fan button:active { scale: 0.92; }
+.face-fan button[data-folded], .face-fan:not([data-out]) button { transform: none; scale: 0.4; opacity: 0; transition: transform 180ms ease-in, scale 180ms ease-in, opacity 140ms; }
+.face-fan [data-at='more'] { display: grid; place-items: center; background: var(--raise); box-shadow: var(--shadow); color: var(--ink); }
+.face-fan [data-at='more'] .icon { rotate: calc(var(--turn) * 360deg); transition: rotate 460ms var(--ease); }
 
 .row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-hint { flex: 0 1 auto; max-width: 55%; overflow: hidden; font-size: 12px; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
@@ -253,6 +277,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .head-now[data-shown] { opacity: 1; translate: 0; }
 .around { display: flex; align-items: center; gap: 12px; color: var(--ink-3); white-space: nowrap; }
 .around-agent { display: flex; align-items: center; gap: 6px; }
+.around-people { display: flex; align-items: center; gap: 7px; }
+.around-one { --one: oklch(0.62 0.15 var(--hue)); display: flex; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--page), 0 0 0 3px var(--one); animation: appear 160ms; }
 
 .tabs { display: flex; gap: 2px; }
 .tabs button { height: 28px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); white-space: nowrap; }
@@ -377,7 +403,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-sure .dialog-in { gap: 6px; padding: 20px; }
 .dialog-sure h2 { font-size: 15px; font-weight: 600; text-wrap: balance; }
 .dialog-sure p { color: var(--ink-2); }
-.dialog-sure .dialog-in > div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.dialog-sure .dialog-in > div:not(.invite) { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .dialog-password { display: grid; gap: 8px; margin-top: 8px; }
 .dialog-password [role='alert'] { color: var(--danger); }
 .dialog-password > div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
@@ -604,6 +630,21 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .agent-top > .icon { flex: none; color: var(--ink-3); transition: rotate 180ms var(--ease); }
 .agent[data-open] .agent-top > .icon { rotate: 180deg; }
 .agent-in { padding: 0 16px 8px; }
+.agent-link { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0 12px; }
+.agent-link p { color: var(--ink-3); }
+.set-row + .agents { margin-top: 10px; }
+.invite { display: grid; gap: 14px; margin-top: 8px; }
+.invite-new { justify-self: start; margin-top: 12px; }
+.invite { grid-template-columns: minmax(0, 1fr); }
+:is(.invite, .agent-link) .set-copy { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 8px; background: var(--hover); }
+:is(.invite, .agent-link) .set-copy > span { display: none; }
+:is(.invite, .agent-link) .set-copy .button { padding: 0; }
+.invite-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.invite label { display: grid; gap: 6px; color: var(--ink-2); }
+.invite p { color: var(--ink-3); }
+.invite [role='alert'] { margin-top: -8px; color: var(--danger); }
+.invite-reach { display: flex; align-items: center; justify-content: space-between; }
+.panel-all { display: contents; }
 .agent-in ul { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 24px; padding: 8px 0 4px; }
 .agent-in li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 40px; }
 .agent-in li > span:nth-child(2), .agent-always { color: var(--ink-3); }
@@ -734,6 +775,12 @@ svg.logo { border-radius: 0; color: var(--ink); }
    stone goes to the logo's place and the page behind it shows. */
 .door { position: fixed; z-index: 70; inset: 0; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; overflow: hidden auto; background: var(--ground); }
 .door-brand { position: absolute; top: 24px; left: 28px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
+.door-tongue { position: absolute; z-index: 1; top: 20px; right: 24px; font-size: 14px; }
+.door-tongue button[aria-pressed='true'] { background: none; }
+.door-tongue button:not([aria-pressed='true']) { color: var(--ink-3); }
+.door-you { display: flex; align-items: end; gap: 12px; }
+.door-you > label { flex: 1; min-width: 0; }
+.door-ask > .door-you { display: flex; order: 0; margin-top: 0; }
 .door-well { display: grid; place-items: center; }
 .stone { width: min(100%, 88dvh, 780px); aspect-ratio: 1; color: var(--ink); touch-action: pan-y; }
 .stone-flat { display: grid; place-items: center; }
@@ -757,10 +804,11 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .door-ask > :is(.door-less, .door-less ~ p:not([role])) { order: 3; }
 .door-ask [role='alert'] { order: 1; color: var(--danger); font-size: 14px; }
 .door[data-open] { background: transparent; pointer-events: none; transition: background-color 450ms 750ms; }
-.door[data-open] :is(.door-ask, .door-brand) { opacity: 0; animation: none; transition: opacity 250ms; }
+.door[data-open] :is(.door-ask, .door-brand, .door-tongue) { opacity: 0; animation: none; transition: opacity 250ms; }
 .door[data-open] .stone { transition: transform 950ms 450ms cubic-bezier(0.55, 0, 0.12, 1), opacity 500ms 450ms; }
 @media (max-width: 860px) {
   .door { grid-template-columns: 100%; align-content: start; padding: calc(52px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom)); }
+  .door-tongue { top: calc(12px + env(safe-area-inset-top)); right: 14px; }
   .door-brand { top: calc(18px + env(safe-area-inset-top)); left: 20px; }
   .stone { width: min(304px, 40dvh); }
   .door-ask { justify-self: center; width: 100%; max-width: 400px; margin: 0; }
@@ -776,9 +824,9 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .login-both { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
 .login-way { width: 28px; border-top: 2px dotted var(--line-2); }
 .login-form { display: grid; gap: 16px; width: min(320px, 100%); margin-top: 8px; }
-:is(.login-form, .agent-in) .levels { padding: 3px; border-radius: 10px; background: var(--hover); }
-:is(.login-form, .agent-in) .levels button { flex: 1; height: 32px; justify-content: center; text-align: center; }
-:is(.login-form, .agent-in) .levels button[aria-pressed='true'] { background: var(--raise); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--line); }
+:is(.login-form, .agent-in, .invite) .levels { padding: 3px; border-radius: 10px; background: var(--hover); }
+:is(.login-form, .agent-in, .invite) .levels button { flex: 1; height: 32px; justify-content: center; text-align: center; }
+:is(.login-form, .agent-in, .invite) .levels button[aria-pressed='true'] { background: var(--raise); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--line); }
 .login-form label { display: flex; align-items: center; gap: 12px; }
 .login-form .field { flex: 1; min-width: 0; }
 .login-reach { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -909,6 +957,13 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-reference { font-size: 0.72em; vertical-align: 0.42em; line-height: 0; color: var(--accent); }
 .ed-found { animation: found 1.4s var(--ease); }
 @keyframes found { from { background: color-mix(in oklab, var(--danger) 16%, transparent); } }
+
+/* Somebody else's caret. The name shows as they move, then steps back so that it hides no words. */
+.ed-caret { --one: oklch(0.62 0.15 var(--hue)); position: relative; margin: 0 -1px; border-left: 2px solid var(--one); pointer-events: none; user-select: none; word-break: normal; }
+.ed-caret::before { content: ''; position: absolute; top: -2px; left: -4px; width: 6px; height: 6px; border-radius: 50%; background: var(--one); }
+.ed-caret > span { position: absolute; z-index: 4; bottom: 100%; left: -2px; padding: 0 6px; border-radius: 6px 6px 6px 0; background: oklch(0.52 0.14 var(--hue)); font: 500 11px/18px var(--sans); font-style: normal; letter-spacing: 0; color: #fff; white-space: nowrap; opacity: 0; animation: caret-name 2.4s ease-out; }
+@keyframes caret-name { 0%, 80% { opacity: 1; } }
+.ed-picked { background: oklch(0.62 0.15 var(--hue) / 0.2); }
 
 .ed-changed { position: relative; }
 .ed-changed::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: -16px; width: 2px; border-radius: 1px; background: var(--accent); }
@@ -1423,7 +1478,7 @@ textarea.title::placeholder { opacity: 0.45; }
   .around-agent { font-size: 0; gap: 0; }
   .head-new { width: 36px; padding: 0; font-size: 0; gap: 0; }
   .head-now { padding: 0 4px; font-size: 0; }
-  .around > span:not(.around-agent) { overflow: hidden; max-width: 5em; text-overflow: ellipsis; }
+  .around > span:not(.around-agent, .around-people) { overflow: hidden; max-width: 5em; text-overflow: ellipsis; }
 
   .edge { display: none; }
   .column { padding: 20px 20px 0; }
@@ -1498,6 +1553,7 @@ textarea.title::placeholder { opacity: 0.45; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
   .dot[data-state='going'], .spinner, .step-mark i { animation-duration: 1.6s !important; }
+  .ed-caret > span { animation-duration: 2.4s !important; }
 }
 
 /* --- A note by its link ------------------------------------------------------------------------ */
