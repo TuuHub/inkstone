@@ -5,7 +5,7 @@
 
 import * as Y from 'yjs';
 
-import { Browser, line, Place, until, words, write, type Tab } from './fakes.ts';
+import { Browser, line, Place, state, until, words, write, type Tab } from './fakes.ts';
 
 /** The same storm for the same seed, as far as the timing allows. */
 const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
@@ -90,6 +90,8 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       await until(() => tabs().every(({ sync }) => sync.status === 'synced'), 'everything to be sent', 15_000);
       await Bun.sleep(500);
       await until(() => tabs().every(({ sync }) => sync.status === 'synced'), 'everything to be sent', 15_000);
+    } catch (error) {
+      throw new Error(`Seed ${seed}: ${String(error)}\n${state(...tabs())}`);
     } finally { clearInterval(nudge); }
     let versions = 0;
     const missing: string[] = [];
@@ -116,7 +118,7 @@ if (import.meta.main) {
   const [from = 1, to = 10] = process.argv.slice(2).map(Number);
   let bad = 0;
   for (let seed = from; seed <= to; seed += 1) {
-    try { console.log(seed, JSON.stringify(await storm(seed))); } catch (error) { bad += 1; console.log(seed, 'FAILED', error instanceof Error ? error.message.slice(0, 600) : error); }
+    try { console.log(seed, JSON.stringify(await storm(seed))); } catch (error) { bad += 1; console.log(seed, 'FAILED', error instanceof Error ? error.message.slice(0, 3000) : error); }
   }
   process.exit(bad ? 1 : 0);
 }

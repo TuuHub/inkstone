@@ -82,3 +82,27 @@ export function ahead(doc: Y.Doc, vector: Uint8Array): boolean {
   const seen = Y.decodeStateVector(vector);
   return [...Y.decodeStateVector(Y.encodeStateVector(doc))].some(([client, clock]) => clock > (seen.get(client) ?? 0));
 }
+
+/** Many changes as one, without what was typed and deleted again. */
+export function compact(updates: Uint8Array[]): Uint8Array {
+  const doc = new Y.Doc();
+  for (const update of updates) Y.applyUpdate(doc, update);
+  const whole = Y.encodeStateAsUpdate(doc);
+  doc.destroy();
+  return whole;
+}
+
+/** Puts all that was written before all that was thrown out, for how the text stood before each change that threw out something unseen. */
+export function lostIn(updates: Uint8Array[]): Uint8Array[] {
+  const doc = new Y.Doc();
+  const states: Uint8Array[] = [];
+  const { true: taking = [], false: adding = [] } = Object.groupBy(updates, (update) => String(takesAway(update)) as 'true' | 'false');
+  for (const update of adding) Y.applyUpdate(doc, update);
+  for (const update of taking) {
+    const work = () => Y.applyUpdate(doc, update);
+    const before = Y.encodeStateAsUpdate(doc);
+    if (overruledBy(doc, [update], work).gone) states.push(before);
+  }
+  doc.destroy();
+  return states;
+}

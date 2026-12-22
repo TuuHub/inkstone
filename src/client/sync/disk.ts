@@ -50,18 +50,20 @@ export class Disk {
   private again: ReturnType<typeof setTimeout> | undefined;
   private sure: ReturnType<typeof setTimeout> | undefined;
 
-  private constructor(private db: IDBDatabase, private factory: IDBFactory) { this.mind(); }
+  private constructor(private db: IDBDatabase, private factory: IDBFactory, readonly name: string) { this.mind(); }
 
-  static async open(): Promise<Disk> {
+  /** `person`: whose copy. What one wrote must not go out under another's name. */
+  static async open(person = 'owner'): Promise<Disk> {
     const factory = indexedDB;
-    const disk = new Disk(await Disk.reach(factory), factory);
+    const name = person === 'owner' ? NAME : `${NAME}-${person}`;
+    const disk = new Disk(await Disk.reach(factory, name), factory, name);
     // Ask not to be cleared when space runs short: a draft may exist only here.
     void navigator.storage?.persist?.().catch(() => undefined);
     return disk;
   }
 
-  private static reach(factory: IDBFactory): Promise<IDBDatabase> {
-    const request = factory.open(NAME, 1);
+  private static reach(factory: IDBFactory, name: string): Promise<IDBDatabase> {
+    const request = factory.open(name, 1);
     request.onupgradeneeded = () => {
       const { result: db } = request;
       db.createObjectStore('meta');
@@ -78,7 +80,7 @@ export class Disk {
     this.db.onclose = () => { void this.reopen().catch(() => undefined); };
   }
   private async reopen(): Promise<void> {
-    const next = await Disk.reach(this.factory);
+    const next = await Disk.reach(this.factory, this.name);
     this.db.onclose = null;
     this.db.close();
     this.db = next;

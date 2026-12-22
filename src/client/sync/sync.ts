@@ -13,7 +13,7 @@ import * as Y from 'yjs';
 import type { BlockFields } from '../../shared/blocks/define.ts';
 import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
-import { ahead, overruledBy, takesAway } from '../../shared/text/lost.ts';
+import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
 import { renew, staysNew } from './renew.ts';
 
@@ -62,6 +62,8 @@ interface Text {
   mended: boolean;
   /** Something in it does not fit where it stands. */
   unfit: boolean;
+  /** Another tab wrote in it, and may be gone before it can see to that. */
+  near: boolean;
   /** It was of another library, and is nobody's now. */
   closed: boolean;
 }
@@ -106,7 +108,7 @@ export class Sync {
   private shut = false;
   private left = new Set<string>();
   private news = new Set<(turned: Turned) => void>();
-  private tabs = new BroadcastChannel('inkstone-texts');
+  private tabs: BroadcastChannel;
 
   private socket: WebSocket | null = null;
   private greeted = false;
@@ -121,10 +123,10 @@ export class Sync {
   private retry = 0;
   private sendTimer = 0;
 
-  private constructor(private disk: Disk, private url: string, private mend: Mend) {}
+  private constructor(private disk: Disk, private url: string, private mend: Mend) { this.tabs = new BroadcastChannel(`${disk.name}-texts`); }
 
-  static async start(url: string, mend: Mend = () => ({ mended: false, lost: false })): Promise<Sync> {
-    const sync = new Sync(await Disk.open(), url, mend);
+  static async start(url: string, mend: Mend = () => ({ mended: false, lost: false }), person?: string): Promise<Sync> {
+    const sync = new Sync(await Disk.open(person), url, mend);
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
     const [records, pending, bodies, last, db, run] = await Promise.all([
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<string>('run'),
@@ -380,7 +382,7 @@ export class Sync {
 
   private load(body: string): Text {
     const doc = new Y.Doc();
-    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, sent: 0, acked: 0, level: false, covers: new Map(), mended: false, unfit: false, closed: false };
+    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, sent: 0, acked: 0, level: false, covers: new Map(), mended: false, unfit: false, near: false, closed: false };
     this.texts.set(body, text);
     doc.on('update', (update: Uint8Array, origin: unknown) => {
       if ((origin === REMOTE && !text.mended) || text.closed) return;
@@ -400,10 +402,28 @@ export class Sync {
   private async fill(body: string, text: Text): Promise<void> {
     const { meta, updates } = await this.disk.text(body);
     if (text.closed) return;
-    if (this.bring(text, updates)) this.putBy(body, {}, Y.encodeStateAsUpdate(text.doc), true);
+    let unfit = false;
+    const work = () => { unfit = this.bring(text, updates); };
+    const keep: Uint8Array[] = [];
+    const open = isDirty(meta ?? undefined);
+    if (open || this.wroteHere(text)) {
+      const before = Y.encodeStateAsUpdate(text.doc);
+      const found = overruledBy(text.doc, updates, work);
+      if (found.gone) keep.push(before);
+      // Two tabs put it there and neither lived to see what the one did to the other.
+      if (open && found.unborn) {
+        keep.push(...lostIn(updates));
+        void this.disk.fold(body, compact).catch(() => undefined);
+      }
+    } else work();
+    if (unfit) keep.push(Y.encodeStateAsUpdate(text.doc));
+    for (const state of keep) this.putBy(body, {}, state, true);
     if (meta) this.learn(meta);
-    if (updates.length > FOLD_AFTER) void this.disk.fold(body, Y.mergeUpdates).catch(() => undefined);
+    if (updates.length > FOLD_AFTER) void this.disk.fold(body, compact).catch(() => undefined);
   }
+
+  /** Whether words of this tab, or of one beside it, may be in there with nobody else to look after them. */
+  private wroteHere = (text: Text): boolean => text.near || Y.getState(text.doc.store, text.doc.clientID) > 0;
 
   /** What other tabs have not sent, as the disk says; what this one has not, as it knows itself. */
   private learn(meta: BodyMeta): void {
@@ -440,22 +460,25 @@ export class Sync {
   /**
    * Takes in a change and keeps it. If that threw out something written here
    * that its author never saw, the text as it was goes among the versions.
-   * `whole`: all that came while the two were apart, so it goes the other way too.
+   * `rev` is null for what comes from another tab. `whole`: all that came while the two were apart, so it goes the other way too.
    */
-  private receive(body: string, text: Text, update: Uint8Array, rev: number, whole = false): void {
+  private receive(body: string, text: Text, update: Uint8Array, rev: number | null, whole = false): void {
     const owes = isDirty(this.meta.get(body));
-    const wrote = Y.getState(text.doc.store, text.doc.clientID) > 0;
     let before: Uint8Array | undefined;
     let unfit = false;
     const work = () => { unfit = this.bring(text, [update]); };
-    if ((owes || wrote) && (whole || takesAway(update))) {
+    if ((owes || this.wroteHere(text)) && (whole || takesAway(update))) {
       const state = Y.encodeStateAsUpdate(text.doc);
       const found = overruledBy(text.doc, [update], work);
-      if (found.own || (owes && found.gone) || (owes && whole && found.unborn) || unfit) before = state;
+      if (found.own || ((owes || text.near) && found.gone) || (owes && whole && found.unborn) || unfit) before = state;
+      // Written in another tab into what was thrown out in this one. Only the disk has seen it whole.
+      else if (rev === null && found.unborn) void this.disk.text(body).then(({ updates }) => { for (const lost of lostIn(updates)) this.putBy(body, {}, lost, true); }, () => undefined);
     } else work();
-    if (before) this.putBy(body, { rev, update }, before);
+    // From a tab, it is on the disk already.
+    const known = rev === null ? {} : { rev, update };
+    if (before) this.putBy(body, known, before);
     else {
-      void this.disk.saveBody(body, { rev, update });
+      if (rev !== null) void this.disk.saveBody(body, known);
       if (unfit) this.putBy(body, {}, Y.encodeStateAsUpdate(text.doc));
     }
   }
@@ -480,7 +503,7 @@ export class Sync {
     if (this.old) return;
     if ('body' in message) {
       const text = this.texts.get(message.body);
-      if (text) void text.loaded.then(() => { this.receive(message.body, text, message.data, 0); this.turned(message.body); });
+      if (text) void text.loaded.then(() => { this.receive(message.body, text, message.data, null); text.near = true; this.turned(message.body); });
     } else if (!this.greeted) {
       // With a line, the server tells of it soon enough.
       void this.recall().then(() => this.changed(...MODELS));

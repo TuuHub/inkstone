@@ -67,6 +67,16 @@ export const write = (doc: Y.Doc, line: string): Y.XmlText => {
 };
 export const line = (doc: Y.Doc, index: number) => (doc.getXmlFragment('default').get(index) as Y.XmlElement).get(0) as Y.XmlText;
 
+const lines = new Map<string, { reach: () => string; cookie: () => string; sockets: Set<WebSocket> }>();
+class TabSocket extends RealSocket {
+  constructor(address: string) {
+    const { reach, cookie, sockets } = lines.get(address.split('/').at(-1)!)!;
+    super(reach(), { headers: { cookie: cookie() } } as never);
+    sockets.add(this);
+    this.addEventListener('close', () => sockets.delete(this));
+  }
+}
+
 /** One browser on one device. Its tabs share what it keeps. */
 export class Browser {
   private static count = 0;
@@ -87,21 +97,16 @@ export class Browser {
       constructor(name: string) { super(`${browser.name}:${name}`); (this as Any).unref?.(); channels.add(this); }
     };
     const channels = new Set<BroadcastChannel>();
-    g.WebSocket = class extends RealSocket {
-      constructor(url: string) {
-        super(browser.online && !dead ? url : 'ws://localhost:1/none', { headers: { cookie: browser.place.cookie } } as never);
-        sockets.add(this);
-        this.addEventListener('close', () => sockets.delete(this));
-      }
-    };
+    // The name is looked up anew for each line, by whichever tab wants one: the address says which that is.
+    const me = String(lines.size);
+    lines.set(me, { reach: () => (browser.online && !dead ? `${browser.place.origin.replace('http', 'ws')}/sync` : 'ws://localhost:1/none'), cookie: () => browser.place.cookie, sockets });
+    g.WebSocket = TabSocket;
     g.window = Object.assign(target, { setTimeout, clearTimeout, setInterval, clearInterval, location: { reload: () => undefined, pathname: '/' } });
     g.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
     g.sessionStorage = { getItem: () => null, setItem: () => undefined };
-    g.fetch = (input: string, init?: RequestInit) => (String(input).startsWith('/')
-      ? browser.online ? RealFetch(`${browser.place.origin}${input}`, { ...init, headers: { ...init?.headers as object, cookie: browser.place.cookie } }) : Promise.reject(new TypeError('offline'))
-      : RealFetch(input, init));
+    g.fetch = (input: string, init?: RequestInit) => (String(input).startsWith('/') ? Promise.reject(new TypeError('nobody asks for this here')) : RealFetch(input, init));
     const { Sync } = await import('../src/client/sync/sync.ts');
-    const sync = await Sync.start(`${this.place.origin.replace('http', 'ws')}/sync`);
+    const sync = await Sync.start(`ws://tab/${me}`);
     const tab: Tab = {
       sync,
       cut: () => { for (const socket of sockets) (socket as Any).terminate(); },
@@ -141,4 +146,13 @@ export const until = async (true_: () => unknown, what = 'it', ms = 4000): Promi
     await Bun.sleep(5);
   }
 };
-export const settled = (...tabs: Tab[]) => until(() => tabs.every(({ sync }) => sync.status === 'synced'), 'everything to be sent').catch((error) => { for (const { sync } of tabs) { const s = sync as Any; console.log(s.status, s.greeted, s.pending, [...s.meta.values()], [...s.texts].map(([b, t]: [string, Any]) => [b, t.waiting.length, t.sent, t.acked, t.level, t.held, [...t.covers]]), s.behind, s.stuck); } throw error; });
+/** What each tab still waits for, for when it waits in vain. */
+export const state = (...tabs: Tab[]) => tabs.map(({ sync }) => {
+  const { status, greeted, pending, meta, texts, behind, stuck, inFlight } = sync as Any;
+  return JSON.stringify({
+    status, greeted, pending, behind, stuck: [...stuck], inFlight: [...inFlight], owes: [...meta.values()].filter(({ open }: Any) => Object.keys(open).length),
+    texts: [...texts].filter(([, text]: [string, Any]) => text.waiting.length || text.acked < text.sent || !text.level).map(([body, { waiting, sent, acked, level, held }]: [string, Any]) => [body, waiting.length, sent, acked, level, held]),
+  });
+}).join('\n');
+export const settled = (...tabs: Tab[]) => until(() => tabs.every(({ sync }) => sync.status === 'synced'), 'everything to be sent')
+  .catch((error: Error) => { throw new Error(`${error.message}\n${state(...tabs)}`); });
