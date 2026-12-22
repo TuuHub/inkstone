@@ -14,6 +14,8 @@ const TYPES: Record<string, string> = {
   'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/vnd.wave': 'wav', 'audio/mp3': 'mp3', 'image/jpg': 'jpg',
   'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
 };
+/** What widgets are made of. Only the server puts these here, and gives them out as nothing but text. */
+const OWN: Record<string, string> = { 'text/jsx': 'jsx', 'text/html': 'html', 'text/javascript': 'js' };
 /** A phone's film of a few minutes. */
 export const MEDIA_LIMIT = 500 * 1024 * 1024;
 const NAME = /^[a-f0-9]{32}\.(\w+)$/u;
@@ -21,7 +23,7 @@ export const HERE = 'here';
 
 export const typeOf = (name: string): string | null => {
   const ending = name.match(NAME)?.[1];
-  return Object.entries(TYPES).find(([, value]) => value === ending)?.[0] ?? null;
+  return Object.entries(TYPES).find(([, value]) => value === ending)?.[0] ?? (ending && Object.values(OWN).includes(ending) ? 'text/plain; charset=utf-8' : null);
 };
 
 /** What came from an address, by what its name says where the sender does not know. */
@@ -159,6 +161,17 @@ export class Files {
     const type = headers.get('content-type')?.split(';')[0]?.trim() ?? '';
     const ending = TYPES[type];
     if (!ending) return { error: 'type', status: 415 };
+    return this.store(type, ending, headers, body, limit);
+  }
+
+  /** Something the server made, or read before it kept it. Gives its address. */
+  async keepOwn(type: string, bytes: Uint8Array): Promise<string> {
+    const kept = await this.store(type, OWN[type]!, new Headers({ 'content-length': String(bytes.length) }), new Response(bytes as Uint8Array<ArrayBuffer>).body, MEDIA_LIMIT);
+    if ('error' in kept) throw new Error(kept.error);
+    return kept.url;
+  }
+
+  private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number): Promise<{ url: string; type: string } | { error: string; status: number }> {
     const length = headers.get('content-length');
     const coming = body && await this.ground.take(body, limit, length && !headers.has('content-encoding') ? Number(length) : null);
     if (!coming) return { error: 'size', status: 413 };

@@ -12,15 +12,25 @@ export interface FilesOptions {
   picture: (file: File) => Promise<{ src: string; w: number; h: number }>;
   film: (file: File) => Promise<{ src: string; poster: string; w: number | null; h: number | null }>;
   sound: (file: File) => Promise<{ src: string }>;
+  /** Code for the widget that is about to be there. */
+  hand: (code: string) => void;
   onTrouble: (message: string) => void;
 }
 
 const kindOf = ({ type }: File) => type.match(/^(image|video|audio)\//u)?.[1] as 'image' | 'video' | 'audio' | undefined;
-const known = (list: FileList | undefined | null) => [...(list ?? [])].filter(kindOf);
+const isCode = ({ name, type }: File) => /\.(?:jsx|tsx|html?)$/iu.test(name) || type === 'text/html';
+const known = (list: FileList | undefined | null) => [...(list ?? [])].filter((file) => kindOf(file) || isCode(file));
+/** A drawing that does something is no picture. */
+const codeOf = async (file: File) => {
+  if (isCode(file)) return await file.text();
+  if (file.type !== 'image/svg+xml') return null;
+  const text = await file.text();
+  return /<script\b|<animate|@keyframes|\son\w+=/iu.test(text) ? text : null;
+};
 const nameOf = (file: File) => file.name.replace(/\.\w+$/u, '').replace(/[_-]+/gu, ' ').trim();
 
 /** Pictures that came together stand together. */
-export async function insertFiles(view: EditorView, files: File[], { picture, film, sound, onTrouble }: FilesOptions): Promise<void> {
+export async function insertFiles(view: EditorView, all: File[], { picture, film, sound, hand, onTrouble }: FilesOptions): Promise<void> {
   const { schema } = view.state;
   const put = (name: string, attrs: object, said?: string) => {
     if (view.isDestroyed) return;
@@ -28,6 +38,9 @@ export async function insertFiles(view: EditorView, files: File[], { picture, fi
     insertBlock(schema.nodes[name]!.create(attrs, said ? schema.text(said) : null))({ tr, dispatch: () => undefined } as never);
     view.dispatch(tr);
   };
+  const codes = await Promise.all(all.map(codeOf));
+  const files = all.filter((_, index) => codes[index] === null);
+  for (const code of codes) if (code) { hand(code); put('widget', {}); }
   const pictures = files.filter((file) => kindOf(file) === 'image');
   const tell = (file: File) => onTrouble(t('{name} will not open', { name: file.name || t('This file') }));
   const taken = (await Promise.all(pictures.map((file) => picture(file).catch(() => { tell(file); return null; })))).filter((one) => one !== null);

@@ -21,8 +21,8 @@ export const widthOf = (box: Element | null, regular: Width = 'regular'): Width 
   const has = (...names: string[]) => names.some((name) => box?.classList.contains(name));
   return has('kg-width-full', 'alignfull') ? 'full' : has('kg-width-wide', 'alignwide') ? 'wide' : has('kg-width-regular') ? 'regular' : regular;
 };
-const classes = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
-const widthClass = (width: unknown) => (width === 'wide' || width === 'full') && `kg-width-${width}`;
+export const classes = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
+export const widthClass = (width: unknown) => (width === 'wide' || width === 'full') && `kg-width-${width}`;
 export const sizeOf = (element: Element) => {
   const [w, h] = ['width', 'height'].map((name) => { const said = element.getAttribute(name) ?? ''; return said.endsWith('%') ? null : Number.parseInt(said, 10) || null; });
   return { w: w ?? null, h: h ?? null };
@@ -35,7 +35,7 @@ const string = (value: unknown) => (typeof value === 'string' ? value : '');
 const count = (value: unknown) => Number.parseInt(string(value), 10) || null;
 
 /** The three things that write a block as `:::name` and read it again. */
-function container(name: string, node: string, { words, attributes, read, holds = 'line', split }: {
+export function container(name: string, node: string, { words, attributes, read, holds = 'line', split }: {
   words?: (attrs: Record<string, unknown>) => string;
   attributes: (attrs: Record<string, unknown>) => Attributes;
   read: (words: string, attributes: Record<string, string | true>, more: unknown) => Record<string, unknown> | null;
@@ -427,5 +427,5 @@ export const ButtonNode = Node.create({
 
 export const cardNodes = () => [GalleryNode, VideoNode, AudioNode, BookmarkNode, EmbedNode, CalloutNode, ToggleNode, ButtonNode];
 /** Blocks whose content is the line under or in them. Enter leaves one, and none of them is an empty line. */
-export const LINED = new Set(['figure', 'gallery', 'video', 'audio', 'bookmark', 'embed', 'callout', 'button']);
-export const CAPTIONED = new Set(['figure', 'gallery', 'video', 'bookmark', 'embed']);
+export const LINED = new Set(['figure', 'gallery', 'video', 'audio', 'bookmark', 'embed', 'widget', 'callout', 'button']);
+export const CAPTIONED = new Set(['figure', 'gallery', 'video', 'bookmark', 'embed', 'widget']);

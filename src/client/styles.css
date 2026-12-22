@@ -1511,3 +1511,19 @@ textarea.title::placeholder { opacity: 0.45; }
 .doc-beside .doc h2 { margin-top: 26px; font-size: 14px; }
 /* With room for both, the page moves over instead of lying under it. */
 @media (min-width: 1081px) { .app:has(~ .doc-beside) .sheet { margin-right: 416px; } }
+
+/* --- Widgets --------------------------------------------------------------------------------------- */
+
+/* A card that asks for something first has no place yet for what will be written under it. */
+.react-renderer > [data-node-view-content-react] { display: none; }
+.ed-widget { container-type: inline-size; }
+.ed-widget iframe { display: block; width: 100%; border: 0; border-radius: 8px; }
+/* The first press picks it; what is in it is for the next one. */
+.ed-widget[data-still] iframe { pointer-events: none; }
+.ed-widget > .ed-broken { min-height: 0; margin-top: 8px; padding: 8px 8px 8px 14px; font-family: var(--sans); }
+.ed-widget > .ed-broken .button { flex: none; }
+.ed-make { margin: 0; font-family: var(--sans); }
+.ed-media + .ed-make { margin-top: 8px; }
+.ed-make > .area { display: block; resize: none; field-sizing: content; }
+.ed-make > .ed-make-code { max-height: min(420px, 60dvh); font: 12.5px/20px var(--code); tab-size: 2; white-space: pre; }
+.ed-make[data-working] > .area { max-height: 84px; overflow: hidden; opacity: 0.5; mask-image: linear-gradient(#000 30%, transparent); }
