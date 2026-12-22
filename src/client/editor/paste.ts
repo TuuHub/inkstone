@@ -1,11 +1,13 @@
 import { Extension, InputRule, type JSONContent } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
 import type { DirectiveGrammar } from '../../shared/text/grammar.ts';
 import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { parseMusicDirective, type SongSource } from '../../shared/text/music-input.ts';
+import { kindOf, runs } from '../../shared/text/widget-code.ts';
 import { bring, settleHeadings } from '../outside/bring.ts';
 import { settleMarkdown, shownAs } from '../outside/text.ts';
 import { insertBlock } from './blocks.ts';
@@ -30,13 +32,13 @@ const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|
 export const endStep = (view: EditorView) =>
   (yUndoPluginKey.getState(view.state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
 
-export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar }>({
+export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,
 
   addOptions() {
-    return { sources: [], takesSongs: () => true, grammar: () => ({}) };
+    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined };
   },
 
   onCreate() {
@@ -61,7 +63,7 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
   },
 
   addProseMirrorPlugins() {
-    const { editor, options: { sources, takesSongs, grammar } } = this;
+    const { editor, options: { sources, takesSongs, grammar, hand } } = this;
     return [
       new Plugin({
         key: new PluginKey('markdownPaste'),
@@ -82,6 +84,24 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
             // ⇧⌘V asks for the text as it is.
             const asIs = Boolean((view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey);
             if (!text.trim() || asIs || selection.$from.parent.type.spec.code) return false;
+
+            const code = runs(text);
+            if (code) {
+              // Two steps here too: one undo leaves it as code to be read.
+              const { codeBlock, widget } = view.state.schema.nodes;
+              const put = (node: ProseMirrorNode, over: boolean) => {
+                const { tr } = view.state;
+                if (over) tr.setSelection(TextSelection.create(tr.doc, tr.selection.$from.start(), tr.selection.$from.end())).deleteSelection().setBlockType(tr.selection.from, tr.selection.from, view.state.schema.nodes.paragraph!);
+                insertBlock(node)({ tr, dispatch: () => undefined } as never);
+                view.dispatch(tr.setMeta('paste', true).scrollIntoView());
+                endStep(view);
+              };
+              endStep(view);
+              put(codeBlock!.create({ language: kindOf(code) === 'jsx' ? 'jsx' : 'html' }, view.state.schema.text(code)), false);
+              hand(code);
+              put(widget!.create(), true);
+              return true;
+            }
 
             const shown = shownAs(text, grammar(), takesSongs());
             if (shown && selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size) {

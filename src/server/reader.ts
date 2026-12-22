@@ -3,6 +3,7 @@
 // the release id so that Inkstone can see it arrived.
 
 import type { SettingsFields } from '../shared/model.ts';
+import type { Config } from './config.ts';
 import type { Published, PublishedText } from './release.ts';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
@@ -64,7 +65,7 @@ const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {
 /** Loads a draft again when the editor around it says that it has changed. */
 export const FOLLOW = "addEventListener('message',(event)=>{if(event.data==='inkstone:changed')location.reload()});parent.postMessage('inkstone:ready','*')";
 
-export function renderPost(post: Published, lang: string, text: PublishedText, draft = false): string {
+export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, draft = false): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
@@ -86,7 +87,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, d
   const credit = by ? (/^https?:/u.test(by.url) ? `<a href="${escape(by.url)}">${escape(by.name)}</a>` : escape(by.name)) : '';
   const caption = [escape(post.shareImageCaption ?? ''), credit].filter(Boolean).join(' · ');
   const cover = post.shareImage ? `<figure class="cover"><img src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
-  return page(lang, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}${day(post.publishedAt, lang)}${others}</p>${html}</article>${draft ? `<script>${FOLLOW}</script>` : ''}`);
+  return page(lang, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}${day(post.publishedAt, lang)}${others}</p>${html}</article>${html.includes('data-widget=') ? `<script src="${escape(config.origin)}/widgets.js" defer></script>` : ''}${draft ? `<script>${FOLLOW}</script>` : ''}`);
 }
 
 export function renderList(posts: Published[], { name, languages }: SettingsFields): string {

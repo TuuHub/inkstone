@@ -298,13 +298,15 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* --- Hung panels, menus, pickers -------------------------------------------------------- */
 
 .hang, .ed-floating { z-index: 50; width: max-content; border-radius: 10px; background: var(--raise); box-shadow: var(--shadow); }
-.hang { position: fixed; top: 0; left: 0; max-width: calc(100vw - 16px); animation: open 110ms var(--ease); }
+.hang { position: fixed; top: 0; left: 0; max-width: calc(100vw - 16px); animation: open 160ms var(--ease); }
 .hang { transform-origin: top left; }
 .hang[data-side^='top'] { transform-origin: bottom left; }
 .hang[data-side='bottom-end'] { transform-origin: top right; }
 .hang[data-side='top-end'] { transform-origin: bottom right; }
 .hang[data-side='bottom'] { transform-origin: top; }
-@keyframes open { from { opacity: 0; scale: 0.97; } }
+@keyframes open { from { opacity: 0; scale: 0.94; translate: 0 var(--from, -6px); } }
+.hang[data-side^='top'] { --from: 6px; }
+.leaving, .leaving * { animation: none !important; pointer-events: none; }
 
 /* What a button does, for whoever rests on it. */
 .tip { position: fixed; z-index: 95; top: 0; left: 0; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 7px; background: light-dark(#2c2b29, #e8e6e2); font: 450 12px/18px var(--sans); color: light-dark(#f4f2ef, #1d1c1b); white-space: nowrap; pointer-events: none; animation: appear 80ms ease-out; }
@@ -340,7 +342,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .menu .row[data-apart]::before { top: -5px; margin: 0; left: 10px; right: 10px; }
 .row[data-danger] { color: var(--danger); }
 .row > .icon:last-child { color: var(--ink-3); }
-.menu-beside { animation: appear 60ms ease-out; }
+.menu-beside { animation: beside-in 140ms var(--ease); }
+@keyframes beside-in { from { opacity: 0; translate: -6px 0; } }
 .row[aria-expanded='true'] { background: var(--hover); }
 .row:disabled { background: none; }
 .row[data-danger] > .icon { color: inherit; }
@@ -613,7 +616,12 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .block-row { color: inherit; }
 .block-row > .icon { flex: none; color: var(--ink-3); }
 .block-row code { margin-left: 10px; color: var(--ink-3); font: inherit; }
-.block-row:hover { background: linear-gradient(var(--hover), var(--hover)) no-repeat -10px 0 / calc(100% + 20px); }
+.block-row { position: relative; isolation: isolate; }
+.block-row::before { content: ''; position: absolute; z-index: -1; inset: 0 -14px -1px; border-radius: 10px; background: var(--hover); opacity: 0; transition: opacity var(--quick); }
+.block-row:is(:hover, :focus-visible)::before { opacity: 1; transition-duration: 0ms; }
+.block-row:is(:hover, :focus-visible), .block-row:is(:hover, :focus-visible) + .block-row { border-top-color: transparent; }
+.block-row > .icon:last-child { transition: translate var(--quick) var(--ease); }
+.block-row:hover > .icon:last-child { translate: 2px 0; color: var(--ink-2); }
 .wish { width: 100%; margin-bottom: 8px; border-radius: 12px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line-2); }
 .wish:focus-within { box-shadow: inset 0 0 0 1px var(--ink-3); }
 .wish > .area { width: 100%; min-height: 64px; max-height: 240px; padding: 14px 16px 6px; overflow: auto; font-size: 14px; line-height: 1.6; }
@@ -1038,6 +1046,9 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-toggle-top input { flex: 1; height: 28px; font: 600 1em/28px var(--writing); text-overflow: ellipsis; }
 .ed-toggle-in { padding: 4px 0 0; }
 .ed-toggle:not([data-open]) > .ed-toggle-in { display: none; }
+.ed-toggle[data-open] > .ed-toggle-in { animation: unfold 180ms var(--ease); }
+@keyframes unfold { from { opacity: 0; translate: 0 -6px; } }
+.block-plain[open] > :not(summary) { animation: unfold 180ms var(--ease); }
 .ed-toggle-in > * > :first-child { margin-top: 0; }
 .ed-toggle-in p { margin: 0 0 0.7em; }
 
@@ -1124,8 +1135,9 @@ textarea.title::placeholder { opacity: 0.45; }
 
 /* --- Selection bar, slash menu ------------------------------------------------------------------ */
 
+.menu.ed-floating { animation: open 160ms var(--ease); }
 .ed-floating { position: absolute; top: 0; left: 0; font: 450 13px/20px var(--sans); }
-.ed-bar { display: flex; align-items: center; gap: 1px; max-width: calc(100vw - 24px); padding: 3px; border-radius: 9px; background: var(--raise); color: var(--ink-2); box-shadow: var(--shadow); animation: appear 40ms ease-out 100ms both; }
+.ed-bar { display: flex; align-items: center; gap: 1px; max-width: calc(100vw - 24px); padding: 3px; border-radius: 9px; background: var(--raise); color: var(--ink-2); box-shadow: var(--shadow); animation: open 140ms var(--ease) 80ms both; }
 .ed-bar[data-mode='link'] { animation: none; }
 .ed-bar button { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 14px; white-space: nowrap; }
 .ed-bar button:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
@@ -1459,3 +1471,19 @@ textarea.title::placeholder { opacity: 0.45; }
 .lend-link { display: flex; align-items: center; gap: 4px; margin: 8px 0; padding: 3px 3px 3px 10px; border-radius: 9px; background: var(--hover); }
 .lend-link code { flex: 1; overflow: hidden; font: inherit; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
 .lend p { margin-top: 4px; color: var(--ink-3); }
+
+/* --- Widgets --------------------------------------------------------------------------------------- */
+
+/* A card that asks for something first has no place yet for what will be written under it. */
+.react-renderer > [data-node-view-content-react] { display: none; }
+.ed-widget { container-type: inline-size; }
+.ed-widget iframe { display: block; width: 100%; border: 0; border-radius: 8px; }
+/* The first press picks it; what is in it is for the next one. */
+.ed-widget[data-still] iframe { pointer-events: none; }
+.ed-widget > .ed-broken { min-height: 0; margin-top: 8px; padding: 8px 8px 8px 14px; font-family: var(--sans); }
+.ed-widget > .ed-broken .button { flex: none; }
+.ed-make { margin: 0; font-family: var(--sans); }
+.ed-media + .ed-make { margin-top: 8px; }
+.ed-make > .area { display: block; resize: none; field-sizing: content; }
+.ed-make > .ed-make-code { max-height: min(420px, 60dvh); font: 12.5px/20px var(--code); tab-size: 2; white-space: pre; }
+.ed-make[data-working] > .area { max-height: 84px; overflow: hidden; opacity: 0.5; mask-image: linear-gradient(#000 30%, transparent); }

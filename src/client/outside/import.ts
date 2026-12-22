@@ -6,7 +6,7 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { api } from '../api.ts';
 import type { World } from '../library.tsx';
-import { bodyId, langField, newLangs, SLUG, slugify, type PostFields, type Space } from '../../shared/model.ts';
+import { addressOf, bodyId, langField, MAIN, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '../../shared/model.ts';
 import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { bareNodes } from '../../shared/text/nodes.ts';
 import { lastIn, notesIn } from '../spaces.tsx';
@@ -17,26 +17,68 @@ import { layOut, type Laid } from './tree.ts';
 export { readShelf } from './look.ts';
 export type { Shelf } from './shelf.ts';
 
-const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4' };
+const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', mov: 'video/quicktime' };
 
-export interface Imported { posts: number; translations: number; skipped: string[]; live: string[] }
+/** Whether the old site is where somebody says it is: one of its first files has to come. */
+export async function answers(shelf: Shelf, home: string): Promise<boolean> {
+  if (!shelf.home || [...shelf.files.keys()].some((path) => TYPES[path.split('.').at(-1)!.toLowerCase()])) return true;
+  const its = new RegExp(`${shelf.home}/content/(?:images|media)/[^"'\\s?#)]+`, 'gu');
+  const some = [...new Set(shelf.posts.flatMap((post) => [post.cover.src, ...(post.html ?? '').match(its) ?? []]).filter((address) => address.startsWith(`${shelf.home}/content/`)))].slice(0, 3);
+  if (!some.length) return true;
+  const came = await Promise.all(some.map((address) => api.takeMedia(address.replace(shelf.home!, home)).then(() => true, () => false)));
+  return came.includes(true);
+}
 
-export async function bringIn(world: World, shelf: Shelf, home: string, space: Space, onStep: (done: number) => void): Promise<Imported> {
+export interface Imported { posts: number; translations: number; skipped: string[]; live: string[]; /** Files that are still where they were. */ away: number; /** Not for everybody before, so a draft here. */ closed: number }
+
+export async function bringIn(world: World, shelf: Shelf, home: string, space: Space, { fetchFiles, onStep }: { fetchFiles: boolean; onStep: (done: number) => void }): Promise<Imported> {
   const { sync, schema } = world;
   // Before the texts, which are read with the addresses the blocks know. What
   // is here under the same name is somebody's work, and stays.
   for (const block of shelf.blocks ?? []) if (!sync.blocks.some(({ name }) => name === block.name)) sync.createBlock(block);
   const host = world.hostOf(sync.blocks);
-  const result: Imported = { posts: 0, translations: 0, skipped: [], live: [] };
+  const result: Imported = { posts: 0, translations: 0, skipped: [], live: [], away: 0, closed: 0 };
   const taken = new Set(sync.posts.filter((post) => post.space === space.id).map((post) => post.slug).filter(Boolean));
-  const whole = (text: string) => (shelf.home ? text.replaceAll(shelf.home, home) : text);
+  const cleanSlug = (post: Incoming) => (SLUG.test(post.slug) ? post.slug : slugify(post.slug || post.title));
+  const settled = (text: string) => (shelf.home ? text.replaceAll(shelf.home, home) : text);
+  // Links between posts go to where they are read from now on, once that is known.
+  const bare = (address: string) => settled(address).replace(/^https?:/u, '').replace(/[?#].*$/u, '').replace(/\/$/u, '');
+  const moved = new Map<string, string>();
+  const isRead = space.kind === 'site' && Boolean(space.address || (space.id === MAIN && !world.library.site.post.startsWith(world.library.origin)));
+  if (isRead) for (const post of shelf.posts) {
+    if (!post.address || post.address.includes('?') || post.translates) continue;
+    const lang = post.lang ?? sync.settings.languages[0]!;
+    moved.set(bare(post.address), addressOf({ ...post, id: post.id ?? '', space: space.id, slug: cleanSlug(post), lang } as unknown as Post, lang, space, world.library.site, world.library.origin));
+  }
+  const whole = (text: string) => settled(text).replace(/(\shref=")([^"]+)"/gu, (all, before: string, address: string) => {
+    const to = /^https?:/u.test(address) && moved.get(bare(address));
+    return to ? `${before}${to}${address.match(/#.*$/u)?.[0] ?? ''}"` : all;
+  });
+  const keeps = (shelf.keeps ?? []).map((address) => settled(address).replace(/^https?:/u, ''));
+  /** The path of one of the old site's own files, or null for anything else in the world. */
+  const ownPath = (address: string) => {
+    const at = address.replace(/^https?:/u, '');
+    return keeps.some((start) => at.startsWith(start)) ? URL.parse(`https:${at}`)?.pathname ?? null : null;
+  };
   let markdown: MarkdownManager | null = null;
 
   /** A file that came along, put where the text can show it. */
   const kept = new Map<string, Promise<string | null>>();
+  // A few at a time: the old site has readers too.
+  const lanes = Array.from({ length: 4 }, () => Promise.resolve());
+  const bringOver = (address: string): Promise<string | null> => {
+    const known = kept.get(address);
+    if (known) return known;
+    const lane = kept.size % lanes.length;
+    const taken = lanes[lane]!.then(() => api.takeMedia(address)).catch(() => { result.away += 1; return null; });
+    lanes[lane] = taken.then(() => undefined);
+    kept.set(address, taken);
+    return taken;
+  };
   const place = (address: string, folder = ''): Promise<string | null> => {
-    if (!shelf.files.size || /^(?:[a-z][\w+.-]*:|\/\/)/iu.test(address)) return Promise.resolve(null);
-    let path = address.split(/[?#]/u)[0]!;
+    const own = ownPath(address);
+    if (own === null && (!shelf.files.size || /^(?:[a-z][\w+.-]*:|\/\/)/iu.test(address))) return Promise.resolve(null);
+    let path = own ?? address.split(/[?#]/u)[0]!;
     try { path = decodeURIComponent(path); } catch { /* As it is then. */ }
     path = path.normalize('NFC');
     const steps: string[] = [];
@@ -47,8 +89,9 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     // Named from the post, from a public folder, or by its name alone.
     const near = steps.join('/');
     const name = near.split('/').at(-1)!;
-    const found = [near, ...[...shelf.files.keys()].filter((key) => key.endsWith(`/${near}`)), ...[...shelf.files.keys()].filter((key) => key.split('/').at(-1) === name)].find((key) => shelf.files.has(key));
+    const found = own !== null ? [...shelf.files.keys()].find((key) => near === key || near.endsWith(`/${key}`) || key.endsWith(`/${near}`)) : [near, ...[...shelf.files.keys()].filter((key) => key.endsWith(`/${near}`)), ...[...shelf.files.keys()].filter((key) => key.split('/').at(-1) === name)].find((key) => shelf.files.has(key));
     const type = TYPES[found?.split('.').at(-1)?.toLowerCase() ?? ''];
+    if (own !== null && (!found || !type)) return fetchFiles ? bringOver(address) : Promise.resolve(null);
     if (!found || !type) return Promise.resolve(null);
     if (!kept.has(found)) kept.set(found, api.keepMedia(new Blob([shelf.files.get(found)!], { type })).catch(() => null));
     return kept.get(found)!;
@@ -58,7 +101,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     const addresses = new Set<string>();
     const each = (attrs: Record<string, unknown>, change?: Map<string, string>): Record<string, unknown> => Object.fromEntries(Object.entries(attrs).map(([key, value]) => {
       if (key === 'pictures') return [key, (value as Record<string, unknown>[]).map((picture) => each(picture, change))];
-      if (!['src', 'poster', 'cover', 'url', 'href'].includes(key) || typeof value !== 'string' || !value) return [key, value];
+      if (!['src', 'poster', 'cover', 'url', 'href', 'icon', 'image'].includes(key) || typeof value !== 'string' || !value) return [key, value];
       addresses.add(value);
       return [key, change?.get(value) ?? value];
     }));
@@ -103,11 +146,17 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     const known = sync.settings.authors.find((author) => author.name === name);
     if (known) return known.id;
     const id = crypto.randomUUID();
-    sync.set({ authors: [...sync.settings.authors, { id, name: name.slice(0, 80), url: '', avatar: '', bio: '' }] });
+    const { url = '', avatar = '', bio = '' } = shelf.people?.find((person) => person.name === name) ?? {};
+    sync.set({ authors: [...sync.settings.authors, { id, name: name.slice(0, 80), url: /^https?:/iu.test(url) ? url : '', avatar: faces.get(name) ?? settled(avatar), bio: bio.slice(0, 500) }] });
     return id;
   });
   const tagIds = (post: Incoming) => [...new Set(post.tags.filter((tag) => tag.name).map(tagId))].slice(0, 30);
-  const cleanSlug = (post: Incoming) => (SLUG.test(post.slug) ? post.slug : slugify(post.slug || post.title));
+
+  const faces = new Map<string, string>();
+  if (space.kind === 'site') for (const { name, avatar } of shelf.people ?? []) {
+    const kept = avatar && !sync.settings.authors.some((author) => author.name === name) ? await place(settled(avatar)) : null;
+    if (kept) faces.set(name, kept);
+  }
 
   if (space.kind === 'notes') {
     const ids = new Map<Laid, string>();
@@ -167,7 +216,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       result.skipped.push(post.title);
       continue;
     }
-    const src = await place(post.cover.src, post.folder) ?? whole(post.cover.src);
+    const src = await place(settled(post.cover.src), post.folder) ?? settled(post.cover.src);
     const lang = post.lang ?? sync.settings.languages[0]!;
     const id = sync.createPost({
       ...about,
@@ -190,6 +239,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     taken.add(slug);
     result.posts += 1;
     if (post.live && post.publishedAt) result.live.push(id);
+    if (post.closed) result.closed += 1;
   }
   onStep(posts.length);
   return result;

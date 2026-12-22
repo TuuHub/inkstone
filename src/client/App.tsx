@@ -19,6 +19,7 @@ import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { openMenu } from './ui/Over.tsx';
 import { NARROW, say, useMedia } from './ui/ui.tsx';
+import { lookAtNew } from './widgets.ts';
 
 export interface Shell {
   openSide: () => void;
@@ -93,6 +94,13 @@ export function App() {
   React.useEffect(() => setDrawer(false), [route]);
   React.useEffect(() => { if (side || narrow) setPeek(false); }, [side, narrow]);
   React.useEffect(() => { if (route.page !== 'post') document.title = settings.name; }, [route, settings.name]);
+  // An agent may have made a widget while nobody was here to see how tall it is.
+  React.useEffect(() => {
+    const look = () => { if (!document.hidden && navigator.onLine) void lookAtNew().catch(() => undefined); };
+    const first = window.setTimeout(look, 5000);
+    const again = window.setInterval(look, 120_000);
+    return () => { window.clearTimeout(first); window.clearInterval(again); };
+  }, []);
 
   const shell = React.useMemo<Shell>(() => ({
     openSide: () => (narrow ? setDrawer(true) : setSide(true)),
