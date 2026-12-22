@@ -15,6 +15,16 @@ export interface Credit {
 /** Whose picture it is, and where they are found. */
 export interface PictureBy { name: string; url: string }
 
+/** Who a text is by. Not an account: nobody signs in as one. */
+export interface Author {
+  id: string;
+  name: string;
+  /** Their own page. */
+  url: string;
+  avatar: string;
+  bio: string;
+}
+
 export interface Live {
   release: string;
   at: string;
@@ -61,6 +71,8 @@ export interface PostFields {
   featured: boolean;
   /** Tag ids, the main one first. */
   tags: string[];
+  /** Ids from the settings, in the order they are named. Empty: whoever is first there. */
+  authors: string[];
   /** The language it is written in. */
   lang: string;
   /** The others it comes in. One taken off here keeps its text, out of sight and out of what readers get. */
@@ -111,6 +123,8 @@ export interface SettingsFields {
   languages: string[];
   /** Whether a new post starts out with all of them, or with the first alone. */
   translate: boolean;
+  /** Whoever posts can be by, the usual one first. */
+  authors: Author[];
   /** What texts are written in here. Readers see the site's own. */
   font: Font;
   // What not every site has.
@@ -121,7 +135,7 @@ export interface SettingsFields {
 /** The one record of its kind. */
 export const SETTINGS = 'settings';
 export const NEW_SETTINGS: SettingsFields = {
-  name: 'Inkstone', logo: '', logoInk: false, accent: '', languages: ['en'], translate: false, font: 'sans', music: false, credits: false, comments: false,
+  name: 'Inkstone', logo: '', logoInk: false, accent: '', languages: ['en'], translate: false, authors: [], font: 'sans', music: false, credits: false, comments: false,
 };
 
 export type ReleaseState =
@@ -214,7 +228,7 @@ export const isWritable = (model: string): model is Writable => Object.hasOwn(CH
 
 export const NEW_POST: PostFields = {
   space: MAIN, under: '', order: 0,
-  slug: '', status: 'draft', visibility: 'public', featured: false, tags: [], lang: 'en', langs: [], credits: [],
+  slug: '', status: 'draft', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], credits: [],
   shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null,
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
@@ -257,6 +271,12 @@ export const newLangs = ({ languages, translate }: SettingsFields, lang = langua
 /** Every language a post comes in, its own first. */
 export const langsOf = (post: Pick<Post, 'lang' | 'langs'>): string[] => [...new Set([post.lang, ...post.langs])];
 
+/** Who a post is by. One that names nobody is by whoever is first in the settings. */
+export function authorsOf(post: Pick<Post, 'authors'>, { authors }: Pick<SettingsFields, 'authors'>): Author[] {
+  const named = (post.authors ?? []).flatMap((id) => authors.filter((author) => author.id === id));
+  return named.length ? named : authors.slice(0, 1);
+}
+
 /** A field in one language. Nothing falls back here; see `said`. */
 export const inLang = (post: Post, field: ByLanguage, lang: string): string =>
   (lang === post.lang ? post[field] : post[`${field}:${lang}`]) ?? '';
@@ -279,6 +299,13 @@ const pattern = (...marks: string[]): Check => (value) => value === '' || (addre
 
 const languages: Check = (value) => Array.isArray(value) && value.length <= 20 && value.every((lang) => typeof lang === 'string' && LANG.test(lang));
 
+const ids = (max: number): Check => (value) => Array.isArray(value) && value.length <= max && value.every((id) => typeof id === 'string' && ID.test(id));
+const author = (value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false;
+  const { id, name, url, avatar, bio, ...more } = value as Author;
+  return typeof id === 'string' && ID.test(id) && text(80)(name) && address(url) && address(avatar) && text(500)(bio) && !Object.keys(more).length;
+};
+
 const CHECKS: Record<Writable, Record<string, Check>> = {
   post: {
     space: id,
@@ -288,7 +315,8 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     status: oneOf('draft', 'published'),
     visibility: oneOf('public', 'unlisted'),
     featured: flag,
-    tags: (value) => Array.isArray(value) && value.length <= 30 && value.every(id),
+    tags: ids(30),
+    authors: ids(20),
     lang: (value) => typeof value === 'string' && LANG.test(value),
     langs: languages,
     credits: (value) => Array.isArray(value) && value.length <= 20 && value.every((credit) =>
@@ -316,6 +344,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     accent: (value) => value === '' || (typeof value === 'string' && /^#[0-9a-f]{6}$/u.test(value)),
     languages: (value) => languages(value) && (value as string[]).length > 0,
     translate: flag,
+    authors: (value) => Array.isArray(value) && value.length <= 50 && value.every(author),
     font: oneOf(...FONTS),
     music: flag,
     credits: flag,

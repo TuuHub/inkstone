@@ -33,7 +33,7 @@ interface Tool {
 const string = (description: string, more: object = {}) => ({ type: 'string', description, ...more });
 const POST = string('The post: its id or its slug.');
 
-const instructions = ({ music, credits }: SettingsFields) => `This is where the owner writes and publishes. You are a user here with a name of your own: the owner sees what you change as it happens and can undo it.
+export const instructions = ({ music, credits }: SettingsFields) => `This is where the owner writes and publishes. You are a user here with a name of your own: the owner sees what you change as it happens and can undo it.
 
 Texts are Markdown on the way in and out. Read a post before you edit it. Prefer edit_post with small find/replace edits over sending the whole text: the owner may be typing in it at the same moment, and small edits merge.
 
@@ -59,7 +59,7 @@ Working with the owner:
 Before you call a post done, run check_post and fix what says stop.${credits ? ' If you wrote or rewrote a good part of a text, add yourself to its credits.' : ''} You may only publish when your key allows it; otherwise publish_post asks the owner for you.`;
 
 /** The blocks only this site has, so an agent can use them as the owner does. */
-function ownBlocks({ directives, code }: Config): string {
+export function ownBlocks({ directives, code }: Config): string {
   const lines = [
     ...Object.entries(directives).filter(([, rule]) => !rule.moves).map(([name, { kind, attributes = {}, about }]) => {
       const takes = Object.entries(attributes).map(([key, rule]) => (rule.required ? ` ${key}=…` : ` (${key}=…)`)).join('');

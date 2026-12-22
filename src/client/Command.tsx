@@ -3,11 +3,13 @@ import * as React from 'react';
 import { langsOf, postOfBody, type Post } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { archive, copyUrl, newPost } from './actions.ts';
+import { useShell } from './App.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { languageName, titleOf, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
 import { go, useRoute } from './route.ts';
+import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
 import { setTheme } from './theme.ts';
 import { Dialog, Picker, type Choice } from './ui/ui.tsx';
 
@@ -16,6 +18,7 @@ interface Act extends Choice { words: string; name: IconName; run: () => void }
 export function Command({ onClose }: { onClose: () => void }) {
   const world = useWorld();
   const { sync, read } = world;
+  const { openHelp } = useShell();
   const settings = useSettings();
   const route = useRoute();
   const posts = usePosts();
@@ -43,7 +46,9 @@ export function Command({ onClose }: { onClose: () => void }) {
     ] : []),
     { id: 'new', name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world) },
     { id: 'tags', name: 'tag', label: t('Manage tags'), words: 'tags biaoqian', run: () => go('/tags') },
-    { id: 'settings', name: 'gear', label: t('Settings'), words: 'settings shezhi agent import ghost daoru passkey', run: () => go('/settings') },
+    { id: 'settings', name: 'gear', label: t('Settings'), words: 'settings shezhi', run: () => go('/settings/look') },
+    { id: 'help', name: 'help', label: t('Writing help'), words: 'help syntax markdown yufa bangzhu', run: openHelp },
+    ...findSettings(query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
     ...FONT_NAMES.filter(([font]) => font !== settings.font).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => sync.set({ font }) })),
     { id: 'light', name: 'sun', label: t('Light'), words: 'light theme qianse', run: () => setTheme('light') },
     { id: 'dark', name: 'moon', label: t('Dark'), words: 'dark theme shense', run: () => setTheme('dark') },

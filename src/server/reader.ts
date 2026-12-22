@@ -19,7 +19,7 @@ main{max-width:40rem;margin:0 auto;padding:4.5rem 1.25rem 7rem}
 a{color:inherit;text-decoration-color:var(--soft);text-underline-offset:.2em}
 h1{font-size:1.9rem;line-height:1.35;margin:0 0 .5rem}h2{font-size:1.3rem;margin:2.5em 0 .6em}h3{font-size:1.1rem;margin:2em 0 .5em}
 .meta{color:var(--soft);font-size:.9rem;margin:0 0 2.5rem}
-.meta a{margin-inline-start:1em}
+.meta a{margin-inline-start:1em}.by{margin-inline-end:1em}.by a{margin:0}
 img,video,iframe{max-width:100%;border-radius:8px}img,video{height:auto}video{display:block;max-height:80vh;margin-inline:auto}iframe{width:100%;border:0}
 figure{margin:2rem 0}figcaption a{color:inherit}
 .kg-gallery-container{display:grid;gap:.5rem}.kg-gallery-row{display:flex;gap:.5rem}.kg-gallery-image{min-width:0}.kg-gallery-image img{display:block;width:100%;height:100%;object-fit:cover}
@@ -66,8 +66,17 @@ export function withFootnotes(html: string): string {
   return `${linked}<ol class="notes">${list}</ol>`;
 }
 
-export function renderPost(post: Published, lang: string, text: PublishedText, songs: Map<string, Song>, config: Config): string {
-  const hidden = post.noindex || post.visibility === 'unlisted';
+/** Published by an earlier version, a post names nobody. */
+const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {
+  const names = authors.filter(({ name }) => name).map(({ name, url }) => (/^https?:/u.test(url) ? `<a rel="author" href="${escape(url)}">${escape(name)}</a>` : escape(name)));
+  return names.length ? `<span class="by">${names.join(', ')}</span>` : '';
+};
+
+/** Loads a draft again when the editor around it says that it has changed. */
+export const FOLLOW = "addEventListener('message',(event)=>{if(event.data==='inkstone:changed')location.reload()});parent.postMessage('inkstone:ready','*')";
+
+export function renderPost(post: Published, lang: string, text: PublishedText, songs: Map<string, Song>, config: Config, draft = false): string {
+  const hidden = draft || post.noindex || post.visibility === 'unlisted';
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
     `<meta name="description" content="${escape(text.seo.description)}">`,
@@ -94,7 +103,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, s
   const credit = by ? (/^https?:/u.test(by.url) ? `<a href="${escape(by.url)}">${escape(by.name)}</a>` : escape(by.name)) : '';
   const caption = [escape(post.shareImageCaption ?? ''), credit].filter(Boolean).join(' · ');
   const cover = post.shareImage ? `<figure class="cover"><img src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
-  return page(lang, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${day(post.publishedAt, lang)}${others}</p>${html}</article>`);
+  return page(lang, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}${day(post.publishedAt, lang)}${others}</p>${html}</article>${draft ? `<script>${FOLLOW}</script>` : ''}`);
 }
 
 export function renderList(posts: Published[], { name, languages }: SettingsFields): string {

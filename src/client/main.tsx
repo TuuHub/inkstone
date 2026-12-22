@@ -11,6 +11,7 @@ import { Login } from './Login.tsx';
 import './styles.css';
 import { startFiles } from './sync/files.ts';
 import { Sync } from './sync/sync.ts';
+import { Over } from './ui/Over.tsx';
 import { Notes } from './ui/ui.tsx';
 
 const KEPT = 'library';
@@ -84,4 +85,4 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => void keepApp().catch(() => undefined));
 }
 
-createRoot(document.getElementById('root')!).render(<><Root /><Notes /></>);
+createRoot(document.getElementById('root')!).render(<><Root /><Over /><Notes /></>);

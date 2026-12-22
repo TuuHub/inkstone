@@ -77,6 +77,16 @@ export function useWaiting(): ReadonlyMap<string, string> {
   }, [remarks]);
 }
 
+/** Posts an agent wants something for, and which agent: a yes to publish, an answer, or a look at what it changed. */
+export function useNeeds(): ReadonlyMap<string, string> {
+  const waiting = useWaiting();
+  const posts = usePosts();
+  return React.useMemo(() => new Map(posts.filter((post) => !post.archivedAt).flatMap((post) => {
+    const by = post.asked?.by ?? waiting.get(post.id) ?? post.unread?.by[0];
+    return by ? [[post.id, by] as const] : [];
+  })), [posts, waiting]);
+}
+
 export function useLastRelease(post: string): Release | undefined {
   return useReleases().filter((release) => release.post === post).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 }
@@ -173,6 +183,12 @@ export const ownName = (lang: string) => {
   return name.charAt(0).toUpperCase() + name.slice(1);
 };
 export { languageName };
+
+/** The front page of the site. */
+export const homeUrl = (library: Library) => {
+  const { origin } = new URL(library.site.post.replaceAll(/[{}]/gu, ''));
+  return origin === new URL(library.origin).origin ? `${origin}/read` : origin;
+};
 
 /** Where readers find a post. */
 export const publicUrl = ({ library, sync }: World, post: Post, lang = post.lang) =>

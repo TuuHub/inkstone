@@ -16,6 +16,8 @@ export interface Library extends Me {
   code: Record<string, CodeRule>;
   /** Whether the site shows pieces of a text on request. */
   previews: boolean;
+  /** Whether a question about how to write something can be put to a model. */
+  asks: boolean;
   songSources: { key: string; label: string; address: string }[];
   site: { post: string; translation: string };
   origin: string;
@@ -29,6 +31,9 @@ export interface Passkey { id: string; device: string; createdAt: string }
 export interface Asking { name: string; host: string; local: boolean; may: Permission | null }
 export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string }
+
+/** What is said, and what can go into the text as it is. */
+export type AnswerPart = { said: string } | { markdown: string; nodes: object[] };
 
 export class Refused extends Error {
   constructor(readonly status: number, readonly data: Record<string, unknown>) { super(String(data.error ?? status)); }
@@ -73,6 +78,8 @@ export const api = {
 
   publish: (post_: string) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
+  /** The address of the post as readers will see it. */
+  draft: (id: string, lang: string) => post<{ url: string }>(`posts/${id}/draft`, { lang }).then(({ url }) => url),
   adopt: (id: string) => post<{ ok: boolean }>(`posts/${id}/adopt`),
   dismiss: (id: string) => post(`posts/${id}/dismiss`),
   keep: (id: string) => post(`posts/${id}/keep`),
@@ -115,6 +122,7 @@ export const api = {
     const kept = localStorage.getItem(key);
     return kept ? JSON.parse(kept) as SongAnswer : { ok: false, reason: 'unavailable' };
   },
+  ask: (question: string, more: { around?: string; problem?: string; lang?: string }) => post<{ parts: AnswerPart[] }>('ask', { question, ...more }).then(({ parts }) => parts),
   photos: (words: string, page: number, signal?: AbortSignal) => get<PhotosAnswer>(`photos?q=${encodeURIComponent(words)}&page=${page}`, signal),
   /** Unsplash asks to hear which of its pictures end up somewhere. */
   usePhoto: (src: string) => post('photos', { src }),

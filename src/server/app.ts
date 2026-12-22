@@ -7,13 +7,16 @@ import { join, normalize } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import * as Y from 'yjs';
 
-import { ID, isBody, MAIN, SETTINGS } from '../shared/model.ts';
+import { ID, isBody, langsOf, MAIN, SETTINGS } from '../shared/model.ts';
 import type { Song } from '../shared/outside.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
-import { Agents } from './agents.ts';
+import { Agents, instructions, ownBlocks } from './agents.ts';
+import { answerQuestion } from './ask.ts';
 import { Auth, type Leave, type Permission } from './auth.ts';
 import type { Config } from './config.ts';
 import { openDatabase } from './db.ts';
+import { Drafts } from './drafts.ts';
+import { Exports, zip } from './export.ts';
 import { faceOf } from './face.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
 import { keepMedia, MEDIA_LIMIT, serveMedia } from './media.ts';
@@ -21,8 +24,8 @@ import { OAuth, type AskedFor } from './oauth.ts';
 import { allModels, findSong, providerMark, searchModels, searchSongs } from './outside.ts';
 import { Photos } from './photos.ts';
 import { previewPiece } from './preview.ts';
-import { renderList, renderPost } from './reader.ts';
-import { Releases } from './release.ts';
+import { FOLLOW, renderList, renderPost } from './reader.ts';
+import { Releases, type Published } from './release.ts';
 import { Remarks } from './remarks.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
@@ -40,11 +43,13 @@ const same = (a: string, b: string) => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 
+/** A draft is shown in a frame, and says when it is there. */
+const DRAFT_POLICY = (reader: string) => `${reader}; script-src 'sha256-${new Bun.CryptoHasher('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
 const READER_POLICY = "default-src 'none'; img-src * data:; media-src *; frame-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 /** `site`: where the styles and letters of previews come from. They run no scripts. */
 const appPolicy = (site: string) => [
   "default-src 'self'", "img-src 'self' https: data: blob:", "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
-  `style-src 'self' 'unsafe-inline' ${site}`, `font-src 'self' data: ${site}`, `frame-src https: blob: data: ${site}`,
+  `style-src 'self' 'unsafe-inline' ${site}`, `font-src 'self' data: ${site}`, `frame-src 'self' https: blob: data: ${site}`,
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 
@@ -52,10 +57,12 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const releases = new Releases(store, texts, config, times);
+  const drafts = new Drafts(db, store, releases, config);
+  const exports = new Exports(store, texts, config);
   const unread = new UnreadEdits(store);
   const auth = new Auth(db, config.origin);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
-  const policy = appPolicy([...new Set([config.preview, config.site?.post].flatMap((address) => (address ? new URL(address).origin : [])))].join(' '));
+  const policy = appPolicy([...new Set([config.preview, config.draft, config.site?.post].flatMap((address) => (address ? new URL(address).origin : [])))].join(' '));
   let server: Server<Peer> | undefined;
 
   const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
@@ -150,6 +157,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
           directives: config.directives,
           code: config.code,
           previews: Boolean(config.preview),
+          asks: Boolean(config.ask),
           songSources: config.songSources.map(({ key, label, address }) => ({ key, label, address: address.source })),
           site: config.site ?? { post: `${config.origin}/read/{slug}`, translation: `${config.origin}/read/{slug}/{lang}` },
           origin: config.origin,
@@ -216,6 +224,24 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         const answer = await previewPiece(node ?? {}, String(lang ?? ''), texts, config);
         return answer ? json(answer) : no(502, 'preview');
       }
+      case 'ask': {
+        if (method !== 'POST') return no(405);
+        const asked = await read<{ question?: string; around?: string; problem?: string; lang?: string }>();
+        const question = String(asked.question ?? '').trim();
+        if (!question) return no(400, 'question');
+        const parts = await answerQuestion({ ...asked, question }, instructions(store.settings) + ownBlocks(config), texts, config).catch((error: unknown) => { console.error('ask', error); return null; });
+        return parts ? json({ parts }) : no(502, 'ask');
+      }
+      case 'export': {
+        if (method !== 'GET') return no(405);
+        const post = id ? store.get('post', id) : null;
+        if (id && !post) return no(404);
+        const file = (name: string, type: string) => ({ headers: { 'Content-Type': type, 'Content-Disposition': `attachment; filename="export.${name.split('.').at(-1)}"; filename*=UTF-8''${encodeURIComponent(name)}`, 'Cache-Control': 'no-store' } });
+        // One text is one file. Anything more comes in a zip.
+        if (post && langsOf(post).length === 1) return new Response(exports.markdown(post, post.lang), file(exports.name(post, post.lang), 'text/markdown; charset=utf-8'));
+        const name = post ? exports.name(post, post.lang).replace(/\.md$/u, '') : `${store.settings.name.replace(/[\\/:*?"<>|]/gu, ' ').trim() || 'inkstone'} ${new Date().toISOString().slice(0, 10)}`;
+        return new Response(zip(await exports.entries(post ? [post] : store.list('post'), url.searchParams.get('media') !== '0')), file(`${name}.zip`, 'application/zip'));
+      }
       case 'songs':
         if (id === 'search') return json({ songs: await searchSongs(url.searchParams.get('q') ?? '').catch(() => []) });
         if (!id || !/^\d{1,20}$/u.test(id)) return no(400, 'id');
@@ -263,6 +289,10 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
           if (done && 'release' in done) unread.keep(id);
           return done ? json(done, 'issues' in done ? 422 : 200) : no(404);
         }
+        if (more === 'draft') {
+          const address = drafts.open(id, String((await read<{ lang?: string }>()).lang ?? store.get('post', id)?.lang ?? ''));
+          return address ? json({ url: address }) : no(404);
+        }
         if (more === 'adopt') return json({ ok: releases.adopt(id) });
         if (more === 'unpublish') return json(releases.unpublish(id, 'owner') ?? {});
         if (more === 'keep') { unread.keep(id); return json({ ok: true }); }
@@ -292,6 +322,10 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
       const post = releases.publishedAs(decodeURIComponent(id));
       return post ? json({ post }) : no(404);
     }
+    if (area === 'drafts' && request.method === 'GET' && id) {
+      const post = drafts.read(id);
+      return post ? json({ post }, 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
+    }
     if (area === 'releases' && request.method === 'POST' && id) {
       const { state, error } = (await request.json().catch(() => ({}))) as { state?: string; error?: string };
       if (state !== 'live' && state !== 'failed') return no(400, 'state');
@@ -303,25 +337,38 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
 
   // --- The built-in reader ------------------------------------------------------------------
 
+  const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, {
+    status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': READER_POLICY, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
+  });
+  const nothing = () => html('<!doctype html><title>404</title>404', 404);
+
   async function reader(path: string[]): Promise<Response> {
-    const html = (body: string, status = 200) => new Response(body, {
-      status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': READER_POLICY, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },
-    });
     const parts = path.map(decodeURIComponent);
     // Sites other than the first stand under a name of their own.
     const space = store.get('space', parts[0]?.startsWith('~') ? parts.shift()!.slice(1) : MAIN);
+    if (!space) return nothing();
     const [slug, lang] = parts;
-    if (space && !slug) return html(renderList(releases.published(space.id), { ...store.settings, ...(space.name ? { name: space.name } : {}) }));
-    const post = space && releases.publishedAs(slug!, space.id);
-    const text = post?.texts[lang ?? post.lang];
-    if (!post || !text) return html('<!doctype html><title>404</title>404', 404);
+    if (!slug) return html(renderList(releases.published(space.id), { ...store.settings, ...(space.name ? { name: space.name } : {}) }));
+    const post = releases.publishedAs(slug, space.id);
+    return post ? show(post, lang ?? post.lang) : nothing();
+  }
+
+  /** A post by the key to it, as the reader will show it once it is out. */
+  async function draft([key = '', lang]: string[]): Promise<Response> {
+    const post = drafts.read(key);
+    return post ? show(post, lang && post.texts[lang] ? lang : post.lang, true) : nothing();
+  }
+
+  async function show(post: Published, lang: string, isDraft = false): Promise<Response> {
+    const text = post.texts[lang];
+    if (!text) return nothing();
     const ids = [...text.html.matchAll(/\[!music (\w+)=(\d+)\]/gu)].map((match) => [match[1]!, match[2]!] as const);
     const songs = new Map<string, Song>();
     await Promise.all(ids.map(async ([source, id]) => {
       const answer = await findSong(id, source === 'id' ? null : source, config);
       if (answer.ok) songs.set(`${source}:${id}`, answer.song);
     }));
-    return html(renderPost(post, lang ?? post.lang, text, songs, config));
+    return html(renderPost(post, lang, text, songs, config, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(READER_POLICY), 'X-Robots-Tag': 'noindex' } : {});
   }
 
   // --- The app's own files --------------------------------------------------------------------
@@ -383,6 +430,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
           return await serveMedia(rest[0] ?? '', request);
         case 'read':
           return await reader(rest.filter(Boolean));
+        case 'draft':
+          return await draft(rest.filter(Boolean));
         case 'health':
           return new Response('ok');
         default:

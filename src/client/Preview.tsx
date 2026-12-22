@@ -1,0 +1,78 @@
+// The post as readers will see it: the site's own page in a frame, with the
+// text as it stands. It loads again a moment after each change.
+
+import * as React from 'react';
+
+import { bodyId, langsOf, type Post } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
+import { api } from './api.ts';
+import { useWorld } from './library.tsx';
+import { Button } from './ui/ui.tsx';
+
+export type View = 'page' | 'phone' | 'beside';
+const QUIET_MS = 700;
+
+export function Preview({ post, lang, view }: { post: Post; lang: string; view: View }) {
+  const { sync } = useWorld();
+  const frame = React.useRef<HTMLIFrameElement>(null);
+  const [url, setUrl] = React.useState<string | null>(null);
+  const [state, setState] = React.useState<'waiting' | 'shown' | 'bad'>('waiting');
+  const [tries, setTries] = React.useState(0);
+  /** The page answers for itself: it can load again without losing its place. */
+  const follows = React.useRef(false);
+
+  React.useEffect(() => {
+    let current = true;
+    setState('waiting');
+    follows.current = false;
+    api.draft(post.id, lang).then((address) => { if (current) setUrl(address); }, () => { if (current) setState('bad'); });
+    return () => { current = false; };
+  }, [post.id, lang, tries]);
+
+  React.useEffect(() => {
+    if (!url) return;
+    const hear = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow || event.data !== 'inkstone:ready') return;
+      follows.current = true;
+      setState('shown');
+    };
+    window.addEventListener('message', hear);
+    return () => window.removeEventListener('message', hear);
+  }, [url]);
+
+  React.useEffect(() => {
+    if (!url) return;
+    const bodies = langsOf(post).map((code) => bodyId(post, code)).join();
+    const now = () => `${sync.posts.find(({ id }) => id === post.id)?.updatedAt}:${bodies.split(',').map((body) => sync.revisions[body]).join()}:${JSON.stringify(sync.settings.authors)}`;
+    let seen = now();
+    let timer = 0;
+    const look = () => {
+      // Only what the server has is what the page will get.
+      if (sync.status !== 'synced' || now() === seen) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        seen = now();
+        const { current } = frame;
+        if (!current) return;
+        if (follows.current) current.contentWindow?.postMessage('inkstone:changed', new URL(url).origin);
+        else current.src = url;
+      }, QUIET_MS);
+    };
+    const stop = sync.subscribe(look);
+    return () => { stop(); window.clearTimeout(timer); };
+  }, [url, sync, post.id, post.lang, post.langs]);
+
+  return (
+    <div className="preview" data-view={view}>
+      {url && <iframe ref={frame} key={url} src={url} title={t('Preview')} data-state={state} onLoad={() => setState('shown')} />}
+      {state === 'waiting' && <i className="spinner" />}
+      {state === 'bad' && <div className="preview-bad"><p>{t('The preview did not load')}</p><Button kind="plain" onClick={() => setTries(tries + 1)}>{t('Try again')}</Button></div>}
+    </div>
+  );
+}
+
+export const openPreview = (post: Post, lang: string): void => {
+  // Opened at once, or the browser takes it for a window nobody asked for.
+  const page = window.open('about:blank', '_blank');
+  void api.draft(post.id, lang).then((url) => { if (page) { page.opener = null; page.location.href = url; } }, () => page?.close());
+};

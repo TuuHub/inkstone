@@ -2,11 +2,14 @@
 
 import * as React from 'react';
 
-import type { Post } from '../shared/model.ts';
+import type { Author, Post } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import type { Permission } from './api.ts';
 import { useShell } from './App.tsx';
+import { Icon, type IconName } from './icons.tsx';
 import { useLastRelease, useNews } from './library.tsx';
+import type { Shelf } from './route.ts';
+import { pictureUrl } from './sync/files.ts';
 import { Button } from './ui/ui.tsx';
 
 export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
@@ -19,9 +22,32 @@ export function Head({ sideOpen, children }: { sideOpen: boolean; children: Reac
   );
 }
 
+export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), published: t('Published'), unlisted: t('Unlisted'), archived: t('Archived') };
+/** What stands in a part of the list. What was put away is only among its own. */
+export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post): boolean => {
+  if (shelf === 'archived' || post.archivedAt) return shelf === 'archived' && Boolean(post.archivedAt);
+  return shelf === 'all' || (shelf === 'drafts' ? !post.live : shelf === 'published' ? Boolean(post.live) : post.visibility === 'unlisted');
+};
+
+/** Han text is counted by the character, the rest by the word. */
+export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
+
+/** Somebody's picture, or the first letter of their name. */
+export function Face({ of: { name, avatar }, size = 20 }: { of: Pick<Author, 'name' | 'avatar'>; size?: number }) {
+  const [bad, setBad] = React.useState('');
+  return avatar && avatar !== bad
+    ? <img className="face" src={pictureUrl(avatar) ?? undefined} width={size} height={size} alt="" referrerPolicy="no-referrer" onError={() => setBad(avatar)} />
+    : <span className="face" style={{ width: size, height: size, fontSize: size * 0.5 }} aria-hidden="true">{[...name.trim()][0]?.toUpperCase() ?? ''}</span>;
+}
+
+/** A name on the left, what can be set on the right. */
+export function Row({ icon, name, field, children }: { icon?: IconName; name: string; field?: string; children: React.ReactNode }) {
+  return <div className="prop" data-field={field}><span className="prop-name">{icon && <Icon name={icon} />}<span>{name}</span></span><div className="prop-value">{children}</div></div>;
+}
+
 export type Standing = 'draft' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
 export const STATE_NAMES: Record<Standing, string> = {
-  draft: t('Draft'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archive'),
+  draft: t('Draft'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
 };
 
 /** How a post stands with its readers, in one word. */
