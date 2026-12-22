@@ -66,6 +66,8 @@ interface Text {
   near: boolean;
   /** It was of another library, and is nobody's now. */
   closed: boolean;
+  /** What the disk has of it is in. */
+  ready: boolean;
 }
 
 export interface Text$ { doc: Y.Doc; ready: Promise<void>; release: () => void }
@@ -103,6 +105,9 @@ export class Sync {
   private sentOnce = new Set<string>();
   /** The server's life this page last spoke to. */
   private run = '';
+  /** Put by, and not yet among the versions. */
+  private kept = new Map<string, Keep>();
+  private keptFirst: Promise<void> = Promise.resolve();
   private stuck = new Set<string>();
   private old = false;
   private shut = false;
@@ -382,7 +387,7 @@ export class Sync {
 
   private load(body: string): Text {
     const doc = new Y.Doc();
-    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, sent: 0, acked: 0, level: false, covers: new Map(), mended: false, unfit: false, near: false, closed: false };
+    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, sent: 0, acked: 0, level: false, covers: new Map(), mended: false, unfit: false, near: false, closed: false, ready: false };
     this.texts.set(body, text);
     doc.on('update', (update: Uint8Array, origin: unknown) => {
       if ((origin === REMOTE && !text.mended) || text.closed) return;
@@ -394,7 +399,7 @@ export class Sync {
       if (text.waiting.length === 1) this.changed();
       this.turned(body);
     });
-    text.loaded = this.fill(body, text);
+    text.loaded = this.fill(body, text).finally(() => { text.ready = true; });
     return text;
   }
 
@@ -467,10 +472,13 @@ export class Sync {
     let before: Uint8Array | undefined;
     let unfit = false;
     const work = () => { unfit = this.bring(text, [update]); };
-    if ((owes || this.wroteHere(text)) && (whole || takesAway(update))) {
-      const state = Y.encodeStateAsUpdate(text.doc);
+    if (owes || this.wroteHere(text)) {
+      const state = whole || takesAway(update) ? Y.encodeStateAsUpdate(text.doc) : null;
       const found = overruledBy(text.doc, [update], work);
-      if (found.own || ((owes || text.near) && found.gone) || (owes && whole && found.unborn) || unfit) before = state;
+      // Written into what was thrown out here, while the server has yet to hear of that.
+      // The next comparison would name these words as if whoever threw them out had read them.
+      const unborn = found.unborn && rev !== null && (owes || text.near);
+      if (found.own || ((owes || text.near) && found.gone) || unborn || unfit) before = state ?? Y.encodeStateAsUpdate(text.doc);
       // Written in another tab into what was thrown out in this one. Only the disk has seen it whole.
       else if (rev === null && found.unborn) void this.disk.text(body).then(({ updates }) => { for (const lost of lostIn(updates)) this.putBy(body, {}, lost, true); }, () => undefined);
     } else work();
@@ -487,6 +495,7 @@ export class Sync {
   private putBy(body: string, known: { rev?: number; update?: Uint8Array }, data: Uint8Array, quietly = false): void {
     const keep: Keep = { id: crypto.randomUUID(), body, data };
     void this.disk.saveBody(body, { ...known, keep });
+    this.kept.set(keep.id, keep);
     if (this.greeted) this.sendKeep(keep);
     if (!quietly) this.say({ what: 'both', body });
   }
@@ -586,7 +595,7 @@ export class Sync {
   }
 
   private ask(body: string, text: Text): void {
-    void text.loaded.then(() => {
+    void text.loaded.then(() => this.keptFirst).then(() => {
       if (!this.greeted) return;
       this.send(writeBody({ kind: BODY.ask, body, data: Y.encodeStateVector(text.doc) }));
       this.expect();
@@ -610,6 +619,7 @@ export class Sync {
     const text = this.texts.get(body);
     const meta = this.meta.get(body) ?? { body, rev: 0, open: {} };
     if (frame.kind === BODY.keep) {
+      this.kept.delete(frame.by);
       void this.disk.dropKeep(frame.by);
       return;
     }
@@ -665,7 +675,10 @@ export class Sync {
       const whole = !this.behind.includes(body) && (!text || text.level);
       const rev = whole ? frame.rev : meta.rev;
       this.meta.set(body, { ...meta, rev });
-      if (text) this.receive(body, text, frame.data, rev);
+      // Before the text is read from the disk nobody could tell what the change does to it.
+      const take = () => { if (text && !text.closed) this.receive(body, text, frame.data, rev); };
+      if (text && !text.ready) void text.loaded.then(take, take);
+      else if (text) take();
       else void this.disk.saveBody(body, { rev, update: frame.data });
       if (frame.by !== 'owner' && frame.by !== 'server') for (const listener of this.edits) listener(body, frame.by);
       this.changed();
@@ -848,10 +861,16 @@ export class Sync {
     this.tries = 0;
     if (this.status === 'starting') this.status = 'synced';
     this.sendPending();
+    // What was put by goes ahead of every comparison: the server then still has the words that one may throw out.
+    const socket = this.socket;
+    const patience = new Promise<Keep[]>((done) => { setTimeout(done, 2000, []); });
+    this.keptFirst = Promise.race([this.disk.keeps(), patience]).catch(() => []).then((keeps) => {
+      for (const keep of keeps) this.kept.set(keep.id, keep);
+      if (this.greeted && this.socket === socket) for (const keep of this.kept.values()) this.sendKeep(keep);
+    });
     for (const [body, text] of this.texts) this.ask(body, text);
     const stale = new Set(Object.entries(bodies).filter(([body, rev]) => (this.meta.get(body)?.rev ?? 0) < rev).map(([body]) => body));
     for (const meta of this.meta.values()) if (isDirty(meta)) stale.add(meta.body);
-    void this.disk.keeps().then((keeps) => { if (this.greeted) for (const keep of keeps) this.sendKeep(keep); }, () => undefined);
     this.behind = [...stale].filter((body) => !this.texts.has(body));
     this.catchUp();
     this.changed(...MODELS);

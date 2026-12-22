@@ -65,7 +65,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
         const fragment = doc.getXmlFragment('default');
         if (fragment.length > 1) {
           const at = Math.floor(random() * fragment.length);
-          for (const word of line(doc, at).toString().match(/w\d+/gu) ?? []) deleted.add(word);
+          for (const word of line(doc, at).toString().match(/w\d+/gu) ?? []) { deleted.add(word); if (process.env.SAY) console.log('USER DELETES', word); }
           fragment.delete(at, 1);
         }
       } else if (roll < 0.71) {
