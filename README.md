@@ -688,6 +688,7 @@ The same demo can stand open to everybody. `docker build --target demo` makes a
 server where whoever opens the page is in at once, in a copy of their own that is
 deleted when they have been away for a day; the sidebar has a button to start over.
 Give it `ORIGIN`, a volume at `/data`, and something in front that speaks https.
+Its address brings `demo/share.png` when it is passed on; other installs have no card.
 Nobody sees what another writes: without the cookie of a copy there is only the
 demo itself, to be read. A visitor can put in 40 MB of files and write 32 MB, an
 address gets 20 copies an hour, and there are 300 at most; the server asks no
