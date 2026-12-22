@@ -10,7 +10,7 @@ import { Icon, type IconName } from './icons.tsx';
 import { useLastRelease, useNews } from './library.tsx';
 import type { Shelf } from './route.ts';
 import { pictureUrl } from './sync/files.ts';
-import { Button } from './ui/ui.tsx';
+import { Button, say } from './ui/ui.tsx';
 
 export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
   const { openSide } = useShell();
@@ -76,7 +76,7 @@ export function Dot({ state }: { state: Standing }) {
 export const PostDot = ({ post }: { post: Post }) => <Dot state={useStanding(post)} />;
 
 /** A one-line field that keeps what is typed to itself until it is done. */
-export function Line({ value, onSave, label, placeholder, prefix, lang, check, autoFocus, ref }: {
+export function Line({ value, onSave, label, placeholder, prefix, lang, check, autoFocus, onLeave, ref }: {
   value: string;
   onSave: (value: string) => void;
   label: string;
@@ -86,12 +86,14 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
   /** Says what is wrong with it, or gives it back as it should be. */
   check?: (value: string) => { bad: string } | { good: string };
   autoFocus?: boolean;
+  /** Done with, saved or not. */
+  onLeave?: () => void;
   ref?: React.Ref<HTMLInputElement>;
 }) {
   const [draft, setDraft] = React.useState<string | null>(null);
   const [bad, setBad] = React.useState<string | null>(null);
   const save = () => {
-    if (draft === null) return;
+    if (draft === null) { onLeave?.(); return; }
     const checked = check ? check(draft.trim()) : { good: draft.trim() };
     if ('bad' in checked) {
       setBad(checked.bad);
@@ -99,6 +101,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
     }
     if (checked.good !== value) onSave(checked.good);
     setDraft(null);
+    onLeave?.();
   };
   return (
     <span className="line" data-bad={bad ? '' : undefined}>
@@ -207,3 +210,23 @@ export type Level = Permission;
 export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Everything@may') };
 export const Levels = ({ value, onChange }: { value: Level; onChange: (level: Level) => void }) =>
   <Tabs label={t('Permission')} className="levels" value={value} options={Object.entries(MAY) as [Level, string][]} onChange={onChange} />;
+
+// --- Rows of settings ------------------------------------------------------------
+
+/** A group of rows; named only where a page has more than one. */
+export const Group = ({ name, children }: { name?: string; children: React.ReactNode }) => (
+  <section className="set">{name && <h2>{name}</h2>}{children}</section>
+);
+export const SetRow = ({ name, children }: { name: string; children: React.ReactNode }) => (
+  <div className="set-row" data-name={name}><span>{name}</span><div>{children}</div></div>
+);
+
+export function Copied({ name, text }: { name: string; text: string }) {
+  return (
+    <div className="set-copy">
+      <span>{name}</span>
+      <code>{text}</code>
+      <Button icon="copy" label={t('Copy {name}', { name })} onClick={() => void navigator.clipboard.writeText(text).then(() => say(t('Copied')))} />
+    </div>
+  );
+}

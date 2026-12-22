@@ -23,6 +23,8 @@ export interface Library extends Me {
   asks: boolean;
   songSources: { key: string; label: string; address: string }[];
   site: { post: string; translation: string };
+  /** The first site's page for drafts, where one was named outside. */
+  draft: string | null;
   origin: string;
 }
 
@@ -34,6 +36,9 @@ export interface Passkey { id: string; device: string; createdAt: string }
 export interface Asking { name: string; host: string; local: boolean; may: Permission | null; spaces: string[] | null; rooms: Room[] }
 export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string }
+
+/** How a site is told of a post, and whether it can read them. */
+export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean } }
 
 /** What is said, and what can go into the text as it is. */
 export type GuestLibrary = Pick<Library, 'directives' | 'code' | 'songSources'>;
@@ -83,6 +88,11 @@ export const api = {
   addAgent: (name: string, may: Permission, spaces: string[] | null = null) => post<{ agent: Agent; key: string }>('agents', { name, may, spaces }),
   allowAgent: (id: string, leave: Partial<Pick<Agent, 'may' | 'spaces'>>) => ask('PATCH', `agents/${id}`, leave),
   removeAgent: (id: string) => ask('DELETE', `agents/${id}`),
+
+  sites: () => get<{ sites: SiteLinks[] }>('sites').then(({ sites }) => sites),
+  setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
+  newSiteKey: (space: string) => post<{ key: string }>(`sites/${space}/key`).then(({ key }) => key),
+  dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
 
   share: (id: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
   /** A note by its link. Null when the link leads nowhere, or no longer does. */

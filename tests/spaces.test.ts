@@ -38,7 +38,7 @@ test('a space is named by whoever opens it, stays what it is, and goes when it i
   expect(tx('space', 'delete', OTHER)).toBe('done');
   expect(tx('space', 'create', 'space-site', { kind: 'site', address: 'https://example.com/{slug}' })).toBe('done');
   expect(tx('space', 'update', 'space-site', { address: 'https://example.com/' })).toBe('address');
-  expect(store.list('space').map(({ name }) => name).sort()).toEqual(['', '博客', '知识库']);
+  expect(store.list('space').map(({ name }) => name).sort()).toEqual(['Site', '博客', '知识库']);
 });
 
 test('notes lie under one another, and never in a ring', () => {

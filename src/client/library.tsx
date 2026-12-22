@@ -7,7 +7,7 @@ import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import type * as Y from 'yjs';
 
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
-import { addressOf, bodyId, hasNews, inLang, langsOf, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
+import { addressOf, bodyId, hasNews, inLang, langsOf, MAIN, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
 import { grammarFor } from '../shared/text/grammar.ts';
 import { openingOf, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
@@ -194,11 +194,15 @@ export const ownName = (lang: string) => {
 };
 export { languageName };
 
-/** The front page of the site. */
-export const homeUrl = (library: Library) => {
-  const { origin } = new URL(library.site.post.replaceAll(/[{}]/gu, ''));
-  return origin === new URL(library.origin).origin ? `${origin}/read` : origin;
+/** The front page of a site. */
+export const homeUrl = ({ site, origin: here }: Library, space?: Space) => {
+  const post = space?.address || (!space || space.id === MAIN ? site.post : here);
+  const { origin } = new URL(post.replaceAll(/[{}]/gu, ''));
+  return origin === new URL(here).origin ? `${origin}/read${!space || space.id === MAIN ? '' : `/~${space.id}`}` : origin;
 };
+
+/** What readers know a site by. */
+export const siteName = ({ sync }: World, id: string): string => (id === MAIN ? '' : sync.spaces.find((space) => space.id === id)?.name) || sync.settings.name;
 
 /** Where readers find a post. */
 export const publicUrl = ({ library, sync }: World, post: Post, lang = post.lang) =>

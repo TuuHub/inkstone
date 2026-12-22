@@ -10,9 +10,9 @@ import { Logo } from './Marks.tsx';
 import { Face, inShelf, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, shelfPath, useRoute, type Section, type Shelf } from './route.ts';
 import { findSettings, openSetting, SCOPES } from './settings.ts';
-import { drag, dragging, moveTo, notesIn, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
+import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
 import { openMenu } from './ui/Over.tsx';
-import { Button, composing, Keys, type MenuItem } from './ui/ui.tsx';
+import { Button, composing, Keys, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
 
 const Row = ({ to, icon, name, count, current, away }: { to: string; icon?: IconName; name: string; count?: number; current?: boolean; away?: boolean }) => {
   const inside = (
@@ -122,6 +122,10 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
   const items: MenuItem[] = [
     { id: 'new', label, icon: 'plus', run: begin },
     { id: 'name', label: t('Rename'), icon: 'pencil', run: () => onName(space.id) },
+    ...(notes ? [] : [
+      { id: 'see', label: t('View site'), icon: 'globe', apart: true, run: () => void window.open(homeUrl(world.library, space), '_blank', 'noopener') },
+      { id: 'connect', label: t('Connection'), icon: 'link', run: () => go('/settings/sites') },
+    ] satisfies MenuItem[]),
     ...(index > 0 ? [{ id: 'up', label: t('Move up'), icon: 'up', apart: true, run: () => swap(others[index - 1]!) }] satisfies MenuItem[] : []),
     ...(index >= 0 && index < others.length - 1 ? [{ id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => swap(others[index + 1]!) }] satisfies MenuItem[] : []),
     ...(space.id === MAIN ? [] : [{
@@ -151,17 +155,24 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
 
 /** Its name where it stands. An emoji in front becomes its mark. */
 function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
-  const { sync } = useWorld();
+  const world = useWorld();
   const left = React.useRef(false);
-  const save = (text: string) => {
+  const [bad, setBad] = React.useState<string | null>(null);
+  /** `stay`: with a name that will not do, there is another try. */
+  const save = (text: string, stay: boolean) => {
     if (left.current) return;
+    const { icon, name: typed } = readName(text);
+    // Only the first site can do without one.
+    const name = typed || (space.id === MAIN ? '' : space.name);
+    const trouble = nameTrouble(world, space, name);
+    if (trouble && stay) { setBad(trouble); return; }
     left.current = true;
-    const next = readName(text);
-    if (next.name !== space.name || next.icon !== space.icon) sync.update('space', space.id, next);
+    if (trouble) say(trouble, { bad: true });
+    else if (name !== space.name || icon !== space.icon) world.sync.update('space', space.id, { name, icon });
     onDone();
   };
   return (
-    <label className="side-row side-naming">
+    <label className="side-row side-naming" data-bad={bad ? '' : undefined}>
       <SpaceIcon space={space} />
       <input
         autoFocus
@@ -171,26 +182,31 @@ function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
         maxLength={80}
         spellCheck={false}
         autoComplete="off"
+        aria-invalid={bad ? true : undefined}
         onFocus={(event) => event.target.select()}
-        onBlur={(event) => save(event.target.value)}
+        onChange={() => setBad(null)}
+        onBlur={(event) => save(event.target.value, false)}
         onKeyDown={(event) => {
           if (composing(event)) return;
-          if (event.key === 'Enter') save(event.currentTarget.value);
+          if (event.key === 'Enter') save(event.currentTarget.value, true);
           if (event.key === 'Escape') { left.current = true; onDone(); }
         }}
       />
+      {bad && <span className="line-bad" role="alert">{bad}</span>}
     </label>
   );
 }
 
 function Library({ onHide }: { onHide: () => void }) {
-  const { library, sync } = useWorld();
+  const world = useWorld();
+  const { library } = world;
   const posts = usePosts();
   const [naming, setNaming] = React.useState<string | null>(null);
   const { openCommand, openHelp } = useShell();
   const route = useRoute();
   const settings = useSettings();
   const spaces = useSpaces();
+  const begin = (kind: Space['kind']) => setNaming(openSpace(world, kind));
   // The way to the note that is open is open too.
   const open = route.page === 'post' ? route.id : null;
   React.useEffect(() => {
@@ -211,14 +227,22 @@ function Library({ onHide }: { onHide: () => void }) {
         <ul>
           {spaces.map((space) => <Group key={space.id} space={space} naming={naming === space.id} onName={setNaming} />)}
           <li>
-            <button type="button" className="side-row side-new" onClick={() => setNaming(sync.createSpace({ kind: 'notes', order: Math.max(0, ...spaces.map(({ order }) => order)) + 1 }))}>
-              <Icon name="plus" /><span className="row-label">{t('New space')}</span>
-            </button>
+            <Pop label={t('New space')} placement="bottom-start" button={(props) => <button type="button" className="side-row side-new" {...props}><Icon name="plus" /><span className="row-label">{t('New space')}</span></button>}>
+              {(close) => (
+                <Menu
+                  onDone={close}
+                  items={[
+                    { id: 'notes', label: t('Notes'), icon: 'book', hint: t('Stays in here'), run: () => begin('notes') },
+                    { id: 'site', label: t('Site@kind'), icon: 'posts', hint: t('Goes out to readers'), run: () => begin('site') },
+                  ]}
+                />
+              )}
+            </Pop>
           </li>
         </ul>
         <ul className="side-more">
           <li><Row to="/tags" icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>
-          <li><Row to={homeUrl(library)} icon="globe" name={t('View site')} away /></li>
+          <li><Row to={homeUrl(library, spaces.find(({ id }) => id === MAIN))} icon="globe" name={t('View site')} away /></li>
         </ul>
       </div>
       <Status />

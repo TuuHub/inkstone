@@ -30,6 +30,7 @@ const REFUSED: Record<string, string> = {
   slug: t('The address is taken'),
   live: t('Unpublish first'),
   full: t('Empty the space first'),
+  name: t('Another space has this name'),
   under: t('It cannot go under itself'),
 };
 

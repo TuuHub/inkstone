@@ -185,6 +185,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .emoji { flex: none; width: 16px; font-size: 14px; line-height: 16px; text-align: center; }
 .side-naming { background: var(--hover); box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--accent) 45%, transparent); cursor: text; }
 .side-naming input { flex: 1; min-width: 0; color: var(--ink); }
+.side-naming[data-bad] { position: relative; box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--danger) 55%, transparent); }
+.side-naming .line-bad { left: 0; }
 .side-row > .row-label ~ .icon { color: var(--ink-3); }
 .side-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 [data-drop='in'] > .side-row { background: var(--press); box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--accent) 45%, transparent); }
@@ -501,6 +503,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 @keyframes named { from, 60% { background: var(--accent-soft); box-shadow: 0 0 0 10px var(--accent-soft); } }
 .set-aside { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .set-add { padding-top: 12px; }
+.set-more { margin-top: -12px; }
+.set-row .set-aside { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-sites { display: grid; gap: 36px; }
+.set-sites .line { width: 380px; }
 .writers { display: grid; }
 .writer { display: flex; gap: 16px; padding: 18px 0; }
 .writer + .writer { border-top: 1px solid var(--line); }
@@ -1184,6 +1190,9 @@ textarea.title::placeholder { opacity: 0.45; }
   @keyframes up { from { translate: 0 40%; } }
   .under-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 4px 20px; background: var(--page); font-weight: 600; }
   .under .panel-in { width: auto; height: auto; padding-top: 0; padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+  .set-sites .set-row:has(.line) { display: grid; gap: 2px; padding: 10px 0 6px; }
+  .set-sites .line { width: 100%; }
+  .set-sites .line input { margin: 0 -8px; width: calc(100% + 16px); text-align: start; }
   .agent-bar { flex-wrap: wrap; width: calc(100% - 24px); }
   .agent-bar p { flex: 1; white-space: normal; }
 }

@@ -4,6 +4,7 @@ import type { Database } from 'bun:sqlite';
 import * as Y from 'yjs';
 
 import { below, ID, isBody, isWritable, MAIN, NEW, NEW_SETTINGS, NEW_SPACE, postOfBody, readFields, SETTINGS, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
+import { givenName, nameTaken } from '../shared/spaces.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
 
 type Fields = Record<string, unknown>;
@@ -29,6 +30,17 @@ export class Store {
   constructor(readonly db: Database, private now: () => Date = () => new Date()) {
     if (!this.get('settings', SETTINGS)) this.add('settings', SETTINGS, { ...NEW_SETTINGS });
     if (!this.get('space', MAIN)) this.add('space', MAIN, { ...NEW_SPACE, kind: 'site' });
+    this.nameSpaces();
+  }
+
+  /** Two could go by one name once, or by none. */
+  private nameSpaces(): void {
+    const settled: Space[] = [this.get('space', MAIN)!];
+    for (const space of this.list('space').filter(({ id }) => id !== MAIN).sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+      const name = givenName(space, this.settings.languages[0]!, settled);
+      if (name !== space.name) this.set('space', space.id, { name });
+      settled.push({ ...space, name });
+    }
   }
 
   onActions(listen: (actions: SyncAction[]) => void): void { this.listeners.add(listen); }
@@ -109,7 +121,7 @@ export class Store {
       const at = this.now().toISOString();
       const record = this.get(tx.model, tx.record);
       const trouble = tx.model === 'remark' ? this.remarkTrouble(tx.op, record as Remark | null, set, by, all)
-        : tx.model === 'space' ? this.spaceTrouble(tx.op, record as Space | null, set) : null;
+        : tx.model === 'space' ? this.spaceTrouble(tx.op, record as Space | null, set, by) : null;
       if (trouble) return { refused: trouble };
       if (tx.op === 'create') {
         if (record) return { refused: 'exists' };
@@ -117,6 +129,8 @@ export class Store {
         const made = Number.isNaN(Date.parse(tx.at)) || Date.parse(tx.at) > Date.parse(at) ? at : new Date(tx.at).toISOString();
         const fields: Fields = { ...NEW[tx.model], ...set, ...(tx.model === 'post' && by !== 'owner' ? { madeBy: by } : {}), ...(tx.model === 'remark' ? { by } : {}) };
         if (tx.model === 'post') this.house(tx.record, fields as unknown as Post);
+        // Two browsers may both have thought the name was free.
+        if (tx.model === 'space') fields.name = givenName(fields as unknown as Space, this.settings.languages[0]!, this.list('space'));
         if (this.slugTaken(tx.model, tx.record, fields.slug, String(fields.space))) fields.slug = '';
         this.db.query('INSERT INTO records (model, id, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
           .run(tx.model, tx.record, JSON.stringify(fields), made, made);
@@ -158,7 +172,12 @@ export class Store {
 
   // --- Where things are kept -----------------------------------------------------
 
-  private spaceTrouble(op: Op, space: Space | null, set: Fields): string | null {
+  private spaceTrouble(op: Op, space: Space | null, set: Fields, by: string): string | null {
+    if (op === 'create' && by !== 'owner' && nameTaken({ ...NEW_SPACE, ...set as Partial<Space> }, this.list('space'))) return 'name';
+    if (op === 'update' && space && typeof set.name === 'string') {
+      if (!set.name.trim() && space.id !== MAIN) return 'nameless';
+      if (nameTaken({ ...space, name: set.name }, this.list('space'))) return 'name';
+    }
     // What is in it was put there as one or the other.
     if (op === 'update') return 'kind' in set && space && set.kind !== space.kind ? 'kind' : null;
     if (op !== 'delete' || !space) return null;

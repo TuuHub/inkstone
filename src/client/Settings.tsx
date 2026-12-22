@@ -8,26 +8,19 @@ import { languageName, ownName, usePosts, useSettings, useWorld } from './librar
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
 import { AgentMark, Logo } from './Marks.tsx';
 import type { Imported, Shelf } from './outside/import.ts';
-import { Area, Face, Head, Line, MAY, Tabs, type Level } from './parts.tsx';
+import { Area, Copied, Face, Group, Head, Line, MAY, SetRow as Row, Tabs, type Level } from './parts.tsx';
 import { addPasskey } from './passkey.ts';
 import { Reach } from './Reach.tsx';
 import { go, type Section } from './route.ts';
 import { useSpaces } from './spaces.tsx';
 import { SCOPES, SECTION_NAMES } from './settings.ts';
+import { Sites } from './Sites.tsx';
 import { keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
 import { sure } from './ui/Over.tsx';
 import { ago, Button, Dialog, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
-
-/** A group of rows; named only where a page has more than one. */
-const Group = ({ name, children }: { name?: string; children: React.ReactNode }) => (
-  <section className="set">{name && <h2>{name}</h2>}{children}</section>
-);
-const Row = ({ name, children }: { name: string; children: React.ReactNode }) => (
-  <div className="set-row" data-name={name}><span>{name}</span><div>{children}</div></div>
-);
 
 // --- The site ----------------------------------------------------------------------
 
@@ -270,16 +263,6 @@ function May({ value, onChange }: { value: Permission; onChange: (may: Permissio
     <Pop label={t('Permission')} placement="bottom-end" button={(props) => <Button {...props}>{MAY[value]}<Icon name="down" size={12} /></Button>}>
       {(close) => <Menu onDone={close} items={(Object.keys(MAY) as Level[]).map((id) => ({ id, label: MAY[id], checked: id === value, run: () => onChange(id) }))} />}
     </Pop>
-  );
-}
-
-function Copied({ name, text }: { name: string; text: string }) {
-  return (
-    <div className="set-copy">
-      <span>{name}</span>
-      <code>{text}</code>
-      <Button icon="copy" label={t('Copy {name}', { name })} onClick={() => void navigator.clipboard.writeText(text).then(() => say(t('Copied')))} />
-    </div>
   );
 }
 
@@ -529,7 +512,7 @@ function Account() {
   );
 }
 
-const PAGES: Record<Section, () => React.ReactNode> = { look: Look, account: Account, site: Site, authors: Authors, languages: Languages, features: Extras, agents: Agents, import: Import, export: Export };
+const PAGES: Record<Section, () => React.ReactNode> = { look: Look, account: Account, site: Site, sites: Sites, authors: Authors, languages: Languages, features: Extras, agents: Agents, import: Import, export: Export };
 
 export function Settings({ section, sideOpen }: { section: Section; sideOpen: boolean }) {
   const Page = PAGES[section];

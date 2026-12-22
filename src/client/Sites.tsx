@@ -1,0 +1,106 @@
+// The sites posts go out to: where on each of them a post is, and how it is
+// told that something changed. The first is there from the start.
+
+import * as React from 'react';
+
+import { MAIN, type Space } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
+import { api, type SiteLinks } from './api.ts';
+import { useSettings, useWorld } from './library.tsx';
+import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
+import { nameTrouble, openSpace, spaceName, useSpaces } from './spaces.tsx';
+import { sure } from './ui/Over.tsx';
+import { Button, say } from './ui/ui.tsx';
+
+const failed = () => say(t('That did not work, try again'), { bad: true });
+
+/** An address with gaps in it. The ones that can only be at its end need not be typed. */
+const pattern = (last: string, needs?: string) => (text: string): { good: string } | { bad: string } => {
+  if (!text) return { good: '' };
+  let url = /^https?:\/\//iu.test(text) ? text : `https://${text}`;
+  if (!URL.canParse(url.replaceAll(/[{}]/gu, ''))) return { bad: t('Not an address') };
+  if (needs && !url.includes(needs)) return { bad: t('Say where the language goes, with {mark}', { mark: needs }) };
+  if (!url.includes(last)) url = `${url.replace(/\/$/u, '')}/${last}`;
+  return { good: url };
+};
+
+function Site({ space, named, links, onLinks }: { space: Space; named: boolean; links: SiteLinks | undefined; onLinks: () => void }) {
+  const world = useWorld();
+  const { sync, library } = world;
+  const settings = useSettings();
+  const [editing, setEditing] = React.useState(false);
+  const [key, setKey] = React.useState<string | null>(null);
+  const main = space.id === MAIN;
+  const set = (fields: Partial<Space>) => sync.update('space', space.id, fields);
+  /** What it comes to while nothing is said here. */
+  const here = `${library.origin}/read/~${space.id}/{slug}`;
+  const usual = main ? library.site : { post: here, translation: `${here}/{lang}` };
+  const newKey = async () => {
+    if (links?.key && !await sure(t('Replace the key?'), t('Replace'), t('The old one stops working at once'))) return;
+    await api.newSiteKey(space.id).then((made) => { setKey(made); onLinks(); }, failed);
+  };
+  return (
+    <Group name={named ? main ? settings.name : spaceName(space) : undefined}>
+      {!main && <Row name={t('Name@site')}><Line label={t('Name@site')} value={space.name} check={(name) => { const bad = name ? nameTrouble(world, space, name) : t('Cannot be empty'); return bad ? { bad } : { good: name.slice(0, 80) }; }} onSave={(name) => set({ name })} /></Row>}
+      <Row name={t('Post address')}><Line label={t('Post address')} placeholder={usual.post} value={space.address} check={pattern('{slug}')} onSave={(address) => set({ address })} /></Row>
+      {(settings.languages.length > 1 || space.translation) && (
+        <Row name={t('Translation address')}><Line label={t('Translation address')} placeholder={space.address || usual.translation} value={space.translation} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
+      )}
+      <Row name={t('Draft page')}><Line label={t('Draft page')} placeholder={(main && library.draft) || `${library.origin}/draft/{key}/{lang}`} value={space.draft} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
+      <Row name={t('Deploy hook')}>
+        {links && (links.hook && !editing ? (
+          <>
+            <span className="set-aside">{links.hook}</span>
+            <Button onClick={() => setEditing(true)}>{t('Replace')}</Button>
+            {links.own.hook && <Button icon="trash" label={t('Remove {name}', { name: t('Deploy hook') })} onClick={() => void api.setHook(space.id, '').then(onLinks, failed)} />}
+          </>
+        ) : (
+          <Line
+            label={t('Deploy hook')}
+            placeholder="https://"
+            value=""
+            autoFocus={editing}
+            check={(text) => (!text || (/^https?:\/\//iu.test(text) && URL.canParse(text)) ? { good: text } : { bad: t('Not an address') })}
+            onSave={(hook) => void api.setHook(space.id, hook).then(() => { setEditing(false); onLinks(); }, failed)}
+            onLeave={() => setEditing(false)}
+          />
+        ))}
+      </Row>
+      <Row name={t('Site key')}>
+        {links && (
+          <>
+            {links.key && !key && <span className="set-aside">{t('Set')}</span>}
+            <Button kind={links.key ? undefined : 'plain'} onClick={() => void newKey()}>{links.key ? t('Replace') : t('Make one')}</Button>
+            {links.own.key && <Button icon="trash" label={t('Remove {name}', { name: t('Site key') })} onClick={() => void api.dropSiteKey(space.id).then(() => { setKey(null); onLinks(); }, failed)} />}
+          </>
+        )}
+      </Row>
+      {key && (
+        <div className="set-key">
+          <p>{t('The key is shown only once')}</p>
+          <Copied name={t('Address@link')} text={library.origin} />
+          <Copied name={t('Key')} text={key} />
+          <div><Button kind="main" onClick={() => setKey(null)}>{t('Done')}</Button></div>
+        </div>
+      )}
+    </Group>
+  );
+}
+
+export function Sites() {
+  const world = useWorld();
+  const spaces = useSpaces();
+  const sites = spaces.filter(({ kind }) => kind === 'site');
+  const [links, setLinks] = React.useState<SiteLinks[]>([]);
+  const load = React.useCallback(() => { void api.sites().then(setLinks, () => undefined); }, []);
+  // The server has to have heard of a new one before it can tell.
+  React.useEffect(() => { const wait = window.setTimeout(load, links.length ? 400 : 0); return () => window.clearTimeout(wait); }, [load, sites.length]);
+  return (
+    <div className="set-sites">
+      {sites.map((space) => (
+        <Site key={space.id} space={space} named={sites.length > 1} links={links.find((link) => link.space === space.id)} onLinks={load} />
+      ))}
+      <div className="set-more"><Button icon="plus" kind="plain" onClick={() => openSpace(world, 'site')}>{t('Add site')}</Button></div>
+    </div>
+  );
+}

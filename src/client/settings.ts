@@ -7,7 +7,7 @@ import { go, type Section } from './route.ts';
 /** Whose each setting is: this person's, the site's, or somebody else's way in. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
   { name: t('You'), sections: [['look', t('Appearance'), 'brush'], ['account', t('Sign-in'), 'key']] },
-  { name: t('Site'), sections: [['site', t('General'), 'home'], ['authors', t('Authors'), 'user'], ['languages', t('Languages'), 'tongue'], ['features', t('Features'), 'grid']] },
+  { name: t('Site'), sections: [['site', t('General'), 'home'], ['sites', t('Connection'), 'link'], ['authors', t('Authors'), 'user'], ['languages', t('Languages'), 'tongue'], ['features', t('Features'), 'grid']] },
   { name: t('Data'), sections: [['agents', 'MCP', 'bot'], ['import', t('Import'), 'down-tray'], ['export', t('Export'), 'upload']] },
 ];
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;
@@ -25,6 +25,10 @@ const ROWS: [Section, string, string][] = [
   ['account', t('Devices'), 'devices sign out session shebei tuichu 退出 登录'],
   ['site', 'Logo', 'logo icon mark tubiao 图标 标志'],
   ['site', t('Name@site'), 'site name title mingcheng 名称 名字'],
+  ['sites', t('Post address'), 'address url link domain wangzhi yuming duijie 网址 域名 对接'],
+  ['sites', t('Draft page'), 'draft preview yulan 预览'],
+  ['sites', t('Deploy hook'), 'deploy hook webhook build bushu gouzi 部署'],
+  ['sites', t('Site key'), 'token key secret api miyao 密钥'],
   ['authors', t('Authors'), 'author byline writer name avatar zuozhe 署名 头像'],
   ['languages', t('Writing language'), 'language writing yuyan xiezuo'],
   ['languages', t('Translations'), 'translation bilingual fanyi 双语'],

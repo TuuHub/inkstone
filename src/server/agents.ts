@@ -73,6 +73,8 @@ const REFUSED: Record<string, string> = {
   live: 'Readers have it. Unpublish it first.',
   full: 'The space still holds something. Move or delete that first.',
   main: 'The first space stays.',
+  name: 'Another space goes by that name. Pick one that nobody can mix up with it.',
+  nameless: 'A space needs a name.',
   kind: 'A space stays what it was made as.',
   under: 'It can only lie under another note of the same space, and not under itself.',
 };

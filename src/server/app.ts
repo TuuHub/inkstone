@@ -159,6 +159,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
           asks: Boolean(config.ask),
           songSources: config.songSources.map(({ key, label, address }) => ({ key, label, address: address.source })),
           site: config.site ?? { post: `${config.origin}/read/{slug}`, translation: `${config.origin}/read/{slug}/{lang}` },
+          draft: config.draft,
           origin: config.origin,
         } : {}),
       }, 200, owner ? { 'Set-Cookie': auth.renewed(request) } : {});

@@ -530,9 +530,27 @@ export const zh = {
   'New note under it': '新子笔记',
   'Not empty': '还有内容',
   'New space': '新空间',
+  'Another space has this name': '已有同名空间',
   '{n} note under it goes too|{n} notes under it go too': '下面的 {n} 篇也会删除',
   'Move to': '移到',
   'Moved to {name}': '已移到{name}',
+
+  // The sites posts go out to
+  'Connection': '对接',
+  'Post address': '文章地址',
+  'Translation address': '译文地址',
+  'Draft page': '草稿预览页',
+  'Deploy hook': '部署钩子',
+  'Site key': '站点密钥',
+  'Set': '已设置',
+  'Make one': '生成',
+  'Replace the key?': '更换密钥？',
+  'The old one stops working at once': '旧的会立刻失效',
+  'Say where the language goes, with {mark}': '用 {mark} 标出语言的位置',
+  'Add site': '添加网站',
+  'Site@kind': '网站',
+  'Stays in here': '只在这里看',
+  'Goes out to readers': '发布给读者',
 
   // A note by its link
   'Share': '分享',

@@ -8,7 +8,7 @@ import { MAIN } from '../shared/model.ts';
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'published', 'unlisted', 'archived'] as const;
 export type Shelf = (typeof SHELVES)[number];
-export const SECTIONS = ['look', 'account', 'site', 'authors', 'languages', 'features', 'agents', 'import', 'export'] as const;
+export const SECTIONS = ['look', 'account', 'site', 'sites', 'authors', 'languages', 'features', 'agents', 'import', 'export'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export type Route =

@@ -730,6 +730,39 @@ test('an agent let into some spaces knows nothing of the others', async () => {
   expect(data).toMatchObject({ kind: 'note', space: '公开笔记' });
 });
 
+test('no two spaces go by the same name', async () => {
+  const { store } = app;
+  const owner = connect();
+  await owner.hello();
+  const name = async (id: string) => (await until(() => store.get('space', id))).name;
+  owner.tx('space-name-1', { name: '厨房', kind: 'notes' }, 'create', undefined, 'space');
+  owner.tx('space-name-2', { name: ' 厨 房', kind: 'notes' }, 'create', undefined, 'space');
+  owner.tx('space-name-3', { name: '', kind: 'notes' }, 'create', undefined, 'space');
+  owner.tx('space-name-4', { name: '', kind: 'site' }, 'create', undefined, 'space');
+  expect([await name('space-name-1'), await name('space-name-2'), await name('space-name-3'), await name('space-name-4')]).toEqual(['厨房', '厨 房 2', '笔记', '网站']);
+  const refused = async (id: string, set: object) => {
+    const tx = owner.tx(id, set, 'update', undefined, 'space');
+    return (await until(() => owner.heard.find((message) => message.type === 'refused' && message.tx === tx)) as { reason: string }).reason;
+  };
+  expect(await refused('space-name-2', { name: '厨房' })).toBe('name');
+  expect(await refused('space-name-2', { name: '文章' })).toBe('name');
+  expect(await refused('space-name-2', { name: '' })).toBe('nameless');
+  agentKey = ((await (await post('/api/agents', { name: 'Namer', may: 'publish' })).json()) as { key: string }).key;
+  expect((await tool('save_space', { name: '厨房' })).error).toContain('goes by that name');
+  expect((await tool('save_space', { space: '厨 房 2', name: 'KITCHEN' })).error).toBeNull();
+  expect((await tool('save_space', { name: 'kitchen' })).error).toContain('goes by that name');
+  for (const id of ['space-name-1', 'space-name-2', 'space-name-3', 'space-name-4']) await tool('delete', { space: id });
+  owner.socket.close();
+
+  // Those that went by the same name before get one each.
+  const old = openDatabase(':memory:');
+  const { Store } = await import('../src/server/store.ts');
+  const first = new Store(old);
+  first.set('settings', 'settings', { languages: ['zh'] });
+  for (const id of ['space-old-1', 'space-old-2', 'space-old-3']) first.add('space', id, { name: id.endsWith('3') ? '日记' : '', icon: '', kind: 'notes', order: 1 });
+  expect(new Store(old).list('space').map((space) => space.name)).toEqual(['', '笔记', '笔记 2', '日记']);
+});
+
 test('each site has its own address, hook and key, and reads only what is its own', async () => {
   const store = app.store;
   const by = 'owner';

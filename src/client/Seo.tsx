@@ -6,7 +6,7 @@ import { atWidth } from '../shared/pictures.ts';
 import { t } from '../shared/words.ts';
 import { CoverPicker, NO_COVER } from './Cover.tsx';
 import { Icon } from './icons.tsx';
-import { publicUrl, useSettings, useWorld } from './library.tsx';
+import { publicUrl, siteName, useSettings, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { Area, Line } from './parts.tsx';
 import { Button, Switch } from './ui/ui.tsx';
@@ -34,7 +34,7 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
   const world = useWorld();
   const { sync } = world;
   const settings = useSettings();
-  const { name } = settings;
+  const name = siteName(world, post.space);
   const [picking, setPicking] = React.useState(false);
   const set = (fields: Partial<PostFields>) => sync.update('post', post.id, fields);
   const seen = said(post, lang, opening);

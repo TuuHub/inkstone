@@ -4,6 +4,7 @@
 import * as React from 'react';
 
 import { below, MAIN, type Post, type Space } from '../shared/model.ts';
+import { freeName, nameTaken } from '../shared/spaces.ts';
 import { t } from '../shared/words.ts';
 import { Icon } from './icons.tsx';
 import { useSpaces as useAll, type World } from './library.tsx';
@@ -38,6 +39,14 @@ export function readName(text: string): { name: string; icon: string } {
   const icon = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(first) ? first : '';
   return { icon, name: text.trim().slice(icon.length).trim() };
 }
+
+/** A new one, last of all, by a name that is still free. */
+export function openSpace({ sync }: World, kind: Space['kind']): string {
+  return sync.createSpace({ kind, name: freeName(kind === 'site' ? t('Site@kind') : t('Notes'), sync.spaces), order: Math.max(0, ...sync.spaces.map(({ order }) => order)) + 1 });
+}
+
+/** What is wrong with a name, if anything is. */
+export const nameTrouble = ({ sync }: World, space: Space, name: string): string | null => (nameTaken({ ...space, name }, sync.spaces) ? t('Another space has this name') : null);
 
 export type Where = 'before' | 'in' | 'after';
 
