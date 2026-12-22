@@ -20,6 +20,7 @@ afterAll(() => { for (const [name, value] of before) (globalThis as Record<strin
 const { readHtml, settleMarkdown, withoutMarkup } = await import('../src/client/outside/text.ts');
 const { readWordPressText } = await import('../src/client/outside/wordpress.ts');
 const { readFront, readMarkdown } = await import('../src/client/outside/pages.ts');
+const { readShelf } = await import('../src/client/outside/look.ts');
 const { layOut } = await import('../src/client/outside/tree.ts');
 
 const schema = getSchema(bareNodes([]));
@@ -110,6 +111,15 @@ test('a file made here says everything it needs to come back', () => {
   expect(post).toMatchObject({ translates: { lang: 'en', slug: 'by-the-sea' }, authors: ['Ada', 'Lin'], archived: true, seoTitle: 'Sea', cover: { by: { name: 'Ada', url: 'https://a.b/ada' } } });
   expect(readMarkdown('a.md', '---\nid: "post-one-1"\n---\nx')).toMatchObject({ id: 'post-one-1', translates: null });
   expect(readMarkdown('a.md', '---\nid: 7\n---\nx').id).toBeUndefined();
+});
+
+test('blocks come along with an export', async () => {
+  const file = (name: string, text: string) => new File([text], name);
+  const card = '---\nblock: card\nfields:\n  - { key: title }\n---\n<p>{{title}}</p>\n';
+  const shelf = await readShelf([file('sea.md', '# By the sea'), file('blocks/card.html', card), file('page.html', '<title>Hello</title><p>x</p>'), file('inkstone.json', '{ "entries": [], "blocks": [] }')]);
+  expect(shelf).toMatchObject({ from: 'Markdown and HTML', posts: [{ title: 'By the sea' }, { title: 'Hello' }], blocks: [{ name: 'card', label: 'card', form: 'mark' }] });
+  expect((await readShelf([file('card.html', card)])).blocks).toHaveLength(1);
+  await expect(readShelf([file('inkstone.json', '{}')])).rejects.toThrow();
 });
 
 test('markup and bare addresses in Markdown become what they show', () => {

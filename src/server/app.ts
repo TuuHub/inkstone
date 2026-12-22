@@ -4,10 +4,11 @@
 import { createHash } from 'node:crypto';
 import * as Y from 'yjs';
 
+import { SKILL, skillFor } from '../shared/blocks/guide.ts';
 import { ID, isBody, langsOf, MAIN, SETTINGS } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents, instructions, ownBlocks } from './agents.ts';
-import { answerQuestion } from './ask.ts';
+import { answerQuestion, designBlock } from './ask.ts';
 import { Auth, hash, type Leave, type Permission } from './auth.ts';
 import { Shelf } from './blocks.ts';
 import { Cards } from './cards.ts';
@@ -261,9 +262,17 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         return json(sites.links(id));
       }
       case 'blocks':
-        // How many posts are out with a look that is no longer theirs.
-        if (method === 'GET') return json({ waiting: releases.waiting().length });
-        return method === 'POST' && id === 'redraw' ? json({ redrawn: releases.redraw().length }) : no(405);
+        // To put where an agent keeps its skills.
+        if (method === 'GET' && id === 'skill') return new Response(zip([{ path: `${SKILL}/SKILL.md`, bytes: skillFor(config.origin) }]), { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${SKILL}.zip"` } });
+        // How many posts are out with a look that is no longer theirs: of all blocks, or of one.
+        if (method === 'GET') return json({ waiting: releases.waiting(url.searchParams.get('block') ?? undefined).length });
+        if (method === 'POST' && id === 'design') {
+          const { wish, file } = await read<{ wish?: string; file?: string }>();
+          if (!String(wish ?? '').trim()) return no(400, 'wish');
+          const made = await designBlock({ wish: String(wish), ...(file ? { file: String(file) } : {}) }, config).catch((error: unknown) => { console.error('design', error); return null; });
+          return made ? json({ file: made }) : no(502, 'design');
+        }
+        return method === 'POST' && id === 'redraw' ? json({ redrawn: releases.redraw(url.searchParams.get('block') ?? undefined).length }) : no(405);
       case 'piece': {
         if (method !== 'POST') return no(405);
         const { node, lang } = await read<{ node?: object; lang?: string }>();

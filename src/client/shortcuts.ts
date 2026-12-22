@@ -13,7 +13,7 @@ export const KEYS = {
   commands: '⌘K', search: '/', guide: '?', help: '⌘/', side: '⌘\\', properties: '⌘.', back: 'Esc', create: 'C',
   all: 'G A', waiting: 'G W', drafts: 'G D', published: 'G P', tags: 'G T', settings: 'G S',
   down: '↓', up: '↑', open: '↵', tab: '⌘↵', write: '↵', name: 'R', under: '⇧C',
-  copy: '⌘⇧,', page: 'V', history: 'H', export: '⇧E', pin: 'P', unlisted: 'U', move: 'M',
+  copy: 'L', page: 'V', history: 'H', export: '⇧E', pin: 'P', unlisted: 'U', move: 'M',
   preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', archive: 'A', remove: '⌘⌫',
 } as const;
 
@@ -188,7 +188,7 @@ const setFirst = (key: string | null) => {
 export const useFirst = () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => first);
 
 /** Which of ⌘ ⇧ ⌥ are down now, for the caps that light up with them. */
-const hold = (event: KeyboardEvent | null) => {
+const hold = (event: KeyboardEvent | PointerEvent | null) => {
   const held = event ? [(event.metaKey || event.ctrlKey) && 'mod', event.shiftKey && 'shift', event.altKey && 'alt'].filter(Boolean).join(' ') : '';
   if (held) document.documentElement.dataset.held = held; else delete document.documentElement.dataset.held;
 };
@@ -245,11 +245,15 @@ export function useShortcuts(does: Does[], onMenu: (aim: Aim, items: MenuItem[])
     };
     const up = (event: KeyboardEvent) => hold(event);
     const away = () => { hold(null); setFirst(null); };
+    // Another program can take a key while it is down, and its going up is never heard of.
+    const check = (event: PointerEvent) => { if (document.documentElement.dataset.held) hold(event); };
+    document.addEventListener('pointermove', check);
     document.addEventListener('keydown', before, true);
     document.addEventListener('keydown', press);
     document.addEventListener('keyup', up, true);
     window.addEventListener('blur', away);
     return () => {
+      document.removeEventListener('pointermove', check);
       document.removeEventListener('keydown', before, true);
       document.removeEventListener('keydown', press);
       document.removeEventListener('keyup', up, true);

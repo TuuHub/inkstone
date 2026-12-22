@@ -95,7 +95,7 @@ export function libraryTools({ store, sites, files, texts, config, songs: shop, 
     {
       name: 'save_space',
       description: 'Opens a new space, or changes the one given.',
-      needs: 'publish',
+      needs: 'manage',
       properties: {
         space: string('The one to change: its id or name. A new one when left out.'), name: string('What it is called.'), icon: string('One emoji, or empty.'),
         kind: string('For a new one. It stays what it is.', { enum: ['notes', 'site'] }), address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. Empty for pages of this server.'),
@@ -121,7 +121,7 @@ export function libraryTools({ store, sites, files, texts, config, songs: shop, 
     {
       name: 'connect_site',
       description: 'Ties a site to its space here: the hook that is called when a post goes out or comes back in, and the key the site reads posts with. Says how it stands when neither is given. The addresses are set with save_space.',
-      needs: 'publish',
+      needs: 'manage',
       properties: {
         space: string('Id or name of the site\'s space. The first site when left out.'),
         hook: string('A deploy hook or any address that takes a POST. Empty for none.'),
@@ -143,7 +143,7 @@ export function libraryTools({ store, sites, files, texts, config, songs: shop, 
     {
       name: 'connect_storage',
       description: 'Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. Says how it stands when nothing is given. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen.',
-      needs: 'publish',
+      needs: 'manage',
       outside: true,
       properties: {
         endpoint: string('Address of the S3 API, such as https://<account>.r2.cloudflarestorage.com.'),
@@ -214,7 +214,7 @@ export function libraryTools({ store, sites, files, texts, config, songs: shop, 
     {
       name: 'set_settings',
       description: 'Changes the settings given and leaves the others.',
-      needs: 'publish',
+      needs: 'manage',
       properties: Object.fromEntries(Object.entries(SETTINGS).map(([name, [, about]]) => [name, about])),
       run: (input) => {
         const set = Object.fromEntries(Object.entries(input).map(([name, value]) => [SETTINGS[name]![0], value]));
@@ -284,7 +284,7 @@ export function libraryTools({ store, sites, files, texts, config, songs: shop, 
     {
       name: 'delete',
       description: 'Removes one thing for good; nothing brings it back. Only when the owner asked for that very thing to be deleted. A post or note has to be archived first (set_post), a space has to be empty.',
-      needs: 'publish',
+      needs: 'delete',
       final: true,
       properties: { post: string('A post or note: its id.'), with_notes_under: flag('Needed when other notes lie under it: they go too.'), tag: string('Its name, slug or id.'), space: string('Its id or name.'), comment: string('Its id.'), block: string('One made here: its name. Texts that hold it keep its words.') },
       run: (input) => {

@@ -198,7 +198,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
 /** One of a few, all of them in sight. */
 export function Tabs<Id extends string>({ label, value, options, onChange, className = '' }: {
   label: string;
-  value: Id;
+  value: Id | null;
   options: [Id, string][];
   onChange: (id: Id) => void;
   className?: string;
@@ -213,14 +213,15 @@ export function Tabs<Id extends string>({ label, value, options, onChange, class
 export type Level = Permission;
 /** What an agent may do. */
 export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Everything@may') };
-export const Levels = ({ value, onChange }: { value: Level; onChange: (level: Level) => void }) =>
+/** None is lit when it is something in between. */
+export const Levels = ({ value, onChange }: { value: Level | null; onChange: (level: Level) => void }) =>
   <Tabs label={t('Permission')} className="levels" value={value} options={Object.entries(MAY) as [Level, string][]} onChange={onChange} />;
 
 // --- Rows of settings ------------------------------------------------------------
 
 /** A group of rows; named only where a page has more than one. */
 export const Group = ({ name, children }: { name?: string; children: React.ReactNode }) => (
-  <section className="set">{name && <h2>{name}</h2>}{children}</section>
+  <section className="set" data-name={name}>{name && <h2>{name}</h2>}{children}</section>
 );
 export const SetRow = ({ name, children }: { name: string; children: React.ReactNode }) => (
   <div className="set-row" data-name={name}><span>{name}</span><div>{children}</div></div>

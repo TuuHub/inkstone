@@ -24,12 +24,16 @@ const NOTED_MS = 10 * 60_000;
 export type Permission = 'read' | 'suggest' | 'write' | 'publish';
 const LEVELS: Permission[] = ['read', 'suggest', 'write', 'publish'];
 /** `spaces`: the ones it is let into, or null for all there are and will be. */
-export interface Agent { id: string; name: string; may: Permission; spaces: string[] | null; createdAt: string; seenAt: string | null }
-export interface Leave { may?: Permission; spaces?: string[] | null }
-type AgentRow = Omit<Agent, 'spaces'> & { spaces: string | null };
-const COLUMNS = 'id, name, may, spaces, created_at AS createdAt, seen_at AS seenAt';
-const toAgent = (row: AgentRow): Agent => ({ ...row, spaces: row.spaces === null ? null : JSON.parse(row.spaces) as string[] });
-const isLeave = ({ may, spaces }: Leave) => (may === undefined || LEVELS.includes(may))
+/** What can be taken out of a level by itself. `delete` and `manage` come with `publish`. */
+export type Ability = Exclude<Permission, 'read'> | 'delete' | 'manage';
+const ABILITIES: Ability[] = ['suggest', 'write', 'publish', 'delete', 'manage'];
+export interface Agent { id: string; name: string; may: Permission; without: Ability[]; spaces: string[] | null; createdAt: string; seenAt: string | null }
+export interface Leave { may?: Permission; without?: Ability[]; spaces?: string[] | null }
+type AgentRow = Omit<Agent, 'spaces' | 'without'> & { spaces: string | null; without: string | null };
+const COLUMNS = 'id, name, may, without, spaces, created_at AS createdAt, seen_at AS seenAt';
+const toAgent = (row: AgentRow): Agent => ({ ...row, without: row.without === null ? [] : JSON.parse(row.without) as Ability[], spaces: row.spaces === null ? null : JSON.parse(row.spaces) as string[] });
+const isLeave = ({ may, without, spaces }: Leave) => (may === undefined || LEVELS.includes(may))
+  && (without === undefined || (Array.isArray(without) && without.length <= ABILITIES.length && without.every((one) => ABILITIES.includes(one))))
   && (spaces === undefined || spaces === null || (Array.isArray(spaces) && spaces.length > 0 && spaces.length <= 200 && spaces.every((id) => typeof id === 'string' && ID.test(id))));
 
 export interface Session { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
@@ -221,7 +225,7 @@ export class Auth {
     if (!clean || !isLeave({ may, spaces })) return null;
     if (this.db.query('SELECT 1 FROM agents WHERE name = ?').get(clean)) return null;
     const key = secret('ink_');
-    const agent: Agent = { id: crypto.randomUUID(), name: clean, may, spaces, createdAt: new Date().toISOString(), seenAt: null };
+    const agent: Agent = { id: crypto.randomUUID(), name: clean, may, without: [], spaces, createdAt: new Date().toISOString(), seenAt: null };
     this.db.query('INSERT INTO agents (id, name, hash, may, spaces, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(agent.id, clean, hash(key), may, spaces && JSON.stringify(spaces), agent.createdAt);
     return { agent, key };
   }
@@ -230,14 +234,16 @@ export class Auth {
   agentNamed(name: string, may: Permission, spaces: string[] | null = null): Agent | null {
     const known = this.agents().find((agent) => agent.name === cleanName(name));
     if (!known) return this.addAgent(name, may, spaces)?.agent ?? null;
-    return this.allowAgent(known.id, { may, spaces }) ? { ...known, may, spaces } : null;
+    // What was taken from it stays taken, unless it is given another level now.
+    const without = known.may === may ? known.without : [];
+    return this.allowAgent(known.id, { may, without, spaces }) ? { ...known, may, without, spaces } : null;
   }
 
   allowAgent(id: string, leave: Leave): boolean {
     const agent = this.agents().find((entry) => entry.id === id);
     if (!agent || !isLeave(leave)) return false;
-    const { may, spaces } = { ...agent, ...Object.fromEntries(Object.entries(leave).filter(([, value]) => value !== undefined)) } as Agent;
-    this.db.query('UPDATE agents SET may = ?, spaces = ? WHERE id = ?').run(may, spaces && JSON.stringify(spaces), id);
+    const { may, without, spaces } = { ...agent, ...Object.fromEntries(Object.entries(leave).filter(([, value]) => value !== undefined)) } as Agent;
+    this.db.query('UPDATE agents SET may = ?, without = ?, spaces = ? WHERE id = ?').run(may, without.length ? JSON.stringify([...new Set(without)]) : null, spaces && JSON.stringify(spaces), id);
     return true;
   }
 
@@ -259,4 +265,7 @@ export class Auth {
   }
 }
 
-export const may = (agent: Agent, need: Permission) => LEVELS.indexOf(agent.may) >= LEVELS.indexOf(need);
+const reaches = (agent: Agent, level: Permission) => LEVELS.indexOf(agent.may) >= LEVELS.indexOf(level);
+/** Whether it may do what takes this level, or this one thing that comes with the highest. */
+export const may = (agent: Agent, need: Permission | Ability): boolean =>
+  reaches(agent, need === 'delete' || need === 'manage' ? 'publish' : need) && (need === 'read' || !agent.without.includes(need));

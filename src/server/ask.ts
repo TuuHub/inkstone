@@ -1,6 +1,8 @@
 // A question about how to write something, for a model to answer. Any server
 // that speaks the chat completions protocol will do.
 
+import { readBlock, writeBlock } from '../shared/blocks/file.ts';
+import { promptFor } from '../shared/blocks/guide.ts';
 import type { Config } from './config.ts';
 import type { Texts } from './text.ts';
 
@@ -12,6 +14,31 @@ export type Part = { said: string } | { markdown: string; nodes: object[] };
 
 const TASK = `You help somebody who is writing in this editor and does not know how to write something in it. Answer the question in one or two short sentences, in the language it is asked in. When there is something to put into the text, give it whole after that, as one fenced block marked "insert" holding exactly what belongs in the text and nothing else, made from what they are writing when that is given. A fence inside it takes fewer backticks than the one around it. Use only what is described below. Say so when there is no way to do what they want.`;
 
+interface Turn { role: 'system' | 'user' | 'assistant'; content: string }
+async function ask({ address, key, model }: NonNullable<Config['ask']>, messages: Turn[], timeout = TIMEOUT): Promise<string> {
+  const response = await fetch(address, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
+    body: JSON.stringify({ model, messages }),
+    signal: AbortSignal.timeout(timeout),
+  });
+  if (!response.ok) throw new Error(`The model answered ${response.status}`);
+  return ((await response.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? '';
+}
+
+/** A block as somebody described it, as a file. What is wrong with the first try goes back once. */
+export async function designBlock({ wish, file }: { wish: string; file?: string }, config: Config): Promise<string | null> {
+  if (!config.ask) return null;
+  const turns: Turn[] = [{ role: 'user', content: promptFor(config.origin, wish.slice(0, LIMIT), file?.slice(0, 100_000)) }];
+  for (let left = 1; ; left -= 1) {
+    const said = await ask(config.ask, turns, 3 * TIMEOUT);
+    const read = readBlock(said);
+    if (read?.block && !read.trouble.length) return writeBlock(read.block);
+    if (!left) return null;
+    turns.push({ role: 'assistant', content: said }, { role: 'user', content: read ? `This is wrong with it:\n${read.trouble.map(({ line, message }) => `${line ? `Line ${line}: ` : ''}${message}`).join('\n')}\n\nGive the whole file again.` : 'There is no block in this. Give the whole file, in one code block.' });
+  }
+}
+
 export async function answerQuestion({ question, around, problem, lang }: { question: string; around?: string; problem?: string; lang?: string }, notes: string, texts: Texts, config: Config): Promise<Part[] | null> {
   if (!config.ask) return null;
   const asked = [
@@ -20,14 +47,7 @@ export async function answerQuestion({ question, around, problem, lang }: { ques
     problem ? `The editor says about it: ${problem.slice(0, 500)}` : '',
     lang ? `The text is in: ${lang.slice(0, 20)}` : '',
   ].filter(Boolean).join('\n\n');
-  const response = await fetch(config.ask.address, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(config.ask.key ? { Authorization: `Bearer ${config.ask.key}` } : {}) },
-    body: JSON.stringify({ model: config.ask.model, messages: [{ role: 'system', content: `${TASK}\n\n${notes}` }, { role: 'user', content: asked }] }),
-    signal: AbortSignal.timeout(TIMEOUT),
-  });
-  if (!response.ok) throw new Error(`The model answered ${response.status}`);
-  const said = ((await response.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? '';
+  const said = await ask(config.ask, [{ role: 'system', content: `${TASK}\n\n${notes}` }, { role: 'user', content: asked }]);
   return readParts(said, texts);
 }
 

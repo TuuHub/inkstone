@@ -120,7 +120,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
             <Ink />
             <h2>{notes ? t('No notes yet') : EMPTY[shelf] ?? t('Nothing here yet')}</h2>
             {(shelf === 'all' || shelf === 'drafts') && <Button kind="main" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
-            {!notes && !posts.length && <Link to="/settings/import">{t('Import')}</Link>}
+            {!notes && !posts.length && <Link to="/settings/transfer">{t('Import')}</Link>}
           </div>
         )}
       </div>

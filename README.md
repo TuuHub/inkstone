@@ -9,6 +9,9 @@ keeps every version, and a way out to the site that shows the posts.
 - **What you see is what goes out.** Galleries, films, sound, tables, callouts,
   link cards, songs and footnotes appear, and are changed, where you write. What will not work is said where it is
   written, and stops a post from going out.
+- **Blocks of your own.** Say what one is called, what goes in it and how it
+  looks. It then has a form to fill in and is drawn where you write, on your
+  site, in the feed and in mail, with nothing to install at the other end.
 - **From writing to live, watched.** Publishing tells your site, then reads the
   public page until the new version is really there, and says so.
 - **Agents are writers too.** Give Claude or ChatGPT the address and let it in,
@@ -126,7 +129,7 @@ What is different:
 - One upload can be 100 MB at most, or 200 MB on a Business plan. That is
   Cloudflare's limit for a request.
 - There is no folder of daily backups. Cloudflare can take the database back to
-  any moment of the last 30 days, and Settings, Export gives you all of it.
+  any moment of the last 30 days, and Settings, Import and export gives you all of it.
 - A bucket other than the R2 one can be connected as well.
 
 To try it on your own machine: `bun run build`, then `bunx wrangler dev --var
@@ -150,9 +153,63 @@ What the code of your site decides is in `config.json` in the data folder: where
 posts live, the marks it understands, how to preview them. The rest of this
 page is about those. All of it is optional.
 
+## Make your own blocks
+
+Settings, Blocks. Say what you would like, "a book with its cover, author and a
+line on it", and give it to an agent:
+
+- **Any chat.** Copy for an agent puts your wish and all there is to know about
+  blocks on the clipboard. Paste its answer back on the same page: you see the
+  block before you take it, and what is wrong is said with its line.
+- **An agent that is connected** at `/mcp` reads the same from
+  `how_to_make_a_block`, saves with `save_block`, and the block is there.
+- **A coding agent** can keep it as a skill: Skill downloads one.
+- **In Inkstone itself**, when it has a model to ask (see `ASK_URL` below).
+
+The page of a block has the same box for changes, a form, and the code. That is
+one file, and all of the block:
+
+```html
+---
+block: eatery
+label: Restaurant
+icon: 🍜
+form: mark
+fields:
+  - { key: name, label: Name, type: text, required: true }
+  - { key: score, label: Score, type: number, min: 1, max: 5 }
+  - { key: photo, label: Photo, type: picture }
+example: '[!eatery name="Ah Po" score=4]'
+---
+
+{{#if photo}}<img src="{{photo}}" alt="{{name}}">{{/if}}
+<h3>{{name}}</h3>
+{{#if score}}<p>{{stars score}}</p>{{/if}}
+
+<style>
+h3 { margin: 0; }
+</style>
+```
+
+`frame: https://maps.example.com/embed/{id}` instead of HTML puts a page there,
+for what needs scripts. `from: [https://maps.example.com/at/{id}]` turns such an
+address into the block when it is pasted. The rest is in
+[guide.ts](src/shared/blocks/guide.ts), which is what agents are given.
+
+There are three ways to write one: a line, `[!eatery …]`; a code block in its
+language, for one thing per line; and a quote that begins with `[!poem] Title`,
+for text with everything text can have.
+
+A block cannot bring a script, reach outside its own box, or style anything but
+itself, so one from a stranger is safe to take in. Export, in the menu of a
+block, gives its file; Import takes one, and so does pasting it on the list.
+
+A published post keeps the look it went out with. After a change, the page of
+the block offers to bring the posts that have it up to date.
+
 ## Bring your posts
 
-Settings, Import, or drop the file there:
+Settings, Import and export, or drop the file there:
 
 | From | What to take |
 | --- | --- |
@@ -255,11 +312,37 @@ Blocks go out under the class names Ghost uses, which many themes style:
 of things to do are `contains-task-list`, as on GitHub. The styles of the
 built-in reader, `src/server/reader.ts`, are a short start to copy.
 
-### Marks of your own
+### Blocks on your site
 
-A song goes out as a paragraph with `[!music id=…]`, its Apple Music number. If
-your site understands more marks, like `[!map id=…]`, describe them and
-Inkstone checks them while you write:
+They arrive finished: the styles of each kind once, then the block, with what
+was filled in around it for whoever wants to do more with it.
+
+```html
+<style>.ink-eatery .eatery-title{…}</style>
+<div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}">…</div>
+```
+
+A site that has a look of its own for some of them gets those as they were
+written, `<p>[!eatery name="Ah Po" score=4]</p>`, and draws them itself. Name
+them under Settings, Connection, or in what you ask for:
+
+| Asked for | What comes |
+| --- | --- |
+| `GET /api/site/posts/{id}` | What the settings say; without any, all finished. |
+| `?draws=eatery,poem` | These two as written, the others finished. |
+| `?draws=cards` | Galleries, callouts and the like without their styles. |
+| `?draws=*` | Everything as written. |
+| `?plain` | For feeds and mail: no styles, no classes, only what every reader shows. |
+
+A song is `music`: as written it is `[!music id=…]`, its Apple Music number.
+
+When a look changes and the posts are brought up to date, the deploy hook is
+called with `"event": "blocks"` and the posts it was about.
+
+### Marks your site already has
+
+If your site understands marks that were never made in Inkstone, describe them
+in `config.json` and they are checked while you write:
 
 ```json
 {
@@ -276,7 +359,7 @@ Inkstone checks them while you write:
     }
   },
   "code": {
-    "chat": { "label": "Chat", "about": "One line per message.", "start": "me: hello" }
+    "chart": { "label": "Chart", "about": "One bar per line.", "start": "Monday: 3" }
   }
 }
 ```
@@ -285,11 +368,12 @@ Inkstone checks them while you write:
 a block in the insert menu; `about` and `start` tell agents how to write one.
 `from` is a pattern for addresses: paste one, or bring in a post with it framed,
 and the mark is written for you, its attributes taken from the named groups.
+These always go out as they were written.
 
 ### See your blocks while you write
 
-Give Inkstone an address that shows a block, and it takes the place of the
-source in the text. The source comes back when the caret is in it.
+Blocks made in Inkstone are drawn where you write. For the ones only your site
+can draw, give it an address that shows one:
 
 ```json
 { "preview": "https://example.com/api/preview" }
@@ -340,7 +424,7 @@ Give it the address `https://your-inkstone/mcp`:
 - **Anything else** that speaks MCP over HTTP works the same way.
 
 A page of yours opens, says who asks and where it goes back to, and you choose
-what it may do. Change that or show it out under Settings, MCP.
+what it may do. Change that or disconnect it under Settings, MCP.
 
 A client that cannot open a browser takes a key instead: Settings, MCP,
 Connect with a key. It goes in the `Authorization` header as a bearer token.
@@ -350,7 +434,10 @@ Connect with a key. It goes in the `Authorization` header as a bearer token.
 | Read | Posts, and what is said beside them. |
 | Suggest | Also comment, and propose changes. The text only changes when you take one. |
 | Edit | Also change texts and fields at once, and begin posts. |
-| Publish | Also put posts before readers. |
+| Everything | Also put posts before readers, delete, and change spaces, connections, storage and settings. |
+
+Each of these can also be switched by itself: one that may edit and publish, say,
+but not delete.
 
 An agent works in Markdown, with `:::gallery`, `:::callout` and the like for what
 Markdown has no signs for. Its edits go into the open document live, and the
@@ -396,4 +483,5 @@ Colours, faces and spacing are custom properties at the top of
 `src/client/styles.css`. To add a setting, give it a type, a default and a check
 in `src/shared/model.ts`; it is then stored, synced and refused when wrong like
 the others. A kind of block with a form of its own is a node view in
-`src/client/editor`.
+`src/client/editor`; what somebody defines is read, checked and drawn by
+`src/shared/blocks`, the same on both sides.

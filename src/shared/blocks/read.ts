@@ -30,26 +30,55 @@ const EMOJI = '(?:\\p{RI}\\p{RI}|[#*0-9]\\uFE0F?\\u20E3|\\p{Extended_Pictographi
 const REACTIONS = new RegExp(`^\\+\\s*((?:${EMOJI}(?:[×xX*]\\d{1,4})?\\s*)+)$`, 'u');
 const REACTION = new RegExp(`(${EMOJI})(?:[×xX*](\\d{1,4}))?`, 'gu');
 
-interface LineRule { test: RegExp; names: string[] }
+/** `marks` stand before each blank, and the last one after all of them. */
+interface LineRule { names: string[]; marks: { text: string; test: RegExp }[] }
 const rules = new Map<string, LineRule>();
-/** `{who}: {text}` as an expression. A colon may be either one, and is not part of an address. */
 function ruleOf(line: string): LineRule {
   const known = rules.get(line);
   if (known) return known;
-  const names: string[] = [];
   const parts = (line || '{text}').split(/\{([a-z][a-z0-9-]*)\}/iu);
-  const source = parts.map((part, index) => {
-    if (index % 2) {
-      names.push(part.toLowerCase());
-      return index === parts.length - 2 ? '(.*?)' : /^\s*[:：]/u.test(parts[index + 1]!) ? '([^:：@]{1,40}?)' : '(.+?)';
-    }
-    if (part && !part.trim()) return '\\s+';
-    return part.trim().split(/\s+/u).map((word) => word.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&').replace(/[:：]/gu, '[:：](?!\\/\\/)')).join('\\s+').replace(/^(?=.)/u, '\\s*').replace(/(?<=.)$/u, '\\s*');
-  }).join('');
-  const rule = { test: new RegExp(`^${source}\\s*$`, 'u'), names };
+  const marks = parts.filter((_, index) => index % 2 === 0).map((part) => {
+    const text = part.trim();
+    // A colon may be either one, and is not part of an address.
+    const said = text.split(/\s+/u).map((word) => word.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&').replace(/[:：]/gu, '[:：](?!\\/\\/)')).join('\\s+');
+    return { text, test: new RegExp(text ? `\\s*${said}\\s*` : part ? '\\s+' : '', 'gu') };
+  });
+  const rule = { names: parts.filter((_, index) => index % 2).map((name) => name.toLowerCase()), marks };
   rules.set(line, rule);
   return rule;
 }
+
+/**
+ * What stands in a line's blanks, each as short as can be; null when the line is
+ * not of this shape. From the third blank on it may do without the rest.
+ */
+function valuesIn(line: string, { names, marks }: LineRule): string[] | null {
+  const find = (index: number, from: number) => { const { test } = marks[index]!; test.lastIndex = from; return test.exec(line); };
+  let at = 0;
+  if (marks[0]!.text) {
+    const first = find(0, 0);
+    if (first?.index !== 0) return null;
+    at = first[0].length;
+  }
+  const values: string[] = [];
+  for (let index = 0; index < names.length - 1; index += 1) {
+    const mark = find(index + 1, at + 1);
+    if (!mark) {
+      if (!index || at >= line.length) return null;
+      return [...values, line.slice(at).trim(), ...names.slice(index + 1).map(() => '')];
+    }
+    const value = line.slice(at, mark.index).trim();
+    if (/^[:：]/u.test(marks[index + 1]!.text) && (/[:：@]/u.test(value) || value.length > 40)) return null;
+    values.push(value);
+    at = mark.index + mark[0].length;
+  }
+  const { text } = marks.at(-1)!;
+  if (text && !line.endsWith(text)) return null;
+  return [...values, line.slice(at, text ? line.length - text.length : undefined).trim()];
+}
+
+/** Whether a line is of the shape the block gives. */
+export const fitsLine = (line: string, block: Pick<BlockFields, 'line'>) => valuesIn(line.trim(), ruleOf(block.line)) !== null;
 
 /**
  *   @chat names=off            says something about the whole block
@@ -60,7 +89,8 @@ function ruleOf(line: string): LineRule {
  *   + ❤️ 👍×2                  put on the line above
  */
 export function readLines(source: string, block: Pick<BlockFields, 'name' | 'line' | 'fields'>): { given: Given; lines: Line[] } {
-  const { test, names } = ruleOf(block.line);
+  const shape = ruleOf(block.line);
+  const { names } = shape;
   const [first, last] = [names[0]!, names.at(-1)!];
   const given: Given = {};
   const facts = new Map<string, Given>();
@@ -81,9 +111,12 @@ export function readLines(source: string, block: Pick<BlockFields, 'name' | 'lin
     const on = above && !above.rule ? above : null;
     const plus = on ? line.match(REACTIONS) : null;
     if (plus) { on!.plus = [...((on!.plus as string[] | undefined) ?? []), ...[...plus[1]!.matchAll(REACTION)].map(([, emoji, count]) => (Number(count) > 1 ? `${emoji} ${count}` : emoji!))]; continue; }
-    const match = /^\s/u.test(raw) && on ? null : line.match(test);
-    if (match) lines.push(Object.fromEntries(names.map((name, index) => [name, match[index + 1]!.trim()])));
-    else if (on) on[last] = `${String(on[last])}\n${line}`;
+    const values = /^\s/u.test(raw) && on ? null : valuesIn(line, shape);
+    if (values) lines.push(Object.fromEntries(names.map((name, index) => [name, values[index]!])));
+    else if (on) {
+      const said = names.findLast((name) => on[name]) ?? last;
+      on[said] = `${String(on[said])}\n${line}`;
+    }
     else lines.push({ [last]: line });
   }
   // Whose side it is: one of those named in `me`, or else whoever speaks first.

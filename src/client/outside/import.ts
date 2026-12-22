@@ -9,60 +9,24 @@ import type { World } from '../library.tsx';
 import { bodyId, langField, newLangs, SLUG, slugify, type PostFields, type Space } from '../../shared/model.ts';
 import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { bareNodes } from '../../shared/text/nodes.ts';
-import { listed } from '../../shared/words.ts';
 import { lastIn, notesIn } from '../spaces.tsx';
-import { readGhost } from './ghost.ts';
-import { readMarkdown, readPage } from './pages.ts';
 import type { Incoming, Shelf } from './shelf.ts';
 import { readHtml, settleMarkdown, write, type Said } from './text.ts';
-import { readWordPress } from './wordpress.ts';
 import { layOut, type Laid } from './tree.ts';
-import { unzip } from './zip.ts';
 
+export { readShelf } from './look.ts';
 export type { Shelf } from './shelf.ts';
-const TEXTS = /\.(?:md|markdown|mdx|txt)$/iu;
-const PAGES = /\.html?$/iu;
-const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4' };
 
-/** Finds out what it is by looking, not by its name. */
-export async function readShelf(picked: File[]): Promise<Shelf> {
-  const files = new Map<string, Blob>();
-  for (const file of picked) {
-    if (/\.zip$/iu.test(file.name)) for (const [path, blob] of await unzip(file)) files.set(path, blob);
-    else files.set(file.webkitRelativePath || file.name, file);
-  }
-  const posts: Incoming[] = [];
-  const from = new Set<string>();
-  let home: string | null = null;
-  const several: Shelf[] = [];
-  for (const [path, blob] of files) {
-    if (/\.json$/iu.test(path)) {
-      const text = await blob.text();
-      if (/"posts"\s*:/u.test(text)) several.push(readGhost(text));
-    } else if (/\.xml$/iu.test(path)) {
-      const text = await blob.text();
-      if (/<rss\b/u.test(text)) several.push(readWordPress(text));
-    } else if (TEXTS.test(path)) {
-      posts.push(readMarkdown(path, await blob.text()));
-      from.add('Markdown');
-    } else if (PAGES.test(path)) {
-      posts.push(readPage(path, await blob.text()));
-      from.add('HTML');
-    }
-  }
-  for (const shelf of several) {
-    posts.push(...shelf.posts);
-    from.add(shelf.from);
-    home ??= shelf.home;
-  }
-  if (!posts.length) throw new Error('nothing to bring in');
-  return { from: listed([...from]), posts, home, files };
-}
+const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4' };
 
 export interface Imported { posts: number; translations: number; skipped: string[]; live: string[] }
 
 export async function bringIn(world: World, shelf: Shelf, home: string, space: Space, onStep: (done: number) => void): Promise<Imported> {
-  const { sync, host, schema } = world;
+  const { sync, schema } = world;
+  // Before the texts, which are read with the addresses the blocks know. What
+  // is here under the same name is somebody's work, and stays.
+  for (const block of shelf.blocks ?? []) if (!sync.blocks.some(({ name }) => name === block.name)) sync.createBlock(block);
+  const host = world.hostOf(sync.blocks);
   const result: Imported = { posts: 0, translations: 0, skipped: [], live: [] };
   const taken = new Set(sync.posts.filter((post) => post.space === space.id).map((post) => post.slug).filter(Boolean));
   const whole = (text: string) => (shelf.home ? text.replaceAll(shelf.home, home) : text);

@@ -5,7 +5,8 @@ import * as React from 'react';
 import { builtIn } from '../shared/blocks/builtin.ts';
 import { BLOCK_CHECKS, BLOCK_NAME, FIELD_KEY, FIELD_TYPES, FRAME, GIVEN, NEW_BLOCK, troubleIn, type BlockField, type BlockFields, type BlockTrouble, type FieldType } from '../shared/blocks/define.ts';
 import { blocksOf, drawFound, drawNode, exampleOf, type DrawnNode } from '../shared/blocks/draw.ts';
-import { readBlock, writeBlock } from '../shared/blocks/file.ts';
+import { readBlock, writeBlock, type FileTrouble } from '../shared/blocks/file.ts';
+import { promptFor } from '../shared/blocks/guide.ts';
 import { pairsIn, writeMark } from '../shared/blocks/read.ts';
 import { hostsIn } from '../shared/blocks/safe.ts';
 import { STARTS } from '../shared/blocks/starts.ts';
@@ -52,6 +53,68 @@ function make({ sync, host }: World, block: BlockFields): void {
   go(pageOf(next.name));
 }
 
+// --- To an agent and back --------------------------------------------------------------
+
+const lineOf = ({ line, message }: FileTrouble) => (line ? t('Line {line}: {message}', { line, message }) : message);
+
+/**
+ * What somebody wants goes out to an agent, and what it made comes in: by the
+ * model behind the server when there is one, or else by hand. An agent that is
+ * connected puts its own here. `file`: the block to be changed.
+ */
+function Wish({ file, placeholder, onMade, children }: { file?: string; placeholder: string; onMade: (block: BlockFields) => void; children?: React.ReactNode }) {
+  const { library } = useWorld();
+  const [wish, setWish] = React.useState('');
+  const [bad, setBad] = React.useState<{ file: string; trouble: FileTrouble[] } | null>(null);
+  const [working, setWorking] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
+  const take = (text: string): boolean => {
+    const read = readBlock(text);
+    if (!read) return false;
+    const whole = read.block && !read.trouble.length;
+    setBad(whole ? null : { file: text, trouble: read.trouble });
+    setCopied(false);
+    if (whole) { setWish(''); onMade(read.block!); }
+    return true;
+  };
+  const latest = React.useRef(take);
+  React.useEffect(() => { latest.current = take; });
+  React.useEffect(() => {
+    const paste = (event: ClipboardEvent) => {
+      if (event.target instanceof Element && event.target.closest('input, textarea:not(.wish > textarea), [contenteditable]')) return;
+      if (latest.current(event.clipboardData?.getData('text/plain') ?? '')) event.preventDefault();
+    };
+    document.addEventListener('paste', paste);
+    return () => document.removeEventListener('paste', paste);
+  }, []);
+  const wanted: [string, string | undefined] = bad ? [`${t('Mend this')}\n${bad.trouble.map(lineOf).join('\n')}`, bad.file] : [wish, file];
+  const copy = () => void navigator.clipboard.writeText(promptFor(library.origin || window.location.origin, ...wanted)).then(() => setCopied(true));
+  const make = async () => {
+    setWorking(true);
+    try {
+      take(await api.designBlock(...wanted));
+    } catch {
+      say(t('No answer, try again'), { bad: true });
+    } finally {
+      setWorking(false);
+    }
+  };
+  const nothing = !bad && !wish.trim();
+  const send = () => { if (nothing || working) return; if (library.asks) void make(); else copy(); };
+  return (
+    <div className="wish" data-working={working || undefined} onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); send(); } }}>
+      <Area lines label={t('What you want')} placeholder={placeholder} value={wish} onChange={(next) => { setWish(next); setCopied(false); }} />
+      {bad?.trouble.slice(0, 3).map((one, index) => <p key={index} className="code-bad" role="status">{lineOf(one)}</p>)}
+      <div>
+        {children}
+        <span role="status">{copied && t('Copied, paste the answer back here')}</span>
+        {library.asks && <Button icon="copy" label={t('Copy for an agent')} disabled={nothing} onClick={copy} />}
+        <Button kind="main" disabled={nothing || working} onClick={send}>{!library.asks ? t('Copy for an agent') : working ? t('Making it') : bad ? t('Mend@block') : file ? t('Change@block') : t('Make@block')}</Button>
+      </div>
+    </div>
+  );
+}
+
 // --- All of them -----------------------------------------------------------------------
 
 function List() {
@@ -64,9 +127,9 @@ function List() {
   const rest = [...all.values()].filter(({ name }) => !made.some((block) => block.name === name));
   const take = async (file: File | undefined) => {
     if (!file) return;
-    const block = readBlock(await file.text());
-    if (block) setTaking(block);
-    else say(t('This is not a block'), { bad: true });
+    const read = readBlock(await file.text());
+    if (read?.block && !read.trouble.length) setTaking(read.block);
+    else say(read ? lineOf(read.trouble[0]!) : t('This is not a block'), { bad: true });
   };
   const line = (block: BlockFields) => (
     <Link key={block.name} to={pageOf(block.name)} className="set-row block-row">
@@ -77,16 +140,15 @@ function List() {
   );
   return (
     <div className="set-sites" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void take(event.dataTransfer.files[0]); }}>
-      <Group>
-        <div data-name={t('Blocks')}>{own.map(line)}</div>
-        <div className="block-new" data-name={t('Import a block')}>
-          <Pop label={t('New block')} button={(props) => <Button icon="plus" kind="plain" {...props}>{t('New block')}</Button>}>
-            {(close) => <Menu onDone={close} items={STARTS.map(({ id, label, block }) => ({ id, label, hint: FORMS[block.form], run: () => make(world, block) }))} />}
-          </Pop>
-          <Button icon="down-tray" onClick={() => files.current?.click()}>{t('Import')}</Button>
-          <input ref={files} type="file" accept=".json,application/json" hidden onChange={(event) => { void take(event.target.files?.[0]); event.target.value = ''; }} />
-        </div>
-      </Group>
+      <Wish placeholder={t('What block would you like? A book, say, with its cover, author and a line on it')} onMade={setTaking}>
+        <Pop label={t('New block')} button={(props) => <Button {...props}>{t('By hand')}</Button>}>
+          {(close) => <Menu onDone={close} items={STARTS.map(({ id, label, block }) => ({ id, label, hint: FORMS[block.form], run: () => make(world, block) }))} />}
+        </Pop>
+        <Button onClick={() => files.current?.click()}>{t('Import')}</Button>
+        <a className="button" href="/api/blocks/skill" download title={t('For your agent to keep')}>Skill</a>
+        <input ref={files} type="file" accept=".html,.md,.txt,text/html" hidden onChange={(event) => { void take(event.target.files?.[0]); event.target.value = ''; }} />
+      </Wish>
+      {own.length > 0 && <Group name={t('Yours@blocks')}>{own.map(line)}</Group>}
       <Group name={t('Built in')}>{rest.map(line)}</Group>
       {taking && <Take block={taking} onClose={() => setTaking(null)} />}
     </div>
@@ -150,7 +212,7 @@ function Board({ drawn, plain, dark }: { drawn: Out; plain?: boolean; dark?: boo
   React.useLayoutEffect(() => {
     theme.current = dark;
     stage.current!.dress();
-    stage.current!.put(plain ? { html: drawn.plain, css: '.page *{margin-block:0 .35em}' } : { html: drawn.html, css: drawn.sheet });
+    stage.current!.put(plain ? { html: drawn.plain, css: '.page *{margin-block:0 .35em}.page a{color:inherit}' } : { html: drawn.html, css: drawn.sheet });
   }, [drawn, plain, dark]);
   return <div ref={box} className="board" style={dark === undefined ? undefined : { colorScheme: dark ? 'dark' : 'light' }} />;
 }
@@ -218,7 +280,7 @@ function Field({ block, field, onChange, fixed }: { block: BlockFields; field: B
   const digits = (value: string) => (value.trim() === '' ? { good: '' } : Number.isFinite(Number(value)) ? { good: value.trim() } : { bad: t('Not a number') });
   const says = listed([
     ...(field.required ? [t('Required')] : []),
-    ...(type === 'number' && (field.min !== undefined || field.max !== undefined) ? [`${field.min ?? ''}–${field.max ?? ''}`] : []),
+    ...(type === 'number' && (field.min !== undefined || field.max !== undefined) ? [field.max === undefined ? `≥ ${field.min}` : field.min === undefined ? `≤ ${field.max}` : `${field.min}–${field.max}`] : []),
     ...(type === 'choice' ? [t('{n} choice|{n} choices', { n: field.options?.length ?? 0 })] : []),
   ]);
   return (
@@ -269,6 +331,36 @@ function Field({ block, field, onChange, fixed }: { block: BlockFields; field: B
 const isWhole = (block: BlockFields) => (Object.keys(BLOCK_CHECKS) as (keyof BlockFields)[]).every((part) => BLOCK_CHECKS[part](block[part])) && troubleIn(block).length === 0;
 const bare = (block: BlockFields) => Object.fromEntries((Object.keys(NEW_BLOCK) as (keyof BlockFields)[]).map((part) => [part, block[part]])) as unknown as BlockFields;
 
+/** The whole of it as one file. Taken over as soon as it reads; a new name when the caret has left. */
+function File({ block, onRead, check }: { block: BlockFields; onRead: (block: BlockFields, left: boolean) => void; check: (name: string) => string | null }) {
+  const written = writeBlock(block);
+  const [text, setText] = React.useState(written);
+  const [trouble, setTrouble] = React.useState<FileTrouble[]>([]);
+  const mine = React.useRef(written);
+  // Changed by somebody else, or by a wish: that is what stands here then.
+  React.useEffect(() => {
+    if (written === mine.current) return;
+    mine.current = written;
+    setText(written);
+    setTrouble([]);
+  }, [written]);
+  const read = (next: string, left: boolean) => {
+    const { block: made, trouble: wrong } = readBlock(next) ?? { block: null, trouble: [{ line: 1, message: t('Begins with {mark}', { mark: '--- block: … ---' }) }] };
+    const taken = made && !wrong.length ? check(made.name) : null;
+    setTrouble(taken ? [{ line: 2, message: taken }] : wrong);
+    if (!made || wrong.length || taken) return;
+    mine.current = writeBlock(made);
+    onRead(made, left);
+  };
+  return (
+    <div onBlur={() => { if (!trouble.length && text !== written) read(text, true); }}>
+      <Code label={t('Code')} value={text} onChange={(next) => { setText(next); read(next, false); }} trouble={trouble.map((one) => ({ part: 'line', ...one }))} />
+    </div>
+  );
+}
+
+const VIEW = 'block-code';
+
 function One({ name }: { name: string }) {
   const world = useWorld();
   const { sync, host } = world;
@@ -281,11 +373,13 @@ function One({ name }: { name: string }) {
   const [side, setSide] = React.useState<'template' | 'css' | 'frame'>(source?.frame ? 'frame' : 'template');
   const [dark, setDark] = React.useState(isDark);
   const [waiting, setWaiting] = React.useState(0);
+  const [asCode, setAsCode] = React.useState(() => localStorage.getItem(VIEW) === 'on');
+  const [taking, setTaking] = React.useState<BlockFields | null>(null);
   const drawn = useDrawn(block ?? NEW_BLOCK);
   React.useEffect(() => {
-    const wait = window.setTimeout(() => void api.oldLooks().then(setWaiting, () => undefined), record ? 900 : 0);
+    const wait = window.setTimeout(() => void api.oldLooks(name).then(setWaiting, () => undefined), record ? 900 : 0);
     return () => window.clearTimeout(wait);
-  }, [record]);
+  }, [record, name]);
   if (!block) return <p className="set-note">{t('There is no such block')}</p>;
 
   const set = (news: Partial<BlockFields>) => {
@@ -294,6 +388,13 @@ function One({ name }: { name: string }) {
     setHalf(null);
     if (record) sync.update('block', record.id, half ? next : news);
     else sync.createBlock(next);
+  };
+  /** Another one in its place, whoever it is from. */
+  const swap = (next: BlockFields) => {
+    if (next.name !== name) { setTaking(next); return; }
+    const before = bare(source!);
+    set(next);
+    say(t('Changed'), { action: { label: t('Undo'), run: () => { const there = sync.blocks.find((other) => other.name === name); if (there) sync.update('block', there.id, before); } } });
   };
   const fixed = kept !== undefined;
   const troubles = troubleIn(block);
@@ -312,8 +413,8 @@ function One({ name }: { name: string }) {
   };
   const save = () => {
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([writeBlock(block)], { type: 'application/json' }));
-    link.download = `${name}.json`;
+    link.href = URL.createObjectURL(new Blob([writeBlock(block)], { type: 'text/html' }));
+    link.download = `${name}.html`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
@@ -328,7 +429,8 @@ function One({ name }: { name: string }) {
     <div className="block-page">
       <header>
         <Line label={t('Name')} value={block.label} placeholder={name} onSave={(label) => set({ label: label.slice(0, 80) })} />
-        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw().then((n) => { setWaiting(0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} published post|Update {n} published posts', { n: waiting })}</Button>}
+        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw(name).then((n) => { setWaiting(0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} published post|Update {n} published posts', { n: waiting })}</Button>}
+        <Tabs label={t('View@block')} value={asCode ? 'code' : 'form'} options={[['form', t('Form@block')], ['code', t('Code')]]} onChange={(view) => { setAsCode(view === 'code'); localStorage.setItem(VIEW, view === 'code' ? 'on' : ''); }} />
         <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
           {(close) => (
             <Menu
@@ -341,7 +443,9 @@ function One({ name }: { name: string }) {
             />
           )}
         </Pop>
+        <Wish file={writeBlock(block)} placeholder={t('What should be different? Smaller corners, say, and the price on the right')} onMade={swap} />
       </header>
+      {taking && <Take block={taking} onClose={() => setTaking(null)} />}
 
       <div className="block-out">
         <section>
@@ -360,7 +464,22 @@ function One({ name }: { name: string }) {
         )}
       </div>
 
-      <div className="block-in">
+      {asCode ? (
+        <div className="block-in">
+          <File
+            block={block}
+            check={(next) => (next === name ? null : fixed ? t('A built-in one keeps its name') : isTaken(next) ? t('The name is taken') : null)}
+            onRead={(next, left) => {
+              if (next.name === name) { set(next); return; }
+              // Letter by letter it would be another one each time.
+              if (!left || !record) return;
+              setHalf(null);
+              sync.update('block', record.id, called(next, next.name));
+              go(pageOf(next.name), 'replace');
+            }}
+          />
+        </div>
+      ) : <div className="block-in">
         {!fixed && (
           <Group>
             <Row name={t('Name in the text')}><Line
@@ -396,11 +515,11 @@ function One({ name }: { name: string }) {
           <Row name={t('Other names')}><Line label={t('Other names')} placeholder={t('Separate with commas')} value={block.words.join(', ')} onSave={(text) => set({ words: text.split(/[,，、]/u).map((word) => word.trim().slice(0, 40)).filter(Boolean).slice(0, 40) })} /></Row>
           <Row name={t('For agents')}><Area className="field" lines label={t('For agents')} value={block.about} onChange={(about) => set({ about: about.slice(0, 2000) })} /></Row>
           <details className="block-plain" open={Boolean(block.plain) && !fixed}>
-            <summary>{t('Its own look in feeds and mail')}</summary>
+            <summary>{t('Its own look in feeds and mail')}<Icon name="down" size={12} /></summary>
             <Code label={t('In feeds and mail')} value={block.plain} onChange={(plain) => set({ plain })} trouble={of('plain')} blanks={blanks} />
           </details>
         </Group>
-      </div>
+      </div>}
     </div>
   );
 }
