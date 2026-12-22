@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { bodyId, langsOf, type Post } from '../shared/model.ts';
+import { bodyId, type Post } from '../shared/model.ts';
 import { atWidth } from '../shared/pictures.ts';
 import { listed, locale, t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
@@ -8,17 +8,20 @@ import type { Glimpse } from './glimpses.ts';
 import { Icon } from './icons.tsx';
 import { titleOf, useGlimpses, useNeeds, usePosts, useTags, useWaiting, useWorld } from './library.tsx';
 import { AgentMark } from './Marks.tsx';
-import { Dot, Head, inShelf, lengthOf, SHELF_NAMES, STATE_NAMES, useStanding } from './parts.tsx';
-import { go, Link, SHELVES, shelfPath, type Shelf } from './route.ts';
+import { Dot, Head, inShelf, SHELF_NAMES, STATE_NAMES, useStanding } from './parts.tsx';
+import { go, Link, shelfPath, type Shelf } from './route.ts';
+import { drag, shelvesOf, spaceName, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
 import { openMenu } from './ui/Over.tsx';
-import { ago, Button, Menu, Pop } from './ui/ui.tsx';
+import { Ink } from './ui/Ink.tsx';
+import { Button, Menu, moment, Pop } from './ui/ui.tsx';
 
-const inYear = new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric' });
+const inMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
+const EMPTY: Partial<Record<Shelf, string>> = { all: t('Blank paper'), drafts: t('No drafts'), published: t('Nothing published yet') };
 const year = new Intl.DateTimeFormat(locale, { year: 'numeric' });
 const groupOf = (post: Post) => (post.live ? year.format(new Date(post.publishedAt!)) : post.archivedAt ? SHELF_NAMES.archived : SHELF_NAMES.drafts);
 
-/** A picture at the end of the row, and nothing at all when it will not open. */
+/** Its picture, or nothing at all when it will not open. */
 function Cover({ src }: { src: string }) {
   const [bad, setBad] = React.useState<string | null>(null);
   if (bad === src) return null;
@@ -30,31 +33,26 @@ const Agent = ({ name, children }: { name: string; children: React.ReactNode }) 
 function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>; glimpse: Glimpse | undefined }) {
   const world = useWorld();
   const standing = useStanding(post);
-  const other = langsOf(post).slice(1).find((lang) => post[`title:${lang}`]);
   const cover = pictureUrl(post.shareImage || glimpse?.picture || '');
   const mine = post.tags.filter((id) => tags.has(id));
-  const words = glimpse?.words ?? 0;
   const waiting = useWaiting().get(post.id);
+  const date = post.live ? post.publishedAt! : post.updatedAt;
   return (
-    <li className="entry" onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
+    <li className="entry" draggable onDragStart={(event) => drag(event, post)} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
+      <time className="entry-date" dateTime={date} title={moment(date)}><b>{new Date(date).getDate()}</b><span>{inMonth.format(new Date(date))}</span></time>
       <div className="entry-text">
         <h3 className="entry-title">
           <Link to={`/p/${post.id}`} lang={post.lang}>{titleOf(post)}</Link>
           {post.featured && <span className="entry-mark" title={t('Pinned')}><Icon name="pin" size={14} /></span>}
           {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
-          {other && <span className="entry-other" lang={other}>{post[`title:${other}`]}</span>}
-        </h3>
-        <p className="entry-opening" lang={post.lang}>{post.excerpt || glimpse?.opening || ''}</p>
-        <p className="entry-meta">
           {(standing === 'news' || standing === 'going' || standing === 'trouble') && <span className="entry-state" data-state={standing}><Dot state={standing} />{STATE_NAMES[standing]}</span>}
           {post.asked ? <Agent name={post.asked.by}>{t('{by} asks to publish', { by: post.asked.by })}</Agent>
             : waiting ? <Agent name={waiting}>{t('{by} waits for an answer', { by: waiting })}</Agent>
               : post.unread && <Agent name={post.unread.by[0]!}>{t('{by} made changes', { by: listed(post.unread.by) })}</Agent>}
-          <time dateTime={post.live ? post.publishedAt! : post.updatedAt}>{post.live ? inYear.format(new Date(post.publishedAt!)) : ago(post.updatedAt)}</time>
-          {mine.length > 0 && <span className="entry-tags">{mine.map((id) => <Link key={id} to={`/tags/${id}`}>{tags.get(id)}</Link>)}</span>}
-          {words > 0 && <span>{lengthOf(words, post.lang)}</span>}
-        </p>
+        </h3>
+        <p className="entry-opening" lang={post.lang}>{post.excerpt || glimpse?.opening || ''}</p>
       </div>
+      <span className="entry-tags">{mine.map((id) => <Link key={id} to={`/tags/${id}`}>{tags.get(id)}</Link>)}</span>
       {cover && <Cover src={cover} />}
       <span className="entry-more">
         <Pop label={titleOf(post)} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
@@ -87,34 +85,41 @@ export function Entries({ posts }: { posts: Post[] }) {
   );
 }
 
-export function Posts({ shelf, sideOpen }: { shelf: Shelf; sideOpen: boolean }) {
+export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Shelf; sideOpen: boolean }) {
   const world = useWorld();
-  const posts = usePosts();
+  const space = useSpaces().find(({ id }) => id === at);
+  const all = usePosts();
+  const posts = all.filter((post) => post.space === at);
   const needs = useNeeds();
   const within = (id: Shelf) => (id === 'waiting' ? posts.filter((post) => needs.has(post.id)) : posts.filter((post) => inShelf(id, post)));
   const shown = within(shelf);
+  const notes = space?.kind === 'notes';
+  const name = notes ? spaceName(space) : SHELF_NAMES.all;
+  const begin = () => newPost(world, { space: at });
+  if (!space) return <><Head sideOpen={sideOpen}>{null}</Head>{world.sync.status !== 'starting' && <div className="blank"><p>{t('Nothing here yet')}</p></div>}</>;
   return (
     <>
       <Head sideOpen={sideOpen}>
         {/* The sidebar has these, as long as it is there. */}
-        {sideOpen ? <h1 className="head-title">{SHELF_NAMES[shelf]}</h1> : (
-          <div className="tabs" role="group" aria-label={t('Posts')}>
-            {SHELVES.map((id) => {
+        {sideOpen ? <h1 className="head-title">{shelf === 'all' ? name : SHELF_NAMES[shelf]}</h1> : (
+          <div className="tabs" role="group" aria-label={spaceName(space)}>
+            {(['all', ...shelvesOf(space.kind)] as Shelf[]).map((id) => {
               const count = within(id).length;
               if (!count && id !== 'all' && id !== shelf) return null;
-              return <button key={id} type="button" aria-pressed={shelf === id} onClick={() => go(shelfPath(id))}>{SHELF_NAMES[id]}<span className="tab-count">{count}</span></button>;
+              return <button key={id} type="button" aria-pressed={shelf === id} onClick={() => go(shelfPath(id, at))}>{id === 'all' ? name : SHELF_NAMES[id]}<span className="tab-count">{count}</span></button>;
             })}
           </div>
         )}
         <span className="head-space" />
-        {!sideOpen && <Button icon="compose" kind="plain" className="head-new" onClick={() => newPost(world)}>{t('New post')}</Button>}
+        {!sideOpen && <Button icon="compose" kind="plain" className="head-new" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
       </Head>
       <div className="scroll">
         {shown.length ? <div className="entries"><Entries posts={shown} /></div> : (
-          <div className="blank">
-            <p>{t('Nothing here yet')}</p>
-            {(shelf === 'all' || shelf === 'drafts') && <Button kind="main" onClick={() => newPost(world)}>{t('New post')}</Button>}
-            {!posts.length && <Link to="/settings/import">{t('Import')}</Link>}
+          <div className="blank blank-ink">
+            <Ink />
+            <h2>{notes ? t('No notes yet') : EMPTY[shelf] ?? t('Nothing here yet')}</h2>
+            {(shelf === 'all' || shelf === 'drafts') && <Button kind="main" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
+            {!notes && !posts.length && <Link to="/settings/import">{t('Import')}</Link>}
           </div>
         )}
       </div>

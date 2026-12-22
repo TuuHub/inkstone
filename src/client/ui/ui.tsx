@@ -15,7 +15,7 @@ export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) =>
 }
 
 export const isMac = /Mac|iPhone|iPad/u.test(navigator.platform);
-export const keys = (text: string) => (isMac ? text : text.replace('⌘', 'Ctrl ').replace('⇧', 'Shift ').replace('⌥', 'Alt '));
+export const keys = (text: string) => (isMac ? text : text.replaceAll('⌘', 'Ctrl ').replaceAll('⇧', 'Shift ').replaceAll('⌥', 'Alt '));
 /** The input method is still using this key. */
 export const composing = (event: React.KeyboardEvent) => event.nativeEvent.isComposing || event.keyCode === 229;
 
@@ -38,10 +38,23 @@ const TIP_AFTER_MS = 500;
 const TIP_WARM_MS = 400;
 let warmUntil = 0;
 
-/** The keys of a shortcut, each on its own cap. */
+const SIGNS: Record<string, string> = {
+  '⌘': 'M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3',
+  '⇧': 'M9 19v-7H5l7-7 7 7h-4v7H9Z',
+  '⌥': 'M3 5h6l6 14h6M14 5h7',
+  '↑': 'M12 19V5M6 11l6-6 6 6',
+  '↓': 'M12 5v14M18 13l-6 6-6-6',
+};
+/** The keys of a shortcut, each on its own cap. Signs are drawn, as high as the letters beside them. */
 export const Keys = ({ of }: { of: string }) => (
-  <span className="caps">{keys(of).match(/Ctrl|Shift|Alt|./gu)?.filter((key) => key.trim()).map((key, index) => <kbd key={index}>{key}</kbd>)}</span>
+  <span className="caps">
+    {keys(of).match(/Ctrl|Shift|Alt|./gu)?.filter((key) => key.trim()).map((key, index) => (
+      <kbd key={index}>{SIGNS[key] ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SIGNS[key]} /></svg><span className="unseen">{key}</span></> : key}</kbd>
+    ))}
+  </span>
 );
+/** Whether it is a shortcut and not signs to be typed. */
+export const isKeys = (text: string) => /[⌘⌥⇧]/u.test(text);
 
 /** Hangs the words on an element for as long as the pointer rests there. */
 export function useTip(label: string | undefined, shortcut?: string) {
@@ -283,7 +296,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
           >
             {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
             <span className="row-label">{item.label}</span>
-            {item.hint && <span className="row-hint">{item.hint}</span>}
+            {item.hint && (isKeys(item.hint) ? <Keys of={item.hint} /> : <span className="row-hint">{item.hint}</span>)}
             {item.checked && <Icon name="check" />}
             {item.more && <Icon name="right" size={12} />}
           </button>
@@ -435,7 +448,9 @@ export function Notes() {
 
 // --- Time, said the way people say it ------------------------------------------------
 
-const RELATIVE = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+const RELATIVE_FORMAT = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+// A thin line of air between figures and Han, as in the rest of the interface.
+const RELATIVE = { format: (n: number, unit: Intl.RelativeTimeFormatUnit) => RELATIVE_FORMAT.format(n, unit).replace(/(\d)(?=\p{Script=Han})/gu, '$1 ') };
 export function ago(date: string, now = Date.now()): string {
   const minutes = Math.trunc((Date.parse(date) - now) / 60_000);
   if (minutes > -1) return t('Just now');

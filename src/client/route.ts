@@ -3,6 +3,8 @@
 
 import * as React from 'react';
 
+import { MAIN } from '../shared/model.ts';
+
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'published', 'unlisted', 'archived'] as const;
 export type Shelf = (typeof SHELVES)[number];
@@ -10,20 +12,22 @@ export const SECTIONS = ['look', 'account', 'site', 'authors', 'languages', 'fea
 export type Section = (typeof SECTIONS)[number];
 
 export type Route =
-  | { page: 'posts'; shelf: Shelf }
+  | { page: 'posts'; space: string; shelf: Shelf }
   | { page: 'post'; id: string; lang: string | null }
   | { page: 'tags' }
   | { page: 'tag'; id: string }
   | { page: 'settings'; section: Section };
 
-export const shelfPath = (shelf: Shelf) => (shelf === 'all' ? '/' : `/${shelf}`);
+/** The first site has the short addresses. */
+export const shelfPath = (shelf: Shelf, space: string = MAIN) => `${space === MAIN ? '' : `/s/${space}`}${shelf === 'all' ? '' : `/${shelf}`}` || '/';
 
 export function readRoute(path: string): Route {
   const [first, second, third] = path.split('/').filter(Boolean);
   if (first === 'p' && second) return { page: 'post', id: second, lang: third ?? null };
   if (first === 'tags') return second ? { page: 'tag', id: second } : { page: 'tags' };
   if (first === 'settings') return { page: 'settings', section: SECTIONS.find((section) => section === second) ?? 'look' };
-  return { page: 'posts', shelf: SHELVES.find((shelf) => shelf === first) ?? 'all' };
+  const [space, shelf] = first === 's' && second ? [second, third] : [MAIN, first];
+  return { page: 'posts', space, shelf: SHELVES.find((other) => other === shelf) ?? 'all' };
 }
 
 const listeners = new Set<() => void>();

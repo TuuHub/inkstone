@@ -28,7 +28,9 @@ export const useShell = () => React.useContext(ShellContext);
 
 const REFUSED: Record<string, string> = {
   slug: t('The address is taken'),
-  live: t('Unpublish it before deleting'),
+  live: t('Unpublish first'),
+  full: t('Empty the space first'),
+  under: t('It cannot go under itself'),
 };
 
 const SIDE = { start: 248, least: 200, most: 400 };
@@ -104,7 +106,7 @@ export function App() {
               : route.page === 'tags' ? <Tags sideOpen={sideOpen} />
                 : route.page === 'tag' ? <TagPage key={route.id} id={route.id} sideOpen={sideOpen} />
                   : route.page === 'settings' ? <Settings section={route.section} sideOpen={sideOpen} />
-                    : <Posts shelf={route.shelf} sideOpen={sideOpen} />}
+                    : <Posts key={route.space} space={route.space} shelf={route.shelf} sideOpen={sideOpen} />}
           </main>
         </div>
         {command && <Command onClose={() => setCommand(false)} />}

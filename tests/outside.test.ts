@@ -87,6 +87,13 @@ test('a file of Markdown says what it is on top', () => {
   expect(post).toMatchObject({ title: 'By the sea', slug: 'by-the-sea', publishedAt: '2024-05-01T00:00:00.000Z', folder: 'posts', markdown: '\nIt was ![](<shore.png>) late.' });
 });
 
+test('a file made here says everything it needs to come back', () => {
+  const post = readMarkdown('posts/by-the-sea.en.md', '---\ntitle: "By the sea"\nslug: "by-the-sea"\ntranslates: "by-the-sea"\nlang: "en"\nauthors: ["Ada","Lin"]\nstatus: "archived"\nseo_title: "Sea"\nimage: "https://a.b/1.jpg"\nimage_by: "Ada"\nimage_by_url: "https://a.b/ada"\n---\n\nLate.');
+  expect(post).toMatchObject({ translates: { lang: 'en', slug: 'by-the-sea' }, authors: ['Ada', 'Lin'], archived: true, seoTitle: 'Sea', cover: { by: { name: 'Ada', url: 'https://a.b/ada' } } });
+  expect(readMarkdown('a.md', '---\nid: "post-one-1"\n---\nx')).toMatchObject({ id: 'post-one-1', translates: null });
+  expect(readMarkdown('a.md', '---\nid: 7\n---\nx').id).toBeUndefined();
+});
+
 test('markup and bare addresses in Markdown become what they show', () => {
   const manager = new MarkdownManager({ extensions: bareNodes([]), markedOptions: { gfm: true, breaks: true } });
   teachMarkdown(manager.instance);

@@ -133,6 +133,13 @@ export async function bringIn(world: World, shelf: Shelf, home: string, onStep: 
 
   const tagId = (tag: { name: string; slug: string }) => sync.tags.find((known) => (tag.slug && known.slug === tag.slug) || known.name === tag.name)?.id
     ?? sync.createTag({ name: tag.name.slice(0, 80), slug: SLUG.test(tag.slug) ? tag.slug : slugify(tag.name) });
+  const authorIds = (names: string[]) => names.map((name) => {
+    const known = sync.settings.authors.find((author) => author.name === name);
+    if (known) return known.id;
+    const id = crypto.randomUUID();
+    sync.set({ authors: [...sync.settings.authors, { id, name: name.slice(0, 80), url: '', avatar: '', bio: '' }] });
+    return id;
+  });
   const cleanSlug = (post: Incoming) => (SLUG.test(post.slug) ? post.slug : slugify(post.slug || post.title));
 
   // The originals first, so that a translation finds the post it belongs to.
@@ -143,7 +150,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, onStep: 
 
     if (post.translates) {
       const { lang: code, slug } = post.translates;
-      const original = sync.posts.find((entry) => entry.slug === slug);
+      const original = sync.posts.find((entry) => entry.slug === slug || entry.id === slug);
       if (!original || original.live) {
         result.skipped.push(post.title);
         continue;
@@ -176,6 +183,8 @@ export async function bringIn(world: World, shelf: Shelf, home: string, onStep: 
       canonical: /^https?:\/\/\S+$/iu.test(post.canonical) ? post.canonical : '',
       ...(/^https?:\/\/\S+$/iu.test(src) ? { shareImage: src, shareImageAlt: post.cover.alt.slice(0, 1000), shareImageCaption: post.cover.caption.slice(0, 1000), shareImageBy: post.cover.by } : {}),
       publishedAt: post.publishedAt,
+      authors: authorIds([...new Set(post.authors ?? [])].filter(Boolean).slice(0, 20)),
+      ...(post.archived ? { archivedAt: new Date().toISOString() } : {}),
     }, post.id);
     if (!sync.settings.languages.includes(lang)) sync.set({ languages: [...sync.settings.languages, lang] });
     const { fields, credits } = await put(id, post);

@@ -7,7 +7,7 @@ import { t } from '../../shared/words.ts';
 import { Button, Dialog, Hang, Menu, type MenuItem, type Spot } from './ui.tsx';
 
 interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null }
-interface Question { title: string; text?: string; action: string; answer: (yes: boolean) => void }
+interface Question { title: string; text?: string; action: string; back: string; answer: (yes: boolean) => void }
 
 let menu: Opened | null = null;
 let question: Question | null = null;
@@ -23,8 +23,8 @@ export function openMenu(event: { clientX: number; clientY: number; shiftKey?: b
   tell();
 }
 
-export const sure = (title: string, action: string, text?: string): Promise<boolean> => new Promise((resolve) => {
-  question = { title, text, action, answer: (yes) => { question = null; tell(); resolve(yes); } };
+export const sure = (title: string, action: string, text?: string, back: string = t('Cancel')): Promise<boolean> => new Promise((resolve) => {
+  question = { title, text, action, back, answer: (yes) => { question = null; tell(); resolve(yes); } };
   tell();
 });
 
@@ -49,7 +49,7 @@ export function Over() {
           <h2>{asked.title}</h2>
           {asked.text && <p>{asked.text}</p>}
           <div>
-            <Button kind="plain" onClick={() => asked.answer(false)}>{t('Cancel')}</Button>
+            <Button kind="plain" onClick={() => asked.answer(false)}>{asked.back}</Button>
             <Button kind="danger" autoFocus onClick={() => asked.answer(true)}>{asked.action}</Button>
           </div>
         </Dialog>

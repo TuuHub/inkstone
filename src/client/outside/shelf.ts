@@ -18,6 +18,9 @@ export interface Incoming {
   featured: boolean;
   unlisted: boolean;
   tags: { name: string; slug: string }[];
+  /** Names of those who wrote it, when it says. */
+  authors?: string[];
+  archived?: boolean;
   cover: { src: string; alt: string; caption: string; by: PictureBy | null };
   publishedAt: string | null;
   /** Readers have it already. */

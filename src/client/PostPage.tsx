@@ -12,7 +12,7 @@ import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from './icons.tsx';
 import {
-  languageName, ownName, titleOf, usePost, usePresence, useReading, useSettings, useStatus, useText, useWorld, type Reading,
+  languageName, ownName, titleOf, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useText, useWorld, type Reading,
 } from './library.tsx';
 import { AgentMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
@@ -21,7 +21,8 @@ import { AuthorPick, Panel } from './Panel.tsx';
 import { Area, Face, Head, lengthOf } from './parts.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { Publish } from './Publish.tsx';
-import { go } from './route.ts';
+import { go, Link, shelfPath } from './route.ts';
+import { spaceName, useSpaces } from './spaces.tsx';
 import { useKept, useKeptOne } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { ago, Button, Menu, NARROW, Pop, say, useLatest, useMedia, useTip } from './ui/ui.tsx';
@@ -68,6 +69,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const [picking, setPicking] = React.useState(false);
   const title = React.useRef<HTMLTextAreaElement>(null);
   const main = lang === post.lang;
+  // A note has no readers, so there is nothing to put out or to look at.
+  const note = useKind(post) === 'notes';
   const panelOpen = narrow ? sheet : side === 'panel';
   const marginOpen = !narrow && side === 'margin';
   const besideOpen = beside && !main && wide;
@@ -114,16 +117,16 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     const press = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'p') {
         event.preventDefault();
-        setPublishing(true);
+        if (!note) setPublishing(true);
       }
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'e') {
         event.preventDefault();
-        setView((now) => (now ? null : 'page'));
+        if (!note) setView((now) => (now ? null : 'page'));
       }
     };
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
-  }, []);
+  }, [note]);
 
   // --- The margin ---
 
@@ -166,12 +169,12 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   return (
     <>
       <Head sideOpen={sideOpen}>
-        <Languages post={post} lang={lang} reading={reading} />
+        {note ? <Path post={post} /> : <Languages post={post} lang={lang} reading={reading} />}
         <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
         <Around post={post} sideOpen={sideOpen} />
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
-        <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut="⌘⇧E" aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />
-        <Publish post={post} reading={reading} open={publishing} onOpen={setPublishing} onIssue={showIssue} />
+        {!note && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut="⌘⇧E" aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
+        {!note && <Publish post={post} reading={reading} open={publishing} onOpen={setPublishing} onIssue={showIssue} />}
         <More post={post} lang={lang} onPublish={() => setPublishing(true)} onHistory={() => setHistory(true)} />
         {(!narrow || threads.length > 0) && (
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen || docked} onClick={openMargin}>{threads.length || undefined}</Button>
@@ -200,11 +203,11 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               }}
             />
             <p className="meta">
-              <Byline post={post} />
+              {!note && <Byline post={post} />}
               <span>{lengthOf(info?.words ?? 0, lang)}</span>
               <Saved post={post} onHistory={() => setHistory(true)} />
               {post.madeBy && <span>{t('Drafted by {name}', { name: post.madeBy })}</span>}
-              {!post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />{t('Add cover')}</button>}
+              {!note && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />{t('Add cover')}</button>}
             </p>
             {text && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
             {text && (
@@ -221,7 +224,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                   title.current?.focus();
                   title.current?.setSelectionRange(title.current.value.length, title.current.value.length);
                 }}
-                onCredit={() => openField('credits')}
+                onCredit={() => { if (!note) openField('credits'); }}
                 remarks={{ shown, active: draft ? DRAFT : active, onPick: look, onRemark: begin, onTaken: retake }}
               />
             )}
@@ -245,6 +248,21 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         </div>
       )}
     </>
+  );
+}
+
+/** What a note lies under, up to its space. */
+function Path({ post }: { post: Post }) {
+  const posts = usePosts();
+  const space = useSpaces().find(({ id }) => id === post.space);
+  const over: Post[] = [];
+  for (let up = posts.find(({ id }) => id === post.under); up && !over.includes(up); up = posts.find(({ id }) => id === up!.under)) over.unshift(up);
+  if (!space) return null;
+  return (
+    <nav className="path" aria-label={t('Where it is')}>
+      <Link to={shelfPath('all', space.id)}>{spaceName(space)}</Link>
+      {over.map((up) => <React.Fragment key={up.id}><Icon name="right" size={12} /><Link to={`/p/${up.id}`}>{titleOf(up)}</Link></React.Fragment>)}
+    </nav>
   );
 }
 
@@ -361,7 +379,7 @@ function Translate({ post, lang, editor }: { post: Post; lang: string; editor: E
 const FIELD_NAMES: Record<string, string> = {
   authors: t('Author'),
   title: t('Title'), excerpt: t('Excerpt'), seoTitle: t('Search title'), seoDescription: t('Search description'), slug: t('Address'), tags: t('Tags'), featured: t('Pin'), visibility: t('Visibility'),
-  credits: t('AI credits'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'),
+  credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'),
 };
 
 /** Waits at the foot of the page until the owner has looked at what an agent did. */

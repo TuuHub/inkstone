@@ -9,7 +9,7 @@ import { t } from '../../shared/words.ts';
 import { Icon } from '../icons.tsx';
 import { Menu, Pop, useTip } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
-import { BOXES, kindAt, LISTS, TEXTS, turnInto } from './menu.ts';
+import { BOXES, Glyph, kindAt, LISTS, TEXTS, turnInto } from './menu.ts';
 
 /** Turns what someone types for an address into one, or says why it is not. */
 export function readAddress(raw: string): { href: string } | { message: string } {
@@ -236,7 +236,7 @@ export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: 
         <>
           {!now.caption && (
             <>
-              {turns('text', t('Text style'), <Icon name="format" />, [TEXTS, BOXES])}
+              {turns('text', t('Text style'), <Glyph>Aa</Glyph>, [TEXTS, BOXES])}
               {turns('list', t('List'), <Icon name={now.kind === 'ordered' ? 'ordered' : now.kind === 'task' ? 'task' : 'bullet'} />, [LISTS])}
               <i className="ed-bar-line" />
             </>
