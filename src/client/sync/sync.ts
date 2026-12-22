@@ -826,7 +826,7 @@ export class Sync {
     switch (message.type) {
       case 'all':
         if (this.db && this.db !== message.db) this.makeRoom();
-        else if (message.gone) this.recover(message.records, new Set(message.gone));
+        else if (message.gone) this.recover(message.records, new Set(message.gone), message.bodies);
         this.db = message.db;
         this.run = message.run;
         void this.disk.set('db', message.db);
@@ -937,7 +937,7 @@ export class Sync {
    * The server was put back to an older copy of itself. Whatever it said yes to
    * since then may be only here now, so all of it is compared and given back.
    */
-  private recover(records: Snapshot[], gone: Set<string>): void {
+  private recover(records: Snapshot[], gone: Set<string>, bodies: Record<string, number>): void {
     const there = new Map(records.map(({ model, record }) => [`${model}/${record.id}`, record]));
     for (const [body, meta] of this.meta) this.meta.set(body, { ...meta, rev: 0 });
     void this.disk.doubtBodies();
@@ -959,6 +959,8 @@ export class Sync {
         }
       }
     }
+    // Written first after that copy was made: the server does not even name these, so nobody would compare them.
+    for (const body of this.meta.keys()) if (!(body in bodies) && there.has(`post/${postOfBody(body)}`)) this.owe(body);
   }
 
   /** Another library at the same address. Nothing kept here belongs to it, and nothing is thrown away either. */
