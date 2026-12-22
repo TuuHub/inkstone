@@ -15,7 +15,7 @@ import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type M
 import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Whereabouts, type You } from '../../shared/protocol.ts';
 import { bring, pick } from '../../shared/merge.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
-import { Disk, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
+import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
 import { renew, staysNew } from './renew.ts';
 
 type Fields = Record<string, unknown>;
@@ -314,7 +314,7 @@ export class Sync {
     // Not one that ever left: the server may have taken it, and knows it by name.
     if (op === 'update' && last?.tx.op === 'update' && this.mine.has(last.tx.id) && !this.sentOnce.has(last.tx.id)) {
       // Letters typed one after another into a title are one change, made of what stood there before the first.
-      entry = { ...last, tx: { ...last.tx, id: goneOn(last.tx.id), set: { ...last.tx.set, ...set }, was: { ...last.tx.was, ...this.under(last.tx, Object.keys(set)) }, at } };
+      entry = { ...last, begun: last.begun ?? last.tx.at, tx: { ...last.tx, id: goneOn(last.tx.id), set: { ...last.tx.set, ...set }, was: { ...last.tx.was, ...this.under(last.tx, Object.keys(set)) }, at } };
       this.pending = this.pending.map((other) => (other === last ? entry : other));
       this.keepPending(entry, last.tx.id);
     } else {
@@ -592,7 +592,7 @@ export class Sync {
     // One that is not there any more has gone out from another tab. It stays on this screen until the server
     // has told this tab too what came of it, or what is written next would take it back.
     this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...pending.filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id))]
-      .sort((a, b) => a.order - b.order || a.tx.at.localeCompare(b.tx.at));
+      .sort(inTurn);
     this.order = Math.max(this.order, ...this.pending.map(({ order }) => order));
   }
 

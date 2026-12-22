@@ -3,7 +3,11 @@
 
 import type { Snapshot, Tx } from '../../shared/protocol.ts';
 
-export interface PendingTx { order: number; tx: Tx }
+/** `begun`: when it was first written. Its writer may have gone on with it since, which does not put it behind what came after it. */
+export interface PendingTx { order: number; begun?: string; tx: Tx }
+const begunAt = ({ begun, tx }: PendingTx) => begun ?? tx.at;
+/** The order they were made in. Two tabs may have given two of them one number. */
+export const inTurn = (a: PendingTx, b: PendingTx): number => a.order - b.order || begunAt(a).localeCompare(begunAt(b));
 /**
  * How a text stands here. `open` holds what the server has not confirmed yet,
  * as the number of the last such change by each tab that made one. A tab only
@@ -166,7 +170,7 @@ export class Disk {
   /** Another tab's may be among them; the server takes each once. */
   async pending(): Promise<PendingTx[]> {
     const entries = await done(this.db.transaction('pending').objectStore('pending').getAll()) as PendingTx[];
-    return entries.sort((a, b) => a.order - b.order || a.tx.at.localeCompare(b.tx.at));
+    return entries.sort(inTurn);
   }
 
   savePending(entry: PendingTx, inPlaceOf?: string): Promise<void> {
