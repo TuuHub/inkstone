@@ -159,7 +159,7 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: bo
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** What stood there fades away after it is gone, so that nothing waits for it. */
-function fadeOut(element: HTMLElement): void {
+export function fadeOut(element: HTMLElement): void {
   if (still() || !element.isConnected) return;
   const shade = element.cloneNode(true) as HTMLElement;
   const scrolled = element.querySelectorAll('*');

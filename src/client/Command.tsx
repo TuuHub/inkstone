@@ -4,6 +4,7 @@ import { langsOf, MAIN, postOfBody, type Post } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { archive, copyUrl, newPost } from './actions.ts';
 import { useShell } from './App.tsx';
+import { DOCS } from './Docs.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { allows, languageName, titleOf, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';
@@ -52,6 +53,7 @@ export function Command({ onClose }: { onClose: () => void }) {
     { id: 'tags', keys: KEYS.tags, name: 'tag', label: t('Manage tags'), words: 'tags biaoqian', run: () => go('/tags') },
     { id: 'settings', keys: KEYS.settings, name: 'gear', label: t('Settings'), words: 'settings shezhi', run: () => go('/settings/look') },
     { id: 'help', keys: KEYS.help, name: 'help', label: t('Writing help'), words: 'help syntax markdown yufa bangzhu', run: openHelp },
+    ...DOCS.map(([doc, label, name], index): Act => ({ id: `doc:${doc}`, name: index ? name : 'book', label: index ? `${t('Docs')} › ${label}` : t('Docs'), words: 'docs manual help wendang bangzhu', run: () => go(`/docs/${doc}`) })).slice(0, words ? undefined : 1),
     { id: 'shortcuts', keys: KEYS.guide, name: 'keyboard', label: t('Shortcuts'), words: 'shortcuts keyboard kuaijiejian', run: openShortcuts },
     ...findSettings(world, query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
     ...FONT_NAMES.filter(([font]) => font !== settings.font && allows(world, 'manage', true)).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => sync.set({ font }) })),

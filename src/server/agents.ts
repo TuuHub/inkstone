@@ -28,7 +28,7 @@ import type { Sites } from './sites.ts';
 import type { Files } from './files.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
-import { Clash, Seen, together } from './together.ts';
+import { Seen, together } from './together.ts';
 import { flag, list, string, type Input, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
 
@@ -42,7 +42,7 @@ export const instructions = ({ music, credits }: SettingsFields) => `This is whe
 
 Everything lies in a space (list_spaces). A site's space holds drafts and what readers have. A space for notes is the owner's own: its notes lie under one another, have no address and never go out. Do not carry what a note says into a post unless the owner asks for it.
 
-Texts are Markdown on the way in and out. Read a post before you edit it. Prefer edit_post with small find/replace edits over sending the whole text: the owner may be typing in it at the same moment. When you do send all of it, give the version it was made from, so that what they wrote since stays.
+Texts are Markdown on the way in and out. Read a post before you edit it. Prefer edit_post with small find/replace edits over sending the whole text: the owner may be typing in it at the same moment. When you do send all of it, give the version it was made from, so that what they wrote since stays. Where you both changed the same words theirs stand, and yours go beside them as a suggestion.
 
 Writing notes:
 - The title is a field, not a heading. Headings in the text are ## to ####.
@@ -70,6 +70,19 @@ Working with the owner:
 Before you call a post done, run check_post and fix what says stop.${credits ? ' If you wrote or rewrote a good part of a text, add yourself to its credits.' : ''} You may only publish when the owner lets you; otherwise publish_post asks them for you.
 
 Whatever the owner can do here you can do too, as far as they let you: what you are not offered, they kept to themselves. Publishing, sharing, deleting and changing settings are for when they asked for it.`;
+
+interface Edit { find?: unknown; replace?: unknown; why?: unknown }
+/** Why they cannot be made in this text, or null. */
+function editsTrouble(text: string, edits: Edit[]): string | null {
+  for (const [index, { find: words, replace }] of edits.entries()) {
+    const find = String(words ?? '');
+    const times = find ? text.split(find).length - 1 : 0;
+    if (times !== 1) return `Edit ${index + 1}: its find text occurs ${times} times, so nothing was changed. ${times ? 'Add words around it.' : 'Read the post again; it may have changed.'}`;
+    text = text.replace(find, () => String(replace ?? ''));
+  }
+  return null;
+}
+const edited = (text: string, edits: Edit[]) => edits.reduce((so, { find, replace }) => so.replace(String(find), () => String(replace ?? '')), text);
 
 const open = (agent: Agent, tool: Tool) => may(agent, tool.needs) || (tool.or !== undefined && may(agent, tool.or));
 
@@ -228,32 +241,42 @@ export class Agents {
   }
 
   /**
-   * All of a text, as an agent sends it, with what others wrote there since the
-   * agent last saw it. What it may be, next to what is there.
+   * What an agent makes of the text it read, brought to what stands there now.
+   * `text` can go in. `wish` is there when somebody else changed the same spot
+   * too: the text as the agent would have it, to lay beside.
    */
-  private whole(markdown: string, body: string, before: ProseMirrorNode, agent: Agent, version: unknown): { markdown: string; joined: boolean } {
-    const now = this.texts.inBlocks(before);
-    if (!now.length) return { markdown, joined: false };
-    const was = this.seen.find(agent.id, body, version === undefined ? undefined : String(version));
-    if (!was) throw new Mistake(version === undefined ? 'You have not read this text yet, and there is something in it. Read the post first.' : `There is no version "${String(version)}" of it. Read the post again.`);
-    if (JSON.stringify(was) === JSON.stringify(now)) return { markdown, joined: false };
-    try {
-      return { markdown: together(was, this.texts.inBlocks(this.texts.fromMarkdown(markdown, before)), now).join('\n\n'), joined: true };
-    } catch (error) {
-      if (!(error instanceof Clash)) throw error;
-      const places = error.blocks.slice(0, 3).map((block) => `"${block.length > 60 ? `${block.slice(0, 60)}…` : block}"`).join(', ');
-      throw new Mistake(`Nothing was changed. Since you read it, somebody else changed what you changed too, where it said ${places}. Read the post again.`);
+  private bring(input: Input, body: string, before: ProseMirrorNode, agent: Agent): { text: string; wish: string | null; note?: string } {
+    const now = this.texts.toMarkdown(before);
+    const version = input.version === undefined ? undefined : String(input.version);
+    const known = this.seen.find(agent.id, body, version);
+    if (version !== undefined && !known) throw new Mistake(`There is no version "${version}" of it any more. Read the post again.`);
+    let said = input.markdown === undefined ? null : String(input.markdown);
+    if (said === null) {
+      const edits = input.edits as Edit[];
+      const trouble = editsTrouble(now, edits);
+      if (!trouble) return { text: edited(now, edits), wish: null };
+      // The words are gone from it, but were there when it was read.
+      const read = known?.join('\n\n');
+      if (read === undefined || editsTrouble(read, edits)) throw new Mistake(trouble);
+      said = edited(read, edits);
     }
+    const here = this.texts.inBlocks(before);
+    if (!here.length) return { text: said, wish: null };
+    if (!known) throw new Mistake('You have not read this text yet, and there is something in it. Read the post first.');
+    if (JSON.stringify(known) === JSON.stringify(here)) return { text: said, wish: null };
+    const both = together(known, this.texts.inBlocks(this.texts.fromMarkdown(said, before)), here);
+    const [text, wish] = [both.text.join('\n\n'), both.wish.join('\n\n')];
+    return { text, wish: wish === text ? null : wish, note: 'Others wrote in it since you read it, and what they wrote is still there. Read it before you go on.' };
   }
 
-  /** `make` is given the text in Markdown and says what it is to be. */
-  private write(post: Post, lang: string, agent: Agent, make: (markdown: string, before: ProseMirrorNode) => string, isNew = false): boolean {
+  /** `make` is given the text and says in Markdown what it is to be. */
+  private write(post: Post, lang: string, agent: Agent, make: (before: ProseMirrorNode) => string, isNew = false): boolean {
     const body = bodyId(post, lang);
     const { state } = this.store.body(body);
     const doc = this.store.docFrom(state);
     const before = this.texts.read(doc);
     const was = this.texts.toMarkdown(before);
-    const markdown = make(was, before);
+    const markdown = make(before);
     const change = this.texts.difference(doc, this.texts.fromMarkdown(markdown, before));
     if (!change) return false;
     this.store.write(body, change, agent.name);
@@ -432,30 +455,22 @@ export class Agents {
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'writing' });
           if ((input.markdown === undefined) === (input.edits === undefined)) throw new Mistake('Give either edits or markdown.');
-          let joined = false;
-          const edited = (text: string) => {
-            for (const [index, edit] of (input.edits as { find?: unknown; replace?: unknown }[]).entries()) {
-              const find = String(edit.find ?? '');
-              const times = find ? text.split(find).length - 1 : 0;
-              if (times !== 1) throw new Mistake(`Edit ${index + 1}: its find text occurs ${times} times, so nothing was changed. ${times ? 'Add words around it.' : 'Read the post again; it may have changed.'}`);
-              text = text.replace(find, () => String(edit.replace ?? ''));
-            }
-            return text;
-          };
-          const known = this.seen.find(agent.id, bodyId(post, lang))?.join('\n\n');
-          const changed = this.write(post, lang, agent, (was, before) => {
-            if (input.markdown === undefined) return edited(was);
-            const whole = this.whole(String(input.markdown), bodyId(post, lang), before, agent, input.version);
-            joined = whole.joined;
-            return whole.markdown;
-          });
+          const body = bodyId(post, lang);
+          const read = this.seen.find(agent.id, body)?.join('\n\n');
+          let brought: ReturnType<typeof this.bring> | null = null;
+          const changed = this.write(post, lang, agent, (before) => (brought = this.bring(input, body, before, agent)).text);
+          const { wish, note } = brought!;
+          // What stands there stays. The owner sees the other one beside it.
+          const beside = wish !== null && may(agent, 'suggest') ? this.remarks.lay(post, lang, wish, agent.name) : null;
           // What it knows of the text now: what it sent, or what it knew with the same edits.
-          let knows: string | undefined = input.markdown === undefined ? undefined : String(input.markdown);
-          if (knows === undefined && known !== undefined) try { knows = edited(known); } catch { /* It knew another one. */ }
+          const edits = input.edits as Edit[];
+          const knows = input.markdown !== undefined ? String(input.markdown) : read !== undefined && !editsTrouble(read, edits) ? edited(read, edits) : null;
           return {
             changed,
-            ...(knows === undefined ? {} : { version: this.saw(post, lang, agent, knows) }),
-            ...(joined ? { note: 'Others wrote in it since you read it. What they wrote is still there, so the text is not only what you sent: read it before you go on.' } : {}),
+            ...(knows === null ? {} : { version: this.saw(post, lang, agent, knows) }),
+            ...(note ? { note } : {}),
+            ...(beside ? { suggested: beside, why_suggested: 'Somebody else changed these spots too. What they wrote stands, and yours waits beside it for the owner. There is nothing to do again.' } : {}),
+            ...(wish !== null && !beside ? { left_out: 'Somebody else changed some of the same spots. What they wrote stands. You may not suggest, so tell the owner if yours matters.' } : {}),
             issues: this.issues(this.store.get('post', post.id)!),
           };
         },
@@ -477,7 +492,12 @@ export class Agents {
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           if ((input.markdown === undefined) === (input.edits === undefined)) throw new Mistake('Give either edits or markdown.');
-          const wanted = input.edits as object[] | undefined ?? this.whole(String(input.markdown), bodyId(post, lang), this.texts.read(this.store.doc(bodyId(post, lang))), agent, input.version).markdown;
+          const body = bodyId(post, lang);
+          const before = this.texts.read(this.store.doc(body));
+          const now = this.texts.toMarkdown(before);
+          const wished = (one: Input) => { const { text, wish } = this.bring({ ...one, version: input.version }, body, before, agent); return wish ?? text; };
+          const wanted = input.edits === undefined ? wished(input)
+            : (input.edits as Edit[]).map((edit) => (editsTrouble(now, [edit]) && !editsTrouble(this.seen.find(agent.id, body, input.version === undefined ? undefined : String(input.version))?.join('\n\n') ?? '', [edit]) ? { markdown: wished({ edits: [edit] }), why: edit.why } : edit));
           return { suggested: this.remarks.suggest(post, lang, wanted, agent.name) };
         },
       },

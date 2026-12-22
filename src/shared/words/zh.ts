@@ -623,6 +623,12 @@ export const zh = {
   'Post address': '文章地址',
   'Translation address': '译文地址',
   'Draft page': '草稿预览页',
+  'Share images': '分享图服务',
+  'Off@card': '已关闭',
+  'Share image look': '分享图样式',
+  'Usual': '默认',
+  'Say where the title goes, with {mark}': '用 {mark} 标出标题的位置',
+  'No picture came back': '没有拿到图',
   'Deploy hook': '部署钩子',
   'Site key': '站点密钥',
   'Storage': '存储',
@@ -865,4 +871,16 @@ export const zh = {
   'Somebody': '某人',
   'You may not do this': '你没有这个权限',
   'That space is gone': '这个空间不在了',
+
+  // The manual
+  'Help': '帮助',
+  'Docs': '文档',
+  'Full page': '整页查看',
+  'Getting started': '开始使用',
+  'Publishing': '发布',
+  'Notes and spaces': '笔记和空间',
+  'Server': '服务器',
+  'Running it': '自己部署',
+  // Headings a question mark leads to, as they stand in docs/
+  'Share a note': '分享笔记',
 };

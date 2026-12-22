@@ -3,6 +3,7 @@ import * as React from 'react';
 import { below, type Post } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { api } from './api.ts';
+import { Ask } from './Docs.tsx';
 import { usePosts, useWorld } from './library.tsx';
 import { Button, Pop, say, Switch } from './ui/ui.tsx';
 
@@ -20,9 +21,9 @@ export function Share({ post }: { post: Post }) {
   const address = shared && `${library.origin}/n/${shared.key}`;
   return (
     <Pop label={t('Share')} placement="bottom-end" className="lend" button={(props) => <Button aria-pressed={Boolean(shared)} {...props}>{shared ? t('Shared') : t('Share')}</Button>}>
-      {() => (
+      {(close) => (
         <>
-          <div className="lend-row"><span>{t('Anyone with the link can read it')}</span><Switch label={t('Anyone with the link can read it')} on={Boolean(shared)} onChange={(on) => set(on)} /></div>
+          <div className="lend-row"><span className="lend-what">{t('Anyone with the link can read it')}<Ask of="notes" at={t('Share a note')} onOpen={close} /></span><Switch label={t('Anyone with the link can read it')} on={Boolean(shared)} onChange={(on) => set(on)} /></div>
           {address && (
             <>
               <div className="lend-link">

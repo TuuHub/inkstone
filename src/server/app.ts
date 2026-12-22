@@ -12,6 +12,7 @@ import { Agents, instructions, ownBlocks } from './agents.ts';
 import { answerQuestion, designBlock, designWidget } from './ask.ts';
 import { Auth, hash, may, OWNER, type Ability, type Leave, type Permission } from './auth.ts';
 import { Shelf } from './blocks.ts';
+import { Cards } from './cards.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { Drafts } from './drafts.ts';
@@ -78,8 +79,8 @@ const no = (status: number, error = '') => json({ error }, status);
 const DRAFT_POLICY = (origin: string) => `${READER_POLICY(origin)}; script-src ${origin}/widgets.js 'sha256-${createHash('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
 const READER_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src *; frame-src https: ${origin}/widget/; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`;
 /** `site`: where the styles and letters of previews come from. They run no scripts. */
-const appPolicy = (site: string) => [
-  "default-src 'self'", "img-src 'self' https: data: blob:", "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
+const appPolicy = (site: string, cards: string) => [
+  "default-src 'self'", `img-src 'self' https: data: blob: ${cards}`, "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
   `style-src 'self' 'unsafe-inline' ${site}`, `font-src 'self' data: ${site}`, `frame-src 'self' https: blob: data: ${site}`,
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
@@ -88,6 +89,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
+  const cards = new Cards(store, config);
   const songs = new Songs(db, config, sites);
   const shelf = new Shelf(store, texts, config, songs);
   const releases = new Releases(store, texts, shelf, config, sites, times);
@@ -101,7 +103,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const auth = new Auth(db, config.origin);
   const people = new People(store, auth);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
-  const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+  const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' '), sites.cards().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   const lines = new Set<Line>();
   /** Who is at the other end of a line, and what of the library is theirs. Looked up again when that changes. */
   const ends = new WeakMap<Line, { me: Member; sight: Sight }>();
@@ -659,13 +661,13 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     const said = url.searchParams.get('draws');
     const way = { draws: said === null ? shelf.drawnBy(space) : new Set(said.split(',').map((name) => name.trim())), plain: url.searchParams.has('plain') };
     if (area === 'posts' && request.method === 'GET') {
-      if (!id) return json(files.outside({ posts: releases.published(space).map((post) => shelf.give(post, way)) }));
+      if (!id) return json(files.outside({ posts: releases.published(space).map((post) => cards.give(shelf.give(post, way))) }));
       const post = releases.publishedAs(decodeURIComponent(id), space);
-      return post ? json(files.outside({ post: shelf.give(post, way) })) : no(404);
+      return post ? json(files.outside({ post: cards.give(shelf.give(post, way)) })) : no(404);
     }
     if (area === 'drafts' && request.method === 'GET' && id) {
       const post = await drafts.read(id, space);
-      return post ? json(files.outside({ post: shelf.give(post, way) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
+      return post ? json(files.outside({ post: cards.give(shelf.give(post, way)) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
     }
     if (area === 'releases' && request.method === 'POST' && id) {
       const { state, error } = (await request.json().catch(() => ({}))) as { state?: string; error?: string };
@@ -700,7 +702,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   }
 
   async function show(published: Published, lang: string, isDraft = false): Promise<Response> {
-    const post = files.outside(shelf.give(published, { draws: new Set() }));
+    const post = files.outside(cards.give(shelf.give(published, { draws: new Set() })));
     const text = post.texts[lang];
     if (!text) return nothing();
     return html(renderPost(post, lang, text, config, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' } : {});

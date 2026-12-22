@@ -4,6 +4,7 @@ import { MAIN, type Author, type SettingsFields } from '../shared/model.ts';
 import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
 import { Agents } from './Agents.tsx';
 import { api, Refused, type Device, type Passkey, type Person } from './api.ts';
+import { Ask } from './Docs.tsx';
 import { FacePicker } from './face/FacePicker.tsx';
 import { Icon } from './icons.tsx';
 import { languageName, ownName, usePosts, useSettings, useWorld } from './library.tsx';
@@ -544,7 +545,7 @@ export function Settings({ section, item, sideOpen }: { section: Section; item?:
       </Head>
       <div className="scroll">
         <div className="sets">
-          {!item && <h1>{SECTION_NAMES[section]}</h1>}
+          {!item && <h1>{SECTION_NAMES[section]}<Ask of={section} /></h1>}
           <React.Suspense><Page key={section} item={item} /></React.Suspense>
         </div>
       </div>
