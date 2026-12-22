@@ -5,6 +5,7 @@ import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../
 import { Agents } from './Agents.tsx';
 import { api, Refused, type Device, type Passkey, type Person } from './api.ts';
 import { Ask } from './Docs.tsx';
+import { FacePicker } from './face/FacePicker.tsx';
 import { Icon } from './icons.tsx';
 import { languageName, ownName, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
@@ -16,8 +17,9 @@ import { go, Link, type Section } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
-import { SCOPES, SECTION_NAMES } from './settings.ts';
+import { scopesFor, SECTION_NAMES } from './settings.ts';
 import { Sites } from './Sites.tsx';
+import { People } from './People.tsx';
 import { StoragePage } from './Storage.tsx';
 import { filesWaiting, keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
@@ -446,14 +448,14 @@ function Account() {
   const [changing, setChanging] = React.useState(false);
   const who = React.useCallback(() => { api.me().then((me) => setPerson(me.person ?? null), () => undefined); }, []);
   React.useEffect(who, [who]);
-  const rename = (set: Partial<Pick<Person, 'name' | 'email'>>) => {
+  const { sync } = useWorld();
+  const rename = (set: Partial<Pick<Person, 'name' | 'email' | 'face'>>) => {
     if (!person) return;
     api.saveAccount({ name: person.name, email: person.email, ...set }).then(setPerson, (error) => {
       if (error instanceof Refused && error.data.error === 'email') say(t('Check the email address'), { bad: true });
       else failed();
     });
   };
-  const { sync } = useWorld();
   const [seen, setSeen] = React.useState<{ devices: Device[]; passkeys: Passkey[] } | null>(null);
   const [linking, setLinking] = React.useState(false);
   const load = React.useCallback(() => { api.devices().then(setSeen, () => undefined); }, []);
@@ -478,6 +480,7 @@ function Account() {
     <Group>
       {person && (
         <>
+          <Row name={t('Face')}><FacePicker face={person.face} size={36} onChange={(face) => { setPerson({ ...person, face }); rename({ face }); }} /></Row>
           <Row name={t('Your name')}><Line label={t('Your name')} value={person.name} check={(name) => (name ? { good: name } : { bad: t('Required') })} onSave={(name) => rename({ name })} /></Row>
           <Row name={t('Email')}><Line label={t('Email')} value={person.email} check={(email) => (email ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
           <Row name={t('Password')}>
@@ -517,9 +520,10 @@ function Account() {
 /** With the reader of block files, which nothing else needs. */
 const Blocks = React.lazy(() => import('./Blocks.tsx').then((page) => ({ default: page.Blocks })));
 
-const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, blocks: Blocks, sites: Sites, agents: Agents, storage: StoragePage, transfer: Transfer };
+const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, people: People, blocks: Blocks, sites: Sites, agents: Agents, storage: StoragePage, transfer: Transfer };
 
 export function Settings({ section, item, sideOpen }: { section: Section; item?: string; sideOpen: boolean }) {
+  const world = useWorld();
   const Page = PAGES[section];
   return (
     <>
@@ -531,7 +535,7 @@ export function Settings({ section, item, sideOpen }: { section: Section; item?:
               <Menu
                 onDone={close}
                 items={[
-                  ...SCOPES.flatMap((scope, index) => scope.sections.map(([id, label, icon], at) => ({ id, label, icon, checked: id === section, apart: index > 0 && at === 0, run: () => go(`/settings/${id}`) }))),
+                  ...scopesFor(world).flatMap((scope, index) => scope.sections.map(([id, label, icon], at) => ({ id, label, icon, checked: id === section, apart: index > 0 && at === 0, run: () => go(`/settings/${id}`) }))),
                 ]}
               />
             )}

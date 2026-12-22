@@ -11,6 +11,7 @@
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 
+import type { Ability, Permission } from './may.ts';
 import type { ModelName, Remark, SettingsFields, Writable } from './model.ts';
 
 /**
@@ -46,7 +47,7 @@ export interface SyncAction {
   record: string;
   op: Op;
   set: Fields;
-  /** `owner`, or the name an agent goes by. */
+  /** The id of a person (`owner` is the first), or the name an agent goes by. */
   by: string;
 }
 
@@ -62,6 +63,17 @@ export interface Presence {
   doing: 'reading' | 'writing';
 }
 
+/** Where the caret stands in a text and what is picked, as places in the shared document. */
+export type Caret = [anchor: string, head: string];
+
+/** Somebody has a text open. It is told to those who may see the post, and never stored. */
+export interface Whereabouts {
+  /** The text they have open, or null when they left. */
+  body: string | null;
+  /** Left out while they only look. */
+  caret?: Caret;
+}
+
 /** An agent that can answer in the margin, and whether a word to it would reach it now. */
 export interface AgentState {
   name: string;
@@ -70,13 +82,30 @@ export interface AgentState {
   listens: boolean;
 }
 
+/** Who the person at this screen is here, and what the others go by. It comes before anything else, and again when it changes. */
+export interface You {
+  id: string;
+  may: Permission;
+  without: Ability[];
+  /** The spaces they are let into, or null for all there are and will be. Whatever a page has from others is not theirs to keep. */
+  spaces: string[] | null;
+  /** The name of everybody who writes or wrote here, by id. */
+  people: Record<string, string>;
+  /** What each looks like: shared/face.ts. */
+  faces: Record<string, number>;
+}
+
 export type FromClient =
   /** `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. */
   | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number }
   | { type: 'ping' }
+  | ({ type: 'here' } & Whereabouts)
   | { type: 'tx'; tx: Tx };
 
 export type FromServer =
+  | { type: 'you'; you: You }
+  /** They may not write in this text, or not any more. What they wrote in it has not been taken. */
+  | { type: 'barred'; body: string }
   /** `gone` is there when this library was put back to an older copy of itself: what was deleted on purpose. */
   | { type: 'all'; db: string; run: string; sync: number; records: Snapshot[]; bodies: Record<string, number>; gone?: string[] }
   | { type: 'since'; run: string; sync: number; actions: SyncAction[]; bodies: Record<string, number> }
@@ -88,6 +117,8 @@ export type FromServer =
   /** This page is of an earlier version and has to be loaded again. */
   | { type: 'old' }
   | { type: 'presence'; presence: Presence }
+  /** `line` is one page of theirs: somebody can have two. */
+  | ({ type: 'here'; line: string; by: string } & Whereabouts)
   | { type: 'agents'; agents: AgentState[] };
 
 export const BODY = {

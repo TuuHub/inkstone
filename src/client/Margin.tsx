@@ -8,9 +8,9 @@ import type { Edit, Post, Remark, Wish } from '../shared/model.ts';
 import type { Quoted } from '../shared/text/places.ts';
 import { t } from '../shared/words.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
-import { useAgents, usePost, useSettings, useWorld, type World } from './library.tsx';
+import { allows, isMe, nameOf, NOBODY, useAgents, useAllows, usePost, useWorld, type World } from './library.tsx';
 import { Icon } from './icons.tsx';
-import { AgentMark, Logo } from './Marks.tsx';
+import { AgentMark, ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';
 import { ago, Button, composing, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
 
@@ -88,17 +88,16 @@ function Said({ text }: { text: string }) {
   );
 }
 
-/** Whether whoever is at this screen said it: the owner, or the guest this page is for. */
-const isMine = ({ guest }: World, remark: Remark) => (guest ? remark.guest?.id === 'me' : remark.by === 'owner');
+/** Whether whoever is at this screen said it. */
+const isMine = (world: World, remark: Remark) => (world.guest ? remark.guest?.id === 'me' : isMe(world, remark.by));
 
 function Who({ remark }: { remark: Remark }) {
   const world = useWorld();
-  const settings = useSettings();
   const { by, guest, createdAt } = remark;
   return (
     <span className="remark-who">
-      {by === 'owner' ? <Logo of={settings} size={16} /> : <AgentMark name={guest?.name ?? by} guest={guest !== null} />}
-      <b>{isMine(world, remark) ? t('Me') : guest?.name ?? (by === 'owner' ? settings.name : by)}</b>
+      <ByMark by={by} guest={guest?.name} />
+      <b>{isMine(world, remark) ? t('Me') : guest?.name ?? nameOf(world, by)}</b>
       {guest && !world.guest && <span className="remark-guest">{t('Guest')}</span>}
       <time dateTime={createdAt}>{ago(createdAt)}</time>
     </span>
@@ -145,7 +144,10 @@ const CALL = t('Listen for the comments I put to you in Inkstone, and answer eac
  * listens. Null for nobody. With no agent around there is nothing to choose.
  */
 function useAsk(post: string, thread?: Thread) {
-  const agents = useAgents(usePost(post));
+  const all = useAgents(usePost(post));
+  // It writes for whoever asks, so only somebody who may write asks one.
+  const writes = useAllows('write');
+  const agents = writes ? all : NOBODY;
   const [picked, setPicked] = React.useState<string | null>();
   const here = (name: string | null | undefined) => agents.some((agent) => agent.name === name);
   const inside = thread && [thread.first, ...thread.answers].reverse().flatMap(({ by, asks }) => [by, asks]).find(here);
@@ -271,7 +273,7 @@ function Entry({ remark, active, tools, waits = false }: { remark: Remark; activ
   const mine = isMine(world, remark);
   const items: MenuItem[] = [
     ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),
-    ...(mine || !world.guest ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => sync.remove('remark', remark.id) }] : []),
+    ...(mine || allows(world, 'delete') ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => sync.remove('remark', remark.id) }] : []),
   ];
   return (
     <div className="remark-entry">
@@ -305,7 +307,10 @@ function Card({ thread, editor, active, lost, plain = false }: { thread: Thread;
   const drop = () => close(world, thread, 'left');
   const accept = () => take(world, editor, [thread]);
   const done = () => close(world, thread, 'done');
-  const tools = plain || world.guest ? null : offer ? (
+  const speaks = world.guest !== undefined || allows(world, 'suggest');
+  // A change is made by whoever may write.
+  const settles = offer ? allows(world, 'write') : allows(world, 'suggest');
+  const tools = plain || !settles ? null : offer ? (
     <>
       <Button icon="close" label={t('Reject')} onClick={(event) => { event.stopPropagation(); drop(); }} />
       <Button icon="check" label={t('Accept')} disabled={stuck} onClick={(event) => { event.stopPropagation(); accept(); }} />
@@ -319,8 +324,8 @@ function Card({ thread, editor, active, lost, plain = false }: { thread: Thread;
       {!change && (plain || lost) && first.quote && <p className="remark-quote">{first.quote}</p>}
       {lost && <p className="remark-lost">{t('The words here have changed')}</p>}
       {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} waits={waits === remark.id} />)}
-      {active && <Field label={first.guest && !world.guest ? t('Reply to {name}', { name: first.guest.name }) : t('Reply')} send={t('Reply')} ask={ask} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text, asks: ask.asks }); }} />}
-      {plain && !world.guest && (
+      {active && speaks && <Field label={first.guest && !world.guest ? t('Reply to {name}', { name: first.guest.name }) : t('Reply')} send={t('Reply')} ask={ask} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text, asks: ask.asks }); }} />}
+      {plain && settles && (
         <div className="remark-do">
           {offer ? (
             <>
@@ -432,7 +437,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
   };
   return (
     <aside className="margin" aria-label={t('Comments@margin')} inert={!shown}>
-      {changes.length > 1 && (
+      {changes.length > 1 && allows(world, 'write') && (
         <div className="margin-top">
           <span>{t('{n} change|{n} changes', { n: changes.length })}</span>
           <Button onClick={() => { for (const { first } of changes) world.sync.update('remark', first.id, { closed: 'left' }); }}>{t('Reject all')}</Button>
@@ -464,7 +469,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
           </section>
         )}
       </div>
-      {!threads.length && !draft && <p className="margin-none">{world.guest ? t('Select words to comment') : t('Select words to comment, then ask an agent to look')}</p>}
+      {!threads.length && !draft && <p className="margin-none">{world.guest ? t('Select words to comment') : !allows(world, 'suggest') ? t('No comments yet') : !allows(world, 'write') ? t('Select words to comment') : t('Select words to comment, then ask an agent to look')}</p>}
     </aside>
   );
 }

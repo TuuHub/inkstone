@@ -99,6 +99,16 @@ CREATE TABLE IF NOT EXISTS sites (
   key TEXT
 ) STRICT;
 
+/* The pages a site built from files was given, each by the post it shows. */
+CREATE TABLE IF NOT EXISTS filed (
+  space TEXT NOT NULL,
+  path TEXT NOT NULL,
+  post TEXT NOT NULL,
+  /* Of what was put there, to tell when somebody else has changed it. */
+  hash TEXT NOT NULL,
+  PRIMARY KEY (space, path)
+) STRICT;
+
 /* Buckets that files lie in, or did. New ones go to the one in use, if any. */
 CREATE TABLE IF NOT EXISTS buckets (
   id TEXT PRIMARY KEY,
@@ -151,7 +161,17 @@ CREATE TABLE IF NOT EXISTS people (
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
   password TEXT,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  /* The number their face is drawn from: shared/face.ts. */
+  face INTEGER,
+  /* As for agents. */
+  may TEXT NOT NULL DEFAULT 'publish',
+  without TEXT,
+  spaces TEXT,
+  /* How far the log was when what they may see last changed: a copy from before then is not theirs any more. */
+  let_in INTEGER NOT NULL DEFAULT 0,
+  /* They are gone, but what they wrote still says who it was. */
+  left_at TEXT
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -233,6 +253,7 @@ const SINCE: Record<string, Record<string, string>> = {
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
+  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', face: 'INTEGER' },
   agents: { spaces: 'TEXT', without: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
   // What the change took the place of, and what its writer sent where it came to something else.
@@ -241,7 +262,8 @@ const SINCE: Record<string, Record<string, string>> = {
   bodies: { by: 'TEXT', at: 'TEXT' },
   body_updates: { by: 'TEXT', at: 'TEXT' },
   // The keys that open, for a while also those before the last one.
-  sites: { ring: 'TEXT' },
+  // And a repository, its key, and how pages in it are written.
+  sites: { ring: 'TEXT', outlet: 'TEXT' },
 };
 
 /** Makes what is not there yet. */
@@ -251,5 +273,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
+  // Whoever was here before there were faces.
+  db.exec('UPDATE people SET face = abs(random()) % 4294967296 WHERE face IS NULL');
   return db;
 }

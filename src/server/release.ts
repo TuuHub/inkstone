@@ -8,6 +8,7 @@ import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { addressOf, authorsOf, bodyId, hasNews, inLang, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
+import type { Outlets } from './outlets.ts';
 import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -51,7 +52,7 @@ export interface Published {
 }
 
 /** What whoever publishes has before them. What is not said goes out as it stands. */
-export interface Sight {
+export interface Sighting {
   /** How long the log was. */
   sync?: number;
   /** The revision of each text. */
@@ -74,6 +75,7 @@ export class Releases {
     private shelf: Shelf,
     private config: Config,
     private sites: Sites,
+    private outlets: Outlets,
     private times = { every: 4_000, late: 12 * 60_000 },
   ) {}
 
@@ -97,7 +99,7 @@ export class Releases {
     }
   }
 
-  private read(post: Post, { revisions = {}, texts = {} }: Sight = {}): Read[] {
+  private read(post: Post, { revisions = {}, texts = {} }: Sighting = {}): Read[] {
     return langsOf(post).map((lang) => {
       const body = bodyId(post, lang);
       const now = this.store.body(body);
@@ -129,7 +131,7 @@ export class Releases {
    * What goes out is what whoever asked for it had before them, and not the
    * half of a sentence somebody else is at. Null for a note: those stay in.
    */
-  async publish(id: string, by: string, seen: Sight = {}): Promise<{ release: string } | { issues: Issue[] } | null> {
+  async publish(id: string, by: string, seen: Sighting = {}): Promise<{ release: string } | { issues: Issue[] } | null> {
     const now = this.outgoing(id);
     const post = now && seen.sync !== undefined ? this.store.then('post', id, seen.sync) : now;
     if (!post) return null;
@@ -233,7 +235,10 @@ export class Releases {
     this.store.db.transaction(() => {
       for (const { row, content } of all) this.store.db.query('UPDATE published SET content = ? WHERE post = ?').run(JSON.stringify(content), row.post);
     })();
-    for (const space of new Set(all.map(({ row }) => row.space))) void this.call(space, { event: 'blocks', posts: all.filter(({ row }) => row.space === space).map(({ row, content }) => ({ id: row.post, slug: content.slug })) });
+    for (const space of new Set(all.map(({ row }) => row.space))) {
+      const posts = all.filter(({ row }) => row.space === space).map(({ row, content }) => ({ id: row.post, slug: content.slug }));
+      void this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event: 'blocks', posts }); });
+    }
     return all.map(({ row }) => row.post);
   }
 
@@ -311,7 +316,9 @@ export class Releases {
 
   private async send(release: Release): Promise<void> {
     const post = this.store.get('post', release.post);
-    const trouble = await this.call(this.siteOf(release), { event: release.kind, release: release.id, post: { id: release.post, slug: post?.slug ?? '', url: release.url } });
+    const site = this.siteOf(release);
+    const name = post?.title || post?.slug || release.post;
+    const trouble = await this.outlets.send(site, [release.post], `${release.kind === 'publish' ? 'Publish' : 'Unpublish'}: ${name}`) ?? await this.call(site, { event: release.kind, release: release.id, post: { id: release.post, slug: post?.slug ?? '', url: release.url } });
     if (trouble) this.settle(release.id, 'failed', trouble);
     else await this.watch(release);
   }

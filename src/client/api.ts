@@ -1,4 +1,5 @@
 import type { Issue } from '../shared/checks.ts';
+import type { Ability, Permission } from '../shared/may.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
 import type { Block, Shared } from '../shared/model.ts';
 import type { GuestNote } from '../shared/protocol.ts';
@@ -8,8 +9,13 @@ import type { WidgetWish } from '../shared/text/widget-guide.ts';
 import type { Room } from './Reach.tsx';
 import type { Made } from './widgets.ts';
 
-export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean }
+export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** The number their face is drawn from. */ face: number }
+/** Somebody who was let in, as the owner sees them. */
+export interface Member { id: string; /** Empty until they have come in. */ name: string; email: string; may: Permission; without: Ability[]; spaces: string[] | null; createdAt: string; seenAt: string | null; /** Until when their link is good, while it was not used. */ waits: number | null }
 export interface Me {
+  /** Whether anybody is signed in. */
+  in: boolean;
+  /** Whether that is whoever this belongs to. */
   owner: boolean;
   passkeys: number;
   passwords: boolean;
@@ -17,6 +23,14 @@ export interface Me {
   named: boolean;
   /** Who is signed in. Null when they have not said yet, absent when nobody is. */
   person?: Person | null;
+  /** How many passkeys they have. */
+  ways?: number;
+  may?: Permission;
+  without?: Ability[];
+  spaces?: string[] | null;
+  /** What everybody who writes here goes by, by id. */
+  people?: Record<string, string>;
+  faces?: Record<string, number>;
   name: string;
   logo: string;
   logoInk: boolean;
@@ -36,8 +50,7 @@ export interface Library extends Me {
   origin: string;
 }
 
-export type Permission = 'read' | 'suggest' | 'write' | 'publish';
-export type Ability = Exclude<Permission, 'read'> | 'delete' | 'manage';
+export type { Ability, Permission };
 export interface Agent { id: string; name: string; may: Permission; /** Taken out of that. */ without: Ability[]; /** null: all of them. */ spaces: string[] | null; createdAt: string; seenAt: string | null }
 export interface Device { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
 export interface Passkey { id: string; device: string; createdAt: string }
@@ -47,7 +60,11 @@ export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 
 /** How a site is told of a post, and whether it can read them. */
-export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean } }
+export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null }
+/** The repository of a site that is built from files, and how a page in it is written. */
+export interface Outlet { address: string; branch: string; generator: Generator; place: string; front: string }
+export type Generator = 'hugo' | 'hexo' | 'other';
+export type OutletForm = Omit<Outlet, 'generator'> & { key: string; generator: Generator | '' }
 
 /** Where files lie. Null for a bucket: with Inkstone itself. */
 export interface Storage {
@@ -95,7 +112,7 @@ export const api = {
   loginOptions: () => post<never>('login/options'),
   login: (answer: unknown) => post('login/passkey', answer),
   loginWith: (email: string, password: string) => post('login/password', { email, password }),
-  saveAccount: (said: { site?: string; name: string; email: string }) => post<{ person: Person }>('account', said).then(({ person }) => person),
+  saveAccount: (said: { site?: string; name: string; email: string; face?: number }) => post<{ person: Person }>('account', said).then(({ person }) => person),
   setPassword: (password: string) => post('account/password', { password }),
   dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
@@ -105,6 +122,12 @@ export const api = {
   devices: () => get<{ devices: Device[]; passkeys: Passkey[] }>('devices'),
   signOutDevice: (id: string) => ask('DELETE', `devices/${id}`),
   loginLink: () => post<{ link: string }>('devices').then(({ link }) => link),
+
+  people: () => get<{ people: Member[] }>('people').then(({ people }) => people),
+  invite: (email: string, leave: Pick<Member, 'may' | 'spaces'>) => post<{ person: Member; link: string }>('people', { email, ...leave }),
+  linkFor: (id: string) => post<{ link: string }>(`people/${id}/link`).then(({ link }) => link),
+  allowPerson: (id: string, leave: Partial<Pick<Member, 'may' | 'without' | 'spaces'>>) => ask('PATCH', `people/${id}`, leave),
+  removePerson: (id: string) => ask('DELETE', `people/${id}`),
 
   askedIn: (asked: Record<string, string>) => post<Asking | Problem>('oauth/look', { asked }),
   letIn: (asked: Record<string, string>, name: string, may: Permission | null, spaces: string[] | null) => post<{ to: string } | Problem>('oauth/allow', { asked, name, may, spaces }),
@@ -118,6 +141,11 @@ export const api = {
   setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
   newSiteKey: (space: string) => post<{ key: string }>(`sites/${space}/key`).then(({ key }) => key),
   dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
+
+  connectOutlet: (space: string, form: OutletForm) => ask<SiteLinks>('PUT', `sites/${space}/outlet`, form),
+  leaveOutlet: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/outlet`),
+  /** Everything that is out, once more. */
+  sendAll: (space: string) => post<{ sent: number; error: string | null }>(`sites/${space}/outlet`),
 
   /** Posts that are out with blocks as they were defined before. */
   oldLooks: (block: string) => get<{ waiting: number }>(`blocks?block=${encodeURIComponent(block)}`).then(({ waiting }) => waiting),

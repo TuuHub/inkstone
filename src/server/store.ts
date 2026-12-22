@@ -2,7 +2,7 @@
 
 import * as Y from 'yjs';
 
-import { below, ID, isBody, isField, isWritable, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
+import { below, ID, isBody, isField, isPerson, isWritable, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, OWNER, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { bring, holds, pick } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
@@ -198,7 +198,7 @@ export class Store {
    * Nothing is refused because somebody else was there first.
    * `all`: it may clear away what others said, as the owner may.
    */
-  apply(tx: Tx, by = 'owner', all = by === 'owner'): SyncAction | { refused: string } {
+  apply(tx: Tx, by = OWNER, all = by === OWNER): SyncAction | { refused: string } {
     if (!TX.test(tx.id) || !ID.test(tx.record) || !isWritable(tx.model)) return { refused: 'id' };
     if (tx.model === 'settings' && tx.op !== 'update') return { refused: 'op' };
     const known = this.db.query<LogRow, [string]>(`SELECT ${LOGGED} FROM log WHERE tx = ?`).get(tx.id);
@@ -229,7 +229,7 @@ export class Store {
         if (twin) return this.log('delete', 'tag', tx.record, { is: twin.id }, by, tx.id);
         // The writer's clock, so a post begun offline keeps its own hour.
         const made = Number.isNaN(Date.parse(tx.at)) || Date.parse(tx.at) > Date.parse(at) ? at : new Date(tx.at).toISOString();
-        const fields: Fields = { ...NEW[tx.model], ...set, ...(tx.model === 'post' && by !== 'owner' ? { madeBy: by } : {}), ...(tx.model === 'remark' ? { by } : {}) };
+        const fields: Fields = { ...NEW[tx.model], ...set, ...(tx.model === 'post' && by !== OWNER ? { madeBy: by } : {}), ...(tx.model === 'remark' ? { by } : {}) };
         if (tx.model === 'post') this.house(tx.record, fields as unknown as Post);
         // Two browsers may both have thought the name was free.
         if (tx.model === 'space') fields.name = givenName(fields as unknown as Space, this.settings.languages[0]!, this.list('space'));
@@ -280,11 +280,11 @@ export class Store {
   // --- Where things are kept -----------------------------------------------------
 
   private spaceTrouble(op: Op, space: Space | null, set: Fields, by: string): string | null {
-    if (op === 'create' && by !== 'owner' && nameTaken({ ...NEW_SPACE, ...set as Partial<Space> }, this.list('space'))) return 'name';
+    if (op === 'create' && !isPerson(by) && nameTaken({ ...NEW_SPACE, ...set as Partial<Space> }, this.list('space'))) return 'name';
     if (op === 'update' && space && typeof set.name === 'string') {
       if (!set.name.trim() && space.id !== MAIN) return 'nameless';
       if (nameTaken({ ...space, name: set.name }, this.list('space'))) {
-        if (by !== 'owner') return 'name';
+        if (!isPerson(by)) return 'name';
         set.name = givenName({ ...space, name: set.name }, this.settings.languages[0]!, this.list('space').filter(({ id }) => id !== space.id));
       }
     }
@@ -301,7 +301,7 @@ export class Store {
     if (op === 'delete' || !('name' in set)) return null;
     const others = new Set(this.list('block').filter((block) => block.id !== id).map(({ name }) => name));
     if (!others.has(String(set.name))) return null;
-    if (by !== 'owner') return 'name';
+    if (!isPerson(by)) return 'name';
     const name = String(set.name).slice(0, 27);
     for (let number = 2; others.has(String(set.name)); number += 1) set.name = `${name}-${number}`;
     return null;
@@ -496,11 +496,11 @@ export class Store {
   /** Whether something written at `at` is older than what the latest hand in a text wrote. Nothing an agent wrote stands over a person's words. */
   older(body: string, at: string): boolean {
     const last = this.lastHand(body);
-    return last?.by === 'owner' && Date.parse(at) + AT_ONCE_MS < Date.parse(last.at);
+    return last !== null && isPerson(last.by) && Date.parse(at) + AT_ONCE_MS < Date.parse(last.at);
   }
 
   /** Adds a change to a text and passes it on. Null when its post is gone. `at`: when it was written, if that was before now. */
-  write(body: string, data: Uint8Array, by = 'owner', from: unknown = null, at = ''): number | null {
+  write(body: string, data: Uint8Array, by = OWNER, from: unknown = null, at = ''): number | null {
     const post = isBody(body) ? this.get('post', postOfBody(body)) : null;
     if (!post) return null;
     // Throws on bytes that are not an update, before they reach the disk.
@@ -557,10 +557,12 @@ export class Store {
 
   /** Before a new spell of writing, or another writer, puts by how the text stood. */
   private keepVersion(body: string, post: Post, by: string, now: Date): void {
-    const last = this.db.query<{ at: string; before: string }, [string]>(
-      'SELECT at, before FROM versions WHERE body = ? ORDER BY id DESC LIMIT 1',
-    ).get(body);
-    if (last && last.before === by && now.getTime() - Date.parse(last.at) < VERSION_EVERY_MS) return;
+    const late = this.db.query<{ at: string; before: string }, [string, string]>(
+      'SELECT at, before FROM versions WHERE body = ? AND at > ? ORDER BY id DESC LIMIT 50',
+    ).all(body, new Date(now.getTime() - VERSION_EVERY_MS).toISOString());
+    // People who write at the same time take turns by the letter, and are one spell each.
+    const others = late.findIndex(({ before }) => before !== by && !(isPerson(by) && isPerson(before)));
+    if (late.slice(0, others < 0 ? undefined : others).some(({ before }) => before === by)) return;
     const { rev, state } = this.body(body);
     if (!rev) return;
     const lang = body.split(':')[1];
@@ -573,13 +575,13 @@ export class Store {
    * go among the versions, first the one here and then the one given. Asked
    * twice, as after a lost answer, it is done once.
    */
-  keepBoth(body: string, state: Uint8Array): void {
+  keepBoth(body: string, state: Uint8Array, by = OWNER): void {
     const post = isBody(body) ? this.get('post', postOfBody(body)) : null;
     if (!post) return;
     Y.decodeUpdate(state);
     this.db.transaction(() => {
       const here = this.body(body);
-      if (here.rev) this.addVersion(body, post, here.state, 'owner');
+      if (here.rev) this.addVersion(body, post, here.state, by);
       this.addVersion(body, post, state, 'merge');
     })();
   }

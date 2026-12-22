@@ -3,7 +3,7 @@
 import { t } from '../words.ts';
 import { NEW_BLOCK, type BlockFields } from './define.ts';
 
-const LINE = 'color-mix(in srgb, currentColor 14%, transparent)';
+const LINE = 'var(--ink-line)';
 
 export const STARTS: { id: string; label: string; block: BlockFields }[] = [
   {
@@ -26,10 +26,10 @@ export const STARTS: { id: string; label: string; block: BlockFields }[] = [
     {{#if link}}<a href="{{link}}">{{host link}}</a>{{/if}}
   </div>
 </div>`,
-      css: `.card { display: flex; gap: 1em; padding: 1em; border: 1px solid ${LINE}; border-radius: 12px; line-height: 1.6; }
+      css: `.card { display: flex; gap: 1em; padding: 1em; border: 1px solid ${LINE}; border-radius: var(--ink-radius); line-height: 1.6; }
 .card img { width: 8em; height: 6em; margin: 0; border-radius: 8px; object-fit: cover; }
 .card p { margin: .2em 0 0; }
-.card a { font-size: .85em; color: inherit; opacity: .65; }`,
+.card a { font-size: .85em; color: var(--ink-soft); }`,
       example: `[!card title="${t('Noodles by the bridge')}" note="${t('Only at noon. Come early.')}" link=https://example.com]`,
     },
   },
@@ -47,7 +47,7 @@ export const STARTS: { id: string; label: string; block: BlockFields }[] = [
       css: `.times { list-style: none; margin: 0; padding: 0 0 0 1.2em; border-left: 1px solid ${LINE}; line-height: 1.6; }
 .times li { position: relative; margin: 0; padding: .35em 0; }
 .times li::before { content: ''; position: absolute; left: calc(-1.2em - 3.5px); top: 1em; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.times time { display: inline-block; min-width: 4em; margin-right: .6em; opacity: .6; }`,
+.times time { display: inline-block; min-width: 4em; margin-right: .6em; color: var(--ink-soft); }`,
       example: `2019 ${t('Bought the domain')}\n2022 ${t('Wrote the first long one')}\n2026 ${t('Moved everything here')}`,
     },
   },
@@ -61,7 +61,7 @@ export const STARTS: { id: string; label: string; block: BlockFields }[] = [
   {{#if title}}<b class="title">{{title}}</b>{{/if}}
   <div class="inside">{{content}}</div>
 </div>`,
-      css: `.box { padding: 1em 1.2em; border-radius: 12px; background: color-mix(in srgb, currentColor 5%, transparent); }
+      css: `.box { padding: 1em 1.2em; border-radius: var(--ink-radius); background: var(--ink-fill); }
 .title { display: block; margin-bottom: .4em; }
 .inside > :first-child { margin-top: 0; }
 .inside > :last-child { margin-bottom: 0; }`,

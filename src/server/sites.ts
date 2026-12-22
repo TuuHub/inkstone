@@ -8,12 +8,14 @@ import { timingSafeEqual } from 'node:crypto';
 import { MAIN, type Space } from '../shared/model.ts';
 import { secret } from './auth.ts';
 import type { Config } from './config.ts';
+import type { Outlet } from './outlets.ts';
+import type { Form } from './pages.ts';
 import type { Store } from './store.ts';
 
 /** What the owner is shown: enough to tell one from another. */
-export interface SiteLinks { space: string; hook: string | null; key: boolean; /** Set here, so it can be taken away here. */ own: { hook: boolean; key: boolean } }
+export interface SiteLinks { space: string; hook: string | null; key: boolean; /** Set here, so it can be taken away here. */ own: { hook: boolean; key: boolean }; /** The repository its pages go to. */ outlet: (Omit<Form, 'generator'> & { generator: string; address: string; branch: string }) | null }
 
-interface Row { space: string; hook: string | null; key: string | null; /** The keys, as JSON. The last one made is also `key`. */ ring: string | null }
+interface Row { space: string; hook: string | null; key: string | null; /** The keys, as JSON. The last one made is also `key`. */ ring: string | null; outlet: string | null }
 /** `used`: whether the site ever came with it. `until`: when it stops, once a later one was used. */
 interface Key { key: string; used: boolean; until: number | null }
 
@@ -41,8 +43,8 @@ export class Sites {
   }
 
   private put(space: string, set: Partial<Omit<Row, 'space'>>): void {
-    const { hook, key, ring } = { hook: null, key: null, ring: null, ...this.row(space), ...set };
-    this.store.db.query('INSERT INTO sites (space, hook, key, ring) VALUES (?, ?, ?, ?) ON CONFLICT (space) DO UPDATE SET hook = excluded.hook, key = excluded.key, ring = excluded.ring').run(space, hook, key, ring);
+    const { hook, key, ring, outlet } = { hook: null, key: null, ring: null, outlet: null, ...this.row(space), ...set };
+    this.store.db.query('INSERT INTO sites (space, hook, key, ring, outlet) VALUES (?, ?, ?, ?, ?) ON CONFLICT (space) DO UPDATE SET hook = excluded.hook, key = excluded.key, ring = excluded.ring, outlet = excluded.outlet').run(space, hook, key, ring, outlet);
   }
 
   /** Every key that opens, the last one made first. */
@@ -74,6 +76,15 @@ export class Sites {
     return [...new Set([this.key(space), ...this.ring(space).map(({ key }) => key)])].filter((key) => key !== null);
   }
 
+  outlet(space: string): Outlet | null {
+    const kept = this.row(space)?.outlet;
+    return kept ? JSON.parse(kept) as Outlet : null;
+  }
+
+  setOutlet(space: string, outlet: Outlet | null): void {
+    this.put(space, { outlet: outlet && JSON.stringify(outlet) });
+  }
+
   /** The site's own page for a post that is not out yet. */
   draft(space: string): string | null {
     return this.get(space)?.draft || (space === MAIN ? this.config.draft : null);
@@ -95,7 +106,8 @@ export class Sites {
   links(space: string): SiteLinks {
     const row = this.row(space);
     const hook = this.hook(space);
-    return { space, hook: hook && hint(hook), key: this.key(space) !== null, own: { hook: Boolean(row?.hook), key: Boolean(row?.key) } };
+    const outlet = this.outlet(space);
+    return { space, hook: hook && hint(hook), key: this.key(space) !== null, own: { hook: Boolean(row?.hook), key: Boolean(row?.key) }, outlet: outlet && { address: outlet.web, branch: outlet.branch, generator: outlet.generator, place: outlet.place, front: outlet.front } };
   }
 
   all(): SiteLinks[] {

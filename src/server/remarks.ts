@@ -9,6 +9,7 @@ import type { BodyFrame } from '../shared/protocol.ts';
 import { hunks, makeHunk, steps, type Hunk } from '../shared/text/hunks.ts';
 import { meet } from '../shared/text/meet.ts';
 import { findPlace, findWords, letters, makePlace, type Range } from '../shared/text/places.ts';
+import type { People } from './people.ts';
 import { Mistake } from './mistake.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -22,7 +23,7 @@ export const argumentFor = (field: string): string => ({ langs: 'translations', 
 const once = (all: string, part: string) => (part ? all.split(part).length - 1 : 0);
 
 export class Remarks {
-  constructor(private store: Store, private texts: Texts) {}
+  constructor(private store: Store, private texts: Texts, private people: People) {}
 
   private open(body: string) {
     const doc = this.store.doc(body);
@@ -81,7 +82,7 @@ export class Remarks {
   close(id: string, text: string | null, by: string): void {
     const thread = this.get(id);
     const suggests = thread.edit ?? thread.wish;
-    if (suggests && thread.by !== by && !thread.closed) throw new Mistake('Only the owner takes or leaves a suggestion.');
+    if (suggests && thread.by !== by && !thread.closed) throw new Mistake('Only a person takes or leaves a suggestion.');
     if (text?.trim()) this.reply(id, text, by);
     // Somebody else may have done it already.
     if (!thread.closed) this.store.set('remark', thread.id, { closed: suggests ? 'left' : 'done' }, by);
@@ -166,20 +167,20 @@ export class Remarks {
    * Where both changed the same words, those written later stand and the others
    * are laid beside. `change` is what that takes, on top of what came.
    */
-  bringTogether({ body, data, vector, by: at }: BodyFrame, from: unknown): { rev: number | null; change?: Uint8Array | null; left?: boolean } {
+  bringTogether({ body, data, vector, by: at }: BodyFrame, by: string, from: unknown): { rev: number | null; change?: Uint8Array | null; left?: boolean } {
     const { rev: had, state } = this.store.body(body);
-    const last = this.store.lastHand(body)?.by ?? 'owner';
+    const last = this.store.lastHand(body)?.by ?? by;
     const stands = this.store.older(body, at) ? 'theirs' : 'mine';
     let met: ReturnType<typeof meet> | null = null;
     // Letter by letter it is still all there.
     try { if (had) met = meet(vector, state, data, stands); } catch (error) { console.error('Not brought together:', body, error); }
-    if (met?.left) this.store.keepBoth(body, vector);
-    const rev = this.store.write(body, met?.change ? Y.mergeUpdates([data, met.change]) : data, 'owner', from, at);
+    if (met?.left) this.store.keepBoth(body, vector, by);
+    const rev = this.store.write(body, met?.change ? Y.mergeUpdates([data, met.change]) : data, by, from, at);
     if (rev === null || !met) return { rev };
     let { left } = met;
-    if (met.wished) try { this.layState(body, met.wished, stands === 'mine' ? last : 'owner'); } catch (error) {
+    if (met.wished) try { this.layState(body, met.wished, stands === 'mine' ? last : by); } catch (error) {
       console.error('Not laid beside:', body, error);
-      this.store.keepBoth(body, stands === 'mine' ? state : vector);
+      this.store.keepBoth(body, stands === 'mine' ? state : vector, stands === 'mine' ? last : by);
       left = true;
     }
     return { rev, change: met.change, left };
@@ -220,7 +221,7 @@ export class Remarks {
         comment: remark.id,
         ...(post ? {} : { post: about.id, title: about.title }),
         lang: remark.body.split(':')[1] ?? about.lang,
-        by: remark.by,
+        ...this.people.voice(remark.by),
         // Whoever has the link reads along.
         ...(remark.guest ? { guest: remark.guest.name } : {}),
         ...(remark.asks ? { for: remark.asks } : {}),
@@ -230,7 +231,7 @@ export class Remarks {
         ...(remark.text ? { text: remark.text } : {}),
         ...(remark.edit ? { suggests: this.becomes({ inline: remark.edit.inline, content: Fragment.fromJSON(this.texts.schema, remark.edit.content) }) } : {}),
         ...(remark.wish ? { field: argumentFor(remark.wish.field), reads_now: about[remark.wish.field as 'title'] ?? '', suggests: remark.wish.words } : {}),
-        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ by, ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: asks } : {}), at: createdAt, text })),
+        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ ...this.people.voice(by), ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: asks } : {}), at: createdAt, text })),
         ...(remark.closed ? { closed: { done: 'resolved', taken: 'taken', left: 'left' }[remark.closed] } : {}),
       };
     });

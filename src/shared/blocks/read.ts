@@ -24,6 +24,13 @@ export function valuesOf(fields: BlockField[], given: Given): Record<string, Val
   }));
 }
 
+/** What was filled in, each as what its field says it is: a number as a number. */
+export function typedOf(fields: BlockField[], given: Given): Record<string, Value> {
+  const filled = fields.filter(({ key }) => (given[key] ?? '') !== '');
+  const values = valuesOf(filled, given);
+  return Object.fromEntries(filled.map(({ key, type }) => [key, type === 'number' && Number.isFinite(Number(given[key])) ? Number(given[key]) : values[key]]));
+}
+
 // --- Lines --------------------------------------------------------------------------
 
 const EMOJI = '(?:\\p{RI}\\p{RI}|[#*0-9]\\uFE0F?\\u20E3|\\p{Extended_Pictographic}(?:\\uFE0F|\\p{EMod})?(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|\\p{EMod})?)*)';
