@@ -315,6 +315,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
           site: config.site ?? { post: `${config.origin}/read/{slug}`, translation: `${config.origin}/read/{slug}/{lang}` },
           draft: config.draft,
           origin: config.origin,
+          ...(config.demo ? { demo: config.demo } : {}),
         } : {}),
       }, 200, me ? { 'Set-Cookie': auth.renewed(request) } : {});
     }
@@ -780,6 +781,8 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     config, store, texts, releases, auth, agents, files, lines, leave, hear, fetch,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); releases.resume(); events.resume(); },
+    /** Before its database is closed while the process goes on. */
+    close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } events.stop(); },
     /** Whether something is going on that no request waits for. */
     get busy() { return releases.busy || outlets.busy || files.busy || events.busy; },
   };

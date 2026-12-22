@@ -1,0 +1,308 @@
+// The demo for everybody at once: whoever opens it has a library of their own,
+// copied from the demo, and it is deleted when they stay away. Nobody sees what
+// another writes. Without a cookie there is only the demo itself, to be read.
+
+import * as sqlite from 'bun:sqlite';
+import { randomBytes } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { createApp, type App, type Pages } from '../src/server/app.ts';
+import { hash, OWNER } from '../src/server/auth.ts';
+import type { Config } from '../src/server/config.ts';
+import type { Coming } from '../src/server/files.ts';
+import { Folder, openDatabase, sockets, type Peer } from '../src/server/machine.ts';
+import { fill } from './fill.ts';
+
+const MB = 1024 * 1024;
+const HOUR = 60 * 60_000;
+const COOKIE = 'inkstone-demo';
+
+export interface Limits {
+  /** How long a library waits for whoever left it. */
+  hours: number;
+  /** How many there are at most, and how many are held ready. */
+  visitors: number;
+  open: number;
+  /** New ones for one address in an hour. */
+  each: number;
+  /** Of one file, of all that a visitor puts in, and of what they write. */
+  file: number;
+  files: number;
+  writing: number;
+  /** The header that whatever stands in front puts a visitor's address in. Without one, whoever connects is the visitor. */
+  addressIn: string | null;
+}
+const LIMITS: Limits = { hours: 24, visitors: 300, open: 60, each: 20, file: 10 * MB, files: 40 * MB, writing: 32 * MB, addressIn: null };
+/** Whoever was here this lately is not sent away for somebody new. */
+const LATELY = HOUR;
+/** One that is closed again so soon would only be opened again. */
+const RESTS = 2 * 60_000;
+
+/** What a visitor puts in lies apart from the demo's own files, which are there for all. */
+class Shelf extends Folder {
+  constructor(private own: string, private shared: Folder, private limits: Limits) { super(own); }
+  private last: Promise<unknown> = Promise.resolve();
+  /** One after another, or each of many at once would find the same room. */
+  override take(body: ReadableStream<Uint8Array>, limit: number): Promise<Coming | null> {
+    const next = this.last.then(() => this.takeOne(body, limit));
+    this.last = next.catch(() => undefined);
+    return next;
+  }
+  private async takeOne(body: ReadableStream<Uint8Array>, limit: number): Promise<Coming | null> {
+    // With those that came whole and have no name yet.
+    const room = this.limits.files - readdirSync(this.own).reduce((sum, name) => sum + (statSync(join(this.own, name), { throwIfNoEntry: false })?.size ?? 0), 0);
+    return room > 0 ? super.take(body, Math.min(limit, this.limits.file, room)) : null;
+  }
+  override read = async (name: string, part?: [number, number]) => await super.read(name, part) ?? await this.shared.read(name, part);
+  override size = async (name: string) => await super.size(name) ?? await this.shared.size(name);
+  has = (name: string) => existsSync(join(this.own, name));
+}
+
+interface Visitor { id: string; app: App; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number }
+
+export class Visitors {
+  private open = new Map<string, Visitor>();
+  private came = new Map<string, number[]>();
+  private list: sqlite.Database;
+  private shared: Folder;
+  private limits: Limits;
+
+  private constructor(private folder: string, private config: Config, private pages: Pages, limits: Partial<Limits>, private now: () => number) {
+    this.limits = { ...LIMITS, ...limits };
+    this.config = { ...config, demo: { hours: this.limits.hours } };
+    this.shared = new Folder(join(folder, 'media'));
+    this.list = new sqlite.Database(join(folder, 'visitors.db'), { create: true, strict: true });
+    this.list.exec(`PRAGMA journal_mode = WAL;
+      CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, used_at INTEGER NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS keys (hash TEXT PRIMARY KEY, visitor TEXT NOT NULL REFERENCES visitors (id) ON DELETE CASCADE) STRICT;
+      PRAGMA foreign_keys = ON;`);
+  }
+
+  /** Makes the demo anew each time, so that it is always the one this code comes with. */
+  static async start(folder: string, config: Config, pages: Pages, limits: Partial<Limits> = {}, now = Date.now): Promise<Visitors> {
+    mkdirSync(join(folder, 'visitors'), { recursive: true });
+    const all = new Visitors(folder, config, pages, limits, now);
+    const db = openDatabase(':memory:');
+    all.demo = createApp(all.config, { db, ground: all.shared, pages });
+    await fill(all.demo);
+    // With a way to sign in, the app does not ask for one. Nobody knows it, and nobody needs to.
+    await all.demo.auth.setPassword(OWNER, randomBytes(24).toString('base64url'));
+    rmSync(all.pattern, { force: true });
+    db.query('VACUUM INTO ?').run(all.pattern);
+    all.sweep();
+    return all;
+  }
+  private demo!: App;
+  private get pattern(): string { return join(this.folder, 'demo.db'); }
+  private home = (id: string) => join(this.folder, 'visitors', id);
+
+  // --- One and all -------------------------------------------------------------------
+
+  /** Whose copy it is. The name on the disk does not let anybody in. */
+  private of(request: Request): string | null {
+    const token = request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]+)`, 'u'))?.[1];
+    return token ? this.known(hash(token)) : null;
+  }
+  private known = (id: string) => this.list.query<{ id: string }, [string]>('SELECT id FROM visitors WHERE id = ?').get(id)?.id ?? null;
+  get count(): number { return this.list.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM visitors').get()!.n; }
+
+  /** Whether there would be one for whoever asks from there. */
+  private room(from: string): boolean {
+    const lately = (this.came.get(from) ?? []).filter((at) => at > this.now() - HOUR);
+    if (lately.length) this.came.set(from, lately); else this.came.delete(from);
+    return lately.length < this.limits.each && (this.count < this.limits.visitors || this.oldest() !== null);
+  }
+  /** Who has been away longest, if anybody has been for a while. */
+  private oldest(): string | null {
+    for (const visitor of this.open.values()) this.note(visitor);
+    return this.list.query<{ id: string }, [number]>('SELECT id FROM visitors WHERE used_at < ? ORDER BY used_at LIMIT 1').get(this.now() - LATELY)?.id ?? null;
+  }
+
+  /** Gives what the browser has to keep, or null when there is no room. */
+  private make(from: string | null): string | null {
+    if (from !== null) {
+      if (!this.room(from)) return null;
+      this.came.set(from, [...(this.came.get(from) ?? []), this.now()]);
+    }
+    if (this.count >= this.limits.visitors) { const old = this.oldest(); if (old) this.remove(old); }
+    const token = randomBytes(24).toString('base64url');
+    const id = hash(token);
+    mkdirSync(this.home(id), { recursive: true });
+    const path = join(this.home(id), 'inkstone.db');
+    copyFileSync(this.pattern, path);
+    // A browser that had another copy has to see that this is not the same.
+    const db = new sqlite.Database(path);
+    db.query('UPDATE about SET id = ?').run(crypto.randomUUID());
+    db.close();
+    this.list.query('INSERT INTO visitors (id, used_at) VALUES (?, ?)').run(id, this.now());
+    return token;
+  }
+
+  private visitor(id: string): Visitor {
+    let visitor = this.open.get(id);
+    if (!visitor) {
+      for (const other of [...this.open.values()].sort((a, b) => a.usedAt - b.usedAt)) {
+        if (this.open.size < this.limits.open) break;
+        if (this.rests(other)) this.shut(other);
+      }
+      const db = openDatabase(join(this.home(id), 'inkstone.db'));
+      const { page_size: page } = db.query<{ page_size: number }, []>('PRAGMA page_size').get()!;
+      db.exec(`PRAGMA max_page_count = ${Math.floor(this.limits.writing / page)}`);
+      const app = createApp(this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages });
+      app.resume();
+      this.open.set(id, visitor = { id, app, db, usedAt: 0, going: 0 });
+    }
+    visitor.usedAt = this.now();
+    return visitor;
+  }
+
+  private rests = ({ app, going }: Visitor) => !going && !app.lines.size && !app.busy;
+  private note = ({ id, usedAt }: Visitor) => { this.list.query('UPDATE visitors SET used_at = ? WHERE id = ?').run(usedAt, id); };
+
+  private shut(visitor: Visitor): void {
+    this.note(visitor);
+    this.open.delete(visitor.id);
+    visitor.app.close();
+    visitor.db.close();
+  }
+
+  private remove(id: string): void {
+    const visitor = this.open.get(id);
+    if (visitor) this.shut(visitor);
+    this.list.query('DELETE FROM visitors WHERE id = ?').run(id);
+    rmSync(this.home(id), { recursive: true, force: true });
+  }
+
+  /** Deletes what nobody came back to, and closes what nobody is in. */
+  sweep(): void {
+    for (const visitor of [...this.open.values()]) {
+      this.note(visitor);
+      if (this.rests(visitor) && visitor.usedAt < this.now() - RESTS) this.shut(visitor);
+    }
+    for (const { id } of this.list.query<{ id: string }, [number]>('SELECT id FROM visitors WHERE used_at < ?').all(this.now() - this.limits.hours * HOUR)) this.remove(id);
+    // One that was only half made, or half deleted.
+    for (const id of readdirSync(join(this.folder, 'visitors'))) if (!this.known(id)) rmSync(this.home(id), { recursive: true, force: true });
+    for (const from of [...this.came.keys()]) this.room(from);
+  }
+
+  stop(): void {
+    for (const visitor of [...this.open.values()]) this.shut(visitor);
+    this.list.close();
+  }
+
+  // --- What they ask for -----------------------------------------------------------------
+
+  private cookie = (token: string) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 24 * 3600}${this.config.origin.startsWith('https:') ? '; Secure' : ''}`;
+
+  /** With the visitor in it as the owner of what is theirs. */
+  private async enter(request: Request, id: string, token?: string): Promise<Response> {
+    const { app } = this.visitor(id);
+    const session = app.auth.personOf(request) === null ? app.auth.startSession(request, OWNER) : null;
+    const headers = new Headers(request.headers);
+    if (session) headers.set('cookie', session.split(';')[0]!);
+    const answer = await app.fetch(new Request(new URL('/api/me', request.url), { headers }), { upgrade: () => null, wait: () => undefined }) as Response;
+    if (session) { answer.headers.delete('set-cookie'); answer.headers.append('Set-Cookie', session); }
+    if (token) answer.headers.append('Set-Cookie', this.cookie(token));
+    return answer;
+  }
+
+  async fetch(request: Request, server: Bun.Server<Peer>): Promise<Response | undefined> {
+    const { pathname } = new URL(request.url);
+    const [, area, ...rest] = pathname.split('/');
+    // Outside a page of its own nobody can sign in, so apps come with a key.
+    if (area === 'oauth' || area === '.well-known') return new Response(null, { status: 404 });
+    if (area === 'mcp') {
+      const key = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/iu)?.[1];
+      const id = key && this.list.query<{ visitor: string }, [string]>('SELECT visitor FROM keys WHERE hash = ?').get(hash(key))?.visitor;
+      return id ? this.pass(request, id, server) : Response.json({ error: 'key' }, { status: 401 });
+    }
+
+    const id = this.of(request);
+    const asks = area === 'api' && rest.length === 1 ? rest[0] : null;
+    const inside = /^(?:same-origin|none)$/u.test(request.headers.get('sec-fetch-site') ?? 'none') && [null, this.config.origin].includes(request.headers.get('origin'));
+    if (asks === 'me' && request.method === 'GET') {
+      if (id) return this.enter(request, id);
+      // Only a page that runs asks this, so whatever crawls the web gets no copy.
+      const token = inside ? this.make(this.from(request, server)) : null;
+      return token ? this.enter(request, hash(token), token) : Response.json({ error: 'full' }, { status: 503 });
+    }
+    if (asks === 'demo' && request.method === 'POST') {
+      if (!id || !inside) return Response.json({ error: 'demo' }, { status: 403 });
+      this.remove(id);
+      const token = this.make(null)!;
+      return this.enter(request, hash(token), token);
+    }
+    if (id) return this.pass(request, id, server);
+
+    if (request.method !== 'GET' && request.method !== 'HEAD' || area === 'sync') return Response.json({ error: 'login' }, { status: 401 });
+    if (request.headers.get('sec-fetch-dest') === 'document' && !/^(?:read|draft|n|widget|media)$/u.test(area ?? '') && !this.room(this.from(request, server))) return full(request);
+    const answer = await this.demo.fetch(request, { upgrade: () => null, wait: () => undefined }) as Response;
+    // The code of a widget is asked for by a frame, and a frame that comes from nowhere has no cookies.
+    return answer.status === 404 && area === 'widget' && /^[a-f0-9]{32}\.js$/u.test(rest[0] ?? '') ? await this.code(rest[0]!, request) ?? answer : answer;
+  }
+
+  private from = (request: Request, server: Bun.Server<Peer>): string => {
+    const address = (this.limits.addressIn && request.headers.get(this.limits.addressIn)?.split(',').at(-1)?.trim()) || server.requestIP(request)?.address || '';
+    // Whoever has one address of the long kind has a whole network of them.
+    return address.includes(':') ? address.split(':').slice(0, 4).join(':') : address;
+  };
+
+  private async code(name: string, request: Request): Promise<Response | null> {
+    const has = this.list.query<{ id: string }, []>('SELECT id FROM visitors').all().find(({ id }) => existsSync(join(this.home(id), 'media', name)));
+    return has ? await this.pass(request, has.id) ?? null : null;
+  }
+
+  private async pass(request: Request, id: string, server?: Bun.Server<Peer>): Promise<Response | undefined> {
+    const visitor = this.visitor(id);
+    const { app } = visitor;
+    // Writing keeps it, a page that is only left open does not.
+    const to: Peer['to'] = { lines: app.lines, leave: app.leave, hear: (line, message) => {
+      if (message !== '{"type":"ping"}') visitor.usedAt = this.now();
+      app.hear(line, message);
+    } };
+    visitor.going += 1;
+    try {
+      const answer = await app.fetch(request, {
+        upgrade: (session) => (server?.upgrade(request, { data: { to, session } }) ? undefined : null),
+        wait: () => server?.timeout(request, 0),
+      });
+      if (!answer) return undefined;
+      const { pathname } = new URL(request.url);
+      if (pathname === '/api/agents' && answer.status === 201) {
+        const { key } = await answer.clone().json() as { key: string };
+        this.list.query('INSERT INTO keys (hash, visitor) VALUES (?, ?)').run(hash(key), id);
+      }
+      // What stands in between must not hand it to others, or keep it for longer than it is here.
+      if (/^\/(?:media|widget)\//u.test(pathname) && answer.headers.get('cache-control')?.startsWith('public')) answer.headers.set('Cache-Control', 'private, max-age=600');
+      return answer;
+    } finally {
+      visitor.going -= 1;
+    }
+  }
+
+  serve(port: number): Bun.Server<Peer> {
+    return Bun.serve<Peer>({
+      port, maxRequestBodySize: this.limits.file + MB,
+      fetch: (request, server) => this.fetch(request, server).catch((error: unknown) => { console.error(request.method, new URL(request.url).pathname, error); return new Response(null, { status: 500 }); }),
+      websocket: { ...sockets, maxPayloadLength: 4 * MB },
+    });
+  }
+}
+
+function full(request: Request): Response {
+  const zh = request.headers.get('accept-language')?.toLowerCase().startsWith('zh');
+  const said = zh ? '现在来的人太多了，过一会儿再来' : 'Too many people are here right now. Come back in a while';
+  return new Response(`<!doctype html><html lang="${zh ? 'zh' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${said}</title><style>:root{color-scheme:light dark}body{display:grid;place-items:center;min-height:100svh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}</style><p>${said}</p></html>`, {
+    status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '600' },
+  });
+}
+
+/** A server that anybody writes on asks nothing of any address they name: only of these. */
+export function onlyTo(hosts: string[]): void {
+  const real = globalThis.fetch;
+  globalThis.fetch = Object.assign((input: string | URL | Request, init?: RequestInit) => {
+    const { protocol, host } = new URL(input instanceof Request ? input.url : input);
+    return protocol === 'https:' && hosts.includes(host) ? real(input, { ...init, redirect: 'manual' }) : Promise.reject(new Error(`The demo does not ask ${host}`));
+  }, { preconnect: real.preconnect }) as typeof fetch;
+}

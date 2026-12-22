@@ -1,6 +1,10 @@
 // Chinese. The keys are the English words as they stand in the code.
 
 export const zh = {
+  'A copy of your own, deleted once you are away for {n} hour|A copy of your own, deleted once you are away for {n} hours': '你的副本，离开 {n} 小时后删除',
+  'Start over': '重新开始',
+  'Start over?': '重新开始？',
+  'What you wrote here will be deleted': '你在这里写的都会删除',
   'Paste an image address': '粘贴图片网址',
   'Search Unsplash, or paste an image address': '搜索 Unsplash，或粘贴图片网址',
   'Upload': '上传',

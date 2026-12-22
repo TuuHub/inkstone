@@ -6,4 +6,5 @@ data
 .env*
 *.log
 tests
+demo/serve.js
 .wrangler

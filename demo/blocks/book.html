@@ -1,0 +1,36 @@
+---
+block: book
+label: Book
+icon: 📖
+words: [read, 书, shu]
+form: mark
+fields:
+  - { key: title, label: Title, type: text, required: true }
+  - { key: by, label: By, type: text }
+  - { key: year, label: Year, type: number }
+  - { key: score, label: Score, type: number, min: 1, max: 5 }
+  - { key: status, label: Status, type: choice, options: [Want to read, Reading, Read] }
+  - { key: tags, label: Tags, type: list }
+  - { key: link, label: Link, type: link }
+  - { key: note, label: In a sentence, type: long }
+about: One book, with a word on it.
+example: '[!book title="A Field Guide to Puddles" by="Moss" year=2024 score=4 status="Read" note="Best read in wet shoes."]'
+---
+
+<div class="book">
+  <p class="title"><b>{{title}}</b>{{#if score}} <span>{{stars score}}</span>{{/if}}</p>
+  {{#if by}}<p class="facts">{{by}}{{#if year}}, {{year}}{{/if}}{{#if status}} · {{status}}{{/if}}</p>{{/if}}
+  {{#if note}}<p>{{note}}</p>{{/if}}
+  {{#if tags}}<p class="tags">{{#each tags}}<span>{{it}}</span>{{/each}}</p>{{/if}}
+  {{#if link}}<p class="facts"><a href="{{link}}">{{host link}}</a></p>{{/if}}
+</div>
+
+<style>
+.book { padding: 1em 1.2em; border: 1px solid var(--ink-line); border-radius: var(--ink-radius); line-height: 1.6; }
+p { margin: .35em 0 0; }
+.title { margin: 0; }
+.facts, .title span { color: var(--ink-soft); font-size: .9em; }
+.tags { display: flex; flex-wrap: wrap; gap: .4em; }
+.tags span { padding: 0 .7em; border-radius: 99px; background: var(--ink-fill); font-size: .85em; }
+a { color: inherit; }
+</style>
