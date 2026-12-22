@@ -10,7 +10,7 @@ import type { LinkFace } from '../shared/text/cards.ts';
 const TIMEOUT = 6_000;
 const LIMIT = 512 * 1024;
 const HOPS = 4;
-const AS = 'Mozilla/5.0 (compatible; Inkstone link card)';
+const AS = 'Mozilla/5.0 (compatible; Inkstone)';
 
 /** Addresses that are not out in the world. */
 export function isInside(address: string): boolean {
@@ -106,24 +106,31 @@ export async function readFace(html: string, address: string): Promise<LinkFace>
   };
 }
 
-export async function faceOf(address: string): Promise<LinkFace | null> {
-  const signal = AbortSignal.timeout(TIMEOUT);
+/** Asks for what is at an address out in the world, however often it sends one on, and never for anything in here. */
+export async function fetchOut(address: string, signal: AbortSignal, headers: Record<string, string>): Promise<{ response: Response; at: string } | null> {
   let at = address;
-  try {
-    for (let hop = 0; hop < HOPS; hop += 1) {
-      if (!await leadsOut(at)) return null;
-      const response = await fetch(at, { redirect: 'manual', signal, headers: { 'User-Agent': AS, Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8' } });
-      const next = response.headers.get('location');
-      if (response.status >= 300 && response.status < 400 && next) {
-        await response.body?.cancel();
-        at = new URL(next, at).href;
-        continue;
-      }
-      const type = response.headers.get('content-type') ?? '';
-      if (!response.ok || !/html/iu.test(type)) return null;
-      const face = await readFace(lettersOf(await begin(response), type), at);
-      return face.title ? face : null;
-    }
-  } catch { /* A page that does not answer has no face. */ }
+  for (let hop = 0; hop < HOPS; hop += 1) {
+    if (!await leadsOut(at)) return null;
+    const response = await fetch(at, { redirect: 'manual', signal, headers: { 'User-Agent': AS, ...headers } });
+    const next = response.headers.get('location');
+    if (response.status < 300 || response.status >= 400 || !next) return { response, at };
+    await response.body?.cancel();
+    at = new URL(next, at).href;
+  }
   return null;
+}
+
+export async function faceOf(address: string): Promise<LinkFace | null> {
+  try {
+    const found = await fetchOut(address, AbortSignal.timeout(TIMEOUT), { Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8' });
+    if (!found) return null;
+    const { response, at } = found;
+    const type = response.headers.get('content-type') ?? '';
+    if (!response.ok || !/html/iu.test(type)) return null;
+    const face = await readFace(lettersOf(await begin(response), type), at);
+    return face.title ? face : null;
+  } catch {
+    // A page that does not answer has no face.
+    return null;
+  }
 }

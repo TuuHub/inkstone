@@ -68,7 +68,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
   const present = (presence: Presence) => send({ type: 'presence', presence });
   const photos = new Photos(config);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts));
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports);
 
   store.onActions((actions) => send({ type: 'sync', actions }));
   store.onBody(({ from, ...change }) => {

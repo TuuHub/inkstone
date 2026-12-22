@@ -478,7 +478,7 @@ test('an app is let in by the owner on a page, and keeps its own keys', async ()
   const asked = { response_type: 'code', client_id, redirect_uri: 'http://localhost:9999/callback', state: 's&1', code_challenge_method: 'S256', code_challenge: new Bun.CryptoHasher('sha256').update(verifier).digest('base64url'), resource: about.resource };
   // Only the owner's own browser can say yes.
   expect((await fetch(`${origin}/api/oauth/allow`, { method: 'POST', body: JSON.stringify({ asked, may: 'write' }) })).status).toBe(401);
-  expect(await (await post('/api/oauth/look', { asked })).json()).toEqual({ name: 'Writer', local: true, host: 'localhost', may: null });
+  expect(await (await post('/api/oauth/look', { asked })).json()).toEqual({ name: 'Writer', local: true, host: 'localhost', may: null, spaces: null });
   for (const [change, problem] of [[{ client_id: 'x' }, 'app'], [{ redirect_uri: 'http://localhost:9999/other' }, 'address'], [{ redirect_uri: 'https://elsewhere.example/callback' }, 'address'], [{ code_challenge: '' }, 'request'], [{ code_challenge_method: 'plain' }, 'request'], [{ resource: 'https://elsewhere.example/mcp' }, 'request']] as const) {
     expect(await (await post('/api/oauth/allow', { asked: { ...asked, ...change }, may: 'write' })).json()).toEqual({ problem });
   }
@@ -577,4 +577,94 @@ test('an agent that may only suggest leaves the text alone, and the owner decide
   owner.tx(id, {}, 'delete');
   await until(() => !app.store.list('remark').length);
   owner.socket.close();
+});
+
+test('an agent can do whatever the owner does here, except to let others in', async () => {
+  agentKey = ((await (await post('/api/agents', { name: 'Butler', may: 'publish' })).json()) as { key: string }).key;
+  const { result } = await mcp('tools/list');
+  const tools = result.tools as { name: string; annotations: Record<string, boolean> }[];
+  expect(tools.filter(({ annotations }) => annotations.destructiveHint).map(({ name }) => name)).toEqual(['delete']);
+  expect(tools.some(({ name }) => /device|agent|sign/u.test(name))).toBe(false);
+
+  // Spaces and the notes in them.
+  const { data: opened } = await tool('save_space', { name: '知识库', icon: '📚' });
+  expect(opened).toMatchObject({ name: '知识库', kind: 'notes', holds: 0 });
+  expect((await tool('save_space', { space: '知识库', name: '工作' })).data).toMatchObject({ space: opened.space, name: '工作', icon: '📚' });
+  const { data: note } = await tool('create_post', { title: '服务器', space: '工作', markdown: '每天三点备份。' });
+  const { data: inner } = await tool('create_post', { title: '恢复', under: note.id, markdown: '先停服务。' });
+  expect((await tool('list_posts', { space: '工作', under: '' })).data.posts).toMatchObject([{ id: note.id, kind: 'note', space: '工作', notes_under: 1 }]);
+  expect((await tool('list_posts', { status: 'draft', query: '备份' })).data.posts).toEqual([]);
+  expect((await tool('read_post', { post: note.id })).data).not.toHaveProperty('slug');
+  expect((await tool('publish_post', { post: note.id })).error).toContain('never go out');
+  expect((await tool('set_post', { post: note.id, under: inner.id })).error).toContain('not under itself');
+  expect((await tool('delete', { space: '工作' })).error).toContain('still holds');
+
+  // Into the site it is a draft, and what lay under it stays.
+  expect((await tool('set_post', { post: note.id, space: app.store.settings.name })).data).toMatchObject({ kind: 'post', status: 'draft' });
+  expect((await tool('preview_post', { post: note.id })).data.url).toStartWith(origin);
+  expect((await tool('export_post', { post: note.id })).data.markdown).toContain('每天三点备份。');
+  expect(app.store.get('post', inner.id)).toMatchObject({ space: opened.space, under: '' });
+
+  // Gone for good only from the archive.
+  expect((await tool('delete', { post: inner.id })).error).toContain('Archive it first');
+  await tool('set_post', { post: inner.id, archived: true });
+  expect((await tool('delete', { post: inner.id })).data).toEqual({ deleted: true });
+  expect((await tool('delete', { space: '工作' })).data).toEqual({ deleted: true });
+  expect(app.store.get('space', opened.space)).toBeNull();
+
+  // Tags, authors and the rest of the settings.
+  await tool('save_tag', { name: '厨房', slug: 'kitchen' });
+  expect((await tool('save_tag', { tag: 'kitchen', name: '灶台' })).data).toMatchObject({ name: '灶台', slug: 'kitchen' });
+  expect((await tool('delete', { tag: 'kitchen' })).error).toBeNull();
+  const before = (await tool('get_settings')).data;
+  expect((await tool('set_settings', { accent: 'red' })).error).toContain('accent');
+  expect((await tool('set_settings', { accent: '#b4532a', authors: [{ name: '阿砚' }] })).data).toMatchObject({ accent: '#b4532a', authors: [{ name: '阿砚' }], languages: before.languages });
+  expect((await tool('set_post', { post: note.id, authors: ['阿砚'] })).data.authors).toEqual(['阿砚']);
+  expect((await tool('set_post', { post: note.id, authors: ['谁'] })).error).toContain('no author');
+  await tool('set_settings', { accent: before.accent, authors: before.authors });
+
+  // What readers have can be taken back from them, and an old text read and restored.
+  const dot = (await tool('add_file', { data: Buffer.from('GIF89a').toString('base64'), type: 'image/gif', shows: '点' })).data;
+  expect(dot.markdown).toContain(dot.address);
+  expect((await fetch(dot.address)).status).toBe(200);
+  await tool('set_post', { post: note.id, slug: 'server-notes', excerpt: '备份', seo_description: '备份' });
+  const out = (await tool('publish_post', { post: note.id })).data;
+  expect(out.release).toBeTruthy();
+  expect((await tool('set_post', { post: note.id, archived: true })).error).toContain('Unpublish it first');
+  expect((await tool('unpublish_post', { post: note.id })).data.unpublished).toBe(true);
+  expect(app.store.get('post', note.id)).toMatchObject({ status: 'draft', live: null });
+  await tool('edit_post', { post: note.id, markdown: '改成四点。' });
+  const { versions } = (await tool('list_versions', { post: note.id })).data;
+  expect((await tool('read_version', { version: versions.at(-1).version })).data.markdown).toBeString();
+  expect((await tool('undo_changes', { post: note.id })).data.taken_back.by).toContain('Butler');
+  expect((await tool('undo_changes', { post: note.id })).error).toContain('nothing to take back');
+});
+
+test('an agent let into some spaces knows nothing of the others', async () => {
+  const store = app.store;
+  const by = 'owner';
+  store.add('space', 'space-open', { name: '公开笔记', icon: '', kind: 'notes', order: 5, address: '', translation: '' }, by);
+  store.add('space', 'space-shut', { name: '私事', icon: '', kind: 'notes', order: 6, address: '', translation: '' }, by);
+  const owner = connect();
+  await owner.hello();
+  owner.tx('note-open-1', { title: '菜谱', space: 'space-open' }, 'create');
+  owner.tx('note-shut-1', { title: '体检', space: 'space-shut' }, 'create');
+  owner.tx('note-shut-2', { title: '复查', space: 'space-shut', under: 'note-shut-1' }, 'create');
+  owner.tx('remark-shut-1', { post: 'note-shut-1', body: 'note-shut-1', text: '看看' }, 'create', undefined, 'remark');
+  await until(() => store.get('remark', 'remark-shut-1'));
+  owner.socket.close();
+  agentKey = ((await (await post('/api/agents', { name: 'Cook', may: 'publish', spaces: ['space-open'] })).json()) as { key: string }).key;
+
+  expect((await tool('list_spaces')).data.spaces).toMatchObject([{ name: '公开笔记', holds: 1 }]);
+  expect((await tool('list_posts')).data.posts.map(({ title }: { title: string }) => title)).toEqual(['菜谱']);
+  expect((await tool('list_comments')).data.threads).toEqual([]);
+  for (const [name, input] of [
+    ['read_post', { post: 'note-shut-1' }], ['set_post', { post: 'note-shut-1', title: 'x' }], ['edit_post', { post: 'note-shut-1', markdown: 'x' }],
+    ['list_comments', { post: 'note-shut-1' }], ['add_comment', { reply_to: 'remark-shut-1', text: 'x' }], ['resolve_comment', { comment: 'remark-shut-1' }],
+    ['delete', { comment: 'remark-shut-1' }], ['delete', { space: '私事' }], ['save_space', { space: 'space-shut', name: 'x' }], ['save_space', { name: '新的' }],
+    ['set_post', { post: 'note-open-1', space: '私事' }], ['set_post', { post: 'note-open-1', under: 'note-shut-1' }], ['export_post', { post: 'note-shut-1' }], ['list_versions', { post: 'note-shut-1' }],
+  ] as const) expect([name, (await tool(name, input)).error]).not.toEqual([name, null]);
+  // Nothing said where: it goes where the agent is.
+  const { data } = await tool('create_post', { title: '红烧肉' });
+  expect(data).toMatchObject({ kind: 'note', space: '公开笔记' });
 });

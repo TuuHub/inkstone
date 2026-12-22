@@ -90,8 +90,11 @@ export class Store {
     return this.db.query('SELECT 1 FROM records WHERE model = ? AND fields ->> ? = ? AND id <> ?').get(model, 'slug', slug, id) !== null;
   }
 
-  /** Takes a browser's or an agent's change, once however often it is sent. */
-  apply(tx: Tx, by = 'owner'): SyncAction | { refused: string } {
+  /**
+   * Takes a browser's or an agent's change, once however often it is sent.
+   * `all`: it may clear away what others said, as the owner may.
+   */
+  apply(tx: Tx, by = 'owner', all = by === 'owner'): SyncAction | { refused: string } {
     if (!ID.test(tx.id) || !ID.test(tx.record) || !isWritable(tx.model)) return { refused: 'id' };
     if (tx.model === 'settings' && tx.op !== 'update') return { refused: 'op' };
     const known = this.db.query<LogRow, [string]>('SELECT * FROM log WHERE tx = ?').get(tx.id);
@@ -105,7 +108,7 @@ export class Store {
     const done = this.db.transaction((): SyncAction | { refused: string } => {
       const at = this.now().toISOString();
       const record = this.get(tx.model, tx.record);
-      const trouble = tx.model === 'remark' ? this.remarkTrouble(tx.op, record as Remark | null, set, by)
+      const trouble = tx.model === 'remark' ? this.remarkTrouble(tx.op, record as Remark | null, set, by, all)
         : tx.model === 'space' ? this.spaceTrouble(tx.op, record as Space | null, set) : null;
       if (trouble) return { refused: trouble };
       if (tx.op === 'create') {
@@ -192,7 +195,7 @@ export class Store {
   }
 
   /** Where a remark stands and who said it are settled when it is made. */
-  private remarkTrouble(op: Op, remark: Remark | null, set: Fields, by: string): string | null {
+  private remarkTrouble(op: Op, remark: Remark | null, set: Fields, by: string, all: boolean): string | null {
     if (op === 'create') {
       const { post, body, parent, text } = set as Partial<Remark>;
       if (!text) return 'text';
@@ -203,7 +206,7 @@ export class Store {
       return above?.post === post && above.parent === null ? null : 'parent';
     }
     if (!remark) return null;
-    if (op === 'delete') return by === 'owner' || remark.by === by ? null : 'by';
+    if (op === 'delete') return all || remark.by === by ? null : 'by';
     const strange = Object.keys(set).find((key) => key !== 'text' && key !== 'closed');
     if (strange) return strange;
     if ('text' in set && remark.by !== by) return 'by';

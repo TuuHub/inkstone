@@ -2,38 +2,31 @@
 // and the same history the owner has, under the agent's own name, so what it
 // wrote can be seen and undone. Spoken over MCP at /mcp.
 
-import { bodyId, inLang, langField, langsOf, newLangs, postOfBody, slugify, type Post, type PostFields, type SettingsFields, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, langField, langsOf, MAIN, newLangs, postOfBody, slugify, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
-import { may, type Agent, type Permission } from './auth.ts';
+import { may, type Agent } from './auth.ts';
 import type { Config } from './config.ts';
+import type { Drafts } from './drafts.ts';
+import type { Exports } from './export.ts';
+import { libraryTools, nameOf, sees, spaceOf } from './library-tools.ts';
 import { Mistake } from './mistake.ts';
 import type { Photos } from './photos.ts';
 import type { Releases } from './release.ts';
 import type { Remarks } from './remarks.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
+import { flag, list, string, type Input, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
 
-type Input = Record<string, unknown>;
 export interface Message { id?: string | number | null; method?: string; params?: Input }
 export type Answer = { result: Record<string, unknown> } | { error: { code: number; message: string } };
 const VERSION = '0.1.0';
-interface Tool {
-  name: string;
-  description: string;
-  needs: Permission;
-  properties: Record<string, object>;
-  required?: string[];
-  run: (input: Input, agent: Agent) => unknown;
-  /** Answers from somewhere else, so the answer may be new each time. */
-  outside?: boolean;
-}
-
-const string = (description: string, more: object = {}) => ({ type: 'string', description, ...more });
-const POST = string('The post: its id or its slug.');
+const POST = string('The post or note: its id, or the slug of a post.');
 
 export const instructions = ({ music, credits }: SettingsFields) => `This is where the owner writes and publishes. You are a user here with a name of your own: the owner sees what you change as it happens and can undo it.
+
+Everything lies in a space (list_spaces). A site's space holds drafts and what readers have. A space for notes is the owner's own: its notes lie under one another, have no address and never go out. Do not carry what a note says into a post unless the owner asks for it.
 
 Texts are Markdown on the way in and out. Read a post before you edit it. Prefer edit_post with small find/replace edits over sending the whole text: the owner may be typing in it at the same moment, and small edits merge.
 
@@ -56,7 +49,9 @@ Working with the owner:
 - One suggestion, one matter, with a short why unless it is plain to see. Do not repeat in a comment what a suggestion shows.
 - list_comments has what the owner left for you, in every post or in one. Do what it asks, answer in a line, and resolve_comment.
 
-Before you call a post done, run check_post and fix what says stop.${credits ? ' If you wrote or rewrote a good part of a text, add yourself to its credits.' : ''} You may only publish when your key allows it; otherwise publish_post asks the owner for you.`;
+Before you call a post done, run check_post and fix what says stop.${credits ? ' If you wrote or rewrote a good part of a text, add yourself to its credits.' : ''} You may only publish when the owner lets you; otherwise publish_post asks them for you.
+
+Whatever the owner can do here you can do too, as far as they let you: what you are not offered, they kept to themselves. Publishing, sharing, deleting and changing settings are for when they asked for it.`;
 
 /** The blocks only this site has, so an agent can use them as the owner does. */
 export function ownBlocks({ directives, code }: Config): string {
@@ -70,6 +65,15 @@ export function ownBlocks({ directives, code }: Config): string {
   return lines.length ? `\n\nThis site also has:\n${lines.join('\n')}` : '';
 }
 
+const REFUSED: Record<string, string> = {
+  slug: 'Another one already has this slug.',
+  live: 'Readers have it. Unpublish it first.',
+  full: 'The space still holds something. Move or delete that first.',
+  main: 'The first space stays.',
+  kind: 'A space stays what it was made as.',
+  under: 'It can only lie under another note of the same space, and not under itself.',
+};
+
 export class Agents {
   constructor(
     private store: Store,
@@ -80,15 +84,33 @@ export class Agents {
     private present: (presence: Presence) => void,
     private photos: Photos,
     private remarks: Remarks,
+    private drafts: Drafts,
+    private exports: Exports,
   ) {}
 
   // --- Helpers ---------------------------------------------------------------
 
-  private post(input: Input): Post {
+  private posts = (agent: Agent): Post[] => this.store.list('post').filter((post) => sees(agent, post.space));
+
+  private post = (input: Input, agent: Agent): Post => {
     const name = String(input.post ?? '');
-    const post = this.store.get('post', name) ?? this.store.postsBySlug(name)[0];
+    const post = [this.store.get('post', name), ...this.store.postsBySlug(name)].find((entry) => entry && sees(agent, entry.space));
     if (!post) throw new Mistake(`There is no post "${name}". list_posts shows them.`);
     return post;
+  };
+
+  /** One that is there for readers, as a note is not. */
+  private outgoing(input: Input, agent: Agent): Post {
+    const post = this.post(input, agent);
+    if (this.store.kindOf(post) !== 'site') throw new Mistake('That is a note, and notes never go out. Moved into the space of a site it becomes a draft.');
+    return post;
+  }
+
+  /** The thread a comment is in, unless it is somewhere this agent may not look. */
+  private thread(id: unknown, agent: Agent): Remark {
+    const thread = this.remarks.get(String(id));
+    if (!this.posts(agent).some((post) => post.id === thread.post)) throw new Mistake(`There is no comment "${String(id)}". list_comments shows them.`);
+    return thread;
   }
 
   private lang(input: Input, post: Post): string {
@@ -106,14 +128,12 @@ export class Agents {
     return langsOf(post).includes(lang) ? {} : { langs: [...post.langs, lang] };
   }
 
-  private change(tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent): void {
-    const before = tx.model === 'post' ? this.store.get('post', tx.record) : null;
-    const done = this.store.apply({ ...tx, id: crypto.randomUUID(), at: new Date().toISOString() }, agent.name);
-    if ('refused' in done) {
-      throw new Mistake(done.refused === 'slug' ? 'Another post already has this slug.' : `The value for "${done.refused}" cannot be used.`);
-    }
+  private change = (tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent): void => {
+    const before = tx.model === 'post' && tx.op === 'update' ? this.store.get('post', tx.record) : null;
+    const done = this.store.apply({ ...tx, id: crypto.randomUUID(), at: new Date().toISOString() }, agent.name, may(agent, 'publish'));
+    if ('refused' in done) throw new Mistake(REFUSED[done.refused] ?? `The value for "${done.refused}" cannot be used.`);
     if (before) this.unread.noteFields(before, tx.set, agent.name);
-  }
+  };
 
   private tagIds(names: unknown, agent: Agent): string[] {
     if (!Array.isArray(names)) throw new Mistake('tags is a list of tag names.');
@@ -135,7 +155,7 @@ export class Agents {
     for (const [from, to] of [['title', 'title'], ['excerpt', 'excerpt'], ['seo_title', 'seoTitle'], ['seo_description', 'seoDescription']] as const) {
       if (input[from] !== undefined) set[langField(at, to, lang)] = String(input[from]);
     }
-    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments'], ['translations', 'langs']] as const) {
+    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments'], ['translations', 'langs'], ['published_at', 'publishedAt'], ['order', 'order']] as const) {
       if (input[from] !== undefined) set[to] = input[from];
     }
     if (Array.isArray(set.credits)) set.credits = set.credits.map((credit: { model?: string; note?: string }) => ({ ai: String(credit.model ?? ''), note: String(credit.note ?? '') }));
@@ -144,6 +164,22 @@ export class Agents {
       set.shareImageBy = photo?.by ?? null;
       set.shareImageAlt ??= photo?.alt ?? '';
       if (photo) this.photos.use(photo.src);
+    }
+    if (input.share_image_by !== undefined) set.shareImageBy = input.share_image_by === null ? null : { name: '', url: '', ...input.share_image_by as object };
+    if (input.archived !== undefined) {
+      if (input.archived && post?.live) throw new Mistake('Readers have it. Unpublish it first.');
+      set.archivedAt = input.archived ? post?.archivedAt ?? new Date().toISOString() : null;
+    }
+    if (input.space !== undefined) set.space = spaceOf(this.store, input.space, agent).id;
+    if (input.under !== undefined) set.under = input.under ? this.post({ post: input.under }, agent).id : '';
+    if (input.authors !== undefined) {
+      if (!Array.isArray(input.authors)) throw new Mistake('authors is a list of names.');
+      const { authors } = this.store.settings;
+      set.authors = input.authors.map((name) => {
+        const found = authors.find((author) => author.id === name || author.name.toLowerCase() === String(name).trim().toLowerCase());
+        if (!found) throw new Mistake(`There is no author "${String(name)}". set_settings adds one.`);
+        return found.id;
+      });
     }
     if (input.tags !== undefined) set.tags = this.tagIds(input.tags, agent);
     return set as Partial<PostFields>;
@@ -168,25 +204,37 @@ export class Agents {
 
   private describe(post: Post) {
     const tags = this.store.list('tag');
-    return {
+    const space = this.store.get('space', post.space);
+    const common = {
       id: post.id,
       title: post.title,
+      space: space && nameOf(this.store, space),
+      tags: post.tags.map((id) => tags.find((tag) => tag.id === id)?.name).filter(Boolean),
+      lang: post.lang,
+      updated_at: post.updatedAt,
+      open_comments: this.remarks.openOn(post),
+    };
+    if (space?.kind !== 'site') {
+      return { ...common, kind: 'note', ...(post.archivedAt ? { status: 'archived' } : {}), under: post.under || null, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length };
+    }
+    return {
+      ...common,
+      kind: 'post',
       slug: post.slug,
       status: post.archivedAt ? 'archived' : post.status,
       visibility: post.visibility,
       featured: post.featured,
-      tags: post.tags.map((id) => tags.find((tag) => tag.id === id)?.name).filter(Boolean),
-      lang: post.lang,
+      authors: authorsOf(post, this.store.settings).map(({ name }) => name),
       translations: langsOf(post).slice(1),
-      updated_at: post.updatedAt,
       published_at: post.publishedAt,
       url: post.live?.url ?? null,
-      open_comments: this.remarks.openOn(post),
     };
   }
 
   private issues(post: Post) {
-    return this.releases.check(post).map(({ level, lang, message, field }) => ({ level, lang, message, ...(field ? { field } : {}) }));
+    const note = this.store.kindOf(post) !== 'site';
+    // A note has nothing to be ready for. What is broken in its text is still broken.
+    return this.releases.check(post).filter((issue) => !note || issue.at).map(({ level, lang, message, field }) => ({ level, lang, message, ...(field ? { field } : {}) }));
   }
 
   private lastRelease(post: Post) {
@@ -197,7 +245,7 @@ export class Agents {
   // --- Tools -------------------------------------------------------------------
 
   /** Made anew each time: what is on offer follows the settings. */
-  private get tools(): Tool[] {
+  private tools(agent: Agent): Tool[] {
     const { languages, credits, comments } = this.store.settings;
     const LANG = string(`Which language of it: ${languages.join(', ')}. The post's own when left out.`, { enum: languages });
     const FIELDS = {
@@ -207,12 +255,19 @@ export class Agents {
       seo_description: string('Only when search results should say something else than the excerpt.'),
       slug: string('The last part of the address, one for all languages. Words joined by hyphens.'),
       tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, the main one first. New names become new tags; look at list_tags before making one.' },
-      featured: { type: 'boolean', description: 'Kept at the top of lists.' },
+      featured: flag('Kept at the top of lists.'),
       visibility: string('unlisted: anyone with the address can read it, no list or search shows it.', { enum: ['public', 'unlisted'] }),
       share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),
       share_image_alt: string('What the cover shows.'),
+      share_image_caption: string('What is written under the cover.'),
+      share_image_by: { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Filled in by itself for a picture from find_photos.' },
+      authors: list('Names of authors from get_settings, in the order they are named.'),
+      published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone.'),
+      space: string('Where it is kept: id or name. Moving a note takes along what lies under it; moved into a site\'s space it becomes a draft, alone.'),
+      under: string('For a note: the id of the note it lies under. Empty for the top.'),
+      order: { type: 'number', description: 'For a note: among those beside it, the lowest first.' },
       canonical: string('Where this text first appeared, when that is elsewhere.'),
-      noindex: { type: 'boolean', description: 'Ask search engines to leave it out.' },
+      noindex: flag('Ask search engines to leave it out.'),
       translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text but is not published.' },
       ...(comments ? { comments: string('Who may comment.', { enum: ['open', 'verified', 'closed'] }) } : {}),
       ...(credits ? {
@@ -226,13 +281,15 @@ export class Agents {
     return [
       {
         name: 'list_posts',
-        description: 'Posts with their fields, the last changed first.',
+        description: 'Posts and notes with their fields, the last changed first.',
         needs: 'read',
-        properties: { status: string('Only these.', { enum: ['draft', 'published', 'archived'] }), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
+        properties: { space: string('Only in this one: id or name.'), under: string('Only notes right under this one. Empty for those at the top.'), status: string('Only posts that are this. archived: also notes.', { enum: ['draft', 'published', 'archived'] }), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
         run: (input) => {
+          const space = input.space === undefined ? null : spaceOf(this.store, input.space, agent).id;
           const words = String(input.query ?? '').toLowerCase().split(/\s+/u).filter(Boolean);
-          const posts = this.store.list('post')
-            .filter((post) => (input.status ? (post.archivedAt ? 'archived' : post.status) === input.status : !post.archivedAt))
+          const posts = this.posts(agent)
+            .filter((post) => (space === null || post.space === space) && (input.under === undefined || post.under === input.under))
+            .filter((post) => (input.status ? (post.archivedAt ? 'archived' : this.store.kindOf(post) === 'site' ? post.status : '') === input.status : !post.archivedAt))
             .filter((post) => {
               if (!words.length) return true;
               const text = `${Object.entries(post).filter(([key]) => /^(?:title|slug|excerpt)/u.test(key)).map(([, value]) => value).join(' ')} ${this.texts.read(this.store.doc(post.id)).textContent}`.toLowerCase();
@@ -244,12 +301,12 @@ export class Agents {
       },
       {
         name: 'read_post',
-        description: 'One post: its fields, its text in Markdown, and what still stands in the way of publishing it.',
+        description: 'One post or note: its fields, its text in Markdown, and what still stands in the way of publishing it.',
         needs: 'read',
         properties: { post: POST, lang: LANG },
         required: ['post'],
-        run: (input, agent) => {
-          const post = this.post(input);
+        run: (input) => {
+          const post = this.post(input, agent);
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           const node = this.texts.read(this.store.doc(bodyId(post, lang)));
@@ -269,15 +326,20 @@ export class Agents {
       },
       {
         name: 'create_post',
-        description: 'A new draft. Nobody but the owner sees it until it is published.',
+        description: 'A new draft, which nobody but the owner sees until it is published; or a new note, when space is one for notes.',
         needs: 'write',
         properties: { ...FIELDS, markdown: string('The text.'), lang: LANG },
         required: ['title'],
-        run: (input, agent) => {
+        run: (input) => {
           const lang = input.lang === undefined ? languages[0]! : String(input.lang);
           if (!languages.includes(lang)) throw new Mistake(`Posts here come in ${languages.join(', ')}.`);
           const id = crypto.randomUUID();
-          this.change({ model: 'post', record: id, op: 'create', set: { ...newLangs(this.store.settings, lang), ...this.readField(input, null, lang, agent) } }, agent);
+          const set = this.readField(input, null, lang, agent);
+          // Under a note is in its space. Otherwise the first site, or whatever this agent is let into.
+          set.space ??= set.under ? this.store.get('post', set.under)!.space : [MAIN, ...agent.spaces ?? []].find((space) => sees(agent, space) && this.store.get('space', space));
+          if (!set.space) throw new Mistake('There is no space to write in. Ask the owner to let you into one.');
+          const langs = this.store.kindOf({ space: set.space }) === 'site' ? newLangs(this.store.settings, lang) : { lang, langs: [] };
+          this.change({ model: 'post', record: id, op: 'create', set: { ...langs, ...set } }, agent);
           const post = this.store.get('post', id)!;
           this.present({ by: agent.name, post: id, doing: 'writing' });
           if (input.markdown) this.write(post, lang, agent, () => String(input.markdown), true);
@@ -295,8 +357,8 @@ export class Agents {
           markdown: string('The whole text, instead of edits.'),
         },
         required: ['post'],
-        run: (input, agent) => {
-          const post = this.post(input);
+        run: (input) => {
+          const post = this.post(input, agent);
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'writing' });
           if ((input.markdown === undefined) === (input.edits === undefined)) throw new Mistake('Give either edits or markdown.');
@@ -325,8 +387,8 @@ export class Agents {
           markdown: string('The whole text, instead of edits.'),
         },
         required: ['post'],
-        run: (input, agent) => {
-          const post = this.post(input);
+        run: (input) => {
+          const post = this.post(input, agent);
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           if ((input.markdown === undefined) === (input.edits === undefined)) throw new Mistake('Give either edits or markdown.');
@@ -339,10 +401,10 @@ export class Agents {
         needs: 'suggest',
         properties: { post: POST, lang: LANG, on: string('The words it is about, exactly as they stand and only once in the text. The whole post when left out.'), reply_to: string('Instead of post: the comment this answers.'), text: string('A sentence or two.') },
         required: ['text'],
-        run: (input, agent) => {
-          if (input.reply_to !== undefined) return { comment: this.remarks.reply(String(input.reply_to), String(input.text), agent.name) };
+        run: (input) => {
+          if (input.reply_to !== undefined) return { comment: this.remarks.reply(this.thread(input.reply_to, agent).id, String(input.text), agent.name) };
           if (input.post === undefined) throw new Mistake('Give post, or reply_to.');
-          const post = this.post(input);
+          const post = this.post(input, agent);
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           return { comment: this.remarks.add(post, lang, input.on === undefined ? null : String(input.on), String(input.text), agent.name) };
@@ -352,8 +414,8 @@ export class Agents {
         name: 'list_comments',
         description: 'What the owner and agents said in the margin and suggestions still waiting, the newest thread first. These are not the comments of readers.',
         needs: 'read',
-        properties: { post: string('Only in this one: its id or its slug. Every post when left out.'), closed: { type: 'boolean', description: 'Also the ones that are done with.' } },
-        run: (input) => ({ threads: this.remarks.threads(input.post === undefined ? null : this.post(input), input.closed === true) }),
+        properties: { post: string('Only in this one: its id or its slug. Every post when left out.'), closed: flag('Also the ones that are done with.') },
+        run: (input) => ({ threads: this.remarks.threads(input.post === undefined ? null : this.post(input, agent), input.closed === true, (post) => sees(agent, post.space)) }),
       },
       {
         name: 'resolve_comment',
@@ -361,19 +423,35 @@ export class Agents {
         needs: 'suggest',
         properties: { comment: string('The id of the comment that opened the thread.'), text: string('A last word, such as what you did.') },
         required: ['comment'],
-        run: (input, agent) => {
-          this.remarks.close(String(input.comment), input.text === undefined ? null : String(input.text), agent.name);
+        run: (input) => {
+          this.remarks.close(this.thread(input.comment, agent).id, input.text === undefined ? null : String(input.text), agent.name);
           return { closed: true };
         },
       },
       {
+        name: 'answer_suggestion',
+        description: 'Takes or leaves a suggestion for the owner, when they asked you to go through them.',
+        needs: 'publish',
+        properties: { comment: string('The id of the suggestion.'), take: flag('true makes the change in the text, false turns it down.') },
+        required: ['comment', 'take'],
+        run: (input) => {
+          const { id, post } = this.thread(input.comment, agent);
+          if (input.take !== true) this.remarks.leave(id, agent.name);
+          else {
+            const made = this.remarks.take(id, agent.name);
+            if (made) this.unread.noteBody(post, made.body, made.state, made.change, agent.name);
+          }
+          return { taken: input.take === true };
+        },
+      },
+      {
         name: 'set_post',
-        description: 'Changes fields of a post: titles, address, tags, search and sharing, visibility.',
+        description: 'Changes fields of a post or note: titles, address, tags, authors, cover, search and sharing, visibility, where it is kept, whether it is archived.',
         needs: 'write',
-        properties: { post: POST, lang: LANG, ...FIELDS },
+        properties: { post: POST, lang: LANG, ...FIELDS, archived: flag('Put away, or brought back.') },
         required: ['post'],
-        run: (input, agent) => {
-          const post = this.post(input);
+        run: (input) => {
+          const post = this.post(input, agent);
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'writing' });
           this.change({ model: 'post', record: post.id, op: 'update', set: { ...this.withLang(post, lang), ...this.readField(input, post, lang, agent) } }, agent);
@@ -387,8 +465,10 @@ export class Agents {
         needs: 'read',
         properties: {},
         run: () => {
-          const posts = this.store.list('post');
-          return { tags: this.store.list('tag').map((tag: Tag) => ({ name: tag.name, slug: tag.slug, posts: posts.filter((post) => post.tags.includes(tag.id)).length })) };
+          const posts = this.posts(agent);
+          // A tag only used where it may not look says too much.
+          const hidden = new Set(this.store.list('post').filter((post) => !posts.includes(post)).flatMap((post) => post.tags));
+          return { tags: this.store.list('tag').filter((tag) => !hidden.has(tag.id) || posts.some((post) => post.tags.includes(tag.id))).map((tag: Tag) => ({ name: tag.name, slug: tag.slug, posts: posts.filter((post) => post.tags.includes(tag.id)).length })) };
         },
       },
       ...(this.photos.ready ? [{
@@ -411,16 +491,17 @@ export class Agents {
         needs: 'read',
         properties: { post: POST },
         required: ['post'],
-        run: (input) => ({ issues: this.issues(this.post(input)) }),
+        run: (input) => ({ issues: this.issues(this.post(input, agent)) }),
       },
       {
         name: 'publish_post',
+        outside: true,
         description: 'Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead.',
         needs: 'write',
         properties: { post: POST, note: string('For the owner: what changed and why it is ready.') },
         required: ['post'],
-        run: (input, agent) => {
-          const post = this.post(input);
+        run: (input) => {
+          const post = this.outgoing(input, agent);
           if (!may(agent, 'publish')) {
             const stops = this.issues(post).filter((issue) => issue.level === 'stop');
             if (stops.length) return { published: false, issues: stops };
@@ -433,12 +514,48 @@ export class Agents {
         },
       },
       {
+        name: 'unpublish_post',
+        description: 'Takes a post away from readers. It is a draft again, and nothing of it is lost.',
+        needs: 'publish',
+        outside: true,
+        properties: { post: POST },
+        required: ['post'],
+        run: (input) => {
+          const done = this.releases.unpublish(this.outgoing(input, agent).id, agent.name);
+          if (!done) throw new Mistake('Readers do not have it.');
+          return { unpublished: true, release: done.release };
+        },
+      },
+      {
+        name: 'preview_post',
+        description: 'An address that shows the post as readers will see it, before they can. Whoever has it can look for twelve hours.',
+        needs: 'read',
+        properties: { post: POST, lang: LANG },
+        required: ['post'],
+        run: (input) => {
+          const post = this.outgoing(input, agent);
+          return { url: this.drafts.open(post.id, this.lang(input, post)) };
+        },
+      },
+      {
+        name: 'export_post',
+        description: 'The post or note as a Markdown file with its fields on top, as the owner gets it from Export.',
+        needs: 'read',
+        properties: { post: POST, lang: LANG },
+        required: ['post'],
+        run: (input) => {
+          const post = this.post(input, agent);
+          const lang = this.lang(input, post);
+          return { name: this.exports.name(post, lang), markdown: this.exports.markdown(post, lang) };
+        },
+      },
+      {
         name: 'release_status',
         description: 'Whether the last publish has reached readers: sent, live, late or failed.',
         needs: 'read',
         properties: { post: POST },
         required: ['post'],
-        run: (input) => this.lastRelease(this.post(input)) ?? { state: 'never published' },
+        run: (input) => this.lastRelease(this.post(input, agent)) ?? { state: 'never published' },
       },
       {
         name: 'list_versions',
@@ -447,9 +564,17 @@ export class Agents {
         properties: { post: POST, lang: LANG },
         required: ['post'],
         run: (input) => {
-          const post = this.post(input);
+          const post = this.post(input, agent);
           return { versions: this.store.versions(bodyId(post, this.lang(input, post))).slice(0, 30).map(({ id, at, before }) => ({ version: id, at, then_changed_by: before })) };
         },
+      },
+      {
+        name: 'read_version',
+        description: 'The text as it stood then, in Markdown.',
+        needs: 'read',
+        properties: { version: { type: 'integer', description: 'From list_versions.' } },
+        required: ['version'],
+        run: (input) => ({ markdown: this.texts.toMarkdown(this.texts.read(this.store.docFrom(this.versionFor(input, agent).state))) }),
       },
       {
         name: 'restore_version',
@@ -457,9 +582,33 @@ export class Agents {
         needs: 'write',
         properties: { version: { type: 'integer', description: 'From list_versions.' } },
         required: ['version'],
-        run: (input, agent) => ({ changed: this.restore(Number(input.version), agent.name) }),
+        run: (input) => {
+          this.versionFor(input, agent);
+          return { changed: this.restore(Number(input.version), agent.name) };
+        },
       },
+      {
+        name: 'undo_changes',
+        description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote.',
+        needs: 'write',
+        properties: { post: POST },
+        required: ['post'],
+        run: (input) => {
+          const post = this.post(input, agent);
+          if (!post.unread) throw new Mistake('There is nothing to take back.');
+          this.unread.takeBack(post.id, agent.name);
+          return { taken_back: { by: post.unread.by, fields: post.unread.fields, texts: post.unread.bodies.length } };
+        },
+      },
+      ...libraryTools({ store: this.store, texts: this.texts, config: this.config, post: this.post, posts: this.posts, change: this.change }, agent),
     ];
+  }
+
+  private versionFor(input: Input, agent: Agent) {
+    const version = this.store.version(Number(input.version));
+    if (!version) throw new Mistake('There is no such version. list_versions shows them.');
+    this.post({ post: postOfBody(version.body) }, agent);
+    return version;
   }
 
   restore(id: number, by: string): boolean {
@@ -485,15 +634,15 @@ export class Agents {
     switch (method) {
       case 'tools/list':
         return { result: {
-          tools: this.tools.filter((tool) => may(agent, tool.needs)).map((tool) => ({
+          tools: this.tools(agent).filter((tool) => may(agent, tool.needs)).map((tool) => ({
             name: tool.name,
             description: tool.description,
             inputSchema: { type: 'object', properties: tool.properties, required: tool.required ?? [], additionalProperties: false },
-            annotations: { readOnlyHint: tool.needs === 'read', destructiveHint: false, openWorldHint: tool.outside === true || tool.name === 'publish_post' },
+            annotations: { readOnlyHint: tool.needs === 'read', destructiveHint: tool.final === true, openWorldHint: tool.outside === true },
           })),
         } };
       case 'tools/call': {
-        const tool = this.tools.find((entry) => entry.name === params.name);
+        const tool = this.tools(agent).find((entry) => entry.name === params.name);
         if (!tool || !may(agent, tool.needs)) return error(-32602, `No tool "${String(params.name)}"`);
         const input = (params.arguments ?? {}) as Input;
         const missing = tool.required?.find((name) => input[name] === undefined);
@@ -501,7 +650,7 @@ export class Agents {
         try {
           if (missing) throw new Mistake(`"${missing}" is missing.`);
           if (strange) throw new Mistake(`"${strange}" is not something ${tool.name} takes.`);
-          return { result: { content: [{ type: 'text', text: JSON.stringify(await tool.run(input, agent), null, 2) }] } };
+          return { result: { content: [{ type: 'text', text: JSON.stringify(await tool.run(input), null, 2) }] } };
         } catch (trouble) {
           if (!(trouble instanceof Mistake)) console.error(trouble);
           return { result: { isError: true, content: [{ type: 'text', text: trouble instanceof Mistake ? trouble.message : 'That did not work. The text may hold something this cannot write.' }] } };

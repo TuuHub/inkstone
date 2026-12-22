@@ -1,0 +1,228 @@
+// The rest of what the owner can do, for agents: what holds the posts, and how
+// the whole of it is set up. Who gets in, and how, is not among it.
+
+import { below, MAIN, slugify, type Models, type Post, type SettingsFields, type Space } from '../shared/model.ts';
+import type { LinkFace } from '../shared/text/cards.ts';
+import type { Agent } from './auth.ts';
+import type { Config } from './config.ts';
+import { faceOf, fetchOut } from './face.ts';
+import { keepMedia } from './media.ts';
+import { Mistake } from './mistake.ts';
+import { searchModels, searchSongs } from './outside.ts';
+import type { Store } from './store.ts';
+import type { Texts } from './text.ts';
+import { flag, list, string, type Input, type Tool } from './tool.ts';
+
+const FILE_LIMIT = 50 * 1024 * 1024;
+const FILE_TIMEOUT = 60_000;
+
+export interface Desk {
+  store: Store;
+  texts: Texts;
+  config: Config;
+  post: (input: Input, agent: Agent) => Post;
+  /** The posts and notes this agent may know of. */
+  posts: (agent: Agent) => Post[];
+  change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => void;
+}
+
+export const nameOf = (store: Store, space: Space) => space.name || (space.id === MAIN ? store.settings.name : space.kind === 'site' ? 'Site' : 'Notes');
+export const sees = (agent: Agent, space: string) => agent.spaces === null || agent.spaces.includes(space);
+
+/** By id or by name, among those the agent may see. */
+export function spaceOf(store: Store, name: unknown, agent: Agent): Space {
+  const wanted = String(name).trim().toLowerCase();
+  const open = store.list('space').filter((space) => sees(agent, space.id));
+  const found = open.find(({ id }) => id.toLowerCase() === wanted) ?? open.find((space) => nameOf(store, space).toLowerCase() === wanted);
+  if (!found) throw new Mistake(`There is no space "${String(name)}". There ${open.length === 1 ? 'is' : 'are'}: ${open.map((space) => nameOf(store, space)).join(', ') || 'none'}.`);
+  return found;
+}
+
+const SETTINGS: Record<string, [keyof SettingsFields, object]> = {
+  name: ['name', string('What the whole of it is called.')],
+  logo: ['logo', string('Address of the mark in the corner. Empty for the usual one.')],
+  logo_is_ink: ['logoInk', flag('The mark is one colour on nothing, so it takes the colour of the text.')],
+  accent: ['accent', string('#rrggbb, or empty for plain ink.')],
+  languages: ['languages', list('Codes such as zh and en, the usual one first.')],
+  translate: ['translate', flag('Whether a new post starts out in every language.')],
+  authors: ['authors', list('Whoever posts can be by, the usual one first. Replaces the list: read it before and keep the ids.', {
+    type: 'object', properties: { id: string('Left out for somebody new.'), name: string('As readers see it.'), url: string('Their page.'), avatar: string('Address of a picture.'), bio: string('A line about them.') }, required: ['name'],
+  })],
+  font: ['font', string('What texts are written in here.', { enum: ['sans', 'serif', 'kai', 'mono'] })],
+  music: ['music', flag('Songs in texts.')],
+  credits: ['credits', flag('Naming the AI that helped.')],
+  comments: ['comments', flag('Whether the site has comments by readers.')],
+};
+const readSettings = (settings: SettingsFields) => Object.fromEntries(Object.entries(SETTINGS).map(([name, [field]]) => [name, settings[field]]));
+
+export function libraryTools({ store, texts, config, post, posts, change }: Desk, agent: Agent): Tool[] {
+  const { languages, music, credits } = store.settings;
+  const tagOf = (name: unknown): Models['tag'] => {
+    const wanted = String(name).trim().toLowerCase();
+    const found = store.list('tag').find((tag) => tag.id === name || [tag.name, tag.slug].some((other) => other.toLowerCase() === wanted));
+    if (!found) throw new Mistake(`There is no tag "${String(name)}". list_tags shows them.`);
+    return found;
+  };
+  const describe = (space: Space) => ({
+    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { address: space.address } : {}),
+    holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
+  });
+
+  const tools: Tool[] = [
+    {
+      name: 'list_spaces',
+      description: 'Where things are kept. A site\'s space holds drafts and what readers have; a space for notes is the owner\'s own and never goes out.',
+      needs: 'read',
+      properties: {},
+      run: () => ({ spaces: store.list('space').filter((space) => sees(agent, space.id)).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt)).map(describe) }),
+    },
+    {
+      name: 'save_space',
+      description: 'Opens a new space, or changes the one given.',
+      needs: 'publish',
+      properties: {
+        space: string('The one to change: its id or name. A new one when left out.'), name: string('What it is called.'), icon: string('One emoji, or empty.'),
+        kind: string('For a new one. It stays what it is.', { enum: ['notes', 'site'] }), address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}.'), order: { type: 'number', description: 'The lowest stands first.' },
+      },
+      run: (input) => {
+        const { space: name, ...set } = input;
+        if (name !== undefined) {
+          const { id } = spaceOf(store, name, agent);
+          change({ model: 'space', record: id, op: 'update', set }, agent);
+          return describe(store.get('space', id)!);
+        }
+        if (agent.spaces) throw new Mistake('You are only let into some spaces, so you cannot open another.');
+        if (!String(input.name ?? '').trim()) throw new Mistake('A new space needs a name.');
+        const id = crypto.randomUUID();
+        change({ model: 'space', record: id, op: 'create', set: { order: Math.max(0, ...store.list('space').map(({ order }) => order)) + 1, ...set } }, agent);
+        return describe(store.get('space', id)!);
+      },
+    },
+    {
+      name: 'save_tag',
+      description: 'Makes a tag, or changes the one given wherever it is used.',
+      needs: 'write',
+      properties: { tag: string('The one to change: its name, slug or id. A new one when left out.'), name: string('What readers see, in the given language.'), lang: string('The first of the languages when left out.', { enum: languages }), slug: string('The last part of its address.') },
+      run: (input) => {
+        const set: Record<string, unknown> = {};
+        if (input.name !== undefined) set[input.lang === undefined || input.lang === languages[0] ? 'name' : `name:${String(input.lang)}`] = String(input.name).trim();
+        if (input.slug !== undefined) set.slug = input.slug;
+        if (set.name === '') throw new Mistake('A tag needs a name.');
+        const known = input.tag === undefined ? null : tagOf(input.tag);
+        if (!known && !set.name) throw new Mistake('A new tag needs a name in the first language.');
+        const id = known?.id ?? crypto.randomUUID();
+        change({ model: 'tag', record: id, op: known ? 'update' : 'create', set: known ? set : { slug: slugify(String(set.name)), ...set } }, agent);
+        const { createdAt: _c, updatedAt: _u, ...tag } = store.get('tag', id)!;
+        return tag;
+      },
+    },
+    {
+      name: 'get_settings',
+      description: 'How all of this is set up: its name and mark, colours, languages, authors, and which extras are on.',
+      needs: 'read',
+      properties: {},
+      run: () => readSettings(store.settings),
+    },
+    {
+      name: 'set_settings',
+      description: 'Changes the settings given and leaves the others.',
+      needs: 'publish',
+      properties: Object.fromEntries(Object.entries(SETTINGS).map(([name, [, about]]) => [name, about])),
+      run: (input) => {
+        const set = Object.fromEntries(Object.entries(input).map(([name, value]) => [SETTINGS[name]![0], value]));
+        if (Array.isArray(set.authors)) {
+          const blank = { id: '', name: '', url: '', avatar: '', bio: '' };
+          set.authors = (set.authors as object[]).map((author) => { const whole = { ...blank, ...author }; return { ...whole, id: whole.id || crypto.randomUUID() }; });
+        }
+        change({ model: 'settings', record: 'settings', op: 'update', set }, agent);
+        return readSettings(store.settings);
+      },
+    },
+    {
+      name: 'add_file',
+      description: 'Keeps a picture, sound or film here and gives its address and the Markdown that puts it in a text.',
+      needs: 'write',
+      outside: true,
+      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.') },
+      run: async (input) => {
+        if ((input.url === undefined) === (input.data === undefined)) throw new Mistake('Give either url or data.');
+        let file: Response;
+        if (input.url !== undefined) {
+          const found = await fetchOut(String(input.url), AbortSignal.timeout(FILE_TIMEOUT), { Accept: 'image/*,audio/*,video/*' }).catch(() => null);
+          if (!found?.response.ok) throw new Mistake('There is no file to be had at that address.');
+          file = found.response;
+        } else file = new Response(Buffer.from(String(input.data), 'base64'), { headers: { 'Content-Type': String(input.type ?? '') } });
+        const kept = await keepMedia(file, FILE_LIMIT);
+        if ('error' in kept) throw new Mistake(kept.error === 'type' ? 'Only pictures, sound and film can be kept.' : 'The file is empty, or larger than 50 MB.');
+        const src = new URL(kept.url, config.origin).href;
+        const kind = kept.type.split('/')[0]!;
+        return { address: src, markdown: texts.blockMarkdown(kind === 'image' ? { type: 'figure', attrs: { src, alt: String(input.shows ?? '') } } : { type: kind, attrs: { src } }) };
+      },
+    },
+    {
+      name: 'make_link_card',
+      description: 'Looks at a page and gives the Markdown of a card that links to it, with its title, a line about it and its picture.',
+      needs: 'read',
+      outside: true,
+      properties: { url: string('The page.') },
+      required: ['url'],
+      run: async (input) => {
+        const face: LinkFace | null = await faceOf(String(input.url));
+        if (!face) throw new Mistake('That page does not say anything about itself. A plain link will do.');
+        return { markdown: texts.blockMarkdown({ type: 'bookmark', attrs: { url: String(input.url), ...face } }) };
+      },
+    },
+    ...(music ? [{
+      name: 'find_songs',
+      description: 'Searches Apple Music. Each song comes with the line that puts it in a text.',
+      needs: 'read',
+      outside: true,
+      properties: { query: string('Title, artist, or both.') },
+      required: ['query'],
+      run: async (input) => {
+        const songs = await searchSongs(String(input.query)).catch(() => { throw new Mistake('Apple Music cannot be asked right now.'); });
+        return { songs: songs.map(({ id, title, artist, album, year }) => ({ title, artist, album, year, markdown: `[!music id=${id}]` })) };
+      },
+    } satisfies Tool] : []),
+    ...(credits ? [{
+      name: 'find_models',
+      description: 'The AI models by the names that credits use.',
+      needs: 'read',
+      outside: true,
+      properties: { query: string('Maker or model.') },
+      required: ['query'],
+      run: async (input) => ({ models: (await searchModels(String(input.query)).catch(() => { throw new Mistake('The list of models cannot be had right now.'); })).map(({ id, name, providerName }) => ({ model: id, name, by: providerName })) }),
+    } satisfies Tool] : []),
+    {
+      name: 'delete',
+      description: 'Removes one thing for good; nothing brings it back. Only when the owner asked for that very thing to be deleted. A post or note has to be archived first (set_post), a space has to be empty.',
+      needs: 'publish',
+      final: true,
+      properties: { post: string('A post or note: its id.'), with_notes_under: flag('Needed when other notes lie under it: they go too.'), tag: string('Its name, slug or id.'), space: string('Its id or name.'), comment: string('Its id.') },
+      run: (input) => {
+        const { with_notes_under: under, ...which } = input;
+        const [[model, name] = [], more] = Object.entries(which);
+        if (!model || more) throw new Mistake('Name one thing to delete.');
+        if (model === 'post') {
+          const entry = post(input, agent);
+          if (!entry.archivedAt) throw new Mistake('Archive it first with set_post. From there it can still be brought back.');
+          const inside = below(store.list('post'), entry.id);
+          if (inside.length && under !== true) throw new Mistake(`${inside.length} more lie under it and would go too: ${inside.slice(0, 10).map(({ title }) => title || 'Untitled').join(', ')}. Move them, or say with_notes_under.`);
+          change({ model, record: entry.id, op: 'delete', set: {} }, agent);
+        } else if (model === 'tag') {
+          const { id, name: called } = tagOf(name);
+          const used = store.list('post').filter((entry) => entry.tags.includes(id));
+          if (used.length) throw new Mistake(`"${called}" is on ${used.length} ${used.length === 1 ? 'post' : 'posts'}. Take it off them first.`);
+          change({ model, record: id, op: 'delete', set: {} }, agent);
+        } else if (model === 'space') change({ model, record: spaceOf(store, name, agent).id, op: 'delete', set: {} }, agent);
+        else {
+          const remark = store.get('remark', String(name));
+          if (!remark || !posts(agent).some(({ id }) => id === remark.post)) throw new Mistake(`There is no comment "${String(name)}".`);
+          change({ model: 'remark', record: remark.id, op: 'delete', set: {} }, agent);
+        }
+        return { deleted: true };
+      },
+    },
+  ];
+  return tools;
+}
