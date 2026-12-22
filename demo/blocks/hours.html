@@ -1,0 +1,30 @@
+---
+block: hours
+label: Hours
+icon: 🕰️
+words: [timeline, 时间线]
+form: lines
+line: '{when} {what}'
+about: A day by the hour, one thing a line.
+example: |
+  06:40 First drops
+  09:10 The gutter overflows
+  ---
+  18:30 Birds
+---
+
+<ol class="times">
+{{#each lines}}{{#if rule}}
+  <li class="rule"></li>
+{{else}}
+  <li><time>{{when}}</time><span>{{what}}</span></li>
+{{/if}}{{/each}}
+</ol>
+
+<style>
+.times { list-style: none; margin: 0; padding: 0; line-height: 1.6; }
+li { display: flex; gap: 1em; margin: 0; padding: .4em 0; }
+time { flex: none; width: 3.4em; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+span { min-width: 0; }
+.rule { height: 1px; margin: .5em 0; padding: 0; background: var(--ink-line); }
+</style>

@@ -1,0 +1,33 @@
+---
+block: letter
+label: Letter
+icon: ✉️
+words: [note, 信, xin]
+form: quote
+fields:
+  - { key: place, label: Written at, type: text }
+  - { key: wet, label: Got wet on the way, type: switch }
+about: A few lines to somebody. The title is who it is to, the last line `— name` who it is from.
+example: |
+  [!letter place="Under the bridge"] To whoever has my umbrella
+  Keep it. It is only a dry spell between us.
+
+  — Moss
+---
+
+<div class="letter">
+  {{#if title}}<p class="to">{{title}}</p>{{/if}}
+  <div class="inside">{{content}}</div>
+  {{#if by}}<p class="from">{{by}}{{#if place}}, {{place}}{{/if}}</p>{{/if}}
+  {{#if wet}}<p class="wet">💧</p>{{/if}}
+</div>
+
+<style>
+.letter { position: relative; padding: 1.4em 1.5em; border-radius: var(--ink-radius); background: var(--ink-fill); line-height: 1.75; }
+p { margin: 0; }
+.to { margin-bottom: .6em; font-weight: 600; }
+.from { margin-top: .8em; text-align: end; color: var(--ink-soft); }
+.wet { position: absolute; top: 1em; right: 1.2em; opacity: .7; }
+.inside > :first-child { margin-top: 0; }
+.inside > :last-child { margin-bottom: 0; }
+</style>

@@ -1,0 +1,69 @@
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { position: relative; overflow: hidden; border-radius: 12px; background: light-dark(#dfe8ec, #14212a); }
+  canvas { display: block; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation; }
+  button { position: absolute; right: 12px; bottom: 12px; padding: 6px 14px; border: 0; border-radius: 99px; background: light-dark(#ffffffb3, #0000004d); color: var(--color-text-primary); font: inherit; font-size: 14px; cursor: pointer; }
+</style>
+<canvas></canvas>
+<button type="button"></button>
+<script>
+  const LANG = 'zh';
+  const button = document.querySelector('button');
+  button.textContent = { zh: '再下一滴', en: 'Another drop' }[LANG];
+
+  // Water as a grid of heights: each point is pulled towards its neighbours.
+  const canvas = document.querySelector('canvas');
+  const brush = canvas.getContext('2d');
+  const W = canvas.width = 320;
+  const H = canvas.height = 180;
+  const image = brush.createImageData(W, H);
+  let now = new Float32Array(W * H);
+  let before = new Float32Array(W * H);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function drop(x, y, weight = 260) {
+    for (let dy = -4; dy <= 4; dy += 1) for (let dx = -4; dx <= 4; dx += 1) {
+      const [px, py] = [Math.round(x) + dx, Math.round(y) + dy];
+      const far = Math.hypot(dx, dy);
+      if (far <= 4 && px > 0 && py > 0 && px < W - 1 && py < H - 1) now[py * W + px] -= weight * (Math.cos((far / 4) * Math.PI) + 1) / 2;
+    }
+  }
+  function flow() {
+    for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) {
+      const at = y * W + x;
+      const around = (now[at - 1] + now[at + 1] + now[at - W] + now[at + W]) / 2 - before[at];
+      before[at] = around * 0.985;
+    }
+    [now, before] = [before, now];
+  }
+  // Only light and shade, so that it lies on any ground.
+  function draw() {
+    for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) {
+      const at = y * W + x;
+      const slope = now[at - 1] - now[at + 1] + (now[at - W] - now[at + W]);
+      const light = slope > 0 ? 255 : 0;
+      image.data.set([light, light, light, Math.min(190, Math.abs(slope) * (light ? 3 : 2))], at * 4);
+    }
+    brush.putImageData(image, 0, 0);
+  }
+
+  const anywhere = () => drop(20 + Math.random() * (W - 40), 20 + Math.random() * (H - 40));
+  canvas.addEventListener('pointerdown', (event) => {
+    const box = canvas.getBoundingClientRect();
+    drop((event.clientX - box.left) / box.width * W, (event.clientY - box.top) / box.height * H);
+  });
+  button.addEventListener('click', anywhere);
+
+  let next = 0;
+  let last = 0;
+  requestAnimationFrame(function frame(time) {
+    requestAnimationFrame(frame);
+    if (time - last < 15) return;
+    last = time;
+    if (!calm && time > next) { drop(20 + Math.random() * (W - 40), 20 + Math.random() * (H - 40), 120); next = time + 900 + Math.random() * 1800; }
+    flow();
+    draw();
+  });
+  drop(110, 90);
+  drop(210, 90);
+</script>

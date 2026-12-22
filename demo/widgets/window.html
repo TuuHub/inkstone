@@ -1,0 +1,121 @@
+<style>
+  canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #1b2530; }
+  .set { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 16px; margin-top: 16px; color: var(--color-text-primary); font-size: 14px; line-height: 1.4; }
+  .set input { width: 100%; margin: 0; accent-color: #0284c7; }
+</style>
+<canvas role="img"></canvas>
+<div class="set">
+  <label for="rain"></label><input id="rain" type="range" min="0" max="100" value="45">
+  <label for="wind"></label><input id="wind" type="range" min="-100" max="100" value="15">
+</div>
+<script>
+  const LANG = 'zh';
+  const SAY = { zh: { rain: '雨', wind: '风', seen: '夜里的窗玻璃，雨滴往下淌' }, en: { rain: 'Rain', wind: 'Wind', seen: 'A window at night with drops running down' } }[LANG];
+  const rain = document.querySelector('#rain');
+  const wind = document.querySelector('#wind');
+  document.querySelector('[for=rain]').textContent = SAY.rain;
+  document.querySelector('[for=wind]').textContent = SAY.wind;
+  const canvas = document.querySelector('canvas');
+  canvas.setAttribute('aria-label', SAY.seen);
+  const W = canvas.width = 960;
+  const H = canvas.height = 540;
+  const brush = canvas.getContext('2d');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const some = (from, to) => from + Math.random() * (to - from);
+
+  // The street behind the glass, out of focus.
+  const street = new OffscreenCanvas(W, H);
+  {
+    const paint = street.getContext('2d');
+    const night = paint.createLinearGradient(0, 0, 0, H);
+    night.addColorStop(0, '#26384a');
+    night.addColorStop(0.6, '#1d2832');
+    night.addColorStop(1, '#141b22');
+    paint.fillStyle = night;
+    paint.fillRect(0, 0, W, H);
+    paint.filter = 'blur(3px)';
+    paint.globalCompositeOperation = 'lighter';
+    const colours = ['#f3a84e', '#f7d08a', '#e2703a', '#f3b562', '#c9483c', '#6fa9c4', '#f7e2b5'];
+    for (let light = 0; light < 34; light += 1) {
+      // Always the same street: far lights small and bright, near ones large and faint.
+      const near = (light * 0.618) % 1;
+      const [x, y, size] = [((light * 0.383) % 1) * W, H * (0.52 + near * 0.34 - (light % 3) * 0.05), 14 + near * 48];
+      paint.globalAlpha = 0.5 - near * 0.3;
+      paint.fillStyle = colours[light % colours.length];
+      paint.beginPath();
+      paint.arc(x, y, size, 0, 7);
+      paint.fill();
+    }
+  }
+  // Seen through a drop the street stands on its head, small.
+  const flipped = new OffscreenCanvas(W / 4, H / 4);
+  { const paint = flipped.getContext('2d'); paint.filter = 'brightness(1.5)'; paint.scale(1, -1); paint.drawImage(street, 0, -H / 4, W / 4, H / 4); }
+
+  let drops = [];
+  const add = (r = some(3, 13)) => drops.push({ x: some(-40, W + 40), y: some(-20, H), r, speed: 0, wait: some(0, 200) });
+  const show = ({ x, y, r, speed }) => {
+    const tall = r * (1 + Math.min(0.5, speed / 8));
+    brush.save();
+    brush.beginPath();
+    brush.ellipse(x, y, r, tall, 0, 0, 7);
+    brush.clip();
+    const [w, h] = [r * 6, tall * 6];
+    brush.drawImage(flipped, x / W * (W / 4 - 60), 30, 60, 60, x - w / 2, y - h / 2, w, h);
+    brush.restore();
+    brush.fillStyle = '#ffffff8c';
+    brush.beginPath();
+    brush.arc(x - r * 0.35, y - tall * 0.4, r * 0.16, 0, 7);
+    brush.fill();
+  };
+
+  function step() {
+    const [much, blow] = [Number(rain.value) / 100, Number(wind.value) / 100];
+    if (Math.random() < much && drops.length < 80 + much * 260) add(some(3, 7 + much * 8));
+    const trail = [];
+    for (const drop of drops) {
+      // Small ones cling. One lets go when it has grown heavy enough.
+      if (drop.r > 12.5 && drop.wait-- < 0) drop.speed = Math.min(drop.speed + 0.12, drop.r * 0.34);
+      if (!drop.speed) continue;
+      if (Math.random() < 0.02) { drop.speed *= 0.2; drop.wait = some(5, 40); }
+      drop.y += drop.speed;
+      drop.x += blow * drop.speed * 0.9 + some(-0.3, 0.3);
+      if (Math.random() < 0.09) { trail.push({ x: drop.x, y: drop.y - drop.r * 1.6, r: some(1.5, 3.6), speed: 0, wait: 999 }); drop.r -= 0.12; }
+      for (const other of drops) {
+        if (other === drop || other.gone || Math.abs(other.y - drop.y) > 24 || Math.hypot(other.x - drop.x, other.y - drop.y) > other.r + drop.r) continue;
+        other.gone = true;
+        drop.r = Math.min(21, Math.cbrt(drop.r ** 3 + other.r ** 3));
+      }
+    }
+    drops = [...drops.filter((drop) => !drop.gone && drop.y < H + 20), ...trail];
+    // The pane dries where nothing falls.
+    if (Math.random() > much) drops.splice(Math.floor(some(0, drops.length)), 1);
+  }
+  function draw() {
+    brush.drawImage(street, 0, 0);
+    drops.forEach(show);
+    const [much, blow] = [Number(rain.value) / 100, Number(wind.value) / 100];
+    brush.strokeStyle = '#ffffff1f';
+    brush.beginPath();
+    for (let line = 0; line < much * 70; line += 1) {
+      const [x, y, long] = [some(-60, W + 60), some(-60, H), some(20, 60)];
+      brush.moveTo(x, y);
+      brush.lineTo(x + blow * long * 0.8, y + long);
+    }
+    brush.stroke();
+  }
+
+  for (let first = 0; first < 190; first += 1) add();
+  for (let first = 0; first < 160; first += 1) step();
+  draw();
+  if (calm) for (const input of [rain, wind]) input.addEventListener('input', () => { for (let more = 0; more < 60; more += 1) step(); draw(); });
+  else {
+    let last = 0;
+    requestAnimationFrame(function frame(time) {
+      requestAnimationFrame(frame);
+      if (time - last < 15) return;
+      last = time;
+      step();
+      draw();
+    });
+  }
+</script>
