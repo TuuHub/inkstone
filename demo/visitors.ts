@@ -103,17 +103,20 @@ export class Visitors {
     all.demo = createApp(all.config, { db, ground: all.shared, pages });
     for (const [name, address] of await fill(all.demo)) media.set(name, address);
     await all.setAside(db, 'zh');
-    // The same for those who read English, whose notes are in English too.
-    const other = openDatabase(':memory:');
-    const english = createApp(all.config, { db: other, ground: all.shared, pages });
-    await fill(english, 'en');
-    await all.setAside(other, 'en', english);
-    english.close();
-    other.close();
     all.sweep();
     return all;
   }
   private demo!: App;
+  /** The same for those who read English, whose notes are in English too: made when the first of them comes, so that the server is up sooner. */
+  private inEnglish(): Promise<void> {
+    return this.english ??= (async () => {
+      const db = openDatabase(':memory:');
+      const app = createApp(this.config, { db, ground: this.shared, pages: this.pages });
+      try { await fill(app, 'en'); await this.setAside(db, 'en', app); }
+      finally { app.close(); db.close(); }
+    })().catch((error: unknown) => { this.english = null; throw error; });
+  }
+  private english: Promise<void> | null = null;
   private pattern = (lang: 'zh' | 'en') => join(this.folder, `demo-${lang}.db`);
   private async setAside(db: ReturnType<typeof openDatabase>, lang: 'zh' | 'en', app = this.demo): Promise<void> {
     // With a way to sign in, the app does not ask for one. Nobody knows it, and nobody needs to.
@@ -305,7 +308,9 @@ export class Visitors {
       // Another tab was faster.
       if (id) return this.enter(request, id);
       const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown; lang?: unknown };
-      const token = this.make(from, said.lang === 'en' ? 'en' : 'zh');
+      const lang = said.lang === 'en' ? 'en' : 'zh';
+      if (lang === 'en') await this.inEnglish();
+      const token = this.make(from, lang);
       if (!token) return Response.json({ error: 'full' }, { status: 503 });
       this.introduce(hash(token), said);
       return this.enter(request, hash(token), token);
