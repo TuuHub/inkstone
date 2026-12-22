@@ -7,7 +7,7 @@ import type { Leave, Permission } from '../auth.ts';
 import type { AskedFor } from '../oauth.ts';
 import { done, json, no, owner, sent, type Env } from './door.ts';
 
-export const people = ({ store, auth, people: everybody, oauth, events, linesOf, shut }: House) => new Hono<Env>()
+export const people = ({ store, auth, people: everybody, oauth, events, wants, agents, linesOf, shut }: House) => new Hono<Env>()
   .get('/people', owner, () => json({ people: everybody.all() }))
   .post('/people', owner, async (c) => {
     const { email, ...leave } = await sent<{ email: string } & Leave>(c);
@@ -50,8 +50,15 @@ export const people = ({ store, auth, people: everybody, oauth, events, linesOf,
   .delete('/agents/:id', owner, ({ req }) => {
     auth.removeAgent(req.param('id'));
     events.review();
+    wants.changed();
     return done();
   })
+  // What one of them may do only when the owner says so. `why`: it was tried, and did not work.
+  .post('/wants/:id/yes', owner, async ({ req }) => {
+    const said = await agents.grant(req.param('id'));
+    return said ? json(said.bad ? { done: false, why: said.text } : { done: true }) : no(404);
+  })
+  .post('/wants/:id/no', owner, ({ req }) => (wants.refuse(req.param('id')) ? done() : no(404)))
 
   // A program that came by itself: what it asks for, and what the owner says to that.
   .post('/oauth/look', owner, async (c) => {

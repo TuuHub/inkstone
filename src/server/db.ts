@@ -210,6 +210,22 @@ CREATE TABLE IF NOT EXISTS agents (
   seen_at TEXT
 ) STRICT;
 
+/* What an agent asked to do and waits for the owner's word, and what came of it. */
+CREATE TABLE IF NOT EXISTS wants (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL,
+  tool TEXT NOT NULL,
+  input TEXT NOT NULL,
+  /* The one it is about, if it is about one. */
+  post TEXT,
+  at INTEGER NOT NULL,
+  /* waits, doing, done, failed or no */
+  state TEXT NOT NULL DEFAULT 'waits',
+  said TEXT,
+  said_at INTEGER,
+  heard_at INTEGER
+) STRICT;
+
 /* Where an agent wants to be told of something, and how far it has been told. */
 CREATE TABLE IF NOT EXISTS hooks (
   id TEXT PRIMARY KEY,
@@ -254,7 +270,7 @@ const SINCE: Record<string, Record<string, string>> = {
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
   people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', face: 'INTEGER' },
-  agents: { spaces: 'TEXT', without: 'TEXT' },
+  agents: { spaces: 'TEXT', without: 'TEXT', asks: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
   // What the change took the place of, and what its writer sent where it came to something else.
   log: { was: 'TEXT', sent: 'TEXT' },

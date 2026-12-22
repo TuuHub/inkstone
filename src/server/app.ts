@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import { isBody, postOfBody } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
-import { Auth, may } from './auth.ts';
+import { Auth, may, OWNER } from './auth.ts';
 import { Shelf } from './blocks.ts';
 import { Cards } from './cards.ts';
 import type { Config } from './config.ts';
@@ -30,6 +30,7 @@ import { Songs } from './songs.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
+import { Wants } from './wants.ts';
 import { Widgets } from './widgets/index.ts';
 
 /** One browser that is connected. */
@@ -152,7 +153,8 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   }));
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets);
+  const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets, wants);
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     const frame = writeBody({ kind: BODY.update, ...change });
@@ -201,6 +203,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
       if (ours && !strayed && people.current(me, has)) answer({ type: 'since', run, sync: last, actions: sight.actions(store.since(has)), bodies });
       else answer({ type: 'all', db: store.id, run, sync: last, records: sight.records(), bodies, ...(strayed ? { gone: sight.gone() } : {}) });
       answer({ type: 'agents', agents: sight.agents(events.states()) });
+      if (me.id === OWNER) answer({ type: 'wants', wants: wants.waiting() });
       for (const other of lines) {
         const by = other !== line && other.here?.body && sight.post(postOfBody(other.here.body)) ? endOf(other)?.me.id : null;
         if (by && by !== me.id) answer({ type: 'here', line: other.id, by, ...other.here! });
@@ -267,7 +270,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   };
 
   return {
-    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents,
+    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, wants,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }

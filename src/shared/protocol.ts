@@ -82,6 +82,18 @@ export interface AgentState {
   listens: boolean;
 }
 
+/** Something an agent may do only when the owner says yes. */
+export interface Want {
+  id: string;
+  /** What it goes by. */
+  agent: string;
+  /** The operation, by its name there, and what it was given. Long words are cut short, and keys left out. */
+  what: string;
+  given: Record<string, unknown>;
+  post: string | null;
+  at: string;
+}
+
 /** Who the person at this screen is here, and what the others go by. It comes before anything else, and again when it changes. */
 export interface You {
   id: string;
@@ -119,7 +131,9 @@ export type FromServer =
   | { type: 'presence'; presence: Presence }
   /** `line` is one page of theirs: somebody can have two. */
   | ({ type: 'here'; line: string; by: string } & Whereabouts)
-  | { type: 'agents'; agents: AgentState[] };
+  | { type: 'agents'; agents: AgentState[] }
+  /** All that waits for the owner's word, whenever that changes. Nobody else is told. */
+  | { type: 'wants'; wants: Want[] };
 
 export const BODY = {
   /** Browser: here is what I have (a state vector). */
