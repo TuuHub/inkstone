@@ -12,6 +12,7 @@ writeFileSync(join(dist, 'parts/index.json'), JSON.stringify({ react: { gives: [
 writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: {}, nodes: {} }));
 for (const name of ['react', 'recharts']) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
+const { shared } = await import('../demo/share.ts');
 const { onlyTo, Visitors } = await import('../demo/visitors.ts');
 const { configFrom } = await import('../src/server/config.ts');
 const { pagesFrom } = await import('../src/server/machine.ts');
@@ -24,7 +25,7 @@ let ahead = 0;
 let homes = 0;
 const running: { stop(): void }[] = [];
 async function place(limits = {}, home = join(folder, `home-${homes++}`)) {
-  const visitors = await Visitors.start(home, configFrom({}, { ORIGIN: 'http://localhost:4798' }), pagesFrom(dist), { addressIn: 'cf-connecting-ip', ...limits }, () => Date.now() + ahead);
+  const visitors = await Visitors.start(home, configFrom({}, { ORIGIN: 'http://localhost:4798' }), shared(pagesFrom(dist), 'http://localhost:4798'), { addressIn: 'cf-connecting-ip', ...limits }, () => Date.now() + ahead);
   const server = visitors.serve(0);
   const at = `http://localhost:${server.port}`;
   const stop = () => { void server.stop(true); visitors.stop(); };
@@ -202,6 +203,22 @@ test('what they write has an end', async () => {
   const [id] = readdirSync(join(small.home, 'visitors'));
   expect(Bun.file(join(small.home, 'visitors', id!, 'inkstone.db')).size).toBeLessThanOrEqual(1.5 * 1024 * 1024);
   expect((await browser(small.at).me()).in).toBe(true);
+});
+
+test('its address, passed on, brings a picture and a line', async () => {
+  const crawler = browser((await place()).at);
+  for (const [path, encoding] of [['/', 'gzip'], ['/', 'identity'], ['/p/any', 'gzip']] as const) {
+    const answer = await crawler.ask('GET', path, undefined, { 'accept-encoding': encoding });
+    expect(answer.headers.get('content-type')).toStartWith('text/html');
+    const page = await answer.text();
+    expect(page.match(/og:image"/gu)).toHaveLength(1);
+    expect(page).toContain('content="http://localhost:4798/share.png"');
+  }
+  const picture = await crawler.ask('GET', '/share.png');
+  const bytes = new DataView(await picture.arrayBuffer());
+  expect([picture.status, picture.headers.get('content-type'), bytes.getUint32(16), bytes.getUint32(20)]).toEqual([200, 'image/png', 2400, 1260]);
+  // A post read there has a card of its own.
+  expect(await (await crawler.ask('GET', '/read/')).text()).not.toContain('/share.png');
 });
 
 test('the server asks only whom it knows', async () => {
