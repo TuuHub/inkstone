@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { createHmac } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,6 +29,9 @@ type FromServer = import('../src/shared/protocol.ts').FromServer;
 const hooks: { path: string; body: string; signature: string | null }[] = [];
 let hookStatus = 200;
 let shows: (piece: { html: string; lang: string }) => Response = () => new Response(null, { status: 404 });
+/** An address where an agent waits to be told. */
+const ears: { url: string; headers: Record<string, string>; body: string }[] = [];
+let ear = (_url: string, body: string) => ({ status: 200, text: body });
 const photosAsked: string[] = [];
 let photosStatus = 200;
 const site = Bun.serve({ port: 0, async fetch(request): Promise<Response> {
@@ -50,7 +54,7 @@ const config = JSON.parse(readFileSync(join(folder, 'config.json'), 'utf8')) as 
 writeFileSync(join(folder, 'config.json'), JSON.stringify({ ...config, preview: `http://localhost:${site.port}/preview` }));
 const app = createApp(
   readConfig({ PORT: String(port), ORIGIN: origin, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret', UNSPLASH_ACCESS_KEY: 'photo-key', UNSPLASH_ADDRESS: `http://localhost:${site.port}/unsplash` }, folder),
-  { db: openDatabase(':memory:'), dist, times: { every: 40, late: 400 } },
+  { db: openDatabase(':memory:'), dist, times: { every: 40, late: 400 }, reach: { waits: [20, 20], send: async (url, headers, body) => { ears.push({ url, headers, body }); return ear(url, body); } } },
 );
 let server: ReturnType<typeof app.start>;
 let cookie = '';
@@ -926,5 +930,191 @@ test('a note is read by whoever has its link, and guests speak under a name they
   owner.tx(id, { archivedAt: new Date().toISOString() });
   await until(() => store.get('post', id)!.archivedAt);
   expect((await at(store.get('post', id)!.shared!.key)).status).toBe(404);
+  owner.socket.close();
+});
+
+// --- An agent hears the owner ---------------------------------------------------------
+
+/** One request as clients of today make it. */
+const events = (method: string, params: Record<string, unknown> = {}, signal?: AbortSignal) => fetch(`${origin}/mcp`, {
+  method: 'POST', signal,
+  headers: { authorization: `Bearer ${agentKey}`, 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': method, ...(params.name ? { 'Mcp-Name': String(params.name) } : {}) },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 'ear', method, params: { ...params, _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } } }),
+});
+type Told = { eventId: string; name: string; data: Record<string, unknown>; cursor: string };
+const ask = async (method: string, params: Record<string, unknown> = {}) => (await (await events(method, params)).json()) as { result: Record<string, unknown> & { events: Told[]; cursor: string }; error?: { code: number; data: object } };
+const HEAR = { name: 'comment.created', arguments: {} };
+
+async function withNote(name: string, may = 'suggest') {
+  const made = ((await (await post('/api/agents', { name, may })).json()) as { key: string; agent: { id: string } });
+  agentKey = made.key;
+  const owner = connect();
+  await owner.hello();
+  const id = crypto.randomUUID();
+  owner.tx(id, { title: '听' }, 'create');
+  await until(() => app.store.get('post', id));
+  const say = async (text: string, asks: string | null = name, parent: string | null = null) => {
+    const remark = crypto.randomUUID();
+    owner.tx(remark, { post: id, body: id, text, asks, parent }, 'create', undefined, 'remark');
+    await until(() => app.store.get('remark', remark));
+    return remark;
+  };
+  const listens = () => owner.heard.filter((message) => message.type === 'agents').at(-1)!.agents.find((agent) => agent.name === name)?.listens;
+  return { id, owner, say, listens, agent: made.agent.id };
+}
+
+test('an agent that asks again and again is given what is put to it, once', async () => {
+  const { id, owner, say, listens } = await withNote('Poller');
+  expect(listens()).toBe(false);
+  const found = (await ask('server/discover')).result;
+  expect(found.capabilities).toMatchObject({ extensions: { 'io.modelcontextprotocol/events': {} } });
+  const [event] = (await ask('events/list')).result.events as unknown as { name: string; delivery: string[] }[];
+  expect(event).toMatchObject({ name: 'comment.created', delivery: ['push', 'poll', 'webhook'] });
+
+  await say('说在听之前');
+  const start = (await ask('events/poll', { ...HEAR, cursor: null })).result;
+  expect(start).toMatchObject({ resultType: 'complete', events: [], truncated: false, hasMore: false });
+  await until(() => listens());
+
+  const mine = await say('这句怎么改');
+  await say('给别人的', 'Somebody');
+  await say('只是记一下', null);
+  const next = (await ask('events/poll', { ...HEAR, cursor: start.cursor })).result;
+  expect(next.events).toMatchObject([{ eventId: `evt_${mine}`, name: 'comment.created', data: { comment: mine, thread: mine, post: id, title: '听', by: 'owner', for: 'Poller', text: '这句怎么改', url: `${origin}/p/${id}` } }]);
+  expect(app.store.get('remark', mine)!.heard).toBeTruthy();
+  expect((await ask('events/poll', { ...HEAR, cursor: next.cursor })).result.events).toEqual([]);
+  // All of it, a part at a time.
+  const all = { ...HEAR, arguments: { post: id, all: true } };
+  const part = (await ask('events/poll', { ...all, cursor: start.cursor, maxEvents: 2 })).result;
+  expect(part).toMatchObject({ hasMore: true, nextPollMs: 0 });
+  expect((await ask('events/poll', { ...all, cursor: part.cursor })).result.events.map(({ data }) => data.text)).toEqual(['只是记一下']);
+
+  // Nothing older than it wants, and a place that is not ours begins anew.
+  await Bun.sleep(5);
+  expect((await ask('events/poll', { ...HEAR, cursor: start.cursor, maxAgeMs: 1 })).result).toMatchObject({ events: [], truncated: true });
+  expect((await ask('events/poll', { ...HEAR, cursor: 'elsewhere.4' })).result).toMatchObject({ events: [], truncated: true });
+
+  expect((await ask('events/poll', { name: 'post.eaten' })).error!.code).toBe(-32023);
+  expect((await ask('events/poll', { ...HEAR, arguments: { post: 'nowhere' } })).error!.code).toBe(-32602);
+  expect((await ask('events/poll', { ...HEAR, arguments: { color: 'red' } })).error!.code).toBe(-32602);
+  owner.socket.close();
+});
+
+test('an agent that holds the line open hears each comment as it is made', async () => {
+  const { id, owner, say, listens, agent } = await withNote('Listener');
+  const before = (await ask('events/poll', { ...HEAR, cursor: null })).result.cursor;
+  const missed = await say('断线时说的');
+  const line = new AbortController();
+  const open = async (params: object, signal?: AbortSignal) => {
+    const response = await events('events/stream', { ...HEAR, ...params }, signal);
+    expect(response.headers.get('content-type')).toBe('text/event-stream');
+    const got: { id?: string; method?: string; params: { cursor: string; data: { comment: string; text: string }; error?: object; _meta: object }; result?: object }[] = [];
+    const over = (async () => { for await (const chunk of response.body!.pipeThrough(new TextDecoderStream() as never) as unknown as AsyncIterable<string>) got.push(...chunk.split('\n\n').filter(Boolean).map((frame) => JSON.parse(frame.slice(6)))); })().catch(() => undefined);
+    return { got, over };
+  };
+  const { got } = await open({ cursor: before }, line.signal);
+  await until(() => got.length === 2);
+  expect(got[0]).toMatchObject({ method: 'notifications/events/active', params: { truncated: false, heartbeatMs: 25_000, _meta: { 'io.modelcontextprotocol/subscriptionId': 'ear' } } });
+  expect(got[1]!.params.data.comment).toBe(missed);
+  await until(() => listens());
+
+  const now = await say('现在说的');
+  await until(() => got.length === 3);
+  expect(got[2]).toMatchObject({ method: 'notifications/events/event', params: { data: { comment: now } } });
+  // The page hears of the comment first, and then that it arrived.
+  const seen = () => owner.heard.flatMap((message) => (message.type === 'sync' ? message.actions : [])).filter(({ record }) => record === now);
+  const news = await until(() => seen().some(({ op }) => op === 'update') && seen());
+  expect(news.slice(0, 2).map(({ op }) => op)).toEqual(['create', 'update']);
+  expect(news[1]!.set.heard).toBeTruthy();
+
+  // It answers, and what the owner says to that reaches it too.
+  await tool('add_comment', { reply_to: now, text: '改短一点' });
+  const answer = await say('好', 'Listener', now);
+  await until(() => got.length === 4);
+  expect(got[3]!.params.data).toMatchObject({ comment: answer, thread: now });
+  expect((await tool('list_comments', { for_me: true })).data.threads.map(({ comment }: { comment: string }) => comment).sort()).toEqual([missed, now].sort());
+  await tool('add_comment', { reply_to: now, text: '改了' });
+  expect((await tool('list_comments', { post: id, for_me: true })).data.threads).toMatchObject([{ comment: missed, for: 'Listener' }]);
+
+  line.abort();
+  // Sent away, it is told so and the line is closed.
+  const last = await open({});
+  await until(() => last.got.length === 1);
+  await call(`/api/agents/${agent}`, { method: 'DELETE' });
+  await last.over;
+  expect(last.got.slice(1)).toMatchObject([{ method: 'notifications/events/terminated', params: { error: { code: -32024 } } }, { id: 'ear', result: { resultType: 'complete' } }]);
+  await until(() => listens() === undefined);
+  owner.socket.close();
+});
+
+test('an agent that waits at an address is written to there, signed, once it said it wants that', async () => {
+  const { owner, say, listens, agent } = await withNote('Hooked');
+  const key = Buffer.alloc(32, 7);
+  const hook = (more: object = {}, delivery: object = {}) => ({ ...HEAR, delivery: { mode: 'webhook', url: 'https://ears.example/one', secret: `whsec_${key.toString('base64')}`, ...delivery }, cursor: null, ...more });
+  const signed = ({ headers, body }: (typeof ears)[number]) => headers['webhook-signature'] === `v1,${createHmac('sha256', key).update(`${headers['webhook-id']}.${headers['webhook-timestamp']}.${body}`).digest('base64')}`;
+
+  expect((await ask('events/subscribe', hook({}, { url: 'http://ears.example/one' }))).error!.code).toBe(-32602);
+  expect((await ask('events/subscribe', hook({}, { secret: 'whsec_c2hvcnQ=' }))).error!.code).toBe(-32602);
+  expect((await ask('events/subscribe', hook({}, { mode: 'push' }))).error!.code).toBe(-32026);
+  ear = () => ({ status: 200, text: '{"challenge":"guess"}' });
+  expect((await ask('events/subscribe', hook())).error).toMatchObject({ code: -32027, data: { reason: 'challenge_failed' } });
+  expect(listens()).toBe(false);
+
+  ear = (_url, body) => ({ status: 200, text: body });
+  ears.length = 0;
+  const { result } = await ask('events/subscribe', hook({ ttlMs: null }));
+  expect(ears).toHaveLength(1);
+  expect(JSON.parse(ears[0]!.body)).toMatchObject({ type: 'verification' });
+  expect(signed(ears[0]!)).toBe(true);
+  expect(result).toMatchObject({ id: ears[0]!.headers['X-MCP-Subscription-Id'], truncated: false });
+  expect(Date.parse(String(result.refreshBefore))).toBeGreaterThan(Date.now());
+  await until(() => listens());
+
+  // It fails twice, and the third time it arrives under the same name.
+  let fails = 2;
+  ear = (_url, body) => ({ status: fails-- > 0 ? 503 : 200, text: body });
+  const said = await say('在吗');
+  await until(() => app.store.get('remark', said)!.heard);
+  const tries = ears.slice(1);
+  expect(tries).toHaveLength(3);
+  expect(new Set(tries.map(({ headers }) => headers['webhook-id'])).size).toBe(1);
+  expect(tries.every(signed)).toBe(true);
+  expect(JSON.parse(tries[2]!.body)).toMatchObject({ eventId: tries[2]!.headers['webhook-id'], name: 'comment.created', data: { comment: said, text: '在吗' } });
+  await until(() => listens());
+
+  // Renewed with its keys in another order it is the same one, and is not asked to prove itself again.
+  const again = await ask('events/subscribe', hook());
+  expect(again.result).toMatchObject({ id: result.id, deliveryStatus: { active: true, lastError: null } });
+  expect(ears).toHaveLength(4);
+
+  // Given up in the end, and shown as somebody who does not listen.
+  ear = () => ({ status: 500, text: '' });
+  const lost = await say('还在吗');
+  await until(() => ears.length === 7);
+  await until(() => listens() === false);
+  await Bun.sleep(40);
+  expect(ears).toHaveLength(7);
+  expect(app.store.get('remark', lost)!.heard).toBeNull();
+  expect((await ask('events/subscribe', hook())).result.deliveryStatus).toMatchObject({ active: false, lastError: 'http_5xx' });
+
+  expect((await ask('events/unsubscribe', hook())).result).toMatchObject({ resultType: 'complete' });
+  expect((await ask('events/unsubscribe', hook())).error!.code).toBe(-32023);
+  ear = (_url, body) => ({ status: 200, text: body });
+  await ask('events/subscribe', hook());
+  await call(`/api/agents/${agent}`, { method: 'DELETE' });
+  await until(() => ears.at(-1)!.body.includes('terminated'));
+  owner.socket.close();
+});
+
+test('an agent whose client knows no events can wait for a comment', async () => {
+  const { owner, say, listens } = await withNote('Waiter');
+  const early = await say('先说的');
+  expect((await tool('wait_for_comments')).data.threads).toMatchObject([{ comment: early, text: '先说的' }]);
+  const waiting = tool('wait_for_comments', { seconds: 5 });
+  await until(() => listens());
+  const now = await say('后说的');
+  expect((await waiting).data.threads.map(({ comment }: { comment: string }) => comment)).toEqual([now]);
+  expect((await tool('wait_for_comments', { seconds: 1 })).data).toMatchObject({ threads: [], note: expect.stringContaining('again') });
+  expect((await tool('list_comments', { for_me: true })).data.threads).toHaveLength(2);
   owner.socket.close();
 });

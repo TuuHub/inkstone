@@ -78,7 +78,7 @@ export class GuestRoom {
   private placed({ at, ...remark }: GuestRemark): Remark {
     const { fragment, node } = this.text;
     const place = at === 'lost' ? { start: LOST, end: LOST } : at ? makePlace(fragment, node, at) : { start: '', end: '' };
-    return { ...NEW_REMARK, ...remark, ...place, post: NOTE, body: NOTE };
+    return { ...NEW_REMARK, heard: null, ...remark, ...place, post: NOTE, body: NOTE };
   }
 
   private take(seen: GuestNote & { own?: string }): void {
@@ -118,7 +118,7 @@ export class GuestRoom {
     const { fragment, node } = this.text;
     const at = parent ? null : findPlace(fragment, node, { start, end, quote });
     const now = new Date().toISOString();
-    this.waiting.set(id, { ...NEW_REMARK, id, post: NOTE, body: NOTE, parent, start, end, quote, text, by: 'guest', guest: { id: 'me', name: this.name ?? '' }, createdAt: now, updatedAt: now });
+    this.waiting.set(id, { ...NEW_REMARK, heard: null, id, post: NOTE, body: NOTE, parent, start, end, quote, text, by: 'guest', guest: { id: 'me', name: this.name ?? '' }, createdAt: now, updatedAt: now });
     this.tell();
     const send = () => void this.run(() => api.sayOnNote(this.key, { id, name: this.name, parent, at, quote, text }), send, () => this.waiting.delete(id));
     send();

@@ -115,6 +115,18 @@ CREATE TABLE IF NOT EXISTS agents (
   seen_at TEXT
 ) STRICT;
 
+/* Where an agent wants to be told of something, and how far it has been told. */
+CREATE TABLE IF NOT EXISTS hooks (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL,
+  name TEXT NOT NULL,
+  wanted TEXT NOT NULL,
+  url TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  told INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
 /* Whoever said something on a note they had a link to. */
 CREATE TABLE IF NOT EXISTS guests (
   id TEXT PRIMARY KEY,

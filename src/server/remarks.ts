@@ -146,11 +146,11 @@ export class Remarks {
   }
 
   /** In one post, or in every one that `sees` lets through. */
-  threads(post: Post | null, closed: boolean, sees: (post: Post) => boolean) {
+  threads(post: Post | null, closed: boolean, sees: (post: Post) => boolean, only: Set<string> | null = null) {
     const seen = new Map(this.store.list('post').filter(sees).map((entry) => [entry.id, entry]));
     const all = this.store.list('remark').filter((remark) => (post ? remark.post === post.id : seen.has(remark.post)));
     const texts = new Map<string, ReturnType<Remarks['open']>>();
-    return all.filter((remark) => !remark.parent && (closed || !remark.closed)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MOST).map((remark) => {
+    return all.filter((remark) => !remark.parent && (closed || !remark.closed) && (!only || only.has(remark.id))).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MOST).map((remark) => {
       if (!texts.has(remark.body)) texts.set(remark.body, this.open(remark.body));
       const { fragment, node } = texts.get(remark.body)!;
       const range = findPlace(fragment, node, remark);
@@ -163,12 +163,13 @@ export class Remarks {
         by: remark.by,
         // Whoever has the link reads along.
         ...(remark.guest ? { guest: remark.guest.name } : {}),
+        ...(remark.asks ? { for: remark.asks } : {}),
         at: remark.createdAt,
         on: remark.quote || null,
         ...(remark.quote && now !== remark.quote ? { reads_now: now || null } : {}),
         ...(remark.text ? { text: remark.text } : {}),
         ...(remark.edit ? { suggests: this.becomes({ inline: remark.edit.inline, content: Fragment.fromJSON(this.texts.schema, remark.edit.content) }) } : {}),
-        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, createdAt, text }) => ({ by, ...(guest ? { guest: guest.name } : {}), at: createdAt, text })),
+        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ by, ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: asks } : {}), at: createdAt, text })),
         ...(remark.closed ? { closed: { done: 'resolved', taken: 'taken', left: 'left' }[remark.closed] } : {}),
       };
     });

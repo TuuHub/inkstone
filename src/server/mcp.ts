@@ -7,6 +7,7 @@
 
 import type { Agents, Message } from './agents.ts';
 import type { Agent } from './auth.ts';
+import { EVENTS, type Events } from './events.ts';
 
 export const NOW = '2026-07-28';
 const BEFORE = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -23,7 +24,13 @@ const fromHeader = (value: string | null) => {
   return packed === undefined ? value : Buffer.from(packed, 'base64').toString();
 };
 
-export async function answerMcp(request: Request, agent: Agent, agents: Agents): Promise<Response> {
+/** `events` twice: once as the extension has it, once where clients looked before it was one. */
+const ABLE = { tools: {}, events: {}, extensions: { [EVENTS]: {} } };
+/** What names what it is about, which a header has to say too. */
+const NAMED = ['tools/call', 'events/poll', 'events/stream', 'events/subscribe', 'events/unsubscribe'];
+
+export async function answerMcp(request: Request, agent: Agent, agents: Agents, events: Events): Promise<Response> {
+  const answer = async (message: Message) => await events.answer(message.method, message.params ?? {}, agent) ?? agents.answer(message, agent, request.signal);
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
   const body = (await request.json().catch(() => null)) as Message | Message[] | null;
   if (!body || typeof body !== 'object') return failed(null, 400, -32700, 'Not JSON');
@@ -39,8 +46,8 @@ export async function answerMcp(request: Request, agent: Agent, agents: Agents):
     const answers: object[] = [];
     for (const one of Array.isArray(body) ? body : [body]) {
       const said = one.method === 'initialize'
-        ? { result: { protocolVersion: BEFORE.includes(String(one.params?.protocolVersion)) ? one.params!.protocolVersion : BEFORE[0], capabilities: { tools: {} }, serverInfo: agents.about(), instructions: agents.instructions() } }
-        : one.method === 'ping' ? { result: {} } : await agents.answer(one, agent);
+        ? { result: { protocolVersion: BEFORE.includes(String(one.params?.protocolVersion)) ? one.params!.protocolVersion : BEFORE[0], capabilities: { tools: {}, events: {} }, serverInfo: agents.about(), instructions: agents.instructions() } }
+        : one.method === 'ping' ? { result: {} } : await answer(one);
       if (one.id !== undefined && one.id !== null) answers.push({ jsonrpc: '2.0', id: one.id, ...said });
     }
     return answers.length ? reply(Array.isArray(body) ? answers : answers[0]) : new Response(null, { status: 202 });
@@ -50,21 +57,25 @@ export async function answerMcp(request: Request, agent: Agent, agents: Agents):
   const { id, method, params } = first;
   const mismatch = asked !== header ? 'MCP-Protocol-Version'
     : request.headers.get('mcp-method') !== method ? 'Mcp-Method'
-      : method === 'tools/call' && fromHeader(request.headers.get('mcp-name')) !== params?.name ? 'Mcp-Name' : null;
+      : NAMED.includes(method ?? '') && fromHeader(request.headers.get('mcp-name')) !== params?.name ? 'Mcp-Name' : null;
   if (mismatch) return failed(id, 400, -32020, `The ${mismatch} header does not say what the request says.`);
   if (asked !== NOW) return failed(id, 400, -32022, `This server does not speak ${asked}.`, { supported: [NOW], requested: asked });
   if (id === undefined || id === null) return new Response(null, { status: 202 });
 
+  if (method === 'events/stream') {
+    const open = events.stream(id, params ?? {}, agent, request.signal);
+    return open instanceof Response ? open : failed(id, 200, open.error.code, open.error.message, open.error.data);
+  }
   const said = method === 'server/discover'
-    ? { result: { supportedVersions: [NOW], capabilities: { tools: {} }, instructions: agents.instructions(), ttlMs: HOUR, cacheScope: 'private' } }
-    : await agents.answer(first, agent);
-  if ('error' in said) return failed(id, said.error.code === -32601 ? 404 : 200, said.error.code, said.error.message);
+    ? { result: { supportedVersions: [NOW], capabilities: ABLE, instructions: agents.instructions(), ttlMs: HOUR, cacheScope: 'private' } }
+    : await answer(first);
+  if ('error' in said) return failed(id, said.error.code === -32601 ? 404 : 200, said.error.code, said.error.message, said.error.data);
   return reply({
     jsonrpc: '2.0', id,
     result: {
       resultType: 'complete', ...said.result,
       // What an agent may do can change any time.
-      ...(method === 'tools/list' ? { ttlMs: 60_000, cacheScope: 'private' } : {}),
+      ...(method === 'tools/list' || method === 'events/list' ? { ttlMs: 60_000, cacheScope: 'private' } : {}),
       _meta: { [SERVER]: agents.about() },
     },
   });

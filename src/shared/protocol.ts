@@ -56,6 +56,14 @@ export interface Presence {
   doing: 'reading' | 'writing';
 }
 
+/** An agent that can answer in the margin, and whether a word to it would reach it now. */
+export interface AgentState {
+  name: string;
+  /** The spaces it is let into, or null for all of them. */
+  spaces: string[] | null;
+  listens: boolean;
+}
+
 export type FromClient =
   | { type: 'hello'; sync: number; db: string; blocks: number }
   | { type: 'tx'; tx: Tx };
@@ -67,7 +75,8 @@ export type FromServer =
   | { type: 'refused'; tx: string; reason: string }
   /** This page is of an earlier version and has to be loaded again. */
   | { type: 'old' }
-  | { type: 'presence'; presence: Presence };
+  | { type: 'presence'; presence: Presence }
+  | { type: 'agents'; agents: AgentState[] };
 
 export const BODY = {
   /** Browser: here is what I have (a state vector). */
