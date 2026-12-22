@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import { api, type Library, type Me } from './api.ts';
 import { App } from './App.tsx';
+import { GuestDoor } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
 import { writeIn } from './look.ts';
 import { makeWorld, WorldProvider, type World } from './library.tsx';
@@ -14,6 +15,8 @@ import { Sync } from './sync/sync.ts';
 import { Over } from './ui/Over.tsx';
 import { Notes } from './ui/ui.tsx';
 
+/** Somebody was given a link to a note, and that is all they get. */
+const lent = /^\/n\/([\w-]+)/u.exec(window.location.pathname)?.[1];
 const KEPT = 'library';
 /** Opened by an app that wants in. The library stays closed behind it. */
 const asksIn = window.location.pathname === '/authorize';
@@ -81,8 +84,8 @@ async function keepApp(): Promise<void> {
     .filter((url) => url.origin === window.location.origin && (/^\/(?:assets\/|theme\.js)/u).test(url.pathname));
   for (const file of ['/', ...files.map((url) => url.pathname)]) if (!(await app.match(file))) await app.add(file);
 }
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => void keepApp().catch(() => undefined));
 }
 
-createRoot(document.getElementById('root')!).render(<><Root /><Over /><Notes /></>);
+createRoot(document.getElementById('root')!).render(<>{lent ? <GuestDoor of={lent} /> : <Root />}<Over /><Notes /></>);

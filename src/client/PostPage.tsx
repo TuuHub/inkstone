@@ -22,6 +22,7 @@ import { Area, Face, Head, lengthOf } from './parts.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { Publish } from './Publish.tsx';
 import { go, Link, shelfPath } from './route.ts';
+import { Share } from './Share.tsx';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { useKept, useKeptOne } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
@@ -175,6 +176,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
         {!note && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut="⌘⇧E" aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
         {!note && <Publish post={post} reading={reading} open={publishing} onOpen={setPublishing} onIssue={showIssue} />}
+        {note && <Share post={post} />}
         <More post={post} lang={lang} onPublish={() => setPublishing(true)} onHistory={() => setHistory(true)} />
         {(!narrow || threads.length > 0) && (
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen || docked} onClick={openMargin}>{threads.length || undefined}</Button>

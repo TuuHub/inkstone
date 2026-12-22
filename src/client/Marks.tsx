@@ -21,5 +21,5 @@ export function Mark({ provider, name }: { provider: string; name: string }) {
     : <span className="mark" aria-hidden="true"><i style={{ maskImage: `url("/api/mark/${encodeURIComponent(provider)}")` }} /><img src={`/api/mark/${encodeURIComponent(provider)}`} alt="" onError={() => setMissing(true)} /></span>;
 }
 
-/** An agent goes by its maker's mark, which its name usually tells. */
-export const AgentMark = ({ name }: { name: string }) => <Mark key={name} provider={makerOf(name)} name={name} />;
+/** An agent goes by its maker's mark, which its name usually tells. A guest can say any name, so theirs stays a letter. */
+export const AgentMark = ({ name, guest = false }: { name: string; guest?: boolean }) => <Mark key={name} provider={guest ? '' : makerOf(name)} name={name} />;

@@ -15,6 +15,7 @@ import { t } from '../shared/words.ts';
 import type { Library } from './api.ts';
 import type { EditorHost } from './editor/host.ts';
 import { Glimpses, type Glimpse } from './glimpses.ts';
+import type { GuestRoom } from './guest.ts';
 import type { Sync } from './sync/sync.ts';
 
 export interface World {
@@ -24,6 +25,8 @@ export interface World {
   schema: Schema;
   read: (doc: Y.Doc) => ProseMirrorNode;
   glimpses: Glimpses;
+  /** Set where a guest reads one note, and not the owner everything. */
+  guest?: GuestRoom;
 }
 
 const WorldContext = React.createContext<World | null>(null);
@@ -34,7 +37,8 @@ export function useWorld(): World {
   return world;
 }
 
-export function makeWorld(library: Library, sync: Sync): World {
+/** What reads a text here, and what its blocks may ask about. */
+export function makeReader(library: Pick<Library, 'songSources' | 'directives' | 'code' | 'previews'>): Pick<World, 'schema' | 'host' | 'read'> {
   const songSources = library.songSources.map(({ address, ...source }) => ({ ...source, address: new RegExp(address, 'iu') }));
   const schema = getSchema(bareNodes(songSources));
   const read = (doc: Y.Doc) => {
@@ -42,13 +46,15 @@ export function makeWorld(library: Library, sync: Sync): World {
     return fragment.length ? yXmlFragmentToProseMirrorRootNode(fragment, schema) : schema.nodes.doc!.createAndFill()!;
   };
   return {
-    library,
-    sync,
     schema,
     host: { songSources, grammar: grammarFor(library.directives, songSources), code: library.code, previews: library.previews },
     read,
-    glimpses: new Glimpses(sync, read),
   };
+}
+
+export function makeWorld(library: Library, sync: Sync): World {
+  const reader = makeReader(library);
+  return { ...reader, library, sync, glimpses: new Glimpses(sync, reader.read) };
 }
 
 export const usePosts = (): Post[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.posts); };
@@ -62,27 +68,31 @@ export const usePost = (id: string) => usePosts().find((post) => post.id === id)
 /** What a post is there for. One whose space is not known here stays in. */
 export const useKind = (post: Post | undefined): Space['kind'] => useSpaces().find((space) => space.id === post?.space)?.kind ?? 'notes';
 
-/** Whose word is waiting on each post: an agent's, until the owner answers it or closes it. */
-export function useWaiting(): ReadonlyMap<string, string> {
+/** An agent, or a guest who goes by any name they like. */
+export interface Caller { name: string; guest: boolean }
+
+/** Whose word is waiting on each post: an agent's or a guest's, until the owner answers it or closes it. */
+export function useWaiting(): ReadonlyMap<string, Caller> {
   const { sync } = useWorld();
   const remarks = React.useSyncExternalStore(sync.subscribe, () => sync.remarks);
   return React.useMemo(() => {
-    const waiting = new Map<string, string>();
+    const waiting = new Map<string, Caller>();
     for (const first of remarks) {
       if (first.parent || first.closed) continue;
       const last = remarks.reduce((late, remark) => (remark.parent === first.id && remark.createdAt > late.createdAt ? remark : late), first);
-      if (last.by !== 'owner') waiting.set(first.post, last.by);
+      if (last.by !== 'owner') waiting.set(first.post, { name: last.guest?.name ?? last.by, guest: last.guest !== null });
     }
     return waiting;
   }, [remarks]);
 }
 
-/** Posts an agent wants something for, and which agent: a yes to publish, an answer, or a look at what it changed. */
-export function useNeeds(): ReadonlyMap<string, string> {
+/** Posts somebody wants something for, and who: a yes to publish, an answer, or a look at what was changed. */
+export function useNeeds(): ReadonlyMap<string, Caller> {
   const waiting = useWaiting();
   const posts = usePosts();
   return React.useMemo(() => new Map(posts.filter((post) => !post.archivedAt).flatMap((post) => {
-    const by = post.asked?.by ?? waiting.get(post.id) ?? post.unread?.by[0];
+    const agent = post.asked?.by ?? (waiting.has(post.id) ? undefined : post.unread?.by[0]);
+    const by = agent ? { name: agent, guest: false } : waiting.get(post.id);
     return by ? [[post.id, by] as const] : [];
   })), [posts, waiting]);
 }

@@ -1,0 +1,160 @@
+// The far end of a shared link: one note, asked for again now and then, and
+// what its guest says about it. It answers to the same calls as the owner's
+// live copy, so the text and its margin are the same ones the owner has.
+
+import { yXmlFragmentToProseMirrorRootNode, updateYFragment } from '@tiptap/y-tiptap';
+import { Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
+import * as Y from 'yjs';
+
+import { NEW_REMARK, NEW_SETTINGS, type Remark, type RemarkFields, type SettingsFields } from '../shared/model.ts';
+import type { GuestNote, GuestRemark } from '../shared/protocol.ts';
+import { findPlace, makePlace } from '../shared/text/places.ts';
+import { t } from '../shared/words.ts';
+import { api, Refused, songsFrom, type GuestLibrary } from './api.ts';
+import { makeReader, type World } from './library.tsx';
+import type { Sync } from './sync/sync.ts';
+import { say } from './ui/ui.tsx';
+
+const AGAIN_MS = 15_000;
+/** The one text there is here. */
+export const NOTE = 'note';
+const LOST = '-';
+const TROUBLE: Record<string, string> = {
+  pace: t('Too fast, wait a minute'),
+  place: t('The words here have changed'),
+  closed: t('Comments are closed'),
+  full: t('There is no room for more comments'),
+  theirs: t('Somebody answered already'),
+};
+
+export class GuestRoom {
+  readonly doc = new Y.Doc();
+  readonly status = 'online';
+  settings!: SettingsFields;
+  note!: GuestNote['note'];
+  /** The owner's way back to it. */
+  own: string | null = null;
+  name: string | null = null;
+  /** Whether anything can be said here. */
+  open = false;
+  gone = false;
+  remarks: Remark[] = [];
+
+  private told = '';
+  private theirs: GuestRemark[] = [];
+  private waiting = new Map<string, Remark>();
+  private listeners = new Set<() => void>();
+
+  private constructor(private key: string, private schema: Schema) {}
+
+  static async enter(key: string): Promise<World | null> {
+    const seen = await api.readNote(key);
+    if (!seen) return null;
+    songsFrom(`note/${key}/songs`);
+    const reader = makeReader({ ...seen.library, previews: false });
+    const room = new GuestRoom(key, reader.schema);
+    room.take(seen);
+    const again = () => { if (document.visibilityState === 'visible') void room.look(); };
+    window.setInterval(again, AGAIN_MS);
+    document.addEventListener('visibilitychange', again);
+    return { ...reader, library: { ...seen.library, origin: window.location.origin } as World['library'], sync: room as unknown as Sync, glimpses: null as never, guest: room };
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  private tell(): void {
+    this.remarks = [...this.theirs.map((remark) => this.placed(remark)), ...[...this.waiting.values()].filter(({ id }) => !this.theirs.some((remark) => remark.id === id))];
+    for (const listener of this.listeners) listener();
+  }
+
+  private get text() {
+    const fragment = this.doc.getXmlFragment('default');
+    return { fragment, node: yXmlFragmentToProseMirrorRootNode(fragment, this.schema) };
+  }
+
+  private placed({ at, ...remark }: GuestRemark): Remark {
+    const { fragment, node } = this.text;
+    const place = at === 'lost' ? { start: LOST, end: LOST } : at ? makePlace(fragment, node, at) : { start: '', end: '' };
+    return { ...NEW_REMARK, ...remark, ...place, post: NOTE, body: NOTE };
+  }
+
+  private take(seen: GuestNote & { own?: string }): void {
+    const told = JSON.stringify(seen);
+    if (told === this.told) return;
+    const before = this.told && JSON.stringify((JSON.parse(this.told) as GuestNote).text);
+    this.told = told;
+    this.settings = { ...NEW_SETTINGS, ...seen.of };
+    this.note = seen.note;
+    this.own = seen.own ?? null;
+    this.name = seen.me;
+    this.open = seen.remarks !== null;
+    this.theirs = seen.remarks ?? [];
+    if (JSON.stringify(seen.text) !== before) {
+      const node = ProseMirrorNode.fromJSON(this.schema, seen.text);
+      this.doc.transact(() => updateYFragment(this.doc, this.doc.getXmlFragment('default'), node, { mapping: new Map(), isOMark: new Map() } as never));
+    }
+    this.tell();
+  }
+
+  private async look(): Promise<void> {
+    const seen = await api.readNote(this.key).catch(() => undefined);
+    if (seen) this.take(seen);
+    else if (seen === null && !this.gone) {
+      this.gone = true;
+      this.tell();
+    }
+  }
+
+  // --- What the margin asks of it ------------------------------------------------------
+
+  /** The name they gave. It goes along with the first thing they say. */
+  call(name: string): void { this.name = name; }
+
+  createRemark({ start = '', end = '', quote = '', parent = null, text = '' }: Partial<RemarkFields>): string {
+    const id = crypto.randomUUID();
+    const { fragment, node } = this.text;
+    const at = parent ? null : findPlace(fragment, node, { start, end, quote });
+    const now = new Date().toISOString();
+    this.waiting.set(id, { ...NEW_REMARK, id, post: NOTE, body: NOTE, parent, start, end, quote, text, by: 'guest', guest: { id: 'me', name: this.name ?? '' }, createdAt: now, updatedAt: now });
+    this.tell();
+    const send = () => void this.run(() => api.sayOnNote(this.key, { id, name: this.name, parent, at, quote, text }), send, () => this.waiting.delete(id));
+    send();
+    return id;
+  }
+
+  update(_model: 'remark', id: string, { text }: Partial<RemarkFields>): void {
+    if (text === undefined) return;
+    this.theirs = this.theirs.map((remark) => (remark.id === id ? { ...remark, text } : remark));
+    this.tell();
+    void this.run(() => api.changeOnNote(this.key, id, text));
+  }
+
+  remove(_model: 'remark', id: string): void {
+    this.theirs = this.theirs.filter((remark) => remark.id !== id);
+    this.tell();
+    void this.run(() => api.removeOnNote(this.key, id));
+  }
+
+  private async run(work: () => Promise<unknown>, again?: () => void, over?: () => void): Promise<void> {
+    try {
+      await work();
+      this.told = '';
+      await this.look();
+      over?.();
+    } catch (error) {
+      const known = error instanceof Refused ? TROUBLE[String(error.data.error)] : undefined;
+      // Nothing written is lost to a bad line: it stays where it is until it is sent.
+      if (again && !(error instanceof Refused && error.status === 400)) { say(known ?? t('Not sent'), { bad: true, action: { label: t('Try again'), run: again } }); return; }
+      over?.();
+      say(known ?? t('That did not work, try again'), { bad: true });
+      this.told = '';
+      await this.look();
+    }
+    this.tell();
+  }
+}
+
+export type { GuestLibrary };

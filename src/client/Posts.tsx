@@ -28,7 +28,7 @@ function Cover({ src }: { src: string }) {
   return <img className="entry-cover" src={atWidth(src, 480)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} />;
 }
 
-const Agent = ({ name, children }: { name: string; children: React.ReactNode }) => <span className="entry-state"><AgentMark name={name} />{children}</span>;
+const Agent = ({ children, ...by }: { name: string; guest?: boolean; children: React.ReactNode }) => <span className="entry-state"><AgentMark {...by} />{children}</span>;
 
 function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>; glimpse: Glimpse | undefined }) {
   const world = useWorld();
@@ -47,7 +47,7 @@ function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>;
           {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
           {(standing === 'news' || standing === 'going' || standing === 'trouble') && <span className="entry-state" data-state={standing}><Dot state={standing} />{STATE_NAMES[standing]}</span>}
           {post.asked ? <Agent name={post.asked.by}>{t('{by} asks to publish', { by: post.asked.by })}</Agent>
-            : waiting ? <Agent name={waiting}>{t('{by} waits for an answer', { by: waiting })}</Agent>
+            : waiting ? <Agent {...waiting}>{t('{by} waits for an answer', { by: waiting.name })}</Agent>
               : post.unread && <Agent name={post.unread.by[0]!}>{t('{by} made changes', { by: listed(post.unread.by) })}</Agent>}
         </h3>
         <p className="entry-opening" lang={post.lang}>{post.excerpt || glimpse?.opening || ''}</p>

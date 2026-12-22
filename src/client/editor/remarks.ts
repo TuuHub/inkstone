@@ -112,10 +112,10 @@ export function showRemarks(view: EditorView, shown: Shown[], active: string | n
 }
 
 /** What is picked in the text, as something to hold a remark to. The line of the caret when nothing is. */
-export function placeHere(view: EditorView, fragment: Y.XmlFragment): Required<Quoted> | null {
+export function placeHere(view: EditorView, fragment: Y.XmlFragment, picked?: Range): Required<Quoted> | null {
   const { doc, selection } = view.state;
   const { $from } = selection;
-  const range = selection.empty && $from.parent.isTextblock ? { from: $from.start(), to: $from.end() } : { from: selection.from, to: selection.to };
+  const range = picked ?? (selection.empty && $from.parent.isTextblock ? { from: $from.start(), to: $from.end() } : { from: selection.from, to: selection.to });
   if (range.to <= range.from) return null;
   return { ...makePlace(fragment, doc, range), quote: doc.textBetween(range.from, range.to, '\n').slice(0, 2000) };
 }

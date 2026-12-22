@@ -84,7 +84,8 @@ function Note({ post, space }: { post: Post; space: Space }) {
         <Link to={`/p/${post.id}`} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
           <Icon name="posts" />
           <span className="row-label">{titleOf(post)}</span>
-          {needs.has(post.id) && <span className="side-dot" title={t('{by} waits for an answer', { by: needs.get(post.id)! })} />}
+          {needs.has(post.id) && <span className="side-dot" title={t('{by} waits for an answer', { by: needs.get(post.id)!.name })} />}
+          {post.shared && <Icon name="link" size={12} />}
         </Link>
         {inside && <Fold open={open} always onTurn={() => turn([post.id])} />}
         <Button icon="plus" label={t('New note under it')} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />
@@ -196,8 +197,8 @@ function Library({ onHide }: { onHide: () => void }) {
     const over: string[] = [];
     for (let up = posts.find(({ id }) => id === open)?.under; up && !over.includes(up); up = posts.find(({ id }) => id === up)?.under) over.push(up);
     turn(over, true);
-    // Only when another is opened: it can be folded again after that.
-  }, [open]);
+    // Only when another is opened, or has just arrived: it can be folded again after that.
+  }, [open, posts.some(({ id }) => id === open)]);
   const [me] = authorsOf({ authors: [] }, settings);
   return (
     <>

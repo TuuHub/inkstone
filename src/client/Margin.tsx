@@ -71,13 +71,19 @@ function Said({ text }: { text: string }) {
   );
 }
 
-function Who({ by, at }: { by: string; at: string }) {
+/** Whether whoever is at this screen said it: the owner, or the guest this page is for. */
+const isMine = ({ guest }: World, remark: Remark) => (guest ? remark.guest?.id === 'me' : remark.by === 'owner');
+
+function Who({ remark }: { remark: Remark }) {
+  const world = useWorld();
   const settings = useSettings();
+  const { by, guest, createdAt } = remark;
   return (
     <span className="remark-who">
-      {by === 'owner' ? <Logo of={settings} size={16} /> : <AgentMark name={by} />}
-      <b>{by === 'owner' ? t('Me') : by}</b>
-      <time dateTime={at}>{ago(at)}</time>
+      {by === 'owner' ? <Logo of={settings} size={16} /> : <AgentMark name={guest?.name ?? by} guest={guest !== null} />}
+      <b>{isMine(world, remark) ? t('Me') : guest?.name ?? (by === 'owner' ? settings.name : by)}</b>
+      {guest && !world.guest && <span className="remark-guest">{t('Guest')}</span>}
+      <time dateTime={createdAt}>{ago(createdAt)}</time>
     </span>
   );
 }
@@ -102,8 +108,13 @@ function Change({ quote, edit }: { quote: string; edit: Edit }) {
 
 /** A field that grows, sends with ⌘⏎ and gives up with Escape. */
 function Field({ label, start = '', send, onSend, onQuit, focus }: { label: string; start?: string; send: string; onSend: (text: string) => void; onQuit?: () => void; focus?: boolean }) {
+  const { guest } = useWorld();
   const [text, setText] = React.useState(start);
+  const [name, setName] = React.useState('');
   const field = React.useRef<HTMLTextAreaElement>(null);
+  const caller = React.useRef<HTMLInputElement>(null);
+  // A guest says who they are once, with the first thing they write.
+  const nameless = guest !== undefined && !guest.name;
   React.useEffect(() => {
     if (!focus) return;
     field.current?.focus({ preventScroll: true });
@@ -111,6 +122,10 @@ function Field({ label, start = '', send, onSend, onQuit, focus }: { label: stri
   }, [focus, start]);
   const done = () => {
     if (!text.trim()) return;
+    if (nameless) {
+      if (!name.trim()) { caller.current?.focus(); return; }
+      guest.call(name.trim());
+    }
     onSend(text.trim());
     setText('');
   };
@@ -131,24 +146,30 @@ function Field({ label, start = '', send, onSend, onQuit, focus }: { label: stri
         }}
         onBlur={(event) => { if (!text.trim() && !event.currentTarget.form!.contains(event.relatedTarget)) onQuit?.(); }}
       />
-      {text.trim() && <Button type="submit" kind="main">{send}</Button>}
+      {text.trim() && (
+        <div className="remark-send">
+          {nameless && <input ref={caller} value={name} aria-label={t('Your name')} placeholder={t('Your name')} maxLength={40} autoComplete="name" onChange={(event) => setName(event.target.value)} />}
+          <Button type="submit" kind="main">{send}</Button>
+        </div>
+      )}
     </form>
   );
 }
 
 function Entry({ remark, active, tools }: { remark: Remark; active: boolean; tools?: React.ReactNode }) {
-  const { sync } = useWorld();
+  const world = useWorld();
+  const { sync } = world;
   const [editing, setEditing] = React.useState(false);
-  const mine = remark.by === 'owner';
+  const mine = isMine(world, remark);
   const items: MenuItem[] = [
     ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),
-    { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, run: () => sync.remove('remark', remark.id) },
+    ...(mine || !world.guest ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => sync.remove('remark', remark.id) }] : []),
   ];
   return (
     <div className="remark-entry">
       <div className="remark-top">
-        <Who by={remark.by} at={remark.createdAt} />
-        {active && !remark.edit && (
+        <Who remark={remark} />
+        {active && !remark.edit && items.length > 0 && (
           <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
             {(shut) => <Menu items={items} onDone={shut} />}
           </Pop>
@@ -169,7 +190,7 @@ function Card({ thread, editor, active, lost, plain = false }: { thread: Thread;
   const drop = () => close(world, thread, 'left');
   const accept = () => take(world, editor!, [thread]);
   const done = () => close(world, thread, 'done');
-  const tools = plain ? null : change ? (
+  const tools = plain || world.guest ? null : change ? (
     <>
       <Button icon="close" label={t('Reject')} onClick={(event) => { event.stopPropagation(); drop(); }} />
       <Button icon="check" label={t('Accept')} disabled={!editor || lost} onClick={(event) => { event.stopPropagation(); accept(); }} />
@@ -182,8 +203,8 @@ function Card({ thread, editor, active, lost, plain = false }: { thread: Thread;
       {!change && (plain || lost) && first.quote && <p className="remark-quote">{first.quote}</p>}
       {lost && <p className="remark-lost">{t('The words here have changed')}</p>}
       {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} />)}
-      {active && <Field label={t('Reply')} send={t('Reply')} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text }); }} />}
-      {plain && (
+      {active && <Field label={first.guest && !world.guest ? t('Reply to {name}', { name: first.guest.name }) : t('Reply')} send={t('Reply')} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text }); }} />}
+      {plain && !world.guest && (
         <div className="remark-do">
           {change ? (
             <>
@@ -323,7 +344,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
           </section>
         )}
       </div>
-      {!threads.length && !draft && <p className="margin-none">{t('Select words to comment, then ask an agent to look')}</p>}
+      {!threads.length && !draft && <p className="margin-none">{world.guest ? t('Select words to comment') : t('Select words to comment, then ask an agent to look')}</p>}
     </aside>
   );
 }

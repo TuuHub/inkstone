@@ -533,4 +533,21 @@ export const zh = {
   '{n} note under it goes too|{n} notes under it go too': '下面的 {n} 篇也会删除',
   'Move to': '移到',
   'Moved to {name}': '已移到{name}',
+
+  // A note by its link
+  'Share': '分享',
+  'Shared': '已分享',
+  'They can comment': '可以留批注',
+  'Notes under it are not included': '不包括它下面的笔记',
+  'This link no longer works': '链接已经失效',
+  'Open in the editor': '在编辑器里打开',
+  'Guest': '访客',
+  'Your name': '你的名字',
+  'Reply to {name}': '回复 {name}',
+  'Select words to comment': '选中文字就能批注',
+  'Too fast, wait a minute': '太快了，等一分钟',
+  'Comments are closed': '批注已关闭',
+  'There is no room for more comments': '批注太多了，放不下',
+  'Somebody answered already': '已经有人回复',
+  'Not sent': '没有发出去',
 };

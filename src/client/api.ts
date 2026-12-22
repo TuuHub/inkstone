@@ -1,5 +1,7 @@
 import type { Issue } from '../shared/checks.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
+import type { Shared } from '../shared/model.ts';
+import type { GuestNote } from '../shared/protocol.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { Room } from './Reach.tsx';
@@ -34,17 +36,18 @@ export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 
 /** What is said, and what can go into the text as it is. */
+export type GuestLibrary = Pick<Library, 'directives' | 'code' | 'songSources'>;
 export type AnswerPart = { said: string } | { markdown: string; nodes: object[] };
 
 export class Refused extends Error {
   constructor(readonly status: number, readonly data: Record<string, unknown>) { super(String(data.error ?? status)); }
 }
 
-async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, cache: RequestCache = 'no-store'): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method,
     signal,
-    cache: 'no-store',
+    cache,
     ...(body instanceof Blob ? { body, headers: { 'Content-Type': body.type } }
       : body === undefined ? {} : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
   });
@@ -55,6 +58,10 @@ async function ask<T>(method: string, path: string, body?: unknown, signal?: Abo
 
 const get = <T>(path: string, signal?: AbortSignal) => ask<T>('GET', path, undefined, signal);
 const post = <T>(path: string, body?: unknown) => ask<T>('POST', path, body);
+
+/** Where songs are looked up. A guest may only ask for those in the note. */
+let songs = 'songs';
+export const songsFrom = (path: string) => { songs = path; };
 
 export const api = {
   me: () => get<Me | Library>('me'),
@@ -76,6 +83,14 @@ export const api = {
   addAgent: (name: string, may: Permission, spaces: string[] | null = null) => post<{ agent: Agent; key: string }>('agents', { name, may, spaces }),
   allowAgent: (id: string, leave: Partial<Pick<Agent, 'may' | 'spaces'>>) => ask('PATCH', `agents/${id}`, leave),
   removeAgent: (id: string) => ask('DELETE', `agents/${id}`),
+
+  share: (id: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
+  /** A note by its link. Null when the link leads nowhere, or no longer does. */
+  readNote: (key: string) => ask<GuestNote & { own?: string; library: GuestLibrary }>('GET', `note/${key}`, undefined, undefined, 'no-cache')
+    .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
+  sayOnNote: (key: string, said: object) => post(`note/${key}/remarks`, said),
+  changeOnNote: (key: string, id: string, text: string) => ask('PATCH', `note/${key}/remarks/${id}`, { text }),
+  removeOnNote: (key: string, id: string) => ask('DELETE', `note/${key}/remarks/${id}`),
 
   publish: (post_: string) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
@@ -117,7 +132,7 @@ export const api = {
   /** Kept here once heard, so a card has its song without a network too. */
   song: async (id: string, source: string | null): Promise<SongAnswer> => {
     const key = `song:${source ?? ''}:${id}`;
-    const answer = await get<SongAnswer>(`songs/${id}${source ? `?source=${encodeURIComponent(source)}` : ''}`).catch(() => null);
+    const answer = await get<SongAnswer>(`${songs}/${id}${source ? `?source=${encodeURIComponent(source)}` : ''}`).catch(() => null);
     if (answer?.ok) localStorage.setItem(key, JSON.stringify(answer));
     if (answer && (answer.ok || answer.reason === 'missing')) return answer;
     const kept = localStorage.getItem(key);
