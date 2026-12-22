@@ -29,6 +29,11 @@ keeps every version, and a way out to the site that shows the posts.
 - **Notes that stay in.** Next to the site, open spaces of your own for a
   knowledge base or a diary: name them, nest their pages, drag them about. A
   note never goes out; move it into the site's space and it becomes a draft.
+- **Hand one note to somebody.** A link opens it without an account, and lets
+  them comment in the margin under a name they give. Take the link back and it
+  leads nowhere.
+- **As many sites as you have.** Each has its own drafts, address, deploy hook
+  and key.
 - **See it in your own theme.** The preview is your site's real page, at full
   width, on a phone or beside the text, and follows what you type.
 - **Take it with you.** One post as Markdown, or everything as a zip that can be
@@ -96,37 +101,37 @@ taken is left out, so the same file can be brought in twice.
 
 ## Connect your site
 
-Without a site, posts appear at `/read` on Inkstone itself. With one, write a
-`config.json`, mount it as `compose.yaml` shows, and restart:
+Without a site, posts appear at `/read` on Inkstone itself. To have them on a
+site of your own, open Settings, Connection:
 
-```json
-{
-  "site": {
-    "post": "https://example.com/blog/{slug}",
-    "translation": "https://example.com/{lang}/blog/{slug}"
-  }
-}
-```
-
-and set two variables in the environment:
-
-| Variable | What it is for |
+| Row | What to put there |
 | --- | --- |
-| `SITE_HOOK` | Called with `POST` when a post goes out or comes back in. A deploy hook will do. |
-| `SITE_TOKEN` | Any long random text. Signs those calls, and lets your site read what is published. |
+| Post address | Where a post ends up, such as `https://example.com/blog/{slug}`. |
+| Translation address | The same for a translation: `https://example.com/{lang}/blog/{slug}`. |
+| Deploy hook | Called with `POST` when a post goes out or comes back in. |
+| Site key | Lets your site read what is published, and signs those calls. |
+
+New space, Site opens another one, with its own drafts, address, hook and key.
+Each key reads only the posts of its own site.
+
+The first site can be set up from outside instead: `site.post` and
+`site.translation` in `config.json`, mounted as `compose.yaml` shows, with
+`SITE_HOOK` and `SITE_TOKEN` in the environment. What is set in the app goes
+before that. Hooks and keys set in the app are in the database, and so in its
+backups: keep the folder to yourself.
 
 Your site then does three things:
 
 1. **Reads the posts.** `GET /api/site/posts` lists what is published, and
    `GET /api/site/posts/{id or slug}` gives one, with
-   `Authorization: Bearer $SITE_TOKEN`. A post carries its HTML and Markdown
+   `Authorization: Bearer <site key>`. A post carries its HTML and Markdown
    per language, tags, credits, and everything for the page's head.
 2. **Says which version it shows.** Put the post's `release` in the page:
    `<meta name="inkstone-release" content="…">`. Inkstone looks for it to know
    that a version is live.
 3. **Checks who calls**, if the hook is more than a deploy button: the
    `X-Inkstone-Signature` header is `sha256=` and the HMAC-SHA256 of the body
-   under `SITE_TOKEN`.
+   under the site key.
 
 A site that builds itself can report a failed build to
 `POST /api/site/releases/{release}` with `{ "state": "failed", "error": "…" }`.
@@ -134,14 +139,12 @@ A site that builds itself can report a failed build to
 ### Show a draft on your own page
 
 Without this, the preview is the built-in reader. To see a post in your theme
-before it is out, tell Inkstone where the page for drafts is:
-
-```json
-{ "draft": "https://example.com/draft/{key}/{lang}" }
-```
+before it is out, put the address of your page for drafts under Settings,
+Connection, Draft page: `https://example.com/draft/{key}/{lang}`. For the first
+site it can also be `draft` in `config.json`.
 
 That page asks `GET /api/site/drafts/{key}` with `Authorization: Bearer
-$SITE_TOKEN`, gets `{ "post": … }` in the shape of a published post, and renders
+<site key>`, gets `{ "post": … }` in the shape of a published post, and renders
 it like one. A key opens one post for 12 hours. Keep the page out of caches and
 search engines, and let it be framed by the address of your Inkstone.
 
@@ -207,7 +210,7 @@ source in the text. The source comes back when the caret is in it.
 ```
 
 It is asked with `POST { "html": "<p>[!map id=…]</p>", "lang": "en" }`, the
-same HTML a published post would have, with `SITE_TOKEN` as a bearer token. So
+same HTML a published post would have, with the first site's key as a bearer token. So
 the answer is often one call to the code your site already renders posts with:
 
 | Answer | What happens |
