@@ -11,7 +11,7 @@
 import * as Y from 'yjs';
 
 import type { BlockFields } from '../../shared/blocks/define.ts';
-import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
+import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '../../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Whereabouts, type You } from '../../shared/protocol.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
@@ -27,7 +27,7 @@ type AnyRecord = Fields & { id: string };
  */
 export type Trouble = 'unkept' | 'old' | 'stuck';
 /** Something happened to writing that its writer should hear of. */
-export type Turned = { what: 'revived'; post: string } | { what: 'both'; body: string } | { what: 'aside' };
+export type Turned = { what: 'revived'; post: string } | { what: 'both'; body: string } | { what: 'aside' } | { what: 'shut' };
 /** Makes a text that two sides wrote fit together again, inside the change that brought them together. `lost`: not without leaving something out. */
 export type Mend = (doc: Y.Doc) => { mended: boolean; lost: boolean };
 type FromTab = { body: string; data: Uint8Array } | { pending: true };
@@ -112,6 +112,7 @@ export class Sync {
   /** Put by, and not yet among the versions. */
   private kept = new Map<string, Keep>();
   private keptFirst: Promise<void> = Promise.resolve();
+  private epochs = new Map<string, number>();
   private stuck = new Set<string>();
   private old = false;
   private shut = false;
@@ -133,10 +134,10 @@ export class Sync {
   private retry = 0;
   private sendTimer = 0;
 
-  private constructor(private disk: Disk, private url: string, private mend: Mend) { this.tabs = new BroadcastChannel(`${disk.name}-texts`); }
+  private constructor(private disk: Disk, private url: string, private mend: Mend, private person?: string) { this.tabs = new BroadcastChannel(`${disk.name}-texts`); }
 
   static async start(url: string, mend: Mend = () => ({ mended: false, lost: false }), person?: string): Promise<Sync> {
-    const sync = new Sync(await Disk.open(person), url, mend);
+    const sync = new Sync(await Disk.open(person), url, mend, person);
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
     const [records, pending, bodies, last, db, run, you] = await Promise.all([
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<string>('run'), sync.disk.get<You>('you'),
@@ -170,8 +171,8 @@ export class Sync {
 
   /** Whether anything here is nowhere else yet, whichever tab wrote it. */
   async unsent(): Promise<boolean> {
-    const [pending, bodies, asides] = await Promise.all([this.disk.pending(), this.disk.bodies(), this.disk.asides()]);
-    return this.disk.trouble || pending.length > 0 || asides.length > 0 || bodies.some(isDirty);
+    const [pending, bodies, asides, shut] = await Promise.all([this.disk.pending(), this.disk.bodies(), this.disk.asides(), this.disk.shut()]);
+    return this.disk.trouble || shut.length > 0 || pending.length > 0 || asides.length > 0 || bodies.some(isDirty);
   }
 
   /** Whether there is anything to show before the server answers. */
@@ -526,7 +527,12 @@ export class Sync {
     if (this.old) return;
     if ('body' in message) {
       const text = this.texts.get(message.body);
-      if (text) void text.loaded.then(() => { this.receive(message.body, text, message.data, null); text.near = true; this.turned(message.body); });
+      if (text) void text.loaded.then(() => {
+        // First: what the other tab did unseen is not known to the server either.
+        text.near = true;
+        this.receive(message.body, text, message.data, null);
+        this.turned(message.body);
+      });
     } else if (!this.greeted) {
       // With a line, the server tells of it soon enough.
       void this.recall().then(() => this.changed(...MODELS));
@@ -694,7 +700,7 @@ export class Sync {
       if (text && !text.ready) void text.loaded.then(take, take);
       else if (text) take();
       else void this.disk.saveBody(body, { rev, update: frame.data });
-      if (frame.by !== 'owner' && frame.by !== 'server') for (const listener of this.edits) listener(body, frame.by);
+      if (!isPerson(frame.by) && frame.by !== 'server') for (const listener of this.edits) listener(body, frame.by);
       this.changed();
       this.turned(body);
     }
@@ -804,7 +810,7 @@ export class Sync {
     const answer = await fetch('/api/me', { cache: 'no-store' })
       .then((response) => response.json() as Promise<{ in?: boolean }>)
       .catch(() => null);
-    if (answer && answer.in === false) {
+    if (answer?.in === false) {
       this.status = 'signed-out';
       this.changed();
       return;
@@ -814,9 +820,20 @@ export class Sync {
 
   private hear(message: FromServer): void {
     switch (message.type) {
+      case 'you':
+        this.meet(message.you);
+        break;
+      case 'barred':
+        this.behind = this.behind.filter((other) => other !== message.body);
+        this.shutOut([message.body]);
+        // As the server has it, if anybody is looking.
+        if (this.texts.has(message.body)) this.want(message.body);
+        this.catchUp();
+        break;
       case 'all':
         if (this.db && this.db !== message.db) this.makeRoom();
         else if (message.gone) this.recover(message.records, new Set(message.gone));
+        else this.missed(new Set(message.records.map(({ record }) => record.id)));
         this.db = message.db;
         this.run = message.run;
         void this.disk.set('db', message.db);
@@ -837,6 +854,9 @@ export class Sync {
         this.take(message.actions);
         break;
       case 'refused': {
+        // A new or rescued post whose place is out of reach: its text can go nowhere, but its writer can have it.
+        const late = this.pending.find(({ tx }) => tx.id === message.tx)?.tx;
+        if (late?.model === 'post' && late.op === 'create' && (message.reason === 'gone' || message.reason === 'may')) this.shutPosts([late.record]);
         const tx = this.settle(message.tx);
         if (tx) this.without(tx, message.reason);
         this.changed(...MODELS);
@@ -856,11 +876,6 @@ export class Sync {
         break;
       case 'old':
         void renew();
-        break;
-      case 'you':
-        this.you = message.you;
-        void this.disk.set('you', message.you);
-        this.changed();
         break;
       case 'here':
         for (const listener of this.heres) listener(message);
@@ -955,6 +970,15 @@ export class Sync {
           this.keepPending(entry);
         }
       }
+    }
+  }
+
+  /** Told of everything at once, and not of what became of the rest: deleted, or out of reach. Asking for it back tells which. */
+  private missed(there: Set<string>): void {
+    for (const record of topFirst([...this.base.post.values()])) {
+      if (there.has(record.id) || this.pending.some(({ tx }) => tx.op === 'delete' && tx.record === record.id)) continue;
+      if (this.wroteIn(record.id)) this.revive('post', record);
+      else this.forget(record.id, false);
     }
   }
 
@@ -1055,6 +1079,78 @@ export class Sync {
     }
     for (const post of revived) this.say({ what: 'revived', post });
   }
+
+  // --- Who may what --------------------------------------------------------------------
+
+  private meet(you: You): void {
+    // Somebody else signed in to this browser meanwhile. Nothing kept here may go out in their name.
+    if (this.person !== undefined && you.id !== this.person) {
+      this.leaveLine();
+      return;
+    }
+    this.you = you;
+    void this.disk.set('you', you);
+    if (you.spaces) {
+      const seen = new Set(you.spaces);
+      this.shutPosts(this.posts.filter(({ space }) => !seen.has(space)).map(({ id }) => id));
+      for (const id of [...this.base.space.keys()]) if (!seen.has(id)) for (const { tx } of this.pending.filter(({ tx }) => tx.record === id)) this.settle(tx.id);
+    }
+    this.changed(...MODELS);
+  }
+
+  private leaveLine(): void {
+    this.shut = true;
+    window.clearTimeout(this.retry);
+    clearInterval(this.sweeper);
+    if (this.socket) this.lost(this.socket);
+    window.clearTimeout(this.retry);
+    this.status = 'signed-out';
+    this.changed();
+  }
+
+  /** Posts out of reach from now on. */
+  private shutPosts(posts: string[]): void {
+    if (!posts.length) return;
+    const all = new Set(posts);
+    const titles = new Map(this.posts.map(({ id, title }) => [id, title]));
+    // Before the changes to them go, which hold the newest title.
+    this.shutOut([...new Set([...this.meta.keys(), ...this.texts.keys()])].filter((body) => all.has(postOfBody(body))), titles);
+    for (const { tx } of this.pending.filter(({ tx }) => all.has(tx.record) || all.has(String(tx.set.post)))) this.settle(tx.id);
+    for (const id of all) this.base.post.delete(id);
+  }
+
+  /** Texts that take nothing from here any more. What they were not sent is put aside for its writer. */
+  private shutOut(bodies: string[], titles = new Map(this.posts.map(({ id, title }) => [id, title]))): void {
+    if (!bodies.length) return;
+    const keeps = [...this.kept.values()].filter(({ body }) => bodies.includes(body));
+    for (const { id } of keeps) this.kept.delete(id);
+    const unsent = keeps.length > 0 || bodies.some((body) => isDirty(this.meta.get(body)));
+    void this.disk.putAway(bodies.map((body) => ({ body, title: titles.get(postOfBody(body)) ?? '', keeps: keeps.filter((keep) => keep.body === body) })), Y.mergeUpdates).then(() => { if (unsent) this.say({ what: 'shut' }); });
+    for (const body of bodies) {
+      this.meta.delete(body);
+      delete this.revisions[body];
+      this.stuck.delete(body);
+      const text = this.texts.get(body);
+      if (!text) continue;
+      window.clearTimeout(text.timer);
+      text.closed = true;
+      this.texts.delete(body);
+      this.epochs.set(body, this.epoch(body) + 1);
+    }
+    this.changed();
+  }
+  /** Goes up when a text has to be opened anew. */
+  epoch = (body: string): number => this.epochs.get(body) ?? 0;
+
+  /** What was closed to its writer before it was sent. */
+  async shutTexts(): Promise<{ title: string; lang: string; at: string; doc: Y.Doc }[]> {
+    return (await this.disk.shut()).map(({ body, title, at, data }) => {
+      const doc = new Y.Doc();
+      take(doc, data);
+      return { title, lang: body.split(':')[1] ?? '', at, doc };
+    });
+  }
+  dropShut = (): Promise<void> => this.disk.dropShut();
 
   private wroteIn(post: string): boolean {
     return this.pending.some(({ tx }) => tx.record === post && tx.op === 'update') || [...this.meta.values()].some((meta) => postOfBody(meta.body) === post && isDirty(meta));

@@ -72,6 +72,14 @@ export async function removePost(world: World, post: Post): Promise<void> {
   say(t('Deleted'));
 }
 
+/** Hands a file over that was made in the page. */
+export function save(file: Blob, name: string): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
 const download = (address: string) => { const link = document.createElement('a'); link.href = address; link.download = ''; link.click(); };
 
 /** A post whose publish panel is to be open once its page is there. */

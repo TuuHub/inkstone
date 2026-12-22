@@ -113,6 +113,35 @@ It can be set from outside too, with `S3_ENDPOINT`, `S3_BUCKET`,
 before that, and its key is in the database, and so in its backups. The backups
 themselves are never put in the bucket, which may be open to anybody.
 
+## What happens to your writing
+
+Every letter goes into the browser's own database first and to the server after.
+Without a network, or with the server down, you go on writing, close the page,
+open it again. When there is a line again the two sides compare what they have.
+
+- People, tabs and devices may write in one text at once, on the line or off it.
+  What was put into the same paragraph from two sides is all there.
+- When one threw out a paragraph in which another was writing unseen, the text
+  can only be one way. The other way is among its versions, and a note says so.
+- A post deleted elsewhere comes back if you wrote in it without knowing.
+- If you may no longer write somewhere, what had not been sent is handed to you
+  as a file.
+- If the server is put back to a backup, browsers give it what it has lost and
+  they still have.
+
+What nothing here can help with:
+
+- Writing that never left the browser goes with it: when its data is cleared, a
+  private window is closed, or the device breaks before there was a line. The
+  sidebar says "Offline" for as long as that may be. Safari clears sites after
+  seven days of use without a visit to them; an app on the home screen counts
+  its own days.
+- When the power goes, so may the last second or so of typing.
+- Of a title, a tag or a setting changed in two places, the later one stays.
+
+`bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at
+random while several people write, and looks for every word afterwards.
+
 ## At the edge
 
 The same Inkstone runs on Cloudflare without a server: the database and the

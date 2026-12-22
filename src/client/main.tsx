@@ -74,7 +74,11 @@ function Root() {
 
   // The session ran out while the page was open.
   React.useEffect(() => world?.sync.subscribe(() => {
-    if (world.sync.status === 'signed-out') void api.me().then((answer) => { if (!answer.in) stop(answer); });
+    if (world.sync.status === 'signed-out') void api.me().then((answer) => {
+      if (!answer.in) return stop(answer);
+      // Somebody else came in through another tab. This one still has the copy of who was here before.
+      if (answer.person?.id !== world.library.person?.id) { localStorage.setItem(KEPT, JSON.stringify(answer)); window.location.reload(); }
+    });
   }), [world]);
 
   // Whoever comes in now need not be who was here before: nothing of theirs is shown first.

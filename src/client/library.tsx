@@ -32,6 +32,7 @@ export interface World {
   hostOf: (blocks: BlockFields[]) => EditorHost;
   schema: Schema;
   readMarkdown: (markdown: string) => JSONContent[];
+  asMarkdown: (doc: Y.Doc) => string;
   read: (doc: Y.Doc) => ProseMirrorNode;
   glimpses: Glimpses;
   /** Who else is in which text. Nobody that a guest would be told of. */
@@ -60,7 +61,7 @@ export function useWorld(): World {
 }
 
 /** What reads a text here, and what its blocks may ask about. */
-export function makeReader(library: Pick<Library, 'songSources' | 'directives' | 'code' | 'previews'>): Pick<World, 'schema' | 'hostOf' | 'read' | 'readMarkdown'> {
+export function makeReader(library: Pick<Library, 'songSources' | 'directives' | 'code' | 'previews'>): Pick<World, 'schema' | 'hostOf' | 'read' | 'readMarkdown' | 'asMarkdown'> {
   const songSources = library.songSources.map(({ address, ...source }) => ({ ...source, address: new RegExp(address, 'iu') }));
   const nodes = bareNodes(songSources);
   const schema = getSchema(nodes);
@@ -77,14 +78,16 @@ export function makeReader(library: Pick<Library, 'songSources' | 'directives' |
     return { ...site, blocks, grammar: blocks.grammar, code: blocks.code };
   };
   let markdown: MarkdownManager | null = null;
-  const readMarkdown = (text: string) => {
+  const manager = () => {
     if (!markdown) {
       markdown = new MarkdownManager({ extensions: nodes, markedOptions: { gfm: true, breaks: true } });
       teachMarkdown(markdown.instance);
     }
-    return settle(markdown.parse(text).content ?? [], songSources);
+    return markdown;
   };
-  return { schema, hostOf, read, readMarkdown };
+  const readMarkdown = (text: string) => settle(manager().parse(text).content ?? [], songSources);
+  const asMarkdown = (doc: Y.Doc) => manager().serialize(read(doc).toJSON() as JSONContent).trim();
+  return { schema, hostOf, read, readMarkdown, asMarkdown };
 }
 
 export function makeWorld(library: Library, sync: Sync, reader = makeReader(library)): World {
@@ -204,16 +207,18 @@ export function useNews(post: Post): boolean {
 export function useText(body: string): { doc: Y.Doc } | null {
   const { sync } = useWorld();
   const [text, setText] = React.useState<{ body: string; doc: Y.Doc } | null>(null);
+  const epoch = React.useSyncExternalStore(sync.subscribe, () => sync.epoch(body));
   React.useEffect(() => {
     const held = sync.open(body);
     let current = true;
     void held.ready.then(() => { if (current) setText({ body, doc: held.doc }); });
     return () => {
       current = false;
+      setText(null);
       // After the editor on it has let go.
       window.setTimeout(held.release, 0);
     };
-  }, [sync, body]);
+  }, [sync, body, epoch]);
   return text?.body === body ? text : null;
 }
 
@@ -228,6 +233,7 @@ export function useReading(post: Post): Reading {
   React.useLayoutEffect(() => { latest.current = post; });
   const again = React.useRef<() => void>(() => undefined);
   const langs = langsOf(post).join(',');
+  const epochs = React.useSyncExternalStore(sync.subscribe, () => langsOf(post).map((lang) => sync.epoch(bodyId(post, lang))).join());
   React.useEffect(() => {
     const open = langs.split(',').map((lang) => ({ lang, held: sync.open(bodyId(latest.current, lang)) }));
     let timer = 0;
@@ -260,7 +266,7 @@ export function useReading(post: Post): Reading {
         held.release();
       }
     };
-  }, [sync, host, read, post.id, langs]);
+  }, [sync, host, read, post.id, langs, epochs]);
   React.useEffect(() => again.current(), [post]);
   return reading;
 }

@@ -331,6 +331,10 @@ export const zh = {
   'This text needs a newer version of the page': '页面版本旧了，联网刷新后再写',
   '{title} was deleted elsewhere. You wrote in it, so it is back': '{title}在别处被删了，但你写过新内容，已经放回来',
   '{title} changed in the same place elsewhere. Both are in its versions': '{title}同一处在别处也改了，两份都在版本历史里',
+  'You can no longer write there': '这里你不能再写了',
+  'Save as a file': '存成文件',
+  'Not sent': '没有发出去',
+  '{n} text was not sent in time and is only in this browser|{n} texts were not sent in time and are only in this browser': '有 {n} 篇没来得及发出，只在这个浏览器里',
   'This is another library': '这里换了一个库',
   'Bring them in': '放进来',
   '{n} post from the one before is still in this browser|{n} posts from the one before are still in this browser': '这个浏览器里还有原来那个库的 {n} 篇',
@@ -676,7 +680,6 @@ export const zh = {
   'Comments are closed': '批注已关闭',
   'There is no room for more comments': '批注太多了，放不下',
   'Somebody answered already': '已经有人回复',
-  'Not sent': '没有发出去',
 
   // Shortcuts
   'Shortcuts': '快捷键',
