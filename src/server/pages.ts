@@ -43,7 +43,7 @@ export const saysTheSame = (markdown: string, html: string): boolean => gist(str
 
 /** What sets one way of building a site apart from another. */
 export interface Profile extends Way {
-  /** What lies at the top of a repository of that kind: one of each. */
+  /** What lies at the top of a repository of that kind: one of each. A site with no posts yet has no folder for them: git keeps no empty ones. */
   signs: RegExp[];
   /** Where a post goes. A site's usual language does without `{lang}` and the mark before it. */
   place: string;
@@ -103,7 +103,7 @@ unlisted: {unlisted}
 
 export const PROFILES: Record<Generator, Profile> = {
   hugo: {
-    signs: [/^(?:hugo\.(?:toml|ya?ml|json)|config\.toml|config|archetypes)$/u, /^content$/u],
+    signs: [/^(?:hugo\.(?:toml|ya?ml|json)|config\.toml|config|archetypes)$/u, /^(?:content|archetypes|hugo\.(?:toml|ya?ml|json))$/u],
     place: 'content/posts/{slug}.{lang}.md', folders: { in: 'content', names: ['posts', 'post', 'blog', 'articles'] },
     front: HUGO, html: 'shortcode', footnotes: 'own',
     // Whatever stands inside goes out untouched, also where raw HTML is switched off.

@@ -12,7 +12,7 @@ keeps every version, and a way out to the site that shows the posts.
 - **Blocks of your own.** Say what one is called, what goes in it and how it
   looks. It then has a form to fill in and is drawn where you write, on your
   site, in the feed and in mail, with nothing to install at the other end.
-- **For the site you have.** A package for Astro, Markdown files in the
+- **For the site you have.** A package for Astro and one for Next.js, Markdown files in the
   repository of a Hugo or Hexo site, plain JSON for anything else. Blocks take
   on the colours, corners and type of the theme, light and dark.
 - **From writing to live, watched.** Publishing tells your site, then reads the
@@ -59,6 +59,9 @@ The app shows the same pages at `/docs`, and beside a page where you press its
 question mark. This README is for running Inkstone and connecting things to it.
 
 ## Run it
+
+[Installing Inkstone](docs/en/install.md) goes through it step by step, also on
+your own computer to try it. In short:
 
 On a machine of your own, as below, or [at the edge](#at-the-edge) on Cloudflare.
 
@@ -316,7 +319,12 @@ How the posts get there depends on what your site is made with:
 | --- | --- |
 | Astro | Put in [the package](#astro). |
 | Hugo, Hexo, or anything else that reads Markdown files | Connect [its repository](#hugo-hexo-and-other-sites-made-of-files). |
+| Next.js, or anything else that runs JavaScript | Put in [the package for it](packages/site/README.md). |
 | Something of your own | Read them from [the API](#from-the-api). |
+
+From nothing to a published post, step by step, for [Next.js](docs/en/nextjs.md),
+[Astro](docs/en/astro.md), [Hugo](docs/en/hugo.md) and [Hexo](docs/en/hexo.md).
+Neither package is on npm yet; those pages say how to make them from here.
 
 ### Astro
 

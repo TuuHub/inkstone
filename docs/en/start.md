@@ -6,9 +6,9 @@ Inkstone is where you write. Your posts go out to a site of your own, your notes
 
 1. Press `C`, or the + beside your site in the sidebar.
 2. Give it a title and write. Everything is saved as you type.
-3. Press **Publish** at the top right.
+3. Press **Publish** at the top right. If it says **No address**, press that and take the one offered with **Use this**.
 
-Without a site of your own the post appears at `/read`, on Inkstone itself. You can connect a site later, and nothing you wrote has to change for it.
+Without a site of your own the post appears at `/read`, on Inkstone itself. You can connect a site later, and nothing you wrote has to change for it: [Next.js](nextjs.md), [Astro](astro.md), [Hugo](hugo.md), [Hexo](hexo.md).
 
 ## Where things are
 

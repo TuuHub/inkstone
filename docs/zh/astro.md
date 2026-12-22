@@ -1,0 +1,109 @@
+# 接到 Astro
+
+从零开始，到文章出现在你自己的 Astro 网站上。Inkstone 的文章会代替内容集合里的 Markdown 文件，主题不用改。
+
+需要一个托管平台访问得到的 Inkstone，所以要[放在服务器上](install.md)，不能只在自己电脑上；还要 Astro 6 或更新的版本。已经有网站的，直接从[装上这个包](#装上这个包)开始。
+
+## 开始之前
+
+1. 先在 Inkstone 里发布一篇文章，它会暂时出现在 `/read`。
+2. 在**设置 › 对接**里，点**站点密钥**旁边的**生成**，把密钥复制下来。它只显示一次。
+
+## 新建网站
+
+```sh
+npm create astro@latest blog -- --template blog
+cd blog
+```
+
+## 装上这个包
+
+它还没发布到 npm，要从 Inkstone 的代码里打包。需要先装 [Bun](https://bun.sh)，下面的 `~/blog` 换成你网站的位置：
+
+```sh
+git clone https://github.com/bunizao/inkstone
+cd inkstone/packages/astro
+bun install && bun run build
+mkdir -p ~/blog/vendor && bun pm pack --destination ~/blog/vendor
+cd ~/blog && npm install ./vendor/inkstone-astro-0.1.0.tgz
+```
+
+`vendor` 文件夹也要提交，托管平台构建时才找得到。
+
+## 告诉它 Inkstone 在哪
+
+写在 `.env` 里，这个文件不会被提交：
+
+```
+INKSTONE_URL=https://write.example.com
+INKSTONE_KEY=site_…
+```
+
+新建 `src/inkstone.ts`：
+
+```ts
+import { inkstone } from 'inkstone-astro';
+
+export const ink = inkstone({
+  url: import.meta.env.INKSTONE_URL,
+  key: import.meta.env.INKSTONE_KEY,
+});
+```
+
+## 从那里取文章
+
+在 `src/content.config.ts` 里，把集合的 `loader` 换掉，`schema` 不变：
+
+```ts
+import { defineCollection } from 'astro:content';
+import { z } from 'astro/zod';
+import { ink } from './inkstone';
+
+const blog = defineCollection({
+  loader: ink.posts(),
+  schema: ({ image }) =>
+    z.object({
+      title: z.string(),
+      description: z.string(),
+      pubDate: z.coerce.date(),
+      updatedDate: z.coerce.date().optional(),
+      heroImage: z.optional(image()),
+    }),
+});
+
+export const collections = { blog };
+```
+
+`src/content/blog` 里的 Markdown 文件不会再读了。想留着，先[导入到 Inkstone](transfer.md)。
+
+现在运行 `npm run dev`，第一篇文章就在 `http://localhost:4321/blog/`。
+
+## 放到网上
+
+能构建 Astro 的平台都行，比如 Cloudflare、Netlify、Vercel。那边也要设置 `INKSTONE_URL` 和 `INKSTONE_KEY`，因为 `.env` 只在你的电脑上。
+
+在托管平台上建一个部署钩子，也就是一个网址，被访问时就会重新构建网站。然后在**设置 › 对接**里告诉 Inkstone：
+
+| 哪一行 | 填什么 |
+| --- | --- |
+| 文章地址 | `https://example.com/blog/{slug}/` |
+| 部署钩子 | 托管平台给你的网址 |
+
+## 发布
+
+再写一篇，点**发布**。Inkstone 会访问部署钩子，托管平台重新构建网站，等网页真的出现以后，Inkstone 显示**已上线**。要多久看托管平台，通常一两分钟。
+
+## 用自己的样式预览草稿
+
+这一步可以不做。草稿页是打开时才生成的，所以网站要装了[适配器](https://docs.astro.build/zh-cn/guides/on-demand-rendering/)才行。做法写在[这个包的说明](https://github.com/bunizao/inkstone/tree/main/packages/astro#drafts-in-your-own-theme)里。
+
+## 出了问题
+
+| 看到什么 | 怎么回事 |
+| --- | --- |
+| Inkstone does not know this site key | 密钥换过了，或者构建网站的地方没有设置 `INKSTONE_KEY`。 |
+| The posts are those of last time | 本地开发时连不上 Inkstone，先用上次的文章。正式构建会直接失败。 |
+| … is unlisted and left out | 不公开的文章不会出现在网站上，可以用这个包的 `unlisted` 选项改变。 |
+| 页面还没更新 | 构建没有成功，或者文章地址和网站上的位置对不上。 |
+
+其他情况见[上线失败](publish.md#上线失败)。
