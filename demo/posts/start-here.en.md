@@ -82,7 +82,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 - **[Self-hosted](../docs/install.md)**: one Docker container, or Cloudflare
 - **[Storage](../docs/storage.md)**: the server itself, or a bucket on R2, S3 and others
 - **[Import](../docs/transfer.md)**: WordPress, Ghost, Markdown, HTML
-- **Export**: a Markdown file for each post, with its pictures
+- **[Export](../docs/transfer.md)**: Word, PDF or Markdown, or everything at once with its pictures
 - **Automatic backups**, daily or weekly
 :::
 

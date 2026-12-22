@@ -86,7 +86,7 @@ $$
 - **[自托管](../docs/install.md)**：一个 Docker 容器，或者 Cloudflare
 - **[存储](../docs/storage.md)**：本机，或者 R2、S3 等存储桶
 - **[导入](../docs/transfer.md)**：WordPress、Ghost、Markdown、HTML
-- **导出**：每篇一个 Markdown 文件，连同图片一起带走
+- **[导出](../docs/transfer.md)**：Word、PDF 或 Markdown，也可以连同图片一起全部带走
 - **自动备份**，每天或每周一次
 :::
 
