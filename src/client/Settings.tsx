@@ -286,7 +286,7 @@ function Agents() {
   const settings = useSettings();
   const [agents, setAgents] = React.useState<Agent[] | null>(null);
   const [name, setName] = React.useState('');
-  const [level, setLevel] = React.useState<Permission>('write');
+  const [level, setLevel] = React.useState<Permission>('publish');
   const [made, setMade] = React.useState<{ name: string; key: string } | null>(null);
   const [byKey, setByKey] = React.useState(false);
   const load = React.useCallback(() => { api.agents().then(setAgents, () => setAgents([])); }, []);
@@ -304,7 +304,7 @@ function Agents() {
           <AgentMark name={agent.name} />
           <span>{agent.name}<span>{agent.seenAt ? ago(agent.seenAt) : t('Not used yet')}</span></span>
           <div>
-            <May value={agent.may} onChange={(may) => void api.allowAgent(agent.id, may).then(load, failed)} />
+            <May value={agent.may} onChange={(may) => void api.allowAgent(agent.id, { may }).then(load, failed)} />
             <Button icon="trash" label={t('Remove {name}', { name: agent.name })} onClick={() => void api.removeAgent(agent.id).then(() => { load(); say(t('Removed')); }, failed)} />
           </div>
         </div>

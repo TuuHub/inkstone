@@ -2,6 +2,7 @@ import type { Issue } from '../shared/checks.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
+import type { Room } from './Reach.tsx';
 
 export interface Me {
   owner: boolean;
@@ -24,11 +25,11 @@ export interface Library extends Me {
 }
 
 export type Permission = 'read' | 'suggest' | 'write' | 'publish';
-export interface Agent { id: string; name: string; may: Permission; createdAt: string; seenAt: string | null }
+export interface Agent { id: string; name: string; may: Permission; /** null: all of them. */ spaces: string[] | null; createdAt: string; seenAt: string | null }
 export interface Device { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
 export interface Passkey { id: string; device: string; createdAt: string }
 /** An app at the door: what it calls itself, and where it goes back to. */
-export interface Asking { name: string; host: string; local: boolean; may: Permission | null }
+export interface Asking { name: string; host: string; local: boolean; may: Permission | null; spaces: string[] | null; rooms: Room[] }
 export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 
@@ -69,11 +70,11 @@ export const api = {
   loginLink: () => post<{ link: string }>('devices').then(({ link }) => link),
 
   askedIn: (asked: Record<string, string>) => post<Asking | Problem>('oauth/look', { asked }),
-  letIn: (asked: Record<string, string>, name: string, may: Permission | null) => post<{ to: string } | Problem>('oauth/allow', { asked, name, may }),
+  letIn: (asked: Record<string, string>, name: string, may: Permission | null, spaces: string[] | null) => post<{ to: string } | Problem>('oauth/allow', { asked, name, may, spaces }),
 
   agents: () => get<{ agents: Agent[] }>('agents').then(({ agents }) => agents),
-  addAgent: (name: string, may: Permission) => post<{ agent: Agent; key: string }>('agents', { name, may }),
-  allowAgent: (id: string, may: Permission) => ask('PATCH', `agents/${id}`, { may }),
+  addAgent: (name: string, may: Permission, spaces: string[] | null = null) => post<{ agent: Agent; key: string }>('agents', { name, may, spaces }),
+  allowAgent: (id: string, leave: Partial<Pick<Agent, 'may' | 'spaces'>>) => ask('PATCH', `agents/${id}`, leave),
   removeAgent: (id: string) => ask('DELETE', `agents/${id}`),
 
   publish: (post_: string) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`),

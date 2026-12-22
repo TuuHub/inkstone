@@ -86,7 +86,14 @@ export class UnreadEdits {
         if (record && same(key in back ? back[key] : record[key], to)) back[key] = from;
       }
     }
-    if (Object.keys(back).length) this.store.set('post', post, back, by);
+    while (Object.keys(back).length) {
+      const done = this.store.apply({ id: crypto.randomUUID(), model: 'post', record: post, op: 'update', set: back, at: new Date().toISOString() }, by);
+      if (!('refused' in done)) break;
+      // What cannot go back, such as an address somebody else took, stays. The rest can.
+      const stays = done.refused === 'live' ? ['space', 'under'] : [done.refused];
+      if (!stays.some((key) => key in back)) break;
+      for (const key of stays) delete back[key];
+    }
     this.keep(post);
   }
 }

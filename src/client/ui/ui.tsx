@@ -234,7 +234,8 @@ function Beside({ row, items, onDone, onBack }: { row: HTMLElement; items: MenuI
   );
 }
 
-export function Menu({ items, onDone }: { items: MenuItem[]; onDone: () => void }) {
+/** `many`: more than one of them can be checked. */
+export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () => void; many?: boolean }) {
   const root = React.useRef<HTMLDivElement>(null);
   const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
   React.useEffect(() => { root.current?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')?.focus({ preventScroll: true }); }, []);
@@ -259,7 +260,7 @@ export function Menu({ items, onDone }: { items: MenuItem[]; onDone: () => void 
           <button
             key={item.id}
             type="button"
-            role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            role={item.checked === undefined ? 'menuitem' : many ? 'menuitemcheckbox' : 'menuitemradio'}
             aria-checked={item.checked}
             aria-haspopup={item.more ? 'menu' : undefined}
             aria-expanded={item.more ? beside?.id === item.id : undefined}

@@ -8,6 +8,7 @@ import {
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 
+import { ID } from '../shared/model.ts';
 import { deviceOf } from './device.ts';
 
 const DAY = 24 * 60 * 60_000;
@@ -17,9 +18,17 @@ const COOKIE = 'inkstone';
 /** How often it is worth writing down that somebody is still here. */
 const NOTED_MS = 10 * 60_000;
 
+/** `publish` is everything the owner can do, but for who gets in and how. */
 export type Permission = 'read' | 'suggest' | 'write' | 'publish';
 const LEVELS: Permission[] = ['read', 'suggest', 'write', 'publish'];
-export interface Agent { id: string; name: string; may: Permission; createdAt: string; seenAt: string | null }
+/** `spaces`: the ones it is let into, or null for all there are and will be. */
+export interface Agent { id: string; name: string; may: Permission; spaces: string[] | null; createdAt: string; seenAt: string | null }
+export interface Leave { may?: Permission; spaces?: string[] | null }
+type AgentRow = Omit<Agent, 'spaces'> & { spaces: string | null };
+const COLUMNS = 'id, name, may, spaces, created_at AS createdAt, seen_at AS seenAt';
+const toAgent = (row: AgentRow): Agent => ({ ...row, spaces: row.spaces === null ? null : JSON.parse(row.spaces) as string[] });
+const isLeave = ({ may, spaces }: Leave) => (may === undefined || LEVELS.includes(may))
+  && (spaces === undefined || spaces === null || (Array.isArray(spaces) && spaces.length > 0 && spaces.length <= 200 && spaces.every((id) => typeof id === 'string' && ID.test(id))));
 
 export interface Session { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
 export interface PasskeyInfo { id: string; device: string; createdAt: string }
@@ -27,10 +36,10 @@ export interface PasskeyInfo { id: string; device: string; createdAt: string }
 export const secret = (prefix = '') => prefix + Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url');
 export const hash = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex');
 
-/** `owner` and `server` are how the log names other hands. */
+/** These are how the log names other hands. */
 export const cleanName = (name: string) => {
   const clean = name.replace(/\s+/gu, ' ').trim().slice(0, 40);
-  return /^(?:owner|server)$/iu.test(clean) ? '' : clean;
+  return /^(?:owner|server|guest)$/iu.test(clean) ? '' : clean;
 };
 
 interface Passkey { id: string; public_key: Uint8Array; counter: number; transports: string }
@@ -199,29 +208,33 @@ export class Auth {
   // --- Agents --------------------------------------------------------------------
 
   agents(): Agent[] {
-    return this.db.query<Agent, []>('SELECT id, name, may, created_at AS createdAt, seen_at AS seenAt FROM agents ORDER BY created_at').all();
+    return this.db.query<AgentRow, []>(`SELECT ${COLUMNS} FROM agents ORDER BY created_at`).all().map(toAgent);
   }
 
   /** The key is shown once; only its hash stays. */
-  addAgent(name: string, may: Permission): { agent: Agent; key: string } | null {
+  addAgent(name: string, may: Permission, spaces: string[] | null = null): { agent: Agent; key: string } | null {
     const clean = cleanName(name);
-    if (!clean || !LEVELS.includes(may)) return null;
+    if (!clean || !isLeave({ may, spaces })) return null;
     if (this.db.query('SELECT 1 FROM agents WHERE name = ?').get(clean)) return null;
     const key = secret('ink_');
-    const agent: Agent = { id: crypto.randomUUID(), name: clean, may, createdAt: new Date().toISOString(), seenAt: null };
-    this.db.query('INSERT INTO agents (id, name, hash, may, created_at) VALUES (?, ?, ?, ?, ?)').run(agent.id, clean, hash(key), may, agent.createdAt);
+    const agent: Agent = { id: crypto.randomUUID(), name: clean, may, spaces, createdAt: new Date().toISOString(), seenAt: null };
+    this.db.query('INSERT INTO agents (id, name, hash, may, spaces, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(agent.id, clean, hash(key), may, spaces && JSON.stringify(spaces), agent.createdAt);
     return { agent, key };
   }
 
   /** The agent that goes by `name`, made when there is none. It has no key of its own: see oauth.ts. */
-  agentNamed(name: string, may: Permission): Agent | null {
+  agentNamed(name: string, may: Permission, spaces: string[] | null = null): Agent | null {
     const known = this.agents().find((agent) => agent.name === cleanName(name));
-    if (!known) return this.addAgent(name, may)?.agent ?? null;
-    return this.allowAgent(known.id, may) ? { ...known, may } : null;
+    if (!known) return this.addAgent(name, may, spaces)?.agent ?? null;
+    return this.allowAgent(known.id, { may, spaces }) ? { ...known, may, spaces } : null;
   }
 
-  allowAgent(id: string, may: Permission): boolean {
-    return LEVELS.includes(may) && this.db.query('UPDATE agents SET may = ? WHERE id = ?').run(may, id).changes > 0;
+  allowAgent(id: string, leave: Leave): boolean {
+    const agent = this.agents().find((entry) => entry.id === id);
+    if (!agent || !isLeave(leave)) return false;
+    const { may, spaces } = { ...agent, ...Object.fromEntries(Object.entries(leave).filter(([, value]) => value !== undefined)) } as Agent;
+    this.db.query('UPDATE agents SET may = ?, spaces = ? WHERE id = ?').run(may, spaces && JSON.stringify(spaces), id);
+    return true;
   }
 
   removeAgent(id: string): void {
@@ -233,11 +246,12 @@ export class Auth {
     const key = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/iu)?.[1];
     if (!key) return null;
     const now = new Date();
-    return this.db.query<Agent, [string, string, string, number]>(
+    const row = this.db.query<AgentRow, [string, string, string, number]>(
       `UPDATE agents SET seen_at = ?1 WHERE hash = ?2
         OR id = (SELECT agent FROM oauth_tokens WHERE hash = ?3 AND kind = 'access' AND expires_at > ?4)
-      RETURNING id, name, may, created_at AS createdAt, seen_at AS seenAt`,
+      RETURNING ${COLUMNS}`,
     ).get(now.toISOString(), hash(key), hash(key), now.getTime());
+    return row && toAgent(row);
   }
 }
 

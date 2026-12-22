@@ -4,7 +4,7 @@
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { bodyId, NEW_REMARK, type Post, type Remark, type RemarkFields } from '../shared/model.ts';
-import { hunks, type Hunk } from '../shared/text/hunks.ts';
+import { hunks, makeHunk, steps, type Hunk } from '../shared/text/hunks.ts';
 import { findPlace, findWords, letters, makePlace, type Range } from '../shared/text/places.ts';
 import { Mistake } from './mistake.ts';
 import type { Store } from './store.ts';
@@ -23,7 +23,8 @@ export class Remarks {
     return { fragment: this.texts.fragment(doc), node: this.texts.read(doc) };
   }
 
-  private get(id: string): Remark {
+  /** The first of the thread a comment is in. */
+  get(id: string): Remark {
     const remark = this.store.get('remark', id);
     if (!remark) throw new Mistake(`There is no comment "${id}". list_comments shows them.`);
     return remark.parent ? this.get(remark.parent) : remark;
@@ -79,6 +80,30 @@ export class Remarks {
     this.store.set('remark', thread.id, { closed: thread.edit ? 'left' : 'done' }, by);
   }
 
+  /** Makes a suggested change in the text, as the owner does with a click. Gives back what was written. */
+  take(id: string, by: string): { body: string; state: Uint8Array; change: Uint8Array } | null {
+    const { id: thread, body, edit, closed, ...place } = this.get(id);
+    if (!edit) throw new Mistake('That is a comment, not a suggestion.');
+    if (closed) throw new Mistake('That suggestion is closed already.');
+    const { state } = this.store.body(body);
+    const doc = this.store.docFrom(state);
+    const node = this.texts.read(doc);
+    const range = findPlace(this.texts.fragment(doc), node, place);
+    if (!range || (place.quote && range.from === range.to)) throw new Mistake('The words it was about have changed since.');
+    const content = Fragment.fromJSON(this.texts.schema, edit.content);
+    const change = this.texts.difference(doc, steps(node, { ...range, content, inline: edit.inline }).reduce(makeHunk, node));
+    if (change) this.store.write(body, change, by);
+    this.store.set('remark', thread, { closed: 'taken' }, by);
+    return change && { body, state, change };
+  }
+
+  leave(id: string, by: string): void {
+    const { id: thread, edit, closed } = this.get(id);
+    if (!edit) throw new Mistake('That is a comment, not a suggestion.');
+    if (closed) throw new Mistake('That suggestion is closed already.');
+    this.store.set('remark', thread, { closed: 'left' }, by);
+  }
+
   private quote = (node: ProseMirrorNode, { from, to }: Range) => node.textBetween(from, to, LINE).slice(0, 2000);
 
   /** One suggestion for each spot that would differ. All of them, or a mistake and none. */
@@ -120,14 +145,16 @@ export class Remarks {
     return content.content.map((block) => this.texts.blockMarkdown(block.toJSON() as object)).join('\n\n');
   }
 
-  threads(post: Post | null, closed: boolean) {
-    const all = this.store.list('remark').filter((remark) => !post || remark.post === post.id);
+  /** In one post, or in every one that `sees` lets through. */
+  threads(post: Post | null, closed: boolean, sees: (post: Post) => boolean) {
+    const seen = new Map(this.store.list('post').filter(sees).map((entry) => [entry.id, entry]));
+    const all = this.store.list('remark').filter((remark) => (post ? remark.post === post.id : seen.has(remark.post)));
     const texts = new Map<string, ReturnType<Remarks['open']>>();
     return all.filter((remark) => !remark.parent && (closed || !remark.closed)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MOST).map((remark) => {
       if (!texts.has(remark.body)) texts.set(remark.body, this.open(remark.body));
       const { fragment, node } = texts.get(remark.body)!;
       const range = findPlace(fragment, node, remark);
-      const about = this.store.get('post', remark.post)!;
+      const about = post ?? seen.get(remark.post)!;
       const now = range && this.quote(node, range);
       return {
         comment: remark.id,

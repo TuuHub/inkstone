@@ -12,7 +12,7 @@ import type { Song } from '../shared/outside.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents, instructions, ownBlocks } from './agents.ts';
 import { answerQuestion } from './ask.ts';
-import { Auth, type Permission } from './auth.ts';
+import { Auth, type Leave, type Permission } from './auth.ts';
 import type { Config } from './config.ts';
 import { openDatabase } from './db.ts';
 import { Drafts } from './drafts.ts';
@@ -68,7 +68,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
   const present = (presence: Presence) => send({ type: 'presence', presence });
   const photos = new Photos(config);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts));
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports);
 
   store.onActions((actions) => send({ type: 'sync', actions }));
   store.onBody(({ from, ...change }) => {
@@ -204,18 +204,19 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         return (await auth.register(await read(), request).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
       case 'oauth': {
         if (method !== 'POST') return no(405);
-        const { asked = {}, name, may } = await read<{ asked?: AskedFor; name?: string; may?: Permission | null }>();
-        return json(id === 'look' ? await oauth.look(asked) : await oauth.answer(asked, String(name ?? ''), may ?? null));
+        const { asked = {}, name, may, spaces } = await read<{ asked?: AskedFor; name?: string; may?: Permission | null; spaces?: string[] | null }>();
+        if (id === 'look') return json({ ...await oauth.look(asked), rooms: store.list('space').sort((a, b) => a.order - b.order).map(({ id: space, name: called, icon, kind }) => ({ id: space, name: called, icon, kind })) });
+        return json(await oauth.answer(asked, String(name ?? ''), may ?? null, spaces ?? null));
       }
       case 'agents': {
         if (method === 'GET') return json({ agents: auth.agents() });
         if (method === 'DELETE' && id) { auth.removeAgent(id); return json({ ok: true }); }
-        const { name, may } = await read<{ name?: string; may?: Permission }>();
+        const { name, ...leave } = await read<{ name?: string } & Leave>();
         if (method === 'POST') {
-          const made = auth.addAgent(String(name ?? ''), may ?? 'write');
+          const made = auth.addAgent(String(name ?? ''), leave.may ?? 'write', leave.spaces ?? null);
           return made ? json(made, 201) : no(400, 'name');
         }
-        if (method === 'PATCH' && id) return auth.allowAgent(id, may!) ? json({ ok: true }) : no(400);
+        if (method === 'PATCH' && id) return auth.allowAgent(id, leave) ? json({ ok: true }) : no(400);
         return no(405);
       }
       case 'piece': {
