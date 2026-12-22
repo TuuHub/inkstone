@@ -1,12 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { t } from '../shared/words.ts';
 import { abilitiesOf, flip } from './abilities.ts';
+import { ask, askAgain, useAskAgain, useChange } from './answers.ts';
 import { api, type Ability, type Agent, type Permission } from './api.ts';
 import { Icon } from './icons.tsx';
 import { useAgents, useWorld } from './library.tsx';
 import { AgentMark } from './Marks.tsx';
-import { Copied, Group, Levels, MAY, SetRow as Row, type Level } from './parts.tsx';
+import { Copied, Group, Levels, MAY, NoAnswer, SetRow as Row, type Level } from './parts.tsx';
 import { Reach } from './Reach.tsx';
 import { useSpaces } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
@@ -86,32 +88,23 @@ export function Agents() {
   const { library } = useWorld();
   const ears = useAgents();
   const spaces = useSpaces();
-  const [agents, setAgents] = React.useState<Agent[] | null>(null);
-  const [open, setOpen] = React.useState<string | null>(null);
+  const agents = useQuery(ask.agents);
+  const change = useChange<Agent, Partial<Pick<Agent, 'may' | 'without' | 'spaces'>>>(ask.agents, api.allowAgent, failed);
+  const [open, setOpen] = React.useState<string | null | undefined>();
+  // The only one there is stands open.
+  if (agents.data && open === undefined) setOpen(agents.data.length === 1 ? agents.data[0]!.id : null);
   const [name, setName] = React.useState('');
   const [level, setLevel] = React.useState<Permission>('publish');
   const [reach, setReach] = React.useState<string[] | null>(null);
   const [made, setMade] = React.useState<{ name: string; key: string } | null>(null);
   const [byKey, setByKey] = React.useState(false);
-  const load = React.useCallback(() => api.agents().then(setAgents, () => setAgents((known) => known ?? [])), []);
-  React.useEffect(() => {
-    void api.agents().then((found) => {
-      setAgents(found);
-      if (found.length === 1) setOpen(found[0]!.id);
-    }, () => setAgents([]));
-  }, []);
   // One that was just let in shows up by itself.
-  const names = ears.map((ear) => ear.name).join('\n');
-  React.useEffect(() => { void load(); }, [load, names]);
+  useAskAgain(ask.agents, ears.map((ear) => ear.name).join('\n'));
   const address = `${library.origin}/mcp`;
 
-  const change = (agent: Agent, leave: Partial<Agent>) => {
-    setAgents((known) => known?.map((other) => (other.id === agent.id ? { ...other, ...leave } : other)) ?? null);
-    api.allowAgent(agent.id, leave).catch(() => { failed(); void load(); });
-  };
   const remove = async (agent: Agent) => {
     if (!await sure(t('Disconnect {name}?', { name: agent.name }), t('Disconnect'))) return;
-    api.removeAgent(agent.id).then(() => { void load(); say(t('Disconnected')); }, failed);
+    api.removeAgent(agent.id).then(() => { askAgain(ask.agents); say(t('Disconnected')); }, failed);
   };
 
   return (
@@ -137,7 +130,7 @@ export function Agents() {
                 setReach(null);
                 setByKey(false);
                 setOpen(agent.id);
-                void load();
+                askAgain(ask.agents);
               }, () => say(t('The name is taken'), { bad: true }));
             }}
           >
@@ -150,18 +143,19 @@ export function Agents() {
           </form>
         )}
       </Group>
-      {agents && (
+      <NoAnswer to={agents} />
+      {agents.data && (
         <Group name={t('Connected')}>
-          {agents.length === 0 ? <p className="set-note">{t('Nothing connected yet')}</p> : (
+          {agents.data.length === 0 ? <p className="set-note">{t('Nothing connected yet')}</p> : (
             <ul className="agents">
-              {agents.map((agent) => (
+              {agents.data.map((agent) => (
                 <One
                   key={agent.id}
                   agent={agent}
                   listens={ears.some((ear) => ear.name === agent.name && ear.listens)}
                   open={open === agent.id}
                   onOpen={() => setOpen(open === agent.id ? null : agent.id)}
-                  onChange={(leave) => change(agent, leave)}
+                  onChange={(leave) => change(agent.id, leave)}
                   onRemove={() => void remove(agent)}
                 />
               ))}

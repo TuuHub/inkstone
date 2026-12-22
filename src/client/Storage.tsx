@@ -1,11 +1,13 @@
 // Where pictures, sound and film lie: with Inkstone itself, or in a bucket that
 // speaks S3. Texts name them the same either way.
 
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { t } from '../shared/words.ts';
+import { ask, heard } from './answers.ts';
 import { api, Refused, type BucketForm, type Storage } from './api.ts';
-import { Group, SetRow as Row } from './parts.tsx';
+import { Group, NoAnswer, SetRow as Row } from './parts.tsx';
 import { Button, say } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
@@ -99,16 +101,11 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Storage['bucket']; onDon
 }
 
 export function StoragePage() {
-  const [storage, setStorage] = React.useState<Storage | null>(null);
+  const asked = useQuery(ask.storage);
   const [open, setOpen] = React.useState(false);
-  React.useEffect(() => { api.storage().then(setStorage, failed); }, []);
-  const moving = Boolean(storage?.moving);
-  React.useEffect(() => {
-    if (!moving) return;
-    const again = window.setInterval(() => { api.storage().then(setStorage, () => undefined); }, 1000);
-    return () => window.clearInterval(again);
-  }, [moving]);
-  if (!storage) return null;
+  const storage = asked.data;
+  if (!storage) return <NoAnswer to={asked} />;
+  const setStorage = (next: Storage) => void heard(ask.storage, next);
   const { bucket, files, bytes, elsewhere, moving: under, failed: left } = storage;
   return (
     <Group>

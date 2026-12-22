@@ -1,13 +1,14 @@
 // Where a picture comes from: this device, an address, or Unsplash. One panel
 // for all three, for the text and for the cover.
 
+import { useInfiniteQuery } from '@tanstack/react-query';
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 
 import type { Photo } from '../shared/outside.ts';
 import { atWidth } from '../shared/pictures.ts';
 import { t } from '../shared/words.ts';
-import { api } from './api.ts';
+import { ask, NoPhotos } from './answers.ts';
 import { Icon } from './icons.tsx';
 import { Button, composing, Dialog, useLatest } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
@@ -16,50 +17,8 @@ const TYPED_MS = 600;
 const ADDRESS = /^https?:\/\/[^\s/]+\/\S+$/iu;
 const pictures = (list: FileList | undefined | null) => [...(list ?? [])].filter((file) => file.type.startsWith('image/'));
 
-interface Found { photos: Photo[]; page: number; more: boolean; trouble: 'key' | 'limit' | 'unavailable' | null }
-/** Opening the panel again shows what it last showed, without asking again. */
-const kept = new Map<string, Found>();
+/** Opening the panel again shows what it last showed. */
 let lastWords = '';
-
-function usePhotos(words: string) {
-  const [found, setFound] = React.useState<Found | null>(() => kept.get(words) ?? null);
-  const [asking, setAsking] = React.useState(false);
-  const [tries, setTries] = React.useState(0);
-  const asked = React.useRef<AbortController | null>(null);
-
-  const ask = useLatest(async (page: number) => {
-    asked.current?.abort();
-    const stop = new AbortController();
-    asked.current = stop;
-    setAsking(true);
-    const before = page > 1 ? kept.get(words)?.photos ?? [] : [];
-    const answer = await api.photos(words, page, stop.signal).catch(() => ({ ok: false, reason: 'unavailable' }) as const);
-    if (stop.signal.aborted) return;
-    setAsking(false);
-    if (!answer.ok) {
-      // What is already here stays, and scrolling does not ask over and over.
-      setFound(before.length ? { photos: before, page: page - 1, more: false, trouble: answer.reason } : { photos: [], page: 0, more: false, trouble: answer.reason });
-      return;
-    }
-    const seen = new Set(before.map((photo) => photo.src));
-    const next: Found = { photos: [...before, ...answer.photos.filter((photo) => !seen.has(photo.src))], page, more: answer.more, trouble: null };
-    kept.set(words, next);
-    setFound(next);
-  });
-
-  React.useEffect(() => {
-    lastWords = words;
-    const known = kept.get(words);
-    if (known) {
-      asked.current?.abort();
-      setAsking(false);
-      setFound(known);
-    } else void ask(1);
-  }, [words, tries, ask]);
-  React.useEffect(() => () => asked.current?.abort(), []);
-
-  return { found, asking, again: () => setTries((count) => count + 1), more: () => { if (!asking && found?.more) void ask(found.page + 1); } };
-}
 
 export interface PicturesProps {
   label: string;
@@ -80,7 +39,11 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
   const scroller = React.useRef<HTMLDivElement>(null);
   const typing = React.useRef(false);
   const timer = React.useRef(0);
-  const { found, asking, again, more } = usePhotos(words);
+  const found = useInfiniteQuery(ask.photos(words));
+  const photos = found.data ?? [];
+  const trouble = !found.isError ? null : found.error instanceof NoPhotos ? found.error.reason : 'unavailable';
+  const more = () => { if (found.hasNextPage && !found.isFetching && !trouble) void found.fetchNextPage(); };
+  React.useEffect(() => { lastWords = words; }, [words]);
   const address = ADDRESS.test(query.trim()) ? query.trim() : null;
 
   const search = (text: string, now = false) => {
@@ -93,8 +56,14 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
   // Gone first, so that the text has the focus back before anything is put in it.
   const leave = () => flushSync(onClose);
   const take = (list: File[]) => { if (list.length) { leave(); onFiles(many ? list : list.slice(0, 1)); } };
-  const hint = found?.trouble === 'key' ? t('Paste an image address') : t('Search Unsplash, or paste an image address');
-  const nothing = found && !found.photos.length && !found.trouble;
+  const hint = trouble === 'key' ? t('Paste an image address') : t('Search Unsplash, or paste an image address');
+  const why = trouble === 'key' ? (
+    <Rich
+      of="To search {unsplash}, set {key} on the server"
+      with={{ unsplash: <a href="https://unsplash.com/oauth/applications" target="_blank" rel="noreferrer">Unsplash</a>, key: <code>UNSPLASH_ACCESS_KEY</code> }}
+    />
+  ) : trouble === 'limit' ? t('Unsplash has had enough for now, try later')
+    : trouble && <>{t('Cannot reach Unsplash')} <button type="button" onClick={() => void (photos.length ? found.fetchNextPage() : found.refetch())}>{t('Try again')}</button></>;
   const upload = <Button icon="upload" kind="plain" onClick={() => files.current?.click()}>{t('Upload')}</Button>;
 
   return (
@@ -142,34 +111,29 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
               event.preventDefault();
             }}
           />
-          {asking && <span className="spinner" role="status" aria-label={t('Searching')} />}
+          {found.isFetching && <span className="spinner" role="status" aria-label={t('Searching')} />}
           {upload}
           <Button icon="close" label={t('Close')} onClick={onClose} />
         </div>
         <div ref={scroller} className="pictures-in">
           {address ? <Address src={address} onPick={(picture) => { leave(); onAddress(picture); }} />
-            : found?.photos.length ? <Wall photos={found.photos} dim={asking && !kept.has(words)} scroller={scroller} onEnd={more} onUp={() => field.current?.focus()} onPick={(photo) => { leave(); onPhoto(photo); }} />
-              : (
-                <div className="pictures-blank">
-                  {found?.trouble && (
-                    <>
-                      <p>{t('Drop, paste or upload pictures')}</p>
-                      {upload}
-                    </>
-                  )}
-                  {found?.trouble === 'key' && (
-                    <p className="pictures-why">
-                      <Rich
-                        of="To search {unsplash}, set {key} on the server"
-                        with={{ unsplash: <a href="https://unsplash.com/oauth/applications" target="_blank" rel="noreferrer">Unsplash</a>, key: <code>UNSPLASH_ACCESS_KEY</code> }}
-                      />
-                    </p>
-                  )}
-                  {found?.trouble === 'limit' && <p className="pictures-why">{t('Unsplash has had enough for now, try later')}</p>}
-                  {found?.trouble === 'unavailable' && <p className="pictures-why">{t('Cannot reach Unsplash')} <button type="button" onClick={again}>{t('Try again')}</button></p>}
-                  {nothing && <p>{t('No results, try English')}</p>}
-                </div>
-              )}
+            : photos.length ? (
+              <>
+                <Wall photos={photos} dim={found.isPlaceholderData} scroller={scroller} onEnd={more} onUp={() => field.current?.focus()} onPick={(photo) => { leave(); onPhoto(photo); }} />
+                {why && <p className="pictures-why">{why}</p>}
+              </>
+            ) : (
+              <div className="pictures-blank">
+                {why && (
+                  <>
+                    <p>{t('Drop, paste or upload pictures')}</p>
+                    {upload}
+                    <p className="pictures-why">{why}</p>
+                  </>
+                )}
+                {found.isSuccess && <p>{t('No results, try English')}</p>}
+              </div>
+            )}
         </div>
         {over && <p className="pictures-drop">{t('Drop to add')}</p>}
         <input ref={files} type="file" accept="image/*" multiple={many} hidden onChange={(event) => { const picked = pictures(event.target.files); event.target.value = ''; take(picked); }} />

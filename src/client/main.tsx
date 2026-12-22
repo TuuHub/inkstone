@@ -1,8 +1,10 @@
 import '@fontsource-variable/inter/index.css';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { answers } from './answers.ts';
 import { api, type Library, type Me } from './api.ts';
 import { App } from './App.tsx';
 import { GuestDoor } from './Guest.tsx';
@@ -110,4 +112,10 @@ if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
 }
 
 root.update({ component: Root });
-createRoot(document.getElementById('root')!).render(<>{lent ? <GuestDoor of={lent} /> : <RouterProvider router={router} />}<Over /><Notes /></>);
+createRoot(document.getElementById('root')!).render(
+  <QueryClientProvider client={answers}>
+    {lent ? <GuestDoor of={lent} /> : <RouterProvider router={router} />}
+    <Over />
+    <Notes />
+  </QueryClientProvider>,
+);

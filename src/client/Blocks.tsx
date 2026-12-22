@@ -1,5 +1,6 @@
 // The library's own kinds of blocks: what each asks for, and what readers see of it.
 
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { builtIn } from '../shared/blocks/builtin.ts';
@@ -12,6 +13,7 @@ import { hostsIn } from '../shared/blocks/safe.ts';
 import { STARTS } from '../shared/blocks/starts.ts';
 import { checkDirective } from '../shared/text/directives.ts';
 import { listed, t } from '../shared/words.ts';
+import { ask, heard, useAskAgain } from './answers.ts';
 import { api } from './api.ts';
 import { cleanHtml } from './editor/clean.ts';
 import type { EditorHost } from './editor/host.ts';
@@ -372,14 +374,11 @@ function One({ name }: { name: string }) {
   const block = React.useMemo(() => half ?? (source ? bare(source) : null), [half, source]);
   const [side, setSide] = React.useState<'template' | 'css' | 'frame'>(source?.frame ? 'frame' : 'template');
   const [dark, setDark] = React.useState(isDark);
-  const [waiting, setWaiting] = React.useState(0);
+  const { data: waiting = 0 } = useQuery(ask.oldLooks(name));
+  useAskAgain(ask.oldLooks(name), record, 900);
   const [asCode, setAsCode] = React.useState(() => localStorage.getItem(VIEW) === 'on');
   const [taking, setTaking] = React.useState<BlockFields | null>(null);
   const drawn = useDrawn(block ?? NEW_BLOCK);
-  React.useEffect(() => {
-    const wait = window.setTimeout(() => void api.oldLooks(name).then(setWaiting, () => undefined), record ? 900 : 0);
-    return () => window.clearTimeout(wait);
-  }, [record, name]);
   if (!block) return <p className="set-note">{t('There is no such block')}</p>;
 
   const set = (news: Partial<BlockFields>) => {
@@ -429,7 +428,7 @@ function One({ name }: { name: string }) {
     <div className="block-page">
       <header>
         <Line label={t('Name')} value={block.label} placeholder={name} onSave={(label) => set({ label: label.slice(0, 80) })} />
-        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw(name).then((n) => { setWaiting(0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} published post|Update {n} published posts', { n: waiting })}</Button>}
+        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw(name).then((n) => { void heard(ask.oldLooks(name), 0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} published post|Update {n} published posts', { n: waiting })}</Button>}
         <Tabs label={t('View@block')} value={asCode ? 'code' : 'form'} options={[['form', t('Form@block')], ['code', t('Code')]]} onChange={(view) => { setAsCode(view === 'code'); localStorage.setItem(VIEW, view === 'code' ? 'on' : ''); }} />
         <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
           {(close) => (

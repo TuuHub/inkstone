@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import type { NodeViewProps } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
@@ -7,6 +8,7 @@ import type { Song, SongAnswer } from '../../shared/outside.ts';
 import { readMusicInput, type SongRef } from '../../shared/text/music-input.ts';
 import { MusicNode } from '../../shared/text/nodes.ts';
 import { t } from '../../shared/words.ts';
+import { ask, useSettled } from '../answers.ts';
 import { api } from '../api.ts';
 import { Icon } from '../icons.tsx';
 import { Button, composing } from '../ui/ui.tsx';
@@ -76,8 +78,6 @@ function SongField({ hasSong, onPick, onLeave }: {
 }) {
   const { songSources } = useHost();
   const [value, setValue] = React.useState('');
-  const [results, setResults] = React.useState<Song[] | null>(null);
-  const [trouble, setTrouble] = React.useState<string | null>(null);
   const [active, setActive] = React.useState(0);
   const input = React.useRef<HTMLInputElement>(null);
   const listId = React.useId();
@@ -85,27 +85,12 @@ function SongField({ hasSong, onPick, onLeave }: {
 
   const intent = readMusicInput(value, songSources);
   const query = intent.kind === 'search' ? intent.query : '';
-  React.useEffect(() => {
-    if (!query) {
-      setResults(null);
-      return;
-    }
-    const abort = new AbortController();
-    const timer = window.setTimeout(() => {
-      api.searchSongs(query, abort.signal).then(
-        (songs) => {
-          setResults(songs);
-          setActive(0);
-          setTrouble(songs.length ? null : t('No results, try pasting a link'));
-        },
-        () => { if (!abort.signal.aborted) setTrouble(navigator.onLine ? t('Apple Music did not answer') : t('Offline, cannot search')); },
-      );
-    }, SEARCH_DELAY_MS);
-    return () => {
-      window.clearTimeout(timer);
-      abort.abort();
-    };
-  }, [query]);
+  const words = useSettled(query, SEARCH_DELAY_MS);
+  const { data: results, isSuccess, isError } = useQuery({ ...ask.songs(words), enabled: Boolean(words) });
+  React.useEffect(() => setActive(0), [results]);
+  const trouble = words !== query ? null
+    : isError ? (navigator.onLine ? t('Apple Music did not answer') : t('Offline, cannot search'))
+      : isSuccess && !results.length ? t('No results, try pasting a link') : null;
 
   const take = (text: string): boolean => {
     const read = readMusicInput(text, songSources);
@@ -134,10 +119,7 @@ function SongField({ hasSong, onPick, onLeave }: {
           aria-activedescendant={open ? `${listId}-${active}` : undefined}
           autoComplete="off"
           spellCheck={false}
-          onChange={(event) => {
-            setTrouble(null);
-            setValue(event.target.value);
-          }}
+          onChange={(event) => setValue(event.target.value)}
           onPaste={(event) => { if (take(event.clipboardData.getData('text/plain'))) event.preventDefault(); }}
           onKeyDown={(event) => {
             event.stopPropagation();
