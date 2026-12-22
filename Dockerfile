@@ -15,7 +15,7 @@ ENV NODE_ENV=production DATA_DIR=/data
 VOLUME /data
 EXPOSE 4680
 USER bun
-HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:4680/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=1s CMD wget -qO- http://127.0.0.1:4680/health || exit 1
 CMD ["bun", "demo/serve.js"]
 
 FROM oven/bun:1.5.0-alpine
@@ -27,5 +27,5 @@ ENV NODE_ENV=production DATA_DIR=/data
 VOLUME /data
 EXPOSE 4680
 USER bun
-HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:4680/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=1s CMD wget -qO- http://127.0.0.1:4680/health || exit 1
 CMD ["bun", "build/server/main.js"]
