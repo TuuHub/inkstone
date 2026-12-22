@@ -23,6 +23,9 @@ const readMeta = (row: { body: string; rev: number; dirty?: boolean; open?: Reco
 const NAME = 'inkstone';
 const KEEP = 'keep:';
 const ASIDE = 'aside';
+const SHUT = 'shut';
+/** Writing in a text that was closed to its writer before it was sent. */
+export interface Shut { body: string; title: string; at: string; data: Uint8Array }
 const AGAIN_MS = 2000;
 /** The writing is on its way to the disk at once, and sure to be on it this much later. */
 const SURE_MS = 1000;
@@ -288,6 +291,27 @@ export class Disk {
   }
   asides = async (): Promise<Aside[]> => (await this.get<Aside[]>(ASIDE)) ?? [];
   dropAsides = (): Promise<void> => this.write(['meta'], (tx) => { tx.objectStore('meta').delete(ASIDE); });
+
+  /** Takes texts nobody here may write in any more out of the library. Those with something unsent go aside in the same stroke. */
+  putAway(texts: { body: string; title: string }[], merge: (updates: Uint8Array[]) => Uint8Array): Promise<void> {
+    return this.write(['bodies', 'updates', 'meta'], (tx) => {
+      const [meta, bodies, updates] = (['meta', 'bodies', 'updates'] as const).map((name) => tx.objectStore(name)) as [IDBObjectStore, IDBObjectStore, IDBObjectStore];
+      const shut: Shut[] = [];
+      for (const { body, title } of texts) {
+        const [there, rows, keys] = [bodies.get(body), updates.index('body').getAll(body), updates.index('body').getAllKeys(body)];
+        keys.onsuccess = () => {
+          const data = (rows.result as { data: Uint8Array }[]).map((row) => row.data);
+          if (data.length && there.result && isDirty(readMeta(there.result as BodyMeta))) shut.push({ body, title, at: new Date().toISOString(), data: merge(data) });
+          for (const key of keys.result) updates.delete(key);
+          bodies.delete(body);
+        };
+      }
+      const before = meta.get(SHUT);
+      before.onsuccess = () => { if (shut.length) meta.put([...(before.result as Shut[] | undefined ?? []), ...shut], SHUT); };
+    });
+  }
+  shut = async (): Promise<Shut[]> => (await this.get<Shut[]>(SHUT)) ?? [];
+  dropShut = (): Promise<void> => this.write(['meta'], (tx) => { tx.objectStore('meta').delete(SHUT); });
 
   /** Signing out leaves nothing behind. */
   async clear(): Promise<void> {
