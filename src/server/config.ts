@@ -45,6 +45,8 @@ export interface Config {
   /** Where browsers reach this server. */
   origin: string;
   port: number;
+  /** Where everybody who comes by has a library of their own: for how many hours it waits for them. */
+  demo?: { hours: number };
 }
 
 export function configFrom(file: ConfigFile, env: Record<string, string | undefined>): Config {

@@ -1005,6 +1005,8 @@ export class Sync {
     return asides.length ? { posts: posts.size, at: asides.at(-1)!.at } : null;
   }
 
+  forgetAsides = (): Promise<void> => this.disk.dropAsides();
+
   /** Puts it into this library, each thing that is not here already. */
   async bringBack(): Promise<void> {
     for (const { records, pending, texts } of await this.disk.asides()) {

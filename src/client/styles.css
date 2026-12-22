@@ -210,6 +210,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .path .icon { flex: none; }
 .side-status { flex: none; padding: 0 18px; font-size: 12px; color: var(--ink-3); }
 .side-status:is([data-status='offline'], [data-status='unkept'], [data-status='stuck'], [data-status='old']) { color: var(--warn); }
+.side-demo { flex: none; padding: 6px 18px 0; font-size: 12px; line-height: 1.5; color: var(--ink-3); }
+.side-demo p { margin: 0; text-wrap: pretty; }
+.side-demo button { margin: 0 -6px; padding: 4px 6px; border-radius: 6px; color: var(--ink-2); }
+.side-demo button:hover { background: var(--hover); color: var(--ink); }
 .side-foot { flex: none; padding: 8px 10px 12px; }
 .side-me { height: 38px; padding-left: 5px; gap: 7px; color: var(--ink); }
 .face { display: inline-grid; flex: none; place-items: center; text-align: center; border-radius: 50%; background: var(--press); font-weight: 600; line-height: 1; color: var(--ink-2); object-fit: cover; }

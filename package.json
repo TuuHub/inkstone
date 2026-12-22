@@ -8,6 +8,7 @@
     "dev:client": "vite",
     "dev:server": "bun --watch src/server/main.ts",
     "demo": "bun demo/run.ts",
+    "build:demo": "bun build demo/serve.ts --target=bun --outdir=demo",
     "parts": "bun src/parts/build.ts",
     "build": "vite build && bun run parts && bun build src/server/main.ts src/server/link.ts --target=bun --outdir=build/server",
     "deploy": "vite build && bun run parts && bunx wrangler deploy",

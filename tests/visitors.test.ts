@@ -1,0 +1,186 @@
+import { afterAll, expect, test } from 'bun:test';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const folder = mkdtempSync(join(tmpdir(), 'inkstone-visitors-'));
+process.env.DATA_DIR ??= folder;
+const dist = join(folder, 'dist');
+mkdirSync(join(dist, 'parts'), { recursive: true });
+copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
+writeFileSync(join(dist, 'parts/index.json'), JSON.stringify({ react: { gives: ['react', 'react/jsx-runtime', 'react-dom/client'], needs: [] }, recharts: { gives: ['recharts'], needs: ['react'] } }));
+writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: {}, nodes: {} }));
+for (const name of ['react', 'recharts']) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
+
+const { onlyTo, Visitors } = await import('../demo/visitors.ts');
+const { configFrom } = await import('../src/server/config.ts');
+const { pagesFrom } = await import('../src/server/machine.ts');
+const { BLOCKS } = await import('../src/shared/protocol.ts');
+const { RealSocket } = await import('./fakes.ts');
+
+const real = globalThis.fetch;
+const HOUR = 3600_000;
+let ahead = 0;
+let homes = 0;
+const running: { stop(): void }[] = [];
+async function place(limits = {}, home = join(folder, `home-${homes++}`)) {
+  const visitors = await Visitors.start(home, configFrom({}, { ORIGIN: 'http://localhost:4798' }), pagesFrom(dist), limits, () => Date.now() + ahead);
+  const server = visitors.serve(0);
+  const at = `http://localhost:${server.port}`;
+  const stop = () => { void server.stop(true); visitors.stop(); };
+  running.push({ stop });
+  return { visitors, at, home, stop };
+}
+afterAll(() => { for (const { stop } of running) try { stop(); } catch { /* It was stopped by its test. */ } rmSync(folder, { recursive: true, force: true }); });
+
+/** A browser with its cookies. */
+function browser(at: string, address: string = crypto.randomUUID()) {
+  const jar = new Map<string, string>();
+  const ask = async (method: string, path: string, body?: BodyInit | object, headers: Record<string, string> = {}) => {
+    const plain = body !== undefined && !(body instanceof Blob);
+    const answer = await real(`${at}${path}`, { method, headers: { 'cf-connecting-ip': address, cookie: cookie(), ...headers }, body: plain ? JSON.stringify(body) : body as BodyInit });
+    for (const one of answer.headers.getSetCookie()) { const [, name, value] = one.match(/^([^=]+)=([^;]*)/u)!; jar.set(name!, value!); }
+    return answer;
+  };
+  const cookie = () => [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+  const me = async () => await (await ask('GET', '/api/me')).json() as { in?: boolean; demo?: object; person?: { password: boolean }; error?: string };
+  /** What the library is, and the titles in it. */
+  const library = () => new Promise<{ db: string; titles: string[] }>((resolve, reject) => {
+    const socket = new RealSocket(`${at.replace('http', 'ws')}/sync`, { headers: { cookie: cookie() } } as unknown as string[]);
+    socket.onerror = () => reject(new Error('refused'));
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: 0, db: null, blocks: BLOCKS }));
+    socket.onmessage = ({ data }) => {
+      const message = typeof data === 'string' ? JSON.parse(data) : {};
+      if (message.type === 'all') { socket.close(); resolve({ db: message.db, titles: message.records.filter(({ model }: { model: string }) => model === 'post').map(({ record }: { record: { title: string } }) => record.title) }); }
+    };
+  });
+  return { ask, me, library, jar };
+}
+const png = (size: number, first = 1) => new Blob([new Uint8Array(size).fill(first)], { type: 'image/png' });
+
+const { visitors, at, home, stop } = await place({ each: 3, file: 1000, files: 1500 });
+
+test('whoever comes is in at once, in a library of their own', async () => {
+  const [one, other] = [browser(at), browser(at)];
+  expect(await one.me()).toMatchObject({ in: true, demo: { hours: 24 }, person: { password: true } });
+  expect((await other.me()).in).toBe(true);
+  const { key } = await (await one.ask('POST', '/api/agents', { name: 'Writer', may: 'publish' })).json() as { key: string };
+  const wrote = await one.ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_post', arguments: { title: 'Only mine', markdown: 'Words' } } }, { authorization: `Bearer ${key}`, cookie: '' });
+  expect(await wrote.text()).not.toContain('"isError":true');
+  const [mine, theirs] = [await one.library(), await other.library()];
+  expect(mine.titles).toContain('Only mine');
+  expect(theirs.titles).not.toContain('Only mine');
+  expect(theirs.titles.length).toBe(mine.titles.length - 1);
+  expect(mine.db).not.toBe(theirs.db);
+  // Signed out there, they are back in the same one.
+  await one.ask('POST', '/api/logout');
+  expect((await one.me()).in).toBe(true);
+  expect((await one.library()).db).toBe(mine.db);
+});
+
+test('files are theirs alone, and the demo has its own for all', async () => {
+  const [one, other] = [browser(at), browser(at)];
+  await one.me(); await other.me();
+  const { url } = await (await one.ask('POST', '/api/media', png(600))).json() as { url: string };
+  const path = new URL(url).pathname;
+  const seen = await one.ask('GET', path);
+  expect([seen.status, seen.headers.get('cache-control')]).toEqual([200, 'private, max-age=600']);
+  expect((await other.ask('GET', path)).status).toBe(404);
+  expect((await browser(at).ask('GET', path)).status).toBe(404);
+  expect((await one.ask('POST', '/api/media', png(1001, 2))).status).toBe(413);
+  expect((await one.ask('POST', '/api/media', png(901, 3))).status).toBe(413);
+  expect((await one.ask('POST', '/api/media', png(900, 4))).status).toBe(201);
+  const shown = readdirSync(join(home, 'media')).find((name) => name.endsWith('.jpg'))!;
+  for (const each of [one, other, browser(at)]) expect((await each.ask('GET', `/media/${shown}`)).status).toBe(200);
+});
+
+test('without a copy there is the demo to read, and nothing to change', async () => {
+  const before = visitors.count;
+  const crawler = browser(at);
+  expect(await (await crawler.ask('GET', '/read/')).text()).toContain('雨季总会再来');
+  expect((await crawler.ask('GET', '/')).status).toBe(200);
+  for (const [method, path] of [['GET', '/api/agents'], ['POST', '/api/posts/x/publish'], ['POST', '/api/login/password'], ['POST', '/api/demo'], ['GET', '/sync'], ['POST', '/oauth/register'], ['POST', '/mcp']] as const) expect([path, (await crawler.ask(method, path)).status]).toEqual([path, path === '/api/demo' ? 403 : path.startsWith('/oauth') ? 404 : 401]);
+  // Nor can another site have copies made by those who come to it.
+  expect((await crawler.ask('GET', '/api/me', undefined, { 'sec-fetch-site': 'cross-site' })).status).toBe(503);
+  expect(visitors.count).toBe(before);
+});
+
+test('one address gets only so many', async () => {
+  for (let n = 0; n < 3; n++) expect((await browser(at, '2001:db8:1:2:3::1').me()).in).toBe(true);
+  expect((await browser(at, '2001:db8:1:2:9::7').me()).error).toBe('full');
+  const page = await browser(at, '2001:db8:1:2::1').ask('GET', '/', undefined, { 'sec-fetch-dest': 'document', 'accept-language': 'zh-CN' });
+  expect([page.status, (await page.text()).includes('过一会儿再来')]).toEqual([503, true]);
+});
+
+test('starting over gives the demo as it was, and what was there is gone', async () => {
+  const one = browser(at, 'over');
+  await one.me();
+  const before = await one.library();
+  const count = visitors.count;
+  for (let n = 0; n < 5; n++) expect((await one.ask('POST', '/api/demo')).status).toBe(200);
+  expect((await one.library()).db).not.toBe(before.db);
+  expect(visitors.count).toBe(count);
+  expect(readdirSync(join(home, 'visitors'))).toHaveLength(count);
+});
+
+test('a copy outlives a restart, and goes when nobody comes back for a day', async () => {
+  const one = browser(at);
+  await one.me();
+  const mine = await one.library();
+  stop();
+  const again = await place({}, home);
+  const [here, away] = [browser(again.at), browser(again.at)];
+  for (const [name, value] of one.jar) here.jar.set(name, value);
+  expect((await here.library()).db).toBe(mine.db);
+  await away.me();
+  const { key } = await (await away.ask('POST', '/api/agents', { name: 'Helper', may: 'write' })).json() as { key: string };
+  ahead = 23 * HOUR; await here.me(); again.visitors.sweep();
+  ahead = 25 * HOUR; again.visitors.sweep();
+  expect(again.visitors.count).toBe(1);
+  expect(readdirSync(join(home, 'visitors'))).toHaveLength(1);
+  expect((await here.library()).db).toBe(mine.db);
+  expect((await away.ask('GET', '/api/agents')).status).toBe(401);
+  expect((await away.ask('POST', '/mcp', {}, { authorization: `Bearer ${key}` })).status).toBe(401);
+  // Whoever does come back begins again.
+  expect((await away.me()).in).toBe(true);
+  ahead = 0;
+});
+
+test('when it is full, whoever was away longest makes room, but nobody who is here', async () => {
+  const small = await place({ visitors: 2, open: 1 });
+  const [one, two, three] = [browser(small.at), browser(small.at), browser(small.at)];
+  await one.me();
+  await two.me();
+  expect((await three.me()).error).toBe('full');
+  ahead = 2 * HOUR; await two.me();
+  expect((await three.me()).in).toBe(true);
+  expect((await one.ask('GET', '/api/agents')).status).toBe(401);
+  expect((await two.ask('GET', '/api/agents')).status).toBe(200);
+  ahead = 0;
+});
+
+test('what they write has an end', async () => {
+  const small = await place({ writing: 1.5 * 1024 * 1024 });
+  const one = browser(small.at);
+  await one.me();
+  const { key } = await (await one.ask('POST', '/api/agents', { name: 'Flood', may: 'write' })).json() as { key: string };
+  const loud = console.error; console.error = () => undefined;
+  for (let n = 0; n < 12; n++) await one.ask('POST', '/mcp', { jsonrpc: '2.0', id: n, method: 'tools/call', params: { name: 'create_post', arguments: { title: `Flood ${n}`, markdown: crypto.randomUUID().repeat(5000) } } }, { authorization: `Bearer ${key}` });
+  console.error = loud;
+  const [id] = readdirSync(join(small.home, 'visitors'));
+  expect(Bun.file(join(small.home, 'visitors', id!, 'inkstone.db')).size).toBeLessThanOrEqual(1.5 * 1024 * 1024);
+  expect((await browser(small.at).me()).in).toBe(true);
+});
+
+test('the server asks only whom it knows', async () => {
+  const before = globalThis.fetch;
+  const asked: string[] = [];
+  globalThis.fetch = (async (input: string) => { asked.push(String(input)); return new Response('ok'); }) as unknown as typeof fetch;
+  try {
+    onlyTo(['itunes.apple.com']);
+    for (const address of ['http://169.254.169.254/latest', 'http://itunes.apple.com/', 'https://itunes.apple.com.example.com/', 'http://localhost:4680/']) expect(fetch(address)).rejects.toThrow('does not ask');
+    await fetch('https://itunes.apple.com/search');
+    expect(asked).toEqual(['https://itunes.apple.com/search']);
+  } finally { globalThis.fetch = before; }
+  expect(existsSync(folder)).toBe(true);
+});
