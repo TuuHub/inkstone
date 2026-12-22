@@ -34,6 +34,8 @@ Your site often needs a minute or two to build. Inkstone keeps reading the publi
 
 ## To a Hugo or Hexo site
 
+Step by step: [Hugo](hugo.md), [Hexo](hexo.md).
+
 Under **Settings, Connection, Repository**, give the address of the site's repository and an access token. GitHub, Gitea and Forgejo will do. The token only has to be able to write to this one repository.
 
 From then on publishing commits a Markdown file there, and unpublishing takes it away. No other file is touched. If somebody has changed the file there, it stays as it is and you are told which one: delete it in the repository and publish again to use the version from here. **Send all posts** adds those that are already out. Fill in **Post address** too, so that Inkstone can see when a post is live.

@@ -1,0 +1,69 @@
+import { afterAll, expect, test } from 'bun:test';
+
+import { createHmac } from 'node:crypto';
+
+import { inkstone, type Call, type Post } from '../src/index.ts';
+
+const text = (title: string, html: string) => ({ title, excerpt: '', seo: { title, description: `About ${title}` }, html, markdown: title, words: 1, url: null });
+const post = (slug: string, more: Partial<Post> = {}): Post => ({
+  release: `r-${slug}`, id: `id-${slug}`, slug, visibility: 'public', featured: false, authors: [], tags: [{ slug: 'a', name: '甲', names: { en: 'A' } }], shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null,
+  canonical: '', noindex: false, comments: 'open', publishedAt: '2026-01-02T03:04:05.000Z', updatedAt: '2026-01-02T03:04:05.000Z', lang: 'zh', texts: { zh: text('夏', '<p>夏[^1]</p><p>[^1]: 注</p>') }, ...more,
+});
+const posts = [post('summer', { texts: { ...post('').texts, en: text('Summer', '<p>Summer</p>') } }), post('late'), post('quiet', { visibility: 'unlisted' })];
+
+let status = 200;
+const server = Bun.serve({ port: 0, fetch: (request) => {
+  const { pathname } = new URL(request.url);
+  if (request.headers.get('authorization') !== 'Bearer k') return new Response('', { status: 401 });
+  if (pathname === '/ink/api/site/posts') return Response.json({ posts }, { status });
+  if (pathname === '/ink/api/site/drafts/open') return Response.json({ post: { ...posts[0], release: 'draft' } });
+  const found = posts.find(({ id, slug }) => [id, slug].includes(pathname.replace('/ink/api/site/posts/', '')));
+  return found ? Response.json({ post: found }) : new Response('', { status: 404 });
+} });
+afterAll(() => void server.stop(true));
+const url = `http://localhost:${server.port}/ink`;
+const ink = inkstone({ url, key: 'k' });
+
+test('a list has what lists show, and unlisted posts only when asked', async () => {
+  const all = await ink.posts();
+  expect(all.map(({ slug }) => slug)).toEqual(['summer', 'late']);
+  expect(all[0]).toMatchObject({ title: '夏', lang: 'zh', langs: ['zh', 'en'], tags: [{ slug: 'a', name: '甲' }] });
+  expect(all[0]).not.toHaveProperty('html');
+  expect((await ink.posts({ lang: 'en' })).map(({ title, tags }) => [title, tags[0]!.name])).toEqual([['Summer', 'A']]);
+  expect((await ink.posts({ unlisted: true })).at(-1)).toMatchObject({ slug: 'quiet', unlisted: true, noindex: true });
+});
+
+test('a post is finished and says which version it is', async () => {
+  const { html } = (await ink.post('summer'))!;
+  expect(html).toContain('<li id="fn1">注');
+  expect(html).toEndWith('<div hidden data-inkstone-release="r-summer"></div>');
+  expect((await ink.post('summer', 'en'))!.title).toBe('Summer');
+  expect(await ink.post('late', 'en')).toBeNull();
+  expect(await ink.post('none')).toBeNull();
+  expect(await ink.post('id-late')).toBeNull();
+});
+
+test('a draft follows what is written, for as long as it is open', async () => {
+  expect(await ink.draft('open', 'fr')).toMatchObject({ title: '夏', noindex: true, html: expect.stringContaining('inkstone:ready') });
+  expect(await ink.draft('old')).toBeNull();
+});
+
+test('not being able to read is an error, not an empty site', async () => {
+  status = 500;
+  expect(ink.posts()).rejects.toThrow('answered 500');
+  expect(inkstone({ url, key: 'x' }).posts()).rejects.toThrow('does not know this site key');
+  expect(inkstone({ url: `${url}/no`, key: 'k' }).posts()).rejects.toThrow('There is no Inkstone at');
+});
+
+test('only Inkstone is listened to', async () => {
+  const heard: Call[] = [];
+  const answer = ink.hook((call) => heard.push(call));
+  const call = (body: string, signature?: string) => answer(new Request('https://example.com/api/inkstone', { method: 'POST', body, headers: signature ? { 'X-Inkstone-Signature': signature } : {} }));
+  const body = JSON.stringify({ event: 'publish', release: 'r' });
+  const sign = (key: string) => `sha256=${createHmac('sha256', key).update(body).digest('hex')}`;
+  for (const wrong of [undefined, 'sha256=', sign('other')]) expect((await call(body, wrong)).status).toBe(401);
+  expect((await call(`${body} `, sign('k'))).status).toBe(401);
+  expect(heard).toEqual([]);
+  expect((await call(body, sign('k'))).status).toBe(204);
+  expect(heard).toEqual([{ event: 'publish', release: 'r' }]);
+});

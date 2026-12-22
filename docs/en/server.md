@@ -1,35 +1,6 @@
 # Running it
 
-Inkstone runs on a machine of your own with Docker, or on Cloudflare without a server.
-
-## With Docker
-
-You need an address with HTTPS: passkeys do not work without it.
-
-```sh
-# Set ORIGIN in compose.yaml to where your browser will reach it.
-docker compose up -d
-docker compose exec inkstone bun build/server/link.js
-```
-
-The last line prints a link that signs you in once. Port 4680 is open on the machine itself only, so put a web server such as Caddy or nginx in front of it, and let it pass WebSockets on.
-
-## On Cloudflare
-
-The database lies in a Durable Object, files in R2.
-
-```sh
-bun install
-# Set ORIGIN in wrangler.jsonc to where your browser will reach it.
-bunx wrangler r2 bucket create inkstone-media
-bunx wrangler secret put LINK_KEY      # 24 letters or more, that you make up
-bun run deploy
-curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>'
-```
-
-The last line answers with the link that signs you in. Put `?minutes=` behind the address for one that is good for longer, up to a day.
-
-One upload can be 100 MB at most, or 200 MB on a Business plan. That is Cloudflare's limit.
+What to know once Inkstone runs. How to get there is under [Installing Inkstone](install.md).
 
 ## Backups
 

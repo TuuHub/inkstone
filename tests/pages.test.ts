@@ -124,6 +124,8 @@ test('a page lies where the site looks, and nowhere above it', () => {
   expect([at('c/{slug}.{lang}.md', 'zh'), at('c/{slug}.{lang}.md', 'en'), at('c/{lang}/{slug}.md', 'zh'), at('_posts/{date}-{slug}-{lang}.md', 'en')]).toEqual(['c/x.md', 'c/x.en.md', 'c/zh/x.md', '_posts/2026-01-02-x-en.md']);
   for (const bad of ['../{slug}.md', '/a/{slug}.md', 'a/../{slug}.md', 'a//{slug}.md', '.github/workflows/{slug}.yml', 'a/post.md', '{slug}/{year}.md', 'a\\{slug}.md']) expect([bad, isPlace(bad)]).toEqual([bad, false]);
   expect(recognise(['hugo.toml', 'content', 'themes'])).toBe('hugo');
+  // One with no posts in it yet: git keeps no empty folder.
+  expect(recognise(['hugo.toml', 'themes'])).toBe('hugo');
   expect(recognise(['_config.yml', 'source', 'package.json'])).toBe('hexo');
   expect(recognise(['_config.yml', '_posts'])).toBe('other');
 });

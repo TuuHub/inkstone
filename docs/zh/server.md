@@ -1,35 +1,6 @@
-# 自己部署
+# 部署以后
 
-可以用 Docker 跑在自己的机器上，也可以不要服务器，放到 Cloudflare。
-
-## 用 Docker
-
-需要一个 HTTPS 网址，没有它就用不了通行密钥。
-
-```sh
-# 先把 compose.yaml 里的 ORIGIN 改成浏览器访问的地址
-docker compose up -d
-docker compose exec inkstone bun build/server/link.js
-```
-
-最后一行会打印一条登录链接，只能用一次。4680 端口只对本机开放，所以前面要放一个 Caddy 或 nginx 之类的网页服务器，并且允许 WebSocket 通过。
-
-## 用 Cloudflare
-
-数据库在 Durable Object 里，文件在 R2 里。
-
-```sh
-bun install
-# 先把 wrangler.jsonc 里的 ORIGIN 改成浏览器访问的地址
-bunx wrangler r2 bucket create inkstone-media
-bunx wrangler secret put LINK_KEY      # 自己定，至少 24 个字符
-bun run deploy
-curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>'
-```
-
-最后一行会返回登录链接。在地址后面加上 `?minutes=`，可以延长有效时间，最长一天。
-
-单个文件最大 100 MB，Business 套餐是 200 MB，这是 Cloudflare 的限制。
+Inkstone 跑起来以后要知道的事。怎么装，见[安装](install.md)。
 
 ## 备份
 

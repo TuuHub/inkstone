@@ -6,40 +6,9 @@ import type { AstroGlobal } from 'astro';
 import type { Loader } from 'astro/loaders';
 
 import { bodyOf, withFootnotes, type Whole } from '../../../src/server/body.ts';
+import { following, reach, type Post, type Text } from '../../reach.ts';
 
-/** A post in one language. */
-export interface Text {
-  title: string;
-  excerpt: string;
-  /** For the page's head. `image` is the cover, or one that was drawn. */
-  seo: { title: string; description: string; image?: string };
-  html: string;
-  markdown: string;
-  words: number;
-  /** Where readers find it, as set in Inkstone. */
-  url: string | null;
-}
-export interface Post {
-  release: string;
-  id: string;
-  slug: string;
-  visibility: 'public' | 'unlisted';
-  featured: boolean;
-  authors: { name: string; url: string; avatar: string; bio: string }[];
-  tags: { slug: string; name: string; names: Record<string, string> }[];
-  shareImage: string;
-  shareImageAlt: string;
-  shareImageCaption: string;
-  shareImageBy: { name: string; url: string } | null;
-  canonical: string;
-  noindex: boolean;
-  comments: string;
-  publishedAt: string;
-  updatedAt: string;
-  /** The language it was written in. */
-  lang: string;
-  texts: Record<string, Text>;
-}
+export type { Post, Text } from '../../reach.ts';
 
 export interface Options {
   /** Where Inkstone is. */
@@ -69,13 +38,7 @@ export function dataOf(post: Post, text: Text, lang: string): Record<string, unk
 }
 
 export function inkstone({ url, key, data = dataOf, translations = false, unlisted = false }: Options) {
-  const { href, origin } = new URL(url.endsWith('/') ? url : `${url}/`);
-  const ask = async (path: string): Promise<Response> => {
-    const response = await fetch(new URL(`api/site/${path}`, href), { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(30_000) });
-    if (response.status === 401) throw new Error('Inkstone does not know this site key');
-    if (!response.ok && response.status !== 404) throw new Error(`Inkstone answered ${response.status}`);
-    return response;
-  };
+  const { origin, ask } = reach(url, key);
 
   return {
     /** For `defineCollection({ loader })`. */
@@ -128,8 +91,7 @@ export function inkstone({ url, key, data = dataOf, translations = false, unlist
       headers.set('X-Robots-Tag', 'noindex');
       headers.set('Referrer-Policy', 'no-referrer');
       headers.append('Content-Security-Policy', `frame-ancestors ${origin}`);
-      const follow = `addEventListener('message',(event)=>{if(event.origin===${JSON.stringify(origin)}&&event.data==='inkstone:changed')location.reload()});parent.postMessage('inkstone:ready',${JSON.stringify(origin)})`;
-      return { post, data: data(post, text, lang), html: `${withFootnotes(text.html)}<script>${follow}</script>` };
+      return { post, data: data(post, text, lang), html: `${withFootnotes(text.html)}${following(origin)}` };
     },
   };
 }
