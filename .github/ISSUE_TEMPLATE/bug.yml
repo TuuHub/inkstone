@@ -1,0 +1,21 @@
+name: Something does not work
+description: A bug, in the app, the server or a package
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: And what you expected instead. A screenshot helps.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: If it also happens on https://inkstone.tuuhub.com, say so.
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      placeholder: Docker or Cloudflare, commit, browser

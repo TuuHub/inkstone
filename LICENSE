@@ -1,0 +1,128 @@
+TuuHub License
+Version 1.0, December 2026
+
+Copyright (c) 2026 TuuHub
+
+
+1. Words used here
+
+"The software" is what this licence comes with: its source code, its
+documentation, and anything built from them.
+
+"TuuHub" is the holder of the rights in the software, who publishes it under
+that name at https://github.com/TuuHub, and whoever those rights pass to.
+
+"You" are whoever uses the software under this licence: a person, or an
+organisation together with everything it controls or is controlled by.
+
+"Commercial use" is any use meant mainly for business advantage or payment.
+
+
+2. What you may do
+
+As long as you keep to this licence, TuuHub allows you, everywhere and free of
+charge, to:
+
+  a. run the software and read, copy and study its code;
+  b. change it and build on it;
+  c. pass it on, changed or not;
+
+for any purpose that is not commercial use.
+
+Personal projects, study, teaching, research and trying the software out are
+not commercial use. Nor is use by a charity, a school or university, a public
+research body, or a government institution, however it is funded.
+
+Writing and publishing a site of your own is not commercial use, even when what
+you write earns you money, for example through readers who pay, sponsors or
+advertising. This is for the people who write the site. It does not cover a
+business that runs the software for its own work or for its customers.
+
+
+3. What needs permission
+
+Without written permission from TuuHub you may not:
+
+  a. sell the software, or copies or changed versions of it;
+  b. offer it to others as a paid service, or as part of one. Hosting it for
+     others for a fee, and hosting it for others to advertise or support
+     something you sell, both count;
+  c. put it, or part of it, into a commercial product or service;
+  d. make any other commercial use of it.
+
+To ask, open an issue in the software's repository.
+
+
+4. When you pass it on
+
+Whoever gets the software from you, or any part of it, changed or not, must
+also get this licence and the copyright notice above.
+
+If you changed it, say so where it is easily seen, with the date.
+
+Your changed version, and anything else you build on the software and pass on,
+goes out as a whole under this licence and no other. You may not add terms that
+take away what this licence allows.
+
+
+5. What you make with it is yours
+
+TuuHub claims nothing in what you write, draw or publish with the software.
+
+The software puts some code of its own into what it makes for you, such as the
+styles and scripts of a published page, or a file it adds to your site. You and
+your readers may use that code there for any purpose, commercial ones included.
+
+
+6. Names
+
+This licence gives you no right to the names or logos of TuuHub or of the
+software. You may say truthfully where your version comes from. You may not
+make it look as if it came from TuuHub or had its approval.
+
+
+7. Patents
+
+What you may do under this licence, you may also do under every patent that
+TuuHub can license and that the software would otherwise infringe. This ends
+for you if you, or somebody on your behalf, claim in writing that the software
+infringes a patent.
+
+
+8. What you contribute
+
+Something you send in to be included in the software is a contribution, unless
+you clearly say otherwise. You keep your rights in it. You confirm that you may
+give it, and you allow everybody to use it under this licence. You also allow
+TuuHub, for good and free of charge, to use, change, publish and license it
+under any terms, including commercial ones and other licences.
+
+
+9. Work of others
+
+Parts of the software that belong to others come under their own licences, which
+are named beside them or in the file THIRD_PARTY.md. This licence neither widens
+nor narrows those. Where a folder has a licence file of its own, that one
+applies to the folder.
+
+
+10. When it ends
+
+If you break this licence, your rights under it end. They come back if you stop
+within 30 days of hearing about it from TuuHub and put right what can be put
+right, as long as it is the first time. Those who got the software from you keep
+their rights while they keep to this licence themselves.
+
+
+11. Fair use
+
+Nothing here limits what the law lets you do without permission.
+
+
+12. No warranty
+
+THE SOFTWARE COMES AS IT IS, WITHOUT ANY WARRANTY OR CONDITION, WHETHER STATED OR
+IMPLIED, INCLUDING THAT IT CAN BE SOLD, THAT IT FITS A PURPOSE, OR THAT IT
+INFRINGES NOBODY'S RIGHTS. AS FAR AS THE LAW ALLOWS, NEITHER TUUHUB NOR ANYBODY
+WHO CONTRIBUTED IS LIABLE FOR ANY DAMAGE THAT COMES FROM THE SOFTWARE, FROM USING
+IT OR FROM THIS LICENCE, ON WHATEVER LEGAL GROUND.

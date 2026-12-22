@@ -1,5 +1,6 @@
 // What every package for a site begins with: the shape of a post as Inkstone
-// gives it, and how to ask for one. Bundled into each of them.
+// gives it, and how to ask for one. Bundled into each of them,
+// and like them under the MIT licence in their folders.
 
 /** A post in one language. */
 export interface Text {

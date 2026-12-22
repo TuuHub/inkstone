@@ -1,4 +1,4 @@
-// Inkstone at the edge, on Cloudflare. See "At the edge" in the README.
+// Inkstone at the edge, on Cloudflare. See docs/en/install.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "inkstone",
