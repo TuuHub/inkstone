@@ -8,7 +8,7 @@ import { MAIN } from '../shared/model.ts';
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'published', 'unlisted', 'archived'] as const;
 export type Shelf = (typeof SHELVES)[number];
-export const SECTIONS = ['look', 'account', 'site', 'authors', 'blocks', 'sites', 'agents', 'storage', 'transfer'] as const;
+export const SECTIONS = ['look', 'account', 'site', 'authors', 'people', 'blocks', 'sites', 'agents', 'storage', 'transfer'] as const;
 export type Section = (typeof SECTIONS)[number];
 /** Pages that went into another one: their addresses still work. */
 const MOVED: Partial<Record<string, Section>> = { languages: 'site', features: 'site', import: 'transfer', export: 'transfer' };

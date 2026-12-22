@@ -601,6 +601,15 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .agent-top > .icon { flex: none; color: var(--ink-3); transition: rotate 180ms var(--ease); }
 .agent[data-open] .agent-top > .icon { rotate: 180deg; }
 .agent-in { padding: 0 16px 8px; }
+.agent-link { display: grid; gap: 6px; padding: 10px 0 12px; }
+.agent-link p { color: var(--ink-3); }
+.set-row + .agents { margin-top: 10px; }
+.invite { display: grid; gap: 14px; }
+.invite label { display: grid; gap: 6px; color: var(--ink-2); }
+.invite p { color: var(--ink-3); }
+.invite [role='alert'] { margin-top: -8px; color: var(--danger); }
+.invite-reach { display: flex; align-items: center; justify-content: space-between; }
+.panel-all { display: contents; }
 .agent-in ul { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 24px; padding: 8px 0 4px; }
 .agent-in li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 40px; }
 .agent-in li > span:nth-child(2), .agent-always { color: var(--ink-3); }
@@ -767,9 +776,9 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .login-both { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
 .login-way { width: 28px; border-top: 2px dotted var(--line-2); }
 .login-form { display: grid; gap: 16px; width: min(320px, 100%); margin-top: 8px; }
-:is(.login-form, .agent-in) .levels { padding: 3px; border-radius: 10px; background: var(--hover); }
-:is(.login-form, .agent-in) .levels button { flex: 1; height: 32px; justify-content: center; text-align: center; }
-:is(.login-form, .agent-in) .levels button[aria-pressed='true'] { background: var(--raise); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--line); }
+:is(.login-form, .agent-in, .invite) .levels { padding: 3px; border-radius: 10px; background: var(--hover); }
+:is(.login-form, .agent-in, .invite) .levels button { flex: 1; height: 32px; justify-content: center; text-align: center; }
+:is(.login-form, .agent-in, .invite) .levels button[aria-pressed='true'] { background: var(--raise); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--line); }
 .login-form label { display: flex; align-items: center; gap: 12px; }
 .login-form .field { flex: 1; min-width: 0; }
 .login-reach { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

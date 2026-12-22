@@ -2,7 +2,10 @@
 
 import * as React from 'react';
 
+import { isPerson } from '../shared/model.ts';
 import { makerOf } from '../shared/outside.ts';
+import { Face } from './parts.tsx';
+import { nameOf, useSettings, useWorld } from './library.tsx';
 
 /** The site's own mark, or Inkstone's: a round stone, the ink gathered at its low end. */
 export function Logo({ of: { logo: src, logoInk }, size = 20 }: { of: { logo: string; logoInk: boolean }; size?: number }) {
@@ -23,3 +26,14 @@ export function Mark({ provider, name }: { provider: string; name: string }) {
 
 /** An agent goes by its maker's mark, which its name usually tells. A guest can say any name, so theirs stays a letter. */
 export const AgentMark = ({ name, guest = false }: { name: string; guest?: boolean }) => <Mark key={name} provider={guest ? '' : makerOf(name)} name={name} />;
+
+/** Whoever did something: a person's picture or first letter, an agent's mark. */
+export function ByMark({ by, guest, size = 16 }: { by: string; guest?: string; size?: number }) {
+  const world = useWorld();
+  const settings = useSettings();
+  if (guest !== undefined || !isPerson(by)) return <AgentMark name={guest ?? by} guest={guest !== undefined} />;
+  const name = nameOf(world, by);
+  // A guest is told what the site is called, not who its people are.
+  if (world.guest) return <Logo of={settings} size={size} />;
+  return <Face of={{ name, avatar: settings.authors.find((author) => author.name === name)?.avatar ?? '' }} size={size} />;
+}

@@ -134,7 +134,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
 }
 
 /** Text that grows with what is in it and is saved as it is typed. */
-export function Area({ value, onChange, label, placeholder, lang, className = '', lines, onDown, onBlur, ref }: {
+export function Area({ value, onChange, label, placeholder, lang, className = '', lines, fixed, onDown, onBlur, ref }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
@@ -143,6 +143,8 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
   className?: string;
   /** Can go over more than one. */
   lines?: boolean;
+  /** Only to be read. */
+  fixed?: boolean;
   /** Enter, or ↓ from the end: on to whatever comes next. */
   onDown?: () => void;
   onBlur?: () => void;
@@ -174,6 +176,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
       className={`area ${className}`}
       data-lines={lines || undefined}
       value={shown}
+      readOnly={fixed}
       placeholder={placeholder}
       aria-label={label}
       spellCheck={!lang?.startsWith('zh')}
@@ -214,8 +217,8 @@ export type Level = Permission;
 /** What an agent may do. */
 export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Everything@may') };
 /** None is lit when it is something in between. */
-export const Levels = ({ value, onChange }: { value: Level | null; onChange: (level: Level) => void }) =>
-  <Tabs label={t('Permission')} className="levels" value={value} options={Object.entries(MAY) as [Level, string][]} onChange={onChange} />;
+export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; names?: Record<Level, string>; onChange: (level: Level) => void }) =>
+  <Tabs label={t('Permission')} className="levels" value={value} options={Object.entries(names) as [Level, string][]} onChange={onChange} />;
 
 // --- Rows of settings ------------------------------------------------------------
 

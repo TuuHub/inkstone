@@ -5,16 +5,18 @@ import { t, titled } from '../shared/words.ts';
 import { newPost } from './actions.ts';
 import { Command } from './Command.tsx';
 import { Help } from './Help.tsx';
-import { useSettings, useWorld } from './library.tsx';
+import { nameOf, useSettings, useWorld } from './library.tsx';
 import { useLook } from './look.ts';
 import { PostPage } from './PostPage.tsx';
 import { Posts } from './Posts.tsx';
 import { go, leaveSettings, shelfPath, useRoute } from './route.ts';
 import { Settings } from './Settings.tsx';
+import { opensTo } from './settings.ts';
 import { KEYS, useShortcuts, type Does } from './shortcuts.ts';
 import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { TagPage, Tags } from './Tags.tsx';
+import { useSpaces } from './spaces.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import type { Sync } from './sync/sync.ts';
@@ -36,6 +38,8 @@ const REFUSED: Record<string, string> = {
   full: t('Empty the space first'),
   name: t('Another space has this name'),
   under: t('It cannot go under itself'),
+  may: t('You may not do this'),
+  space: t('That space is gone'),
 };
 
 const SIDE = { start: 248, least: 200, most: 400 };
@@ -74,9 +78,16 @@ export function App() {
     const post = postOfBody(body);
     if (!window.location.pathname.startsWith(`/p/${post}`)) {
       const title = sync.posts.find((entry) => entry.id === post)?.title;
-      if (title) say(t('{by} changed {title}', { by, title: titled(title) }), { action: { label: t('Open'), run: () => go(`/p/${post}`) } });
+      if (title) say(t('{by} changed {title}', { by: nameOf(world, by), title: titled(title) }), { action: { label: t('Open'), run: () => go(`/p/${post}`) } });
     }
   }), [sync]);
+
+  // Not everybody is let into the first site, which is where the app opens.
+  const spaces = useSpaces();
+  const lost = route.page === 'posts' && spaces.length > 0 && !spaces.some(({ id }) => id === route.space);
+  React.useEffect(() => { if (lost) go(shelfPath('all', spaces[0]!.id), 'replace'); }, [lost, spaces]);
+  const shut = route.page === 'settings' && !opensTo(world, route.section);
+  React.useEffect(() => { if (shut) go('/settings/look', 'replace'); }, [shut]);
 
   const at = route.page === 'posts' ? route.space : route.page === 'post' ? sync.posts.find(({ id }) => id === route.id)?.space : undefined;
   const does: Does[] = [
@@ -86,7 +97,7 @@ export function App() {
     { keys: KEYS.search, run: () => setCommand(true) },
     { keys: KEYS.help, always: true, run: () => setHelp((open) => !open) },
     { keys: KEYS.side, run: () => (narrow ? setDrawer(!drawer) : setSide(!side)) },
-    { keys: KEYS.create, run: () => newPost(world, { space: at ?? MAIN }) },
+    { keys: KEYS.create, run: () => newPost(world, { space: at ?? spaces[0]?.id ?? MAIN }) },
     { keys: KEYS.all, run: () => go('/') },
     { keys: KEYS.waiting, run: () => go(shelfPath('waiting')) },
     { keys: KEYS.drafts, run: () => go(shelfPath('drafts')) },

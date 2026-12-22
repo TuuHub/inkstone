@@ -23,6 +23,22 @@ const PARTS: [Ability, string, string][] = [
   ['manage', t('Manage@ability'), t('Spaces, connection, storage, settings')],
 ];
 
+/** Each of them with a switch of its own. */
+export function Abilities({ grant, says = {}, onChange }: { grant: Pick<Agent, 'may' | 'without'>; says?: Partial<Record<Ability, string>>; onChange: (leave: Pick<Agent, 'may' | 'without'>) => void }) {
+  const on = abilitiesOf(grant);
+  return (
+    <ul>
+      <li><span>{t('Read@ability')}</span><span>{t('Posts, comments, versions')}</span><span className="agent-always">{t('Always')}</span></li>
+      {PARTS.map(([ability, name, covers]) => (
+        <li key={ability}>
+          <span>{name}</span><span>{says[ability] ?? covers}</span>
+          <Switch label={name} on={on.includes(ability)} onChange={() => onChange(flip(grant, ability))} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function May({ value, onChange }: { value: Permission; onChange: (may: Permission) => void }) {
   return (
     <Pop label={t('Permission')} placement="bottom-end" button={(props) => <Button {...props}>{MAY[value]}<Icon name="down" size={12} /></Button>}>
@@ -41,7 +57,6 @@ function One({ agent, listens, open, onOpen, onChange, onRemove }: {
 }) {
   const spaces = useSpaces();
   const inside = React.useId();
-  const on = abilitiesOf(agent);
   const level = agent.without.length ? null : agent.may;
   return (
     <li className="agent" data-open={open || undefined}>
@@ -55,15 +70,7 @@ function One({ agent, listens, open, onOpen, onChange, onRemove }: {
       {open && (
         <div id={inside} className="agent-in">
           <Levels value={level} onChange={(may) => onChange({ may, without: [] })} />
-          <ul>
-            <li><span>{t('Read@ability')}</span><span>{t('Posts, comments, versions')}</span><span className="agent-always">{t('Always')}</span></li>
-            {PARTS.map(([ability, name, covers]) => (
-              <li key={ability}>
-                <span>{name}</span><span>{covers}</span>
-                <Switch label={name} on={on.includes(ability)} onChange={() => onChange(flip(agent, ability))} />
-              </li>
-            ))}
-          </ul>
+          <Abilities grant={agent} onChange={onChange} />
           <footer>
             {spaces.length > 1 && <Reach rooms={spaces} value={agent.spaces} onChange={(open) => onChange({ spaces: open })} />}
             <span>{t('Added {when}', { when: ago(agent.createdAt) })}</span>

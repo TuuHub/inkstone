@@ -67,7 +67,8 @@ export interface WritingProps {
     shown: Shown[];
     active: string | null;
     onPick: (id: string | null) => void;
-    onRemark: (place: Draft) => void;
+    /** Left out for whoever may only read it. */
+    onRemark?: (place: Draft) => void;
     onTaken: (ids: string[], taken: boolean) => void;
   };
 }
@@ -104,7 +105,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
   const taken = useLatest((ids: string[], made: boolean) => remarks?.onTaken(ids, made));
   const remark = useLatest(() => {
     const place = editor && remarks ? placeHere(editor.view, doc.getXmlFragment('default')) : null;
-    if (place) remarks!.onRemark(place);
+    if (place) remarks!.onRemark?.(place);
   });
   const { music, credits } = useSettings();
   const takesSongs = useLatest(() => music);
@@ -234,7 +235,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
       <EditorContent editor={editor} className="ed-host" />
       {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
       {ready && <Outline editor={editor} scroller={scroller} />}
-      {ready && !editable && remarks && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
+      {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Toolbar editor={editor} handle={toolbar} onRemark={remarks && remark} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}

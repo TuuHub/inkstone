@@ -10,7 +10,8 @@ import * as Y from 'yjs';
 import type { BlockFields } from '../shared/blocks/define.ts';
 import { blocksOf } from '../shared/blocks/draw.ts';
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
-import { addressOf, bodyId, hasNews, inLang, langsOf, MAIN, type Block, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
+import { addressOf, bodyId, hasNews, inLang, isPerson, langsOf, MAIN, OWNER, type Block, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
+import { may, type Ability, type Permission } from '../shared/may.ts';
 import type { AgentState } from '../shared/protocol.ts';
 import { markupOf } from '../shared/text/html.ts';
 import { openingOf, settle, teachMarkdown, wordsIn } from '../shared/text/markdown.ts';
@@ -107,22 +108,35 @@ export const usePost = (id: string) => usePosts().find((post) => post.id === id)
 /** What a post is there for. One whose space is not known here stays in. */
 export const useKind = (post: Post | undefined): Space['kind'] => useSpaces().find((space) => space.id === post?.space)?.kind ?? 'notes';
 
-/** An agent, or a guest who goes by any name they like. */
-export interface Caller { name: string; guest: boolean }
+/** What whoever is at this screen may do. `whole`: only somebody who is let into every space may. */
+export function allows({ library, guest }: World, need: Permission | Ability, whole = false): boolean {
+  if (guest) return false;
+  const { may: level = 'publish', without = [], spaces = null } = library;
+  return may({ may: level, without }, need) && !(whole && spaces);
+}
+export const useAllows = (need: Permission | Ability, whole = false): boolean => allows(useWorld(), need, whole);
 
-/** Whose word is waiting on each post: an agent's or a guest's, until the owner answers it or closes it. */
+/** By what the log and the margin say of who did something. */
+export const isMe = ({ library }: World, by: string): boolean => by === (library.person?.id ?? OWNER);
+export const nameOf = ({ library, sync }: World, by: string): string => (isPerson(by) ? library.people?.[by] || (by === OWNER ? sync.settings.name : t('Somebody')) : by);
+
+/** An agent, a guest who goes by any name they like, or somebody else who writes here. `by`: as the log has them. */
+export interface Caller { by: string; name: string; guest: boolean }
+
+/** Whose word is waiting on each post: anybody else's, until it is answered or closed. */
 export function useWaiting(): ReadonlyMap<string, Caller> {
-  const { sync } = useWorld();
+  const world = useWorld();
+  const { sync } = world;
   const remarks = React.useSyncExternalStore(sync.subscribe, () => sync.remarks);
   return React.useMemo(() => {
     const waiting = new Map<string, Caller>();
     for (const first of remarks) {
       if (first.parent || first.closed) continue;
       const last = remarks.reduce((late, remark) => (remark.parent === first.id && remark.createdAt > late.createdAt ? remark : late), first);
-      if (last.by !== 'owner') waiting.set(first.post, { name: last.guest?.name ?? last.by, guest: last.guest !== null });
+      if (!isMe(world, last.by)) waiting.set(first.post, { by: last.by, name: last.guest?.name ?? nameOf(world, last.by), guest: last.guest !== null });
     }
     return waiting;
-  }, [remarks]);
+  }, [remarks, world]);
 }
 
 /** Posts somebody wants something for, and who: a yes to publish, an answer, or a look at what was changed. */
@@ -131,7 +145,7 @@ export function useNeeds(): ReadonlyMap<string, Caller> {
   const posts = usePosts();
   return React.useMemo(() => new Map(posts.filter((post) => !post.archivedAt).flatMap((post) => {
     const agent = post.asked?.by ?? (waiting.has(post.id) ? undefined : post.unread?.by[0]);
-    const by = agent ? { name: agent, guest: false } : waiting.get(post.id);
+    const by = agent ? { by: agent, name: agent, guest: false } : waiting.get(post.id);
     return by ? [[post.id, by] as const] : [];
   })), [posts, waiting]);
 }

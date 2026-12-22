@@ -15,8 +15,9 @@ import { go, Link, type Section } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
-import { SCOPES, SECTION_NAMES } from './settings.ts';
+import { scopesFor, SECTION_NAMES } from './settings.ts';
 import { Sites } from './Sites.tsx';
+import { People } from './People.tsx';
 import { StoragePage } from './Storage.tsx';
 import { filesWaiting, keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
@@ -431,6 +432,7 @@ function Account() {
   const [changing, setChanging] = React.useState(false);
   const who = React.useCallback(() => { api.me().then((me) => setPerson(me.person ?? null), () => undefined); }, []);
   React.useEffect(who, [who]);
+  const { sync } = useWorld();
   const rename = (set: Partial<Pick<Person, 'name' | 'email'>>) => {
     if (!person) return;
     api.saveAccount({ name: person.name, email: person.email, ...set }).then(setPerson, (error) => {
@@ -438,7 +440,6 @@ function Account() {
       else failed();
     });
   };
-  const { sync } = useWorld();
   const [seen, setSeen] = React.useState<{ devices: Device[]; passkeys: Passkey[] } | null>(null);
   const [linking, setLinking] = React.useState(false);
   const load = React.useCallback(() => { api.devices().then(setSeen, () => undefined); }, []);
@@ -502,9 +503,10 @@ function Account() {
 /** With the reader of block files, which nothing else needs. */
 const Blocks = React.lazy(() => import('./Blocks.tsx').then((page) => ({ default: page.Blocks })));
 
-const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, blocks: Blocks, sites: Sites, agents: Agents, storage: StoragePage, transfer: Transfer };
+const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, people: People, blocks: Blocks, sites: Sites, agents: Agents, storage: StoragePage, transfer: Transfer };
 
 export function Settings({ section, item, sideOpen }: { section: Section; item?: string; sideOpen: boolean }) {
+  const world = useWorld();
   const Page = PAGES[section];
   return (
     <>
@@ -516,7 +518,7 @@ export function Settings({ section, item, sideOpen }: { section: Section; item?:
               <Menu
                 onDone={close}
                 items={[
-                  ...SCOPES.flatMap((scope, index) => scope.sections.map(([id, label, icon], at) => ({ id, label, icon, checked: id === section, apart: index > 0 && at === 0, run: () => go(`/settings/${id}`) }))),
+                  ...scopesFor(world).flatMap((scope, index) => scope.sections.map(([id, label, icon], at) => ({ id, label, icon, checked: id === section, apart: index > 0 && at === 0, run: () => go(`/settings/${id}`) }))),
                 ]}
               />
             )}
