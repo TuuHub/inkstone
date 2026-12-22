@@ -1114,3 +1114,31 @@ test('an agent whose client knows no events can wait for a comment', async () =>
   expect((await tool('list_comments', { for_me: true })).data.threads).toHaveLength(2);
   owner.socket.close();
 });
+
+test('single things can be taken from an agent, and stay taken', async () => {
+  const made = (await (await post('/api/agents', { name: 'Porteress', may: 'publish' })).json()) as { key: string; agent: { id: string } };
+  agentKey = made.key;
+  const names = async () => (await mcp('tools/list')).result.tools!.map((entry) => entry.name);
+  expect(await names()).toEqual(expect.arrayContaining(['delete', 'set_settings', 'publish_post', 'unpublish_post', 'edit_post']));
+  const allow = (leave: object) => call(`/api/agents/${made.agent.id}`, { method: 'PATCH', body: JSON.stringify(leave) });
+
+  expect((await allow({ without: ['delete', 'manage'] })).status).toBe(200);
+  let now = await names();
+  for (const gone of ['delete', 'set_settings', 'save_space', 'connect_storage', 'save_block']) expect(now).not.toContain(gone);
+  expect(now).toEqual(expect.arrayContaining(['publish_post', 'edit_post']));
+  expect(JSON.stringify(await mcp('tools/call', { name: 'delete', arguments: { tag: 'x' } }))).toContain('No tool');
+
+  // It may still ask for what it may not do.
+  await allow({ without: ['publish'] });
+  now = await names();
+  expect(now).toContain('publish_post');
+  expect(now).not.toContain('unpublish_post');
+  expect(now).toContain('delete');
+
+  // Changing something else does not give it back.
+  await allow({ spaces: null });
+  const known = async () => ((await (await call('/api/agents')).json()) as { agents: { name: string; may: string; without: string[] }[] }).agents.find(({ name }) => name === 'Porteress');
+  expect(await known()).toMatchObject({ may: 'publish', without: ['publish'] });
+  expect((await allow({ without: ['read'] })).status).not.toBe(200);
+  expect((await allow({ without: ['all'] })).status).not.toBe(200);
+});

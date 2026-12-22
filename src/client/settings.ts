@@ -7,8 +7,8 @@ import { go, type Section } from './route.ts';
 /** Whose each setting is: this person's, the site's, or somebody else's way in. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
   { name: t('You'), sections: [['look', t('Appearance'), 'brush'], ['account', t('Sign-in'), 'key']] },
-  { name: t('Site'), sections: [['site', t('General'), 'home'], ['sites', t('Connection'), 'link'], ['authors', t('Authors'), 'user'], ['languages', t('Languages'), 'tongue'], ['blocks', t('Blocks'), 'block'], ['features', t('Features'), 'grid']] },
-  { name: t('Data'), sections: [['agents', 'MCP', 'bot'], ['storage', t('Storage'), 'disk'], ['import', t('Import'), 'down-tray'], ['export', t('Export'), 'upload']] },
+  { name: t('Site'), sections: [['site', t('General'), 'home'], ['authors', t('Authors'), 'user'], ['blocks', t('Blocks'), 'block'], ['sites', t('Connection'), 'link']] },
+  { name: t('Data'), sections: [['agents', 'MCP', 'bot'], ['storage', t('Storage'), 'disk'], ['transfer', t('Import and export'), 'swap']] },
 ];
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;
 const ICONS = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, , icon]) => [id, icon]))) as Record<Section, IconName>;
@@ -32,17 +32,17 @@ const ROWS: [Section, string, string][] = [
   ['sites', t('Site key'), 'token key secret api miyao 密钥'],
   ['sites', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 块 样式'],
   ['authors', t('Authors'), 'author byline writer name avatar zuozhe 署名 头像'],
-  ['languages', t('Writing language'), 'language writing yuyan xiezuo'],
-  ['languages', t('Translations'), 'translation bilingual fanyi 双语'],
+  ['site', t('Writing language'), 'language writing yuyan xiezuo'],
+  ['site', t('Translations'), 'translation bilingual fanyi 双语'],
   ['blocks', t('Blocks'), 'block component shortcode syntax template css kuai zidingyi yufa mokuai 语法 组件 模板 自定义'],
   ['blocks', t('Import a block'), 'block import kuai daoru'],
-  ['features', 'Apple Music', 'music songs yinyue 音乐'],
-  ['features', t('AI credits'), 'ai credit credits model 署名 致谢'],
-  ['features', t('Comments'), 'comments replies pinglun'],
-  ['agents', 'MCP', 'agent mcp claude chatgpt key api connect lianjie 密钥 连接'],
+  ['site', 'Apple Music', 'music songs yinyue 音乐'],
+  ['site', t('AI credits'), 'ai credit credits model 署名 致谢'],
+  ['site', t('Comments'), 'comments replies pinglun'],
+  ['agents', 'MCP', 'agent mcp claude chatgpt key api connect permission lianjie quanxian 密钥 连接 权限'],
   ['storage', t('New files go to'), 'storage bucket s3 r2 minio disk files media cunchu tong 存储桶 图床 硬盘'],
-  ['import', t('Import'), 'import wordpress ghost markdown html daoru'],
-  ['export', t('Export'), 'export backup download markdown zip daochu beifen 备份 下载'],
+  ['transfer', t('Import'), 'import wordpress ghost markdown html daoru'],
+  ['transfer', t('Export'), 'export backup download markdown zip daochu beifen 备份 下载'],
 ];
 
 export function findSettings(query: string): Found[] {

@@ -63,7 +63,7 @@ export function blockTools({ change, store }: Pick<Desk, 'change' | 'store'>, sh
     {
       name: 'save_block',
       description: 'Makes a block of the owner\'s own, or changes one. Readers see it finished on any site: it needs no code there. Give what is new and leave out the rest. A built-in one saved under its own name is replaced by yours. Posts that are out keep the look they went out with until redraw_blocks.',
-      needs: 'publish',
+      needs: 'manage',
       properties: { block: string('The one to change: its name. A new one when left out.'), ...PARTS },
       run: ({ block: name, ...input }) => {
         mine();
@@ -85,7 +85,7 @@ export function blockTools({ change, store }: Pick<Desk, 'change' | 'store'>, sh
     {
       name: 'redraw_blocks',
       description: 'Gives the posts that are out the blocks as they are defined now, or only one of them, and tells their sites. The words stay as they went out.',
-      needs: 'publish',
+      needs: 'manage',
       outside: true,
       properties: { block: string('Only this one: its name.') },
       run: ({ block }) => { mine(); return { redrawn: releases.redraw(block === undefined ? undefined : String(block).toLowerCase()).length }; },

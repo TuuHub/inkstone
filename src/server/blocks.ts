@@ -99,6 +99,8 @@ export class Shelf {
 
   /** The same text with its blocks, or those of one name, as they are defined now. One that is gone stays as it was. */
   redone(text: PublishedText, only?: string): PublishedText {
+    // Out since before there were blocks, and written on: finished when it goes out next.
+    if (!text.blocks) return text;
     const css = new Map<string, string>();
     const pieces = apart(text).map((piece): Piece => {
       const it = typeof piece !== 'string' && piece.data ? drawData(piece.data, this.now, css, only ? (name) => name === only : undefined) : null;

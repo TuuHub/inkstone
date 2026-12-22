@@ -193,7 +193,7 @@ const SINCE: Record<string, Record<string, string>> = {
   about: { home: 'TEXT' },
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT' },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''" },
-  agents: { spaces: 'TEXT' },
+  agents: { spaces: 'TEXT', without: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
 };
 

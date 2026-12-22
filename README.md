@@ -129,7 +129,7 @@ What is different:
 - One upload can be 100 MB at most, or 200 MB on a Business plan. That is
   Cloudflare's limit for a request.
 - There is no folder of daily backups. Cloudflare can take the database back to
-  any moment of the last 30 days, and Settings, Export gives you all of it.
+  any moment of the last 30 days, and Settings, Import and export gives you all of it.
 - A bucket other than the R2 one can be connected as well.
 
 To try it on your own machine: `bun run build`, then `bunx wrangler dev --var
@@ -181,7 +181,7 @@ the block offers to bring the posts that have it up to date.
 
 ## Bring your posts
 
-Settings, Import, or drop the file there:
+Settings, Import and export, or drop the file there:
 
 | From | What to take |
 | --- | --- |
@@ -379,7 +379,7 @@ Give it the address `https://your-inkstone/mcp`:
 - **Anything else** that speaks MCP over HTTP works the same way.
 
 A page of yours opens, says who asks and where it goes back to, and you choose
-what it may do. Change that or show it out under Settings, MCP.
+what it may do. Change that or disconnect it under Settings, MCP.
 
 A client that cannot open a browser takes a key instead: Settings, MCP,
 Connect with a key. It goes in the `Authorization` header as a bearer token.
@@ -389,7 +389,10 @@ Connect with a key. It goes in the `Authorization` header as a bearer token.
 | Read | Posts, and what is said beside them. |
 | Suggest | Also comment, and propose changes. The text only changes when you take one. |
 | Edit | Also change texts and fields at once, and begin posts. |
-| Publish | Also put posts before readers. |
+| Everything | Also put posts before readers, delete, and change spaces, connections, storage and settings. |
+
+Each of these can also be switched by itself: one that may edit and publish, say,
+but not delete.
 
 An agent works in Markdown, with `:::gallery`, `:::callout` and the like for what
 Markdown has no signs for. Its edits go into the open document live, and the
