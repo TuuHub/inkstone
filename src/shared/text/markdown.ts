@@ -188,9 +188,18 @@ function readAlert(node: JSONContent): JSONContent[] | null {
 
 const HOLDERS = new Set(['blockquote', 'toggle', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'table', 'tableRow', 'tableCell', 'tableHeader']);
 
+/** Code stands by itself in a text, and in Markdown inside bold or a link. The link is worth more than the look of it. */
+function parted(node: JSONContent): JSONContent {
+  const { marks, content } = node;
+  if (content) return { ...node, content: content.map(parted) };
+  if (!marks || marks.length < 2 || !marks.some(({ type }) => type === 'code')) return node;
+  const link = marks.some(({ type }) => type === 'link');
+  return { ...node, marks: marks.filter(({ type }) => (type === 'code') !== link) };
+}
+
 /** Parsed Markdown brought to what a post allows, songs and pictures in their places. */
 export function settle(content: JSONContent[], sources: SongSource[]): JSONContent[] {
-  return content.flatMap((node): JSONContent[] => {
+  return content.map(parted).flatMap((node): JSONContent[] => {
     if (node.type === 'paragraph') {
       const music = parseMusicDirective(plainText(node), sources);
       return music ? [{ type: 'music', attrs: { ...music } }] : liftFigures(node).flatMap((part) => (part.type === 'paragraph' ? splitNotes(part) : [part]));
