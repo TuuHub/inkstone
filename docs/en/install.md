@@ -15,7 +15,7 @@ To look at it first, do [the next step](#try-it-on-your-computer) and nothing el
 With [Docker](https://docs.docker.com/get-started/get-docker/) running:
 
 ```sh
-git clone https://github.com/bunizao/inkstone
+git clone https://github.com/TuuHub/inkstone
 cd inkstone
 ```
 
@@ -37,7 +37,7 @@ The first line takes a few minutes the first time. The second prints a link: ope
 2. Get Inkstone:
 
    ```sh
-   git clone https://github.com/bunizao/inkstone
+   git clone https://github.com/TuuHub/inkstone
    cd inkstone
    ```
 
@@ -72,7 +72,7 @@ The first line takes a few minutes the first time. The second prints a link: ope
 R2 has to be switched on in your account once. After that, with Bun installed:
 
 ```sh
-git clone https://github.com/bunizao/inkstone
+git clone https://github.com/TuuHub/inkstone
 cd inkstone
 bun install
 bunx wrangler login
