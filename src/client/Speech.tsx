@@ -21,7 +21,7 @@ const FEW = 6;
 export function troubleOf({ kind, said }: Trouble): string {
   const words = {
     key: t('The service rejected the API token'), missing: t('No speech service is set up'), limit: t('The monthly limit is reached'), busy: t('The service is busy. Try again later'),
-    inside: t('This address is inside the server’s own network'), unreachable: t('The speech service does not answer'), strayed: t('The reading differs from the text. Try again'), other: t('The speech could not be generated'),
+    inside: t('This address is inside the server’s own network'), unreachable: t('The speech service does not answer'), strayed: t('The reading differs from the text. Try again'), demo: t('The demo only has readings made in advance. With a speech service of your own, any text can be read'), other: t('The speech could not be generated'),
   }[kind];
   return said ? t('{what}: {why}', { what: words, why: said }) : words;
 }
@@ -120,7 +120,7 @@ function Key({ maker, there }: { maker: Maker; there: boolean }) {
   const [busy, setBusy] = React.useState(false);
   const save = (next: string) => {
     setBusy(true);
-    api.setSpeechKey(maker, next).then((now) => { void heard(ask.speech, now); setKey(''); setOpen(false); }, failed).finally(() => setBusy(false));
+    api.setSpeechKey(maker, next).then((now) => { void heard(ask.speech, now); setKey(''); setOpen(false); }, (error: unknown) => (error instanceof Refused && error.data.error === 'demo' ? say(t('The demo keeps no API tokens'), { bad: true }) : failed())).finally(() => setBusy(false));
   };
   return (
     <Row icon="key" name="API Token">
@@ -254,7 +254,6 @@ export function SpeechPage() {
   const asked = useQuery(ask.speech);
   const settings = asked.data;
   if (!settings) return <NoAnswer to={asked} />;
-  if (settings.off) return <p className="set-note">{t('Speech is not available in the demo')}</p>;
   const { choice: { says, reads, auto, player, limit }, spent } = settings;
   return (
     <>

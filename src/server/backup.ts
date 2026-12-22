@@ -23,7 +23,8 @@ const isPlan = ({ every, keep }: Partial<Plan>): boolean =>
   ['day', 'week', 'off'].includes(every!) && (keep === null || (Number.isInteger(keep) && keep! >= 1 && keep! <= 3650));
 
 export class Backups {
-  constructor(private db: Database, private folder = join(DATA, 'backups')) {}
+  /** `most`: how many there is room for, whatever the plan says. */
+  constructor(private db: Database, private folder = join(DATA, 'backups'), private most = Infinity) {}
 
   get plan(): Plan {
     const kept = this.db.query<{ copies: string | null }, []>('SELECT copies FROM about').get()?.copies;
@@ -63,7 +64,8 @@ export class Backups {
     // Copies go to other places, and a key that costs money does not go along. What was there is written over.
     const copy = new sqlite.Database(path);
     try { copy.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON; DELETE FROM speech_keys;'); } finally { copy.close(); }
-    if (keep !== null) for (const old of this.names().slice(0, -keep)) rmSync(join(this.folder, old));
+    const stay = Math.min(keep ?? Infinity, this.most);
+    if (stay !== Infinity) for (const old of this.names().slice(0, -stay)) rmSync(join(this.folder, old));
     return path;
   }
 

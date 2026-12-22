@@ -9,6 +9,7 @@ import { join } from 'node:path';
 
 import { createApp, type App, type Pages } from '../src/server/app.ts';
 import { hash, OWNER } from '../src/server/auth.ts';
+import { Backups } from '../src/server/backup.ts';
 import type { Config } from '../src/server/config.ts';
 import type { Coming } from '../src/server/files.ts';
 import { SETTINGS } from '../src/shared/model.ts';
@@ -16,6 +17,7 @@ import { Folder, openDatabase, sockets, type Peer } from '../src/server/machine.
 import { Colleague } from './colleague.ts';
 import { fill } from './fill.ts';
 import { FIRST } from './library.ts';
+import { readyHere } from './ready.ts';
 
 const MB = 1024 * 1024;
 const HOUR = 60 * 60_000;
@@ -29,19 +31,21 @@ export interface Limits {
   open: number;
   /** New ones for one address in an hour. */
   each: number;
-  /** What the code of widgets may take, and what they write. Files of their own nobody can put in. */
+  /** What widgets and readings put together may take, and what they write. Files of their own nobody can put in. */
   code: number;
   writing: number;
   /** The header that whatever stands in front puts a visitor's address in. Without one, whoever connects is the visitor. */
   addressIn: string | null;
 }
-const LIMITS: Limits = { hours: 24, visitors: 300, open: 60, each: 20, code: 4 * MB, writing: 8 * MB, addressIn: null };
+const LIMITS: Limits = { hours: 24, visitors: 300, open: 60, each: 20, code: 6 * MB, writing: 8 * MB, addressIn: null };
 /** Whoever was here this lately is not sent away for somebody new. */
 const LATELY = HOUR;
+/** Copies of a library that are kept beside it. */
+const BACKUPS = 2;
 /** One that is closed again so soon would only be opened again. */
 const RESTS = 2 * 60_000;
 
-/** The demo's own files lie in one place for all, and nobody can change them. Only the code of a visitor's own widgets is kept beside. */
+/** The demo's own files lie in one place for all, and nobody can change them. Only what the server made for a visitor is kept beside: the code of widgets, and readings. */
 class Shelf extends Folder {
   constructor(private own: string, private shared: Folder, private limits: Limits) { super(own); }
   private last: Promise<unknown> = Promise.resolve();
@@ -66,11 +70,13 @@ class Shelf extends Folder {
   has = (name: string) => existsSync(join(this.own, name));
 }
 
-interface Visitor { id: string; app: App; wren: Colleague; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number }
+interface Visitor { id: string; app: App; wren: Colleague; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number }
 
 export class Visitors {
   private open = new Map<string, Visitor>();
   private came = new Map<string, number[]>();
+  /** Programs that made themselves known, by the address they came from. */
+  private apps = new Map<string, number[]>();
   private list: sqlite.Database;
   private shared: Folder;
   private limits: Limits;
@@ -84,21 +90,24 @@ export class Visitors {
       CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, used_at INTEGER NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS keys (hash TEXT PRIMARY KEY, visitor TEXT NOT NULL REFERENCES visitors (id) ON DELETE CASCADE) STRICT;
       PRAGMA foreign_keys = ON;`);
+    // When a post of somebody who is not here is to go out.
+    if (!this.list.query("SELECT 1 FROM pragma_table_info('visitors') WHERE name = 'due'").get()) this.list.exec('ALTER TABLE visitors ADD COLUMN due INTEGER');
   }
 
   /** Makes the demo anew each time, so that it is always the one this code comes with. */
   static async start(folder: string, config: Config, pages: Pages, limits: Partial<Limits> = {}, now = Date.now): Promise<Visitors> {
     mkdirSync(join(folder, 'visitors'), { recursive: true });
-    const all = new Visitors(folder, config, pages, limits, now);
+    const media = new Map<string, string>();
+    const all = new Visitors(folder, { ...config, ready: readyHere((name) => media.get(name)!) }, pages, limits, now);
     const db = openDatabase(':memory:');
     all.demo = createApp(all.config, { db, ground: all.shared, pages });
-    await fill(all.demo);
-    await all.keep(db, 'zh');
+    for (const [name, address] of await fill(all.demo)) media.set(name, address);
+    await all.setAside(db, 'zh');
     // The same for those who read English, whose notes are in English too.
     const other = openDatabase(':memory:');
     const english = createApp(all.config, { db: other, ground: all.shared, pages });
     await fill(english, 'en');
-    await all.keep(other, 'en', english);
+    await all.setAside(other, 'en', english);
     english.close();
     other.close();
     all.sweep();
@@ -106,7 +115,7 @@ export class Visitors {
   }
   private demo!: App;
   private pattern = (lang: 'zh' | 'en') => join(this.folder, `demo-${lang}.db`);
-  private async keep(db: ReturnType<typeof openDatabase>, lang: 'zh' | 'en', app = this.demo): Promise<void> {
+  private async setAside(db: ReturnType<typeof openDatabase>, lang: 'zh' | 'en', app = this.demo): Promise<void> {
     // With a way to sign in, the app does not ask for one. Nobody knows it, and nobody needs to.
     await app.auth.setPassword(OWNER, randomBytes(24).toString('base64url'));
     rmSync(this.pattern(lang), { force: true });
@@ -121,8 +130,6 @@ export class Visitors {
     const token = request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]+)`, 'u'))?.[1];
     return token ? this.known(hash(token)) : null;
   }
-  /** What somebody has who comes without the cookie. */
-  private leadsTo = (key: string, id: string) => { this.list.query('INSERT INTO keys (hash, visitor) VALUES (?, ?)').run(hash(key), id); };
   private known = (id: string) => this.list.query<{ id: string }, [string]>('SELECT id FROM visitors WHERE id = ?').get(id)?.id ?? null;
   get count(): number { return this.list.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM visitors').get()!.n; }
 
@@ -180,21 +187,39 @@ export class Visitors {
       const db = openDatabase(join(this.home(id), 'inkstone.db'));
       const { page_size: page } = db.query<{ page_size: number }, []>('PRAGMA page_size').get()!;
       db.exec(`PRAGMA max_page_count = ${Math.floor(this.limits.writing / page)}`);
-      const app = createApp(this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages });
+      const backups = new Backups(db, join(this.home(id), 'backups'), BACKUPS);
+      const app = createApp(this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages, backups });
       // Pictures, sound and film stay in the visitor's browser. A public server that takes them in holds anything.
       app.files.keep = () => Promise.resolve({ error: 'demo', status: 403 });
       // An address that opens for anybody comes without a cookie, so whose it is has to be known here.
       const offer = app.exports.offer.bind(app.exports);
-      app.exports.offer = (agent) => { const address = offer(agent); this.leadsTo(address.split('/').at(-1)!, id); return address; };
+      app.exports.offer = (agent) => { const address = offer(agent); this.keep(address.split('/').at(-1)!, id); return address; };
       app.resume();
-      this.open.set(id, visitor = { id, app, wren: new Colleague(app), db, usedAt: 0, going: 0 });
+      this.open.set(id, visitor = { id, app, wren: new Colleague(app), backups, db, usedAt: 0, going: 0 });
+      this.backUp(visitor);
     }
     visitor.usedAt = this.now();
     return visitor;
   }
 
   private rests = ({ app, going }: Visitor) => !going && !app.lines.size && !app.busy;
-  private note = ({ id, usedAt }: Visitor) => { this.list.query('UPDATE visitors SET used_at = ? WHERE id = ?').run(usedAt, id); };
+  private note = ({ id, usedAt, app }: Visitor) => { this.list.query('UPDATE visitors SET used_at = ?, due = ? WHERE id = ?').run(usedAt, app.next, id); };
+  private backUp({ backups }: Visitor): void {
+    try { backups.run(new Date(this.now())); } catch (error) { console.error('Backup failed:', error); }
+  }
+
+  /** Sends out what somebody chose a time for, also when they are not here. */
+  async keepTime(): Promise<void> {
+    const now = this.now();
+    for (const { id, used_at: usedAt } of this.list.query<{ id: string; used_at: number }, [number]>('SELECT id, used_at FROM visitors WHERE due <= ?').all(now)) {
+      // Nobody came back, so it is no older or younger for that.
+      if (!this.open.has(id)) this.visitor(id).usedAt = usedAt;
+    }
+    await Promise.all([...this.open.values()].filter(({ app }) => app.next !== null && app.next <= now).map(async (visitor) => {
+      visitor.going += 1;
+      try { await visitor.app.keepTime(); } catch (error) { console.error('schedule', error); } finally { visitor.going -= 1; }
+    }));
+  }
 
   private shut(visitor: Visitor): void {
     this.note(visitor);
@@ -215,12 +240,14 @@ export class Visitors {
   sweep(): void {
     for (const visitor of [...this.open.values()]) {
       this.note(visitor);
+      this.backUp(visitor);
       if (this.rests(visitor) && visitor.usedAt < this.now() - RESTS) this.shut(visitor);
     }
     for (const { id } of this.list.query<{ id: string }, [number]>('SELECT id FROM visitors WHERE used_at < ?').all(this.now() - this.limits.hours * HOUR)) this.remove(id);
     // One that was only half made, or half deleted.
     for (const id of readdirSync(join(this.folder, 'visitors'))) if (!this.known(id)) rmSync(this.home(id), { recursive: true, force: true });
     for (const from of [...this.came.keys()]) this.room(from);
+    for (const [from, times] of this.apps) if (times.at(-1)! < this.now() - HOUR) this.apps.delete(from);
   }
 
   stop(): void {
@@ -247,13 +274,15 @@ export class Visitors {
   async fetch(request: Request, server: Bun.Server<Peer>): Promise<Response | undefined> {
     const { pathname } = new URL(request.url);
     const [, area, ...rest] = pathname.split('/');
-    // Outside a page of its own nobody can sign in, so apps come with a key.
-    if (area === 'oauth' || area === '.well-known') return new Response(null, { status: 404 });
-    if (area === 'mcp' || area === 'v1' || area === 'takeout') {
-      const key = area === 'takeout' ? rest[0] : request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/iu)?.[1];
-      const id = key && this.list.query<{ visitor: string }, [string]>('SELECT visitor FROM keys WHERE hash = ?').get(hash(key))?.visitor;
-      if (id) return this.pass(request, id, server);
-      return area === 'takeout' ? new Response(null, { status: 404 }) : Response.json({ error: 'key' }, { status: 401 });
+    if (area === 'oauth' || area === '.well-known') return this.signIn(request, rest[0], this.from(request, server));
+    if (area === 'takeout') {
+      const id = this.behind(rest[0]);
+      return id ? this.pass(request, id, server) : new Response(null, { status: 404 });
+    }
+    if (area === 'mcp' || area === 'v1') {
+      const key = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/iu)?.[1];
+      const id = this.behind(key);
+      return id ? this.pass(request, id, server) : Response.json({ error: 'key' }, { status: 401, headers: { 'WWW-Authenticate': this.demo.oauth.challenge(Boolean(key)) } });
     }
 
     const id = this.of(request);
@@ -296,6 +325,49 @@ export class Visitors {
     return answer.status === 404 && area === 'widget' && /^[a-f0-9]{32}\.js$/u.test(rest[0] ?? '') ? await this.code(rest[0]!, request) ?? answer : answer;
   }
 
+  // --- Programs that sign in ---------------------------------------------------------------
+
+  /** Whose library a key opens. A program says nothing else of where it belongs. */
+  private behind = (key: string | null | undefined) => (key ? this.list.query<{ visitor: string }, [string]>('SELECT visitor FROM keys WHERE hash = ?').get(hash(key))?.visitor : undefined);
+  private keep = (key: string, id: string) => { this.list.query('INSERT INTO keys (hash, visitor) VALUES (?, ?)').run(hash(key), id); };
+
+  /** They make themselves known to the demo, as nobody knows yet whom they come for. That is the visitor who says yes to them. */
+  private async signIn(request: Request, action: string | undefined, from: string): Promise<Response> {
+    const { oauth } = this.demo;
+    const { pathname } = new URL(request.url);
+    if (!pathname.startsWith('/oauth/')) {
+      const said = oauth.describe(pathname);
+      if (!said) return new Response(null, { status: 404 });
+      const about = await said.json() as Record<string, unknown>;
+      // One that is known by an address would have to be looked up there.
+      if ('client_id_metadata_document_supported' in about) about.client_id_metadata_document_supported = false;
+      return Response.json(about, { headers: said.headers });
+    }
+    if (request.method !== 'POST') return oauth.handle(request, action);
+    if (action === 'register') {
+      const lately = (this.apps.get(from) ?? []).filter((at) => at > this.now() - HOUR);
+      if (lately.length >= this.limits.each) return Response.json({ error: 'temporarily_unavailable' }, { status: 503, headers: { 'Access-Control-Allow-Origin': '*' } });
+      this.apps.set(from, [...lately, this.now()]);
+      return oauth.handle(request, action);
+    }
+    const body = await request.text();
+    const asked = new URLSearchParams(body);
+    const id = ['code', 'refresh_token', 'token'].map((name) => this.behind(asked.get(name))).find(Boolean);
+    const answer = await (id ? this.visitor(id).app : this.demo).oauth.handle(new Request(request.url, { method: 'POST', headers: request.headers, body }), action);
+    if (id && action === 'token' && answer.ok) {
+      const { access_token: access, refresh_token: refresh } = await answer.clone().json() as { access_token: string; refresh_token: string };
+      for (const key of [access, refresh]) this.keep(key, id);
+    }
+    return answer;
+  }
+
+  /** The visitor's library hears of the program they are asked about. */
+  private async tellOf(request: Request, id: string): Promise<void> {
+    const { asked } = await request.json().catch(() => ({})) as { asked?: { client_id?: unknown } };
+    const client = this.demo.store.db.query<{ id: string; name: string; redirects: string; created_at: string }, [string]>('SELECT id, name, redirects, created_at FROM oauth_clients WHERE id = ?').get(String(asked?.client_id ?? ''));
+    if (client) this.visitor(id).app.store.db.query('INSERT INTO oauth_clients (id, name, redirects, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING').run(client.id, client.name, client.redirects, client.created_at);
+  }
+
   /** A library looks at its own public page to see that a post is live. From outside that would be the demo's, so it is answered from here. */
   look = async (address: URL): Promise<Response | null> => {
     const release = address.origin === this.config.origin && address.pathname.startsWith('/read/') && address.searchParams.get('inkstone');
@@ -323,17 +395,23 @@ export class Visitors {
       app.hear(line, message);
       if (typeof message === 'string' && message.startsWith('{"type":"here"')) visitor.wren.look();
     } };
+    const { pathname } = new URL(request.url);
     visitor.going += 1;
     try {
+      if (pathname.startsWith('/api/oauth/')) await this.tellOf(request.clone(), id);
       const answer = await app.fetch(request, {
         upgrade: (session) => (server?.upgrade(request, { data: { to, session } }) ? undefined : null),
         wait: () => server?.timeout(request, 0),
       });
       if (!answer) return undefined;
-      const { pathname } = new URL(request.url);
       if (pathname === '/api/agents' && answer.status === 201) {
         const { key } = await answer.clone().json() as { key: string };
-        this.leadsTo(key, id);
+        this.keep(key, id);
+      }
+      if (pathname === '/api/oauth/allow' && answer.ok) {
+        const { to } = await answer.clone().json() as { to?: string };
+        const code = to && new URL(to).searchParams.get('code');
+        if (code) this.keep(code, id);
       }
       // What stands in between must not hand it to others, or keep it for longer than it is here.
       if (/^\/(?:media|widget)\//u.test(pathname) && answer.headers.get('cache-control')?.startsWith('public')) answer.headers.set('Cache-Control', 'private, max-age=600');
@@ -358,16 +436,4 @@ function full(request: Request): Response {
   return new Response(`<!doctype html><html lang="${zh ? 'zh' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${said}</title><style>:root{color-scheme:light dark}body{display:grid;place-items:center;min-height:100svh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}</style><p>${said}</p></html>`, {
     status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '600' },
   });
-}
-
-/** A server that anybody writes on asks nothing of any address they name: only of these. `own` answers for what is here. */
-export function onlyTo(hosts: string[], own: (address: URL) => Promise<Response | null> = () => Promise.resolve(null)): void {
-  const real = globalThis.fetch;
-  globalThis.fetch = Object.assign(async (input: string | URL | Request, init?: RequestInit) => {
-    const address = new URL(input instanceof Request ? input.url : input);
-    if (address.protocol === 'https:' && hosts.includes(address.host)) return real(input, { ...init, redirect: 'manual' });
-    const answer = await own(address);
-    if (answer) return answer;
-    throw new Error(`The demo does not ask ${address.host}`);
-  }, { preconnect: real.preconnect }) as typeof fetch;
 }

@@ -12,7 +12,7 @@ import { takeBlock } from '../src/shared/blocks/file.ts';
 import { bodyId, dayOf, MAIN, postOfBody, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
-import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, fortyDays, GUEST, MORE_AGENTS, OWNER_HERE, SETTINGS_HERE, SONGS, SPACES, TAGS, WREN, WREN_HERE } from './library.ts';
+import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, fortyDays, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, WREN, WREN_HERE } from './library.ts';
 import { ASKS } from './colleague.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
@@ -60,9 +60,12 @@ export function demoPosts(): DemoPost[] {
   }));
 }
 
-/** `spoken`: what whoever comes in reads. Posts have both languages, notes only that one. */
-export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<void> {
-  const { store, texts, files, releases, auth, agents, config } = app;
+/**
+ * Gives where each file from `media` is found in it. `spoken`: what whoever comes in reads.
+ * Posts have both languages, notes only that one.
+ */
+export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<string, string>> {
+  const { store, texts, files, releases, auth, agents, speech, notices, config } = app;
   if (store.list('post').length) throw new Error('There are posts in it already');
 
   const put = (model: Writable, record: string, set: Record<string, unknown>, op: 'create' | 'update' = 'create', at = new Date().toISOString()) => {
@@ -116,6 +119,9 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<void> 
     put('block', `demo-block-${block.name}`, { ...block });
   }
 
+  const wrong = await speech.choose(SPEECH_HERE, true);
+  if (wrong) throw new Error(`The speech settings have a bad ${wrong}`);
+
   // --- Posts ---------------------------------------------------------------------------
 
   const posts = demoPosts().map((post) => {
@@ -165,8 +171,26 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<void> 
       if (change) store.write(body, change);
     }
     if (open) store.set('post', id!, { shared: { key: `${id}-for-guests`, at, remarks: true } }, 'owner');
-    if (fields.publishedAt && !(await releases.adopt(id!, 'owner'))) throw new Error(`${slug} did not go out`);
+    for (const { lang, voice, out } of READINGS.filter(({ post }) => post === id)) {
+      const post = store.get('post', id!)!;
+      if (voice) speech.change(post, lang, { voice });
+      if (!out || !config.ready) continue;
+      await speech.start(post, lang, OWNER);
+      await speech.gather(post, lang);
+      if (!speech.reading(post, lang).whole) throw new Error(`${slug} was changed and has no reading in ${lang}: see demo/speak.ts`);
+    }
+    if (fields.publishedAt && !(await releases.adopt(id!, OWNER))) throw new Error(`${slug} did not go out`);
     store.backdate(id!, at);
+  }
+
+  // --- Who hears of it ------------------------------------------------------------------
+
+  if (config.ready) {
+    notices.add(MAIN, LISTENER, true);
+    const refused = await app.outlets.connect(SPACES.gauge!.id, REPOSITORY);
+    if (refused) throw new Error(`The repository: ${refused.error}`);
+    const { error } = await app.outlets.sendAll(SPACES.gauge!.id);
+    if (error) throw new Error(`The repository: ${error}`);
   }
 
   // --- What others did ----------------------------------------------------------------
@@ -187,4 +211,5 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<void> 
     post: GUEST.post, body: GUEST.post, parent: null, ...makePlace(texts.fragment(doc), node, findWords(node, on)!), quote: on,
     text, edit: null, closed: null, by: 'guest', guest: { id: 'demo-guest', name },
   }, 'guest');
+  return media;
 }

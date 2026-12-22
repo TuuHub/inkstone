@@ -27,12 +27,12 @@ const TROUBLE: Record<Trouble['kind'], string> = {
   inside: 'The address is inside this network. Whoever runs the server can allow it.',
   unreachable: 'The service does not answer.',
   strayed: 'The voice said something else than the text. Try again, or make the stretch shorter.',
+  demo: 'This is a demo, which only has readings made in advance, of its own posts as they came.',
   other: 'The service could not do it.',
 };
 const troubleOf = ({ kind, said }: Trouble) => `${TROUBLE[kind]}${said ? ` It says: ${said}` : ''}`;
 
 export function speechTools({ speech, releases, config, post: postOf, lang: langOf }: Desk, agent: Agent): Tool[] {
-  if (speech.off) return [];
   const { choice } = speech;
   const of = (input: Input) => {
     const post = postOf(input, agent);

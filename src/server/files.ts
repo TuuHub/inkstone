@@ -18,7 +18,7 @@ const TYPES: Record<string, string> = {
   ...Object.fromEntries(Object.entries(PAPERS).map(([ending, type]) => [type, ending])),
 };
 /** What widgets are made of. Only the server puts these here, and gives them out as nothing but text. */
-const OWN: Record<string, string> = { 'text/jsx': 'jsx', 'text/html': 'html', 'text/javascript': 'js' };
+const OWN: Record<string, string> = { 'text/jsx': 'jsx', 'text/html': 'html', 'text/javascript': 'js', 'audio/mpeg': 'mp3' };
 /** A phone's film of a few minutes. */
 export const MEDIA_LIMIT = 500 * 1024 * 1024;
 export const PREVIEW_LIMIT = 4096;

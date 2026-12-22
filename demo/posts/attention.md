@@ -40,7 +40,7 @@ $$
 \operatorname{Attention}(Q, K, V) = \operatorname{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
 $$ {#eq:attention}
 
-$d_k$ 较大时点积也大，softmax 会几乎只选中一个词，梯度随之消失。[@eq:attention] 因此除以 $\sqrt{d_k}$。在 [@fig:weights] 里关掉它，可以看到区别。
+$d_k$ 较大时点积也大，softmax 会几乎只选中一个词，梯度随之消失。[@eq:attention] 因此除以 $\sqrt{d_k}$。在[@fig:weights] 里关掉它，可以看到区别。
 
 :::widget {src="../widgets/attention.html" title="词与词之间的注意力" label="fig:weights"}
 选一个词，看它注意到哪些词。权重来自一个手写的小例子。

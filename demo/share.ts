@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 import type { Pages } from '../src/server/app.ts';
 import { readDoc, SHELF, type Doc } from '../src/client/docs.ts';
+import { AS_IT_IS } from '../src/server/reader.ts';
 import { keysOn } from '../src/shared/keys.ts';
 import { zh } from '../src/shared/words/zh.ts';
 import { drawDoc } from './page.tsx';
@@ -152,7 +153,7 @@ export function shared(pages: Pages, origin: string): Pages {
         .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(told.title)}</title>`)
         .replace(/<meta name="robots"[^>]*>/u, (tag) => (told.at ? '<meta name="robots" content="index, follow, max-image-preview:large" />' : tag))
         // Cloudflare would otherwise load them itself, later: the theme then comes after the first paint.
-        .replaceAll('<script', '<script data-cfasync="false"')
+        .replaceAll('<script', `<script ${AS_IT_IS}`)
         .replace('</head>', () => `${headOf(told, origin)}</head>`)
         .replace('<div id="root"></div>', () => told.body);
       const out = new Headers(answer.headers);

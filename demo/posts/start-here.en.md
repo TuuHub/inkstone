@@ -12,7 +12,7 @@ Wren is the colleague in this demo, played by a program. Drizzle is an agent tha
 Last night the rain was very, very heavy.
 
 - [ ] While Wren types, add a few words to the same paragraph
-- [ ] Open Drizzle's suggestion and accept
+- [ ] Open Drizzle's suggestion and accept it
 
 Connect Claude or ChatGPT and decide what they may do. Every change shows who made it, and can be undone.
 
@@ -47,6 +47,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 :::toggle Writing
 - **[Writing](../docs/write.md)**: what you see is what readers get, with a slash menu and Markdown
 - **Papers**: LaTeX formulas, BibTeX references, numbers and citations, with no script on the page
+- **Pictures**: upload, paste, or search Unsplash
 - **More languages**: write two side by side and publish them together
 - **Version history**: a copy is kept before each session, to compare and restore
 - **Offline**: a copy lives in the browser and syncs once you are back

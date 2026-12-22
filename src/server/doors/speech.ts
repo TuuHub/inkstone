@@ -12,7 +12,7 @@ import { done, json, no, owner, publishes, runs, sent, writes, type Env } from '
 const KEY_LIMIT = 1000;
 const TEXT = '/speech/of/:body';
 
-export const speech = ({ store, speech, releases }: House) => {
+export const speech = ({ config, store, speech, releases }: House) => {
   const textOf = (body: string): { post: Post; lang: string } => { const post = store.get('post', postOfBody(body))!; return { post, lang: body.split(':')[1] ?? post.lang }; };
   /** One they may not see is answered as one that is not there. What they may elsewhere says nothing of this one. */
   const at = (need: Permission): MiddlewareHandler<Env, '/speech/of/:body'> => async (c, next) => {
@@ -30,40 +30,40 @@ export const speech = ({ store, speech, releases }: House) => {
     // What was tried and spent is for whoever runs it.
     return json(may(me, 'manage') && me.spaces === null ? all : { ...all, tries: [], spent: { seconds: 0, cost: 0 } });
   };
-  /** In the public demo there is nothing to be had. */
-  const on: MiddlewareHandler<Env> = async (_, next) => (speech.off ? no(403, 'demo') : next());
+  /** A public demo is no place for anybody's key. */
+  const keeps: MiddlewareHandler<Env> = async (_, next) => (config.demo ? no(403, 'demo') : next());
 
   return new Hono<Env>()
     .get('/speech', writes, settings)
-    .patch('/speech', runs, on, async (c) => {
+    .patch('/speech', runs, async (c) => {
       const bad = await speech.choose(await sent<Record<string, unknown>>(c), c.get('me').id === OWNER);
       return bad ? no(bad === 'owner' ? 403 : 400, bad) : settings(c);
     })
-    .put('/speech/key/:maker', owner, on, async (c) => {
+    .put('/speech/key/:maker', owner, keeps, async (c) => {
       const maker = c.req.param('maker') as Maker;
       const { key } = await sent<{ key: string }>(c);
       if (!MAKERS.includes(maker) || typeof key !== 'string' || key.length > KEY_LIMIT || /[^\x21-\x7e]/u.test(key.trim())) return no(400, 'key');
       speech.setKey(maker, key.trim());
       return settings(c);
     })
-    .post('/speech/tries', runs, on, async (c) => {
+    .post('/speech/tries', runs, async (c) => {
       const { text, voice, style } = await sent<{ text: string; voice: string; style: string }>(c);
       const line = String(text ?? '').trim();
       if (!line || line.length > TRY_LIMIT) return no(400, 'text');
       const made = await speech.try({ text: line, voice: voice === undefined ? undefined : String(voice), style: style === undefined ? undefined : String(style) }, c.get('me').id);
       return json(made, 'trouble' in made ? 502 : 201);
     })
-    .delete('/speech/tries/:id', runs, on, (c) => { speech.dropTry(Number(c.req.param('id'))); return done(); })
+    .delete('/speech/tries/:id', runs, (c) => { speech.dropTry(Number(c.req.param('id'))); return done(); })
 
     .get(TEXT, writes, at('write'), ({ req }) => json(reading(req.param('body'))))
-    .patch(TEXT, writes, at('write'), on, async (c) => {
+    .patch(TEXT, writes, at('write'), async (c) => {
       const body = c.req.param('body');
       const { post, lang } = textOf(body);
       const bad = speech.change(post, lang, await sent<{ voice: unknown; style: unknown; part: PartChange }>(c));
       return bad ? no(bad === 'gone' ? 409 : 400, bad) : json(reading(body));
     })
     // Making costs money, so it takes what publishing does. It goes on by itself; ask again to see how far it is.
-    .post(TEXT, publishes, at('publish'), on, async (c) => {
+    .post(TEXT, publishes, at('publish'), async (c) => {
       const body = c.req.param('body');
       const { post, lang } = textOf(body);
       const { only, again } = await sent<{ only: number[]; again: boolean }>(c);

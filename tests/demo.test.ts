@@ -15,8 +15,10 @@ writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: {}, nodes:
 for (const name of Object.keys(PARTS)) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
 const { demoPosts, fill } = await import('../demo/fill.ts');
-const { FIRST } = await import('../demo/library.ts');
+const { FIRST, SPEECH_HERE } = await import('../demo/library.ts');
 const { CREDITS } = await import('../demo/media/credits.ts');
+const { SEEN } = await import('../demo/media/seen.ts');
+const { keyOf, saidIn, soundsHere, SOUNDS } = await import('../demo/ready.ts');
 const { configFrom } = await import('../src/server/config.ts');
 const { Folder, openDatabase, start } = await import('../src/server/machine.ts');
 const { bodyId, hasNews, langsOf } = await import('../src/shared/model.ts');
@@ -26,7 +28,7 @@ const { CALLOUT_COLORS } = await import('../src/shared/text/cards.ts');
 const asked: string[] = [];
 const real = globalThis.fetch;
 globalThis.fetch = Object.assign((async (input: Request | string | URL) => { asked.push(String(input instanceof Request ? input.url : input)); throw new Error('no network'); }) as unknown as typeof fetch, { preconnect: real.preconnect });
-const { app, server } = start(configFrom({}, { ORIGIN: 'http://localhost:4681' }), { db: openDatabase(':memory:'), dist, ground: new Folder(join(folder, 'media')), port: 0 });
+const { app, server } = start(configFrom({}, { ORIGIN: 'http://localhost:4681', SPEECH_INSIDE: SPEECH_HERE.address }), { db: openDatabase(':memory:'), dist, ground: new Folder(join(folder, 'media')), port: 0 });
 await fill(app);
 globalThis.fetch = real;
 afterAll(async () => { await server.stop(true); rmSync(folder, { recursive: true, force: true }); });
@@ -39,8 +41,8 @@ for (const { node } of written) node.descendants((child) => { all.push(child); }
 const having = (type: string, attrs: Record<string, unknown> = {}) => all.some((node) => node.type.name === type && Object.entries(attrs).every(([key, value]) => node.attrs[key] === value));
 
 test('the demo asks nothing of the network', () => {
-  // Pages of other tests in the same process ask for paths of their own.
-  expect(asked.filter((address) => URL.canParse(address))).toEqual([]);
+  // Pages of other tests in the same process ask for paths of their own, and visitors.test.ts for its own pages.
+  expect(asked.filter((address) => URL.canParse(address) && !address.startsWith('http://localhost:4798/'))).toEqual([]);
   expect(posts).toHaveLength(demoPosts().length);
 });
 
@@ -88,4 +90,14 @@ test('its texts survive being written out as Markdown', () => {
 
 test('every file is credited, and every credit has its file', () => {
   expect(readdirSync(join(import.meta.dir, '../demo/media')).filter((name) => !name.endsWith('.ts')).sort()).toEqual(Object.keys(CREDITS).sort());
+});
+
+test('what is to be read out has its sound, and nothing else has', () => {
+  const sounds = soundsHere();
+  expect(Object.keys(sounds).sort()).toEqual([...new Set(saidIn(app).map(({ said, voice }) => keyOf(said, voice)))].sort());
+  expect(readdirSync(SOUNDS).filter((name) => name.endsWith('.mp3')).sort()).toEqual([...new Set(Object.values(sounds).map(({ file }) => file))].sort());
+});
+
+test('what a search finds is from Unsplash, and there', () => {
+  for (const name of Object.keys(SEEN)) expect([name, CREDITS[name]?.licence, CREDITS[name]?.size?.length]).toEqual([name, 'Unsplash', 2]);
 });

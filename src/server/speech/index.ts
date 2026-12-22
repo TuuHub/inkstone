@@ -56,8 +56,6 @@ export class Speech {
   constructor(private db: Database, private store: Store, private texts: Texts, private files: Files, private config: Config) {}
 
   get busy(): boolean { return this.going.size > 0 || this.following > 0; }
-  /** The public demo spends nobody's money, and keeps nobody's key. */
-  get off(): boolean { return Boolean(this.config.demo); }
 
   // --- What was chosen --------------------------------------------------------------
 
@@ -68,12 +66,12 @@ export class Speech {
 
   private key(maker: Maker): string { return this.db.query<{ key: string }, [string]>('SELECT key FROM speech_keys WHERE maker = ?').get(maker)?.key ?? ''; }
 
-  get ready(): boolean { const { choice } = this; return !this.off && isReady(choice, Boolean(this.key(choice.maker))); }
+  get ready(): boolean { const { choice } = this; return isReady(choice, Boolean(this.key(choice.maker))); }
 
   settings(owner: boolean): SpeechSettings {
-    const { choice, off } = this;
+    const { choice } = this;
     return {
-      off, owner, choice, ready: this.ready, models: this.models,
+      owner, choice, ready: this.ready, models: this.models,
       keys: Object.fromEntries(MAKERS.map((maker) => [maker, Boolean(this.key(maker))])) as Record<Maker, boolean>,
       tries: this.db.query<{ id: number; text: string; voice: string; style: string; name: string; seconds: number }, [number]>('SELECT id, text, voice, style, name, seconds FROM speech_tries JOIN speech_takes ON take = key ORDER BY id DESC LIMIT ?').all(MOST_TRIES)
         .map(({ name, ...one }) => ({ ...one, url: media(name) })),
@@ -83,14 +81,13 @@ export class Speech {
 
   /** Null when all of it was taken, or what was not. */
   async choose(input: Record<string, unknown>, owner: boolean): Promise<string | null> {
-    if (this.off) return 'demo';
     if (!owner && OWNERS.some((field) => field in input)) return 'owner';
     if (typeof input.address === 'string') input = { ...input, address: input.address.trim().replace(/\/+$/u, '') };
     const read = readChoice(input);
     if ('bad' in read) return read.bad;
     const { choice } = this;
     const { address } = read.set;
-    if (address && !await mayAsk(address, this.config.speech)) return 'inside';
+    if (address && !this.config.ready && !await mayAsk(address, this.config.speech)) return 'inside';
     const next = withChoice(choice, read.set);
     this.db.transaction(() => {
       this.db.query('DELETE FROM speech').run();
@@ -122,7 +119,7 @@ export class Speech {
   async lookAround(maker = this.choice.maker, old = DAY): Promise<void> {
     const key = this.key(maker);
     const known = this.offers(maker);
-    if (this.off || maker === 'custom' || !key || (known && Date.now() - known.at < old)) return;
+    if (maker === 'custom' || !key || (known && Date.now() - known.at < old)) return;
     const work = this.looking.get(maker) ?? offered(maker, key, this.config.speech).then((names) => {
       // The key was changed meanwhile: this is the answer to another.
       if (this.key(maker) !== key) return;
@@ -153,6 +150,12 @@ export class Speech {
 
   /** With the newest known of a line. Its maker is asked what else there is only when that one will not read: it may be gone, or not be for this key. */
   private async speak(wish: Wish, secret: string): ReturnType<typeof speak> {
+    const { ready } = this.config;
+    if (ready) {
+      const sound = ready.read(wish.said, wish.voice);
+      if (!sound) throw new SpeechTrouble({ kind: 'demo' });
+      return sound;
+    }
     const read = (model: string) => speak({ ...wish, model }, secret, this.config.speech);
     const [first] = this.readersOf(wish.maker, wish.model);
     try {
@@ -230,14 +233,12 @@ export class Speech {
   }
 
   private async keep(mp3: Uint8Array): Promise<string> {
-    const kept = await this.files.keep(new Response(mp3 as Uint8Array<ArrayBuffer>, { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(mp3.length) } }));
-    if ('error' in kept) throw new SpeechTrouble({ kind: 'other', said: 'The sound could not be kept' });
-    return kept.url.slice('/media/'.length);
+    const url = await this.files.keepOwn('audio/mpeg', mp3).catch(() => { throw new SpeechTrouble({ kind: 'other', said: 'The sound could not be kept' }); });
+    return url.slice('/media/'.length);
   }
 
   /** Reads out a line, to hear how it sounds. */
   async try({ text, voice, style }: { text: string; voice?: string; style?: string }, by: string): Promise<{ id: number } | { trouble: Trouble }> {
-    if (this.off) return { trouble: { kind: 'other' } };
     const { choice } = this;
     const wish = this.wish(choice, text, this.voiceOf(choice, voice), (style ?? choice.style).slice(0, STYLE_LIMIT));
     try {
@@ -428,7 +429,6 @@ export class Speech {
 
   /** What goes out with a text: all of it as it stands, or nothing. Half a reading, or one of other words, helps nobody. */
   audio(post: Post, lang: string, node: ProseMirrorNode): Audio | null {
-    if (this.off) return null;
     const { parts, plan, wishes } = this.now(post, lang, node);
     const heard = parts.filter((_, at) => !plan.parts[at]!.skip);
     const whole = heard.length ? this.whole(wishes.filter((_, at) => !plan.parts[at]!.skip)) : null;

@@ -33,9 +33,9 @@ export class Photos {
   /** What was found here: the picture, and what to call when it is used. */
   private found = new Map<string, { photo: Photo; used: string }>();
 
-  constructor(private config: Pick<Config, 'unsplash'>) {}
+  constructor(private config: Pick<Config, 'unsplash' | 'ready'>) {}
 
-  get ready(): boolean { return this.config.unsplash !== null; }
+  get ready(): boolean { return this.config.unsplash !== null || Boolean(this.config.ready); }
 
   private ask(address: string): Promise<Response> {
     return fetch(address, {
@@ -60,6 +60,12 @@ export class Photos {
 
   /** Pictures for some words, or what Unsplash itself is showing when there are none. */
   async search(words: string, page = 1): Promise<PhotosAnswer> {
+    const { ready } = this.config;
+    if (ready) {
+      const wanted = words.toLowerCase().split(/\s+/u).filter(Boolean);
+      const found = page > 1 ? [] : ready.photos.filter((photo) => wanted.every((word) => photo.words.includes(word)));
+      return { ok: true, photos: found.map(({ words: _, ...photo }) => { this.found.set(nameOf(photo.src), { photo, used: '' }); return photo; }), more: false };
+    }
     if (!this.config.unsplash) return { ok: false, reason: 'key' };
     const { address } = this.config.unsplash;
     const query = words.trim().toLowerCase().slice(0, 100);

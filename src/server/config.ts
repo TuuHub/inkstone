@@ -3,6 +3,7 @@
 // owner likes is a record like the others, changed under settings.
 
 import { grammarFor, type CodeRule, type DirectiveGrammar } from '../shared/text/grammar.ts';
+import type { Photo } from '../shared/outside.ts';
 import type { SongSource } from '../shared/text/music-input.ts';
 import { bucketFrom, type Bucket } from './s3.ts';
 import { REACH, type Reach } from './speech/makers.ts';
@@ -50,6 +51,15 @@ export interface Config {
   port: number;
   /** Where everybody who comes by has a library of their own: for how many hours it waits for them, and the post they are shown first. */
   demo?: { hours: number; first?: string };
+  /** What lies ready in place of services that are not asked here. */
+  ready?: Ready;
+}
+
+export interface Ready {
+  /** A reading of these words by this voice. Any other is not to be had. */
+  read(said: string, voice: string): { mp3: Uint8Array; seconds: number } | null;
+  /** The only pictures a search finds, with the words that find them. */
+  photos: (Photo & { words: string })[];
 }
 
 export function configFrom(file: ConfigFile, env: Record<string, string | undefined>): Config {

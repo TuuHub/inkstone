@@ -34,6 +34,26 @@ export const TAGS: (TagFields & { slug: string })[] = [
   { slug: 'tin-roofs', name: '铁皮屋顶', 'name:en': 'Tin roofs' },
 ];
 
+/** Who reads the posts out. What they said lies in `speech`: see speak.ts. */
+export const SPEECH_HERE = {
+  maker: 'custom', address: 'https://speech.example.com/v1', models: { custom: 'kokoro' }, voices: { custom: 'zf_001' },
+  // A village no voice knows.
+  says: [['Mawsynram', 'Mousin ram']],
+};
+/** Texts there is a reading of. `out`: made already, and heard by readers. The others have it once somebody asks for it. */
+export const READINGS: { post: string; lang: string; voice?: string; out?: true }[] = [
+  { post: 'demo-rain', lang: 'zh', out: true },
+  { post: 'demo-rain', lang: 'en', voice: 'af_maple', out: true },
+  { post: 'demo-changed', lang: 'en', voice: 'af_maple' },
+  { post: 'demo-revising', lang: 'en', voice: 'af_maple' },
+  { post: 'demo-ready', lang: 'zh' },
+];
+/** What the settings offer to try a voice with, in both languages. */
+export const TRIED = ['每一滴雨，都是一百万次没有错过。', 'Every drop of rain is a million times of not having missed each other.'];
+/** A place that hears of each post, and a repository that is given each. Neither is there: demo/elsewhere.ts answers for both. */
+export const LISTENER = 'https://hooks.example.com/rain-check';
+export const REPOSITORY = { address: 'https://git.example.com/rain-check/site', key: 'demo' };
+
 /** What Apple's catalogue says of it, so that nobody has to be asked. */
 export const SONGS: Song[] = [{
   id: '1481992568', title: '24 Préludes, Op. 28: No. 15 in D-Flat Major. Sostenuto "Raindrop"', artist: 'Lang Lang', album: 'Piano Book (Encore Edition)', year: '2019',

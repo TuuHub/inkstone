@@ -416,7 +416,8 @@ test('readers get it with the text, and never one of other words', async () => {
   expect(html.slice(...blocks[0].at)).toContain('AI narration');
   const page = await (await fetch(`${at.origin}/read/${id}`)).text();
   expect(page).toContain(`<audio controls preload="none" src="${audio.url}"`);
-  expect(page).toContain('/speech.js');
+  // Said before `src`, or Cloudflare puts its own loader there, which the page does not let run.
+  expect(page).toMatch(/<script data-cfasync="false" src="[^"]*\/speech\.js"/u);
   const { shelf } = { shelf: at.up!.app.releases.shelf as Any };
   expect(shelf.give(out(), { draws: new Set(['speech']) }).texts.en.html).not.toContain('ink-speech');
   expect(shelf.give(out(), { draws: new Set(), plain: true }).texts.en.html).toStartWith(`<p><a href="${audio.url}">`);

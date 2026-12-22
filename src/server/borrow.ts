@@ -6,6 +6,7 @@ import { defaultTreeAdapter as tree, html as names, parse, parseFragment, serial
 
 import { codeHtml } from '../shared/text/code.ts';
 import { withFootnotes } from './body.ts';
+import { AS_IT_IS } from './reader.ts';
 
 type Node = Map5['node'];
 type Parent = Map5['parentNode'];
@@ -273,7 +274,7 @@ export function borrow(source: string, at: string, here: string, was: Said, now:
   for (const element of elements(page)) if (element.tagName === 'a' && attr(element, 'href')?.startsWith('#')) setAttr(element, 'href', here + attr(element, 'href')!);
   const base = tree.createElement('base', names.NS.HTML, [{ name: 'href', value: at }]);
   fill(head, 0, [base, ...(isColoured ? parseFragment(`<style>${COLOURS}</style>`).childNodes : [])]);
-  fill(screen, 0, parseFragment(`<script>${WEAR}</script>`).childNodes);
+  fill(screen, 0, parseFragment(`<script ${AS_IT_IS}>${WEAR}</script>`).childNodes);
   fill(screen, screen.childNodes.length, parseFragment(end).childNodes);
   return serialize(page);
 }

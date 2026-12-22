@@ -237,7 +237,7 @@ export function priceOf(maker: Maker, model: string, seconds: number, now = Date
 // --- Between the server and the page -------------------------------------------------
 
 /** What went wrong. `said`: in the words of whoever was asked. */
-export interface Trouble { kind: 'key' | 'missing' | 'limit' | 'busy' | 'inside' | 'unreachable' | 'strayed' | 'other'; said?: string }
+export interface Trouble { kind: 'key' | 'missing' | 'limit' | 'busy' | 'inside' | 'unreachable' | 'strayed' | 'demo' | 'other'; said?: string }
 
 /** `made`: it can be heard as it is now. `old`: something about it changed since. */
 export type Stand = 'made' | 'old' | 'none' | 'making';
@@ -270,8 +270,6 @@ export interface Reading {
 
 export interface Try { id: number; text: string; voice: string; style: string; url: string; seconds: number }
 export interface SpeechSettings {
-  /** Not to be had here, as in the public demo. */
-  off: boolean;
   /** Whether whoever asks may say who is asked, and with what key. */
   owner: boolean;
   choice: Choice;

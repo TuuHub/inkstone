@@ -94,9 +94,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const room = useRoom(post);
   const note = room.kind === 'notes';
   const panelOpen = narrow ? sheet === 'panel' : side === 'panel';
-  // The demo spends nobody's money.
-  const read = writes && !world.library.demo;
-  const speechOpen = read && (narrow ? sheet === 'speech' : side === 'speech');
+  const speechOpen = writes && (narrow ? sheet === 'speech' : side === 'speech');
   const marginOpen = !narrow && side === 'margin';
   const besideOpen = beside && !main && wide;
 
@@ -162,7 +160,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       { id: 'preview', label: t('Preview'), keys: KEYS.preview, run: () => setView(view ? null : 'page') },
     ]),
     { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openPanel },
-    ...(read ? [{ id: 'speech', label: t('Speech'), run: openSpeech }] : []),
+    ...(writes ? [{ id: 'speech', label: t('Speech'), run: openSpeech }] : []),
     { id: 'write', label: t('Writing'), keys: KEYS.write, run: () => editor?.view.focus() },
     { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : go(to.shelf('all', post.space))) },
   ]);
@@ -234,12 +232,12 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {!note && publishes && <Publish post={post} reading={reading} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
         <More post={post} here={here} narrow={narrow} first={[
           ...(!note && writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', keys: KEYS.preview, run: () => setView('page') }] satisfies MenuItem[] : []),
-          ...(read ? [{ id: 'speech', label: t('Speech'), icon: 'wave', run: openSpeech }] satisfies MenuItem[] : []),
+          ...(writes ? [{ id: 'speech', label: t('Speech'), icon: 'wave', run: openSpeech }] satisfies MenuItem[] : []),
         ]} />
         {(!narrow || threads.length > 0) && (
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen || docked} onClick={openMargin}>{threads.length || undefined}</Button>
         )}
-        {read && !narrow && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
+        {writes && !narrow && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
         <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />
       </Head>
       {view && !narrow && <Views view={view} wide={wide} onView={setView} onOpen={() => openPreview(post, lang)} />}

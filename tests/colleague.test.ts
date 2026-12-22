@@ -18,6 +18,7 @@ const { createApp } = await import('../src/server/app.ts');
 const { OWNER } = await import('../src/server/auth.ts');
 const { configFrom } = await import('../src/server/config.ts');
 const { Folder, openDatabase, pagesFrom } = await import('../src/server/machine.ts');
+const { MAIN } = await import('../src/shared/model.ts');
 const { BLOCKS } = await import('../src/shared/protocol.ts');
 
 const config = configFrom({}, { ORIGIN: 'http://localhost:4682' });
@@ -85,7 +86,7 @@ test('an agent finds the mistake, and the colleague goes on once it is settled',
   await until(() => app.store.list('remark').some(({ parent, by }) => by === WREN && parent === thread()?.id));
   expect(said('demo-paper')).toContain('每个头 512 维');
   expect(said('demo-paper')).not.toContain('最好的集成模型');
-  app.remarks.settle(thread()!.id, 'taken', OWNER);
+  app.remarks.take(thread()!.id, OWNER);
   await until(() => said('demo-paper').includes('英译德比最好的集成模型还高出 2 分。'));
   expect(said('demo-paper')).toContain('每个头 64 维');
 });
@@ -93,22 +94,22 @@ test('an agent finds the mistake, and the colleague goes on once it is settled',
 test('an answer in the margin is acted on', async () => {
   const [{ text, on, adds, done, not }] = ASKS as [(typeof ASKS)[number]];
   const asked = app.store.list('remark').find((remark) => remark.by === WREN && remark.text === text)!;
-  const last = () => app.store.list('remark').filter(({ parent, by }) => parent === asked.id && by === WREN).at(-1)?.text;
+  const answers = (words: string) => app.store.list('remark').some(({ parent, by, text }) => parent === asked.id && by === WREN && text === words);
   goTo('demo-paper');
   await until(() => others().length === 1);
   app.remarks.reply(asked.id, '不用写。', OWNER);
-  await until(() => last() === not);
+  await until(() => answers(not));
   expect(said('demo-paper')).not.toContain(on + adds);
   app.remarks.reply(asked.id, '还是写上吧，看着不错。', OWNER);
-  await until(() => last() === done);
+  await until(() => answers(done));
   expect(times('demo-paper', on + adds)).toBe(1);
 });
 
 test('whoever reads English finds the notes, spaces and tags in English', async () => {
   const other = await made('en');
-  const names = [...other.store.list('space'), ...other.store.list('tag')].map(({ name }) => name);
-  const notes = other.store.list('post').filter(({ id }) => /^demo-(?:note|diary)/u.test(id));
-  expect(notes.length).toBeGreaterThan(8);
+  const names = [...other.store.list('space').filter(({ id }) => id !== MAIN), ...other.store.list('tag')].map(({ name }) => name);
+  const notes = other.store.list('post').filter(({ space }) => space === 'demo-notes' || space === 'demo-diary');
+  expect(notes).toHaveLength(10);
   const all = [...names, ...notes.flatMap(({ id, title }) => [title, other.texts.read(other.store.doc(id)).textContent])];
   expect(all.filter((words) => !words || /\p{Script=Han}/u.test(words))).toEqual([]);
   other.close();

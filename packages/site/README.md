@@ -19,12 +19,8 @@ await ink.post('summer', 'en') // a translation, or null
 | | |
 | --- | --- |
 | `posts({ lang, unlisted })` | Every post that is out. With `lang` only those that have the language, in it. Unlisted ones only with `unlisted: true`. |
-<<<<<<< HEAD
-| `post(slug, lang?)` | One post. `html` is finished, footnotes and all, `headings` lists what its contents need, and carries the version for Inkstone to see when it is live. Asked for by a slug it had before, it comes with the one it has now: send the reader there. |
-=======
 | `pages({ lang })` | What is a page in Inkstone and no post, such as an About. |
-| `post(slug, lang?)` | One post. `html` is finished, footnotes and all, and carries the version for Inkstone to see when it is live. Asked for by a slug it had before, it comes with the one it has now: send the reader there. |
->>>>>>> origin/main
+| `post(slug, lang?)` | One post. `html` is finished, footnotes and all, `headings` lists what its contents need, and carries the version for Inkstone to see when it is live. Asked for by a slug it had before, it comes with the one it has now: send the reader there. |
 | `draft(key, lang?)` | For the page set as Draft page in Inkstone. Null when the draft is no longer open. |
 | `hook(changed)` | A handler, `Request` to `Response`, for the deploy hook. Checks the signature, then calls `changed`. |
 

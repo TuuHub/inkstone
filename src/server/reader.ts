@@ -11,9 +11,12 @@ import type { Published, PublishedText } from './release.ts';
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
 const day = (date: string, lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(new Date(date));
 
+/** Cloudflare's Rocket Loader puts itself before a page's scripts unless they say no, and the rules of our pages do not let it run. Goes before `src`. */
+export const AS_IT_IS = 'data-cfasync="false"';
+
 /** What a text brings to a page to be more than it is by itself. */
 export const scriptsFor = (html: string, origin: string): string => ([['data-widget=', 'widgets'], ['data-speech=', 'speech']] as const)
-  .filter(([sign]) => html.includes(sign)).map(([, name]) => `<script src="${escape(origin)}/${name}.js" defer></script>`).join('');
+  .filter(([sign]) => html.includes(sign)).map(([, name]) => `<script ${AS_IT_IS} src="${escape(origin)}/${name}.js" defer></script>`).join('');
 
 /** What the owner chose for the app holds for its pages too. */
 type Look = Pick<SettingsFields, 'accent' | 'font'>;
@@ -107,7 +110,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
     `<meta property="og:title" content="${escape(text.seo.title)}">`,
     `<meta property="og:description" content="${escape(text.seo.description)}">`,
     `<meta property="og:url" content="${escape(text.url ?? '')}">`,
-    draft ? `<script>${FOLLOW}</script>` : '',
+    draft ? `<script ${AS_IT_IS}>${FOLLOW}</script>` : '',
     text.seo.image ? `<meta property="og:image" content="${escape(text.seo.image)}"><meta name="twitter:card" content="summary_large_image">` : '',
   ].join('');
   const others = Object.entries(post.texts).filter(([other]) => other !== lang)

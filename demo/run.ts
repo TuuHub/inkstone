@@ -23,8 +23,11 @@ if (!existsSync(home)) {
   const { openDatabase, readConfig, start } = await import('../src/server/machine.ts');
   const { OWNER } = await import('../src/server/auth.ts');
   const { fill } = await import('./fill.ts');
+  const { elsewhere, onlyTo } = await import('./elsewhere.ts');
+  const { readyHere } = await import('./ready.ts');
   const db = openDatabase();
-  const { app, server } = start(readConfig(), { db, port: 0 });
+  const { app, server } = start({ ...readConfig(), ready: readyHere(() => '') }, { db, port: 0 });
+  onlyTo([], elsewhere);
   await fill(app);
   const password = randomBytes(9).toString('base64url');
   await app.auth.setPassword(OWNER, password);

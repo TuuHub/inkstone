@@ -13,7 +13,8 @@ writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: {}, nodes:
 for (const name of ['react', 'recharts']) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
 const { shared } = await import('../demo/share.ts');
-const { onlyTo, Visitors } = await import('../demo/visitors.ts');
+const { elsewhere, onlyTo } = await import('../demo/elsewhere.ts');
+const { Visitors } = await import('../demo/visitors.ts');
 const { configFrom } = await import('../src/server/config.ts');
 const { pagesFrom } = await import('../src/server/machine.ts');
 const { BLOCKS } = await import('../src/shared/protocol.ts');
@@ -24,6 +25,8 @@ const HOUR = 3600_000;
 let ahead = 0;
 let homes = 0;
 const running: { stop(): void }[] = [];
+// As where it runs: nobody is asked but whom a test puts here.
+onlyTo([], elsewhere);
 async function place(limits = {}, home = join(folder, `home-${homes++}`)) {
   const visitors = await Visitors.start(home, configFrom({}, { ORIGIN: 'http://localhost:4798' }), shared(pagesFrom(dist), 'http://localhost:4798'), { addressIn: 'cf-connecting-ip', ...limits }, () => Date.now() + ahead);
   const server = visitors.serve(0);
@@ -32,7 +35,7 @@ async function place(limits = {}, home = join(folder, `home-${homes++}`)) {
   running.push({ stop });
   return { visitors, at, home, stop };
 }
-afterAll(() => { for (const { stop } of running) try { stop(); } catch { /* It was stopped by its test. */ } rmSync(folder, { recursive: true, force: true }); });
+afterAll(() => { globalThis.fetch = real; for (const { stop } of running) try { stop(); } catch { /* It was stopped by its test. */ } rmSync(folder, { recursive: true, force: true }); });
 
 /** A browser with its cookies. */
 function browser(at: string, address: string = crypto.randomUUID()) {
@@ -131,7 +134,7 @@ test('without a copy there is the demo to read, and nothing to change', async ()
   expect(await (await crawler.ask('GET', '/read/')).text()).toContain('雨季总会再来');
   expect((await crawler.ask('GET', '/')).status).toBe(200);
   expect(await (await crawler.ask('GET', '/api/me')).json()).toMatchObject({ in: false, demo: { hours: 24 } });
-  for (const [method, path] of [['GET', '/api/agents'], ['POST', '/api/posts/x/publish'], ['POST', '/api/login/password'], ['GET', '/sync'], ['POST', '/oauth/register'], ['POST', '/mcp'], ['GET', '/v1']] as const) expect([path, (await crawler.ask(method, path)).status]).toEqual([path, path.startsWith('/oauth') ? 404 : 401]);
+  for (const [method, path] of [['GET', '/api/agents'], ['POST', '/api/posts/x/publish'], ['POST', '/api/login/password'], ['GET', '/sync'], ['POST', '/oauth/register'], ['POST', '/mcp'], ['GET', '/v1']] as const) expect([path, (await crawler.ask(method, path)).status]).toEqual([path, path.startsWith('/oauth') ? 400 : 401]);
   // Nor can another site have copies made by those who come to it.
   expect((await crawler.ask('POST', '/api/demo', {}, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
   expect(visitors.count).toBe(before);
@@ -293,4 +296,117 @@ test('the server asks only whom it knows', async () => {
     expect(asked).toEqual(['https://itunes.apple.com/search']);
   } finally { globalThis.fetch = before; }
   expect(existsSync(folder)).toBe(true);
+});
+
+// --- What costs money or leads elsewhere, all the same ---------------------------
+
+const soon = async (true_: () => Promise<unknown>) => { for (let n = 0; n < 60; n += 1) { if (await true_()) return; await Bun.sleep(50); } throw new Error('It never was'); };
+
+test('posts are read out, from what was made ahead', async () => {
+  const { at } = await place();
+  const one = browser(at);
+  await one.me();
+  const of = async (body: string) => await (await one.ask('GET', `/api/speech/of/${body}`)).json();
+  expect(await (await one.ask('GET', '/api/speech')).json()).toMatchObject({ ready: true, choice: { maker: 'custom' } });
+  for (const body of ['demo-rain', 'demo-rain:en']) expect(await of(body)).toMatchObject({ left: { parts: 0 }, readers: 'same', trouble: null });
+  const { url, seconds } = (await of('demo-rain')).whole;
+  expect(seconds).toBeGreaterThan(60);
+  expect((await one.ask('GET', url)).headers.get('content-type')).toBe('audio/mpeg');
+  expect(await (await one.ask('GET', '/read/the-rains-come-back')).text()).toContain(url);
+
+  // Not made yet, until somebody wants it.
+  expect((await of('demo-changed')).whole).toBeNull();
+  await one.ask('POST', '/api/speech/of/demo-changed', {});
+  await soon(async () => (await of('demo-changed')).whole);
+  expect((await one.ask('GET', (await of('demo-changed')).whole.url)).status).toBe(200);
+  // Of words that are not the demo's there is none, and it says so.
+  const [, { source }] = (await of('demo-changed')).parts;
+  await one.ask('PATCH', '/api/speech/of/demo-changed', { part: { at: 1, source, own: 'Something else' } });
+  await one.ask('POST', '/api/speech/of/demo-changed', {});
+  await soon(async () => (await of('demo-changed')).trouble?.kind === 'demo');
+  expect((await one.ask('POST', '/api/speech/tries', { text: '每一滴雨，都是一百万次没有错过。' })).status).toBe(201);
+  const key = await one.ask('PUT', '/api/speech/key/gemini', { key: 'secret' });
+  expect([key.status, await key.json()]).toEqual([403, { error: 'demo' }]);
+});
+
+test('there are copies of a library, and not many', async () => {
+  const { at, home, visitors } = await place();
+  const one = browser(at);
+  await one.me();
+  const copies = async () => (await (await one.ask('GET', '/api/backups')).json()).copies as { name: string }[];
+  const [first] = await copies();
+  expect(Buffer.from(await (await one.ask('GET', `/api/backups/${first!.name}`)).bytes()).toString('latin1')).toStartWith('SQLite format 3');
+  try {
+    for (let day = 0; day < 4; day += 1) { ahead += 23.9 * HOUR; await one.ask('GET', '/api/me'); visitors.sweep(); }
+    expect(await copies()).toHaveLength(2);
+    expect(readdirSync(join(home, 'visitors', readdirSync(join(home, 'visitors'))[0]!, 'backups'))).toHaveLength(2);
+  } finally { ahead = 0; }
+});
+
+test('a post goes out at its time, also when nobody is there', async () => {
+  const { at, visitors } = await place();
+  const one = browser(at);
+  await one.me();
+  expect((await one.ask('POST', '/api/posts/demo-ready/schedule', { at: new Date(Date.now() + 1200).toISOString() })).status).toBe(200);
+  await Bun.sleep(1300);
+  try {
+    // Long enough for it to be closed, and not for it to be deleted.
+    ahead = HOUR;
+    visitors.sweep();
+    await visitors.keepTime();
+  } finally { ahead = 0; }
+  expect((await one.ask('GET', '/read/twelve-umbrellas')).status).toBe(200);
+});
+
+test('a search for a picture finds those of the demo', async () => {
+  const { at } = await place();
+  const one = browser(at);
+  await one.me();
+  const find = async (words: string) => (await (await one.ask('GET', `/api/photos?q=${encodeURIComponent(words)}`)).json()).photos as { src: string; by: { name: string } }[];
+  expect((await find('')).length).toBeGreaterThan(10);
+  const [cat, ...others] = await find('猫');
+  expect(others).toEqual([]);
+  expect(cat!.by.name).toBe('Martin Koloski');
+  expect((await one.ask('GET', new URL(cat!.src).pathname)).status).toBe(200);
+});
+
+test('somebody hears of a post, and a repository is given it', async () => {
+  const { at } = await place();
+  const one = browser(at);
+  await one.me();
+  const { sites } = await (await one.ask('GET', '/api/sites')).json() as { sites: { space: string; outlet: { address: string } | null; notices: { id: string }[] }[] };
+  const told = sites.find(({ notices }) => notices.length)!;
+  expect(await (await one.ask('POST', `/api/sites/${told.space}/notices/${told.notices[0]!.id}/test`)).json()).toEqual({ trouble: null });
+  const given = sites.find(({ outlet }) => outlet)!;
+  expect(await (await one.ask('POST', `/api/sites/${given.space}/outlet`)).json()).toEqual({ sent: 1, error: null });
+  // Any other is not asked.
+  const other = await (await one.ask('POST', `/api/sites/${told.space}/notices`, { url: 'http://169.254.169.254/' })).json() as { id: string };
+  expect(await (await one.ask('POST', `/api/sites/${told.space}/notices/${other.id}/test`)).json()).toEqual({ trouble: 'It did not answer' });
+});
+
+test('a program signs in to the copy of whoever says yes', async () => {
+  const { at } = await place();
+  const [one, program] = [browser(at), browser(at)];
+  await one.me();
+  await browser(at).me();
+  const turned = await program.ask('POST', '/mcp', {});
+  expect(turned.status).toBe(401);
+  expect(turned.headers.get('www-authenticate')).toContain('/.well-known/oauth-protected-resource');
+  const about = await (await program.ask('GET', '/.well-known/oauth-authorization-server')).json();
+  expect(about.client_id_metadata_document_supported).toBe(false);
+  const back = 'http://localhost:3333/back';
+  const { client_id } = await (await program.ask('POST', '/oauth/register', { client_name: 'Kettle', redirect_uris: [back] })).json();
+  const verifier = 'v'.repeat(50);
+  const asked = { client_id, redirect_uri: back, response_type: 'code', code_challenge_method: 'S256', code_challenge: new Bun.CryptoHasher('sha256').update(verifier).digest('base64url') };
+  expect(await (await one.ask('POST', '/api/oauth/look', { asked })).json()).toMatchObject({ name: 'Kettle' });
+  const { to } = await (await one.ask('POST', '/api/oauth/allow', { asked, name: 'Kettle', may: 'write', spaces: null })).json();
+  const token = async (given: Record<string, string>) => await (await program.ask('POST', '/oauth/token', new Blob([new URLSearchParams({ client_id, ...given }).toString()], { type: 'application/x-www-form-urlencoded' }))).json();
+  const first = await token({ grant_type: 'authorization_code', code: new URL(to).searchParams.get('code')!, redirect_uri: back, code_verifier: verifier });
+  const { access_token } = await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
+  for (const key of [first.access_token, access_token]) {
+    const answer = await (await program.ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/list' }, { authorization: `Bearer ${key}` })).json();
+    expect(answer.result.tools.length).toBeGreaterThan(5);
+  }
+  expect((await (await one.ask('GET', '/api/agents')).json()).agents.map(({ name }: { name: string }) => name)).toContain('Kettle');
+  expect(await token({ grant_type: 'refresh_token', refresh_token: 'made-up' })).toMatchObject({ error: 'invalid_grant' });
 });
