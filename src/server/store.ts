@@ -13,6 +13,8 @@ type Fields = Record<string, unknown>;
 
 /** Loose updates of one text before they are folded into a single state. */
 const FOLD_AFTER = 200;
+/** The latest stay loose: somebody publishing may be a few letters behind whoever writes. */
+const STAY_LOOSE = 50;
 /** How many texts are held ready. */
 const OPEN = 4;
 const plainly = (name: string) => name.normalize('NFKC').trim().toLowerCase();
@@ -544,14 +546,15 @@ export class Store {
   }
 
   private fold(body: string): void {
-    const { rev, state } = this.body(body);
+    const { rev } = this.db.query<{ rev: number }, [string, number]>('SELECT rev FROM body_updates WHERE body = ? ORDER BY rev DESC LIMIT 1 OFFSET ?').get(body, STAY_LOOSE)!;
+    const state = this.bodyAt(body, rev)!;
     const last = this.lastHand(body);
     // Through a document, which drops what was typed and deleted again.
     const doc = new Y.Doc();
     Y.applyUpdate(doc, state);
     this.db.query('INSERT INTO bodies (body, rev, state, by, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (body) DO UPDATE SET rev = excluded.rev, state = excluded.state, by = excluded.by, at = excluded.at')
       .run(body, rev, Y.encodeStateAsUpdate(doc), last?.by ?? null, last?.at ?? null);
-    this.db.query('DELETE FROM body_updates WHERE body = ?').run(body);
+    this.db.query('DELETE FROM body_updates WHERE body = ? AND rev <= ?').run(body, rev);
     doc.destroy();
   }
 

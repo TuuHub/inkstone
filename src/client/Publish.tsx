@@ -80,7 +80,8 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
     try {
       await work();
     } catch (error) {
-      say(error instanceof Refused && error.status === 422 ? t('Not published, something needs fixing') : t('Not published, the server did not answer'), { bad: true });
+      const status = error instanceof Refused ? error.status : 0;
+      say(status === 409 ? t('Not published, somebody just wrote in it. Look it over first') : status === 422 ? t('Not published, something needs fixing') : t('Not published, the server did not answer'), { bad: true });
     } finally {
       setBusy(false);
     }

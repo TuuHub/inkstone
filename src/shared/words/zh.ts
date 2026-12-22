@@ -352,6 +352,7 @@ export const zh = {
   'Restored': '已恢复',
   'Restore': '恢复',
   'Unpublish': '取消发布',
+  'Not published, somebody just wrote in it. Look it over first': '刚有人改过，没有发出，先看一眼',
   'Not published, something needs fixing': '还有要改的，没有发出',
   'Not published, the server did not answer': '服务器没有回应，没有发出',
   'Publish': '发布',

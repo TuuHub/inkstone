@@ -16,7 +16,7 @@ import type { Sites } from './sites.ts';
 import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
-import { flag, list, string, type Input, type Tool } from './tool.ts';
+import { flag, list, string, type Input, type Outcome, type Tool } from './tool.ts';
 
 const FILE_LIMIT = 50 * 1024 * 1024;
 const FILE_TIMEOUT = 60_000;
@@ -34,7 +34,7 @@ export interface Desk {
   posts: (agent: Agent) => Post[];
   /** Opens a note to whoever has its link, or shuts it. */
   share: (id: string, open: boolean, remarks: boolean | undefined, by: string) => Shared | null | undefined;
-  change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => { note?: string };
+  change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => Outcome;
 }
 
 export const nameOf = (store: Store, space: Space) => space.name || (space.id === MAIN ? store.settings.name : space.kind === 'site' ? 'Site' : 'Notes');

@@ -5,7 +5,7 @@
 import { createHmac } from 'node:crypto';
 
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
-import { addressOf, authorsOf, bodyId, hasNews, inLang, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { addressOf, authorsOf, bodyId, hasNews, inLang, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Outlets } from './outlets.ts';
@@ -55,12 +55,15 @@ export interface Published {
 export interface Sighting {
   /** How long the log was. */
   sync?: number;
+  /** Or the fields themselves. */
+  fields?: Record<string, unknown>;
   /** The revision of each text. */
   revisions?: Record<string, number>;
   /** The texts themselves, by language. */
   texts?: Record<string, CheckedText['node']>;
 }
-type Read = CheckedText & { rev: number };
+/** `gone`: asked for as it stood so long ago that nobody can tell any more. */
+type Read = CheckedText & { rev: number; gone: boolean };
 
 const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node.childCount <= 1 && !text.node.firstChild?.isAtom;
@@ -107,7 +110,7 @@ export class Releases {
       const then = wanted < now.rev ? this.store.bodyAt(body, wanted) : null;
       const read = this.texts.read(this.store.docFrom(then ?? now.state));
       const node = texts[lang] ?? read;
-      return { lang, node, opening: this.texts.opening(node), rev: !node.eq(read) ? 0 : then ? wanted : now.rev };
+      return { lang, node, opening: this.texts.opening(node), rev: !node.eq(read) ? 0 : then ? wanted : now.rev, gone: wanted < now.rev && !then };
     });
   }
 
@@ -130,12 +133,15 @@ export class Releases {
   /**
    * What goes out is what whoever asked for it had before them, and not the
    * half of a sentence somebody else is at. Null for a note: those stay in.
+   * `behind`: what they had is too old to be told, so they have to look again.
    */
-  async publish(id: string, by: string, seen: Sighting = {}): Promise<{ release: string } | { issues: Issue[] } | null> {
+  async publish(id: string, by: string, seen: Sighting = {}): Promise<{ release: string } | { issues: Issue[] } | { behind: true } | null> {
     const now = this.outgoing(id);
-    const post = now && seen.sync !== undefined ? this.store.then('post', id, seen.sync) : now;
+    const post = now && seen.fields ? { ...now, ...Object.fromEntries(Object.entries(seen.fields).filter(([key]) => isField('post', key))) }
+      : now && seen.sync !== undefined ? this.store.then('post', id, seen.sync) : now;
     if (!post) return null;
     const texts = this.read(post, seen);
+    if (texts.some(({ gone }) => gone)) return { behind: true };
     await this.shelf.ready(texts.map(({ node }) => node));
     // While others were asked it may have been moved to where nothing goes out from.
     if (!this.outgoing(id)) return null;

@@ -53,6 +53,20 @@ test('of one choice the later stands, and an agent gives way', () => {
   expect(bring({}, { title: 'Mine' }, { title: 'Theirs' }).set).toEqual({ title: 'Mine' });
 });
 
+test('who gives way does so inside a list as well', () => {
+  const ann = { id: 'Ann', name: 'Ann', bio: 'Old', url: '' };
+  const [agent, owner, ben] = [{ ...ann, bio: 'Agent' }, { ...ann, bio: 'Owner' }, { ...ann, id: 'Ben' }];
+  expect(one('authors', [ann], [agent, ben], [owner], true)).toEqual({ set: { authors: [owner, ben] }, over: {}, kept: ['authors'] });
+  expect(one('authors', [ann], [agent], [owner]).set.authors).toEqual([agent]);
+  // What it did not touch did not give way.
+  expect(one('authors', [ann], [ann, ben], [owner], true)).toEqual({ set: { authors: [owner, ben] }, over: {}, kept: [] });
+  expect(one('authors', [ann], [{ ...ann, url: 'https://ann.example' }], [owner], true)).toEqual({ set: { authors: [{ ...owner, url: 'https://ann.example' }] }, over: {}, kept: [] });
+  // Thrown out by one while the other was at work on it.
+  expect(one('authors', [ann, ben], [ben], [owner, ben], true)).toEqual({ set: { authors: [owner, ben] }, over: {}, kept: ['authors'] });
+  expect(one('authors', [ann, ben], [ben], [ann, ben], true)).toEqual({ set: { authors: [ben] }, over: {}, kept: [] });
+  expect(one('authors', [ann, ben], [agent, ben], [ben], true)).toEqual({ set: { authors: [ben] }, over: {}, kept: ['authors'] });
+});
+
 test('words that gave way are not gone', () => {
   expect(one('title', 'Soup', 'Broth', 'Stew')).toEqual({ set: { title: 'Broth' }, over: { title: { words: 'Stew', mine: false } }, kept: [] });
   expect(one('title:en', '', 'Broth', 'Stew', true)).toEqual({ set: { 'title:en': 'Stew' }, over: { 'title:en': { words: 'Broth', mine: true } }, kept: ['title:en'] });

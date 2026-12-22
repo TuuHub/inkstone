@@ -118,6 +118,73 @@ test('an agent adds to what people did, and gives way where only one can stand',
   expect(post(id).excerpt).toBe('Warm.');
 });
 
+test('an agent knows of a record only what it was shown', async () => {
+  const ada = as('Ada');
+  const id = await begin(ada, { title: 'Soup', excerpt: 'Hot' });
+  await ada('read_post', { post: id });
+  change('post', id, { excerpt: 'Hot' }, { excerpt: 'Warm' });
+  // Setting the one says nothing of the other.
+  expect(await ada('set_post', { post: id, title: 'Stew' })).not.toHaveProperty('note');
+  expect(await ada('set_post', { post: id, excerpt: 'Cold' })).toMatchObject({ note: expect.stringContaining('theirs stands: excerpt'), stands_now: { excerpt: 'Warm' } });
+  // Now it was told, and means it.
+  expect(await ada('set_post', { post: id, excerpt: 'Cold' })).not.toHaveProperty('stands_now');
+  expect(post(id).excerpt).toBe('Cold');
+  // What both made of it is said too.
+  change('post', id, { excerpt: 'Cold' }, { excerpt: 'Cold soup' });
+  expect(await ada('set_post', { post: id, excerpt: 'Very Cold' })).toMatchObject({ stands_now: { excerpt: 'Very Cold soup' } });
+  expect(await ada('set_post', { post: id, excerpt: 'Very Cold soups' })).not.toHaveProperty('stands_now');
+
+  // Reading one language shows nothing of the other.
+  change('settings', 'settings', { languages: store.settings.languages }, { languages: ['en', 'zh', 'fr'] });
+  change('post', id, { langs: [] }, { langs: ['zh'], 'title:zh': '汤' });
+  await ada('read_post', { post: id, lang: 'zh' });
+  change('post', id, { 'title:zh': '汤' }, { 'title:zh': '热汤' });
+  await ada('read_post', { post: id });
+  expect(await ada('set_post', { post: id, lang: 'zh', title: '冷面' })).toMatchObject({ stands_now: { title: '热汤' } });
+  expect(await ada('read_post', { post: id, lang: 'zh' })).toMatchObject({ title: '热汤' });
+  expect(await ada('set_post', { post: id, lang: 'zh', title: '冷面' })).not.toHaveProperty('stands_now');
+
+  // The cover is among what it reads.
+  change('post', id, {}, { shareImage: 'https://pictures.example/one.jpg', shareImageAlt: 'A pot' });
+  expect(await ada('read_post', { post: id })).toMatchObject({ share_image: 'https://pictures.example/one.jpg', share_image_alt: 'A pot' });
+  expect(await ada('set_post', { post: id, share_image_alt: 'A blue pot' })).not.toHaveProperty('stands_now');
+
+  // Nor does a list that it is not in.
+  change('post', id, {}, { visibility: 'unlisted' });
+  await ada('list_posts', { query: 'nothing has these words' });
+  expect(await ada('set_post', { post: id, visibility: 'public' })).toMatchObject({ visibility: 'unlisted', stands_now: { visibility: 'unlisted' } });
+  await ada('list_posts');
+  change('post', id, { title: 'Stew' }, { title: 'Ragout' });
+  await ada('list_posts', { query: 'nothing has these words' });
+  expect(await ada('set_post', { post: id, title: 'Goulash' })).toMatchObject({ title: 'Ragout' });
+  await ada('list_posts');
+  expect(await ada('set_post', { post: id, title: 'Goulash' })).toMatchObject({ title: 'Goulash' });
+
+  // Somebody in the settings is a record of their own.
+  const ann = { id: 'author-ann', name: 'Ann', url: '', avatar: '', bio: 'Cooks' };
+  store.set('settings', 'settings', { authors: [ann] });
+  await ada('get_settings');
+  change('settings', 'settings', { authors: [ann] }, { authors: [{ ...ann, bio: 'Bakes' }] });
+  expect(await ada('set_settings', { authors: [{ ...ann, bio: 'Fries', url: 'https://ann.example' }] })).toMatchObject({ note: expect.stringContaining('theirs stands: authors') });
+  expect(store.settings.authors).toEqual([{ ...ann, bio: 'Bakes', url: 'https://ann.example' }]);
+});
+
+test('a text that nobody can tell any more is not taken for the one there now', async () => {
+  const id = await begin(as('Ada'), { markdown: 'One.' });
+  const seen = (rev: number) => ({ revisions: { [id]: rev } });
+  const first = store.body(id).rev;
+  let line = 'One.';
+  const revs: number[] = [];
+  for (let n = 0; n < 230; n += 1) { line += ` ${n}`; owner(id, line); revs.push(store.body(id).rev); }
+  // Whoever is a little behind sends out what they had.
+  expect(await app.releases.publish(id, 'owner', seen(revs.at(-40)!))).toHaveProperty('release');
+  expect(app.releases.publishedAs(id)!.texts.en!.markdown).toBe('One.' + Array.from({ length: 191 }, (_, n) => ` ${n}`).join(''));
+  expect(await app.releases.publish(id, 'owner', seen(first))).toEqual({ behind: true });
+  expect(app.releases.publishedAs(id)!.texts.en!.markdown).toEndWith(' 190');
+  expect(store.body(id).rev).toBe(revs.at(-1)!);
+  expect(texts.toMarkdown(texts.read(store.doc(id)))).toBe(line);
+});
+
 test('a yes to words that waited puts them in, once', async () => {
   const [ada, ben] = [as('Ada'), as('Ben')];
   const id = await begin(ada, { title: 'Soup' });

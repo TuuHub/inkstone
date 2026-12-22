@@ -115,9 +115,18 @@ function named(list: readonly unknown[]): Map<string, unknown> {
   return all;
 }
 
-function mixLists(before: readonly unknown[], my: readonly unknown[], there: readonly unknown[]): unknown[] {
+/** `gave`: whether something of mine in there gave way to theirs. */
+function mixLists(before: readonly unknown[], my: readonly unknown[], there: readonly unknown[], gives: () => boolean): { list: unknown[]; gave: boolean } {
   const [was, mine, now] = [named(before), named(my), named(there)];
-  const stay = (name: string) => (was.has(name) ? mine.has(name) && now.has(name) : mine.has(name) || now.has(name));
+  let gave = false;
+  const stay = (name: string) => {
+    if (!was.has(name)) return mine.has(name) || now.has(name);
+    if (mine.has(name) === now.has(name)) return mine.has(name);
+    // Thrown out by one, while the other was at work on it.
+    if (same(was.get(name), (mine.has(name) ? mine : now).get(name)) || !gives()) return false;
+    gave = true;
+    return now.has(name);
+  };
   // The order is mine if I changed it, and else theirs. What only the other one has goes after what it stood after there.
   const both = (list: Map<string, unknown>) => [...list.keys()].filter((name) => was.has(name) && mine.has(name));
   const [lead, other] = same(both(was), both(mine)) ? [now, mine] : [mine, now];
@@ -132,12 +141,15 @@ function mixLists(before: readonly unknown[], my: readonly unknown[], there: rea
     while (after < order.length && !was.has(order[after]!) && !other.has(order[after]!)) after += 1;
     order.splice(after, 0, name);
   }
-  return order.map((name) => {
+  const list = order.map((name) => {
     const [first, second, third] = [was.get(name), mine.get(name), now.get(name)];
     if (third === undefined) return second;
     if (second === undefined || first === undefined || typeof third !== 'object') return third;
-    return { ...third, ...bring(first as Fields, second as Fields, third as Fields).set };
+    const { set, kept } = bring(first as Fields, second as Fields, third as Fields, gives);
+    if (kept.some((key) => !same((second as Fields)[key], (first as Fields)[key]))) gave = true;
+    return { ...third, ...set };
   });
+  return { list, gave };
 }
 
 // --- A record --------------------------------------------------------------------------
@@ -159,7 +171,9 @@ export function bring(was: Fields, mine: Fields, now: Fields, gives: (field: str
     if (same(my, before)) { set[key] = there; kept.push(key); continue; }
     const field = plain(key);
     if (LISTS.has(field) && [before ?? [], my, there ?? []].every(Array.isArray)) {
-      set[key] = mixLists((before ?? []) as unknown[], my as unknown[], (there ?? []) as unknown[]);
+      const { list, gave } = mixLists((before ?? []) as unknown[], my as unknown[], (there ?? []) as unknown[], () => gives(key));
+      set[key] = list;
+      if (gave) kept.push(key);
       continue;
     }
     const written = WORDS.has(field) || LINES.has(field);

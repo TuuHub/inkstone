@@ -5,7 +5,7 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import type { Blocks } from '../shared/blocks/draw.ts';
-import { authorsOf, bodyId, inLang, isPerson, langField, langsOf, MAIN, newLangs, postOfBody, SETTINGS, slugify, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
 import { bring, pick } from '../shared/merge.ts';
@@ -31,7 +31,7 @@ import type { Files } from './files.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import { Seen, together } from './together.ts';
-import { flag, list, string, type Input, type Tool } from './tool.ts';
+import { flag, list, string, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
 
 export interface Message { id?: string | number | null; method?: string; params?: Input }
@@ -118,7 +118,17 @@ const SHOWN: Partial<Record<ModelName, string[]>> = {
   tag: ['name', 'slug'],
   block: ['label', 'form', 'about', 'example'],
 };
-const LISTS: Record<string, ModelName> = { list_posts: 'post', list_spaces: 'space', list_tags: 'tag', list_blocks: 'block' };
+/** What of a post nothing shows but reading it. */
+const MORE = [['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['comments', 'comments']] as const;
+const BY_LANGUAGE = ['title', 'excerpt', 'seoTitle', 'seoDescription'] as const;
+const creditsOf = ({ credits }: Post) => credits.map(({ ai, note }) => ({ model: ai, note }));
+/** What stands in a list, by what it goes by there. */
+const LISTS: Record<string, { model: ModelName; list: string; is: (record: any, said: any) => boolean }> = {
+  list_posts: { model: 'post', list: 'posts', is: (post, said) => post.id === said.id },
+  list_spaces: { model: 'space', list: 'spaces', is: (space, said) => space.id === said.space },
+  list_tags: { model: 'tag', list: 'tags', is: (tag, said) => tag.name === said.name && tag.slug === said.slug },
+  list_blocks: { model: 'block', list: 'blocks', is: (block, said) => block.name === said.block },
+};
 /** How long what an agent read is still what it means by "publish this". */
 const FRESH_MS = 10 * 60_000;
 
@@ -197,13 +207,17 @@ export class Agents {
     return langsOf(post).includes(lang) ? {} : { langs: [...post.langs, lang] };
   }
 
-  private look = (id: string, agent: Agent) => this.seen.look(agent.id, id, this.store.last());
+  /** It is shown these fields, or all. */
+  private look = (id: string, agent: Agent, fields?: string[]) => this.seen.look(agent.id, id, this.store.last(), fields);
 
-  /** What this agent was last shown of a record, by itself or in a list. */
+  /** A record as this agent has it before it: each field as it stood when that was last shown to it, by itself or in a list. */
   private knew(model: ModelName, id: string, agent: Agent): Record<string, unknown> {
-    const [whole, listed] = [this.seen.looked(agent.id, id), this.seen.looked(agent.id, model)];
+    const [looked, listed] = [this.seen.looked(agent.id, id), this.seen.listed(agent.id, model, id)];
+    const shown = new Map<number, string[]>(listed === null ? [] : [[listed, SHOWN[model] ?? []]]);
+    for (const [field, sync] of Object.entries(looked?.since ?? {})) shown.set(sync, [...shown.get(sync) ?? [], field]);
     const then = (sync: number) => (this.store.then(model, id, sync) ?? {}) as Record<string, unknown>;
-    return { ...(whole ? then(whole.sync) : {}), ...(listed && listed.sync > (whole?.sync ?? 0) ? pick(then(listed.sync), SHOWN[model] ?? []) : {}) };
+    return [...shown].filter(([sync]) => sync > (looked?.sync ?? -1)).sort(([a], [b]) => a - b)
+      .reduce((all, [sync, fields]) => ({ ...all, ...pick(then(sync), fields) }), looked ? then(looked.sync) : {});
   }
 
   /**
@@ -211,7 +225,7 @@ export class Agents {
    * stays: a list has what both put in, a line the words of both, and where only
    * one can stand it is theirs. Says so, if it came to that.
    */
-  private change = (tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent): { note?: string } => {
+  private change = (tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent): Outcome => {
     const before = tx.op === 'update' ? this.store.get(tx.model, tx.record) as unknown as Record<string, unknown> | null : null;
     const knew = before && this.knew(tx.model, tx.record, agent);
     const { set, over, kept } = before ? bring(pick(knew!, Object.keys(tx.set).filter((key) => key in knew!)), tx.set, before, () => true) : { set: tx.set, over: {}, kept: [] };
@@ -220,11 +234,23 @@ export class Agents {
     if (before && tx.model === 'post') this.unread.noteFields(before as unknown as Post, set, agent.name);
     const beside = tx.model === 'post' && may(agent, 'suggest') ? Object.keys(over) : [];
     for (const field of beside) this.store.beside(tx.record, field, over[field]!.words, agent.name);
-    if (tx.op !== 'delete') this.look(tx.record, agent);
-    if (!kept.length) return {};
+    if (tx.op === 'create') this.look(tx.record, agent);
+    if (!before) return {};
+    const now = this.store.get(tx.model, tx.record) as unknown as Record<string, unknown>;
+    // Of all it did not touch it knows what it knew.
+    this.seen.touch(agent.id, tx.record, this.store.last(), Object.keys(tx.set));
+    const other = Object.keys(tx.set).filter((field) => JSON.stringify(now[field] ?? '') !== JSON.stringify(tx.set[field] ?? ''));
+    const told = other.length ? { stands_now: this.inItsWords(tx.model, now, other) } : {};
+    if (!kept.length) return told;
     const names = (fields: string[]) => [...new Set(fields.map(argumentFor))].join(', ');
-    return { note: `Somebody else changed this since you read it, and theirs stands: ${names(kept)}.${beside.length ? ` Your ${names(beside)} waits beside it for the owner.` : ''} There is nothing to do again, unless the owner asked for yours.` };
+    return { ...told, note: `Somebody else changed this since you read it, and theirs stands: ${names(kept)}.${beside.length ? ` Your ${names(beside)} waits beside it for the owner.` : ''} There is nothing to do again, unless the owner asked for yours.` };
   };
+
+  /** Fields by the names an agent sets them by, and as it is shown them elsewhere. */
+  private inItsWords(model: ModelName, now: Record<string, unknown>, fields: string[]): Record<string, unknown> {
+    const known: Record<string, unknown> = model === 'post' ? { ...this.describe(now as unknown as Post), credits: creditsOf(now as unknown as Post) } : {};
+    return Object.fromEntries(fields.map((field) => { const name = argumentFor(field); return [name, name in known && !field.includes(':') ? known[name] : now[field]]; }));
+  }
 
   /**
    * What an agent has before it when it says "publish". It is what stands there,
@@ -244,7 +270,7 @@ export class Agents {
       if (!read && node.textContent) return 'unread';
       if (read && JSON.stringify(read.blocks) !== JSON.stringify(this.texts.inBlocks(node))) texts[lang] = this.texts.fromMarkdown(read.blocks.join('\n\n'), node);
     }
-    return { sync: fields.sync, texts };
+    return { fields: this.knew('post', post.id, agent), texts };
   }
 
   private tagIds(names: unknown, agent: Agent): string[] {
@@ -455,7 +481,7 @@ export class Agents {
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           const node = this.texts.read(this.store.doc(bodyId(post, lang)));
-          this.look(post.id, agent);
+          this.look(post.id, agent, [...SHOWN.post!, ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy']);
           return {
             ...this.describe(post),
             reading: lang,
@@ -463,7 +489,8 @@ export class Agents {
             excerpt: inLang(post, 'excerpt', lang),
             seo_title: inLang(post, 'seoTitle', lang),
             seo_description: inLang(post, 'seoDescription', lang),
-            credits: post.credits.map((credit) => ({ model: credit.ai, note: credit.note })),
+            credits: creditsOf(post),
+            ...Object.fromEntries(MORE.filter(([, field]) => post[field] !== NEW_POST[field]).map(([name, field]) => [name, post[field]])),
             words: this.texts.words(node),
             version: this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)),
             markdown: this.texts.toMarkdown(node),
@@ -525,6 +552,7 @@ export class Agents {
           const knows = input.markdown !== undefined ? String(input.markdown) : read !== undefined && !editsTrouble(read, edits) ? edited(read, edits) : null;
           return {
             changed,
+            ...(langsOf(post).includes(lang) ? {} : { translations: langsOf(this.post(input, agent)).slice(1) }),
             ...(knows === null ? {} : { version: this.saw(post, lang, agent, knows) }),
             ...(note ? { note } : {}),
             ...(beside ? { suggested: beside, why_suggested: 'Somebody else changed these spots too. What they wrote stands, and yours waits beside it for the owner. There is nothing to do again.' } : {}),
@@ -692,8 +720,8 @@ export class Agents {
             return { published: false, asked: true, message: 'The owner has been asked to publish it.' };
           }
           const seen = this.sight(post, agent);
-          if (seen === 'unread') return { published: false, message: 'Somebody is writing in it right now. Read it with read_post, every language of it, and publish again: what you read is what goes out.' };
-          const done = await this.releases.publish(post.id, agent.name, seen ?? {});
+          const done = seen !== 'unread' && await this.releases.publish(post.id, agent.name, seen ?? {});
+          if (done === false || (done && 'behind' in done)) return { published: false, message: 'Somebody is writing in it right now. Read it with read_post, every language of it, and publish again: what you read is what goes out.' };
           if (!done) throw new Mistake('It is not in the space of a site any more.');
           if ('issues' in done) return { published: false, issues: done.issues };
           return { published: true, release: done.release, message: 'On its way. release_status says when readers can see it.', ...(seen ? { not_in_it: 'Somebody is writing in it right now. What you read went out, and what they write is still to come.' } : {}) };
@@ -844,7 +872,9 @@ export class Agents {
           if (missing) throw new Mistake(`"${missing}" is missing.`);
           if (strange) throw new Mistake(`"${strange}" is not something ${tool.name} takes.`);
           const said = await tool.run(input, signal);
-          if (LISTS[tool.name]) this.seen.look(agent.id, LISTS[tool.name]!, this.store.last());
+          const listed = LISTS[tool.name];
+          const shown = listed && (said as Record<string, object[] | undefined>)[listed.list];
+          if (shown) this.seen.list(agent.id, listed.model, this.store.list(listed.model).filter((record) => shown.some((one) => listed.is(record, one))).map(({ id }) => id), this.store.last());
           if (tool.name === 'get_settings') this.look(SETTINGS, agent);
           if (tool.name === 'list_blocks' && input.block !== undefined) for (const { id, name } of this.store.list('block')) if (name === String(input.block).toLowerCase()) this.look(id, agent);
           return { result: { content: [{ type: 'text', text: typeof said === 'string' ? said : JSON.stringify(said, null, 2) }] } };

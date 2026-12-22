@@ -582,7 +582,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
           const { seen } = await read<{ seen?: Pick<Sighting, 'sync' | 'revisions'> }>();
           const done = await releases.publish(id, me.id, { sync: Number.isInteger(seen?.sync) ? seen!.sync : undefined, revisions: seen?.revisions ?? {} });
           if (done && 'release' in done) unread.keep(id);
-          return done ? json(done, 'issues' in done ? 422 : 200) : no(404);
+          return done ? json(done, 'issues' in done ? 422 : 'behind' in done ? 409 : 200) : no(404);
         }
         if (more === 'draft') {
           const address = drafts.open(id, String((await read<{ lang?: string }>()).lang ?? store.get('post', id)?.lang ?? ''));

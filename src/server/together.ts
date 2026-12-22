@@ -72,7 +72,13 @@ export function together(was: string[], mine: string[], theirs: string[]): { tex
 const KEPT = 20;
 const DAYS = 14;
 
-/** What each agent last had before it of a text. */
+/** Of how many of each kind it is kept when an agent last saw them in a list. */
+const LISTED = 1000;
+/** `since`: the fields that it was shown later than the rest. */
+interface Look { at: string; sync: number; since: Record<string, number> }
+const of = (fields: string[], sync: number) => Object.fromEntries(fields.map((field) => [field, sync]));
+
+/** What each agent last had before it of a text, and of the fields of a record. */
 export class Seen {
   constructor(private db: Database) {}
 
@@ -95,12 +101,32 @@ export class Seen {
     return row && { ...row, blocks: JSON.parse(row.blocks) as string[] };
   }
 
-  /** Fields are not kept twice: how long the log was when an agent was shown a record, or a list of them, says all. */
-  look(agent: string, what: string, sync: number): void {
-    this.db.query("INSERT INTO seen (agent, body, version, blocks, at) VALUES (?, ?, 'fields', ?, ?) ON CONFLICT DO UPDATE SET blocks = excluded.blocks, at = excluded.at").run(agent, `${what}:fields`, String(sync), new Date().toISOString());
+  // Fields are not kept twice: how long the log was when an agent was shown them says all.
+
+  private put(agent: string, what: string, value: object): void {
+    this.db.query("INSERT INTO seen (agent, body, version, blocks, at) VALUES (?, ?, 'fields', ?, ?) ON CONFLICT DO UPDATE SET blocks = excluded.blocks, at = excluded.at").run(agent, what, JSON.stringify(value), new Date().toISOString());
   }
-  looked(agent: string, what: string): { sync: number; at: string } | null {
-    const row = this.db.query<{ blocks: string; at: string }, [string, string]>('SELECT blocks, at FROM seen WHERE agent = ? AND body = ?').get(agent, `${what}:fields`);
-    return row && { sync: Number(row.blocks), at: row.at };
+  private kept<T>(agent: string, what: string): T | null {
+    const row = this.db.query<{ blocks: string }, [string, string]>('SELECT blocks FROM seen WHERE agent = ? AND body = ?').get(agent, what);
+    return row && JSON.parse(row.blocks) as T;
   }
+
+  /** It was shown a record: these fields of it, or all. What it is not shown stays as it was the first time. */
+  look(agent: string, id: string, sync: number, fields?: string[]): void {
+    const last = fields && this.looked(agent, id);
+    this.put(agent, `${id}:fields`, { at: new Date().toISOString(), ...(last ? { sync: last.sync, since: { ...last.since, ...of(fields, sync) } } : { sync, since: {} }) } satisfies Look);
+  }
+  /** It set these fields and knows how they stand now, and has seen no more than that. */
+  touch(agent: string, id: string, sync: number, fields: string[]): void {
+    const last = this.looked(agent, id);
+    this.put(agent, `${id}:fields`, last ? { ...last, since: { ...last.since, ...of(fields, sync) } } : { at: '', sync, since: {} } satisfies Look);
+  }
+  looked = (agent: string, id: string): Look | null => this.kept(agent, `${id}:fields`);
+
+  /** These were in a list it was shown. */
+  list(agent: string, model: string, ids: string[], sync: number): void {
+    const known = Object.entries(this.kept<Record<string, number>>(agent, `${model}:listed`) ?? {}).filter(([id]) => !ids.includes(id));
+    if (ids.length) this.put(agent, `${model}:listed`, Object.fromEntries([...known, ...ids.map((id) => [id, sync] as const)].slice(-LISTED)));
+  }
+  listed = (agent: string, model: string, id: string): number | null => this.kept<Record<string, number>>(agent, `${model}:listed`)?.[id] ?? null;
 }
