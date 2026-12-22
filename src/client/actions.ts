@@ -3,10 +3,11 @@
 import * as React from 'react';
 
 import { below, bodyId, langsOf, MAIN, newLangs, type Post, type PostFields } from '../shared/model.ts';
+import type { Ability, Permission } from '../shared/may.ts';
 import { t, titled } from '../shared/words.ts';
 import { api } from './api.ts';
 import type { World } from './library.tsx';
-import { publicUrl, titleOf } from './library.tsx';
+import { allows, publicUrl, titleOf } from './library.tsx';
 import { go, shelfPath } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { isNote, lastIn, moveTo, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
@@ -18,6 +19,7 @@ const failed = () => say(t('That did not work, try again'), { bad: true });
 /** `set.space`: the space it begins in, the first site when left out. `set.under`: the note it lies under there. */
 export function newPost(world: World, set: Partial<PostFields> = {}): void {
   const { sync } = world;
+  if (!allows(world, 'write')) return;
   const { lang, langs } = newLangs(sync.settings);
   const kind = sync.spaces.find((space) => space.id === (set.space ?? MAIN))?.kind;
   // A note comes in the one language it is written in.
@@ -70,6 +72,14 @@ export async function removePost(world: World, post: Post): Promise<void> {
   say(t('Deleted'));
 }
 
+/** Hands a file over that was made in the page. */
+export function save(file: Blob, name: string): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
 const download = (address: string) => { const link = document.createElement('a'); link.href = address; link.download = ''; link.click(); };
 
 /** A post whose publish panel is to be open once its page is there. */
@@ -88,8 +98,17 @@ export const takeTitling = (post: string): boolean => {
   return mine;
 };
 
+/** What each of them takes. The others are for whoever can see the post. */
+const TAKES: Record<string, Permission | Ability> = {
+  name: 'write', under: 'write', move: 'write', back: 'write', archive: 'write', pin: 'write', hide: 'write', show: 'write', down: 'publish', delete: 'delete',
+};
+type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void };
+
 /** All that can be done with a post, the same in every list and on its own page. */
-export function postMenu(world: World, post: Post, here?: { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void }): MenuItem[] {
+export const postMenu = (world: World, post: Post, here?: Here): MenuItem[] =>
+  itemsFor(world, post, here).filter(({ id }) => (id !== 'delete' || !post.live || allows(world, 'publish')) && allows(world, TAKES[id] ?? 'read'));
+
+function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
   const { sync } = world;
   const offline = sync.status === 'offline';
   const path = `/p/${post.id}`;

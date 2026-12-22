@@ -13,7 +13,7 @@ import type { Sync } from '../src/client/sync/sync.ts';
 
 type Any = Record<string, any>;
 
-const RealSocket = globalThis.WebSocket;
+export const RealSocket = globalThis.WebSocket;
 const RealChannel = globalThis.BroadcastChannel;
 
 export class Place {
@@ -35,6 +35,19 @@ export class Place {
     const answer = await RealFetch(`${this.origin}/api/login/link`, { method: 'POST', body: JSON.stringify({ code }), headers: { origin: this.origin } });
     this.cookie = answer.headers.get('set-cookie')!.split(';')[0]!;
     return this;
+  }
+
+  /** Lets somebody in, and says how they come. */
+  async invite(leave: Any): Promise<{ id: string; cookie: string; allow(leave: Any): Promise<void> }> {
+    const ask = async (method: string, path: string, body: Any) => {
+      const answer = await RealFetch(`${this.origin}/api/${path}`, { method, body: JSON.stringify(body), headers: { origin: this.origin, cookie: this.cookie } });
+      if (!answer.ok) throw new Error(`${path}: ${answer.status} ${await answer.text()}`);
+      return answer;
+    };
+    await ask('POST', 'account', { name: 'One', email: 'one@example.com' });
+    const { person: { id }, link } = await (await ask('POST', 'people', { email: `${crypto.randomUUID()}@example.com`, ...leave })).json() as Any;
+    const answer = await RealFetch(`${this.origin}/api/login/link`, { method: 'POST', body: JSON.stringify({ code: link.split('#')[1] }), headers: { origin: this.origin } });
+    return { id, cookie: answer.headers.get('set-cookie')!.split(';')[0]!, allow: async (next) => { await ask('PATCH', `people/${id}`, next); } };
   }
 
   /** At once, with whatever was under way. */
@@ -84,7 +97,7 @@ export class Browser {
   readonly database = new IDBFactory();
   tabs = new Set<Tab>();
   online = true;
-  constructor(readonly place: Place) {}
+  constructor(readonly place: Place, readonly person?: { id: string; cookie: string }) {}
 
   async open(): Promise<Tab> {
     const browser = this;
@@ -99,14 +112,14 @@ export class Browser {
     const channels = new Set<BroadcastChannel>();
     // The name is looked up anew for each line, by whichever tab wants one: the address says which that is.
     const me = String(lines.size);
-    lines.set(me, { reach: () => (browser.online && !dead ? `${browser.place.origin.replace('http', 'ws')}/sync` : 'ws://localhost:1/none'), cookie: () => browser.place.cookie, sockets });
+    lines.set(me, { reach: () => (browser.online && !dead ? `${browser.place.origin.replace('http', 'ws')}/sync` : 'ws://localhost:1/none'), cookie: () => browser.person?.cookie ?? browser.place.cookie, sockets });
     g.WebSocket = TabSocket;
     g.window = Object.assign(target, { setTimeout, clearTimeout, setInterval, clearInterval, location: { reload: () => undefined, pathname: '/' } });
     g.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
     g.sessionStorage = { getItem: () => null, setItem: () => undefined };
     g.fetch = (input: string, init?: RequestInit) => (String(input).startsWith('/') ? Promise.reject(new TypeError('nobody asks for this here')) : RealFetch(input, init));
     const { Sync } = await import('../src/client/sync/sync.ts');
-    const sync = await Sync.start(`ws://tab/${me}`);
+    const sync = await Sync.start(`ws://tab/${me}`, undefined, this.person?.id);
     const tab: Tab = {
       sync,
       cut: () => { for (const socket of sockets) (socket as Any).terminate(); },

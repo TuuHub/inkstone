@@ -10,8 +10,8 @@ import { locale, t } from '../shared/words.ts';
 import { api, type VersionInfo } from './api.ts';
 import { countEdits, findEdits } from './editor/changes.ts';
 import { Writing } from './editor/Writing.tsx';
-import { titleOf, useWorld } from './library.tsx';
-import { AgentMark } from './Marks.tsx';
+import { allows, isMe, nameOf, titleOf, useWorld } from './library.tsx';
+import { ByMark } from './Marks.tsx';
 import { ago, Button, day, Dialog, say } from './ui/ui.tsx';
 
 /** Stands for the text as it is, at the head of the versions. */
@@ -26,7 +26,8 @@ interface Count { added: number; removed: number; edits: number }
 interface Shown { id: number; doc: Y.Doc; before: object | null; beforeTitle: string | null; edits: number }
 
 export function History({ post, lang, onClose }: { post: Post; lang: string; onClose: () => void }) {
-  const { sync, read } = useWorld();
+  const world = useWorld();
+  const { sync, read } = world;
   const body = bodyId(post, lang);
   const [versions, setVersions] = React.useState<VersionInfo[] | null>(null);
   const [trouble, setTrouble] = React.useState(false);
@@ -38,7 +39,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const texts = React.useRef(new Map<number, Promise<Text>>());
   React.useEffect(() => {
-    const now: VersionInfo = { id: NOW, title: inLang(post, 'title', lang), before: 'owner', at: post.updatedAt };
+    const now: VersionInfo = { id: NOW, title: inLang(post, 'title', lang), before: world.library.person?.id ?? 'owner', at: post.updatedAt };
     api.versions(body).then((list) => setVersions([now, ...list]), () => { setVersions([now]); setTrouble(true); });
     // As it stood when this was opened.
   }, [body]);
@@ -159,11 +160,11 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
                   <button type="button" aria-pressed={id === picked} title={ago(at)} onClick={() => setPicked(id)}>
                     <time dateTime={at}>{id === NOW ? t('Now') : clock.format(new Date(at))}</time>
                     <span>
-                      {by === 'owner' ? <b>{t('Me')}</b> : by === 'server' ? <b>{t('Conversion')}</b> : by === 'merge' ? <b>{t('Merged')}</b> : by && <><AgentMark name={by} /><b>{by}</b></>}
+                      {by && isMe(world, by) ? <b>{t('Me')}</b> : by === 'server' ? <b>{t('Conversion')}</b> : by === 'merge' ? <b>{t('Merged')}</b> : by && <><ByMark by={by} /><b>{nameOf(world, by)}</b></>}
                       <Counted count={counts.get(id)} />
                     </span>
                   </button>
-                  {id === picked && id !== NOW && <Button kind="plain" disabled={sync.status === 'offline'} onClick={() => restore(id)}>{t('Restore')}</Button>}
+                  {id === picked && id !== NOW && allows(world, 'write') && <Button kind="plain" disabled={sync.status === 'offline'} onClick={() => restore(id)}>{t('Restore')}</Button>}
                 </li>
               ))}
             </ul>

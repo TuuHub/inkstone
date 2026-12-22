@@ -11,8 +11,8 @@
 import * as Y from 'yjs';
 
 import type { BlockFields } from '../../shared/blocks/define.ts';
-import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
-import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
+import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '../../shared/model.ts';
+import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Whereabouts, type You } from '../../shared/protocol.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
 import { renew, staysNew } from './renew.ts';
@@ -70,6 +70,8 @@ interface Text {
   ready: boolean;
 }
 
+export type Here = Extract<FromServer, { type: 'here' }>;
+
 export interface Text$ { doc: Y.Doc; ready: Promise<void>; release: () => void }
 
 export class Sync {
@@ -79,6 +81,8 @@ export class Sync {
   presence = new Map<string, Presence & { at: number }>();
   /** Who can answer in the margin, and who would hear of it now. */
   agents: AgentState[] = [];
+  /** Who the person at this screen is, by the server's last word. */
+  you: You | null = null;
 
   private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map(), settings: new Map(), remark: new Map(), space: new Map(), block: new Map() };
   private pending: PendingTx[] = [];
@@ -108,13 +112,12 @@ export class Sync {
   /** Put by, and not yet among the versions. */
   private kept = new Map<string, Keep>();
   private keptFirst: Promise<void> = Promise.resolve();
-  /** Who is at this page and what they may do, as the server last said. */
-  you: You | null = null;
   private epochs = new Map<string, number>();
   private stuck = new Set<string>();
   private old = false;
   private shut = false;
   private left = new Set<string>();
+  private heres = new Set<(here: Here) => void>();
   private news = new Set<(turned: Turned) => void>();
   private tabs: BroadcastChannel;
 
@@ -139,9 +142,9 @@ export class Sync {
     const [records, pending, bodies, last, db, run, you] = await Promise.all([
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<string>('run'), sync.disk.get<You>('you'),
     ]);
-    sync.you = you ?? null;
     sync.db = db ?? '';
     sync.run = run ?? '';
+    sync.you = you ?? null;
     // A copy made by an earlier version lacks the fields that came since.
     for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
     sync.pending = pending;
@@ -192,6 +195,14 @@ export class Sync {
     this.news.add(listener);
     return () => this.news.delete(listener);
   }
+  /** Somebody opened a text, moved in it or left it. */
+  onHere(listener: (here: Here) => void): () => void {
+    this.heres.add(listener);
+    return () => this.heres.delete(listener);
+  }
+  /** Where this page is. Told again when the line is back. */
+  tellHere(here: Whereabouts): void { if (this.greeted) this.send(JSON.stringify({ type: 'here', ...here })); }
+
   private say(turned: Turned): void { for (const listener of this.news) listener(turned); }
 
   /** Somebody else changed a text. */
@@ -817,6 +828,7 @@ export class Sync {
       case 'all':
         if (this.db && this.db !== message.db) this.makeRoom();
         else if (message.gone) this.recover(message.records, new Set(message.gone));
+        else this.missed(new Set(message.records.map(({ record }) => record.id)));
         this.db = message.db;
         this.run = message.run;
         void this.disk.set('db', message.db);
@@ -859,6 +871,9 @@ export class Sync {
         break;
       case 'old':
         void renew();
+        break;
+      case 'here':
+        for (const listener of this.heres) listener(message);
         break;
       case 'agents':
         this.agents = message.agents;
@@ -950,6 +965,15 @@ export class Sync {
           this.keepPending(entry);
         }
       }
+    }
+  }
+
+  /** Told of everything at once, and not of what became of the rest: deleted, or out of reach. Asking for it back tells which. */
+  private missed(there: Set<string>): void {
+    for (const record of topFirst([...this.base.post.values()])) {
+      if (there.has(record.id) || this.pending.some(({ tx }) => tx.op === 'delete' && tx.record === record.id)) continue;
+      if (this.wroteIn(record.id)) this.revive('post', record);
+      else this.forget(record.id, false);
     }
   }
 

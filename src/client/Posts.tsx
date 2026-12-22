@@ -6,7 +6,7 @@ import { listed, locale, t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import type { Glimpse } from './glimpses.ts';
 import { Icon } from './icons.tsx';
-import { titleOf, useGlimpses, useNeeds, usePosts, useTags, useWaiting, useWorld } from './library.tsx';
+import { allows, titleOf, useGlimpses, useNeeds, usePosts, useTags, useWaiting, useWorld } from './library.tsx';
 import { AgentMark } from './Marks.tsx';
 import { Dot, Head, inShelf, SHELF_NAMES, STATE_NAMES, useStanding } from './parts.tsx';
 import { go, Link, shelfPath, type Shelf } from './route.ts';
@@ -96,6 +96,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const shown = within(shelf);
   const notes = space?.kind === 'notes';
   const name = notes ? spaceName(space) : SHELF_NAMES.all;
+  const writes = allows(world, 'write');
   const begin = () => newPost(world, { space: at });
   if (!space) return <><Head sideOpen={sideOpen}>{null}</Head>{world.sync.status !== 'starting' && <div className="blank"><p>{t('Nothing here yet')}</p></div>}</>;
   return (
@@ -112,15 +113,15 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
           </div>
         )}
         <span className="head-space" />
-        {!sideOpen && <Button icon="compose" kind="plain" shortcut={KEYS.create} className="head-new" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
+        {!sideOpen && writes && <Button icon="compose" kind="plain" shortcut={KEYS.create} className="head-new" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
       </Head>
       <div className="scroll">
         {shown.length ? <div className="entries"><Entries posts={shown} /></div> : (
           <div className="blank blank-ink">
             <Ink />
             <h2>{notes ? t('No notes yet') : EMPTY[shelf] ?? t('Nothing here yet')}</h2>
-            {(shelf === 'all' || shelf === 'drafts') && <Button kind="main" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
-            {!notes && !posts.length && <Link to="/settings/transfer">{t('Import')}</Link>}
+            {writes && (shelf === 'all' || shelf === 'drafts') && <Button kind="main" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
+            {!notes && writes && !posts.length && <Link to="/settings/transfer">{t('Import')}</Link>}
           </div>
         )}
       </div>
