@@ -12,6 +12,7 @@ import { nameTrouble, openSpace, spaceName, useSpaces } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
 import { Button, say } from './ui/ui.tsx';
 
+const showWhole = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
 /** An address with gaps in it. The ones that can only be at its end need not be typed. */
@@ -76,7 +77,7 @@ function Site({ space, named, links, onLinks }: { space: Space; named: boolean; 
         )}
       </Row>
       {key && (
-        <div className="set-key">
+        <div className="set-key" ref={showWhole}>
           <p>{t('The key is shown only once')}</p>
           <Copied name={t('Address@link')} text={library.origin} />
           <Copied name={t('Key')} text={key} />

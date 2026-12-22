@@ -547,6 +547,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .set-note { padding: 10px 0; color: var(--ink-3); }
 .set-sample { padding: 6px 0 14px; overflow: hidden; font: 420 17px/1.75 var(--writing); color: var(--ink-2); }
 .set-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 16px; border-radius: 10px; background: var(--hover); }
+.set-sites .set-key { scroll-margin: 24px; }
 .set-key + .set-row { margin-top: 10px; border-top: 0; }
 .set-key > div { display: flex; gap: 6px; }
 .set-key label { display: grid; gap: 6px; }
