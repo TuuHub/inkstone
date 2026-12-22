@@ -100,6 +100,7 @@ test('folders become notes that lie under one another', () => {
   // As Notion does, with an id behind every name.
   const id = 'f'.repeat(32);
   expect(lay(`Export/Home ${id}.md`, `Export/Home ${id}/Plans ${id}.md`)).toEqual(['Home', 'Home > Plans']);
+  expect(lay('a/x/x/x.md', 'a/x/x.md', 'a/x.md', 'a/b.md')).toEqual(['b', 'x', 'x > x', 'x > x > x']);
   expect(lay('one.md', 'two.md', 'Vault/README.md')).toEqual(['one', 'two', 'Vault']);
   expect(layOut([readMarkdown('a.md', 'x'), { ...readMarkdown('b.md', 'y'), folder: undefined, file: undefined }]).length).toBe(2);
 });

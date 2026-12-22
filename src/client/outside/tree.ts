@@ -28,7 +28,13 @@ export function layOut(posts: readonly Incoming[]): Laid[] {
   }
   const pages = new Map<string, Incoming>();
   const loose: Incoming[] = [];
-  const keep = (path: string, post: Incoming) => { if (!path || pages.has(path)) loose.push(post); else pages.set(path, post); };
+  const keep = (path: string, post: Incoming) => {
+    if (!path) { loose.push(post); return; }
+    // Two of one name stand beside each other.
+    let own = path;
+    while (pages.has(own)) own += ' ';
+    pages.set(own, post);
+  };
   const inner: [string, string, Incoming][] = [];
   for (const { post, folder, name } of files) {
     const near = folder.slice(shared.length).join('/');
@@ -36,7 +42,8 @@ export function layOut(posts: readonly Incoming[]): Laid[] {
     if (name && near && (INDEX.test(name) || cut(near)[1] === name)) inner.push([near, whole, post]);
     else keep(name ? whole : '', post);
   }
-  for (const [near, whole, post] of inner) keep(pages.has(near) ? whole : near, post);
+  // From the outside in: a folder may hold a page and a folder of its own name.
+  for (const [near, whole, post] of inner.sort(([a], [b]) => a.length - b.length)) keep(pages.has(near) ? whole : near, post);
 
   const all: Laid[] = [];
   const at = new Map<string, Laid>();
@@ -47,7 +54,7 @@ export function layOut(posts: readonly Incoming[]): Laid[] {
     const [folder, name] = cut(path);
     const under = put(folder);
     const post = pages.get(path) ?? null;
-    const laid = { post, title: post?.title || name, under };
+    const laid = { post, title: post?.title || name.trim(), under };
     at.set(path, laid);
     all.push(laid);
     return laid;

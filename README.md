@@ -95,6 +95,9 @@ Settings, Import, or drop the file there:
 | Markdown | Files, or a zip of a folder with its pictures: Hugo, Hexo, Jekyll, Obsidian, Notion. Dates, tags, covers and the like are read from the top of a file. |
 | HTML | Pages, or a zip of them, such as Medium's. |
 
+With more than one space, say which one they go into. In a space for notes the
+folders of a vault become notes that lie under one another.
+
 Galleries, films, captions, embeds and the rest become blocks. What there is no
 block for, such as a script, is kept as it was written. A post whose address is
 taken is left out, so the same file can be brought in twice.
