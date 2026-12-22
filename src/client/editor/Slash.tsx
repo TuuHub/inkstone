@@ -1,5 +1,5 @@
 import { Extension, type Editor } from '@tiptap/core';
-import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
+import { Plugin, PluginKey, NodeSelection, TextSelection, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import * as React from 'react';
 
@@ -8,6 +8,7 @@ import { LINED } from '../../shared/text/cards.ts';
 import { t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { insertBlock } from './blocks.ts';
+import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
 import { useMore } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
@@ -30,8 +31,8 @@ export interface SlashItem {
   own?: boolean;
 }
 
-const icon = (name: IconName) => <Icon name={name} />;
-const glyph = (text: string) => <span className="glyph" aria-hidden="true">{text}</span>;
+export const icon = (name: IconName) => <Icon name={name} />;
+export const glyph = (text: string) => <span className="glyph" aria-hidden="true">{text}</span>;
 
 /** A `[^n]` here and its note at the end, with the caret in the note. */
 function addFootnote(editor: Editor): void {
@@ -114,6 +115,13 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'button', label: t('Button'), words: ['button', 'cta', 'anniu', 'an'], icon: icon('press'), run: block('button') },
     { id: 'code', turns: true, label: t('Code block'), hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock() },
     { id: 'note', label: t('Footnote'), hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },
+    { id: 'math', label: t('Formula'), hint: '$$', words: ['formula', 'equation', 'math', 'latex', 'tex', 'gongshi', 'gs', 'shuxue', '数学', '方程'], icon: icon('sum'), run: block('equation') },
+    { id: 'inline-math', label: t('Inline formula'), hint: '$x$', words: ['formula', 'math', 'latex', 'tex', 'inline', 'gongshi', 'hngs', 'hangneigongshi', '数学'], icon: icon('sum'), run: (editor) => editor.commands.command(({ tr, dispatch }) => {
+      const at = tr.selection.from;
+      if (dispatch) tr.replaceSelectionWith(editor.schema.nodes.math!.create(), false).setSelection(NodeSelection.create(tr.doc, at));
+      return true;
+    }) },
+    { id: 'references', label: t('References@works'), hint: 'BibTeX', words: ['references', 'bibliography', 'bibtex', 'citation', 'cite', 'cankaowenxian', 'ckwx', 'wenxian', 'wx', 'yinyong', '文献', '引用'], icon: icon('works'), run: addReferences },
     { id: 'rule', turns: true, label: t('Divider'), hint: '---', words: ['rule', 'divider', 'hr', 'line', 'fengexian', 'fgx'], icon: icon('rule'), run: (editor) => editor.commands.setHorizontalRule() },
     { id: 'credit', label: t('AI credits'), words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: glyph('AI'), run: () => actions.credit() },
     { id: 'html', label: 'HTML', words: ['html', 'code', 'script', 'svg', 'daima'], icon: icon('code'), run: block('htmlBlock') },
@@ -122,7 +130,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
   ];
 }
 
-interface SlashState {
+export interface SlashState {
   open: boolean;
   from: number;
   to: number;
@@ -130,7 +138,7 @@ interface SlashState {
 }
 
 const CLOSED: SlashState = { open: false, from: 0, to: 0, query: '' };
-const key = new PluginKey<SlashState>('slash');
+const SLASH = new PluginKey<SlashState>('slash');
 
 /** What sits before the caret, when it is a `/…` that may open or keep the menu. */
 function readTrigger(state: EditorState): Omit<SlashState, 'open'> | null {
@@ -170,6 +178,40 @@ export interface SlashOptions {
   onKey: KeyHandler;
 }
 
+/** A menu that opens on a letter and is narrowed by what is typed after it. */
+export const menuPlugin = (key: PluginKey<SlashState>, read: (state: EditorState) => Omit<SlashState, 'open'> | null, onKey: KeyHandler) => new Plugin<SlashState>({
+  key,
+  state: {
+    init: () => CLOSED,
+    apply(tr, previous, _old, state) {
+      if (tr.getMeta(key) === 'close') return CLOSED;
+      if (!tr.docChanged && !tr.selectionSet) return previous;
+      const trigger = read(state);
+      if (!trigger) return CLOSED;
+      if (previous.open) return trigger.from === tr.mapping.map(previous.from, -1) ? { open: true, ...trigger } : CLOSED;
+      // Opens on the keystroke, not when the caret walks past an old slash
+      // or when a paste happens to end in one.
+      const typed = tr.docChanged && trigger.query === '' && !tr.getMeta('paste') && !tr.getMeta('y-sync$')
+        && tr.steps.length === 1;
+      return typed ? { open: true, ...trigger } : CLOSED;
+    },
+  },
+  props: {
+    handleKeyDown(view, event) {
+      if (!key.getState(view.state)?.open) return false;
+      // The input method is still using this key.
+      if (view.composing || event.isComposing || event.keyCode === 229) return false;
+      return onKey(event);
+    },
+    handleDOMEvents: {
+      blur(view) {
+        if (key.getState(view.state)?.open) closeMenu(view, key);
+        return false;
+      },
+    },
+  },
+});
+
 export const Slash = Extension.create<SlashOptions>({
   name: 'slash',
   // Above the list and paragraph keymaps: while the menu is up, Enter is its own.
@@ -179,48 +221,12 @@ export const Slash = Extension.create<SlashOptions>({
     return { onKey: () => false };
   },
 
-  addProseMirrorPlugins() {
-    const { onKey } = this.options;
-    return [
-      new Plugin<SlashState>({
-        key,
-        state: {
-          init: () => CLOSED,
-          apply(tr, previous, _old, state) {
-            if (tr.getMeta(key) === 'close') return CLOSED;
-            if (!tr.docChanged && !tr.selectionSet) return previous;
-            const trigger = readTrigger(state);
-            if (!trigger) return CLOSED;
-            if (previous.open) return trigger.from === tr.mapping.map(previous.from, -1) ? { open: true, ...trigger } : CLOSED;
-            // Opens on the keystroke, not when the caret walks past an old slash
-            // or when a paste happens to end in one.
-            const typed = tr.docChanged && trigger.query === '' && !tr.getMeta('paste') && !tr.getMeta('y-sync$')
-              && tr.steps.length === 1;
-            return typed ? { open: true, ...trigger } : CLOSED;
-          },
-        },
-        props: {
-          handleKeyDown(view, event) {
-            if (!key.getState(view.state)?.open) return false;
-            // The input method is still using this key.
-            if (view.composing || event.isComposing || event.keyCode === 229) return false;
-            return onKey(event);
-          },
-          handleDOMEvents: {
-            blur(view) {
-              if (key.getState(view.state)?.open) closeSlash(view);
-              return false;
-            },
-          },
-        },
-      }),
-    ];
-  },
+  addProseMirrorPlugins() { return [menuPlugin(SLASH, readTrigger, this.options.onKey)]; },
 });
 
-const closeSlash = (view: EditorView) => view.dispatch(view.state.tr.setMeta(key, 'close').setMeta('addToHistory', false));
+const closeMenu = (view: EditorView, of: PluginKey<SlashState>) => view.dispatch(view.state.tr.setMeta(of, 'close').setMeta('addToHistory', false));
 
-export function SlashMenu({ editor, items, onKey }: { editor: Editor; items: SlashItem[]; onKey: React.RefObject<KeyHandler | null> }) {
+export function SlashMenu({ editor, items: given, onKey, of: key = SLASH }: { editor: Editor; /** Or what makes them, once they are asked for. */ items: SlashItem[] | ((editor: Editor) => SlashItem[]); onKey: React.RefObject<KeyHandler | null>; of?: PluginKey<SlashState> }) {
   const [state, setState] = React.useState<SlashState>(CLOSED);
   const [active, setActive] = React.useState(0);
   const listId = React.useId();
@@ -236,8 +242,9 @@ export function SlashMenu({ editor, items, onKey }: { editor: Editor; items: Sla
     };
     editor.on('transaction', read);
     return () => { editor.off('transaction', read); };
-  }, [editor]);
+  }, [editor, key]);
 
+  const items = React.useMemo(() => (typeof given !== 'function' ? given : state.open ? given(editor) : []), [given, editor, state.open]);
   const found = React.useMemo(() => (state.open ? matchItems(items, state.query) : []), [items, state]);
   const open = state.open && found.length > 0;
 
@@ -252,7 +259,7 @@ export function SlashMenu({ editor, items, onKey }: { editor: Editor; items: Sla
   React.useEffect(() => {
     onKey.current = (event) => {
       if (event.key === 'Escape') {
-        closeSlash(editor.view);
+        closeMenu(editor.view, key);
         return true;
       }
       if (!open) return false;

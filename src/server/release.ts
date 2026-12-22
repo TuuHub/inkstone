@@ -221,7 +221,7 @@ export class Releases {
           title: (main ? post.title : post[`title:${lang}`]) ?? '',
           excerpt: (main ? post.excerpt : post[`excerpt:${lang}`]) ?? '',
           seo: said(post, lang, opening),
-          ...this.shelf.finish(node),
+          ...this.shelf.finish(node, lang),
           markdown: this.texts.toMarkdown(node),
           words: this.texts.words(node),
           url: this.url(post, lang),

@@ -3,6 +3,7 @@
 // other site these are the styles, in the colours of the page they are on, or
 // in what it says for all blocks: see theme.ts.
 
+import { AROUND, MATHS } from '../text/maths-style.ts';
 import { themed } from './theme.ts';
 
 const STYLES: Record<string, string> = {
@@ -16,6 +17,8 @@ const STYLES: Record<string, string> = {
   'kg-video': '.kg-video-card{margin:var(--ink-space,2em) 0}.kg-video-card video{display:block;max-width:100%;height:auto;max-height:80vh;margin-inline:auto;border-radius:calc(var(--ink-radius)*2/3)}',
   'kg-embed': '.kg-embed-card{margin:var(--ink-space,2em) 0}.kg-embed-card iframe{display:block;width:100%;border:0;border-radius:calc(var(--ink-radius)*2/3)}',
   'kg-widget': '.kg-widget-card{margin:var(--ink-space,2em) 0;container-type:inline-size}.kg-widget-card iframe{display:block;width:100%;border:0;border-radius:calc(var(--ink-radius)*2/3)}',
+  math: `${MATHS}${AROUND}`,
+  references: '.references{font-size:.9em;line-height:1.6;overflow-wrap:anywhere}ol.references{padding-inline-start:2.4em;list-style:none;counter-reset:reference}ol.references>li{counter-increment:reference}ol.references>li::before{content:"[" counter(reference) "]";float:left;margin-inline-start:-2.7em;font-variant-numeric:tabular-nums}ul.references{padding:0;list-style:none}ul.references>li{padding-inline-start:1.6em;text-indent:-1.6em}.references>li{margin:.35em 0}',
   'contains-task-list': '.contains-task-list{list-style:none;padding:0}.contains-task-list .contains-task-list{padding-inline-start:1.7em}.task-list-item{display:flex;gap:.6em}.task-list-item>div{flex:1;min-width:0}.task-list-item p{margin:.25em 0}.task-list-item>input{flex:none;width:1em;height:1em;margin:.72em 0 0}',
 };
 

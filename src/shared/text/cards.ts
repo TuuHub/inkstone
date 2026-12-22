@@ -29,6 +29,10 @@ export const sizeOf = (element: Element) => {
   return { w: w ?? null, h: h ?? null };
 };
 export const captionOf = (element: globalThis.Node): HTMLElement => (element as HTMLElement).querySelector<HTMLElement>('figcaption') ?? element.ownerDocument!.createElement('figcaption');
+/** The name others in the text refer to it by. With one it has a number, which stands in its caption. */
+export const labelled = { label: own('') };
+export const labelIn = (box: Element | null) => (/^(?:fig|tbl|eq):/u.test(box?.id ?? '') ? box!.id : '');
+export const idOf = (label: unknown) => (label ? { id: String(label) } : {});
 const nothing = (element: globalThis.Node): HTMLElement => element.ownerDocument!.createElement('div');
 const text = (element: Element, selector: string) => element.querySelector(selector)?.textContent?.replace(/\s+/gu, ' ').trim() ?? '';
 const flag = (value: unknown) => value === true || value === 'true';
@@ -85,7 +89,7 @@ export const GalleryNode = Node.create({
   isolating: true,
   draggable: true,
 
-  addAttributes: () => ({ pictures: own<Picture[]>([]), width: own<Width>('wide') }),
+  addAttributes: () => ({ pictures: own<Picture[]>([]), width: own<Width>('wide'), ...labelled }),
 
   parseHTML: () => [{
     tag: 'figure',
@@ -94,19 +98,20 @@ export const GalleryNode = Node.create({
     getAttrs: (element) => {
       const pictures = picturesIn(element);
       const said = element.matches('.kg-gallery-card');
-      return said && pictures.length ? { pictures, width: widthOf(element, 'wide') } : false;
+      return said && pictures.length ? { pictures, width: widthOf(element, 'wide'), label: labelIn(element) } : false;
     },
   }],
 
   renderHTML({ node }) {
-    const { pictures, width } = node.attrs as { pictures: Picture[]; width: Width };
+    const { pictures, width, label } = node.attrs as { pictures: Picture[]; width: Width; label: string };
     const image = ({ src, alt, w, h }: Picture) =>
       // A row is as high as its pictures are when they fill it side by side.
       ['div', { class: 'kg-gallery-image', ...(w && h ? { style: `flex:${Math.round((w / h) * 1000) / 1000} 1 0` } : {}) }, ['img', { src, alt, loading: 'lazy', ...(w && h ? { width: w, height: h } : {}) }]];
     const rows = rowsOf(pictures).map((row) => ['div', { class: 'kg-gallery-row' }, ...row.map(image)]);
-    const box = { class: classes('kg-card', 'kg-gallery-card', widthClass(width), node.childCount > 0 && 'kg-card-hascaption') };
+    const said = node.childCount > 0 || Boolean(label);
+    const box = { ...idOf(label), class: classes('kg-card', 'kg-gallery-card', widthClass(width), said && 'kg-card-hascaption') };
     const inside = ['div', { class: 'kg-gallery-container' }, ...rows];
-    return (node.childCount ? ['figure', box, inside, ['figcaption', 0]] : ['figure', box, inside]) as never;
+    return (said ? ['figure', box, inside, ['figcaption', 0]] : ['figure', box, inside]) as never;
   },
 
   ...container('gallery', 'gallery', {
@@ -115,13 +120,13 @@ export const GalleryNode = Node.create({
       const { pictures, rest } = readPictures(inside);
       return { text: rest, more: pictures };
     },
-    read: (_words, { regular, full }, pictures) => (Array.isArray(pictures) && pictures.length
-      ? { pictures: pictures.map((picture: Pick<Picture, 'src' | 'alt'>) => ({ ...picture, w: null, h: null })), width: full ? 'full' : regular ? 'regular' : 'wide' } : null),
+    read: (_words, { regular, full, label }, pictures) => (Array.isArray(pictures) && pictures.length
+      ? { pictures: pictures.map((picture: Pick<Picture, 'src' | 'alt'>) => ({ ...picture, w: null, h: null })), width: full ? 'full' : regular ? 'regular' : 'wide', label: string(label) } : null),
   }),
   renderMarkdown: (json: JSONContent, helpers: MarkdownRendererHelpers) => {
-    const { pictures = [], width = 'wide' } = (json.attrs ?? {}) as { pictures?: Picture[]; width?: Width };
+    const { pictures = [], width = 'wide', label } = (json.attrs ?? {}) as { pictures?: Picture[]; width?: Width; label?: string };
     const inside = [pictures.map(({ src, alt }) => writePicture(src, alt)).join('\n'), helpers.renderChildren(json.content ?? [])].filter(Boolean).join('\n\n');
-    return writeContainer('gallery', '', width === 'wide' ? {} : { [width]: true }, inside);
+    return writeContainer('gallery', '', { ...(width === 'wide' ? {} : { [width]: true }), label }, inside);
   },
 });
 
@@ -149,12 +154,13 @@ export const VideoNode = Node.create({
     width: own<Width>('regular'),
     /** Plays by itself, over and over, without a sound: a picture that moves. */
     loop: own(false),
+    ...labelled,
   }),
 
   parseHTML() {
     const read = (video: Element | null, box: Element | null) => {
       const src = video && sourceOf(video);
-      return src ? { src, poster: posterOf(video, box), ...sizeOf(video), width: widthOf(box), loop: video.hasAttribute('loop') && video.hasAttribute('autoplay') } : false;
+      return src ? { src, poster: posterOf(video, box), ...sizeOf(video), width: widthOf(box), loop: video.hasAttribute('loop') && video.hasAttribute('autoplay'), label: labelIn(box) } : false;
     };
     return [
       { tag: 'figure', priority: 90, contentElement: captionOf, getAttrs: (element) => read(element.querySelector('video'), element) },
@@ -163,18 +169,19 @@ export const VideoNode = Node.create({
   },
 
   renderHTML({ node }) {
-    const { src, poster, w, h, width, loop } = node.attrs as { src: string; poster: string; w: number | null; h: number | null; width: Width; loop: boolean };
+    const { src, poster, w, h, width, loop, label } = node.attrs as { src: string; poster: string; w: number | null; h: number | null; width: Width; loop: boolean; label: string };
     const video = ['div', { class: 'kg-video-container' }, ['video', {
       src, ...(poster ? { poster } : {}), ...(w && h ? { width: w, height: h } : {}), playsinline: '', preload: 'metadata',
       ...(loop ? { loop: '', autoplay: '', muted: '' } : { controls: '' }),
     }]];
-    const box = { class: classes('kg-card', 'kg-video-card', widthClass(width), node.childCount > 0 && 'kg-card-hascaption') };
-    return (node.childCount ? ['figure', box, video, ['figcaption', 0]] : ['figure', box, video]) as never;
+    const said = node.childCount > 0 || Boolean(label);
+    const box = { ...idOf(label), class: classes('kg-card', 'kg-video-card', widthClass(width), said && 'kg-card-hascaption') };
+    return (said ? ['figure', box, video, ['figcaption', 0]] : ['figure', box, video]) as never;
   },
 
   ...container('video', 'video', {
-    attributes: ({ src, poster, width, loop }) => ({ src: string(src), poster: string(poster), [width === 'full' ? 'full' : 'wide']: width === 'wide' || width === 'full', loop: loop === true }),
-    read: (_words, { src, poster, wide, full, loop }) => (string(src) ? { src: string(src), poster: string(poster), width: full ? 'full' : wide ? 'wide' : 'regular', loop: Boolean(loop) } : null),
+    attributes: ({ src, poster, width, loop, label }) => ({ src: string(src), poster: string(poster), [width === 'full' ? 'full' : 'wide']: width === 'wide' || width === 'full', loop: loop === true, label: string(label) }),
+    read: (_words, { src, poster, wide, full, loop, label }) => (string(src) ? { src: string(src), poster: string(poster), width: full ? 'full' : wide ? 'wide' : 'regular', loop: Boolean(loop), label: string(label) } : null),
   }),
 });
 

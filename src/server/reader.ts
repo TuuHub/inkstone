@@ -68,6 +68,7 @@ table{display:block;margin:1.5em 0;border-spacing:0;font-size:.94em;line-height:
 .prose .kg-btn{min-width:88px;padding:7px 18px;border-radius:9px;background:var(--ink);color:var(--page);font:550 15px/22px var(--sans);text-align:center}
 audio::-webkit-media-controls-enclosure{background:none}.kg-audio-card{font-family:var(--sans)}
 .notes{margin:3em 0 0;padding-top:1.5em;border-top:1px solid var(--line);font-size:14px;line-height:1.7;color:var(--ink-2)}sup{line-height:0;font-size:.72em;vertical-align:.42em}sup a{padding:0 .15em;color:var(--accent);text-decoration:none}
+caption{display:block;margin-bottom:6px;font:420 13.5px/21px var(--sans);color:var(--ink-3);text-align:center}:is(caption,figcaption) strong{color:var(--ink-2);font-weight:600}.cite a{color:var(--accent);text-decoration:none}.prose .references{font-size:.9em}:target{scroll-margin-top:24px}
 ul.posts{margin:28px 0 0;padding:0;list-style:none}ul.posts li{display:flex;gap:16px;justify-content:space-between;padding:8px 0}ul.posts a{text-decoration:none}ul.posts a:hover{text-decoration:underline 1.5px}ul.laid.laid li{display:block;padding:4px 0}ul.laid ul{margin:4px 0;padding-inline-start:22px;list-style:none}ul.posts time{font:450 13px/28px var(--sans);color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:860px){main{padding:28px 20px 80px}}
 `;
@@ -112,11 +113,12 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const others = Object.entries(post.texts).filter(([other]) => other !== lang)
     .map(([other, { url }]) => `<a hreflang="${escape(other)}" href="${escape(url ?? '')}">${escape(new Intl.DisplayNames([other], { type: 'language' }).of(other) ?? other)}</a>`).join('');
   const html = coloured(withFootnotes(text.html));
+  const maths = html.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
   const by = post.shareImageBy;
   const credit = by ? (/^https?:/u.test(by.url) ? `<a href="${escape(by.url)}">${escape(by.name)}</a>` : escape(by.name)) : '';
   const caption = [escape(post.shareImageCaption ?? ''), credit].filter(Boolean).join(' · ');
   const cover = post.shareImage ? `<figure class="cover"><img src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
-  return page(lang, look, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>${others}</p><div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
+  return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>${others}</p><div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
 }
 
 export function renderList(posts: Published[], settings: SettingsFields, feed: string): string {

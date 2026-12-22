@@ -10,7 +10,7 @@ import { canCrop, Crop } from '../Crop.tsx';
 import { Pictures } from '../Pictures.tsx';
 import { Button } from '../ui/ui.tsx';
 import type { GalleryOptions } from './cards/Gallery.tsx';
-import { Alt, Ask, Caption, isAddress, State, Tools, useCard, useFile, Widths } from './cards/parts.tsx';
+import { Alt, Ask, Caption, isAddress, Numbered, State, Tools, useCard, useFile, Widths } from './cards/parts.tsx';
 import { Img } from '../ui/Img.tsx';
 
 function FigureView(props: NodeViewProps) {
@@ -50,6 +50,7 @@ function FigureView(props: NodeViewProps) {
         {card.live && (
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
+            <Numbered {...props} />
             <Alt value={alt} onSave={(next) => updateAttributes({ alt: next })} />
             <Ask label={t('Link')} placeholder={t('Paste a link')} value={href} check={isAddress} onSave={(next) => updateAttributes({ href: next })} button={(more) => <Button {...more} icon="link" label={t('Link')} aria-pressed={Boolean(href)} />} />
             {canCrop(src) && file.url && <Button icon="crop" label={t('Crop')} onClick={() => setCropping(true)} />}

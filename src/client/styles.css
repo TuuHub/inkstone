@@ -1367,6 +1367,36 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-note { font-size: 14px; line-height: 1.7; color: var(--ink-2); }
 .ed-note-label { color: var(--ink-3); }
 .ed-reference { font-size: 0.72em; vertical-align: 0.42em; line-height: 0; color: var(--accent); }
+.ed-cite { color: var(--accent); cursor: default; }
+.ed-cite::before { content: attr(data-said); }
+.ed-cite[data-bad] { color: var(--danger); }
+.ed-math { cursor: pointer; border-radius: 4px; }
+.ed-equation { position: relative; margin: 1.3em 0; padding: 2px 0; border-radius: 8px; cursor: pointer; }
+.prose .ed-equation { display: block; }
+.ed-equation > math { width: 100%; }
+.ed-equation[data-number] { padding-inline: 3em; }
+.ed-equation[data-number]::after { content: attr(data-number); position: absolute; top: 50%; right: 0; translate: 0 -50%; font-variant-numeric: tabular-nums; }
+:is(.ed-math, .ed-equation):hover { background: var(--hover); }
+:is(.ed-math, .ed-equation, .ed-cite).ProseMirror-selectednode { border-radius: 4px; background: var(--accent-soft); outline: 0; }
+.ed-equation.ProseMirror-selectednode { border-radius: 8px; }
+:is(.ed-math, .ed-equation) > code { padding: 0; background: none; }
+:is(.ed-math, .ed-equation)[data-bad] > code { color: var(--danger); }
+:is(.ed-math, .ed-equation)[data-blank] { padding-inline: 6px; background: var(--hover); color: var(--ink-3); font: 450 0.86em var(--sans); }
+.ed-equation[data-blank] { padding-block: 12px; font-size: 14px; text-align: center; }
+.ed-formula { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; width: min(480px, calc(100vw - 24px)); padding: 5px; }
+.ed-formula > .area { flex: 1; min-width: 0; max-height: 40vh; padding: 5px 8px; overflow: auto; font: 13px/20px var(--code); }
+.ed-formula > p { flex-basis: 100%; margin: 0; padding: 0 8px 4px; font-size: 12px; line-height: 18px; color: var(--danger); }
+.ed-references .references { margin: 0; font-size: 0.9em; line-height: 1.6; overflow-wrap: anywhere; }
+.ed-references ol.references { padding-inline-start: 2.4em; list-style: none; counter-reset: reference; }
+.ed-references ol.references > li { counter-increment: reference; }
+.ed-references ol.references > li::before { content: '[' counter(reference) ']'; float: left; margin-inline-start: -2.7em; font-variant-numeric: tabular-nums; }
+.ed-references ul.references { padding: 0; list-style: none; }
+.ed-references ul.references > li { padding-inline-start: 1.6em; text-indent: -1.6em; }
+.ed-references .references > li { margin: 0.35em 0; }
+.ed-uncited { font-size: 0.86em; line-height: 1.6; color: var(--ink-3); }
+.ed-uncited > p { margin: 0.3em 0; }
+.ed-uncited > p:first-child { font: 450 12px/18px var(--sans); }
+.ed-references-source .area { max-height: 50vh; overflow: auto; }
 .ed-found { animation: found 1.4s var(--ease); }
 @keyframes found { from { background: color-mix(in oklab, var(--danger) 16%, transparent); } }
 
@@ -1450,9 +1480,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-card:not(.ed-inside .ed-card):has(> .ed-caption[data-empty]) { margin-bottom: 4px; }
 .ed-caption a { text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .ed-caption a:hover { color: var(--ink-2); text-decoration-color: currentColor; }
+.ed-caption::before { content: var(--number, none); margin-inline-end: 0.5em; font-weight: 600; color: var(--ink-2); }
 .ed-caption[data-empty] { position: relative; }
-.ed-caption[data-empty]::before { content: attr(data-placeholder); position: absolute; inset-inline: 0; opacity: 0; pointer-events: none; transition: opacity var(--quick); }
-.ed-card:is(:hover, [data-selected]) .ed-caption[data-empty]::before, .ed-inside .ed-caption[data-empty]::before { opacity: 0.75; }
+.ed-caption[data-empty]::before { content: var(--number, attr(data-placeholder)); position: absolute; inset-inline: 0; margin: 0; opacity: var(--numbered, 0); pointer-events: none; transition: opacity var(--quick); }
+.ed-card:is(:hover, [data-selected]) .ed-caption[data-empty]::before, .ed-inside .ed-caption[data-empty]::before { opacity: var(--numbered, 0.75); }
 
 /* What can be done with a card. Waits a moment, so that passing over is not asking. */
 .ed-tools { position: absolute; z-index: 3; top: 10px; right: 10px; display: flex; gap: 1px; padding: 3px; border-radius: 9px; background: var(--raise); box-shadow: var(--shadow); font-family: var(--sans); opacity: 0; visibility: hidden; transition: opacity 40ms, visibility 0s 40ms; }
@@ -1591,6 +1622,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-press .ed-tools { top: 50%; translate: 0 -50%; right: 0; }
 
 .prose table { display: block; margin: 1.5em 0; border-spacing: 0; font-size: 0.94em; line-height: 1.6; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.prose table:is([data-caption], [data-numbered])::before { content: attr(data-caption); display: block; margin-bottom: 6px; font: 420 13.5px/21px var(--sans); color: var(--ink-3); text-align: center; }
+.prose table[data-numbered]::before { content: var(--number) '  ' attr(data-caption); }
 .prose tbody { display: table; width: 100%; }
 .prose :is(td, th) { position: relative; min-width: 84px; padding: 8px 12px; border-bottom: 1px solid var(--line-2); text-align: start; vertical-align: top; }
 .prose tr:first-child > * { border-top: 1px solid transparent; }

@@ -10,7 +10,7 @@ import { t } from '../../../shared/words.ts';
 import { Icon } from '../../icons.tsx';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
-import { AddressField, Caption, State, Tools, useCard, useFile, Widths } from './parts.tsx';
+import { AddressField, Caption, Numbered, State, Tools, useCard, useFile, Widths } from './parts.tsx';
 
 export interface MediaOptions {
   /** A picture for its face. */
@@ -80,6 +80,7 @@ function VideoView(props: NodeViewProps) {
         {card.live && (
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
+            <Numbered {...props} />
             <Button icon="loop" label={t('Loop muted')} aria-pressed={loop} onClick={() => updateAttributes({ loop: !loop })} />
             <Button icon="image" label={t('Change cover')} onClick={() => setPicking(true)} />
           </Tools>

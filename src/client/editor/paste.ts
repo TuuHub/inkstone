@@ -5,12 +5,14 @@ import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
 import type { DirectiveGrammar } from '../../shared/text/grammar.ts';
+import { isTex } from '../../shared/text/maths.ts';
 import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { parseMusicDirective, type SongSource } from '../../shared/text/music-input.ts';
 import { kindOf, runs } from '../../shared/text/widget-code.ts';
 import { bring, settleHeadings } from '../outside/bring.ts';
 import { settleMarkdown, shownAs } from '../outside/text.ts';
 import { insertBlock } from './blocks.ts';
+import { takeBibtex } from './cite.ts';
 
 const MARKDOWN_SIGNS = [
   /^#{1,6}\s\S/mu,
@@ -22,6 +24,10 @@ const MARKDOWN_SIGNS = [
   /(?<!`)`[^`\n]+`(?!`)/u,
   /\[[^\]\n]+\]\((?:https?:|\/|mailto:)[^)\s]+\)/u,
   /^\s*\[(?:!|\^)[^\]]+\]/mu,
+  // Formulas, and what a paper written in LaTeX has.
+  /^\s*(?:\$\$|\\\[|\\begin\{(?:equation|align|gather|multline))/mu,
+  /(?<![\\$\w])\$[^\s$\d][^$\n]*\$(?![\w$])/u,
+  /\\\([^\n]+\\\)/u,
 ];
 export const looksLikeMarkdown = (text: string) => MARKDOWN_SIGNS.some((sign) => sign.test(text));
 
@@ -57,6 +63,23 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
           const { tr } = state;
           tr.delete(range.from, range.to);
           insertBlock(state.schema.nodes.music!.create(ref))({ tr, dispatch: () => undefined } as never);
+        },
+      }),
+      // `$…$` at its second sign.
+      new InputRule({
+        find: /(?<![\\$\p{L}\p{N}])\$([^\s$](?:[^$]*[^\s$\\])?)\$$/u,
+        handler: ({ state, range, match }) => {
+          if (!isTex(match[1]!, true)) return null;
+          state.tr.replaceWith(range.from, range.to, state.schema.nodes.math!.create({ tex: match[1] }));
+        },
+      }),
+      // `$$` alone on its line.
+      new InputRule({
+        find: /^\$\$\s$/u,
+        handler: ({ state, range }) => {
+          const { tr } = state;
+          tr.delete(range.from, range.to);
+          insertBlock(state.schema.nodes.equation!.create())({ tr, dispatch: () => undefined } as never);
         },
       }),
     ];
@@ -102,6 +125,8 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
               put(widget!.create(), true);
               return true;
             }
+
+            if (takeBibtex(editor, text)) return true;
 
             const shown = shownAs(text, grammar(), takesSongs());
             if (shown && selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size) {

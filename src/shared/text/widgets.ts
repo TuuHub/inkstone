@@ -3,7 +3,7 @@
 
 import { Node } from '@tiptap/core';
 
-import { captionOf, container, own, widthClass, widthOf, classes, type Width } from './cards.ts';
+import { captionOf, container, idOf, labelIn, labelled, own, widthClass, widthOf, classes, type Width } from './cards.ts';
 
 /**
  * Widths at which it is looked at once, to know how tall it is at any. In pairs
@@ -51,13 +51,13 @@ export const WidgetNode = Node.create({
   isolating: true,
   draggable: true,
 
-  addAttributes: () => ({ src: own(''), title: own(''), height: own<number | null>(null), width: own<Width>('regular') }),
+  addAttributes: () => ({ src: own(''), title: own(''), height: own<number | null>(null), width: own<Width>('regular'), ...labelled }),
 
   parseHTML() {
     const read = (frame: Element | null, box: Element | null) => {
       const src = (frame?.getAttribute('src') ?? '').replace(/[?#].*$/u, '');
       if (!frame?.hasAttribute('data-widget') || !widgetName(src)) return false;
-      return { src: src.replace(/\/widget\/(?=[^/]+$)/u, '/media/'), title: frame.getAttribute('title') ?? '', height: Number(frame.getAttribute('data-height')) || null, width: widthOf(box) };
+      return { src: src.replace(/\/widget\/(?=[^/]+$)/u, '/media/'), title: frame.getAttribute('title') ?? '', height: Number(frame.getAttribute('data-height')) || null, width: widthOf(box), label: labelIn(box) };
     };
     return [
       { tag: 'figure', priority: 90, contentElement: captionOf, getAttrs: (element) => read(element.querySelector('iframe'), element) },
@@ -66,19 +66,20 @@ export const WidgetNode = Node.create({
   },
 
   renderHTML({ node }) {
-    const { src, title, height, width } = node.attrs as { src: string; title: string; height: number | null; width: Width };
+    const { src, title, height, width, label } = node.attrs as { src: string; title: string; height: number | null; width: Width; label: string };
     const frame = ['iframe', { 'data-widget': widgetName(src) ?? '', ...(height ? { 'data-height': height } : {}), src: widgetPage(src), title, loading: 'lazy', sandbox: WIDGET_SANDBOX }];
-    const box = { style: 'container-type:inline-size', class: classes('kg-card', 'kg-widget-card', widthClass(width), node.childCount > 0 && 'kg-card-hascaption') };
-    return (node.childCount ? ['figure', box, frame, ['figcaption', 0]] : ['figure', box, frame]) as never;
+    const said = node.childCount > 0 || Boolean(label);
+    const box = { ...idOf(label), style: 'container-type:inline-size', class: classes('kg-card', 'kg-widget-card', widthClass(width), said && 'kg-card-hascaption') };
+    return (said ? ['figure', box, frame, ['figcaption', 0]] : ['figure', box, frame]) as never;
   },
 
   ...container('widget', 'widget', {
-    attributes: ({ src, title, height, width }) => ({
+    attributes: ({ src, title, height, width, label }) => ({
       src: String(src ?? ''), title: String(title ?? ''), ...(height ? { height: Number(height) } : {}),
-      [width === 'full' ? 'full' : 'wide']: width === 'wide' || width === 'full',
+      [width === 'full' ? 'full' : 'wide']: width === 'wide' || width === 'full', label: String(label ?? ''),
     }),
-    read: (_words, { src, title, height, wide, full }) => (typeof src === 'string' && widgetName(src) ? {
-      src: src.replace(/\/widget\/(?=[^/]+$)/u, '/media/'), title: typeof title === 'string' ? title : '', height: Number.parseInt(String(height), 10) || null, width: full ? 'full' : wide ? 'wide' : 'regular',
+    read: (_words, { src, title, height, wide, full, label }) => (typeof src === 'string' && widgetName(src) ? {
+      src: src.replace(/\/widget\/(?=[^/]+$)/u, '/media/'), title: typeof title === 'string' ? title : '', height: Number.parseInt(String(height), 10) || null, width: full ? 'full' : wide ? 'wide' : 'regular', label: typeof label === 'string' ? label : '',
     } : null),
   }),
 });

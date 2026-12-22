@@ -9,7 +9,7 @@ import { canCrop, Crop } from '../../Crop.tsx';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
 import { api } from '../../api.ts';
-import { Alt, Caption, State, Tools, useCard, useFile, Widths } from './parts.tsx';
+import { Alt, Caption, Numbered, State, Tools, useCard, useFile, Widths } from './parts.tsx';
 import { Img } from '../../ui/Img.tsx';
 
 export interface GalleryOptions {
@@ -172,6 +172,7 @@ function GalleryView(props: NodeViewProps) {
         {live && pictures.length > 0 && (
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
+            <Numbered {...props} />
             <Button icon="plus" label={t('Add picture')} onClick={() => setPicking(true)} />
             <Button
               icon="apart"

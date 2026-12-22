@@ -6,7 +6,9 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import type { CalloutColor } from './cards.ts';
 import { CJK } from './cjk.ts';
+import { placed } from './maths.ts';
 import { parseMusicDirective, type SongSource } from './music-input.ts';
+import { REFERENCES } from './paper.ts';
 
 const wide = new RegExp(`[${CJK}]`, 'u');
 const STRONG = /^\*\*(?=[^\s*])((?:[^*\n]|\*(?!\*))*?[^\s*])\*\*(?!\*)/u;
@@ -197,9 +199,21 @@ function parted(node: JSONContent): JSONContent {
   return { ...node, marks: marks.filter(({ type }) => (type === 'code') !== link) };
 }
 
+/** The line under a table that begins with a colon is what stands over it. */
+function captioned(content: JSONContent[]): JSONContent[] {
+  const all: JSONContent[] = [];
+  for (const node of content) {
+    const table = all.at(-1);
+    const [, caption, label] = table?.type === 'table' && node.type === 'paragraph' ? plainText(node).match(/^(?:Table)?:\s+([^\n]*?)\s*(?:\{#([\w:.-]+)\})?$/u) ?? [] : [];
+    if (caption === undefined) all.push(node);
+    else all[all.length - 1] = { ...table!, attrs: { ...table!.attrs, caption, label: label ? placed(label, 'table') : '' } };
+  }
+  return all;
+}
+
 /** Parsed Markdown brought to what a post allows, songs and pictures in their places. */
 export function settle(content: JSONContent[], sources: SongSource[]): JSONContent[] {
-  return content.map(parted).flatMap((node): JSONContent[] => {
+  return captioned(content).map(parted).flatMap((node): JSONContent[] => {
     if (node.type === 'paragraph') {
       const music = parseMusicDirective(plainText(node), sources);
       return music ? [{ type: 'music', attrs: { ...music } }] : liftFigures(node).flatMap((part) => (part.type === 'paragraph' ? splitNotes(part) : [part]));
@@ -207,6 +221,8 @@ export function settle(content: JSONContent[], sources: SongSource[]): JSONConte
     if (node.type === 'codeBlock' && /^html\s+raw$/u.test(String(node.attrs?.language ?? ''))) {
       return [{ type: 'htmlBlock', attrs: { html: plainText(node) } }];
     }
+    const list = node.type === 'codeBlock' ? String(node.attrs?.language ?? '').match(REFERENCES) : null;
+    if (list) return [{ type: 'references', attrs: { bibtex: plainText(node), style: list[1] ? 'authors' : 'numbers' } }];
     if (!node.content || !HOLDERS.has(node.type!)) return [node];
     const alert = node.type === 'blockquote' ? readAlert(node) : null;
     if (alert) return settle(alert, sources);

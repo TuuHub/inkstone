@@ -21,7 +21,7 @@ import type { Prefs } from './prefs.ts';
  * takes what it does not know for damage and deletes it, so a page from before
  * then is sent for the new one instead of being given a text.
  */
-export const BLOCKS = 9;
+export const BLOCKS = 10;
 
 type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';

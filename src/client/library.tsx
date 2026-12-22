@@ -17,6 +17,7 @@ import type { AgentState } from '../shared/protocol.ts';
 import { markupOf } from '../shared/text/html.ts';
 import { openingOf, settle, teachMarkdown, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
+import { keepDollars } from '../shared/text/paper.ts';
 import { t } from '../shared/words.ts';
 import type { Library } from './api.ts';
 import { HostProvider, type EditorHost } from './editor/host.ts';
@@ -83,6 +84,7 @@ export function makeReader(library: Pick<Library, 'songSources' | 'directives' |
     if (!markdown) {
       markdown = new MarkdownManager({ extensions: nodes, markedOptions: { gfm: true, breaks: true } });
       teachMarkdown(markdown.instance);
+      keepDollars(markdown);
     }
     return markdown;
   };

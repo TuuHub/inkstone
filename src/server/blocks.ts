@@ -11,7 +11,8 @@ import { betweenHeld, blocksOf, drawData, drawNode, exampleOf, held, fieldsOf, s
 import { typedOf } from '../shared/blocks/read.ts';
 import { escapeHtml } from '../shared/blocks/safe.ts';
 import { MAIN } from '../shared/model.ts';
-import { untrailed } from '../shared/text/html.ts';
+import { untrailed, type Markup } from '../shared/text/html.ts';
+import { readPaper } from '../shared/text/paper.ts';
 import { widgetPage, withRoom } from '../shared/text/widgets.ts';
 import type { Part, Whole } from './body.ts';
 import type { Config } from './config.ts';
@@ -81,19 +82,21 @@ export class Shelf {
   }
 
   /** A text as readers get it. */
-  finish(node: ProseMirrorNode): { html: string; blocks: Placed[] } {
+  finish(node: ProseMirrorNode, lang = ''): { html: string; blocks: Placed[] } {
     const css = new Map<string, string>();
     const found: Piece[] = [];
     // The letters that mark a place below are nobody else's.
     const { content = [] } = JSON.parse(JSON.stringify(node.toJSON()).replace(/[\uE000-\uE01F]/gu, '')) as JSONContent;
-    const body = this.texts.markup(untrailed(content).flatMap((node) => {
+    const paper = readPaper(content, lang);
+    const markup = (nodes: JSONContent[]) => this.texts.markup(nodes, paper);
+    const body = markup(untrailed(content).flatMap((node) => {
       const before = found.length;
       const [drawn] = swapped([node], (json) => {
-        if (json.type === 'widget') return held(found.push(this.widget(json)) - 1);
-        const it = drawNode(json, this.now, { markup: this.texts.markup, song: this.songs.known, css });
+        if (json.type === 'widget') return held(found.push(this.widget(json, markup)) - 1);
+        const it = drawNode(json, this.now, { markup, song: this.songs.known, css });
         if (!it) return null;
         const { name, html, plain, data } = it;
-        return held(found.push({ name, html, plain, data, source: this.texts.markup([json]) }) - 1);
+        return held(found.push({ name, html, plain, data, source: markup([json]) }) - 1);
       });
       const part = { markdown: found.length > before ? null : this.plainly(node) };
       return [{ type: 'htmlBlock', attrs: { html: held(found.push({ name: '', html: '', source: '', plain: '', part }) - 1) } }, drawn!];
@@ -137,10 +140,10 @@ export class Shelf {
   heights: (name: string) => number[] | null = () => null;
 
   /** Where nothing runs, there is a way to where it does. */
-  private widget(json: JSONContent): Exclude<Piece, string> {
-    const html = this.texts.markup([json]);
+  private widget(json: JSONContent, markup: Markup): Exclude<Piece, string> {
+    const html = markup([json]);
     const { src = '', title = '' } = json.attrs as { src?: string; title?: string };
-    const caption = json.content?.length ? this.texts.markup([{ type: 'paragraph', content: json.content }]) : '';
+    const caption = json.content?.length ? markup([{ type: 'paragraph', content: json.content }]) : '';
     return { name: 'widget', html, source: html, plain: `<p><a href="${escapeHtml(widgetPage(src))}">${escapeHtml(title || widgetPage(src))}</a></p>${caption}` };
   }
 

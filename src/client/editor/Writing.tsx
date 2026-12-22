@@ -14,6 +14,7 @@ import { LINED, type Picture } from '../../shared/text/cards.ts';
 import { Code, CodeColours } from './Code.tsx';
 import { CjkTyping } from '../../shared/text/cjk.ts';
 import { CODE, textNodes } from '../../shared/text/nodes.ts';
+import { CiteNode } from '../../shared/text/paper.ts';
 import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
 import { useShell } from '../shell.ts';
@@ -35,8 +36,10 @@ import { hand, Widget } from './cards/Widget.tsx';
 import { Carets, type CaretHost } from './carets.ts';
 import { Composing } from './composing.ts';
 import { Changes, showChanges } from './changes.ts';
+import { CITES, citeItems, Cites } from './cite.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
+import { Formula } from './Formula.tsx';
 import { Hand } from './hand.ts';
 import { HtmlBlock } from './HtmlBlock.tsx';
 import { useHost } from './host.ts';
@@ -44,10 +47,12 @@ import { holdHere } from './here.ts';
 import { Insert } from './Insert.tsx';
 import { Keys, Leave } from './keys.ts';
 import { Lint } from './Lint.ts';
+import { Equation, Maths, Numbers } from './maths.ts';
 import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
 import { drawAgain, Pieces, type PieceHost } from './Pieces.ts';
+import { References } from './References.tsx';
 import { Remarker } from './Remarker.tsx';
 import { Heard } from './heard.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
@@ -55,7 +60,7 @@ import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from 
 import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
 
 /** What a text can hold by itself. */
-const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule']);
+const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
 const refuse = () => Promise.reject(new Error('Nowhere to keep it'));
 
 export interface WritingProps {
@@ -111,6 +116,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const toolbar = React.useRef<ToolbarHandle>(null);
   const itemsNow = React.useRef<SlashItem[]>([]);
   const slashKey = React.useRef<SlashOptions['onKey'] | null>(null);
+  const citeKey = React.useRef<SlashOptions['onKey'] | null>(null);
   // The panels read the text's own element, which exists once it is mounted.
   const [ready, setReady] = React.useState(false);
   const top = useLatest(() => onTop?.());
@@ -157,6 +163,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       CjkTyping,
       ...(editable ? [Hand.configure({ lang })] : []),
       HtmlBlock,
+      Maths, Equation, CiteNode, References, Numbers.configure({ lang }),
       Lint.configure({ grammar: grammarNow }),
       Changes,
       Composing.configure({ hold: () => sync.compose(body) }),
@@ -166,6 +173,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Pieces.configure({ lang, host: piecesNow }),
       Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
+      Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
     ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken, carets, sync, body]),
@@ -268,6 +276,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Toolbar editor={editor} handle={toolbar} onRemark={remarks && remark} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
+      {ready && editable && <SlashMenu editor={editor} items={citeItems} onKey={citeKey} of={CITES} />}
+      {ready && editable && <Formula editor={editor} />}
       {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}
       {ready && editable && <Tables editor={editor} host={host} />}
       {ready && editable && <Fill editor={editor} blocks={blocks} />}

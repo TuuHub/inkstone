@@ -8,16 +8,40 @@ import * as React from 'react';
 
 import { t } from '../../../shared/words.ts';
 import { Icon } from '../../icons.tsx';
-import { Hang, Menu, useLatest, type MenuItem } from '../../ui/ui.tsx';
+import { composing, Hang, Menu, useLatest, type MenuItem } from '../../ui/ui.tsx';
+import { nameFor, paperOf } from '../maths.ts';
 
 interface Box { left: number; top: number; width: number; height: number }
 interface Spot { table: HTMLElement; row: number; col: number; box: Box; cell: Box; lastRow: boolean; lastCol: boolean }
 
 const AWAY_MS = 180;
 
+function Line({ anchor, value, onSave, onClose }: { anchor: HTMLElement; value: string; onSave: (value: string) => void; onClose: () => void }) {
+  const [draft, setDraft] = React.useState(value);
+  const done = () => { if (draft.trim() !== value) onSave(draft.trim()); onClose(); };
+  return (
+    <Hang anchor={anchor} label={t('Caption')} className="ed-ask" onClose={done}>
+      <input
+        autoFocus
+        value={draft}
+        placeholder={t('Add a caption')}
+        aria-label={t('Caption')}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (composing(event)) return;
+          if (event.key === 'Enter') { event.preventDefault(); done(); }
+          if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
+        }}
+      />
+    </Hang>
+  );
+}
+
 export function Tables({ editor, host }: { editor: Editor; host: React.RefObject<HTMLElement | null> }) {
   const [spot, setSpot] = React.useState<Spot | null>(null);
   const [menu, setMenu] = React.useState<{ of: 'row' | 'col'; anchor: HTMLElement } | null>(null);
+  /** What the caption is asked at. */
+  const [asking, setAsking] = React.useState<HTMLElement | null>(null);
   const away = React.useRef(0);
 
   /** Where the table begins in the text, and its grid. */
@@ -48,7 +72,7 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
 
   // A finger has no hovering: the cell being written in, then.
   const written = useLatest(() => {
-    if (menu) return;
+    if (menu || asking) return;
     if (!matchMedia('(pointer: coarse)').matches) { setSpot((now) => (now && !now.table.isConnected ? null : now)); return; }
     const { node } = editor.view.domAtPos(editor.state.selection.from);
     look(editor.isFocused ? (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('td, th') ?? null : null);
@@ -118,11 +142,17 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
     { id: 'cut', label: map.width > 1 ? t('Delete column') : t('Delete table'), icon: 'trash', danger: true, apart: true, run: run((chain) => (map.width > 1 ? chain.deleteColumn() : chain.deleteTable())) },
   ] : [
     ...(row === 0 ? [{ id: 'head', label: t('Header row'), icon: 'check' as const, checked: headed, run: run((chain) => chain.toggleHeaderRow()) }] : []),
+    ...(row === 0 ? [
+      { id: 'caption', label: t('Caption'), icon: 'letter' as const, run: () => setAsking(menu!.anchor) },
+      { id: 'number', label: t('Number'), icon: 'number' as const, checked: Boolean(node.attrs.label), run: () => set({ label: node.attrs.label ? '' : nameFor('table', String(node.attrs.caption), paperOf(editor.state)) }) },
+    ] : []),
     { id: 'before', label: t('Add row above'), icon: 'plus', apart: row === 0, run: run((chain) => chain.addRowBefore()) },
     { id: 'after', label: t('Add row below'), icon: 'plus', run: run((chain) => chain.addRowAfter()) },
     { id: 'cut', label: map.height > 1 ? t('Delete row') : t('Delete table'), icon: 'trash', danger: true, apart: true, run: run((chain) => (map.height > 1 ? chain.deleteRow() : chain.deleteTable())) },
     ...(map.height > 1 ? [{ id: 'all', label: t('Delete table'), icon: 'trash' as const, danger: true, run: run((chain) => chain.deleteTable()) }] : []),
   ];
+
+  const set = (attrs: object) => { editor.view.dispatch(editor.state.tr.setNodeMarkup(start - 1, undefined, { ...node.attrs, ...attrs })); };
 
   const { box, cell } = spot;
   const right = Math.min(cell.left + cell.width, box.left + box.width);
@@ -145,6 +175,7 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
       {(spot.lastCol || menu) && <button type="button" className="ed-table-add" data-of="col" style={{ left: box.left + box.width + 4, top: box.top, height: box.height }} aria-label={t('Add column')} onMouseDown={(event) => event.preventDefault()} onClick={() => add('col')}><Icon name="plus" size={12} /></button>}
       {(spot.lastRow || menu) && <button type="button" className="ed-table-add" data-of="row" style={{ left: box.left, top: box.top + box.height + 4, width: box.width }} aria-label={t('Add row')} onMouseDown={(event) => event.preventDefault()} onClick={() => add('row')}><Icon name="plus" size={12} /></button>}
       {menu && <Hang anchor={menu.anchor} label={menu.of === 'row' ? t('Row') : t('Column')} onClose={close}><Menu items={items} onDone={() => setMenu(null)} /></Hang>}
+      {asking && <Line anchor={asking} value={String(node.attrs.caption)} onSave={(caption) => set({ caption })} onClose={() => { setAsking(null); editor.view.focus(); }} />}
     </div>
   );
 }

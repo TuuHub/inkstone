@@ -9,10 +9,12 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 
-import { captionOf, cardNodes, own, sizeOf, widthOf, type Width } from './cards.ts';
+import { captionOf, cardNodes, idOf, labelIn, labelled, own, sizeOf, widthOf, type Width } from './cards.ts';
+import { paperNodes } from './paper.ts';
 import { HighlightMark, UnderlineMark } from './marks.ts';
 import { WidgetNode } from './widgets.ts';
 import { writePicture } from './containers.ts';
+import { placed } from './maths.ts';
 import { appleMusicId, parseMusicDirective, writeMusicDirective, type SongSource } from './music-input.ts';
 import { t } from '../words.ts';
 
@@ -80,12 +82,13 @@ export const FigureNode = Node.create({
     h: own<number | null>(null),
     /** Where a click on it goes. */
     href: own(''),
+    ...labelled,
   }),
 
   parseHTML() {
     const read = (image: Element | null, box: Element | null) => {
       const src = image?.getAttribute('src');
-      return src ? { src, alt: image!.getAttribute('alt') ?? '', width: widthOf(box), ...sizeOf(image!), href: image!.closest('a')?.getAttribute('href') ?? '' } : false;
+      return src ? { src, alt: image!.getAttribute('alt') ?? '', width: widthOf(box), ...sizeOf(image!), href: image!.closest('a')?.getAttribute('href') ?? '', label: labelIn(box) } : false;
     };
     return [
       { tag: 'figure', contentElement: captionOf, getAttrs: (element) => read(element.querySelector('img'), element) },
@@ -95,36 +98,38 @@ export const FigureNode = Node.create({
 
   // The class names are Ghost's, which many themes already style.
   renderHTML({ node }) {
-    const { src, alt, width, w, h, href } = node.attrs as { src: string; alt: string; width: Width; w: number | null; h: number | null; href: string };
-    const captioned = node.childCount > 0;
+    const { src, alt, width, w, h, href, label } = node.attrs as { src: string; alt: string; width: Width; w: number | null; h: number | null; href: string; label: string };
+    const captioned = node.childCount > 0 || Boolean(label);
     const classes = ['kg-card', 'kg-image-card', width === 'regular' ? '' : `kg-width-${width}`, captioned ? 'kg-card-hascaption' : '']
       .filter(Boolean).join(' ');
     const image = ['img', { src, alt, class: 'kg-image', loading: 'lazy', ...(w && h ? { width: w, height: h } : {}) }];
     const shown = href ? ['a', { href }, image] : image;
-    return (captioned ? ['figure', { class: classes }, shown, ['figcaption', 0]] : ['figure', { class: classes }, shown]) as never;
+    const box = { ...idOf(label), class: classes };
+    return (captioned ? ['figure', box, shown, ['figcaption', 0]] : ['figure', box, shown]) as never;
   },
 
   renderMarkdown: (node, helpers) => {
     const caption = helpers.renderChildren(node.content ?? []);
-    const { src = '', alt = '', width = 'regular', href = '' } = node.attrs ?? {};
-    // Markdown has no caption, no width and no link; a quoted title carries them.
-    const more = [width === 'regular' ? '' : width, href ? `link=${href}` : ''].filter(Boolean).join(' ');
+    const { src = '', alt = '', width = 'regular', href = '', label = '' } = node.attrs ?? {};
+    // Markdown has no caption, no width, no link and no name; a quoted title carries them.
+    const more = [label ? `#${label}` : '', width === 'regular' ? '' : width, href ? `link=${href}` : ''].filter(Boolean).join(' ');
     return writePicture(src, alt, [caption, more && `{${more}}`].filter(Boolean).join(' '));
   },
 
   markdownTokenName: 'image',
   parseMarkdown: (token, helpers) => {
     const title = token.title ?? '';
-    const more = title.match(/\{((?:wide|full)?\s*(?:link=\S+)?)\}\s*$/u);
+    const more = title.match(/\{((?:#[\w:.-]+)?\s*(?:wide|full)?\s*(?:link=\S+)?)\}\s*$/u);
     const caption = more ? title.slice(0, more.index).trim() : title;
     // A title is plain text to Markdown. A credit in it still has its links.
     const said = caption.split(/(\[[^\]]+\]\(https?:\/\/[^\s)]+\))/u).filter(Boolean).map((part: string) => {
       const [, text, href] = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/u) ?? [];
       return text ? helpers.createTextNode(text, [{ type: 'link', attrs: { href } }]) : helpers.createTextNode(part);
     });
-    const [, width = 'regular'] = more?.[1]?.match(/^(wide|full)/u) ?? [];
+    const [, label = ''] = more?.[1]?.match(/^#([\w:.-]+)/u) ?? [];
+    const [, width = 'regular'] = more?.[1]?.replace(/^#\S+\s*/u, '').match(/^(wide|full)/u) ?? [];
     const [, href = ''] = more?.[1]?.match(/link=(\S+)/u) ?? [];
-    return helpers.createNode('figure', { src: token.href, alt: token.text ?? '', width, href }, said);
+    return helpers.createNode('figure', { src: token.href, alt: token.text ?? '', width, href, label: label && placed(label, 'figure') }, said);
   },
 });
 
@@ -154,7 +159,21 @@ export const HtmlBlockNode = Node.create({
 
 /** No widths in the markup: a page lays its columns out by what is in them. */
 export const TableNode = Table.extend({
-  renderHTML: () => ['table', ['tbody', 0]] as never,
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      /** What stands over it, in plain words. */
+      caption: { default: '', rendered: false, parseHTML: (element: HTMLElement) => [...element.querySelector(':scope > caption')?.childNodes ?? []].filter((child) => !(child as Element).hasAttribute?.('data-number')).map((child) => child.textContent).join('').replace(/\s+/gu, ' ').trim() },
+      label: { default: '', rendered: false, parseHTML: (element: HTMLElement) => labelIn(element) },
+    };
+  },
+  renderHTML: ({ node }) => ['table', { ...idOf(node.attrs.label), ...(node.attrs.caption ? { 'data-caption': String(node.attrs.caption) } : {}) }, ['tbody', 0]] as never,
+  // As Pandoc has it: a line after the table that begins with a colon.
+  renderMarkdown: (json, helpers, context) => {
+    const { caption, label } = json.attrs ?? {};
+    const more = [caption && String(caption).replace(/\s+/gu, ' '), label && `{#${String(label)}}`].filter(Boolean).join(' ');
+    return `${(Table.config.renderMarkdown as (...given: unknown[]) => string)(json, helpers, context)}${more ? `\n\n: ${more}` : ''}`;
+  },
 });
 const cell = {
   addAttributes: () => ({
@@ -225,4 +244,4 @@ export function textNodes(code = true): Extensions {
 
 /** The same vocabulary without a browser. */
 export const bareNodes = (sources: SongSource[]): Extensions =>
-  [...textNodes(), MusicNode.configure({ sources }), FigureNode, ...cardNodes(), WidgetNode, HtmlBlockNode];
+  [...textNodes(), MusicNode.configure({ sources }), FigureNode, ...cardNodes(), WidgetNode, HtmlBlockNode, ...paperNodes()];
