@@ -3,8 +3,10 @@ services:
     build: .
     restart: unless-stopped
     ports: ["127.0.0.1:4680:4680"]
-    # config.json has to be there first; see the README.
-    volumes: ["data:/data", "./config.json:/data/config.json:ro"]
+    volumes:
+      - data:/data
+      # Optional: what your site understands. Write the file first; see the README.
+      # - ./config.json:/data/config.json:ro
     environment:
       # Where your browser reaches it. Passkeys belong to this address.
       ORIGIN: https://write.example.com

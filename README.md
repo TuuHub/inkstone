@@ -14,8 +14,10 @@ keeps every version, and a way out to the site that shows the posts.
 - **Agents are writers too.** Each has a name, a key and a permission: read,
   write, or publish. What one changes is marked, and can be taken back in one
   go without touching what you wrote in between.
-- **More than one language.** Every post can have a text per language, written
-  side by side.
+- **More than one language, where you want it.** Turn on another language for a
+  single post, or for every new one, and write the two side by side.
+- **Yours to dress.** Your name and logo in the corner, your accent colour, four
+  faces to write in, light and dark.
 - **Pictures from anywhere.** Drop them, paste them, give an address, or search
   Unsplash without leaving the page. The photographer is credited for you.
 - Tags, covers, featured, unlisted, search title and description with a preview
@@ -28,7 +30,6 @@ The interface is in Chinese for now.
 You need Docker, and an address with HTTPS for passkeys.
 
 ```sh
-echo '{ "name": "My blog", "languages": ["en", "zh"] }' > config.json
 # Set ORIGIN in compose.yaml to where your browser will reach it.
 docker compose up -d
 docker compose exec inkstone bun build/server/link.js
@@ -41,15 +42,31 @@ Everything is in the `/data` volume: the database, the pictures in `media/`,
 and a whole copy of the database per day in `backups/`, for two weeks. Copy the
 folder somewhere else to be safe.
 
+## Make it yours
+
+Under settings, and the same on every device:
+
+| Setting | What it does |
+| --- | --- |
+| Logo, name | Top left, on the sign-in page, in the browser tab, and as the installed app. |
+| Accent | Ink by default, so nothing is coloured. A colour of your own is made lighter or darker where it would be hard to read. |
+| Writing face | Sans, serif, kai or mono, each with a Chinese and a Latin part. The ones for Chinese load only when chosen. |
+| Languages | The one you write in, the others a post may have, and whether new posts start with them. |
+| Features | Apple Music songs, AI credits and comments. Your site has to show them, so they start off, and what is off is nowhere in the app. |
+
+The theme is the one setting that stays on the device.
+
+What the code of your site decides is in `config.json` in the data folder: where
+posts live, the marks it understands, how to preview them. The rest of this
+page is about those. All of it is optional.
+
 ## Connect your site
 
-Without a site, posts appear at `/read` on Inkstone itself. With one, add it to
-`config.json`:
+Without a site, posts appear at `/read` on Inkstone itself. With one, write a
+`config.json`, mount it as `compose.yaml` shows, and restart:
 
 ```json
 {
-  "name": "My blog",
-  "languages": ["en", "zh"],
   "site": {
     "post": "https://example.com/blog/{slug}",
     "translation": "https://example.com/{lang}/blog/{slug}"
@@ -82,8 +99,9 @@ A site that builds itself can report a failed build to
 
 ### Marks of your own
 
-If your site understands marks like `[!youtube id=…]` in a paragraph, describe
-them and Inkstone checks them while you write:
+A song goes out as a paragraph with `[!music id=…]`, its Apple Music number. If
+your site understands more marks, like `[!youtube id=…]`, describe them and
+Inkstone checks them while you write:
 
 ```json
 {
@@ -160,5 +178,11 @@ bun run check
 ```
 
 `src/shared` is what both sides agree on, `src/server` the server,
-`src/client` the app. Posts and their fields travel as small changes with a
+`src/client` the app. Posts, tags and settings travel as small changes with a
 number each; texts are [Yjs](https://yjs.dev) documents.
+
+Colours, faces and spacing are custom properties at the top of
+`src/client/styles.css`. To add a setting, give it a type, a default and a check
+in `src/shared/model.ts`; it is then stored, synced and refused when wrong like
+the others. A kind of block with a form of its own is a node view in
+`src/client/editor`.

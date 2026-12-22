@@ -97,7 +97,7 @@ export async function sendWaiting(): Promise<void> {
         await rename(body, `${LOCAL}${id}`, url);
         await store('readwrite', (files) => files.delete(id));
       } catch (error) {
-        if (error instanceof Refused && error.status !== 401 && error.status < 500) troubles.set(id, error.status === 413 ? '图片太大，传不上去' : '服务器不收这种图片');
+        if (error instanceof Refused && error.status !== 401 && error.status < 500) troubles.set(id, error.status === 413 ? '图片太大' : '格式不支持');
         else again = true;
       }
       tell();

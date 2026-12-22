@@ -1,89 +1,255 @@
 import { startRegistration } from '@simplewebauthn/browser';
 import * as React from 'react';
 
+import type { SettingsFields } from '../shared/model.ts';
 import { api, type Agent, type Permission } from './api.ts';
 import { Icon } from './icons.tsx';
 import { importGhost, readGhost, type GhostExport, type Imported } from './import-ghost.ts';
-import { useWorld } from './library.tsx';
-import { Head } from './parts.tsx';
+import { languageName, ownName, useSettings, useWorld } from './library.tsx';
+import { FONT_NAMES, loadFace } from './look.ts';
+import { AgentMark, Logo } from './Marks.tsx';
+import { Head, Line } from './parts.tsx';
+import { keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
-import { ago, Button, Menu, Pop, say } from './ui/ui.tsx';
+import { ago, Button, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
 
-const MAY: Record<Permission, { name: string; hint: string }> = {
-  read: { name: '只能读', hint: '看文章，不能改' },
-  write: { name: '能写', hint: '发布前会先问你' },
-  publish: { name: '能写也能发布', hint: '不问你就能发' },
-};
-const LEVELS = Object.keys(MAY) as Permission[];
+const failed = () => say('没有成功，再试一次', { bad: true });
 
-const Section = ({ name, note, children }: { name: string; note?: string; children: React.ReactNode }) => (
-  <section className="set"><h2>{name}</h2>{note && <p className="set-note">{note}</p>}{children}</section>
+const Section = ({ name, children }: { name: string; children: React.ReactNode }) => (
+  <section className="set"><h2>{name}</h2>{children}</section>
 );
+const Row = ({ name, children }: { name: string; children: React.ReactNode }) => (
+  <div className="set-row"><span>{name}</span><div>{children}</div></div>
+);
+
+/** One of a few, all of them in sight. */
+function Tabs<Id extends string>({ label, value, options, onChange, className = '' }: {
+  label: string;
+  value: Id;
+  options: [Id, string][];
+  onChange: (id: Id) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`tabs ${className}`} role="group" aria-label={label}>
+      {options.map(([id, name]) => <button key={id} type="button" data-id={id} aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>)}
+    </div>
+  );
+}
+
+// --- The site ----------------------------------------------------------------------
+
+function Site() {
+  const { sync } = useWorld();
+  const { name, logo } = useSettings();
+  const files = React.useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = React.useState(false);
+  const take = (file: File | undefined) => {
+    if (!file?.type.startsWith('image/')) return;
+    setBusy(true);
+    keepPicture(file).then((src) => sync.set({ logo: src }), () => say('上传失败，再试一次', { bad: true })).finally(() => setBusy(false));
+  };
+  return (
+    <Section name="站点">
+      <Row name="Logo">
+        {logo && <Button onClick={() => sync.set({ logo: '' })}>移除</Button>}
+        <button
+          type="button"
+          className="set-logo"
+          aria-label="更换 Logo"
+          disabled={busy}
+          onClick={() => files.current?.click()}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => { event.preventDefault(); take(event.dataTransfer.files[0]); }}
+        >
+          <Logo src={logo} size={28} />
+        </button>
+        <input ref={files} type="file" accept="image/*" hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
+      </Row>
+      <Row name="名称">
+        <Line label="名称" value={name} check={(text) => (text ? { good: text.slice(0, 80) } : { bad: '不能为空' })} onSave={(text) => sync.set({ name: text })} />
+      </Row>
+    </Section>
+  );
+}
+
+// --- How it looks --------------------------------------------------------------------
+
+const ACCENTS: [string, string][] = [['', '墨'], ['#4c62b8', '靛蓝'], ['#3f7d5e', '松绿'], ['#a65a2e', '赭石'], ['#a3456b', '梅红']];
+
+function Accent() {
+  const { sync } = useWorld();
+  const { accent } = useSettings();
+  const own = accent !== '' && !ACCENTS.some(([colour]) => colour === accent);
+  return (
+    <div className="swatches" role="group" aria-label="强调色">
+      {ACCENTS.map(([colour, name]) => (
+        <button key={name} type="button" className="swatch" title={name} aria-label={name} aria-pressed={accent === colour} style={colour ? { background: colour } : undefined} onClick={() => sync.set({ accent: colour })} />
+      ))}
+      <label className="swatch swatch-own" title="自选" data-on={own || undefined} style={own ? { background: accent } : undefined}>
+        <input type="color" aria-label="自选" value={accent || '#4c62b8'} onChange={(event) => sync.set({ accent: event.target.value })} />
+      </label>
+    </div>
+  );
+}
+
+function Look() {
+  const { sync } = useWorld();
+  const theme = useTheme();
+  const { font } = useSettings();
+  // Each face says its own name.
+  React.useEffect(() => { for (const [id] of FONT_NAMES) void loadFace(id).catch(() => undefined); }, []);
+  return (
+    <Section name="外观">
+      <Row name="主题"><Tabs<Theme> label="主题" value={theme} options={[['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']]} onChange={setTheme} /></Row>
+      <Row name="强调色"><Accent /></Row>
+      <Row name="正文字体"><Tabs label="正文字体" className="faces" value={font} options={FONT_NAMES} onChange={(next) => sync.set({ font: next })} /></Row>
+      <p className="set-sample" aria-hidden="true">落霞与孤鹜齐飞，秋水共长天一色。 Aa 123</p>
+    </Section>
+  );
+}
+
+// --- Languages -------------------------------------------------------------------------
+
+const LANGUAGES = [
+  'zh', 'zh-Hant', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'ru', 'uk', 'pl', 'cs', 'sv', 'da', 'nb', 'fi', 'hu', 'ro', 'el', 'tr',
+  'ar', 'he', 'fa', 'hi', 'bn', 'ta', 'th', 'vi', 'id', 'ms', 'tl',
+];
+
+function PickLanguage({ without, onPick }: { without: string[]; onPick: (lang: string) => void }) {
+  const [query, setQuery] = React.useState('');
+  const words = query.trim().toLowerCase();
+  const found = LANGUAGES.filter((code) => !without.includes(code) && `${code} ${ownName(code)} ${languageName(code)}`.toLowerCase().includes(words));
+  return (
+    <Picker
+      placeholder="搜索语言"
+      query={query}
+      onQuery={setQuery}
+      note={found.length ? null : '没有结果'}
+      choices={found.map((code) => ({ id: code, label: ownName(code), hint: ownName(code) === languageName(code) ? undefined : languageName(code) }))}
+      onPick={onPick}
+    />
+  );
+}
+
+function Languages() {
+  const { sync } = useWorld();
+  const { languages, translate } = useSettings();
+  const [main, ...others] = languages as [string, ...string[]];
+  return (
+    <Section name="语言">
+      <Row name="写作语言">
+        <Pop label="写作语言" className="hang-picker" placement="bottom-end" button={(props) => <Button {...props}>{ownName(main)}<Icon name="down" size={12} /></Button>}>
+          {(close) => <PickLanguage without={[main]} onPick={(code) => { sync.set({ languages: [code, ...others.filter((other) => other !== code)] }); close(); }} />}
+        </Pop>
+      </Row>
+      <Row name="译文">
+        <span className="chips">
+          {others.map((code) => (
+            <button key={code} type="button" className="chip" title={`移除${languageName(code)}`} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" size={10} /></button>
+          ))}
+          <Pop label="添加译文" className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" label="添加译文" {...props} />}>
+            {(close) => <PickLanguage without={languages} onPick={(code) => { sync.set({ languages: [...languages, code] }); close(); }} />}
+          </Pop>
+        </span>
+      </Row>
+      {others.length > 0 && <Row name="新文章默认带译文"><Switch label="新文章默认带译文" on={translate} onChange={(on) => sync.set({ translate: on })} /></Row>}
+    </Section>
+  );
+}
+
+// --- What not every site has -----------------------------------------------------------------
+
+const EXTRAS: [keyof Pick<SettingsFields, 'music' | 'credits' | 'comments'>, string][] = [['music', 'Apple Music'], ['credits', 'AI 声明'], ['comments', '评论']];
+
+function Extras() {
+  const { sync } = useWorld();
+  const settings = useSettings();
+  return (
+    <Section name="功能">
+      {EXTRAS.map(([key, name]) => <Row key={key} name={name}><Switch label={name} on={settings[key]} onChange={(on) => sync.set({ [key]: on })} /></Row>)}
+    </Section>
+  );
+}
+
+// --- Agents -----------------------------------------------------------------------------------
+
+const MAY: Record<Permission, string> = { read: '只读', write: '可编辑', publish: '可发布' };
+const LEVELS = Object.keys(MAY) as Permission[];
 
 function May({ value, onChange }: { value: Permission; onChange: (may: Permission) => void }) {
   return (
-    <Pop label="能做什么" button={(props) => <Button kind="plain" {...props}>{MAY[value].name}<Icon name="down" size={12} /></Button>}>
-      {(close) => <Menu onDone={close} items={LEVELS.map((id) => ({ id, label: MAY[id].name, hint: MAY[id].hint, checked: id === value, run: () => onChange(id) }))} />}
+    <Pop label="权限" placement="bottom-end" button={(props) => <Button {...props}>{MAY[value]}<Icon name="down" size={12} /></Button>}>
+      {(close) => <Menu onDone={close} items={LEVELS.map((id) => ({ id, label: MAY[id], checked: id === value, run: () => onChange(id) }))} />}
     </Pop>
+  );
+}
+
+function Copied({ name, text }: { name: string; text: string }) {
+  return (
+    <div className="set-copy">
+      <span>{name}</span>
+      <code>{text}</code>
+      <Button icon="copy" label={`复制${name}`} onClick={() => void navigator.clipboard.writeText(text).then(() => say('已复制'))} />
+    </div>
   );
 }
 
 function Agents() {
   const { library } = useWorld();
+  const settings = useSettings();
   const [agents, setAgents] = React.useState<Agent[] | null>(null);
   const [name, setName] = React.useState('');
   const [level, setLevel] = React.useState<Permission>('write');
   const [made, setMade] = React.useState<{ name: string; key: string } | null>(null);
   const load = React.useCallback(() => { api.agents().then(setAgents, () => setAgents([])); }, []);
   React.useEffect(load, [load]);
-  const failed = () => say('没有成功，检查一下网络再试', { bad: true });
-  const command = made && `claude mcp add --transport http ${library.name.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '') || 'inkstone'} ${library.origin}/mcp --header "Authorization: Bearer ${made.key}"`;
-  const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => say('复制了'));
+  const address = `${library.origin}/mcp`;
+  const called = settings.name.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '') || 'inkstone';
   return (
-    <Section name="Agent" note="每个 agent 有自己的名字和钥匙。它写的会标出来，随时能整笔撤回">
-      {agents && agents.length > 0 && (
-        <ul className="set-list">
-          {agents.map((agent) => (
-            <li key={agent.id}>
-              <Icon name="spark" />
-              <span><b>{agent.name}</b><span>{agent.seenAt ? `${ago(agent.seenAt)}来过` : '还没来过'}</span></span>
-              <May value={agent.may} onChange={(may) => void api.allowAgent(agent.id, may).then(load, failed)} />
-              <Button icon="trash" label={`收回 ${agent.name} 的钥匙`} onClick={() => void api.removeAgent(agent.id).then(() => { load(); say(`${agent.name} 进不来了`); }, failed)} />
-            </li>
-          ))}
-        </ul>
-      )}
+    <Section name="Agent">
+      {agents?.map((agent) => (
+        <div key={agent.id} className="set-row set-agent">
+          <AgentMark name={agent.name} />
+          <span>{agent.name}<span>{agent.seenAt ? ago(agent.seenAt) : '未使用'}</span></span>
+          <div>
+            <May value={agent.may} onChange={(may) => void api.allowAgent(agent.id, may).then(load, failed)} />
+            <Button icon="trash" label={`移除 ${agent.name}`} onClick={() => void api.removeAgent(agent.id).then(() => { load(); say(`${agent.name} 已移除`); }, failed)} />
+          </div>
+        </div>
+      ))}
       {made ? (
         <div className="set-key">
-          <p>{made.name} 的钥匙只显示这一次。在 Claude Code 里运行：</p>
-          <code>{command}</code>
-          <div>
-            <Button kind="main" icon="copy" onClick={() => copy(command!)}>复制命令</Button>
-            <Button onClick={() => copy(made.key)}>只复制钥匙</Button>
-            <Button onClick={() => setMade(null)}>存好了</Button>
-          </div>
-          <p className="set-note">别的 agent 用同一个地址 {library.origin}/mcp，把钥匙放在 Authorization: Bearer 后面</p>
+          <p>密钥只显示这一次</p>
+          <Copied name="地址" text={address} />
+          <Copied name="密钥" text={made.key} />
+          <Copied name="Claude Code" text={`claude mcp add --transport http ${called} ${address} --header "Authorization: Bearer ${made.key}"`} />
+          <div><Button kind="main" onClick={() => setMade(null)}>完成</Button></div>
         </div>
       ) : (
         <form
-          className="set-form"
+          className="set-row"
           onSubmit={(event) => {
             event.preventDefault();
             api.addAgent(name, level).then(({ key, agent }) => {
               setMade({ name: agent.name, key });
               setName('');
               load();
-            }, () => say('这个名字用不了，换一个', { bad: true }));
+            }, () => say('名字已被占用', { bad: true }));
           }}
         >
-          <input className="field" aria-label="名字" placeholder="名字，比如 Claude" value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
-          <May value={level} onChange={setLevel} />
-          <Button kind="main" type="submit" disabled={!name.trim()}>加一个 agent</Button>
+          <input className="field" aria-label="名字" placeholder="名字" value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
+          <div>
+            <May value={level} onChange={setLevel} />
+            <Button kind="plain" type="submit" disabled={!name.trim()}>添加</Button>
+          </div>
         </form>
       )}
     </Section>
   );
 }
+
+// --- Import --------------------------------------------------------------------------------------
 
 function Import() {
   const world = useWorld();
@@ -107,14 +273,14 @@ function Import() {
       setDone(result);
       setFound(null);
     } catch {
-      say('导入中断了，已经进来的都在，再选一次文件会接着来', { bad: true });
+      say('导入中断，重选文件可继续', { bad: true });
     } finally {
       setStep(null);
     }
   };
 
   return (
-    <Section name="从 Ghost 导入" note="在 Ghost 后台的设置里导出内容，得到一个 .json 文件。文章的网址和编号都不变">
+    <Section name="导入">
       <input
         ref={files}
         type="file"
@@ -124,75 +290,72 @@ function Import() {
           const file = event.target.files?.[0];
           event.target.value = '';
           setDone(null);
-          void file?.text().then((text) => setFound(readGhost(text))).catch(() => say('这不像 Ghost 的导出文件', { bad: true }));
+          void file?.text().then((text) => setFound(readGhost(text))).catch(() => say('不是 Ghost 的导出文件', { bad: true }));
         }}
       />
-      {!found && <Button kind="plain" icon="upload" onClick={() => files.current?.click()}>选文件</Button>}
+      {!found && <Row name="Ghost"><Button kind="plain" onClick={() => files.current?.click()}>选择 JSON</Button></Row>}
       {found && (
         <div className="set-key">
-          <p>有 {found.posts.length} 篇，其中 {published} 篇已发布</p>
-          {needsHome && <label>图片在哪个网址<input className="field" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
-          {published > 0 && <label className="set-check"><input type="checkbox" checked={adopt} onChange={(event) => setAdopt(event.target.checked)} />已发布的直接算作在线上，不通知网站</label>}
+          <p>{found.posts.length} 篇，{published} 篇已发布</p>
+          {needsHome && <label>原站网址<input className="field" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
+          {published > 0 && <label className="set-check"><input type="checkbox" checked={adopt} onChange={(event) => setAdopt(event.target.checked)} />保留已发布状态</label>}
           <div>
-            <Button kind="main" disabled={step !== null} onClick={() => void run()}>{step === null ? '导入' : `正在导入 ${step}/${found.posts.length}`}</Button>
-            <Button disabled={step !== null} onClick={() => setFound(null)}>算了</Button>
+            <Button kind="main" disabled={step !== null} onClick={() => void run()}>{step === null ? '导入' : `${step}/${found.posts.length}`}</Button>
+            <Button disabled={step !== null} onClick={() => setFound(null)}>取消</Button>
           </div>
         </div>
       )}
       {done && (
-        <p>
-          进来了 {done.posts} 篇{done.translations ? `，${done.translations} 个译文并进了原文` : ''}
-          {done.skipped.length > 0 && `。这几篇已经有了，跳过：${done.skipped.join('、')}`}
+        <p className="set-note">
+          已导入 {done.posts} 篇{done.translations > 0 && `，${done.translations} 个译文`}
+          {done.skipped.length > 0 && `。跳过：${done.skipped.join('、')}`}
         </p>
       )}
     </Section>
   );
 }
 
-export function Settings({ sideOpen }: { sideOpen: boolean }) {
+// --- The page ---------------------------------------------------------------------------------------
+
+function Account() {
   const { library, sync } = useWorld();
-  const theme = useTheme();
   const [keys, setKeys] = React.useState(library.passkeys);
+  const add = async () => {
+    try {
+      await api.addPasskey(await startRegistration({ optionsJSON: await api.passkeyOptions() }));
+      setKeys(keys + 1);
+      say('已添加');
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'NotAllowedError')) failed();
+    }
+  };
+  const leave = () => {
+    if (sync.status !== 'synced' && !window.confirm('还有改动没有同步，退出会丢失')) return;
+    void api.logout().catch(() => undefined).then(() => sync.signOut()).then(() => {
+      localStorage.removeItem('library');
+      window.location.assign('/');
+    });
+  };
+  return (
+    <Section name="登录">
+      <Row name={keys ? `${keys} 把通行密钥` : '通行密钥'}><Button kind="plain" onClick={() => void add()}>添加</Button></Row>
+      <Row name="这台设备"><Button kind="plain" onClick={leave}>退出登录</Button></Row>
+    </Section>
+  );
+}
+
+export function Settings({ sideOpen }: { sideOpen: boolean }) {
   return (
     <>
       <Head sideOpen={sideOpen}><h1 className="head-title">设置</h1></Head>
       <div className="scroll">
         <div className="sets">
-          <Section name="外观">
-            <div className="tabs" role="group" aria-label="外观">
-              {([['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']] as [Theme, string][]).map(([id, name]) => <button key={id} type="button" aria-pressed={theme === id} onClick={() => setTheme(id)}>{name}</button>)}
-            </div>
-          </Section>
-          <Section name="登录" note={keys ? `有 ${keys} 把通行密钥，下次用指纹或面容就能进来` : '加一把通行密钥，下次用指纹或面容就能进来，不用再去服务器上拿链接'}>
-            <div className="set-form">
-              <Button
-                kind="plain"
-                icon="key"
-                onClick={() => void (async () => {
-                  try {
-                    await api.addPasskey(await startRegistration({ optionsJSON: await api.passkeyOptions() }));
-                    setKeys(keys + 1);
-                    say('加好了');
-                  } catch (error) {
-                    if (!(error instanceof Error && error.name === 'NotAllowedError')) say('没有加成，换个设备或浏览器试试', { bad: true });
-                  }
-                })()}
-              >
-                加一把通行密钥
-              </Button>
-              <Button onClick={() => {
-                if (sync.status !== 'synced' && !window.confirm('还有改动没传到服务器，退出会丢掉它们')) return;
-                void api.logout().catch(() => undefined).then(() => sync.signOut()).then(() => {
-                  localStorage.removeItem('library');
-                  window.location.assign('/');
-                });
-              }}
-              >
-                退出登录
-              </Button>
-            </div>
-          </Section>
+          <Site />
+          <Look />
+          <Languages />
+          <Extras />
           <Agents />
+          <Account />
           <Import />
         </div>
       </div>

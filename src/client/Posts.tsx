@@ -1,11 +1,12 @@
 import * as React from 'react';
 
-import { bodyId, type Post } from '../shared/model.ts';
+import { bodyId, langsOf, type Post } from '../shared/model.ts';
 import { atWidth } from '../shared/pictures.ts';
 import { newPost } from './actions.ts';
 import type { Glimpse } from './glimpses.ts';
 import { Icon } from './icons.tsx';
 import { titleOf, useGlimpses, usePosts, useTags, useWorld } from './library.tsx';
+import { AgentMark } from './Marks.tsx';
 import { Dot, Head, STATE_NAMES, useStanding } from './parts.tsx';
 import { Link } from './route.ts';
 import { pictureUrl } from './sync/files.ts';
@@ -30,9 +31,8 @@ function Cover({ src }: { src: string }) {
 }
 
 function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>; glimpse: Glimpse | undefined }) {
-  const { library } = useWorld();
   const standing = useStanding(post);
-  const other = library.languages.find((lang) => lang !== post.lang && post[`title:${lang}`]);
+  const other = langsOf(post).slice(1).find((lang) => post[`title:${lang}`]);
   const cover = pictureUrl(post.shareImage || glimpse?.picture || '');
   const names = post.tags.map((id) => tags.get(id)).filter(Boolean);
   const words = glimpse?.words ?? 0;
@@ -45,11 +45,11 @@ function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>;
           {post.visibility === 'unlisted' && <span className="entry-mark" title="不公开"><Icon name="hidden" size={14} /></span>}
           {other && <span className="entry-other" lang={other}>{post[`title:${other}`]}</span>}
         </h3>
-        <p className="entry-opening" lang={post.lang}>{post.excerpt || glimpse?.opening || (glimpse && !words ? '还没写正文' : '')}</p>
+        <p className="entry-opening" lang={post.lang}>{post.excerpt || glimpse?.opening || ''}</p>
         <p className="entry-meta">
           {(standing === 'news' || standing === 'going' || standing === 'trouble') && <span className="entry-state" data-state={standing}><Dot state={standing} />{STATE_NAMES[standing]}</span>}
-          {(post.asked || post.unread) && <span className="entry-state" data-state="agent"><Icon name="spark" size={14} />{post.asked ? `${post.asked.by} 请你发布` : `${post.unread!.by.join('、')} 改过，等你看`}</span>}
-          <time dateTime={post.live ? post.publishedAt! : post.updatedAt}>{post.live ? inYear.format(new Date(post.publishedAt!)) : `${ago(post.updatedAt)}改过`}</time>
+          {(post.asked || post.unread) && <span className="entry-state" data-state="agent"><AgentMark name={post.asked?.by ?? post.unread!.by[0]!} />{post.asked ? `${post.asked.by} 请求发布` : `${post.unread!.by.join('、')} 改过`}</span>}
+          <time dateTime={post.live ? post.publishedAt! : post.updatedAt}>{post.live ? inYear.format(new Date(post.publishedAt!)) : ago(post.updatedAt)}</time>
           {names.length > 0 && <span className="entry-tags">{names.join('、')}</span>}
           {words > 0 && <span>{words.toLocaleString('zh')} {/^(?:zh|ja)/u.test(post.lang) ? '字' : '词'}</span>}
         </p>
@@ -75,7 +75,7 @@ export function Posts({ sideOpen }: { sideOpen: boolean }) {
     <>
       <Head sideOpen={sideOpen}>
         <h1 className="head-title">文章</h1>
-        <div className="tabs" role="group" aria-label="看哪些">
+        <div className="tabs" role="group" aria-label="筛选">
           {FILTERS.map((entry) => {
             const count = posts.filter(entry.keep).length;
             if (!count && entry.id !== 'all' && entry.id !== filter) return null;
@@ -97,9 +97,9 @@ export function Posts({ sideOpen }: { sideOpen: boolean }) {
           </div>
         ) : (
           <div className="blank">
-            <p>这里还没有文章</p>
-            <Button kind="main" onClick={() => newPost(world)}>写第一篇</Button>
-            <Link to="/settings">或者从 Ghost 导入</Link>
+            <p>还没有文章</p>
+            <Button kind="main" onClick={() => newPost(world)}>新文章</Button>
+            <Link to="/settings">导入</Link>
           </div>
         )}
       </div>

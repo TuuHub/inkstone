@@ -7,7 +7,7 @@ import { join, normalize } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import * as Y from 'yjs';
 
-import { ID } from '../shared/model.ts';
+import { ID, SETTINGS } from '../shared/model.ts';
 import type { Song } from '../shared/outside.ts';
 import { BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
@@ -129,9 +129,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     if (area === 'me' && method === 'GET') {
       const owner = auth.isOwner(request);
       return json({
-        owner, passkeys: auth.passkeys(), name: config.name,
+        owner, passkeys: auth.passkeys(), name: store.settings.name, logo: store.settings.logo,
         ...(owner ? {
-          languages: config.languages,
           directives: config.directives,
           code: config.code,
           previews: Boolean(config.preview),
@@ -144,7 +143,12 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     if (area === 'login' && method === 'POST') {
       if (id === 'link') {
         const { code } = await read<{ code?: string }>();
-        return auth.useLink(String(code ?? '')) ? json({ ok: true }, 200, { 'Set-Cookie': auth.startSession() }) : no(401, 'link');
+        if (!auth.useLink(String(code ?? ''))) return no(401, 'link');
+        // The first one in most likely writes in the language they browse in.
+        const { createdAt, updatedAt } = store.settings;
+        const tongue = /^[a-z]{2,3}/u.exec(request.headers.get('accept-language')?.toLowerCase() ?? '')?.[0];
+        if (createdAt === updatedAt && tongue) store.set('settings', SETTINGS, { languages: [tongue] }, 'owner');
+        return json({ ok: true }, 200, { 'Set-Cookie': auth.startSession() });
       }
       if (id === 'options') return json(await auth.loginOptions());
       if (id === 'passkey') {
@@ -161,7 +165,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         return method === 'POST' ? json({ ok: true }, 200, { 'Set-Cookie': auth.endSession(request) }) : no(405);
       case 'passkey':
         if (method !== 'POST') return no(405);
-        if (id === 'options') return json(await auth.registerOptions(config.name));
+        if (id === 'options') return json(await auth.registerOptions(store.settings.name));
         return (await auth.register(await read()).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
       case 'agents': {
         if (method === 'GET') return json({ agents: auth.agents() });
@@ -265,7 +269,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
       status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': READER_POLICY, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },
     });
     const [slug, lang] = path.map(decodeURIComponent);
-    if (!slug) return html(renderList(releases.published(), config));
+    if (!slug) return html(renderList(releases.published(), store.settings));
     const post = releases.publishedBySlug(slug);
     const text = post?.texts[lang ?? post.lang];
     if (!post || !text) return html('<!doctype html><title>404</title>404', 404);
@@ -281,6 +285,15 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   // --- The app's own files --------------------------------------------------------------------
 
   const zipped = new Map<string, Uint8Array<ArrayBuffer>>();
+
+  /** Installed on a phone or a desk, the app goes by the owner's name and mark. */
+  function manifest(): Response {
+    const { name, logo } = store.settings;
+    return Response.json({
+      name, short_name: name, start_url: '/', display: 'standalone', background_color: '#f7f6f4', theme_color: '#f7f6f4',
+      icons: logo ? [{ src: logo, sizes: 'any' }] : [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
+    }, { headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache' } });
+  }
 
   async function files(path: string, request: Request): Promise<Response> {
     const wanted = normalize(join(dist, decodeURIComponent(path)));
@@ -327,6 +340,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
           }
           return answers.length ? json(Array.isArray(message) ? answers : answers[0]) : new Response(null, { status: 202 });
         }
+        case 'app.webmanifest':
+          return manifest();
         case 'media':
           return await serveMedia(rest[0] ?? '');
         case 'read':

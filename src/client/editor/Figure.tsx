@@ -22,7 +22,7 @@ function FigureView({ node, editor, getPos, selected, updateAttributes }: NodeVi
   const [broken, setBroken] = React.useState(false);
   React.useEffect(() => setBroken(false), [url]);
   const waiting = isLocal(src);
-  const issue = trouble ?? (broken ? '图片打不开' : waiting && !url ? '图片还在另一台设备上，等它连上网传过来' : null);
+  const issue = trouble ?? (broken ? '图片打不开' : waiting && !url ? '等另一台设备上传' : null);
   const live = editor.isEditable;
   return (
     <NodeViewWrapper as="figure" className={`ed-block ed-figure ed-figure-${width}`} data-selected={selected ? '' : undefined} data-issue={issue ?? undefined}>
@@ -55,8 +55,8 @@ function FigureView({ node, editor, getPos, selected, updateAttributes }: NodeVi
               ))}
               <input
                 value={alt}
-                placeholder="替代文字：图上是什么"
-                aria-label="替代文字：图上是什么"
+                placeholder="替代文字"
+                aria-label="替代文字"
                 onChange={(event) => updateAttributes({ alt: event.target.value })}
                 onKeyDown={(event) => {
                   event.stopPropagation();
@@ -88,7 +88,7 @@ export async function insertPictures(view: EditorView, files: File[], { take, on
       insertBlock(node)({ tr, dispatch: () => undefined } as never);
       view.dispatch(tr);
     } catch {
-      onTrouble(`${file.name || '这张图'} 打不开，可能不是浏览器认识的格式`);
+      onTrouble(`${file.name || '这张图'} 打不开`);
     }
   }
 }

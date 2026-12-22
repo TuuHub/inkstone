@@ -23,8 +23,8 @@ export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void
         void api.usePhoto(photo.src).catch(() => undefined);
       }}
       onFiles={([file]) => {
-        say('正在上传封面');
-        keepPicture(file!).then((shareImage) => set({ shareImage }), () => say('这张图没传上去，换一张或等一下再试', { bad: true }));
+        say('正在上传');
+        keepPicture(file!).then((shareImage) => set({ shareImage }), () => say('上传失败，再试一次', { bad: true }));
       }}
     />
   );
@@ -39,13 +39,13 @@ export function Cover({ post, onChange }: { post: Post; onChange: () => void }) 
   return (
     <figure className="cover">
       {bad === src
-        ? <p className="cover-bad">封面打不开：{src}</p>
+        ? <p className="cover-bad" title={src}>封面打不开</p>
         : <img src={atWidth(src, 1600)} alt={post.shareImageAlt} referrerPolicy="no-referrer" onError={() => setBad(src)} />}
       <div className="cover-tools">
-        <Button onClick={onChange}>换一张</Button>
-        <Button onClick={() => sync.update('post', post.id, NO_COVER)}>去掉</Button>
+        <Button onClick={onChange}>更换</Button>
+        <Button onClick={() => sync.update('post', post.id, NO_COVER)}>移除</Button>
       </div>
-      {by && <figcaption>摄影：{by.url ? <a href={by.url} target="_blank" rel="noreferrer">{by.name}</a> : by.name}{isUnsplash(by.url) && <> / <a href={UNSPLASH_HOME} target="_blank" rel="noreferrer">Unsplash</a></>}</figcaption>}
+      {by && <figcaption>{by.url ? <a href={by.url} target="_blank" rel="noreferrer">{by.name}</a> : by.name}{isUnsplash(by.url) && <> / <a href={UNSPLASH_HOME} target="_blank" rel="noreferrer">Unsplash</a></>}</figcaption>}
     </figure>
   );
 }

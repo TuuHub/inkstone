@@ -2,6 +2,7 @@
 // shortest example of what a site has to do: show what is published, and carry
 // the release id so that Inkstone can see it arrived.
 
+import type { SettingsFields } from '../shared/model.ts';
 import type { Song } from '../shared/outside.ts';
 import type { Config } from './config.ts';
 import type { Published, PublishedText } from './release.ts';
@@ -78,9 +79,9 @@ export function renderPost(post: Published, lang: string, text: PublishedText, s
   return page(lang, head, `<article><h1>${escape(text.title)}</h1><p class="meta">${day(post.publishedAt, lang)}${others}</p>${html}</article>`);
 }
 
-export function renderList(posts: Published[], config: Config): string {
+export function renderList(posts: Published[], { name, languages }: SettingsFields): string {
   const rows = posts.filter((post) => post.visibility === 'public')
     .sort((a, b) => Number(b.featured) - Number(a.featured) || b.publishedAt.localeCompare(a.publishedAt))
     .map((post) => `<li><a href="${escape(post.texts[post.lang]!.url ?? '')}">${escape(post.texts[post.lang]!.title)}</a><time>${day(post.publishedAt, post.lang)}</time></li>`).join('');
-  return page(config.languages[0]!, `<title>${escape(config.name)}</title>`, `<h1>${escape(config.name)}</h1><ul class="posts">${rows}</ul>`);
+  return page(languages[0]!, `<title>${escape(name)}</title>`, `<h1>${escape(name)}</h1><ul class="posts">${rows}</ul>`);
 }

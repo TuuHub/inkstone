@@ -38,11 +38,10 @@ function Progress({ post }: { post: Post }) {
   const told = state === 'live' || state === 'late' || (state === 'sent' && Date.now() - Date.parse(createdAt) > 400);
   return (
     <ol className="steps">
-      <Step state="done">{down ? '从线上撤下' : '内容定稿'}，{moment(createdAt)}</Step>
-      <Step state={state === 'failed' ? 'bad' : told ? 'done' : 'now'}>{state === 'failed' ? error : '网站收到通知'}</Step>
+      <Step state="done">{down ? '撤下' : '发出'}，{moment(createdAt)}</Step>
+      <Step state={state === 'failed' ? 'bad' : told ? 'done' : 'now'}>{state === 'failed' ? error : '网站已收到'}</Step>
       <Step state={state === 'live' ? 'done' : state === 'late' ? 'bad' : state === 'failed' ? 'next' : 'now'}>
-        {state === 'live' ? (down ? '读者打不开了' : `读者看到的就是这一版${liveAt ? `，${moment(liveAt)}` : ''}`)
-          : state === 'late' ? error : down ? '等线上的页面消失' : '等线上换成这一版'}
+        {state === 'live' ? `${down ? '已下线' : '已上线'}${liveAt ? `，${moment(liveAt)}` : ''}` : state === 'late' ? error : down ? '等待下线' : '等待上线'}
       </Step>
     </ol>
   );
@@ -61,7 +60,7 @@ function TakeDown({ disabled, onDone }: { disabled: boolean; onDone: () => void 
         if (sure) onDone();
       }}
     >
-      {sure ? '确定撤下，读者会打不开' : '撤下来'}
+      {sure ? '确定撤下' : '撤下'}
     </Button>
   );
 }
@@ -85,7 +84,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
   const last = React.useRef(release?.state);
   React.useEffect(() => {
     if (last.current === 'sent' && release?.state === 'live' && release.kind === 'publish' && !open) {
-      say('线上已经是这一版了', { action: { label: '去看', run: () => void window.open(release.url ?? '', '_blank', 'noopener') } });
+      say('已上线', { action: { label: '打开', run: () => void window.open(release.url ?? '', '_blank', 'noopener') } });
     }
     last.current = release?.state;
   }, [release?.state, release?.kind, release?.url, open]);
@@ -95,7 +94,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
     try {
       await work();
     } catch (error) {
-      say(error instanceof Refused && error.status === 422 ? '还有要改的地方，没有发出去' : '服务器没有回应，没有发出去', { bad: true });
+      say(error instanceof Refused && error.status === 422 ? '还有要改的，没有发出' : '服务器没有回应，没有发出', { bad: true });
     } finally {
       setBusy(false);
     }
@@ -106,7 +105,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
     await api.publish(post.id);
   });
 
-  const label = { draft: '发布', news: '更新', live: '已上线', going: '正在上线', trouble: '没上线', archived: '发布' }[standing];
+  const label = { draft: '发布', news: '更新', live: '已上线', going: '正在上线', trouble: '上线失败', archived: '发布' }[standing];
   if (standing === 'archived') return null;
   const canSend = standing === 'draft' || standing === 'news';
   return (
@@ -141,7 +140,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
               <div className="publish-foot">
                 {post.live && <TakeDown disabled={busy || status === 'offline'} onDone={() => void act(() => api.unpublish(post.id))} />}
                 <Button kind="main" disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => void publish()}>
-                  {status === 'offline' ? '联网后才能发布' : stops.length ? `还有 ${stops.length} 处要改` : post.live ? '更新' : '发布'}
+                  {status === 'offline' ? '离线' : stops.length ? `${stops.length} 处要改` : post.live ? '更新' : '发布'}
                 </Button>
               </div>
             </>
@@ -150,8 +149,8 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
               <Progress post={post} />
               <div className="publish-foot">
                 <TakeDown disabled={busy || status === 'offline'} onDone={() => void act(() => api.unpublish(post.id))} />
-                {standing === 'trouble' && <Button kind="main" disabled={busy} onClick={() => void act(() => api.retry(release!.id))}>再试一次</Button>}
-                {standing === 'live' && <Button kind="plain" onClick={() => { close(); window.open(publicUrl(library, post), '_blank', 'noopener'); }}>看线上</Button>}
+                {standing === 'trouble' && <Button kind="main" disabled={busy} onClick={() => void act(() => api.retry(release!.id))}>重试</Button>}
+                {standing === 'live' && <Button kind="plain" onClick={() => { close(); window.open(publicUrl(library, post), '_blank', 'noopener'); }}>打开网页</Button>}
               </div>
             </>
           )}

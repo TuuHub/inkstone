@@ -37,10 +37,10 @@ async function keepPage(response) {
   const app = await caches.open(APP);
   const html = await response.clone().text();
   await app.put('/', response);
-  // Yesterday's code goes. Fonts keep their names from one version to the next.
+  // Yesterday's code goes. Fonts, and the sheets that name them, stay the same from one version to the next.
   for (const request of await app.keys()) {
     const { pathname } = new URL(request.url);
-    if (/^\/assets\/.+\.(?:js|css)$/u.test(pathname) && !html.includes(pathname)) await app.delete(request);
+    if (/^\/assets\/(?!font-).+\.(?:js|css)$/u.test(pathname) && !html.includes(pathname)) await app.delete(request);
   }
 }
 

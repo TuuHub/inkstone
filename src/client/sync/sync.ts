@@ -6,7 +6,7 @@
 
 import * as Y from 'yjs';
 
-import { NEW_POST, postOfBody, type ModelName, type Models, type Post, type PostFields, type Release, type Tag, type TagFields } from '../../shared/model.ts';
+import { NEW_POST, NEW_SETTINGS, postOfBody, SETTINGS, type ModelName, type Models, type Post, type PostFields, type Release, type SettingsFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
 import { BODY, readBody, writeBody, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
 import { Disk, type BodyMeta, type PendingTx } from './disk.ts';
 
@@ -20,11 +20,12 @@ const TEXT_AFTER_MS = 120;
 const FOLD_AFTER = 80;
 const REMOTE = Symbol('remote');
 
-const MODELS: ModelName[] = ['post', 'tag', 'release'];
+const MODELS: ModelName[] = ['post', 'tag', 'release', 'settings'];
 const NEW: Record<ModelName, Fields> = {
   post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null },
   tag: { slug: '', name: '' },
   release: {},
+  settings: { ...NEW_SETTINGS },
 };
 
 /** One text, open or being brought up to date. */
@@ -50,7 +51,7 @@ export class Sync {
   revisions: Record<string, number> = {};
   presence = new Map<string, Presence & { at: number }>();
 
-  private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map() };
+  private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map(), settings: new Map() };
   private pending: PendingTx[] = [];
   private inFlight = new Set<string>();
   private lastSync = 0;
@@ -81,7 +82,8 @@ export class Sync {
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'),
     ]);
     sync.db = db ?? '';
-    for (const { model, record } of records) sync.base[model].set(record.id, record);
+    // A copy made by an earlier version lacks the fields that came since.
+    for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
     sync.pending = pending;
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
     for (const meta of bodies) sync.meta.set(meta.body, meta);
@@ -130,6 +132,7 @@ export class Sync {
   get posts(): Post[] { return this.list('post'); }
   get tags(): Tag[] { return this.list('tag'); }
   get releases(): Release[] { return this.list('release'); }
+  get settings(): SettingsFields { return this.list('settings')[0] ?? NEW_SETTINGS; }
 
   private overlay(model: ModelName): AnyRecord[] {
     const mine = this.pending.filter(({ tx }) => tx.model === model);
@@ -166,7 +169,11 @@ export class Sync {
     return id;
   }
 
-  update(model: 'post' | 'tag', id: string, set: Partial<PostFields> | Partial<TagFields>): void {
+  set(settings: Partial<SettingsFields>): void {
+    this.update('settings', SETTINGS, settings);
+  }
+
+  update(model: Writable, id: string, set: Partial<PostFields> | Partial<TagFields> | Partial<SettingsFields>): void {
     const record = this.list(model).find((entry) => entry.id === id) as unknown as Fields | undefined;
     if (!record) return;
     const news = Object.fromEntries(Object.entries(set).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(record[key] ?? (key.includes(':') ? '' : undefined))));
@@ -177,7 +184,7 @@ export class Sync {
     this.add(model, id, 'delete', {});
   }
 
-  private add(model: 'post' | 'tag', record: string, op: Tx['op'], set: Fields): void {
+  private add(model: Writable, record: string, op: Tx['op'], set: Fields): void {
     const at = new Date().toISOString();
     const last = this.pending.findLast(({ tx }) => tx.model === model && tx.record === record);
     let entry: PendingTx;

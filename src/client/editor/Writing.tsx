@@ -11,6 +11,7 @@ import type * as Y from 'yjs';
 import { photoBlock } from '../../shared/pictures.ts';
 import { textNodes } from '../../shared/text/nodes.ts';
 import { api } from '../api.ts';
+import { useSettings } from '../library.tsx';
 import { Pictures } from '../Pictures.tsx';
 import { takePicture } from '../sync/files.ts';
 import { say, useLatest } from '../ui/ui.tsx';
@@ -52,6 +53,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
   const [ready, setReady] = React.useState(false);
   const top = useLatest(() => onTop?.());
   const credit = useLatest(() => onCredit?.());
+  const { music, credits } = useSettings();
+  const takesSongs = useLatest(() => music);
   const picture = React.useMemo(() => ({ take: (file: File) => takePicture(file, body), onTrouble: (message: string) => say(message, { bad: true }) }), [body]);
 
   const editor = useEditor({
@@ -63,7 +66,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
         includeChildren: false,
         placeholder: ({ editor: ed, node }) => {
           if (node.type.name === 'heading') return '标题';
-          return ed.state.doc.childCount === 1 ? '写点什么，按 / 或点 + 插入图片、音乐' : '';
+          return ed.state.doc.childCount === 1 ? '开始写，按 / 插入' : '';
         },
         showOnlyCurrent: true,
       }),
@@ -73,10 +76,10 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       Lint.configure({ grammar }),
       Changes,
       Pieces.configure({ on: previews, lang, grammar, code }),
-      Paste.configure({ sources: songSources }),
+      Paste.configure({ sources: songSources, takesSongs }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top }),
-    ], [doc, lang, grammar, songSources, code, previews, picture, top]),
+    ], [doc, lang, grammar, songSources, code, previews, picture, top, takesSongs]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
@@ -103,7 +106,10 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
     if (before) requestAnimationFrame(() => editor.view.dom.querySelector('.ed-changed, .ed-gone')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }, [editor, ready, before]);
 
-  const items = React.useMemo(() => slashItems({ pickImage: () => setPicking(true), credit }, { grammar, code }), [credit, grammar, code]);
+  const items = React.useMemo(
+    () => slashItems({ pickImage: () => setPicking(true), credit }, { grammar, code }).filter(({ id }) => (id !== 'music' || music) && (id !== 'credit' || credits)),
+    [credit, grammar, code, music, credits],
+  );
 
   /** A picture that needs nothing more: writing goes on under it. */
   const insertPicture = (node: object) => {

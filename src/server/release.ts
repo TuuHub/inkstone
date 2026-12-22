@@ -5,7 +5,7 @@
 import { createHmac } from 'node:crypto';
 
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
-import { bodyId, outward, said, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { bodyId, inLang, langsOf, outward, said, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -65,8 +65,7 @@ export class Releases {
   }
 
   private read(post: Post): CheckedText[] {
-    const langs = new Set([post.lang, ...this.config.languages]);
-    return [...langs].map((lang) => {
+    return langsOf(post).map((lang) => {
       const node = this.texts.read(this.store.doc(bodyId(post, lang)));
       return { lang, node, opening: this.texts.opening(node) };
     });
@@ -128,7 +127,7 @@ export class Releases {
       publishedAt,
       updatedAt: now,
       lang: post.lang,
-      titles: { [post.lang]: post.title, ...perLanguage(post, 'title') },
+      titles: Object.fromEntries(langsOf(post).map((lang) => [lang, inLang(post, 'title', lang)]).filter(([lang, title]) => title || lang === post.lang)),
       texts: Object.fromEntries(written.map(({ lang, node, opening }) => {
         const main = lang === post.lang;
         return [lang, {
@@ -177,7 +176,7 @@ export class Releases {
     const release = this.store.get('release', id);
     if (!release || release.state === 'replaced') return false;
     // Its word that it worked still has to be true at the public address.
-    if (state === 'failed') this.settle(id, 'failed', error?.slice(0, 500) || '网站说没有成功');
+    if (state === 'failed') this.settle(id, 'failed', error?.slice(0, 500) || '网站报告失败');
     return true;
   }
 
@@ -209,9 +208,9 @@ export class Releases {
           body,
           signal: AbortSignal.timeout(20_000),
         });
-        if (!response.ok) return this.settle(release.id, 'failed', `通知网站时，它回答了 ${response.status}`);
+        if (!response.ok) return this.settle(release.id, 'failed', `网站返回 ${response.status}`);
       } catch {
-        return this.settle(release.id, 'failed', '通知不到网站，它没有回应');
+        return this.settle(release.id, 'failed', '网站没有回应');
       }
     }
     await this.watch(release);
@@ -243,7 +242,7 @@ export class Releases {
         return;
       }
       if (Date.now() > until) {
-        if (!stop.signal.aborted) this.settle(release.id, 'late', '网站收到了通知，但到现在页面还是旧的');
+        if (!stop.signal.aborted) this.settle(release.id, 'late', '页面还没更新');
         return;
       }
       await Bun.sleep(wait);

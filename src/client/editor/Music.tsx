@@ -95,9 +95,9 @@ function SongField({ hasSong, onPick, onLeave }: {
         (songs) => {
           setResults(songs);
           setActive(0);
-          setTrouble(songs.length ? null : '没找到这首歌，换个写法，或直接贴 Apple Music 的链接');
+          setTrouble(songs.length ? null : '没有结果，试试粘贴链接');
         },
-        () => { if (!abort.signal.aborted) setTrouble(navigator.onLine ? 'Apple Music 没有回应，等一下再试' : '没有网络，联网后才能找歌'); },
+        () => { if (!abort.signal.aborted) setTrouble(navigator.onLine ? 'Apple Music 没有回应' : '离线，找不了歌'); },
       );
     }, SEARCH_DELAY_MS);
     return () => {
@@ -244,7 +244,7 @@ function MusicView({ node, editor, getPos, selected, updateAttributes }: NodeVie
     );
   } else if (!id) {
     issue = '还没选歌';
-    body = <button type="button" className="song-empty" onClick={() => setChanging(true)}>还没选歌，点这里找一首</button>;
+    body = <button type="button" className="song-empty" onClick={() => setChanging(true)}>选一首歌</button>;
   } else if (!answer) {
     // The card's own box, so the answer lands without moving the text below.
     body = <div className="song" aria-hidden="true"><span className="song-art" /><span className="song-text song-ghost"><i /><i /></span></div>;
@@ -253,13 +253,13 @@ function MusicView({ node, editor, getPos, selected, updateAttributes }: NodeVie
   } else {
     const missing = answer.reason === 'missing';
     const from = songSources.find((entry) => entry.key === source)?.label;
-    issue = missing ? (from ? `${from} ${id} 里没有歌` : 'Apple Music 里没有这首歌') : navigator.onLine ? `${from ?? 'Apple Music'} 没有回应` : '没有网络，歌名晚点再显示';
+    issue = missing ? (from ? `${from} ${id} 里没有歌` : 'Apple Music 里没有这首歌') : navigator.onLine ? `${from ?? 'Apple Music'} 没有回应` : '离线';
     body = (
       <div className="ed-broken" data-quiet={!missing || undefined}>
-        <p><strong>{issue}</strong> {missing ? '读者会看不到它' : '歌还在，不影响发布'}</p>
+        <p><strong>{issue}</strong></p>
         {live && (
           <span>
-            {!missing && <Button onClick={() => setAttempt((n) => n + 1)}>再试</Button>}
+            {!missing && <Button onClick={() => setAttempt((n) => n + 1)}>重试</Button>}
             <Button onClick={() => setChanging(true)}>换一首</Button>
           </span>
         )}

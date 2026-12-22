@@ -145,7 +145,7 @@ export async function importGhost(world: World, file: GhostExport, home: string,
   const result: Imported = { posts: 0, translations: 0, skipped: [], live: [] };
   const isTranslation = (post: GhostPost) => file.tagsOf.get(post.id)?.map((tag) => tag.name.match(/^#([a-z]{2,3}(?:-[a-z0-9]+)?):(\S+)$/iu)).find(Boolean) ?? null;
   const taken = new Map(sync.posts.map((post) => [post.slug, post.id]));
-  const [main] = world.library.languages;
+  const [main] = world.sync.settings.languages;
 
   const write = async (body: string, html: string) => {
     const { body: source, ...rest } = readText(full(html, home), host.grammar);
@@ -154,6 +154,9 @@ export async function importGhost(world: World, file: GhostExport, home: string,
     await held.ready;
     held.doc.transact(() => updateYFragment(held.doc, held.doc.getXmlFragment('default'), node, { mapping: new Map(), isOMark: new Map() } as never), 'import');
     held.release();
+    let song = false;
+    node.descendants((child) => { song ||= child.type.name === 'music'; });
+    if (song && !sync.settings.music) sync.set({ music: true });
     return rest;
   };
 
@@ -178,7 +181,11 @@ export async function importGhost(world: World, file: GhostExport, home: string,
       const code = lang.toLowerCase();
       const { fields } = await write(bodyId(original, code), post.html ?? '');
       const theirs = Object.entries({ ...about, ...fields }).filter(([key, value]) => key in about && value);
-      sync.update('post', original.id, Object.fromEntries(theirs.map(([key, value]) => [langField(original, key as keyof typeof about, code), value])) as Partial<PostFields>);
+      sync.update('post', original.id, {
+        ...Object.fromEntries(theirs.map(([key, value]) => [langField(original, key as keyof typeof about, code), value])) as Partial<PostFields>,
+        langs: [...new Set([...original.langs, code])],
+      });
+      if (!sync.settings.languages.includes(code)) sync.set({ languages: [...sync.settings.languages, code] });
       result.translations += 1;
       continue;
     }
@@ -204,6 +211,7 @@ export async function importGhost(world: World, file: GhostExport, home: string,
     }, post.id);
     const { fields, credits } = await write(post.id, post.html ?? '');
     sync.update('post', post.id, { ...fields, ...(credits.length ? { credits } : {}) });
+    if (credits.length) sync.set({ credits: true });
     taken.set(post.slug, post.id);
     result.posts += 1;
     if (post.status === 'published') result.live.push(post.id);

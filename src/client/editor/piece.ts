@@ -104,7 +104,7 @@ export class PieceView {
       if (current()) this.put(answer, 0);
     }).catch(async (error: unknown) => {
       if (await shelf || !current()) return;
-      this.say(error instanceof Refused ? '网站没有给出预览，先显示源码' : '没有网络，先显示源码', false);
+      this.say(error instanceof Refused ? '没有预览' : '离线，没有预览', false);
     });
   }
 

@@ -2,6 +2,7 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import * as React from 'react';
 
 import { api, type Me } from './api.ts';
+import { Logo } from './Marks.tsx';
 import { Button } from './ui/ui.tsx';
 
 /** The way in: the link the server printed, or a passkey once there is one. */
@@ -31,12 +32,13 @@ export function Login({ me, onIn }: { me: Me; onIn: () => void }) {
 
   return (
     <main className="login">
+      <Logo src={me.logo} size={44} />
       <h1>{me.name}</h1>
       {me.passkeys > 0
         ? <Button kind="main" icon="key" disabled={state === 'busy'} onClick={() => void usePasskey()}>用通行密钥登录</Button>
-        : state === 'busy' ? <p>正在登录</p> : <p>打开服务器启动时打印的那条链接，就能进来</p>}
-      {state === 'link' && <p role="alert">这条链接用过了或过期了。在服务器上运行 <code>bun run link</code> 拿一条新的</p>}
-      {state === 'passkey' && <p role="alert">没认出这把通行密钥，再试一次，或在服务器上运行 <code>bun run link</code></p>}
+        : state === 'busy' ? <p>正在登录</p> : <p>打开服务器给出的登录链接</p>}
+      {state === 'link' && <p role="alert">链接已失效，运行 <code>bun run link</code> 换一条</p>}
+      {state === 'passkey' && <p role="alert">没有认出，再试一次，或运行 <code>bun run link</code></p>}
     </main>
   );
 }

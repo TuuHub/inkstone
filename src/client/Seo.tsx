@@ -5,7 +5,8 @@ import { inLang, langField, said, type Post, type PostFields } from '../shared/m
 import { atWidth } from '../shared/pictures.ts';
 import { CoverPicker, NO_COVER } from './Cover.tsx';
 import { Icon } from './icons.tsx';
-import { publicUrl, useWorld } from './library.tsx';
+import { publicUrl, useSettings, useWorld } from './library.tsx';
+import { Logo } from './Marks.tsx';
 import { Area, Line } from './parts.tsx';
 import { Button, Switch } from './ui/ui.tsx';
 
@@ -25,11 +26,12 @@ function Room({ text, most }: { text: string; most: number }) {
   const used = room(text);
   // A count only once it matters.
   if (used < most * 0.8) return null;
-  return <span className="room" data-over={used > most || undefined}>{used > most ? `超了 ${Math.ceil((used - most) / 2)} 个字` : `还能写 ${Math.floor((most - used) / 2)} 个字`}</span>;
+  return <span className="room" data-over={used > most || undefined}>{Math.ceil(used / 2)}/{most / 2}</span>;
 }
 
 export function Seo({ post, lang, opening }: { post: Post; lang: string; opening: string }) {
   const { sync, library } = useWorld();
+  const { name, logo } = useSettings();
   const [picking, setPicking] = React.useState(false);
   const set = (fields: Partial<PostFields>) => sync.update('post', post.id, fields);
   const seen = said(post, lang, opening);
@@ -40,15 +42,15 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
   return (
     <div className="seo">
       {hidden
-        ? <p className="prop-note">{post.visibility === 'unlisted' ? '不公开的文章不会出现在搜索结果里' : '已经请搜索引擎不要收录'}</p>
+        ? <p className="prop-note">{post.visibility === 'unlisted' ? '不公开，不会被收录' : '不收录'}</p>
         : (
           <figure className="look">
             <div className="serp" lang={lang}>
-              <span className="serp-site"><i>{library.name.charAt(0)}</i><span><b>{library.name}</b><span>{[url?.host, ...path].join(' › ')}</span></span></span>
+              <span className="serp-site"><i>{logo ? <Logo src={logo} size={16} /> : name.charAt(0)}</i><span><b>{name}</b><span>{[url?.host, ...path].join(' › ')}</span></span></span>
               <strong>{cut(seen.title || '标题', TITLE_ROOM)}</strong>
-              <p data-empty={!seen.description || undefined}>{cut(seen.description || '写了正文，这里会是它的开头', DESCRIPTION_ROOM)}</p>
+              <p data-empty={!seen.description || undefined}>{cut(seen.description || '描述', DESCRIPTION_ROOM)}</p>
             </div>
-            <figcaption>搜索结果里</figcaption>
+            <figcaption>搜索结果</figcaption>
           </figure>
         )}
       <figure className="look">
@@ -59,36 +61,36 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
           <span className="share-text"><span>{url?.host}</span><b>{seen.title || '标题'}</b></span>
         </div>
         <figcaption>
-          发到聊天和社交平台时
-          {post.shareImage && <Button onClick={() => set(NO_COVER)}>去掉封面</Button>}
+          分享卡片
+          {post.shareImage && <Button onClick={() => set(NO_COVER)}>移除</Button>}
         </figcaption>
       </figure>
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
       {post.shareImage && (
         <div className="prop prop-tall" data-field="shareImageAlt">
-          <span className="prop-name">封面上是什么</span>
-          <Area label="封面上是什么" className="field" placeholder="读屏和图片搜索会用到" value={post.shareImageAlt} onChange={(shareImageAlt) => set({ shareImageAlt })} />
+          <span className="prop-name">封面描述</span>
+          <Area label="封面描述" className="field" value={post.shareImageAlt} onChange={(shareImageAlt) => set({ shareImageAlt })} />
         </div>
       )}
       <div className="prop prop-tall" data-field="seoTitle">
         <span className="prop-name">搜索标题<Room text={seen.title} most={TITLE_ROOM} /></span>
-        <Area label="搜索标题" lang={lang} className="field" placeholder={inLang(post, 'title', lang) || '和标题一样'} value={inLang(post, 'seoTitle', lang)} onChange={(text) => set({ [langField(post, 'seoTitle', lang)]: text })} />
+        <Area label="搜索标题" lang={lang} className="field" placeholder={inLang(post, 'title', lang) } value={inLang(post, 'seoTitle', lang)} onChange={(text) => set({ [langField(post, 'seoTitle', lang)]: text })} />
       </div>
       <div className="prop prop-tall" data-field="seoDescription">
         <span className="prop-name">搜索描述<Room text={seen.description} most={DESCRIPTION_ROOM} /></span>
-        <Area label="搜索描述" lang={lang} className="field" placeholder={inLang(post, 'excerpt', lang) || opening || '和摘要一样'} value={inLang(post, 'seoDescription', lang)} onChange={(text) => set({ [langField(post, 'seoDescription', lang)]: text })} />
+        <Area label="搜索描述" lang={lang} className="field" placeholder={inLang(post, 'excerpt', lang) || opening} value={inLang(post, 'seoDescription', lang)} onChange={(text) => set({ [langField(post, 'seoDescription', lang)]: text })} />
       </div>
       <div className="prop prop-tall" data-field="canonical">
         <span className="prop-name">首发地址</span>
         <span className="field"><Line
           label="首发地址"
-          placeholder="在别处首发时才填"
+          placeholder="https://"
           value={post.canonical}
-          check={(text) => (!text || /^https?:\/\/\S+\.\S+$/u.test(text) ? { good: text } : { bad: '要完整的网址，https:// 开头' })}
+          check={(text) => (!text || /^https?:\/\/\S+\.\S+$/u.test(text) ? { good: text } : { bad: '网址不完整' })}
           onSave={(canonical) => set({ canonical })}
         /></span>
       </div>
-      <div className="prop" data-field="noindex"><span className="prop-name prop-name-long">让搜索引擎收录</span><div className="prop-value prop-end"><Switch label="让搜索引擎收录" on={!post.noindex} onChange={(on) => set({ noindex: !on })} /></div></div>
+      <div className="prop" data-field="noindex"><span className="prop-name prop-name-long">搜索引擎收录</span><div className="prop-value prop-end"><Switch label="搜索引擎收录" on={!post.noindex} onChange={(on) => set({ noindex: !on })} /></div></div>
     </div>
   );
 }

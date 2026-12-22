@@ -91,9 +91,9 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
   // Gone first, so that the text has the focus back before anything is put in it.
   const leave = () => flushSync(onClose);
   const take = (list: File[]) => { if (list.length) { leave(); onFiles(many ? list : list.slice(0, 1)); } };
-  const hint = found?.trouble === 'key' ? '粘贴图片网址' : '搜 Unsplash，或粘贴图片网址';
+  const hint = found?.trouble === 'key' ? '粘贴图片网址' : '搜索 Unsplash，或粘贴图片网址';
   const nothing = found && !found.photos.length && !found.trouble;
-  const upload = <Button icon="upload" kind="plain" onClick={() => files.current?.click()}>上传图片</Button>;
+  const upload = <Button icon="upload" kind="plain" onClick={() => files.current?.click()}>上传</Button>;
 
   return (
     <Dialog label={label} className="dialog-pictures" onClose={onClose}>
@@ -140,9 +140,9 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
               event.preventDefault();
             }}
           />
-          {asking && <span className="spinner" role="status" aria-label="正在找" />}
+          {asking && <span className="spinner" role="status" aria-label="搜索中" />}
           {upload}
-          <Button icon="close" label="关掉" onClick={onClose} />
+          <Button icon="close" label="关闭" onClick={onClose} />
         </div>
         <div ref={scroller} className="pictures-in">
           {address ? <Address src={address} onPick={(picture) => { leave(); onAddress(picture); }} />
@@ -151,24 +151,22 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
                 <div className="pictures-blank">
                   {found?.trouble && (
                     <>
-                      <p>把图片拖到这里、粘贴，或者上传</p>
+                      <p>拖入、粘贴或上传图片</p>
                       {upload}
                     </>
                   )}
                   {found?.trouble === 'key' && (
                     <p className="pictures-why">
-                      想在这里搜 Unsplash，要先给服务器一把钥匙：<br />
-                      去 <a href="https://unsplash.com/oauth/applications" target="_blank" rel="noreferrer">Unsplash 开发者页</a> 免费建一个应用，把 Access Key<br />
-                      填进环境变量 <code>UNSPLASH_ACCESS_KEY</code>，再重启。
+                      搜索 <a href="https://unsplash.com/oauth/applications" target="_blank" rel="noreferrer">Unsplash</a> 需要在服务器设置 <code>UNSPLASH_ACCESS_KEY</code>
                     </p>
                   )}
-                  {found?.trouble === 'limit' && <p className="pictures-why">这一小时的搜图次数用完了，过一会儿再搜。</p>}
-                  {found?.trouble === 'unavailable' && <p className="pictures-why">现在连不上 Unsplash。<button type="button" onClick={again}>再试一次</button></p>}
-                  {nothing && <p>没有找到「{words}」，换个英文词试试</p>}
+                  {found?.trouble === 'limit' && <p className="pictures-why">Unsplash 的次数用完了，过会儿再搜</p>}
+                  {found?.trouble === 'unavailable' && <p className="pictures-why">连不上 Unsplash <button type="button" onClick={again}>重试</button></p>}
+                  {nothing && <p>没有结果，试试英文</p>}
                 </div>
               )}
         </div>
-        {over && <p className="pictures-drop">松开就放进来</p>}
+        {over && <p className="pictures-drop">松开放入</p>}
         <input ref={files} type="file" accept="image/*" multiple={many} hidden onChange={(event) => { const picked = pictures(event.target.files); event.target.value = ''; take(picked); }} />
       </div>
     </Dialog>
@@ -182,9 +180,9 @@ function Address({ src, onPick }: { src: string; onPick: (picture: { src: string
   const good = size?.src === src ? size : null;
   return (
     <div className="pictures-address">
-      {bad === src ? <p>这个网址打不开图片</p>
+      {bad === src ? <p>图片打不开</p>
         : <img src={src} alt="" referrerPolicy="no-referrer" onLoad={({ currentTarget: image }) => setSize({ src, w: image.naturalWidth, h: image.naturalHeight })} onError={() => setBad(src)} />}
-      {good && <p>{good.w} × {good.h}<Button kind="main" onClick={() => onPick(good)}>用这张</Button></p>}
+      {good && <p>{good.w} × {good.h}<Button kind="main" onClick={() => onPick(good)}>使用</Button></p>}
     </div>
   );
 }

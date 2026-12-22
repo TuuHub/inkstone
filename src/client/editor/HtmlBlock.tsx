@@ -30,7 +30,7 @@ function HtmlView({ node, selected }: NodeViewProps) {
       {html.trim()
         ? <div ref={root} className="ed-html-body" dangerouslySetInnerHTML={{ __html: html }} />
         : <pre>{source}</pre>}
-      {selected && <p className="ed-html-hint">导入时带来的卡片，照原样保留和发布</p>}
+      {selected && <p className="ed-html-hint">导入的内容，原样保留</p>}
     </NodeViewWrapper>
   );
 }

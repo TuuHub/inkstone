@@ -37,39 +37,41 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
   const issues: Issue[] = [];
   const add = (level: Issue['level'], lang: string, message: string, more: Partial<Issue> = {}) => issues.push({ level, lang, message, ...more });
 
-  if (!post.slug) add('stop', post.lang, '还没有网址', { field: 'slug' });
-  if (post.featured && post.visibility === 'unlisted') add('warn', post.lang, '置顶的文章不公开，列表里不会出现', { field: 'visibility' });
+  if (!post.slug) add('stop', post.lang, '没有网址', { field: 'slug' });
+  if (post.featured && post.visibility === 'unlisted') add('warn', post.lang, '置顶了，但不公开', { field: 'visibility' });
 
   for (const { lang, node, opening } of texts) {
     const main = lang === post.lang;
     const empty = isEmpty(node);
     if (!main && empty) continue;
     const name = main ? '' : `${languageName(lang)}：`;
-    if (!inLang(post, 'title', lang).trim()) add('stop', lang, `${name}还没有标题`, { field: 'title' });
-    if (empty) add('stop', lang, `${name}正文是空的`);
+    if (!inLang(post, 'title', lang).trim()) add('stop', lang, `${name}没有标题`, { field: 'title' });
+    if (empty) add('stop', lang, `${name}没有正文`);
 
     for (const { from, to, message } of findProblems(node, grammar)) add('stop', lang, `${name}${message}`, { at: { from, to } });
+    const bare: { from: number; to: number }[] = [];
     node.descendants((child, pos) => {
       const at = { from: pos, to: pos + child.nodeSize };
-      if (child.type.name === 'music' && !child.attrs.id) add('stop', lang, `${name}有一处还没选歌`, { at });
+      if (child.type.name === 'music' && !child.attrs.id) add('stop', lang, `${name}有音乐没选歌`, { at });
       if (child.type.name === 'figure') {
-        if (/^(?:blob|data|local):/u.test(String(child.attrs.src))) add('stop', lang, `${name}有图片还没传完`, { at });
-        else if (!child.attrs.alt && child.content.size === 0) add('warn', lang, `${name}有图片没写说明，读屏和搜索引擎不知道它是什么`, { at });
+        if (/^(?:blob|data|local):/u.test(String(child.attrs.src))) add('stop', lang, `${name}图片还没传完`, { at });
+        else if (!child.attrs.alt && child.content.size === 0) bare.push(at);
         return false;
       }
       return !child.isTextblock;
     });
+    if (bare.length) add('warn', lang, `${name}${bare.length} 张图没有替代文字`, { at: bare[0] });
 
     if (post.visibility === 'public' && !post.noindex) {
       const { title, description } = said(post, lang, opening);
-      if (room(title) > TITLE_ROOM) add('warn', lang, `${name}搜索结果里标题会被截断`, { field: 'seoTitle' });
-      if (!inLang(post, 'seoDescription', lang) && !inLang(post, 'excerpt', lang)) add('warn', lang, `${name}没写摘要，搜索结果会用正文开头`, { field: 'excerpt' });
-      else if (room(description) > DESCRIPTION_ROOM) add('warn', lang, `${name}搜索结果里描述会被截断`, { field: 'seoDescription' });
+      if (room(title) > TITLE_ROOM) add('warn', lang, `${name}标题过长`, { field: 'seoTitle' });
+      if (!inLang(post, 'seoDescription', lang) && !inLang(post, 'excerpt', lang)) add('warn', lang, `${name}没有摘要`, { field: 'excerpt' });
+      else if (room(description) > DESCRIPTION_ROOM) add('warn', lang, `${name}描述过长`, { field: 'seoDescription' });
     }
   }
   return issues.sort((a, b) => Number(a.level === 'warn') - Number(b.level === 'warn'));
 }
 
 const NAMES = typeof Intl === 'object' ? new Intl.DisplayNames(['zh'], { type: 'language' }) : null;
-/** What a language is called by the people who read it here: 中文, 英语. */
-export const languageName = (lang: string) => NAMES?.of(lang) ?? lang;
+/** What a language is called by the people who read it here: 中文, 英文. */
+export const languageName = (lang: string) => (NAMES?.of(lang) ?? lang).replace(/语$/u, '文');

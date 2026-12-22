@@ -31,7 +31,7 @@ export function findProblems(doc: ProseMirrorNode, grammar: DirectiveGrammar): F
 
     const notes = scanFootnotes(text);
     if (notes.definition) {
-      if (defined.has(notes.definition)) found.push({ from, to, message: `注释 ${notes.definition} 写了两遍。` });
+      if (defined.has(notes.definition)) found.push({ from, to, message: `注释 ${notes.definition} 写了两遍` });
       else defined.add(notes.definition);
     }
     for (const label of notes.references) waiting.push({ label, from, to });
@@ -39,7 +39,7 @@ export function findProblems(doc: ProseMirrorNode, grammar: DirectiveGrammar): F
   });
 
   for (const { label, from, to } of waiting) {
-    if (!defined.has(label)) found.push({ from, to, message: `[^${label}] 还没有注释，另起一段写 [^${label}]: 内容` });
+    if (!defined.has(label)) found.push({ from, to, message: `[^${label}] 没有注释` });
   }
   return found;
 }

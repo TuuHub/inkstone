@@ -10,7 +10,7 @@
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 
-import type { ModelName } from './model.ts';
+import type { ModelName, Writable } from './model.ts';
 
 type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';
@@ -18,7 +18,7 @@ export type Op = 'create' | 'update' | 'delete';
 export interface Tx {
   /** Sent again after a lost answer, so the server must know it by name. */
   id: string;
-  model: 'post' | 'tag';
+  model: Writable;
   record: string;
   op: Op;
   set: Fields;

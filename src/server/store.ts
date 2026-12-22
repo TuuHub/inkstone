@@ -3,7 +3,7 @@
 import type { Database } from 'bun:sqlite';
 import * as Y from 'yjs';
 
-import { ID, LANG, NEW_POST, postOfBody, readFields, type ModelName, type Models, type Post } from '../shared/model.ts';
+import { ID, isWritable, LANG, NEW_POST, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type ModelName, type Models, type Post, type Settings } from '../shared/model.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
 
 type Fields = Record<string, unknown>;
@@ -16,7 +16,7 @@ const VERSION_EVERY_MS = 10 * 60_000;
 interface Row { model: ModelName; id: string; fields: string; created_at: string; updated_at: string }
 interface LogRow { sync: number; tx: string | null; model: ModelName; record: string; op: Op; fields: string; by: string }
 
-const DEFAULTS: Record<ModelName, Fields> = { post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null }, tag: { slug: '', name: '' }, release: {} };
+const DEFAULTS: Record<ModelName, Fields> = { post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS } };
 const toRecord = (row: Row): Fields & { id: string } => ({
   ...DEFAULTS[row.model], ...(JSON.parse(row.fields) as Fields), id: row.id, createdAt: row.created_at, updatedAt: row.updated_at,
 });
@@ -32,12 +32,18 @@ export class Store {
   private listeners = new Set<(actions: SyncAction[]) => void>();
   private bodyListeners = new Set<(change: { body: string; rev: number; by: string; data: Uint8Array; from: unknown }) => void>();
 
-  constructor(readonly db: Database, private now: () => Date = () => new Date()) {}
+  constructor(readonly db: Database, private now: () => Date = () => new Date()) {
+    if (!this.get('settings', SETTINGS)) this.add('settings', SETTINGS, { ...NEW_SETTINGS });
+  }
 
   onActions(listen: (actions: SyncAction[]) => void): void { this.listeners.add(listen); }
   onBody(listen: (change: { body: string; rev: number; by: string; data: Uint8Array; from: unknown }) => void): void { this.bodyListeners.add(listen); }
 
   // --- Records ---------------------------------------------------------------
+
+  get settings(): Settings {
+    return this.get('settings', SETTINGS)!;
+  }
 
   /** Tells one library from another at the same address. */
   get id(): string {
@@ -85,7 +91,8 @@ export class Store {
 
   /** Takes a browser's or an agent's change, once however often it is sent. */
   apply(tx: Tx, by = 'owner'): SyncAction | { refused: string } {
-    if (!ID.test(tx.id) || !ID.test(tx.record) || (tx.model !== 'post' && tx.model !== 'tag')) return { refused: 'id' };
+    if (!ID.test(tx.id) || !ID.test(tx.record) || !isWritable(tx.model)) return { refused: 'id' };
+    if (tx.model === 'settings' && tx.op !== 'update') return { refused: 'op' };
     const known = this.db.query<LogRow, [string]>('SELECT * FROM log WHERE tx = ?').get(tx.id);
     if (known) return toAction(known);
     const read = readFields(tx.model, tx.set);

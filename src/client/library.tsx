@@ -7,7 +7,7 @@ import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import type * as Y from 'yjs';
 
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
-import { bodyId, hasNews, inLang, type Post, type Release, type Tag } from '../shared/model.ts';
+import { bodyId, hasNews, inLang, langsOf, type Post, type Release, type SettingsFields, type Tag } from '../shared/model.ts';
 import { grammarFor } from '../shared/text/grammar.ts';
 import { openingOf, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
@@ -53,6 +53,7 @@ export function makeWorld(library: Library, sync: Sync): World {
 export const usePosts = (): Post[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.posts); };
 export const useTags = (): Tag[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.tags); };
 export const useReleases = (): Release[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.releases); };
+export const useSettings = (): SettingsFields => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.settings); };
 export const useStatus = () => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.status); };
 export const usePost = (id: string) => usePosts().find((post) => post.id === id);
 
@@ -102,12 +103,12 @@ const NOTHING: Reading = { issues: [], texts: {} };
 
 /** Every language of a post, read and checked again a moment after each change. */
 export function useReading(post: Post): Reading {
-  const { sync, library, host, read } = useWorld();
+  const { sync, host, read } = useWorld();
   const [reading, setReading] = React.useState<Reading>(NOTHING);
   const latest = React.useRef(post);
   React.useLayoutEffect(() => { latest.current = post; });
   const again = React.useRef<() => void>(() => undefined);
-  const langs = [...new Set([post.lang, ...library.languages])].join(',');
+  const langs = langsOf(post).join(',');
   React.useEffect(() => {
     const open = langs.split(',').map((lang) => ({ lang, held: sync.open(bodyId(latest.current, lang)) }));
     let timer = 0;
@@ -145,7 +146,7 @@ export function useReading(post: Post): Reading {
   return reading;
 }
 
-export const titleOf = (post: Post, lang = post.lang) => inLang(post, 'title', lang).trim() || (lang === post.lang ? '' : post.title.trim()) || '没有标题';
+export const titleOf = (post: Post, lang = post.lang) => inLang(post, 'title', lang).trim() || (lang === post.lang ? '' : post.title.trim()) || '无标题';
 /** 中文 / English: each language by its own name. */
 export const ownName = (lang: string) => {
   const name = new Intl.DisplayNames([lang], { type: 'language' }).of(lang) ?? lang;

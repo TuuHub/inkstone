@@ -50,12 +50,12 @@ function readAttributes(raw: string): Record<string, string> | string {
     ATTRIBUTE_RE.lastIndex = cursor;
     const match = ATTRIBUTE_RE.exec(raw);
     const empty = match ? null : raw.slice(cursor).match(/^([a-z][a-z0-9-]*)\s*=\s*(?:$|(?=[a-z][a-z0-9-]*\s*=))/iu)?.[1];
-    if (empty) return `${empty} 还没填。`;
-    if (!match) return `「${raw.slice(cursor).split(/\s/u)[0]}」读不懂，要写成 名字=值。`;
+    if (empty) return `${empty} 还没填`;
+    if (!match) return `「${raw.slice(cursor).split(/\s/u)[0]}」读不懂，要写成 名字=值`;
     const name = match[1]!.toLowerCase();
-    if (Object.hasOwn(attributes, name)) return `${name} 写了两遍。`;
+    if (Object.hasOwn(attributes, name)) return `${name} 写了两遍`;
     // Curly quotes around a value; inside straight ones they are part of the text.
-    if (/^[“”]/u.test(match[4] ?? '')) return '引号要用半角的 "。';
+    if (/^[“”]/u.test(match[4] ?? '')) return '引号要用半角的 "';
     attributes[name] = match[2] ?? match[3] ?? match[4] ?? '';
     cursor = ATTRIBUTE_RE.lastIndex;
   }
@@ -70,7 +70,7 @@ export function checkDirective(text: string, rules: DirectiveGrammar): Directive
     const wide = text.match(FULL_WIDTH_RE);
     // `【！` alone is a person writing; with a known name after it, a slip.
     if (wide?.[1] && nearest(wide[1], names)) {
-      return { status: 'bad', message: `括号和叹号要用半角，写成 [!${nearest(wide[1], names)} …]。` };
+      return { status: 'bad', message: `括号和叹号要用半角，写成 [!${nearest(wide[1], names)} …]` };
     }
     return { status: 'none' };
   }
@@ -82,7 +82,7 @@ export function checkDirective(text: string, rules: DirectiveGrammar): Directive
     const guess = nearest(name, names);
     return {
       status: 'bad',
-      message: guess ? `没有 ${name}，是不是 ${guess}？` : `没有 ${name} 这个标记，发布时会原样显示。`,
+      message: guess ? `没有 ${name}，是不是 ${guess}？` : `没有 ${name} 这个标记`,
     };
   }
   // A poem's marker opens a line of its own title; the rest is verse.
@@ -90,10 +90,10 @@ export function checkDirective(text: string, rules: DirectiveGrammar): Directive
 
   const whole = text.match(WHOLE_RE);
   if (!whole) {
-    if (/=\s*[“”]/u.test(text)) return { status: 'bad', message: '引号要用半角的 "。' };
-    if (((text.match(/"/gu)?.length ?? 0) % 2) === 1) return { status: 'bad', message: '少了一个引号。' };
-    if (!text.includes(']')) return { status: 'bad', message: '少了结尾的 ]。' };
-    return { status: 'bad', message: '标记要单独占一段，前后不能有别的字。' };
+    if (/=\s*[“”]/u.test(text)) return { status: 'bad', message: '引号要用半角的 "' };
+    if (((text.match(/"/gu)?.length ?? 0) % 2) === 1) return { status: 'bad', message: '少了一个引号' };
+    if (!text.includes(']')) return { status: 'bad', message: '少了结尾的 ]' };
+    return { status: 'bad', message: '标记要单独占一段，前后不能有别的字' };
   }
 
   const attributes = readAttributes(whole[2] ?? '');
@@ -103,27 +103,27 @@ export function checkDirective(text: string, rules: DirectiveGrammar): Directive
   for (const key of Object.keys(attributes)) {
     if (Object.hasOwn(allowed, key)) continue;
     const guess = nearest(key, Object.keys(allowed));
-    return { status: 'bad', message: guess ? `没有 ${key}，是不是 ${guess}？` : `${name} 不认识 ${key}。` };
+    return { status: 'bad', message: guess ? `没有 ${key}，是不是 ${guess}？` : `${name} 不认识 ${key}` };
   }
   for (const [key, spec] of Object.entries(allowed)) {
     const value = attributes[key];
     if (value === undefined) {
-      if (spec.required) return { status: 'bad', message: `${name} 少了 ${key}。` };
+      if (spec.required) return { status: 'bad', message: `${name} 少了 ${key}` };
       continue;
     }
-    if (spec.minLength && value.trim().length < spec.minLength) return { status: 'bad', message: `${key} 是空的。` };
+    if (spec.minLength && value.trim().length < spec.minLength) return { status: 'bad', message: `${key} 是空的` };
     if (spec.pattern && !new RegExp(spec.pattern, 'u').test(value)) {
-      return { status: 'bad', message: `${key} 不该是「${value}」。` };
+      return { status: 'bad', message: `${key} 不该是「${value}」` };
     }
     if (spec.enum && !spec.enum.includes(value)) {
-      return { status: 'bad', message: `${key} 只能是 ${spec.enum.join('、')}。` };
+      return { status: 'bad', message: `${key} 只能是 ${spec.enum.join('、')}` };
     }
-    if (spec.max !== undefined && Number(value) > spec.max) return { status: 'bad', message: `${key} 太大了。` };
+    if (spec.max !== undefined && Number(value) > spec.max) return { status: 'bad', message: `${key} 太大了` };
   }
   for (const group of rule.exactlyOneOf ?? []) {
     const given = group.filter((key) => attributes[key] !== undefined);
-    if (given.length === 0) return { status: 'bad', message: `${name} 少了 ${group.join(' 或 ')}。` };
-    if (given.length > 1) return { status: 'bad', message: `${given.join(' 和 ')} 只能留一个。` };
+    if (given.length === 0) return { status: 'bad', message: `${name} 少了 ${group.join(' 或 ')}` };
+    if (given.length > 1) return { status: 'bad', message: `${given.join(' 和 ')} 只能留一个` };
   }
   return { status: 'ok', directive: { name, attributes } };
 }

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import { api, type Library, type Me } from './api.ts';
 import { App } from './App.tsx';
+import { writeIn } from './look.ts';
 import { makeWorld, WorldProvider, type World } from './library.tsx';
 import { Login } from './Login.tsx';
 import './styles.css';
@@ -17,7 +18,7 @@ async function openWorld(library: Library): Promise<World> {
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`);
   startFiles(sync);
   const world = makeWorld(library, sync);
-  await world.glimpses.ready;
+  await Promise.all([world.glimpses.ready, writeIn(sync.settings.font)]);
   return world;
 }
 

@@ -19,7 +19,7 @@ export function Head({ sideOpen, children }: { sideOpen: boolean; children: Reac
 
 export type Standing = 'draft' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
 export const STATE_NAMES: Record<Standing, string> = {
-  draft: '草稿', live: '已上线', news: '有改动没发', going: '正在上线', trouble: '没上线', archived: '归档',
+  draft: '草稿', live: '已上线', news: '待更新', going: '正在上线', trouble: '上线失败', archived: '归档',
 };
 
 /** How a post stands with its readers, in one word. */

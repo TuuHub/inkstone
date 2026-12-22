@@ -3,35 +3,38 @@ import type { Post } from '../shared/model.ts';
 import { newPost } from './actions.ts';
 import { useShell } from './App.tsx';
 import { Icon } from './icons.tsx';
-import { titleOf, usePosts, useStatus, useWorld } from './library.tsx';
-import { PostDot } from './parts.tsx';
+import { titleOf, usePosts, useSettings, useStatus, useWorld } from './library.tsx';
+import { AgentMark, Logo } from './Marks.tsx';
+import { Dot, useStanding } from './parts.tsx';
 import { Link, useRoute } from './route.ts';
 import { Button, keys } from './ui/ui.tsx';
 
 const SHOWN = 15;
 
 function Row({ post, current }: { post: Post; current: boolean }) {
+  // One mark at most, and only for what is out of the ordinary: the list has the rest.
+  const standing = useStanding(post);
   return (
     <li>
       <Link to={`/p/${post.id}`} className="side-row" aria-current={current ? 'page' : undefined}>
-        <PostDot post={post} />
         <span className="row-label">{titleOf(post)}</span>
         {post.unread || post.asked
-          ? <span className="side-agent" title={post.asked ? `${post.asked.by} 请你发布` : `${post.unread!.by.join('、')} 改过`}><Icon name="spark" size={12} /></span>
-          : post.visibility === 'unlisted' ? <span className="side-mark" title="不公开"><Icon name="hidden" size={12} /></span>
-            : post.featured ? <span className="side-mark" title="置顶"><Icon name="pin" size={12} /></span> : null}
+          ? <span className="side-mark" title={post.asked ? `${post.asked.by} 请求发布` : `${post.unread!.by.join('、')} 改过`}><AgentMark name={post.asked?.by ?? post.unread!.by[0]!} /></span>
+          : standing !== 'draft' && standing !== 'live' ? <Dot state={standing} />
+            : post.visibility === 'unlisted' ? <span className="side-mark" title="不公开"><Icon name="hidden" size={12} /></span> : null}
       </Link>
     </li>
   );
 }
 
-const STATUS = { starting: '正在打开', offline: '离线，改动先存在本机', sending: '正在保存', synced: '都存好了', 'signed-out': '已退出登录' };
+const STATUS = { starting: '载入中', offline: '离线', sending: '保存中', synced: '', 'signed-out': '已退出' };
 
 export function Sidebar({ onHide }: { onHide: () => void }) {
   const world = useWorld();
   const { openCommand } = useShell();
   const route = useRoute();
   const posts = usePosts();
+  const { name, logo } = useSettings();
   const status = useStatus();
   const here = route.page === 'post' ? route.id : null;
   const drafts = posts.filter((post) => !post.live && !post.archivedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -48,7 +51,7 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
   return (
     <nav aria-label="文章">
       <div className="side-top">
-        <Link to="/" className="side-name">{world.library.name}</Link>
+        <Link to="/" className="side-name"><Logo src={logo} /><span>{name}</span></Link>
         <Button icon="search" label={`搜索 ${keys('⌘K')}`} onClick={openCommand} />
         <Button icon="compose" label="新文章" onClick={() => newPost(world)} />
       </div>

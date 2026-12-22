@@ -25,13 +25,13 @@ export function readAddress(raw: string): { href: string } | { message: string }
     try {
       return { href: new URL(text).href };
     } catch {
-      return { message: '这个地址不对，检查一下' };
+      return { message: '地址不对' };
     }
   }
   if (/^(?:mailto:)?[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/iu.test(text)) return { href: text.startsWith('mailto:') ? text : `mailto:${text}` };
   if (/^(?:\/(?!\/)|#)\S+$/u.test(text)) return { href: text };
   if (/^[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+(?:[/?#]\S*)?$/u.test(text)) return { href: `https://${text}` };
-  return { message: '这不是一个链接' };
+  return { message: '不是链接' };
 }
 
 function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
@@ -95,7 +95,7 @@ function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
             }
           }}
         />
-        {current && <button type="button" onClick={remove}>去掉</button>}
+        {current && <button type="button" onClick={remove}>移除</button>}
       </div>
       {trouble && <p role="status">{trouble}</p>}
     </form>
@@ -230,7 +230,7 @@ export function Toolbar({ editor, handle }: { editor: Editor; handle: React.RefO
             <button
               type="button"
               className="ed-bar-kind"
-              aria-label="换成别的段落"
+              aria-label="段落样式"
               aria-expanded={mode === 'blocks'}
               onClick={() => setMode(mode === 'blocks' ? 'marks' : 'blocks')}
             >

@@ -8,7 +8,6 @@ import * as Y from 'yjs';
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
 process.env.DATA_DIR = folder;
 writeFileSync(join(folder, 'config.json'), JSON.stringify({
-  name: 'Test',
   directives: { video: { kind: 'block', attributes: { id: { required: true }, start: {} } } },
   code: { chat: { label: 'Chat', about: 'One line per message.', start: 'me: hi' } },
 }));
@@ -17,6 +16,7 @@ const { createApp } = await import('../src/server/app.ts');
 const { backUp } = await import('../src/server/backup.ts');
 const { readConfig } = await import('../src/server/config.ts');
 const { openDatabase } = await import('../src/server/db.ts');
+const { hasNews } = await import('../src/shared/model.ts');
 const { BODY, readBody, writeBody } = await import('../src/shared/protocol.ts');
 type FromServer = import('../src/shared/protocol.ts').FromServer;
 
@@ -75,8 +75,8 @@ function connect(sync = 0) {
   return {
     socket, heard, frames,
     async hello() { await open; socket.send(JSON.stringify({ type: 'hello', sync, db: sync ? app.store.id : '' })); await until(() => heard.length); },
-    tx(record: string, set: object, op = 'update', id: string = crypto.randomUUID()) {
-      socket.send(JSON.stringify({ type: 'tx', tx: { id, model: 'post', record, op, set, at: new Date().toISOString() } }));
+    tx(record: string, set: object, op = 'update', id: string = crypto.randomUUID(), model = 'post') {
+      socket.send(JSON.stringify({ type: 'tx', tx: { id, model, record, op, set, at: new Date().toISOString() } }));
       return id;
     },
   };
@@ -101,11 +101,13 @@ test('the link signs in once, and nothing answers without it', async () => {
   expect((await call('/sync')).status).toBe(401);
   expect((await call('/api/site/posts')).status).toBe(401);
   const code = app.auth.makeLink().split('#')[1]!;
-  const first = await post('/api/login/link', { code });
+  const first = await post('/api/login/link', { code }, { 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' });
   expect(first.status).toBe(200);
   expect((await post('/api/login/link', { code })).status).toBe(401);
   cookie = first.headers.get('set-cookie')!.split(';')[0]!;
   expect((await call('/api/agents')).status).toBe(200);
+  // Where posts begin is told by the browser that comes in first, until the owner says otherwise.
+  expect(app.store.settings).toMatchObject({ languages: ['zh'], translate: false });
   expect((await post('/api/agents', { name: 'x' }, { origin: 'https://elsewhere.example' })).status).toBe(403);
 });
 
@@ -113,15 +115,23 @@ test('two browsers agree, a change sent twice counts once', async () => {
   const [a, b] = [connect(), connect()];
   await Promise.all([a.hello(), b.hello()]);
   const id = 'post-one-1';
-  const tx = a.tx(id, { title: '砚台', slug: 'yantai' }, 'create');
+  const tx = a.tx(id, { title: '砚台', slug: 'yantai', lang: 'zh' }, 'create');
   await until(() => b.heard.find((message) => message.type === 'sync'));
-  a.tx(id, { title: '砚台', slug: 'yantai' }, 'create', tx);
+  a.tx(id, { title: '砚台', slug: 'yantai', lang: 'zh' }, 'create', tx);
   a.tx(id, { title: '甲' });
   b.tx(id, { excerpt: '乙' });
   await until(() => app.store.get('post', id)?.title === '甲' && app.store.get('post', id)?.excerpt === '乙');
-  expect(app.store.since(0).filter((action) => action.op === 'create')).toHaveLength(1);
+  expect(app.store.since(0).filter((action) => action.op === 'create' && action.model === 'post')).toHaveLength(1);
   a.tx(id, { slug: 'Not A Slug' });
   expect((await until(() => a.heard.find((message) => message.type === 'refused')))).toMatchObject({ reason: 'slug' });
+
+  a.tx('settings', { languages: ['zh', 'en'], font: 'serif', accent: '#4c62b8' }, 'update', undefined, 'settings');
+  await until(() => b.heard.find((message) => message.type === 'sync' && message.actions[0]!.model === 'settings'));
+  expect(app.store.settings).toMatchObject({ languages: ['zh', 'en'], font: 'serif', name: 'Inkstone' });
+  for (const [set, op] of [[{ accent: 'url(x)' }, 'update'], [{ languages: [] }, 'update'], [{}, 'delete'], [{ logo: 'javascript:1' }, 'update']] as const) {
+    const refused = a.tx('settings', set, op, undefined, 'settings');
+    await until(() => a.heard.find((message) => message.type === 'refused' && message.tx === refused));
+  }
 
   const late = connect(1);
   await late.hello();
@@ -166,7 +176,12 @@ test('an agent writes under its own name and asks to publish', async () => {
   expect((await tool('edit_post', { post: 'yantai', edits: [{ find: '没有', replace: '' }] })).error).toContain('0 times');
   expect((await tool('set_post', { post: 'yantai', tags: ['笔记'], featured: true, seo_title: '砚' })).data).toMatchObject({ tags: ['笔记'], featured: true });
   expect((await tool('set_post', { post: 'yantai', lang: 'en', title: 'Inkstone' })).error).toBeNull();
-  expect(app.store.get('post', 'post-one-1')).toMatchObject({ title: '甲', 'title:en': 'Inkstone', seoTitle: '砚' });
+  expect(app.store.get('post', 'post-one-1')).toMatchObject({ title: '甲', 'title:en': 'Inkstone', seoTitle: '砚', langs: ['en'] });
+  // What is switched off under settings is not on offer.
+  const fields = async () => Object.keys(((await mcp('tools/list')).result.tools as unknown as { name: string; inputSchema: { properties: object } }[]).find((entry) => entry.name === 'set_post')!.inputSchema.properties);
+  expect(await fields()).not.toContain('credits');
+  app.store.set('settings', 'settings', { credits: true });
+  expect(await fields()).toContain('credits');
 
   expect((await tool('publish_post', { post: 'yantai', note: '改完了' })).data).toMatchObject({ published: false, asked: true });
   expect(app.store.get('post', 'post-one-1')!.asked).toMatchObject({ by: 'Quill', note: '改完了' });
@@ -220,6 +235,31 @@ test('publishing is over when a reader can see it', async () => {
   const { posts } = (await (await fetch(`${origin}/api/site/posts`, { headers: { authorization: 'Bearer secret' } })).json()) as { posts: { id: string; featured: boolean }[] };
   expect(posts).toMatchObject([{ id: 'post-one-1', featured: true }]);
   expect((await tool('release_status', { post: 'yantai' })).data.state).toBe('live');
+});
+
+test('a language goes out only while the post has it', async () => {
+  const id = 'post-one-1';
+  const published = async () => ((await (await fetch(`${origin}/api/site/posts/${id}`, { headers: { authorization: 'Bearer secret' } })).json()) as { post: { texts: object; titles: object } }).post;
+  const send = async () => { const { release } = (await (await post(`/api/posts/${id}/publish`)).json()) as { release: string }; await until(() => app.store.get('release', release)?.state === 'live'); };
+  const news = () => hasNews(app.store.get('post', id)!, app.store.revisions());
+
+  expect(Object.keys((await published()).texts)).toEqual(['zh']);
+  // On, but with nothing written: no reader could tell.
+  expect(news()).toBe(false);
+  expect((await tool('edit_post', { post: 'yantai', lang: 'en', markdown: 'Ink has five shades.' })).error).toBeNull();
+  expect(news()).toBe(true);
+  await send();
+  expect(Object.keys((await published()).texts)).toEqual(['zh', 'en']);
+  expect((await tool('set_post', { post: 'yantai', translations: [] })).data.translations).toEqual([]);
+  expect(news()).toBe(true);
+  await send();
+  expect(await published()).toMatchObject({ texts: { zh: {} }, titles: { zh: '甲' } });
+  expect(Object.keys((await published()).texts)).toEqual(['zh']);
+  // Kept, for when it is wanted again.
+  expect((await tool('read_post', { post: 'yantai', lang: 'en' })).data.markdown).toBe('Ink has five shades.');
+  expect((await tool('create_post', { title: '新的' })).data).toMatchObject({ lang: 'zh', translations: [] });
+  app.store.set('settings', 'settings', { translate: true });
+  expect((await tool('create_post', { title: 'New', lang: 'en' })).data).toMatchObject({ lang: 'en', translations: ['zh'] });
 });
 
 test('a site that refuses is reported, and can be tried again', async () => {

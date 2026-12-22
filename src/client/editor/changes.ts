@@ -93,7 +93,7 @@ export const Changes = Extension.create({
                 return [Decoration.widget(change.from, () => {
                   const mark = document.createElement('div');
                   mark.className = 'ed-gone';
-                  mark.textContent = change.before || '这里去掉了一块';
+                  mark.textContent = change.before || '已删除一块';
                   return mark;
                 }, { side: -1, ignoreSelection: true })];
               }

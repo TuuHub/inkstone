@@ -2,7 +2,7 @@
 // and the same history the owner has, under the agent's own name, so what it
 // wrote can be seen and undone. Spoken over MCP at /mcp.
 
-import { bodyId, inLang, langField, postOfBody, slugify, type Post, type PostFields, type Tag } from '../shared/model.ts';
+import { bodyId, inLang, langField, langsOf, newLangs, postOfBody, slugify, type Post, type PostFields, type SettingsFields, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
 import { may, type Agent } from './auth.ts';
@@ -31,19 +31,18 @@ interface Tool {
 const string = (description: string, more: object = {}) => ({ type: 'string', description, ...more });
 const POST = string('The post: its id or its slug.');
 
-const INSTRUCTIONS = `This is where the owner writes and publishes. You are a user here with a name of your own: the owner sees what you change as it happens and can undo it.
+const instructions = ({ music, credits }: SettingsFields) => `This is where the owner writes and publishes. You are a user here with a name of your own: the owner sees what you change as it happens and can undo it.
 
 Texts are Markdown on the way in and out. Read a post before you edit it. Prefer edit_post with small find/replace edits over sending the whole text: the owner may be typing in it at the same moment, and small edits merge.
 
 Writing notes:
 - The title is a field, not a heading. Headings in the text are ## to ####.
 - Chinese needs no space around **bold**, links or code.
-- A song is a line of its own: [!music id=<Apple Music song id>]
-- A picture is ![what it shows](address "caption"). Say what it shows.
+${music ? '- A song is a line of its own: [!music id=<Apple Music song id>]\n' : ''}- A picture is ![what it shows](address "caption"). Say what it shows.
 - A footnote is [^1] in the text and a paragraph "[^1]: note".
 - A fenced block marked "html raw" is kept as it is. Leave those alone unless asked.
 
-Before you call a post done, run check_post and fix what says stop. If you wrote or rewrote a good part of a text, add yourself to its credits. You may only publish when your key allows it; otherwise publish_post asks the owner for you.`;
+Before you call a post done, run check_post and fix what says stop.${credits ? ' If you wrote or rewrote a good part of a text, add yourself to its credits.' : ''} You may only publish when your key allows it; otherwise publish_post asks the owner for you.`;
 
 /** The blocks only this site has, so an agent can use them as the owner does. */
 function ownBlocks({ directives, code }: Config): string {
@@ -58,8 +57,6 @@ function ownBlocks({ directives, code }: Config): string {
 }
 
 export class Agents {
-  private tools: Tool[];
-
   constructor(
     private store: Store,
     private texts: Texts,
@@ -68,9 +65,7 @@ export class Agents {
     private unread: UnreadEdits,
     private present: (presence: Presence) => void,
     private photos: Photos,
-  ) {
-    this.tools = this.list();
-  }
+  ) {}
 
   // --- Helpers ---------------------------------------------------------------
 
@@ -84,10 +79,16 @@ export class Agents {
   private lang(input: Input, post: Post): string {
     if (input.lang === undefined) return post.lang;
     const lang = String(input.lang);
-    if (lang !== post.lang && !this.config.languages.includes(lang)) {
-      throw new Mistake(`Posts here come in ${this.config.languages.join(', ')}, not "${lang}".`);
+    const { languages } = this.store.settings;
+    if (lang !== post.lang && !languages.includes(lang)) {
+      throw new Mistake(`Posts here come in ${languages.join(', ')}, not "${lang}".`);
     }
     return lang;
+  }
+
+  /** Writing in a language is how a post comes to have it. */
+  private withLang(post: Post, lang: string): Partial<PostFields> {
+    return langsOf(post).includes(lang) ? {} : { langs: [...post.langs, lang] };
   }
 
   private change(tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent): void {
@@ -119,7 +120,7 @@ export class Agents {
     for (const [from, to] of [['title', 'title'], ['excerpt', 'excerpt'], ['seo_title', 'seoTitle'], ['seo_description', 'seoDescription']] as const) {
       if (input[from] !== undefined) set[langField(at, to, lang)] = String(input[from]);
     }
-    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments']] as const) {
+    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments'], ['translations', 'langs']] as const) {
       if (input[from] !== undefined) set[to] = input[from];
     }
     if (Array.isArray(set.credits)) set.credits = set.credits.map((credit: { model?: string; note?: string }) => ({ ai: String(credit.model ?? ''), note: String(credit.note ?? '') }));
@@ -145,6 +146,8 @@ export class Agents {
     this.store.write(body, change, agent.name);
     this.photos.useNew(was, markdown);
     if (!isNew) this.unread.noteBody(post.id, body, state, change, agent.name);
+    const set = this.withLang(post, lang);
+    if (set.langs) this.change({ model: 'post', record: post.id, op: 'update', set }, agent);
     return true;
   }
 
@@ -159,6 +162,7 @@ export class Agents {
       featured: post.featured,
       tags: post.tags.map((id) => tags.find((tag) => tag.id === id)?.name).filter(Boolean),
       lang: post.lang,
+      translations: langsOf(post).slice(1),
       updated_at: post.updatedAt,
       published_at: post.publishedAt,
       url: post.live?.url ?? null,
@@ -176,8 +180,9 @@ export class Agents {
 
   // --- Tools -------------------------------------------------------------------
 
-  private list(): Tool[] {
-    const { languages } = this.config;
+  /** Made anew each time: what is on offer follows the settings. */
+  private get tools(): Tool[] {
+    const { languages, credits, comments } = this.store.settings;
     const LANG = string(`Which language of it: ${languages.join(', ')}. The post's own when left out.`, { enum: languages });
     const FIELDS = {
       title: string('In the given language.'),
@@ -192,12 +197,15 @@ export class Agents {
       share_image_alt: string('What the cover shows.'),
       canonical: string('Where this text first appeared, when that is elsewhere.'),
       noindex: { type: 'boolean', description: 'Ask search engines to leave it out.' },
-      comments: string('Who may comment.', { enum: ['open', 'verified', 'closed'] }),
-      credits: {
-        type: 'array',
-        description: 'The AI models that helped, replacing the present list.',
-        items: { type: 'object', properties: { model: string('provider/model, as models.dev names it'), note: string('What it helped with, in a few words') }, required: ['model'] },
-      },
+      translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text but is not published.' },
+      ...(comments ? { comments: string('Who may comment.', { enum: ['open', 'verified', 'closed'] }) } : {}),
+      ...(credits ? {
+        credits: {
+          type: 'array',
+          description: 'The AI models that helped, replacing the present list.',
+          items: { type: 'object', properties: { model: string('provider/model, as models.dev names it'), note: string('What it helped with, in a few words') }, required: ['model'] },
+        },
+      } : {}),
     };
     return [
       {
@@ -237,7 +245,6 @@ export class Agents {
             seo_title: inLang(post, 'seoTitle', lang),
             seo_description: inLang(post, 'seoDescription', lang),
             credits: post.credits.map((credit) => ({ model: credit.ai, note: credit.note })),
-            written_in: [post.lang, ...languages].filter((code, index, all) => all.indexOf(code) === index && this.texts.read(this.store.doc(bodyId(post, code))).textContent),
             words: this.texts.words(node),
             markdown: this.texts.toMarkdown(node),
             issues: this.issues(post),
@@ -254,7 +261,7 @@ export class Agents {
           const lang = input.lang === undefined ? languages[0]! : String(input.lang);
           if (!languages.includes(lang)) throw new Mistake(`Posts here come in ${languages.join(', ')}.`);
           const id = crypto.randomUUID();
-          this.change({ model: 'post', record: id, op: 'create', set: { ...this.readField(input, null, lang, agent), lang } }, agent);
+          this.change({ model: 'post', record: id, op: 'create', set: { ...newLangs(this.store.settings, lang), ...this.readField(input, null, lang, agent) } }, agent);
           const post = this.store.get('post', id)!;
           this.present({ by: agent.name, post: id, doing: 'writing' });
           if (input.markdown) this.write(post, lang, agent, () => String(input.markdown), true);
@@ -301,7 +308,7 @@ export class Agents {
           const post = this.post(input);
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'writing' });
-          this.change({ model: 'post', record: post.id, op: 'update', set: this.readField(input, post, lang, agent) }, agent);
+          this.change({ model: 'post', record: post.id, op: 'update', set: { ...this.withLang(post, lang), ...this.readField(input, post, lang, agent) } }, agent);
           const now = this.store.get('post', post.id)!;
           return { ...this.describe(now), issues: this.issues(now) };
         },
@@ -411,8 +418,8 @@ export class Agents {
         return result({
           protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : '2025-06-18',
           capabilities: { tools: {} },
-          serverInfo: { name: 'inkstone', title: this.config.name, version: '0.0.0' },
-          instructions: INSTRUCTIONS + ownBlocks(this.config),
+          serverInfo: { name: 'inkstone', title: this.store.settings.name, version: '0.0.0' },
+          instructions: instructions(this.store.settings) + ownBlocks(this.config),
         });
       case 'ping':
         return result({});

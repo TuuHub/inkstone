@@ -6,10 +6,10 @@ export interface Me {
   owner: boolean;
   passkeys: number;
   name: string;
+  logo: string;
 }
 
 export interface Library extends Me {
-  languages: string[];
   directives: DirectiveGrammar;
   code: Record<string, CodeRule>;
   /** Whether the site shows pieces of a text on request. */

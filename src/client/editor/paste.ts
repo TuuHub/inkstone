@@ -27,13 +27,13 @@ const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|
 export const endStep = (view: EditorView) =>
   (yUndoPluginKey.getState(view.state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
 
-export const Paste = Extension.create<{ sources: SongSource[] }>({
+export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,
 
   addOptions() {
-    return { sources: [] };
+    return { sources: [], takesSongs: () => true };
   },
 
   onCreate() {
@@ -58,7 +58,7 @@ export const Paste = Extension.create<{ sources: SongSource[] }>({
   },
 
   addProseMirrorPlugins() {
-    const { editor, options: { sources } } = this;
+    const { editor, options: { sources, takesSongs } } = this;
     return [
       new Plugin({
         key: new PluginKey('markdownPaste'),
@@ -73,7 +73,7 @@ export const Paste = Extension.create<{ sources: SongSource[] }>({
             const asIs = Boolean((view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey);
             if (!text.trim() || asIs || selection.$from.parent.type.spec.code) return false;
 
-            const song = musicFromAddress(text);
+            const song = takesSongs() ? musicFromAddress(text) : null;
             if (song && selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size) {
               // Two steps in the history: one undo gives the address back as text.
               endStep(view);

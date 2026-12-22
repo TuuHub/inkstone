@@ -3,7 +3,8 @@ import * as React from 'react';
 import { postOfBody } from '../shared/model.ts';
 import { Command } from './Command.tsx';
 import { HostProvider } from './editor/host.ts';
-import { useWorld } from './library.tsx';
+import { useSettings, useWorld } from './library.tsx';
+import { useLook } from './look.ts';
 import { PostPage } from './PostPage.tsx';
 import { Posts } from './Posts.tsx';
 import { go, useRoute } from './route.ts';
@@ -21,12 +22,14 @@ const ShellContext = React.createContext<Shell>({ openSide: () => undefined, ope
 export const useShell = () => React.useContext(ShellContext);
 
 const REFUSED: Record<string, string> = {
-  slug: '这个网址已经有别的文章在用，换一个',
-  live: '还在线上的文章不能删，先撤下来',
+  slug: '网址已被占用',
+  live: '先撤下再删除',
 };
 
 export function App() {
-  const { sync, host, library } = useWorld();
+  const { sync, host } = useWorld();
+  const settings = useSettings();
+  useLook(settings);
   const route = useRoute();
   const narrow = useMedia(NARROW);
   const [drawer, setDrawer] = React.useState(false);
@@ -35,7 +38,7 @@ export function App() {
 
   React.useEffect(() => sync.onRefused((reason, tx) => {
     // Something here was already undone when the server heard of it.
-    if (reason !== 'gone' && reason !== 'exists') say(REFUSED[reason] ?? '这处改动没存上，再改一次', { bad: true, action: tx.model === 'post' ? { label: '去看看', run: () => go(`/p/${tx.record}`) } : undefined });
+    if (reason !== 'gone' && reason !== 'exists') say(REFUSED[reason] ?? '没有存上，再改一次', { bad: true, action: tx.model === 'post' ? { label: '打开', run: () => go(`/p/${tx.record}`) } : undefined });
   }), [sync]);
 
   React.useEffect(() => sync.onEdit((body, by) => {
@@ -59,7 +62,7 @@ export function App() {
   }, [side, setSide]);
 
   React.useEffect(() => setDrawer(false), [route]);
-  React.useEffect(() => { if (route.page !== 'post') document.title = library.name; }, [route, library.name]);
+  React.useEffect(() => { if (route.page !== 'post') document.title = settings.name; }, [route, settings.name]);
 
   const shell = React.useMemo<Shell>(() => ({
     openSide: () => (narrow ? setDrawer(true) : setSide(true)),

@@ -35,6 +35,8 @@ export interface PostFields {
   tags: string[];
   /** The language it is written in. */
   lang: string;
+  /** The others it comes in. One taken off here keeps its text, out of sight and out of what readers get. */
+  langs: string[];
   credits: Credit[];
   /** The cover: in lists, on shared cards, and on top of the page where the site puts one. */
   shareImage: string;
@@ -62,6 +64,33 @@ export interface TagFields {
   name: string;
   [byLanguage: `name:${string}`]: string;
 }
+
+export const FONTS = ['sans', 'serif', 'kai', 'mono'] as const;
+export type Font = (typeof FONTS)[number];
+
+/** What the owner chose, the same on every screen. */
+export interface SettingsFields {
+  name: string;
+  /** The site's own, shown in the corner. Inkstone's when empty. */
+  logo: string;
+  /** `#rrggbb`, or empty for plain ink. */
+  accent: string;
+  /** The languages posts can come in, the usual one first. */
+  languages: string[];
+  /** Whether a new post starts out with all of them, or with the first alone. */
+  translate: boolean;
+  /** What texts are written in here. Readers see the site's own. */
+  font: Font;
+  // What not every site has.
+  music: boolean;
+  credits: boolean;
+  comments: boolean;
+}
+/** The one record of its kind. */
+export const SETTINGS = 'settings';
+export const NEW_SETTINGS: SettingsFields = {
+  name: 'Inkstone', logo: '', accent: '', languages: ['en'], translate: false, font: 'sans', music: false, credits: false, comments: false,
+};
 
 export type ReleaseState =
   /** The site has been told. */
@@ -104,12 +133,16 @@ export type Post = PostFields & Dated & {
 };
 export type Tag = TagFields & Dated;
 export type Release = ReleaseFields & Dated;
+export type Settings = SettingsFields & Dated;
 
-export interface Models { post: Post; tag: Tag; release: Release }
+export interface Models { post: Post; tag: Tag; release: Release; settings: Settings }
 export type ModelName = keyof Models;
+/** The ones a browser or an agent may change. */
+export type Writable = Exclude<ModelName, 'release'>;
+export const isWritable = (model: string): model is Writable => Object.hasOwn(CHECKS, model);
 
 export const NEW_POST: PostFields = {
-  slug: '', status: 'draft', visibility: 'public', featured: false, tags: [], lang: 'zh', credits: [],
+  slug: '', status: 'draft', visibility: 'public', featured: false, tags: [], lang: 'en', langs: [], credits: [],
   shareImage: '', shareImageAlt: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null,
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
@@ -121,6 +154,13 @@ export const SLUG = /^[\p{Ll}\p{Lo}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{N}]+)*$/u;
 /** The document one language of a post is written in. */
 export const bodyId = (post: Pick<Post, 'id' | 'lang'>, lang: string) => (lang === post.lang ? post.id : `${post.id}:${lang}`);
 export const postOfBody = (body: string) => body.split(':', 1)[0]!;
+
+/** What a post begun now starts with. */
+export const newLangs = ({ languages, translate }: SettingsFields, lang = languages[0]!): Pick<PostFields, 'lang' | 'langs'> =>
+  ({ lang, langs: translate ? languages.filter((other) => other !== lang) : [] });
+
+/** Every language a post comes in, its own first. */
+export const langsOf = (post: Pick<Post, 'lang' | 'langs'>): string[] => [...new Set([post.lang, ...post.langs])];
 
 /** A field in one language. Nothing falls back here; see `said`. */
 export const inLang = (post: Post, field: ByLanguage, lang: string): string =>
@@ -137,7 +177,9 @@ const slug: Check = (value) => value === '' || (text(190)(value) && SLUG.test(va
 /** An address on the web or on this server, or nothing. Never `javascript:`. */
 const address: Check = (value) => value === '' || (text(2000)(value) && /^(?:https?:\/\/|\/(?!\/))\S+$/iu.test(value as string));
 
-const CHECKS: { post: Record<string, Check>; tag: Record<string, Check> } = {
+const languages: Check = (value) => Array.isArray(value) && value.length <= 20 && value.every((lang) => typeof lang === 'string' && LANG.test(lang));
+
+const CHECKS: Record<Writable, Record<string, Check>> = {
   post: {
     slug,
     status: oneOf('draft', 'published'),
@@ -145,6 +187,7 @@ const CHECKS: { post: Record<string, Check>; tag: Record<string, Check> } = {
     featured: flag,
     tags: (value) => Array.isArray(value) && value.length <= 30 && value.every((id) => typeof id === 'string' && ID.test(id)),
     lang: (value) => typeof value === 'string' && LANG.test(value),
+    langs: languages,
     credits: (value) => Array.isArray(value) && value.length <= 20 && value.every((credit) =>
       typeof credit === 'object' && credit !== null && text(200)((credit as Credit).ai) && text(500)((credit as Credit).note)),
     shareImage: address,
@@ -161,11 +204,22 @@ const CHECKS: { post: Record<string, Check>; tag: Record<string, Check> } = {
     seoDescription: text(2000),
   },
   tag: { slug, name: text(80) },
+  settings: {
+    name: (value) => text(80)(value) && value !== '',
+    logo: address,
+    accent: (value) => value === '' || (typeof value === 'string' && /^#[0-9a-f]{6}$/u.test(value)),
+    languages: (value) => languages(value) && (value as string[]).length > 0,
+    translate: flag,
+    font: oneOf(...FONTS),
+    music: flag,
+    credits: flag,
+    comments: flag,
+  },
 };
-const SPLIT = { post: BY_LANGUAGE as readonly string[], tag: ['name'] };
+const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [] };
 
 /** What of `input` the record may take, or the name of the first field it may not. */
-export function readFields(model: 'post' | 'tag', input: unknown): { fields: Record<string, unknown> } | { bad: string } {
+export function readFields(model: Writable, input: unknown): { fields: Record<string, unknown> } | { bad: string } {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return { bad: 'fields' };
   const fields: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {
@@ -202,8 +256,12 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? '') === JSON.string
 /** Whether what is out there is still what is here. */
 export function hasNews(post: Post, revisions: Record<string, number>): boolean {
   if (!post.live) return false;
-  const now = outward(post) as Record<string, unknown>;
-  const then = post.live.fields as Record<string, unknown>;
-  if ([...new Set([...Object.keys(now), ...Object.keys(then)])].some((key) => !same(now[key], then[key]))) return true;
-  return Object.entries(revisions).some(([body, rev]) => postOfBody(body) === post.id && rev !== (post.live!.bodies[body] ?? 0));
+  // A language with nothing written in it yet is nothing a reader can miss.
+  const written = (langs: string[]) => langs.filter((lang) => revisions[bodyId(post, lang)]);
+  const now: Record<string, unknown> = { ...outward(post), langs: written(post.langs) };
+  // A field that did not exist back then stood at its default.
+  const then: Record<string, unknown> = { ...post.live.fields, langs: written(post.live.fields.langs ?? NEW_POST.langs) };
+  const past = (key: string) => (key in then ? then[key] : NEW_POST[key as keyof PostFields]);
+  if ([...new Set([...Object.keys(now), ...Object.keys(then)])].some((key) => !same(now[key], past(key)))) return true;
+  return langsOf(post).map((lang) => bodyId(post, lang)).some((body) => revisions[body] !== undefined && revisions[body] !== (post.live!.bodies[body] ?? 0));
 }
