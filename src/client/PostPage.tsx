@@ -25,7 +25,7 @@ import { go, Link, shelfPath } from './route.ts';
 import { Share } from './Share.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
-import { useKept, useKeptOne } from './theme.ts';
+import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { TROUBLE } from './trouble.ts';
 import { ago, Button, Menu, NARROW, Pop, say, useLatest, useMedia, useTip } from './ui/ui.tsx';
@@ -58,7 +58,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const reading = useReading(post);
   const text = useText(bodyId(post, lang));
   const opens = useKnows(text?.doc);
-  const [side, setSide] = useKeptOne('side', ['panel', 'margin', 'none'], 'panel');
+  // The page is for writing. Only who opens the properties themselves finds them open the next time.
+  const [stays, setStays] = useKept('properties', false);
+  const [side, setSide] = React.useState<'panel' | 'margin' | 'none'>(stays ? 'panel' : 'none');
   const [sheet, setSheet] = React.useState(false);
   const [beside, setBeside] = useKept('beside', false);
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
@@ -121,7 +123,11 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); } };
-  const openPanel = () => (narrow ? setSheet(!sheet) : setSide(panelOpen ? 'none' : 'panel'));
+  const openPanel = () => {
+    if (narrow) { setSheet(!sheet); return; }
+    setSide(panelOpen ? 'none' : 'panel');
+    setStays(!panelOpen);
+  };
   usePageKeys(() => [
     ...postMenu(world, post, here),
     ...(note ? [] : [
@@ -240,7 +246,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
           {!narrow && <Margin {...margin} shown={marginOpen} />}
         </div>
         {view && <Preview post={post} lang={lang} view={view} />}
-        {!narrow && (panelOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={() => setSide('none')} />}
+        {!narrow && (panelOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={() => (panelOpen ? openPanel() : setSide('none'))} />}
         {!narrow && <aside className="panel" aria-label={t('Properties')} inert={!panelOpen}>{panelNode}</aside>}
       </div>
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}

@@ -25,15 +25,6 @@ export function useKept(name: string, start: boolean): [boolean, (value: boolean
   return [value, (next) => { localStorage.setItem(name, next ? '1' : '0'); setValue(next); }];
 }
 
-/** One of a few, remembered the same way. */
-export function useKeptOne<One extends string>(name: string, all: readonly One[], start: One): [One, (value: One) => void] {
-  const [value, setValue] = React.useState(() => {
-    const kept = localStorage.getItem(name) as One | null;
-    return kept !== null && all.includes(kept) ? kept : start;
-  });
-  return [value, (next) => { localStorage.setItem(name, next); setValue(next); }];
-}
-
 const system = matchMedia('(prefers-color-scheme: dark)');
 export const isDark = (): boolean => (read() === 'system' ? system.matches : read() === 'dark');
 export function onDark(listener: () => void): () => void {

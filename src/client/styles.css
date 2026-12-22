@@ -852,7 +852,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-insert .button:is(:hover, [aria-expanded='true']) { color: var(--ink); }
 
 .meta button { display: inline-flex; align-items: center; gap: 5px; margin: -4px -8px; padding: 4px 8px; border-radius: 6px; color: var(--ink-2); }
-.meta-by span { display: inline-flex; align-items: center; gap: 6px; }
+.meta-by > span { display: inline-flex; align-items: center; gap: 6px; }
 .meta-by { gap: 10px !important; color: var(--ink) !important; }
 .meta button:hover { background: var(--hover); color: var(--ink); }
 .prose { outline: 0; font-size: 16px; font-weight: 420; line-height: 1.75; caret-color: var(--accent); overflow-wrap: break-word; }
