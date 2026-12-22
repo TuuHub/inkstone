@@ -3,26 +3,41 @@
 
 import * as React from 'react';
 
+/** The parts the list of posts comes in, each at an address of its own. */
+export const SHELVES = ['all', 'waiting', 'drafts', 'published', 'unlisted', 'archived'] as const;
+export type Shelf = (typeof SHELVES)[number];
+export const SECTIONS = ['look', 'account', 'site', 'authors', 'languages', 'features', 'agents', 'import', 'export'] as const;
+export type Section = (typeof SECTIONS)[number];
+
 export type Route =
-  | { page: 'posts' }
+  | { page: 'posts'; shelf: Shelf }
   | { page: 'post'; id: string; lang: string | null }
   | { page: 'tags' }
-  | { page: 'settings' };
+  | { page: 'tag'; id: string }
+  | { page: 'settings'; section: Section };
+
+export const shelfPath = (shelf: Shelf) => (shelf === 'all' ? '/' : `/${shelf}`);
 
 export function readRoute(path: string): Route {
   const [first, second, third] = path.split('/').filter(Boolean);
   if (first === 'p' && second) return { page: 'post', id: second, lang: third ?? null };
-  if (first === 'tags') return { page: 'tags' };
-  if (first === 'settings') return { page: 'settings' };
-  return { page: 'posts' };
+  if (first === 'tags') return second ? { page: 'tag', id: second } : { page: 'tags' };
+  if (first === 'settings') return { page: 'settings', section: SECTIONS.find((section) => section === second) ?? 'look' };
+  return { page: 'posts', shelf: SHELVES.find((shelf) => shelf === first) ?? 'all' };
 }
 
 const listeners = new Set<() => void>();
 const tell = () => { for (const listener of listeners) listener(); };
 window.addEventListener('popstate', tell);
 
+let before = '/';
+/** Where the settings were opened from. */
+export const leaveSettings = () => go(before);
+
 export function go(path: string, how: 'push' | 'replace' = 'push'): void {
-  if (path === window.location.pathname) return;
+  const { pathname } = window.location;
+  if (path === pathname) return;
+  if (!pathname.startsWith('/settings')) before = pathname;
   window.history[how === 'push' ? 'pushState' : 'replaceState'](null, '', path);
   tell();
 }

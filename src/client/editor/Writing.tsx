@@ -14,6 +14,7 @@ import { CjkTyping } from '../../shared/text/cjk.ts';
 import { textNodes } from '../../shared/text/nodes.ts';
 import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
+import { useShell } from '../App.tsx';
 import { useSettings } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
@@ -31,6 +32,7 @@ import { Changes, showChanges } from './changes.ts';
 import { Figure } from './Figure.tsx';
 import { HtmlBlock } from './HtmlBlock.tsx';
 import { useHost } from './host.ts';
+import { holdHere } from './here.ts';
 import { Insert } from './Insert.tsx';
 import { Keys } from './keys.ts';
 import { Lint } from './Lint.ts';
@@ -39,7 +41,7 @@ import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
 import { Pieces } from './Pieces.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
-import { Slash, SlashMenu, slashItems, type SlashOptions } from './Slash.tsx';
+import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from './Slash.tsx';
 import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
 
 export interface WritingProps {
@@ -51,6 +53,7 @@ export interface WritingProps {
   /** How the text would stand without an agent's changes, while they are being looked at. */
   before?: object | null;
   onTop?: () => void;
+  onSave?: () => void;
   onCredit?: () => void;
   onEditor?: (editor: Editor | null) => void;
   /** What is said beside the text. Left out where nothing is. */
@@ -73,15 +76,18 @@ const cards = (files: Parameters<typeof insertFiles>[2]) => {
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, before = null, onTop, onCredit, onEditor, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, editable = true, scroller, before = null, onTop, onSave, onCredit, onEditor, remarks }: WritingProps) {
   const { grammar, songSources, code, previews } = useHost();
   const host = React.useRef<HTMLDivElement>(null);
   const [picking, setPicking] = React.useState<'image' | 'gallery' | null>(null);
   const toolbar = React.useRef<ToolbarHandle>(null);
+  const itemsNow = React.useRef<SlashItem[]>([]);
   const slashKey = React.useRef<SlashOptions['onKey'] | null>(null);
   // The panels read the text's own element, which exists once it is mounted.
   const [ready, setReady] = React.useState(false);
   const top = useLatest(() => onTop?.());
+  const save = useLatest(() => onSave?.());
+  const { openHelp } = useShell();
   const credit = useLatest(() => onCredit?.());
   const pick = useLatest((id: string | null) => remarks?.onPick(id));
   const taken = useLatest((ids: string[], made: boolean) => remarks?.onTaken(ids, made));
@@ -121,8 +127,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       Pieces.configure({ on: previews, lang, grammar, code }),
       Paste.configure({ sources: songSources, takesSongs, grammar }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
-      Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top }),
-    ], [doc, lang, grammar, songSources, code, previews, files, top, takesSongs, pick, remark, taken]),
+      Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
+    ], [doc, lang, grammar, songSources, code, previews, files, top, save, takesSongs, pick, remark, taken]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
@@ -141,6 +147,9 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       told(null);
     };
   }, [editor, told]);
+
+  // Whatever wants to put something into the text finds it here.
+  React.useEffect(() => (editor && editable && ready ? holdHere({ editor, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, lang]);
 
   // A file may have arrived before the text spoke of it, or an undo may bring its first name back.
   React.useEffect(() => {
@@ -167,9 +176,11 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
   React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);
 
   const items = React.useMemo(
-    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit }, { grammar, code }).filter(({ id }) => (id !== 'music' || music) && (id !== 'credit' || credits)),
-    [credit, grammar, code, music, credits],
+    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, { grammar, code }).filter(({ id }) => (id !== 'music' || music) && (id !== 'credit' || credits)),
+    [credit, openHelp, grammar, code, music, credits],
   );
+
+  React.useLayoutEffect(() => { itemsNow.current = items; });
 
   /** A picture that needs nothing more: writing goes on under it. */
   const insertPicture = (node: object) => {

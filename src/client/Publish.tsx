@@ -2,7 +2,8 @@ import * as React from 'react';
 
 import type { Issue } from '../shared/checks.ts';
 import type { Post } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { listed, relay, t } from '../shared/words.ts';
+import { takeDown } from './actions.ts';
 import { api, Refused } from './api.ts';
 import { Icon } from './icons.tsx';
 import { languageName, publicUrl, useLastRelease, useStatus, useWorld, type Reading } from './library.tsx';
@@ -39,30 +40,12 @@ function Progress({ post }: { post: Post }) {
   const told = state === 'live' || state === 'late' || (state === 'sent' && Date.now() - Date.parse(createdAt) > 400);
   return (
     <ol className="steps">
-      <Step state="done">{down ? t('Unpublish') : '发出'}，{moment(createdAt)}</Step>
-      <Step state={state === 'failed' ? 'bad' : told ? 'done' : 'now'}>{state === 'failed' ? error : t('Site notified')}</Step>
+      <Step state="done">{down ? t('Unpublished') : t('Sent')} · {moment(createdAt)}</Step>
+      <Step state={state === 'failed' ? 'bad' : told ? 'done' : 'now'}>{state === 'failed' ? relay(error ?? '') : t('Site notified')}</Step>
       <Step state={state === 'live' ? 'done' : state === 'late' ? 'bad' : state === 'failed' ? 'next' : 'now'}>
-        {state === 'live' ? `${down ? t('Taken down') : t('Live')}${liveAt ? `，${moment(liveAt)}` : ''}` : state === 'late' ? error : down ? t('Waiting to come down') : t('Waiting to go live')}
+        {state === 'live' ? `${down ? t('Taken down') : t('Live')}${liveAt ? ` · ${moment(liveAt)}` : ''}` : state === 'late' ? relay(error ?? '') : down ? t('Waiting to come down') : t('Waiting to go live')}
       </Step>
     </ol>
-  );
-}
-
-/** Asks once more, in place: readers lose the page the moment it is done. */
-function TakeDown({ disabled, onDone }: { disabled: boolean; onDone: () => void }) {
-  const [sure, setSure] = React.useState(false);
-  return (
-    <Button
-      disabled={disabled}
-      className={sure ? 'take-down' : undefined}
-      onBlur={() => setSure(false)}
-      onClick={() => {
-        setSure(!sure);
-        if (sure) onDone();
-      }}
-    >
-      {sure ? t('Confirm unpublish') : t('Unpublish')}
-    </Button>
   );
 }
 
@@ -135,13 +118,13 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
           {canSend ? (
             <>
               <p className="publish-what">
-                {langs.map(languageName).join('和')}版{post.live ? '会换成现在这一版' : post.visibility === 'unlisted' ? '，不公开：有网址才看得到' : '，所有人都看得到'}
+                {langs.length > 1 && `${listed(langs.map(languageName))} · `}{post.live ? t('Replaces what is live now') : post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it')}
               </p>
               {reading.issues.length > 0 && <Issues issues={reading.issues} onIssue={onIssue} />}
               <div className="publish-foot">
-                {post.live && <TakeDown disabled={busy || status === 'offline'} onDone={() => void act(() => api.unpublish(post.id))} />}
+                {post.live && <Button className="take-down" disabled={busy || status === 'offline'} onClick={() => { close(); void takeDown(post); }}>{t('Unpublish')}</Button>}
                 <Button kind="main" disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => void publish()}>
-                  {status === 'offline' ? t('Offline') : stops.length ? `${stops.length} 处要改` : post.live ? t('Update') : t('Publish')}
+                  {status === 'offline' ? t('Offline') : stops.length ? t('{n} thing to fix|{n} things to fix', { n: stops.length }) : post.live ? t('Update') : t('Publish')}
                 </Button>
               </div>
             </>
@@ -149,7 +132,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
             <>
               <Progress post={post} />
               <div className="publish-foot">
-                <TakeDown disabled={busy || status === 'offline'} onDone={() => void act(() => api.unpublish(post.id))} />
+                <Button className="take-down" disabled={busy || status === 'offline'} onClick={() => { close(); void takeDown(post); }}>{t('Unpublish')}</Button>
                 {standing === 'trouble' && <Button kind="main" disabled={busy} onClick={() => void act(() => api.retry(release!.id))}>{t('Try again')}</Button>}
                 {standing === 'live' && <Button kind="plain" onClick={() => { close(); window.open(publicUrl(library, post), '_blank', 'noopener'); }}>{t('Open page')}</Button>}
               </div>

@@ -1,0 +1,46 @@
+// A question about how to write something, for a model to answer. Any server
+// that speaks the chat completions protocol will do.
+
+import type { Config } from './config.ts';
+import type { Texts } from './text.ts';
+
+const TIMEOUT = 60_000;
+const LIMIT = 4_000;
+
+/** What is said, and what can go into the text as it is. */
+export type Part = { said: string } | { markdown: string; nodes: object[] };
+
+const TASK = `You help somebody who is writing in this editor and does not know how to write something in it. Answer the question in one or two short sentences, in the language it is asked in. When there is something to put into the text, give it whole after that, as one fenced block marked "insert" holding exactly what belongs in the text and nothing else, made from what they are writing when that is given. A fence inside it takes fewer backticks than the one around it. Use only what is described below. Say so when there is no way to do what they want.`;
+
+export async function answerQuestion({ question, around, problem, lang }: { question: string; around?: string; problem?: string; lang?: string }, notes: string, texts: Texts, config: Config): Promise<Part[] | null> {
+  if (!config.ask) return null;
+  const asked = [
+    question.slice(0, LIMIT),
+    around ? `They are writing here:\n${around.slice(0, LIMIT)}` : '',
+    problem ? `The editor says about it: ${problem.slice(0, 500)}` : '',
+    lang ? `The text is in: ${lang.slice(0, 20)}` : '',
+  ].filter(Boolean).join('\n\n');
+  const response = await fetch(config.ask.address, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(config.ask.key ? { Authorization: `Bearer ${config.ask.key}` } : {}) },
+    body: JSON.stringify({ model: config.ask.model, messages: [{ role: 'system', content: `${TASK}\n\n${notes}` }, { role: 'user', content: asked }] }),
+    signal: AbortSignal.timeout(TIMEOUT),
+  });
+  if (!response.ok) throw new Error(`The model answered ${response.status}`);
+  const said = ((await response.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? '';
+  return readParts(said, texts);
+}
+
+export function readParts(said: string, texts: Texts): Part[] {
+  const parts: Part[] = [];
+  let at = 0;
+  const say = (text: string) => { if (text.trim()) parts.push({ said: text.trim() }); };
+  for (const match of said.matchAll(/^(`{3,})insert[^\S\n]*\n([\s\S]*?)\n\1[^\S\n]*$/gmu)) {
+    say(said.slice(at, match.index));
+    at = match.index + match[0].length;
+    const markdown = match[2]!;
+    parts.push({ markdown, nodes: (texts.piece(markdown).toJSON() as { content?: object[] }).content ?? [] });
+  }
+  say(said.slice(at));
+  return parts;
+}

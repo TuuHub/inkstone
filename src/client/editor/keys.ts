@@ -8,6 +8,8 @@ export interface KeysOptions {
   onLink: () => boolean;
   /** The caret left through the top of the text. */
   onTop: () => void;
+  /** ⌘S, though there is nothing to do. */
+  onSave: () => void;
 }
 
 export const Keys = Extension.create<KeysOptions>({
@@ -15,7 +17,7 @@ export const Keys = Extension.create<KeysOptions>({
   priority: 900,
 
   addOptions() {
-    return { onLink: () => false, onTop: () => undefined };
+    return { onLink: () => false, onTop: () => undefined, onSave: () => undefined };
   },
 
   addKeyboardShortcuts() {
@@ -26,7 +28,7 @@ export const Keys = Extension.create<KeysOptions>({
       'Mod-Shift-x': () => this.editor.commands.toggleStrike(),
       'Mod-Shift-\\': () => this.editor.commands.toggleCodeBlock(),
       // Everything is saved as it is typed; the key must not open the browser's dialog.
-      'Mod-s': () => true,
+      'Mod-s': () => { this.options.onSave(); return true; },
       Backspace: () => {
         const { $from, empty } = this.editor.state.selection;
         if (!empty || $from.parentOffset > 0) return false;

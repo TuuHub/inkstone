@@ -1,0 +1,148 @@
+// Everything here as files anybody can read: a page of Markdown for each text,
+// the pictures and sound beside them, and one JSON with what Markdown cannot say.
+
+import { join } from 'node:path';
+import { crc32 } from 'node:zlib';
+
+import { authorsOf, bodyId, inLang, langsOf, type Post } from '../shared/model.ts';
+import type { Config } from './config.ts';
+import { DATA } from './db.ts';
+import type { Store } from './store.ts';
+import type { Texts } from './text.ts';
+
+const line = (name: string, value: unknown): string[] => (value === '' || value === null || value === undefined || value === false || (Array.isArray(value) && !value.length) ? []
+  // A JSON string is a YAML string too, and so is a list of them.
+  : [`${name}: ${typeof value === 'boolean' ? value : JSON.stringify(value)}`]);
+
+export interface Entry { path: string; bytes: Uint8Array | string | Bun.BunFile; at?: string }
+
+export class Exports {
+  constructor(private store: Store, private texts: Texts, private config: Config) {}
+
+  /** One text with a few lines about itself on top. */
+  markdown(post: Post, lang: string): string {
+    const { settings } = this.store;
+    const tags = this.store.list('tag');
+    const main = lang === post.lang;
+    const front = [
+      ...line('title', inLang(post, 'title', lang) || post.title),
+      ...line('slug', post.slug),
+      ...line('id', main ? post.id : ''),
+      ...line('translates', main ? '' : post.slug || post.id),
+      ...line('lang', lang),
+      ...line('date', post.publishedAt),
+      ...line('updated', post.updatedAt),
+      ...line('status', post.archivedAt ? 'archived' : post.live ? 'published' : 'draft'),
+      ...line('unlisted', post.visibility === 'unlisted'),
+      ...line('featured', post.featured),
+      ...line('authors', authorsOf(post, settings).map(({ name }) => name).filter(Boolean)),
+      ...line('tags', post.tags.flatMap((id) => tags.filter((tag) => tag.id === id)).map((tag) => tag.name)),
+      ...line('excerpt', inLang(post, 'excerpt', lang)),
+      ...line('seo_title', inLang(post, 'seoTitle', lang)),
+      ...line('seo_description', inLang(post, 'seoDescription', lang)),
+      ...line('image', post.shareImage),
+      ...line('image_alt', post.shareImageAlt),
+      ...line('image_caption', post.shareImageCaption),
+      ...line('image_by', post.shareImageBy?.name),
+      ...line('canonical', post.canonical),
+      ...line('credits', post.credits.map(({ ai, note }) => (note ? `${ai}: ${note}` : ai))),
+    ];
+    return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(this.texts.read(this.store.doc(bodyId(post, lang))))}\n`;
+  }
+
+  name(post: Post, lang: string): string {
+    const stem = post.slug || (post.title || 'untitled').replace(/[\\/:*?"<>|\s\p{Cc}]+/gu, '-').replace(/^[-.]+|-+$/gu, '').slice(0, 60) || 'untitled';
+    return `${stem}${lang === post.lang ? '' : `.${lang}`}.md`;
+  }
+
+  /** What a file here is called in a text, by the name it is kept under. */
+  private media(text: string): string[] {
+    const home = this.config.origin.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    return [...text.matchAll(new RegExp(`(?:${home})?/media/([a-f0-9]{32}\\.\\w+)`, 'gu'))].map((match) => match[1]!);
+  }
+
+  async entries(posts: Post[], withMedia: boolean): Promise<Entry[]> {
+    const taken = new Set<string>();
+    const media = new Set<string>();
+    const local = (text: string, up: string) => {
+      if (!withMedia) return text;
+      for (const name of this.media(text)) media.add(name);
+      return text.replaceAll(`${this.config.origin}/media/`, `${up}media/`);
+    };
+    const texts = posts.flatMap((post) => langsOf(post).map((lang): Entry => {
+      let path = `posts/${this.name(post, lang)}`;
+      if (taken.has(path.toLowerCase())) path = path.replace(/(\.[\w-]+)?\.md$/u, (end) => `-${post.id.slice(0, 6)}${end}`);
+      taken.add(path.toLowerCase());
+      return { path, bytes: local(this.markdown(post, lang), '../'), at: post.updatedAt };
+    }));
+    const settings = local(JSON.stringify(this.store.settings), '');
+    const whole = {
+      made: new Date().toISOString(),
+      settings: JSON.parse(settings) as unknown,
+      tags: this.store.list('tag'),
+      entries: posts.map((post) => ({ ...post, live: post.live && { at: post.live.at, url: post.live.url }, texts: Object.fromEntries(langsOf(post).map((lang) => [lang, this.texts.read(this.store.doc(bodyId(post, lang))).toJSON() as unknown])) })),
+    };
+    const files = await Promise.all([...media].map(async (name): Promise<Entry[]> => {
+      const file = Bun.file(join(DATA, 'media', name));
+      return (await file.exists()) ? [{ path: `media/${name}`, bytes: file }] : [];
+    }));
+    return [...texts, { path: 'inkstone.json', bytes: local(JSON.stringify(whole, null, 1), '') }, ...files.flat()];
+  }
+}
+
+const LIMIT = 0xFFFF_FFFF;
+const parts = (file: Bun.BunFile) => file.stream() as unknown as AsyncIterable<Uint8Array>;
+
+/** Files in one, as they are: pictures and film do not get smaller, and text is little. */
+export function zip(entries: Entry[]): ReadableStream<Uint8Array> {
+  async function* write(): AsyncGenerator<Uint8Array> {
+    const list: Uint8Array[] = [];
+    let at = 0;
+    for (const { path, bytes, at: date } of entries) {
+      const file = typeof bytes === 'string' || bytes instanceof Uint8Array ? null : bytes;
+      const whole = file ? null : typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes as Uint8Array;
+      let sum = 0;
+      let size = 0;
+      // A film is read twice rather than held whole: its sum goes before it.
+      if (whole) { sum = crc32(whole); size = whole.length; } else for await (const chunk of parts(file!)) { sum = crc32(chunk, sum); size += chunk.length; }
+      if (at + size > LIMIT) throw new Error('More than a zip can hold');
+      const name = new TextEncoder().encode(path);
+      const when = new Date(date ?? Date.now());
+      const about = new DataView(new ArrayBuffer(26));
+      about.setUint16(0, 20, true);
+      // The name is UTF-8.
+      about.setUint16(2, 0x0800, true);
+      about.setUint16(6, (when.getUTCHours() << 11) | (when.getUTCMinutes() << 5) | (when.getUTCSeconds() >> 1), true);
+      about.setUint16(8, ((Math.max(1980, when.getUTCFullYear()) - 1980) << 9) | ((when.getUTCMonth() + 1) << 5) | when.getUTCDate(), true);
+      about.setUint32(10, sum, true);
+      about.setUint32(14, size, true);
+      about.setUint32(18, size, true);
+      about.setUint16(22, name.length, true);
+      const head = Buffer.concat([Buffer.from([0x50, 0x4B, 3, 4]), Buffer.from(about.buffer), name]);
+      const entry = Buffer.alloc(46);
+      entry.set([0x50, 0x4B, 1, 2, 20, 0], 0);
+      entry.set(new Uint8Array(about.buffer), 6);
+      entry.writeUInt32LE(at, 42);
+      list.push(entry, name);
+      yield head;
+      if (whole) yield whole; else for await (const chunk of parts(file!)) yield chunk;
+      at += head.length + size;
+    }
+    const size = list.reduce((sum, part) => sum + part.length, 0);
+    const end = Buffer.alloc(22);
+    end.set([0x50, 0x4B, 5, 6], 0);
+    end.writeUInt16LE(entries.length, 8);
+    end.writeUInt16LE(entries.length, 10);
+    end.writeUInt32LE(size, 12);
+    end.writeUInt32LE(at, 16);
+    yield Buffer.concat([...list, end]);
+  }
+  const pieces = write();
+  return new ReadableStream({
+    async pull(controller) {
+      const { value, done } = await pieces.next();
+      if (done) controller.close(); else controller.enqueue(value);
+    },
+    async cancel() { await pieces.return(undefined); },
+  });
+}

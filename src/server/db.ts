@@ -81,6 +81,13 @@ CREATE TABLE IF NOT EXISTS links (
   expires_at INTEGER NOT NULL
 ) STRICT;
 
+/* Ways to look at a post that is not out yet. */
+CREATE TABLE IF NOT EXISTS drafts (
+  hash TEXT PRIMARY KEY,
+  post TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS passkeys (
   id TEXT PRIMARY KEY,
   public_key BLOB NOT NULL,

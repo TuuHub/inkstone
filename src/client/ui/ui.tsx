@@ -112,9 +112,12 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: bo
   );
 }
 
+/** A place on the screen, for what opens where the pointer was. */
+export interface Spot { x: number; y: number }
+
 /** A panel hung on something. Closes on a click elsewhere, on Escape and when focus leaves. */
 export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, className = '', children, label }: {
-  anchor: HTMLElement | null;
+  anchor: HTMLElement | Spot | null;
   onClose: () => void;
   placement?: Placement;
   gap?: number;
@@ -127,8 +130,9 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
   React.useLayoutEffect(() => {
     const element = panel.current;
     if (!element || !anchor) return;
-    return autoUpdate(anchor, element, () => {
-      void computePosition(anchor, element, {
+    const at = anchor instanceof HTMLElement ? anchor : { getBoundingClientRect: () => new DOMRect(anchor.x, anchor.y, 0, 0) };
+    return autoUpdate(at, element, () => {
+      void computePosition(at, element, {
         placement,
         strategy: 'fixed',
         middleware: [offset(gap), flip({ padding: 12 }), shift({ padding: 8 }), size({
@@ -146,7 +150,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
   React.useEffect(() => {
     const outside = (event: PointerEvent) => {
       const target = event.target as Element;
-      if (!panel.current?.contains(target) && !anchor?.contains(target)) close();
+      if (!panel.current?.contains(target) && !(anchor instanceof HTMLElement && anchor.contains(target))) close();
     };
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
@@ -161,7 +165,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
         if (event.key !== 'Escape' || composing(event)) return;
         event.stopPropagation();
         close();
-        anchor?.focus();
+        if (anchor instanceof HTMLElement) anchor.focus();
       }}
     >
       {children}
@@ -202,46 +206,90 @@ export interface MenuItem {
   disabled?: boolean;
   /** A thin gap above. */
   apart?: boolean;
-  run: () => void;
+  /** Opens these beside it instead of doing something. */
+  more?: MenuItem[];
+  run?: () => void;
+}
+
+/** The menu beside a row of a menu. */
+function Beside({ row, items, onDone, onBack }: { row: HTMLElement; items: MenuItem[]; onDone: () => void; onBack: () => void }) {
+  const panel = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const element = panel.current!;
+    void computePosition(row, element, { placement: 'right-start', strategy: 'fixed', middleware: [offset({ mainAxis: 4, crossAxis: -4 }), flip({ padding: 8 }), shift({ padding: 8 })] })
+      .then(({ x, y }) => { element.style.left = `${Math.round(x)}px`; element.style.top = `${Math.round(y)}px`; element.dataset.placed = ''; });
+  }, [row]);
+  return (
+    <div
+      ref={panel}
+      className="hang menu-beside"
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft') { row.focus(); onBack(); }
+        // The rest of the keys are this menu's own; Escape closes it all.
+        if (event.key !== 'Escape') event.stopPropagation();
+      }}
+    >
+      <Menu items={items} onDone={onDone} />
+    </div>
+  );
 }
 
 export function Menu({ items, onDone }: { items: MenuItem[]; onDone: () => void }) {
   const root = React.useRef<HTMLDivElement>(null);
+  const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
   React.useEffect(() => { root.current?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')?.focus({ preventScroll: true }); }, []);
+  const open = beside && items.find((item) => item.id === beside.id)?.more;
   return (
-    <div
-      ref={root}
-      role="menu"
-      className="menu"
-      onKeyDown={(event) => {
-        const rows = [...root.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
-        const at = rows.indexOf(document.activeElement as HTMLElement);
-        if (event.key === 'ArrowDown') rows[(at + 1) % rows.length]?.focus();
-        else if (event.key === 'ArrowUp') rows[(at - 1 + rows.length) % rows.length]?.focus();
-        else return;
-        event.preventDefault();
-      }}
-    >
-      {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
-          aria-checked={item.checked}
-          disabled={item.disabled}
-          className="row"
-          data-apart={item.apart || undefined}
-          data-danger={item.danger || undefined}
-          onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
-          onClick={() => { onDone(); item.run(); }}
-        >
-          {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
-          <span className="row-label">{item.label}</span>
-          {item.hint && <span className="row-hint">{item.hint}</span>}
-          {item.checked && <Icon name="check" />}
-        </button>
-      ))}
-    </div>
+    <>
+      <div
+        ref={root}
+        role="menu"
+        className="menu"
+        onKeyDown={(event) => {
+          const rows = [...root.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
+          const at = rows.indexOf(document.activeElement as HTMLElement);
+          if (event.key === 'ArrowDown') rows[(at + 1) % rows.length]?.focus();
+          else if (event.key === 'ArrowUp') rows[(at - 1 + rows.length) % rows.length]?.focus();
+          else if (event.key === 'ArrowRight' && document.activeElement?.hasAttribute('aria-haspopup')) (document.activeElement as HTMLElement).click();
+          else return;
+          event.preventDefault();
+        }}
+      >
+        {items.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={item.checked}
+            aria-haspopup={item.more ? 'menu' : undefined}
+            aria-expanded={item.more ? beside?.id === item.id : undefined}
+            disabled={item.disabled}
+            className="row"
+            data-apart={item.apart || undefined}
+            data-danger={item.danger || undefined}
+            onPointerMove={(event) => {
+              const row = event.currentTarget;
+              if (beside?.id === item.id) return;
+              row.focus({ preventScroll: true });
+              if (item.more) setBeside({ id: item.id, row });
+              else if (beside) setBeside(null);
+            }}
+            onClick={(event) => {
+              if (item.more) { setBeside({ id: item.id, row: event.currentTarget }); return; }
+              onDone();
+              item.run?.();
+            }}
+          >
+            {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
+            <span className="row-label">{item.label}</span>
+            {item.hint && <span className="row-hint">{item.hint}</span>}
+            {item.checked && <Icon name="check" />}
+            {item.more && <Icon name="right" size={12} />}
+          </button>
+        ))}
+      </div>
+      {beside && open && <Beside key={beside.id} row={beside.row} items={open} onDone={onDone} onBack={() => setBeside(null)} />}
+    </>
   );
 }
 

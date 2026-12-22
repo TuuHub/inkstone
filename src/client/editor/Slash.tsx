@@ -77,7 +77,7 @@ const table = (editor: Editor) => {
   editor.commands.command(insertBlock(editor.schema.nodeFromJSON({ type: 'table', content: [row('tableHeader'), row('tableCell'), row('tableCell')] })));
 };
 
-export function slashItems(actions: { pickImage: () => void; pickGallery: () => void; credit: () => void }, own: Parameters<typeof ownItems>[0]): SlashItem[] {
+export function slashItems(actions: { pickImage: () => void; pickGallery: () => void; credit: () => void; help: () => void }, own: Parameters<typeof ownItems>[0]): SlashItem[] {
   return [
     { id: 'image', label: t('Picture'), words: ['image', 'picture', 'photo', 'tupian', 'tp', 'zhaopian', '照片'], icon: icon('image'), run: () => actions.pickImage() },
     { id: 'gallery', label: t('Gallery'), words: ['gallery', 'album', 'tuji', 'tj', 'zutu', '组图'], icon: icon('gallery'), run: () => actions.pickGallery() },
@@ -86,8 +86,9 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'audio', label: t('Audio'), words: ['audio', 'sound', 'mp3', 'podcast', 'yinpin', 'yp', 'luyin', '录音', '播客'], icon: icon('audio'), run: block('audio') },
     { id: 'bookmark', label: t('Link card'), words: ['bookmark', 'link', 'card', 'lianjie', 'lj', 'ljkp', 'kapian', '网址'], icon: icon('bookmark'), run: block('bookmark') },
     { id: 'embed', label: t('Embed'), words: ['embed', 'iframe', 'youtube', 'bilibili', 'vimeo', 'spotify', 'qianru', 'qr', '嵌入'], icon: icon('frame'), run: block('embed') },
-    { id: 'h2', turns: true, label: t('Heading 1'), hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
-    { id: 'h3', turns: true, label: t('Heading 2'), hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
+    { id: 'h2', turns: true, label: t('Heading 1'), hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H1'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
+    { id: 'h3', turns: true, label: t('Heading 2'), hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
+    { id: 'h4', turns: true, label: t('Heading 3'), hint: '####', words: ['h4', 'heading', 'xiaobiaoti', 'biaoti', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 4 }) },
     { id: 'quote', turns: true, label: t('Quote'), hint: '>', words: ['quote', 'blockquote', 'poem', 'yinyong', 'yy', 'shi', '诗'], icon: icon('quote'), run: (editor) => editor.commands.setBlockquote() },
     { id: 'bullet', turns: true, label: t('Bulleted list'), hint: '-', words: ['list', 'bullet', 'ul', 'liebiao', 'lb', 'wuxu'], icon: icon('bullet'), run: (editor) => editor.commands.toggleBulletList() },
     { id: 'ordered', turns: true, label: t('Numbered list'), hint: '1.', words: ['ordered', 'number', 'ol', 'list', 'bianhao', 'bhlb', 'youxu', '有序'], icon: icon('ordered'), run: (editor) => editor.commands.toggleOrderedList() },
@@ -102,6 +103,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'credit', label: t('AI credits'), words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: glyph('AI'), run: () => actions.credit() },
     { id: 'html', label: 'HTML', words: ['html', 'code', 'script', 'svg', 'daima'], icon: icon('code'), run: block('htmlBlock') },
     ...ownItems(own),
+    { id: 'help', label: t('Writing help'), hint: '⌘/', words: ['help', 'syntax', 'ask', 'bangzhu', 'yufa', 'wen', '怎么写', '语法', '问'], icon: icon('help'), run: () => actions.help() },
   ];
 }
 

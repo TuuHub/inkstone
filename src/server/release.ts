@@ -5,7 +5,7 @@
 import { createHmac } from 'node:crypto';
 
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
-import { bodyId, inLang, langsOf, outward, said, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { bodyId, authorsOf, inLang, langsOf, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -27,6 +27,7 @@ export interface Published {
   slug: string;
   visibility: Post['visibility'];
   featured: boolean;
+  authors: Omit<Author, 'id'>[];
   tags: { slug: string; name: string; names: Record<string, string> }[];
   credits: Post['credits'];
   shareImage: string;
@@ -101,23 +102,20 @@ export class Releases {
     return true;
   }
 
-  /** Puts by what readers get from now on. */
-  private record(post: Post, by: string): { release: string; url: string | null } {
-    const { id } = post;
+  /** A post as the site gets it. */
+  compose(post: Post, release: string, now = new Date().toISOString()): Published {
     const texts = this.read(post);
-    const now = new Date().toISOString();
-    const publishedAt = post.publishedAt ?? now;
-    const release = newId();
-    const out = { ...post, publishedAt };
     const written = texts.filter((text) => text.lang === post.lang || !isBlank(text));
     const tags = this.store.list('tag');
-    const content: Published = {
+    const absolute = (address: string) => (address.startsWith('/') ? new URL(address, this.config.origin).href : address);
+    return {
       release,
-      id,
+      id: post.id,
       slug: post.slug,
       visibility: post.visibility,
       featured: post.featured,
       tags: post.tags.flatMap((tag) => tags.filter((known) => known.id === tag)).map((tag) => ({ slug: tag.slug, name: tag.name, names: perLanguage(tag, 'name') })),
+      authors: authorsOf(post, this.store.settings).map(({ name, url, avatar, bio }) => ({ name, url, avatar: absolute(avatar), bio })),
       credits: post.credits,
       shareImage: post.shareImage,
       shareImageAlt: post.shareImageAlt,
@@ -126,7 +124,7 @@ export class Releases {
       canonical: post.canonical,
       noindex: post.noindex,
       comments: post.comments,
-      publishedAt,
+      publishedAt: post.publishedAt ?? now,
       updatedAt: now,
       lang: post.lang,
       titles: Object.fromEntries(langsOf(post).map((lang) => [lang, inLang(post, 'title', lang)]).filter(([lang, title]) => title || lang === post.lang)),
@@ -143,6 +141,16 @@ export class Releases {
         } satisfies PublishedText];
       })),
     };
+  }
+
+  /** Puts by what readers get from now on. */
+  private record(post: Post, by: string): { release: string; url: string | null } {
+    const { id } = post;
+    const now = new Date().toISOString();
+    const release = newId();
+    const content = this.compose(post, release, now);
+    const { publishedAt } = content;
+    const out = { ...post, publishedAt };
     const url = content.texts[post.lang]!.url;
     this.store.db.query('INSERT INTO published (post, release, slug, content, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (post) DO UPDATE SET release = excluded.release, slug = excluded.slug, content = excluded.content, at = excluded.at')
       .run(id, release, post.slug, JSON.stringify(content), now);

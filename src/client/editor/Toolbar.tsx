@@ -7,20 +7,9 @@ import * as React from 'react';
 import { LINED } from '../../shared/text/cards.ts';
 import { t } from '../../shared/words.ts';
 import { Icon } from '../icons.tsx';
-import { useTip } from '../ui/ui.tsx';
+import { Menu, Pop, useTip } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
-
-const BLOCKS = [
-  { id: 'paragraph', label: t('Text'), run: (editor: Editor) => editor.chain().focus().setParagraph().run() },
-  { id: 'h2', label: t('Heading 1'), run: (editor: Editor) => editor.chain().focus().setHeading({ level: 2 }).run() },
-  { id: 'h3', label: t('Heading 2'), run: (editor: Editor) => editor.chain().focus().setHeading({ level: 3 }).run() },
-  { id: 'h4', label: t('Heading 3'), run: (editor: Editor) => editor.chain().focus().setHeading({ level: 4 }).run() },
-  { id: 'quote', label: t('Quote'), run: (editor: Editor) => editor.chain().focus().toggleBlockquote().run() },
-  { id: 'bullet', label: t('Bulleted list'), run: (editor: Editor) => editor.chain().focus().toggleBulletList().run() },
-  { id: 'ordered', label: t('Numbered list'), run: (editor: Editor) => editor.chain().focus().toggleOrderedList().run() },
-  { id: 'task', label: t('To-do'), run: (editor: Editor) => editor.chain().focus().toggleTaskList().run() },
-  { id: 'code', label: t('Code block'), run: (editor: Editor) => editor.chain().focus().setCodeBlock().run() },
-] as const;
+import { BOXES, kindAt, LISTS, TEXTS, turnInto } from './menu.ts';
 
 /** Turns what someone types for an address into one, or says why it is not. */
 export function readAddress(raw: string): { href: string } | { message: string } {
@@ -118,7 +107,9 @@ export interface ToolbarHandle {
 
 export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
   const [held, setHeld] = React.useState(false);
-  const [mode, setMode] = React.useState<'marks' | 'blocks' | 'link'>('marks');
+  const [mode, setMode] = React.useState<'marks' | 'link'>('marks');
+  /** Which of the two menus is open. The text has no focus then, and keeps its selection. */
+  const [menu, setMenu] = React.useState<'text' | 'list' | null>(null);
   const [dismissed, setDismissed] = React.useState(false);
 
   const now = useEditorState({
@@ -127,14 +118,11 @@ export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: 
       const { selection } = ed.state;
       const text = !selection.empty && !(selection instanceof NodeSelection) && !(selection instanceof CellSelection)
         && !ed.isActive('codeBlock') && ed.state.doc.textBetween(selection.from, selection.to, ' ').trim() !== '';
-      const block = ed.isActive('heading', { level: 2 }) ? 'h2' : ed.isActive('heading', { level: 3 }) ? 'h3'
-        : ed.isActive('heading', { level: 4 }) ? 'h4' : ed.isActive('bulletList') ? 'bullet' : ed.isActive('orderedList') ? 'ordered' : ed.isActive('taskList') ? 'task'
-          : ed.isActive('blockquote') ? 'quote' : 'paragraph';
       return {
         text,
         from: selection.from,
         to: selection.to,
-        block,
+        kind: kindAt(ed),
         caption: LINED.has(selection.$from.parent.type.name),
         plain: selection.$from.parent.type.spec.marks === '',
         bold: ed.isActive('bold'),
@@ -178,18 +166,18 @@ export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: 
     },
   }), [now.text, now.link]);
 
-  const open = mode === 'link' || (now.text && !now.plain && !held && !dismissed && now.focused);
+  const open = mode === 'link' || (now.text && !now.plain && !held && !dismissed && (now.focused || menu !== null));
 
   React.useEffect(() => {
     if (!open || mode === 'link') return;
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (mode === 'blocks') setMode('marks');
-      else setDismissed(true);
+      // A menu closes on its own; the bar goes with the next one.
+      if (menu === null) setDismissed(true);
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [open, mode]);
+  }, [open, mode, menu]);
 
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const bar = useFloating<HTMLDivElement>({
@@ -211,6 +199,25 @@ export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: 
     <BarButton label={label} shortcut={shortcut} on={now[id]} onClick={() => editor.chain().focus().toggleMark(id).run()}>{face}</BarButton>
   );
 
+  const turns = (name: 'text' | 'list', label: string, face: React.ReactNode, of: (typeof TEXTS)[]) => (
+    <Pop
+      label={label}
+      className="ed-bar-menu"
+      open={menu === name}
+      onOpen={(next) => { setMenu(next ? name : null); if (!next) editor.view.focus(); }}
+      button={(props) => <button type="button" className="ed-bar-kind" aria-label={label} aria-pressed={of.flat().some(({ id }) => id === now.kind && id !== 'paragraph')} {...props}>{face}<Icon name="down" size={10} /></button>}
+    >
+      {(close) => (
+        <Menu
+          onDone={close}
+          items={of.flatMap((part, at) => part.map((turn, row) => ({
+            id: turn.id, label: turn.label, icon: turn.icon, hint: turn.hint, checked: turn.id === now.kind, apart: at > 0 && row === 0, run: () => turnInto(editor, turn, now.kind),
+          })))}
+        />
+      )}
+    </Pop>
+  );
+
   return (
     <div
       ref={bar}
@@ -228,40 +235,19 @@ export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: 
       ) : (
         <>
           {!now.caption && (
-            <button
-              type="button"
-              className="ed-bar-kind"
-              aria-label={t('Text style')}
-              aria-expanded={mode === 'blocks'}
-              onClick={() => setMode(mode === 'blocks' ? 'marks' : 'blocks')}
-            >
-              {BLOCKS.find((block) => block.id === now.block)?.label}
-              <Icon name="down" size={12} />
-            </button>
+            <>
+              {turns('text', t('Text style'), <Icon name="format" />, [TEXTS, BOXES])}
+              {turns('list', t('List'), <Icon name={now.kind === 'ordered' ? 'ordered' : now.kind === 'task' ? 'task' : 'bullet'} />, [LISTS])}
+              <i className="ed-bar-line" />
+            </>
           )}
           {mark('bold', t('Bold'), '⌘B', <b>B</b>)}
           {mark('italic', t('Italic'), '⌘I', <i>I</i>)}
           {mark('strike', t('Strikethrough'), '⌘⇧X', <s>S</s>)}
           {mark('code', t('Inline code'), '⌘E', <Icon name="code" />)}
+          <i className="ed-bar-line" />
           <BarButton label={t('Link')} shortcut="⌘K" on={now.link} onClick={() => setMode('link')}><Icon name="link" /></BarButton>
           {onRemark && <BarButton label={t('Comment@margin')} shortcut="⌘⌥M" on={false} onClick={onRemark}><Icon name="comment" /></BarButton>}
-          {mode === 'blocks' && (
-            <div className="ed-bar-blocks">
-              {BLOCKS.map((block) => (
-                <button
-                  key={block.id}
-                  type="button"
-                  aria-pressed={now.block === block.id}
-                  onClick={() => {
-                    block.run(editor);
-                    setMode('marks');
-                  }}
-                >
-                  {block.label}
-                </button>
-              ))}
-            </div>
-          )}
         </>
       )}
     </div>

@@ -1,26 +1,30 @@
 import * as React from 'react';
 
-import type { SettingsFields } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import type { Author, SettingsFields } from '../shared/model.ts';
+import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
 import { api, type Agent, type Device, type Passkey, type Permission } from './api.ts';
 import { Icon } from './icons.tsx';
-import { languageName, ownName, useSettings, useWorld } from './library.tsx';
+import { languageName, ownName, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
 import { AgentMark, Logo } from './Marks.tsx';
 import type { Imported, Shelf } from './outside/import.ts';
-import { Head, Line, MAY, Tabs, type Level } from './parts.tsx';
+import { Area, Face, Head, Line, MAY, Tabs, type Level } from './parts.tsx';
 import { addPasskey } from './passkey.ts';
+import { go, type Section } from './route.ts';
+import { SCOPES, SECTION_NAMES } from './settings.ts';
 import { keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
+import { sure } from './ui/Over.tsx';
 import { ago, Button, Dialog, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
-const Section = ({ name, children }: { name: string; children: React.ReactNode }) => (
-  <section className="set"><h2>{name}</h2>{children}</section>
+/** A group of rows; named only where a page has more than one. */
+const Group = ({ name, children }: { name?: string; children: React.ReactNode }) => (
+  <section className="set">{name && <h2>{name}</h2>}{children}</section>
 );
 const Row = ({ name, children }: { name: string; children: React.ReactNode }) => (
-  <div className="set-row"><span>{name}</span><div>{children}</div></div>
+  <div className="set-row" data-name={name}><span>{name}</span><div>{children}</div></div>
 );
 
 // --- The site ----------------------------------------------------------------------
@@ -37,7 +41,7 @@ function Site() {
     Promise.all([keepPicture(file), isInk(file)]).then(([src, logoInk]) => sync.set({ logo: src, logoInk }), () => say(t('Upload failed, try again'), { bad: true })).finally(() => setBusy(false));
   };
   return (
-    <Section name={t('Site')}>
+    <Group>
       <Row name="Logo">
         {logo && <Button onClick={() => sync.set({ logo: '', logoInk: false })}>{t('Remove')}</Button>}
         <button
@@ -56,7 +60,94 @@ function Site() {
       <Row name={t('Name@site')}>
         <Line label={t('Name@site')} value={name} check={(text) => (text ? { good: text.slice(0, 80) } : { bad: t('Cannot be empty') })} onSave={(text) => sync.set({ name: text })} />
       </Row>
-    </Section>
+    </Group>
+  );
+}
+
+// --- Who posts are by ------------------------------------------------------------------
+
+function Writer({ author, first, onChange, menu }: { author: Author; first: boolean; onChange: (set: Partial<Author>) => void; menu: (close: () => void) => React.ReactNode }) {
+  const files = React.useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = React.useState(false);
+  const take = (file: File | undefined) => {
+    if (!file?.type.startsWith('image/')) return;
+    setBusy(true);
+    keepPicture(file).then((avatar) => onChange({ avatar }), () => say(t('Upload failed, try again'), { bad: true })).finally(() => setBusy(false));
+  };
+  return (
+    <li className="writer">
+      <button
+        type="button"
+        className="writer-face"
+        aria-label={t('Change picture')}
+        disabled={busy}
+        onClick={() => files.current?.click()}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => { event.preventDefault(); take(event.dataTransfer.files[0]); }}
+      >
+        <Face of={author} size={44} />
+      </button>
+      <input ref={files} type="file" accept="image/*" hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
+      <div className="writer-text">
+        <div className="writer-name">
+          <Line label={t('Name')} placeholder={t('Name')} value={author.name} autoFocus={!author.name} onSave={(name) => onChange({ name: name.slice(0, 80) })} />
+          {first && <span className="writer-first">{t('Default')}</span>}
+          <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>{menu}</Pop>
+        </div>
+        <Line
+          label={t('Link')}
+          placeholder={t('Link')}
+          value={author.url}
+          check={(text) => {
+            const url = text && !/^[a-z]+:/iu.test(text) ? `https://${text}` : text;
+            return !url || (/^https?:/iu.test(url) && URL.canParse(url)) ? { good: url } : { bad: t('Not an address') };
+          }}
+          onSave={(url) => onChange({ url })}
+        />
+        <Area label={t('About')} placeholder={t('About')} value={author.bio} onChange={(bio) => onChange({ bio: bio.slice(0, 500) })} />
+      </div>
+    </li>
+  );
+}
+
+function Authors() {
+  const { sync } = useWorld();
+  const { authors } = useSettings();
+  const posts = usePosts();
+  const save = (next: Author[]) => sync.set({ authors: next });
+  const add = () => save([...authors, { id: crypto.randomUUID().replaceAll('-', '').slice(0, 16), name: '', url: '', avatar: '', bio: '' }]);
+  const remove = async (author: Author) => {
+    const by = posts.filter((post) => post.authors?.includes(author.id));
+    if (by.length && !await sure(t('Remove {name}?', { name: author.name }), t('Remove'), t('{n} post is by them|{n} posts are by them', { n: by.length }))) return;
+    for (const post of by) sync.update('post', post.id, { authors: post.authors.filter((id) => id !== author.id) });
+    save(authors.filter(({ id }) => id !== author.id));
+  };
+  return (
+    <Group>
+      {authors.length > 0 && (
+        <ul className="writers" data-name={t('Authors')}>
+          {authors.map((author, index) => (
+            <Writer
+              key={author.id}
+              author={author}
+              first={index === 0 && authors.length > 1}
+              onChange={(set) => save(authors.map((other) => (other.id === author.id ? { ...other, ...set } : other)))}
+              menu={(close) => (
+                <Menu
+                  onDone={close}
+                  items={[
+                    ...(index ? [{ id: 'first', label: t('Make default'), icon: 'check' as const, run: () => save([author, ...authors.filter(({ id }) => id !== author.id)]) }] : []),
+                    ...(author.avatar ? [{ id: 'bare', label: t('Remove picture'), icon: 'image' as const, run: () => save(authors.map((other) => (other.id === author.id ? { ...other, avatar: '' } : other))) }] : []),
+                    { id: 'remove', label: t('Remove'), icon: 'trash', danger: true, apart: Boolean(index || author.avatar), run: () => void remove(author) },
+                  ]}
+                />
+              )}
+            />
+          ))}
+        </ul>
+      )}
+      <div className="set-add"><Button icon="plus" kind="plain" onClick={add}>{t('Add author')}</Button></div>
+    </Group>
   );
 }
 
@@ -87,12 +178,23 @@ function Look() {
   // Each face says its own name.
   React.useEffect(() => { for (const [id] of FONT_NAMES) void loadFace(id).catch(() => undefined); }, []);
   return (
-    <Section name={t('Appearance')}>
-      <Row name={t('Theme')}><Tabs<Theme> label={t('Theme')} value={theme} options={[['system', t('System')], ['light', t('Light')], ['dark', t('Dark')]]} onChange={setTheme} /></Row>
-      <Row name={t('Accent')}><Accent /></Row>
-      <Row name={t('Writing font')}><Tabs label={t('Writing font')} className="faces" value={font} options={FONT_NAMES} onChange={(next) => sync.set({ font: next })} /></Row>
-      <p className="set-sample" aria-hidden="true">落霞与孤鹜齐飞，秋水共长天一色。 Aa 123</p>
-    </Section>
+    <>
+      <Group>
+        <Row name={t('Theme')}><Tabs<Theme> label={t('Theme')} value={theme} options={[['system', t('System')], ['light', t('Light')], ['dark', t('Dark')]]} onChange={setTheme} /></Row>
+        <Row name={t('Interface language')}><Tabs<Tongue | 'system'> label={t('Interface language')} value={chosenTongue() ?? 'system'} options={[['system', t('System')], ...TONGUES]} onChange={(next) => chooseTongue(next === 'system' ? null : next)} /></Row>
+        <Row name={t('Accent')}><Accent /></Row>
+      </Group>
+      <Group name={t('Writing font')}>
+        <div className="faces" data-name={t('Writing font')} role="group" aria-label={t('Writing font')}>
+          {FONT_NAMES.map(([id, name]) => (
+            <button key={id} type="button" data-id={id} aria-pressed={font === id} onClick={() => sync.set({ font: id })}>
+              <span aria-hidden="true">{t('Aa')}</span>
+              {name}
+            </button>
+          ))}
+        </div>
+      </Group>
+    </>
   );
 }
 
@@ -124,7 +226,7 @@ function Languages() {
   const { languages, translate } = useSettings();
   const [main, ...others] = languages as [string, ...string[]];
   return (
-    <Section name={t('Language')}>
+    <Group>
       <Row name={t('Writing language')}>
         <Pop label={t('Writing language')} className="hang-picker" placement="bottom-end" button={(props) => <Button {...props}>{ownName(main)}<Icon name="down" size={12} /></Button>}>
           {(close) => <PickLanguage without={[main]} onPick={(code) => { sync.set({ languages: [code, ...others.filter((other) => other !== code)] }); close(); }} />}
@@ -133,7 +235,7 @@ function Languages() {
       <Row name={t('Translations')}>
         <span className="chips">
           {others.map((code) => (
-            <button key={code} type="button" className="chip" title={`移除${languageName(code)}`} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" size={10} /></button>
+            <button key={code} type="button" className="chip" title={t('Remove {name}', { name: languageName(code) })} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" size={10} /></button>
           ))}
           <Pop label={t('Add translation')} className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" label={t('Add translation')} {...props} />}>
             {(close) => <PickLanguage without={languages} onPick={(code) => { sync.set({ languages: [...languages, code] }); close(); }} />}
@@ -141,7 +243,7 @@ function Languages() {
         </span>
       </Row>
       {others.length > 0 && <Row name={t('Translate new posts')}><Switch label={t('Translate new posts')} on={translate} onChange={(on) => sync.set({ translate: on })} /></Row>}
-    </Section>
+    </Group>
   );
 }
 
@@ -153,9 +255,9 @@ function Extras() {
   const { sync } = useWorld();
   const settings = useSettings();
   return (
-    <Section name={t('Features')}>
+    <Group>
       {EXTRAS.map(([key, name]) => <Row key={key} name={name}><Switch label={name} on={settings[key]} onChange={(on) => sync.set({ [key]: on })} /></Row>)}
-    </Section>
+    </Group>
   );
 }
 
@@ -174,7 +276,7 @@ function Copied({ name, text }: { name: string; text: string }) {
     <div className="set-copy">
       <span>{name}</span>
       <code>{text}</code>
-      <Button icon="copy" label={`复制${name}`} onClick={() => void navigator.clipboard.writeText(text).then(() => say(t('Copied')))} />
+      <Button icon="copy" label={t('Copy {name}', { name })} onClick={() => void navigator.clipboard.writeText(text).then(() => say(t('Copied')))} />
     </div>
   );
 }
@@ -192,19 +294,18 @@ function Agents() {
   const address = `${library.origin}/mcp`;
   const called = settings.name.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '') || 'inkstone';
   return (
-    <Section name="Agent">
-      <div className="set-key">
-        <p>{t('Add this address in Claude or ChatGPT, then allow it')}</p>
+    <Group>
+      <div className="set-key" data-name="MCP">
         <Copied name={t('Address@link')} text={address} />
         <Copied name="Claude Code" text={`claude mcp add --transport http ${called} ${address}`} />
       </div>
       {agents?.map((agent) => (
         <div key={agent.id} className="set-row set-agent">
           <AgentMark name={agent.name} />
-          <span>{agent.name}<span>{agent.seenAt ? ago(agent.seenAt) : '未使用'}</span></span>
+          <span>{agent.name}<span>{agent.seenAt ? ago(agent.seenAt) : t('Not used yet')}</span></span>
           <div>
             <May value={agent.may} onChange={(may) => void api.allowAgent(agent.id, may).then(load, failed)} />
-            <Button icon="trash" label={`移除 ${agent.name}`} onClick={() => void api.removeAgent(agent.id).then(() => { load(); say(`${agent.name} 已移除`); }, failed)} />
+            <Button icon="trash" label={t('Remove {name}', { name: agent.name })} onClick={() => void api.removeAgent(agent.id).then(() => { load(); say(t('Removed')); }, failed)} />
           </div>
         </div>
       ))}
@@ -238,7 +339,7 @@ function Agents() {
           </div>
         </form>
       )}
-    </Section>
+    </Group>
   );
 }
 
@@ -292,7 +393,7 @@ function Import() {
   };
 
   return (
-    <Section name={t('Import')}>
+    <Group>
       <input ref={files} type="file" accept={TAKES} multiple hidden onChange={(event) => { const picked = [...event.target.files ?? []]; event.target.value = ''; void look(picked); }} />
       {!shelf && (
         <div
@@ -302,13 +403,13 @@ function Import() {
           onDragLeave={() => setOver(false)}
           onDrop={(event) => { event.preventDefault(); setOver(false); void look([...event.dataTransfer.files]); }}
         >
-          <span>WordPress、Ghost、Markdown、HTML</span>
+          <span>WordPress, Ghost, Markdown, HTML</span>
           <div><Button kind="plain" disabled={reading} onClick={() => files.current?.click()}>{reading ? t('Reading') : t('Choose files')}</Button></div>
         </div>
       )}
       {shelf && (
         <div className="set-key">
-          <p>{shelf.from}，{count} 篇{live > 0 && `，${live} 篇已发布`}</p>
+          <p>{listed([shelf.from, t('{n} post|{n} posts', { n: count }), ...(live ? [t('{n} published', { n: live })] : [])])}</p>
           {shelf.home && <label>{t('Old site')}<input className="field" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
           {live > 0 && <label className="set-check"><input type="checkbox" checked={adopt} onChange={(event) => setAdopt(event.target.checked)} />{t('Keep published ones published')}</label>}
           <div>
@@ -319,11 +420,28 @@ function Import() {
       )}
       {done && (
         <p className="set-note">
-          已导入 {done.posts} 篇{done.translations > 0 && `，${done.translations} 个译文`}
-          {done.skipped.length > 0 && `。跳过：${done.skipped.join('、')}`}
+          {t('Imported {n} post|Imported {n} posts', { n: done.posts })}{done.translations > 0 && ` · ${t('{n} translation|{n} translations', { n: done.translations })}`}
+          {done.skipped.length > 0 && ` · ${t('Skipped: {names}', { names: listed(done.skipped) })}`}
         </p>
       )}
-    </Section>
+    </Group>
+  );
+}
+
+// --- Export --------------------------------------------------------------------------------------
+
+/** Everything as files: a page of Markdown for each text, and what came with them. */
+function Export() {
+  const posts = usePosts();
+  const [media, setMedia] = React.useState(true);
+  return (
+    <Group>
+      <Row name={t('Pictures and media')}><Switch label={t('Pictures and media')} on={media} onChange={setMedia} /></Row>
+      <Row name="Markdown + JSON">
+        <span className="set-aside">{t('{n} post|{n} posts', { n: posts.length })}</span>
+        <a className="button button-main" href={`/api/export${media ? '' : '?media=0'}`} download>{t('Download')}</a>
+      </Row>
+    </Group>
   );
 }
 
@@ -368,21 +486,21 @@ function Account() {
   const endOthers = () => void Promise.all(others.map((device) => api.signOutDevice(device.id))).then(() => { load(); say(t('Signed out')); }, failed);
   const endLink = React.useCallback(() => { setLinking(false); load(); }, [load]);
   const add = () => void addPasskey().then((added) => { if (added) { say(t('Added')); load(); } }, failed);
-  const leave = () => {
-    if (sync.status !== 'synced' && !window.confirm(t('Some changes are not synced yet and will be lost'))) return;
+  const leave = async () => {
+    if (sync.status !== 'synced' && !await sure(t('Sign out?'), t('Sign out'), t('Some changes are not synced yet and will be lost'))) return;
     void api.logout().catch(() => undefined).then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
       window.location.assign('/');
     });
   };
   return (
-    <Section name={t('Sign-in')}>
+    <Group>
       <Row name={t('Passkey')}><Button kind="plain" onClick={add}>{t('Add')}</Button></Row>
       {seen?.passkeys.map((key) => (
         <div key={key.id} className="set-row set-under">
           <Icon name="key" />
-          <span>{key.device || t('Passkey')}<span>{ago(key.createdAt)}添加</span></span>
-          <div><Button icon="trash" label={`移除 ${key.device || t('Passkey')}`} onClick={() => void api.removePasskey(key.id).then(() => { load(); say(t('Removed')); }, failed)} /></div>
+          <span>{key.device || t('Passkey')}<span>{t('Added {when}', { when: ago(key.createdAt) })}</span></span>
+          <div><Button icon="trash" label={t('Remove {name}', { name: key.device || t('Passkey') })} onClick={() => void api.removePasskey(key.id).then(() => { load(); say(t('Removed')); }, failed)} /></div>
         </div>
       ))}
       <Row name={t('Devices')}>
@@ -394,29 +512,41 @@ function Account() {
           <Icon name="device" />
           <span>{device.device || (device.here ? '' : t('Unknown device'))}<span>{device.here ? t('This device') : device.seenAt ? ago(device.seenAt) : ''}</span></span>
           <div>{device.here
-            ? <Button onClick={leave}>{t('Sign out')}</Button>
+            ? <Button onClick={() => void leave()}>{t('Sign out')}</Button>
             : <Button onClick={() => void api.signOutDevice(device.id).then(() => { load(); say(t('Signed out')); }, failed)}>{t('Sign out@other')}</Button>}</div>
         </div>
       ))}
-      {!all && sorted.length > 6 && <div className="set-row set-under"><Button onClick={() => setAll(true)}>还有 {sorted.length - 5} 台</Button></div>}
+      {!all && sorted.length > 6 && <div className="set-row set-under"><Button onClick={() => setAll(true)}>{t('{n} more', { n: sorted.length - 5 })}</Button></div>}
       {linking && <LinkDialog onClose={endLink} />}
-    </Section>
+    </Group>
   );
 }
 
-export function Settings({ sideOpen }: { sideOpen: boolean }) {
+const PAGES: Record<Section, () => React.ReactNode> = { look: Look, account: Account, site: Site, authors: Authors, languages: Languages, features: Extras, agents: Agents, import: Import, export: Export };
+
+export function Settings({ section, sideOpen }: { section: Section; sideOpen: boolean }) {
+  const Page = PAGES[section];
   return (
     <>
-      <Head sideOpen={sideOpen}><h1 className="head-title">{t('Settings')}</h1></Head>
+      <Head sideOpen={sideOpen}>
+        {/* The sidebar lists the others, as long as it is there. */}
+        {!sideOpen && (
+          <Pop label={t('Settings')} button={(props) => <Button {...props}>{t('Settings')}<Icon name="down" size={12} /></Button>}>
+            {(close) => (
+              <Menu
+                onDone={close}
+                items={[
+                  ...SCOPES.flatMap((scope, index) => scope.sections.map(([id, label, icon], at) => ({ id, label, icon, checked: id === section, apart: index > 0 && at === 0, run: () => go(`/settings/${id}`) }))),
+                ]}
+              />
+            )}
+          </Pop>
+        )}
+      </Head>
       <div className="scroll">
         <div className="sets">
-          <Site />
-          <Look />
-          <Languages />
-          <Extras />
-          <Agents />
-          <Account />
-          <Import />
+          <h1>{SECTION_NAMES[section]}</h1>
+          <Page key={section} />
         </div>
       </div>
     </>
