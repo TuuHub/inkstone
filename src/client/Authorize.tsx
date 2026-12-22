@@ -1,15 +1,17 @@
 import * as React from 'react';
 
+import { t } from '../shared/words.ts';
 import { api, type Asking, type Permission, type Problem } from './api.ts';
 import { AgentMark, Logo } from './Marks.tsx';
 import { Levels } from './parts.tsx';
 import { Button } from './ui/ui.tsx';
+import { Rich } from './ui/Rich.tsx';
 
 const PROBLEMS: Record<Problem['problem'], string> = {
-  app: '没有认出这个应用',
-  address: '应用要回到的地址和它登记的不一样',
-  request: '应用的请求不完整',
-  name: '换一个名字',
+  app: t('Unknown app'),
+  address: t('The app wants to return to an address it did not register'),
+  request: t('Incomplete request from the app'),
+  name: t('Choose another name'),
 };
 
 /** An app sent the owner here to be let in as an agent. */
@@ -27,7 +29,7 @@ export function Authorize({ me }: { me: { name: string; logo: string; logoInk: b
       setApp(answer);
       setName(answer.name);
       if (answer.may) setLevel(answer.may);
-    }, () => setProblem('没有成功，刷新再试'));
+    }, () => setProblem(t('That did not work, reload and try again')));
   }, [asked]);
 
   const say = async (may: Permission | null) => {
@@ -43,24 +45,24 @@ export function Authorize({ me }: { me: { name: string; logo: string; logoInk: b
       window.setTimeout(() => setState('done'), 1200);
     } catch {
       setState('asking');
-      setProblem('没有成功，再试一次');
+      setProblem(t('That did not work, try again'));
     }
   };
 
-  if (!app) return <main className="login"><Logo of={me} size={44} />{problem && <><h1>{problem}</h1><Button kind="plain" onClick={() => window.location.assign('/')}>回到 {me.name}</Button></>}</main>;
-  if (state === 'done') return <main className="login"><Logo of={me} size={44} /><h1>可以关掉这个页面了</h1></main>;
+  if (!app) return <main className="login"><Logo of={me} size={44} />{problem && <><h1>{problem}</h1><Button kind="plain" onClick={() => window.location.assign('/')}>{t('Back to {name}', { name: me.name })}</Button></>}</main>;
+  if (state === 'done') return <main className="login"><Logo of={me} size={44} /><h1>{t('You can close this page')}</h1></main>;
   return (
     <main className="login">
       <div className="login-both"><AgentMark name={name} /><span className="login-way" aria-hidden="true" /><Logo of={me} size={44} /></div>
-      <h1>让 {app.name} 连接{'\u2009'}{me.name}？</h1>
-      <p>之后回到 <strong>{app.local ? '这台电脑上的应用' : app.host}</strong></p>
+      <h1>{t('Let {app} connect to {name}?', { app: app.name, name: me.name })}</h1>
+      <p><Rich of="Then back to {where}" with={{ where: <strong>{app.local ? t('the app on this computer') : app.host}</strong> }} /></p>
       <form className="login-form" onSubmit={(event) => { event.preventDefault(); void say(level); }}>
         <Levels value={level} onChange={setLevel} />
-        <label>名字<input className="field" value={name} maxLength={40} onChange={(event) => { setName(event.target.value); setProblem(null); }} /></label>
+        <label>{t('Name')}<input className="field" value={name} maxLength={40} onChange={(event) => { setName(event.target.value); setProblem(null); }} /></label>
         {problem && <p role="alert">{problem}</p>}
         <div>
-          <Button disabled={state === 'busy'} onClick={() => void say(null)}>取消</Button>
-          <Button kind="main" type="submit" disabled={state === 'busy' || !name.trim()}>允许</Button>
+          <Button disabled={state === 'busy'} onClick={() => void say(null)}>{t('Cancel')}</Button>
+          <Button kind="main" type="submit" disabled={state === 'busy' || !name.trim()}>{t('Allow')}</Button>
         </div>
       </form>
     </main>

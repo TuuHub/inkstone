@@ -3,6 +3,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
 import { HtmlBlockNode } from '../../shared/text/nodes.ts';
+import { t } from '../../shared/words.ts';
 import { Button, composing } from '../ui/ui.tsx';
 import { Tools, useCard } from './cards/parts.tsx';
 import { cleanHtml } from './clean.ts';
@@ -48,7 +49,7 @@ function HtmlView(props: NodeViewProps) {
   return (
     <NodeViewWrapper className="ed-block ed-card ed-html" data-selected={selected ? '' : undefined}>
       {html.trim() ? <div className="ed-html-body" dangerouslySetInnerHTML={{ __html: html }} /> : <pre>{source}</pre>}
-      {card.live && <Tools><Button icon="code" label="编辑代码" onClick={() => { setDraft(source); setOpen(true); }} /></Tools>}
+      {card.live && <Tools><Button icon="code" label={t('Edit code')} onClick={() => { setDraft(source); setOpen(true); }} /></Tools>}
     </NodeViewWrapper>
   );
 }

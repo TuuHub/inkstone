@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { postOfBody } from '../shared/model.ts';
+import { t, titled } from '../shared/words.ts';
 import { Command } from './Command.tsx';
 import { HostProvider } from './editor/host.ts';
 import { useSettings, useWorld } from './library.tsx';
@@ -22,8 +23,8 @@ const ShellContext = React.createContext<Shell>({ openSide: () => undefined, ope
 export const useShell = () => React.useContext(ShellContext);
 
 const REFUSED: Record<string, string> = {
-  slug: '网址已被占用',
-  live: '先撤下再删除',
+  slug: t('The address is taken'),
+  live: t('Unpublish it before deleting'),
 };
 
 export function App() {
@@ -38,14 +39,14 @@ export function App() {
 
   React.useEffect(() => sync.onRefused((reason, tx) => {
     // Something here was already undone when the server heard of it.
-    if (reason !== 'gone' && reason !== 'exists') say(REFUSED[reason] ?? '没有存上，再改一次', { bad: true, action: tx.model === 'post' ? { label: '打开', run: () => go(`/p/${tx.record}`) } : undefined });
+    if (reason !== 'gone' && reason !== 'exists') say(REFUSED[reason] ?? t('Not saved, change it again'), { bad: true, action: tx.model === 'post' ? { label: t('Open'), run: () => go(`/p/${tx.record}`) } : undefined });
   }), [sync]);
 
   React.useEffect(() => sync.onEdit((body, by) => {
     const post = postOfBody(body);
     if (!window.location.pathname.startsWith(`/p/${post}`)) {
       const title = sync.posts.find((entry) => entry.id === post)?.title;
-      if (title) say(`${by} 改了《${title}》`, { action: { label: '打开', run: () => go(`/p/${post}`) } });
+      if (title) say(t('{by} changed {title}', { by, title: titled(title) }), { action: { label: t('Open'), run: () => go(`/p/${post}`) } });
     }
   }), [sync]);
 

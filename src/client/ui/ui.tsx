@@ -4,6 +4,7 @@ import { autoUpdate, computePosition, flip, offset, shift, size, type Placement 
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
+import { locale, t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 
 /** A callback whose identity never changes and whose body is always the latest. */
@@ -385,10 +386,10 @@ export function Notes() {
 
 // --- Time, said the way people say it ------------------------------------------------
 
-const RELATIVE = new Intl.RelativeTimeFormat('zh', { numeric: 'auto' });
+const RELATIVE = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 export function ago(date: string, now = Date.now()): string {
   const minutes = Math.trunc((Date.parse(date) - now) / 60_000);
-  if (minutes > -1) return '刚刚';
+  if (minutes > -1) return t('Just now');
   if (minutes > -60) return RELATIVE.format(minutes, 'minute');
   if (minutes > -60 * 24) return RELATIVE.format(Math.trunc(minutes / 60), 'hour');
   // By the calendar: what was written last night was written yesterday.
@@ -397,7 +398,7 @@ export function ago(date: string, now = Date.now()): string {
   return day(date);
 }
 const year = (date: string) => (new Date(date).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' } as const);
-export const day = (date: string) => new Intl.DateTimeFormat('zh', {
+export const day = (date: string) => new Intl.DateTimeFormat(locale, {
   ...year(date), month: 'long', day: 'numeric',
 }).format(new Date(date));
-export const moment = (date: string) => new Intl.DateTimeFormat('zh', { ...year(date), month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(date));
+export const moment = (date: string) => new Intl.DateTimeFormat(locale, { ...year(date), month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(date));

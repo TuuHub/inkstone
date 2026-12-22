@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import type { Issue } from '../shared/checks.ts';
 import type { Post } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
 import { api, Refused } from './api.ts';
 import { Icon } from './icons.tsx';
 import { languageName, publicUrl, useLastRelease, useStatus, useWorld, type Reading } from './library.tsx';
@@ -38,10 +39,10 @@ function Progress({ post }: { post: Post }) {
   const told = state === 'live' || state === 'late' || (state === 'sent' && Date.now() - Date.parse(createdAt) > 400);
   return (
     <ol className="steps">
-      <Step state="done">{down ? '撤下' : '发出'}，{moment(createdAt)}</Step>
-      <Step state={state === 'failed' ? 'bad' : told ? 'done' : 'now'}>{state === 'failed' ? error : '网站已收到'}</Step>
+      <Step state="done">{down ? t('Unpublish') : '发出'}，{moment(createdAt)}</Step>
+      <Step state={state === 'failed' ? 'bad' : told ? 'done' : 'now'}>{state === 'failed' ? error : t('Site notified')}</Step>
       <Step state={state === 'live' ? 'done' : state === 'late' ? 'bad' : state === 'failed' ? 'next' : 'now'}>
-        {state === 'live' ? `${down ? '已下线' : '已上线'}${liveAt ? `，${moment(liveAt)}` : ''}` : state === 'late' ? error : down ? '等待下线' : '等待上线'}
+        {state === 'live' ? `${down ? t('Taken down') : t('Live')}${liveAt ? `，${moment(liveAt)}` : ''}` : state === 'late' ? error : down ? t('Waiting to come down') : t('Waiting to go live')}
       </Step>
     </ol>
   );
@@ -60,7 +61,7 @@ function TakeDown({ disabled, onDone }: { disabled: boolean; onDone: () => void 
         if (sure) onDone();
       }}
     >
-      {sure ? '确定撤下' : '撤下'}
+      {sure ? t('Confirm unpublish') : t('Unpublish')}
     </Button>
   );
 }
@@ -84,7 +85,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
   const last = React.useRef(release?.state);
   React.useEffect(() => {
     if (last.current === 'sent' && release?.state === 'live' && release.kind === 'publish' && !open) {
-      say('已上线', { action: { label: '打开', run: () => void window.open(release.url ?? '', '_blank', 'noopener') } });
+      say(t('Live'), { action: { label: t('Open'), run: () => void window.open(release.url ?? '', '_blank', 'noopener') } });
     }
     last.current = release?.state;
   }, [release?.state, release?.kind, release?.url, open]);
@@ -94,7 +95,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
     try {
       await work();
     } catch (error) {
-      say(error instanceof Refused && error.status === 422 ? '还有要改的，没有发出' : '服务器没有回应，没有发出', { bad: true });
+      say(error instanceof Refused && error.status === 422 ? t('Not published, something needs fixing') : t('Not published, the server did not answer'), { bad: true });
     } finally {
       setBusy(false);
     }
@@ -105,12 +106,12 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
     await api.publish(post.id);
   });
 
-  const label = { draft: '发布', news: '更新', live: '已上线', going: '正在上线', trouble: '上线失败', archived: '发布' }[standing];
+  const label = { draft: t('Publish'), news: t('Update'), live: t('Live'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Publish') }[standing];
   if (standing === 'archived') return null;
   const canSend = standing === 'draft' || standing === 'news';
   return (
     <Pop
-      label="发布"
+      label={t('Publish')}
       placement="bottom-end"
       className="publish"
       open={open}
@@ -140,7 +141,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
               <div className="publish-foot">
                 {post.live && <TakeDown disabled={busy || status === 'offline'} onDone={() => void act(() => api.unpublish(post.id))} />}
                 <Button kind="main" disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => void publish()}>
-                  {status === 'offline' ? '离线' : stops.length ? `${stops.length} 处要改` : post.live ? '更新' : '发布'}
+                  {status === 'offline' ? t('Offline') : stops.length ? `${stops.length} 处要改` : post.live ? t('Update') : t('Publish')}
                 </Button>
               </div>
             </>
@@ -149,8 +150,8 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
               <Progress post={post} />
               <div className="publish-foot">
                 <TakeDown disabled={busy || status === 'offline'} onDone={() => void act(() => api.unpublish(post.id))} />
-                {standing === 'trouble' && <Button kind="main" disabled={busy} onClick={() => void act(() => api.retry(release!.id))}>重试</Button>}
-                {standing === 'live' && <Button kind="plain" onClick={() => { close(); window.open(publicUrl(library, post), '_blank', 'noopener'); }}>打开网页</Button>}
+                {standing === 'trouble' && <Button kind="main" disabled={busy} onClick={() => void act(() => api.retry(release!.id))}>{t('Try again')}</Button>}
+                {standing === 'live' && <Button kind="plain" onClick={() => { close(); window.open(publicUrl(library, post), '_blank', 'noopener'); }}>{t('Open page')}</Button>}
               </div>
             </>
           )}

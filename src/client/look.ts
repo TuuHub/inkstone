@@ -4,6 +4,7 @@
 import * as React from 'react';
 
 import type { Font, SettingsFields } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
 
 /** Faces that come as files are only fetched by those who write in them. */
 const FACES: Record<Font, { load: () => Promise<unknown>; first: string } | null> = {
@@ -12,7 +13,7 @@ const FACES: Record<Font, { load: () => Promise<unknown>; first: string } | null
   kai: { load: () => import('./fonts/font-kai.css'), first: '16px "LXGW WenKai"' },
   mono: null,
 };
-export const FONT_NAMES: [Font, string][] = [['sans', '黑体'], ['serif', '宋体'], ['kai', '楷体'], ['mono', '等宽']];
+export const FONT_NAMES: [Font, string][] = [['sans', t('Sans')], ['serif', t('Serif')], ['kai', t('Kai')], ['mono', t('Mono')]];
 const PATIENCE_MS = 600;
 
 export const loadFace = async (font: Font): Promise<void> => {

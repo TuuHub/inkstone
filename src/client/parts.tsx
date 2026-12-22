@@ -3,6 +3,7 @@
 import * as React from 'react';
 
 import type { Post } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
 import type { Permission } from './api.ts';
 import { useShell } from './App.tsx';
 import { useLastRelease, useNews } from './library.tsx';
@@ -12,7 +13,7 @@ export function Head({ sideOpen, children }: { sideOpen: boolean; children: Reac
   const { openSide } = useShell();
   return (
     <header className="head">
-      {!sideOpen && <Button icon="sidebar" label="打开侧栏" onClick={openSide} />}
+      {!sideOpen && <Button icon="sidebar" label={t('Open sidebar')} onClick={openSide} />}
       {children}
     </header>
   );
@@ -20,7 +21,7 @@ export function Head({ sideOpen, children }: { sideOpen: boolean; children: Reac
 
 export type Standing = 'draft' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
 export const STATE_NAMES: Record<Standing, string> = {
-  draft: '草稿', live: '已上线', news: '待更新', going: '正在上线', trouble: '上线失败', archived: '归档',
+  draft: t('Draft'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archive'),
 };
 
 /** How a post stands with its readers, in one word. */
@@ -177,6 +178,6 @@ export function Tabs<Id extends string>({ label, value, options, onChange, class
 
 export type Level = Permission;
 /** What an agent may do. */
-export const MAY: Record<Level, string> = { read: '只读', write: '可编辑', publish: '可发布' };
+export const MAY: Record<Level, string> = { read: t('Read@may'), write: t('Edit@may'), publish: t('Publish@may') };
 export const Levels = ({ value, onChange }: { value: Level; onChange: (level: Level) => void }) =>
-  <Tabs label="权限" className="levels" value={value} options={Object.entries(MAY) as [Level, string][]} onChange={onChange} />;
+  <Tabs label={t('Permission')} className="levels" value={value} options={Object.entries(MAY) as [Level, string][]} onChange={onChange} />;

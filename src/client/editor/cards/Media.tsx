@@ -5,6 +5,7 @@ import * as React from 'react';
 import { AudioNode, VideoNode, type Width } from '../../../shared/text/cards.ts';
 import { embedOf } from '../../../shared/text/embeds.ts';
 import { musicFromAddress } from '../../../shared/text/music-input.ts';
+import { t } from '../../../shared/words.ts';
 import { Icon } from '../../icons.tsx';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
@@ -34,8 +35,8 @@ function VideoView(props: NodeViewProps) {
       <NodeViewWrapper className="ed-block ed-card ed-video" data-selected={selected ? '' : undefined}>
         <AddressField
           icon={<Icon name="video" />}
-          placeholder="粘贴视频网址"
-          upload={{ accept: 'video/*', onFile: (picked) => void takeOwn(picked).then(updateAttributes, () => onTrouble('视频打不开')) }}
+          placeholder={t('Paste a video address')}
+          upload={{ accept: 'video/*', onFile: (picked) => void takeOwn(picked).then(updateAttributes, () => onTrouble(t('The video will not open'))) }}
           onCancel={card.drop}
           onDone={(address) => {
             const known = embedOf(address);
@@ -51,7 +52,7 @@ function VideoView(props: NodeViewProps) {
     <NodeViewWrapper as="figure" className={`ed-block ed-card ed-video ed-${width}`} data-selected={selected ? '' : undefined}>
       <div className="ed-media" contentEditable={false}>
         {!file.url || bad === file.url
-          ? <div className="ed-broken"><p><strong>{file.trouble ?? '这里放不了'}</strong> {file.waiting ? '' : src}</p></div>
+          ? <div className="ed-broken"><p><strong>{file.trouble ?? t('Cannot play here')}</strong> {file.waiting ? '' : src}</p></div>
           : (
             <video
               // Another one starts over.
@@ -78,15 +79,15 @@ function VideoView(props: NodeViewProps) {
         {card.live && (
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
-            <Button icon="loop" label="静音循环" aria-pressed={loop} onClick={() => updateAttributes({ loop: !loop })} />
-            <Button icon="image" label="换封面" onClick={() => setPicking(true)} />
+            <Button icon="loop" label={t('Loop muted')} aria-pressed={loop} onClick={() => updateAttributes({ loop: !loop })} />
+            <Button icon="image" label={t('Change cover')} onClick={() => setPicking(true)} />
           </Tools>
         )}
       </div>
       <Caption node={node} live={card.live} />
       {picking && (
         <Pictures
-          label="视频封面"
+          label={t('Video cover')}
           onClose={() => setPicking(false)}
           onFiles={([picked]) => void take(picked!).then(({ src: next }) => updateAttributes({ poster: next }))}
           onAddress={({ src: next }) => updateAttributes({ poster: next })}
@@ -121,8 +122,8 @@ function AudioView(props: NodeViewProps) {
       <NodeViewWrapper className="ed-block ed-card ed-audio" data-selected={selected ? '' : undefined}>
         <AddressField
           icon={<Icon name="audio" />}
-          placeholder="粘贴音频网址"
-          upload={{ accept: 'audio/*', onFile: (picked) => void takeOwn(picked).then(updateAttributes, () => onTrouble('音频打不开')) }}
+          placeholder={t('Paste an audio address')}
+          upload={{ accept: 'audio/*', onFile: (picked) => void takeOwn(picked).then(updateAttributes, () => onTrouble(t('The audio will not open'))) }}
           onCancel={card.drop}
           onDone={(address) => {
             const song = musicFromAddress(address);
@@ -143,7 +144,7 @@ function AudioView(props: NodeViewProps) {
         className="song-art"
         contentEditable={false}
         disabled={!file.url || bad}
-        aria-label={now.on ? '暂停' : '播放'}
+        aria-label={now.on ? t('Pause') : t('Play')}
         data-bare={cover ? undefined : ''}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => { if (now.on) player.current!.pause(); else void player.current!.play().catch(() => setBad(true)); }}
@@ -152,7 +153,7 @@ function AudioView(props: NodeViewProps) {
         <span className="song-play"><Icon name={now.on ? 'pause' : 'play'} size={18} /></span>
       </button>
       <div className="ed-audio-text">
-        <NodeViewContent className="ed-audio-title" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={card.live ? '标题' : ''} />
+        <NodeViewContent className="ed-audio-title" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={card.live ? t('Title') : ''} />
         <div className="ed-audio-line" contentEditable={false}>
           <input
             type="range"
@@ -160,20 +161,20 @@ function AudioView(props: NodeViewProps) {
             max={Number.isFinite(now.all) ? now.all : 1}
             step="any"
             value={now.at}
-            aria-label="进度"
+            aria-label={t('Position')}
             aria-valuetext={clock(now.at)}
             disabled={!Number.isFinite(now.all)}
             style={{ '--at': `${(now.at / (now.all || 1)) * 100 || 0}%` } as React.CSSProperties}
             onChange={(event) => { player.current!.currentTime = Number(event.target.value); look(); }}
           />
-          <span>{bad ? '打不开' : file.trouble ?? file.waiting ?? `${clock(now.at)} / ${clock(now.all)}`}</span>
+          <span>{bad ? t('Will not open') : file.trouble ?? file.waiting ?? `${clock(now.at)} / ${clock(now.all)}`}</span>
         </div>
       </div>
       {file.url && <audio ref={player} src={file.url} preload="metadata" onLoadedMetadata={look} onDurationChange={look} onTimeUpdate={look} onPlay={look} onPause={look} onEnded={look} onError={() => setBad(true)} />}
-      {card.live && <Tools><Button icon="image" label={cover ? '换封面' : '加封面'} onClick={() => setPicking(true)} />{cover && <Button icon="close" label="移除封面" onClick={() => updateAttributes({ cover: '' })} />}</Tools>}
+      {card.live && <Tools><Button icon="image" label={cover ? t('Change cover') : t('Add cover')} onClick={() => setPicking(true)} />{cover && <Button icon="close" label={t('Remove cover')} onClick={() => updateAttributes({ cover: '' })} />}</Tools>}
       {picking && (
         <Pictures
-          label="音频封面"
+          label={t('Audio cover')}
           onClose={() => setPicking(false)}
           onFiles={([picked]) => void take(picked!).then(({ src: next }) => updateAttributes({ cover: next }))}
           onAddress={({ src: next }) => updateAttributes({ cover: next })}

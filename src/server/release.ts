@@ -178,7 +178,7 @@ export class Releases {
     const release = this.store.get('release', id);
     if (!release || release.state === 'replaced') return false;
     // Its word that it worked still has to be true at the public address.
-    if (state === 'failed') this.settle(id, 'failed', error?.slice(0, 500) || '网站报告失败');
+    if (state === 'failed') this.settle(id, 'failed', error?.slice(0, 500) || 'The site reported a failure');
     return true;
   }
 
@@ -210,9 +210,9 @@ export class Releases {
           body,
           signal: AbortSignal.timeout(20_000),
         });
-        if (!response.ok) return this.settle(release.id, 'failed', `网站返回 ${response.status}`);
+        if (!response.ok) return this.settle(release.id, 'failed', `The site answered ${response.status}`);
       } catch {
-        return this.settle(release.id, 'failed', '网站没有回应');
+        return this.settle(release.id, 'failed', 'The site did not answer');
       }
     }
     await this.watch(release);
@@ -244,7 +244,7 @@ export class Releases {
         return;
       }
       if (Date.now() > until) {
-        if (!stop.signal.aborted) this.settle(release.id, 'late', '页面还没更新');
+        if (!stop.signal.aborted) this.settle(release.id, 'late', 'The page has not changed yet');
         return;
       }
       await Bun.sleep(wait);

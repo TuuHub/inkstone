@@ -4,6 +4,7 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap
 import * as React from 'react';
 
 import { ButtonNode, CALLOUT_COLORS, CalloutNode, ToggleNode, type CalloutColor } from '../../../shared/text/cards.ts';
+import { t } from '../../../shared/words.ts';
 import { Icon } from '../../icons.tsx';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { Ask, isAddress, Tools, useCard } from './parts.tsx';
@@ -11,7 +12,7 @@ import { Ask, isAddress, Tools, useCard } from './parts.tsx';
 // --- Callouts ----------------------------------------------------------------------
 
 const EMOJI = ['💡', '📌', '⚠️', '❗', 'ℹ️', '✅', '❌', '❓', '💬', '📝', '🔗', '📎', '🎉', '🔥', '⭐', '❤️', '🚧', '🧪', '🗓️', '🎧', '📷', '🌊', '☕', '🍃'];
-const COLOR_NAMES: Record<CalloutColor, string> = { grey: '灰', blue: '蓝', green: '绿', yellow: '黄', red: '红', pink: '粉', purple: '紫' };
+const COLOR_NAMES: Record<CalloutColor, string> = { grey: t('Grey'), blue: t('Blue'), green: t('Green'), yellow: t('Yellow'), red: t('Red'), pink: t('Pink'), purple: t('Purple') };
 
 function CalloutView(props: NodeViewProps) {
   const { node, selected, updateAttributes } = props;
@@ -21,29 +22,29 @@ function CalloutView(props: NodeViewProps) {
   const [open, setOpen] = React.useState(false);
   return (
     <NodeViewWrapper className={`ed-block ed-callout ed-tint-${color}`} data-selected={selected ? '' : undefined}>
-      <button ref={setAnchor} type="button" className="ed-emoji" contentEditable={false} aria-label="图标和颜色" aria-expanded={open} disabled={!live} onMouseDown={(event) => event.preventDefault()} onClick={() => setOpen(!open)}>
+      <button ref={setAnchor} type="button" className="ed-emoji" contentEditable={false} aria-label={t('Icon and colour')} aria-expanded={open} disabled={!live} onMouseDown={(event) => event.preventDefault()} onClick={() => setOpen(!open)}>
         {emoji || <Icon name="bulb" />}
       </button>
       {open && anchor && (
-        <Hang anchor={anchor} label="图标和颜色" className="ed-looks" onClose={() => setOpen(false)}>
-          <div className="ed-colors" role="group" aria-label="颜色">
+        <Hang anchor={anchor} label={t('Icon and colour')} className="ed-looks" onClose={() => setOpen(false)}>
+          <div className="ed-colors" role="group" aria-label={t('Colour')}>
             {CALLOUT_COLORS.map((name) => <button key={name} type="button" className={`ed-tint-${name}`} aria-label={COLOR_NAMES[name]} aria-pressed={name === color} onClick={() => updateAttributes({ color: name })} />)}
           </div>
-          <div className="ed-emojis" role="group" aria-label="图标">
+          <div className="ed-emojis" role="group" aria-label={t('Icon')}>
             {EMOJI.map((one) => <button key={one} type="button" aria-pressed={one === emoji} onClick={() => { updateAttributes({ emoji: one }); setOpen(false); }}>{one}</button>)}
           </div>
           <div className="ed-emoji-own">
             <input
               className="field"
-              placeholder="别的 emoji"
-              aria-label="别的 emoji"
+              placeholder={t('Another emoji')}
+              aria-label={t('Another emoji')}
               onChange={(event) => {
                 const own = [...new Intl.Segmenter().segment(event.target.value.trim())].at(-1)?.segment;
                 if (own && !(event.nativeEvent as InputEvent).isComposing) updateAttributes({ emoji: own });
               }}
               onKeyDown={(event) => { if (event.key === 'Enter' && !composing(event)) setOpen(false); }}
             />
-            {emoji && <Button onClick={() => { updateAttributes({ emoji: '' }); setOpen(false); }}>不用</Button>}
+            {emoji && <Button onClick={() => { updateAttributes({ emoji: '' }); setOpen(false); }}>{t('None')}</Button>}
           </div>
         </Hang>
       )}
@@ -85,13 +86,13 @@ function ToggleView(props: NodeViewProps) {
   return (
     <NodeViewWrapper className="ed-block ed-toggle" data-selected={selected ? '' : undefined} data-open={open || undefined}>
       <div className="ed-toggle-top" contentEditable={false}>
-        <button type="button" aria-label={open ? '收起' : '展开'} aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => setOpen(!open)}><Icon name="right" /></button>
+        <button type="button" aria-label={open ? t('Collapse') : t('Expand')} aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => setOpen(!open)}><Icon name="right" /></button>
         <input
           ref={title}
           value={draft ?? summary}
           readOnly={!live}
-          placeholder="标题"
-          aria-label="折叠标题"
+          placeholder={t('Title')}
+          aria-label={t('Toggle title')}
           onCompositionStart={(event) => setDraft(event.currentTarget.value)}
           onCompositionEnd={(event) => { setDraft(null); updateAttributes({ summary: event.currentTarget.value }); }}
           onChange={(event) => (draft === null ? updateAttributes({ summary: event.target.value }) : setDraft(event.target.value))}
@@ -128,11 +129,11 @@ function PressView(props: NodeViewProps) {
   const { live } = useCard(props);
   return (
     <NodeViewWrapper className="ed-block ed-card ed-press" data-align={align} data-selected={selected ? '' : undefined}>
-      <NodeViewContent className="ed-press-text" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={live ? '按钮文字' : ''} data-bad={href ? undefined : ''} />
+      <NodeViewContent className="ed-press-text" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={live ? t('Button text') : ''} data-bad={href ? undefined : ''} />
       {live && (
         <Tools>
-          <Ask label="链接" placeholder="粘贴链接" value={href} check={isAddress} onSave={(next) => updateAttributes({ href: next })} button={(more) => <Button {...more} icon="link" aria-pressed={Boolean(href)}>{href ? '' : '加链接'}</Button>} />
-          <Button icon={align === 'center' ? 'center' : 'start'} label={align === 'center' ? '靠左' : '居中'} onClick={() => updateAttributes({ align: align === 'center' ? 'left' : 'center' })} />
+          <Ask label={t('Link')} placeholder={t('Paste a link')} value={href} check={isAddress} onSave={(next) => updateAttributes({ href: next })} button={(more) => <Button {...more} icon="link" aria-pressed={Boolean(href)}>{href ? '' : t('Add link')}</Button>} />
+          <Button icon={align === 'center' ? 'center' : 'start'} label={align === 'center' ? t('Align left') : t('Align centre')} onClick={() => updateAttributes({ align: align === 'center' ? 'left' : 'center' })} />
         </Tools>
       )}
     </NodeViewWrapper>

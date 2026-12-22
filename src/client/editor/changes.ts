@@ -5,6 +5,7 @@ import { Extension } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { t } from '../../shared/words.ts';
 
 export interface Change {
   /** Positions in the text as it stands. Equal when something was only taken out. */
@@ -93,7 +94,7 @@ export const Changes = Extension.create({
                 return [Decoration.widget(change.from, () => {
                   const mark = document.createElement('div');
                   mark.className = 'ed-gone';
-                  mark.textContent = change.before || '已删除一块';
+                  mark.textContent = change.before || t('Deleted block');
                   return mark;
                 }, { side: -1, ignoreSelection: true })];
               }

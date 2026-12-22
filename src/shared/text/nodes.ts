@@ -12,6 +12,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { captionOf, cardNodes, own, sizeOf, widthOf, type Width } from './cards.ts';
 import { writePicture } from './containers.ts';
 import { appleMusicId, parseMusicDirective, writeMusicDirective, type SongSource } from './music-input.ts';
+import { t } from '../words.ts';
 
 /** A song, kept as an id and written as a `[!music …]` line. */
 export const MusicNode = Node.create<{ sources: SongSource[] }>({
@@ -182,7 +183,7 @@ export const TaskListNode = TaskList.extend({
 export const TaskItemNode = TaskItem.extend({
   renderHTML: ({ node }) => ['li', { class: 'task-list-item', 'data-type': 'taskItem', 'data-checked': String(Boolean(node.attrs.checked)) },
     ['input', { type: 'checkbox', disabled: '', ...(node.attrs.checked ? { checked: '' } : {}) }], ['div', 0]] as never,
-}).configure({ nested: true, a11y: { checkboxLabel: (node) => node.firstChild?.textContent || '待办' } });
+}).configure({ nested: true, a11y: { checkboxLabel: (node) => node.firstChild?.textContent || t('To-do') } });
 
 /** `#` and `######` have no level of their own here; the nearest one keeps them headings. */
 const HeadingNode = Heading.extend({

@@ -8,6 +8,7 @@ import { inLang, said, type Post } from './model.ts';
 import type { Picture } from './text/cards.ts';
 import type { DirectiveGrammar } from './text/grammar.ts';
 import { findProblems } from './text/problems.ts';
+import { locale, t } from './words.ts';
 
 export interface Issue {
   /** `stop` keeps the post from going out; `warn` is worth a look. */
@@ -38,45 +39,45 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
   const issues: Issue[] = [];
   const add = (level: Issue['level'], lang: string, message: string, more: Partial<Issue> = {}) => issues.push({ level, lang, message, ...more });
 
-  if (!post.slug) add('stop', post.lang, '没有网址', { field: 'slug' });
-  if (post.featured && post.visibility === 'unlisted') add('warn', post.lang, '置顶了，但不公开', { field: 'visibility' });
+  if (!post.slug) add('stop', post.lang, t('No address'), { field: 'slug' });
+  if (post.featured && post.visibility === 'unlisted') add('warn', post.lang, t('Pinned, but unlisted'), { field: 'visibility' });
 
   for (const { lang, node, opening } of texts) {
     const main = lang === post.lang;
     const empty = isEmpty(node);
     if (!main && empty) continue;
-    const name = main ? '' : `${languageName(lang)}：`;
-    if (!inLang(post, 'title', lang).trim()) add('stop', lang, `${name}没有标题`, { field: 'title' });
-    if (empty) add('stop', lang, `${name}没有正文`);
+    const name = (message: string) => (main ? message : t('{language}: {message}', { language: languageName(lang), message }));
+    if (!inLang(post, 'title', lang).trim()) add('stop', lang, name(t('No title')), { field: 'title' });
+    if (empty) add('stop', lang, name(t('No text')));
 
-    for (const { from, to, message } of findProblems(node, grammar)) add('stop', lang, `${name}${message}`, { at: { from, to } });
+    for (const { from, to, message } of findProblems(node, grammar)) add('stop', lang, name(message), { at: { from, to } });
     const bare: { from: number; to: number }[] = [];
     node.descendants((child, pos) => {
       const at = { from: pos, to: pos + child.nodeSize };
-      if (child.type.name === 'music' && !child.attrs.id) add('stop', lang, `${name}有音乐没选歌`, { at });
+      if (child.type.name === 'music' && !child.attrs.id) add('stop', lang, name(t('A song is not chosen yet')), { at });
       const { name: type } = child.type;
       const pictures = type === 'gallery' ? child.attrs.pictures as Picture[] : type === 'figure' ? [child.attrs as Picture] : [];
-      if ([child.attrs.src, child.attrs.poster, child.attrs.cover, child.attrs.image, ...pictures.map(({ src }) => src)].some((src) => /^(?:blob|data|local):/u.test(String(src ?? '')))) add('stop', lang, `${name}文件还没传完`, { at });
+      if ([child.attrs.src, child.attrs.poster, child.attrs.cover, child.attrs.image, ...pictures.map(({ src }) => src)].some((src) => /^(?:blob|data|local):/u.test(String(src ?? '')))) add('stop', lang, name(t('A file is still uploading')), { at });
       // What a caption says about one picture it says for whoever cannot see it.
       else for (const picture of pictures) if (!picture.alt && !(type === 'figure' && child.content.size)) bare.push(at);
-      if (type === 'gallery' && !pictures.length) add('stop', lang, `${name}图集没有图片`, { at });
-      if (type === 'button' && !child.attrs.href) add('stop', lang, `${name}按钮没有链接`, { at });
-      if (type === 'button' && !child.content.size) add('stop', lang, `${name}按钮没有文字`, { at });
-      if ((type === 'bookmark' && !child.attrs.url) || (/^(?:video|audio|embed|figure)$/u.test(type) && !child.attrs.src)) add('stop', lang, `${name}有一块没填内容`, { at });
+      if (type === 'gallery' && !pictures.length) add('stop', lang, name(t('A gallery has no pictures')), { at });
+      if (type === 'button' && !child.attrs.href) add('stop', lang, name(t('A button has no link')), { at });
+      if (type === 'button' && !child.content.size) add('stop', lang, name(t('A button has no text')), { at });
+      if ((type === 'bookmark' && !child.attrs.url) || (/^(?:video|audio|embed|figure)$/u.test(type) && !child.attrs.src)) add('stop', lang, name(t('A block is not filled in')), { at });
       return !child.isTextblock;
     });
-    if (bare.length) add('warn', lang, `${name}${bare.length} 张图没有替代文字`, { at: bare[0] });
+    if (bare.length) add('warn', lang, name(t('{n} picture has no alt text|{n} pictures have no alt text', { n: bare.length })), { at: bare[0] });
 
     if (post.visibility === 'public' && !post.noindex) {
       const { title, description } = said(post, lang, opening);
-      if (room(title) > TITLE_ROOM) add('warn', lang, `${name}标题过长`, { field: 'seoTitle' });
-      if (!inLang(post, 'seoDescription', lang) && !inLang(post, 'excerpt', lang)) add('warn', lang, `${name}没有摘要`, { field: 'excerpt' });
-      else if (room(description) > DESCRIPTION_ROOM) add('warn', lang, `${name}描述过长`, { field: 'seoDescription' });
+      if (room(title) > TITLE_ROOM) add('warn', lang, name(t('Title too long')), { field: 'seoTitle' });
+      if (!inLang(post, 'seoDescription', lang) && !inLang(post, 'excerpt', lang)) add('warn', lang, name(t('No excerpt')), { field: 'excerpt' });
+      else if (room(description) > DESCRIPTION_ROOM) add('warn', lang, name(t('Description too long')), { field: 'seoDescription' });
     }
   }
   return issues.sort((a, b) => Number(a.level === 'warn') - Number(b.level === 'warn'));
 }
 
-const NAMES = typeof Intl === 'object' ? new Intl.DisplayNames(['zh'], { type: 'language' }) : null;
-/** What a language is called by the people who read it here: 中文, 英文. */
+const NAMES = typeof Intl === 'object' ? new Intl.DisplayNames([locale], { type: 'language' }) : null;
+/** What a language is called in the language of the interface. */
 export const languageName = (lang: string) => (NAMES?.of(lang) ?? lang).replace(/语$/u, '文');

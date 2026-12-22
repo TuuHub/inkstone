@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { BookmarkNode, EmbedNode, frameStyle, type LinkFace, type Width } from '../../../shared/text/cards.ts';
 import { embedOf, isFrameable } from '../../../shared/text/embeds.ts';
+import { t } from '../../../shared/words.ts';
 import { api } from '../../api.ts';
 import { Icon } from '../../icons.tsx';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
@@ -11,7 +12,7 @@ import { AddressField, Ask, Caption, isAddress, Tools, useCard, useFile, Widths 
 
 const hostOf = (url: string) => URL.parse(url)?.hostname.replace(/^www\./u, '') ?? url;
 const FACE: { name: keyof LinkFace; label: string }[] = [
-  { name: 'title', label: '标题' }, { name: 'description', label: '描述' }, { name: 'site', label: '网站' }, { name: 'image', label: '图片地址' },
+  { name: 'title', label: t('Title') }, { name: 'description', label: t('Description') }, { name: 'site', label: t('Site@card') }, { name: 'image', label: t('Image address') },
 ];
 
 function BookmarkView(props: NodeViewProps) {
@@ -37,7 +38,7 @@ function BookmarkView(props: NodeViewProps) {
       <NodeViewWrapper className="ed-block ed-card ed-bookmark" data-selected={selected ? '' : undefined}>
         <AddressField
           icon={<Icon name="bookmark" />}
-          placeholder="粘贴网址"
+          placeholder={t('Paste an address')}
           busy={busy}
           onCancel={() => { if (!busy) card.drop(); }}
           onDone={(address) => { void look(address).then(card.leave); return null; }}
@@ -61,15 +62,15 @@ function BookmarkView(props: NodeViewProps) {
         </div>
         {card.live && (
           <Tools>
-            <Button ref={setAnchor} icon="pencil" label="编辑" aria-expanded={editing} onClick={() => setEditing(!editing)} />
-            <Button icon="loop" label="重新读取" disabled={busy} onClick={() => void look(url)} />
-            <Button icon="link" label="变成普通链接" onClick={() => card.become({ type: 'paragraph', content: [{ type: 'text', text: face.title || url, marks: [{ type: 'link', attrs: { href: url } }] }] })} />
-            <Button icon="out" label="打开" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} />
+            <Button ref={setAnchor} icon="pencil" label={t('Edit@verb')} aria-expanded={editing} onClick={() => setEditing(!editing)} />
+            <Button icon="loop" label={t('Read again')} disabled={busy} onClick={() => void look(url)} />
+            <Button icon="link" label={t('Turn into a plain link')} onClick={() => card.become({ type: 'paragraph', content: [{ type: 'text', text: face.title || url, marks: [{ type: 'link', attrs: { href: url } }] }] })} />
+            <Button icon="out" label={t('Open')} onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} />
           </Tools>
         )}
         {editing && anchor && (
-          <Hang anchor={anchor} label="链接卡片" placement="bottom-end" className="ed-form" onClose={() => setEditing(false)}>
-            <label>网址<Field value={url} check={isAddress} onSave={(next) => { if (next) updateAttributes({ url: next }); }} onDone={() => setEditing(false)} /></label>
+          <Hang anchor={anchor} label={t('Link card')} placement="bottom-end" className="ed-form" onClose={() => setEditing(false)}>
+            <label>{t('Address')}<Field value={url} check={isAddress} onSave={(next) => { if (next) updateAttributes({ url: next }); }} onDone={() => setEditing(false)} /></label>
             {FACE.map(({ name, label }) => (
               <label key={name}>{label}<Field value={face[name]} auto={name === 'title'} onSave={(next) => updateAttributes({ [name]: next })} onDone={() => setEditing(false)} /></label>
             ))}
@@ -109,14 +110,14 @@ function EmbedView(props: NodeViewProps) {
   /** An address nobody lets be framed may still be fine as a card. */
   const take = (address: string): string | null => {
     const known = embedOf(address);
-    if (!known && !isFrameable(address)) return '需要 https 地址';
+    if (!known && !isFrameable(address)) return t('Needs an https address');
     updateAttributes(known ? { src: known.src, w: known.w, h: known.h } : { src: address, w: null, h: 420 });
     return null;
   };
   if (!src) {
     return (
       <NodeViewWrapper className="ed-block ed-card ed-embed" data-selected={selected ? '' : undefined}>
-        <AddressField icon={<Icon name="frame" />} placeholder="粘贴 YouTube、Bilibili 等网址" onCancel={card.drop} onDone={(address) => { const wrong = take(address); if (!wrong) window.setTimeout(card.leave, 0); return wrong; }} />
+        <AddressField icon={<Icon name="frame" />} placeholder={t('Paste an address from YouTube, Bilibili and others')} onCancel={card.drop} onDone={(address) => { const wrong = take(address); if (!wrong) window.setTimeout(card.leave, 0); return wrong; }} />
       </NodeViewWrapper>
     );
   }
@@ -127,12 +128,12 @@ function EmbedView(props: NodeViewProps) {
       <div className="ed-media" contentEditable={false} onMouseDown={(event) => { if (event.button === 0) { event.preventDefault(); card.select(); } }}>
         {safe
           ? <iframe src={src} title={title || hostOf(src)} style={styleOf(frameStyle({ src, w, h }))} loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" />
-          : <div className="ed-broken"><p><strong>不能嵌入</strong> {src}</p></div>}
+          : <div className="ed-broken"><p><strong>{t('Cannot be embedded')}</strong> {src}</p></div>}
         {card.live && (
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
-            <Ask label="地址" value={src} onSave={(next) => void take(next)} check={(text) => (isFrameable(text) ? null : '需要 https 地址')} button={(more) => <Button {...more} icon="pencil" label="换地址" />} />
-            <Button icon="out" label="打开" onClick={() => window.open(src, '_blank', 'noopener,noreferrer')} />
+            <Ask label={t('Address@link')} value={src} onSave={(next) => void take(next)} check={(text) => (isFrameable(text) ? null : t('Needs an https address'))} button={(more) => <Button {...more} icon="pencil" label={t('Change address')} />} />
+            <Button icon="out" label={t('Open')} onClick={() => window.open(src, '_blank', 'noopener,noreferrer')} />
           </Tools>
         )}
       </div>

@@ -9,6 +9,7 @@ import type { World } from '../library.tsx';
 import { bodyId, langField, newLangs, SLUG, slugify, type PostFields } from '../../shared/model.ts';
 import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { bareNodes } from '../../shared/text/nodes.ts';
+import { listed } from '../../shared/words.ts';
 import { readGhost } from './ghost.ts';
 import { readMarkdown, readPage } from './pages.ts';
 import type { Incoming, Shelf } from './shelf.ts';
@@ -53,7 +54,7 @@ export async function readShelf(picked: File[]): Promise<Shelf> {
     home ??= shelf.home;
   }
   if (!posts.length) throw new Error('nothing to bring in');
-  return { from: [...from].join('、'), posts, home, files };
+  return { from: listed([...from]), posts, home, files };
 }
 
 export interface Imported { posts: number; translations: number; skipped: string[]; live: string[] }

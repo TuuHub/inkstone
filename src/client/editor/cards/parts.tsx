@@ -7,6 +7,7 @@ import { NodeViewContent } from '@tiptap/react';
 import * as React from 'react';
 
 import type { Width } from '../../../shared/text/cards.ts';
+import { t } from '../../../shared/words.ts';
 import { isLocal, picturePart, pictureTrouble, pictureUrl, subscribeFiles } from '../../sync/files.ts';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 
@@ -15,13 +16,13 @@ export function useFile(src: string): { url: string | null; waiting: string | nu
   const url = React.useSyncExternalStore(subscribeFiles, () => (src ? pictureUrl(src) : null));
   const trouble = React.useSyncExternalStore(subscribeFiles, () => pictureTrouble(src));
   const part = React.useSyncExternalStore(subscribeFiles, () => { const now = picturePart(src); return now === null ? null : Math.floor(now * 100); });
-  const waiting = !isLocal(src) ? null : !navigator.onLine ? '联网后上传' : part && part < 100 ? `正在上传 ${part}%` : '正在上传';
-  return { url, waiting, trouble: trouble ?? (isLocal(src) && !url ? '等另一台设备上传' : null) };
+  const waiting = !isLocal(src) ? null : !navigator.onLine ? t('Uploads when online') : part && part < 100 ? t('Uploading {part}%', { part }) : t('Uploading');
+  return { url, waiting, trouble: trouble ?? (isLocal(src) && !url ? t('Waiting for the other device') : null) };
 }
 
 /** The line under a card. The same under every one of them. */
 export const Caption = ({ node, live }: { node: NodeViewProps['node']; live: boolean }) => (
-  <NodeViewContent as={'figcaption' as 'div'} className="ed-caption" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={live ? '写图注' : ''} />
+  <NodeViewContent as={'figcaption' as 'div'} className="ed-caption" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={live ? t('Add a caption') : ''} />
 );
 
 export const State = ({ of }: { of: { waiting: string | null; trouble: string | null } }) =>
@@ -34,12 +35,12 @@ export const Tools = ({ children }: { children: React.ReactNode }) => (
 );
 
 const WIDTHS: { value: Width; label: string; icon: 'narrow' | 'wide' | 'full' }[] = [
-  { value: 'regular', label: '正文宽', icon: 'narrow' },
-  { value: 'wide', label: '加宽', icon: 'wide' },
-  { value: 'full', label: '铺满', icon: 'full' },
+  { value: 'regular', label: t('Text width'), icon: 'narrow' },
+  { value: 'wide', label: t('Wide'), icon: 'wide' },
+  { value: 'full', label: t('Full width'), icon: 'full' },
 ];
 export const Widths = ({ value, onChange }: { value: Width; onChange: (width: Width) => void }) => (
-  <span className="ed-widths" role="group" aria-label="宽度">
+  <span className="ed-widths" role="group" aria-label={t('Width')}>
     {WIDTHS.map((width) => <Button key={width.value} icon={width.icon} label={width.label} aria-pressed={value === width.value} onClick={() => onChange(width.value)} />)}
   </span>
 );
@@ -95,10 +96,10 @@ export function Ask({ value, onSave, label, placeholder, button, check }: {
 
 /** What a picture shows, for whoever cannot see it. Filled once it says something. */
 export const Alt = ({ value, onSave }: { value: string; onSave: (alt: string) => void }) => (
-  <Ask label="替代文字" value={value} onSave={onSave} button={(props) => <Button {...props} className="ed-alt" label="替代文字" aria-pressed={Boolean(value)}>Alt</Button>} />
+  <Ask label={t('Alt text')} value={value} onSave={onSave} button={(props) => <Button {...props} className="ed-alt" label={t('Alt text')} aria-pressed={Boolean(value)}>Alt</Button>} />
 );
 
-export const isAddress = (text: string) => (/^(?:https?:\/\/\S+\.\S+|\/(?!\/)\S*|#\S+|mailto:\S+@\S+)$/iu.test(text) ? null : '不是链接');
+export const isAddress = (text: string) => (/^(?:https?:\/\/\S+\.\S+|\/(?!\/)\S*|#\S+|mailto:\S+@\S+)$/iu.test(text) ? null : t('Not a link'));
 
 /** Selecting, leaving and taking away, the same for every card. */
 export function useCard({ node, editor, getPos }: Pick<NodeViewProps, 'node' | 'editor' | 'getPos'>) {
@@ -158,7 +159,7 @@ export function AddressField({ icon, placeholder, onDone, onCancel, busy, upload
     const address = text.trim();
     if (!address) return;
     const full = /^[a-z][\w+.-]*:/iu.test(address) ? address : `https://${address}`;
-    const wrong = URL.parse(full)?.hostname.includes('.') ? onDone(full) : '不是链接';
+    const wrong = URL.parse(full)?.hostname.includes('.') ? onDone(full) : t('Not a link');
     setBad(wrong);
   };
   return (
@@ -193,10 +194,10 @@ export function AddressField({ icon, placeholder, onDone, onCancel, busy, upload
           // The system's file window takes the focus too, and gives it back.
           onBlur={() => { if (!value.trim() && document.hasFocus()) onCancel(); }}
         />
-        {busy && <span className="spinner" role="status" aria-label="读取中" />}
+        {busy && <span className="spinner" role="status" aria-label={t('Reading')} />}
         {upload && (
           <>
-            <Button icon="upload" kind="plain" onMouseDown={(event) => event.preventDefault()} onClick={() => files.current?.click()}>上传</Button>
+            <Button icon="upload" kind="plain" onMouseDown={(event) => event.preventDefault()} onClick={() => files.current?.click()}>{t('Upload')}</Button>
             <input ref={files} type="file" accept={upload.accept} hidden onChange={(event) => { const [file] = event.target.files ?? []; event.target.value = ''; if (file) upload.onFile(file); }} />
           </>
         )}

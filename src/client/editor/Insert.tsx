@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import * as React from 'react';
 
+import { t } from '../../shared/words.ts';
 import { Button, Menu, Pop, useLatest } from '../ui/ui.tsx';
 import type { SlashItem } from './Slash.tsx';
 
@@ -93,11 +94,11 @@ export function Insert({ editor, items, host }: { editor: Editor; items: SlashIt
   return (
     <div className="ed-insert" style={{ top: place?.top }}>
       <Pop
-        label="插入"
+        label={t('Insert')}
         open={open}
         onOpen={(next) => { setOpen(next); if (!next) requestAnimationFrame(look); }}
         // The caret stays where it is until something is chosen.
-        button={(props) => <Button icon="plus" label="插入" onMouseDown={(event) => event.preventDefault()} {...props} />}
+        button={(props) => <Button icon="plus" label={t('Insert')} onMouseDown={(event) => event.preventDefault()} {...props} />}
       >
         {(close) => <Menu items={items.map((item) => ({ id: item.id, label: item.label, icon: item.icon, hint: item.hint, run: () => run(item) }))} onDone={close} />}
       </Pop>

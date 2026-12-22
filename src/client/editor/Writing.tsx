@@ -12,6 +12,7 @@ import { photoBlock } from '../../shared/pictures.ts';
 import { LINED, type Picture } from '../../shared/text/cards.ts';
 import { CjkTyping } from '../../shared/text/cjk.ts';
 import { textNodes } from '../../shared/text/nodes.ts';
+import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
 import { useSettings } from '../library.tsx';
 import { Pictures } from '../Pictures.tsx';
@@ -89,8 +90,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       Placeholder.configure({
         includeChildren: false,
         placeholder: ({ editor: ed, node }) => {
-          if (node.type.name === 'heading') return '标题';
-          return ed.state.doc.childCount === 1 ? '开始写，按 / 插入' : '';
+          if (node.type.name === 'heading') return t('Title');
+          return ed.state.doc.childCount === 1 ? t('Write, or press / to insert') : '';
         },
         showOnlyCurrent: true,
       }),
@@ -108,7 +109,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
-      attributes: { class: 'prose', lang, role: 'textbox', 'aria-multiline': 'true', 'aria-label': '正文', spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
+      attributes: { class: 'prose', lang, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
     }), [lang]),
   }, [doc]);
 
@@ -188,11 +189,11 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       {ready && editable && <Tables editor={editor} host={host} />}
       {picking && (
         <Pictures
-          label={picking === 'gallery' ? '插入图集' : '插入图片'}
+          label={picking === 'gallery' ? t('Insert gallery') : t('Insert picture')}
           many
           onClose={() => setPicking(null)}
           onFiles={(picked) => {
-            if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble('图片打不开'));
+            if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble(t('The picture will not open')));
             else void insertFiles(editor.view, picked, files).then(() => editor.view.focus());
           }}
           onAddress={(one) => (picking === 'gallery' ? insertGallery({ ...one, alt: '' }) : insertPicture({ type: 'figure', attrs: { ...one, alt: '', width: 'regular' } }))}
