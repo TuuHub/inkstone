@@ -11,6 +11,7 @@ import { bucketFrom, BucketTrouble, hosted, S3, type Bucket, type BucketField, t
 const TYPES: Record<string, string> = {
   'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/avif': 'avif', 'image/svg+xml': 'svg',
   'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/wav': 'wav', 'audio/ogg': 'ogg',
+  'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/vnd.wave': 'wav', 'audio/mp3': 'mp3', 'image/jpg': 'jpg',
   'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
 };
 /** A phone's film of a few minutes. */
@@ -21,6 +22,14 @@ export const HERE = 'here';
 export const typeOf = (name: string): string | null => {
   const ending = name.match(NAME)?.[1];
   return Object.entries(TYPES).find(([, value]) => value === ending)?.[0] ?? null;
+};
+
+/** What came from an address, by what its name says where the sender does not know. */
+export const asNamed = (response: Response, address: string): Response => {
+  if (TYPES[response.headers.get('content-type')?.split(';')[0]?.trim() ?? '']) return response;
+  const ending = URL.parse(address)?.pathname.match(/\.(\w+)$/u)?.[1]?.toLowerCase().replace('jpeg', 'jpg');
+  const type = /^(?:application|binary)\/octet-stream|^$/u.test(response.headers.get('content-type') ?? '') && Object.entries(TYPES).find(([, value]) => value === ending)?.[0];
+  return type ? new Response(response.body, { headers: { 'Content-Type': type } }) : response;
 };
 
 /** A file on its way in: whole, counted and summed, but without a place yet. */

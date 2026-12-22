@@ -270,14 +270,17 @@ function Import() {
   const [shelf, setShelf] = React.useState<Shelf | null>(null);
   const [reading, setReading] = React.useState(false);
   const [over, setOver] = React.useState(false);
-  const [home, setHome] = React.useState(() => URL.parse(world.library.site.post)?.origin ?? '');
+  const [home, setHome] = React.useState(() => (world.library.site.post.startsWith(world.library.origin) ? '' : URL.parse(world.library.site.post)?.origin ?? ''));
+  const [fetchFiles, setFetchFiles] = React.useState(true);
   const [adopt, setAdopt] = React.useState(true);
   const spaces = useSpaces();
   const [into, setInto] = React.useState<string>(MAIN);
   const space = spaces.find(({ id }) => id === into) ?? spaces[0];
   const goesOut = space?.kind !== 'notes';
   const [step, setStep] = React.useState<number | null>(null);
-  const [done, setDone] = React.useState<Imported | null>(null);
+  const [done, setDone] = React.useState<(Imported & { left: Shelf['left'] }) | null>(null);
+  const old = home.trim().replace(/\/+$/u, '');
+  const lost = Boolean(shelf?.home) && !/^https?:\/\/[^/]/iu.test(old);
   const live = shelf?.posts.filter((post) => post.live).length ?? 0;
   const count = shelf?.posts.length ?? 0;
 
@@ -299,12 +302,16 @@ function Import() {
     if (!shelf || !space) return;
     setStep(0);
     try {
-      const { bringIn } = await import('./outside/import.ts');
-      const result = await bringIn(world, shelf, home.replace(/\/$/u, ''), space, setStep);
+      const { answers, bringIn } = await import('./outside/import.ts');
+      if (fetchFiles && !await answers(shelf, old)) {
+        say(t('No pictures found at the old site'), { bad: true });
+        return;
+      }
+      const result = await bringIn(world, shelf, old, space, { fetchFiles, onStep: setStep });
       // The server has to have every text before it can call them published.
       while (world.sync.status !== 'synced') await new Promise((resolve) => { window.setTimeout(resolve, 200); });
       if (adopt) for (const id of result.live) await api.adopt(id);
-      setDone(result);
+      setDone({ ...result, left: shelf.left });
       setShelf(null);
     } catch {
       say(t('Import interrupted, choose the files again to go on'), { bad: true });
@@ -331,7 +338,7 @@ function Import() {
       {shelf && (
         <div className="set-key">
           <p>{listed([shelf.from, t('{n} post|{n} posts', { n: count }), ...(live && goesOut ? [t('{n} published', { n: live })] : [])])}</p>
-          {shelf.home && <label>{t('Old site')}<input className="field" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
+          {shelf.home && <label>{t('Old site')}<input className="field" type="url" placeholder="https://" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
           {spaces.length > 1 && space && (
             <div className="set-into">
               <span>{t('Into')}</span>
@@ -340,9 +347,10 @@ function Import() {
               </Pop>
             </div>
           )}
+          {Boolean(shelf.keeps?.length) && <label className="set-check"><input type="checkbox" checked={fetchFiles} onChange={(event) => setFetchFiles(event.target.checked)} />{t('Bring pictures and media over')}</label>}
           {live > 0 && goesOut && <label className="set-check"><input type="checkbox" checked={adopt} onChange={(event) => setAdopt(event.target.checked)} />{t('Keep published ones published')}</label>}
           <div>
-            <Button kind="main" disabled={step !== null} onClick={() => void run()}>{step === null ? t('Import') : `${step}/${count}`}</Button>
+            <Button kind="main" disabled={step !== null || lost} onClick={() => void run()}>{step === null ? t('Import') : `${step}/${count}`}</Button>
             <Button disabled={step !== null} onClick={() => setShelf(null)}>{t('Cancel')}</Button>
           </div>
         </div>
@@ -351,6 +359,12 @@ function Import() {
         <p className="set-note">
           {t('Imported {n} post|Imported {n} posts', { n: done.posts })}{done.translations > 0 && ` · ${t('{n} translation|{n} translations', { n: done.translations })}`}
           {done.skipped.length > 0 && ` · ${t('Skipped: {names}', { names: listed(done.skipped) })}`}
+          {done.closed > 0 && ` · ${t('{n} restricted, now a draft|{n} restricted, now drafts', { n: done.closed })}`}
+          {done.away > 0 && ` · ${t('{n} file still at the old site|{n} files still at the old site', { n: done.away })}`}
+          {done.left && done.left.pages + done.left.comments > 0 && ` · ${t('Left out: {names}', { names: listed([
+            ...(done.left.pages ? [t('{n} page|{n} pages', { n: done.left.pages })] : []),
+            ...(done.left.comments ? [t('{n} comment|{n} comments', { n: done.left.comments })] : []),
+          ]) })}`}
         </p>
       )}
     </Group>

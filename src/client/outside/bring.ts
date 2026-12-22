@@ -95,9 +95,9 @@ function takeApart(root: ParentNode, page: Document): void {
       continue;
     }
     const heading = card.querySelector('h1, h2, h3, h4, .kg-product-card-title');
-    for (const image of card.querySelectorAll('img')) parts.push(make(page, 'img', { src: image.getAttribute('src') ?? '', alt: image.getAttribute('alt') ?? '', ...(image.getAttribute('width') ? { width: image.getAttribute('width')!, height: image.getAttribute('height') ?? '' } : {}) }));
+    for (const image of card.querySelectorAll('img')) parts.push(make(page, 'img', { src: image.getAttribute('src') ?? '', alt: image.getAttribute('alt') === 'CTA Image' ? '' : image.getAttribute('alt') ?? '', ...(image.getAttribute('width') ? { width: image.getAttribute('width')!, height: image.getAttribute('height') ?? '' } : {}) }));
     if (words(heading)) parts.push(make(page, heading!.matches('h1, h2') ? 'h2' : 'h3', {}, ...heading!.childNodes));
-    for (const line of card.querySelectorAll('p, .kg-product-card-description')) {
+    for (const line of card.querySelectorAll('p, .kg-product-card-description, .kg-header-card-subheader, .kg-cta-sponsor-label')) {
       if (line.closest('form') || line.querySelector('p') || !words(line)) continue;
       parts.push(make(page, 'p', {}, ...line.childNodes));
     }
@@ -135,8 +135,19 @@ function wordpress(root: ParentNode, page: Document, grammar: DirectiveGrammar):
     const links = [...box.querySelectorAll('a')].filter((link) => words(link));
     if (links.length) box.replaceWith(...links.map((link) => button(page, link, center)));
   }
+  for (const fold of root.querySelectorAll('.wp-block-accordion-item')) {
+    const title = words(fold.querySelector('.wp-block-accordion-heading__toggle-title') ?? fold.querySelector('.wp-block-accordion-heading'));
+    fold.replaceWith(make(page, 'details', {}, make(page, 'summary', {}, title), ...fold.querySelector('.wp-block-accordion-panel')?.childNodes ?? []));
+  }
+  // One under the other, each under its name.
+  for (const box of root.querySelectorAll('.wp-block-tabs')) {
+    const names = [...box.querySelectorAll('.wp-block-tab-list button')].map(words);
+    [...box.querySelectorAll('.wp-block-tab-panel')].forEach((part, index) => { if (names[index]) part.prepend(make(page, 'h3', {}, names[index])); });
+    box.querySelectorAll('.wp-block-tab-list').forEach((list) => list.remove());
+  }
   for (const verse of root.querySelectorAll('pre.wp-block-verse')) {
     const line = make(page, 'p', {});
+    verse.querySelectorAll('br').forEach((end) => end.replaceWith('\n'));
     verse.textContent.split('\n').forEach((part, index) => { if (index) line.append(page.createElement('br')); line.append(part); });
     verse.replaceWith(line);
   }
@@ -222,10 +233,22 @@ export interface BringOptions {
   keep?: boolean;
 }
 
+const SMALL: [string, string] = ['0123456789+-=()n', '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿ'];
+const LOW: [string, string] = ['0123456789+-=()', '₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎'];
+/** x² and H₂O mean something else on the line. */
+function raise(root: ParentNode): void {
+  for (const element of root.querySelectorAll('sup, sub')) {
+    const [from, to] = element.nodeName === 'SUP' ? SMALL : LOW;
+    const signs = [...element.textContent.trim()].map((sign) => [...to][from.indexOf(sign)]);
+    if (!element.childElementCount && signs.length && signs.every(Boolean)) element.replaceWith(signs.join(''));
+  }
+}
+
 /** Works on `root` in place. */
 export function bring(root: HTMLElement, { grammar, keep = false }: BringOptions): void {
   const page = root.ownerDocument;
   root.querySelectorAll(HELPERS).forEach((element) => element.remove());
+  raise(root);
 
   // Ghost marks where hand-written markup begins and ends.
   const walk = page.createTreeWalker(root, NodeFilter.SHOW_COMMENT);

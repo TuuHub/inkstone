@@ -16,8 +16,8 @@ import type { Database } from './db.ts';
 import { Drafts } from './drafts.ts';
 import { Events } from './events.ts';
 import { Exports, zip } from './export.ts';
-import { faceOf } from './face.ts';
-import { Files, type Ground } from './files.ts';
+import { faceOf, fetchOut } from './face.ts';
+import { asNamed, Files, type Ground } from './files.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
@@ -318,7 +318,14 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       }
       case 'media': {
         if (method !== 'POST') return no(405);
-        const kept = await files.keep(request);
+        let file: Request | Response = request;
+        if (id === 'from') {
+          const { url: address } = await read<{ url?: unknown }>();
+          const found = await fetchOut(String(address ?? ''), AbortSignal.timeout(120_000), { Accept: 'image/*,audio/*,video/*' }).catch(() => null);
+          if (!found?.response.ok) return no(404, 'address');
+          file = asNamed(found.response, found.at);
+        }
+        const kept = await files.keep(file);
         return 'error' in kept ? no(kept.status, kept.error) : json({ url: new URL(kept.url, config.origin).href }, 201);
       }
       case 'storage': {

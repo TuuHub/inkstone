@@ -225,6 +225,20 @@ Galleries, films, captions, embeds and the rest become blocks. What there is no
 block for, such as a script, is kept as it was written. A post whose address is
 taken is left out, so the same file can be brought in twice.
 
+Neither WordPress nor Ghost puts pictures and media in its export, so Inkstone
+fetches them from the old site: import while that is still up, or choose its
+upload folder together with the export. Ghost does not say where it was, so its
+address has to be typed in.
+
+- Posts for members, private ones and ones with a password come in as drafts.
+- Links between posts lead to their new addresses if the space has a post address.
+- Pages and comments do not come along, and neither do attachments such as a
+  PDF: links to those still lead to the old site.
+- Underline and highlight are lost, the words stay.
+
+`tests/exports` holds an export of each, made by Ghost 6.85 and WordPress 7.2
+from posts with everything their editors have.
+
 ## Connect your site
 
 Without a site, posts appear at `/read` on Inkstone itself. To have them on a
