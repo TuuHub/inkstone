@@ -5,6 +5,7 @@ import type { Post } from '../shared/model.ts';
 import { listed, relay, t } from '../shared/words.ts';
 import { takeDown } from './actions.ts';
 import { api, Refused } from './api.ts';
+import { Ask } from './Docs.tsx';
 import { Icon } from './icons.tsx';
 import { languageName, publicUrl, useLastRelease, useStatus, useWorld, type Reading } from './library.tsx';
 import { Dot, useStanding } from './parts.tsx';
@@ -109,6 +110,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
     >
       {(close) => (
         <>
+          <Ask of="publish" onOpen={close} />
           {post.slug && (
             <p className="publish-url">
               {post.live

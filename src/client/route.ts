@@ -18,6 +18,7 @@ export type Route =
   | { page: 'post'; id: string; lang: string | null }
   | { page: 'tags' }
   | { page: 'tag'; id: string }
+  | { page: 'docs'; doc: string }
   | { page: 'settings'; section: Section; /** One of what is listed there. */ item?: string };
 
 /** The first site has the short addresses. */
@@ -27,6 +28,7 @@ export function readRoute(path: string): Route {
   const [first, second, third] = path.split('/').filter(Boolean);
   if (first === 'p' && second) return { page: 'post', id: second, lang: third ?? null };
   if (first === 'tags') return second ? { page: 'tag', id: second } : { page: 'tags' };
+  if (first === 'docs') return { page: 'docs', doc: second ?? 'start' };
   if (first === 'settings') return { page: 'settings', section: SECTIONS.find((section) => section === second) ?? MOVED[second ?? ''] ?? 'look', item: third };
   const [space, shelf] = first === 's' && second ? [second, third] : [MAIN, first];
   return { page: 'posts', space, shelf: SHELVES.find((other) => other === shelf) ?? 'all' };
@@ -36,21 +38,29 @@ const listeners = new Set<() => void>();
 const tell = () => { for (const listener of listeners) listener(); };
 window.addEventListener('popstate', tell);
 
-let before = '/';
-/** Where the settings were opened from. */
-export const leaveSettings = () => go(before);
+/** Where the settings and the manual were opened from. */
+const before = { settings: '/', docs: '/' };
+export const leaveSettings = () => go(before.settings);
+export const leaveDocs = () => go(before.docs);
 
 export function go(path: string, how: 'push' | 'replace' = 'push'): void {
-  const { pathname } = window.location;
-  if (path === pathname) return;
-  if (!pathname.startsWith('/settings')) before = pathname;
+  const { pathname, hash } = window.location;
+  if (path === pathname + hash) return;
+  if (!pathname.startsWith('/docs')) {
+    before.docs = pathname;
+    if (!pathname.startsWith('/settings')) before.settings = pathname;
+  }
   window.history[how === 'push' ? 'pushState' : 'replaceState'](null, '', path);
   tell();
 }
 
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
+/** The place on a page, for one that is long enough to have any. */
+export const useHash = (): string => React.useSyncExternalStore(subscribe, () => { try { return decodeURIComponent(window.location.hash.slice(1)); } catch { return ''; } });
+
 export function useRoute(): Route {
   const path = React.useSyncExternalStore(
-    (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+    subscribe,
     () => window.location.pathname,
   );
   return React.useMemo(() => readRoute(path), [path]);

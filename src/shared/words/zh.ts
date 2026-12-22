@@ -834,4 +834,16 @@ export const zh = {
   'A path with {slug} in it that ends in .md': '路径要有 {slug}，以 .md 结尾',
   'This site cannot keep a post out of its lists': '这个网站没法把文章藏出列表，不公开的文章没有写入',
   'The repository could not be written to': '写入仓库失败',
+
+  // The manual
+  'Help': '帮助',
+  'Docs': '文档',
+  'Full page': '整页查看',
+  'Getting started': '开始使用',
+  'Publishing': '发布',
+  'Notes and spaces': '笔记和空间',
+  'Server': '服务器',
+  'Running it': '自己部署',
+  // Headings a question mark leads to, as they stand in docs/
+  'Share a note': '分享笔记',
 };
