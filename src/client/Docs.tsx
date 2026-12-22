@@ -68,10 +68,10 @@ function Text({ id, at, onGo }: { id: string; at: string; onGo: (id: string, at:
       dangerouslySetInnerHTML={{ __html: doc.html }}
       onClick={(event) => {
         const href = event.target instanceof Element ? event.target.closest('a')?.getAttribute('href') : null;
-        if (!href?.startsWith('/docs/') || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        if (!href || !/^(?:\/docs\/|#)/u.test(href) || event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
-        const [page, place = ''] = href.slice('/docs/'.length).split('#');
-        onGo(page!, place);
+        const [page, place = ''] = href.replace('/docs/', '').split('#');
+        onGo(page || id, place);
       }}
     />
   );
