@@ -101,7 +101,7 @@ export class Exports {
       const file = await this.files.open(name);
       return file ? [{ path: `media/${name}`, bytes: file }] : [];
     }));
-    const blocks = this.store.list('block').map((block): Entry => ({ path: `blocks/${block.name}.json`, bytes: writeBlock(block), at: block.updatedAt }));
+    const blocks = this.store.list('block').map((block): Entry => ({ path: `blocks/${block.name}.html`, bytes: writeBlock(block), at: block.updatedAt }));
     return [...texts, ...blocks, { path: 'inkstone.json', bytes: local(JSON.stringify(whole, null, 1), '') }, ...files.flat()];
   }
 }

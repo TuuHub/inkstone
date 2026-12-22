@@ -12,16 +12,19 @@ copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
 const { NEW_BLOCK, troubleIn } = await import('../src/shared/blocks/define.ts');
 const { blockIn, blocksOf, draw } = await import('../src/shared/blocks/draw.ts');
-const { readBlock, writeBlock } = await import('../src/shared/blocks/file.ts');
+const { builtIn } = await import('../src/shared/blocks/builtin.ts');
+const { readBlock, takeBlock, writeBlock } = await import('../src/shared/blocks/file.ts');
 const { STARTS } = await import('../src/shared/blocks/starts.ts');
 const { frameOf, fromAddress, readLines, writeMark } = await import('../src/shared/blocks/read.ts');
 const { safeCss, safeHtml } = await import('../src/shared/blocks/safe.ts');
 const { fill, readTemplate, TemplateError } = await import('../src/shared/blocks/template.ts');
+const { designBlock } = await import('../src/server/ask.ts');
 const { configFrom } = await import('../src/server/config.ts');
 const { openDatabase, start, Folder } = await import('../src/server/machine.ts');
 const { Texts } = await import('../src/server/text.ts');
 const { checkDirective } = await import('../src/shared/text/directives.ts');
 const { markOf } = await import('../src/shared/text/grammar.ts');
+type Config = import('../src/server/config.ts').Config;
 type BlockFields = import('../src/shared/blocks/define.ts').BlockFields;
 
 const eatery: BlockFields = {
@@ -126,6 +129,18 @@ test('lines know who speaks, what goes on and what is put on them', () => {
   expect(drawnFrom('```years\n2012 Began at a desk\n2019 Moved\n```', blocksOf([years], none)).html).toContain('<p>2012|Began at a desk</p><p>2019|Moved</p>');
 });
 
+test('a line may stop early, and takes no longer the longer it is', () => {
+  const days = { ...NEW_BLOCK, name: 'days', form: 'lines' as const, line: '{when} {where} — {note}' };
+  const read = (source: string, block = days) => readLines(source, block).lines;
+  expect(read('09:00 West Station — be early\n10:30 The lake\n  on foot')).toEqual([{ when: '09:00', where: 'West Station', note: 'be early' }, { when: '10:30', where: 'The lake\non foot', note: '' }]);
+  expect(read('(a) [b]', { ...days, line: '({x}) [{y}]' })).toEqual([{ x: 'a', y: 'b' }]);
+  const began = performance.now();
+  read(`${'a '.repeat(20_000)}`, { ...days, line: '{a} {b} {c} {d} {e} {f}! {g}' });
+  read(`${'a '.repeat(20_000)}`, { ...days, line: '{a} {b}! {c}' });
+  expect(performance.now() - began).toBeLessThan(400);
+  expect(troubleIn({ ...days, template: '<p></p>', example: '---\nnowhere' }).map(({ message }) => message)).toEqual(['“nowhere” does not read as {when} {where} — {note}']);
+});
+
 test('a quote gives its title, its last line and all that is between', () => {
   const { html, plain } = drawnFrom('> [!poem] Quiet night [center]\n> Moon**light**\n> frost\n>\n> home\n> — Li Bai');
   expect(html).toContain('<div class="poem-poem poem-center">\n<p class="poem-title">Quiet night</p>\n<div class="poem-verse"><p>Moon<strong>light</strong><br/>frost</p><p>home</p></div>\n<p class="poem-by">— Li Bai</p>');
@@ -144,32 +159,62 @@ const port = 4791;
 const { app, server } = start(configFrom({ directives: { theirs: { kind: 'block', attributes: { id: {} } } }, songSources: [{ key: 'tape', label: 'Tape', address: '^tape:(\\d+)$', lookup: `http://localhost:${port}/none/{id}` }] }, { PORT: String(port), ORIGIN: `http://localhost:${port}`, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret' }), { db: openDatabase(':memory:'), dist, ground: new Folder(join(folder, 'media')), times: { every: 40, late: 400 } });
 afterAll(() => { void server.stop(true); void site.stop(true); });
 const key = app.auth.addAgent('Maker', 'publish')!.key;
-const tool = async (name: string, args: object = {}) => {
-  const { result } = await (await fetch(`http://localhost:${port}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json() as { result: { content: { text: string }[]; isError?: boolean } };
-  return result.isError ? { error: result.content[0]!.text } : JSON.parse(result.content[0]!.text) as Record<string, any>;
+/** One request as clients of today make it. */
+const ask = async (method: string, params: Record<string, unknown> = {}) => (await (await fetch(`http://localhost:${port}/mcp`, {
+  method: 'POST',
+  headers: { authorization: `Bearer ${key}`, 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': method, ...(params.name || params.uri ? { 'Mcp-Name': String(params.name ?? params.uri) } : {}) },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } } }),
+})).json() as { result: Record<string, any> }).result;
+const tool = async (name: string, args: object = {}): Promise<Record<string, any>> => {
+  const { isError, content: [{ text }] } = await ask('tools/call', { name, arguments: args }) as { content: [{ text: string }]; isError?: boolean };
+  return isError ? { error: text } : JSON.parse(text.startsWith('{') ? text : JSON.stringify({ text }));
 };
 const read = async (path: string) => ((await (await fetch(`http://localhost:${port}/api/site/${path}`, { headers: { authorization: 'Bearer secret' } })).json()) as { post: { texts: Record<string, { html: string; markdown: string; blocks?: unknown }> } }).post.texts.en!;
 
 test('a block goes away as a file and comes back the same', () => {
   const file = writeBlock(eatery);
-  expect(JSON.parse(file)).toMatchObject({ inkstone: 'block', name: 'eatery' });
+  expect(file).toStartWith('---\nblock: eatery\nlabel: Restaurant\n');
+  expect(file).toContain('\n  - { key: name, label: Name, type: text, required: true }\n');
   // What was left empty is not worth a line.
-  expect(file).not.toContain('"frame"');
-  expect(readBlock(file)).toEqual(eatery);
-  for (const { block } of STARTS) expect(readBlock(writeBlock(block))).toEqual(block);
+  expect(file).not.toContain('frame');
+  expect(readBlock(file)).toEqual({ block: eatery, trouble: [] });
+  for (const block of [...STARTS.map((one) => one.block), ...builtIn([])]) expect(takeBlock(writeBlock(block))).toEqual({ ...block, template: block.template.trim(), css: block.css.trim(), plain: block.plain.trim(), example: block.example.trim(), about: block.about.trim() });
+  const odd = { ...eatery, label: 'yes: #1', icon: '🍜', words: ['a, b', '- c'], about: 'One.\n--- two: "three"', example: '[!eatery name="---"]\n---\n', plain: '<b>{{name}}</b>', fields: [{ key: 'on', label: 'On', type: 'switch', start: 'on' }, { key: 'name', label: '{x}', type: 'choice', options: ['1', 'no', 'a, b'] }] } as BlockFields;
+  expect(takeBlock(writeBlock({ ...odd, template: '<b>{{name}}</b>' }))).toEqual({ ...odd, template: '<b>{{name}}</b>', example: '[!eatery name="---"]\n---' });
+});
 
-  const wrong = (set: object) => readBlock(JSON.stringify({ ...JSON.parse(file) as object, ...set }));
-  expect(wrong({ inkstone: 'post' })).toBeNull();
-  expect(wrong({ template: '{{#if name}}' })).toBeNull();
-  expect(wrong({ template: '' })).toBeNull();
-  expect(wrong({ fields: 'name' })).toBeNull();
-  expect(readBlock('{ "db": [] }')).toBeNull();
+test('a block is found in an answer, and in what somebody typed by hand', () => {
+  const said = 'Here it is:\n\n---\n\n````html\n---\nblock: book\nwords: [shu, livre]\nfields:\n  - key: title\n    label: Title\n    required: true\n  - { key: read, type: switch, start: true }\n  - { key: year, type: choice, options: [2025, 2026] }\nexample: |\n  [!book title="Sea"]\n---\n<b>{{title}}</b>\n<style>b { color: teal }</style>\n````\n\nPaste it under **Blocks**.';
+  expect(takeBlock(said)).toEqual({
+    ...NEW_BLOCK, name: 'book', label: 'book', words: ['shu', 'livre'], template: '<b>{{title}}</b>', css: 'b { color: teal }', example: '[!book title="Sea"]',
+    fields: [{ key: 'title', label: 'Title', type: 'text', required: true }, { key: 'read', label: 'read', type: 'switch', start: 'on' }, { key: 'year', label: 'year', type: 'choice', options: ['2025', '2026'] }],
+  });
+  expect(readBlock('---\ntitle: A post\n---\n\nblock: no')).toBeNull();
   expect(readBlock('not at all')).toBeNull();
+});
+
+test('words on top need no quotes, and a blank of the line is no field', () => {
+  const block = takeBlock("---\nblock: days\nlabel: Days: a plan # 1\nform: lines\nline: {when} {where}\nfields:\n  - { key: where, label: Where, type: text, required: true }\n  - { key: city, label: City, type: text }\nabout: One line each: a time, it's place\nexample: |\n  09:00 The lake\n---\n{{city}}{{#each lines}}<p>{{where}}</p>{{/each}}")!;
+  expect(block).toMatchObject({ label: 'Days: a plan # 1', line: '{when} {where}', about: "One line each: a time, it's place", example: '09:00 The lake' });
+  expect(block.fields.map(({ key: name }) => name)).toEqual(['city']);
+  expect(takeBlock(writeBlock(block))).toEqual(block);
+  expect(takeBlock(writeBlock(eatery).replace('block: eatery', 'block: diner'))!.example).toStartWith('[!diner ');
+});
+
+test('what is wrong in a file is said with its line', () => {
+  const at = (text: string) => readBlock(text)?.trouble;
+  expect(at('---\nblock: a\nabout: "open\n---\n<b>x</b>')).toMatchObject([{ line: 3 }]);
+  expect(at('---\nblock: A b\ncolour: red\nfields:\n  - { key: x, type: image }\n---\n<b>x</b>')).toEqual([
+    { line: 3, message: 'There is no “colour” here' }, { line: 2, message: 'Small latin letters, digits and -' },
+    { line: 4, message: 'x: “type” is one of text, long, number, choice, switch, picture, link, list' },
+  ]);
+  expect(at('---\nblock: a\n---\n\n<b>\n{{#if x}}</b>\n\n<style>\nb {}\n</style>\n\n<feed>\n<i>\n{{y}</i>\n</feed>\n')).toEqual([{ line: 6, message: '{{#if}} is not closed' }, { line: 14, message: '{{ is not closed' }]);
+  expect(at('---\nblock: a\n---\n')).toEqual([{ message: 'It needs HTML, or a frame' }]);
 });
 
 test('any site gets a block finished, and one that draws it gets it as it was written', async () => {
   app.store.db.query('INSERT INTO songs (key, song, at) VALUES (?, ?, ?)').run('tape:7', JSON.stringify({ id: '7', title: 'Rain & sun', artist: 'Nobody', artwork: 'https://a.b/7.jpg', url: 'https://a.b/7' }), Date.now());
-  const made = await tool('save_block', { ...eatery, icon: '🍜' });
+  const made = await tool('save_block', { file: writeBlock({ ...eatery, icon: '🍜' }) });
   expect(made.error).toBeUndefined();
   expect(made.drawn).toContain('★★★★');
   const begun = await tool('create_post', { title: 'Out to eat', slug: 'out', markdown: [
@@ -214,7 +259,7 @@ test('any site gets a block finished, and one that draws it gets it as it was wr
 
 test('what is out keeps its look until it is given the new one', async () => {
   told.length = 0;
-  const changed = await tool('save_block', { block: 'eatery', template: '<h2>{{name}}</h2>', css: 'h2 { color: olive }' });
+  const changed = await tool('save_block', { file: writeBlock({ ...eatery, template: '<h2>{{name}}</h2>', css: 'h2 { color: olive }' }) });
   expect(changed.posts_with_the_old_look).toBe(1);
   expect((await read('posts/out')).html).toContain('<h3 class="eatery-title">Ah Po</h3>');
   expect(await tool('redraw_blocks', { block: 'poem' })).toEqual({ redrawn: 0 });
@@ -238,19 +283,64 @@ test('what is out keeps its look until it is given the new one', async () => {
 });
 
 test('a definition that will not work is not taken', async () => {
-  const wrong = async (set: object) => (await tool('save_block', { name: 'thing', template: '<p>x</p>', ...set })).error;
-  expect(await wrong({ name: 'No Good' })).toContain('"name" will not do');
-  expect(await wrong({ template: '\n{{#if a}}' })).toBe('template, line 2: {{#if}} is not closed.');
-  expect(await wrong({ template: '' })).toContain('template or a frame');
-  expect(await wrong({ frame: 'http://a.b' })).toContain('"frame" will not do');
-  expect(await wrong({ fields: [{ key: 'a', label: 'A', type: 'text' }, { key: 'a', label: 'B', type: 'text' }] })).toContain('"fields" will not do');
-  expect((await tool('save_block', { name: 'thing', template: '<p>x</p>' })).made).toBe('here');
-  expect(await wrong({})).toContain('Another one goes by that name');
+  const thing = { ...NEW_BLOCK, name: 'thing', label: 'thing', template: '<p>x</p>' };
+  const save = (set: Partial<BlockFields>, more = {}) => tool('save_block', { file: writeBlock({ ...thing, ...set }), ...more });
+  const wrong = async (set: Partial<BlockFields>) => (await save(set)).error;
+  expect(await wrong({ name: 'No Good' })).toBe('Line 2: Small latin letters, digits and -.');
+  expect(await wrong({ template: '<b>\n{{#if a}}' })).toBe('Line 8: {{#if}} is not closed.');
+  expect(await wrong({ template: '' })).toContain('HTML, or a frame');
+  expect(await wrong({ frame: 'http://a.b' })).toContain('https://');
+  expect(await wrong({ fields: [{ key: 'a', label: 'A', type: 'text' }, { key: 'a', label: 'B', type: 'text' }] })).toContain('a: The name is taken');
+  expect((await tool('save_block', { file: '<p>x</p>' })).error).toContain('no block in this');
+  expect(await save({})).toMatchObject({ block: 'thing', page: `http://localhost:${port}/settings/blocks/thing` });
+  expect(await save({ name: 'things' }, { was: 'thing' })).toMatchObject({ block: 'things' });
+  expect((await save({ name: 'poem' }, { was: 'things' })).error).toContain('Another one goes by the name');
+  await save({}, { was: 'things' });
   // A built-in one can be made over, and comes back when that is deleted.
-  expect((await tool('save_block', { block: 'poem', css: '.title { color: red }' })).made).toBe('here');
-  expect((await tool('list_blocks', { block: 'poem' })).css).toBe('.title { color: red }');
+  const poem = await tool('list_blocks', { block: 'poem' });
+  expect(poem.made).toBe('built in');
+  await tool('save_block', { file: String(poem.file).replace(/<style>[\s\S]*<\/style>/u, '<style>.title { color: red }</style>') });
+  expect(await tool('list_blocks', { block: 'poem' })).toMatchObject({ made: 'here', file: expect.stringContaining('.title { color: red }') });
   await tool('delete', { block: 'poem' });
   expect((await tool('list_blocks', { block: 'poem' })).made).toBe('built in');
   expect(app.store.list('block').map(({ name }) => name)).toEqual(['thing']);
   void Y;
+});
+
+test('an agent is told how to make one: by a tool, a prompt and a skill', async () => {
+  const guide = String((await tool('how_to_make_a_block')).text);
+  // The example in it is one.
+  expect(takeBlock(guide)).toMatchObject({ name: 'eatery', form: 'mark' });
+  expect(guide).toContain(`http://localhost:${port}/settings/blocks/<name>`);
+
+  const { prompts } = await ask('prompts/list');
+  expect(prompts.map(({ name }: { name: string }) => name)).toEqual(['make_block']);
+  const { messages } = await ask('prompts/get', { name: 'make_block', arguments: { wish: 'A film I saw' } });
+  expect(messages[0].content.text).toStartWith('A film I saw\n\n');
+  expect(messages[0].content.text).toContain(guide);
+
+  const { skills: [skill] } = await ask('skills/list');
+  expect((await ask('skills/get', { uri: skill.uri })).skill).toEqual(skill);
+  const { contents: [{ text }] } = await ask('resources/read', { uri: skill.uri });
+  expect(text).toStartWith(`---\nname: ${skill.frontmatter.name}\ndescription: ${skill.frontmatter.description}\n---\n`);
+  expect(skill.uri).toBe(`skill://${skill.frontmatter.name}/SKILL.md`);
+  expect(skill.resources).toEqual([{ uri: skill.uri, digest: `sha256:${new Bun.CryptoHasher('sha256').update(text).digest('hex')}`, size: new TextEncoder().encode(text).length }]);
+});
+
+test('a model behind it designs one, and gets to mend what is wrong once', async () => {
+  const heard: { role: string; content: string }[][] = [];
+  const good = writeBlock({ ...eatery, name: 'film', label: 'Film', example: '[!film name=Sea]' });
+  let says = [good.replace('{{/if}}', ''), `Here:\n\`\`\`html\n${good}\`\`\``];
+  const model = Bun.serve({ port: 0, fetch: async (request) => { heard.push(((await request.json()) as { messages: { role: string; content: string }[] }).messages); return Response.json({ choices: [{ message: { content: says[heard.length - 1] } }] }); } });
+  const config = { origin: 'https://ink.example', ask: { address: `http://localhost:${model.port}/`, model: 'm', key: '' } } as unknown as Config;
+  expect(await designBlock({ wish: 'A film' }, config)).toBe(good);
+  expect(heard[0]![0]!.content).toStartWith('A film\n\n');
+  expect(heard[1]!.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);
+  expect(heard[1]![2]!.content).toContain('is not closed');
+  heard.length = 0;
+  says = ['No.', 'Still no.'];
+  expect(await designBlock({ wish: 'Rounder', file: good }, config)).toBeNull();
+  expect(heard[0]![0]!.content).toContain(good.trim());
+  expect(await designBlock({ wish: 'x' }, { ...config, ask: null } as unknown as Config)).toBeNull();
+  void model.stop(true);
 });

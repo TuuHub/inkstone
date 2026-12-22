@@ -6,7 +6,8 @@ import type { Blocks } from '../shared/blocks/draw.ts';
 import { authorsOf, bodyId, inLang, langField, langsOf, MAIN, newLangs, postOfBody, slugify, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
-import { may, type Agent } from './auth.ts';
+import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blocks/guide.ts';
+import { hash, may, type Agent } from './auth.ts';
 import type { Shelf } from './blocks.ts';
 import { blockTools } from './block-tools.ts';
 import type { Config } from './config.ts';
@@ -647,7 +648,7 @@ export class Agents {
         },
       },
       ...libraryTools({ store: this.store, sites: this.sites, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), change: this.change }, agent),
-      ...blockTools({ store: this.store, change: this.change }, this.shelf, this.releases, agent),
+      ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
     ];
   }
 
@@ -674,6 +675,11 @@ export class Agents {
   /** One JSON-RPC message in, one answer out (none for a notification). */
   about = () => ({ name: 'inkstone', title: this.store.settings.name, version: VERSION });
 
+  private skill() {
+    const text = skillFor(this.config.origin);
+    return { uri: SKILL_AT, frontmatter: SKILL_ABOUT, resources: [{ uri: SKILL_AT, digest: `sha256:${hash(text)}`, size: Buffer.byteLength(text) }] };
+  }
+
   instructions = () => instructions(this.store.settings) + ownBlocks(this.shelf.now);
 
   async answer({ method, params = {} }: Message, agent: Agent, signal?: AbortSignal): Promise<Answer> {
@@ -697,12 +703,31 @@ export class Agents {
         try {
           if (missing) throw new Mistake(`"${missing}" is missing.`);
           if (strange) throw new Mistake(`"${strange}" is not something ${tool.name} takes.`);
-          return { result: { content: [{ type: 'text', text: JSON.stringify(await tool.run(input, signal), null, 2) }] } };
+          const said = await tool.run(input, signal);
+          return { result: { content: [{ type: 'text', text: typeof said === 'string' ? said : JSON.stringify(said, null, 2) }] } };
         } catch (trouble) {
           if (!(trouble instanceof Mistake)) console.error(trouble);
           return { result: { isError: true, content: [{ type: 'text', text: trouble instanceof Mistake ? trouble.message : 'That did not work. The text may hold something this cannot write.' }] } };
         }
       }
+      // The one thing an agent needs more than tools for: how to design a block.
+      case 'prompts/list':
+        return { result: { prompts: [{ name: 'make_block', title: 'Make a block', description: 'A new kind of block for texts, such as a book, a place or a timeline.', arguments: [{ name: 'wish', description: 'What it is for and what goes in it.', required: true }] }] } };
+      case 'prompts/get': {
+        if (params.name !== 'make_block') return error(-32602, `No prompt "${String(params.name)}"`);
+        const wish = String((params.arguments as Input | undefined)?.wish ?? '').slice(0, 4000);
+        return { result: { description: 'Make a block', messages: [{ role: 'user', content: { type: 'text', text: promptFor(this.config.origin, wish) } }] } };
+      }
+      case 'skills/list':
+        return { result: { skills: [this.skill()] } };
+      case 'skills/get':
+        return params.uri === SKILL_AT ? { result: { skill: this.skill() } } : error(-32602, `No skill "${String(params.uri)}"`);
+      case 'resources/list':
+        return { result: { resources: [{ uri: SKILL_AT, name: 'SKILL.md', title: SKILL, description: SKILL_ABOUT.description, mimeType: 'text/markdown' }] } };
+      case 'resources/templates/list':
+        return { result: { resourceTemplates: [] } };
+      case 'resources/read':
+        return params.uri === SKILL_AT ? { result: { contents: [{ uri: SKILL_AT, mimeType: 'text/markdown', text: skillFor(this.config.origin) }] } } : error(-32602, `Nothing at "${String(params.uri)}"`);
       default:
         return error(-32601, `No method "${String(method)}"`);
     }
