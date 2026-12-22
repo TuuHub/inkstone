@@ -593,7 +593,7 @@ exports[`wordpress.xml: every text, block by block: classic 1`] = `
 "
 paragraph: First line with "quotes" & <bold>bold</>{hardBreak}second line
 heading level=2: A heading
-paragraph:  Text right under it
+paragraph: Text right under it
 figure src=http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg alt=Alt of 1 w=1200 h=800: Under the <italic>sea</>
 figure src=http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg w=1200 h=800
 gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg","alt":"Alt of 1","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg","alt":"Alt of 2","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg","alt":"Alt of 3","w":1200,"h":800}] width=wide: Caption of 1 · Caption of 2 · Caption of 3

@@ -49,8 +49,8 @@ export interface Config {
   /** Where browsers reach this server. */
   origin: string;
   port: number;
-  /** Where everybody who comes by has a library of their own: for how many hours it waits for them. */
-  demo?: { hours: number };
+  /** Where everybody who comes by has a library of their own: for how many hours it waits for them, and the post they are shown first. */
+  demo?: { hours: number; first?: string };
   /** What lies ready in place of services that are not asked here. */
   ready?: Ready;
 }

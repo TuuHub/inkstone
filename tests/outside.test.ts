@@ -83,6 +83,40 @@ https://vimeo.com/123456`, { attached })))).toEqual([
   ]);
 });
 
+test('WordPress: what was written by hand, with and without empty lines', () => {
+  expect(outline(read(readWordPressText(`Before
+<h2>A title</h2>
+right under it
+in two lines
+<p style="text-align:center"><img src="https://a.b/1.jpg"></p>
+After the picture.
+
+&nbsp;
+
+<ul>
+	<li>one
+<ul>
+	<li>in one</li>
+	<li>and two</li>
+</ul>
+</li>
+	<li>two</li>
+</ul>
+<div class="box"><div>deep
+
+down</div>
+and up</div>
+<hr />
+[audio http://a.b/old.mp3]
+
+[audio]
+
+<p>never closed`, { id: '3', attached: new Map([['9', { under: '3', src: 'https://a.b/9.mp3', alt: '', caption: '', w: null, h: null }]]) })))).toEqual([
+    'paragraph Before', 'heading A title', 'paragraph right under itin two lines', 'figure https://a.b/1.jpg', 'paragraph After the picture.', 'bulletList onein oneand twotwo',
+    'paragraph deep', 'paragraph down', 'paragraph and up', 'horizontalRule', 'audio http://a.b/old.mp3', 'audio https://a.b/9.mp3', 'paragraph never closed',
+  ]);
+});
+
 test('a file of Markdown says what it is on top', () => {
   expect(readFront('---\ntitle: "A: b"\ntags: [one, two]\ndraft: true\ncategories:\n  - three\n---\nText').about).toEqual({ title: 'A: b', tags: ['one', 'two'], draft: true, categories: ['three'] });
   const post = readMarkdown('posts/2024-05-01-by-the-sea.md', '# By the sea\n\nIt was ![[shore.png|300]] late.');

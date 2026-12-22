@@ -30,7 +30,8 @@ are those of Kokoro 1.1, a free model (Apache 2.0).
 ## Open to everybody
 
 `demo/compose.yaml` runs the demo as a public server. Each visitor gets a copy of
-their own, which is deleted a day after they were last there.
+their own, which is deleted a day after they were last there. Wren, who writes
+along in the introduction and in the paper, is played by `demo/colleague.ts`.
 
 ```sh
 ORIGIN=https://demo.example.com docker compose -f demo/compose.yaml up -d --build

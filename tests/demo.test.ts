@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -15,7 +15,7 @@ writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: {}, nodes:
 for (const name of Object.keys(PARTS)) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
 const { demoPosts, fill } = await import('../demo/fill.ts');
-const { SPEECH_HERE } = await import('../demo/library.ts');
+const { FIRST, SPEECH_HERE } = await import('../demo/library.ts');
 const { CREDITS } = await import('../demo/media/credits.ts');
 const { SEEN } = await import('../demo/media/seen.ts');
 const { keyOf, saidIn, soundsHere, SOUNDS } = await import('../demo/ready.ts');
@@ -69,6 +69,18 @@ test('what is out may be out, and what is broken says so', () => {
   expect(new Set(stops('demo-broken')).size).toBeGreaterThanOrEqual(10);
   expect(posts.filter((post) => hasNews(post, store.revisions())).map(({ id }) => id)).toEqual(['demo-changed', 'demo-forty']);
   expect(store.get('post', 'demo-asked')!.asked?.by).toBeTruthy();
+});
+
+test('the post that a visitor begins with has all it speaks of, in each language', () => {
+  const first = store.get('post', FIRST)!;
+  for (const lang of ['zh', 'en']) {
+    const text = texts.toMarkdown(texts.read(store.doc(bodyId(first, lang))));
+    const linked = [...text.matchAll(/\/docs\/(\w+)\/([\w-]+)/gu)];
+    expect(linked.length).toBeGreaterThan(5);
+    for (const [, tongue, doc] of linked) expect([tongue, doc, existsSync(join(import.meta.dir, `../src/manual/${tongue}/${doc}.md`))]).toEqual([lang, doc, true]);
+    expect(store.list('remark').filter((remark) => remark.body === bodyId(first, lang) && remark.edit && !remark.closed)).toHaveLength(lang === 'zh' ? 1 : 0);
+  }
+  expect(releases.check(first).filter(({ level }) => level === 'stop')).toEqual([]);
 });
 
 test('its texts survive being written out as Markdown', () => {

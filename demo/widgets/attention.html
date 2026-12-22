@@ -1,0 +1,62 @@
+<style>
+  body { --mark: light-dark(#0369a1, #38bdf8); margin: 0; color: var(--color-text-primary); font-size: 15px; }
+  .words { position: relative; display: flex; justify-content: space-between; padding-top: 132px; }
+  svg { position: absolute; inset: 0 0 auto; width: 100%; height: 132px; overflow: visible; }
+  path { fill: none; stroke: var(--mark); stroke-linecap: round; transition: stroke-opacity 200ms, stroke-width 200ms; }
+  .words button { display: grid; justify-items: center; gap: 2px; min-width: 24px; padding: 6px clamp(2px, 1vw, 10px); border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .words button[aria-pressed='true'] { background: var(--mark); color: light-dark(#fff, #0c1a24); }
+  .words small { font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.72; }
+  label { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; min-height: 24px; font-size: 14px; cursor: pointer; }
+  input { width: 16px; height: 16px; margin: 0; accent-color: var(--mark); }
+  math { font-family: 'STIX Two Math', 'Cambria Math', math; }
+  :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { path { transition: none; } }
+</style>
+<div class="words" role="group"><svg aria-hidden="true"></svg></div>
+<label><input type="checkbox" checked><span></span></label>
+<script>
+  const LANG = 'zh';
+  // Dot products of a query with every key, as they might be with 64 dimensions. `ties` are those that mean something.
+  const { words, ties, start, say } = {
+    zh: { words: ['雨', '停', '了', '因为', '它', '下', '累', '了'], start: 4, say: ['除以', '每个词的注意力'], ties: { 0: { 1: 18, 5: 14 }, 1: { 0: 22, 2: 12 }, 2: { 1: 20 }, 3: { 1: 16, 6: 18 }, 4: { 0: 26, 6: 12 }, 5: { 0: 20, 4: 12 }, 6: { 0: 14, 4: 20, 5: 12 }, 7: { 6: 20 } } },
+    en: { words: ['The', 'rain', 'stopped', 'because', 'it', 'was', 'tired'], start: 4, say: ['Divide by', 'Attention of each word'], ties: { 0: { 1: 24 }, 1: { 0: 10, 2: 18, 6: 10 }, 2: { 1: 22 }, 3: { 2: 16, 6: 18 }, 4: { 1: 26, 6: 12 }, 5: { 4: 18, 6: 14 }, 6: { 1: 14, 4: 20, 5: 10 } } },
+  }[LANG];
+  const row = document.querySelector('.words');
+  const svg = document.querySelector('svg');
+  const scaled = document.querySelector('input');
+  row.setAttribute('aria-label', say[1]);
+  document.querySelector('label span').innerHTML = `${say[0]} <math><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></math>`;
+  const scores = (from) => words.map((_, to) => (ties[from][to] ?? 0) + (from === to ? 8 : 0) - Math.abs(from - to) * 0.6);
+  const weights = (from) => {
+    const powers = scores(from).map((score) => Math.exp(score / (scaled.checked ? 8 : 1)));
+    const all = powers.reduce((sum, power) => sum + power, 0);
+    return powers.map((power) => power / all);
+  };
+  let from = start;
+  const lines = words.map(() => svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path')));
+  const buttons = words.map((word, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.append(word, document.createElement('small'));
+    button.addEventListener('click', () => { from = index; draw(); });
+    return row.appendChild(button);
+  });
+  function draw() {
+    const shares = weights(from);
+    const middle = (button) => button.offsetLeft + button.offsetWidth / 2;
+    const x = middle(buttons[from]);
+    words.forEach((_, to) => {
+      const other = middle(buttons[to]);
+      const far = Math.abs(other - x);
+      const high = 130 - Math.min(118, 26 + far * 0.32);
+      lines[to].setAttribute('d', to === from ? '' : `M${x} 130 C${x} ${high} ${other} ${high} ${other} 130`);
+      lines[to].style.strokeOpacity = Math.max(0.08, Math.min(1, shares[to] * 2));
+      lines[to].style.strokeWidth = 1 + shares[to] * 7;
+      buttons[to].setAttribute('aria-pressed', String(to === from));
+      buttons[to].lastChild.textContent = `${Math.round(shares[to] * 100)}%`;
+    });
+  }
+  scaled.addEventListener('change', draw);
+  new ResizeObserver(draw).observe(row);
+  draw();
+</script>

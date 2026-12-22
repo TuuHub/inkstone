@@ -19,21 +19,47 @@ const plain = (html: string) => new DOMParser().parseFromString(html.replaceAll(
 /** What a block without words of its own says about itself. */
 const said = (json: string): Record<string, unknown> => { try { return JSON.parse(json) as Record<string, unknown>; } catch { return {}; } };
 
+/** What stands by itself, whether there are empty lines around it or not. */
+const BLOCK = 'address|article|aside|blockquote|details|div|dl|fieldset|figure|footer|form|h[1-6]|header|main|nav|ol|p|pre|script|section|style|table|ul';
+/** What of that has lines of its own inside, as the text itself does. */
+const HOLDS = /^(?:address|article|aside|blockquote|details|div|footer|header|main|section)$/iu;
+
+/** Each block from where it begins to where it ends, with those of its kind that lie in it. */
+function eachBlock(text: string, change: (block: string, tag: string) => string): string {
+  const begins = new RegExp(`<(${BLOCK})\\b[^>]*>`, 'giu');
+  let [done, at] = ['', 0];
+  for (let begin = begins.exec(text); begin; begin = begins.exec(text)) {
+    const tag = begin[1]!.toLowerCase();
+    // One paragraph ends where the next begins, so there is none in another.
+    const tags = new RegExp(tag === 'p' ? '</(p)>' : `<(/?)${tag}\\b[^>]*>`, 'giu');
+    tags.lastIndex = begins.lastIndex;
+    let depth = 1;
+    for (let next = tags.exec(text); next; next = tags.exec(text)) {
+      depth += next[1] ? -1 : 1;
+      if (depth) continue;
+      done += text.slice(at, begin.index) + change(text.slice(begin.index, tags.lastIndex), tag);
+      at = begins.lastIndex = tags.lastIndex;
+      break;
+    }
+  }
+  return done + text.slice(at);
+}
+const broken = (lines: string) => lines.trim().replace(/(?<!<br\s*\/?>)\n/giu, '<br>');
+
 /** Bare lines, the way WordPress shows them: an empty one ends a paragraph. */
 export function paragraphs(text: string): string {
   const kept: string[] = [];
-  // What is in a <pre> or a table keeps its line ends.
-  const whole = text.replace(/\r\n?/gu, '\n').replace(/<(pre|table|script|style|figure|ul|ol|blockquote|div)\b[\s\S]*?<\/\1>/giu, (block, tag: string) => {
-    // Lines in a quote are lines too.
-    const inside = /^(?:blockquote|div)$/iu.test(tag) ? block.replace(/^(<[^>]+>)([\s\S]*)(<\/\w+>)$/u, (_match, open: string, text: string, close: string) => `${open}${paragraphs(text)}${close}`) : block;
+  // A list, a table or a <pre> keeps its line ends.
+  const whole = eachBlock(text.replace(/\r\n?/gu, '\n'), (block, tag) => {
+    const inside = tag === 'p' || HOLDS.test(tag)
+      ? block.replace(/^(<[^>]+>)([\s\S]*)(<\/\w+>)$/u, (_match, open: string, text: string, close: string) => `${open}${tag === 'p' ? broken(text) : paragraphs(text)}${close}`) : block;
     return `\n\n\u0000${kept.push(inside) - 1}\u0000\n\n`;
-  });
+  }).replace(/<hr\b[^>]*>/giu, '\n\n$&\n\n');
   return whole.split(/\n\s*\n/u).map((part) => part.trim()).filter(Boolean).map((part) => {
     const block = part.match(/^\u0000(\d+)\u0000$/u);
-    if (block) return kept[Number(block[1])]!;
-    const line = part.replace(/\u0000(\d+)\u0000/gu, (_match, index: string) => kept[Number(index)]!);
-    return PLAIN_LINES.test(line) ? line : `<p>${line.replace(/(?<!<br\s*\/?>)\n/giu, '<br>')}</p>`;
-  }).join('\n');
+    return block ? kept[Number(block[1])]! : PLAIN_LINES.test(part) ? part : `<p>${broken(part)}</p>`;
+    // An empty line that was held open with a space is one all the same.
+  }).filter((part) => !/^<p\b[^>]*>(?:&nbsp;|\s|<br\s*\/?>)*<\/p>$/iu.test(part)).join('\n');
 }
 
 interface Attached { under?: string; src: string; alt: string; caption: string; w: number | null; h: number | null }
@@ -65,7 +91,9 @@ function shortcodes(text: string, attached: Map<string, Attached>, id?: string):
     .replace(/\[embed[^\]]*\]([\s\S]*?)\[\/embed\]/giu, (_match, address: string) => `\n\n<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">${address.trim()}</div></figure>\n\n`)
     .replace(/\[(video|audio)([^\]]*)\](?:\s*\[\/\1\])?/giu, (_match, tag: string, attributes: string) => {
       const given = attributesOf(attributes);
-      const src = given.src ?? given.mp4 ?? given.webm ?? given.mp3 ?? given.m4a ?? given.ogg ?? given.wav;
+      const src = given.src ?? given.mp4 ?? given.m4v ?? given.webm ?? given.ogv ?? given.mp3 ?? given.m4a ?? given.ogg ?? given.wav
+        // The oldest say no more than the address, or nothing at all of the one file there is.
+        ?? attributes.match(/https?:\/\/[^\s|"']+/u)?.[0] ?? attached.get(listOf('', tag.toLowerCase() === 'video' ? /\.(?:mp4|m4v|webm|mov|ogv)$/iu : /\.(?:mp3|m4a|ogg|wav|flac)$/iu)[0] ?? '')?.src;
       return src ? `\n\n<${tag.toLowerCase()} src="${quoted(src)}"${given.poster ? ` poster="${quoted(given.poster)}"` : ''}${given.width && given.height ? ` width="${given.width}" height="${given.height}"` : ''}></${tag.toLowerCase()}>\n\n` : '';
     })
     .replace(/\[(?:youtube|vimeo)[=\s]+(https?:\/\/[^\s\]]+)[^\]]*\]/giu, (_match, address: string) => `\n\n${address}\n\n`)

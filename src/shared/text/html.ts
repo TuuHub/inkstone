@@ -1,7 +1,7 @@
 // A text as HTML, the same in the browser and on the server.
 
-import type { Extensions, JSONContent } from '@tiptap/core';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { getSchema, type Extensions, type JSONContent } from '@tiptap/core';
+import { Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
 import { renderToHTMLString } from '@tiptap/static-renderer/pm/html-string';
 
 /** A cell of one line is that line, not a paragraph in a box. */
@@ -27,11 +27,16 @@ export function untrailed(blocks: JSONContent[]): JSONContent[] {
   return content;
 }
 
-export const markupOf = (extensions: Extensions): Markup => (blocks, paper = readPaper(blocks)) => {
-  const content = untrailed(blocks);
-  return numbered(renderToHTMLString({
+export const markupOf = (extensions: Extensions): Markup => {
+  // The renderer would make one for each part of a text.
+  let schema: Schema | undefined;
+  return (blocks, paper = readPaper(blocks)) => rendered(extensions, ProseMirrorNode.fromJSON(schema ??= getSchema(extensions), { type: 'doc', content: untrailed(blocks) }), paper);
+};
+
+const rendered = (extensions: Extensions, content: ProseMirrorNode, paper: Paper): string => (
+  numbered(renderToHTMLString({
     extensions,
-    content: { type: 'doc', content },
+    content,
     options: { nodeMapping: { htmlBlock: ({ node: block }) => String(block.attrs.html), tableCell: cell('td'), tableHeader: cell('th'),
       table: ({ node: table, children }) => {
         const { caption, label } = table.attrs as { caption: string; label: string };
@@ -46,5 +51,5 @@ export const markupOf = (extensions: Extensions): Markup => (blocks, paper = rea
       },
       cite: ({ node: { attrs } }) => citeHtml(paper, attrs.to),
       references: () => listHtml(paper) } },
-  }), paper);
-};
+  }), paper)
+);

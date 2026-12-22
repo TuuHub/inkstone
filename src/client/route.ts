@@ -126,6 +126,10 @@ export function useRoute(): Route {
 }
 /** The post that is open, for what is not on the page itself. */
 export const openPost = (): string | null => { const route = read(router.state.matches.at(-1)); return route.page === 'post' ? route.id : null; };
+/** The post a demo begins with, once somebody is in. */
+let shownFirst: string | undefined;
+export const showFirst = (post: string | undefined): void => { shownFirst = post; };
+export const isShownFirst = (post: string | null): boolean => post !== null && post === shownFirst;
 /** The place on a page, for one that is long enough to have any. */
 export const useHash = (): string => useLocation({ select: ({ hash }) => hash });
 
