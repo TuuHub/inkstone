@@ -7,7 +7,7 @@ import { join, normalize } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import * as Y from 'yjs';
 
-import { ID, isBody, SETTINGS } from '../shared/model.ts';
+import { ID, isBody, MAIN, SETTINGS } from '../shared/model.ts';
 import type { Song } from '../shared/outside.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
@@ -289,7 +289,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     const [area, id] = path;
     if (area === 'posts' && request.method === 'GET') {
       if (!id) return json({ posts: releases.published() });
-      const post = releases.publishedById(id) ?? releases.publishedBySlug(decodeURIComponent(id));
+      const post = releases.publishedAs(decodeURIComponent(id));
       return post ? json({ post }) : no(404);
     }
     if (area === 'releases' && request.method === 'POST' && id) {
@@ -307,9 +307,12 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     const html = (body: string, status = 200) => new Response(body, {
       status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': READER_POLICY, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },
     });
-    const [slug, lang] = path.map(decodeURIComponent);
-    if (!slug) return html(renderList(releases.published(), store.settings));
-    const post = releases.publishedBySlug(slug);
+    const parts = path.map(decodeURIComponent);
+    // Sites other than the first stand under a name of their own.
+    const space = store.get('space', parts[0]?.startsWith('~') ? parts.shift()!.slice(1) : MAIN);
+    const [slug, lang] = parts;
+    if (space && !slug) return html(renderList(releases.published(space.id), { ...store.settings, ...(space.name ? { name: space.name } : {}) }));
+    const post = space && releases.publishedAs(slug!, space.id);
     const text = post?.texts[lang ?? post.lang];
     if (!post || !text) return html('<!doctype html><title>404</title>404', 404);
     const ids = [...text.html.matchAll(/\[!music (\w+)=(\d+)\]/gu)].map((match) => [match[1]!, match[2]!] as const);

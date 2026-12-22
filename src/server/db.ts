@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS agent_edits (
 /* What readers get: the post as it stood when it was sent out. */
 CREATE TABLE IF NOT EXISTS published (
   post TEXT PRIMARY KEY,
+  space TEXT NOT NULL DEFAULT 'default',
   release TEXT NOT NULL,
   slug TEXT NOT NULL,
   content TEXT NOT NULL,
@@ -119,6 +120,7 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 const SINCE: Record<string, Record<string, string>> = {
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT' },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''" },
+  published: { space: "TEXT NOT NULL DEFAULT 'default'" },
 };
 
 export function openDatabase(path?: string): Database {

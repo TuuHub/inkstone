@@ -73,7 +73,8 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
   onOpen: (open: boolean) => void;
   onIssue: (issue: Issue) => void;
 }) {
-  const { sync, library } = useWorld();
+  const world = useWorld();
+  const { sync } = world;
   const standing = useStanding(post);
   const status = useStatus();
   const release = useLastRelease(post.id);
@@ -128,8 +129,8 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
           {post.slug && (
             <p className="publish-url">
               {post.live
-                ? <a href={publicUrl(library, post)} target="_blank" rel="noopener">{decodeURIComponent(publicUrl(library, post)).replace(/^https?:\/\//u, '')}<Icon name="out" size={12} /></a>
-                : decodeURIComponent(publicUrl(library, post)).replace(/^https?:\/\//u, '')}
+                ? <a href={publicUrl(world, post)} target="_blank" rel="noopener">{decodeURIComponent(publicUrl(world, post)).replace(/^https?:\/\//u, '')}<Icon name="out" size={12} /></a>
+                : decodeURIComponent(publicUrl(world, post)).replace(/^https?:\/\//u, '')}
             </p>
           )}
           {canSend ? (
@@ -151,7 +152,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
               <div className="publish-foot">
                 <TakeDown disabled={busy || status === 'offline'} onDone={() => void act(() => api.unpublish(post.id))} />
                 {standing === 'trouble' && <Button kind="main" disabled={busy} onClick={() => void act(() => api.retry(release!.id))}>{t('Try again')}</Button>}
-                {standing === 'live' && <Button kind="plain" onClick={() => { close(); window.open(publicUrl(library, post), '_blank', 'noopener'); }}>{t('Open page')}</Button>}
+                {standing === 'live' && <Button kind="plain" onClick={() => { close(); window.open(publicUrl(world, post), '_blank', 'noopener'); }}>{t('Open page')}</Button>}
               </div>
             </>
           )}

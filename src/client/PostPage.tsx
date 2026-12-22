@@ -264,10 +264,10 @@ function Languages({ post, lang, reading }: { post: Post; lang: string; reading:
 
 function More({ post, lang }: { post: Post; lang: string }) {
   const world = useWorld();
-  const { sync, library } = world;
+  const { sync } = world;
   const items: MenuItem[] = [
     { id: 'copy', label: t('Copy link'), icon: 'copy', disabled: !post.slug, run: () => void copyUrl(world, post, lang) },
-    ...(post.live ? [{ id: 'open', label: t('Open page'), icon: 'out' as const, run: () => void window.open(publicUrl(library, post, lang), '_blank', 'noopener') }] : []),
+    ...(post.live ? [{ id: 'open', label: t('Open page'), icon: 'out' as const, run: () => void window.open(publicUrl(world, post, lang), '_blank', 'noopener') }] : []),
     post.archivedAt
       ? { id: 'back', label: t('Unarchive'), icon: 'archive', apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
       : { id: 'archive', label: t('Archive'), icon: 'archive', apart: true, disabled: Boolean(post.live), hint: post.live ? t('Unpublish first') : undefined, run: () => { archive(world, post); go('/'); } },
