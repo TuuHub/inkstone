@@ -107,15 +107,16 @@ export class Remarks {
   private quote = (node: ProseMirrorNode, { from, to }: Range) => node.textBetween(from, to, LINE).slice(0, 2000);
 
   /** One suggestion for each spot that would differ. All of them, or a mistake and none. */
-  suggest(post: Post, lang: string, wanted: string | { find?: unknown; replace?: unknown; why?: unknown }[], by: string): { comment: string; was: string; becomes: string }[] {
+  suggest(post: Post, lang: string, wanted: string | { find?: unknown; replace?: unknown; why?: unknown; markdown?: string }[], by: string): { comment: string; was: string; becomes: string }[] {
     const body = bodyId(post, lang);
     const { fragment, node } = this.open(body);
     const before = this.texts.toMarkdown(node);
     const whole = typeof wanted === 'string' ? [{ markdown: wanted, why: '' }] : wanted.map((edit, index) => {
+      if (edit.markdown !== undefined) return { markdown: edit.markdown, why: this.why(edit.why) };
       const find = String(edit.find ?? '');
       const times = once(before, find);
       if (times !== 1) throw new Mistake(`Edit ${index + 1}: its find text occurs ${times} times, so nothing was suggested. ${times ? 'Add words around it.' : 'Read the post again; it may have changed.'}`);
-      return { markdown: before.replace(find, () => String(edit.replace ?? '')), why: String(edit.why ?? '').trim().slice(0, 1000) };
+      return { markdown: before.replace(find, () => String(edit.replace ?? '')), why: this.why(edit.why) };
     });
     const found = whole.map(({ markdown, why }, index) => {
       const changes = hunks(node, this.texts.fromMarkdown(markdown, node));
@@ -138,6 +139,13 @@ export class Remarks {
       return { comment: id, was: this.quote(node, change), becomes: this.becomes(change) };
     }));
   }
+
+  /** The same for what an agent could not write itself. Null when there is too much of it. */
+  lay(post: Post, lang: string, markdown: string, by: string) {
+    try { return this.suggest(post, lang, markdown, by); } catch (error) { if (error instanceof Mistake) return null; throw error; }
+  }
+
+  private why = (why: unknown) => String(why ?? '').trim().slice(0, 1000);
 
   private becomes({ content, inline }: Pick<Hunk, 'content' | 'inline'>): string {
     if (!content.childCount) return '';

@@ -235,6 +235,7 @@ site of your own, open Settings, Connection:
 | Post address | Where a post ends up, such as `https://example.com/blog/{slug}`. |
 | Translation address | The same for a translation: `https://example.com/{lang}/blog/{slug}`. |
 | Deploy hook | Called with `POST` when a post goes out or comes back in. |
+| Share images | Draws the picture shared links show for a post without a cover. See below. |
 | Site key | Lets your site read what is published, and signs those calls. |
 
 New space, Site opens another one, with its own drafts, address, hook and key.
@@ -261,6 +262,25 @@ Your site then does three things:
 
 A site that builds itself can report a failed build to
 `POST /api/site/releases/{release}` with `{ "state": "failed", "error": "…" }`.
+
+### Pictures for shared links
+
+A post without a cover still has a picture where its link is shared, drawn by
+[OGIS](https://github.com/bunizao/ogis). Pick a look under Settings,
+Connection. The service gets the title, description, author, first tag, date,
+and your name, logo and accent colour, also of a draft while you look at its
+share card. It is `https://og.tuuhub.com` until you put the address of your own
+under Share images; empty the row to have none.
+
+Further options of OGIS can stand in the address: `https://og.example.com/api/og?pixelFont=zpix`.
+
+Any other service will do whose address says what goes where:
+`https://img.example.com/{title}.png?by={author}`. The marks are `{title}`,
+`{excerpt}`, `{site}`, `{author}`, `{avatar}`, `{tag}`, `{date}`, `{icon}`,
+`{accent}`, `{lang}` and `{ts}`, which changes with every version.
+
+For your page's `og:image`, use `seo.image` of the text: the cover, or else
+this picture, or empty. `shareImage` stays the cover alone.
 
 ### Show a draft on your own page
 
@@ -436,9 +456,9 @@ but not delete.
 An agent works in Markdown, with `:::gallery`, `:::callout`, `:::widget` and the
 like for what Markdown has no signs for. Its edits go into the open document live, and the
 parts it did not touch stay exactly as they were. What you wrote while it worked
-stays too, even when it sends the whole text back; where you both changed the
-same paragraph it is told to read again, and nothing is written over. One
-without permission to publish can ask you to.
+stays too, even when it sends the whole text back. Where you both changed the
+same paragraph yours stands, and what the agent wanted waits beside it as a
+suggestion. One without permission to publish can ask you to.
 
 ### Ask it something
 
