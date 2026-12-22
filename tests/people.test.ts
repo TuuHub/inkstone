@@ -3,10 +3,12 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import * as Y from 'yjs';
+
 import { openDatabase, readConfig, start } from '../src/server/machine.ts';
 import { People, Sight } from '../src/server/people.ts';
 import { isPerson, MAIN, NEW_REMARK, OWNER } from '../src/shared/model.ts';
-import type { SyncAction, Tx } from '../src/shared/protocol.ts';
+import { BLOCKS, BODY, readBody, writeBody, type FromServer, type SyncAction, type Tx } from '../src/shared/protocol.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-people-'));
 writeFileSync(join(folder, 'config.json'), '{}');
@@ -161,4 +163,104 @@ test('they are told of their own spaces and nothing of the others', () => {
   const went = last();
   expect(went.map(({ model, record, op, set }) => [model, record, op, set])).toEqual([['remark', 'about-post-secret', 'delete', {}], ['post', 'post-secret', 'delete', {}]]);
   expect(JSON.stringify(went)).not.toContain('space-secret');
+});
+
+const until = async <T>(read: () => T | undefined | null | false): Promise<T> => {
+  for (const end = Date.now() + 2000; ;) {
+    const value = read();
+    if (value) return value;
+    if (Date.now() > end) throw new Error('waited too long');
+    await Bun.sleep(5);
+  }
+};
+async function line(cookie: string, sync = 0) {
+  const heard: FromServer[] = [];
+  const frames: ReturnType<typeof readBody>[] = [];
+  const socket = new WebSocket(`${origin.replace('http', 'ws')}/sync`, { headers: { cookie } } as never);
+  socket.binaryType = 'arraybuffer';
+  socket.onmessage = ({ data }) => { if (typeof data === 'string') heard.push(JSON.parse(data)); else frames.push(readBody(new Uint8Array(data as ArrayBuffer))); };
+  let closed = 0;
+  socket.onclose = ({ code }) => { closed = code; };
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  socket.send(JSON.stringify({ type: 'hello', sync, db: sync ? store.id : '', run: sync ? store.run : undefined, blocks: BLOCKS }));
+  const first = await until(() => heard.find(({ type }) => type === 'all' || type === 'since'));
+  return { socket, heard, frames, first, send: (what: Tx) => socket.send(JSON.stringify({ type: 'tx', tx: what })), get closed() { return closed; } };
+}
+const letters = (word: string) => { const doc = new Y.Doc(); doc.getXmlFragment('default').insert(0, [new Y.XmlText(word)]); return Y.encodeStateAsUpdate(doc); };
+
+test('over the socket a person hears, reads and changes only what is theirs', async () => {
+  const { id, link } = await invite('socket@example.com', { may: 'write', spaces: ['space-shared'] });
+  const cookie = (await enter(link))!;
+  await as(cookie)('POST', 'account', { name: '阿光', email: 'socket@example.com' });
+  const theirs = await line(cookie);
+  expect(theirs.heard[0]).toMatchObject({ type: 'you', you: { id, may: 'write', spaces: ['space-shared'], people: { [id]: '阿光' } } });
+  expect(theirs.first.type).toBe('all');
+  const said = JSON.stringify(theirs.heard);
+  expect(said).toContain('post-shared');
+  for (const word of ['post-secret', 'space-secret', 'post-site-1', '日记', 'example.com']) expect(said).not.toContain(word);
+
+  // A text of another space is answered as one that never was, and takes nothing.
+  const secret = letters('不能写');
+  store.write('post-secret', letters('只有我'));
+  theirs.socket.send(writeBody({ kind: BODY.ask, body: 'post-secret', data: new Uint8Array() }));
+  theirs.socket.send(writeBody({ kind: BODY.ask, body: 'post-nowhere', data: new Uint8Array() }));
+  const [hidden, nowhere] = await until(() => theirs.frames.length >= 2 && theirs.frames.splice(0));
+  expect({ ...hidden, body: '' }).toEqual({ ...nowhere!, body: '' });
+  const before = store.revisions()['post-secret'];
+  theirs.socket.send(writeBody({ kind: BODY.update, body: 'post-secret', number: 1, data: secret }));
+  expect(await until(() => theirs.frames.shift())).toMatchObject({ kind: BODY.ack, body: 'post-secret', rev: 0 });
+  expect(store.revisions()['post-secret']).toBe(before!);
+  store.write('post-shared', letters('一起'));
+  expect(await until(() => theirs.frames.shift())).toMatchObject({ kind: BODY.update, body: 'post-shared', by: 'owner' });
+
+  // What they write goes by their name.
+  theirs.socket.send(writeBody({ kind: BODY.update, body: 'post-shared', number: 1, data: letters('我也写') }));
+  expect(await until(() => theirs.frames.shift())).toMatchObject({ kind: BODY.ack, body: 'post-shared' });
+  expect(store.versions('post-shared')[0]!.before).toBe(id);
+  const made = tx('post', 'create', 'post-theirs', { space: 'space-shared', title: '光' });
+  theirs.send(made);
+  await until(() => theirs.heard.some((message) => message.type === 'sync' && message.actions.some((action) => action.tx === made.id)));
+  expect(store.get('post', 'post-theirs')!.madeBy).toBe(id);
+  const bad = tx('post', 'update', 'post-secret', { title: 'x' });
+  theirs.send(bad);
+  expect(await until(() => theirs.heard.find((message) => message.type === 'refused'))).toEqual({ type: 'refused', tx: bad.id, reason: 'gone' });
+
+  // Deleted things they never knew of are not spoken of either.
+  store.apply(tx('post', 'create', 'post-passing', { space: 'space-secret' }));
+  store.apply(tx('post', 'delete', 'post-passing'));
+  store.apply(tx('post', 'delete', 'post-theirs'));
+  await until(() => JSON.stringify(theirs.heard.at(-1)).includes('"delete"'));
+  expect(JSON.stringify(theirs.heard)).not.toContain('post-passing');
+
+  // With less to do they are cut off, and come back to that.
+  const [last, had] = [store.last(), theirs.heard.length];
+  expect(had).toBeGreaterThan(0);
+  await owner('PATCH', `people/${id}`, { may: 'read' });
+  await until(() => theirs.closed);
+  expect(theirs.closed).toBe(4409);
+  const again = await line(cookie, last);
+  expect(again.first.type).toBe('since');
+  again.socket.send(writeBody({ kind: BODY.update, body: 'post-shared', number: 1, data: letters('还想写') }));
+  expect(await until(() => again.heard.find((message) => message.type === 'barred'))).toEqual({ type: 'barred', body: 'post-shared' });
+  // Let into other spaces, what they had is not theirs any more.
+  await owner('PATCH', `people/${id}`, { spaces: ['space-secret'] });
+  await until(() => again.closed);
+  const third = await line(cookie, store.last());
+  expect(third.first.type).toBe('all');
+  expect(JSON.stringify(third.first)).toContain('日记');
+  expect(JSON.stringify(third.first)).not.toContain('post-shared');
+  await owner('DELETE', `people/${id}`);
+  await until(() => third.closed);
+  expect(third.closed).toBe(4401);
+  await expect(line(cookie)).rejects.toBeDefined();
+});
+
+test('two who write at once are one version each, an agent in between makes more', () => {
+  store.apply(tx('post', 'create', 'post-turns', { space: 'space-shared' }));
+  const other = 'p_00000000-0000-4000-8000-000000000001';
+  for (let turn = 0; turn < 6; turn += 1) store.write('post-turns', letters(String(turn)), turn % 2 ? other : 'owner');
+  expect(store.versions('post-turns').map(({ before }) => before)).toEqual(['owner', other]);
+  store.write('post-turns', letters('a'), 'Agent');
+  store.write('post-turns', letters('b'), 'owner');
+  expect(store.versions('post-turns').map(({ before }) => before)).toEqual(['owner', 'Agent', 'owner', other]);
 });

@@ -12,6 +12,7 @@ import {
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 
+import { ABILITIES, LEVELS, may, type Ability, type Permission } from '../shared/may.ts';
 import { ID, isPerson, OWNER } from '../shared/model.ts';
 import type { Database } from './db.ts';
 import { deviceOf } from './device.ts';
@@ -23,13 +24,7 @@ const COOKIE = 'inkstone';
 /** How often it is worth writing down that somebody is still here. */
 const NOTED_MS = 10 * 60_000;
 
-/** `publish` is everything the owner can do, but for who gets in and how. */
-export type Permission = 'read' | 'suggest' | 'write' | 'publish';
-const LEVELS: Permission[] = ['read', 'suggest', 'write', 'publish'];
 /** `spaces`: the ones it is let into, or null for all there are and will be. */
-/** What can be taken out of a level by itself. `delete` and `manage` come with `publish`. */
-export type Ability = Exclude<Permission, 'read'> | 'delete' | 'manage';
-const ABILITIES: Ability[] = ['suggest', 'write', 'publish', 'delete', 'manage'];
 export interface Agent { id: string; name: string; may: Permission; without: Ability[]; spaces: string[] | null; createdAt: string; seenAt: string | null }
 export interface Leave { may?: Permission; without?: Ability[]; spaces?: string[] | null }
 type AgentRow = Omit<Agent, 'spaces' | 'without'> & { spaces: string | null; without: string | null };
@@ -51,7 +46,7 @@ export const cleanName = (name: string) => {
   return /^(?:owner|server|guest)$/iu.test(clean) || isPerson(clean) ? '' : clean;
 };
 
-export { OWNER };
+export { may, OWNER, type Ability, type Permission };
 export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean }
 
 /** As it is compared: nobody has two accounts that differ in capitals. */
@@ -365,8 +360,3 @@ export class Auth {
     return row && toAgent(row);
   }
 }
-
-const reaches = (agent: Pick<Agent, 'may'>, level: Permission) => LEVELS.indexOf(agent.may) >= LEVELS.indexOf(level);
-/** Whether it may do what takes this level, or this one thing that comes with the highest. */
-export const may = (agent: Pick<Agent, 'may' | 'without'>, need: Permission | Ability): boolean =>
-  reaches(agent, need === 'delete' || need === 'manage' ? 'publish' : need) && (need === 'read' || !agent.without.includes(need));

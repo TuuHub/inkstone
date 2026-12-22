@@ -74,7 +74,8 @@ function connect(sync = 0) {
   const socket = new WebSocket(`${origin.replace('http', 'ws')}/sync`, { headers: { cookie } } as never);
   socket.binaryType = 'arraybuffer';
   socket.onmessage = ({ data }) => {
-    if (typeof data === 'string') heard.push(JSON.parse(data));
+    // Who one is comes first, and is looked at in people.test.ts.
+    if (typeof data === 'string') { const said = JSON.parse(data) as FromServer; if (said.type !== 'you') heard.push(said); }
     else frames.push(readBody(new Uint8Array(data as ArrayBuffer)));
   };
   const open = new Promise<void>((resolve, reject) => { socket.onopen = () => resolve(); socket.onerror = () => reject(new Error('refused')); });

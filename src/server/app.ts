@@ -92,19 +92,42 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
   const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   const lines = new Set<Line>();
-  const tell = (message: string | Uint8Array, but?: unknown) => { for (const line of lines) if (line.ready && line !== but) line.send(message); };
-
-  const send = (message: FromServer) => tell(JSON.stringify(message));
-  const present = (presence: Presence) => send({ type: 'presence', presence });
+  /** Who is at the other end of a line, and what of the library is theirs. Looked up again when that changes. */
+  const ends = new WeakMap<Line, { me: Member; sight: Sight }>();
+  function endOf(line: Line) {
+    const known = ends.get(line);
+    if (known) return known;
+    const person = auth.personIn(line.session);
+    const me = person && people.member(person);
+    if (!me) return null;
+    const end = { me, sight: new Sight(store, me.spaces) };
+    ends.set(line, end);
+    return end;
+  }
+  /** To every page that is connected, whatever of it is for the person there. */
+  function tell(make: (end: { me: Member; sight: Sight }) => FromServer | Uint8Array | null, but?: unknown): void {
+    for (const line of [...lines]) {
+      const end = line.ready && line !== but ? endOf(line) : null;
+      const message = end && make(end);
+      if (message) line.send(message instanceof Uint8Array ? message : JSON.stringify(message));
+    }
+  }
+  const introduce = () => tell(({ me }) => youAre(me));
+  const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
+  const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names() } });
   const photos = new Photos(config);
 
   // First, so that a page has heard of a comment before it hears that an agent has.
-  store.onActions((actions) => send({ type: 'sync', actions }));
-  const events = new Events(store, auth, config.origin, (states) => send({ type: 'agents', agents: states }), reach);
+  store.onActions((actions) => tell(({ sight }) => {
+    const theirs = sight.actions(actions);
+    return theirs.length ? { type: 'sync', actions: theirs } : null;
+  }));
+  const events = new Events(store, auth, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events, shelf);
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
-    tell(writeBody({ kind: BODY.update, ...change }), from);
+    const frame = writeBody({ kind: BODY.update, ...change });
+    tell(({ sight }) => (sight.post(postOfBody(change.body)) ? frame : null), from);
   });
 
   // --- The socket ------------------------------------------------------------------
@@ -125,6 +148,9 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   }
 
   function hearRecord(line: Line, message: FromClient): void {
+    const end = endOf(line);
+    if (!end) return line.close(4401, 'signed out');
+    const { me, sight } = end;
     const answer = (reply: FromServer) => line.send(JSON.stringify(reply));
     if (message.type === 'hello') {
       if (!(message.blocks >= BLOCKS)) {
@@ -133,34 +159,67 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         return;
       }
       line.ready = true;
+      // Before anything is said of what there is.
+      const { run } = store;
       const last = store.last();
-      const bodies = store.revisions();
+      const bodies = sight.revisions();
       const has = Number(message.sync) || 0;
-      if (message.db === store.id && has > 0 && has <= last) answer({ type: 'since', sync: last, actions: store.since(has), bodies });
-      else answer({ type: 'all', db: store.id, sync: last, records: store.all(), bodies });
-      answer({ type: 'agents', agents: events.states() });
+      const ours = message.db === store.id && has > 0;
+      const strayed = ours && store.strayed({ run: message.run, sync: has, rev: Number(message.rev) || 0 });
+      answer(youAre(me));
+      if (ours && !strayed && people.current(me, has)) answer({ type: 'since', run, sync: last, actions: sight.actions(store.since(has)), bodies });
+      else answer({ type: 'all', db: store.id, run, sync: last, records: sight.records(), bodies, ...(strayed ? { gone: sight.gone() } : {}) });
+      answer({ type: 'agents', agents: sight.agents(events.states()) });
+    } else if (message.type === 'ping') {
+      answer({ type: 'pong' });
     } else if (message.type === 'tx') {
-      const done = store.apply(message.tx);
+      let done: ReturnType<typeof store.apply>;
+      try {
+        const trouble = people.trouble(me, message.tx);
+        done = trouble ? { refused: trouble } : store.apply(message.tx, me.id, may(me, 'delete'));
+      } catch (error) {
+        // A full disk is no reason to hang up: the page keeps it, and the rest may go through.
+        console.error('Not put by:', message.tx.id, error);
+        answer({ type: 'stuck', of: message.tx.id });
+        return;
+      }
       if ('refused' in done) answer({ type: 'refused', tx: message.tx.id, reason: done.refused });
       // One sent twice was told to everyone the first time.
-      else answer({ type: 'sync', actions: [done] });
+      else answer({ type: 'sync', actions: sight.actions([done]) });
     }
   }
 
   function hearBody(line: Line, bytes: Uint8Array): void {
     const frame = readBody(bytes);
-    if (!line.ready || !isBody(frame.body)) return;
-    if (frame.kind === BODY.ask) {
-      const { rev, state } = store.body(frame.body);
+    const end = endOf(line);
+    if (!end || !line.ready || !isBody(frame.body)) return;
+    try {
+      answerBody(line, frame, end);
+    } catch (error) {
+      console.error('Not put by:', frame.body, error);
+      line.send(JSON.stringify({ type: 'stuck', of: frame.body } satisfies FromServer));
+    }
+  }
+
+  function answerBody(line: Line, frame: ReturnType<typeof readBody>, { me, sight }: { me: Member; sight: Sight }): void {
+    // One they may not see is answered as one that is not there.
+    const there = sight.post(postOfBody(frame.body));
+    if (there && frame.kind !== BODY.ask && !may(me, 'write')) {
+      line.send(JSON.stringify({ type: 'barred', body: frame.body } satisfies FromServer));
+    } else if (frame.kind === BODY.ask) {
+      const { rev, state } = there ? store.body(frame.body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
       line.send(writeBody({
         kind: BODY.answer, body: frame.body, rev,
         data: frame.data.length ? Y.diffUpdate(state, frame.data) : state,
         vector: Y.encodeStateVectorFromUpdate(state),
       }));
     } else if (frame.kind === BODY.update) {
-      const rev = store.write(frame.body, frame.data, 'owner', line);
-      // Also when its post is gone: there is nothing left to wait for.
+      const rev = there ? store.write(frame.body, frame.data, me.id, line) : null;
+      // Revision 0 when its post is gone: the page decides what becomes of it.
       line.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0 }));
+    } else if (frame.kind === BODY.keep) {
+      if (there) store.keepBoth(frame.body, frame.data, me.id);
+      line.send(writeBody({ kind: BODY.keep, body: frame.body, by: frame.by }));
     }
   }
 
@@ -179,6 +238,10 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       default: return true;
     }
   }
+  const whoIs = (request: Request): Member | null => {
+    const person = auth.personOf(request);
+    return person === null ? null : people.member(person);
+  };
   /** What each thing that is done to a post takes. */
   const TAKES: Record<string, Permission | Ability> = { publish: 'publish', unpublish: 'publish', adopt: 'publish', share: 'publish', draft: 'write', keep: 'write', 'take-back': 'write', dismiss: 'write', without: 'read' };
 
@@ -188,11 +251,10 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     const read = async <T>() => (await request.json().catch(() => ({}))) as T;
     const [area, id, more] = path;
 
-    const who = auth.personOf(request);
-    const me = who && people.member(who);
+    const me = whoIs(request);
     if (area === 'me' && method === 'GET') {
       return json({
-        in: Boolean(me), owner: who === OWNER, passkeys: auth.passkeys(), passwords: auth.passwords(), named: store.settings.name !== NEW_SETTINGS.name, name: store.settings.name, logo: store.settings.logo, logoInk: store.settings.logoInk,
+        in: Boolean(me), owner: me?.id === OWNER, passkeys: auth.passkeys(), passwords: auth.passwords(), named: store.settings.name !== NEW_SETTINGS.name, name: store.settings.name, logo: store.settings.logo, logoInk: store.settings.logoInk,
         ...(me ? {
           person: auth.person(me.id),
           ways: auth.passkeys(me.id),
@@ -253,6 +315,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         const wrong = auth.setPerson(me.id, String(name ?? ''), String(email ?? ''));
         if (wrong) return no(400, wrong);
         const person = auth.person(me.id)!;
+        introduce();
         if (me.id !== OWNER) return json({ person });
         const called = typeof site === 'string' ? site.trim().slice(0, 80) : '';
         // Whoever sets it up is most likely who writes.
@@ -293,13 +356,13 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         const lines = linesOf(id);
         if (method === 'DELETE') {
           if (!people.remove(id)) return no(404);
-          for (const line of lines) line.close(4401, 'signed out');
+          for (const line of lines) { ends.delete(line); line.close(4401, 'signed out'); }
           return json({ ok: true });
         }
         if (method !== 'PATCH') return no(405);
         if (!people.allow(id, await read<Leave>())) return no(400, 'leave');
         // They come straight back, and are given what is theirs now.
-        for (const line of lines) line.close(4409, 'let into something else');
+        for (const line of lines) { ends.delete(line); line.close(4409, 'let into something else'); }
         return json({ ok: true });
       }
       case 'oauth': {
@@ -470,8 +533,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   // --- A guest's requests: the one note they have a link to ------------------------------
 
   const sees = (request: Request, note: Post) => {
-    const who = auth.personOf(request);
-    const me = who && people.member(who);
+    const me = whoIs(request);
     return Boolean(me && new Sight(store, me.spaces).space(note.space));
   };
 
@@ -595,7 +657,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     try {
       switch (area) {
         case 'sync':
-          if (!auth.isOwner(request) || !auth.sameOrigin(request)) return no(401);
+          if (!whoIs(request) || !auth.sameOrigin(request)) return no(401);
           return hold.upgrade(auth.sessionOf(request)!) ?? no(426);
         case 'api':
           return await (rest[0] === 'site' ? siteApi(request, rest.slice(1), url) : rest[0] === 'note' ? guestApi(request, rest.slice(1), url) : api(request, rest, url));

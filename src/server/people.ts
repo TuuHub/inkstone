@@ -132,6 +132,11 @@ export class People {
     }
   }
 
+  /** Whether what they have, as far as the log was then, is still what they may see. */
+  current(member: Member, sync: number): boolean {
+    return member.spaces === null && member.id === OWNER || sync > (this.row(member.id)?.let_in ?? Infinity);
+  }
+
   /** Whether they may write in this text. */
   writes(member: Member, body: string): boolean {
     const post = this.store.get('post', postOfBody(body));
@@ -146,6 +151,27 @@ export class Sight {
   constructor(private store: Store, private spaces: string[] | null) {}
 
   space = (id: string): boolean => sees({ spaces: this.spaces }, id);
+
+  /** Where something that is there no more was, as the log has it. */
+  private lay(model: string, record: string): string | null {
+    const told = (of: string, id: string, key: string) => this.store.db.query<{ value: string }, [string, string, string]>(
+      'SELECT fields ->> ?1 AS value FROM log WHERE model = ?2 AND record = ?3 AND fields ->> ?1 IS NOT NULL ORDER BY sync DESC LIMIT 1',
+    ).get(key, of, id)?.value ?? null;
+    if (model === 'post') return told('post', record, 'space');
+    const post = told('remark', record, 'post');
+    return post && (this.store.get('post', post)?.space ?? told('post', post, 'space'));
+  }
+
+  private lost(model: string, record: string): boolean {
+    if (model === 'space') return this.space(record);
+    return model !== 'post' && model !== 'remark' ? true : this.space(this.lay(model, record) ?? '');
+  }
+
+  /** What was deleted on purpose, of what they knew. */
+  gone(): string[] {
+    if (!this.spaces) return this.store.gone();
+    return this.store.db.query<{ model: string; record: string }, []>("SELECT DISTINCT model, record FROM log WHERE op = 'delete'").all().filter(({ model, record }) => this.lost(model, record)).map(({ record }) => record);
+  }
 
   post(id: string): boolean {
     if (!this.spaces) return true;
@@ -186,8 +212,7 @@ export class Sight {
 
   private seen(action: SyncAction): SyncAction[] {
     const { model, record, op, set } = action;
-    // Nothing is said by the name of what they never heard of.
-    if (op === 'delete') return [{ ...action, set: {} }];
+    if (op === 'delete') return this.lost(model, record) ? [action] : [];
     if (model === 'space') return this.space(record) ? [action] : [];
     if (model === 'remark') {
       const remark = this.store.get('remark', record);

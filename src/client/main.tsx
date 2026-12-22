@@ -7,10 +7,11 @@ import { App } from './App.tsx';
 import { GuestDoor } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
 import { writeIn } from './look.ts';
-import { makeWorld, WorldProvider, type World } from './library.tsx';
+import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx';
 import { isNew, Login } from './Login.tsx';
 import './styles.css';
 import { startFiles } from './sync/files.ts';
+import { mender } from './sync/mend.ts';
 import { Sync } from './sync/sync.ts';
 import { Over } from './ui/Over.tsx';
 import { Notes } from './ui/ui.tsx';
@@ -22,9 +23,10 @@ const KEPT = 'library';
 const asksIn = window.location.pathname === '/authorize';
 
 async function openWorld(library: Library): Promise<World> {
-  const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`);
+  const reader = makeReader(library);
+  const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`, mender(reader.schema));
   startFiles(sync);
-  const world = makeWorld(library, sync);
+  const world = makeWorld(library, sync, reader);
   // Markup kept from an import becomes blocks as soon as there are blocks for it.
   void import('./outside/turn.ts').then(({ keepTurning }) => keepTurning(world));
   await Promise.all([world.glimpses.ready, writeIn(sync.settings.font)]);

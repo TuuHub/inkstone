@@ -17,7 +17,8 @@ import { Sidebar } from './Sidebar.tsx';
 import { TagPage, Tags } from './Tags.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
-import { openMenu } from './ui/Over.tsx';
+import type { Sync } from './sync/sync.ts';
+import { openMenu, sure } from './ui/Over.tsx';
 import { NARROW, say, useMedia } from './ui/ui.tsx';
 
 export interface Shell {
@@ -59,6 +60,15 @@ export function App() {
     // Something here was already undone when the server heard of it.
     if (reason !== 'gone' && reason !== 'exists') say(REFUSED[reason] ?? t('Not saved, change it again'), { bad: true, action: tx.model === 'post' ? { label: t('Open'), run: () => go(`/p/${tx.record}`) } : undefined });
   }), [sync]);
+
+  React.useEffect(() => sync.onNews((turned) => {
+    if (turned.what === 'aside') { void offerBack(sync); return; }
+    const id = turned.what === 'revived' ? turned.post : postOfBody(turned.body);
+    const { title = '' } = sync.posts.find((post) => post.id === id) ?? {};
+    say(turned.what === 'revived' ? t('{title} was deleted elsewhere. You wrote in it, so it is back', { title: titled(title) }) : t('{title} changed in the same place elsewhere. Both are in its versions', { title: titled(title) }), { action: { label: t('Open'), run: () => go(`/p/${id}`) } });
+  }), [sync]);
+  // Asked again each time until there is an answer.
+  React.useEffect(() => void offerBack(sync), [sync]);
 
   React.useEffect(() => sync.onEdit((body, by) => {
     const post = postOfBody(body);
@@ -128,6 +138,14 @@ export function App() {
       {help && <Help onClose={() => setHelp(false)} />}
     </ShellContext.Provider>
   );
+}
+
+/** Writing from the library that was at this address before is not thrown away, and not mixed in unasked. */
+async function offerBack(sync: Sync): Promise<void> {
+  const aside = await sync.aside().catch(() => null);
+  if (!aside) return;
+  const yes = await sure(t('This is another library'), t('Bring them in'), t('{n} post from the one before is still in this browser|{n} posts from the one before are still in this browser', { n: aside.posts }), t('Later'), 'main');
+  if (yes) await sync.bringBack();
 }
 
 /** The strip at the edge that brings the sidebar out for a look. */
