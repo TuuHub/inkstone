@@ -3,7 +3,7 @@
 import type { Database } from 'bun:sqlite';
 import * as Y from 'yjs';
 
-import { ID, isWritable, LANG, NEW_POST, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type ModelName, type Models, type Post, type Settings } from '../shared/model.ts';
+import { ID, isBody, isWritable, NEW_POST, NEW_REMARK, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type ModelName, type Models, type Post, type Remark, type Settings } from '../shared/model.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
 
 type Fields = Record<string, unknown>;
@@ -16,18 +16,13 @@ const VERSION_EVERY_MS = 10 * 60_000;
 interface Row { model: ModelName; id: string; fields: string; created_at: string; updated_at: string }
 interface LogRow { sync: number; tx: string | null; model: ModelName; record: string; op: Op; fields: string; by: string }
 
-const DEFAULTS: Record<ModelName, Fields> = { post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS } };
+const DEFAULTS: Record<ModelName, Fields> = { post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner' } };
 const toRecord = (row: Row): Fields & { id: string } => ({
   ...DEFAULTS[row.model], ...(JSON.parse(row.fields) as Fields), id: row.id, createdAt: row.created_at, updatedAt: row.updated_at,
 });
 const toAction = ({ fields, ...row }: LogRow): SyncAction => ({ ...row, set: JSON.parse(fields) as Fields });
 
 export interface VersionInfo { id: number; title: string; before: string; at: string }
-export const isBody = (body: string) => {
-  const [post, lang, more] = body.split(':');
-  return more === undefined && ID.test(post!) && (lang === undefined || LANG.test(lang));
-};
-
 export class Store {
   private listeners = new Set<(actions: SyncAction[]) => void>();
   private bodyListeners = new Set<(change: { body: string; rev: number; by: string; data: Uint8Array; from: unknown }) => void>();
@@ -99,14 +94,18 @@ export class Store {
     if ('bad' in read) return { refused: read.bad };
     const set = read.fields;
 
+    // What goes along with it, such as the answers under a remark.
+    const along: SyncAction[] = [];
     const done = this.db.transaction((): SyncAction | { refused: string } => {
       const at = this.now().toISOString();
       const record = this.get(tx.model, tx.record);
+      const trouble = tx.model === 'remark' ? this.remarkTrouble(tx.op, record as Remark | null, set, by) : null;
+      if (trouble) return { refused: trouble };
       if (tx.op === 'create') {
         if (record) return { refused: 'exists' };
         // The writer's clock, so a post begun offline keeps its own hour.
         const made = Number.isNaN(Date.parse(tx.at)) || Date.parse(tx.at) > Date.parse(at) ? at : new Date(tx.at).toISOString();
-        const fields: Fields = { ...DEFAULTS[tx.model], ...set, ...(tx.model === 'post' && by !== 'owner' ? { madeBy: by } : {}) };
+        const fields: Fields = { ...DEFAULTS[tx.model], ...set, ...(tx.model === 'post' && by !== 'owner' ? { madeBy: by } : {}), ...(tx.model === 'remark' ? { by } : {}) };
         if (this.slugTaken(tx.model, tx.record, fields.slug)) fields.slug = '';
         this.db.query('INSERT INTO records (model, id, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
           .run(tx.model, tx.record, JSON.stringify(fields), made, made);
@@ -121,14 +120,37 @@ export class Store {
             this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(tx.record);
           }
         }
+        if (tx.model === 'post' || tx.model === 'remark') {
+          const theirs = this.db.query<{ id: string }, [string, string]>("DELETE FROM records WHERE model = 'remark' AND fields ->> ? = ? RETURNING id").all(tx.model === 'post' ? 'post' : 'parent', tx.record);
+          for (const { id } of theirs) along.push(this.log('delete', 'remark', id, {}, by, null));
+        }
         this.db.query('DELETE FROM records WHERE model = ? AND id = ?').run(tx.model, tx.record);
         return this.log('delete', tx.model, tx.record, {}, by, tx.id);
       }
       if (this.slugTaken(tx.model, tx.record, set.slug)) return { refused: 'slug' };
       return this.change(tx.model, tx.record, set, by, tx.id);
     })();
-    if (!('refused' in done)) this.tell([done]);
+    if (!('refused' in done)) this.tell([...along, done]);
     return done;
+  }
+
+  /** Where a remark stands and who said it are settled when it is made. */
+  private remarkTrouble(op: Op, remark: Remark | null, set: Fields, by: string): string | null {
+    if (op === 'create') {
+      const { post, body, parent, text } = set as Partial<Remark>;
+      if (!text) return 'text';
+      if (!post || !this.get('post', post)) return 'gone';
+      if (!body || postOfBody(body) !== post) return 'body';
+      if (!parent) return null;
+      const above = this.get('remark', parent);
+      return above?.post === post && above.parent === null ? null : 'parent';
+    }
+    if (!remark) return null;
+    if (op === 'delete') return by === 'owner' || remark.by === by ? null : 'by';
+    const strange = Object.keys(set).find((key) => key !== 'text' && key !== 'closed');
+    if (strange) return strange;
+    if ('text' in set && remark.by !== by) return 'by';
+    return 'closed' in set && remark.parent ? 'closed' : null;
   }
 
   /** Writes fields without asking whether a browser may: the server's own hand. */

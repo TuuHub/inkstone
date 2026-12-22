@@ -527,3 +527,54 @@ test('the owner sees where they are signed in, and can end it elsewhere', async 
   expect((await fetch(`${origin}/api/devices`, { headers: { cookie: theirs } })).status).toBe(401);
   expect((await call('/api/devices')).status).toBe(200);
 });
+
+test('an agent that may only suggest leaves the text alone, and the owner decides', async () => {
+  const id = 'post-margin-1';
+  app.store.apply({ id: 'tx-margin-1', model: 'post', record: id, op: 'create', set: { title: '海边', lang: 'zh' }, at: new Date().toISOString() });
+  const doc = new Y.Doc();
+  app.store.write(id, app.texts.difference(doc, app.texts.piece('傍晚的海边没有人，风很大。\n\n第二段写了两次。\n\n第二段写了两次。'))!);
+  agentKey = ((await (await post('/api/agents', { name: 'Reader', may: 'suggest' })).json()) as { key: string }).key;
+  const names = (await mcp('tools/list')).result.tools!.map((entry) => entry.name);
+  expect(names).toContain('suggest_edits');
+  expect(names).not.toContain('edit_post');
+  const text = async () => (await tool('read_post', { post: id })).data.markdown as string;
+  const was = await text();
+
+  // Two changes to one text, each its own, with the reason on the first of an edit.
+  const made = await tool('suggest_edits', { post: id, edits: [{ find: '没有人', replace: '空无一人', why: '更干脆' }, { find: '风很大', replace: '风**很大**' }] });
+  expect(made.data.suggested).toMatchObject([{ was: '没有', becomes: '空无一' }, { was: '很大', becomes: '**很大**' }]);
+  expect(await text()).toBe(was);
+  expect((await tool('suggest_edits', { post: id, edits: [{ find: '第二段', replace: '' }] })).error).toContain('2 times');
+  // On the same words, the later one stands.
+  await tool('suggest_edits', { post: id, edits: [{ find: '没有人', replace: '一个人也没有' }] });
+  const open = () => app.store.list('remark').filter((remark) => remark.post === id && !remark.closed);
+  expect(open()).toHaveLength(2);
+
+  const said = await tool('add_comment', { post: id, on: '傍晚的海边', text: '哪一天？' });
+  expect((await tool('add_comment', { post: id, on: '第二段', text: '重复' })).error).toContain('2 times');
+  await tool('add_comment', { post: id, text: '整体很好' });
+  expect(open()).toHaveLength(4);
+
+  const owner = connect();
+  await owner.hello();
+  const answer = owner.tx('remark-answer-1', { post: id, body: id, parent: said.data.comment, text: '昨天' }, 'create', undefined, 'remark');
+  await until(() => owner.heard.some((message) => message.type === 'sync' && message.actions.some((action) => action.tx === answer && action.set.by === 'owner')));
+  // Nobody puts words in another's mouth, and only an agent proposes.
+  const refused = async (tx: string) => (await until(() => owner.heard.find((message) => message.type === 'refused' && message.tx === tx)) as { reason: string }).reason;
+  expect(await refused(owner.tx(said.data.comment, { text: '改了' }, 'update', undefined, 'remark'))).toBe('by');
+  expect(await refused(owner.tx('remark-made-up', { post: id, body: id, text: 'x', edit: { content: [], inline: true } }, 'create', undefined, 'remark'))).toBe('edit');
+  expect(await refused(owner.tx('remark-astray', { post: id, body: 'post-one-1', text: 'x' }, 'create', undefined, 'remark'))).toBe('body');
+
+  const { threads } = (await tool('list_comments', { post: id })).data;
+  expect(threads.find((thread: { comment: string }) => thread.comment === said.data.comment)).toMatchObject({ on: '傍晚的海边', text: '哪一天？', replies: [{ by: 'owner', text: '昨天' }] });
+  expect((await tool('list_posts', { query: '海边' })).data.posts[0].open_comments).toBe(4);
+  await tool('resolve_comment', { comment: said.data.comment, text: '好' });
+  expect(open().filter((remark) => !remark.parent)).toHaveLength(3);
+
+  // With its first remark goes what was said under it, and with the post everything.
+  owner.tx(said.data.comment, {}, 'delete', undefined, 'remark');
+  await until(() => !app.store.get('remark', 'remark-answer-1'));
+  owner.tx(id, {}, 'delete');
+  await until(() => !app.store.list('remark').length);
+  owner.socket.close();
+});

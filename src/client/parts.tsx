@@ -177,6 +177,6 @@ export function Tabs<Id extends string>({ label, value, options, onChange, class
 
 export type Level = Permission;
 /** What an agent may do. */
-export const MAY: Record<Level, string> = { read: '只读', write: '可编辑', publish: '可发布' };
+export const MAY: Record<Level, string> = { read: '只读', suggest: '可建议', write: '可编辑', publish: '可发布' };
 export const Levels = ({ value, onChange }: { value: Level; onChange: (level: Level) => void }) =>
   <Tabs label="权限" className="levels" value={value} options={Object.entries(MAY) as [Level, string][]} onChange={onChange} />;

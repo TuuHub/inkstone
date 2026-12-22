@@ -9,6 +9,7 @@ import { updateYFragment, yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-ti
 import * as Y from 'yjs';
 
 import type { Picture } from '../shared/text/cards.ts';
+import { hunks, makeHunk, steps } from '../shared/text/hunks.ts';
 import { openingOf, plainText, settle, teachMarkdown, wordsIn } from '../shared/text/markdown.ts';
 import type { SongSource } from '../shared/text/music-input.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
@@ -23,6 +24,7 @@ const cell = (tag: 'td' | 'th') => ({ node, children }: { node: ProseMirrorNode;
 
 /** The name Tiptap's collaboration keeps the text under. */
 const FIELD = 'default';
+const MOST_STEPS = 60;
 
 export class Texts {
   private extensions;
@@ -36,8 +38,10 @@ export class Texts {
     teachMarkdown(this.markdown.instance);
   }
 
+  fragment = (doc: Y.Doc): Y.XmlFragment => doc.getXmlFragment(FIELD);
+
   read(doc: Y.Doc): ProseMirrorNode {
-    const fragment = doc.getXmlFragment(FIELD);
+    const fragment = this.fragment(doc);
     if (!fragment.length) return this.schema.nodes.doc!.createAndFill()!;
     return yXmlFragmentToProseMirrorRootNode(fragment, this.schema);
   }
@@ -101,17 +105,33 @@ export class Texts {
     return node;
   }
 
+  /** The way from one text to another in small steps, so that each touches no more than it must. */
+  private way(was: ProseMirrorNode, node: ProseMirrorNode): ProseMirrorNode[] {
+    try {
+      let at = was;
+      const stops = hunks(was, node).reverse().flatMap((hunk) => steps(was, hunk)).map((step) => (at = makeHunk(at, step)));
+      return stops.length > MOST_STEPS ? [node] : [...stops, node];
+    } catch {
+      // Two blocks that only fit together.
+      return [node];
+    }
+  }
+
   /** The change that turns `doc` into `node`, or null when it already is. */
   difference(doc: Y.Doc, node: ProseMirrorNode): Uint8Array | null {
     const before = Y.encodeStateVector(doc);
-    const fragment = doc.getXmlFragment(FIELD);
+    const fragment = this.fragment(doc);
+    const way = this.way(this.read(doc), node);
     let changed = false;
     const mark = () => { changed = true; };
     doc.on('update', mark);
-    doc.transact(() => updateYFragment(doc, fragment, node, { mapping: new Map(), isOMark: new Map() } as never));
+    doc.transact(() => { for (const stop of way) updateYFragment(doc, fragment, stop, { mapping: new Map(), isOMark: new Map() } as never); });
     doc.off('update', mark);
     return changed ? Y.encodeStateAsUpdate(doc, before) : null;
   }
+
+  /** Markdown on its own, with no text it came from. */
+  piece = (markdown: string): ProseMirrorNode => this.fromMarkdown(markdown, this.schema.nodes.doc!.createAndFill()!);
 
   /** One block given as JSON, in Markdown. */
   blockMarkdown(json: JSONContent): string {

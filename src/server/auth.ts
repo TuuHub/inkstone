@@ -17,8 +17,8 @@ const COOKIE = 'inkstone';
 /** How often it is worth writing down that somebody is still here. */
 const NOTED_MS = 10 * 60_000;
 
-export type Permission = 'read' | 'write' | 'publish';
-const LEVELS: Permission[] = ['read', 'write', 'publish'];
+export type Permission = 'read' | 'suggest' | 'write' | 'publish';
+const LEVELS: Permission[] = ['read', 'suggest', 'write', 'publish'];
 export interface Agent { id: string; name: string; may: Permission; createdAt: string; seenAt: string | null }
 
 export interface Session { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }

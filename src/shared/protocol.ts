@@ -13,11 +13,12 @@ import * as encoding from 'lib0/encoding';
 import type { ModelName, Writable } from './model.ts';
 
 /**
- * Raised whenever a text may hold something it could not before. An editor
+ * Raised whenever a text may hold something it could not before, or the log
+ * may speak of a record a page has not heard of. An editor
  * takes what it does not know for damage and deletes it, so a page from before
  * then is sent for the new one instead of being given a text.
  */
-export const BLOCKS = 2;
+export const BLOCKS = 3;
 
 type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';

@@ -5,16 +5,15 @@
 import { bodyId, inLang, langField, langsOf, newLangs, postOfBody, slugify, type Post, type PostFields, type SettingsFields, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
-import { may, type Agent } from './auth.ts';
+import { may, type Agent, type Permission } from './auth.ts';
 import type { Config } from './config.ts';
+import { Mistake } from './mistake.ts';
 import type { Photos } from './photos.ts';
 import type { Releases } from './release.ts';
+import type { Remarks } from './remarks.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import type { UnreadEdits } from './unread.ts';
-
-/** Something the agent can put right; its message goes back as the answer. */
-class Mistake extends Error {}
 
 type Input = Record<string, unknown>;
 export interface Message { id?: string | number | null; method?: string; params?: Input }
@@ -23,7 +22,7 @@ const VERSION = '0.1.0';
 interface Tool {
   name: string;
   description: string;
-  needs: 'read' | 'write';
+  needs: Permission;
   properties: Record<string, object>;
   required?: string[];
   run: (input: Input, agent: Agent) => unknown;
@@ -52,6 +51,11 @@ ${music ? '- A song is a line of its own: [!music id=<Apple Music song id>]\n' :
 - A footnote is [^1] in the text and a paragraph "[^1]: note".
 - A fenced block marked "html raw" is kept as it is. Leave those alone unless asked.
 
+Working with the owner:
+- Asked to write or change something: edit_post does it at once. Asked for a review, a proofread or your opinion: suggest_edits and add_comment leave it in the margin, and the owner takes or leaves each one. Without edit_post, every change goes as a suggestion.
+- One suggestion, one matter, with a short why unless it is plain to see. Do not repeat in a comment what a suggestion shows.
+- list_comments has what the owner left for you, in every post or in one. Do what it asks, answer in a line, and resolve_comment.
+
 Before you call a post done, run check_post and fix what says stop.${credits ? ' If you wrote or rewrote a good part of a text, add yourself to its credits.' : ''} You may only publish when your key allows it; otherwise publish_post asks the owner for you.`;
 
 /** The blocks only this site has, so an agent can use them as the owner does. */
@@ -75,6 +79,7 @@ export class Agents {
     private unread: UnreadEdits,
     private present: (presence: Presence) => void,
     private photos: Photos,
+    private remarks: Remarks,
   ) {}
 
   // --- Helpers ---------------------------------------------------------------
@@ -176,6 +181,7 @@ export class Agents {
       updated_at: post.updatedAt,
       published_at: post.publishedAt,
       url: post.live?.url ?? null,
+      open_comments: this.remarks.openOn(post),
     };
   }
 
@@ -306,6 +312,58 @@ export class Agents {
             return text;
           });
           return { changed, issues: this.issues(this.store.get('post', post.id)!) };
+        },
+      },
+      {
+        name: 'suggest_edits',
+        description: 'Proposes changes to the text without making them. The owner sees each in place, struck out and written in, and takes or leaves it. Give edits as for edit_post, or the whole markdown as it should read: every spot that differs becomes a suggestion of its own. A new one over an old one of yours takes its place.',
+        needs: 'suggest',
+        properties: {
+          post: POST,
+          lang: LANG,
+          edits: { type: 'array', items: { type: 'object', properties: { find: string('Exact text. Occurs exactly once in the Markdown read_post returned.'), replace: string('What should stand there. Empty takes it out.'), why: string('The reason, in a few words. Leave it out for a plain slip.') }, required: ['find', 'replace'] } },
+          markdown: string('The whole text, instead of edits.'),
+        },
+        required: ['post'],
+        run: (input, agent) => {
+          const post = this.post(input);
+          const lang = this.lang(input, post);
+          this.present({ by: agent.name, post: post.id, doing: 'reading' });
+          if ((input.markdown === undefined) === (input.edits === undefined)) throw new Mistake('Give either edits or markdown.');
+          return { suggested: this.remarks.suggest(post, lang, input.edits === undefined ? String(input.markdown) : input.edits as object[], agent.name) };
+        },
+      },
+      {
+        name: 'add_comment',
+        description: 'Says something in the margin, to the owner alone. Readers never see it. Either on words of the text, on the post as a whole, or in answer to a comment.',
+        needs: 'suggest',
+        properties: { post: POST, lang: LANG, on: string('The words it is about, exactly as they stand and only once in the text. The whole post when left out.'), reply_to: string('Instead of post: the comment this answers.'), text: string('A sentence or two.') },
+        required: ['text'],
+        run: (input, agent) => {
+          if (input.reply_to !== undefined) return { comment: this.remarks.reply(String(input.reply_to), String(input.text), agent.name) };
+          if (input.post === undefined) throw new Mistake('Give post, or reply_to.');
+          const post = this.post(input);
+          const lang = this.lang(input, post);
+          this.present({ by: agent.name, post: post.id, doing: 'reading' });
+          return { comment: this.remarks.add(post, lang, input.on === undefined ? null : String(input.on), String(input.text), agent.name) };
+        },
+      },
+      {
+        name: 'list_comments',
+        description: 'What the owner and agents said in the margin and suggestions still waiting, the newest thread first. These are not the comments of readers.',
+        needs: 'read',
+        properties: { post: string('Only in this one: its id or its slug. Every post when left out.'), closed: { type: 'boolean', description: 'Also the ones that are done with.' } },
+        run: (input) => ({ threads: this.remarks.threads(input.post === undefined ? null : this.post(input), input.closed === true) }),
+      },
+      {
+        name: 'resolve_comment',
+        description: 'Closes a thread that is done with, or takes back a suggestion of your own.',
+        needs: 'suggest',
+        properties: { comment: string('The id of the comment that opened the thread.'), text: string('A last word, such as what you did.') },
+        required: ['comment'],
+        run: (input, agent) => {
+          this.remarks.close(String(input.comment), input.text === undefined ? null : String(input.text), agent.name);
+          return { closed: true };
         },
       },
       {

@@ -6,7 +6,7 @@
 
 import * as Y from 'yjs';
 
-import { NEW_POST, NEW_SETTINGS, postOfBody, SETTINGS, type ModelName, type Models, type Post, type PostFields, type Release, type SettingsFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
+import { NEW_POST, NEW_REMARK, NEW_SETTINGS, postOfBody, SETTINGS, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
 import { Disk, type BodyMeta, type PendingTx } from './disk.ts';
 import { renew, staysNew } from './renew.ts';
@@ -21,12 +21,13 @@ const TEXT_AFTER_MS = 120;
 const FOLD_AFTER = 80;
 const REMOTE = Symbol('remote');
 
-const MODELS: ModelName[] = ['post', 'tag', 'release', 'settings'];
+const MODELS: ModelName[] = ['post', 'tag', 'release', 'settings', 'remark'];
 const NEW: Record<ModelName, Fields> = {
   post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null },
   tag: { slug: '', name: '' },
   release: {},
   settings: { ...NEW_SETTINGS },
+  remark: { ...NEW_REMARK, by: 'owner' },
 };
 
 /** One text, open or being brought up to date. */
@@ -52,7 +53,7 @@ export class Sync {
   revisions: Record<string, number> = {};
   presence = new Map<string, Presence & { at: number }>();
 
-  private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map(), settings: new Map() };
+  private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map(), settings: new Map(), remark: new Map() };
   private pending: PendingTx[] = [];
   private inFlight = new Set<string>();
   private lastSync = 0;
@@ -134,6 +135,7 @@ export class Sync {
   get posts(): Post[] { return this.list('post'); }
   get tags(): Tag[] { return this.list('tag'); }
   get releases(): Release[] { return this.list('release'); }
+  get remarks(): Remark[] { return this.list('remark'); }
   get settings(): SettingsFields { return this.list('settings')[0] ?? NEW_SETTINGS; }
 
   private overlay(model: ModelName): AnyRecord[] {
@@ -171,18 +173,24 @@ export class Sync {
     return id;
   }
 
+  createRemark(set: Partial<RemarkFields>): string {
+    const id = crypto.randomUUID();
+    this.add('remark', id, 'create', set);
+    return id;
+  }
+
   set(settings: Partial<SettingsFields>): void {
     this.update('settings', SETTINGS, settings);
   }
 
-  update(model: Writable, id: string, set: Partial<PostFields> | Partial<TagFields> | Partial<SettingsFields>): void {
+  update(model: Writable, id: string, set: Partial<PostFields> | Partial<TagFields> | Partial<SettingsFields> | Partial<RemarkFields>): void {
     const record = this.list(model).find((entry) => entry.id === id) as unknown as Fields | undefined;
     if (!record) return;
     const news = Object.fromEntries(Object.entries(set).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(record[key] ?? (key.includes(':') ? '' : undefined))));
     if (Object.keys(news).length) this.add(model, id, 'update', news);
   }
 
-  remove(model: 'post' | 'tag', id: string): void {
+  remove(model: 'post' | 'tag' | 'remark', id: string): void {
     this.add(model, id, 'delete', {});
   }
 

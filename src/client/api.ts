@@ -21,7 +21,7 @@ export interface Library extends Me {
   origin: string;
 }
 
-export type Permission = 'read' | 'write' | 'publish';
+export type Permission = 'read' | 'suggest' | 'write' | 'publish';
 export interface Agent { id: string; name: string; may: Permission; createdAt: string; seenAt: string | null }
 export interface Device { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
 export interface Passkey { id: string; device: string; createdAt: string }

@@ -117,6 +117,33 @@ export interface ReleaseFields {
   liveAt: string | null;
 }
 
+/** What an agent would put where its remark stands. */
+export interface Edit {
+  /** Blocks, or pieces of one line, as the editor writes them. */
+  content: object[];
+  inline: boolean;
+}
+
+/** Something said in the margin, between the owner and agents. Readers never see it. */
+export interface RemarkFields {
+  post: string;
+  /** The text it stands beside. */
+  body: string;
+  /** The remark this answers, or null for one that opens a thread. */
+  parent: string | null;
+  /** Where it holds on to the text (see places.ts). Empty when it is about the whole. */
+  start: string;
+  end: string;
+  /** The words it was put on, for when they are gone. */
+  quote: string;
+  text: string;
+  /** A change waiting for a yes. */
+  edit: Edit | null;
+  /** How the thread ended: talked out, the change made, or the change turned down. */
+  closed: 'done' | 'taken' | 'left' | null;
+}
+export const NEW_REMARK: RemarkFields = { post: '', body: '', parent: null, start: '', end: '', quote: '', text: '', edit: null, closed: null };
+
 interface Dated { id: string; createdAt: string; updatedAt: string }
 /** An agent that may not publish asks the owner to. */
 export interface Asked { by: string; at: string; note: string }
@@ -138,8 +165,10 @@ export type Post = PostFields & Dated & {
 export type Tag = TagFields & Dated;
 export type Release = ReleaseFields & Dated;
 export type Settings = SettingsFields & Dated;
+/** `by`: `owner`, or an agent's name. */
+export type Remark = RemarkFields & Dated & { by: string };
 
-export interface Models { post: Post; tag: Tag; release: Release; settings: Settings }
+export interface Models { post: Post; tag: Tag; release: Release; settings: Settings; remark: Remark }
 export type ModelName = keyof Models;
 /** The ones a browser or an agent may change. */
 export type Writable = Exclude<ModelName, 'release'>;
@@ -158,6 +187,10 @@ export const SLUG = /^[\p{Ll}\p{Lo}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{N}]+)*$/u;
 /** The document one language of a post is written in. */
 export const bodyId = (post: Pick<Post, 'id' | 'lang'>, lang: string) => (lang === post.lang ? post.id : `${post.id}:${lang}`);
 export const postOfBody = (body: string) => body.split(':', 1)[0]!;
+export const isBody = (body: string) => {
+  const [post, lang, more] = body.split(':');
+  return more === undefined && ID.test(post!) && (lang === undefined || LANG.test(lang));
+};
 
 /** What a post begun now starts with. */
 export const newLangs = ({ languages, translate }: SettingsFields, lang = languages[0]!): Pick<PostFields, 'lang' | 'langs'> =>
@@ -221,8 +254,19 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     credits: flag,
     comments: flag,
   },
+  // A change is an agent's to propose, so `edit` is not among them.
+  remark: {
+    post: (value) => typeof value === 'string' && ID.test(value),
+    body: (value) => typeof value === 'string' && isBody(value),
+    parent: (value) => value === null || (typeof value === 'string' && ID.test(value)),
+    start: text(500),
+    end: text(500),
+    quote: text(2000),
+    text: (value) => text(5000)(value) && (value as string).trim() !== '',
+    closed: (value) => value === null || oneOf('done', 'taken', 'left')(value),
+  },
 };
-const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [] };
+const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [], remark: [] };
 
 /** What of `input` the record may take, or the name of the first field it may not. */
 export function readFields(model: Writable, input: unknown): { fields: Record<string, unknown> } | { bad: string } {

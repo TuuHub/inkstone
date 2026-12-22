@@ -26,6 +26,8 @@
   --kai: 'LXGW WenKai', 'Kaiti SC', KaiTi, serif;
   --code: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
   --writing: var(--sans);
+  /* The column on the right. */
+  --aside: 312px;
   --quick: 120ms;
   --ease: cubic-bezier(0.25, 0.8, 0.35, 1);
 }
@@ -417,9 +419,13 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* --- Writing ---------------------------------------------------------------------------------- */
 
 .desk { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 0; min-height: 0; transition: grid-template-columns 220ms var(--ease); }
-.desk[data-panel] { grid-template-columns: minmax(0, 1fr) 312px; }
+.desk[data-side='panel'] { grid-template-columns: minmax(0, 1fr) var(--aside); }
 .desk[data-beside] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 0; }
-.desk[data-beside][data-panel] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 312px; }
+.desk[data-beside][data-side='panel'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--aside); }
+/* The margin moves with the text, so it is inside what scrolls. It opens as the
+   panel closes and the text between them stays where it is. */
+.spread { display: grid; grid-template-columns: minmax(0, 1fr) 0; grid-auto-rows: minmax(100%, max-content); transition: grid-template-columns 220ms var(--ease); }
+.desk[data-side='margin'] > .spread { grid-template-columns: minmax(0, 1fr) var(--aside); }
 .page { position: relative; container: page / inline-size; }
 .version .title { margin-bottom: 24px; }
 .original { border-right: 1px solid var(--line); }
@@ -747,8 +753,8 @@ textarea.title::placeholder { opacity: 0.45; }
 
 .panel { min-width: 0; overflow: hidden; }
 .desk > .panel { border-left: 1px solid transparent; }
-.desk[data-panel] > .panel { border-color: var(--line); }
-.panel-in { width: 311px; height: 100%; padding: 12px 20px 48px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.desk[data-side='panel'] > .panel { border-color: var(--line); }
+.panel-in { width: calc(var(--aside) - 1px); height: 100%; padding: 12px 20px 48px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .prop { display: flex; align-items: flex-start; gap: 12px; padding: 5px 0; }
 .prop-name { flex: none; width: 60px; line-height: 28px; color: var(--ink-3); }
 .prop-name-long { width: auto; }

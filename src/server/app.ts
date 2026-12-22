@@ -7,7 +7,7 @@ import { join, normalize } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import * as Y from 'yjs';
 
-import { ID, SETTINGS } from '../shared/model.ts';
+import { ID, isBody, SETTINGS } from '../shared/model.ts';
 import type { Song } from '../shared/outside.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
@@ -23,7 +23,8 @@ import { Photos } from './photos.ts';
 import { previewPiece } from './preview.ts';
 import { renderList, renderPost } from './reader.ts';
 import { Releases } from './release.ts';
-import { isBody, Store } from './store.ts';
+import { Remarks } from './remarks.ts';
+import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
 
@@ -60,7 +61,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
   const present = (presence: Presence) => send({ type: 'presence', presence });
   const photos = new Photos(config);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts));
 
   store.onActions((actions) => send({ type: 'sync', actions }));
   store.onBody(({ from, ...change }) => {
