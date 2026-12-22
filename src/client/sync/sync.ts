@@ -295,8 +295,9 @@ export class Sync {
     return gone.length ? all.filter(({ id }) => !gone.includes(id)) : all;
   }
 
-  private laidOver(model: ModelName): AnyRecord[] {
-    const mine = this.pending.filter(({ tx }) => tx.model === model);
+  /** What stands with the server, and what is not sent yet on top: all of it, or all `but` one. */
+  private laidOver(model: ModelName, but = ''): AnyRecord[] {
+    const mine = this.pending.filter(({ tx }) => tx.model === model && tx.id !== but);
     if (!mine.length) return [...this.base[model].values()];
     const records = new Map(this.base[model]);
     for (const { tx } of mine) {
@@ -419,8 +420,7 @@ export class Sync {
 
   /** What stands under a change not sent yet, as far as its writer was shown it: what they go on from holds that too. */
   private under({ id, model, record, was = {}, set }: Tx, keys: string[]): Fields {
-    const now = this.pending.filter(({ tx }) => tx.model === model && tx.record === record && tx.id !== id)
-      .reduce<AnyRecord | undefined>((there, { tx }) => (tx.op === 'create' ? { ...NEW[model], ...tx.set, id: tx.record } : there && laid(there, tx)), this.base[model].get(record));
+    const now = this.laidOver(model, id).find((one) => one.id === record);
     if (!now) return {};
     // Others wrote the same words over since. This screen has theirs yet to show, so they cannot count as seen.
     const { over } = bring(was, set, now);
@@ -1054,6 +1054,12 @@ export class Sync {
       case 'refused': {
         // A new or rescued post whose place is out of reach: its text can go nowhere, but its writer can have it.
         const late = this.pending.find(({ tx }) => tx.id === message.tx)?.tx;
+        // It got there before what brings its post back, so it goes out again behind that.
+        if (late?.op === 'update' && message.reason === 'gone' && this.pending.some(({ tx }) => tx.op === 'create' && tx.record === late.record)) {
+          this.inFlight.delete(message.tx);
+          this.sendPending();
+          break;
+        }
         if (late?.model === 'post' && late.op === 'create' && ['gone', 'may', 'space'].includes(message.reason)) this.shutPosts([late.record]);
         const tx = this.settle(message.tx);
         if (tx) this.without(tx, message.reason);
@@ -1144,15 +1150,18 @@ export class Sync {
    */
   private revive(model: Writable, record: AnyRecord, known = false): void {
     const mine = this.pending.filter(({ tx }) => tx.model === model && tx.record === record.id);
-    if (mine.some(({ tx }) => tx.op !== 'update')) return;
-    for (const { tx } of mine) this.settle(tx.id);
-    const set = writable(model, known ? record : mine.reduce((now, { tx }) => laid(now, tx), record));
-    const made: Tx = { id: '', model, record: record.id, op: 'create', set, ...(known ? { was: set } : {}), at: String(record.createdAt) };
-    for (const tx of [made, ...(known ? mine.map(({ tx }) => tx) : [])]) {
-      const entry: PendingTx = { order: ++this.order, tx: { ...tx, id: crypto.randomUUID() } };
-      this.pending = [...this.pending, entry];
+    // Another tab may be bringing it back already.
+    const begun = mine.some(({ tx }) => tx.op === 'create');
+    if (mine.some(({ tx }) => tx.op === 'delete') || (begun && !known)) return;
+    if (!begun) {
+      const set = writable(model, known ? record : mine.reduce((now, { tx }) => laid(now, tx), record));
+      const order = known ? Math.min(this.order + 1, ...this.pending.map((entry) => entry.order)) - 1 : ++this.order;
+      const entry: PendingTx = { order, tx: { id: crypto.randomUUID(), model, record: record.id, op: 'create', set, ...(known ? { was: set } : {}), at: String(record.createdAt) } };
+      this.pending = [...this.pending, entry].sort(inTurn);
       this.keepPending(entry);
     }
+    // The changes go out again behind it, in their turn and by the names they have: other tabs send them too, and the server may have had them.
+    for (const { tx } of mine) if (known) this.inFlight.delete(tx.id); else this.settle(tx.id);
     if (model !== 'post') return;
     for (const [body, meta] of this.meta) {
       if (postOfBody(body) !== record.id) continue;
@@ -1193,7 +1202,8 @@ export class Sync {
 
   /** Told of everything at once, and not of what became of the rest: deleted, or out of reach. Asking for it back tells which. */
   private missed(there: Set<string>): void {
-    for (const record of topFirst([...this.base.post.values()])) {
+    // Each goes ahead of all that waits here, so the one above comes last.
+    for (const record of topFirst([...this.base.post.values()]).reverse()) {
       if (there.has(record.id) || this.pending.some(({ tx }) => tx.op === 'delete' && tx.record === record.id)) continue;
       if (this.wroteIn(record.id)) this.revive('post', record, true);
       else this.forget(record.id, false);

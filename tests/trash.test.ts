@@ -189,6 +189,27 @@ test('a library that moved has its pictures at the new address, also in what was
   expect(store.doc('post-seen').getXmlFragment('default').toString()).toContain(`https://new.example${picture}`);
 });
 
+test('what came to it while it lay there is made once, however often it is sent', () => {
+  const { store, go } = library();
+  go('create', 'post-tags', { title: 'Rain', tags: ['tag-wet-a'] });
+  const put: Tx = { ...change('update', 'post-tags', { tags: ['tag-wet-a', 'tag-wet-b'] }), was: { tags: ['tag-wet-a'] } };
+  go('delete', 'post-tags');
+  expect(store.apply(put)).toEqual({ refused: 'gone' });
+  expect(store.restore('post-tags', 'owner')).toBe(true);
+  expect(store.get('post', 'post-tags')!.tags).toEqual(['tag-wet-a', 'tag-wet-b']);
+  store.apply({ ...change('update', 'post-tags', { tags: ['tag-wet-a'] }), was: { tags: ['tag-wet-a', 'tag-wet-b'] } });
+  // The line went down before the answer got there, so it comes again.
+  expect(store.apply(put)).toEqual({ refused: 'gone' });
+  expect(store.get('post', 'post-tags')!.tags).toEqual(['tag-wet-a']);
+  // Its writer went on with it: only what is new in that counts.
+  store.apply({ ...put, id: `${put.id}.1`, set: { tags: ['tag-wet-a', 'tag-wet-b', 'tag-wet-c'] } });
+  expect(store.get('post', 'post-tags')!.tags).toEqual(['tag-wet-a', 'tag-wet-c']);
+  // Gone for good, nothing is known of it any more.
+  go('delete', 'post-tags');
+  store.forget('post-tags');
+  expect(store.db.query('SELECT * FROM late').all()).toEqual([]);
+});
+
 // --- For whoever is there --------------------------------------------------------------
 
 const at = new Place();
@@ -251,6 +272,30 @@ test('it is seen, brought back and thrown out by those who could do that to it w
   expect((await call('POST', `trash/${secret}`, {})).status).toBe(404);
   expect((await call('DELETE', 'trash')).status).toBe(200);
   await until(() => !titles(mine).length && !titles(theirs).length);
+});
+
+test('two tabs that bring it back with what was written in it make each change once, in their order', async () => {
+  const mine = browser();
+  const [left, right] = [await mine.open(), await mine.open()];
+  const other = await browser().open();
+  const id = await begin(left, 'Rain', { tags: ['tag-wet-a'] });
+  await until(() => right.sync.posts.length === 1 && other.sync.posts.length === 1);
+  mine.goOffline();
+  const of = (tab: Tab) => tab.sync.posts.find((post) => post.id === id);
+  left.sync.update('post', id, { title: 'Rain again', tags: ['tag-wet-a', 'tag-wet-b'] });
+  await until(() => of(right)?.tags.length === 2);
+  right.sync.update('post', id, { tags: ['tag-wet-a'] });
+  await until(() => of(left)?.tags.length === 1);
+  other.sync.remove('post', id);
+  await settled(other);
+  mine.goOnline();
+  await until(() => of(other)?.title === 'Rain again');
+  await settled(left, right, other);
+  expect(at.store.since(0).flatMap(({ record, op, set }: Any) => (record === id && op === 'update' && set.tags ? [set.tags] : []))).toEqual([['tag-wet-a', 'tag-wet-b'], ['tag-wet-a']]);
+  for (const tab of [left, right, other]) expect(of(tab)).toMatchObject({ title: 'Rain again', tags: ['tag-wet-a'] });
+  left.sync.remove('post', id);
+  await settled(left);
+  await call('DELETE', 'trash');
 });
 
 test('nothing of it is come across anywhere until then', async () => {

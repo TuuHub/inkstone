@@ -144,11 +144,16 @@ a { color: inherit; text-decoration: none; }
   border-radius: 12px;
   background: var(--page);
   overflow: hidden;
+  outline: 0;
   transition: margin 220ms var(--ease);
 }
+/* Only there for whoever goes by Tab. */
+.button.skip { position: fixed; top: 14px; left: 14px; z-index: 60; }
+.button.skip:not(:focus) { clip-path: inset(50%); pointer-events: none; }
 .app:not([data-side]) .sheet { margin-left: 8px; }
 
-.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+/* Up and down only: what is wider than this scrolls inside itself. */
+.scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 
 .side-top { display: flex; flex: none; align-items: center; gap: 2px; height: 52px; padding: 6px 10px 0 18px; }
 .side-name { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; color: var(--ink); font-weight: 550; }
@@ -321,12 +326,13 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .alarm .icon { flex: none; }
 .alarm p { flex: 1; padding: 9px 0; line-height: 1.45; }
 .alarm .button { margin-right: 10px; color: inherit; font-weight: 550; }
-.around { display: flex; align-items: center; gap: 12px; color: var(--ink-3); white-space: nowrap; }
+.around { display: flex; flex: none; margin-inline: 6px 8px; align-items: center; gap: 12px; color: var(--ink-3); white-space: nowrap; }
+.around:empty { margin: 0; }
 .around-agent { display: flex; align-items: center; gap: 6px; }
 .around-people { display: flex; align-items: center; }
-.around-one:not(:first-child) { margin-inline-start: -4px; }
+.around-one:not(:first-child) { margin-inline-start: 7px; }
 .around-people > span:not(.around-one) { margin-inline-start: 7px; }
-.around-one { --one: oklch(0.62 0.15 var(--hue)); display: flex; border-radius: 50%; background: var(--page); box-shadow: 0 0 0 1.5px var(--page), 0 0 0 3px var(--one); animation: appear 160ms; }
+.around-one { --one: oklch(0.62 0.15 var(--hue)); display: flex; flex: none; border-radius: 50%; background: var(--page); box-shadow: 0 0 0 1.5px var(--page), 0 0 0 3px var(--one); animation: appear 160ms; }
 
 .tabs { display: flex; gap: 2px; }
 .tabs button { height: 28px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); white-space: nowrap; }
@@ -1091,6 +1097,7 @@ button.agent-top:hover { background: var(--hover); }
 .set-key > div { display: flex; gap: 6px; }
 .set-key > div:last-child { justify-content: flex-end; }
 .set-key > div:not(:last-child) > .button { margin-left: -10px; }
+.set-more { display: grid; gap: 12px; }
 .set-key label { display: grid; gap: 6px; }
 .set-key textarea.set-code { height: auto; padding-block: 8px; font: 13px/1.6 var(--code); resize: vertical; white-space: pre; }
 .set-bad { margin-left: 10px; color: var(--danger); }
@@ -1721,6 +1728,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-html-source .area { min-height: 92px; padding: 14px 16px; border-radius: 9px; background: var(--hover); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent); font: 13px/1.65 var(--code); }
 /* --- As readers will see it ---------------------------------------------------------------------- */
 
+.publish-time, .views { animation: unfold 180ms var(--ease); }
 .views { display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; height: 40px; padding: 0 12px; }
 .views .tabs button { display: flex; align-items: center; gap: 6px; }
 .desk { position: relative; }
@@ -1895,7 +1903,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 
 /* --- Publishing ---------------------------------------------------------------------------------------------------- */
 
-.publish-button { margin: 0 4px; }
+/* In the line above a text it is a word among signs, and only what it opens has the strong button. */
+.head .publish-button { height: 28px; margin: 0 4px; }
+.head .publish-button.button-main, .head .publish-button.button-main:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 11%, transparent); color: var(--accent); }
+.head .publish-button.button-main:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 17%, transparent); }
 .publish-button[data-standing='trouble'] { color: var(--danger); }
 .publish-button[data-asked]::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border: 2px solid var(--page); border-radius: 50%; background: var(--accent); box-sizing: content-box; }
 .publish { width: min(320px, calc(100vw - 16px)); max-height: var(--room, 80vh); padding: 14px 16px 12px; overflow-y: auto; overscroll-behavior: none; }
@@ -1911,6 +1922,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .publish-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .take-down { color: var(--ink-2); }
 .publish-foot > :first-child:not(:only-child) { margin: 0 auto 0 -10px; }
+.publish-foot > .button-plain:first-child:not(:only-child) { margin-left: 0; }
 .steps { display: grid; gap: 2px; margin: 10px 0 4px; }
 .steps li { display: flex; gap: 10px; padding: 3px 0; }
 .steps [data-state='next'] { color: var(--ink-3); }
@@ -1921,12 +1933,14 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .step-mark i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
 [data-state='now'] .step-mark i { width: 12px; height: 12px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); background: none; animation: turn 800ms linear infinite; }
 
-.agent-bar { position: absolute; z-index: 20; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(640px, calc(100% - 24px)); padding: 10px 10px 10px 12px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise 180ms var(--ease); }
+/* Under the text, not under what is open beside it. */
+.sheet:has(> .desk:not([data-view]):is([data-side='panel'], [data-side='speech'], [data-side='margin'])) { --taken: var(--aside); }
+.agent-bar { position: absolute; z-index: 20; bottom: max(20px, env(safe-area-inset-bottom)); left: calc((100% - var(--taken, 0px)) / 2); display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(640px, calc(100% - var(--taken, 0px) - 24px)); padding: 10px 10px 10px 12px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise 180ms var(--ease); transition: left 220ms var(--ease), max-width 220ms var(--ease); }
 .agent-said { flex: 1; min-width: 0; margin: 0 16px 0 7px; }
 .agent-said p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; font-weight: 550; }
 .agent-said p + p { font-size: 12px; line-height: 18px; font-weight: 450; color: var(--ink-3); }
 /* Open, it is the list of who changed what, with what is done about it below. */
-.agent-open { display: block; width: min(560px, calc(100% - 24px)); padding: 6px; }
+.agent-open { display: block; width: min(560px, calc(100% - var(--taken, 0px) - 24px)); padding: 6px; }
 /* The change that is looked at is never below it. */
 :root:has(.agent-open) .spread { scroll-padding-bottom: calc(min(40vh, 320px) + 80px); }
 :root:has(.agent-open) .column { padding-bottom: calc(min(40vh, 320px) + 80px); }
@@ -2119,12 +2133,15 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
   .head { gap: 2px; padding: 0 8px; }
   .head .tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 32px; }
-  .head-lang { gap: 4px; padding: 0 8px; }
+  .head-lang { flex: 0 1 auto; gap: 4px; min-width: 44px; padding: 0 5px; }
+  .head-lang > span { overflow: hidden; text-overflow: ellipsis; }
+  .head .kept { min-width: 36px; }
   .head-lang .icon { color: var(--ink-3); }
+  .around { gap: 8px; margin-inline: 4px 6px; font-size: 12px; }
   .around-agent { font-size: 0; gap: 0; }
   .around-people { margin-inline-end: 6px; }
   .head-new { width: 36px; padding: 0; font-size: 0; gap: 0; }
-  .head-now { padding: 0 4px; font-size: 0; }
+  .head-now { padding: 0; font-size: 0; }
   /* Without room for all of it, only what comes before the comma. The rest is a tap away. */
   .find-in { width: calc(100% - 16px); max-width: none; margin: 8px 8px 0; }
   .find-line input { font-size: 16px; }
@@ -2136,6 +2153,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .around > span:not(.around-agent, .around-people) { overflow: hidden; max-width: 5em; text-overflow: ellipsis; }
 
   .edge { display: none; }
+  /* Not even the caret pulls it aside. */
+  .page { overflow-x: clip; }
   .column { padding: 20px 20px 0; }
   .title { font-size: calc(var(--text) * 1.5625); }
   .prose { font-size: calc(var(--text) + 1px); }
@@ -2194,6 +2213,10 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .field { line-height: 1.5; }
   .button { height: 36px; }
   .button-icon { width: 36px; }
+  /* Nobody has these keys at hand. */
+  .menu .caps, .side-search .caps { display: none; }
+  .head .publish-button { height: 30px; padding: 0 11px; }
+  .head .publish-button::before { content: ''; position: absolute; inset: -7px -4px; }
   .tabs button { height: 34px; }
   .row, .side-row { min-height: 44px; }
   .prop-value, .prop-button, .prop-value > .line, .prop-links a { min-height: 38px; }

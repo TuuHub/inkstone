@@ -27,7 +27,7 @@ import { patternOf, readFeed } from '../outside/feed.ts';
 import { nameTrouble, spaceName, useSpaces } from '../spaces.tsx';
 import { keepPicture, whyNotSent } from '../sync/files.ts';
 import { sure } from '../ui/Over.tsx';
-import { Button, Menu, Pop, say, Switch } from '../ui/ui.tsx';
+import { Button, Menu, Pop, say, Switch, Unfold } from '../ui/ui.tsx';
 import { remove } from '../undo.ts';
 import { AddSite, saidWrong, SiteKey } from './AddSite.tsx';
 import { Authors } from './Authors.tsx';
@@ -262,7 +262,7 @@ function Ties({ space, links, onLinks }: { space: Space; links: SiteLinks; onLin
         {links.own.key && <Button icon="trash" label={t('Remove {name}', { name: t('Access key@site') })} onClick={() => void api.dropSiteKey(space.id).then(() => { setMade(null); onLinks(); }, failed)} />}
         <Button kind="plain" onClick={make}>{links.key ? t('Replace') : t('Create')}</Button>
       </Row>
-      {made && <SiteKey siteKey={made.key} instead={made.instead} onDone={() => setMade(null)} />}
+      <Unfold open={made !== null}>{made && <SiteKey siteKey={made.key} instead={made.instead} onDone={() => setMade(null)} />}</Unfold>
       <Row name={t('Drawn by the site')} icon="block"><Draws space={space} onChange={(draws) => sync.update('space', space.id, { draws })} /></Row>
     </Group>
   );

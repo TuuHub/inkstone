@@ -31,7 +31,7 @@ Claude 和 ChatGPT 都可以连接，能做什么由你决定。谁改了哪里�
 
 ## 写论文
 
-公式用 LaTeX，文献用 BibTeX。图、表和公式自动编号，按 `@` 引用。
+公式用 LaTeX。按 `@` 再粘贴 DOI 或 arXiv 编号，就能引用文献，也支持 BibTeX。图、表和公式自动编号，同样按 `@` 引用。
 
 $$
 \operatorname{Attention}(Q, K, V) = \operatorname{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
@@ -50,7 +50,7 @@ $$
 
 :::toggle 写作
 - **[写作](../docs/write.md)**：所见即所得，斜杠菜单和 Markdown
-- **论文**：LaTeX 公式、BibTeX 文献、编号和引用，页面不需要额外的脚本
+- **论文**：LaTeX 公式，按 DOI、arXiv 编号或 BibTeX 引用文献，自动编号，页面不需要额外的脚本
 - **图片**：上传、粘贴，或者从 Unsplash 搜索
 - **多种语言**：两种语言并排写，一起发布
 - **历史版本**：每次动笔之前自动存一份，可以对比和恢复

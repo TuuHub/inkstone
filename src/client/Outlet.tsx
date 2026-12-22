@@ -8,7 +8,7 @@ import { api, Refused, type Generator, type Outlet, type OutletForm } from './ap
 import { SetRow as Row, Tabs } from './parts.tsx';
 import { showWhole } from './settings/parts.tsx';
 import { sure } from './ui/Over.tsx';
-import { Button, say } from './ui/ui.tsx';
+import { Button, say, Unfold } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 const NAMES: Record<Generator, string> = { hugo: 'Hugo', hexo: 'Hexo', other: t('Another') };
@@ -88,7 +88,7 @@ export function OutletRow({ space, outlet, onLinks }: { space: string; outlet: O
         {!open && <Button kind={outlet ? undefined : 'plain'} onClick={() => setOpen(true)}>{outlet ? t('Change@bucket') : t('Connect a repository')}</Button>}
         {!open && outlet && <Button icon="trash" label={t('Stop writing there?')} onClick={() => void leave()} />}
       </Row>
-      {open && <Connect space={space} outlet={outlet} onDone={() => { setOpen(false); onLinks(); }} onLeave={() => setOpen(false)} />}
+      <Unfold open={open}><Connect space={space} outlet={outlet} onDone={() => { setOpen(false); onLinks(); }} onLeave={() => setOpen(false)} /></Unfold>
     </>
   );
 }

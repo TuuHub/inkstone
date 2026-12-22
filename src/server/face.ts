@@ -51,7 +51,7 @@ export async function leadsOut(address: string, find: typeof lookup = lookup): P
 }
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', mdash: '—', ndash: '–', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };
-const plain = (text: string | null | undefined, most: number) => [...(text ?? '')
+export const plain = (text: string | null | undefined, most: number) => [...(text ?? '')
   .replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/giu, (whole, hex?: string, number?: string, name?: string) => {
     const code = hex ? Number.parseInt(hex, 16) : Number(number);
     return name ? NAMED[name] ?? whole : code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole;
@@ -72,7 +72,7 @@ export async function begin(response: Response, limit = LIMIT): Promise<Uint8Arr
   return Buffer.concat(parts).subarray(0, limit);
 }
 
-function lettersOf(bytes: Uint8Array, type: string): string {
+export function lettersOf(bytes: Uint8Array, type: string): string {
   const head = new TextDecoder('latin1').decode(bytes.subarray(0, 2048));
   const said = type.match(/charset=["']?([\w-]+)/iu)?.[1] ?? head.match(/<meta[^>]+charset=["']?([\w-]+)/iu)?.[1] ?? 'utf-8';
   try { return new TextDecoder(said as 'utf-8').decode(bytes); } catch { return new TextDecoder().decode(bytes); }

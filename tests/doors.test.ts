@@ -50,7 +50,7 @@ const SAME: Record<string, string> = {
   'POST /api/sites/:id/outlet': 'connect_site', 'PUT /api/sites/:id/outlet': 'connect_site', 'DELETE /api/sites/:id/outlet': 'connect_site',
   'GET /api/storage': 'connect_storage', 'PUT /api/storage': 'connect_storage', 'DELETE /api/storage': 'connect_storage', 'POST /api/storage/buckets/:id': 'connect_storage', 'POST /api/storage/move': 'connect_storage',
   'GET /api/speech': 'set_speech', 'PATCH /api/speech': 'set_speech', 'POST /api/speech/tries': 'set_speech', 'GET /api/speech/of/:body': 'read_speech', 'PATCH /api/speech/of/:body': 'edit_speech', 'POST /api/speech/of/:body': 'make_speech', 'POST /api/speech/out/:body': 'make_speech',
-  'POST /api/media': 'add_file', 'POST /api/media/from': 'add_file', 'GET /api/photos': 'find_photos', 'GET /api/songs/search': 'find_songs', 'GET /api/songs/:id{[0-9]{1,20}}': 'find_songs', 'GET /api/face': 'make_link_card', 'GET /api/models': 'find_models', 'GET /api/model': 'find_models',
+  'POST /api/media': 'add_file', 'POST /api/media/from': 'add_file', 'GET /api/photos': 'find_photos', 'GET /api/songs/search': 'find_songs', 'GET /api/songs/:id{[0-9]{1,20}}': 'find_songs', 'GET /api/face': 'make_link_card', 'GET /api/work': 'find_work', 'GET /api/models': 'find_models', 'GET /api/model': 'find_models',
   'GET /api/blocks': 'list_blocks', 'POST /api/blocks/redraw': 'redraw_blocks', 'GET /api/blocks/skill': 'how_to_make_a_block', 'GET /api/widgets/:name': 'read_widget', 'POST /api/widgets': 'make_widget', 'GET /api/widgets': 'how_to_make_a_widget',
 };
 const PEOPLE: [RegExp, string][] = [

@@ -10,7 +10,7 @@ import { ask, heard } from '../answers.ts';
 import { api, Refused, type BucketForm, type Storage as Kept } from '../api.ts';
 import { Ask } from '../Docs.tsx';
 import { Choose, Group, NoAnswer, SetRow as Row } from '../parts.tsx';
-import { Button, say } from '../ui/ui.tsx';
+import { Button, say, Unfold } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 
 const EMPTY: BucketForm = { endpoint: '', bucket: '', key: '', secret: '', public: '', prefix: '', region: '' };
@@ -81,13 +81,12 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Kept['bucket']; onDone: 
       {field('bucket', t('Bucket'))}
       {field('key', t('Access key'))}
       {field('secret', t('Secret key'), bucket ? t('Unchanged') : '', { type: 'password', autoComplete: 'new-password' })}
-      {more ? (
-        <>
+      <Unfold open={more} className="set-more">
           {field('public', t('Public address'), 'https://img.example.com', { inputMode: 'url' })}
           {field('prefix', t('Folder'), t('Optional'))}
           {field('region', t('Region'), t('Found by itself'))}
-        </>
-      ) : <div><Button type="button" icon="down" onClick={() => setMore(true)}>{t('More options')}</Button></div>}
+      </Unfold>
+      {!more && <div><Button type="button" icon="down" onClick={() => setMore(true)}>{t('More options')}</Button></div>}
       <div>
         <Button type="button" disabled={busy} onClick={onLeave}>{t('Cancel')}</Button>
         <Button kind="main" type="submit" disabled={busy}>{busy ? t('Trying it') : t('Connect@bucket')}</Button>
@@ -143,7 +142,7 @@ export function Storage() {
           </>
         )}
       </Row>
-      {form && <Connect key={form} bucket={form === 'same' ? bucket : null} onDone={(next) => { setStorage(next); setForm(null); }} onLeave={() => setForm(null)} />}
+      <Unfold open={form !== null}><Connect key={form} bucket={form === 'same' ? bucket : null} onDone={(next) => { setStorage(next); setForm(null); }} onLeave={() => setForm(null)} /></Unfold>
       {(elsewhere > 0 || under) && (
         <Row name={t('Files elsewhere')} icon="folder">
           <span className="set-aside">{under ? `${under.done}/${under.of}` : left ? t('{n} could not be moved', { n: left }) : t('{n} file|{n} files', { n: elsewhere })}</span>

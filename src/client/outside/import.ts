@@ -91,7 +91,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       if (step === '..') steps.pop();
       else if (step && step !== '.') steps.push(step);
     }
-    const plain = (text: string) => text.toLowerCase().replace(/\/$/u, '').replace(/\.(?:md|markdown|html?)$/u, '');
+    const plain = (text: string) => text.toLowerCase().replace(/\/$/u, '').replace(/\.(?:mdx?|markdown|html?)$/u, '');
     const near = plain(steps.join('/'));
     const far = plain(path).replace(/^(?:\.*\/)+/u, '');
     const last = far.split('/').at(-1)!;
@@ -104,7 +104,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   const byName = (text: string, folder?: string) => besidesCode(text, (part) => part.replace(/(?<!!)\[((?:[^\[\]\\\n]|\\.)*)\]\((?:<([^>\n]+)>|([^\s)<]+))\)/gu, (all, said: string, held?: string, plain?: string) => {
     const to = (held ?? plain)!;
     if (to.startsWith(BY_NAME)) { const found = inFile(to.slice(BY_NAME.length), folder); return found ? `[${said}](${found})` : said; }
-    if (/^[a-z][\w+.-]*:|^[/#]/iu.test(to) || !/\.(?:md|markdown)(?:#|$)/iu.test(to)) return all;
+    if (/^[a-z][\w+.-]*:|^[/#]/iu.test(to) || !/\.(?:mdx?|markdown)(?:#|$)/iu.test(to)) return all;
     const found = inFile(to, folder);
     return found ? `[${said}](${found})` : all;
   }));

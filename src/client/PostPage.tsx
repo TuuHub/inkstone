@@ -228,13 +228,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {!note && <Languages post={post} lang={lang} reading={reading} narrow={narrow} />}
         {writes && <KeptAt onHistory={() => setHistory(true)} />}
         <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
-        <Around post={post} />
+        <Around post={post} narrow={narrow} />
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
         {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
         {!note && writes && (!narrow || view) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
         {!narrow && <Share post={post} />}
         {!note && publishes && <Publish post={post} reading={reading} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
         <More post={post} here={here} narrow={narrow} first={[
+          { id: 'panel', label: t('Properties'), icon: 'panel', keys: KEYS.properties, run: openPanel },
           ...(!note && writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', keys: KEYS.preview, run: () => setView('page') }] satisfies MenuItem[] : []),
           ...(writes ? [{ id: 'speech', label: t('Speech'), icon: 'wave', run: openSpeech }] satisfies MenuItem[] : []),
         ]} />
@@ -242,7 +243,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen || docked} onClick={openMargin}>{threads.length || undefined}</Button>
         )}
         {writes && !narrow && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
-        <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />
+        {!narrow && <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />}
       </Head>
       {view && !narrow && <Views view={view} wide={wide} onView={setView} onOpen={() => openPreview(post, lang)} />}
       <div className="desk" data-side={narrow ? undefined : view === 'beside' ? 'none' : side} data-beside={(besideOpen && view !== 'beside') || undefined} data-view={view ?? undefined}>
@@ -375,12 +376,13 @@ function Views({ view, wide, onView, onOpen }: { view: View; wide: boolean; onVi
 }
 
 /** Who else is here: people, an agent at work. */
-function Around({ post }: { post: Post }) {
+function Around({ post, narrow }: { post: Post; narrow: boolean }) {
   const agent = usePresence(post.id);
   const others = useOthers(post.id);
+  const most = narrow ? 1 : 4;
   return (
     <span className="around" role="status">
-      {others.length > 0 && <span className="around-people">{others.slice(0, 4).map((one) => <Here key={one.by} by={one.by} name={one.name} hue={one.hue} />)}{others.length > 4 && <span>+{others.length - 4}</span>}</span>}
+      {others.length > 0 && <span className="around-people">{others.slice(0, most).map((one) => <Here key={one.by} by={one.by} name={one.name} hue={one.hue} />)}{others.length > most && <span>+{others.length - most}</span>}</span>}
       {agent && <span className="around-agent"><AgentMark name={agent} />{t('{by} is here', { by: agent })}</span>}
     </span>
   );

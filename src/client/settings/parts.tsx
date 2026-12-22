@@ -10,7 +10,10 @@ import { say, Switch } from '../ui/ui.tsx';
 export const failed = (): void => void say(t('That did not work, try again'), { bad: true });
 export const zoneHere = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** For what comes up at the foot of a page, and is only there once. */
-export const showWhole = (element: HTMLElement | null): void => element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+/** Into sight, once it has opened. */
+export const showWhole = (element: HTMLElement | null): void => void requestAnimationFrame(() => {
+  void Promise.allSettled((element?.parentElement?.getAnimations() ?? []).map(({ finished }) => finished)).then(() => element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+});
 
 export function SwitchRow({ name, icon, on, onChange }: { name: string; icon?: IconName; on: boolean; onChange: (on: boolean) => void }) {
   return <SetRow name={name} icon={icon}><Switch label={name} on={on} onChange={onChange} /></SetRow>;

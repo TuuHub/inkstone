@@ -118,6 +118,13 @@ export function App() {
   });
 
   React.useEffect(() => setDrawer(false), [route]);
+  // What led here is often gone with the page it was on. The next Tab is then the first thing on this one, not the top of the sidebar.
+  const sheet = React.useRef<HTMLElement>(null);
+  const came = React.useRef(route);
+  React.useEffect(() => {
+    if (came.current !== route && document.activeElement === document.body) sheet.current?.focus({ preventScroll: true });
+    came.current = route;
+  }, [route]);
   React.useEffect(() => { if (side || narrow) setPeek(false); }, [side, narrow]);
   // An agent may have made a widget while nobody was here to see how tall it is.
   React.useEffect(() => {
@@ -138,6 +145,7 @@ export function App() {
   return (
     <ShellContext.Provider value={shell}>
       <Tab />
+      <button type="button" className="button button-main skip" onClick={() => (sheet.current!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? sheet.current!).focus()}>{t('Skip to content')}</button>
       <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
         {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true" />}
         {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
@@ -149,7 +157,7 @@ export function App() {
           <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
         </div>
         {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
-        <main className="sheet"><Alarm /><Outlet /></main>
+        <main ref={sheet} className="sheet" tabIndex={-1}><Alarm /><Outlet /></main>
       </div>
       {command && <Command onClose={() => setCommand(false)} />}
       <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />

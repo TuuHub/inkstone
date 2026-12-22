@@ -36,7 +36,7 @@ import { hand, Widget } from './cards/Widget.tsx';
 import { Carets, type CaretHost } from './carets.ts';
 import { Composing } from './composing.ts';
 import { Changes, showChanges } from './changes.ts';
-import { CITES, citeItems, Cites } from './cite.ts';
+import { CITES, citeItems, Cites, LOOKUP } from './cite.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
 import { Find } from './find.ts';
@@ -282,7 +282,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Toolbar editor={editor} handle={toolbar} targets={targets} onRemark={remarks && remark} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
-      {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} />}
+      {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
       {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}
       {ready && editable && <Tables editor={editor} host={host} />}

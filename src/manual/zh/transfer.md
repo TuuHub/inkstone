@@ -8,10 +8,12 @@
 | --- | --- |
 | WordPress | 「工具 › 导出」得到的 `.xml` |
 | Ghost | 「Settings › Import/Export」得到的 `.json` |
-| Markdown | 单个文件，或者连图片一起打包的 zip：Hugo、Hexo、Jekyll、Obsidian、Notion |
+| Markdown | 单个文件，或者连图片一起打包的 zip：Hugo、Hexo、Jekyll、Docusaurus、VuePress、MkDocs、Obsidian、Notion |
 | HTML | 网页，或者打包的 zip，比如 Medium 的导出 |
 
 图集、视频、图注这些会变成可以直接编辑的内容，日期、标签和封面也会带过来，独立页面会成为[页面](publish.md#页面)。导入到不发布的空间时，文件夹会变成一层层的子页面。
+
+Hugo、Hexo、Jekyll 的图片、视频、代码、引用和提示短代码，以及 `:::tip`、`!!! note` 这类提示框，也会变成对应的内容。你自己写的短代码会原样留在正文里。
 
 网站设了[自定义字段](sites.md#自定义字段)的话，WordPress 里同名的自定义字段，或者文件开头同名的那一行，会填到对应的字段里。填不进去的内容会跳过。
 

@@ -5,8 +5,9 @@ import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState } from '@tiptap/
 import * as React from 'react';
 
 import { ReferencesNode } from '../../shared/text/paper.ts';
-import { lineOf, readBibtex, type Work } from '../../shared/text/works.ts';
+import { lineOf, placeOf, readBibtex, withWork, type Work } from '../../shared/text/works.ts';
 import { t } from '../../shared/words.ts';
+import { api } from '../api.ts';
 import { Button, composing } from '../ui/ui.tsx';
 import { Tools, useCard } from './cards/parts.tsx';
 import { paperOf } from './maths.ts';
@@ -22,13 +23,26 @@ function ReferencesView(props: NodeViewProps) {
   const source = String(node.attrs.bibtex);
   const [open, setOpen] = React.useState(!source.trim());
   const [draft, setDraft] = React.useState(source);
+  const [asking, setAsking] = React.useState<'going' | 'nothing' | null>(null);
   const field = React.useRef<HTMLTextAreaElement>(null);
   const paper = useEditorState({ editor, selector: ({ editor: now }) => paperOf(now.state), equalityFn: Object.is });
   React.useEffect(() => { if (open && card.live) { const frame = requestAnimationFrame(() => field.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(frame); } }, [open, card.live]);
+  /** Addresses and DOIs, one on each line, come in as what is behind them. False when it is something else. */
+  const lookUp = (text: string, typed = false): boolean => {
+    const places = text.trim().split(/\s*\n\s*/u);
+    if (!places.every(placeOf)) return false;
+    setAsking('going');
+    void Promise.all(places.map((place) => api.work(place).catch(() => null))).then((all) => {
+      const found = all.filter((one) => one !== null);
+      if (found.length) setDraft((had) => found.reduce(withWork, typed ? '' : had));
+      setAsking(found.length < all.length ? 'nothing' : null);
+    });
+    return true;
+  };
   const save = () => { if (draft !== source) updateAttributes({ bibtex: draft }); };
 
   if (open && card.live) {
-    const none = draft.trim() !== '' && !readBibtex(draft).length;
+    const none = draft.trim() !== '' && !placeOf(draft) && !readBibtex(draft).length;
     return (
       <NodeViewWrapper className="ed-block ed-card ed-html ed-html-source ed-references-source">
         <textarea
@@ -36,16 +50,20 @@ function ReferencesView(props: NodeViewProps) {
           className="area"
           value={draft}
           rows={3}
-          placeholder={t('Paste BibTeX')}
+          placeholder={t('BibTeX, DOI or link')}
           aria-label="BibTeX"
           aria-invalid={none || undefined}
           spellCheck={false}
           autoCapitalize="off"
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => { save(); if (draft.trim() && !none) setOpen(false); }}
+          readOnly={asking === 'going'}
+          onPaste={(event) => { if (lookUp(event.clipboardData.getData('text/plain'))) event.preventDefault(); }}
+          onChange={(event) => { setDraft(event.target.value); setAsking(null); }}
+          onBlur={() => { if (asking === 'going' || lookUp(draft, true)) return; save(); if (draft.trim() && !none) setOpen(false); }}
           onKeyDown={(event) => {
             event.stopPropagation();
             if (composing(event)) return;
+            // Written by hand, one is asked for by Enter.
+            if (event.key === 'Enter' && !event.shiftKey && placeOf(draft)) { event.preventDefault(); lookUp(draft, true); return; }
             if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
               event.preventDefault();
               if (!draft.trim()) card.drop();
@@ -53,7 +71,8 @@ function ReferencesView(props: NodeViewProps) {
             } else if (event.key === 'Backspace' && !draft) { event.preventDefault(); card.drop(); }
           }}
         />
-        {none && <p className="ed-piece-note" data-bad="" role="status">{t('No BibTeX entry found')}</p>}
+        {asking && <p className="ed-piece-note" role="status">{asking === 'going' ? t('Searching') : t('No results')}</p>}
+        {none && !asking && <p className="ed-piece-note" data-bad="" role="status">{t('No BibTeX entry found')}</p>}
       </NodeViewWrapper>
     );
   }

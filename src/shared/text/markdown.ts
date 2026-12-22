@@ -193,7 +193,8 @@ function liftFigures(node: JSONContent): JSONContent[] {
   return parts;
 }
 
-const ALERTS: Record<string, [string, CalloutColor]> = {
+/** What such boxes go by, and how they look here. */
+export const ALERTS: Record<string, [string, CalloutColor]> = {
   note: ['📝', 'blue'], info: ['ℹ️', 'blue'], abstract: ['📋', 'blue'], summary: ['📋', 'blue'], tldr: ['📋', 'blue'], todo: ['☑️', 'blue'],
   tip: ['💡', 'green'], hint: ['💡', 'green'], success: ['✅', 'green'], check: ['✅', 'green'], done: ['✅', 'green'],
   important: ['❗', 'purple'], example: ['🔎', 'purple'], question: ['❓', 'yellow'], help: ['❓', 'yellow'], faq: ['❓', 'yellow'],

@@ -16,9 +16,9 @@ mkdirSync(folder, { recursive: true });
 // Nothing of the environment but where it stands: no keys, no buckets.
 const { ORIGIN, PORT, ADDRESS_HEADER } = process.env;
 const config = configFrom({}, { ORIGIN, PORT });
-// Songs, and the names of models.
+// Songs, the names of models, and what is behind a DOI.
 let visitors: Visitors | null = null;
-onlyTo(['itunes.apple.com', 'models.dev'], elsewhere, async (address) => await visitors?.look(address) ?? null);
+onlyTo(['itunes.apple.com', 'models.dev', 'doi.org', 'api.crossref.org', 'data.crosscite.org'], elsewhere, async (address) => await visitors?.look(address) ?? null);
 visitors = await Visitors.start(folder, config, shared(pagesFrom(join(import.meta.dir, '../dist')), config.origin), { addressIn: ADDRESS_HEADER || null });
 const server = visitors.serve(config.port);
 setInterval(() => visitors.sweep(), 5 * 60_000);

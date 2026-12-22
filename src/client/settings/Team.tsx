@@ -96,22 +96,22 @@ function Connect({ onAdded }: { onAdded: () => void }) {
         <Button kind="plain" icon="copy" onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button>
       </Row>
       <Row name={t('Access key@agent')} icon="key">{name === null && <Button kind="plain" onClick={() => { setKey(null); setName(''); }}>{t('Create')}</Button>}</Row>
-      {name !== null && (
+      <Unfold open={name !== null}>
         <form className="set-row" ref={showWhole} onSubmit={add}>
-          <input className="field" aria-label={t('Name')} placeholder={t('Name of the agent')} autoFocus autoComplete="off" data-1p-ignore="" value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
+          <input className="field" aria-label={t('Name')} placeholder={t('Name of the agent')} autoFocus autoComplete="off" data-1p-ignore="" value={name ?? ''} maxLength={40} onChange={(event) => setName(event.target.value)} />
           <div>
             <Button onClick={() => setName(null)}>{t('Cancel')}</Button>
-            <Button kind="main" type="submit" disabled={!name.trim()}>{t('Create')}</Button>
+            <Button kind="main" type="submit" disabled={!name?.trim()}>{t('Create')}</Button>
           </div>
         </form>
-      )}
-      {key && (
+      </Unfold>
+      <Unfold open={key !== null}>
         <div className="set-key" ref={showWhole}>
           <p>{t('The key is shown only once')}</p>
-          <Copied name={t('Key')} text={key} />
+          <Copied name={t('Key')} text={key ?? ''} />
           <div><Button kind="main" onClick={() => setKey(null)}>{t('Done')}</Button></div>
         </div>
-      )}
+      </Unfold>
     </Group>
   );
 }

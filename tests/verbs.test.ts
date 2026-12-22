@@ -56,6 +56,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   list_tags: [['find', { in: 'tags' }]],
   list_trash: [['find', { in: 'trash', words: 'rain' }]],
   list_blocks: [['find', { in: 'blocks' }], ['read', { setup: 'block', name: 'book' }]],
+  find_work: [['find', { in: 'works', words: '10.1000/182' }]],
   find_photos: [['find', { in: 'photos', words: 'rain' }]],
   find_songs: [['find', { in: 'songs', words: 'rain' }]],
   find_models: [['find', { in: 'models', words: 'claude' }]],

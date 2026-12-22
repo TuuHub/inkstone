@@ -106,6 +106,15 @@ CREATE TABLE IF NOT EXISTS trash (
   PRIMARY KEY (model, id)
 ) STRICT;
 
+/* Changes that came to a post after it was deleted. The log does not have them, as nobody was told,
+   but one that is sent once more must not be made once more. */
+CREATE TABLE IF NOT EXISTS late (
+  tx TEXT PRIMARY KEY,
+  post TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  sent TEXT
+) STRICT;
+
 /* The addresses posts went out under, also those they no longer have. */
 CREATE TABLE IF NOT EXISTS addresses (
   space TEXT NOT NULL,

@@ -1,6 +1,6 @@
 # Writing
 
-The page shows what you write: the text, its title, its cover and its authors. Tags, date, address and the rest are in the **Properties** on the right, folded away until you press `⌘.`.
+The page shows what you write: the text, its title, its cover and its authors. Tags, date, address and the rest are in the **Properties** on the right, folded away until you press `⌘.`, or open them from the `⋯` menu on a phone.
 
 ## Put something in
 
@@ -44,7 +44,7 @@ Press `@`, or type `[[`, and a part of its title. For words that are there alrea
 
 Formulas are written in LaTeX and drawn as you type. Click one to change it. An `equation` or `align` copied from a paper can be pasted as it is.
 
-- **References**: paste BibTeX into the text. It joins the list at the end and is cited where you are. After that, press `@` and find it by author, year or title. Works you do not cite are not published.
+- **References**: press `@` and paste a DOI, an arXiv number or a link. The work is looked up, joins the list at the end and is cited where you are. Look it over: a page may not say who wrote it. BibTeX can be pasted into the text as it is. After that, press `@` and find it by author, year or title. Works you do not cite are not published.
 - **Numbers**: pictures, galleries, videos, widgets and formulas have a `#` that numbers them. For a table it is in the menu at the left of its first row, where its caption is too. Refer to one with `@`, and it gets its number by itself.
 - Numbers and the order of the list follow the text, also after something is moved or deleted.
 - Cite by number or by author and year: the switch is at the top right of the list.

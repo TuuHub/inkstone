@@ -317,6 +317,8 @@ export const api = {
   usePhoto: (src: string) => post('photos', { src }),
   /** What a page says about itself, for a link card. */
   face: (url: string) => get<{ face: LinkFace | null }>(`face?url=${encodeURIComponent(url)}`).then(({ face }) => face),
+  /** A work by its DOI, its number at arXiv or an address, as BibTeX. */
+  work: (at: string, signal?: AbortSignal) => get<{ work: { bibtex: string } | null }>(`work?at=${encodeURIComponent(at)}`, signal).then(({ work }) => work?.bibtex ?? null),
   piece: (node: object, lang: string) => post<PieceAnswer>('piece', { node, lang }),
   searchSongs: (words: string, signal?: AbortSignal) => get<{ songs: Song[] }>(`songs/search?q=${encodeURIComponent(words)}`, signal).then(({ songs }) => songs),
   searchModels: (words: string, signal?: AbortSignal) => get<{ models: CreditModel[] }>(`models?q=${encodeURIComponent(words)}`, signal).then(({ models }) => models),

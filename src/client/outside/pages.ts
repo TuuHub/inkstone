@@ -3,32 +3,57 @@
 
 import { ID, isDeferral, slugify, STAGES } from '../../shared/model.ts';
 import { BLANK, dateOf, type Incoming } from './shelf.ts';
+import { CODE, spelled } from './spelled.ts';
 
 type Value = string | boolean | string[];
 const bare = (text: string) => text.trim().replace(/^(["'])([\s\S]*)\1$/u, '$2');
 const listed = (text: string) => text.slice(1, -1).split(',').map(bare).filter(Boolean);
 
-/** As much of YAML and TOML as the top of a post holds: values and lists of them. */
+/** What a post says of itself is never said by something further in: whoever wrote it has a name and a title too. */
+const OF_THE_POST = new Set(['title', 'slug', 'date', 'id', 'url', 'name', 'type', 'layout', 'draft', 'published']);
+
+/** As much of YAML and TOML as the top of a post holds: values, lists of them, and lines of words. */
 export function readFront(text: string): { about: Record<string, Value>; rest: string } {
   const whole = text.replace(/^\uFEFF/u, '').replace(/\r\n?/gu, '\n');
   const front = whole.match(/^(---|\+\+\+)[ \t]*\n([\s\S]*?)\n\1[ \t]*(?:\n|$)/u);
   if (!front) return { about: {}, rest: whole };
   const about: Record<string, Value> = {};
+  /** Those that were said by something further in, which the post itself may still say. */
+  const inner = new Set<string>();
+  const lines = front[2]!.split('\n');
   let open = '';
-  for (const line of front[2]!.split('\n')) {
+  let section = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]!;
+    if (front[1] === '+++' && /^\s*\[/u.test(line)) { section = true; open = ''; continue; }
     const item = line.match(/^\s*-\s+(.+)$/u);
     if (item && open) {
       const before = about[open];
-      about[open] = [...(Array.isArray(before) ? before : []), bare(item[1]!)];
+      const value = item[1]!.trim();
+      // Of somebody with a page and a picture, the name.
+      const named = value.match(/^[\w-]+:\s+(.*)$/u);
+      if (named && !/^name:/iu.test(value)) continue;
+      about[open] = [...(Array.isArray(before) ? before : []), ...(value.startsWith('[') && value.endsWith(']') ? listed(value) : [bare(named?.[1] ?? value)])];
       continue;
     }
-    const pair = line.match(/^\s*([\w-]+)\s*[:=]\s*(.*)$/u);
+    const pair = line.match(/^(\s*)([\w-]+)\s*[:=]\s*(.*)$/u);
     if (!pair) continue;
-    const [, name, raw] = pair as unknown as [string, string, string];
-    const value = raw.replace(/\s+#\s.*$/u, '').trim();
-    open = name.toLowerCase();
+    const [, indent, name, raw] = pair as unknown as [string, string, string, string];
+    const key = name.toLowerCase();
+    let value = raw.replace(/(?:^|\s+)#\s.*$/u, '').trim();
+    // Words over several lines, as they stand or as one.
+    if (/^[|>][+-]?\d?$/u.test(value)) {
+      const words: string[] = [];
+      while (index + 1 < lines.length && (!lines[index + 1]!.trim() || /^\s/u.test(lines[index + 1]!))) words.push(lines[index += 1]!.trim());
+      value = words.join(value.startsWith('|') ? '\n' : ' ').trim();
+    }
+    while (value.startsWith('[') && !value.endsWith(']') && index + 1 < lines.length) value += ` ${lines[index += 1]!.trim()}`;
+    const deep = Boolean(indent) || section;
     // `cover:` with `image:` under it is Hugo's; the inner name is enough.
-    about[open] = value.startsWith('[') && value.endsWith(']') ? listed(value) : value === 'true' ? true : value === 'false' ? false : bare(value);
+    if (deep && (OF_THE_POST.has(key) || (key in about && !inner.has(key)))) continue;
+    if (deep) inner.add(key); else inner.delete(key);
+    if (!deep || !value) open = key;
+    about[key] = value.startsWith('[') && value.endsWith(']') ? listed(value) : value === 'true' ? true : value === 'false' ? false : bare(value);
   }
   return { about, rest: whole.slice(front[0].length) };
 }
@@ -37,7 +62,6 @@ const nameOf = (path: string) => path.split('/').at(-1)!.replace(/\.\w+$/u, '');
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
 /** Code is what it is: `[[ -f x ]]` in it is no link. */
-const CODE = /^([^\S\n]*)(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?\n)??[^\S\n]*\2[^\n]*$|(?<!`)(`+)(?!`)[^\n]*?(?<!`)\3(?!`)/gmu;
 export function besidesCode(text: string, change: (part: string) => string): string {
   let last = 0;
   let out = '';
@@ -49,8 +73,18 @@ export function besidesCode(text: string, change: (part: string) => string): str
 export const BY_NAME = 'named:';
 const byName = (said: string, to: string) => `[${said}](<${BY_NAME}${to.trim()}>)`;
 
+/** Notion writes a table's columns under the title, a line each. */
+function withoutColumns(text: string, about: Record<string, Value>): string {
+  const [all, title = '', lines = ''] = text.match(/^(\s*#\s[^\n]*\n\s*)((?:[^\n:]{1,40}: [^\n]*(?:\n|$))+)(?=\s*(?:\n|$))/u) ?? [];
+  const found = lines.trim().split('\n').map((line) => line.split(/:\s(.*)/su)).map(([name = '', value = '']) => [name.trim().toLowerCase(), value.trim()] as const);
+  if (!all || !found.some(([name]) => /^(?:tags?|date|created(?: time)?|status|category|categories|author|slug|url|published)$/u.test(name))) return text;
+  for (const [name, value] of found) about[name === 'created time' ? 'created' : name] ??= /^(?:yes|no)$/iu.test(value) ? /^yes$/iu.test(value) : value;
+  return title + text.slice(all.length);
+}
+
 export function readMarkdown(path: string, text: string): Incoming {
-  const { about, rest } = readFront(text);
+  const { about, rest: under } = readFront(text);
+  const rest = /\s[0-9a-f]{32}\.\w+$/u.test(path) ? withoutColumns(under, about) : under;
   const say = (...names: string[]) => names.map((name) => about[name]).find((value): value is string => typeof value === 'string' && value !== '') ?? '';
   const several = (...names: string[]) => names.flatMap((name) => { const value = about[name]; return Array.isArray(value) ? value : typeof value === 'string' && value ? value.split(/\s*,\s*/u) : []; });
   // Without a title of its own, the first heading is it.
@@ -70,13 +104,12 @@ export function readMarkdown(path: string, text: string): Incoming {
     ...BLANK,
     title: say('title') || heading?.[1]?.trim() || plain.replace(/[-_]+/gu, ' '),
     slug: say('slug', 'permalink', 'url').replace(/^\/|\/$/gu, '').split('/').at(-1)?.replace(/\.html?$/u, '') || slugify(plain),
-    markdown: besidesCode(heading ? rest.slice(heading[0].length) : rest, (part) => part
+    markdown: besidesCode(spelled(heading ? rest.slice(heading[0].length) : rest, /\.mdx$/iu.test(path)), (part) => part
       .replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu, (_match, file: string, alt?: string) => `![${alt && !/^\d+(?:x\d+)?$/u.test(alt) ? alt : ''}](<${file.trim()}>)`)
       .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu, (_match, to: string, said?: string) => byName(said || to.replace(/^#/u, '').replace(/#\^?/gu, ' › '), to))
       .replace(/\]\(<?\{\{[<%]\s*(?:rel)?ref\s+"([^"\n]+)"\s*[%>]\}\}>?\)/gu, (_match, to: string) => `](<${BY_NAME}${to}>)`)
       .replace(/\]\(<?\{%\s*(?:post_url|link)\s+([^%\n]+?)\s*%\}>?\)/gu, (_match, to: string) => `](<${BY_NAME}${to}>)`)
-      .replace(/\{%\s*post_link\s+(\S+)(?:\s+([^%\n]*?))?\s*%\}/gu, (_match, to: string, said?: string) => byName(said?.replace(/^(['"])(.*)\1.*$/u, '$2') || to, to))
-      .replace(/<!--\s*more\s*-->/giu, '')),
+      .replace(/\{%\s*post_link\s+(\S+)(?:\s+([^%\n]*?))?\s*%\}/gu, (_match, to: string, said?: string) => byName(said?.replace(/^(['"])(.*)\1.*$/u, '$2') || to, to))),
     excerpt: say('excerpt', 'description', 'summary', 'subtitle'),
     seoTitle: say('seo_title', 'seotitle', 'meta_title'),
     seoDescription: say('seo_description', 'seodescription', 'meta_description'),

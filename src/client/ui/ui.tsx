@@ -174,11 +174,13 @@ export function fadeOut(element: HTMLElement): void {
   void shade.animate({ opacity: 0, scale: 0.98 }, { duration: 90, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
 }
 
-/** Something that opens downwards in its place and closes the same way. */
+/** Something that opens downwards in its place and closes the same way, with what was last in it. */
 export function Unfold({ open, className, children }: { open: boolean; className?: string; children: React.ReactNode }) {
   const box = React.useRef<HTMLDivElement>(null);
   const [here, setHere] = React.useState(open);
   const was = React.useRef(open);
+  const last = React.useRef(children);
+  if (open) last.current = children;
   if (open && !here) setHere(true);
   React.useLayoutEffect(() => {
     const element = box.current;
@@ -197,11 +199,19 @@ export function Unfold({ open, className, children }: { open: boolean; className
     );
     if (!open) moving.onfinish = () => setHere(false);
   }, [open]);
-  return here ? <div ref={box} className={className} inert={!open}>{children}</div> : null;
+  return here ? <div ref={box} className={className} inert={!open}>{last.current}</div> : null;
 }
 
 /** A place on the screen, for what opens where the pointer was. */
 export interface Spot { x: number; y: number }
+
+/** Whether Tab would lead out of this panel. */
+const edgeOf = (panel: HTMLElement, back: boolean) => {
+  const at = document.activeElement;
+  const all = [...panel.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]')]
+    .filter((element) => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0);
+  return back ? at === panel || at === all[0] : !all.length || at === all.at(-1);
+};
 
 /** What each panel hangs on. */
 const hungOn = new WeakMap<Element, HTMLElement>();
@@ -243,7 +253,17 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
     });
   }, [anchor, placement, gap]);
   // What was pressed to open it may be gone, as a row of a menu is. Escape has to be heard all the same.
-  React.useEffect(() => { if (document.activeElement === document.body) panel.current?.focus({ preventScroll: true }); }, []);
+  // Whoever opened it with a key goes on with Tab in here, though it stands at the end of the page.
+  React.useEffect(() => {
+    const at = document.activeElement;
+    if (at === document.body || (at === anchor && at?.matches(':focus-visible'))) panel.current?.focus({ preventScroll: true });
+  }, []);
+  // And comes back to where they were, unless what they chose has taken them elsewhere. A hand on the mouse wants no ring there.
+  React.useLayoutEffect(() => {
+    if (!(anchor instanceof HTMLElement) || !anchor.matches(':focus-visible')) return;
+    const element = panel.current!;
+    return () => { if (element.contains(document.activeElement)) anchor.focus({ preventScroll: true }); };
+  }, [anchor]);
   React.useLayoutEffect(() => { if (anchor instanceof HTMLElement) hungOn.set(panel.current!, anchor); }, [anchor]);
   React.useEffect(() => {
     const outside = (event: PointerEvent) => {
@@ -264,7 +284,15 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
       role="dialog"
       aria-label={label}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || composing(event)) return;
+        if (composing(event)) return;
+        if (event.key === 'Tab' && anchor instanceof HTMLElement && edgeOf(panel.current!, event.shiftKey)) {
+          // The way out leads on from what it hangs on. Forward is the browser's own step from there.
+          event.stopPropagation();
+          if (event.shiftKey) event.preventDefault();
+          anchor.focus();
+          close();
+        }
+        if (event.key !== 'Escape') return;
         event.stopPropagation();
         close();
         if (anchor instanceof HTMLElement) anchor.focus();

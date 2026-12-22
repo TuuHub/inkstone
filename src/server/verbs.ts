@@ -51,6 +51,7 @@ const PLACES: Record<string, { name: string; takes: Record<string, string>; /** 
   trash: { name: 'list_trash', takes: {}, whole: true },
   photos: { name: 'find_photos', takes: { words: 'query', lang: 'lang' } },
   songs: { name: 'find_songs', takes: { words: 'query' } },
+  works: { name: 'find_work', takes: { words: 'at' } },
   models: { name: 'find_models', takes: { words: 'query' } },
 };
 
@@ -96,7 +97,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
       description: () => 'Lists or searches one kind of thing. Posts and notes come the last changed first, with their fields. Comments are what is said in the margin, with suggestions still waiting, not what readers write.',
       properties: {
         in: [string('What to look through. posts, notes among them, when left out.', { enum: places })],
-        words: [string('What to look for. In posts: words in the title, slug or text. In photos: what one should show, best in English. In songs: title or artist.')],
+        words: [string('What to look for. In posts: words in the title, slug or text. In photos: what one should show, best in English. In songs: title or artist. In works, to cite one: its DOI, arXiv number or address.')],
         ...Object.fromEntries(['space', 'under', 'status', 'stage', 'changed_since'].map((name) => [name, [of('list_posts', name), 'list_posts']])),
         limit: [of('list_posts', 'limit'), 'list_posts'],
         post: [string('In comments or versions: only of this post or note, by its title, slug or id.'), 'list_comments', 'list_versions'],

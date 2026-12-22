@@ -3,7 +3,7 @@
 // while. At the end every word has to be somewhere it can be found again: in
 // the text, in the margin or among its versions, unless somebody who saw it
 // deleted it or wrote over it. The same goes for the words of a title, which
-// are in the title or in the margin, and for tags.
+// are in the title, once, or in the margin, and for tags.
 
 import * as Y from 'yjs';
 
@@ -160,6 +160,8 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
     const margin = place.store.list('remark').flatMap(({ wish, closed }: { wish: { words: string } | null; closed: string | null }) => (wish && !closed ? [wish.words] : []));
     const found = new Set([record.title, ...margin].flatMap((line: string) => line.split(' ')));
     missing.push(...[...inTitle].filter((word) => !found.has(word)));
+    const title: string[] = record.title.split(' ');
+    missing.push(...title.filter((word, at) => title.indexOf(word) < at).map((word) => `that there is one ${word}`));
     for (const [tag, is] of tags) if (record.tags.includes(tag) !== (is === 'on')) missing.push(`${tag} is not ${is}`);
     for (const { sync } of tabs()) if (sync.posts.find(({ id }) => id === posts[0])?.title !== record.title) throw new Error(`Seed ${seed}: a browser and the server disagree about the title`);
     if (missing.length) throw new Error(`Seed ${seed}: lost ${missing.join(', ')}\n${record.title}\n${margin.join('\n')}`);

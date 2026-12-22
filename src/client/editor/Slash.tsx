@@ -1,6 +1,7 @@
 import { Extension, type Editor } from '@tiptap/core';
 import { Plugin, PluginKey, NodeSelection, TextSelection, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import type { Blocks } from '../../shared/blocks/draw.ts';
@@ -228,10 +229,13 @@ export const Slash = Extension.create<SlashOptions>({
 
 const closeMenu = (view: EditorView, of: PluginKey<SlashState>) => view.dispatch(view.state.tr.setMeta(of, 'close').setMeta('addToHistory', false));
 
+/** Something that has to be looked up out in the world before it can be put in. */
+export interface Asked { meant: (query: string) => boolean; find: (query: string, signal: AbortSignal) => Promise<SlashItem | null> }
+
 /** More than anybody looks through. */
 const MOST = 60;
 
-export function SlashMenu({ editor, items: given, onKey, of: key = SLASH }: { editor: Editor; /** Or what makes them, once they are asked for. */ items: SlashItem[] | ((editor: Editor) => SlashItem[]); onKey: React.RefObject<KeyHandler | null>; of?: PluginKey<SlashState> }) {
+export function SlashMenu({ editor, items: given, onKey, of: key = SLASH, ask }: { editor: Editor; /** Or what makes them, once they are asked for. */ items: SlashItem[] | ((editor: Editor) => SlashItem[]); onKey: React.RefObject<KeyHandler | null>; of?: PluginKey<SlashState>; ask?: Asked }) {
   const [state, setState] = React.useState<SlashState>(CLOSED);
   const [active, setActive] = React.useState(0);
   const listId = React.useId();
@@ -250,8 +254,19 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH }: { ed
   }, [editor, key]);
 
   const items = React.useMemo(() => (typeof given !== 'function' ? given : state.open ? given(editor) : []), [given, editor, state.open]);
-  const found = React.useMemo(() => (state.open ? matchItems(items, state.query).slice(0, MOST) : []), [items, state]);
-  const open = state.open && found.length > 0;
+  const listed = React.useMemo(() => (state.open ? matchItems(items, state.query).slice(0, MOST) : []), [items, state]);
+  const asks = state.open && Boolean(ask?.meant(state.query));
+  const asked = useQuery({
+    queryKey: ['asked', state.query], enabled: asks, retry: false, staleTime: Infinity,
+    queryFn: async ({ signal }) => {
+      // Typed by hand, it is not whole at every letter.
+      await new Promise((then) => { setTimeout(then, 300); });
+      signal.throwIfAborted();
+      return await ask!.find(state.query, signal);
+    },
+  });
+  const found = React.useMemo(() => (asks ? asked.data ? [asked.data] : [] : listed), [asks, asked.data, listed]);
+  const open = state.open && (asks || found.length > 0);
 
   const choose = (item: SlashItem) => {
     const range = key.getState(editor.state) ?? state;
@@ -268,6 +283,8 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH }: { ed
         return true;
       }
       if (!open) return false;
+      // Not there yet, or nothing: a line of its own is not what was meant.
+      if (!found.length) return event.key === 'Enter' || event.key === 'Tab';
       if (event.key === 'ArrowDown' || (event.ctrlKey && event.key === 'n')) setActive((index) => (index + 1) % found.length);
       else if (event.key === 'ArrowUp' || (event.ctrlKey && event.key === 'p')) setActive((index) => (index - 1 + found.length) % found.length);
       else if (event.key === 'Enter' || event.key === 'Tab') choose(found[Math.min(active, found.length - 1)]!);
@@ -293,7 +310,7 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH }: { ed
     open,
     context: editor.view.dom,
     gap: 8,
-    watch: `${state.from}:${found.length}`,
+    watch: `${state.from}:${found.length}:${found[0]?.id}`,
     anchor: () => {
       const size = editor.state.doc.content.size;
       const at = editor.view.coordsAtPos(Math.min(state.from, size));
@@ -310,6 +327,7 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH }: { ed
   if (!open) return null;
   return (
     <ul ref={panel} id={listId} className="menu ed-floating" role="listbox" aria-label={t('Insert')}>
+      {asks && !found.length && <li className="row" role="option" aria-selected={false} aria-disabled="true"><span className="row-label row-wait">{asked.isFetching ? t('Searching') : t('No results')}</span></li>}
       {found.map((item, index) => (
         <li
           key={item.id}

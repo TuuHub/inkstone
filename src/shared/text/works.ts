@@ -70,6 +70,41 @@ export function readBibtex(source: string): Work[] {
 }
 export const looksLikeBibtex = (text: string): boolean => /^\s*(?:%[^\n]*\n\s*)*@(?:article|book|booklet|conference|dataset|inbook|incollection|inproceedings|manual|mastersthesis|misc|online|patent|phdthesis|proceedings|report|software|techreport|thesis|unpublished)\s*\{\s*[^\s,{}]+\s*,/iu.test(text);
 
+/** One entry, to be read again. */
+export const asBibtex = ({ type, key, fields }: Work): string => `@${type}{${key},\n${Object.entries(fields).map(([name, value]) => `  ${name} = {${value}}`).join(',\n')}\n}`;
+
+/** Where a work can be asked for: by its DOI, or at an address, or both. Null when the words are only words. */
+export function placeOf(text: string): { doi: string; url: string } | null {
+  const given = text.trim();
+  if (!given || /\s/u.test(given)) return null;
+  const url = /^https?:\/\/[^/]+\.[^/]+/iu.test(given) && URL.canParse(given) ? given : '';
+  let open = url;
+  try { open = decodeURIComponent(url); } catch { /* A sign of its own. */ }
+  const paper = given.match(/^(?:arxiv:\s*)?(\d{4}\.\d{4,5})(?:v\d+)?$/iu)?.[1] ?? given.match(/^arxiv:([a-z-]+(?:\.[a-z]{2})?\/\d{7})(?:v\d+)?$/iu)?.[1]
+    ?? open.match(/^https?:\/\/(?:[a-z]+\.)?arxiv\.org\/(?:abs|pdf|html|bibtex)\/((?:[a-z-]+(?:\.[a-z]{2})?\/)?[\d.]+\d)/iu)?.[1];
+  if (paper) return { doi: `10.48550/arXiv.${paper}`, url };
+  const found = url ? open.match(/[/=](10\.\d{4,9}\/[^\s"?#&]+)/u)?.[1]?.replace(/v\d+(?:\.full)?(?:\.pdf|-text)?$/u, '') : given.match(/^(?:doi:)?(10\.\d{4,9}\/[^\s"]+)$/iu)?.[1];
+  const doi = found?.replace(/[.,;/]+$/u, '') ?? '';
+  return doi || url ? { doi, url } : null;
+}
+
+/** A name for an entry: `gunn1949`. The same work gets the same one. */
+export function keyFor(fields: Work['fields']): string {
+  const [first] = namesIn(fields.author ?? fields.editor);
+  const plain = (words: string) => words.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  return `${plain(first?.family ?? '').slice(0, 24) || [...plain(fields.title ?? '')].slice(0, 8).join('') || 'work'}${fields.year ?? ''}`;
+}
+
+/** A list and one more: a letter tells two of one name apart. */
+export function withWork(source: string, bibtex: string): string {
+  const taken = new Set(readBibtex(source).map(({ key }) => key));
+  const [work] = readBibtex(bibtex);
+  if (!work) return source;
+  let { key } = work;
+  for (let letter = 97; taken.has(key); letter += 1) key = `${work.key}${String.fromCharCode(letter)}`;
+  return [source.trim(), asBibtex({ ...work, key })].filter(Boolean).join('\n\n');
+}
+
 interface Name { given: string; family: string }
 /** `and` between them, unless it is inside braces. */
 function namesIn(text = ''): (Name | null)[] {

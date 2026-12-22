@@ -10,6 +10,7 @@ import type { House } from '../app.ts';
 import { answerQuestion, designBlock, designWidget } from '../ask.ts';
 import { zip } from '../export.ts';
 import { faceOf, fetchOut } from '../face.ts';
+import { workAt } from '../works.ts';
 import { asNamed, PREVIEW_LIMIT } from '../files.ts';
 import { allModels, providerMark, searchModels } from '../outside.ts';
 import { previewPiece } from '../preview.ts';
@@ -51,6 +52,7 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
     .get('/songs/search', reads, async ({ req }) => json({ songs: await songs.search(req.query('q') ?? '').catch(() => []) }))
     .get('/songs/:id{[0-9]{1,20}}', reads, async ({ req }) => json(await songs.find(req.param('id'), req.query('source') ?? null)))
     .get('/face', reads, async ({ req }) => json({ face: await faceOf(req.query('url') ?? '') }))
+    .get('/work', writes, async ({ req }) => json({ work: await workAt(req.query('at') ?? '') }))
     .get('/models', reads, async ({ req }) => json({ models: await searchModels(req.query('q') ?? '').catch(() => []) }))
     .get('/model', reads, async ({ req }) => json({ model: (await allModels().catch(() => [])).find(({ id }) => id === req.query('id')) ?? null }))
     .get('/mark/:name', reads, async ({ req }) => {

@@ -27,7 +27,7 @@ What you write looks the way readers will see it. Pictures, code and tables are 
 
 ## Write a paper
 
-Formulas are LaTeX and references BibTeX. Figures, tables and formulas number themselves, and `@` refers to them.
+Formulas are LaTeX. Type `@` and paste a DOI or an arXiv number to cite a work, or use BibTeX. Figures, tables and formulas number themselves, and `@` refers to them too.
 
 $$
 \operatorname{Attention}(Q, K, V) = \operatorname{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
@@ -46,7 +46,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 
 :::toggle Writing
 - **[Writing](../docs/write.md)**: what you see is what readers get, with a slash menu and Markdown
-- **Papers**: LaTeX formulas, BibTeX references, numbers and citations, with no script on the page
+- **Papers**: LaTeX formulas, works cited by DOI, arXiv number or BibTeX, automatic numbers, with no script on the page
 - **Pictures**: upload, paste, or search Unsplash
 - **More languages**: write two side by side and publish them together
 - **Version history**: a copy is kept before each session, to compare and restore

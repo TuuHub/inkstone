@@ -220,9 +220,11 @@ export class Store {
   }
 
   /** The same change as it came in last, before its writer went on with it. */
-  private earlier(id: string): (LogRow & { sent: string | null; part: number }) | null {
+  private earlier(id: string): (LogRow & { sent: string | null; late: number; part: number }) | null {
     const [change] = id.split('.');
-    return this.db.query<LogRow & { sent: string | null }, [string]>(`SELECT ${LOGGED}, sent FROM log WHERE tx = ?1 OR (tx > ?1 || '.' AND tx < ?1 || '/')`).all(change!)
+    const such = "tx = ?1 OR (tx > ?1 || '.' AND tx < ?1 || '/')";
+    return this.db.query<LogRow & { sent: string | null; late: number }, [string]>(`SELECT ${LOGGED}, sent, 0 AS late FROM log WHERE ${such}
+      UNION ALL SELECT 0, tx, 'post', post, 'update', fields, '', sent, 1 FROM late WHERE ${such}`).all(change!)
       .map((row) => ({ ...row, part: partOf(row.tx!) })).sort((a, b) => b.part - a.part)[0] ?? null;
   }
 
@@ -237,6 +239,8 @@ export class Store {
     const known = this.db.query<LogRow, [string]>(`SELECT ${LOGGED} FROM log WHERE tx = ?`).get(tx.id);
     if (known) return toAction(known);
     const before = this.earlier(tx.id);
+    // It is in what was deleted, and came back with that if that came back.
+    if (before?.late && before.part >= partOf(tx.id)) return { refused: 'gone' };
     // A tab that was behind sent it as it was before its writer went on.
     if (before && before.part > partOf(tx.id)) return { ...toAction(before), tx: tx.id };
     if (before) tx = { ...tx, was: { ...tx.was, ...JSON.parse(before.fields) as Fields, ...JSON.parse(before.sent ?? '{}') as Fields } };
@@ -374,6 +378,7 @@ export class Store {
         throw error;
       } finally {
         this.hush = false;
+        this.db.query('INSERT OR REPLACE INTO late (tx, post, fields, sent) SELECT tx, ?, fields, sent FROM log WHERE sync > ? AND tx IS NOT NULL').run(id, last);
         this.db.query('DELETE FROM log WHERE sync > ?').run(last);
         this.lay(id, top, by, at);
         this.db.query(`DELETE FROM records WHERE ${WITH_POST}`).run(id);
@@ -385,6 +390,7 @@ export class Store {
   private wipe(id: string): void {
     this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
     this.db.query('DELETE FROM addresses WHERE post = ?').run(id);
+    this.db.query('DELETE FROM late WHERE post = ?').run(id);
     for (const table of ['bodies', 'body_updates', 'versions', 'seen']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
   }
 

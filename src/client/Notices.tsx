@@ -7,7 +7,7 @@ import { relay, t } from '../shared/words.ts';
 import { api, Refused, type Listener } from './api.ts';
 import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
 import { showWhole } from './settings/parts.tsx';
-import { Button, Menu, Pop, say } from './ui/ui.tsx';
+import { Button, Menu, Pop, say, Unfold } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
@@ -44,7 +44,7 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
           </Pop>
         </Row>
       ))}
-      {adding && (
+      <Unfold open={adding}>
         <Row name={t('Address@link')} icon="link">
           <Line
             label={t('Address@link')}
@@ -56,14 +56,14 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
             onLeave={() => setAdding(false)}
           />
         </Row>
-      )}
-      {secret && (
+      </Unfold>
+      <Unfold open={secret !== null}>
         <div className="set-key" ref={showWhole}>
           <p>{t('The key is shown only once')}</p>
-          <Copied name={t('Key')} text={secret} />
+          <Copied name={t('Key')} text={secret ?? ''} />
           <div><Button kind="main" onClick={() => setSecret(null)}>{t('Done')}</Button></div>
         </div>
-      )}
+      </Unfold>
     </Group>
   );
 }
