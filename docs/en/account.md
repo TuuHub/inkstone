@@ -6,6 +6,14 @@ A passkey lets you in with your fingerprint, your face or your device's PIN. Add
 
 A passkey belongs to one address. If your Inkstone moves to another, sign in there with a link and add a new one.
 
+## Email and password
+
+A password works where a passkey does not, together with your email. Set either, or both, under **Settings → Sign-in**.
+
+The email is only the name you sign in with. Nothing is ever sent to it, so a password cannot be reset by mail: if you forget it, use a passkey, or see [Locked out](account.md#locked-out).
+
+After five wrong tries, each further one has to wait.
+
 ## Another device
 
 **Sign in on another device** makes a code to scan, or a link to copy. It works once, within 10 minutes. Whoever opens it is signed in as you, so do not pass it on.
@@ -26,4 +34,4 @@ On Cloudflare, ask with the `LINK_KEY` you made up when you set it up:
 curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>'
 ```
 
-Open the link in the browser you want to use, then add a passkey.
+Open the link in the browser you want to use, then add a passkey or set a new password.

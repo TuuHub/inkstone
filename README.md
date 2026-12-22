@@ -65,10 +65,15 @@ docker compose up -d
 docker compose exec inkstone bun build/server/link.js
 ```
 
-The last line prints a link that signs you in once. Add a passkey when it
-offers to, and you will not need another. Settings, Sign-in, shows the devices
-you are signed in on, signs any of them out, and makes a link or a code to scan
-for the next one. A device you do not use for 90 days is signed out.
+The last line prints a link that signs you in once. It asks what the site is
+called, your name and your email, and how you want to come back: with a passkey,
+or with the email and a password. Inkstone sends no mail, so there is nothing to
+set up for that; the email is only what you sign in as. Should you ever be locked
+out, the same command prints another link.
+
+Settings, Sign-in, is where you change any of it. It also shows the devices you
+are signed in on, signs any of them out, and makes a link or a code to scan for
+the next one. A device you do not use for 90 days is signed out.
 
 With the server down, a browser that has been here opens the app all the same.
 What you write is sent when the server is back.
@@ -80,7 +85,7 @@ folder somewhere else to be safe.
 
 Moving to another address is a matter of changing `ORIGIN`: pictures in texts and
 settings are given the new one when it starts. Passkeys belong to an address, so
-add a new one there, by a link.
+add a new one there, by a link; a password goes on working.
 
 ## Keep files in a bucket
 

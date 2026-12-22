@@ -22,6 +22,8 @@ const ROWS: [Section, string, string][] = [
   ['look', t('Accent'), 'accent color colour yanse qiangdiaose 颜色'],
   ['look', t('Shortcuts'), 'shortcuts keyboard keys kuaijiejian 键盘'],
   ['look', t('Writing font'), 'font face serif kai mono ziti 宋体 楷体'],
+  ['account', t('Email'), 'email name account youxiang zhanghao 邮箱 账号 名字'],
+  ['account', t('Password'), 'password mima 密码 登录'],
   ['account', t('Passkey'), 'passkey password login miyao denglu 密码 登录'],
   ['account', t('Devices'), 'devices sign out session shebei tuichu 退出 登录'],
   ['site', 'Logo', 'logo icon mark tubiao 图标 标志'],
