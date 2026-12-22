@@ -82,11 +82,12 @@ export const line = (doc: Y.Doc, index: number) => (doc.getXmlFragment('default'
 
 const lines = new Map<string, { reach: () => string; cookie: () => string; sockets: Set<WebSocket> }>();
 class TabSocket extends RealSocket {
-  constructor(address: string) {
-    const { reach, cookie, sockets } = lines.get(address.split('/').at(-1)!)!;
-    super(reach(), { headers: { cookie: cookie() } } as never);
-    sockets.add(this);
-    this.addEventListener('close', () => sockets.delete(this));
+  constructor(address: string, options?: unknown) {
+    // Tests that come after these in one run open real lines by this name.
+    const line = lines.get(address.split('/').at(-1)!);
+    super(line ? line.reach() : address, (line ? { headers: { cookie: line.cookie() } } : options) as never);
+    line?.sockets.add(this);
+    this.addEventListener('close', () => line?.sockets.delete(this));
   }
 }
 
@@ -117,7 +118,7 @@ export class Browser {
     g.window = Object.assign(target, { setTimeout, clearTimeout, setInterval, clearInterval, location: { reload: () => undefined, pathname: '/' } });
     g.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
     g.sessionStorage = { getItem: () => null, setItem: () => undefined };
-    g.fetch = (input: string, init?: RequestInit) => (String(input).startsWith('/') ? Promise.reject(new TypeError('nobody asks for this here')) : RealFetch(input, init));
+    g.fetch = (input: string, init?: RequestInit) => (typeof input === 'string' && input.startsWith('/') ? Promise.reject(new TypeError('nobody asks for this here')) : RealFetch(input, init));
     const { Sync } = await import('../src/client/sync/sync.ts');
     const sync = await Sync.start(`ws://tab/${me}`, undefined, this.person?.id);
     const tab: Tab = {
