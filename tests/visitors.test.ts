@@ -43,7 +43,8 @@ function browser(at: string, address: string = crypto.randomUUID()) {
     return answer;
   };
   const cookie = () => [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
-  const me = async () => await (await ask('GET', '/api/me')).json() as { in?: boolean; demo?: object; person?: { password: boolean }; error?: string };
+  /** Comes in through the door, unless they are in already. */
+  const me = async (said: object = {}) => await (await ask('POST', '/api/demo', said)).json() as { in?: boolean; demo?: object; person?: { name: string; password: boolean }; error?: string };
   /** What the library is, and the titles in it. */
   const library = () => new Promise<{ db: string; titles: string[] }>((resolve, reject) => {
     const socket = new RealSocket(`${at.replace('http', 'ws')}/sync`, { headers: { cookie: cookie() } } as unknown as string[]);
@@ -58,7 +59,7 @@ function browser(at: string, address: string = crypto.randomUUID()) {
 }
 const png = (size: number, first = 1) => new Blob([new Uint8Array(size).fill(first)], { type: 'image/png' });
 
-const { visitors, at, home, stop } = await place({ each: 3, file: 1000, files: 1500 });
+const { visitors, at, home, stop } = await place({ each: 3, code: 1500 });
 
 test('whoever comes is in at once, in a library of their own', async () => {
   const [one, other] = [browser(at), browser(at)];
@@ -74,31 +75,45 @@ test('whoever comes is in at once, in a library of their own', async () => {
   expect(mine.db).not.toBe(theirs.db);
   // Signed out there, they are back in the same one.
   await one.ask('POST', '/api/logout');
-  expect((await one.me()).in).toBe(true);
+  expect(await (await one.ask('GET', '/api/me')).json()).toMatchObject({ in: true });
   expect((await one.library()).db).toBe(mine.db);
 });
 
-test('files are theirs alone, and the demo has its own for all', async () => {
+test('what they say at the door is what it goes by', async () => {
+  const one = browser(at);
+  expect(await one.me({ site: ' 漏雨的地方 ', name: '林一', face: 5 })).toMatchObject({ in: true, name: '漏雨的地方', person: { name: '林一', face: 5 } });
+  const list = await (await one.ask('GET', '/read/')).text();
+  expect(list).toContain('漏雨的地方');
+  expect(await (await browser(at).ask('GET', '/read/')).text()).not.toContain('漏雨的地方');
+  // Whatever else is sent does no harm.
+  expect(await browser(at).me({ site: { a: 1 }, name: null, face: 'x' })).toMatchObject({ in: true, name: 'Rain Check' });
+});
+
+test('the demo has its files once for all, and takes none', async () => {
   const [one, other] = [browser(at), browser(at)];
   await one.me(); await other.me();
-  const { url } = await (await one.ask('POST', '/api/media', png(600))).json() as { url: string };
-  const path = new URL(url).pathname;
+  const shown = readdirSync(join(home, 'media')).find((name) => name.endsWith('.jpg'))!;
+  for (const each of [one, other, browser(at)]) expect((await each.ask('GET', `/media/${shown}`)).status).toBe(200);
+  const refused = await one.ask('POST', '/api/media', png(600));
+  expect([refused.status, (await refused.json() as { error: string }).error]).toEqual([403, 'demo']);
+  expect((await one.ask('POST', '/api/media', png(3 * 1024 * 1024))).status).toBeGreaterThanOrEqual(400);
+  // Nothing of the shared files lies in anybody's own folder.
+  for (const id of readdirSync(join(home, 'visitors'))) expect(readdirSync(join(home, 'visitors', id, 'media'))).toEqual([]);
+});
+
+test('a widget of their own is theirs alone, and there is an end to them', async () => {
+  const [one, other] = [browser(at), browser(at)];
+  await one.me(); await other.me();
+  const page = (n: number) => ({ code: `<!doctype html><p>${n} ${'x'.repeat(500)}</p>`, title: `W${n}` });
+  const made = await (await one.ask('POST', '/api/widgets', page(0))).json() as { src: string };
+  const path = new URL(made.src).pathname;
   const seen = await one.ask('GET', path);
   expect([seen.status, seen.headers.get('cache-control')]).toEqual([200, 'private, max-age=600']);
   expect((await other.ask('GET', path)).status).toBe(404);
-  expect((await browser(at).ask('GET', path)).status).toBe(404);
-  expect((await one.ask('POST', '/api/media', png(1001, 2))).status).toBe(413);
-  expect((await one.ask('POST', '/api/media', png(901, 3))).status).toBe(413);
-  expect((await one.ask('POST', '/api/media', png(900, 4))).status).toBe(201);
-  const shown = readdirSync(join(home, 'media')).find((name) => name.endsWith('.jpg'))!;
-  for (const each of [one, other, browser(at)]) expect((await each.ask('GET', `/media/${shown}`)).status).toBe(200);
-});
-
-test('many files at once find no more room than there is', async () => {
-  const one = browser(at);
-  await one.me();
-  const answers = await Promise.all([5, 6, 7, 8].map((first) => one.ask('POST', '/api/media', png(700, first))));
-  expect(answers.map(({ status }) => status).sort()).toEqual([201, 201, 413, 413]);
+  const loud = console.error; console.error = () => undefined;
+  const all = await Promise.all([1, 2, 3, 4, 5].map((n) => one.ask('POST', '/api/widgets', page(n))));
+  console.error = loud;
+  expect(all.filter(({ status }) => status === 201)).toHaveLength(1);
 });
 
 test('without a copy there is the demo to read, and nothing to change', async () => {
@@ -106,9 +121,10 @@ test('without a copy there is the demo to read, and nothing to change', async ()
   const crawler = browser(at);
   expect(await (await crawler.ask('GET', '/read/')).text()).toContain('雨季总会再来');
   expect((await crawler.ask('GET', '/')).status).toBe(200);
-  for (const [method, path] of [['GET', '/api/agents'], ['POST', '/api/posts/x/publish'], ['POST', '/api/login/password'], ['POST', '/api/demo'], ['GET', '/sync'], ['POST', '/oauth/register'], ['POST', '/mcp']] as const) expect([path, (await crawler.ask(method, path)).status]).toEqual([path, path === '/api/demo' ? 403 : path.startsWith('/oauth') ? 404 : 401]);
+  expect(await (await crawler.ask('GET', '/api/me')).json()).toMatchObject({ in: false, demo: { hours: 24 } });
+  for (const [method, path] of [['GET', '/api/agents'], ['POST', '/api/posts/x/publish'], ['POST', '/api/login/password'], ['GET', '/sync'], ['POST', '/oauth/register'], ['POST', '/mcp']] as const) expect([path, (await crawler.ask(method, path)).status]).toEqual([path, path.startsWith('/oauth') ? 404 : 401]);
   // Nor can another site have copies made by those who come to it.
-  expect((await crawler.ask('GET', '/api/me', undefined, { 'sec-fetch-site': 'cross-site' })).status).toBe(503);
+  expect((await crawler.ask('POST', '/api/demo', {}, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
   expect(visitors.count).toBe(before);
 });
 
@@ -129,7 +145,11 @@ test('starting over gives the demo as it was, and what was there is gone', async
   await one.me();
   const before = await one.library();
   const count = visitors.count;
-  for (let n = 0; n < 5; n++) expect((await one.ask('POST', '/api/demo')).status).toBe(200);
+  for (let n = 0; n < 5; n++) {
+    expect((await one.ask('DELETE', '/api/demo')).status).toBe(200);
+    expect(visitors.count).toBe(count - 1);
+    expect((await one.me()).in).toBe(true);
+  }
   expect((await one.library()).db).not.toBe(before.db);
   expect(visitors.count).toBe(count);
   expect(readdirSync(join(home, 'visitors'))).toHaveLength(count);

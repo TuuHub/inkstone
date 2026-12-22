@@ -8,7 +8,7 @@ import { Alt } from './editor/cards/parts.tsx';
 import { useWorld } from './library.tsx';
 import { Pictures } from './Pictures.tsx';
 import { Area } from './parts.tsx';
-import { keepPicture } from './sync/files.ts';
+import { keepPicture, whyNotSent } from './sync/files.ts';
 import { Button, say } from './ui/ui.tsx';
 
 export const NO_COVER: Partial<PostFields> = { shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null };
@@ -27,7 +27,7 @@ export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void
       }}
       onFiles={([file]) => {
         say(t('Uploading'));
-        keepPicture(file!).then((shareImage) => set({ shareImage }), () => say(t('Upload failed, try again'), { bad: true }));
+        keepPicture(file!).then((shareImage) => set({ shareImage }), (error: unknown) => say(whyNotSent(error), { bad: true }));
       }}
     />
   );

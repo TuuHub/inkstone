@@ -1,6 +1,12 @@
 // Chinese. The keys are the English words as they stand in the code.
 
 export const zh = {
+  'A demo takes no files': 'demo 里不能上传文件',
+  'Too many people are here right now. Come back in a while': '现在来的人太多了，过一会儿再来',
+  'This is a demo, so put in anything. Only you will see it': '这里是 demo，随便填，只有你看得到',
+  'Your name goes on posts. A demo needs no email and no password': '名字会署在文章上。demo 不用邮箱和密码',
+  'Making an Inkstone of your own': '正在创建你的专属实例',
+  'It is deleted once you are away for {n} hour|It is deleted once you are away for {n} hours': '离开 {n} 小时后会自动删除',
   'A copy of your own, deleted once you are away for {n} hour|A copy of your own, deleted once you are away for {n} hours': '你的副本，离开 {n} 小时后删除',
   'Start over': '重新开始',
   'Start over?': '重新开始？',

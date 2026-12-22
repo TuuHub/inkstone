@@ -263,7 +263,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
           file = found.response;
         } else file = new Response(Buffer.from(String(input.data), 'base64'), { headers: { 'Content-Type': String(input.type ?? '') } });
         const kept = await files.keep(file, FILE_LIMIT);
-        if ('error' in kept) throw new Mistake(kept.error === 'type' ? 'Only pictures, sound and film can be kept.' : 'The file is empty, or larger than 50 MB.');
+        if ('error' in kept) throw new Mistake(kept.error === 'type' ? 'Only pictures, sound and film can be kept.' : kept.error === 'demo' ? 'This is a demo and takes no files. Name the address of a picture instead.' : 'The file is empty, or larger than 50 MB.');
         const src = new URL(kept.url, config.origin).href;
         const kind = kept.type.split('/')[0]!;
         return { address: src, markdown: texts.blockMarkdown(kind === 'image' ? { type: 'figure', attrs: { src, alt: String(input.shows ?? '') } } : { type: kind, attrs: { src } }) };

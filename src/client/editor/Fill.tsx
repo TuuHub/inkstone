@@ -12,7 +12,7 @@ import { pairsIn, writeMark, type Given } from '../../shared/blocks/read.ts';
 import { checkDirective } from '../../shared/text/directives.ts';
 import { t } from '../../shared/words.ts';
 import { Area, Tabs } from '../parts.tsx';
-import { keepPicture, pictureUrl } from '../sync/files.ts';
+import { keepPicture, pictureUrl, whyNotSent } from '../sync/files.ts';
 import { Button, composing, Hang, say, Switch, useLatest } from '../ui/ui.tsx';
 import { askedIn, asking, elementOf, PIECES, type Asked } from './Pieces.ts';
 import { readAddress } from './Toolbar.tsx';
@@ -32,7 +32,7 @@ function Picture({ value, label, onChange }: { value: string; label: string; onC
   const take = (file: File | undefined) => {
     if (!file?.type.startsWith('image/')) return;
     setBusy(true);
-    keepPicture(file).then(onChange, () => say(t('Upload failed, try again'), { bad: true })).finally(() => setBusy(false));
+    keepPicture(file).then(onChange, (error: unknown) => say(whyNotSent(error), { bad: true })).finally(() => setBusy(false));
   };
   return (
     <div
