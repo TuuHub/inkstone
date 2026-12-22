@@ -1,7 +1,7 @@
 // Posts that are files: Markdown with a few lines about itself on top (Hugo,
 // Hexo, Jekyll, Obsidian, Notion), or pages of HTML (Medium).
 
-import { slugify } from '../../shared/model.ts';
+import { ID, slugify } from '../../shared/model.ts';
 import { BLANK, dateOf, type Incoming } from './shelf.ts';
 
 type Value = string | boolean | string[];
@@ -44,6 +44,8 @@ export function readMarkdown(path: string, text: string): Incoming {
   const heading = say('title') ? null : rest.match(/^\s*#\s+([^\n]+)\n?/u);
   // `2024-05-01-name.md` is Jekyll's, `name/index.md` Hugo's, `Name 1a2b….md` Notion's.
   const named = /^(?:index|_index|readme)$/iu.test(nameOf(path)) ? nameOf(folderOf(path)) : nameOf(path);
+  // Its language can stand at the end of the name, as here and in Hugo.
+  const translates = say('translates');
   const dated = named.match(/^(\d{4}-\d{2}-\d{2})[-_ ](.+)$/u);
   const plain = (dated?.[2] ?? named).replace(/\s+[0-9a-f]{32}$/u, '');
   const publishedAt = dateOf(say('date', 'published', 'publishdate', 'created', 'pubdate')) ?? dateOf(dated?.[1]);
@@ -58,16 +60,22 @@ export function readMarkdown(path: string, text: string): Incoming {
       .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu, (_match, to: string, said?: string) => said ?? to)
       .replace(/<!--\s*more\s*-->/giu, ''),
     excerpt: say('excerpt', 'description', 'summary', 'subtitle'),
+    seoTitle: say('seo_title', 'seotitle', 'meta_title'),
+    seoDescription: say('seo_description', 'seodescription', 'meta_description'),
     canonical: say('canonical', 'canonicalurl', 'canonical_url'),
     featured: about.featured === true || about.sticky === true || about.pinned === true || about.top === true,
     unlisted: about.unlisted === true || about.hidden === true,
     tags: [...new Set([...several('categories', 'category'), ...several('tags', 'tag', 'keywords')])].map((name) => ({ name: name.replace(/^#/u, ''), slug: slugify(name) })),
-    cover: { src: say('image', 'cover', 'thumbnail', 'featured_image', 'featuredimage', 'banner', 'heroimage', 'cover_image'), alt: say('image_alt', 'alt', 'cover_alt'), caption: say('caption', 'image_caption', 'cover_caption'), by: null },
+    cover: { src: say('image', 'cover', 'thumbnail', 'featured_image', 'featuredimage', 'banner', 'heroimage', 'cover_image'), alt: say('image_alt', 'alt', 'cover_alt'), caption: say('caption', 'image_caption', 'cover_caption'), by: say('image_by') ? { name: say('image_by'), url: say('image_by_url') } : null },
     publishedAt: draft ? null : publishedAt,
     // The site these come from is most often built from them, and stays.
     live: false,
     folder: folderOf(path),
+    ...(ID.test(say('id')) ? { id: say('id') } : {}),
+    authors: several('authors', 'author'),
+    archived: /^archived$/iu.test(say('status')),
     ...(lang ? { lang } : {}),
+    ...(translates && lang ? { translates: { lang, slug: translates } } : {}),
   };
 }
 

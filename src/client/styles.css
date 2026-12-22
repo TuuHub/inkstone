@@ -145,7 +145,6 @@ a { color: inherit; text-decoration: none; }
 .side-search input { color: var(--ink); }
 .side-search:is(button):hover { background: var(--press); transition-duration: 0ms; }
 .side-search:focus-within { box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--accent) 45%, transparent); }
-.side-search .caps kbd { background: none; min-width: 0; padding: 0; color: var(--ink-3); }
 .logo { flex: none; border-radius: 22%; object-fit: cover; }
 svg.logo { border-radius: 0; color: var(--ink); }
 .logo-ink { border-radius: 0; background: var(--ink); mask: center / contain no-repeat; }
@@ -303,8 +302,13 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* What a button does, for whoever rests on it. */
 .tip { position: fixed; z-index: 95; top: 0; left: 0; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 7px; background: light-dark(#2c2b29, #e8e6e2); font: 450 12px/18px var(--sans); color: light-dark(#f4f2ef, #1d1c1b); white-space: nowrap; pointer-events: none; animation: appear 80ms ease-out; }
 .tip:not([data-placed]) { opacity: 0; }
-.caps { display: inline-flex; gap: 2px; }
-.caps kbd { min-width: 17px; padding: 0 4px; border-radius: 4px; background: light-dark(rgb(255 255 255 / 0.16), rgb(0 0 0 / 0.1)); font: inherit; font-size: 11px; line-height: 17px; text-align: center; }
+.caps { display: inline-flex; flex: none; gap: 3px; }
+/* Drawn in the colour around it, so the same cap works on a tip and in a menu. */
+.caps kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 5px; background: color-mix(in srgb, currentColor 8%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, currentColor 12%, transparent); font: 550 11px / 1 var(--sans); }
+.unseen { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+.caps svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.row > .caps, .side-search .caps { color: var(--ink-2); }
+.help-keys { display: inline-flex; flex: none; gap: 10px; color: var(--ink-2); }
 .hang:not([data-placed]), .ed-floating:not([data-placed]) { opacity: 0; }
 @keyframes appear { from { opacity: 0; } }
 
@@ -443,21 +447,31 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-more .button { background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
 .entry:is(:hover, :focus-within) .entry-more, .entry-more:has([aria-expanded='true']) { opacity: 1; transition: opacity 60ms 100ms; }
 
-/* A year stands beside what came out in it, and stays in sight as long as that does. */
-.entries section { padding-top: 28px; }
-.entries section:has(h2) { display: grid; grid-template-columns: 96px minmax(0, 1fr); }
-.entries section + section { margin-top: 20px; border-top: 1px solid var(--line); }
-.entries h2 { position: sticky; top: 24px; align-self: start; padding-top: 14px; font-size: 20px; line-height: 28px; letter-spacing: -.01em; }
-.entry { display: grid; grid-template: 'text cover date' auto 'tags cover date' auto / minmax(0, 1fr) auto 72px; column-gap: 24px; row-gap: 10px; padding: 16px 0; }
+/* As in a diary: the day in the margin, what was written beside it. */
+.entries section + section { margin-top: 28px; }
+.entries h2 { display: flex; align-items: center; gap: 20px; padding: 28px 0 6px; font-size: 13px; line-height: 20px; color: var(--ink-3); }
+.entries h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.entry { display: grid; grid-template: 'date text cover' auto 'date tags cover' 1fr / 76px minmax(0, 1fr) auto; row-gap: 10px; padding: 18px 0; }
+.entry-date { grid-area: date; display: flex; flex-direction: column; gap: 3px; padding-top: 1px; line-height: 1; }
+.entry-date b { font-size: 24px; font-weight: 350; letter-spacing: -.02em; line-height: 26px; color: var(--ink); }
+.entry-date span { font-size: 11.5px; color: var(--ink-3); }
 .entry-text { grid-area: text; }
-.entry-title { font-size: 17px; line-height: 26px; }
-.entry-opening { margin-top: 2px; font-size: 13.5px; line-height: 21px; }
-.entry-date { grid-area: date; padding-top: 3px; text-align: right; }
+.entry-title { font-size: 17px; line-height: 28px; }
+.entry-opening { margin-top: 1px; font-size: 13.5px; line-height: 21px; }
 .entry-tags { grid-area: tags; }
-.entry-cover { grid-area: cover; align-self: center; width: 108px; height: 72px; border-radius: 8px; }
-.entry-more { right: -6px; bottom: 14px; }
+.entry-cover { grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
+.entry:hover .entry-cover { scale: 1.03; }
+.entry-more { top: 14px; right: -8px; }
 
 .blank { display: grid; justify-items: center; gap: 12px; padding: 22vh 24px 0; color: var(--ink-2); }
+.blank-ink { gap: 0; padding-top: 11vh; }
+.blank-ink h2 { margin-top: -18px; font-size: 19px; font-weight: 550; letter-spacing: .01em; color: var(--ink); }
+.blank-ink .button { margin-top: 18px; }
+.blank-ink a { margin-top: 16px; }
+.ink { width: min(520px, 92vw); height: 320px; color: var(--ink); touch-action: pan-y; }
+.blank-ink :is(h2, .button, a) { animation: surface 700ms 900ms var(--ease) backwards; }
+@keyframes surface { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .blank-ink :is(h2, .button, a) { animation: none; } }
 .blank a { color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
 
 .tag-list { max-width: 908px; margin: 0 auto; padding: 12px 24px 96px; }
@@ -1141,12 +1155,10 @@ textarea.title::placeholder { opacity: 0.45; }
   .prose { font-size: 17px; }
   .ed-changed::before { left: -11px; }
   .entries { padding: 0 20px 72px; }
-  .entries section { padding-top: 16px; }
-  .entries section:has(h2) { display: block; }
-  .entries h2 { position: static; padding: 8px 0 4px; }
-  .entry { grid-template: 'text cover' auto 'tags date' auto / minmax(0, 1fr) auto; column-gap: 16px; row-gap: 8px; }
-  .entry-date { align-self: center; padding: 0; font-size: 12px; }
-  .entry-cover { width: 72px; height: 54px; }
+  .entries h2 { padding-top: 16px; }
+  .entry { grid-template-columns: 48px minmax(0, 1fr) auto; row-gap: 8px; }
+  .entry-date b { font-size: 21px; }
+  .entry-cover { width: 78px; height: 58px; margin-left: 14px; }
   .tab-count { display: none; }
   .dialog-pictures { width: 100vw; max-width: none; height: calc(100dvh - 40px); max-height: none; margin: auto 0 0; border-radius: 16px 16px 0 0; }
   .dialog-pictures[open] { animation: up 260ms var(--ease); }

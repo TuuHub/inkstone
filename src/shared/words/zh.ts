@@ -520,6 +520,10 @@ export const zh = {
   'Created': '创建',
   'Space': '空间',
   'Now': '现在',
+  'No notes yet': '还没有笔记',
+  'Blank paper': '一张白纸',
+  'No drafts': '没有草稿',
+  'Nothing published yet': '还没有发布过',
   'Leave it up': '保留',
   'Where it is': '所在位置',
   'New note': '新笔记',
@@ -528,6 +532,5 @@ export const zh = {
   'New space': '新空间',
   '{n} note under it goes too|{n} notes under it go too': '下面的 {n} 篇也会删除',
   'Move to': '移到',
-  'Notes': '笔记',
   'Moved to {name}': '已移到{name}',
 };

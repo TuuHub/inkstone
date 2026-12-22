@@ -245,6 +245,67 @@ test('publishing is over when a reader can see it', async () => {
   expect((await tool('release_status', { post: 'yantai' })).data.state).toBe('live');
 });
 
+test('readers learn who a post is by, and the first author stands in for nobody', async () => {
+  const id = 'post-one-1';
+  const ada = { id: 'author-ada', name: 'Ada', url: 'https://example.com/ada', avatar: '', bio: '' };
+  const lin = { id: 'author-lin', name: 'Lin', url: '', avatar: '', bio: '' };
+  app.store.set('settings', app.store.list('settings')[0]!.id, { authors: [ada, lin] });
+  const by = async () => {
+    const { release } = (await (await post(`/api/posts/${id}/publish`)).json()) as { release: string };
+    await until(() => app.store.get('release', release)?.state === 'live');
+    const answer = (await (await fetch(`${origin}/api/site/posts/${id}`, { headers: { authorization: 'Bearer secret' } })).json()) as { post: { authors: { name: string }[] } };
+    return answer.post.authors.map(({ name }) => name);
+  };
+  expect(await by()).toEqual(['Ada']);
+  app.store.set('post', id, { authors: ['author-lin', 'author-ada', 'author-gone'] });
+  expect(await by()).toEqual(['Lin', 'Ada']);
+  expect(await (await fetch(`${origin}/read/yantai`)).text()).toContain('rel="author" href="https://example.com/ada"');
+  app.store.set('post', id, { authors: [] });
+  await by();
+  app.store.set('settings', app.store.list('settings')[0]!.id, { authors: [] });
+});
+
+test('a draft is seen with its key and in no other way', async () => {
+  const id = 'post-one-1';
+  const title = app.store.get('post', id)!.title;
+  app.store.set('post', id, { title: 'Not out yet' });
+  expect((await fetch(`${origin}/api/posts/${id}/draft`, { method: 'POST', body: '{}' })).status).toBe(401);
+  const { url } = (await (await post(`/api/posts/${id}/draft`, { lang: app.store.get('post', id)!.lang })).json()) as { url: string };
+  const page = await fetch(url);
+  expect(await page.text()).toContain('Not out yet');
+  expect(page.headers.get('x-robots-tag')).toContain('noindex');
+  expect(page.headers.get('cache-control')).toContain('no-store');
+  const key = new URL(url).pathname.split('/')[2]!;
+  // The site shows it in its own dress, and needs its token for that too.
+  expect((await fetch(`${origin}/api/site/drafts/${key}`)).status).toBe(401);
+  const { post: draft } = (await (await fetch(`${origin}/api/site/drafts/${key}`, { headers: { authorization: 'Bearer secret' } })).json()) as { post: { id: string; titles: Record<string, string> } };
+  expect(draft).toMatchObject({ id });
+  expect((await fetch(`${origin}/draft/${'x'.repeat(key.length)}/zh`)).status).toBe(404);
+  expect(await (await fetch(`${origin}/read/yantai`)).text()).not.toContain('Not out yet');
+  app.store.set('post', id, { title });
+});
+
+test('all of it leaves as a zip any other program opens', async () => {
+  const response = await call('/api/export');
+  expect(response.headers.get('content-type')).toBe('application/zip');
+  const file = join(folder, 'export.zip');
+  writeFileSync(file, new Uint8Array(await response.arrayBuffer()));
+  expect(Bun.spawnSync(['python3', '-m', 'zipfile', '-t', file]).stdout.toString()).toContain('Done testing');
+  const { unzip } = await import('../src/client/outside/zip.ts');
+  const files = await unzip(new Blob([readFileSync(file)]) as File);
+  expect([...files.keys()]).toContain('posts/yantai.md');
+  expect(await files.get('posts/yantai.md')!.text()).toContain('id: "post-one-1"');
+  expect((JSON.parse(await files.get('inkstone.json')!.text()) as { entries: object[] }).entries.length).toBeGreaterThan(0);
+  expect((await fetch(`${origin}/api/export`)).status).toBe(401);
+});
+
+test('what a model answers is told apart from what goes into the text', async () => {
+  const { readParts } = await import('../src/server/ask.ts');
+  const { Texts } = await import('../src/server/text.ts');
+  const parts = readParts('Like so:\n\n````insert\n```js\nlet a;\n```\n````\nDone.', app.texts as InstanceType<typeof Texts>);
+  expect(parts).toMatchObject([{ said: 'Like so:' }, { markdown: '```js\nlet a;\n```', nodes: [{ type: 'codeBlock' }] }, { said: 'Done.' }]);
+});
+
 test('a language goes out only while the post has it', async () => {
   const id = 'post-one-1';
   const published = async () => ((await (await fetch(`${origin}/api/site/posts/${id}`, { headers: { authorization: 'Bearer secret' } })).json()) as { post: { texts: object; titles: object } }).post;

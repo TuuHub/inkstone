@@ -4,7 +4,7 @@
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 
-import { authorsOf, bodyId, inLang, langsOf, type Post } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, langsOf, MAIN, type Post } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import { DATA } from './db.ts';
 import type { Store } from './store.ts';
@@ -13,6 +13,9 @@ import type { Texts } from './text.ts';
 const line = (name: string, value: unknown): string[] => (value === '' || value === null || value === undefined || value === false || (Array.isArray(value) && !value.length) ? []
   // A JSON string is a YAML string too, and so is a list of them.
   : [`${name}: ${typeof value === 'boolean' ? value : JSON.stringify(value)}`]);
+
+/** A title as a file can be called. */
+const plain = (text: string) => text.replace(/[\\/:*?"<>|\s\p{Cc}]+/gu, '-').replace(/^[-.]+|-+$/gu, '').slice(0, 60) || 'untitled';
 
 export interface Entry { path: string; bytes: Uint8Array | string | Bun.BunFile; at?: string }
 
@@ -44,14 +47,24 @@ export class Exports {
       ...line('image_alt', post.shareImageAlt),
       ...line('image_caption', post.shareImageCaption),
       ...line('image_by', post.shareImageBy?.name),
+      ...line('image_by_url', post.shareImageBy?.url),
       ...line('canonical', post.canonical),
       ...line('credits', post.credits.map(({ ai, note }) => (note ? `${ai}: ${note}` : ai))),
     ];
     return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(this.texts.read(this.store.doc(bodyId(post, lang))))}\n`;
   }
 
+  /** Notes lie in folders the way they lie under one another. */
+  private folder(post: Post): string {
+    if (this.store.kindOf(post) === 'site') return post.space === MAIN ? 'posts' : `posts/${plain(this.store.get('space', post.space)?.name ?? '')}`;
+    const over: string[] = [];
+    const seen = new Set<string>();
+    for (let up = this.store.get('post', post.under); up && !seen.has(up.id); up = this.store.get('post', up.under)) { seen.add(up.id); over.unshift(up.slug || plain(up.title)); }
+    return ['notes', plain(this.store.get('space', post.space)?.name ?? ''), ...over].join('/');
+  }
+
   name(post: Post, lang: string): string {
-    const stem = post.slug || (post.title || 'untitled').replace(/[\\/:*?"<>|\s\p{Cc}]+/gu, '-').replace(/^[-.]+|-+$/gu, '').slice(0, 60) || 'untitled';
+    const stem = post.slug || plain(post.title);
     return `${stem}${lang === post.lang ? '' : `.${lang}`}.md`;
   }
 
@@ -70,10 +83,11 @@ export class Exports {
       return text.replaceAll(`${this.config.origin}/media/`, `${up}media/`);
     };
     const texts = posts.flatMap((post) => langsOf(post).map((lang): Entry => {
-      let path = `posts/${this.name(post, lang)}`;
+      const folder = this.folder(post);
+      let path = `${folder}/${this.name(post, lang)}`;
       if (taken.has(path.toLowerCase())) path = path.replace(/(\.[\w-]+)?\.md$/u, (end) => `-${post.id.slice(0, 6)}${end}`);
       taken.add(path.toLowerCase());
-      return { path, bytes: local(this.markdown(post, lang), '../'), at: post.updatedAt };
+      return { path, bytes: local(this.markdown(post, lang), '../'.repeat(folder.split('/').length)), at: post.updatedAt };
     }));
     const settings = local(JSON.stringify(this.store.settings), '');
     const whole = {

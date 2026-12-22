@@ -10,7 +10,9 @@ import { AgentMark, Logo } from './Marks.tsx';
 import type { Imported, Shelf } from './outside/import.ts';
 import { Area, Face, Head, Line, MAY, Tabs, type Level } from './parts.tsx';
 import { addPasskey } from './passkey.ts';
+import { Reach } from './Reach.tsx';
 import { go, type Section } from './route.ts';
+import { useSpaces } from './spaces.tsx';
 import { SCOPES, SECTION_NAMES } from './settings.ts';
 import { keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
@@ -287,6 +289,8 @@ function Agents() {
   const [agents, setAgents] = React.useState<Agent[] | null>(null);
   const [name, setName] = React.useState('');
   const [level, setLevel] = React.useState<Permission>('publish');
+  const spaces = useSpaces();
+  const [reach, setReach] = React.useState<string[] | null>(null);
   const [made, setMade] = React.useState<{ name: string; key: string } | null>(null);
   const [byKey, setByKey] = React.useState(false);
   const load = React.useCallback(() => { api.agents().then(setAgents, () => setAgents([])); }, []);
@@ -304,6 +308,7 @@ function Agents() {
           <AgentMark name={agent.name} />
           <span>{agent.name}<span>{agent.seenAt ? ago(agent.seenAt) : t('Not used yet')}</span></span>
           <div>
+            {spaces.length > 1 && <Reach rooms={spaces} value={agent.spaces} onChange={(open) => void api.allowAgent(agent.id, { spaces: open }).then(load, failed)} />}
             <May value={agent.may} onChange={(may) => void api.allowAgent(agent.id, { may }).then(load, failed)} />
             <Button icon="trash" label={t('Remove {name}', { name: agent.name })} onClick={() => void api.removeAgent(agent.id).then(() => { load(); say(t('Removed')); }, failed)} />
           </div>
@@ -324,9 +329,10 @@ function Agents() {
           className="set-row"
           onSubmit={(event) => {
             event.preventDefault();
-            api.addAgent(name, level).then(({ key, agent }) => {
+            api.addAgent(name, level, reach).then(({ key, agent }) => {
               setMade({ name: agent.name, key });
               setName('');
+              setReach(null);
               setByKey(false);
               load();
             }, () => say(t('The name is taken'), { bad: true }));
@@ -334,6 +340,7 @@ function Agents() {
         >
           <input className="field" aria-label={t('Name')} placeholder={t('Name')} autoFocus value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
           <div>
+            {spaces.length > 1 && <Reach rooms={spaces} value={reach} onChange={setReach} />}
             <May value={level} onChange={setLevel} />
             <Button kind="plain" type="submit" disabled={!name.trim()}>{t('Add')}</Button>
           </div>

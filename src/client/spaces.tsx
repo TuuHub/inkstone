@@ -7,6 +7,7 @@ import { below, MAIN, type Post, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { Icon } from './icons.tsx';
 import { useSpaces as useAll, type World } from './library.tsx';
+import { roomName } from './Reach.tsx';
 import type { Shelf } from './route.ts';
 import { say } from './ui/ui.tsx';
 
@@ -15,7 +16,7 @@ export const useSpaces = (): Space[] => { const spaces = useAll(); return React.
 export const spacesOf = ({ sync }: World): Space[] => inOrder(sync.spaces);
 
 /** One nobody named goes by what it is for. */
-export const spaceName = (space: Pick<Space, 'name' | 'kind'>): string => space.name || (space.kind === 'site' ? t('Posts') : t('Notes'));
+export { roomName as spaceName };
 export const SpaceIcon = ({ space }: { space: Pick<Space, 'icon' | 'kind'> }) =>
   (space.icon ? <span className="emoji" aria-hidden="true">{space.icon}</span> : <Icon name={space.kind === 'site' ? 'posts' : 'book'} />);
 
@@ -69,7 +70,7 @@ export function moveTo(world: World, post: Post, space: Space): void {
   const alone = !below(sync.posts, post.id).length;
   sync.update('post', post.id, { space: space.id, under: '', order: lastIn(world, space.id) });
   // What lay under it may have been left behind, and one step back would not bring that together again.
-  say(t('Moved to {name}', { name: spaceName(space) }), alone ? { action: { label: t('Undo'), run: () => sync.update('post', post.id, { space: from, under, order }) } } : {});
+  say(t('Moved to {name}', { name: roomName(space) }), alone ? { action: { label: t('Undo'), run: () => sync.update('post', post.id, { space: from, under, order }) } } : {});
 }
 
 // --- What is folded ---------------------------------------------------------------

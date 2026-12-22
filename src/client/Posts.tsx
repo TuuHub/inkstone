@@ -13,9 +13,11 @@ import { go, Link, shelfPath, type Shelf } from './route.ts';
 import { drag, shelvesOf, spaceName, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
 import { openMenu } from './ui/Over.tsx';
-import { ago, Button, Menu, moment, Pop } from './ui/ui.tsx';
+import { Ink } from './ui/Ink.tsx';
+import { Button, Menu, moment, Pop } from './ui/ui.tsx';
 
-const inYear = new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric' });
+const inMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
+const EMPTY: Partial<Record<Shelf, string>> = { all: t('Blank paper'), drafts: t('No drafts'), published: t('Nothing published yet') };
 const year = new Intl.DateTimeFormat(locale, { year: 'numeric' });
 const groupOf = (post: Post) => (post.live ? year.format(new Date(post.publishedAt!)) : post.archivedAt ? SHELF_NAMES.archived : SHELF_NAMES.drafts);
 
@@ -37,7 +39,7 @@ function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>;
   const date = post.live ? post.publishedAt! : post.updatedAt;
   return (
     <li className="entry" draggable onDragStart={(event) => drag(event, post)} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
-      <time className="entry-date" dateTime={date} title={moment(date)}>{post.live ? inYear.format(new Date(date)) : ago(date)}</time>
+      <time className="entry-date" dateTime={date} title={moment(date)}><b>{new Date(date).getDate()}</b><span>{inMonth.format(new Date(date))}</span></time>
       <div className="entry-text">
         <h3 className="entry-title">
           <Link to={`/p/${post.id}`} lang={post.lang}>{titleOf(post)}</Link>
@@ -113,8 +115,9 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
       </Head>
       <div className="scroll">
         {shown.length ? <div className="entries"><Entries posts={shown} /></div> : (
-          <div className="blank">
-            <p>{t('Nothing here yet')}</p>
+          <div className="blank blank-ink">
+            <Ink />
+            <h2>{notes ? t('No notes yet') : EMPTY[shelf] ?? t('Nothing here yet')}</h2>
             {(shelf === 'all' || shelf === 'drafts') && <Button kind="main" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
             {!notes && !posts.length && <Link to="/settings/import">{t('Import')}</Link>}
           </div>

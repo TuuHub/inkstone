@@ -9,7 +9,7 @@ import { openText } from './editor/here.ts';
 import { matchItems, type SlashItem } from './editor/Slash.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { useWorld } from './library.tsx';
-import { Button, composing, Dialog, keys, say } from './ui/ui.tsx';
+import { Button, composing, Dialog, isKeys, Keys, say } from './ui/ui.tsx';
 
 interface Entry { id: string; label: string; how: string; words: string[]; icon: React.ReactNode; item?: SlashItem }
 
@@ -116,7 +116,7 @@ export function Help({ onClose }: { onClose: () => void }) {
               <li key={entry.id} role="option" aria-selected={index === at} className="row" onPointerMove={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => pick(entry)}>
                 {entry.icon}
                 <span className="row-label">{entry.label}</span>
-                <code>{/[⌘⌥⇧]/u.test(entry.how) ? keys(entry.how) : entry.how}</code>
+                {isKeys(entry.how) ? <span className="help-keys">{entry.how.split(' ').map((how) => <Keys key={how} of={how} />)}</span> : <code>{entry.how}</code>}
               </li>
             ))}
             {asks && (
