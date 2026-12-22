@@ -33,7 +33,7 @@ function blockAt(editor: Editor, y: number): number | null {
   return found;
 }
 
-export function Insert({ editor, items, host }: { editor: Editor; items: SlashItem[]; host: React.RefObject<HTMLElement | null> }) {
+export function Insert({ editor, items, host, scroller }: { editor: Editor; items: SlashItem[]; host: React.RefObject<HTMLElement | null>; scroller: HTMLElement | null }) {
   const [place, setPlace] = React.useState<Place | null>(null);
   const [open, setOpen] = React.useState(false);
   const [held, setHeld] = React.useState<MenuItem[] | null>(null);
@@ -55,11 +55,16 @@ export function Insert({ editor, items, host }: { editor: Editor; items: SlashIt
     const element = host.current!;
     const over = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return;
-      pointed.current = blockAt(editor, event.clientY);
+      // On its way to a button the pointer may stray over another block's height.
+      if ((event.target as Element).closest('.ed-insert')) return;
+      const { top, bottom } = element.getBoundingClientRect();
+      pointed.current = event.clientY < top - 8 || event.clientY > bottom ? null : blockAt(editor, event.clientY);
       look();
     };
     const away = () => { pointed.current = null; look(); };
-    element.addEventListener('pointermove', over);
+    // The whole width of the page: the buttons stand outside the text.
+    const field = scroller ?? element;
+    field.addEventListener('pointermove', over);
     /** Text keeps the browser's own menu, with its spelling and its paste. */
     const menu = (event: MouseEvent) => {
       const pos = blockAt(editor, event.clientY);
@@ -67,7 +72,7 @@ export function Insert({ editor, items, host }: { editor: Editor; items: SlashIt
       if (node && !isTexty(node) && !(event.target as Element).closest('input, textarea, a[href]') && (editor.state.selection.empty || editor.state.selection instanceof NodeSelection)) openMenu(event, blockMenu(editor, pos!));
     };
     element.addEventListener('contextmenu', menu);
-    element.addEventListener('pointerleave', away);
+    field.addEventListener('pointerleave', away);
     editor.on('transaction', look);
     editor.on('focus', look);
     editor.on('blur', look);
@@ -75,15 +80,15 @@ export function Insert({ editor, items, host }: { editor: Editor; items: SlashIt
     watch.observe(element);
     look();
     return () => {
-      element.removeEventListener('pointermove', over);
-      element.removeEventListener('pointerleave', away);
+      field.removeEventListener('pointermove', over);
+      field.removeEventListener('pointerleave', away);
       element.removeEventListener('contextmenu', menu);
       editor.off('transaction', look);
       editor.off('focus', look);
       editor.off('blur', look);
       watch.disconnect();
     };
-  }, [editor, host, look]);
+  }, [editor, host, scroller, look]);
 
   const run = (item: SlashItem) => {
     const node = place && editor.state.doc.nodeAt(place.pos);
@@ -128,7 +133,7 @@ export function Insert({ editor, items, host }: { editor: Editor; items: SlashIt
         open={open}
         onOpen={(next) => { setOpen(next); if (!next) requestAnimationFrame(look); }}
         // The caret stays where it is until something is chosen.
-        button={(props) => <Button icon="plus" label={t('Insert')} onMouseDown={(event) => event.preventDefault()} {...props} />}
+        button={(props) => <Button icon="plus" label={t('Insert here')} onMouseDown={(event) => event.preventDefault()} {...props} />}
       >
         {(close) => <Menu items={items.map((item) => ({ id: item.id, label: item.label, icon: item.icon, hint: item.hint, run: () => run(item) }))} onDone={close} />}
       </Pop>

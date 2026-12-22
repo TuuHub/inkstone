@@ -53,6 +53,8 @@ export interface WritingProps {
   scroller: HTMLElement | null;
   /** How the text would stand without an agent's changes, while they are being looked at. */
   before?: object | null;
+  /** Shows every edit since `before`, word by word, with this one picked. */
+  edit?: number;
   onTop?: () => void;
   onSave?: () => void;
   onCredit?: () => void;
@@ -77,7 +79,7 @@ const cards = (files: Parameters<typeof insertFiles>[2]) => {
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, before = null, onTop, onSave, onCredit, onEditor, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, editable = true, scroller, before = null, edit, onTop, onSave, onCredit, onEditor, remarks }: WritingProps) {
   const { grammar, songSources, code, previews } = useHost();
   const host = React.useRef<HTMLDivElement>(null);
   const [picking, setPicking] = React.useState<'image' | 'gallery' | null>(null);
@@ -168,10 +170,10 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
 
   React.useEffect(() => {
     if (!editor || !ready) return;
-    const { key, meta } = showChanges(before ? editor.schema.nodeFromJSON(before) : null);
+    const { key, meta } = showChanges(before ? editor.schema.nodeFromJSON(before) : null, edit);
     editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta('addToHistory', false));
-    if (before) requestAnimationFrame(() => editor.view.dom.querySelector('.ed-changed, .ed-gone')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
-  }, [editor, ready, before]);
+    if (before) requestAnimationFrame(() => editor.view.dom.querySelector(edit === undefined ? '.ed-changed, .ed-gone' : '.ed-here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  }, [editor, ready, before, edit]);
 
   const { shown, active = null } = remarks ?? {};
   React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);
@@ -218,7 +220,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       {ready && !editable && remarks && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Toolbar editor={editor} handle={toolbar} onRemark={remarks && remark} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
-      {ready && editable && <Insert editor={editor} items={items} host={host} />}
+      {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}
       {ready && editable && <Tables editor={editor} host={host} />}
       {picking && (
         <Pictures
