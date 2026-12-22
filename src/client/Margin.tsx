@@ -8,7 +8,7 @@ import type { Edit, Post, Remark } from '../shared/model.ts';
 import type { Quoted } from '../shared/text/places.ts';
 import { t } from '../shared/words.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
-import { allows, isMe, nameOf, useAgents, usePost, useWorld, type World } from './library.tsx';
+import { allows, isMe, nameOf, NOBODY, useAgents, useAllows, usePost, useWorld, type World } from './library.tsx';
 import { Icon } from './icons.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { ago, Button, composing, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
@@ -116,7 +116,10 @@ const CALL = t('Listen for the comments I put to you in Inkstone, and answer eac
  * listens. Null for nobody. With no agent around there is nothing to choose.
  */
 function useAsk(post: string, thread?: Thread) {
-  const agents = useAgents(usePost(post));
+  const all = useAgents(usePost(post));
+  // It writes for whoever asks, so only somebody who may write asks one.
+  const writes = useAllows('write');
+  const agents = writes ? all : NOBODY;
   const [picked, setPicked] = React.useState<string | null>();
   const here = (name: string | null | undefined) => agents.some((agent) => agent.name === name);
   const inside = thread && [thread.first, ...thread.answers].reverse().flatMap(({ by, asks }) => [by, asks]).find(here);
@@ -433,7 +436,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
           </section>
         )}
       </div>
-      {!threads.length && !draft && <p className="margin-none">{world.guest ? t('Select words to comment') : t('Select words to comment, then ask an agent to look')}</p>}
+      {!threads.length && !draft && <p className="margin-none">{world.guest ? t('Select words to comment') : !allows(world, 'suggest') ? t('No comments yet') : !allows(world, 'write') ? t('Select words to comment') : t('Select words to comment, then ask an agent to look')}</p>}
     </aside>
   );
 }

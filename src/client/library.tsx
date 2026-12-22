@@ -171,7 +171,7 @@ export function useGlimpses(): Record<string, Glimpse> {
   return React.useSyncExternalStore(glimpses.subscribe, () => glimpses.seen);
 }
 
-const NOBODY: AgentState[] = [];
+export const NOBODY: AgentState[] = [];
 
 /** The agent at work on this post right now. */
 export function usePresence(post: string): string | null {

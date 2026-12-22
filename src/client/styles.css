@@ -1424,7 +1424,7 @@ textarea.title::placeholder { opacity: 0.45; }
   .around-agent { font-size: 0; gap: 0; }
   .head-new { width: 36px; padding: 0; font-size: 0; gap: 0; }
   .head-now { padding: 0 4px; font-size: 0; }
-  .around > span:not(.around-agent) { overflow: hidden; max-width: 5em; text-overflow: ellipsis; }
+  .around > span:not(.around-agent, .around-people) { overflow: hidden; max-width: 5em; text-overflow: ellipsis; }
 
   .edge { display: none; }
   .column { padding: 20px 20px 0; }
