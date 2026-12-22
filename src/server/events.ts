@@ -91,6 +91,12 @@ export class Events {
 
   get busy(): boolean { return this.hooks.going; }
 
+  /** Nobody is told anything any more. */
+  stop(): void {
+    for (const { end } of [...this.streams]) end(null);
+    clearTimeout(this.check);
+  }
+
   private wake(): void {
     for (const { look } of [...this.streams]) look();
     for (const look of [...this.waiting]) look();

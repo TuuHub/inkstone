@@ -3,6 +3,7 @@ import * as React from 'react';
 import { authorsOf, MAIN, type Post, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
+import { api } from './api.ts';
 import { useShell } from './App.tsx';
 import { DocsList } from './Docs.tsx';
 import { Drawn } from './face/FacePicker.tsx';
@@ -16,7 +17,7 @@ import { KEYS, rowKeys } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
 import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
-import { openMenu } from './ui/Over.tsx';
+import { openMenu, sure } from './ui/Over.tsx';
 import { Button, composing, Keys, Menu, Pop, say, type MenuItem, Unfold } from './ui/ui.tsx';
 
 const Row = ({ to, icon, name, count, current, away }: { to: string; icon?: IconName; name: string; count?: number; current?: boolean; away?: boolean }) => {
@@ -257,6 +258,7 @@ function Library({ onHide }: { onHide: () => void }) {
         </ul>
       </div>
       <Status />
+      {library.demo && <OwnCopy hours={library.demo.hours} />}
       <ul className="side-foot">
         <li>
           <Pop label={t('Help')} placement="top-start" button={(props) => <button type="button" className="side-row" {...props}><Icon name="help" /><span className="row-label">{t('Help')}</span></button>}>
@@ -286,6 +288,24 @@ function Status() {
   const status = useStatus();
   const trouble = useTrouble();
   return <p className="side-status" data-status={trouble ?? status} role="status">{trouble ? TROUBLE[trouble]() : STATUS[status]}</p>;
+}
+
+/** Of a demo, which every visitor has to themselves. */
+function OwnCopy({ hours }: { hours: number }) {
+  const { sync } = useWorld();
+  const again = async () => {
+    if (!await sure(t('Start over?'), t('Start over'), t('What you wrote here will be deleted'))) return;
+    await api.startOver().then(() => sync.signOut()).then(() => {
+      localStorage.removeItem('library');
+      window.location.assign('/');
+    }, () => say(t('That did not work, try again'), { bad: true }));
+  };
+  return (
+    <div className="side-demo">
+      <p>{t('A copy of your own, deleted once you are away for {n} hour|A copy of your own, deleted once you are away for {n} hours', { n: hours })}</p>
+      <button type="button" onClick={() => void again()}>{t('Start over')}</button>
+    </div>
+  );
 }
 
 function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {

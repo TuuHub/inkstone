@@ -96,7 +96,7 @@ export class Folder implements Ground {
 }
 
 /** The build, compressed once: not every server in front of this one does it. */
-function pagesFrom(dist: string): Pages {
+export function pagesFrom(dist: string): Pages {
   const zipped = new Map<string, Uint8Array<ArrayBuffer>>();
   const index = join(dist, 'index.html');
   return {
@@ -129,7 +129,29 @@ const lists = {
   write: (name: string, text: string) => { mkdirSync(DATA, { recursive: true }); writeFileSync(join(DATA, name), text); },
 };
 
-interface Peer { session: string; line?: Line }
+/** Whoever is at the other end of a socket, and the library they are in. */
+export interface Peer { to: Pick<App, 'lines' | 'leave' | 'hear'>; session: string; line?: Line }
+
+export const sockets: Bun.WebSocketHandler<Peer> = {
+  maxPayloadLength: 64 * 1024 * 1024,
+  idleTimeout: 60,
+  perMessageDeflate: true,
+  open(socket) {
+    const line: Line = {
+      session: socket.data.session,
+      id: crypto.randomUUID(),
+      ready: false,
+      here: null,
+      // 0: too much was waiting, and this was left out. The page has to start over, or it would never know.
+      send: (message) => { if (socket.send(message as string) === 0) socket.terminate(); },
+      close: (code, reason) => socket.close(code, reason),
+    };
+    socket.data.line = line;
+    socket.data.to.lines.add(line);
+  },
+  close({ data }) { data.to.leave(data.line!); },
+  message({ data }, message) { data.to.hear(data.line!, message); },
+};
 
 export function start(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times, reach, ground = new Folder(), port = config.port }: { db?: Database; dist?: string; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number } = {}): { app: App; server: Bun.Server<Peer> } {
   keepListIn(lists);
@@ -139,29 +161,10 @@ export function start(config: Config, { db = openDatabase(), dist = join(import.
     port,
     maxRequestBodySize: MEDIA_LIMIT,
     fetch: (request, running) => app.fetch(request, {
-      upgrade: (session) => (running.upgrade(request, { data: { session } }) ? undefined : null),
+      upgrade: (session) => (running.upgrade(request, { data: { to: app, session } }) ? undefined : null),
       wait: () => running.timeout(request, 0),
     }),
-    websocket: {
-      maxPayloadLength: 64 * 1024 * 1024,
-      idleTimeout: 60,
-      perMessageDeflate: true,
-      open(socket) {
-        const line: Line = {
-          session: socket.data.session,
-          id: crypto.randomUUID(),
-          ready: false,
-          here: null,
-          // 0: too much was waiting, and this was left out. The page has to start over, or it would never know.
-          send: (message) => { if (socket.send(message as string) === 0) socket.terminate(); },
-          close: (code, reason) => socket.close(code, reason),
-        };
-        socket.data.line = line;
-        app.lines.add(line);
-      },
-      close(socket) { app.leave(socket.data.line!); },
-      message(socket, message) { app.hear(socket.data.line!, message); },
-    },
+    websocket: sockets,
   });
   app.resume();
   return { app, server };

@@ -6,3 +6,4 @@ data
 *.log
 .wrangler
 packages/*/*.tgz
+demo/serve.js
