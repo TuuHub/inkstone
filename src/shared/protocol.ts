@@ -12,6 +12,13 @@ import * as encoding from 'lib0/encoding';
 
 import type { ModelName, Writable } from './model.ts';
 
+/**
+ * Raised whenever a text may hold something it could not before. An editor
+ * takes what it does not know for damage and deletes it, so a page from before
+ * then is sent for the new one instead of being given a text.
+ */
+export const BLOCKS = 2;
+
 type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';
 
@@ -49,7 +56,7 @@ export interface Presence {
 }
 
 export type FromClient =
-  | { type: 'hello'; sync: number; db: string }
+  | { type: 'hello'; sync: number; db: string; blocks: number }
   | { type: 'tx'; tx: Tx };
 
 export type FromServer =
@@ -57,6 +64,8 @@ export type FromServer =
   | { type: 'since'; sync: number; actions: SyncAction[]; bodies: Record<string, number> }
   | { type: 'sync'; actions: SyncAction[] }
   | { type: 'refused'; tx: string; reason: string }
+  /** This page is of an earlier version and has to be loaded again. */
+  | { type: 'old' }
   | { type: 'presence'; presence: Presence };
 
 export const BODY = {

@@ -9,7 +9,7 @@ import * as Y from 'yjs';
 
 import { ID, SETTINGS } from '../shared/model.ts';
 import type { Song } from '../shared/outside.ts';
-import { BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
+import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
 import { Auth, type Permission } from './auth.ts';
 import type { Config } from './config.ts';
@@ -87,6 +87,11 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   function hear(socket: Socket, message: FromClient): void {
     const answer = (reply: FromServer) => socket.send(JSON.stringify(reply));
     if (message.type === 'hello') {
+      if (!(message.blocks >= BLOCKS)) {
+        answer({ type: 'old' });
+        socket.close(4426, 'old');
+        return;
+      }
       socket.subscribe(EVERYONE);
       socket.data.ready = true;
       const last = store.last();

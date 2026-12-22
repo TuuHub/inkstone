@@ -7,8 +7,9 @@
 import * as Y from 'yjs';
 
 import { NEW_POST, NEW_SETTINGS, postOfBody, SETTINGS, type ModelName, type Models, type Post, type PostFields, type Release, type SettingsFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
-import { BODY, readBody, writeBody, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
+import { BLOCKS, BODY, readBody, writeBody, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
 import { Disk, type BodyMeta, type PendingTx } from './disk.ts';
+import { renew, staysNew } from './renew.ts';
 
 type Fields = Record<string, unknown>;
 type AnyRecord = Fields & { id: string };
@@ -78,6 +79,7 @@ export class Sync {
 
   static async start(url: string): Promise<Sync> {
     const sync = new Sync(await Disk.open(), url);
+    await staysNew(sync.disk);
     const [records, pending, bodies, last, db] = await Promise.all([
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'),
     ]);
@@ -400,7 +402,7 @@ export class Sync {
     const socket = new WebSocket(this.url);
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db }));
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db, blocks: BLOCKS }));
     socket.onmessage = ({ data }) => {
       if (typeof data === 'string') this.hear(JSON.parse(data) as FromServer);
       else this.hearBody(readBody(new Uint8Array(data as ArrayBuffer)));
@@ -464,6 +466,9 @@ export class Sync {
         if (tx) for (const listener of this.refusals) listener(message.reason, tx);
         break;
       }
+      case 'old':
+        void renew();
+        break;
       case 'presence':
         this.presence.set(message.presence.by, { ...message.presence, at: Date.now() });
         this.changed();

@@ -17,7 +17,7 @@ const { backUp } = await import('../src/server/backup.ts');
 const { readConfig } = await import('../src/server/config.ts');
 const { openDatabase } = await import('../src/server/db.ts');
 const { hasNews } = await import('../src/shared/model.ts');
-const { BODY, readBody, writeBody } = await import('../src/shared/protocol.ts');
+const { BLOCKS, BODY, readBody, writeBody } = await import('../src/shared/protocol.ts');
 type FromServer = import('../src/shared/protocol.ts').FromServer;
 
 const hooks: { body: string; signature: string | null }[] = [];
@@ -74,7 +74,7 @@ function connect(sync = 0) {
   const open = new Promise<void>((resolve, reject) => { socket.onopen = () => resolve(); socket.onerror = () => reject(new Error('refused')); });
   return {
     socket, heard, frames,
-    async hello() { await open; socket.send(JSON.stringify({ type: 'hello', sync, db: sync ? app.store.id : '' })); await until(() => heard.length); },
+    async hello() { await open; socket.send(JSON.stringify({ type: 'hello', sync, db: sync ? app.store.id : '', blocks: BLOCKS })); await until(() => heard.length); },
     tx(record: string, set: object, op = 'update', id: string = crypto.randomUUID(), model = 'post') {
       socket.send(JSON.stringify({ type: 'tx', tx: { id, model, record, op, set, at: new Date().toISOString() } }));
       return id;
@@ -109,6 +109,14 @@ test('the link signs in once, and nothing answers without it', async () => {
   // Where posts begin is told by the browser that comes in first, until the owner says otherwise.
   expect(app.store.settings).toMatchObject({ languages: ['zh'], translate: false });
   expect((await post('/api/agents', { name: 'x' }, { origin: 'https://elsewhere.example' })).status).toBe(403);
+});
+
+test('a page that does not know every block is sent for a new one, and given no text', async () => {
+  const old = connect();
+  const closed = new Promise<number>((resolve) => { old.socket.onclose = ({ code }) => resolve(code); });
+  old.socket.onopen = () => old.socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '' }));
+  expect(await closed).toBe(4426);
+  expect(old.heard).toEqual([{ type: 'old' }]);
 });
 
 test('two browsers agree, a change sent twice counts once', async () => {
