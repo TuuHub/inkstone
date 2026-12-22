@@ -46,7 +46,7 @@ function addFootnote(editor: Editor): void {
 
 /** Every kind of block that has a name: the library's, the ones built in and the site's own. */
 function ownItems({ all, grammar, code }: Blocks): SlashItem[] {
-  const mark = (name: string) => (all.get(name)?.icon ? glyph(all.get(name)!.icon) : icon('block'));
+  const mark = (name: string) => (all.get(name)?.icon ? <span className="emoji" aria-hidden="true">{all.get(name)!.icon}</span> : icon('block'));
   const languages = Object.entries(code).flatMap(([language, { label, words = [], start = '' }]): SlashItem[] => (label ? [{
     id: `code-${language}`, own: true, label, words: [language, ...words], icon: mark(language),
     run: (editor) => editor.chain().command(insertBlock(editor.schema.nodes.codeBlock!.create({ language }, start ? editor.schema.text(start) : null))).command(({ tr }) => {

@@ -8,7 +8,7 @@ import type { PieceAnswer } from '../../shared/outside.ts';
 import { t } from '../../shared/words.ts';
 import { api, Refused } from '../api.ts';
 import { isDark, onDark } from '../theme.ts';
-import { isElsewhere } from './clean.ts';
+import { Stage } from './stage.ts';
 
 // --- Answers, kept in this browser too: a text opens the way it was closed ---------
 
@@ -55,9 +55,6 @@ const PAGE = 'html,body{height:auto!important;min-height:0!important;margin:0!im
 /** While typing, how long to wait for the next letter. */
 const PAUSE = 250;
 
-/** In the shadow: what is drawn there is looked at, not used. */
-const STILL = ':host{display:block}.page[hidden]{display:none}.page{display:flow-root}.page>:first-child{margin-block:0!important}iframe,video,audio,a,button{pointer-events:none}';
-
 /** How Inkstone draws it, and what to say while there is nothing to see. */
 export interface Drawing extends Drawn { name: string; isBlank: boolean }
 
@@ -67,9 +64,8 @@ export class PieceView {
   readonly dom = document.createElement('div');
   private frame: HTMLIFrameElement | null = null;
   /** Where Inkstone's own drawing goes. */
-  private own: HTMLElement | null = null;
+  private own: Stage | null = null;
   private drawn: Drawing | null = null;
-  private last = '';
   private note = document.createElement('p');
   private key = '';
   private answer: PieceAnswer | null = null;
@@ -141,37 +137,17 @@ export class PieceView {
     this.frame = null;
     this.answer = null;
     if (!this.own) {
-      this.own = document.createElement('div');
-      this.own.className = 'ed-piece-own';
-      const page = document.createElement('div');
-      page.className = 'page';
-      this.own.attachShadow({ mode: 'open' }).append(document.createElement('style'), page);
-      this.dom.prepend(this.own);
-      this.last = '';
+      this.own = new Stage();
+      this.dom.prepend(this.own.element);
     }
-    const root = this.own.shadowRoot!;
-    const page = root.querySelector<HTMLElement>('.page')!;
-    this.dress();
-    // The same as before stays as it is: a film does not start over.
-    if (drawn.css + drawn.html !== this.last) {
-      this.last = drawn.css + drawn.html;
-      root.querySelector('style')!.textContent = STILL + drawn.css;
-      const box = document.createElement('template');
-      box.innerHTML = drawn.html;
-      for (const frame of box.content.querySelectorAll('iframe')) if (!isElsewhere(frame.getAttribute('src'))) frame.remove();
-      page.replaceChildren(box.content);
-    }
-    const isEmpty = drawn.isBlank || (!page.textContent.trim() && !page.querySelector('img, video, audio, iframe, svg') && page.firstElementChild?.childElementCount === 0);
-    page.hidden = isEmpty;
-    this.own.toggleAttribute('data-blank', isEmpty);
-    this.own.dataset.name = drawn.name;
+    this.own.put(drawn);
     this.dom.dataset.state = 'shown' satisfies PieceState;
     this.tell(drawn.problem ?? '', true);
   }
 
   private put(answer: PieceAnswer, tall: number): void {
     const same = JSON.stringify(answer) === JSON.stringify(this.answer);
-    this.own?.remove();
+    this.own?.element.remove();
     this.own = null;
     this.answer = answer;
     if (!('html' in answer) && !('frame' in answer)) {
@@ -192,7 +168,7 @@ export class PieceView {
 
   private say(message: string, bad: boolean): void {
     this.dom.dataset.state = 'plain' satisfies PieceState;
-    for (const element of [this.frame, this.own]) element?.remove();
+    for (const element of [this.frame, this.own?.element]) element?.remove();
     this.frame = this.own = null;
     this.answer = null;
     this.tell(message, bad);
@@ -253,11 +229,7 @@ export class PieceView {
   /** The theme of the app, said the ways most sites listen to. */
   private dress(): void {
     const theme = isDark() ? 'dark' : 'light';
-    const page = this.own?.shadowRoot?.querySelector<HTMLElement>('.page');
-    if (page) {
-      page.classList.toggle('dark', theme === 'dark');
-      page.dataset.theme = theme;
-    }
+    this.own?.dress();
     if (!this.frame || !this.answer) return;
     if ('html' in this.answer) {
       const root = this.frame.contentDocument?.documentElement;
@@ -295,7 +267,7 @@ export class PieceView {
 
   /** Where in `source` the words under the pointer are written, if they are. */
   find(event: MouseEvent, source: string): number | null {
-    const root = this.own?.shadowRoot;
+    const root = this.own?.root;
     const page = this.frame?.dataset.kind === 'html' ? this.frame.contentDocument : null;
     let spot: { node: Node; offset: number } | null = null;
     if (root) {
@@ -309,7 +281,7 @@ export class PieceView {
     const words = spot?.node.nodeType === Node.TEXT_NODE ? spot.node.textContent! : '';
     if (!spot || !words.trim()) return null;
     // The same words may be there more than once.
-    const walk = document.createTreeWalker(root?.querySelector('.page') ?? page!.body, NodeFilter.SHOW_TEXT);
+    const walk = document.createTreeWalker(this.own?.page ?? page!.body, NodeFilter.SHOW_TEXT);
     let at = -1;
     while (walk.nextNode()) {
       if (walk.currentNode !== spot.node && walk.currentNode.textContent !== words) continue;
