@@ -1,7 +1,8 @@
 import * as React from 'react';
 
-import { postOfBody } from '../shared/model.ts';
+import { MAIN, postOfBody } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
+import { newPost } from './actions.ts';
 import { Command } from './Command.tsx';
 import { HostProvider } from './editor/host.ts';
 import { Help } from './Help.tsx';
@@ -9,12 +10,15 @@ import { useSettings, useWorld } from './library.tsx';
 import { useLook } from './look.ts';
 import { PostPage } from './PostPage.tsx';
 import { Posts } from './Posts.tsx';
-import { go, useRoute } from './route.ts';
+import { go, leaveSettings, shelfPath, useRoute } from './route.ts';
 import { Settings } from './Settings.tsx';
+import { KEYS, useShortcuts, type Does } from './shortcuts.ts';
+import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { TagPage, Tags } from './Tags.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
+import { openMenu } from './ui/Over.tsx';
 import { NARROW, say, useMedia } from './ui/ui.tsx';
 
 export interface Shell {
@@ -39,7 +43,8 @@ const SIDE = { start: 248, least: 200, most: 400 };
 const PEEK_AFTER_MS = 80;
 
 export function App() {
-  const { sync, host } = useWorld();
+  const world = useWorld();
+  const { sync, host } = world;
   const settings = useSettings();
   useLook(settings);
   const route = useRoute();
@@ -64,18 +69,27 @@ export function App() {
     }
   }), [sync]);
 
-  React.useEffect(() => {
-    const press = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return;
-      if (event.key.toLowerCase() === 'k' && !event.shiftKey) setCommand((open) => !open);
-      else if (event.key === '\\' && !event.shiftKey) setSide(!side);
-      else if (event.key === '/' && !event.shiftKey) setHelp((open) => !open);
-      else return;
-      event.preventDefault();
-    };
-    document.addEventListener('keydown', press);
-    return () => document.removeEventListener('keydown', press);
-  }, [side, setSide]);
+  const at = route.page === 'posts' ? route.space : route.page === 'post' ? sync.posts.find(({ id }) => id === route.id)?.space : undefined;
+  const does: Does[] = [
+    { keys: KEYS.commands, always: true, run: () => setCommand((open) => !open) },
+    // Before the slash, which is the same key.
+    { keys: KEYS.guide, run: turnShortcuts },
+    { keys: KEYS.search, run: () => setCommand(true) },
+    { keys: KEYS.help, always: true, run: () => setHelp((open) => !open) },
+    { keys: KEYS.side, run: () => (narrow ? setDrawer(!drawer) : setSide(!side)) },
+    { keys: KEYS.create, run: () => newPost(world, { space: at ?? MAIN }) },
+    { keys: KEYS.all, run: () => go('/') },
+    { keys: KEYS.waiting, run: () => go(shelfPath('waiting')) },
+    { keys: KEYS.drafts, run: () => go(shelfPath('drafts')) },
+    { keys: KEYS.published, run: () => go(shelfPath('published')) },
+    { keys: KEYS.tags, run: () => go('/tags') },
+    { keys: KEYS.settings, run: () => go('/settings/look') },
+    { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'tag') go('/tags'); } },
+  ];
+  useShortcuts(does, ({ element, label }, items) => {
+    const box = element?.getBoundingClientRect();
+    openMenu({ clientX: box ? box.left + 40 : window.innerWidth - 260, clientY: box ? box.top + 34 : 56, preventDefault: () => undefined }, items, label || undefined);
+  });
 
   React.useEffect(() => setDrawer(false), [route]);
   React.useEffect(() => { if (side || narrow) setPeek(false); }, [side, narrow]);
@@ -111,6 +125,8 @@ export function App() {
           </main>
         </div>
         {command && <Command onClose={() => setCommand(false)} />}
+        <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
+        <Awaited />
         {help && <Help onClose={() => setHelp(false)} />}
       </HostProvider>
     </ShellContext.Provider>

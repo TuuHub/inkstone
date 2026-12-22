@@ -10,6 +10,8 @@ import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
 import { go, useRoute } from './route.ts';
 import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
+import { KEYS } from './shortcuts.ts';
+import { openShortcuts } from './Shortcuts.tsx';
 import { setTheme } from './theme.ts';
 import { Dialog, Picker, type Choice } from './ui/ui.tsx';
 
@@ -39,15 +41,16 @@ export function Command({ onClose }: { onClose: () => void }) {
             go(lang === here.lang ? `/p/${here.id}` : `/p/${here.id}/${lang}`);
           },
         })),
-      { id: 'copy', name: 'copy', label: t('Copy link'), words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act,
-      { id: 'feature', name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
-      { id: 'list', name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,
-      ...(here.live || here.archivedAt ? [] : [{ id: 'archive', name: 'archive', label: t('Archive'), words: 'archive guidang', run: () => { archive(world, here); go('/'); } } satisfies Act]),
+      { id: 'copy', keys: KEYS.copy, name: 'copy', label: t('Copy link'), words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act,
+      { id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
+      { id: 'list', keys: KEYS.unlisted, name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,
+      ...(here.live || here.archivedAt ? [] : [{ id: 'archive', keys: KEYS.archive, name: 'archive', label: t('Archive'), words: 'archive guidang', run: () => { archive(world, here); go('/'); } } satisfies Act]),
     ] : []),
-    { id: 'new', name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world) },
-    { id: 'tags', name: 'tag', label: t('Manage tags'), words: 'tags biaoqian', run: () => go('/tags') },
-    { id: 'settings', name: 'gear', label: t('Settings'), words: 'settings shezhi', run: () => go('/settings/look') },
-    { id: 'help', name: 'help', label: t('Writing help'), words: 'help syntax markdown yufa bangzhu', run: openHelp },
+    { id: 'new', keys: KEYS.create, name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world) },
+    { id: 'tags', keys: KEYS.tags, name: 'tag', label: t('Manage tags'), words: 'tags biaoqian', run: () => go('/tags') },
+    { id: 'settings', keys: KEYS.settings, name: 'gear', label: t('Settings'), words: 'settings shezhi', run: () => go('/settings/look') },
+    { id: 'help', keys: KEYS.help, name: 'help', label: t('Writing help'), words: 'help syntax markdown yufa bangzhu', run: openHelp },
+    { id: 'shortcuts', keys: KEYS.guide, name: 'keyboard', label: t('Shortcuts'), words: 'shortcuts keyboard kuaijiejian', run: openShortcuts },
     ...findSettings(query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
     ...FONT_NAMES.filter(([font]) => font !== settings.font).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => sync.set({ font }) })),
     { id: 'light', name: 'sun', label: t('Light'), words: 'light theme qianse', run: () => setTheme('light') },

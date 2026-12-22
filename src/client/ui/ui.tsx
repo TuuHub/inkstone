@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 
 import { locale, t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
+import { ofMenu } from '../shortcuts.ts';
 
 /** A callback whose identity never changes and whose body is always the latest. */
 export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) => Result): (...args: Args) => Result {
@@ -29,6 +30,24 @@ export function useMedia(query: string): boolean {
     () => window.matchMedia(query).matches,
   );
 }
+/** Says on a list that there is more of it above or below, so that it is seen to scroll. */
+export function useMore(list: React.RefObject<HTMLElement | null>, shown = true): void {
+  React.useLayoutEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    const look = () => {
+      element.toggleAttribute('data-above', element.scrollTop > 2);
+      element.toggleAttribute('data-below', element.scrollTop + element.clientHeight < element.scrollHeight - 2);
+    };
+    look();
+    const size = new ResizeObserver(look);
+    size.observe(element);
+    const rows = new MutationObserver(look);
+    rows.observe(element, { childList: true });
+    element.addEventListener('scroll', look, { passive: true });
+    return () => { size.disconnect(); rows.disconnect(); element.removeEventListener('scroll', look); };
+  }, [list, shown]);
+}
 export const NARROW = '(max-width: 860px)';
 
 // --- What an icon does, said beside it -------------------------------------------------
@@ -44,12 +63,20 @@ const SIGNS: Record<string, string> = {
   '⌥': 'M3 5h6l6 14h6M14 5h7',
   '↑': 'M12 19V5M6 11l6-6 6 6',
   '↓': 'M12 5v14M18 13l-6 6-6-6',
+  '↵': 'M19 5v6a3 3 0 0 1-3 3H5M9 10l-4 4 4 4',
+  '⌫': 'M9 5h11v14H9l-6-7 6-7ZM17 9.500l-5 5M12 9.500l5 5',
 };
-/** The keys of a shortcut, each on its own cap. Signs are drawn, as high as the letters beside them. */
+const HELD: Record<string, string> = { '⌘': 'mod', Ctrl: 'mod', '⇧': 'shift', Shift: 'shift', '⌥': 'alt', Alt: 'alt' };
+/** The keys of a shortcut, each on its own cap. Signs are drawn, as high as the letters beside them. One that is held down lights up. */
 export const Keys = ({ of }: { of: string }) => (
   <span className="caps">
-    {keys(of).match(/Ctrl|Shift|Alt|./gu)?.filter((key) => key.trim()).map((key, index) => (
-      <kbd key={index}>{SIGNS[key] ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SIGNS[key]} /></svg><span className="unseen">{key}</span></> : key}</kbd>
+    {of.split(' ').map((step, at) => (
+      <React.Fragment key={at}>
+        {at > 0 && <span className="caps-then">{t('then')}</span>}
+        {keys(step).match(/Ctrl|Shift|Alt|Esc|\S/gu)?.map((key, index) => (
+          <kbd key={index} data-hold={HELD[key]}>{SIGNS[key] ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SIGNS[key]} /></svg><span className="unseen">{key}</span></> : key}</kbd>
+        ))}
+      </React.Fragment>
     ))}
   </span>
 );
@@ -214,6 +241,8 @@ export interface MenuItem {
   label: string;
   icon?: IconName | React.ReactElement;
   hint?: string;
+  /** The shortcut for it, which works while the menu is open too. */
+  keys?: string;
   checked?: boolean;
   danger?: boolean;
   disabled?: boolean;
@@ -251,6 +280,7 @@ function Beside({ row, items, onDone, onBack }: { row: HTMLElement; items: MenuI
 export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () => void; many?: boolean }) {
   const root = React.useRef<HTMLDivElement>(null);
   const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
+  useMore(root);
   React.useEffect(() => { root.current?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')?.focus({ preventScroll: true }); }, []);
   const open = beside && items.find((item) => item.id === beside.id)?.more;
   return (
@@ -260,6 +290,14 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
         role="menu"
         className="menu"
         onKeyDown={(event) => {
+          const meant = ofMenu(items, event.nativeEvent);
+          if (meant) {
+            event.preventDefault();
+            event.stopPropagation();
+            // By its own row, which knows whether it opens another menu.
+            root.current!.querySelector<HTMLElement>(`[data-id=${CSS.escape(meant.id)}]`)!.click();
+            return;
+          }
           const rows = [...root.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
           const at = rows.indexOf(document.activeElement as HTMLElement);
           if (event.key === 'ArrowDown') rows[(at + 1) % rows.length]?.focus();
@@ -272,6 +310,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
         {items.map((item) => (
           <button
             key={item.id}
+            data-id={item.id}
             type="button"
             role={item.checked === undefined ? 'menuitem' : many ? 'menuitemcheckbox' : 'menuitemradio'}
             aria-checked={item.checked}
@@ -297,6 +336,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
             {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
             <span className="row-label">{item.label}</span>
             {item.hint && (isKeys(item.hint) ? <Keys of={item.hint} /> : <span className="row-hint">{item.hint}</span>)}
+            {item.keys && !item.hint && <Keys of={item.keys} />}
             {item.checked && <Icon name="check" />}
             {item.more && <Icon name="right" size={12} />}
           </button>
@@ -311,6 +351,7 @@ export interface Choice {
   id: string;
   label: string;
   hint?: string;
+  keys?: string;
   icon?: React.ReactNode;
   checked?: boolean;
   /** Starts a new part of the list, under this name. */
@@ -331,6 +372,7 @@ export function Picker({ choices, query, onQuery, onPick, placeholder, note, onB
   const input = React.useRef<HTMLInputElement>(null);
   const list = React.useRef<HTMLUListElement>(null);
   const listId = React.useId();
+  useMore(list, choices.length > 0);
   React.useEffect(() => input.current?.focus({ preventScroll: true }), []);
   React.useEffect(() => setActive(0), [query]);
   const at = Math.min(active, choices.length - 1);
@@ -381,6 +423,7 @@ export function Picker({ choices, query, onQuery, onPick, placeholder, note, onB
                 {choice.icon}
                 <span className="row-label">{choice.label}</span>
                 {choice.hint && <span className="row-hint">{choice.hint}</span>}
+                {choice.keys && <Keys of={choice.keys} />}
                 {choice.checked && <Icon name="check" />}
               </li>
             </React.Fragment>

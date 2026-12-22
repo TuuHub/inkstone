@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as Y from 'yjs';
@@ -11,6 +11,11 @@ writeFileSync(join(folder, 'config.json'), JSON.stringify({
   directives: { video: { kind: 'block', attributes: { id: { required: true }, start: {} } } },
   code: { chat: { label: 'Chat', about: 'One line per message.', start: 'me: hi' } },
 }));
+
+// The page as it is before a build, so that the tests need none and one may run beside them.
+const dist = join(folder, 'dist');
+mkdirSync(dist);
+copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
 const { createApp } = await import('../src/server/app.ts');
 const { backUp } = await import('../src/server/backup.ts');
@@ -45,7 +50,7 @@ const config = JSON.parse(readFileSync(join(folder, 'config.json'), 'utf8')) as 
 writeFileSync(join(folder, 'config.json'), JSON.stringify({ ...config, preview: `http://localhost:${site.port}/preview` }));
 const app = createApp(
   readConfig({ PORT: String(port), ORIGIN: origin, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret', UNSPLASH_ACCESS_KEY: 'photo-key', UNSPLASH_ADDRESS: `http://localhost:${site.port}/unsplash` }, folder),
-  { db: openDatabase(':memory:'), times: { every: 40, late: 400 } },
+  { db: openDatabase(':memory:'), dist, times: { every: 40, late: 400 } },
 );
 let server: ReturnType<typeof app.start>;
 let cookie = '';

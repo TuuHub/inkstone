@@ -7,6 +7,7 @@ import { languageName, usePosts, useSettings, useStatus, useTags, useWorld } fro
 import { Entries } from './Posts.tsx';
 import { Head, Line, Row } from './parts.tsx';
 import { go, Link } from './route.ts';
+import { rowKeys, usePageKeys } from './shortcuts.ts';
 import { nameTag, tagMenu, takeNaming, useTagCounts } from './tags.ts';
 import { openMenu } from './ui/Over.tsx';
 import { Button, Menu, Pop } from './ui/ui.tsx';
@@ -26,7 +27,7 @@ export function Tags({ sideOpen }: { sideOpen: boolean }) {
         {tags.length === 0 ? <div className="blank"><p>{t('No tags yet')}</p></div> : (
           <ul className="tag-list">
             {tags.map((tag) => (
-              <li key={tag.id} onContextMenu={(event) => openMenu(event, tagMenu(world, tag), tag.name)}>
+              <li key={tag.id} {...rowKeys(() => tagMenu(world, tag), tag.name)} onContextMenu={(event) => openMenu(event, tagMenu(world, tag), tag.name)}>
                 <Icon name="tag" />
                 <Link to={`/tags/${tag.id}`}>{tag.name}</Link>
                 {tag.slug !== tag.name && <span className="tag-slug">{tag.slug}</span>}
@@ -66,6 +67,7 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
   // A name per language that is in use somewhere.
   const others = [...new Set([...languages.slice(1).filter((lang) => translate || all.some((post) => langsOf(post).includes(lang))), ...Object.keys(tag).filter((key) => key.startsWith('name:') && tag[key as `name:${string}`]).map((key) => key.slice(5))])];
   const name = React.useRef<HTMLInputElement>(null);
+  usePageKeys(() => tagMenu(world, tag).filter(({ id }) => id !== 'open').map((item) => (item.id === 'name' ? { ...item, run: () => { name.current?.focus(); name.current?.select(); } } : item)));
   React.useEffect(() => {
     if (!takeNaming(tag.id)) return;
     name.current?.focus();

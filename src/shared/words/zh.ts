@@ -577,4 +577,19 @@ export const zh = {
   'There is no room for more comments': '批注太多了，放不下',
   'Somebody answered already': '已经有人回复',
   'Not sent': '没有发出去',
+
+  // Shortcuts
+  'Shortcuts': '快捷键',
+  'then': '再按',
+  'Everywhere': '随处可用',
+  'Go to': '前往',
+  'A post': '文章和笔记',
+  'Writing': '写作',
+  'New post or note': '新文章或笔记',
+  'Sidebar': '侧栏',
+  'Back': '返回',
+  'Next, previous': '下一篇、上一篇',
+  'Heading': '标题',
+  'Redo': '重做',
+  'Leave the text': '离开正文',
 };

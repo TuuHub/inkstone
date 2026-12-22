@@ -7,6 +7,7 @@ import { t, titled } from '../shared/words.ts';
 import { newPost } from './actions.ts';
 import { usePosts, type World } from './library.tsx';
 import { go } from './route.ts';
+import { KEYS } from './shortcuts.ts';
 import { sure } from './ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
 
@@ -38,8 +39,8 @@ export const takeNaming = (tag: string): boolean => {
 export const nameTag = (tag: string): void => { naming = tag; go(`/tags/${tag}`); };
 
 export const tagMenu = (world: World, tag: Tag): MenuItem[] => [
-  { id: 'open', label: t('Open'), icon: 'tag', run: () => go(`/tags/${tag.id}`) },
-  { id: 'name', label: t('Rename'), icon: 'pencil', run: () => nameTag(tag.id) },
-  { id: 'new', label: t('New post'), icon: 'compose', apart: true, run: () => newPost(world, { tags: [tag.id] }) },
-  { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, apart: true, run: () => void removeTag(world, tag) },
+  { id: 'open', label: t('Open'), icon: 'tag', keys: KEYS.open, run: () => go(`/tags/${tag.id}`) },
+  { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: () => nameTag(tag.id) },
+  { id: 'new', label: t('New post'), icon: 'compose', keys: KEYS.create, apart: true, run: () => newPost(world, { tags: [tag.id] }) },
+  { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removeTag(world, tag) },
 ];

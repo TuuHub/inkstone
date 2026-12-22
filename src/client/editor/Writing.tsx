@@ -34,7 +34,7 @@ import { HtmlBlock } from './HtmlBlock.tsx';
 import { useHost } from './host.ts';
 import { holdHere } from './here.ts';
 import { Insert } from './Insert.tsx';
-import { Keys } from './keys.ts';
+import { Keys, Leave } from './keys.ts';
 import { Lint } from './Lint.ts';
 import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
@@ -130,6 +130,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       Pieces.configure({ on: previews, lang, grammar, code }),
       Paste.configure({ sources: songSources, takesSongs, grammar }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
+      Leave,
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
     ], [doc, lang, grammar, songSources, code, previews, files, top, save, takesSongs, pick, remark, taken]),
     // Tiptap compares options by identity on every render, and a new object makes

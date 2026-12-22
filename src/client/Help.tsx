@@ -9,7 +9,7 @@ import { openText } from './editor/here.ts';
 import { matchItems, type SlashItem } from './editor/Slash.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { useWorld } from './library.tsx';
-import { Button, composing, Dialog, isKeys, Keys, say } from './ui/ui.tsx';
+import { Button, composing, Dialog, isKeys, Keys, say, useMore } from './ui/ui.tsx';
 
 interface Entry { id: string; label: string; how: string; words: string[]; icon: React.ReactNode; item?: SlashItem }
 
@@ -43,6 +43,7 @@ export function Help({ onClose }: { onClose: () => void }) {
   const items = here?.items().filter(({ id }) => id !== 'help') ?? [];
   const blocks: Entry[] = items.map((item) => ({ id: item.id, label: item.label, how: item.hint ?? `/${item.words[0]}`, words: item.words, icon: item.icon, item }));
   const words = query.trim();
+  useMore(list, answer === null);
   const found = matchItems([...TYPED, ...blocks] as unknown as SlashItem[], words) as unknown as Entry[];
   const asks = library.asks && words.length > 1;
   const count = found.length + (asks ? 1 : 0);

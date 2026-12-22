@@ -8,6 +8,7 @@ import { api } from './api.ts';
 import type { World } from './library.tsx';
 import { publicUrl, titleOf } from './library.tsx';
 import { go, shelfPath } from './route.ts';
+import { KEYS } from './shortcuts.ts';
 import { isNote, lastIn, moveTo, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
@@ -79,55 +80,66 @@ export const takePublishing = (post: string): boolean => {
   return mine;
 };
 
+/** And one whose title is to be picked out. */
+let naming: string | null = null;
+export const takeTitling = (post: string): boolean => {
+  const mine = naming === post;
+  if (mine) naming = null;
+  return mine;
+};
+
 /** All that can be done with a post, the same in every list and on its own page. */
-export function postMenu(world: World, post: Post, here?: { lang: string; onPublish: () => void; onHistory: () => void }): MenuItem[] {
+export function postMenu(world: World, post: Post, here?: { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void }): MenuItem[] {
   const { sync } = world;
   const offline = sync.status === 'offline';
   const path = `/p/${post.id}`;
   const note = isNote(world, post);
   const spaces = spacesOf(world);
   const move: MenuItem[] = spaces.length < 2 ? [] : [{
-    id: 'move', label: t('Move to'), icon: 'folder', apart: true, disabled: Boolean(post.live), hint: post.live ? t('Unpublish first') : undefined,
+    id: 'move', label: t('Move to'), icon: 'folder', keys: KEYS.move, apart: true, disabled: Boolean(post.live), hint: post.live ? t('Unpublish first') : undefined,
     ...(post.live ? {} : { more: spaces.map((space) => ({ id: space.id, label: spaceName(space), icon: React.createElement(SpaceIcon, { space }), checked: space.id === post.space, run: () => moveTo(world, post, space) })) }),
   }];
+  const name: MenuItem = { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: here?.onName ?? (() => { naming = post.id; go(path); }) };
   if (note) {
     return [
       ...(here ? [] : [
-        { id: 'edit', label: t('Open'), icon: 'pencil', run: () => go(path) },
-        { id: 'tab', label: t('Open in new tab'), icon: 'apart', run: () => void window.open(path, '_blank') },
+        { id: 'edit', label: t('Open'), icon: 'posts', keys: KEYS.open, run: () => go(path) },
+        { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(path, '_blank') },
       ] satisfies MenuItem[]),
-      { id: 'under', label: t('New note under it'), icon: 'plus', apart: !here, run: () => newPost(world, { space: post.space, under: post.id }) },
-      ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', run: here.onHistory }] satisfies MenuItem[] : []),
-      { id: 'export', label: t('Export Markdown'), icon: 'down-tray', disabled: offline, run: () => download(`/api/export/${post.id}`) },
+      { ...name, apart: !here },
+      { id: 'under', label: t('New note under it'), icon: 'plus', keys: KEYS.under, run: () => newPost(world, { space: post.space, under: post.id }) },
+      ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
+      { id: 'export', label: t('Export Markdown'), icon: 'down-tray', keys: KEYS.export, disabled: offline, run: () => download(`/api/export/${post.id}`) },
       ...move,
       post.archivedAt
-        ? { id: 'back', label: t('Unarchive'), icon: 'archive', apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
-        : { id: 'archive', label: t('Archive'), icon: 'archive', apart: !move.length, run: () => { archive(world, post); if (here) go(shelfPath('all', post.space)); } },
-      { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, apart: true, run: () => void removePost(world, post) },
+        ? { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
+        : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, apart: !move.length, run: () => { archive(world, post); if (here) go(shelfPath('all', post.space)); } },
+      { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removePost(world, post) },
     ];
   }
   return [
     ...(here ? [] : [
-      { id: 'edit', label: t('Open'), icon: 'pencil', run: () => go(path) },
-      { id: 'tab', label: t('Open in new tab'), icon: 'apart', run: () => void window.open(path, '_blank') },
+      { id: 'edit', label: t('Open'), icon: 'posts', keys: KEYS.open, run: () => go(path) },
+      { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(path, '_blank') },
     ] satisfies MenuItem[]),
-    { id: 'copy', label: t('Copy link'), icon: 'link', apart: !here, disabled: !post.slug, run: () => void copyUrl(world, post, here?.lang) },
-    ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
-    ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', run: here.onHistory }] satisfies MenuItem[] : []),
-    { id: 'export', label: t('Export Markdown'), icon: 'down-tray', disabled: offline, run: () => download(`/api/export/${post.id}`) },
-    { id: 'pin', label: post.featured ? t('Unpin') : t('Pin'), icon: 'pin', apart: true, run: () => sync.update('post', post.id, { featured: !post.featured }) },
+    { ...name, apart: !here },
+    { id: 'copy', label: t('Copy link'), icon: 'link', keys: KEYS.copy, disabled: !post.slug, run: () => void copyUrl(world, post, here?.lang) },
+    ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', keys: KEYS.page, run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
+    ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
+    { id: 'export', label: t('Export Markdown'), icon: 'down-tray', keys: KEYS.export, disabled: offline, run: () => download(`/api/export/${post.id}`) },
+    { id: 'pin', label: post.featured ? t('Unpin') : t('Pin'), icon: 'pin', keys: KEYS.pin, apart: true, run: () => sync.update('post', post.id, { featured: !post.featured }) },
     post.visibility === 'public'
-      ? { id: 'hide', label: t('Make unlisted'), icon: 'hidden', run: () => sync.update('post', post.id, { visibility: 'unlisted' }) }
-      : { id: 'show', label: t('Make public'), icon: 'eye', run: () => sync.update('post', post.id, { visibility: 'public' }) },
+      ? { id: 'hide', label: t('Make unlisted'), icon: 'hidden', keys: KEYS.unlisted, run: () => sync.update('post', post.id, { visibility: 'unlisted' }) }
+      : { id: 'show', label: t('Make public'), icon: 'eye', keys: KEYS.unlisted, run: () => sync.update('post', post.id, { visibility: 'public' }) },
     ...move,
     ...(post.live
-      ? [{ id: 'down', label: t('Unpublish'), icon: 'lower', apart: true, disabled: offline, run: () => void takeDown(post) }] satisfies MenuItem[]
+      ? [{ id: 'down', label: t('Unpublish'), icon: 'lower', keys: KEYS.unpublish, apart: true, disabled: offline, run: () => void takeDown(post) }] satisfies MenuItem[]
       : [
-        ...(post.archivedAt ? [] : [{ id: 'publish', label: t('Publish…'), icon: 'upload', apart: true, run: here?.onPublish ?? (() => { publishing = post.id; go(path); }) }] satisfies MenuItem[]),
+        ...(post.archivedAt ? [] : [{ id: 'publish', label: t('Publish…'), icon: 'upload', keys: KEYS.publish, apart: true, run: here?.onPublish ?? (() => { publishing = post.id; go(path); }) }] satisfies MenuItem[]),
         post.archivedAt
-          ? { id: 'back', label: t('Unarchive'), icon: 'archive', apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
-          : { id: 'archive', label: t('Archive'), icon: 'archive', run: () => { archive(world, post); if (here) go('/'); } },
+          ? { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
+          : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, run: () => { archive(world, post); if (here) go('/'); } },
       ] satisfies MenuItem[]),
-    { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, apart: true, disabled: Boolean(post.live) && offline, run: () => void removePost(world, post) },
+    { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: Boolean(post.live) && offline, run: () => void removePost(world, post) },
   ];
 }

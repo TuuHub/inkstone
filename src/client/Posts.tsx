@@ -10,6 +10,7 @@ import { titleOf, useGlimpses, useNeeds, usePosts, useTags, useWaiting, useWorld
 import { AgentMark } from './Marks.tsx';
 import { Dot, Head, inShelf, SHELF_NAMES, STATE_NAMES, useStanding } from './parts.tsx';
 import { go, Link, shelfPath, type Shelf } from './route.ts';
+import { KEYS, rowKeys } from './shortcuts.ts';
 import { drag, shelvesOf, spaceName, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
 import { openMenu } from './ui/Over.tsx';
@@ -38,7 +39,7 @@ function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>;
   const waiting = useWaiting().get(post.id);
   const date = post.live ? post.publishedAt! : post.updatedAt;
   return (
-    <li className="entry" draggable onDragStart={(event) => drag(event, post)} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
+    <li className="entry" draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
       <time className="entry-date" dateTime={date} title={moment(date)}><b>{new Date(date).getDate()}</b><span>{inMonth.format(new Date(date))}</span></time>
       <div className="entry-text">
         <h3 className="entry-title">
@@ -111,7 +112,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
           </div>
         )}
         <span className="head-space" />
-        {!sideOpen && <Button icon="compose" kind="plain" className="head-new" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
+        {!sideOpen && <Button icon="compose" kind="plain" shortcut={KEYS.create} className="head-new" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
       </Head>
       <div className="scroll">
         {shown.length ? <div className="entries"><Entries posts={shown} /></div> : (
