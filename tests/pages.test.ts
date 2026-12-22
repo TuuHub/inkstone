@@ -12,7 +12,8 @@ copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
 const { configFrom } = await import('../src/server/config.ts');
 const { openDatabase, start, Folder } = await import('../src/server/machine.ts');
-const { bodyOf, frontOf, frontTrouble, isPlace, pathOf, PROFILES, recognise, saysTheSame } = await import('../src/server/pages.ts');
+const { bodyOf } = await import('../src/server/body.ts');
+const { frontOf, frontTrouble, isPlace, pathOf, PROFILES, recognise, saysTheSame } = await import('../src/server/pages.ts');
 const { cardStyles } = await import('../src/shared/blocks/cards.ts');
 const { themed } = await import('../src/shared/blocks/theme.ts');
 
@@ -192,6 +193,38 @@ test('a post is a page there, moves with its address, and goes when it does', as
   expect(await owner('DELETE')).toMatchObject({ outlet: null });
 });
 
+test('GitHub is told of a commit piece by piece, and again when somebody was faster', async () => {
+  const real = globalThis.fetch;
+  const asked: [string, any][] = [];
+  let [at, moves] = ['tip1', 0];
+  globalThis.fetch = (async (input: string, { method = 'GET', body, headers }: RequestInit & { headers: Record<string, string> }) => {
+    const path = String(input).replace('https://api.github.com/repos/ada/blog', '');
+    expect(headers.Authorization).toBe('Bearer k');
+    if (method !== 'GET') asked.push([`${method} ${path}`, JSON.parse(String(body))]);
+    if (path === '') return Response.json({ default_branch: 'main', html_url: 'https://github.com/ada/blog', permissions: { push: true } });
+    if (path === '/branches/new/look') return Response.json({ commit: { sha: at } });
+    if (path.startsWith('/contents/')) return path.includes('old.md') ? Response.json({ sha: 'aaa' }) : path.includes('same.md') ? Response.json({ sha: shaOf('same') }) : new Response('{}', { status: 404 });
+    if (path.startsWith('/git/commits/')) return Response.json({ tree: { sha: `tree of ${path.split('/').at(-1)}` } });
+    if (path === '/git/refs/heads/new/look') { if (!moves) { moves = 1; at = 'tip2'; return new Response('{}', { status: 422 }); } return Response.json({}); }
+    return Response.json({ sha: `${path} ${asked.length}` }, { status: 201 });
+  }) as unknown as typeof fetch;
+  try {
+    const { commit, openRepo } = await import('../src/server/repos.ts');
+    const repo = await openRepo({ address: 'github.com/ada/blog.git', branch: 'new/look', key: 'k' });
+    asked.length = 0;
+    expect(await commit(repo, new Map([['a/夏.md', 'x'], ['old.md', null], ['same.md', 'same'], ['never.md', null]]), 'Publish: x')).toBe(true);
+    const pieces = [{ path: 'a/夏.md', mode: '100644', type: 'blob', content: 'x' }, { path: 'old.md', mode: '100644', type: 'blob', sha: null }];
+    expect(asked).toEqual(['tip1', 'tip2'].flatMap((tip, index): [string, any][] => [
+      ['POST /git/trees', { base_tree: `tree of ${tip}`, tree: pieces }],
+      ['POST /git/commits', { message: 'Publish: x', tree: `/git/trees ${index * 3 + 1}`, parents: [tip] }],
+      ['PATCH /git/refs/heads/new/look', { sha: `/git/commits ${index * 3 + 2}`, force: false }],
+    ]));
+    asked.length = 0;
+    expect(await commit(repo, new Map([['same.md', 'same']]), 'x')).toBe(false);
+    expect(asked).toEqual([]);
+  } finally { globalThis.fetch = real; }
+});
+
 test('a text can be had in its order, each part with what it is', async () => {
   await tool('save_block', { file: '---\nblock: mark\nform: mark\nfields:\n  - { key: n, label: N, type: number }\n  - { key: all, label: All, type: list }\n  - { key: none, label: None, type: text }\n---\n<p>{{n}}</p>' });
   const { id } = await tool('create_post', { title: 'Parts', slug: 'parts', markdown: '## One\n\nText\n\n```conversation\nme: hi\n```\n\n- in a list\n\n> [!poem center=on] T\n> a\n\n[!mark n=4 all="a, b"]' });
@@ -206,6 +239,15 @@ test('a text can be had in its order, each part with what it is', async () => {
   expect(parts![2]!.plain).toBe('<p><strong>me</strong>: hi</p>');
   expect(Object.entries(styles!).map(([, css]) => `<style>${css}</style>`).join('') + parts!.map((part) => part.html).join('')).toBe(html);
   expect((await read('')).texts[lang]).not.toHaveProperty('parts');
+
+  // What Claude made is a block too, but none with styles or fields.
+  const src = `${origin}/media/${'a'.repeat(32)}.html`;
+  const made = await tool('create_post', { title: 'W', slug: 'w', markdown: `:::widget {src="${src}" title="W"}\n:::` });
+  await tool('publish_post', { post: made.id });
+  const shown = Object.values(((await (await fetch(`${origin}/api/site/posts/w?parts`, { headers: { authorization: 'Bearer site' } })).json()) as any).post.texts)[0] as any;
+  expect(Object.keys(shown.styles)).toEqual(['cards']);
+  expect(shown.parts).toHaveLength(1);
+  expect(shown.parts[0]).toMatchObject({ markdown: null, html: expect.stringMatching(/^<figure[^>]*>.*<iframe data-widget=.*height:/u), plain: expect.stringContaining('<a href=') });
 });
 
 test('what a site says of its look reaches every block, and nothing is missing where it says nothing', () => {

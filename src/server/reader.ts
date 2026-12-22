@@ -3,6 +3,7 @@
 // the release id so that Inkstone can see it arrived.
 
 import type { SettingsFields } from '../shared/model.ts';
+import { withFootnotes } from './body.ts';
 import type { Config } from './config.ts';
 import type { Published, PublishedText } from './release.ts';
 
@@ -34,27 +35,6 @@ ul.posts{list-style:none;padding:0}ul.posts li{display:flex;gap:1rem;justify-con
 
 const page = (lang: string, head: string, body: string) => `<!doctype html>
 <html lang="${escape(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
-
-/** `[^1]` and the `[^1]: …` that explains it, as links to notes at the end. */
-export function withFootnotes(html: string): string {
-  const notes = new Map<string, string>();
-  const text = html.replace(/<p>\s*\[\^([^\]<]+)\]:\s*([\s\S]*?)<\/p>/gu, (_, label: string, note: string) => {
-    if (!notes.has(label)) notes.set(label, note);
-    return '';
-  });
-  if (!notes.size) return html;
-  const order: string[] = [];
-  // Code keeps what it says.
-  const linked = text.split(/(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>)/u).map((part, index) => (index % 2 ? part : part.replace(/\[\^([^\]<]+)\]/gu, (whole, label: string) => {
-    if (!notes.has(label)) return whole;
-    const first = !order.includes(label);
-    if (first) order.push(label);
-    const number = order.indexOf(label) + 1;
-    return `<sup><a href="#fn${number}"${first ? ` id="ref${number}"` : ''}>${number}</a></sup>`;
-  }))).join('');
-  const list = order.map((label, index) => `<li id="fn${index + 1}">${notes.get(label)!} <a href="#ref${index + 1}" aria-label="↑">↑</a></li>`).join('');
-  return `${linked}<ol class="notes">${list}</ol>`;
-}
 
 /** Published by an earlier version, a post names nobody. */
 const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {

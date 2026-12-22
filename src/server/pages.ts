@@ -6,21 +6,8 @@
 import { Marked } from 'marked';
 import { parse, stringify, type Tags } from 'yaml';
 
-import { withFootnotes } from './reader.ts';
+import { bodyOf, type Way, type Whole } from './body.ts';
 import type { Published, PublishedText } from './release.ts';
-
-/** One top-level part of a text. */
-export interface Part {
-  /** Null when Markdown would not say the same. */
-  markdown: string | null;
-  html: string;
-  /** For feeds and mail: no styles, no classes. */
-  plain: string;
-  /** What it is when it is a block, and what was filled in. */
-  module?: { name: string; fields: Record<string, unknown> };
-}
-/** A text in its order, and the styles of the blocks in it by their names. */
-export interface Whole { styles: Record<string, string>; parts: Part[] }
 
 // --- What Markdown can say --------------------------------------------------------
 
@@ -52,10 +39,10 @@ const unnoted = (text: string) => text.replace(/\[\^([^\]\n]+)\]/gu, '\u2042$1\u
 /** Whether any site would make the same of this Markdown as Inkstone does. */
 export const saysTheSame = (markdown: string, html: string): boolean => gist(strict.parse(unnoted(markdown), { async: false })) === gist(unnoted(html));
 
-// --- The body ---------------------------------------------------------------------
+// --- Each kind of site --------------------------------------------------------------
 
 /** What sets one way of building a site apart from another. */
-export interface Profile {
+export interface Profile extends Way {
   /** What lies at the top of a repository of that kind: one of each. */
   signs: RegExp[];
   /** Where a post goes. A site's usual language does without `{lang}` and the mark before it. */
@@ -64,58 +51,11 @@ export interface Profile {
   folders?: { in: string; names: string[] };
   /** The lines on top. Themes do not agree on names, so this is only where to begin. */
   front: string;
-  /** How markup gets through: as it is, or inside a mark of the site's own that `files` brings along. */
-  html: 'bare' | 'shortcode';
-  /** Whether it knows `[^1]`, or is given links. */
-  footnotes: 'own' | 'links';
   /** Files it needs besides. */
   files?: { path: string; text: string }[];
 }
 export const GENERATORS = ['hugo', 'hexo', 'other'] as const;
 export type Generator = (typeof GENERATORS)[number];
-
-/** Markup that may stand between lines of Markdown: it ends at the first empty line, and has to begin like a block. */
-function standing(html: string): string {
-  const whole = html.trim().split(/(<pre[\s\S]*?<\/pre>)/u).map((piece, index) => piece.replace(/\n([^\S\n]*)(?=\n)/gu, index % 2 ? '&#10;$1' : '')).join('');
-  return /^<(?:div|figure|p|table|ul|ol|blockquote|details|section|iframe|h[1-6])[\s>]/iu.test(whole) ? whole : `<div>${whole}</div>`;
-}
-
-const hugoHtml = (html: string) => `{{< inkstone >}}\n${standing(html).replace(/\{\{(?=[<%])/gu, '{&#123;')}\n{{< /inkstone >}}`;
-
-/** Text about Hugo is not for Hugo to carry out. Null when it cannot be told apart. */
-function hugoMarkdown(markdown: string): string | null {
-  const said = markdown.replace(/\{\{([<%])(?!\/\*)((?:(?!\{\{|[%>]\}\})[\s\S])*)([%>])\}\}/gu, '{{$1/*$2*/$3}}');
-  return /\{\{[<%](?!\/\*)/u.test(said) || /\{\{[<%]\/\*/u.test(markdown) ? null : said;
-}
-
-/**
- * Styles as a link that brings its own sheet: a site that strips tags to count
- * words, to search or to make a summary would keep the text of a `<style>`.
- */
-const linked = (styles: Record<string, string>): string => {
-  const css = Object.values(styles).join('');
-  return css && `<link rel="stylesheet" href="data:text/css,${encodeURIComponent(css).replace(/'/gu, '%27')}">`;
-};
-
-const CUT = '\uE012';
-
-export function bodyOf({ styles, parts, release }: Pick<Whole, 'styles'> & { parts: Pick<Part, 'markdown' | 'html'>[]; release: string }, { html: how, footnotes }: Pick<Profile, 'html' | 'footnotes'>): string {
-  const shortcodes = how === 'shortcode';
-  // A site that knows notes has to read every line that has one, or it misses some.
-  const noted = parts.some(({ html }) => /\[\^[^\]<]+\]/u.test(html)) && (footnotes === 'links' || parts.some(({ markdown, html }) => markdown === null && /\[\^[^\]<]+\]/u.test(html)));
-  const htmls = noted ? withFootnotes(parts.map(({ html }) => html).join(CUT)).split(CUT) : parts.map(({ html }) => html);
-  const asHtml = shortcodes ? hugoHtml : standing;
-  const lines = parts.map(({ markdown, html }, index) => {
-    const now = htmls[index]!;
-    if (!now.trim()) return '';
-    const text = now === html ? shortcodes && markdown !== null ? hugoMarkdown(markdown) : markdown : null;
-    return text ?? asHtml(now);
-  });
-  // Which version this is: Inkstone looks for it in the page, whatever the theme.
-  const mark = asHtml(`<div hidden data-inkstone-release="${release}"></div>`);
-  const sheet = linked(styles);
-  return `${[sheet && asHtml(`<div>${sheet}</div>`), ...lines, mark].filter(Boolean).join('\n\n')}\n`;
-}
 
 // --- The lines on top ---------------------------------------------------------------
 
