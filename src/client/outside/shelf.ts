@@ -1,6 +1,7 @@
 // What every kind of export is read into before anything is written: posts that
 // all look alike, whoever they came from.
 
+import type { BlockFields } from '../../shared/blocks/define.ts';
 import type { PictureBy } from '../../shared/model.ts';
 
 export interface Incoming {
@@ -40,6 +41,8 @@ export interface Shelf {
   home: string | null;
   /** Pictures and the like that came along, by their path. */
   files: Map<string, Blob>;
+  /** Blocks somebody made, when it came from here. */
+  blocks?: BlockFields[];
 }
 
 export const BLANK: Incoming = {

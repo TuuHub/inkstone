@@ -107,8 +107,8 @@ export const api = {
   dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
 
   /** Posts that are out with blocks as they were defined before. */
-  oldLooks: () => get<{ waiting: number }>('blocks').then(({ waiting }) => waiting),
-  redraw: () => post<{ redrawn: number }>('blocks/redraw').then(({ redrawn }) => redrawn),
+  oldLooks: (block: string) => get<{ waiting: number }>(`blocks?block=${encodeURIComponent(block)}`).then(({ waiting }) => waiting),
+  redraw: (block: string) => post<{ redrawn: number }>(`blocks/redraw?block=${encodeURIComponent(block)}`).then(({ redrawn }) => redrawn),
 
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),

@@ -9,6 +9,9 @@ keeps every version, and a way out to the site that shows the posts.
 - **What you see is what goes out.** Galleries, films, sound, tables, callouts,
   link cards, songs and footnotes appear, and are changed, where you write. What will not work is said where it is
   written, and stops a post from going out.
+- **Blocks of your own.** Say what one is called, what goes in it and how it
+  looks. It then has a form to fill in and is drawn where you write, on your
+  site, in the feed and in mail, with nothing to install at the other end.
 - **From writing to live, watched.** Publishing tells your site, then reads the
   public page until the new version is really there, and says so.
 - **Agents are writers too.** Give Claude or ChatGPT the address and let it in,
@@ -150,6 +153,32 @@ What the code of your site decides is in `config.json` in the data folder: where
 posts live, the marks it understands, how to preview them. The rest of this
 page is about those. All of it is optional.
 
+## Make your own blocks
+
+Settings, Blocks. Conversations, poems and songs are there from the start and
+can be made over; a new one begins as a card, a timeline, a box or an embedded
+page. A block has:
+
+| Part | What it is |
+| --- | --- |
+| Name | What stands in the text, such as `eatery` in `[!eatery name="Ah Po" score=4]`. |
+| Fields | What the form asks for: text, number, choice, switch, picture, link, list. Numbers have limits, choices have options, and a post with a wrong one does not go out. |
+| HTML, CSS | How it looks. `{{name}}` puts a field in, `{{#if photo}}…{{else}}…{{/if}}` asks for one, `{{#each lines}}…{{/each}}` goes through several, `{{stars score}}` and `{{host link}}` write a number and an address nicely. |
+| Page | Instead of HTML: an address that is framed, for what needs scripts. |
+| Addresses | `https://maps.example.com/at/{id}`: paste one like it and it becomes the block. |
+
+There are three ways to write one: a line, `[!eatery …]`; a code block in its
+language, for one thing per line; and a quote that begins with `[!poem] Title`,
+for text with everything text can have.
+
+A block cannot bring a script, reach outside its own box, or style anything but
+itself, so one from a stranger is safe to take in. It is a single JSON file:
+Export in the menu of a block, Import on the list. An agent can make one too:
+ask it for `save_block`.
+
+A published post keeps the look it went out with. After a change, the page of
+the block offers to bring the posts that have it up to date.
+
 ## Bring your posts
 
 Settings, Import, or drop the file there:
@@ -238,11 +267,37 @@ Blocks go out under the class names Ghost uses, which many themes style:
 of things to do are `contains-task-list`, as on GitHub. The styles of the
 built-in reader, `src/server/reader.ts`, are a short start to copy.
 
-### Marks of your own
+### Blocks on your site
 
-A song goes out as a paragraph with `[!music id=…]`, its Apple Music number. If
-your site understands more marks, like `[!map id=…]`, describe them and
-Inkstone checks them while you write:
+They arrive finished: the styles of each kind once, then the block, with what
+was filled in around it for whoever wants to do more with it.
+
+```html
+<style>.ink-eatery .eatery-title{…}</style>
+<div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}">…</div>
+```
+
+A site that has a look of its own for some of them gets those as they were
+written, `<p>[!eatery name="Ah Po" score=4]</p>`, and draws them itself. Name
+them under Settings, Connection, or in what you ask for:
+
+| Asked for | What comes |
+| --- | --- |
+| `GET /api/site/posts/{id}` | What the settings say; without any, all finished. |
+| `?draws=eatery,poem` | These two as written, the others finished. |
+| `?draws=cards` | Galleries, callouts and the like without their styles. |
+| `?draws=*` | Everything as written. |
+| `?plain` | For feeds and mail: no styles, no classes, only what every reader shows. |
+
+A song is `music`: as written it is `[!music id=…]`, its Apple Music number.
+
+When a look changes and the posts are brought up to date, the deploy hook is
+called with `"event": "blocks"` and the posts it was about.
+
+### Marks your site already has
+
+If your site understands marks that were never made in Inkstone, describe them
+in `config.json` and they are checked while you write:
 
 ```json
 {
@@ -259,7 +314,7 @@ Inkstone checks them while you write:
     }
   },
   "code": {
-    "chat": { "label": "Chat", "about": "One line per message.", "start": "me: hello" }
+    "chart": { "label": "Chart", "about": "One bar per line.", "start": "Monday: 3" }
   }
 }
 ```
@@ -268,11 +323,12 @@ Inkstone checks them while you write:
 a block in the insert menu; `about` and `start` tell agents how to write one.
 `from` is a pattern for addresses: paste one, or bring in a post with it framed,
 and the mark is written for you, its attributes taken from the named groups.
+These always go out as they were written.
 
 ### See your blocks while you write
 
-Give Inkstone an address that shows a block, and it takes the place of the
-source in the text. The source comes back when the caret is in it.
+Blocks made in Inkstone are drawn where you write. For the ones only your site
+can draw, give it an address that shows one:
 
 ```json
 { "preview": "https://example.com/api/preview" }
@@ -379,4 +435,5 @@ Colours, faces and spacing are custom properties at the top of
 `src/client/styles.css`. To add a setting, give it a type, a default and a check
 in `src/shared/model.ts`; it is then stored, synced and refused when wrong like
 the others. A kind of block with a form of its own is a node view in
-`src/client/editor`.
+`src/client/editor`; what somebody defines is read, checked and drawn by
+`src/shared/blocks`, the same on both sides.

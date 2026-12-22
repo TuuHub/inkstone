@@ -71,10 +71,11 @@ export interface BlockData {
   lines?: Line[];
   title?: string;
   by?: string;
-  /** The text inside it, as HTML. */
-  content?: string;
+  /** The text inside it, as HTML, and the blocks that stand in it. */
+  content?: (string | Inner)[];
   song?: Partial<Song>;
 }
+export interface Inner { data: BlockData; html: string; plain: string }
 export type BlockFound = Omit<BlockData, 'content'> & { inside?: JSONContent[] };
 
 const first = (node: JSONContent) => plainText(node.type === 'blockquote' ? node.content?.[0] ?? {} : node);
@@ -122,6 +123,8 @@ const tight = (css: string) => css.replace(/\s*\n\s*/gu, '');
 
 const CONTENT = '\uE000content';
 
+const inside = (data: BlockData, as: 'html' | 'plain') => (data.content ?? []).map((part) => (typeof part === 'string' ? part : part[as])).join('');
+
 export function draw(data: BlockData, block: BlockFields): Drawn {
   const { name } = block;
   const root = `.ink-${name}`;
@@ -129,33 +132,32 @@ export function draw(data: BlockData, block: BlockFields): Drawn {
   // Not found, or not asked for yet: Apple still knows it by its number.
   const song: Scope = name === 'music' ? { ...data.song, song: data.song?.title || (data.given.id ? 'Apple Music' : '♪'), url: data.song?.url || (data.given.id ? `https://music.apple.com/us/song/${data.given.id}` : '') } : {};
   const scope: Scope = { ...values, ...song, ...(block.form === 'lines' ? { lines: data.lines ?? [] } : {}), ...(block.form === 'quote' ? { title: data.title ?? '', by: data.by ?? '', content: CONTENT } : {}) };
-  const slots = { [CONTENT]: data.content ?? '' };
   const label = block.label || name;
   let problem: string | undefined;
-  const from = (template: string) => {
+  const from = (template: string, as: 'html' | 'plain' = 'html') => {
     try {
-      return safeHtml(fill(template, scope), `${name}-`, slots);
+      return safeHtml(fill(template, scope), `${name}-`, { [CONTENT]: inside(data, as) });
     } catch (error) {
       if (!(error instanceof TemplateError)) throw error;
       problem = t('Line {line}: {message}', { line: error.line, message: error.message });
       return '';
     }
   };
-  let inside: string;
+  let body: string;
   let plain: string;
   if (block.frame) {
     const address = frameOf(block.frame, values);
     const size = block.height ? `height:${block.height}px` : 'aspect-ratio:16/9';
-    inside = address ? `<iframe src="${escapeHtml(address)}" title="${escapeHtml(label)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" style="display:block;width:100%;${size};border:0"></iframe>` : '';
-    plain = block.plain ? bare(from(block.plain)) : address ? `<p><a href="${escapeHtml(address)}">${escapeHtml(label)}</a></p>` : '';
+    body = address ? `<iframe src="${escapeHtml(address)}" title="${escapeHtml(label)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" style="display:block;width:100%;${size};border:0"></iframe>` : '';
+    plain = block.plain ? bare(from(block.plain, 'plain')) : address ? `<p><a href="${escapeHtml(address)}">${escapeHtml(label)}</a></p>` : '';
   } else {
-    inside = from(block.template);
-    plain = block.plain ? bare(from(block.plain)) : bare(inside);
+    body = from(block.template);
+    plain = bare(from(block.plain || block.template, 'plain'));
   }
   const given = Object.fromEntries(Object.entries(data.given).filter(([, value]) => value !== ''));
   const more = { ...given, ...(data.title ? { title: data.title } : {}), ...(data.by ? { by: data.by } : {}), ...(data.lines ? { lines: data.lines } : {}) };
   return {
-    html: `<div class="ink-block ink-${name}" data-block="${name}" data-fields="${escapeHtml(JSON.stringify(more))}">${inside.replace(/\s*\n\s*/gu, '\n').trim()}</div>`,
+    html: `<div class="ink-block ink-${name}" data-block="${name}" data-fields="${escapeHtml(JSON.stringify(more))}">${body.replace(/\s*\n\s*/gu, '\n').trim()}</div>`,
     css: `${root}{position:relative;margin:1.75em 0}${root},${root} *{box-sizing:border-box}${tight(safeCss(block.css, root, `${name}-`))}`,
     plain,
     ...(problem ? { problem } : {}),
@@ -174,6 +176,10 @@ export interface Drawing {
   css: Map<string, string>;
 }
 
+/** Text in which places are held for blocks, from \uE010 to \uE011, by their number. */
+export const held = (index: number) => `\uE010${index}\uE011`;
+export const betweenHeld = <T>(html: string, held: T[]): (string | T)[] => html.split(/\uE010(\d+)\uE011/u).flatMap((part, index): (string | T)[] => (index % 2 ? held.slice(Number(part), Number(part) + 1) : part ? [part] : []));
+
 /** Everything in its place, with whatever `swap` gives instead of a block. */
 export const swapped = (nodes: JSONContent[], swap: (node: JSONContent) => string | null): JSONContent[] => nodes.map((node) => {
   const html = swap(node);
@@ -185,12 +191,32 @@ export function drawFound({ inside, ...said }: BlockFound, blocks: Blocks, drawi
   const { markup, song, clean = (html) => html, css } = drawing;
   const block = blocks.all.get(said.name)!;
   const found = said.name === 'music' ? Object.entries(said.given).map(([source, id]) => song?.(id, source === 'id' ? null : source))[0] : null;
-  const within = (as: 'html' | 'plain') => (inside ? { content: clean(markup(swapped(inside, (node) => drawNode(node, blocks, drawing)?.[as] ?? null))) } : {});
-  const data: BlockData = { ...said, ...(found ? { song: found } : {}), ...within('html') };
+  const inner: Inner[] = [];
+  const text = inside && clean(markup(swapped(inside, (node) => {
+    const it = drawNode(node, blocks, drawing);
+    return it && held(inner.push({ data: it.data, html: it.html, plain: it.plain }) - 1);
+  })));
+  const data: BlockData = { ...said, ...(found ? { song: found } : {}), ...(text === undefined ? {} : { content: betweenHeld(text, inner) }) };
   const drawn = draw(data, block);
   css.set(said.name, drawn.css);
-  const flat = within('plain');
-  return { ...drawn, name: said.name, data, plain: flat.content === data.content ? drawn.plain : draw({ ...data, ...flat }, block).plain };
+  return { ...drawn, name: said.name, data };
+}
+
+/** The same again by what is defined now. `css` fills in as above; null when there is no such block any more, or none that `wanted` asks for. */
+export function drawData(data: BlockData, blocks: Blocks, css: Map<string, string>, wanted: (name: string) => boolean = () => true): DrawnNode | null {
+  let changed = wanted(data.name);
+  const content = data.content?.map((part) => {
+    const it = typeof part === 'string' ? null : drawData(part.data, blocks, css, wanted);
+    if (!it) return part;
+    changed = true;
+    return { data: it.data, html: it.html, plain: it.plain };
+  });
+  const block = changed && blocks.all.get(data.name);
+  if (!block) return null;
+  const now = { ...data, ...(content ? { content } : {}) };
+  const drawn = draw(now, block);
+  css.set(data.name, drawn.css);
+  return { ...drawn, name: data.name, data: now };
 }
 
 export function drawNode(json: JSONContent, blocks: Blocks, drawing: Drawing): DrawnNode | null {

@@ -150,7 +150,7 @@ function Board({ drawn, plain, dark }: { drawn: Out; plain?: boolean; dark?: boo
   React.useLayoutEffect(() => {
     theme.current = dark;
     stage.current!.dress();
-    stage.current!.put(plain ? { html: drawn.plain, css: '.page *{margin-block:0 .35em}' } : { html: drawn.html, css: drawn.sheet });
+    stage.current!.put(plain ? { html: drawn.plain, css: '.page *{margin-block:0 .35em}.page a{color:inherit}' } : { html: drawn.html, css: drawn.sheet });
   }, [drawn, plain, dark]);
   return <div ref={box} className="board" style={dark === undefined ? undefined : { colorScheme: dark ? 'dark' : 'light' }} />;
 }
@@ -283,9 +283,9 @@ function One({ name }: { name: string }) {
   const [waiting, setWaiting] = React.useState(0);
   const drawn = useDrawn(block ?? NEW_BLOCK);
   React.useEffect(() => {
-    const wait = window.setTimeout(() => void api.oldLooks().then(setWaiting, () => undefined), record ? 900 : 0);
+    const wait = window.setTimeout(() => void api.oldLooks(name).then(setWaiting, () => undefined), record ? 900 : 0);
     return () => window.clearTimeout(wait);
-  }, [record]);
+  }, [record, name]);
   if (!block) return <p className="set-note">{t('There is no such block')}</p>;
 
   const set = (news: Partial<BlockFields>) => {
@@ -328,7 +328,7 @@ function One({ name }: { name: string }) {
     <div className="block-page">
       <header>
         <Line label={t('Name')} value={block.label} placeholder={name} onSave={(label) => set({ label: label.slice(0, 80) })} />
-        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw().then((n) => { setWaiting(0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} published post|Update {n} published posts', { n: waiting })}</Button>}
+        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw(name).then((n) => { setWaiting(0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} published post|Update {n} published posts', { n: waiting })}</Button>}
         <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
           {(close) => (
             <Menu

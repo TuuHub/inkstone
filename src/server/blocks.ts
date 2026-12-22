@@ -7,7 +7,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { cardStyles, CARDS } from '../shared/blocks/cards.ts';
 import type { BlockFields } from '../shared/blocks/define.ts';
-import { blocksOf, draw, drawNode, exampleOf, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
+import { betweenHeld, blocksOf, drawData, drawNode, exampleOf, held, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
 import { MAIN } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Published, PublishedText } from './release.ts';
@@ -79,14 +79,13 @@ export class Shelf {
       const it = drawNode(json, this.now, { markup: this.texts.markup, song: this.songs.known, css });
       if (!it) return null;
       const { name, html, plain, data } = it;
-      found.push({ name, html, plain, data, source: this.texts.markup([json]) });
-      return `\uE010${found.length - 1}\uE011`;
+      return held(found.push({ name, html, plain, data, source: this.texts.markup([json]) }) - 1);
     }));
     const cards = cardStyles(body);
     return join([
       ...[...css].map(([name, sheet]) => styles(name, sheet)),
       ...(cards ? [styles(CARDS, cards)] : []),
-      ...body.split(/\uE010(\d+)\uE011/u).map((part, index) => (index % 2 ? found[Number(part)]! : part)),
+      ...betweenHeld(body, found),
     ]);
   }
 
@@ -98,15 +97,12 @@ export class Shelf {
     return { html, plain };
   }
 
-  /** The same text with its blocks as they are defined now. One that is gone stays as it was. */
-  redone(text: PublishedText): PublishedText {
+  /** The same text with its blocks, or those of one name, as they are defined now. One that is gone stays as it was. */
+  redone(text: PublishedText, only?: string): PublishedText {
     const css = new Map<string, string>();
     const pieces = apart(text).map((piece): Piece => {
-      const block = typeof piece !== 'string' && piece.data ? this.now.all.get(piece.name) : null;
-      if (typeof piece === 'string' || !block) return piece;
-      const { html, css: own, plain } = draw(piece.data!, block);
-      css.set(piece.name, own);
-      return { ...piece, html, plain };
+      const it = typeof piece !== 'string' && piece.data ? drawData(piece.data, this.now, css, only ? (name) => name === only : undefined) : null;
+      return it && typeof piece !== 'string' ? { ...piece, html: it.html, plain: it.plain, data: it.data } : piece;
     }).map((piece) => (typeof piece !== 'string' && !piece.data && css.has(piece.name) ? styles(piece.name, css.get(piece.name)!) : piece));
     return { ...text, ...join(pieces) };
   }
