@@ -15,7 +15,9 @@ import { Auth, type Permission } from './auth.ts';
 import type { Config } from './config.ts';
 import { openDatabase } from './db.ts';
 import { faceOf } from './face.ts';
+import { answerMcp, comesFromElsewhere } from './mcp.ts';
 import { keepMedia, MEDIA_LIMIT, serveMedia } from './media.ts';
+import { OAuth, type AskedFor } from './oauth.ts';
 import { allModels, findSong, providerMark, searchModels, searchSongs } from './outside.ts';
 import { Photos } from './photos.ts';
 import { previewPiece } from './preview.ts';
@@ -25,7 +27,7 @@ import { isBody, Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
 
-interface Peer { ready: boolean }
+interface Peer { ready: boolean; session: string }
 type Socket = ServerWebSocket<Peer>;
 
 const EVERYONE = 'all';
@@ -51,6 +53,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   const releases = new Releases(store, texts, config, times);
   const unread = new UnreadEdits(store);
   const auth = new Auth(db, config.origin);
+  const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
   const policy = appPolicy([...new Set([config.preview, config.site?.post].flatMap((address) => (address ? new URL(address).origin : [])))].join(' '));
   let server: Server<Peer> | undefined;
 
@@ -69,10 +72,16 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
 
   // --- The socket ------------------------------------------------------------------
 
+  const sockets = new Set<Socket>();
+  /** A device that was signed out hears nothing more. */
+  const hangUp = (session: string | null) => { for (const socket of sockets) if (socket.data.session === session) socket.close(4401, 'signed out'); };
+
   const websocket: WebSocketHandler<Peer> = {
     maxPayloadLength: 8 * 1024 * 1024,
     idleTimeout: 60,
     perMessageDeflate: true,
+    open(socket) { sockets.add(socket); },
+    close(socket) { sockets.delete(socket); },
     message(socket, message) {
       try {
         if (typeof message === 'string') hear(socket, JSON.parse(message) as FromClient);
@@ -144,7 +153,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
           site: config.site ?? { post: `${config.origin}/read/{slug}`, translation: `${config.origin}/read/{slug}/{lang}` },
           origin: config.origin,
         } : {}),
-      });
+      }, 200, owner ? { 'Set-Cookie': auth.renewed(request) } : {});
     }
     if (area === 'login' && method === 'POST') {
       if (id === 'link') {
@@ -154,12 +163,12 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         const { createdAt, updatedAt } = store.settings;
         const tongue = /^[a-z]{2,3}/u.exec(request.headers.get('accept-language')?.toLowerCase() ?? '')?.[0];
         if (createdAt === updatedAt && tongue) store.set('settings', SETTINGS, { languages: [tongue] }, 'owner');
-        return json({ ok: true }, 200, { 'Set-Cookie': auth.startSession() });
+        return json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request) });
       }
       if (id === 'options') return json(await auth.loginOptions());
       if (id === 'passkey') {
         const good = await auth.login(await read()).catch(() => false);
-        return good ? json({ ok: true }, 200, { 'Set-Cookie': auth.startSession() }) : no(401, 'passkey');
+        return good ? json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request) }) : no(401, 'passkey');
       }
       return no(404);
     }
@@ -167,12 +176,28 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     if (!auth.isOwner(request)) return no(401, 'login');
 
     switch (area) {
-      case 'logout':
-        return method === 'POST' ? json({ ok: true }, 200, { 'Set-Cookie': auth.endSession(request) }) : no(405);
+      case 'logout': {
+        const here = auth.sessionOf(request);
+        if (method !== 'POST') return no(405);
+        const cookie = auth.leave(request);
+        hangUp(here);
+        return json({ ok: true }, 200, { 'Set-Cookie': cookie });
+      }
+      case 'devices':
+        if (method === 'GET') return json({ devices: auth.sessions(request), passkeys: auth.passkeyList() });
+        if (method === 'DELETE' && id) { auth.endSession(id); hangUp(id); return json({ ok: true }); }
+        // A way in for a phone or another browser, handed over by the owner.
+        return method === 'POST' ? json({ link: auth.makeLink() }) : no(405);
       case 'passkey':
+        if (method === 'DELETE' && id) { auth.removePasskey(decodeURIComponent(id)); return json({ ok: true }); }
         if (method !== 'POST') return no(405);
         if (id === 'options') return json(await auth.registerOptions(store.settings.name));
-        return (await auth.register(await read()).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
+        return (await auth.register(await read(), request).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
+      case 'oauth': {
+        if (method !== 'POST') return no(405);
+        const { asked = {}, name, may } = await read<{ asked?: AskedFor; name?: string; may?: Permission | null }>();
+        return json(id === 'look' ? await oauth.look(asked) : await oauth.answer(asked, String(name ?? ''), may ?? null));
+      }
       case 'agents': {
         if (method === 'GET') return json({ agents: auth.agents() });
         if (method === 'DELETE' && id) { auth.removeAgent(id); return json({ ok: true }); }
@@ -336,23 +361,18 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
       switch (area) {
         case 'sync':
           if (!auth.isOwner(request) || !auth.sameOrigin(request)) return no(401);
-          return running.upgrade(request, { data: { ready: false } }) ? undefined : no(426);
+          return running.upgrade(request, { data: { ready: false, session: auth.sessionOf(request)! } }) ? undefined : no(426);
         case 'api':
           return await (rest[0] === 'site' ? siteApi(request, rest.slice(1), url) : api(request, rest, url));
         case 'mcp': {
+          if (comesFromElsewhere(request, config.origin)) return no(403, 'origin');
           const agent = auth.agentOf(request);
-          if (!agent) return json({ error: 'key' }, 401, { 'WWW-Authenticate': 'Bearer' });
-          if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
-          const message = (await request.json().catch(() => null)) as Parameters<Agents['answer']>[0] | Parameters<Agents['answer']>[0][] | null;
-          if (!message) return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Not JSON' } }, 400);
-          // One after another: the second may build on what the first did.
-          const answers: object[] = [];
-          for (const one of Array.isArray(message) ? message : [message]) {
-            const said = await agents.answer(one, agent);
-            if (said) answers.push(said);
-          }
-          return answers.length ? json(Array.isArray(message) ? answers : answers[0]) : new Response(null, { status: 202 });
+          return agent ? await answerMcp(request, agent, agents) : json({ error: 'key' }, 401, { 'WWW-Authenticate': oauth.challenge(request.headers.has('authorization')) });
         }
+        case 'oauth':
+          return await oauth.handle(request, rest[0]);
+        case '.well-known':
+          return oauth.describe(url.pathname) ?? new Response(null, { status: 404 });
         case 'app.webmanifest':
           return manifest();
         case 'media':

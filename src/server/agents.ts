@@ -17,6 +17,9 @@ import type { UnreadEdits } from './unread.ts';
 class Mistake extends Error {}
 
 type Input = Record<string, unknown>;
+export interface Message { id?: string | number | null; method?: string; params?: Input }
+export type Answer = { result: Record<string, unknown> } | { error: { code: number; message: string } };
+const VERSION = '0.1.0';
 interface Tool {
   name: string;
   description: string;
@@ -415,30 +418,22 @@ export class Agents {
   // --- MCP ---------------------------------------------------------------------
 
   /** One JSON-RPC message in, one answer out (none for a notification). */
-  async answer(message: { id?: string | number | null; method?: string; params?: Input }, agent: Agent): Promise<object | null> {
-    const { id, method, params = {} } = message;
-    if (id === undefined || id === null) return null;
-    const result = (value: object) => ({ jsonrpc: '2.0', id, result: value });
-    const error = (code: number, text: string) => ({ jsonrpc: '2.0', id, error: { code, message: text } });
+  about = () => ({ name: 'inkstone', title: this.store.settings.name, version: VERSION });
+
+  instructions = () => instructions(this.store.settings) + ownBlocks(this.config);
+
+  async answer({ method, params = {} }: Message, agent: Agent): Promise<Answer> {
+    const error = (code: number, message: string) => ({ error: { code, message } });
     switch (method) {
-      case 'initialize':
-        return result({
-          protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : '2025-06-18',
-          capabilities: { tools: {} },
-          serverInfo: { name: 'inkstone', title: this.store.settings.name, version: '0.0.0' },
-          instructions: instructions(this.store.settings) + ownBlocks(this.config),
-        });
-      case 'ping':
-        return result({});
       case 'tools/list':
-        return result({
+        return { result: {
           tools: this.tools.filter((tool) => may(agent, tool.needs)).map((tool) => ({
             name: tool.name,
             description: tool.description,
             inputSchema: { type: 'object', properties: tool.properties, required: tool.required ?? [], additionalProperties: false },
             annotations: { readOnlyHint: tool.needs === 'read', destructiveHint: false, openWorldHint: tool.outside === true || tool.name === 'publish_post' },
           })),
-        });
+        } };
       case 'tools/call': {
         const tool = this.tools.find((entry) => entry.name === params.name);
         if (!tool || !may(agent, tool.needs)) return error(-32602, `No tool "${String(params.name)}"`);
@@ -448,10 +443,10 @@ export class Agents {
         try {
           if (missing) throw new Mistake(`"${missing}" is missing.`);
           if (strange) throw new Mistake(`"${strange}" is not something ${tool.name} takes.`);
-          return result({ content: [{ type: 'text', text: JSON.stringify(await tool.run(input, agent), null, 2) }] });
+          return { result: { content: [{ type: 'text', text: JSON.stringify(await tool.run(input, agent), null, 2) }] } };
         } catch (trouble) {
           if (!(trouble instanceof Mistake)) console.error(trouble);
-          return result({ isError: true, content: [{ type: 'text', text: trouble instanceof Mistake ? trouble.message : 'That did not work. The text may hold something this cannot write.' }] });
+          return { result: { isError: true, content: [{ type: 'text', text: trouble instanceof Mistake ? trouble.message : 'That did not work. The text may hold something this cannot write.' }] } };
         }
       }
       default:
@@ -459,4 +454,3 @@ export class Agents {
     }
   }
 }
-

@@ -3,6 +3,7 @@
 import * as React from 'react';
 
 import type { Post } from '../shared/model.ts';
+import type { Permission } from './api.ts';
 import { useShell } from './App.tsx';
 import { useLastRelease, useNews } from './library.tsx';
 import { Button } from './ui/ui.tsx';
@@ -158,3 +159,24 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
     />
   );
 }
+
+/** One of a few, all of them in sight. */
+export function Tabs<Id extends string>({ label, value, options, onChange, className = '' }: {
+  label: string;
+  value: Id;
+  options: [Id, string][];
+  onChange: (id: Id) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`tabs ${className}`} role="group" aria-label={label}>
+      {options.map(([id, name]) => <button key={id} type="button" data-id={id} aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>)}
+    </div>
+  );
+}
+
+export type Level = Permission;
+/** What an agent may do. */
+export const MAY: Record<Level, string> = { read: '只读', write: '可编辑', publish: '可发布' };
+export const Levels = ({ value, onChange }: { value: Level; onChange: (level: Level) => void }) =>
+  <Tabs label="权限" className="levels" value={value} options={Object.entries(MAY) as [Level, string][]} onChange={onChange} />;

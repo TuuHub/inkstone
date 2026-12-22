@@ -1,5 +1,6 @@
 // One owner. The first way in is a link the server prints, good once and for
-// ten minutes; after that, a passkey. Agents have names and keys of their own.
+// ten minutes; after that, a passkey. Agents have names, and get in with a key
+// or by asking the owner on a page (oauth.ts).
 
 import type { Database } from 'bun:sqlite';
 import {
@@ -7,17 +8,30 @@ import {
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 
+import { deviceOf } from './device.ts';
+
 const DAY = 24 * 60 * 60_000;
 const SESSION_MS = 90 * DAY;
 export const LINK_MINUTES = 10;
 const COOKIE = 'inkstone';
+/** How often it is worth writing down that somebody is still here. */
+const NOTED_MS = 10 * 60_000;
 
 export type Permission = 'read' | 'write' | 'publish';
 const LEVELS: Permission[] = ['read', 'write', 'publish'];
 export interface Agent { id: string; name: string; may: Permission; createdAt: string; seenAt: string | null }
 
-const secret = (prefix = '') => prefix + Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url');
-const hash = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex');
+export interface Session { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
+export interface PasskeyInfo { id: string; device: string; createdAt: string }
+
+export const secret = (prefix = '') => prefix + Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url');
+export const hash = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex');
+
+/** `owner` and `server` are how the log names other hands. */
+export const cleanName = (name: string) => {
+  const clean = name.replace(/\s+/gu, ' ').trim().slice(0, 40);
+  return /^(?:owner|server)$/iu.test(clean) ? '' : clean;
+};
 
 interface Passkey { id: string; public_key: Uint8Array; counter: number; transports: string }
 
@@ -47,27 +61,62 @@ export class Auth {
     return used !== null;
   }
 
-  startSession(): string {
-    const token = secret();
-    this.db.query('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
-    this.db.query('INSERT INTO sessions (hash, expires_at) VALUES (?, ?)').run(hash(token), Date.now() + SESSION_MS);
-    return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MS / 1000}${this.rp.secure ? '; Secure' : ''}`;
+  private cookie(token: string, age = SESSION_MS / 1000): string {
+    return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${this.rp.secure ? '; Secure' : ''}`;
   }
 
-  private sessionOf(request: Request): string | null {
-    const token = request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`, 'u'))?.[1];
-    return token ? hash(token) : null;
+  startSession(request: Request): string {
+    const token = secret();
+    const now = new Date();
+    this.db.query('DELETE FROM sessions WHERE expires_at < ?').run(now.getTime());
+    this.db.query('INSERT INTO sessions (hash, expires_at, device, created_at, seen_at) VALUES (?, ?, ?, ?, ?)')
+      .run(hash(token), now.getTime() + SESSION_MS, deviceOf(request.headers.get('user-agent')), now.toISOString(), now.toISOString());
+    return this.cookie(token);
+  }
+
+  private tokenOf(request: Request): string | null {
+    return request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`, 'u'))?.[1] ?? null;
+  }
+
+  /** Whose browser this is, by a name that is no secret. */
+  sessionOf(request: Request): string | null {
+    const token = this.tokenOf(request);
+    if (!token) return null;
+    const name = hash(token);
+    const session = this.db.query<{ seen_at: string | null }, [string, number]>('SELECT seen_at FROM sessions WHERE hash = ? AND expires_at > ?').get(name, Date.now());
+    if (!session) return null;
+    // Ninety days without a visit end it, not ninety days.
+    if (!session.seen_at || Date.now() - Date.parse(session.seen_at) > NOTED_MS) {
+      this.db.query("UPDATE sessions SET seen_at = ?, expires_at = ?, device = CASE device WHEN '' THEN ? ELSE device END WHERE hash = ?")
+        .run(new Date().toISOString(), Date.now() + SESSION_MS, deviceOf(request.headers.get('user-agent')), name);
+    }
+    return name.slice(0, 16);
   }
 
   isOwner(request: Request): boolean {
-    const session = this.sessionOf(request);
-    return session !== null && this.db.query('SELECT 1 FROM sessions WHERE hash = ? AND expires_at > ?').get(session, Date.now()) !== null;
+    return this.sessionOf(request) !== null;
   }
 
-  endSession(request: Request): string {
+  /** The same cookie again, so that the browser keeps it as long as the server does. */
+  renewed(request: Request): string {
+    return this.cookie(this.tokenOf(request)!);
+  }
+
+  sessions(request: Request): Session[] {
+    const here = this.sessionOf(request);
+    return this.db.query<{ hash: string; device: string; created_at: string | null; seen_at: string | null }, [number]>(
+      'SELECT hash, device, created_at, seen_at FROM sessions WHERE expires_at > ? ORDER BY seen_at DESC',
+    ).all(Date.now()).map(({ hash: name, device, created_at, seen_at }) => ({ id: name.slice(0, 16), device, createdAt: created_at, seenAt: seen_at, here: name.startsWith(here ?? ' ') }));
+  }
+
+  endSession(id: string): void {
+    this.db.query('DELETE FROM sessions WHERE substr(hash, 1, 16) = ?').run(id);
+  }
+
+  leave(request: Request): string {
     const session = this.sessionOf(request);
-    if (session) this.db.query('DELETE FROM sessions WHERE hash = ?').run(session);
-    return `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+    if (session) this.endSession(session);
+    return this.cookie('', 0);
   }
 
   /** A page elsewhere must not be able to use the owner's cookie. */
@@ -80,6 +129,14 @@ export class Auth {
 
   passkeys(): number {
     return this.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM passkeys').get()!.n;
+  }
+
+  passkeyList(): PasskeyInfo[] {
+    return this.db.query<PasskeyInfo, []>('SELECT id, device, created_at AS createdAt FROM passkeys ORDER BY created_at').all();
+  }
+
+  removePasskey(id: string): void {
+    this.db.query('DELETE FROM passkeys WHERE id = ?').run(id);
   }
 
   private keep(challenge: string): void {
@@ -107,14 +164,14 @@ export class Auth {
     return options;
   }
 
-  async register(response: RegistrationResponseJSON): Promise<boolean> {
+  async register(response: RegistrationResponseJSON, request: Request): Promise<boolean> {
     const { verified, registrationInfo } = await verifyRegistrationResponse({
       response, expectedChallenge: this.takeChallenge, expectedOrigin: this.rp.origin, expectedRPID: this.rp.id, requireUserVerification: false,
     });
     if (!verified || !registrationInfo) return false;
     const { credential } = registrationInfo;
-    this.db.query('INSERT INTO passkeys (id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(credential.id, credential.publicKey, credential.counter, JSON.stringify(credential.transports ?? []), new Date().toISOString());
+    this.db.query('INSERT INTO passkeys (id, public_key, counter, transports, created_at, device) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(credential.id, credential.publicKey, credential.counter, JSON.stringify(credential.transports ?? []), new Date().toISOString(), deviceOf(request.headers.get('user-agent')));
     return true;
   }
 
@@ -147,14 +204,20 @@ export class Auth {
 
   /** The key is shown once; only its hash stays. */
   addAgent(name: string, may: Permission): { agent: Agent; key: string } | null {
-    const clean = name.trim().slice(0, 40);
-    // `owner` and `server` are how the log names other hands.
-    if (!clean || /^(?:owner|server)$/iu.test(clean) || !LEVELS.includes(may)) return null;
+    const clean = cleanName(name);
+    if (!clean || !LEVELS.includes(may)) return null;
     if (this.db.query('SELECT 1 FROM agents WHERE name = ?').get(clean)) return null;
     const key = secret('ink_');
     const agent: Agent = { id: crypto.randomUUID(), name: clean, may, createdAt: new Date().toISOString(), seenAt: null };
     this.db.query('INSERT INTO agents (id, name, hash, may, created_at) VALUES (?, ?, ?, ?, ?)').run(agent.id, clean, hash(key), may, agent.createdAt);
     return { agent, key };
+  }
+
+  /** The agent that goes by `name`, made when there is none. It has no key of its own: see oauth.ts. */
+  agentNamed(name: string, may: Permission): Agent | null {
+    const known = this.agents().find((agent) => agent.name === cleanName(name));
+    if (!known) return this.addAgent(name, may)?.agent ?? null;
+    return this.allowAgent(known.id, may) ? { ...known, may } : null;
   }
 
   allowAgent(id: string, may: Permission): boolean {
@@ -163,14 +226,18 @@ export class Auth {
 
   removeAgent(id: string): void {
     this.db.query('DELETE FROM agents WHERE id = ?').run(id);
+    this.db.query('DELETE FROM oauth_tokens WHERE agent = ?').run(id);
   }
 
   agentOf(request: Request): Agent | null {
-    const key = request.headers.get('authorization')?.match(/^Bearer\s+(ink_\S+)$/u)?.[1];
+    const key = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/iu)?.[1];
     if (!key) return null;
-    return this.db.query<Agent, [string, string]>(
-      'UPDATE agents SET seen_at = ? WHERE hash = ? RETURNING id, name, may, created_at AS createdAt, seen_at AS seenAt',
-    ).get(new Date().toISOString(), hash(key));
+    const now = new Date();
+    return this.db.query<Agent, [string, string, string, number]>(
+      `UPDATE agents SET seen_at = ?1 WHERE hash = ?2
+        OR id = (SELECT agent FROM oauth_tokens WHERE hash = ?3 AND kind = 'access' AND expires_at > ?4)
+      RETURNING id, name, may, created_at AS createdAt, seen_at AS seenAt`,
+    ).get(now.toISOString(), hash(key), hash(key), now.getTime());
   }
 }
 

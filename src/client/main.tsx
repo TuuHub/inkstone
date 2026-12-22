@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import { api, type Library, type Me } from './api.ts';
 import { App } from './App.tsx';
+import { Authorize } from './Authorize.tsx';
 import { writeIn } from './look.ts';
 import { makeWorld, WorldProvider, type World } from './library.tsx';
 import { Login } from './Login.tsx';
@@ -13,6 +14,8 @@ import { Sync } from './sync/sync.ts';
 import { Notes } from './ui/ui.tsx';
 
 const KEPT = 'library';
+/** Opened by an app that wants in. The library stays closed behind it. */
+const asksIn = window.location.pathname === '/authorize';
 
 async function openWorld(library: Library): Promise<World> {
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`);
@@ -27,8 +30,15 @@ async function openWorld(library: Library): Promise<World> {
 function Root() {
   const [world, setWorld] = React.useState<World | null>(null);
   const [me, setMe] = React.useState<Me | null>(null);
+  const [owner, setOwner] = React.useState<Me | null>(null);
 
   const start = React.useCallback(async () => {
+    if (asksIn) {
+      const answer = await api.me();
+      setMe(answer.owner ? null : answer);
+      setOwner(answer.owner ? answer : null);
+      return;
+    }
     const kept = localStorage.getItem(KEPT);
     const asked = window.location.pathname !== '/login' ? api.me().catch(() => null) : api.me();
     // Known here already: open from this browser's copy and ask on the way.
@@ -57,6 +67,7 @@ function Root() {
   }), [world]);
 
   if (me) return <Login me={me} onIn={() => { if (world) window.location.reload(); else void start(); }} />;
+  if (owner) return <Authorize me={owner} />;
   if (!world) return null;
   return <WorldProvider value={world}><App /></WorldProvider>;
 }

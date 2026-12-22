@@ -1,17 +1,17 @@
-import { startRegistration } from '@simplewebauthn/browser';
 import * as React from 'react';
 
 import type { SettingsFields } from '../shared/model.ts';
-import { api, type Agent, type Permission } from './api.ts';
+import { api, type Agent, type Device, type Passkey, type Permission } from './api.ts';
 import { Icon } from './icons.tsx';
 import { languageName, ownName, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
 import { AgentMark, Logo } from './Marks.tsx';
 import type { Imported, Shelf } from './outside/import.ts';
-import { Head, Line } from './parts.tsx';
+import { Head, Line, MAY, Tabs, type Level } from './parts.tsx';
+import { addPasskey } from './passkey.ts';
 import { keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
-import { ago, Button, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
+import { ago, Button, Dialog, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
 
 const failed = () => say('没有成功，再试一次', { bad: true });
 
@@ -21,21 +21,6 @@ const Section = ({ name, children }: { name: string; children: React.ReactNode }
 const Row = ({ name, children }: { name: string; children: React.ReactNode }) => (
   <div className="set-row"><span>{name}</span><div>{children}</div></div>
 );
-
-/** One of a few, all of them in sight. */
-function Tabs<Id extends string>({ label, value, options, onChange, className = '' }: {
-  label: string;
-  value: Id;
-  options: [Id, string][];
-  onChange: (id: Id) => void;
-  className?: string;
-}) {
-  return (
-    <div className={`tabs ${className}`} role="group" aria-label={label}>
-      {options.map(([id, name]) => <button key={id} type="button" data-id={id} aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>)}
-    </div>
-  );
-}
 
 // --- The site ----------------------------------------------------------------------
 
@@ -175,13 +160,10 @@ function Extras() {
 
 // --- Agents -----------------------------------------------------------------------------------
 
-const MAY: Record<Permission, string> = { read: '只读', write: '可编辑', publish: '可发布' };
-const LEVELS = Object.keys(MAY) as Permission[];
-
 function May({ value, onChange }: { value: Permission; onChange: (may: Permission) => void }) {
   return (
     <Pop label="权限" placement="bottom-end" button={(props) => <Button {...props}>{MAY[value]}<Icon name="down" size={12} /></Button>}>
-      {(close) => <Menu onDone={close} items={LEVELS.map((id) => ({ id, label: MAY[id], checked: id === value, run: () => onChange(id) }))} />}
+      {(close) => <Menu onDone={close} items={(Object.keys(MAY) as Level[]).map((id) => ({ id, label: MAY[id], checked: id === value, run: () => onChange(id) }))} />}
     </Pop>
   );
 }
@@ -203,12 +185,18 @@ function Agents() {
   const [name, setName] = React.useState('');
   const [level, setLevel] = React.useState<Permission>('write');
   const [made, setMade] = React.useState<{ name: string; key: string } | null>(null);
+  const [byKey, setByKey] = React.useState(false);
   const load = React.useCallback(() => { api.agents().then(setAgents, () => setAgents([])); }, []);
   React.useEffect(load, [load]);
   const address = `${library.origin}/mcp`;
   const called = settings.name.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '') || 'inkstone';
   return (
     <Section name="Agent">
+      <div className="set-key">
+        <p>把地址加进 Claude 或 ChatGPT，再点允许</p>
+        <Copied name="地址" text={address} />
+        <Copied name="Claude Code" text={`claude mcp add --transport http ${called} ${address}`} />
+      </div>
       {agents?.map((agent) => (
         <div key={agent.id} className="set-row set-agent">
           <AgentMark name={agent.name} />
@@ -227,6 +215,8 @@ function Agents() {
           <Copied name="Claude Code" text={`claude mcp add --transport http ${called} ${address} --header "Authorization: Bearer ${made.key}"`} />
           <div><Button kind="main" onClick={() => setMade(null)}>完成</Button></div>
         </div>
+      ) : !byKey ? (
+        <Row name="用密钥连接"><Button kind="plain" onClick={() => setByKey(true)}>添加</Button></Row>
       ) : (
         <form
           className="set-row"
@@ -235,11 +225,12 @@ function Agents() {
             api.addAgent(name, level).then(({ key, agent }) => {
               setMade({ name: agent.name, key });
               setName('');
+              setByKey(false);
               load();
             }, () => say('名字已被占用', { bad: true }));
           }}
         >
-          <input className="field" aria-label="名字" placeholder="名字" value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
+          <input className="field" aria-label="名字" placeholder="名字" autoFocus value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
           <div>
             <May value={level} onChange={setLevel} />
             <Button kind="plain" type="submit" disabled={!name.trim()}>添加</Button>
@@ -337,18 +328,45 @@ function Import() {
 
 // --- The page ---------------------------------------------------------------------------------------
 
+/** For a phone in the other hand: scan, and it is in. */
+function LinkDialog({ onClose }: { onClose: () => void }) {
+  const [link, setLink] = React.useState('');
+  const [code, setCode] = React.useState('');
+  React.useEffect(() => {
+    api.loginLink().then(async (made) => {
+      const { renderSVG } = await import('uqr');
+      setCode(URL.createObjectURL(new Blob([renderSVG(made, { border: 0, blackColor: '#1c1b1a', whiteColor: 'transparent' })], { type: 'image/svg+xml' })));
+      setLink(made);
+    }, () => { failed(); onClose(); });
+  }, [onClose]);
+  React.useEffect(() => () => { if (code) URL.revokeObjectURL(code); }, [code]);
+  return (
+    <Dialog onClose={onClose} className="dialog-link" label="登录其他设备">
+      <h2>登录其他设备</h2>
+      <div className="link-code">{code && <img src={code} alt="登录链接的二维码" />}</div>
+      <p>用另一台设备扫码，10 分钟内有效</p>
+      <div>
+        <Button onClick={onClose}>完成</Button>
+        <Button kind="plain" icon="copy" disabled={!link} onClick={() => void navigator.clipboard.writeText(link).then(() => say('已复制'))}>复制链接</Button>
+      </div>
+    </Dialog>
+  );
+}
+
 function Account() {
-  const { library, sync } = useWorld();
-  const [keys, setKeys] = React.useState(library.passkeys);
-  const add = async () => {
-    try {
-      await api.addPasskey(await startRegistration({ optionsJSON: await api.passkeyOptions() }));
-      setKeys(keys + 1);
-      say('已添加');
-    } catch (error) {
-      if (!(error instanceof Error && error.name === 'NotAllowedError')) failed();
-    }
-  };
+  const { sync } = useWorld();
+  const [seen, setSeen] = React.useState<{ devices: Device[]; passkeys: Passkey[] } | null>(null);
+  const [linking, setLinking] = React.useState(false);
+  const load = React.useCallback(() => { api.devices().then(setSeen, () => undefined); }, []);
+  React.useEffect(load, [load]);
+  const [all, setAll] = React.useState(false);
+  const devices = seen?.devices ?? [{ id: '', device: '', createdAt: null, seenAt: null, here: true }];
+  // The one in hand first, then by when they were last here.
+  const sorted = [...devices.filter((device) => device.here), ...devices.filter((device) => !device.here)];
+  const others = sorted.filter((device) => !device.here);
+  const endOthers = () => void Promise.all(others.map((device) => api.signOutDevice(device.id))).then(() => { load(); say('已退出'); }, failed);
+  const endLink = React.useCallback(() => { setLinking(false); load(); }, [load]);
+  const add = () => void addPasskey().then((added) => { if (added) { say('已添加'); load(); } }, failed);
   const leave = () => {
     if (sync.status !== 'synced' && !window.confirm('还有改动没有同步，退出会丢失')) return;
     void api.logout().catch(() => undefined).then(() => sync.signOut()).then(() => {
@@ -358,8 +376,29 @@ function Account() {
   };
   return (
     <Section name="登录">
-      <Row name={keys ? `${keys} 把通行密钥` : '通行密钥'}><Button kind="plain" onClick={() => void add()}>添加</Button></Row>
-      <Row name="这台设备"><Button kind="plain" onClick={leave}>退出登录</Button></Row>
+      <Row name="通行密钥"><Button kind="plain" onClick={add}>添加</Button></Row>
+      {seen?.passkeys.map((key) => (
+        <div key={key.id} className="set-row set-under">
+          <Icon name="key" />
+          <span>{key.device || '通行密钥'}<span>{ago(key.createdAt)}添加</span></span>
+          <div><Button icon="trash" label={`移除 ${key.device || '通行密钥'}`} onClick={() => void api.removePasskey(key.id).then(() => { load(); say('已移除'); }, failed)} /></div>
+        </div>
+      ))}
+      <Row name="设备">
+        {others.length > 1 && <Button onClick={endOthers}>退出其他设备</Button>}
+        <Button kind="plain" onClick={() => setLinking(true)}>登录其他设备</Button>
+      </Row>
+      {(all || sorted.length < 7 ? sorted : sorted.slice(0, 5)).map((device) => (
+        <div key={device.id} className="set-row set-under">
+          <Icon name="device" />
+          <span>{device.device || (device.here ? '' : '未知设备')}<span>{device.here ? '这台设备' : device.seenAt ? ago(device.seenAt) : ''}</span></span>
+          <div>{device.here
+            ? <Button onClick={leave}>退出登录</Button>
+            : <Button onClick={() => void api.signOutDevice(device.id).then(() => { load(); say('已退出'); }, failed)}>退出</Button>}</div>
+        </div>
+      ))}
+      {!all && sorted.length > 6 && <div className="set-row set-under"><Button onClick={() => setAll(true)}>还有 {sorted.length - 5} 台</Button></div>}
+      {linking && <LinkDialog onClose={endLink} />}
     </Section>
   );
 }

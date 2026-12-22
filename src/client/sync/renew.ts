@@ -11,7 +11,7 @@ const KEY = 'renewed';
 export async function renew(): Promise<void> {
   if (Date.now() - Number(sessionStorage.getItem(KEY)) < 60_000) return;
   const page = await fetch('/', { cache: 'no-store' }).catch(() => null);
-  if (!page?.ok) return;
+  if (!page?.ok || !(await page.clone().text()).includes('id="root"')) return;
   sessionStorage.setItem(KEY, String(Date.now()));
   // The one kept for a slow network is as old as this.
   if ('caches' in window) await (await caches.open('app')).put('/', page).catch(() => undefined);

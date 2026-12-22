@@ -323,11 +323,10 @@ test('the site shows a block the way it would go out, or says what is wrong', as
   expect(policy).not.toContain('script-src');
 });
 
-test('an agent is told of the blocks only this site has', async () => {
-  const agent = { id: 'a', name: 'Quill', may: 'read' } as never;
-  const answer = await app.agents.answer({ id: 1, method: 'initialize' }, agent) as { result: { instructions: string } };
-  expect(answer.result.instructions).toContain('[!video id=… (start=…)] on a line of its own');
-  expect(answer.result.instructions).toContain('A fenced block marked "chat". One line per message. For example:\n```chat\nme: hi\n```');
+test('an agent is told of the blocks only this site has', () => {
+  const said = app.agents.instructions();
+  expect(said).toContain('[!video id=… (start=…)] on a line of its own');
+  expect(said).toContain('A fenced block marked "chat". One line per message. For example:\n```chat\nme: hi\n```');
 });
 
 test('a picture is kept by its content and served without scripts', async () => {
@@ -434,4 +433,97 @@ test('pictures come from Unsplash by its rules, for the owner and for agents', a
   expect(await find('q=hills')).toEqual({ ok: false, reason: 'unavailable' });
   photosStatus = 200;
   expect(await find('q=hills')).toMatchObject({ ok: true });
+});
+
+test('MCP: a client of today says everything in each request, one of before shakes hands', async () => {
+  const at = (headers: Record<string, string>, body: object, method = 'POST') => fetch(`${origin}/mcp`, { method, headers: { authorization: `Bearer ${agentKey}`, ...headers }, ...(method === 'POST' ? { body: JSON.stringify({ jsonrpc: '2.0', id: 1, ...body }) } : {}) });
+  const meta = (version = '2026-07-28') => ({ _meta: { 'io.modelcontextprotocol/protocolVersion': version, 'io.modelcontextprotocol/clientInfo': { name: 't', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} } });
+  const now = (method: string, more: Record<string, string> = {}) => ({ 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': method, ...more });
+
+  const found = await (await at(now('server/discover'), { method: 'server/discover', params: meta() })).json() as { result: Record<string, unknown> };
+  expect(found.result).toMatchObject({ resultType: 'complete', supportedVersions: ['2026-07-28'], capabilities: { tools: {} }, cacheScope: 'private' });
+  const list = await (await at(now('tools/list'), { method: 'tools/list', params: meta() })).json() as { result: Record<string, unknown> };
+  expect(list.result).toMatchObject({ resultType: 'complete', ttlMs: 60_000, cacheScope: 'private', _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'inkstone' } } });
+  const called = await (await at(now('tools/call', { 'Mcp-Name': `=?base64?${Buffer.from('list_posts').toString('base64')}?=` }), { method: 'tools/call', params: { name: 'list_posts', arguments: {}, ...meta() } })).json() as { result: { isError?: boolean } };
+  expect(called.result.isError).toBeUndefined();
+
+  const code = async (response: Response) => [response.status, ((await response.json()) as { error: { code: number } }).error.code];
+  expect(await code(await at(now('tools/list'), { method: 'server/discover', params: meta() }))).toEqual([400, -32020]);
+  expect(await code(await at(now('tools/call', { 'Mcp-Name': 'read_post' }), { method: 'tools/call', params: { name: 'list_posts', ...meta() } }))).toEqual([400, -32020]);
+  expect(await code(await at({ ...now('tools/list'), 'MCP-Protocol-Version': '2027-01-01' }, { method: 'tools/list', params: meta('2027-01-01') }))).toEqual([400, -32022]);
+  expect(await code(await at(now('x/y'), { method: 'x/y', params: meta() }))).toEqual([404, -32601]);
+  expect((await at({}, {}, 'GET')).status).toBe(405);
+  expect((await at({ origin: 'https://elsewhere.example' }, { method: 'ping' })).status).toBe(403);
+
+  const hello = await (await at({}, { method: 'initialize', params: { protocolVersion: '2025-06-18' } })).json() as { result: Record<string, unknown> };
+  expect(hello.result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'inkstone' } });
+  expect((await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${agentKey}` }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) })).status).toBe(202);
+});
+
+test('an app is let in by the owner on a page, and keeps its own keys', async () => {
+  const refused = await fetch(`${origin}/mcp`, { method: 'POST', body: '{}' });
+  const where = refused.headers.get('www-authenticate')!.match(/resource_metadata="([^"]+)"/u)![1]!;
+  const local = (address: string) => address.replace(app.config.origin, origin);
+  const about = await (await fetch(local(where))).json() as { resource: string; authorization_servers: string[] };
+  expect(about.resource).toBe(`${app.config.origin}/mcp`);
+  const server_ = await (await fetch(local(`${about.authorization_servers[0]}/.well-known/oauth-authorization-server`))).json() as Record<string, string & string[]>;
+  expect(server_).toMatchObject({ issuer: app.config.origin, code_challenge_methods_supported: ['S256'], client_id_metadata_document_supported: true });
+
+  const register = (redirects: string[]) => fetch(local(server_.registration_endpoint!), { method: 'POST', body: JSON.stringify({ client_name: 'Writer', redirect_uris: redirects }) });
+  expect((await register(['http://elsewhere.example/back'])).status).toBe(400);
+  expect((await register(['javascript:alert(1)'])).status).toBe(400);
+  const { client_id } = await (await register(['http://localhost/callback'])).json() as { client_id: string };
+
+  const verifier = 'v'.repeat(50);
+  const asked = { response_type: 'code', client_id, redirect_uri: 'http://localhost:9999/callback', state: 's&1', code_challenge_method: 'S256', code_challenge: new Bun.CryptoHasher('sha256').update(verifier).digest('base64url'), resource: about.resource };
+  // Only the owner's own browser can say yes.
+  expect((await fetch(`${origin}/api/oauth/allow`, { method: 'POST', body: JSON.stringify({ asked, may: 'write' }) })).status).toBe(401);
+  expect(await (await post('/api/oauth/look', { asked })).json()).toEqual({ name: 'Writer', local: true, host: 'localhost', may: null });
+  for (const [change, problem] of [[{ client_id: 'x' }, 'app'], [{ redirect_uri: 'http://localhost:9999/other' }, 'address'], [{ redirect_uri: 'https://elsewhere.example/callback' }, 'address'], [{ code_challenge: '' }, 'request'], [{ code_challenge_method: 'plain' }, 'request'], [{ resource: 'https://elsewhere.example/mcp' }, 'request']] as const) {
+    expect(await (await post('/api/oauth/allow', { asked: { ...asked, ...change }, may: 'write' })).json()).toEqual({ problem });
+  }
+  const no_ = new URL(((await (await post('/api/oauth/allow', { asked, may: null })).json()) as { to: string }).to);
+  expect([no_.searchParams.get('error'), no_.searchParams.get('state'), no_.searchParams.get('iss')]).toEqual(['access_denied', 's&1', app.config.origin]);
+
+  const allow = async () => new URL(((await (await post('/api/oauth/allow', { asked, may: 'read' })).json()) as { to: string }).to).searchParams.get('code')!;
+  const token = (body: Record<string, string>) => fetch(local(server_.token_endpoint!), { method: 'POST', body: new URLSearchParams({ client_id, ...body }) });
+  const code = await allow();
+  // A code is spent by trying it, right or wrong.
+  expect((await token({ grant_type: 'authorization_code', code, code_verifier: 'wrong', redirect_uri: asked.redirect_uri })).status).toBe(400);
+  expect((await token({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: asked.redirect_uri })).status).toBe(400);
+  const first = await (await token({ grant_type: 'authorization_code', code: await allow(), code_verifier: verifier, redirect_uri: asked.redirect_uri, resource: about.resource })).json() as { access_token: string; refresh_token: string };
+  const names = async (key: string) => {
+    const response = await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
+    return response.ok ? ((await response.json()) as { result: { tools: { name: string }[] } }).result.tools.map(({ name }) => name) : response.status;
+  };
+  expect(await names(first.access_token)).toContain('read_post');
+  expect(await names(first.access_token)).not.toContain('edit_post');
+  // A refresh token is no key.
+  expect(await names(first.refresh_token)).toBe(401);
+  const second = await (await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token })).json() as { access_token: string; refresh_token: string };
+  expect(second.refresh_token).not.toBe(first.refresh_token);
+  expect(await ((await token({ grant_type: 'refresh_token', refresh_token: 'inkr_made-up' })).json())).toMatchObject({ error: 'invalid_grant' });
+
+  const writer = app.auth.agents().find((agent) => agent.name === 'Writer')!;
+  expect(writer.may).toBe('read');
+  await call(`/api/agents/${writer.id}`, { method: 'DELETE' });
+  expect(await names(second.access_token)).toBe(401);
+  expect((await token({ grant_type: 'refresh_token', refresh_token: second.refresh_token })).status).toBe(400);
+});
+
+test('the owner sees where they are signed in, and can end it elsewhere', async () => {
+  const { link } = await (await post('/api/devices')).json() as { link: string };
+  const phone = await fetch(`${origin}/api/login/link`, { method: 'POST', headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1' }, body: JSON.stringify({ code: link.split('#')[1] }) });
+  const theirs = phone.headers.get('set-cookie')!.split(';')[0]!;
+  const socket = new WebSocket(`${origin.replace('http', 'ws')}/sync`, { headers: { cookie: theirs } } as never);
+  const ended = new Promise<number>((resolve) => { socket.onclose = ({ code }) => resolve(code); });
+  await new Promise((resolve) => { socket.onopen = resolve; });
+  const { devices } = await (await call('/api/devices')).json() as { devices: { id: string; device: string; here: boolean }[] };
+  expect(devices.filter((device) => device.here)).toHaveLength(1);
+  const other = devices.find((device) => device.device === 'Safari · iPhone')!;
+  expect(other.here).toBe(false);
+  await call(`/api/devices/${other.id}`, { method: 'DELETE' });
+  expect(await ended).toBe(4401);
+  expect((await fetch(`${origin}/api/devices`, { headers: { cookie: theirs } })).status).toBe(401);
+  expect((await call('/api/devices')).status).toBe(200);
 });

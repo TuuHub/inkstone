@@ -51,7 +51,6 @@ CREATE TABLE IF NOT EXISTS versions (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS versions_body ON versions (body, id);
 
-/* What readers get: the post as it stood when it was sent out. */
 CREATE TABLE IF NOT EXISTS agent_edits (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   post TEXT NOT NULL,
@@ -63,6 +62,7 @@ CREATE TABLE IF NOT EXISTS agent_edits (
   at TEXT NOT NULL
 ) STRICT;
 
+/* What readers get: the post as it stood when it was sent out. */
 CREATE TABLE IF NOT EXISTS published (
   post TEXT PRIMARY KEY,
   release TEXT NOT NULL,
@@ -97,12 +97,38 @@ CREATE TABLE IF NOT EXISTS agents (
   created_at TEXT NOT NULL,
   seen_at TEXT
 ) STRICT;
+
+/* Apps that introduced themselves, so that an agent can be let in with a click. */
+CREATE TABLE IF NOT EXISTS oauth_clients (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  redirects TEXT NOT NULL,
+  created_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS oauth_tokens (
+  hash TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  client TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
 `;
+
+/** What a table made by an earlier version lacks. */
+const SINCE: Record<string, Record<string, string>> = {
+  sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT' },
+  passkeys: { device: "TEXT NOT NULL DEFAULT ''" },
+};
 
 export function openDatabase(path?: string): Database {
   if (!path) mkdirSync(DATA, { recursive: true });
   const db = new Database(path ?? join(DATA, 'inkstone.db'), { create: true, strict: true });
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  for (const [table, columns] of Object.entries(SINCE)) {
+    const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
+    for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+  }
   return db;
 }

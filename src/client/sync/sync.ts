@@ -427,7 +427,10 @@ export class Sync {
 
   /** A refused socket says nothing of why, so ask in a way that does. */
   private async again(): Promise<void> {
-    const answer = await fetch('/api/me', { cache: 'no-store' }).then((response) => response.json() as Promise<{ owner?: boolean }>, () => null);
+    // With the server gone, what stands in front of it may answer, and not in JSON.
+    const answer = await fetch('/api/me', { cache: 'no-store' })
+      .then((response) => response.json() as Promise<{ owner?: boolean }>)
+      .catch(() => null);
     if (answer && answer.owner === false) {
       this.status = 'signed-out';
       this.changed();

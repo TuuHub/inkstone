@@ -23,6 +23,11 @@ export interface Library extends Me {
 
 export type Permission = 'read' | 'write' | 'publish';
 export interface Agent { id: string; name: string; may: Permission; createdAt: string; seenAt: string | null }
+export interface Device { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
+export interface Passkey { id: string; device: string; createdAt: string }
+/** An app at the door: what it calls itself, and where it goes back to. */
+export interface Asking { name: string; host: string; local: boolean; may: Permission | null }
+export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 
 export class Refused extends Error {
@@ -53,6 +58,13 @@ export const api = {
   logout: () => post('logout'),
   passkeyOptions: () => post<never>('passkey/options'),
   addPasskey: (answer: unknown) => post('passkey/register', answer),
+  removePasskey: (id: string) => ask('DELETE', `passkey/${encodeURIComponent(id)}`),
+  devices: () => get<{ devices: Device[]; passkeys: Passkey[] }>('devices'),
+  signOutDevice: (id: string) => ask('DELETE', `devices/${id}`),
+  loginLink: () => post<{ link: string }>('devices').then(({ link }) => link),
+
+  askedIn: (asked: Record<string, string>) => post<Asking | Problem>('oauth/look', { asked }),
+  letIn: (asked: Record<string, string>, name: string, may: Permission | null) => post<{ to: string } | Problem>('oauth/allow', { asked, name, may }),
 
   agents: () => get<{ agents: Agent[] }>('agents').then(({ agents }) => agents),
   addAgent: (name: string, may: Permission) => post<{ agent: Agent; key: string }>('agents', { name, may }),
