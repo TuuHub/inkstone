@@ -10,7 +10,7 @@ import { Copied, Group, Levels, MAY, SetRow as Row, type Level } from './parts.t
 import { Reach } from './Reach.tsx';
 import { useSpaces } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
-import { ago, Button, Menu, Pop, say, Switch } from './ui/ui.tsx';
+import { ago, Button, Menu, Pop, say, Switch, Unfold } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
@@ -52,7 +52,7 @@ function One({ agent, listens, open, onOpen, onChange, onRemove }: {
         <span className="agent-may">{level ? MAY[level] : t('Custom@may')}</span>
         <Icon name="down" size={12} />
       </button>
-      {open && (
+      <Unfold open={open}>
         <div id={inside} className="agent-in">
           <Levels value={level} onChange={(may) => onChange({ may, without: [] })} />
           <ul>
@@ -70,7 +70,7 @@ function One({ agent, listens, open, onOpen, onChange, onRemove }: {
             <Button className="agent-off" onClick={onRemove}>{t('Disconnect')}</Button>
           </footer>
         </div>
-      )}
+      </Unfold>
     </li>
   );
 }

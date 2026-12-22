@@ -14,6 +14,7 @@ const STYLES: Record<string, string> = {
   'kg-button': `.kg-button-card{margin:var(--ink-space,1.75em) 0}.kg-button-card.kg-align-center{text-align:center}.kg-btn{display:inline-block;padding:.45em 1.1em;border-radius:calc(var(--ink-radius)*5/6);background:var(--ink-fill,color-mix(in srgb,currentColor 12%,transparent));color:inherit;text-decoration:none}`,
   'kg-video': '.kg-video-card{margin:var(--ink-space,2em) 0}.kg-video-card video{display:block;max-width:100%;height:auto;max-height:80vh;margin-inline:auto;border-radius:calc(var(--ink-radius)*2/3)}',
   'kg-embed': '.kg-embed-card{margin:var(--ink-space,2em) 0}.kg-embed-card iframe{display:block;width:100%;border:0;border-radius:calc(var(--ink-radius)*2/3)}',
+  'kg-widget': '.kg-widget-card{margin:var(--ink-space,2em) 0;container-type:inline-size}.kg-widget-card iframe{display:block;width:100%;border:0;border-radius:calc(var(--ink-radius)*2/3)}',
   'contains-task-list': '.contains-task-list{list-style:none;padding:0}.contains-task-list .contains-task-list{padding-inline-start:1.7em}.task-list-item{display:flex;gap:.6em}.task-list-item>div{flex:1;min-width:0}.task-list-item p{margin:.25em 0}.task-list-item>input{flex:none;width:1em;height:1em;margin:.72em 0 0}',
 };
 

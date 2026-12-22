@@ -1,0 +1,146 @@
+// Whole exports, made by Ghost 6.85 and WordPress 7.2 themselves out of posts
+// with everything their editors have. Settings, mail addresses and the texts of
+// sample pages were taken out. In a parser that knows all of HTML and XML,
+// which the lighter one of the other tests does not.
+
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { getSchema } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { JSDOM } from 'jsdom';
+import * as Y from 'yjs';
+
+import type { World } from '../src/client/library.tsx';
+import type { Shelf } from '../src/client/outside/shelf.ts';
+import { NEW_POST, type Post, type Space } from '../src/shared/model.ts';
+import { grammarFor } from '../src/shared/text/grammar.ts';
+import { bareNodes } from '../src/shared/text/nodes.ts';
+
+const { window } = new JSDOM('', { url: 'https://ink.example' });
+const globals = ['DOMParser', 'Node', 'NodeFilter', 'Element', 'document', 'window', 'localStorage', 'navigator'] as const;
+const before = new Map(globals.map((name) => [name, (globalThis as Record<string, unknown>)[name]]));
+const enter = () => { for (const name of globals) (globalThis as Record<string, unknown>)[name] = window[name]; };
+const leave = () => { for (const [name, value] of before) (globalThis as Record<string, unknown>)[name] = value; };
+beforeAll(enter);
+afterAll(leave);
+
+enter();
+const { readHtml } = await import('../src/client/outside/text.ts');
+const { answers, bringIn, readShelf } = await import('../src/client/outside/import.ts');
+const { api } = await import('../src/client/api.ts');
+leave();
+
+const schema = getSchema(bareNodes([]));
+const grammar = grammarFor({});
+const file = async (name: string) => new File([await Bun.file(new URL(`exports/${name}`, import.meta.url)).arrayBuffer()], name);
+const shelfOf = async (name: string) => readShelf([await file(name)]);
+
+/** A line for each block, those inside others set in. */
+const outline = (node: ProseMirrorNode, depth = 0): string[] => {
+  const lines: string[] = [];
+  node.forEach((block) => {
+    const attrs = Object.entries(block.attrs).filter(([, value]) => value !== null && value !== '' && value !== false && value !== 'regular')
+      .map(([key, value]) => `${key}=${typeof value === 'object' ? JSON.stringify(value) : String(value)}`);
+    let text = '';
+    if (block.inlineContent) block.forEach((part) => { text += part.isText ? part.marks.reduce((inner, mark) => `<${mark.type.name}${mark.attrs.href ? ` ${String(mark.attrs.href)}` : ''}>${inner}</>`, part.text!) : `{${part.type.name}}`; });
+    lines.push(`${'  '.repeat(depth)}${[block.type.name, ...attrs].join(' ')}${text ? `: ${text}` : ''}`);
+    if (!block.inlineContent) lines.push(...outline(block, depth + 1));
+  });
+  return lines;
+};
+const about = ({ posts }: Shelf) => posts.map(({ title, slug, authors, tags, live, unlisted, closed, featured, publishedAt, cover, seoTitle, excerpt }) => Object.fromEntries(Object.entries({
+  title, slug, by: authors?.join(), tags: tags.map(({ name }) => name).join(), on: publishedAt?.slice(0, 10), live, unlisted, closed, featured, cover: cover.src, alt: cover.alt, seoTitle, excerpt,
+}).filter(([, value]) => value)));
+
+test.each(['ghost.json', 'wordpress.xml'])('%s: every post, by whom, when, and who may read it', async (name) => {
+  const shelf = await shelfOf(name);
+  expect({ posts: about(shelf), people: shelf.people, keeps: shelf.keeps, left: shelf.left }).toMatchSnapshot();
+});
+
+test.each(['ghost.json', 'wordpress.xml'])('%s: every text, block by block', async (name) => {
+  for (const { slug, html } of (await shelfOf(name)).posts) expect(`\n${outline(readHtml(html!, schema, grammar).node).join('\n')}\n`).toMatchSnapshot(slug || 'untitled');
+});
+
+// --- Bringing it in ----------------------------------------------------------------------------------
+
+/** As much of an open library as an import needs. */
+function library(space: Partial<Space>) {
+  const docs = new Map<string, Y.Doc>();
+  const posts: Post[] = [];
+  const tags: { id: string; name: string; slug: string }[] = [];
+  const sync = {
+    posts, tags, blocks: [], settings: { languages: ['en'], authors: [] as { name: string; url: string; avatar: string }[], translate: false },
+    createPost: (fields: Partial<Post>, id: string = crypto.randomUUID()) => { posts.push({ ...NEW_POST, ...fields, id } as Post); return id; },
+    createTag: (fields: { name: string; slug: string }) => { const id = crypto.randomUUID(); tags.push({ id, ...fields }); return id; },
+    update: (_model: string, id: string, fields: Partial<Post>) => { Object.assign(posts.find((post) => post.id === id)!, fields); },
+    set: (fields: object) => { Object.assign(sync.settings, fields); },
+    open: (body: string) => { if (!docs.has(body)) docs.set(body, new Y.Doc()); return { doc: docs.get(body)!, ready: Promise.resolve(), release: () => undefined }; },
+  };
+  const world = { sync, schema, hostOf: () => ({ grammar, songSources: [] }), library: { origin: 'https://ink.example', site: { post: 'https://ink.example/read/{slug}', translation: '' } } } as unknown as World;
+  return { world, sync, space: { id: 'somewhere', kind: 'site', address: '', translation: '', ...space } as Space, text: (slug: string) => docs.get(posts.find((post) => post.slug === slug)!.id)!.getXmlFragment('default').toString() };
+}
+
+/** Answers for the server: it takes what is a picture, sound or film. */
+async function withServer<T>(run: (asked: string[]) => Promise<T>, gone = false): Promise<T> {
+  const asked: string[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (address: string, init: RequestInit) => {
+    expect(address).toEndWith('/api/media/from');
+    const { url } = JSON.parse(String(init.body)) as { url: string };
+    asked.push(url);
+    return gone || url.endsWith('.txt') ? Response.json({ error: 'type' }, { status: 415 }) : Response.json({ url: `https://ink.example/media/${url.split('/').at(-1)}` }, { status: 201 });
+  }) as typeof fetch;
+  const { keepMedia } = api;
+  api.keepMedia = (one) => Promise.resolve(`https://ink.example/media/along.${one.type.split('/')[1]}`);
+  try { return await run(asked); } finally { globalThis.fetch = real; api.keepMedia = keepMedia; }
+}
+
+test('files of the old site come along, each once, and links lead to where the posts are now', async () => {
+  for (const [name, old] of [['ghost.json', 'https://old.example'], ['wordpress.xml', 'http://old-press.example']] as const) {
+    await withServer(async (asked) => {
+      const { world, sync, space, text } = library({ address: 'https://new.example/{slug}' });
+      const done = await bringIn(world, await shelfOf(name), old, space, { fetchFiles: true, onStep: () => undefined });
+      expect(new Set(asked).size).toBe(asked.length);
+      expect(asked.every((address) => address.startsWith(old))).toBe(true);
+      // One file of text, which this place does not keep.
+      expect(done.away).toBe(1);
+      expect(done.closed).toBe(2);
+      for (const post of sync.posts) {
+        const own = text(post.slug);
+        expect(own.replaceAll(/\S+\/notes\.txt/gu, '')).not.toContain(`${old}/`);
+        expect(own).not.toContain('__GHOST_URL__');
+        expect(post.shareImage).not.toContain(old);
+      }
+      expect(text(name === 'ghost.json' ? 'every-card' : 'every-block')).toContain(`https://new.example/${name === 'ghost.json' ? 'words' : 'classic'}`);
+      // Nothing that was for some goes out to everybody.
+      expect(done.live.map((id) => sync.posts.find((post) => post.id === id)!.slug)).not.toContain('for-members');
+    });
+  }
+});
+
+test('files stay where they are when nobody asks for them, and so do links without a new address', async () => {
+  await withServer(async (asked) => {
+    const { world, space, text, sync } = library({});
+    const done = await bringIn(world, await shelfOf('ghost.json'), 'https://old.example', space, { fetchFiles: false, onStep: () => undefined });
+    expect([asked.length, done.away]).toEqual([0, 0]);
+    expect(text('every-card')).toContain('https://old.example/content/images/2026/12/sea-1.jpg');
+    expect(text('every-card')).toContain('https://old.example/words/');
+    expect(sync.settings.authors).toMatchObject([{ name: 'Ada Example', url: 'https://ada.example/', avatar: 'https://old.example/content/images/2026/12/ada.jpg' }]);
+  });
+});
+
+test('files that were picked with the export are used before any are asked for', async () => {
+  await withServer(async (asked) => {
+    const { world, space, text } = library({});
+    const pictures = ['content/images/2026/12/sea-1.jpg', 'content/images/2026/12/sea-2.jpg'].map((path) => { const one = new File(['x'], path.split('/').at(-1)!); Object.defineProperty(one, 'webkitRelativePath', { value: path }); return one; });
+    await bringIn(world, await readShelf([await file('ghost.json'), ...pictures]), 'https://old.example', space, { fetchFiles: true, onStep: () => undefined });
+    expect(asked.some((address) => /sea-[12]\.jpg$/u.test(address))).toBe(false);
+    expect(asked.some((address) => address.endsWith('sea-3.jpg'))).toBe(true);
+    expect(text('every-card')).toContain('https://ink.example/media/along.jpeg');
+  });
+});
+
+test('a wrong address for the old site is noticed before anything is written', async () => {
+  const shelf = await shelfOf('ghost.json');
+  expect(await withServer(() => answers(shelf, 'https://old.example'))).toBe(true);
+  expect(await withServer(() => answers(shelf, 'https://wrong.example'), true)).toBe(false);
+});

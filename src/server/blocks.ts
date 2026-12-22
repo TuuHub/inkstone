@@ -9,8 +9,10 @@ import { cardStyles, CARDS } from '../shared/blocks/cards.ts';
 import type { BlockFields } from '../shared/blocks/define.ts';
 import { betweenHeld, blocksOf, drawData, drawNode, exampleOf, held, fieldsOf, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
 import { typedOf } from '../shared/blocks/read.ts';
+import { escapeHtml } from '../shared/blocks/safe.ts';
 import { MAIN } from '../shared/model.ts';
 import { untrailed } from '../shared/text/html.ts';
+import { widgetPage, withRoom } from '../shared/text/widgets.ts';
 import type { Config } from './config.ts';
 import { saysTheSame, type Part, type Whole } from './pages.ts';
 import type { Published, PublishedText } from './release.ts';
@@ -46,6 +48,9 @@ function join(pieces: Piece[]): { html: string; blocks: Placed[] } {
   return { html, blocks };
 }
 const styles = (name: string, css: string): Piece => ({ name, html: `<style>${css}</style>`, source: '', plain: '' });
+const isStyles = (piece: Piece): boolean => typeof piece !== 'string' && !piece.data && !piece.part && piece.html.startsWith('<style>');
+/** All that no definition drew. */
+const besides = (pieces: Piece[]) => pieces.map((piece) => (typeof piece === 'string' ? piece : isStyles(piece) || piece.data ? '' : piece.html)).join('');
 
 function apart({ html, blocks = [] }: PublishedText): Piece[] {
   let last = 0;
@@ -83,6 +88,7 @@ export class Shelf {
     const body = this.texts.markup(untrailed(content).flatMap((node) => {
       const before = found.length;
       const [drawn] = swapped([node], (json) => {
+        if (json.type === 'widget') return held(found.push(this.widget(json)) - 1);
         const it = drawNode(json, this.now, { markup: this.texts.markup, song: this.songs.known, css });
         if (!it) return null;
         const { name, html, plain, data } = it;
@@ -91,7 +97,7 @@ export class Shelf {
       const part = { markdown: found.length > before ? null : this.plainly(node) };
       return [{ type: 'htmlBlock', attrs: { html: held(found.push({ name: '', html: '', source: '', plain: '', part }) - 1) } }, drawn!];
     }));
-    const cards = cardStyles(body);
+    const cards = cardStyles(body + besides(found));
     return join([
       ...[...css].map(([name, sheet]) => styles(name, sheet)),
       ...(cards ? [styles(CARDS, cards)] : []),
@@ -113,17 +119,28 @@ export class Shelf {
     const parts: Part[] = [];
     for (const piece of apart(text)) {
       if (typeof piece !== 'string' && piece.part) { parts.push({ html: '', markdown: piece.part.markdown, plain: '' }); continue; }
-      if (typeof piece !== 'string' && !piece.data) { styles[piece.name] = piece.html.replace(/^<style>|<\/style>$/gu, ''); continue; }
+      if (typeof piece !== 'string' && isStyles(piece)) { styles[piece.name] = piece.html.replace(/^<style>|<\/style>$/gu, ''); continue; }
       if (!piece) continue;
       if (!parts.length) parts.push({ html: '', markdown: null, plain: '' });
       const part = parts.at(-1)!;
       if (typeof piece === 'string') { part.html += piece; part.plain += piece; continue; }
       // One that is all of its part, and not somewhere in a list or a quote.
-      if (!part.html) part.module = { name: piece.name, fields: { ...fieldsOf(piece.data!), ...typedOf(this.now.all.get(piece.name)?.fields ?? [], piece.data!.given) } };
+      if (!part.html && piece.data) part.module = { name: piece.name, fields: { ...fieldsOf(piece.data), ...typedOf(this.now.all.get(piece.name)?.fields ?? [], piece.data.given) } };
       part.html += piece.html;
       part.plain += piece.plain;
     }
-    return { styles, parts };
+    return { styles, parts: parts.map((part) => ({ ...part, html: withRoom(part.html, this.heights) })) };
+  }
+
+  /** How tall a widget is, once a browser has looked. */
+  heights: (name: string) => number[] | null = () => null;
+
+  /** Where nothing runs, there is a way to where it does. */
+  private widget(json: JSONContent): Exclude<Piece, string> {
+    const html = this.texts.markup([json]);
+    const { src = '', title = '' } = json.attrs as { src?: string; title?: string };
+    const caption = json.content?.length ? this.texts.markup([{ type: 'paragraph', content: json.content }]) : '';
+    return { name: 'widget', html, source: html, plain: `<p><a href="${escapeHtml(widgetPage(src))}">${escapeHtml(title || widgetPage(src))}</a></p>${caption}` };
   }
 
   /** What a definition makes of its own example. */
@@ -144,8 +161,8 @@ export class Shelf {
       return it && typeof piece !== 'string' ? { ...piece, html: it.html, plain: it.plain, data: it.data } : piece;
     });
     // Those of galleries and the like come with Inkstone, and are brought up to date with everything else.
-    if (!only) css.set(CARDS, cardStyles(pieces.filter((piece) => typeof piece === 'string').join('')));
-    const dressed = pieces.map((piece) => (typeof piece !== 'string' && !piece.data && !piece.part && css.has(piece.name) ? styles(piece.name, css.get(piece.name)!) : piece));
+    if (!only) css.set(CARDS, cardStyles(besides(pieces)));
+    const dressed = pieces.map((piece) => (typeof piece !== 'string' && isStyles(piece) && css.has(piece.name) ? styles(piece.name, css.get(piece.name)!) : piece));
     return { ...text, ...join(dressed) };
   }
 
@@ -160,7 +177,7 @@ export class Shelf {
     const as = (piece: Piece) => (typeof piece === 'string' ? piece : draws.has('*') || draws.has(piece.name) ? piece.source : plain ? piece.plain : piece.html);
     return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => {
       const { blocks: _, ...rest } = text;
-      return [lang, { ...rest, html: apart(text).map(as).join(''), ...(parts ? this.whole(text) : {}) }];
+      return [lang, { ...rest, html: withRoom(apart(text).map(as).join(''), this.heights), ...(parts ? this.whole(text) : {}) }];
     })) };
   }
 }
