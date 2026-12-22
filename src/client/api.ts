@@ -29,7 +29,8 @@ export interface Library extends Me {
 }
 
 export type Permission = 'read' | 'suggest' | 'write' | 'publish';
-export interface Agent { id: string; name: string; may: Permission; /** null: all of them. */ spaces: string[] | null; createdAt: string; seenAt: string | null }
+export type Ability = Exclude<Permission, 'read'> | 'delete' | 'manage';
+export interface Agent { id: string; name: string; may: Permission; /** Taken out of that. */ without: Ability[]; /** null: all of them. */ spaces: string[] | null; createdAt: string; seenAt: string | null }
 export interface Device { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
 export interface Passkey { id: string; device: string; createdAt: string }
 /** An app at the door: what it calls itself, and where it goes back to. */

@@ -62,6 +62,8 @@ Before you call a post done, run check_post and fix what says stop.${credits ? '
 
 Whatever the owner can do here you can do too, as far as they let you: what you are not offered, they kept to themselves. Publishing, sharing, deleting and changing settings are for when they asked for it.`;
 
+const open = (agent: Agent, tool: Tool) => may(agent, tool.needs) || (tool.or !== undefined && may(agent, tool.or));
+
 /** The blocks only this library has, so an agent can use them as the owner does. */
 export function ownBlocks({ grammar, code }: Blocks): string {
   const lines = [
@@ -154,7 +156,7 @@ export class Agents {
 
   private change = (tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent): void => {
     const before = tx.model === 'post' && tx.op === 'update' ? this.store.get('post', tx.record) : null;
-    const done = this.store.apply({ ...tx, id: crypto.randomUUID(), at: new Date().toISOString() }, agent.name, may(agent, 'publish'));
+    const done = this.store.apply({ ...tx, id: crypto.randomUUID(), at: new Date().toISOString() }, agent.name, agent.may === 'publish');
     if ('refused' in done) throw new Mistake(REFUSED[done.refused] ?? `The value for "${done.refused}" cannot be used.`);
     if (before) this.unread.noteFields(before, tx.set, agent.name);
   };
@@ -541,6 +543,7 @@ export class Agents {
         outside: true,
         description: 'Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead.',
         needs: 'write',
+        or: 'publish',
         properties: { post: POST, note: string('For the owner: what changed and why it is ready.') },
         required: ['post'],
         run: async (input) => {
@@ -678,7 +681,7 @@ export class Agents {
     switch (method) {
       case 'tools/list':
         return { result: {
-          tools: this.tools(agent).filter((tool) => may(agent, tool.needs)).map((tool) => ({
+          tools: this.tools(agent).filter((tool) => open(agent, tool)).map((tool) => ({
             name: tool.name,
             description: tool.description,
             inputSchema: { type: 'object', properties: tool.properties, required: tool.required ?? [], additionalProperties: false },
@@ -687,7 +690,7 @@ export class Agents {
         } };
       case 'tools/call': {
         const tool = this.tools(agent).find((entry) => entry.name === params.name);
-        if (!tool || !may(agent, tool.needs)) return error(-32602, `No tool "${String(params.name)}"`);
+        if (!tool || !open(agent, tool)) return error(-32602, `No tool "${String(params.name)}"`);
         const input = (params.arguments ?? {}) as Input;
         const missing = tool.required?.find((name) => input[name] === undefined);
         const strange = Object.keys(input).find((name) => !Object.hasOwn(tool.properties, name));
