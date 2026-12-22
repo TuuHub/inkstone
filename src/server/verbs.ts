@@ -73,6 +73,8 @@ const object = (value: unknown, name: string): Input => {
   return value as Input;
 };
 /** What of `write` is the text itself. */
+/** Said here and not in what every agent hears, since few texts have them. */
+const PAPER = 'Formulas are TeX: $x$, or $$ on lines of their own. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 
@@ -155,7 +157,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
       properties: {
         post: [string('The one to change: its title, slug or id. A new one when left out, which needs a title of its own.'), 'edit_post', 'set_post'],
         lang: [...LANG],
-        markdown: [string('The whole text.')],
+        markdown: [string(`The whole text. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
         version: [string('With markdown for a text that is there: the version read gave you, or your last write. What others wrote since then stays.'), 'edit_post'],
         ...Object.fromEntries(Object.entries({ ...offers.get('create_post')?.schema.properties, ...offers.get('set_post')?.schema.properties }).filter(([name]) => !['post', 'lang', 'markdown'].includes(name)).map(([name, schema]) => [name, [schema] as Said])),

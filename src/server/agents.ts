@@ -51,9 +51,6 @@ const VERSION = '0.1.0';
 const POST = string('The post or note: its id, its slug, or its title.');
 const SEEN = string('With markdown: the version read_post gave you, or your last edit_post. What others wrote since then stays.');
 
-/** Said where a text is written, since not every one has them. */
-const PAPER = 'Formulas are TeX: $x$, or $$ on lines of their own. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';
-
 /** What clients take in of what a server says about itself, at least Claude Code: the rest is cut off. */
 const HEARD = 4096;
 
@@ -584,7 +581,7 @@ export class Agents {
         name: 'create_post',
         description: 'A new draft, which nobody but the owner sees until it is published; or a new note, when space is one for notes.',
         needs: 'write',
-        properties: { ...FIELDS, markdown: string(`The text. ${PAPER}`), lang: LANG },
+        properties: { ...FIELDS, markdown: string('The text.'), lang: LANG },
         required: ['title'],
         run: (input) => {
           const lang = input.lang === undefined ? languages[0]! : String(input.lang);
@@ -612,7 +609,7 @@ export class Agents {
           post: POST,
           lang: LANG,
           edits: { type: 'array', items: { type: 'object', properties: { find: string('Exact text.'), replace: string('What takes its place. Empty deletes it.') }, required: ['find', 'replace'] } },
-          markdown: string(`The whole text, instead of edits. ${PAPER}`),
+          markdown: string('The whole text, instead of edits.'),
           version: SEEN,
         },
         required: ['post'],
