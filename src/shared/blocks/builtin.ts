@@ -33,17 +33,17 @@ const conversation = (): BlockFields => ({
 .turn { display: flex; flex-direction: column; align-items: flex-start; margin-top: .6em; }
 .turn.own { align-items: flex-end; }
 .turn.same { margin-top: 0; }
-.name { display: flex; align-items: center; gap: .4em; margin: 0 0 .25em .2em; font-size: .8em; opacity: .65; }
+.name { display: flex; align-items: center; gap: .4em; margin: 0 0 .25em .2em; font-size: .8em; color: var(--ink-soft); }
 .name img { width: 1.6em; height: 1.6em; border-radius: 50%; object-fit: cover; margin: 0; }
-.bubble { position: relative; max-width: 78%; padding: .5em .95em; border-radius: 1.15em; background: color-mix(in srgb, currentColor 8%, transparent); overflow-wrap: anywhere; }
+.bubble { position: relative; max-width: 78%; padding: .5em .95em; border-radius: var(--ink-radius, 1.15em); background: var(--ink-fill, color-mix(in srgb, currentColor 8%, transparent)); overflow-wrap: anywhere; }
 .own .bubble { background: color-mix(in srgb, currentColor 17%, transparent); }
 .plus { position: absolute; right: -.5em; bottom: -.75em; display: flex; gap: .3em; font-size: .85em; line-height: 1; }
 .turn:has(.plus) { margin-bottom: .7em; }
-.rule { margin: .9em 0 .3em; text-align: center; font-size: .8em; opacity: .55; }
-.rule:empty { height: 1px; background: currentColor; opacity: .14; }
+.rule { margin: .9em 0 .3em; text-align: center; font-size: .8em; color: var(--ink-soft, color-mix(in srgb, currentColor 55%, transparent)); }
+.rule:empty { height: 1px; background: var(--ink-line); }
 @supports (color: oklch(from red l c h)) {
-  .own .bubble { background: currentColor; }
-  .own .bubble > span { color: oklch(from currentColor clamp(0, (.62 - l) * 1000, 1) 0 0); }
+  .own .bubble { background: var(--ink-accent); }
+  .own .bubble > span { color: var(--ink-on-accent); }
 }`,
   plain: `{{#each lines}}{{#if rule}}<hr>{{else}}<p>{{#if name}}<strong>{{name}}</strong>: {{/if}}{{text}}{{#each plus}} {{it}}{{/each}}</p>
 {{/if}}{{/each}}`,
@@ -61,13 +61,13 @@ const poem = (): BlockFields => ({
 <div class="verse">{{content}}</div>
 {{#if by}}<p class="by">— {{by}}</p>{{/if}}
 </div>`,
-  css: `.poem { line-height: 2; font-family: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', STSong, Georgia, serif; }
+  css: `.poem { line-height: 2; font-family: var(--ink-serif); }
 .poem.plain { font-family: inherit; }
 .poem.center { text-align: center; }
 .title { margin: 0 0 .6em; font-weight: 600; }
 .verse p { margin: 0 0 1em; }
 .verse p:last-child { margin-bottom: 0; }
-.by { margin: .6em 0 0; font-size: .9em; opacity: .65; }`,
+.by { margin: .6em 0 0; font-size: .9em; color: var(--ink-soft); }`,
   plain: `{{#if title}}<p><strong>{{title}}</strong></p>{{/if}}{{content}}{{#if by}}<p>— {{by}}</p>{{/if}}`,
 });
 
@@ -77,11 +77,11 @@ const music = (sources: SongSource[]): BlockFields => ({
   fields: ['id', ...sources.map(({ key }) => key)].map((key) => ({ key, label: key, type: 'number' as const, min: 1 })),
   about: 'A song, by its number at Apple Music.',
   template: `{{#if url}}<a class="song" href="{{url}}" target="_blank">{{#if artwork}}<img src="{{artwork}}" alt="" width="56" height="56">{{/if}}<span class="words"><b>{{song}}</b>{{#if artist}}<small>{{artist}}</small>{{/if}}</span></a>{{else}}<p class="song"><span class="words"><b>{{song}}</b>{{#if artist}}<small>{{artist}}</small>{{/if}}</span></p>{{/if}}`,
-  css: `.song { display: flex; align-items: center; gap: .85em; margin: 0; padding: .6em; border-radius: 14px; background: color-mix(in srgb, currentColor 5%, transparent); color: inherit; text-decoration: none; }
-.song img { flex: none; width: 56px; height: 56px; margin: 0; border-radius: 9px; object-fit: cover; }
+  css: `.song { display: flex; align-items: center; gap: .85em; margin: 0; padding: .6em; border-radius: var(--ink-radius, 14px); background: var(--ink-fill); color: inherit; text-decoration: none; }
+.song img { flex: none; width: 56px; height: 56px; margin: 0; border-radius: calc(var(--ink-radius, 14px) * .65); object-fit: cover; }
 .words { display: flex; flex-direction: column; min-width: 0; line-height: 1.45; }
 .words b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.words small { font-size: .85em; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
+.words small { font-size: .85em; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
   plain: '<p>{{#if url}}<a href="{{url}}">{{song}}</a>{{else}}{{song}}{{/if}}{{#if artist}} · {{artist}}{{/if}}</p>',
 });
 

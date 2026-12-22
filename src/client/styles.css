@@ -694,6 +694,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .set-key + .set-row { margin-top: 10px; border-top: 0; }
 .set-key > div { display: flex; gap: 6px; }
 .set-key label { display: grid; gap: 6px; }
+.set-key textarea.set-code { height: auto; padding-block: 8px; font: 13px/1.6 var(--code); resize: vertical; white-space: pre; }
 .set-bad { margin-left: 10px; color: var(--danger); }
 .set-key .set-into { align-items: center; gap: 12px; }
 .set-into > .button { background: var(--page); }

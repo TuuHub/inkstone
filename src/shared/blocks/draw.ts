@@ -14,6 +14,7 @@ import type { BlockFields } from './define.ts';
 import { frameOf, readLines, readQuote, valuesOf, type Given, type Line } from './read.ts';
 import { escapeHtml, safeCss, safeHtml } from './safe.ts';
 import { fill, TemplateError, type Scope } from './template.ts';
+import { themed } from './theme.ts';
 
 // --- What there is ------------------------------------------------------------------
 
@@ -125,6 +126,11 @@ const CONTENT = '\uE000content';
 
 const inside = (data: BlockData, as: 'html' | 'plain') => (data.content ?? []).map((part) => (typeof part === 'string' ? part : part[as])).join('');
 
+/** What was filled in, for whoever wants to do something else with it. */
+export const fieldsOf = ({ given, title, by, lines }: BlockData): Record<string, unknown> => ({
+  ...Object.fromEntries(Object.entries(given).filter(([, value]) => value !== '')), ...(title ? { title } : {}), ...(by ? { by } : {}), ...(lines ? { lines } : {}),
+});
+
 export function draw(data: BlockData, block: BlockFields): Drawn {
   const { name } = block;
   const root = `.ink-${name}`;
@@ -148,17 +154,15 @@ export function draw(data: BlockData, block: BlockFields): Drawn {
   if (block.frame) {
     const address = frameOf(block.frame, values);
     const size = block.height ? `height:${block.height}px` : 'aspect-ratio:16/9';
-    body = address ? `<iframe src="${escapeHtml(address)}" title="${escapeHtml(label)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" style="display:block;width:100%;${size};border:0"></iframe>` : '';
+    body = address ? `<iframe src="${escapeHtml(address)}" title="${escapeHtml(label)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" style="display:block;width:100%;${size};border:0;border-radius:var(--ink-radius,0)"></iframe>` : '';
     plain = block.plain ? bare(from(block.plain, 'plain')) : address ? `<p><a href="${escapeHtml(address)}">${escapeHtml(label)}</a></p>` : '';
   } else {
     body = from(block.template);
     plain = bare(from(block.plain || block.template, 'plain'));
   }
-  const given = Object.fromEntries(Object.entries(data.given).filter(([, value]) => value !== ''));
-  const more = { ...given, ...(data.title ? { title: data.title } : {}), ...(data.by ? { by: data.by } : {}), ...(data.lines ? { lines: data.lines } : {}) };
   return {
-    html: `<div class="ink-block ink-${name}" data-block="${name}" data-fields="${escapeHtml(JSON.stringify(more))}">${body.replace(/\s*\n\s*/gu, '\n').trim()}</div>`,
-    css: `${root}{position:relative;margin:1.75em 0}${root},${root} *{box-sizing:border-box}${tight(safeCss(block.css, root, `${name}-`))}`,
+    html: `<div class="ink-block ink-${name}" data-block="${name}" data-fields="${escapeHtml(JSON.stringify(fieldsOf(data)))}">${body.replace(/\s*\n\s*/gu, '\n').trim()}</div>`,
+    css: `${themed(`${root}{position:relative;margin:var(--ink-space) 0;font-family:var(--ink-font)}`)}${root},${root} *{box-sizing:border-box}${tight(safeCss(block.css, root, `${name}-`))}`,
     plain,
     ...(problem ? { problem } : {}),
   };

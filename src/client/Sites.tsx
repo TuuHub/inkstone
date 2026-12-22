@@ -12,6 +12,7 @@ import { Icon } from './icons.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
 import { nameTrouble, openSpace, spaceName, useSpaces } from './spaces.tsx';
+import { OutletRow } from './Outlet.tsx';
 import { sure } from './ui/Over.tsx';
 import { Button, Menu, Pop, say } from './ui/ui.tsx';
 
@@ -71,6 +72,7 @@ function Site({ space, named, links, onLinks }: { space: Space; named: boolean; 
         <Row name={t('Translation address')}><Line label={t('Translation address')} placeholder={space.address || usual.translation} value={space.translation} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
       )}
       <Row name={t('Draft page')}><Line label={t('Draft page')} placeholder={(main && library.draft) || `${library.origin}/draft/{key}/{lang}`} value={space.draft} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
+      {links && <OutletRow space={space.id} outlet={links.outlet} onLinks={onLinks} />}
       <Row name={t('Deploy hook')}>
         {links && (links.hook && !editing ? (
           <>

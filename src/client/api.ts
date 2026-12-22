@@ -39,7 +39,11 @@ export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 
 /** How a site is told of a post, and whether it can read them. */
-export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean } }
+export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null }
+/** The repository of a site that is built from files, and how a page in it is written. */
+export interface Outlet { address: string; branch: string; generator: Generator; place: string; front: string }
+export type Generator = 'hugo' | 'hexo' | 'other';
+export type OutletForm = Omit<Outlet, 'generator'> & { key: string; generator: Generator | '' }
 
 /** Where files lie. Null for a bucket: with Inkstone itself. */
 export interface Storage {
@@ -106,6 +110,11 @@ export const api = {
   setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
   newSiteKey: (space: string) => post<{ key: string }>(`sites/${space}/key`).then(({ key }) => key),
   dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
+
+  connectOutlet: (space: string, form: OutletForm) => ask<SiteLinks>('PUT', `sites/${space}/outlet`, form),
+  leaveOutlet: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/outlet`),
+  /** Everything that is out, once more. */
+  sendAll: (space: string) => post<{ sent: number; error: string | null }>(`sites/${space}/outlet`),
 
   /** Posts that are out with blocks as they were defined before. */
   oldLooks: (block: string) => get<{ waiting: number }>(`blocks?block=${encodeURIComponent(block)}`).then(({ waiting }) => waiting),

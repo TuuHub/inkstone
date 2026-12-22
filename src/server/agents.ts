@@ -17,6 +17,7 @@ import type { Exports } from './export.ts';
 import type { Guests } from './guests.ts';
 import { libraryTools, linkTo, nameOf, sees, spaceOf } from './library-tools.ts';
 import { Mistake } from './mistake.ts';
+import type { Outlets } from './outlets.ts';
 import type { Photos } from './photos.ts';
 import type { Releases } from './release.ts';
 import type { Remarks } from './remarks.ts';
@@ -105,6 +106,7 @@ export class Agents {
     private files: Files,
     private events: Events,
     private shelf: Shelf,
+    private outlets: Outlets,
   ) {}
 
   // --- Helpers ---------------------------------------------------------------
@@ -647,7 +649,7 @@ export class Agents {
           return { taken_back: { by: post.unread.by, fields: post.unread.fields, texts: post.unread.bodies.length } };
         },
       },
-      ...libraryTools({ store: this.store, sites: this.sites, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), change: this.change }, agent),
+      ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), change: this.change }, agent),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
     ];
   }
