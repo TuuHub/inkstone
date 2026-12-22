@@ -658,9 +658,47 @@ shows it.
 ```sh
 bun install
 bun run dev     # the app on :4681, the server on :4680
+bun run demo    # the same, with something in it
 bun test
 bun run check
 ```
+
+### The demo
+
+`bun run demo` fills a folder of its own, `data/demo`, the first time, and says
+how to sign in. What you write in `data` stays as it is. `bun run demo --fresh`
+throws the demo away and makes it again; it comes out the same for everybody.
+
+- **雨季总会再来 / The Rains Come Back** is one article in two languages with a
+  bit of everything in its place: five widgets, film, sound, a chat, a poem.
+- **One of Everything** has each kind of content in every form it can take. Look
+  here after a change to how something is drawn.
+- **样样都坏了一点** is a draft in which something is wrong with every block.
+- The others are long, titled at length, in many scripts, unlisted, put away,
+  changed since they went out, or waiting for a yes to an agent. There are notes
+  under notes, one of them shared, and a second site.
+
+It is all in `demo/`, as Markdown that names its pictures and widgets by path.
+**A new kind of content, or a new form of one, goes into
+`demo/posts/one-of-everything.md`**: `tests/demo.test.ts` fails until each is
+there. Nothing in the demo is about anybody. Pictures and sounds are free to pass
+on, and `demo/media/credits.ts` says whose they are.
+
+The same demo can stand open to everybody. `docker build --target demo` makes a
+server where whoever says what to call them at the door has a copy of their own,
+which is deleted when they have been away for a day; the sidebar has a button to
+start over. Give it `ORIGIN`, a volume at `/data`, and something in front that
+speaks https. Its address brings `demo/share.png` when it is passed on; other
+installs have no card. Nobody sees what another writes: without the cookie of a
+copy there is only the demo itself, to be read. The pictures, sounds and film
+are there once for all of them, and nobody can put in files of their own: a
+picture somebody adds stays in their browser. A visitor can write 8 MB, an
+address gets 20 copies an hour, and there are 300 at most; the server asks no
+address that a visitor names, so buckets, repositories and hooks do not connect
+there. Behind a proxy, name the header it puts a visitor's address in as
+`ADDRESS_HEADER`, such as `CF-Connecting-IP`, or all of them count as one. All
+of it is in `demo/visitors.ts`. `demo/compose.yaml` runs it with limits on
+memory and processor, for Dokploy and the like.
 
 `src/shared` is what both sides agree on, `src/server` the server,
 `src/client` the app. In the server, `machine.ts` is what is only true with Bun

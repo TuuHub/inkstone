@@ -1,0 +1,64 @@
+// What stands around the demo's posts: who writes, where things are kept, and
+// what an agent and a guest have said. The posts themselves are in `posts`.
+
+import type { SettingsFields, SpaceFields, TagFields } from '../src/shared/model.ts';
+import type { Song } from '../src/shared/outside.ts';
+
+export const SETTINGS_HERE: Partial<SettingsFields> = {
+  name: 'Rain Check', languages: ['zh', 'en'], music: true, credits: true, comments: true,
+  authors: [
+    { id: 'demo-yan', name: '阿檐', url: '', avatar: 'media/cat-face.jpg', bio: '住过几座多雨的城市。' },
+    { id: 'demo-moss', name: 'Moss Keller', url: 'https://example.com/moss', avatar: '', bio: 'Keeps a bucket on the roof.' },
+  ],
+};
+export const OWNER_HERE = { name: '阿檐', email: 'yan@example.com' };
+
+/** By the folder their posts are in. */
+export const SPACES: Record<string, { id: string; set: Partial<SpaceFields> }> = {
+  notes: { id: 'demo-notes', set: { name: '笔记', icon: '🌧️', kind: 'notes', order: 1 } },
+  gauge: { id: 'demo-gauge', set: { name: 'The Gauge', icon: '🪣', kind: 'site', order: 2 } },
+};
+
+export const TAGS: (TagFields & { slug: string })[] = [
+  { slug: 'rain', name: '雨', 'name:en': 'Rain' },
+  { slug: 'field-notes', name: '手记', 'name:en': 'Field notes' },
+  { slug: 'workshop', name: '工具间', 'name:en': 'Workshop' },
+  { slug: 'umbrellas', name: '伞', 'name:en': 'Umbrellas' },
+  { slug: 'tin-roofs', name: '铁皮屋顶', 'name:en': 'Tin roofs' },
+];
+
+/** What Apple's catalogue says of it, so that nobody has to be asked. */
+export const SONGS: Song[] = [{
+  id: '1481992568', title: '24 Préludes, Op. 28: No. 15 in D-Flat Major. Sostenuto "Raindrop"', artist: 'Lang Lang', album: 'Piano Book (Encore Edition)', year: '2019',
+  artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/e9/36/e6/e936e6db-2f0d-6a89-e12e-f7b116fdbb70/19UMGIM71917.rgb.jpg/200x200bb.jpg',
+  preview: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/40/f7/42/40f74280-fd24-52c9-47d4-8337c5c58343/mzaf_6389239146424341879.plus.aac.p.m4a',
+  url: 'https://music.apple.com/us/album/24-pr%C3%A9ludes-op-28-no-15-in-d-flat-major-sostenuto-raindrop/1481992380?i=1481992568',
+}];
+
+/** What an agent does once everything is there, as it would over MCP. */
+export const AGENT = 'Drizzle';
+export const AGENT_DOES: { name: string; arguments: Record<string, unknown> }[] = [
+  // Out already, and changed since by somebody else than the owner.
+  { name: 'edit_post', arguments: { post: 'demo-changed', edits: [{ find: 'On the third night I bought earplugs.', replace: 'On the third night I bought earplugs.\n\nOn the seventh I slept without them, and missed it when it stopped.' }] } },
+  { name: 'add_comment', arguments: { post: 'demo-asked', on: 'petrichor', text: 'The word is from 1964, by two Australian chemists. Worth half a sentence?' } },
+  { name: 'add_comment', arguments: { post: 'demo-asked', text: 'I like where this ends. The title could stop there too: “Before”.' } },
+  { name: 'suggest_edits', arguments: { post: 'demo-asked', edits: [
+    { find: 'his sign and and lights', replace: 'his sign and lights', why: '“and” is there twice.' },
+    { find: 'The dogs knew an hour ago.', replace: 'The dogs **knew** an hour ago.' },
+  ] } },
+  { name: 'publish_post', arguments: { post: 'demo-asked', note: 'One typo left, see the suggestion. Otherwise ready.' } },
+];
+export const ANSWERS = [{ post: 'demo-asked', quote: 'petrichor', text: 'Half a sentence, yes. Not more.' }];
+export const GUEST = { post: 'demo-note-lines', name: '路过的人', on: '伞是一小块可以带走的屋檐', text: '这句可以用。' };
+
+/** Something long, to scroll through: forty days, a heading each. */
+export function fortyDays(): string {
+  const skies = ['Grey from edge to edge.', 'A bright line in the west, gone by ten.', 'Low cloud, sitting on the chimneys.', 'It rained before anybody was up, and went on.', 'Drizzle, the kind that you only see against a dark door.'];
+  const streets = ['The baker has put a mat out, and then a second mat for the first one.', 'Someone went by under a tablecloth.', 'The bus came with its lights on and nobody in it.', 'Children have given the big puddle a name.', 'The post was wet, and only the ink on the bills held.', 'A chair stood in the road and was let be.', 'Two people shared an umbrella too small for one.'];
+  const roofs = ['The leak over the stairs has moved a step down.', 'I emptied the bucket twice.', 'The gutter holds.'];
+  const of = (list: string[], day: number) => list[day % list.length]!;
+  return Array.from({ length: 40 }, (_, index) => {
+    const day = index + 1;
+    return [`## Day ${day}`, `${of(skies, day * 2)} ${of(streets, day * 3)}`, `${of(roofs, day)} ${of(streets, day * 3 + 4)} ${(day * 37) % 61} mm since yesterday.`, ...(day % 8 ? [] : ['> Still.'])].join('\n\n');
+  }).join('\n\n');
+}

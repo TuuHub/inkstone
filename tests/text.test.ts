@@ -135,6 +135,12 @@ test('what other places write in Markdown reads as blocks', () => {
   for (const markdown of ['- ![](https://e.com/a.png)\n- b', '- [ ] ![](https://e.com/a.png)', '- [ ] a\n  - [x] b\n- [x] c']) expect(texts.toMarkdown(read(markdown))).toBe(markdown);
 });
 
+test('code inside bold or a link is read as one of the two', () => {
+  const said = (markdown: string) => texts.toMarkdown(texts.fromMarkdown(markdown, blank()));
+  expect(said('**`a`** and *b `c`*')).toBe('`a` and *b* `c`');
+  expect(said('- **[`a`](https://e.com)**')).toBe('- [**a**](https://e.com)');
+});
+
 test('a list of things to do goes out the way themes know it', () => {
   expect(texts.html(texts.fromMarkdown('- [x] a', blank()))).toBe('<ul class="contains-task-list" data-type="taskList"><li class="task-list-item" data-type="taskItem" data-checked="true"><input type="checkbox" disabled="" checked=""/><div><p>a</p></div></li></ul>');
 });

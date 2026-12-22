@@ -3,7 +3,8 @@ dist
 build
 data
 .git
-.env*
+**/.env*
 *.log
 tests
+demo/serve.js
 .wrangler

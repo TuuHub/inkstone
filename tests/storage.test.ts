@@ -209,7 +209,11 @@ test('at another address every file is named by the new one, and nothing else ch
   store.write('a-walk', texts.difference(doc, texts.piece(markdown(old)))!);
   const { rev } = store.body('a-walk');
   store.set('post', 'a-walk', { live: { bodies: { 'a-walk': rev } } as never });
+  const frame = (at: string) => `<iframe src="${at}/widget/${'c'.repeat(32)}.jsx"></iframe><img src="${at}${url}">`;
+  moveIn(store, 'http://localhost:4680');
+  db.query("INSERT INTO published (post, space, release, slug, content, at) VALUES ('a-walk', 'default', 'r1', 'walk', ?, '')").run(JSON.stringify(frame('http://localhost:4680')));
   moveIn(store, origin);
+  expect(JSON.parse(db.query<{ content: string }, []>('SELECT content FROM published').get()!.content)).toBe(frame(origin));
   expect(store.settings.logo).toBe(now);
   expect(store.get('post', 'a-walk')!.shareImage).toBe(now);
   expect(texts.toMarkdown(texts.read(store.doc('a-walk'))).trim()).toBe(markdown(now));

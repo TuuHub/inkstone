@@ -1,0 +1,30 @@
+# The demo for everybody, a copy for each visitor: `docker compose -f demo/compose.yaml up -d --build`.
+# It is written for strangers, so it is shut in as far as it goes. It opens no
+# port: name its address and port 4680 in whatever stands in front.
+services:
+  demo:
+    build:
+      context: ..
+      target: demo
+    restart: unless-stopped
+    environment:
+      # Where browsers reach it.
+      ORIGIN: ${ORIGIN:?Where browsers reach it, such as https://demo.example.com}
+      # The header a proxy in front puts a visitor's address in, such as CF-Connecting-IP.
+      ADDRESS_HEADER: ${ADDRESS_HEADER:-}
+    volumes: ["data:/data"]
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 256
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+volumes:
+  data:
+    # The copies of those who are writing. The name stays when the project's changes.
+    name: ${VOLUME:-inkstone-demo}

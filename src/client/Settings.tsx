@@ -21,7 +21,7 @@ import { scopesFor, SECTION_NAMES } from './settings.ts';
 import { Sites } from './Sites.tsx';
 import { People } from './People.tsx';
 import { StoragePage } from './Storage.tsx';
-import { filesWaiting, keepPicture } from './sync/files.ts';
+import { filesWaiting, keepPicture, whyNotSent } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
 import { sure } from './ui/Over.tsx';
 import { ago, Button, Dialog, Keys, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
@@ -40,7 +40,7 @@ function Site() {
   const take = (file: File | undefined) => {
     if (!file?.type.startsWith('image/')) return;
     setBusy(true);
-    Promise.all([keepPicture(file), isInk(file)]).then(([src, logoInk]) => sync.set({ logo: src, logoInk }), () => say(t('Upload failed, try again'), { bad: true })).finally(() => setBusy(false));
+    Promise.all([keepPicture(file), isInk(file)]).then(([src, logoInk]) => sync.set({ logo: src, logoInk }), (error: unknown) => say(whyNotSent(error), { bad: true })).finally(() => setBusy(false));
   };
   return (
     <Group>
@@ -74,7 +74,7 @@ function Writer({ author, first, onChange, menu }: { author: Author; first: bool
   const take = (file: File | undefined) => {
     if (!file?.type.startsWith('image/')) return;
     setBusy(true);
-    keepPicture(file).then((avatar) => onChange({ avatar }), () => say(t('Upload failed, try again'), { bad: true })).finally(() => setBusy(false));
+    keepPicture(file).then((avatar) => onChange({ avatar }), (error: unknown) => say(whyNotSent(error), { bad: true })).finally(() => setBusy(false));
   };
   return (
     <li className="writer">

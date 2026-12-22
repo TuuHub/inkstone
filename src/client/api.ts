@@ -34,6 +34,8 @@ export interface Me {
   name: string;
   logo: string;
   logoInk: boolean;
+  /** Every visitor has a library of their own here, and it goes when they have been away for so many hours. */
+  demo?: { hours: number };
 }
 
 export interface Library extends Me {
@@ -116,6 +118,9 @@ export const api = {
   setPassword: (password: string) => post('account/password', { password }),
   dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
+  /** A copy of the demo for this visitor alone. */
+  makeDemo: (said: { site: string; name: string; face: number }) => post('demo', said),
+  dropDemo: () => ask('DELETE', 'demo'),
   passkeyOptions: () => post<never>('passkey/options'),
   addPasskey: (answer: unknown) => post('passkey/register', answer),
   removePasskey: (id: string) => ask('DELETE', `passkey/${encodeURIComponent(id)}`),
