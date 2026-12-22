@@ -1,0 +1,121 @@
+// Formulas as they are shown in the text, and the numbers of everything that
+// has one. What draws formulas comes with the first there is.
+
+import { Extension } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+
+import { AROUND, MATHS } from '../../shared/text/maths-style.ts';
+import { drawMaths, hasMaths, isMaths, kindOf, SIGNS, type Kind } from '../../shared/text/maths.ts';
+import { EquationNode, keysOf, MathNode, Paper } from '../../shared/text/paper.ts';
+import { t } from '../../shared/words.ts';
+import { late } from '../sync/renew.ts';
+
+// --- Drawing ------------------------------------------------------------------------
+
+const shown = new Set<() => void>();
+let coming: Promise<void> | null = null;
+const fetchMaths = () => {
+  coming ??= late(() => import('../../shared/text/temml.ts')).then(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`@layer maths{${MATHS}${AROUND.replace(/(?<=^|\})(?=[a-z]*\.math)/gu, '.prose ')}}`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    for (const draw of shown) draw();
+  }, () => { coming = null; });
+};
+
+const viewOf = (display: boolean) => ({ node }: { node: ProseMirrorNode }) => {
+  let now = node;
+  const dom = document.createElement(display ? 'div' : 'span');
+  dom.className = display ? 'ed-block math ed-equation' : 'math ed-math';
+  const draw = () => {
+    const tex = String(now.attrs.tex);
+    const blank = !tex.trim();
+    const wrong = !blank && hasMaths() && !isMaths(tex);
+    dom.toggleAttribute('data-blank', blank);
+    dom.toggleAttribute('data-bad', wrong);
+    dom.title = wrong ? t('This formula cannot be drawn') : '';
+    if (blank) dom.textContent = t('Formula');
+    // Drawn from a tree in which every word is escaped.
+    else dom.innerHTML = drawMaths(tex, display);
+  };
+  shown.add(draw);
+  draw();
+  if (!hasMaths()) fetchMaths();
+  return {
+    dom,
+    update: (next: ProseMirrorNode) => {
+      if (next.type !== now.type) return false;
+      const same = next.attrs.tex === now.attrs.tex;
+      now = next;
+      if (!same) draw();
+      return true;
+    },
+    ignoreMutation: () => true,
+    destroy: () => { shown.delete(draw); },
+  };
+};
+export const Maths = MathNode.extend({ addNodeView: () => viewOf(false) as never });
+export const Equation = EquationNode.extend({ addNodeView: () => viewOf(true) as never });
+
+// --- Numbers ------------------------------------------------------------------------
+
+export function paperIn(doc: ProseMirrorNode, lang: string): Paper {
+  const paper = new Paper(lang);
+  doc.descendants((node) => { paper.see(node.type.name, node.attrs, node.type.name === 'table' ? '' : node.textContent); return !node.type.spec.code; });
+  return paper;
+}
+
+const key = new PluginKey<{ paper: Paper; set: DecorationSet }>('numbers');
+export const paperOf = (state: EditorState): Paper => key.getState(state)!.paper;
+
+function numbers(doc: ProseMirrorNode, lang: string): { paper: Paper; set: DecorationSet } {
+  const paper = paperIn(doc, lang);
+  const all: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    const to = pos + node.nodeSize;
+    if (node.type.name === 'cite') {
+      const about = keysOf(node.attrs.to).map((one) => paper.refer(one));
+      const lost = about.some(({ isLost }) => isLost);
+      all.push(Decoration.node(pos, to, { class: 'ed-cite', 'data-said': paper.said(node.attrs.to), title: about.map((one) => (one.isLost ? t('“{key}” is not in this text', { key: one.key }) : one.about)).join('\n'), ...(lost ? { 'data-bad': '' } : {}) }));
+    } else if (node.attrs.label) {
+      const said = paper.numberOf(node.attrs.label);
+      if (said) all.push(Decoration.node(pos, to, node.type.name === 'equation' ? { 'data-number': `(${paper.places.get(String(node.attrs.label))!.n})` } : { style: `--number: "${said}"; --numbered: 1`, 'data-numbered': '' }));
+    }
+    return !node.type.spec.code;
+  });
+  return { paper, set: DecorationSet.create(doc, all) };
+}
+
+export const Numbers = Extension.create<{ lang: string }>({
+  name: 'numbers',
+  addOptions: () => ({ lang: '' }),
+  addProseMirrorPlugins() {
+    const { lang } = this.options;
+    return [new Plugin({
+      key,
+      state: { init: (_, { doc }) => numbers(doc, lang), apply: (tr, before) => (tr.docChanged ? numbers(tr.doc, lang) : before) },
+      props: { decorations: (state) => key.getState(state)?.set },
+    })];
+  },
+});
+
+/** A name nobody has yet for a thing that others are to refer to. */
+export function nameFor(kind: Kind, words: string, paper: Paper): string {
+  const said = words.toLowerCase().match(/[a-z][a-z0-9]+/gu)?.slice(0, 2).join('-') ?? '';
+  for (let n = 1; ; n += 1) {
+    const name = `${SIGNS[kind]}:${said ? (n > 1 ? `${said}-${n}` : said) : n}`;
+    if (!paper.places.has(name)) return name;
+  }
+}
+export { kindOf };
+
+/** Gives the thing at `pos` a name, if it has none. */
+export function named(view: EditorView, pos: number, kind: Kind): string {
+  const node = view.state.doc.nodeAt(pos)!;
+  if (node.attrs.label) return String(node.attrs.label);
+  const label = nameFor(kind, node.type.name === 'equation' ? '' : String(node.attrs.caption || node.textContent), paperOf(view.state));
+  view.dispatch(view.state.tr.setNodeAttribute(pos, 'label', label));
+  return label;
+}

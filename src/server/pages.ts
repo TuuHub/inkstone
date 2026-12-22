@@ -52,6 +52,8 @@ export interface Profile extends Way {
   /** The lines on top. Themes do not agree on names, so this is only where to begin. */
   front: string;
   /** Files it needs besides. */
+  /** Where a page that is no post lies, when the site has an address for those: where it is in no list. */
+  pages?: { own: string; abroad: string };
   files?: { path: string; text: string }[];
 }
 export const GENERATORS = ['hugo', 'hexo', 'other'] as const;
@@ -109,11 +111,12 @@ export const PROFILES: Record<Generator, Profile> = {
   hugo: {
     signs: [/^(?:hugo\.(?:toml|ya?ml|json)|config\.toml|config|archetypes)$/u, /^(?:content|archetypes|hugo\.(?:toml|ya?ml|json))$/u],
     place: 'content/posts/{slug}.{lang}.md', folders: { in: 'content', names: ['posts', 'post', 'blog', 'articles'] },
+    pages: { own: 'content/{slug}.md', abroad: 'content/{slug}.{lang}.md' },
     front: HUGO, html: 'shortcode', footnotes: 'own',
     // Whatever stands inside goes out untouched, also where raw HTML is switched off.
     files: [{ path: 'layouts/shortcodes/inkstone.html', text: '{{- .Inner | safeHTML -}}\n' }],
   },
-  hexo: { signs: [/^_config\.ya?ml$/u, /^source$/u], place: 'source/_posts/{slug}-{lang}.md', front: HEXO, html: 'bare', footnotes: 'links' },
+  hexo: { signs: [/^_config\.ya?ml$/u, /^source$/u], place: 'source/_posts/{slug}-{lang}.md', pages: { own: 'source/{slug}/index.md', abroad: 'source/{lang}/{slug}/index.md' }, front: HEXO, html: 'bare', footnotes: 'links' },
   other: { signs: [], place: 'posts/{slug}.{lang}.md', front: OTHER, html: 'bare', footnotes: 'links' },
 };
 
@@ -181,10 +184,14 @@ export const pathOf = (place: string, { slug, lang, usual, date }: { slug: strin
 
 /** How a site wants its files. */
 export interface Form { generator: Generator; place: string; front: string }
+/** Whether a post lies among the site's own pages. `apart`: they have an address of their own. */
+export const isApart = (post: Pick<Published, 'visibility'>, generator: Generator, apart: boolean): boolean => apart && post.visibility === 'page' && Boolean(PROFILES[generator].pages);
 export interface Page { path: string; text: string }
 
 /** Every language of a post as a file of its own. `usual`: the language of the site. */
-export function pagesOf(post: Published, { generator, place, front }: Form, usual: string, partsOf: (text: PublishedText) => Whole): Page[] {
+export function pagesOf(post: Published, { generator, place, front }: Form, usual: string, partsOf: (text: PublishedText) => Whole, apart = false): Page[] {
+  const own = isApart(post, generator, apart);
+  const hidden = post.visibility !== 'public' && !own;
   return Object.entries(post.texts).map(([lang, text]) => {
     const by = post.shareImageBy?.name ?? '';
     const values: Front = {
@@ -193,11 +200,11 @@ export function pagesOf(post: Published, { generator, place, front }: Form, usua
       cover: post.shareImage, cover_alt: post.shareImage && post.shareImageAlt, cover_caption: post.shareImage && [post.shareImageCaption, by].filter(Boolean).join(' · '),
       share_image: text.seo.image ?? '',
       // Said only when it is so: a line left out is what most themes take for no.
-      canonical: post.canonical, featured: post.featured || '', noindex: post.noindex || post.visibility === 'unlisted' || '', unlisted: post.visibility === 'unlisted' || '', list: post.visibility === 'unlisted' ? 'never' : '',
+      canonical: post.canonical, featured: post.featured || '', noindex: post.noindex || post.visibility === 'unlisted' || '', unlisted: hidden || '', list: hidden ? 'never' : '',
       comments: post.comments !== 'closed', words: text.words, former: post.former ?? [],
       ...Object.fromEntries(Object.entries(post.fields ?? {}).map(([key, value]) => [`fields.${key}`, value])),
     };
-    return { path: pathOf(place, { slug: post.slug, lang, usual, date: post.publishedAt }), text: `${frontOf(front, values)}\n${bodyOf({ ...partsOf(text), release: post.release }, PROFILES[generator])}` };
+    return { path: pathOf(own ? PROFILES[generator].pages![lang === usual ? 'own' : 'abroad'] : place, { slug: post.slug, lang, usual, date: post.publishedAt }), text: `${frontOf(front, values)}\n${bodyOf({ ...partsOf(text), release: post.release }, PROFILES[generator])}` };
   });
 }
 

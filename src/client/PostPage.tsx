@@ -27,7 +27,7 @@ import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
 import { go, Link, to } from './route.ts';
-import { Share } from './Share.tsx';
+import { Share, Sharers, useShared } from './Share.tsx';
 import { SpeechPanel } from './SpeechPanel.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
@@ -36,7 +36,7 @@ import { callTab } from './tab.ts';
 import type { Seeing } from './Waiting.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
-import { ago, Button, Menu, NARROW, Pop, say, useLatest, useMedia, useTip } from './ui/ui.tsx';
+import { ago, Button, Menu, Hang, NARROW, Pop, say, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
   const post = usePost(id);
@@ -59,7 +59,7 @@ const ASIDE = { start: 312, least: 264, most: 480 };
 
 function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: boolean }) {
   const world = useWorld();
-  const { sync, library } = world;
+  const { sync } = world;
   const { name } = useSettings();
   const { count } = usePrefs();
   const writes = useAllows('write', post);
@@ -223,19 +223,23 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     <>
       <Head sideOpen={sideOpen}>
         {(note || (post.under && isByHand(room))) && <Path post={post} />}
-        {!note && <Languages post={post} lang={lang} reading={reading} />}
+        {!note && <Languages post={post} lang={lang} reading={reading} narrow={narrow} />}
         {writes && <KeptAt onHistory={() => setHistory(true)} />}
         <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
         <Around post={post} />
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
-        {!note && writes && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
-        {(publishes || library.owner) && <Share post={post} />}
+        {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
+        {!note && writes && (!narrow || view) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
+        {!narrow && <Share post={post} />}
         {!note && publishes && <Publish post={post} reading={reading} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
-        <More post={post} here={here} />
+        <More post={post} here={here} narrow={narrow} first={[
+          ...(!note && writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', keys: KEYS.preview, run: () => setView('page') }] satisfies MenuItem[] : []),
+          ...(read ? [{ id: 'speech', label: t('Speech'), icon: 'wave', run: openSpeech }] satisfies MenuItem[] : []),
+        ]} />
         {(!narrow || threads.length > 0) && (
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen || docked} onClick={openMargin}>{threads.length || undefined}</Button>
         )}
-        {read && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
+        {read && !narrow && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
         <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />
       </Head>
       {view && !narrow && <Views view={view} wide={wide} onView={setView} onOpen={() => openPreview(post, lang)} />}
@@ -386,9 +390,16 @@ function Here({ by, name, hue }: { by: string; name: string; hue: number }) {
   return <><span className="around-one" role="img" aria-label={t('{by} is here', { by: name })} style={{ '--hue': hue } as React.CSSProperties} {...props}><ByMark by={by} size={22} /></span>{tip}</>;
 }
 
-function Languages({ post, lang, reading }: { post: Post; lang: string; reading: Reading }) {
+function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; reading: Reading; narrow: boolean }) {
   const all = langsOf(post);
   if (all.length < 2) return null;
+  if (narrow) {
+    return (
+      <Pop label={t('Language')} button={(props) => <Button className="head-lang" aria-label={`${t('Language')} ${ownName(lang)}`} {...props}><span lang={lang}>{ownName(lang)}</span><Icon name="down" size={12} /></Button>}>
+        {(close) => <Menu onDone={close} items={all.map((code) => ({ id: code, label: ownName(code), checked: code === lang, run: () => go(to.text(post, code)) }))} />}
+      </Pop>
+    );
+  }
   return (
     <div className="tabs" role="group" aria-label={t('Language')}>
       {all.map((code) => (
@@ -407,12 +418,25 @@ function Languages({ post, lang, reading }: { post: Post; lang: string; reading:
   );
 }
 
-function More({ post, here }: { post: Post; here: Parameters<typeof postMenu>[2] }) {
+/** All else that can be done here. On a phone also what the line above has no room for. */
+function More({ post, here, narrow, first }: { post: Post; here: Parameters<typeof postMenu>[2]; narrow: boolean; first: MenuItem[] }) {
   const world = useWorld();
+  const shared = useShared(post);
+  const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
+  const [open, setOpen] = React.useState<'menu' | 'share' | null>(null);
+  const close = () => setOpen(null);
+  const rest = postMenu(world, post, here);
+  const items: MenuItem[] = !narrow ? rest : [
+    ...first,
+    ...(shared.may ? [{ id: 'share', label: shared.word, icon: 'people', run: () => setOpen('share') }] satisfies MenuItem[] : []),
+    ...rest.map((item, index) => (index ? item : { ...item, apart: true })),
+  ];
   return (
-    <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
-      {(close) => <Menu items={postMenu(world, post, here)} onDone={close} />}
-    </Pop>
+    <>
+      <Button ref={setAnchor} icon="more" label={t('More')} aria-haspopup="dialog" aria-expanded={open !== null} onClick={() => setOpen(open ? null : 'menu')} />
+      {open === 'menu' && anchor && <Hang key="menu" anchor={anchor} label={t('More')} placement="bottom-end" onClose={close}><Menu items={items} onDone={close} /></Hang>}
+      {open === 'share' && anchor && <Hang key="share" anchor={anchor} label={t('Share')} placement="bottom-end" className="lend" onClose={close}><Sharers post={post} onHelp={close} /></Hang>}
+    </>
   );
 }
 

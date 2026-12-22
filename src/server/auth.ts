@@ -365,6 +365,8 @@ export class Auth {
     this.db.query('DELETE FROM oauth_tokens WHERE agent = ?').run(id);
     this.db.query('DELETE FROM seen WHERE agent = ?').run(id);
     this.db.query('DELETE FROM wants WHERE agent = ?').run(id);
+    this.db.query('DELETE FROM once WHERE agent = ?').run(id);
+    this.db.query('DELETE FROM takeouts WHERE agent = ?').run(id);
   }
 
   agentOf(request: Request): Agent | null {

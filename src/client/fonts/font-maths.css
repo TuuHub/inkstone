@@ -1,0 +1,6 @@
+/* Letters for formulas. The package says that they are only Latin, though they are all there. */
+@font-face {
+  font-family: 'STIX Two Math';
+  font-display: swap;
+  src: url('@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2') format('woff2');
+}

@@ -19,12 +19,13 @@ await ink.post('summer', 'en') // a translation, or null
 | | |
 | --- | --- |
 | `posts({ lang, unlisted })` | Every post that is out. With `lang` only those that have the language, in it. Unlisted ones only with `unlisted: true`. |
+| `pages({ lang })` | What is a page in Inkstone and no post, such as an About. |
 | `post(slug, lang?)` | One post. `html` is finished, footnotes and all, and carries the version for Inkstone to see when it is live. Asked for by a slug it had before, it comes with the one it has now: send the reader there. |
 | `draft(key, lang?)` | For the page set as Draft page in Inkstone. Null when the draft is no longer open. |
 | `hook(changed)` | A handler, `Request` to `Response`, for the deploy hook. Checks the signature, then calls `changed`. |
 
 A post has `slug` `former` `lang` `langs` `title` `description` `excerpt` `date` `updated`
-`tags` `authors` `cover` `coverAlt` `shareImage` `featured` `unlisted` `noindex`
+`tags` `authors` `cover` `coverAlt` `shareImage` `featured` `unlisted` `page` `noindex`
 `canonical` `words` `url` `fields`, all of them plain values that any cache can hold.
 `fields` holds the fields your site has in Inkstone, by their names: `post.fields.rating`.
 `shareImage` is for `og:image`: the cover, or the picture Inkstone has drawn.

@@ -84,6 +84,7 @@ function Found({ shelf, onDone, onLeave }: { shelf: Shelf; onDone: (done: Import
   const lost = Boolean(shelf.home) && !/^https?:\/\/[^/]/iu.test(old);
   const live = shelf.posts.filter((post) => post.live).length;
   const count = shelf.posts.length;
+  const pages = shelf.posts.filter((post) => post.page).length;
   const run = async () => {
     if (!space) return;
     setStep(0);
@@ -99,7 +100,7 @@ function Found({ shelf, onDone, onLeave }: { shelf: Shelf; onDone: (done: Import
   };
   return (
     <div className="set-box">
-      <div className="set-row set-tall"><span className="set-who"><b>{shelf.from}</b><small>{sentence([t('{n} post|{n} posts', { n: count }), ...(live && goesOut ? [t('{n} published', { n: live })] : [])])}</small></span></div>
+      <div className="set-row set-tall"><span className="set-who"><b>{shelf.from}</b><small>{sentence([t('{n} post|{n} posts', { n: count - pages }), ...(pages ? [t('{n} page|{n} pages', { n: pages })] : []), ...(live && goesOut ? [t('{n} published', { n: live })] : [])])}</small></span></div>
       {shelf.home && <label className="set-row"><span>{t('Old site')}</span><input className="field" type="url" placeholder="https://" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
       {spaces.length > 1 && space && (
         <Row name={t('Into')}>
@@ -119,13 +120,14 @@ function Found({ shelf, onDone, onLeave }: { shelf: Shelf; onDone: (done: Import
 }
 
 const resultOf = (done: Imported, left: Shelf['left']): string => sentence([
-  t('Imported {n} post|Imported {n} posts', { n: done.posts }),
+  t('Imported {n} post|Imported {n} posts', { n: done.posts - done.pages }),
+  ...(done.pages ? [t('{n} page|{n} pages', { n: done.pages })] : []),
   ...(done.translations ? [t('{n} translation|{n} translations', { n: done.translations })] : []),
   ...(done.skipped.length ? [t('Skipped: {names}', { names: listed(done.skipped) })] : []),
   ...(done.closed ? [t('{n} restricted, now a draft|{n} restricted, now drafts', { n: done.closed })] : []),
   ...(done.away ? [t('{n} file still at the old site|{n} files still at the old site', { n: done.away })] : []),
   ...(left && left.pages + left.comments ? [t('Left out: {names}', { names: listed([
-    ...(left.pages ? [t('{n} page|{n} pages', { n: left.pages })] : []),
+    ...(left.pages ? [t('{n} empty page|{n} empty pages', { n: left.pages })] : []),
     ...(left.comments ? [t('{n} comment|{n} comments', { n: left.comments })] : []),
   ]) })] : []),
 ]);

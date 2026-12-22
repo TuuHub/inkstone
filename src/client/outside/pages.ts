@@ -67,6 +67,8 @@ export function readMarkdown(path: string, text: string): Incoming {
     canonical: say('canonical', 'canonicalurl', 'canonical_url'),
     featured: about.featured === true || about.sticky === true || about.pinned === true || about.top === true,
     unlisted: about.unlisted === true || about.hidden === true,
+    page: about.page === true || /^page$/iu.test(say('layout', 'type')),
+    more: about,
     tags: [...new Set([...several('categories', 'category'), ...several('tags', 'tag', 'keywords')])].map((name) => ({ name: name.replace(/^#/u, ''), slug: slugify(name) })),
     cover: { src: say('image', 'cover', 'thumbnail', 'featured_image', 'featuredimage', 'banner', 'heroimage', 'cover_image'), alt: say('image_alt', 'alt', 'cover_alt'), caption: say('caption', 'image_caption', 'cover_caption'), by: say('image_by') ? { name: say('image_by'), url: say('image_by_url') } : null },
     publishedAt: draft ? null : publishedAt,

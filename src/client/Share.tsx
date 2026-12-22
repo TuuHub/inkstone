@@ -11,7 +11,7 @@ import { ask, askAgain, useAskAgain } from './answers.ts';
 import { api, Refused, type Member } from './api.ts';
 import { Ask } from './Docs.tsx';
 import { Icon } from './icons.tsx';
-import { useKind, usePosts, useWorld } from './library.tsx';
+import { allows, useKind, usePosts, useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { Copied, MAY, NoAnswer, type Level } from './parts.tsx';
 import { spaceName, useSpaces } from './spaces.tsx';
@@ -161,20 +161,33 @@ function WithLink({ post, onHelp }: { post: Post; onHelp: () => void }) {
 
 /** On a post: everything there is to sharing it. Who may publish but does not own this has the link alone. */
 export function Share({ post }: { post: Post }) {
-  const { library } = useWorld();
+  const { may, out, word } = useShared(post);
+  if (!may) return null;
+  return (
+    <Pop label={t('Share')} placement="bottom-end" className="lend" button={(props) => <Button aria-pressed={out} {...props}>{word}</Button>}>
+      {(close) => <Sharers post={post} onHelp={close} />}
+    </Pop>
+  );
+}
+
+/** Whether a post can be shared from here, and whether it is by now. */
+export function useShared(post: Post): { may: boolean; out: boolean; word: string } {
+  const world = useWorld();
+  const { library } = world;
   const { data } = useQuery({ ...ask.people, enabled: library.owner });
   const note = useKind(post) === 'notes';
   const out = Boolean(post.shared) || (data ?? []).some(({ places }) => Object.hasOwn(places, post.id));
-  if (isLent(post.space)) return null;
+  return { may: (allows(world, 'publish', post) || library.owner) && !isLent(post.space), out, word: note && out ? t('Shared') : t('Share') };
+}
+
+/** What sharing one post takes, for whatever it hangs on. */
+export function Sharers({ post, onHelp }: { post: Post; onHelp: () => void }) {
+  const { library } = useWorld();
   return (
-    <Pop label={t('Share')} placement="bottom-end" className="lend" button={(props) => <Button aria-pressed={out} {...props}>{note && out ? t('Shared') : t('Share')}</Button>}>
-      {(close) => (
-        <>
-          {library.owner && <WithPeople place={post.id} isIn={(person) => seesSpace(person, post.space)} sees={(person) => seesPost(person, post)} />}
-          <WithLink post={post} onHelp={close} />
-        </>
-      )}
-    </Pop>
+    <>
+      {library.owner && <WithPeople place={post.id} isIn={(person) => seesSpace(person, post.space)} sees={(person) => seesPost(person, post)} />}
+      <WithLink post={post} onHelp={onHelp} />
+    </>
   );
 }
 

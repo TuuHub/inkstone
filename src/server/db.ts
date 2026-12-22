@@ -326,6 +326,23 @@ CREATE TABLE IF NOT EXISTS wants (
   heard_at INTEGER
 ) STRICT;
 
+/* What a script asked for with a key of its own, so that the same request sent again counts once. */
+CREATE TABLE IF NOT EXISTS once (
+  agent TEXT NOT NULL,
+  key TEXT NOT NULL,
+  asked TEXT NOT NULL,
+  said TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (agent, key)
+) STRICT;
+
+/* Where an agent can fetch all it may read, for a while. */
+CREATE TABLE IF NOT EXISTS takeouts (
+  hash TEXT PRIMARY KEY,
+  agent TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
 /* Where an agent wants to be told of something, and how far it has been told. */
 CREATE TABLE IF NOT EXISTS hooks (
   id TEXT PRIMARY KEY,

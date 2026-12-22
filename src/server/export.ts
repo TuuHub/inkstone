@@ -6,6 +6,7 @@ import { crc32 } from 'node:zlib';
 import { writeBlock } from '../shared/blocks/file.ts';
 import { fieldsFor, fieldsOf } from '../shared/fields.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, langsOf, MAIN, NEW_POST, NEW_SPACE, type Post } from '../shared/model.ts';
+import { hash, secret } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Files } from './files.ts';
 import type { Sight } from './people.ts';
@@ -20,10 +21,24 @@ const line = (name: string, value: unknown): string[] => (value === '' || value 
 /** A title as a file can be called. */
 const plain = (text: string) => text.replace(/[\\/:*?"<>|\s\p{Cc}]+/gu, '-').replace(/^[-.]+|-+$/gu, '').slice(0, 60) || 'untitled';
 
+const HOUR = 60 * 60_000;
+
 export interface Entry { path: string; bytes: Uint8Array | string | { stream(): Promise<ReadableStream<Uint8Array>> }; at?: string }
 
 export class Exports {
   constructor(private store: Store, private texts: Texts, private config: Config, private files: Files) {}
+
+  /** An address where all that this agent may read can be fetched, as it is by then. */
+  offer(agent: string): string {
+    const key = secret();
+    this.store.db.query('DELETE FROM takeouts WHERE expires_at < ?').run(Date.now());
+    this.store.db.query('INSERT INTO takeouts (hash, agent, expires_at) VALUES (?, ?, ?)').run(hash(key), agent, Date.now() + HOUR);
+    return `${this.config.origin}/takeout/${key}`;
+  }
+  /** The agent it was given to. */
+  whose(key: string): string | null {
+    return this.store.db.query<{ agent: string }, [string, number]>('SELECT agent FROM takeouts WHERE hash = ? AND expires_at > ?').get(hash(key), Date.now())?.agent ?? null;
+  }
 
   /** One text with a few lines about itself on top. */
   markdown(post: Post, lang: string): string {
@@ -41,6 +56,7 @@ export class Exports {
       ...line('status', post.archivedAt ? 'archived' : post.live ? 'published' : 'draft'),
       ...line('stage', post.live || post.archivedAt || post.stage === NEW_POST.stage || !hasSteps(this.store.get('space', post.space) ?? NEW_SPACE) ? '' : post.stage),
       ...line('deferred', post.live || this.store.kindOf(post) !== 'site' ? '' : post.deferred),
+      ...line('page', post.visibility === 'page'),
       ...line('unlisted', post.visibility === 'unlisted'),
       ...line('featured', post.featured),
       ...line('authors', authorsOf(post, settings).map(({ name }) => name).filter(Boolean)),

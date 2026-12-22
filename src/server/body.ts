@@ -69,8 +69,10 @@ const linked = (styles: Record<string, string>): string => {
 
 const CUT = '\uE012';
 
-export function bodyOf({ styles, parts, release }: Pick<Whole, 'styles'> & { parts: Pick<Part, 'markdown' | 'html'>[]; release: string }, { html: how, footnotes }: Way): string {
+export function bodyOf({ styles, parts: given, release }: Pick<Whole, 'styles'> & { parts: Pick<Part, 'markdown' | 'html'>[]; release: string }, { html: how, footnotes }: Way): string {
   const shortcodes = how === 'shortcode';
+  // Where raw HTML is switched off, tags among the words would be lost.
+  const parts = given.map(({ markdown, html }) => ({ html, markdown: shortcodes && /<(?:u|mark)>/u.test(html) ? null : markdown }));
   // A site that knows notes has to read every line that has one, or it misses some.
   const noted = parts.some(({ html }) => /\[\^[^\]<]+\]/u.test(html)) && (footnotes === 'links' || parts.some(({ markdown, html }) => markdown === null && /\[\^[^\]<]+\]/u.test(html)));
   const htmls = noted ? withFootnotes(parts.map(({ html }) => html).join(CUT)).split(CUT) : parts.map(({ html }) => html);

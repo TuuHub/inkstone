@@ -1,15 +1,40 @@
 // Blocks of the owner's own, for agents: what there is, and how a new one is made.
 
 import type { BlockFields } from '../shared/blocks/define.ts';
+import type { Blocks } from '../shared/blocks/draw.ts';
 import { readBlock, writeBlock } from '../shared/blocks/file.ts';
 import { guideFor } from '../shared/blocks/guide.ts';
 import type { Block } from '../shared/model.ts';
 import type { Agent } from './auth.ts';
 import type { Shelf } from './blocks.ts';
 import type { Desk } from './library-tools.ts';
-import { Mistake } from './mistake.ts';
+import { Mistake, missing } from './mistake.ts';
 import type { Releases } from './release.ts';
 import { string, type Tool } from './tool.ts';
+
+/** The blocks only this library has, each with how it is written. */
+function written({ grammar, code }: Blocks): Record<string, string> {
+  return Object.fromEntries([
+    ...Object.entries(grammar).filter(([name, rule]) => !rule.moves && name !== 'music').map(([name, { kind, attributes = {}, about }]) => {
+      const takes = Object.entries(attributes).map(([key, rule]) => (rule.required ? ` ${key}=…` : ` (${key}=…)`)).join('');
+      return [name, `[!${name}${takes}] ${kind === 'inline' ? 'opens the first line of a quote' : 'on a line of its own'}${about ? `. ${about}` : ''}`];
+    }),
+    ...Object.entries(code).map(([language, { about, start }]) => [language, `A fenced block marked "${language}"${about ? `. ${about}` : ''}${start ? ` For example:\n\`\`\`${language}\n${start}\n\`\`\`` : ''}`]),
+  ]);
+}
+/** So an agent can use them as the owner does. */
+export function ownBlocks(blocks: Blocks): string {
+  const lines = Object.values(written(blocks));
+  return lines.length ? `\n\nThere is also:\n${lines.map((line) => `- ${line}`).join('\n')}` : '';
+}
+/** Only what they are called, in so many letters at the most. */
+export function namedBlocks(blocks: Blocks, room: number): string {
+  const all = Object.keys(written(blocks));
+  const say = (count: number) => `\n\nlist_blocks says how these are written too: ${all.slice(0, count).join(', ')}${count < all.length ? ` and ${all.length - count} more` : ''}.`;
+  let count = all.length;
+  while (count > 0 && say(count).length > room) count -= 1;
+  return count ? say(count) : '';
+}
 
 export function blockTools({ change, store, config }: Pick<Desk, 'change' | 'store' | 'config'>, shelf: Shelf, releases: Releases, agent: Agent): Tool[] {
   const own = (name: unknown): Block | undefined => store.list('block').find((block) => block.name === String(name).toLowerCase());
@@ -27,9 +52,15 @@ export function blockTools({ change, store, config }: Pick<Desk, 'change' | 'sto
       needs: 'read',
       properties: { block: string('Its name.') },
       run: ({ block: name }) => {
-        if (name === undefined) return { blocks: [...shelf.now.all.values()].map((block) => ({ block: block.name, label: block.label, form: block.form, about: block.about, example: block.example, made: own(block.name) ? 'here' : 'built in' })) };
+        if (name === undefined) {
+          const { all } = shelf.now;
+          return { blocks: [
+            ...[...all.values()].map((block) => ({ block: block.name, label: block.label, form: block.form, about: block.about, example: block.example, made: own(block.name) ? 'here' : 'built in' })),
+            ...Object.entries(written(shelf.now)).filter(([one]) => !all.has(one)).map(([block, how]) => ({ block, how, made: 'by the site' })),
+          ] };
+        }
         const block = shelf.now.all.get(String(name).toLowerCase());
-        if (!block) throw new Mistake(`There is no block "${String(name)}". list_blocks shows them.`);
+        if (!block) throw missing(`There is no block "${String(name)}". list_blocks shows them.`);
         return whole(block);
       },
     },
@@ -53,7 +84,7 @@ export function blockTools({ change, store, config }: Pick<Desk, 'change' | 'sto
         if (read.trouble.length) throw new Mistake(`${read.trouble.map(({ line, message }) => `${line ? `Line ${line}: ` : ''}${message}.`).join('\n')}`);
         const next = read.block!;
         const known = own(was ?? next.name);
-        if (was !== undefined && !known) throw new Mistake(`The owner has no block "${String(was)}".`);
+        if (was !== undefined && !known) throw missing(`The owner has no block "${String(was)}".`);
         if (was !== undefined && next.name !== known!.name && shelf.now.all.has(next.name)) throw new Mistake(`Another one goes by the name "${next.name}".`);
         const said = change({ model: 'block', record: known?.id ?? crypto.randomUUID(), op: known ? 'update' : 'create', set: { ...next } }, agent);
         return { block: next.name, ...said, page: `${config.origin}/settings/blocks/${next.name}`, ...sample(next), posts_with_the_old_look: releases.waiting(next.name).length };

@@ -11,7 +11,7 @@ import { Mistake } from './mistake.ts';
 import type { Input } from './tool.ts';
 
 /** What came of a call, as the agent is told. */
-export interface Said { text: string; bad: boolean }
+export interface Said { text: string; bad: boolean; /** Of one that is put to the owner. */ state?: 'waits' | 'no' }
 interface Row { id: string; agent: string; tool: string; input: string; post: string | null; at: number; state: 'waits' | 'doing' | 'done' | 'failed' | 'no'; said: string | null }
 
 const DAY = 24 * 60 * 60_000;
@@ -44,7 +44,7 @@ export class Wants {
     this.db.query('DELETE FROM wants WHERE said_at < ? OR (heard_at < ? AND state <> ?)').run(now - DAY, now - ONCE_MORE, 'no');
     const input = inOrder(given);
     const known = this.db.query<Row, [string, string, string]>('SELECT * FROM wants WHERE agent = ? AND tool = ? AND input = ?').get(agent.id, tool, input);
-    if (known?.state === 'no') return { text: NO, bad: true };
+    if (known?.state === 'no') return { text: NO, bad: true, state: 'no' };
     if (known?.said) {
       this.db.query('UPDATE wants SET heard_at = coalesce(heard_at, ?) WHERE id = ?').run(now, known.id);
       return { text: known.said, bad: known.state === 'failed' };
@@ -55,7 +55,7 @@ export class Wants {
       this.db.query('INSERT INTO wants (id, agent, tool, input, post, at) VALUES (?, ?, ?, ?, ?, ?)').run(crypto.randomUUID(), agent.id, tool, input, about(), now);
       this.changed();
     }
-    return { text: JSON.stringify({ done: false, waits_for_the_owner: true, message: WAITS }, null, 2), bad: false };
+    return { text: JSON.stringify({ done: false, waits_for_the_owner: true, message: WAITS }, null, 2), bad: false, state: 'waits' };
   }
 
   /** All that waits, the oldest first. */

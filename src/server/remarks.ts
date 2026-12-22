@@ -10,7 +10,7 @@ import { hunks, makeHunk, steps, type Hunk } from '../shared/text/hunks.ts';
 import { meet } from '../shared/text/meet.ts';
 import { findPlace, findWords, letters, makePlace, type Range } from '../shared/text/places.ts';
 import type { People } from './people.ts';
-import { Mistake } from './mistake.ts';
+import { Mistake, missing } from './mistake.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
@@ -33,7 +33,7 @@ export class Remarks {
   /** The first of the thread a comment is in. */
   get(id: string): Remark {
     const remark = this.store.get('remark', id);
-    if (!remark) throw new Mistake(`There is no comment "${id}". list_comments shows them.`);
+    if (!remark) throw missing(`There is no comment "${id}". list_comments shows them.`);
     return remark.parent ? this.get(remark.parent) : remark;
   }
 

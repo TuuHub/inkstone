@@ -136,6 +136,8 @@ export class Sync {
   private old = false;
   private shut = false;
   private left = new Set<string>();
+  /** Of others, no longer on the disk at the last look. */
+  private gone = new Set<string>();
   private heres = new Set<(here: Here) => void>();
   private likes = new Set<(prefs: Prefs) => void>();
   private news = new Set<(turned: Turned) => void>();
@@ -690,7 +692,9 @@ export class Sync {
       this.sendPending();
       for (const body of this.stuck) if (this.meta.has(body)) this.want(body);
     }
-    const [bodies, pending] = await Promise.all([this.disk.bodies(), this.disk.pending()]).catch(() => [[], []] as [BodyMeta[], PendingTx[]]);
+    const [bodies, pending] = await Promise.all([this.disk.bodies(), this.disk.pending()]).catch(() => [null, null]);
+    if (!bodies || !pending) return;
+    this.letGoOfSent(new Set(pending.map(({ tx }) => tx.id)));
     const left = new Map<string, string | null>();
     for (const { body, open } of bodies) for (const [tab, number] of Object.entries(open)) if (tab !== this.tab) left.set(`${body} ${tab} ${number}`, body);
     for (const { tx } of pending) if (!this.mine.has(tx.id)) left.set(tx.id, null);
@@ -701,6 +705,21 @@ export class Sync {
     if (!this.greeted) return;
     this.sendPending();
     for (const body of new Set(orphans.flatMap(([, body]) => body ?? []))) this.want(body);
+    this.changed(...MODELS);
+  }
+
+  /**
+   * What another tab wrote and has sent since is no longer on the disk. The
+   * server told of it, but perhaps while this tab was still reading the disk,
+   * and it does not tell twice. After a while on the line it is in what this
+   * tab was told, so it need not lie over that any longer.
+   */
+  private letGoOfSent(there: Set<string>): void {
+    const sent = this.pending.filter(({ tx: { id } }) => !this.mine.has(id) && !this.inFlight.has(id) && !there.has(id));
+    const told = sent.filter(({ tx }) => this.gone.has(tx.id));
+    this.gone = new Set(sent.map(({ tx }) => tx.id));
+    if (!told.length) return;
+    this.pending = this.pending.filter((entry) => !told.includes(entry));
     this.changed(...MODELS);
   }
 

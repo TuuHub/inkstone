@@ -1,6 +1,7 @@
 // The rest of what the owner can do, for agents: what holds the posts, and how
 // the whole of it is set up. Who gets in, and how, is not among it.
 
+import { nameAt, titleFrom } from '../shared/attachments.ts';
 import { CARD_SERVICE, CARD_THEMES, readCard } from '../shared/card.ts';
 import { BLOCK_CHECKS, FIELD_TYPES, whyNot } from '../shared/blocks/define.ts';
 import { largest, pixelsOf, shapeOf } from '../shared/crop.ts';
@@ -13,8 +14,8 @@ import type { Agent } from './auth.ts';
 import type { Backups, Plan } from './backup.ts';
 import type { Config } from './config.ts';
 import { faceOf, fetchOut, leadsOut } from './face.ts';
-import type { Files, Refusal } from './files.ts';
-import { Mistake } from './mistake.ts';
+import { asNamed, type Files, type Refusal } from './files.ts';
+import { Mistake, missing } from './mistake.ts';
 import { searchModels } from './outside.ts';
 import type { Notices } from './notices.ts';
 import type { Outlets } from './outlets.ts';
@@ -65,7 +66,7 @@ export function spaceOf(store: Store, name: unknown, agent: Agent): Space {
   const wanted = String(name).trim().toLowerCase();
   const open = store.list('space').filter((space) => sees(agent, space.id));
   const found = open.find(({ id }) => id.toLowerCase() === wanted) ?? open.find((space) => nameOf(store, space).toLowerCase() === wanted);
-  if (!found) throw new Mistake(`There is no space "${String(name)}". There ${open.length === 1 ? 'is' : 'are'}: ${open.map((space) => nameOf(store, space)).join(', ') || 'none'}.`);
+  if (!found) throw missing(`There is no space "${String(name)}". There ${open.length === 1 ? 'is' : 'are'}: ${open.map((space) => nameOf(store, space)).join(', ') || 'none'}.`);
   return found;
 }
 
@@ -119,13 +120,13 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
     const found = store.list('tag').find((tag) => tag.id === name || [tag.name, tag.slug].some((other) => other.toLowerCase() === wanted));
-    if (!found) throw new Mistake(`There is no tag "${String(name)}". list_tags shows them.`);
+    if (!found) throw missing(`There is no tag "${String(name)}". list_tags shows them.`);
     return found;
   };
   /** What it goes by, also where the owner has set that up outside. */
-  const addresses = ({ id, address, translation }: Space) => {
+  const addresses = ({ id, address, translation, pages }: Space) => {
     const home = id === MAIN && !address ? config.site : null;
-    return { address: home?.post ?? address, translation: home?.translation ?? translation, draft: sites.draft(id) ?? '' };
+    return { address: home?.post ?? address, translation: home?.translation ?? translation, pages: pages ?? '', draft: sites.draft(id) ?? '' };
   };
   const describe = (space: Space) => ({
     space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: space.zone || 'UTC', draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: space.fields ?? [], hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
@@ -150,7 +151,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         sort: string('date: the latest first. hand: in an order of their own, and under one another, as in a book or a manual. What lies under another is kept while it goes by date.', { enum: ['date', 'hand'] }), steps: flag('Whether what is being written there says how far along it is (stage of set_post).'),
         address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. {year}, {month} and {day} are the day it was published. Empty for pages of this server.'),
         time_zone: string('For a site with the day in its addresses: where that day begins and ends, such as Asia/Shanghai. Empty for UTC.'),
-        translation: string('For a site: the same for a translation, with {lang} in it too.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
+        translation: string('For a site: the same for a translation, with {lang} in it too.'), pages: string('For a site: where its pages are, those posts with visibility page, such as https://example.com/{slug}. Empty for among its posts.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
         card: string(`For a site: the service that draws the picture shared links show for a post without a cover. The address of an OGIS, or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang} or {ts} where wanted. ${CARD_SERVICE} when never set. Empty for none.`),
         card_theme: string(`For a site with an OGIS: the look, one of ${CARD_THEMES.map(([id]) => id).join(', ')}.`),
         fields: list('For a site: what it asks of each post besides, such as a rating. The site gets the answers by their keys. Replaces the list: read it before and keep the rest. A key that changes leaves the answers given so far behind.', {
@@ -190,7 +191,9 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         send_all: flag('Writes every published post to the repository, in one commit. For after connecting it or changing how pages are written.'),
         notify: string('An address that is told when a post is out, and unlike the hook only once readers have it: a Slack, Discord, Feishu or Lark webhook gets a line for each new post, any other a signed event for each new, changed or unpublished one. Its secret is given this once. Those there stay.'),
         stop_notifying: string('Id of one of notifies, to take it away.'),
+        try_notifying: string('Id of one of notifies: sends it a line to see whether it comes through.'),
         new_key: flag('Makes a key and gives it, this once. The one before goes on until a day after the site first used the new one.'),
+        drop_key: flag('Ends every key of the site at once: it can read nothing here until it has a new one.'),
       },
       run: async (input) => {
         const { id, kind } = spaceOf(store, input.space ?? MAIN, agent);
@@ -208,7 +211,10 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
           told = notices.add(id, address);
           if (!told) throw new Mistake('That is not an address, or it is there already.');
         }
-        if (input.stop_notifying !== undefined && !notices.remove(id, String(input.stop_notifying))) throw new Mistake('Nobody by that id is told. list_spaces shows them.');
+        if (input.stop_notifying !== undefined && !notices.remove(id, String(input.stop_notifying))) throw missing('Nobody by that id is told. list_spaces shows them.');
+        const trouble = input.try_notifying === undefined ? null : await notices.test(id, String(input.try_notifying));
+        if (trouble === undefined) throw missing('Nobody by that id is told. list_spaces shows them.');
+        if (trouble) throw new Mistake(`It did not come through: ${trouble}.`);
         const about = ['repository', 'repository_key', 'branch', 'generator', 'place', 'front'].filter((name) => input[name] !== undefined);
         if (input.repository === '') outlets.leave(id);
         else if (about.length) {
@@ -221,6 +227,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         }
         const sent = input.send_all === true ? await outlets.sendAll(id) : null;
         if (sent?.error) throw new Mistake(`${sent.error}.`);
+        if (input.drop_key === true) sites.dropKey(id);
         const key = input.new_key === true ? { new_key: sites.newKey(id) } : {};
         return { ...describe(store.get('space', id)!), reads_from: `${config.origin}/api/site/posts`, ...key, ...(told ? { notify: { id: told.id, ...(told.secret ? { secret: told.secret } : {}) } } : {}), ...(sent ? { sent: sent.sent } : {}) };
       },
@@ -249,7 +256,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         const say = (refused: Refusal) => new Mistake('field' in refused ? `The bucket was not taken: check ${refused.field}.` : `The bucket was not taken: ${{ unreachable: 'nothing answers at that address', denied: 'the key may not read and write there', public: 'the public address does not show its files', other: `it answered ${refused.code}` }[refused.trouble]}.`);
         if (input.again !== undefined) {
           const refused = await files.use(String(input.again));
-          if (refused === undefined) throw new Mistake('There is no bucket with that id. Give nothing to see those there are.');
+          if (refused === undefined) throw missing('There is no bucket with that id. Give nothing to see those there are.');
           if (refused) throw say(refused);
         }
         if (input.endpoint !== undefined) {
@@ -355,23 +362,26 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     } satisfies Tool] : []),
     {
       name: 'add_file',
-      description: 'Keeps a picture, sound or film here and gives its address and the Markdown that puts it in a text.',
+      description: 'Keeps a picture, sound, film or paper (PDF, Office, EPUB, zip and the like) here and gives its address and the Markdown that puts it in a text.',
       needs: 'write',
       outside: true,
-      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.') },
+      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.'), name: string('What a paper is called, such as report.pdf. Taken from the url when left out.') },
       run: async (input) => {
         if ((input.url === undefined) === (input.data === undefined)) throw new Mistake('Give either url or data.');
         let file: Response;
+        let name = String(input.name ?? '');
         if (input.url !== undefined) {
-          const found = await fetchOut(String(input.url), AbortSignal.timeout(FILE_TIMEOUT), { Accept: 'image/*,audio/*,video/*' }).catch(() => null);
+          const found = await fetchOut(String(input.url), AbortSignal.timeout(FILE_TIMEOUT), { Accept: 'image/*,audio/*,video/*,*/*;q=0.5' }).catch(() => null);
           if (!found?.response.ok) throw new Mistake('There is no file to be had at that address.');
-          file = found.response;
+          file = asNamed(found.response, found.at);
+          name ||= nameAt(String(input.url));
         } else file = new Response(Buffer.from(String(input.data), 'base64'), { headers: { 'Content-Type': String(input.type ?? '') } });
         const kept = await files.keep(file, FILE_LIMIT);
-        if ('error' in kept) throw new Mistake(kept.error === 'type' ? 'Only pictures, sound and film can be kept.' : kept.error === 'demo' ? 'This is a demo and takes no files. Name the address of a picture instead.' : 'The file is empty, or larger than 50 MB.');
+        if ('error' in kept) throw new Mistake(kept.error === 'type' ? 'That kind of file cannot be kept.' : kept.error === 'demo' ? 'This is a demo and takes no files. Name the address of a picture instead.' : 'The file is empty, or larger than 50 MB.');
         const src = new URL(kept.url, config.origin).href;
         const kind = kept.type.split('/')[0]!;
-        return { address: src, markdown: texts.blockMarkdown(kind === 'image' ? { type: 'figure', attrs: { src, alt: String(input.shows ?? '') } } : { type: kind, attrs: { src } }) };
+        return { address: src, markdown: texts.blockMarkdown(kind === 'image' ? { type: 'figure', attrs: { src, alt: String(input.shows ?? '') } } : kind === 'audio' || kind === 'video' ? { type: kind, attrs: { src } }
+          : { type: 'file', attrs: { src, name, size: kept.size }, ...(titleFrom(name) ? { content: [{ type: 'text', text: titleFrom(name) }] } : {}) }) };
       },
     },
     ...(files.cuts ? [{
@@ -477,12 +487,12 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         } else if (model === 'space') change({ model, record: spaceOf(store, name, agent).id, op: 'delete', set: {} }, agent);
         else if (model === 'block') {
           const block = store.list('block').find((entry) => entry.name === String(name).toLowerCase());
-          if (!block) throw new Mistake(`There is no block "${String(name)}" that was made here.`);
+          if (!block) throw missing(`There is no block "${String(name)}" that was made here.`);
           if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
           change({ model, record: block.id, op: 'delete', set: {} }, agent);
         } else {
           const remark = store.get('remark', String(name));
-          if (!remark || !posts(agent).some(({ id }) => id === remark.post)) throw new Mistake(`There is no comment "${String(name)}".`);
+          if (!remark || !posts(agent).some(({ id }) => id === remark.post)) throw missing(`There is no comment "${String(name)}".`);
           change({ model: 'remark', record: remark.id, op: 'delete', set: {} }, agent);
         }
         return { deleted: true };

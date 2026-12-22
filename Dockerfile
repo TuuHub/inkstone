@@ -1,4 +1,6 @@
-FROM oven/bun:1.5.0-alpine AS build
+# What it makes is the same for every machine, so it is made on the one at hand.
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS build
+RUN mkdir /data
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
@@ -11,7 +13,7 @@ WORKDIR /app
 COPY --from=build /app/dist dist
 COPY --from=build /app/demo demo
 COPY --from=build /app/src/manual src/manual
-RUN mkdir /data && chown bun:bun /data
+COPY --from=build --chown=bun:bun /data /data
 ENV NODE_ENV=production DATA_DIR=/data
 VOLUME /data
 EXPOSE 4680
@@ -23,7 +25,7 @@ FROM oven/bun:1.5.0-alpine
 WORKDIR /app
 COPY --from=build /app/dist dist
 COPY --from=build /app/build build
-RUN mkdir /data && chown bun:bun /data
+COPY --from=build --chown=bun:bun /data /data
 ENV NODE_ENV=production DATA_DIR=/data
 VOLUME /data
 EXPOSE 4680

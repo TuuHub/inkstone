@@ -1,0 +1,34 @@
+name: Release
+
+# A tag such as v1.2.0 puts the image up that compose.yaml asks for.
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Build and push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          image=ghcr.io/tuuhub/inkstone
+          version=${GITHUB_REF_NAME#v}
+          names=(--tag "$image:$version")
+          # A trial version is only for those who ask for it by name.
+          [[ $version == *-* ]] || names+=(--tag "$image:latest")
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build . --push --platform linux/amd64,linux/arm64 "${names[@]}" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$version"

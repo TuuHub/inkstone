@@ -17,7 +17,7 @@ import { Button, composing, say } from '../../ui/ui.tsx';
 import { hold } from '../../widget-host.ts';
 import { designWidget, makeWidget, useRoom, type Outcome, type Wrong } from '../../widgets.ts';
 import { endStep } from '../paste.ts';
-import { Ask, Caption, Tools, useCard, Widths } from './parts.tsx';
+import { Ask, Caption, Numbered, Tools, useCard, Widths } from './parts.tsx';
 
 const handed: string[] = [];
 /** Code that came by itself, for the empty widget that is about to be there. */
@@ -202,6 +202,7 @@ function WidgetView(props: NodeViewProps) {
         {card.live && !box && (
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
+            <Numbered {...props} />
             <Button icon="pencil" label={t('Change it')} onClick={() => void change(false)} />
             <Button icon="code" label={t('Code')} onClick={() => void change(true)} />
             <Ask label={t('What it is, in a few words')} value={title} onSave={(next) => updateAttributes({ title: next })} button={(more) => <Button {...more} icon="tag" label={t('What it is')} />} />

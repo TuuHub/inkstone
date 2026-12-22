@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 
 import { tongue } from '../shared/words.ts';
 import { answers } from './answers.ts';
-import { api, type Library, type Me } from './api.ts';
+import { api, patiently, type Library, type Me } from './api.ts';
 import { App, keepUnsent } from './App.tsx';
 import { GuestDoor } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
@@ -18,6 +18,7 @@ import { root, router, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
 import { startFiles } from './sync/files.ts';
 import { mender } from './sync/mend.ts';
+import { whenLoaded } from './sync/renew.ts';
 import { Sync } from './sync/sync.ts';
 import { Over } from './ui/Over.tsx';
 import { Notes } from './ui/ui.tsx';
@@ -28,7 +29,7 @@ const KEPT = 'library';
 /** Opened by an app that wants in. The library stays closed behind it. */
 const asksIn = window.location.pathname === '/authorize';
 
-async function openWorld(library: Library, entered = false): Promise<World> {
+async function openWorld(library: Library): Promise<World> {
   const reader = makeReader(library);
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`, mender(reader.schema), library.person?.id);
   sync.onPrefs(hearPrefs);
@@ -37,7 +38,7 @@ async function openWorld(library: Library, entered = false): Promise<World> {
   // Markup kept from an import becomes blocks as soon as there are blocks for it.
   void import('./outside/turn.ts').then(({ keepTurning }) => keepTurning(world));
   await Promise.all([world.glimpses.ready, writeIn(prefs().font ?? sync.settings.font)]);
-  await openFirst(world, entered);
+  openFirst(world);
   return world;
 }
 
@@ -52,7 +53,7 @@ function Root() {
 
   const start = React.useCallback(async () => {
     if (asksIn) {
-      const answer = await api.me();
+      const answer = await patiently(api.me);
       if (!answer.in || isNew(answer)) return stop(answer);
       // Who gets in is the owner's to say.
       if (!answer.owner) return window.location.assign('/');
@@ -60,7 +61,8 @@ function Root() {
       return letIn();
     }
     const kept = localStorage.getItem(KEPT);
-    const asked = window.location.pathname !== '/login' ? api.me().catch(() => null) : api.me();
+    // With a copy here nothing waits for the answer. Without one there is nothing to show before it.
+    const asked = kept && window.location.pathname !== '/login' ? api.me().catch(() => null) : patiently(api.me);
     // Known here already: open from this browser's copy and ask on the way.
     if (kept && window.location.pathname !== '/login') {
       const opened = await openWorld(JSON.parse(kept) as Library);
@@ -78,7 +80,7 @@ function Root() {
     if (!answer) return;
     if (!answer.in || isNew(answer)) return stop(answer);
     localStorage.setItem(KEPT, JSON.stringify(answer));
-    setWorld(await openWorld(answer as Library, true));
+    setWorld(await openWorld(answer as Library));
     letIn();
   }, []);
   React.useEffect(() => { void start(); }, [start]);
@@ -117,7 +119,7 @@ async function keepApp(): Promise<void> {
   for (const file of new Set(['/', ...[...files, ...later].map((url) => url.pathname)])) if (!(await app.match(file))) await app.add(file);
 }
 if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => void keepApp().catch(() => undefined));
+  whenLoaded(() => void keepApp().catch(() => undefined));
 }
 
 document.documentElement.lang = tongue;

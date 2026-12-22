@@ -15,15 +15,17 @@ On both, **Settings, Data** gives you everything as files. The data folder holds
 ## Update
 
 ```sh
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+If the first line says that it was denied, there is no finished image yet, and Docker built yours from the source. Then it is `docker compose up -d --build` alone.
 
 On Cloudflare it is `git pull`, `bun install` and `bun run deploy`. Make a backup first.
 
 ## Move to another address
 
-Change `ORIGIN` and start again. Pictures in your texts get the new address by themselves. Passkeys belong to the old one: [sign in with a link](account.md#locked-out) and add a new one.
+Change `ORIGIN` in `.env` and run `docker compose up -d`, or in `wrangler.jsonc` and deploy. Pictures in your texts get the new address by themselves. Passkeys belong to the old one: [sign in with a link](account.md#locked-out) and add a new one.
 
 ## Settings from outside
 
@@ -36,6 +38,6 @@ All of these are optional. On Cloudflare they are vars and secrets.
 | `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A [bucket](storage.md) from the start. `S3_REGION`, `S3_PREFIX` and `S3_PUBLIC_URL` if you need them. |
 
-With Docker, a variable that is not in `compose.yaml` yet has to be added there under `environment`.
+With Docker, a variable that is not in `compose.yaml` yet has to be added there under `environment`. The values of those that are go into `.env`.
 
 A bucket connected in the app goes before one set here.

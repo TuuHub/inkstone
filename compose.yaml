@@ -1,15 +1,19 @@
+# Your own settings go into a file named .env beside this one, such as
+# ORIGIN=https://write.example.com
 services:
   inkstone:
-    build: .
+    image: ghcr.io/tuuhub/inkstone:latest
+    # Where there is no image to be had, it is built from the source.
+    build: https://github.com/TuuHub/inkstone.git
     restart: unless-stopped
-    ports: ["127.0.0.1:4680:4680"]
+    ports: ["${LISTEN:-127.0.0.1:4680}:4680"]
     volumes:
       - data:/data
       # Optional: what your site understands. Write the file first; see https://inkstone.tuuhub.com/docs/api.
       # - ./config.json:/data/config.json:ro
     environment:
       # Where your browser reaches it. Passkeys belong to this address.
-      ORIGIN: https://write.example.com
+      ORIGIN: ${ORIGIN:-http://localhost:4680}
       # Optional: the site that shows the posts.
       SITE_HOOK: ${SITE_HOOK:-}
       SITE_TOKEN: ${SITE_TOKEN:-}

@@ -52,8 +52,8 @@ export const Lint = Extension.create<{ grammar: () => DirectiveGrammar }>({
             if (last?.doc !== state.doc || last.rules !== rules) last = { doc: state.doc, rules, found: findProblems(state.doc, rules), notes: footnotes(state.doc) };
             const { from: caretFrom, to: caretTo } = state.selection;
             const seen = new Set<number>();
-            const decorations = last.found.flatMap(({ from, to, message }) => {
-              if ((caretFrom >= from && caretTo <= to) || seen.has(from)) return [];
+            const decorations = last.found.flatMap(({ from, to, message, shown }) => {
+              if (shown || (caretFrom >= from && caretTo <= to) || seen.has(from)) return [];
               seen.add(from);
               return [
                 Decoration.node(from - 1, to + 1, { class: 'ed-lint', 'data-issue': message }),

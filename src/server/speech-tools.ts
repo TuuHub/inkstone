@@ -75,7 +75,7 @@ export function speechTools({ speech, releases, config, post: postOf, lang: lang
       name: 'read_speech',
       description: 'How a post is read out: its stretches in order, what is said for each, which are made, and what the rest would cost in dollars. Without a post: the voice, the style and the rest of what holds for all of them.',
       needs: 'read',
-      properties: { post: string('The post or note: its id, or the slug of a post.'), lang: string('Its own language when left out.') },
+      properties: { post: string('The post or note: its id, its slug, or its title.'), lang: string('Its own language when left out.') },
       run: (input) => { if (input.post === undefined) return setup(); const { post, lang } = of(input); return describe(post, lang); },
     },
     {
@@ -83,7 +83,7 @@ export function speechTools({ speech, releases, config, post: postOf, lang: lang
       description: `Says how a post is to be read out. The text stays as it is. Makes nothing and costs nothing. In spoken words, directions stand in brackets: ${Object.values(CUES).map((names) => `[${names.at(-1)}]`).join(' ')}.`,
       needs: 'write',
       properties: {
-        post: string('The post or note: its id, or the slug of a post.'), lang: string('Its own language when left out.'),
+        post: string('The post or note: its id, its slug, or its title.'), lang: string('Its own language when left out.'),
         voice: string('For this post. Empty for the usual one.'), style: string('How to read this post, in words. Empty for the usual style.'),
         parts: list('Stretches to change.', {
           type: 'object', required: ['part'],
@@ -116,7 +116,7 @@ export function speechTools({ speech, releases, config, post: postOf, lang: lang
       needs: 'manage',
       outside: true,
       properties: {
-        post: string('The post or note: its id, or the slug of a post.'), lang: string('Its own language when left out.'),
+        post: string('The post or note: its id, its slug, or its title.'), lang: string('Its own language when left out.'),
         parts: list('Only these, by their numbers from read_speech.', { type: 'integer' }), again: flag('With parts: another reading of what is there already.'),
         out: flag('Gives it to readers of a post that is out. Its words stay as they are.'),
       },

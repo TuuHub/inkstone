@@ -47,7 +47,7 @@ export async function answerMcp(request: Request, agent: Agent, agents: Agents, 
     const answers: object[] = [];
     for (const one of Array.isArray(body) ? body : [body]) {
       const said = one.method === 'initialize'
-        ? { result: { protocolVersion: BEFORE.includes(String(one.params?.protocolVersion)) ? one.params!.protocolVersion : BEFORE[0], capabilities: { tools: {}, prompts: {}, resources: {}, events: {} }, serverInfo: agents.about(), instructions: agents.instructions() } }
+        ? { result: { protocolVersion: BEFORE.includes(String(one.params?.protocolVersion)) ? one.params!.protocolVersion : BEFORE[0], capabilities: { tools: {}, prompts: {}, resources: {}, events: {} }, serverInfo: agents.about(), instructions: agents.instructions(agent) } }
         : one.method === 'ping' ? { result: {} } : await answer(one);
       if (one.id !== undefined && one.id !== null) answers.push({ jsonrpc: '2.0', id: one.id, ...said });
     }
@@ -68,7 +68,7 @@ export async function answerMcp(request: Request, agent: Agent, agents: Agents, 
     return open instanceof Response ? open : failed(id, 200, open.error.code, open.error.message, open.error.data);
   }
   const said = method === 'server/discover'
-    ? { result: { supportedVersions: [NOW], capabilities: ABLE, instructions: agents.instructions(), ttlMs: HOUR, cacheScope: 'private' } }
+    ? { result: { supportedVersions: [NOW], capabilities: ABLE, instructions: agents.instructions(agent), ttlMs: HOUR, cacheScope: 'private' } }
     : await answer(first);
   if ('error' in said) return failed(id, said.error.code === -32601 ? 404 : 200, said.error.code, said.error.message, said.error.data);
   return reply({

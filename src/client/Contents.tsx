@@ -47,6 +47,7 @@ function Chapter({ post, space, number, depth }: { post: Post; space: Space; num
       <span className="chapter-number">{number}</span>
       <h3 className="entry-title">
         <Link to={to.post(post.id)} lang={post.lang} onDragStart={(event) => drag(event, post)}>{titleOf(post)}</Link>
+        {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" size={14} /></span>}
         {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
         {post.shared && <span className="entry-mark" title={t('Shared')}><Icon name="link" size={14} /></span>}
       </h3>

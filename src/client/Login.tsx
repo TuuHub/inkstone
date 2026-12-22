@@ -3,7 +3,7 @@ import * as React from 'react';
 
 import { newLook } from '../shared/face/address.ts';
 import { chooseTongue, t, tongue, TONGUES } from '../shared/words.ts';
-import { api, Refused, type Me } from './api.ts';
+import { api, patiently, Refused, type Me } from './api.ts';
 import { FacePicker, Portrait } from './face/FacePicker.tsx';
 import { Maker } from './Maker.tsx';
 import { Logo } from './Marks.tsx';
@@ -30,6 +30,8 @@ const SIZES = [[14, 40], [24, 32], [Infinity, 26]] as const;
 const LEAVES_MS = 1500;
 /** A copy is made in no time. This is for the ink to spread, and to read what is going on. */
 const MAKING_MS = 2200;
+/** For so long an update of the demo may keep it from being made. */
+const MAKING_MOST_MS = 30_000;
 /** The ring in the logo's drawing, as a part of its width. */
 const RING = 28 / 32;
 const COMMAND = <code>bun run link</code>;
@@ -215,7 +217,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (step === 'you' && me.demo) return void attempt(async () => {
       setWent('making');
       try {
-        await Promise.all([api.makeDemo({ site, name, avatar }), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
+        await Promise.all([patiently(() => api.makeDemo({ site, name, avatar }), MAKING_MOST_MS), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
       } catch (error) {
         setWent('you');
         throw error;
@@ -269,7 +271,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" key={step}>
         {step === 'site' && (
           <>
-            <header><Title of={t('What is your site called?')} /><p>{me.demo ? t('Inkstone is a writing app that runs on your own server. This is a demo, so put in anything, only you will see it') : t('Readers see this. You can change it later')}</p></header>
+            <header><Title of={t('What is your site called?')} /><p>{me.demo ? t('This is a demo, so put in anything. Only you will see it') : t('Readers see this. You can change it later')}</p></header>
             <Field label={t('Site name')} wrong={at('site')} name="site" maxLength={80} autoComplete="off" data-1p-ignore="" autoCapitalize="on" value={site} onChange={typing(setSite)} />
             <footer>{main(t('Continue'))}</footer>
           </>

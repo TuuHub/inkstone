@@ -38,3 +38,8 @@ export async function staysNew(disk: Disk, onOld: () => void): Promise<void> {
   others.onmessage = ({ data }) => { if (Number(data) > BLOCKS) void renew().then(onOld); };
   others.postMessage(BLOCKS);
 }
+
+/** After everything the page began with. The part of the app that asks may itself come later than that. */
+export function whenLoaded(run: () => void): void {
+  if (document.readyState === 'complete') run(); else window.addEventListener('load', run, { once: true });
+}

@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
+import { sizeOf } from '../../shared/attachments.ts';
 import { t } from '../../shared/words.ts';
 import { ask, heard } from '../answers.ts';
 import { api, Refused, type BucketForm, type Storage as Kept } from '../api.ts';
@@ -13,12 +14,6 @@ import { Button, say } from '../ui/ui.tsx';
 import { failed } from './parts.tsx';
 
 const EMPTY: BucketForm = { endpoint: '', bucket: '', key: '', secret: '', public: '', prefix: '', region: '' };
-
-export const sizeOf = (bytes: number): string => {
-  const step = bytes < 1e6 ? 1 : bytes < 1e9 ? 2 : 3;
-  const n = bytes / 1000 ** step;
-  return `${n >= 10 || !n ? Math.round(n) : n.toFixed(1)} ${['', 'KB', 'MB', 'GB'][step]}`;
-};
 
 /** Its address without what every address has. */
 const shortly = (address: string) => address.replace(/^https?:\/\//u, '');

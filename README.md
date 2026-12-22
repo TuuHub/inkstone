@@ -44,9 +44,8 @@
 You need Docker.
 
 ```sh
-git clone https://github.com/TuuHub/inkstone
-cd inkstone
-# In compose.yaml, set ORIGIN to where you will open it, such as http://localhost:4680
+mkdir inkstone && cd inkstone
+curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
 docker compose up -d
 docker compose exec inkstone bun build/server/link.js
 ```

@@ -17,14 +17,15 @@ import { guests } from './guests.ts';
 import { login } from './login.ts';
 import { people } from './people.ts';
 import { places } from './places.ts';
-import { posts } from './posts.ts';
+import { asZip, posts } from './posts.ts';
+import { scripts } from './scripts.ts';
 import { site } from './site.ts';
 import { speech } from './speech.ts';
 import { views } from './views.ts';
 import { writing } from './writing.ts';
 
 export function doors(house: House): Hono<Env> {
-  const { config, store, auth, oauth, agents, events, files, widgets, pages, guard, whoIs } = house;
+  const { config, store, auth, oauth, agents, events, files, widgets, exports, pages, guard, whoIs } = house;
   // An address is the same with a slash behind it.
   const app = new Hono<Env>({ strict: false });
 
@@ -64,6 +65,12 @@ export function doors(house: House): Hono<Env> {
     // What waits for the owner may wait long.
     env.wait();
     return agent ? answerMcp(req.raw, agent, agents, events) : json({ error: 'key' }, 401, { 'WWW-Authenticate': oauth.challenge(req.raw.headers.has('authorization')) });
+  });
+  app.route('/v1', scripts(house));
+  // Everything an agent may read, by the address export_all gave it.
+  app.get('/takeout/:key', async ({ req }) => {
+    const agent = auth.agent(exports.whose(req.param('key')) ?? '');
+    return agent ? asZip(house, new Sight(store, { id: agent.name, spaces: agent.spaces, places: {}, agents: false })) : no(404);
   });
   app.all('/oauth/:action?', ({ req }) => oauth.handle(req.raw, req.param('action')));
   app.all('/.well-known/*', ({ req }) => oauth.describe(req.path) ?? new Response(null, { status: 404 }));

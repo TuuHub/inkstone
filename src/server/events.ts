@@ -11,7 +11,7 @@ import type { AgentState } from '../shared/protocol.ts';
 import { may, type Agent, type Auth } from './auth.ts';
 import { HookError, Hooks, isAddress, isSecret, REVOKED, type Hook, type Send } from './hooks.ts';
 import { sees, spaceOf } from './library-tools.ts';
-import { Mistake } from './mistake.ts';
+import { Mistake, missing } from './mistake.ts';
 import type { People } from './people.ts';
 import type { Store } from './store.ts';
 import { flag, string, type Input } from './tool.ts';
@@ -32,14 +32,14 @@ const PLACE = {
 const EVENT = {
   name: NAME,
   title: 'A comment for you',
-  description: 'The owner, or somebody who writes with them, put a comment to you in the margin of a post or note, or answered you there. Read the thread with list_comments, do what it asks, and answer with add_comment. What was said before you began to listen is in list_comments with for_me.',
+  description: 'The owner, or somebody who writes with them, put a comment to you in the margin of a post or note, or answered you there. Read the thread with find in comments, do what it asks, and answer with comment. What was said before you began to listen is in find in comments with for_me.',
   delivery: ['push', 'poll', 'webhook'],
   inputSchema: { type: 'object', properties: PLACE, additionalProperties: false },
   payloadSchema: {
     type: 'object',
     properties: {
       comment: string('Its id.'),
-      thread: string('The id of the comment that opened the thread, for add_comment and resolve_comment.'),
+      thread: string('The id of the comment that opened the thread, for `to` of comment.'),
       post: string('The id of the post or note.'),
       title: string('What that is called.'),
       lang: string('Which language of it.'),
@@ -148,7 +148,7 @@ export class Events {
     if (strange) throw new Mistake(`"${strange}" is not something ${NAME} takes.`);
     if ((all !== undefined && typeof all !== 'boolean') || [post, space].some((value) => value !== undefined && typeof value !== 'string')) throw new Mistake('post and space are texts, all is true or false.');
     const found = post === undefined ? null : [this.store.get('post', post as string), ...this.store.postsBySlug(post as string)].find((entry) => entry && sees(agent, entry.space));
-    if (found === undefined) throw new Mistake(`There is no post "${post as string}".`);
+    if (found === undefined) throw missing(`There is no post "${post as string}".`);
     return { post: found?.id ?? null, space: space === undefined ? null : spaceOf(this.store, space, agent).id, all: all === true };
   }
 

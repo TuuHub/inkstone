@@ -41,7 +41,7 @@ export const STARTS: { id: string; name: string; icon: IconName; set: Manner }[]
 export const isNote = ({ sync }: World, post: Post): boolean => sync.spaces.find((space) => space.id === post.space)?.kind === 'notes';
 
 /** What stands under a space's name, in this order. Where the titles stand there themselves, only what is not among them. */
-export const shelvesOf = (space: Manner): Exclude<Shelf, 'all'>[] => (space.kind === 'site' ? isByHand(space) ? ['waiting', 'archived'] : ['waiting', 'drafts', 'deferred', 'published', 'unlisted', 'archived'] : ['archived']);
+export const shelvesOf = (space: Manner): Exclude<Shelf, 'all'>[] => (space.kind === 'site' ? isByHand(space) ? ['waiting', 'archived'] : ['waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] : ['archived']);
 
 /** Those right under another, or at the top of a space, as they are ordered. */
 export const notesIn = (posts: readonly Post[], space: string, under = ''): Post[] =>

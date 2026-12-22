@@ -5,7 +5,7 @@ import { said } from '../shared/text/widget-code.ts';
 import { widgetGuide } from '../shared/text/widget-guide.ts';
 import { widgetPage } from '../shared/text/widgets.ts';
 import type { Config } from './config.ts';
-import { Mistake } from './mistake.ts';
+import { Mistake, missing } from './mistake.ts';
 import type { Texts } from './text.ts';
 import { string, type Tool } from './tool.ts';
 import { WidgetTrouble, type Widgets } from './widgets/index.ts';
@@ -43,7 +43,7 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config): Too
       required: ['address'],
       run: async ({ address }) => {
         const code = await widgets.code(String(address));
-        if (code === null) throw new Mistake('There is no widget at that address.');
+        if (code === null) throw missing('There is no widget at that address.');
         return code;
       },
     },

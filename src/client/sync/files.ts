@@ -4,6 +4,7 @@
 
 import * as Y from 'yjs';
 
+import { endingOf, PAPERS } from '../../shared/attachments.ts';
 import type { Part } from '../../shared/crop.ts';
 import { cutThere, measuresAt, measuresIn } from '../../shared/pictures.ts';
 import { t } from '../../shared/words.ts';
@@ -91,6 +92,12 @@ export async function takeFilm(file: File, body: string): Promise<{ src: string;
   return { src: await keep(file, body), poster, w, h };
 }
 export const takeSound = async (file: File, body: string): Promise<{ src: string }> => ({ src: await keep(file, body) });
+/** A paper, by how its name ends: not every system knows what it is. */
+export async function takePaper(file: File, body: string): Promise<{ src: string; name: string; size: number }> {
+  const type = PAPERS[endingOf(file.name)];
+  if (!type) throw new Error('kind');
+  return { src: await keep(new Blob([file], { type }), body), name: file.name, size: file.size };
+}
 
 /** How large a film is and how it begins. A kind this browser cannot play may still play elsewhere. */
 async function lookAt(file: File): Promise<{ w: number | null; h: number | null; still: Blob | null }> {

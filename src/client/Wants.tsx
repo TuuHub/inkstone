@@ -45,6 +45,7 @@ function tell(world: World, { what, given }: Want): Told {
       const remark = sync.remarks.find(({ id }) => id === given.comment);
       return { ...danger, said: remark?.text ? t('Delete the comment {title}', { title: titled(remark.text.slice(0, 60)) }) : t('Delete a comment'), told: ['comment'] };
     }
+    case 'retry_release': return { icon: 'again', said: t('Publish {title} again', { title: post() }), told: ['post'] };
     case 'unpublish_post': return { icon: 'hidden', said: t('Unpublish {title}', { title: post() }), told: ['post'] };
     case 'share_note': return given.open === true
       ? { icon: 'link', said: t('Share {title} by link', { title: post() }), told: ['post', 'open'] }
@@ -76,7 +77,7 @@ function tell(world: World, { what, given }: Want): Told {
 const NAMES: Record<string, string> = {
   name: t('Name'), icon: t('Icon'), logo: t('Icon'), accent: t('Accent'), languages: t('Language'), translate: t('Translate new posts'), authors: t('Authors'), font: t('Writing font'),
   music: 'Apple Music', credits: t('AI credits'), comments: t('Comments'), address: t('Post address'), translation: t('Translation address'), draft: t('Draft preview'), card: t('Share images'), card_theme: t('Share image look'),
-  hook: t('Deploy hook'), repository: t('Repository'), branch: t('Branch'), generator: t('Generator'), new_key: t('Access key@site'), endpoint: t('Endpoint'), bucket: t('Bucket'), region: t('Region'), folder: t('Folder'), public: t('Public address'),
+  hook: t('Deploy hook'), repository: t('Repository'), branch: t('Branch'), generator: t('Generator'), new_key: t('Access key@site'), drop_key: t('Revoke the access key'), notify: t('Notifications'), stop_notifying: t('Remove the notification'), try_notifying: t('Send a test'), endpoint: t('Endpoint'), bucket: t('Bucket'), region: t('Region'), folder: t('Folder'), public: t('Public address'),
   every: t('Back up'), keep: t('Keep@copies'), with_notes_under: t('With the notes under it'), opens: t('Open at start'), list_is_dense: t('Compact'), list_covers: t('Cover'), list_excerpts: t('Excerpt'), list_tags: t('Tags'), text_size: t('Font size'), line_height: t('Line height'), line_width: t('Line width'),
   indent: t('First-line indent'), space_between_scripts: t('Space between Chinese and Latin'), focus: t('Focus mode'), typewriter: t('Typewriter scrolling'), length: t('Word count'), spelling: t('Spell check'), author: t('Author'),
   lang: t('Language'), out: t('Publish'), model: t('Model'), voice: t('Voice'), style: t('Reading style'), pronunciation: t('Pronunciation'), reads: t('What is read'), make_on_publish: t('Generate on publishing'), player: t('Player'), try: t('Preview text'),

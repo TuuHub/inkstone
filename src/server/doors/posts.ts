@@ -7,6 +7,7 @@ import { mayAt, mayIn, type Permission } from '../../shared/may.ts';
 import { ID, isBody, langsOf, postOfBody } from '../../shared/model.ts';
 import type { House } from '../app.ts';
 import { zip } from '../export.ts';
+import type { Sight } from '../people.ts';
 import type { Sighting } from '../release.ts';
 import { done, json, no, publishes, reads, sent, writes, type Env } from './door.ts';
 
@@ -15,7 +16,8 @@ const VERSION = '/versions/:version{[0-9]+}';
 /** Whose, where it is about one of several. What makes no name is nobody's, rather than everybody's. */
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
-export const posts = ({ store, texts, releases, drafts, exports, guests, unread, agents, people, schedule }: House) => {
+export const posts = (house: House) => {
+  const { store, texts, releases, drafts, exports, guests, unread, agents, people, schedule } = house;
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -50,7 +52,7 @@ export const posts = ({ store, texts, releases, drafts, exports, guests, unread,
     })
     .post('/posts/:id/unschedule', publishes, out, (c) => { schedule.cancel(c.req.param('id'), c.get('me').id); return done(); })
     .post('/posts/:id/unpublish', publishes, out, (c) => json(releases.unpublish(c.req.param('id'), c.get('me').id) ?? {}))
-    .post('/posts/:id/adopt', publishes, out, async ({ req }) => json({ ok: await releases.adopt(req.param('id')) }))
+    .post('/posts/:id/adopt', publishes, out, async (c) => json({ ok: await releases.adopt(c.req.param('id'), c.get('me').id) }))
     .post('/posts/:id/share', publishes, out, async (c) => {
       const { open, remarks } = await sent<{ open: boolean; remarks: boolean }>(c);
       const shared = guests.share(c.req.param('id'), open === true, typeof remarks === 'boolean' ? remarks : undefined, c.get('me').id);
@@ -99,12 +101,7 @@ export const posts = ({ store, texts, releases, drafts, exports, guests, unread,
     })
 
     // One text is one file. Anything more comes in a zip.
-    .get('/export', reads, async (c) => {
-      const called = store.settings.name.replace(/[\\/:*?"<>|]/gu, ' ').trim() || 'inkstone';
-      const sight = c.get('sight');
-      const theirs = store.list('post').flatMap((post) => sight.shown(post) ?? []);
-      return new Response(zip(await exports.entries(theirs, c.req.query('media') !== '0', sight)), asFile(`${called} ${new Date().toISOString().slice(0, 10)}.zip`, 'application/zip'));
-    })
+    .get('/export', reads, (c) => asZip(house, c.get('sight'), c.req.query('media') !== '0'))
     .get('/export/:id', reads, seen, async (c) => {
       const { req } = c;
       const post = c.get('sight').shown(store.get('post', req.param('id'))!)!;
@@ -113,6 +110,13 @@ export const posts = ({ store, texts, releases, drafts, exports, guests, unread,
       return new Response(zip(await exports.entries([post], req.query('media') !== '0', c.get('sight'))), asFile(`${name.replace(/\.md$/u, '')}.zip`, 'application/zip'));
     });
 };
+
+/** All that whoever sees this much may take with them. */
+export async function asZip({ store, exports }: Pick<House, 'store' | 'exports'>, sight: Sight, withMedia = true): Promise<Response> {
+  const called = store.settings.name.replace(/[\\/:*?"<>|]/gu, ' ').trim() || 'inkstone';
+  const theirs = store.list('post').flatMap((post) => sight.shown(post) ?? []);
+  return new Response(zip(await exports.entries(theirs, withMedia, sight)), asFile(`${called} ${new Date().toISOString().slice(0, 10)}.zip`, 'application/zip'));
+}
 
 const asFile = (name: string, type: string): ResponseInit => ({
   headers: { 'Content-Type': type, 'Content-Disposition': `attachment; filename="export.${name.split('.').at(-1)}"; filename*=UTF-8''${encodeURIComponent(name)}`, 'Cache-Control': 'no-store' },

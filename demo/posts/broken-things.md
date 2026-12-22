@@ -5,7 +5,7 @@ langs: [en]
 title: 样样都坏了一点
 tags: [workshop]
 authors: [yan]
-unfilled: [figure, gallery, video, audio, embed, bookmark, music, widget]
+unfilled: [figure, gallery, video, audio, file, embed, bookmark, music, widget]
 ---
 
 这篇草稿发不出去。每一种该提醒的毛病，这里都有一个。

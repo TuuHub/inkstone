@@ -39,8 +39,8 @@ export interface Me {
   name: string;
   logo: string;
   logoInk: boolean;
-  /** Every visitor has a library of their own here, and it goes when they have been away for so many hours. `first` is the post they begin in. */
-  demo?: { hours: number; first?: string };
+  /** Every visitor has a library of their own here, and it goes when they have been away for so many hours. */
+  demo?: { hours: number };
 }
 
 export interface Library extends Me {
@@ -99,6 +99,22 @@ export type AnswerPart = { said: string } | { markdown: string; nodes: object[] 
 
 export class Refused extends Error {
   constructor(readonly status: number, readonly data: Record<string, unknown>) { super(String(data.error ?? status)); }
+}
+
+/**
+ * Asks again while there is no server to answer, as in the seconds an update
+ * takes: at once, and then every few seconds. A no of the server's own is an
+ * answer. After `giveUpMs` what went wrong is thrown.
+ */
+export async function patiently<T>(work: () => Promise<T>, giveUpMs = Infinity, wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); })): Promise<T> {
+  for (let next = 500, spent = 0; ; spent += next, next = Math.min(4000, next * 2)) {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof Refused && (error.status < 500 || error.data.error !== undefined) || spent + next > giveUpMs) throw error;
+    }
+    await wait(next);
+  }
 }
 
 async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, cache: RequestCache = 'no-store'): Promise<T> {

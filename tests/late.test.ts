@@ -7,7 +7,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { late } from '../src/client/sync/renew.ts';
+import { patiently, Refused } from '../src/client/api.ts';
+import { late, whenLoaded } from '../src/client/sync/renew.ts';
 
 test('the page names everything it loads later', async () => {
   const dist = mkdtempSync(join(tmpdir(), 'inkstone-late-'));
@@ -38,4 +39,35 @@ test('what is gone from the server brings the new page, and is only then said to
   // No network, or it was loaded anew just now.
   await expect(late(gone, anew(false))).rejects.toThrow('404');
   expect(asked).toBe(2);
+});
+
+test('the app is kept for later also when it comes after the page has loaded', () => {
+  const real = { document: globalThis.document, window: globalThis.window };
+  const page = { readyState: 'interactive' };
+  const waits: (() => void)[] = [];
+  let kept = 0;
+  Object.assign(globalThis, { document: page, window: { addEventListener: (_: string, run: () => void) => waits.push(run) } });
+  try {
+    whenLoaded(() => { kept += 1; });
+    expect(kept).toBe(0);
+    for (const run of waits) run();
+    expect(kept).toBe(1);
+    page.readyState = 'complete';
+    whenLoaded(() => { kept += 1; });
+    expect([kept, waits.length]).toEqual([2, 1]);
+  } finally { Object.assign(globalThis, real); }
+});
+
+test('a question asked while the server is away is asked again, and a no is an answer', async () => {
+  const waited: number[] = [];
+  const wait = (ms: number) => { waited.push(ms); return Promise.resolve(); };
+  const answers = (...said: (Error | string)[]) => () => { const next = said.length > 1 ? said.shift()! : said[0]!; return next instanceof Error ? Promise.reject(next) : Promise.resolve(next); };
+  const away = new Refused(502, {});
+  expect(await patiently(answers(away, new TypeError('Failed to fetch'), away, 'here'), Infinity, wait)).toBe('here');
+  expect(waited).toEqual([500, 1000, 2000]);
+  waited.length = 0;
+  for (const no of [new Refused(401, { error: 'login' }), new Refused(503, { error: 'full' })]) await expect(patiently(answers(no), Infinity, wait)).rejects.toBe(no);
+  expect(waited).toEqual([]);
+  await expect(patiently(answers(away), 10_000, wait)).rejects.toBe(away);
+  expect(waited.reduce((sum, ms) => sum + ms, 0)).toBeLessThanOrEqual(10_000);
 });

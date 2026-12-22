@@ -127,6 +127,8 @@ export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: 
         plain: selection.$from.parent.type.spec.marks === '',
         bold: ed.isActive('bold'),
         italic: ed.isActive('italic'),
+        underline: ed.isActive('underline'),
+        highlight: ed.isActive('highlight'),
         strike: ed.isActive('strike'),
         code: ed.isActive('code'),
         link: ed.isActive('link'),
@@ -195,7 +197,7 @@ export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: 
 
   if (!open) return null;
 
-  const mark = (id: 'bold' | 'italic' | 'strike' | 'code', label: string, shortcut: string, face: React.ReactNode) => (
+  const mark = (id: 'bold' | 'italic' | 'underline' | 'highlight' | 'strike' | 'code', label: string, shortcut: string, face: React.ReactNode) => (
     <BarButton label={label} shortcut={shortcut} on={now[id]} onClick={() => editor.chain().focus().toggleMark(id).run()}>{face}</BarButton>
   );
 
@@ -243,6 +245,8 @@ export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: 
           )}
           {mark('bold', t('Bold'), '⌘B', <b>B</b>)}
           {mark('italic', t('Italic'), '⌘I', <i>I</i>)}
+          {mark('underline', t('Underline'), '⌘U', <u>U</u>)}
+          {mark('highlight', t('Highlight'), '⌘⇧H', <Icon name="highlighter" />)}
           {mark('strike', t('Strikethrough'), '⌘⇧X', <s>S</s>)}
           {mark('code', t('Inline code'), '⌘E', <Icon name="code" />)}
           <i className="ed-bar-line" />

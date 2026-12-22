@@ -133,7 +133,7 @@ export class Sites {
   /** Where pages and pieces of them are shown from, for the policy of the app's own page. */
   origins(): string[] {
     const { preview, draft, site } = this.config;
-    const all = [preview, draft, site?.post, ...this.store.list('space').flatMap((space) => [space.address, space.draft])];
+    const all = [preview, draft, site?.post, ...this.store.list('space').flatMap((space) => [space.address, space.pages, space.draft])];
     return [...new Set(all.flatMap((address) => { const url = address ? URL.parse(address.replaceAll(/[{}]/gu, '')) : null; return url ? [url.origin] : []; }))];
   }
 

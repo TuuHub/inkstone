@@ -81,6 +81,21 @@ test('a bucket is read out of what people have at hand', () => {
     .map((wrong) => bucketFrom({ endpoint: 'https://a.example', bucket: 'ink', key: 'k', secret: 's', ...wrong }))).toEqual(['endpoint', 'bucket', 'endpoint', 'prefix', 'key', 'secret', 'public']);
 });
 
+test('papers are taken away under their own name, and never as another kind', async () => {
+  const { files, keep } = room();
+  const url = address(await keep('%PDF-1.7', 'application/pdf'));
+  expect(url).toEndWith('.pdf');
+  const called = async (at: string) => (await files.serve(at.split('/').at(-1)!.split('?')[0]!, new Request(`${origin}${at}`))).headers.get('content-disposition');
+  const as = async (name: string) => { const said = await called(`${url}?name=${encodeURIComponent(name)}`); return decodeURIComponent(said!.replace("attachment; filename*=UTF-8''", '')); };
+  expect(await as('雨 季 (1).pdf')).toBe('雨 季 (1).pdf');
+  expect(await as('setup.exe')).toBe('setup.pdf');
+  expect(await as('../a\r\nX: "b".pdf')).toBe('..aX: "b".pdf');
+  expect(await called(url)).toBe("attachment; filename*=UTF-8''file.pdf");
+  // Pictures are still looked at where they are, and a page is still no file.
+  expect(await called(address(await keep('123', 'image/png')))).toBeNull();
+  expect(await keep('<script>', 'text/html')).toMatchObject({ status: 415 });
+});
+
 test('without a bucket files lie in the folder, and those from before are known', async () => {
   const { files, keep, read, there, place } = room();
   const url = address(await keep('0123456789', 'video/mp4'));

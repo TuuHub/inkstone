@@ -17,6 +17,7 @@ describe('Markdown through Yjs and back', () => {
   test.each([
     '## 标题\n\n正文里有**重点：**后面不空格，*强调*和`代码`。',
     '- 一\n- 二\n  - 二之一\n\n1. 甲\n2. 乙',
+    '有<u>下划线</u>，也有<mark>高亮，**加粗**的</mark>，`<u>`是代码，==这个==不是',
     '> 引用的话\n\n---\n\n[链接](https://example.com/a) 后面',
     '![窗外](https://example.com/a.jpg "傍晚 {wide}")\n\n后面一段',
     '![海](https://example.com/a.jpg "摄影：[Ada](https://example.com/ada?a=1&b=2) / [Unsplash](https://unsplash.com/)")',
@@ -28,6 +29,7 @@ describe('Markdown through Yjs and back', () => {
     ':::gallery\n![窗\\]外](https://example.com/a.jpg)\n![](<https://example.com/b (1).jpg>)\n\n**七年**转瞬即逝。\n:::',
     ':::video {src="https://example.com/a.mp4" poster="https://example.com/a.jpg" loop}\n海边\n:::',
     ':::audio {src="https://example.com/a.mp3"}\n雨声\n:::',
+    ':::file {src="https://example.com/a.pdf" name="雨 季.pdf" size="1200000"}\n雨季报告\n:::',
     ':::bookmark {url="https://example.com/" title="说 &quot;你好&quot;" site="例子"}\n:::',
     ':::embed {src="https://example.com/frame?id=1&amp;b=2" title="一格" maxwidth="400" height="300"}\n:::',
     ':::callout 💡 {color="blue"}\n记得[带伞](https://example.com/)\n:::',
@@ -57,6 +59,16 @@ test('blocks of more than text go out as markup that needs no script', () => {
   expect(html).toMatch(/<video src="https:\/\/example\.com\/a\.mp4"[^>]* loop="" autoplay="" muted="">/u);
   expect(html).toContain('<summary class="kg-toggle-heading"><span class="kg-toggle-heading-text">标题</span></summary><div class="kg-toggle-content"><p>里面</p></div>');
   expect(html).toContain('<table><tbody><tr><th>甲</th><th style="text-align:right">乙</th></tr><tr><td>一</td><td style="text-align:right">二</td></tr></tbody></table>');
+});
+
+test('a file goes out as a link that says what it is and keeps its name', () => {
+  const kept = `https://ink.example/media/${'a'.repeat(32)}.pdf`;
+  const html = texts.html(through(`:::file {src="${kept}" name="雨 季.pdf" size="1200000"}\n雨季 <b>报告</b>\n:::`).node);
+  expect(html).toContain(`href="${kept}?name=${encodeURIComponent('雨 季.pdf')}" download="雨 季.pdf"`);
+  expect(html).toContain('<div class="kg-file-card-title">雨季 &lt;b&gt;报告&lt;/b&gt;</div>');
+  expect(html).toContain('PDF · 1.2 MB');
+  // One that lies elsewhere is asked for as it was given, and named after its address.
+  expect(texts.html(through(':::file {src="https://example.com/a%20b.docx?v=2"}\n:::').node)).toMatch(/href="https:\/\/example\.com\/a%20b\.docx\?v=2" download="a b\.docx".*>DOCX</u);
 });
 
 test('an agent\'s edit keeps the sizes of pictures it did not touch', () => {

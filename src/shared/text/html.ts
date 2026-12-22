@@ -12,7 +12,13 @@ const cell = (tag: 'td' | 'th') => ({ node, children }: { node: ProseMirrorNode;
   return `<${tag}${colspan > 1 ? ` colspan="${colspan}"` : ''}${rowspan > 1 ? ` rowspan="${rowspan}"` : ''}${align ? ` style="text-align:${align}"` : ''}>${line}</${tag}>`;
 };
 
-export type Markup = (blocks: JSONContent[]) => string;
+/** `paper`: what the whole text counts, where the blocks are only a part of it. */
+import { drawMaths } from './maths.ts';
+import { citeHtml, listHtml, numbered, numberHtml, readPaper, type Paper } from './paper.ts';
+
+const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
+
+export type Markup = (blocks: JSONContent[], paper?: Paper) => string;
 
 /** Without the empty lines a text was left with, which are not part of it. */
 export function untrailed(blocks: JSONContent[]): JSONContent[] {
@@ -21,11 +27,24 @@ export function untrailed(blocks: JSONContent[]): JSONContent[] {
   return content;
 }
 
-export const markupOf = (extensions: Extensions): Markup => (blocks) => {
+export const markupOf = (extensions: Extensions): Markup => (blocks, paper = readPaper(blocks)) => {
   const content = untrailed(blocks);
-  return renderToHTMLString({
+  return numbered(renderToHTMLString({
     extensions,
     content: { type: 'doc', content },
-    options: { nodeMapping: { htmlBlock: ({ node: block }) => String(block.attrs.html), tableCell: cell('td'), tableHeader: cell('th') } },
-  });
+    options: { nodeMapping: { htmlBlock: ({ node: block }) => String(block.attrs.html), tableCell: cell('td'), tableHeader: cell('th'),
+      table: ({ node: table, children }) => {
+        const { caption, label } = table.attrs as { caption: string; label: string };
+        const number = paper.numberOf(label);
+        const said = [number && numberHtml(number), escape(caption)].filter(Boolean).join(' ');
+        return `<table${number ? ` id="${escape(label)}"` : ''}>${said ? `<caption>${said}</caption>` : ''}<tbody>${[children].flat().join('')}</tbody></table>`;
+      },
+      math: ({ node: { attrs } }) => `<span class="math">${drawMaths(String(attrs.tex), false)}</span>`,
+      equation: ({ node: { attrs } }) => {
+        const place = paper.places.get(String(attrs.label));
+        return `<div class="math"${place ? ` id="${escape(String(attrs.label))}"` : ''}>${drawMaths(String(attrs.tex), true)}${place ? `<span class="math-number">(${place.n})</span>` : ''}</div>`;
+      },
+      cite: ({ node: { attrs } }) => citeHtml(paper, attrs.to),
+      references: () => listHtml(paper) } },
+  }), paper);
 };

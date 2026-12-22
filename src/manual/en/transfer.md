@@ -11,11 +11,13 @@ Under **Settings, Data**, press where your posts come from and choose the file, 
 | Markdown | Files, or a zip of a folder with its pictures: Hugo, Hexo, Jekyll, Obsidian, Notion |
 | HTML | Pages, or a zip of them, such as Medium's |
 
-Galleries, videos, captions and the like become blocks you can edit. Dates, tags and covers come along. In a space that is not published, folders become pages inside pages.
+Galleries, videos, captions and the like become blocks you can edit. Dates, tags and covers come along, and pages come in as [pages](publish.md#pages). In a space that is not published, folders become pages inside pages.
+
+If the site has [fields of its own](sites.md#fields-of-your-own), a post's custom field in WordPress, or a line on top of its file, fills in the field of the same name. An answer that does not fit is left out.
 
 ## Keep the old site up
 
-WordPress and Ghost leave pictures out of their exports, so Inkstone fetches them from the old site. Import while it is still there, or choose its folder of uploads together with the export. Ghost does not say where it was: type its address into **Old site**.
+WordPress and Ghost leave pictures and attached files out of their exports, so Inkstone fetches them from the old site. Import while it is still there, or choose its folder of uploads together with the export. Ghost does not say where it was: type its address into **Old site**.
 
 ## Published posts
 
@@ -25,9 +27,8 @@ Posts for members, private ones and ones with a password always come in as draft
 
 ## What does not come along
 
-- Pages and comments. The result says how many were left out.
-- Attachments such as PDFs. Links to them still lead to the old site.
-- Underline and highlight. The words stay.
+- Comments, and pages with nothing in them. The result says how many were left out.
+- The colour of letters. The words stay.
 
 A post whose address is taken is skipped, so the same file can be brought in again after an interruption.
 

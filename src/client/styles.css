@@ -332,6 +332,13 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .tabs button { height: 28px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); white-space: nowrap; }
 .tabs button:hover { background: var(--hover); }
 .tabs button[aria-pressed='true'] { background: var(--press); color: var(--ink); }
+/* What goes on past an edge fades there, only as long as it does. */
+@property --before { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --after { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes past { 0% { --before: 0px; --after: 28px; } 12%, 88% { --before: 28px; --after: 28px; } 100% { --before: 28px; --after: 0px; } }
+@supports (animation-timeline: scroll(self inline)) {
+  .head .tabs, .prose table, .doc-table { mask-image: linear-gradient(to right, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self inline); }
+}
 .tab-count { margin-left: 6px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .tabs button[data-blank]:not([aria-pressed='true']) { color: var(--ink-3); }
 
@@ -372,7 +379,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* --- Hung panels, menus, pickers -------------------------------------------------------- */
 
 .hang, .ed-floating { z-index: 50; width: max-content; border-radius: 10px; background: var(--raise); box-shadow: var(--shadow); }
-.hang { position: fixed; top: 0; left: 0; max-width: calc(100vw - 16px); animation: open 160ms var(--ease); }
+.hang { position: fixed; top: 0; left: 0; outline: 0; max-width: calc(100vw - 16px); animation: open 160ms var(--ease); }
 .hang { transform-origin: top left; }
 .hang[data-side^='top'] { transform-origin: bottom left; }
 .hang[data-side='bottom-end'] { transform-origin: top right; }
@@ -1248,8 +1255,6 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed { position: relative; }
 /* Its own edge reaches the text, so nothing lies between the two. */
 .ed-insert { position: absolute; z-index: 5; right: 100%; display: flex; padding: 4px 6px 4px 4px; translate: 0 -50%; animation: appear 90ms 60ms both; }
-/* Not over the arrow that opens it. */
-.ed-insert[data-fold] { margin-right: 26px; }
 .ed-insert .button { width: 26px; height: 28px; border-radius: 6px; color: var(--ink-3); }
 .ed-grip { cursor: grab; }
 .ed-grip:active { cursor: grabbing; }
@@ -1305,6 +1310,8 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose blockquote { margin-inline: 0; padding-inline-start: 18px; border-inline-start: 2px solid var(--line-2); color: var(--ink-2); }
 .prose blockquote > p { margin: 0 0 0.6em; }
 .prose blockquote > p:last-child { margin: 0; }
+.prose u { text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.prose mark { padding: 0.08em 0.12em; border-radius: 3px; background: light-dark(#fbeeb4, #5a4b1c); color: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .prose code { padding: 0.12em 0.36em; border-radius: 5px; background: var(--hover); font: 0.875em var(--code); }
 .prose pre { padding: 14px 16px; border-radius: 10px; background: var(--hover); font: 13px/1.7 var(--code); font-variant-ligatures: none; tab-size: 2; overflow-x: auto; }
 /* Code runs on to the side, so that a line is a line and its number stands beside it. */
@@ -1346,7 +1353,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prose .ProseMirror-selectednode { outline: 0; }
 /* What is picked has one line around it, on the edge of what is seen and as round as that. A field that asks has its own. */
 .prose hr.ProseMirror-selectednode,
-.ed-block[data-selected]:is(.ed-toggle, .ed-callout, .ed-audio:not(:has(.song-field))),
+.ed-block[data-selected]:is(.ed-toggle, .ed-callout, :is(.ed-audio, .ed-paper):not(:has(.song-field))),
 .ed-block[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)),
 .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card, .ed-press-text),
 .ed-html[data-selected] { outline: 2px solid color-mix(in oklab, var(--accent) 65%, transparent); }
@@ -1354,7 +1361,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 :is(.ed-toggle, .ed-html)[data-selected] { border-radius: 8px; outline-offset: 6px; }
 .ed-block[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)) { border-radius: 8px; outline-offset: 2px; }
 .ed-block[data-selected] .ed-press-text { outline-offset: 2px; }
-.ed-block[data-selected]:is(.ed-callout, .ed-audio), .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card) { outline-offset: -1px; }
+.ed-block[data-selected]:is(.ed-callout, .ed-audio, .ed-paper), .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card) { outline-offset: -1px; }
 .ed-dropcursor { border-radius: 2px; background: var(--accent); }
 .ed-rest { min-height: max(160px, 30vh); cursor: text; }
 /* The last line has to come up to where the others stand. */
@@ -1367,6 +1374,37 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-note { font-size: 14px; line-height: 1.7; color: var(--ink-2); }
 .ed-note-label { color: var(--ink-3); }
 .ed-reference { font-size: 0.72em; vertical-align: 0.42em; line-height: 0; color: var(--accent); }
+.ed-cite { color: var(--accent); cursor: default; }
+.ed-cite::before { content: attr(data-said); }
+.ed-cite[data-bad] { color: var(--danger); }
+.ed-math { cursor: pointer; border-radius: 4px; }
+.ed-equation { position: relative; margin: 1.3em 0; padding: 2px 0; border-radius: 8px; cursor: pointer; }
+.prose .ed-equation { display: block; }
+.ed-equation > math { width: 100%; }
+.ed-equation[data-number] { padding-inline: 3em; }
+.ed-equation[data-number]::after { content: attr(data-number); position: absolute; top: 50%; right: 0; translate: 0 -50%; font-variant-numeric: tabular-nums; }
+:is(.ed-math, .ed-equation):hover { background: var(--hover); }
+:is(.ed-math, .ed-equation, .ed-cite).ProseMirror-selectednode { border-radius: 4px; background: var(--accent-soft); outline: 0; }
+.ed-equation.ProseMirror-selectednode { border-radius: 8px; }
+:is(.ed-math, .ed-equation) > code { padding: 0; background: none; }
+:is(.ed-math, .ed-equation)[data-bad] > code { color: var(--danger); }
+:is(.ed-math, .ed-equation)[data-blank] { padding-inline: 6px; background: var(--hover); color: var(--ink-3); font: 450 0.86em var(--sans); }
+.ed-equation[data-blank] { padding-block: 12px; font-size: 14px; text-align: center; }
+.ed-formula { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; width: min(480px, calc(100vw - 24px)); padding: 5px; }
+.ed-formula > .area { flex: 1; min-width: 0; max-height: 40vh; padding: 5px 8px; overflow: auto; font: 13px/20px var(--code); }
+.ed-formula > p { flex-basis: 100%; margin: 0; padding: 0 8px 4px; font-size: 12px; line-height: 18px; color: var(--danger); }
+.ed-references .references { margin: 0; font-size: 0.9em; line-height: 1.6; overflow-wrap: anywhere; }
+.ed-references ol.references { padding-inline-start: 2.4em; list-style: none; counter-reset: reference; }
+.ed-references ol.references > li { counter-increment: reference; }
+.ed-references ol.references > li::before { content: '[' counter(reference) ']'; float: left; margin-inline-start: -2.4em; font-variant-numeric: tabular-nums; }
+.ed-references ul.references { padding: 0; list-style: none; }
+.ed-references ul.references > li { padding-inline-start: 1.6em; text-indent: -1.6em; }
+.ed-references .references > li { margin: 0.35em 0; }
+.ed-references .ed-tools { top: auto; bottom: calc(100% - 6px); right: 0; }
+.ed-uncited { font-size: 0.86em; line-height: 1.6; color: var(--ink-3); }
+.ed-uncited > p { margin: 0.3em 0; }
+.ed-uncited > p:first-child { font: 450 12px/18px var(--sans); }
+.ed-references-source .area { max-height: 50vh; overflow: auto; }
 .ed-found { animation: found 1.4s var(--ease); }
 @keyframes found { from { background: color-mix(in oklab, var(--danger) 16%, transparent); } }
 
@@ -1450,9 +1488,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-card:not(.ed-inside .ed-card):has(> .ed-caption[data-empty]) { margin-bottom: 4px; }
 .ed-caption a { text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .ed-caption a:hover { color: var(--ink-2); text-decoration-color: currentColor; }
+.ed-caption::before { content: var(--number, none); margin-inline-end: 0.5em; font-weight: 600; color: var(--ink-2); }
 .ed-caption[data-empty] { position: relative; }
-.ed-caption[data-empty]::before { content: attr(data-placeholder); position: absolute; inset-inline: 0; opacity: 0; pointer-events: none; transition: opacity var(--quick); }
-.ed-card:is(:hover, [data-selected]) .ed-caption[data-empty]::before, .ed-inside .ed-caption[data-empty]::before { opacity: 0.75; }
+.ed-caption[data-empty]::before { content: var(--number, attr(data-placeholder)); position: absolute; inset-inline: 0; margin: 0; opacity: var(--numbered, 0); pointer-events: none; transition: opacity var(--quick); }
+.ed-card:is(:hover, [data-selected]) .ed-caption[data-empty]::before, .ed-inside .ed-caption[data-empty]::before { opacity: var(--numbered, 0.75); }
 
 /* What can be done with a card. Waits a moment, so that passing over is not asking. */
 .ed-tools { position: absolute; z-index: 3; top: 10px; right: 10px; display: flex; gap: 1px; padding: 3px; border-radius: 9px; background: var(--raise); box-shadow: var(--shadow); font-family: var(--sans); opacity: 0; visibility: hidden; transition: opacity 40ms, visibility 0s 40ms; }
@@ -1499,7 +1538,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-video video[data-tall] { width: auto; height: min(72dvh, 680px); max-width: 100%; }
 .ed-video .ed-media:has([data-tall]) { width: fit-content; margin-inline: auto; }
 /* Things from elsewhere and things to press are sheets with an edge. A ground of its own is for words that are set apart. */
-.ed-audio, .song, .ed-link-card { border-radius: 12px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line-2); font-family: var(--sans); transition: background-color 150ms; }
+.ed-audio, .ed-paper, .song, .ed-link-card { border-radius: 12px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line-2); font-family: var(--sans); transition: background-color 150ms; }
 .ed-audio { width: min(480px, 100%); display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 10px 18px 10px 10px; }
 .ed-audio:has(> .song-field) { display: block; min-height: 0; padding: 0; background: none; box-shadow: none; }
 .ed-audio .song-art img { width: 100%; height: 100%; object-fit: cover; }
@@ -1514,8 +1553,17 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-audio:hover .ed-audio-line input:enabled::-webkit-slider-thumb, .ed-audio-line input:focus-visible::-webkit-slider-thumb { opacity: 1; }
 .ed-audio-line input::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--ink); }
 
+.ed-paper { width: min(480px, 100%); display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; }
+.ed-paper:has(> .song-field) { display: block; padding: 0; background: none; box-shadow: none; }
+.ed-paper-sign { display: flex; flex: none; color: var(--ink-3); }
+.ed-paper-text { flex: 1; min-width: 0; }
+.ed-paper-title { font-size: 15px; font-weight: 580; line-height: 24px; overflow-wrap: anywhere; }
+.ed-paper-title[data-empty]::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ink-3); pointer-events: none; }
+.ed-paper-about { display: block; font-size: 12px; line-height: 18px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ed-paper-about[data-bad] { color: var(--danger); }
+
 .ed-link-card { display: flex; gap: 4px; min-height: 112px; font-size: 13px; line-height: 20px; }
-.ed-link-card:hover, .ed-audio:hover, .song:hover { background: color-mix(in oklab, var(--page), var(--ink) 2%); }
+.ed-link-card:hover, .ed-audio:hover, .ed-paper:hover, .song:hover { background: color-mix(in oklab, var(--page), var(--ink) 2%); }
 .ed-link-text { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 14px 18px 13px; }
 .ed-link-text b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; font-weight: 580; line-height: 22px; overflow-wrap: anywhere; text-wrap: pretty; }
 .ed-link-text > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 3px; overflow: hidden; color: var(--ink-2); text-wrap: pretty; }
@@ -1582,6 +1630,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-press .ed-tools { top: 50%; translate: 0 -50%; right: 0; }
 
 .prose table { display: block; margin: 1.5em 0; border-spacing: 0; font-size: 0.94em; line-height: 1.6; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.prose table:is([data-caption], [data-numbered])::before { content: attr(data-caption); display: block; margin-bottom: 6px; font: 420 13.5px/21px var(--sans); color: var(--ink-3); text-align: center; }
+.prose table[data-numbered]::before { content: var(--number) '  ' attr(data-caption); }
 .prose tbody { display: table; width: 100%; }
 .prose :is(td, th) { position: relative; min-width: 84px; padding: 8px 12px; border-bottom: 1px solid var(--line-2); text-align: start; vertical-align: top; }
 .prose tr:first-child > * { border-top: 1px solid transparent; }
@@ -1663,7 +1713,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-bar button { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 14px; white-space: nowrap; }
 .ed-bar button:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .ed-bar button[aria-pressed='true'] { background: var(--press); color: var(--ink); }
-.ed-bar :is(b, i, s) { font-weight: 600; }
+.ed-bar :is(b, i, u, s) { font-weight: 600; }
 .ed-bar button i { font-family: Georgia, serif; font-style: italic; }
 .ed-bar .ed-bar-kind { gap: 3px; }
 .ed-bar-kind .icon:last-child { color: var(--ink-3); }
@@ -1874,7 +1924,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* An item stands among the others, its dot on the green too. */
 :is(ul, ol) > .ed-come-block { margin: 0 -10px 4px -28px; padding: 2px 10px 2px 28px; }
 
-.margin { position: relative; min-width: 0; overflow: clip; border-left: 1px solid transparent; }
+.margin { position: relative; min-width: 0; overflow: clip; }
 .margin-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: 4px; width: calc(var(--aside) - 1px); padding: 8px 12px 8px 20px; background: var(--page); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .margin-top span { flex: 1; }
 .margin-in { position: absolute; top: 0; left: 0; width: calc(var(--aside) - 1px); padding-bottom: 80px; }
@@ -2026,11 +2076,18 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sheet, .app:not([data-side]) .sheet { height: 100dvh; margin: 0; border: 0; border-radius: 0; }
 
   .head { gap: 2px; padding: 0 8px; }
-  .head .tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .head .tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 32px; }
+  .head-lang { gap: 4px; padding: 0 8px; }
+  .head-lang .icon { color: var(--ink-3); }
   .around-agent { font-size: 0; gap: 0; }
   .head-new { width: 36px; padding: 0; font-size: 0; gap: 0; }
   .head-now { padding: 0 4px; font-size: 0; }
-  .kept:is([data-at='saved'], [data-at='saving']) .kept-word { display: none; }
+  /* Without room for all of it, only what comes before the comma. The rest is a tap away. */
+  .kept { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .kept > span { min-width: 0; }
+  .kept-word { display: flex; flex-wrap: wrap; height: 1lh; overflow: hidden; white-space: pre; }
+  /* Of `stuck` the red line on the page tells in full. */
+  .kept:is([data-at='saved'], [data-at='saving'], [data-at='stuck']) .kept-word { display: none; }
   .around > span:not(.around-agent, .around-people) { overflow: hidden; max-width: 5em; text-overflow: ellipsis; }
 
   .edge { display: none; }
@@ -2109,7 +2166,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .wall li::after, .wall a { opacity: 1; }
   .wall a { font-size: 11px; }
   /* No gutter to stand in, and nothing to hover with: at the end of the empty line. */
-  .ed-insert, .ed-insert[data-fold] { right: -8px; left: auto; margin: 0; padding: 0; }
+  .ed-insert { right: -8px; left: auto; padding: 0; }
   .ed-grip { display: none; }
   .ed-insert .button { width: 36px; height: 36px; }
   :is(.side-space, .side-note) > .button { top: 5px; opacity: 1; }

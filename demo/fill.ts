@@ -124,8 +124,7 @@ export async function fill(app: App): Promise<void> {
     return text
       .replace(/(?:\.\.\/)+widgets\/([\w.-]+)/gu, (_, name: string) => code.get(name)!)
       .replace(/(?:\.\.\/)+media\/([\w.-]+)/gu, (_, name: string) => find(name))
-      .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => `${config.origin}/read/${slug}`)
-      .replace(/(?:\.\.\/)+docs\/([\w-]+)\.md/gu, (_, doc: string) => `${config.origin}/docs/${lang}/${doc}`);
+      .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => `${config.origin}/read/${slug}`);
   };
   /** Markdown says nothing of sizes, and a page without them jumps. */
   const sized = (json: JSONContent): JSONContent => {
@@ -157,7 +156,7 @@ export async function fill(app: App): Promise<void> {
       if (change) store.write(body, change);
     }
     if (open) store.set('post', id!, { shared: { key: `${id}-for-guests`, at, remarks: true } }, 'owner');
-    if (fields.publishedAt && !(await releases.adopt(id!))) throw new Error(`${slug} did not go out`);
+    if (fields.publishedAt && !(await releases.adopt(id!, 'owner'))) throw new Error(`${slug} did not go out`);
     store.backdate(id!, at);
   }
 

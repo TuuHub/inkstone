@@ -1,6 +1,7 @@
 // What a tool for agents is made of.
 
 import type { Ability, Permission } from './auth.ts';
+import type { Why } from './mistake.ts';
 
 export type Input = Record<string, unknown>;
 
@@ -22,6 +23,9 @@ export interface Tool {
   /** Takes away something that is not kept anywhere else. */
   final?: boolean;
 }
+
+/** How it went with something that was asked for by its name. `waits`: for the owner's word. */
+export type Done = { value: unknown; waits?: boolean } | { wrong: string; why: Why | 'unknown' | 'may' | 'failed' };
 
 export const string = (description: string, more: object = {}) => ({ type: 'string', description, ...more });
 export const flag = (description: string) => ({ type: 'boolean', description });

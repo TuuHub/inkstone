@@ -9,7 +9,7 @@ import { MAIN, type Post } from '../shared/model.ts';
 import { spoken } from '../shared/words.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
-export const SHELVES = ['all', 'waiting', 'drafts', 'deferred', 'published', 'unlisted', 'archived'] as const;
+export const SHELVES = ['all', 'waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] as const;
 export type Shelf = (typeof SHELVES)[number];
 export const SECTIONS = ['account', 'look', 'write', 'site', 'blocks', 'speech', 'team', 'data'] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -122,10 +122,6 @@ export function useRoute(): Route {
 }
 /** The post that is open, for what is not on the page itself. */
 export const openPost = (): string | null => { const route = read(router.state.matches.at(-1)); return route.page === 'post' ? route.id : null; };
-/** The post a demo begins with, once somebody is in. */
-let shownFirst: string | undefined;
-export const showFirst = (post: string | undefined): void => { shownFirst = post; };
-export const isShownFirst = (post: string | null): boolean => post !== null && post === shownFirst;
 /** The place on a page, for one that is long enough to have any. */
 export const useHash = (): string => useLocation({ select: ({ hash }) => hash });
 

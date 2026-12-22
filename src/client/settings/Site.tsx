@@ -149,6 +149,7 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
       {(languages.length > 1 || space.translation) && (
         <Row name={t('Translation address')} icon="tongue"><Line label={t('Translation address')} placeholder={shortly(space.address || usual.translation)} value={shortly(space.translation)} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
       )}
+      <Row name={t('Page address')} icon="file"><Line label={t('Page address')} placeholder={shortly(space.address || usual.post)} value={shortly(space.pages ?? '')} check={pattern('{slug}')} onSave={(pages) => set({ pages })} /></Row>
       <Row name={t('Draft preview')} icon="eye"><Line label={t('Draft preview')} placeholder={shortly((main && library.draft) || `${library.origin}/draft/{key}/{lang}`)} value={shortly(space.draft)} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
       <Deploys space={space.id} links={links} onLinks={onLinks} />
     </Group>

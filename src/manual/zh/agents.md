@@ -36,6 +36,27 @@ Agent 用 Markdown 写作，Markdown 没有的内容用 `:::gallery`、`:::callo
 
 有全部权限的 agent 还能生成[朗读](speech.md)，费用由语音服务向你收取。可编辑的 agent 能准备一篇文章怎么读。它们都看不到 API Token，也不能更换语音服务。
 
+## 用脚本调用
+
+Agent 用的是 `find`、`write`、`publish` 等几个工具。同样的事脚本也都能做，每个操作有自己的地址，用访问密钥直接调用：
+
+```sh
+curl 'https://write.example.com/v1/list_posts?status=draft' \
+  -H "Authorization: Bearer $KEY"
+
+curl https://write.example.com/v1/create_post \
+  -H "Authorization: Bearer $KEY" \
+  -d '{ "title": "雨天笔记", "markdown": "下了一整天的雨。" }'
+```
+
+- `GET /v1` 返回这把密钥属于谁、能做什么。`GET /v1/openapi.json` 列出全部操作和参数，可以导入 API 客户端，也可以用来生成代码。
+- 只读的操作用 `GET`，其余都用 `POST` 加 JSON。
+- 需要你同意的操作返回 `202`，请求出现在**待处理**里。过后再发同一个请求，就能知道结果。
+- 出错时会说明原因：`{ "error": "missing", "message": "There is no such version." }`。
+- 可能重发的请求（比如断网之后），加上 `Idempotency-Key` 请求头，内容自己定。一天之内，同一个值只会执行一次。
+
+每个脚本单独用一把密钥，只给它需要的权限和空间。
+
 ## 问它问题
 
 页边的批注可以交给一个 agent，也可以谁都不给。批注下面会显示它收到了、在看，还是没在听。想让它听着，用平常的话告诉它就行，比如“留意我在 Inkstone 里的批注，来一条答一条”。它会用下面的一种办法：

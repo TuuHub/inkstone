@@ -1,7 +1,6 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 
-import { isShownFirst, openPost } from '../route.ts';
 import { moveBlock } from './blocks.ts';
 
 export interface KeysOptions {
@@ -70,8 +69,7 @@ export const Keys = Extension.create<KeysOptions>({
           },
           handleClick(_view, _pos, event) {
             const link = (event.target as Element).closest?.('a[href]');
-            // The post a demo begins with is there to be read as well.
-            if (!link || !(event.metaKey || event.ctrlKey || isShownFirst(openPost()))) return false;
+            if (!link || !(event.metaKey || event.ctrlKey)) return false;
             window.open((link as HTMLAnchorElement).href, '_blank', 'noopener,noreferrer');
             return true;
           },

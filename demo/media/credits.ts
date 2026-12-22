@@ -30,5 +30,6 @@ export const CREDITS: Record<string, Credit> = {
   'puddle.mp4': { by: 'Relaxing Guru', url: 'https://www.pexels.com/video/rain-water-ripples-in-a-puddle-4757483/', licence: 'Pexels', size: [1280, 720] },
   'puddle.jpg': { by: 'Relaxing Guru', url: 'https://www.pexels.com/video/rain-water-ripples-in-a-puddle-4757483/', licence: 'Pexels', size: [1280, 720] },
   'rain.mp3': { by: 'joedeshon', url: 'https://freesound.org/people/joedeshon/sounds/430765/', licence: 'CC0' },
+  'rain-diary.pdf': { by: 'Inkstone', url: 'https://github.com/TuuHub/inkstone', licence: 'CC0' },
   'birds.mp3': { by: 'Amy Lohrman', url: 'https://archive.org/details/birds-after-the-rain', licence: 'CC0' },
 };

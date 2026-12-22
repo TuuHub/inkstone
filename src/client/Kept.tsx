@@ -54,7 +54,7 @@ export function KeptAt({ onHistory }: { onHistory: () => void }) {
   return (
     <Pop label={t('Where your writing is')} placement="bottom-start" className="kept-told" button={(props) => (
       <button type="button" className="button kept" data-at={said} aria-label={word} {...props}>
-        <span key={said}><Icon name={icon} /><span className="kept-word">{word}</span></span>
+        <span key={said}><Icon name={icon} /><span className="kept-word">{word.split(/(?=[,，])/u).map((part) => <span key={part}>{part}</span>)}</span></span>
       </button>
     )}>
       {(close) => (

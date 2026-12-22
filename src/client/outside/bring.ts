@@ -3,6 +3,7 @@
 // gallery or a film; after this there is one. What no block can hold is marked
 // to be kept as it is.
 
+import { nameAt, titleFrom } from '../../shared/attachments.ts';
 import { embedOf } from '../../shared/text/embeds.ts';
 import { markOf, type DirectiveGrammar } from '../../shared/text/grammar.ts';
 
@@ -70,6 +71,10 @@ const bookmark = (page: Document, { url, title = '', description = '', image = '
     make(page, 'div', { class: 'kg-bookmark-title' }, title), make(page, 'div', { class: 'kg-bookmark-description' }, description), make(page, 'span', { class: 'kg-bookmark-author' }, site),
     ...(image ? [make(page, 'div', { class: 'kg-bookmark-thumbnail' }, make(page, 'img', { src: image }))] : [])), ...(caption ? [caption] : []));
 
+const paper = (page: Document, { url, title, name = '', size = '' }: { url: string; title: string; name?: string; size?: string }) =>
+  make(page, 'div', { class: 'kg-card kg-file-card' }, make(page, 'a', { href: url, download: name || nameAt(url) },
+    make(page, 'div', { class: 'kg-file-card-title' }, title || titleFrom(name || nameAt(url))), make(page, 'span', { class: 'kg-file-card-filesize' }, size)));
+
 const button = (page: Document, link: Element, center: boolean) =>
   make(page, 'div', { class: `kg-card kg-button-card kg-align-${center ? 'center' : 'left'}` }, make(page, 'a', { href: link.getAttribute('href') ?? '' }, words(link)));
 
@@ -127,7 +132,7 @@ function wordpress(root: ParentNode, page: Document, grammar: DirectiveGrammar):
   }
   for (const box of root.querySelectorAll('.wp-block-file')) {
     const link = box.querySelector('a[href]');
-    if (link) box.replaceWith(bookmark(page, { url: link.getAttribute('href')!, title: words(link) }));
+    if (link) box.replaceWith(paper(page, { url: link.getAttribute('href')!, title: words(link) }));
   }
   for (const box of root.querySelectorAll<HTMLElement>('.wp-block-buttons, .wp-block-button')) {
     if (!box.isConnected) continue;
@@ -277,7 +282,11 @@ export function bring(root: HTMLElement, { grammar, keep = false }: BringOptions
 
   for (const card of root.querySelectorAll('.kg-file-card')) {
     const link = card.querySelector('a[href]');
-    if (link) card.replaceWith(bookmark(page, { url: link.getAttribute('href')!, title: words(card.querySelector('.kg-file-card-title')) || words(card.querySelector('.kg-file-card-filename')), description: words(card.querySelector('.kg-file-card-caption')), site: [words(card.querySelector('.kg-file-card-filename')), words(card.querySelector('.kg-file-card-filesize'))].filter(Boolean).join(' · ') }));
+    const caption = card.querySelector('.kg-file-card-caption');
+    if (!link) continue;
+    // A title is all a file says here. What else was said of it stands under it.
+    if (words(caption)) card.after(make(page, 'p', {}, words(caption)));
+    card.replaceWith(paper(page, { url: link.getAttribute('href')!, title: words(card.querySelector('.kg-file-card-title')), name: link.getAttribute('download') || words(card.querySelector('.kg-file-card-filename')), size: words(card.querySelector('.kg-file-card-filesize')) }));
   }
   for (const card of root.querySelectorAll('.kg-nft-card')) {
     const link = card.querySelector('a[href]');

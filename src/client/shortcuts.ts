@@ -64,6 +64,8 @@ export const PARTS: Part[] = [
     { label: t('Insert'), keys: ['/'], words: 'insert slash menu charu' },
     { label: t('Bold'), keys: ['⌘B'], words: 'bold jiacu' },
     { label: t('Italic'), keys: ['⌘I'], words: 'italic xieti' },
+    { label: t('Underline'), keys: ['⌘U'], words: 'underline xiahuaxian' },
+    { label: t('Highlight'), keys: ['⌘⇧H'], words: 'highlight mark gaoliang' },
     { label: t('Strikethrough'), keys: ['⌘⇧X'], words: 'strike shanchuxian' },
     { label: t('Inline code'), keys: ['⌘E'], words: 'code daima' },
     { label: t('Link'), keys: ['⌘K'], words: 'link lianjie' },

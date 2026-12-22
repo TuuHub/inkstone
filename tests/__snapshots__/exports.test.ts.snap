@@ -9,7 +9,7 @@ exports[`ghost.json: every post, by whom, when, and who may read it 1`] = `
   ],
   "left": {
     "comments": 0,
-    "pages": 2,
+    "pages": 0,
   },
   "people": [
     {
@@ -28,6 +28,14 @@ exports[`ghost.json: every post, by whom, when, and who may read it 1`] = `
       "slug": "coming-soon",
       "tags": "News",
       "title": "Coming soon",
+    },
+    {
+      "by": "Ada Example",
+      "live": true,
+      "on": "2026-12-22",
+      "page": true,
+      "slug": "about",
+      "title": "About this site",
     },
     {
       "alt": "Cover words",
@@ -88,6 +96,14 @@ exports[`ghost.json: every post, by whom, when, and who may read it 1`] = `
       "by": "Ada Example",
       "live": true,
       "on": "2026-12-22",
+      "page": true,
+      "slug": "about-2",
+      "title": "About",
+    },
+    {
+      "by": "Ada Example",
+      "live": true,
+      "on": "2026-12-22",
       "slug": "as-html",
       "title": "Sent as HTML",
     },
@@ -102,7 +118,7 @@ exports[`wordpress.xml: every post, by whom, when, and who may read it 1`] = `
   ],
   "left": {
     "comments": 1,
-    "pages": 3,
+    "pages": 1,
   },
   "people": [
     {
@@ -119,6 +135,14 @@ exports[`wordpress.xml: every post, by whom, when, and who may read it 1`] = `
     },
   ],
   "posts": [
+    {
+      "by": "ada",
+      "live": true,
+      "on": "2026-12-22",
+      "page": true,
+      "slug": "sample-page",
+      "title": "Sample Page",
+    },
     {
       "live": true,
       "on": "2023-05-06",
@@ -158,6 +182,13 @@ exports[`wordpress.xml: every post, by whom, when, and who may read it 1`] = `
       "title": "Words <b> & "quotes" ]]>",
     },
     {
+      "live": true,
+      "on": "2026-12-22",
+      "page": true,
+      "slug": "about-us",
+      "title": "About us",
+    },
+    {
       "by": "ada",
       "live": true,
       "on": "2026-12-22",
@@ -194,6 +225,21 @@ paragraph: This is Test Ghost, a brand new site by Ada Example that's just getti
 "
 `;
 
+exports[`ghost.json: every text, block by block: about 1`] = `
+"
+paragraph: Test Ghost is an independent publication launched in December 2026 by Ada Example. If you subscribe today, you'll get full access to the website as well as email newsletters about new content when it's available. Your subscription makes this site possible, and allows Test Ghost to continue to exist. Thank you!
+heading level=3: Access all areas
+paragraph: By signing up, you'll get access to the full archive of everything that's been published before and everything that's still to come. Your very own private library.
+heading level=3: Fresh content, delivered
+paragraph: Stay up to date with new content sent straight to your inbox! No more worrying about whether you missed something because of a pesky algorithm or news feed.
+heading level=3: Meet people like you
+paragraph: Join a community of other subscribers who share the same interests.
+horizontalRule
+heading level=3: Start your own thing
+paragraph: Enjoying the experience? Get started for free and set up your very own subscription business using <link https://ghost.org>Ghost</>, the same platform that powers this website.
+"
+`;
+
 exports[`ghost.json: every text, block by block: every-card 1`] = `
 "
 paragraph: Every card.
@@ -203,7 +249,7 @@ heading level=3: Heading three
 heading level=4: Heading four
 heading level=4: Heading five
 heading level=4: Heading six
-paragraph: <bold>bold</> <italic>italic</> <strike>struck</> under <code>code</> sub sup mark <italic><bold>both</></> <link __GHOST_URL__/words/>inside link</> <link https://example.com/?a=1&b=2>outside</>
+paragraph: <bold>bold</> <italic>italic</> <strike>struck</> <underline>under</> <code>code</> sub sup <highlight>mark</> <italic><bold>both</></> <link __GHOST_URL__/words/>inside link</> <link https://example.com/?a=1&b=2>outside</>
 paragraph: One line{hardBreak}and the next
 bulletList
   listItem
@@ -266,7 +312,8 @@ bookmark url=https://ghost.org/ title=Ghost description=Independent publishing i
 video src=__GHOST_URL__/content/media/2026/12/film.webm poster=__GHOST_URL__/content/images/2026/12/sea-1.jpg w=320 h=180 width=wide: A film
 video src=__GHOST_URL__/content/media/2026/12/film.webm poster=__GHOST_URL__/content/images/2026/12/sea-2.jpg w=320 h=180 loop=true
 audio src=__GHOST_URL__/content/media/2026/12/tone.wav cover=__GHOST_URL__/content/images/2026/12/sea-4.jpg: A tone
-bookmark url=__GHOST_URL__/content/files/2026/12/notes.txt title=Notes description=To fetch site=notes.txt · 24 Bytes
+file src=__GHOST_URL__/content/files/2026/12/notes.txt name=notes.txt size=24: Notes
+paragraph: To fetch
 embed src=https://www.youtube.com/embed/aqz-KE-bpKQ?feature=oembed title=Big Buck Bunny w=16 h=9: A rabbit
 blockquote
   paragraph: just setting up my twttr
@@ -346,6 +393,12 @@ heading level=2: End
 "
 `;
 
+exports[`ghost.json: every text, block by block: about-2 1`] = `
+"
+paragraph: A page about this
+"
+`;
+
 exports[`ghost.json: every text, block by block: as-html 1`] = `
 "
 paragraph: Hello
@@ -359,6 +412,18 @@ table
 blockquote
   paragraph: q{hardBreak}r
 figure src=__GHOST_URL__/content/images/2026/12/sea-4.jpg alt=in line
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: sample-page 1`] = `
+"
+paragraph: This is an example page. It's different from a blog post because it will stay in one place and will show up in your site navigation (in most themes). Most people start with an About page that introduces them to potential site visitors. It might say something like this:
+blockquote
+  paragraph: Hi there! I'm a bike messenger by day, aspiring actor by night, and this is my website. I live in Los Angeles, have a great dog named Jack, and I like piña coladas. (And gettin' caught in the rain.)
+paragraph: ...or something like this:
+blockquote
+  paragraph: The XYZ Doohickey Company was founded in 1971, and has been providing quality doohickeys to the public ever since. Located in Gotham City, XYZ employs over 2,000 people and does all kinds of awesome things for the Gotham community.
+paragraph: As a new WordPress user, you should go to <link http://old-press.example/wp-admin/>your dashboard</> to delete this page and create new pages for your content. Have fun!
 "
 `;
 
@@ -410,6 +475,12 @@ paragraph: Bad ]]> end & <3
 "
 `;
 
+exports[`wordpress.xml: every text, block by block: about-us 1`] = `
+"
+paragraph: A page
+"
+`;
+
 exports[`wordpress.xml: every text, block by block: hello-world 1`] = `
 "
 paragraph: Welcome to WordPress. This is your first post. Edit or delete it, then start writing!
@@ -458,7 +529,7 @@ figure src=http://old-press.example/wp-content/uploads/2026/12/sea-4.jpg alt=Alt
 gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg","alt":"Alt of 1","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg","alt":"Alt of 2","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg","alt":"Alt of 3","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-4.jpg","alt":"Alt of 4","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-5.jpg","alt":"Alt of 5","w":1200,"h":800}] width=wide: All seas
 video src=http://old-press.example/wp-content/uploads/2026/12/film.webm poster=http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg: A film
 audio src=http://old-press.example/wp-content/uploads/2026/12/tone.wav: A tone
-bookmark url=http://old-press.example/wp-content/uploads/2026/12/notes.txt title=Notes
+file src=http://old-press.example/wp-content/uploads/2026/12/notes.txt name=notes.txt size=0: Notes
 embed src=https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ w=16 h=9: A rabbit
 bookmark url=https://twitter.com/jack/status/20
 bookmark url=https://wordpress.org/news

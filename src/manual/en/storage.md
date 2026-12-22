@@ -2,7 +2,7 @@
 
 **Settings, Data** shows how much room your files take, and what kind they are of.
 
-Pictures, sound and video lie with Inkstone itself until you connect a bucket. Any service that speaks S3 will do. Your texts name files the same way in both cases, so you can change your mind later.
+Pictures, sound, video and other files lie with Inkstone itself until you connect a bucket. Any service that speaks S3 will do. Your texts name files the same way in both cases, so you can change your mind later.
 
 ## Connect a bucket
 

@@ -36,6 +36,27 @@ An agent works in Markdown, with `:::gallery`, `:::callout`, `:::widget` and the
 
 One that may do everything can also have posts [read out](speech.md), which costs you money at the speech service. One that may edit can prepare how a post is read. None of them sees the API token or can change the service.
 
+## From a script
+
+An agent has a few tools, such as `find`, `write` and `publish`. A script can do all the same, with an address for each operation and an access key instead of a conversation:
+
+```sh
+curl 'https://write.example.com/v1/list_posts?status=draft' \
+  -H "Authorization: Bearer $KEY"
+
+curl https://write.example.com/v1/create_post \
+  -H "Authorization: Bearer $KEY" \
+  -d '{ "title": "Field notes", "markdown": "It rained." }'
+```
+
+- `GET /v1` says whose key it is and what it may do. `GET /v1/openapi.json` has every operation with all it takes, for API clients and code generators.
+- What only reads is a `GET`. Everything else is a `POST` with JSON.
+- What it may only do with your word answers `202` and waits in **For you**. The same request later says what became of it.
+- What goes wrong says why: `{ "error": "missing", "message": "There is no such version." }`.
+- A request that may be sent twice, such as after a lost connection, takes an `Idempotency-Key` header with a text of your own. For a day, the same key does the same thing only once.
+
+Give each script a key of its own, and only the abilities and spaces it needs.
+
 ## Ask it something
 
 A comment in the margin is put to one agent, or to none. Under it you see whether the agent has it, is looking, or is not listening. To have one listen, tell it to in your own words, such as "listen for my comments in Inkstone and answer each as it comes". It then does one of these:

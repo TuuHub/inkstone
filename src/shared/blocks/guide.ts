@@ -109,7 +109,7 @@ Go through it once more before you hand it over: every blank is a field, every \
 
 const HAND_OVER = (origin: string) => `## Handing it over
 
-If you have the tools of Inkstone (\`${origin}/mcp\`): see with \`list_blocks\` what is there already, then give the whole file to \`save_block\` as \`file\`. It answers with what is wrong, or with how the block comes out. Mend it until nothing is wrong, and give the address of its page, \`${origin}/settings/blocks/<name>\`, where it can be seen. To change one that is there, read it first with \`list_blocks\` and its name.
+If you have the tools of Inkstone (\`${origin}/mcp\`): see with \`find\` in blocks what is there already, then give the whole file to \`set_up\`: what is block, and set holds it as \`file\`. It answers with what is wrong, or with how the block comes out. Mend it until nothing is wrong, and give the address of its page, \`${origin}/settings/blocks/<name>\`, where it can be seen. To change one that is there, read it first: setup is block, with its name.
 
 If not: answer with the whole file in one code block and nothing else worth reading. It is pasted into Inkstone under Settings, Blocks, which shows it and says what is wrong.`;
 

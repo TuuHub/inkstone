@@ -1,0 +1,141 @@
+import { describe, expect, test } from 'bun:test';
+import * as Y from 'yjs';
+
+import { Shelf } from '../src/server/blocks.ts';
+import { bodyOf } from '../src/server/body.ts';
+import { configFrom } from '../src/server/config.ts';
+import { openDatabase } from '../src/server/machine.ts';
+import { Sites } from '../src/server/sites.ts';
+import { Songs } from '../src/server/songs.ts';
+import { Store } from '../src/server/store.ts';
+import { Texts } from '../src/server/text.ts';
+import { isTex } from '../src/shared/text/maths.ts';
+import { lineOf, readBibtex } from '../src/shared/text/works.ts';
+
+const texts = new Texts([]);
+const read = (markdown: string) => {
+  const doc = new Y.Doc();
+  texts.difference(doc, texts.fromMarkdown(markdown, texts.read(doc)));
+  return texts.read(doc);
+};
+const kinds = (markdown: string) => { const all: string[] = []; read(markdown).descendants((node) => { if (node.isAtom && !node.isText) all.push(`${node.type.name} ${String(node.attrs.tex ?? node.attrs.to)}`); }); return all; };
+const html = (markdown: string) => texts.html(read(markdown));
+
+const LIST = `\`\`\`bibtex references
+@article{ada, title = {On {R}ain}, author = {Lovelace, Ada and Byron, Anne}, journal = {Weather}, volume = 3, year = 1843}
+@misc{bea, title = "Umbrellas", author = "Bea Field", year = "1900", url = {https://example.com/u}}
+@book{unread, title = {Nobody Asked}, author = {X, Y}, year = 2000}
+\`\`\``;
+
+describe('a paper in Markdown and back', () => {
+  test.each([
+    '重量是 $m = \\rho V$，见 [@eq:a] 和 [@ada; @bea]。\n\n$$\nE = mc^2\n$$ {#eq:a}',
+    '| 甲   |\n| --- |\n| $x$ |\n\n: 每层的代价 {#tbl:cost}',
+    '![海](https://example.com/a.jpg "傍晚 {#fig:sea wide}")',
+    ':::video {src="https://example.com/a.mp4" label="fig:tide"}\n海边\n:::',
+    LIST,
+    LIST.replace('references', 'references authors'),
+  ])('keeps %p', (markdown) => { expect(texts.toMarkdown(read(markdown))).toBe(markdown); });
+
+  test.each(['[ a = b^2 ]', '[ \\alpha ]', '$$', '$$ a $$', '价格 $5 到 $8', 'a $b$ c', '\\(x\\) \\[x\\]', '\\begin{align} x \\end{align}', '\\cite{x}', '[@x] [@fig:one]', 'US$20 and A$ too'])('leaves the words %p as they are', (words) => {
+    const { schema } = texts;
+    const doc = schema.node('doc', null, [schema.node('paragraph', null, [schema.text(words)])]);
+    expect(texts.piece(texts.toMarkdown(doc)).toJSON()).toEqual(doc.toJSON());
+  });
+
+  test('bars in a table stay the bars they were', () => {
+    const node = texts.piece('| a |\n| --- |\n| $q$ |');
+    const with_ = texts.schema.nodeFromJSON(JSON.parse(JSON.stringify(node.toJSON()).replace('"q"', JSON.stringify('\\|x\\| |y|'))));
+    let tex = '';
+    texts.piece(texts.toMarkdown(with_)).descendants((child) => { tex ||= String(child.attrs.tex ?? ''); });
+    expect(tex).toBe('\\Vert x\\Vert |y|');
+  });
+});
+
+describe('what LaTeX and others write', () => {
+  test.each([
+    ['\\[ E = mc^2 \\]', ['equation E = mc^2']],
+    ['\\[\nx\n\\]', ['equation x']],
+    ['所以 \\(x\\) 和 \\(a = b\\)，\\(不是这个\\)', ['math x', 'math a = b']],
+    ['\\begin{equation}\\label{eq:one} a \\end{equation}', ['equation a']],
+    ['\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}', ['equation \\begin{aligned}\na &= b \\\\\nc &= d\n\\end{aligned}']],
+    ['如 \\cite{ada, bea} 与 \\ref{tab:cost}', ['cite ada,bea', 'cite tbl:cost']],
+    ['\\[!note\\]', []],
+    ['`$x$` 和 $5 到 $8，$20 or more $', []],
+  ])('%p', (markdown, found) => { expect(kinds(markdown)).toEqual(found); });
+
+  test('sums of money are not formulas while they are typed', () => {
+    expect(['5', '5 or ', '20 and more'].map((text) => isTex(text, true))).toEqual([false, false, false]);
+    expect(['x', '2^n', 'd_k = 64'].map((text) => isTex(text, true))).toEqual([true, true, true]);
+  });
+});
+
+describe('numbers', () => {
+  test('come from the order things stand in', () => {
+    const out = html(`见 [@tbl:b]、[@eq:two]、[@fig:sea]，[@bea] 先于 [@ada; @bea]。
+
+$$
+a
+$$
+
+$$
+b
+$$ {#eq:two}
+
+| x |
+| --- |
+| 1 |
+
+: 第二 {#tbl:b}
+
+![](https://example.com/a.jpg "海 {#fig:sea}")
+
+${LIST}`);
+    expect(out).toContain('id="eq:two"');
+    expect(out).toContain('<span class="math-number">(1)</span>');
+    expect(out).toMatch(/<caption><strong data-number>[^<]+1<\/strong> 第二<\/caption>/u);
+    expect(out).toMatch(/<figcaption><strong data-number>[^<]+1<\/strong> 海/u);
+    // As they are first referred to, and only those that are.
+    expect(out.indexOf('Umbrellas')).toBeLessThan(out.indexOf('On Rain'));
+    expect(out).not.toContain('Nobody Asked');
+    expect(out).toContain('<math');
+    expect(out).not.toContain('<script');
+  });
+
+  test('of what is not there are a question', () => { expect(html('见 [@nobody]。')).toContain('?'); });
+
+  test('nothing in a formula or a work gets into the page as markup', () => {
+    const out = html(`$\\text{<img src=x onerror=alert(1)>}$ $\\href{javascript:alert(1)}{x}$ [@evil]
+
+\`\`\`bibtex references
+@misc{evil, title = {<b>x</b>}, author = {A}, url = {javascript:alert(1)}, year = 2000}
+\`\`\``);
+    expect(out).not.toMatch(/<img|<b>|href="javascript/u);
+  });
+});
+
+test('BibTeX as people have it', () => {
+  const [one, two] = readBibtex(`% a comment
+@string{w = "Weather"}
+@InProceedings{a:1, author = {M{\\"u}ller, J{\\'e}r{\\^o}me and {The Rain Team}}, title = "A {B}ig {\\'E}tude", booktitle = w # " 2", year = 2020,}
+@article{b2, title={Unclosed`);
+  expect(one).toMatchObject({ key: 'a:1', fields: { title: 'A Big Étude', booktitle: 'Weather 2', year: '2020' } });
+  expect(lineOf(one!).before).toBe('J. Müller and The Rain Team. ');
+  expect(two?.fields.title ?? '').not.toContain('{');
+});
+
+test('a site that reads Markdown gets finished HTML for what its own would not know', () => {
+  const db = openDatabase(':memory:');
+  const store = new Store(db);
+  const config = configFrom({}, { ORIGIN: 'http://localhost:4680' });
+  const shelf = new Shelf(store, texts, config, new Songs(db, config, new Sites(store, config)));
+  const { styles, parts } = shelf.whole({ title: '', excerpt: '', seo: {}, markdown: '', ...shelf.finish(read('普通的一段。\n\n重 $m$，见 [@tbl:a]。\n\n## 复杂度 $O(n)$\n\n$$\nx\n$$\n\n| a |\n| --- |\n| 1 |\n\n: 说明 {#tbl:a}'), 'zh') } as never);
+  expect(parts.map(({ markdown }) => markdown === null)).toEqual([false, true, true, true, true]);
+  for (const html of ['bare', 'shortcode'] as const) {
+    const body = bodyOf({ styles, parts, release: 'r1' }, { html, footnotes: 'own' });
+    expect(body).toContain('普通的一段。');
+    expect(body).toContain('<math');
+    expect(body).toContain('表 1');
+    expect(body).not.toContain('$');
+  }
+});

@@ -1,10 +1,11 @@
-// Pictures, sound and film that belong to posts. Named after their own content,
+// Pictures, sound, film and papers that belong to posts. Named after their own content,
 // so an address never changes meaning and the same file is kept once. In a text
 // they always stand under this server's address, `/media/…`; where the bytes
 // lie, here or in a bucket, can change without touching a word.
 
 import { createHash } from 'node:crypto';
 
+import { PAPERS } from '../shared/attachments.ts';
 import type { Part } from '../shared/crop.ts';
 import type { Database } from './db.ts';
 import { bucketFrom, BucketTrouble, hosted, S3, type Bucket, type BucketField, type BucketInput } from './s3.ts';
@@ -14,6 +15,7 @@ const TYPES: Record<string, string> = {
   'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/wav': 'wav', 'audio/ogg': 'ogg',
   'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/vnd.wave': 'wav', 'audio/mp3': 'mp3', 'image/jpg': 'jpg',
   'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
+  ...Object.fromEntries(Object.entries(PAPERS).map(([ending, type]) => [type, ending])),
 };
 /** What widgets are made of. Only the server puts these here, and gives them out as nothing but text. */
 const OWN: Record<string, string> = { 'text/jsx': 'jsx', 'text/html': 'html', 'text/javascript': 'js' };
@@ -91,6 +93,15 @@ export type Refusal = { field: BucketField; code?: string } | { trouble: 'unreac
 
 const idOf = ({ address, prefix }: Bucket) => createHash('sha256').update(`${address}|${prefix}`).digest('hex').slice(0, 16);
 
+/** Papers are taken away and not opened here, whatever is in them. Called as they were, but never as another kind. */
+const takenAway = (type: string, address: string): Record<string, string> => {
+  const ending = Object.entries(PAPERS).find(([, paper]) => paper === type)?.[0];
+  if (!ending) return {};
+  const name = (new URL(address).searchParams.get('name') ?? '').replace(/\.\w+$/u, '').replace(/[\p{C}/\\]/gu, '').slice(0, 200).trim();
+  const whole = encodeURIComponent(`${name || 'file'}.${ending}`.toWellFormed()).replace(/['()*]/gu, (sign) => `%${sign.charCodeAt(0).toString(16).toUpperCase()}`);
+  return { 'Content-Disposition': `attachment; filename*=UTF-8''${whole}` };
+};
+
 export const mediaHeaders = (type: string): Record<string, string> => ({
   'Accept-Ranges': 'bytes',
   'Content-Type': type === 'video/quicktime' ? 'video/mp4' : type,
@@ -112,7 +123,7 @@ export async function answerWith(request: Request, type: string, size: number, r
   if (!body && request.method !== 'HEAD') return new Response(null, { status: 404 });
   return new Response(body, {
     status: asked ? 206 : 200,
-    headers: { ...mediaHeaders(type), 'Content-Length': String(to - from + 1), ...(asked ? { 'Content-Range': `bytes ${from}-${to}/${size}` } : {}) },
+    headers: { ...mediaHeaders(type), ...takenAway(type, request.url), 'Content-Length': String(to - from + 1), ...(asked ? { 'Content-Range': `bytes ${from}-${to}/${size}` } : {}) },
   });
 }
 
@@ -171,7 +182,7 @@ export class Files {
 
   // --- In and out --------------------------------------------------------------------
 
-  async keep({ headers, body }: Request | Response, limit = MEDIA_LIMIT): Promise<{ url: string; type: string } | { error: string; status: number }> {
+  async keep({ headers, body }: Request | Response, limit = MEDIA_LIMIT): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
     const type = headers.get('content-type')?.split(';')[0]?.trim() ?? '';
     const ending = TYPES[type];
     if (!ending) return { error: 'type', status: 415 };
@@ -185,14 +196,14 @@ export class Files {
     return kept.url;
   }
 
-  private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number): Promise<{ url: string; type: string } | { error: string; status: number }> {
+  private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
     const length = headers.get('content-length');
     const coming = body && await this.ground.take(body, limit, length && !headers.has('content-encoding') ? Number(length) : null);
     if (!coming) return { error: 'size', status: 413 };
     try {
       const name = `${coming.hash.slice(0, 32)}.${ending}`;
       if (!await this.find(name)) await this.place(name, coming, this.used?.id ?? HERE);
-      return { url: `/media/${name}`, type };
+      return { url: `/media/${name}`, type, size: coming.size };
     } finally {
       await coming.drop();
     }

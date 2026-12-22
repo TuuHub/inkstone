@@ -57,6 +57,34 @@ test('what one tab wrote offline goes out from another when it is closed', async
   await until(() => at.store.get('post', id).title === 'Offline title', 'the title');
 });
 
+test('what another tab sent while this one was still reading the disk does not lie over what comes after', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  const id = await begin(one);
+  await until(() => two.sync.posts.length === 1);
+  mine.goOffline();
+  await quiet();
+  // It has read that the title waits, and comes to use that only when it has long gone out.
+  const inside = two.sync as unknown as { disk: { pending: () => Promise<unknown[]> }; sweep: () => Promise<void> };
+  const read = inside.disk.pending.bind(inside.disk);
+  let go = () => undefined as void;
+  const later = new Promise<void>((done) => { go = done; });
+  inside.disk.pending = async () => { inside.disk.pending = read; const found = await read(); await later; return found; };
+  one.sync.update('post', id, { title: 'Mine' });
+  await quiet();
+  mine.goOnline();
+  await until(() => at.store.get('post', id).title === 'Mine' && two.sync.posts[0]!.title === 'Mine');
+  await settled(one);
+  go();
+  await quiet();
+  at.store.set('post', id, { title: 'Theirs' }, 'owner');
+  await quiet();
+  await inside.sweep();
+  await inside.sweep();
+  expect([two.sync.status, two.sync.posts[0]!.title]).toEqual(['synced', 'Theirs']);
+});
+
 test('what one tab takes back of another\'s stays back, however long that other one goes on', async () => {
   const at = await place();
   const first = await browser(at).open();

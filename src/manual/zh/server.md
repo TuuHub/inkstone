@@ -15,15 +15,17 @@ Inkstone 跑起来以后要知道的事。怎么装，见[安装](install.md)。
 ## 更新
 
 ```sh
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+第一行提示 denied，说明还没有现成的镜像，你用的是 Docker 从源码构建的。这时只运行 `docker compose up -d --build` 就行。
 
 Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。更新前先备份。
 
 ## 换网址
 
-改掉 `ORIGIN`，重新启动。文章里的图片会自动换成新地址。通行密钥只对旧网址有效，要[用链接登录](account.md#登录不了)，再加一个新的。
+改掉 `.env` 里的 `ORIGIN`，运行 `docker compose up -d`；Cloudflare 上改 `wrangler.jsonc`，再部署一次。文章里的图片会自动换成新地址。通行密钥只对旧网址有效，要[用链接登录](account.md#登录不了)，再加一个新的。
 
 ## 在外面设置
 
@@ -36,6 +38,6 @@ Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。更新前先�
 | `SPEECH_INSIDE` | 允许[朗读](speech.md)访问的内网地址，用逗号分隔，比如 `http://kokoro:8880/v1` |
 | `S3_ENDPOINT`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` | 一开始就用[存储桶](storage.md)。需要时再加 `S3_REGION`、`S3_PREFIX`、`S3_PUBLIC_URL` |
 
-用 Docker 时，`compose.yaml` 里还没有的变量，要自己加到 `environment` 下面。
+用 Docker 时，`compose.yaml` 里还没有的变量，要自己加到 `environment` 下面；已经有的，把值写进 `.env` 就行。
 
 如果应用里也连接了存储桶，以应用里的为准。

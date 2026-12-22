@@ -47,8 +47,8 @@ const outline = (node: ProseMirrorNode, depth = 0): string[] => {
   });
   return lines;
 };
-const about = ({ posts }: Shelf) => posts.map(({ title, slug, authors, tags, live, unlisted, closed, featured, publishedAt, cover, seoTitle, excerpt }) => Object.fromEntries(Object.entries({
-  title, slug, by: authors?.join(), tags: tags.map(({ name }) => name).join(), on: publishedAt?.slice(0, 10), live, unlisted, closed, featured, cover: cover.src, alt: cover.alt, seoTitle, excerpt,
+const about = ({ posts }: Shelf) => posts.map(({ title, slug, authors, tags, live, unlisted, page, closed, featured, publishedAt, cover, seoTitle, excerpt }) => Object.fromEntries(Object.entries({
+  title, slug, by: authors?.join(), tags: tags.map(({ name }) => name).join(), on: publishedAt?.slice(0, 10), live, unlisted, page, closed, featured, cover: cover.src, alt: cover.alt, seoTitle, excerpt,
 }).filter(([, value]) => value)));
 
 test.each(['ghost.json', 'wordpress.xml'])('%s: every post, by whom, when, and who may read it', async (name) => {
@@ -79,7 +79,7 @@ function library(space: Partial<Space>) {
   return { world, sync, space: { id: 'somewhere', kind: 'site', address: '', translation: '', ...space } as Space, text: (slug: string) => docs.get(posts.find((post) => post.slug === slug)!.id)!.getXmlFragment('default').toString() };
 }
 
-/** Answers for the server: it takes what is a picture, sound or film. */
+/** Answers for the server: it takes everything but what is gone. */
 async function withServer<T>(run: (asked: string[]) => Promise<T>, gone = false): Promise<T> {
   const asked: string[] = [];
   const real = globalThis.fetch;
@@ -87,7 +87,7 @@ async function withServer<T>(run: (asked: string[]) => Promise<T>, gone = false)
     expect(address).toEndWith('/api/media/from');
     const { url } = JSON.parse(String(init.body)) as { url: string };
     asked.push(url);
-    return gone || url.endsWith('.txt') ? Response.json({ error: 'type' }, { status: 415 }) : Response.json({ url: `https://ink.example/media/${url.split('/').at(-1)}` }, { status: 201 });
+    return gone ? Response.json({ error: 'type' }, { status: 415 }) : Response.json({ url: `https://ink.example/media/${url.split('/').at(-1)}` }, { status: 201 });
   }) as typeof fetch;
   const { keepMedia } = api;
   api.keepMedia = (one) => Promise.resolve(`https://ink.example/media/along.${one.type.split('/')[1]}`);
@@ -101,20 +101,68 @@ test('files of the old site come along, each once, and links lead to where the p
       const done = await bringIn(world, await shelfOf(name), old, space, { fetchFiles: true, onStep: () => undefined });
       expect(new Set(asked).size).toBe(asked.length);
       expect(asked.every((address) => address.startsWith(old))).toBe(true);
-      // One file of text, which this place does not keep.
-      expect(done.away).toBe(1);
+      expect(done.away).toBe(0);
+      expect(asked.some((address) => address.endsWith('/notes.txt'))).toBe(true);
       expect(done.closed).toBe(2);
       for (const post of sync.posts) {
         const own = text(post.slug);
-        expect(own.replaceAll(/\S+\/notes\.txt/gu, '')).not.toContain(`${old}/`);
+        // The page every WordPress begins with leads to its settings.
+        expect(own.replace(`${old}/wp-admin/`, '')).not.toContain(`${old}/`);
         expect(own).not.toContain('__GHOST_URL__');
         expect(post.shareImage).not.toContain(old);
       }
       expect(text(name === 'ghost.json' ? 'every-card' : 'every-block')).toContain(`https://new.example/${name === 'ghost.json' ? 'words' : 'classic'}`);
+      // A page stays one, and is in no list.
+      const pages = sync.posts.filter(({ visibility }) => visibility === 'page').map(({ slug }) => slug);
+      expect(pages).toEqual(name === 'ghost.json' ? ['about', 'about-2'] : ['sample-page', 'about-us']);
       // Nothing that was for some goes out to everybody.
       expect(done.live.map((id) => sync.posts.find((post) => post.id === id)!.slug)).not.toContain('for-members');
     });
   }
+});
+
+test('what a post said of itself answers the fields the site has', async () => {
+  const fields = [{ key: 'rating', label: '', type: 'number' as const, max: 5 }, { key: 'read-on', label: '', type: 'text' as const }, { key: 'mine', label: '', type: 'switch' as const }, { key: 'place', label: '', type: 'text' as const }];
+  const { world, sync, space } = library({ fields });
+  const shelf = await shelfOf('ghost.json');
+  const [first] = shelf.posts;
+  const files = await readShelf([new File(['---\ntitle: A book\nrating: 4\nread_on: the train\nmine: yes\nother: 1\n---\nWords'], 'book.md'), new File(['---\ntitle: About\nlayout: page\nrating: 9\n---\nWords'], 'about.md')]);
+  shelf.posts = [...files.posts, { ...first!, id: 'post-meta', slug: 'meta', html: '<p>x</p>', more: { place: 'Oslo', mine: '0' } }];
+  await bringIn(world, shelf, 'https://old.example', space, { fetchFiles: false, onStep: () => undefined });
+  const own = (slug: string) => Object.fromEntries(Object.entries(sync.posts.find((post) => post.slug === slug)!).filter(([key]) => key.startsWith('own:')));
+  expect(own('book')).toEqual({ 'own:rating': '4', 'own:read-on': 'the train', 'own:mine': 'on' });
+  // Nine out of five is no answer.
+  expect(own('about')).toEqual({});
+  expect(sync.posts.find(({ slug }) => slug === 'about')!.visibility).toBe('page');
+  expect(own('meta')).toEqual({ 'own:place': 'Oslo', 'own:mine': 'off' });
+});
+
+test('a file linked in a line comes along under its own name, and a page does not', async () => {
+  await withServer(async (asked) => {
+    const { world, space, text } = library({});
+    const hash = 'a'.repeat(32);
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (address: string, init: RequestInit) => { await real(address, init); return Response.json({ url: `https://ink.example/media/${hash}.pdf` }, { status: 201 }); }) as typeof fetch;
+    const shelf = await shelfOf('ghost.json');
+    const [first] = shelf.posts;
+    shelf.posts = [{ ...first!, slug: 'papers', html: '<p>Read <a href="__GHOST_URL__/content/files/2026/12/rain%20report.pdf">the report</a>, <a href="__GHOST_URL__/content/files/page/">a page</a> and <a href="https://elsewhere.example/b.pdf">theirs</a></p>' }];
+    await bringIn(world, shelf, 'https://old.example', space, { fetchFiles: true, onStep: () => undefined });
+    globalThis.fetch = real;
+    expect(asked.filter((address) => address.includes('/files/'))).toEqual(['https://old.example/content/files/2026/12/rain%20report.pdf']);
+    expect(text('papers')).toContain(`https://ink.example/media/${hash}.pdf?name=rain%20report.pdf`);
+    expect(text('papers')).toContain('https://old.example/content/files/page/');
+    expect(text('papers')).toContain('https://elsewhere.example/b.pdf');
+  });
+});
+
+test('notes that highlight with two signs are read that way, and code is not', async () => {
+  const { world, space, text } = library({});
+  const shelf = await shelfOf('ghost.json');
+  shelf.posts = [{ ...shelf.posts[0]!, slug: 'marks', html: undefined, markdown: 'A ==bright **idea**== and `==none==`, a == b == c' }];
+  await bringIn(world, shelf, 'https://old.example', space, { fetchFiles: false, onStep: () => undefined });
+  expect(text('marks').match(/<highlight>/gu)).toHaveLength(2);
+  expect(text('marks')).toContain('==none==');
+  expect(text('marks')).toContain('a == b == c');
 });
 
 test('files stay where they are when nobody asks for them, and so do links without a new address', async () => {

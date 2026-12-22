@@ -10,6 +10,7 @@ import type { Width } from '../../../shared/text/cards.ts';
 import { t } from '../../../shared/words.ts';
 import { isLocal, picturePart, pictureTrouble, pictureUrl, subscribeFiles } from '../../sync/files.ts';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
+import { nameFor, paperOf } from '../maths.ts';
 
 /** Where to show a file from, and what is the matter with it. */
 export function useFile(src: string): { url: string | null; waiting: string | null; trouble: string | null } {
@@ -97,6 +98,11 @@ export function Ask({ value, onSave, label, placeholder, button, check }: {
 /** What a picture shows, for whoever cannot see it. Filled once it says something. */
 export const Alt = ({ value, onSave }: { value: string; onSave: (alt: string) => void }) => (
   <Ask label={t('Alt text')} value={value} onSave={onSave} button={(props) => <Button {...props} className="ed-alt" label={t('Alt text')} aria-pressed={Boolean(value)}>Alt</Button>} />
+);
+
+/** Whether it has a number of its own, by which the text can refer to it. */
+export const Numbered = ({ node, editor, updateAttributes }: Pick<NodeViewProps, 'node' | 'editor' | 'updateAttributes'>) => (
+  <Button icon="number" label={t('Number')} aria-pressed={Boolean(node.attrs.label)} onClick={() => updateAttributes({ label: node.attrs.label ? '' : nameFor('figure', node.textContent, paperOf(editor.state)) })} />
 );
 
 export const isAddress = (text: string) => (/^(?:https?:\/\/\S+\.\S+|\/(?!\/)\S*|#\S+|mailto:\S+@\S+)$/iu.test(text) ? null : t('Not a link'));

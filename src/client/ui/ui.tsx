@@ -242,6 +242,8 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
       });
     });
   }, [anchor, placement, gap]);
+  // What was pressed to open it may be gone, as a row of a menu is. Escape has to be heard all the same.
+  React.useEffect(() => { if (document.activeElement === document.body) panel.current?.focus({ preventScroll: true }); }, []);
   React.useLayoutEffect(() => { if (anchor instanceof HTMLElement) hungOn.set(panel.current!, anchor); }, [anchor]);
   React.useEffect(() => {
     const outside = (event: PointerEvent) => {
@@ -258,6 +260,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
     <div
       ref={panel}
       className={`hang ${className}`}
+      tabIndex={-1}
       role="dialog"
       aria-label={label}
       onKeyDown={(event) => {

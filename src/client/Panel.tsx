@@ -100,7 +100,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
             <Choose
               label={t('Who can read')}
               value={post.visibility}
-              options={[{ id: 'public', label: t('Everyone') }, { id: 'unlisted', label: t('Unlisted'), hint: t('Anyone with the link') }]}
+              options={[{ id: 'public', label: t('Everyone') }, { id: 'page', label: t('Page'), hint: t('In no list') }, { id: 'unlisted', label: t('Unlisted'), hint: t('Anyone with the link') }]}
               onChange={(visibility) => set({ visibility })}
             />
           </Row>

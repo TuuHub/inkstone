@@ -183,10 +183,8 @@ test('its room is known before it loads, at any width', () => {
 });
 
 test('an agent makes one, puts it in a text, and readers get it at its height', async () => {
-  const { tools } = await ask('tools/list');
-  expect(tools.map(({ name }: { name: string }) => name)).toEqual(expect.arrayContaining(['how_to_make_a_widget', 'make_widget', 'read_widget']));
-  expect((await tool('how_to_make_a_widget')).text).toContain(`${origin}/mcp`);
-  expect((await tool('make_widget', { code: 'export default () => <p>{</p>', title: 'x' })).error).toStartWith('Line 1: ');
+  expect((await tool('read', { guide: 'widget' })).text).toContain(`${origin}/mcp`);
+  expect((await tool('attach', { code: 'export default () => <p>{</p>', title: 'x' })).error).toStartWith('Line 1: ');
 
   const made = await tool('make_widget', { code: COUNTER.replace('size={12}', 'size={14}'), title: 'Hearts' });
   expect(made.markdown).toBe(`:::widget {src="${made.address}" title="Hearts"}\n:::`);

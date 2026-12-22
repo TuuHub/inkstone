@@ -15,7 +15,7 @@ What [the rain](../posts/the-rains-come-back.md) uses once, this page has in eve
 
 ## Words
 
-Plain, **bold**, *italic*, ***both***, ~~struck~~, `code`, [a link](https://example.com/), [**a bold link**](https://example.com/), [`code in a link`](https://example.com/) and a bare one, https://example.com/rain?drops=1&size=2. A line can break
+Plain, **bold**, *italic*, ***both***, ~~struck~~, <u>underlined</u>, <mark>highlighted, with **weight** in it</mark>, `code`, [a link](https://example.com/), [**a bold link**](https://example.com/), [`code in a link`](https://example.com/) and a bare one, https://example.com/rain?drops=1&size=2. A line can break
 without a new paragraph.
 
 中文和 English 混排，数字 24 小时，标点：“引号”、——破折号——、……省略号，《书名》。**加粗**后面不空格，*斜体*也是。
@@ -257,6 +257,15 @@ Birds after the rain
 :::audio {src="../media/rain.mp3"}
 :::
 
+## Files
+
+:::file {src="../media/rain-diary.pdf" name="rain-diary.pdf" size="2082"}
+A rain diary to print
+:::
+
+:::file {src="../media/rain-diary.pdf" name="rain-diary.pdf"}
+:::
+
 [!music id=1481992568]
 
 ## From elsewhere
@@ -397,6 +406,49 @@ now One line
 > — Moss
 
 [!map box="91.48,25.22,91.68,25.38"]
+
+## Formulas, numbers and references
+
+A drop of radius $r$ falls at $v \approx \sqrt{r}$ or so, more exactly as [@eq:fall] has it, and [@tbl:drops] says how that turns out. The measuring was done by others [@gunn1949; @marshall1948], and [@marshall1948] counted how many there are of each size:
+
+$$
+N(D) = N_0\, e^{-\Lambda D}, \qquad \Lambda = 4.1\, R^{-0.21}
+$$
+
+$$
+v_t = \sqrt{\frac{8}{3}\,\frac{\rho_w}{\rho_a}\,\frac{g\,r}{C_d}}
+$$ {#eq:fall}
+
+| Drop | $D$ in mm | $v_t$ in m/s |
+| --- | --- | --- |
+| Drizzle | 0.5 | 2.1 |
+| Rain | 2 | 6.5 |
+| Large, $\vert D \vert > 5$ | 5 | 9.1 |
+
+: How fast drops fall {#tbl:drops}
+
+```bibtex references
+@article{gunn1949,
+  title = {The Terminal Velocity of Fall for Water Droplets in Stagnant Air},
+  author = {Gunn, Ross and Kinzer, Gilbert D.},
+  journal = {Journal of Meteorology},
+  volume = {6},
+  number = {4},
+  pages = {243--248},
+  year = {1949},
+  doi = {10.1175/1520-0469(1949)006<0243:TTVOFF>2.0.CO;2}
+}
+
+@article{marshall1948,
+  title = {The Distribution of Raindrops with Size},
+  author = {Marshall, J. S. and Palmer, W. McK.},
+  journal = {Journal of Meteorology},
+  volume = {5},
+  number = {4},
+  pages = {165--166},
+  year = {1948}
+}
+```
 
 ## Raw HTML
 

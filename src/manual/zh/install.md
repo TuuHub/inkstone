@@ -15,20 +15,22 @@
 先打开 [Docker](https://docs.docker.com/get-started/get-docker/)，再运行：
 
 ```sh
-git clone https://github.com/TuuHub/inkstone
-cd inkstone
-```
-
-把 `compose.yaml` 里 `ORIGIN` 那一行改成 `ORIGIN: http://localhost:4680`，然后：
-
-```sh
+mkdir inkstone && cd inkstone
+curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
 docker compose up -d
 docker compose exec inkstone bun build/server/link.js
 ```
 
-第一行头一次要等几分钟。第二行会打印一条链接，打开就进去了。链接只能用一次，十分钟内有效，过期了再运行一次。
+最后一行会打印一条链接，打开就进去了。链接只能用一次，十分钟内有效，过期了再运行一次。
 
-想在手机或家里别的电脑上打开，就填这台机器在局域网里的地址，比如 `ORIGIN: http://192.168.1.20:4680`，再把 `ports` 下面那行改成 `"4680:4680"`。没有 HTTPS 时，浏览器不支持通行密钥，断网后也打不开，登录请用密码。
+想在手机或家里别的电脑上打开，就在 `compose.yaml` 旁边建一个 `.env` 文件，写上这台机器在局域网里的地址，再运行一次 `docker compose up -d`：
+
+```sh
+ORIGIN=http://192.168.1.20:4680
+LISTEN=4680
+```
+
+没有 HTTPS 时，浏览器不支持通行密钥，断网后也打不开，登录请用密码。
 
 `docker compose down` 可以停掉它，写的东西下次还在。
 
@@ -39,13 +41,14 @@ docker compose exec inkstone bun build/server/link.js
 2. 下载 Inkstone：
 
    ```sh
-   git clone https://github.com/TuuHub/inkstone
-   cd inkstone
+   mkdir inkstone && cd inkstone
+   curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
    ```
 
-3. 把 `compose.yaml` 里的 `ORIGIN` 改成以后要打开的网址，带上 `https://`，末尾不要斜杠。然后启动：
+3. 写好以后要打开的网址，带上 `https://`，末尾不要斜杠，然后启动：
 
    ```sh
+   echo 'ORIGIN=https://write.example.com' > .env
    docker compose up -d
    ```
 

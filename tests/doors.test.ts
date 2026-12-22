@@ -40,6 +40,39 @@ test('every address of the app says who may, and lets nobody else in', async () 
   }
 });
 
+/** What an agent asks for instead, by the names of agents.ts. Whoever adds an address says so here, or below why it is for people alone. */
+const SAME: Record<string, string> = {
+  'POST /api/posts/:id/publish': 'publish_post', 'POST /api/posts/:id/schedule': 'publish_post', 'POST /api/posts/:id/unschedule': 'publish_post', 'POST /api/posts/:id/adopt': 'publish_post',
+  'POST /api/posts/:id/unpublish': 'unpublish_post', 'POST /api/posts/:id/share': 'share_note', 'POST /api/posts/:id/draft': 'preview_post', 'POST /api/releases/:id/retry': 'retry_release',
+  'POST /api/posts/:id/take-back': 'undo_changes', 'GET /api/versions/:body': 'list_versions', 'GET /api/versions/:version{[0-9]+}': 'read_version', 'POST /api/versions/:version{[0-9]+}': 'restore_version',
+  'GET /api/export': 'export_all', 'GET /api/export/:id': 'export_post', 'PATCH /api/account/prefs': 'set_preferences', 'GET /api/backups': 'set_backups', 'PATCH /api/backups': 'set_backups',
+  'GET /api/sites': 'list_spaces', 'POST /api/sites/look': 'save_space', 'PATCH /api/sites/:id': 'connect_site', 'POST /api/sites/:id/notices': 'connect_site', 'POST /api/sites/:id/notices/:listener/test': 'connect_site', 'DELETE /api/sites/:id/notices/:listener': 'connect_site', 'POST /api/sites/:id/key': 'connect_site', 'DELETE /api/sites/:id/key': 'connect_site',
+  'POST /api/sites/:id/outlet': 'connect_site', 'PUT /api/sites/:id/outlet': 'connect_site', 'DELETE /api/sites/:id/outlet': 'connect_site',
+  'GET /api/storage': 'connect_storage', 'PUT /api/storage': 'connect_storage', 'DELETE /api/storage': 'connect_storage', 'POST /api/storage/buckets/:id': 'connect_storage', 'POST /api/storage/move': 'connect_storage',
+  'GET /api/speech': 'set_speech', 'PATCH /api/speech': 'set_speech', 'POST /api/speech/tries': 'set_speech', 'GET /api/speech/of/:body': 'read_speech', 'PATCH /api/speech/of/:body': 'edit_speech', 'POST /api/speech/of/:body': 'make_speech', 'POST /api/speech/out/:body': 'make_speech',
+  'POST /api/media': 'add_file', 'POST /api/media/from': 'add_file', 'GET /api/photos': 'find_photos', 'GET /api/songs/search': 'find_songs', 'GET /api/songs/:id{[0-9]{1,20}}': 'find_songs', 'GET /api/face': 'make_link_card', 'GET /api/models': 'find_models', 'GET /api/model': 'find_models',
+  'GET /api/blocks': 'list_blocks', 'POST /api/blocks/redraw': 'redraw_blocks', 'GET /api/blocks/skill': 'how_to_make_a_block', 'GET /api/widgets/:name': 'read_widget', 'POST /api/widgets': 'make_widget', 'GET /api/widgets': 'how_to_make_a_widget',
+};
+const PEOPLE: [RegExp, string][] = [
+  [/ \/api\/(?:account(?!\/prefs)|logout|devices|passkey|people|places|agents|oauth)/u, 'who gets in, and how'],
+  [/ \/api\/wants\//u, 'the word an agent waits for'],
+  [/ \/api\/posts\/:id\/(?:keep|dismiss|parts|without)$/u, 'looking over what agents did'],
+  [/ \/api\/(?:backups\/:name|speech\/key\/:maker)$/u, 'the keys to everything, and to what costs money'],
+  [/ \/api\/(?:restate\/:body|media\/:name\/preview|photos|mark\/:name|piece|speech\/tries\/:id|widgets\/:name)$/u, 'what an open page needs to draw, or says of what it drew'],
+  [/ \/api\/(?:ask|blocks\/design|widgets\/design)$/u, 'asking a model, which an agent is'],
+];
+
+test('what a person can do here an agent can too, but for what is theirs alone', () => {
+  const { auth, agents, routes, store } = at.up!.app;
+  store.set('settings', 'settings', { music: true, credits: true });
+  const names = new Set((agents.offers({ ...auth.addAgent('Everything', 'publish').agent }) as { name: string }[]).map(({ name }) => name));
+  const all = [...new Set((routes as { method: string; path: string }[]).filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/') && !OPEN.test(path)).map(({ method, path }) => `${method} ${path}`))];
+  expect(all.filter((what) => !(what in SAME) && !PEOPLE.some(([which]) => which.test(what)))).toEqual([]);
+  expect(Object.keys(SAME).filter((what) => !all.includes(what))).toEqual([]);
+  // Two are only on offer where they are set up from outside.
+  expect([...new Set(Object.values(SAME))].filter((name) => !names.has(name)).sort()).toEqual(['find_photos', 'set_backups']);
+});
+
 test('an address that is not there, and one that is asked in a way it does not know', async () => {
   expect((await ask('/api/nothing')).status).toBe(404);
   expect((await ask('/api/nothing', 'POST', {})).status).toBe(404);

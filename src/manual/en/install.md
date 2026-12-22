@@ -15,20 +15,22 @@ To look at it first, do [the next step](#try-it-on-your-computer) and nothing el
 With [Docker](https://docs.docker.com/get-started/get-docker/) running:
 
 ```sh
-git clone https://github.com/TuuHub/inkstone
-cd inkstone
-```
-
-In `compose.yaml`, change the line with `ORIGIN` to `ORIGIN: http://localhost:4680`. Then:
-
-```sh
+mkdir inkstone && cd inkstone
+curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
 docker compose up -d
 docker compose exec inkstone bun build/server/link.js
 ```
 
-The first line takes a few minutes the first time. The second prints a link: open it, and you are in. It works once, for ten minutes; run the line again for another.
+The last line prints a link: open it, and you are in. It works once, for ten minutes; run the line again for another.
 
-To open it from your phone or another computer at home, put that machine's own address there instead, such as `ORIGIN: http://192.168.1.20:4680`, and change the line under `ports` to `"4680:4680"`. Without HTTPS a browser allows no passkeys and does not keep the app for when there is no network, so sign in with a password.
+To open it from your phone or another computer at home, put that machine's own address into a file named `.env` beside `compose.yaml`, and run `docker compose up -d` again:
+
+```sh
+ORIGIN=http://192.168.1.20:4680
+LISTEN=4680
+```
+
+Without HTTPS a browser allows no passkeys and does not keep the app for when there is no network, so sign in with a password.
 
 `docker compose down` stops it, and what you wrote is still there the next time.
 
@@ -39,13 +41,14 @@ To open it from your phone or another computer at home, put that machine's own a
 2. Get Inkstone:
 
    ```sh
-   git clone https://github.com/TuuHub/inkstone
-   cd inkstone
+   mkdir inkstone && cd inkstone
+   curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
    ```
 
-3. In `compose.yaml`, set `ORIGIN` to the address you will open, with `https://` and no slash at the end. Then start it:
+3. Say which address you will open, with `https://` and no slash at the end, and start it:
 
    ```sh
+   echo 'ORIGIN=https://write.example.com' > .env
    docker compose up -d
    ```
 
