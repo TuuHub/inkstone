@@ -132,7 +132,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
 
 /** Where it stands, and what can be done about that. */
 function Status({ post, lang }: { post: Post; lang: string }) {
-  const { library } = useWorld();
+  const world = useWorld();
   const standing = useStanding(post);
   const status = useStatus();
   return (
@@ -143,7 +143,7 @@ function Status({ post, lang }: { post: Post; lang: string }) {
             <Menu
               onDone={close}
               items={[
-                { id: 'open', label: t('Open page'), icon: 'out', run: () => void window.open(publicUrl(library, post, lang), '_blank', 'noopener') },
+                { id: 'open', label: t('Open page'), icon: 'out', run: () => void window.open(publicUrl(world, post, lang), '_blank', 'noopener') },
                 { id: 'down', label: t('Unpublish'), icon: 'down-tray', danger: true, apart: true, disabled: status === 'offline', run: () => void takeDown(post) },
               ]}
             />

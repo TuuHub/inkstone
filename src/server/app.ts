@@ -7,7 +7,7 @@ import { join, normalize } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import * as Y from 'yjs';
 
-import { ID, isBody, langsOf, SETTINGS } from '../shared/model.ts';
+import { ID, isBody, langsOf, MAIN, SETTINGS } from '../shared/model.ts';
 import type { Song } from '../shared/outside.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents, instructions, ownBlocks } from './agents.ts';
@@ -319,7 +319,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     const [area, id] = path;
     if (area === 'posts' && request.method === 'GET') {
       if (!id) return json({ posts: releases.published() });
-      const post = releases.publishedById(id) ?? releases.publishedBySlug(decodeURIComponent(id));
+      const post = releases.publishedAs(decodeURIComponent(id));
       return post ? json({ post }) : no(404);
     }
     if (area === 'drafts' && request.method === 'GET' && id) {
@@ -343,9 +343,13 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   const nothing = () => html('<!doctype html><title>404</title>404', 404);
 
   async function reader(path: string[]): Promise<Response> {
-    const [slug, lang] = path.map(decodeURIComponent);
-    if (!slug) return html(renderList(releases.published(), store.settings));
-    const post = releases.publishedBySlug(slug);
+    const parts = path.map(decodeURIComponent);
+    // Sites other than the first stand under a name of their own.
+    const space = store.get('space', parts[0]?.startsWith('~') ? parts.shift()!.slice(1) : MAIN);
+    if (!space) return nothing();
+    const [slug, lang] = parts;
+    if (!slug) return html(renderList(releases.published(space.id), { ...store.settings, ...(space.name ? { name: space.name } : {}) }));
+    const post = releases.publishedAs(slug, space.id);
     return post ? show(post, lang ?? post.lang) : nothing();
   }
 

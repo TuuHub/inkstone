@@ -31,13 +31,14 @@ function Room({ text, most }: { text: string; most: number }) {
 }
 
 export function Seo({ post, lang, opening }: { post: Post; lang: string; opening: string }) {
-  const { sync, library } = useWorld();
+  const world = useWorld();
+  const { sync } = world;
   const settings = useSettings();
   const { name } = settings;
   const [picking, setPicking] = React.useState(false);
   const set = (fields: Partial<PostFields>) => sync.update('post', post.id, fields);
   const seen = said(post, lang, opening);
-  const url = URL.parse(publicUrl(library, post, lang));
+  const url = URL.parse(publicUrl(world, post, lang));
   const path = url ? decodeURIComponent(url.pathname).split('/').filter(Boolean) : [];
   const hidden = post.noindex || post.visibility === 'unlisted';
 

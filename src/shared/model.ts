@@ -34,7 +34,35 @@ export interface Live {
   bodies: Record<string, number>;
 }
 
+/**
+ * Where things are kept. What is in a site's space is on its way to readers: a
+ * draft, or out already. What is in a space for notes never leaves it, unless
+ * the owner hands somebody a link.
+ */
+export interface SpaceFields {
+  /** Empty for the interface's own word for its kind. */
+  name: string;
+  /** An emoji, or nothing for the usual mark. */
+  icon: string;
+  kind: 'site' | 'notes';
+  /** The lowest first. */
+  order: number;
+  /** Where its posts end up: `https://example.com/blog/{slug}`. Empty for this server's own pages. */
+  address: string;
+  /** The same for a translation: `https://example.com/{lang}/blog/{slug}`. */
+  translation: string;
+}
+/** The one that is always there: the site this server was set up for. */
+export const MAIN = 'default';
+export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '' };
+
 export interface PostFields {
+  /** The space it is kept in. */
+  space: string;
+  /** The note it lies under, in a space for notes. Empty at the top. */
+  under: string;
+  /** Among the notes beside it, the lowest first. */
+  order: number;
   /** The last part of the address, one for every language. */
   slug: string;
   status: 'draft' | 'published';
@@ -158,6 +186,14 @@ export interface RemarkFields {
 }
 export const NEW_REMARK: RemarkFields = { post: '', body: '', parent: null, start: '', end: '', quote: '', text: '', edit: null, closed: null };
 
+/** A link that lets anyone who has it read a note. */
+export interface Shared {
+  key: string;
+  at: string;
+  /** Whether they may answer in the margin, under a name they give. */
+  remarks: boolean;
+}
+
 interface Dated { id: string; createdAt: string; updatedAt: string }
 /** An agent that may not publish asks the owner to. */
 export interface Asked { by: string; at: string; note: string }
@@ -175,23 +211,31 @@ export type Post = PostFields & Dated & {
   unread: Unread | null;
   /** The agent that began it, or null when the owner did. */
   madeBy: string | null;
+  shared: Shared | null;
 };
+export type Space = SpaceFields & Dated;
 export type Tag = TagFields & Dated;
 export type Release = ReleaseFields & Dated;
 export type Settings = SettingsFields & Dated;
-/** `by`: `owner`, or an agent's name. */
-export type Remark = RemarkFields & Dated & { by: string };
+/** `by`: `owner`, an agent's name, or `guest` for one who came by a link and is who they say. */
+export type Remark = RemarkFields & Dated & { by: string; guest: { id: string; name: string } | null };
 
-export interface Models { post: Post; tag: Tag; release: Release; settings: Settings; remark: Remark }
+export interface Models { post: Post; tag: Tag; release: Release; settings: Settings; remark: Remark; space: Space }
 export type ModelName = keyof Models;
 /** The ones a browser or an agent may change. */
 export type Writable = Exclude<ModelName, 'release'>;
 export const isWritable = (model: string): model is Writable => Object.hasOwn(CHECKS, model);
 
 export const NEW_POST: PostFields = {
+  space: MAIN, under: '', order: 0,
   slug: '', status: 'draft', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], credits: [],
   shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null,
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
+};
+
+/** What each kind of record starts with, the server's part of it too. */
+export const NEW: Record<ModelName, Record<string, unknown>> = {
+  post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null }, space: { ...NEW_SPACE },
 };
 
 export const ID = /^[A-Za-z0-9_-]{6,64}$/u;
@@ -205,6 +249,20 @@ export const isBody = (body: string) => {
   const [post, lang, more] = body.split(':');
   return more === undefined && ID.test(post!) && (lang === undefined || LANG.test(lang));
 };
+
+/** Everything that lies under a note, however deep. */
+export function below(posts: readonly Post[], id: string): Post[] {
+  const near = posts.filter((post) => post.under === id);
+  return near.flatMap((post) => [post, ...below(posts, post.id)]);
+}
+
+/** Where readers find a post. `home` is where this server was told its first site is. */
+export function addressOf(post: Pick<Post, 'slug' | 'lang' | 'space'>, lang: string, space: SpaceFields | null | undefined, home: { post: string; translation: string } | null, origin: string): string {
+  const own = lang === post.lang;
+  const mine = space?.address ? { post: space.address, translation: space.translation || space.address } : post.space === MAIN ? home : null;
+  const pattern = mine?.[own ? 'post' : 'translation'] ?? `${origin}/read/${post.space === MAIN ? '' : `~${post.space}/`}{slug}${own ? '' : '/{lang}'}`;
+  return pattern.replaceAll('{slug}', encodeURIComponent(post.slug)).replaceAll('{lang}', lang);
+}
 
 /** What a post begun now starts with. */
 export const newLangs = ({ languages, translate }: SettingsFields, lang = languages[0]!): Pick<PostFields, 'lang' | 'langs'> =>
@@ -234,6 +292,11 @@ const slug: Check = (value) => value === '' || (text(190)(value) && SLUG.test(va
 /** An address on the web or on this server, or nothing. Never `javascript:`. */
 const address: Check = (value) => value === '' || (text(2000)(value) && /^(?:https?:\/\/|\/(?!\/))\S+$/iu.test(value as string));
 
+const id: Check = (value) => typeof value === 'string' && ID.test(value);
+const number: Check = (value) => typeof value === 'number' && Number.isFinite(value);
+/** The same with `{slug}` in it, and for a translation `{lang}`. */
+const pattern = (...marks: string[]): Check => (value) => value === '' || (address(value) && /^https?:/iu.test(value as string) && marks.every((mark) => (value as string).includes(mark)));
+
 const languages: Check = (value) => Array.isArray(value) && value.length <= 20 && value.every((lang) => typeof lang === 'string' && LANG.test(lang));
 
 const ids = (max: number): Check => (value) => Array.isArray(value) && value.length <= max && value.every((id) => typeof id === 'string' && ID.test(id));
@@ -245,6 +308,9 @@ const author = (value: unknown): boolean => {
 
 const CHECKS: Record<Writable, Record<string, Check>> = {
   post: {
+    space: id,
+    under: (value) => value === '' || id(value),
+    order: number,
     slug,
     status: oneOf('draft', 'published'),
     visibility: oneOf('public', 'unlisted'),
@@ -270,6 +336,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     seoDescription: text(2000),
   },
   tag: { slug, name: text(80) },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), translation: pattern('{slug}', '{lang}') },
   settings: {
     name: (value) => text(80)(value) && value !== '',
     logo: address,
@@ -285,9 +352,9 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
   },
   // A change is an agent's to propose, so `edit` is not among them.
   remark: {
-    post: (value) => typeof value === 'string' && ID.test(value),
+    post: id,
     body: (value) => typeof value === 'string' && isBody(value),
-    parent: (value) => value === null || (typeof value === 'string' && ID.test(value)),
+    parent: (value) => value === null || id(value),
     start: text(500),
     end: text(500),
     quote: text(2000),
@@ -295,7 +362,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     closed: (value) => value === null || oneOf('done', 'taken', 'left')(value),
   },
 };
-const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [], remark: [] };
+const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [], remark: [], space: [] };
 
 /** What of `input` the record may take, or the name of the first field it may not. */
 export function readFields(model: Writable, input: unknown): { fields: Record<string, unknown> } | { bad: string } {
@@ -326,7 +393,7 @@ export function said(post: Post, lang: string, opening = '') {
 
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
-  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, unread: _r, madeBy: _m, status: _s, archivedAt: _a, ...fields } = post;
+  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, unread: _r, madeBy: _m, shared: _h, status: _s, archivedAt: _a, space: _p, under: _n, order: _o, ...fields } = post;
   return fields;
 }
 

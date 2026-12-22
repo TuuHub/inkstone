@@ -86,7 +86,7 @@ export class Agents {
 
   private post(input: Input): Post {
     const name = String(input.post ?? '');
-    const post = this.store.get('post', name) ?? this.store.postBySlug(name);
+    const post = this.store.get('post', name) ?? this.store.postsBySlug(name)[0];
     if (!post) throw new Mistake(`There is no post "${name}". list_posts shows them.`);
     return post;
   }

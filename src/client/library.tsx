@@ -7,7 +7,7 @@ import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import type * as Y from 'yjs';
 
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
-import { bodyId, hasNews, inLang, langsOf, type Post, type Release, type SettingsFields, type Tag } from '../shared/model.ts';
+import { addressOf, bodyId, hasNews, inLang, langsOf, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
 import { grammarFor } from '../shared/text/grammar.ts';
 import { openingOf, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
@@ -53,10 +53,14 @@ export function makeWorld(library: Library, sync: Sync): World {
 
 export const usePosts = (): Post[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.posts); };
 export const useTags = (): Tag[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.tags); };
+export const useSpaces = (): Space[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.spaces); };
 export const useReleases = (): Release[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.releases); };
 export const useSettings = (): SettingsFields => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.settings); };
 export const useStatus = () => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.status); };
 export const usePost = (id: string) => usePosts().find((post) => post.id === id);
+
+/** What a post is there for. One whose space is not known here stays in. */
+export const useKind = (post: Post | undefined): Space['kind'] => useSpaces().find((space) => space.id === post?.space)?.kind ?? 'notes';
 
 /** Whose word is waiting on each post: an agent's, until the owner answers it or closes it. */
 export function useWaiting(): ReadonlyMap<string, string> {
@@ -186,6 +190,6 @@ export const homeUrl = (library: Library) => {
   return origin === new URL(library.origin).origin ? `${origin}/read` : origin;
 };
 
-/** Where readers find a post, as the config words it. */
-export const publicUrl = (library: Library, post: Post, lang = post.lang) =>
-  library.site[lang === post.lang ? 'post' : 'translation'].replaceAll('{slug}', encodeURIComponent(post.slug)).replaceAll('{lang}', lang);
+/** Where readers find a post. */
+export const publicUrl = ({ library, sync }: World, post: Post, lang = post.lang) =>
+  addressOf(post, lang, sync.spaces.find((space) => space.id === post.space), library.site, library.origin);

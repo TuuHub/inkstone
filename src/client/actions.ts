@@ -1,6 +1,6 @@
 // The things that can be done from more than one place.
 
-import { bodyId, langsOf, newLangs, type Post, type PostFields } from '../shared/model.ts';
+import { bodyId, langsOf, MAIN, newLangs, type Post, type PostFields } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { api } from './api.ts';
 import type { World } from './library.tsx';
@@ -11,8 +11,12 @@ import { say, type MenuItem } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
+/** `set.space`: the space it begins in, the first site when left out. `set.under`: the note it lies under there. */
 export function newPost({ sync }: World, set: Partial<PostFields> = {}): void {
-  go(`/p/${sync.createPost({ ...newLangs(sync.settings), ...set })}`);
+  const { lang, langs } = newLangs(sync.settings);
+  const kind = sync.spaces.find((space) => space.id === (set.space ?? MAIN))?.kind;
+  // A note comes in the one language it is written in.
+  go(`/p/${sync.createPost({ lang, langs: kind === 'notes' ? [] : langs, ...set })}`);
 }
 
 export function archive({ sync }: World, post: Post): void {
@@ -20,8 +24,8 @@ export function archive({ sync }: World, post: Post): void {
   say(t('Archived'), { action: { label: t('Undo'), run: () => sync.update('post', post.id, { archivedAt: null }) } });
 }
 
-export async function copyUrl({ library }: World, post: Post, lang?: string): Promise<void> {
-  await navigator.clipboard.writeText(publicUrl(library, post, lang));
+export async function copyUrl(world: World, post: Post, lang?: string): Promise<void> {
+  await navigator.clipboard.writeText(publicUrl(world, post, lang));
   say(t('Copied'));
 }
 
@@ -71,7 +75,7 @@ export const takePublishing = (post: string): boolean => {
 
 /** All that can be done with a post, the same in every list and on its own page. */
 export function postMenu(world: World, post: Post, here?: { lang: string; onPublish: () => void; onHistory: () => void }): MenuItem[] {
-  const { sync, library } = world;
+  const { sync } = world;
   const offline = sync.status === 'offline';
   const path = `/p/${post.id}`;
   return [
@@ -80,7 +84,7 @@ export function postMenu(world: World, post: Post, here?: { lang: string; onPubl
       { id: 'tab', label: t('Open in new tab'), icon: 'apart', run: () => void window.open(path, '_blank') },
     ] satisfies MenuItem[]),
     { id: 'copy', label: t('Copy link'), icon: 'link', apart: !here, disabled: !post.slug, run: () => void copyUrl(world, post, here?.lang) },
-    ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', run: () => void window.open(publicUrl(library, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
+    ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
     ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', run: here.onHistory }] satisfies MenuItem[] : []),
     { id: 'export', label: t('Export Markdown'), icon: 'down-tray', disabled: offline, run: () => download(`/api/export/${post.id}`) },
     { id: 'pin', label: post.featured ? t('Unpin') : t('Pin'), icon: 'pin', apart: true, run: () => sync.update('post', post.id, { featured: !post.featured }) },

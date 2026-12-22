@@ -5,7 +5,7 @@
 import { createHmac } from 'node:crypto';
 
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
-import { bodyId, authorsOf, inLang, langsOf, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { addressOf, authorsOf, bodyId, inLang, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -77,14 +77,14 @@ export class Releases {
     return checkPost(post, this.read(post), this.config.grammar);
   }
 
-  url(slug: string, lang: string, main: string): string {
-    const pattern = this.config.site ? this.config.site[lang === main ? 'post' : 'translation'] : `${this.config.origin}/read/{slug}${lang === main ? '' : '/{lang}'}`;
-    return pattern.replaceAll('{slug}', encodeURIComponent(slug)).replaceAll('{lang}', lang);
+  url(post: Post, lang: string): string {
+    return addressOf(post, lang, this.store.get('space', post.space), this.config.site, this.config.origin);
   }
 
+  /** Null for a note: those stay in. */
   publish(id: string, by: string): { release: string } | { issues: Issue[] } | null {
     const post = this.store.get('post', id);
-    if (!post) return null;
+    if (!post || this.store.kindOf(post) !== 'site') return null;
     const issues = this.check(post).filter((issue) => issue.level === 'stop');
     if (issues.length) return { issues };
     const { release, url } = this.record(post, by);
@@ -95,7 +95,7 @@ export class Releases {
   /** A post brought in from elsewhere that readers already have: nothing to send. */
   adopt(id: string): boolean {
     const post = this.store.get('post', id);
-    if (!post || post.live || !post.slug || !post.publishedAt) return false;
+    if (!post || post.live || !post.slug || !post.publishedAt || this.store.kindOf(post) !== 'site') return false;
     const { release, url } = this.record(post, 'owner');
     this.store.add('release', release, { post: id, kind: 'publish', by: 'owner', url, state: 'live', error: null, liveAt: post.publishedAt });
     this.store.backdate(id, post.publishedAt);
@@ -137,7 +137,7 @@ export class Releases {
           html: this.texts.html(node),
           markdown: this.texts.toMarkdown(node),
           words: this.texts.words(node),
-          url: this.url(post.slug, lang, post.lang),
+          url: this.url(post, lang),
         } satisfies PublishedText];
       })),
     };
@@ -152,8 +152,8 @@ export class Releases {
     const { publishedAt } = content;
     const out = { ...post, publishedAt };
     const url = content.texts[post.lang]!.url;
-    this.store.db.query('INSERT INTO published (post, release, slug, content, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (post) DO UPDATE SET release = excluded.release, slug = excluded.slug, content = excluded.content, at = excluded.at')
-      .run(id, release, post.slug, JSON.stringify(content), now);
+    this.store.db.query('INSERT INTO published (post, space, release, slug, content, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (post) DO UPDATE SET space = excluded.space, release = excluded.release, slug = excluded.slug, content = excluded.content, at = excluded.at')
+      .run(id, post.space, release, post.slug, JSON.stringify(content), now);
     const revisions = this.store.revisions();
     const bodies = Object.fromEntries(Object.entries(revisions).filter(([body]) => body === id || body.startsWith(`${id}:`)));
     this.store.set('post', id, {
@@ -260,19 +260,15 @@ export class Releases {
     }
   }
 
-  published(): Published[] {
-    return this.store.db.query<{ content: string }, []>('SELECT content FROM published').all()
+  published(space = MAIN): Published[] {
+    return this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE space = ?').all(space)
       .map((row) => JSON.parse(row.content) as Published)
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   }
 
-  publishedById(id: string): Published | null {
-    const row = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(id);
-    return row ? (JSON.parse(row.content) as Published) : null;
-  }
-
-  publishedBySlug(slug: string): Published | null {
-    const row = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE slug = ?').get(slug);
+  /** By its id or its address. */
+  publishedAs(name: string, space = MAIN): Published | null {
+    const row = this.store.db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE space = ?1 AND (post = ?2 OR slug = ?2) ORDER BY post = ?2 DESC').get(space, name);
     return row ? (JSON.parse(row.content) as Published) : null;
   }
 }

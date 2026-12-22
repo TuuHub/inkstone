@@ -3,7 +3,7 @@
 import type { Database } from 'bun:sqlite';
 import * as Y from 'yjs';
 
-import { ID, isBody, isWritable, NEW_POST, NEW_REMARK, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type ModelName, type Models, type Post, type Remark, type Settings } from '../shared/model.ts';
+import { below, ID, isBody, isWritable, MAIN, NEW, NEW_SETTINGS, NEW_SPACE, postOfBody, readFields, SETTINGS, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
 
 type Fields = Record<string, unknown>;
@@ -16,9 +16,8 @@ const VERSION_EVERY_MS = 10 * 60_000;
 interface Row { model: ModelName; id: string; fields: string; created_at: string; updated_at: string }
 interface LogRow { sync: number; tx: string | null; model: ModelName; record: string; op: Op; fields: string; by: string }
 
-const DEFAULTS: Record<ModelName, Fields> = { post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner' } };
 const toRecord = (row: Row): Fields & { id: string } => ({
-  ...DEFAULTS[row.model], ...(JSON.parse(row.fields) as Fields), id: row.id, createdAt: row.created_at, updatedAt: row.updated_at,
+  ...NEW[row.model], ...(JSON.parse(row.fields) as Fields), id: row.id, createdAt: row.created_at, updatedAt: row.updated_at,
 });
 const toAction = ({ fields, ...row }: LogRow): SyncAction => ({ ...row, set: JSON.parse(fields) as Fields });
 
@@ -29,6 +28,7 @@ export class Store {
 
   constructor(readonly db: Database, private now: () => Date = () => new Date()) {
     if (!this.get('settings', SETTINGS)) this.add('settings', SETTINGS, { ...NEW_SETTINGS });
+    if (!this.get('space', MAIN)) this.add('space', MAIN, { ...NEW_SPACE, kind: 'site' });
   }
 
   onActions(listen: (actions: SyncAction[]) => void): void { this.listeners.add(listen); }
@@ -62,9 +62,14 @@ export class Store {
     return row ? (toRecord(row) as unknown as Models[M]) : null;
   }
 
-  postBySlug(slug: string): Post | null {
-    const row = this.db.query<Row, [string]>("SELECT * FROM records WHERE model = 'post' AND fields ->> 'slug' = ?").get(slug);
-    return row ? (toRecord(row) as unknown as Post) : null;
+  /** What a post is there for. One whose space is nowhere to be found stays in. */
+  kindOf(post: Pick<Post, 'space'>): Space['kind'] {
+    return this.get('space', post.space)?.kind ?? 'notes';
+  }
+
+  postsBySlug(slug: string): Post[] {
+    return this.db.query<Row, [string]>("SELECT * FROM records WHERE model = 'post' AND fields ->> 'slug' = ?").all(slug)
+      .map((row) => toRecord(row) as unknown as Post).filter((post) => this.kindOf(post) === 'site');
   }
 
   since(sync: number): SyncAction[] {
@@ -78,10 +83,11 @@ export class Store {
     return { sync, tx, model, record, op, set, by };
   }
 
-  private slugTaken(model: string, id: string, slug: unknown): boolean {
-    return typeof slug === 'string' && slug !== '' && this.db.query<{ id: string }, [string, string, string]>(
-      "SELECT id FROM records WHERE model = ? AND fields ->> 'slug' = ? AND id <> ?",
-    ).get(model, slug, id) !== null;
+  /** An address is one post's within a site. Notes have none to fight over. */
+  private slugTaken(model: string, id: string, slug: unknown, space: string): boolean {
+    if (typeof slug !== 'string' || slug === '') return false;
+    if (model === 'post') return this.kindOf({ space }) === 'site' && this.postsBySlug(slug).some((post) => post.id !== id && post.space === space);
+    return this.db.query('SELECT 1 FROM records WHERE model = ? AND fields ->> ? = ? AND id <> ?').get(model, 'slug', slug, id) !== null;
   }
 
   /** Takes a browser's or an agent's change, once however often it is sent. */
@@ -99,39 +105,90 @@ export class Store {
     const done = this.db.transaction((): SyncAction | { refused: string } => {
       const at = this.now().toISOString();
       const record = this.get(tx.model, tx.record);
-      const trouble = tx.model === 'remark' ? this.remarkTrouble(tx.op, record as Remark | null, set, by) : null;
+      const trouble = tx.model === 'remark' ? this.remarkTrouble(tx.op, record as Remark | null, set, by)
+        : tx.model === 'space' ? this.spaceTrouble(tx.op, record as Space | null, set) : null;
       if (trouble) return { refused: trouble };
       if (tx.op === 'create') {
         if (record) return { refused: 'exists' };
         // The writer's clock, so a post begun offline keeps its own hour.
         const made = Number.isNaN(Date.parse(tx.at)) || Date.parse(tx.at) > Date.parse(at) ? at : new Date(tx.at).toISOString();
-        const fields: Fields = { ...DEFAULTS[tx.model], ...set, ...(tx.model === 'post' && by !== 'owner' ? { madeBy: by } : {}), ...(tx.model === 'remark' ? { by } : {}) };
-        if (this.slugTaken(tx.model, tx.record, fields.slug)) fields.slug = '';
+        const fields: Fields = { ...NEW[tx.model], ...set, ...(tx.model === 'post' && by !== 'owner' ? { madeBy: by } : {}), ...(tx.model === 'remark' ? { by } : {}) };
+        if (tx.model === 'post') this.house(tx.record, fields as unknown as Post);
+        if (this.slugTaken(tx.model, tx.record, fields.slug, String(fields.space))) fields.slug = '';
         this.db.query('INSERT INTO records (model, id, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
           .run(tx.model, tx.record, JSON.stringify(fields), made, made);
         return this.log('create', tx.model, tx.record, { ...fields, createdAt: made, updatedAt: made }, by, tx.id);
       }
       if (!record) return { refused: 'gone' };
       if (tx.op === 'delete') {
-        if (tx.model === 'post') {
-          if ((record as Post).live) return { refused: 'live' };
-          this.db.query('DELETE FROM agent_edits WHERE post = ?').run(tx.record);
-          for (const table of ['bodies', 'body_updates', 'versions']) {
-            this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(tx.record);
-          }
-        }
-        if (tx.model === 'post' || tx.model === 'remark') {
-          const theirs = this.db.query<{ id: string }, [string, string]>("DELETE FROM records WHERE model = 'remark' AND fields ->> ? = ? RETURNING id").all(tx.model === 'post' ? 'post' : 'parent', tx.record);
-          for (const { id } of theirs) along.push(this.log('delete', 'remark', id, {}, by, null));
-        }
-        this.db.query('DELETE FROM records WHERE model = ? AND id = ?').run(tx.model, tx.record);
+        const inside = tx.model === 'post' ? below(this.list('post'), tx.record) : [];
+        if (tx.model === 'post' && [record as Post, ...inside].some((post) => post.live)) return { refused: 'live' };
+        for (const { id } of inside) along.push(...this.drop('post', id, by), this.log('delete', 'post', id, {}, by, null));
+        along.push(...this.drop(tx.model, tx.record, by));
         return this.log('delete', tx.model, tx.record, {}, by, tx.id);
       }
-      if (this.slugTaken(tx.model, tx.record, set.slug)) return { refused: 'slug' };
+      if (tx.model === 'post') {
+        const moved = this.move(record as Post, set, by);
+        if ('refused' in moved) return moved;
+        along.push(...moved.along);
+      }
+      const space = String(set.space ?? (record as Partial<Post>).space);
+      if (this.slugTaken(tx.model, tx.record, set.slug, space)) return { refused: 'slug' };
       return this.change(tx.model, tx.record, set, by, tx.id);
     })();
     if (!('refused' in done)) this.tell([...along, done]);
     return done;
+  }
+
+  /** Takes a record out, and gives back what else went with it. */
+  private drop(model: ModelName, id: string, by: string): SyncAction[] {
+    if (model === 'post') {
+      this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
+      for (const table of ['bodies', 'body_updates', 'versions']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
+    }
+    this.db.query('DELETE FROM records WHERE model = ? AND id = ?').run(model, id);
+    if (model !== 'post' && model !== 'remark') return [];
+    return this.db.query<{ id: string }, [string, string]>("DELETE FROM records WHERE model = 'remark' AND fields ->> ? = ? RETURNING id").all(model === 'post' ? 'post' : 'parent', id)
+      .map((remark) => this.log('delete', 'remark', remark.id, {}, by, null));
+  }
+
+  // --- Where things are kept -----------------------------------------------------
+
+  private spaceTrouble(op: Op, space: Space | null, set: Fields): string | null {
+    // What is in it was put there as one or the other.
+    if (op === 'update') return 'kind' in set && space && set.kind !== space.kind ? 'kind' : null;
+    if (op !== 'delete' || !space) return null;
+    if (space.id === MAIN) return 'main';
+    return this.list('post').some((post) => post.space === space.id) ? 'full' : null;
+  }
+
+  private canLieUnder(id: string, under: string, space: string): boolean {
+    if (!under) return true;
+    const above = this.get('post', under);
+    return this.kindOf({ space }) === 'notes' && above?.space === space && under !== id && !below(this.list('post'), id).some((post) => post.id === under);
+  }
+
+  /** One begun offline is taken in even if the place it was meant for is gone. */
+  private house(id: string, post: Post): void {
+    if (!this.get('space', post.space)) post.space = MAIN;
+    if (!this.canLieUnder(id, post.under, post.space)) post.under = '';
+  }
+
+  /** Adds to `set` what a move brings with it, and moves what lies under the post. */
+  private move(post: Post, set: Fields, by: string): { refused: string } | { along: SyncAction[] } {
+    const space = String(set.space ?? post.space);
+    if (space === post.space) return 'under' in set && !this.canLieUnder(post.id, String(set.under), space) ? { refused: 'under' } : { along: [] };
+    if (!this.get('space', space)) return { refused: 'space' };
+    if (post.live) return { refused: 'live' };
+    if (!('under' in set) || !this.canLieUnder(post.id, String(set.under), space)) set.under = '';
+    if (this.kindOf({ space }) === 'notes') {
+      if (post.asked) set.asked = null;
+      return { along: below(this.list('post'), post.id).map(({ id }) => this.change('post', id, { space }, by, null)) };
+    }
+    // On its way to readers now. What lay under it stays in, one step higher.
+    if (post.shared) set.shared = null;
+    if (!('slug' in set) && this.slugTaken('post', post.id, post.slug, space)) set.slug = '';
+    return { along: this.list('post').filter(({ under }) => under === post.id).map(({ id }) => this.change('post', id, { under: post.under }, by, null)) };
   }
 
   /** Where a remark stands and who said it are settled when it is made. */

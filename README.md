@@ -12,9 +12,12 @@ keeps every version, and a way out to the site that shows the posts.
 - **From writing to live, watched.** Publishing tells your site, then reads the
   public page until the new version is really there, and says so.
 - **Agents are writers too.** Give Claude or ChatGPT the address and let it in,
-  with a name and a permission: read, write, or publish. What one changes is
-  marked, and can be taken back in one go without touching what you wrote in
-  between.
+  with a name and a permission: read, suggest, write, or publish. What one
+  changes is marked, and can be taken back in one go without touching what you
+  wrote in between.
+- **A margin to talk in.** Mark some words and say what is wrong with them; an
+  agent reads it, answers, or proposes a change. You see each change in place
+  and take it or leave it. Readers see none of this.
 - **More than one language, where you want it.** Turn on another language for a
   single post, or for every new one, and write the two side by side.
 - **Yours to dress.** Your name and logo in the corner, your accent colour, four
@@ -207,6 +210,13 @@ what it may do. Change that or show it out under Settings, Agent.
 
 A client that cannot open a browser takes a key instead: Settings, Agent,
 Connect with a key. It goes in the `Authorization` header as a bearer token.
+
+| It may | |
+| --- | --- |
+| Read | Posts, and what is said beside them. |
+| Suggest | Also comment, and propose changes. The text only changes when you take one. |
+| Edit | Also change texts and fields at once, and begin posts. |
+| Publish | Also put posts before readers. |
 
 An agent works in Markdown, with `:::gallery`, `:::callout` and the like for what
 Markdown has no signs for. Its edits go into the open document live, and the

@@ -23,6 +23,8 @@ const NONE: State = { shown: [], active: null, at: new Map(), set: DecorationSet
 /** After the last key, the places are read from the shared text again. */
 const SETTLE_MS = 200;
 
+/** Blocks that are their words. The others are struck out as a whole. */
+const WRITTEN = new Set(['paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'taskList', 'listItem', 'taskItem']);
 const TAKEN = 'taken';
 interface UndoItem { meta: Map<unknown, unknown> }
 interface UndoHistory {
@@ -64,7 +66,13 @@ function draw(doc: ProseMirrorNode, { id, edit }: Shown, { from, to }: Range, ac
     side: 1, ignoreSelection: true, key: `${id}:${index}:${part.size}:${part.textBetween(0, part.size, '|')}:${active}`,
   });
   if (!edit.inline) {
-    const all = to > from ? cover(from, to, 'ed-leave') : [];
+    const all: Decoration[] = [];
+    const { parent } = doc.resolve(from);
+    const start = doc.resolve(from).start();
+    parent.forEach((node, offset) => {
+      const pos = start + offset;
+      if (pos >= from && pos + node.nodeSize <= to) all.push(Decoration.node(pos, pos + node.nodeSize, mark(WRITTEN.has(node.type.name) ? 'ed-leave' : 'ed-leave ed-leave-block')));
+    });
     return content.childCount ? [...all, come(to, content, 0)] : all;
   }
   return pieces(doc.slice(from, to).content, content).filter((piece) => !piece.same).flatMap((piece, index) => [
