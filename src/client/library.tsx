@@ -6,15 +6,17 @@ import { yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap';
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import type * as Y from 'yjs';
 
+import type { BlockFields } from '../shared/blocks/define.ts';
+import { blocksOf } from '../shared/blocks/draw.ts';
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
-import { addressOf, bodyId, hasNews, inLang, langsOf, MAIN, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
+import { addressOf, bodyId, hasNews, inLang, langsOf, MAIN, type Block, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
 import type { AgentState } from '../shared/protocol.ts';
-import { grammarFor } from '../shared/text/grammar.ts';
+import { markupOf } from '../shared/text/html.ts';
 import { openingOf, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
 import { t } from '../shared/words.ts';
 import type { Library } from './api.ts';
-import type { EditorHost } from './editor/host.ts';
+import { HostProvider, type EditorHost } from './editor/host.ts';
 import { Glimpses, type Glimpse } from './glimpses.ts';
 import type { GuestRoom } from './guest.ts';
 import type { Sync } from './sync/sync.ts';
@@ -23,6 +25,7 @@ export interface World {
   library: Library;
   sync: Sync;
   host: EditorHost;
+  hostOf: (blocks: BlockFields[]) => EditorHost;
   schema: Schema;
   read: (doc: Y.Doc) => ProseMirrorNode;
   glimpses: Glimpses;
@@ -31,7 +34,13 @@ export interface World {
 }
 
 const WorldContext = React.createContext<World | null>(null);
-export const WorldProvider = WorldContext.Provider;
+/** The blocks there are can change while everything else stands. */
+export function WorldProvider({ value, children }: { value: World; children: React.ReactNode }) {
+  const { sync } = value;
+  const blocks = React.useSyncExternalStore(sync.subscribe, () => sync.blocks);
+  const world = React.useMemo(() => ({ ...value, host: value.hostOf(blocks) }), [value, blocks]);
+  return <WorldContext.Provider value={world}><HostProvider value={world.host}>{children}</HostProvider></WorldContext.Provider>;
+}
 export function useWorld(): World {
   const world = React.useContext(WorldContext);
   if (!world) throw new Error('No library around this.');
@@ -39,28 +48,37 @@ export function useWorld(): World {
 }
 
 /** What reads a text here, and what its blocks may ask about. */
-export function makeReader(library: Pick<Library, 'songSources' | 'directives' | 'code' | 'previews'>): Pick<World, 'schema' | 'host' | 'read'> {
+export function makeReader(library: Pick<Library, 'songSources' | 'directives' | 'code' | 'previews'>): Pick<World, 'schema' | 'hostOf' | 'read'> {
   const songSources = library.songSources.map(({ address, ...source }) => ({ ...source, address: new RegExp(address, 'iu') }));
-  const schema = getSchema(bareNodes(songSources));
+  const nodes = bareNodes(songSources);
+  const schema = getSchema(nodes);
   const read = (doc: Y.Doc) => {
     const fragment = doc.getXmlFragment('default');
     return fragment.length ? yXmlFragmentToProseMirrorRootNode(fragment, schema) : schema.nodes.doc!.createAndFill()!;
   };
-  return {
-    schema,
-    host: { songSources, grammar: grammarFor(library.directives, songSources), code: library.code, previews: library.previews },
-    read,
+  const site = { songSources, markup: markupOf(nodes), previews: library.previews, named: new Set([...Object.keys(library.directives), ...Object.keys(library.code)]) };
+  const hostOf = (made: BlockFields[]): EditorHost => {
+    const blocks = blocksOf(made, library, songSources);
+    return { ...site, blocks, grammar: blocks.grammar, code: blocks.code };
   };
+  return { schema, hostOf, read };
 }
 
 export function makeWorld(library: Library, sync: Sync): World {
   const reader = makeReader(library);
-  return { ...reader, library, sync, glimpses: new Glimpses(sync, reader.read) };
+  return { ...reader, host: reader.hostOf(sync.blocks), library, sync, glimpses: new Glimpses(sync, reader.read) };
 }
 
 export const usePosts = (): Post[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.posts); };
 export const useTags = (): Tag[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.tags); };
 export const useSpaces = (): Space[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.spaces); };
+export const useBlocks = (): Block[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.blocks); };
+/** The blocks the site of a space draws in a look of its own. */
+export function useDraws(space?: string): ReadonlySet<string> {
+  const { host } = useWorld();
+  const draws = useSpaces().find(({ id }) => id === space)?.draws;
+  return React.useMemo(() => new Set([...(draws ?? []), ...(space === MAIN ? host.named : [])]), [draws, space, host.named]);
+}
 export const useReleases = (): Release[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.releases); };
 export const useSettings = (): SettingsFields => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.settings); };
 export const useStatus = () => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.status); };

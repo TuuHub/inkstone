@@ -5,7 +5,6 @@ import * as React from 'react';
 
 import { wordsIn } from '../shared/text/markdown.ts';
 import { t } from '../shared/words.ts';
-import { HostProvider } from './editor/host.ts';
 import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { GuestRoom, NOTE } from './guest.ts';
@@ -27,7 +26,7 @@ export function GuestDoor({ of: key }: { of: string }) {
   }, [key]);
   if (!world) return null;
   if (world === 'gone') return <Gone />;
-  return <WorldProvider value={world}><HostProvider value={world.host}><Note /></HostProvider></WorldProvider>;
+  return <WorldProvider value={world}><Note /></WorldProvider>;
 }
 
 const Gone = () => <main className="login"><h1>{t('This link no longer works')}</h1></main>;

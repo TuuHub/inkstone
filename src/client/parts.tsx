@@ -134,15 +134,18 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
 }
 
 /** Text that grows with what is in it and is saved as it is typed. */
-export function Area({ value, onChange, label, placeholder, lang, className = '', onDown, ref }: {
+export function Area({ value, onChange, label, placeholder, lang, className = '', lines, onDown, onBlur, ref }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   placeholder?: string;
   lang?: string;
   className?: string;
+  /** Can go over more than one. */
+  lines?: boolean;
   /** Enter, or ↓ from the end: on to whatever comes next. */
   onDown?: () => void;
+  onBlur?: () => void;
   ref?: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const own = React.useRef<HTMLTextAreaElement>(null);
@@ -162,13 +165,14 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
     watch.observe(element.parentElement!);
     return () => watch.disconnect();
   }, [shown, field]);
-  const clean = (text: string) => text.replace(/\s*\n\s*/gu, ' ');
+  const clean = (text: string) => (lines ? text : text.replace(/\s*\n\s*/gu, ' '));
   return (
     <textarea
       ref={field}
       rows={1}
       lang={lang}
       className={`area ${className}`}
+      data-lines={lines || undefined}
       value={shown}
       placeholder={placeholder}
       aria-label={label}
@@ -177,8 +181,9 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
       onCompositionStart={(event) => { composing.current = true; setDraft(event.currentTarget.value); }}
       onCompositionEnd={(event) => { composing.current = false; setDraft(null); onChange(clean(event.currentTarget.value)); }}
       onChange={(event) => (composing.current ? setDraft(event.target.value) : onChange(clean(event.target.value)))}
+      onBlur={onBlur}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+        if (event.nativeEvent.isComposing || event.keyCode === 229 || lines) return;
         const { selectionStart, selectionEnd, value: text } = event.currentTarget;
         const atEnd = selectionStart === text.length && selectionEnd === text.length;
         if (event.key === 'Enter' || (event.key === 'ArrowDown' && atEnd && onDown)) {

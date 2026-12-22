@@ -144,7 +144,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
                 {shown.beforeTitle && <><del className="ed-cut">{shown.beforeTitle}</del> </>}
                 {shown.beforeTitle === null ? version.title || titleOf(post, lang) : <ins className="ed-put">{version.title}</ins>}
               </p>
-              <Writing key={shown.id} body={`version:${shown.id}`} doc={shown.doc} lang={lang} editable={false} scroller={scroller} before={shown.before} edit={edit} />
+              <Writing key={shown.id} body={`version:${shown.id}`} doc={shown.doc} lang={lang} space={post.space} editable={false} scroller={scroller} before={shown.before} edit={edit} />
             </article>
           )}
         </div>

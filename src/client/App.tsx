@@ -4,7 +4,6 @@ import { MAIN, postOfBody } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { newPost } from './actions.ts';
 import { Command } from './Command.tsx';
-import { HostProvider } from './editor/host.ts';
 import { Help } from './Help.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { useLook } from './look.ts';
@@ -44,7 +43,7 @@ const PEEK_AFTER_MS = 80;
 
 export function App() {
   const world = useWorld();
-  const { sync, host } = world;
+  const { sync } = world;
   const settings = useSettings();
   useLook(settings);
   const route = useRoute();
@@ -104,31 +103,29 @@ export function App() {
   const sideOpen = narrow ? drawer : side;
   return (
     <ShellContext.Provider value={shell}>
-      <HostProvider value={host}>
-        <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
-          {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true" />}
-          {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
-          <div
-            className="side"
-            inert={!sideOpen && !peek}
-            onPointerLeave={(event) => { if (peek && !(event.relatedTarget instanceof Element && event.relatedTarget.closest('.hang'))) setPeek(false); }}
-          >
-            <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
-          </div>
-          {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
-          <main className="sheet">
-            {route.page === 'post' ? <PostPage key={route.id} id={route.id} lang={route.lang} sideOpen={sideOpen} />
-              : route.page === 'tags' ? <Tags sideOpen={sideOpen} />
-                : route.page === 'tag' ? <TagPage key={route.id} id={route.id} sideOpen={sideOpen} />
-                  : route.page === 'settings' ? <Settings section={route.section} sideOpen={sideOpen} />
-                    : <Posts key={route.space} space={route.space} shelf={route.shelf} sideOpen={sideOpen} />}
-          </main>
+      <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
+        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true" />}
+        {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
+        <div
+          className="side"
+          inert={!sideOpen && !peek}
+          onPointerLeave={(event) => { if (peek && !(event.relatedTarget instanceof Element && event.relatedTarget.closest('.hang'))) setPeek(false); }}
+        >
+          <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
         </div>
-        {command && <Command onClose={() => setCommand(false)} />}
-        <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
-        <Awaited />
-        {help && <Help onClose={() => setHelp(false)} />}
-      </HostProvider>
+        {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
+        <main className="sheet">
+          {route.page === 'post' ? <PostPage key={route.id} id={route.id} lang={route.lang} sideOpen={sideOpen} />
+            : route.page === 'tags' ? <Tags sideOpen={sideOpen} />
+              : route.page === 'tag' ? <TagPage key={route.id} id={route.id} sideOpen={sideOpen} />
+                : route.page === 'settings' ? <Settings section={route.section} sideOpen={sideOpen} />
+                  : <Posts key={route.space} space={route.space} shelf={route.shelf} sideOpen={sideOpen} />}
+        </main>
+      </div>
+      {command && <Command onClose={() => setCommand(false)} />}
+      <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
+      <Awaited />
+      {help && <Help onClose={() => setHelp(false)} />}
     </ShellContext.Provider>
   );
 }

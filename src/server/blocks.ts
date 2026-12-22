@@ -7,7 +7,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { cardStyles, CARDS } from '../shared/blocks/cards.ts';
 import type { BlockFields } from '../shared/blocks/define.ts';
-import { blockIn, blocksOf, draw, exampleOf, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
+import { blocksOf, draw, drawNode, exampleOf, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
 import { MAIN } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Published, PublishedText } from './release.ts';
@@ -51,13 +51,6 @@ function apart({ html, blocks = [] }: PublishedText): Piece[] {
   }), html.slice(last)];
 }
 
-/** Everything in its place, with whatever `swap` gives instead of a block. */
-const swapped = (nodes: JSONContent[], swap: (node: JSONContent) => string | null): JSONContent[] => nodes.map((node) => {
-  const html = swap(node);
-  if (html !== null) return { type: 'htmlBlock', attrs: { html } };
-  return node.content ? { ...node, content: swapped(node.content, swap) } : node;
-});
-
 export class Shelf {
   private kept: Blocks | null = null;
 
@@ -76,21 +69,6 @@ export class Shelf {
     await Promise.all([...wanted.values()].map(([id, source]) => this.songs.find(id, source)));
   }
 
-  /** A block and all that is in it. */
-  private drawn(json: JSONContent, css: Map<string, string>): { name: string; html: string; plain: string; data: BlockData } | null {
-    const found = blockIn(json, this.now);
-    if (!found) return null;
-    const { inside, ...said } = found;
-    const block = this.now.all.get(said.name)!;
-    const song = said.name === 'music' ? Object.entries(said.given).map(([source, id]) => this.songs.known(id, source === 'id' ? null : source))[0] : null;
-    const within = (as: 'html' | 'plain') => (inside ? { content: this.texts.markup(swapped(inside, (node) => this.drawn(node, css)?.[as] ?? null)) } : {});
-    const data: BlockData = { ...said, ...(song ? { song } : {}), ...within('html') };
-    const { html, plain, css: own } = draw(data, block);
-    css.set(said.name, own);
-    const flat = within('plain');
-    return { name: said.name, html, plain: flat.content === data.content ? plain : draw({ ...data, ...flat }, block).plain, data };
-  }
-
   /** A text as readers get it. */
   finish(node: ProseMirrorNode): { html: string; blocks: Placed[] } {
     const css = new Map<string, string>();
@@ -98,9 +76,10 @@ export class Shelf {
     // The letters that mark a place below are nobody else's.
     const { content = [] } = JSON.parse(JSON.stringify(node.toJSON()).replace(/[\uE000-\uE01F]/gu, '')) as JSONContent;
     const body = this.texts.markup(swapped(content, (json) => {
-      const it = this.drawn(json, css);
+      const it = drawNode(json, this.now, { markup: this.texts.markup, song: this.songs.known, css });
       if (!it) return null;
-      found.push({ ...it, source: this.texts.markup([json]) });
+      const { name, html, plain, data } = it;
+      found.push({ name, html, plain, data, source: this.texts.markup([json]) });
       return `\uE010${found.length - 1}\uE011`;
     }));
     const cards = cardStyles(body);
@@ -115,10 +94,7 @@ export class Shelf {
   sample(block: BlockFields): { html: string; plain: string } {
     const one = blocksOf([block], { directives: {}, code: {} }, this.config.songSources);
     const node = exampleOf(block, (markdown) => (this.texts.piece(markdown).toJSON() as JSONContent).content ?? []);
-    const found = node && blockIn(node, one);
-    if (!found) return { html: '', plain: '' };
-    const { inside, ...said } = found;
-    const { html, plain } = draw({ ...said, ...(inside ? { content: this.texts.markup(inside) } : {}) }, block);
+    const { html = '', plain = '' } = (node && drawNode(node, one, { markup: this.texts.markup, css: new Map() })) || {};
     return { html, plain };
   }
 

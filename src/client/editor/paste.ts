@@ -30,13 +30,13 @@ const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|
 export const endStep = (view: EditorView) =>
   (yUndoPluginKey.getState(view.state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
 
-export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: DirectiveGrammar }>({
+export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,
 
   addOptions() {
-    return { sources: [], takesSongs: () => true, grammar: {} };
+    return { sources: [], takesSongs: () => true, grammar: () => ({}) };
   },
 
   onCreate() {
@@ -71,7 +71,7 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
             // From this editor: it is what it is.
             if (/data-pm-slice/u.test(html)) return html;
             const page = new DOMParser().parseFromString(html, 'text/html');
-            bring(page.body, { grammar });
+            bring(page.body, { grammar: grammar() });
             settleHeadings(page.body, page);
             return page.body.innerHTML;
           },
@@ -83,7 +83,7 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
             const asIs = Boolean((view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey);
             if (!text.trim() || asIs || selection.$from.parent.type.spec.code) return false;
 
-            const shown = shownAs(text, grammar, takesSongs());
+            const shown = shownAs(text, grammar(), takesSongs());
             if (shown && selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size) {
               // Two steps in the history: one undo gives the address back as text.
               endStep(view);
@@ -105,7 +105,7 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
             if (isRichHtml(data?.getData('text/html') ?? '') || !looksLikeMarkdown(text) || !editor.markdown) return false;
             let content: JSONContent[];
             try {
-              content = settleMarkdown(settle(editor.markdown.parse(text).content ?? [], sources), view.state.schema, grammar, takesSongs());
+              content = settleMarkdown(settle(editor.markdown.parse(text).content ?? [], sources), view.state.schema, grammar(), takesSongs());
             } catch {
               return false;
             }

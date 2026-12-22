@@ -220,7 +220,7 @@ export function openingOf(node: ProseMirrorNode, length = 120): string {
     if (text.length >= length || block.type.name !== 'paragraph') return;
     const line = plainText(block.toJSON() as JSONContent);
     // Notes and marks are not where a text begins, nor do references say anything here.
-    if (!/^\s*\[(?:\^[^\]]+\]:|![^\n]*\]\s*$)/u.test(line)) text += `${line.replace(/\[\^[^\]]+\]/gu, '')} `;
+    if (!/^\s*\[(?:\^[^\]]+\]:|![a-z][\s\S]*\]\s*$)/iu.test(line)) text += `${line.replace(/\[\^[^\]]+\]/gu, '')} `;
   });
   text = text.replace(/\s+/gu, ' ').trim();
   return text.length > length ? `${text.slice(0, length).trimEnd()}…` : text;

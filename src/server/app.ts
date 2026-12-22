@@ -258,6 +258,10 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         }
         return json(sites.links(id));
       }
+      case 'blocks':
+        // How many posts are out with a look that is no longer theirs.
+        if (method === 'GET') return json({ waiting: releases.waiting().length });
+        return method === 'POST' && id === 'redraw' ? json({ redrawn: releases.redraw().length }) : no(405);
       case 'piece': {
         if (method !== 'POST') return no(405);
         const { node, lang } = await read<{ node?: object; lang?: string }>();
