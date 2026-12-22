@@ -25,6 +25,7 @@ import { moveIn } from './home.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
 import { OAuth, type AskedFor } from './oauth.ts';
 import { allModels, providerMark, searchModels } from './outside.ts';
+import { Outlets, type OutletInput } from './outlets.ts';
 import { Photos } from './photos.ts';
 import { previewPiece } from './preview.ts';
 import { FOLLOW, renderList, renderPost } from './reader.ts';
@@ -84,9 +85,10 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const cards = new Cards(store, config);
   const songs = new Songs(db, config, sites);
   const shelf = new Shelf(store, texts, config, songs);
-  const releases = new Releases(store, texts, shelf, config, sites, times);
-  const drafts = new Drafts(db, store, releases, sites, config);
   const files = new Files(db, ground, config.bucket, config.origin);
+  const outlets = new Outlets(store, sites, shelf, files, cards);
+  const releases = new Releases(store, texts, shelf, config, sites, outlets, times);
+  const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config, files);
   const unread = new UnreadEdits(store);
   const widgets = new Widgets(db, files, pages, config.origin);
@@ -105,7 +107,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   // First, so that a page has heard of a comment before it hears that an agent has.
   store.onActions((actions) => send({ type: 'sync', actions }));
   const events = new Events(store, auth, config.origin, (states) => send({ type: 'agents', agents: states }), reach);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events, shelf, widgets);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events, shelf, outlets, widgets);
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     tell(writeBody({ kind: BODY.update, ...change }), from);
@@ -313,6 +315,14 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
           if (method === 'POST') return json({ key: sites.newKey(id) }, 201);
           if (method !== 'DELETE') return no(405);
           sites.dropKey(id);
+        } else if (more === 'outlet') {
+          // All that is out, for a site that was just connected.
+          if (method === 'POST') return json(await outlets.sendAll(id));
+          if (method === 'PUT') {
+            const refused = await outlets.connect(id, await read<OutletInput>());
+            if (refused) return json(refused, 400);
+          } else if (method === 'DELETE') outlets.leave(id);
+          else return no(405);
         } else {
           if (method !== 'PATCH') return no(405);
           if (!sites.setHook(id, String((await read<{ hook?: string }>()).hook ?? '').trim())) return no(400, 'hook');
@@ -521,7 +531,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     const [area, id] = path;
     // The site says what it draws itself, or somebody set that up for it.
     const said = url.searchParams.get('draws');
-    const way = { draws: said === null ? shelf.drawnBy(space) : new Set(said.split(',').map((name) => name.trim())), plain: url.searchParams.has('plain') };
+    const way = { draws: said === null ? shelf.drawnBy(space) : new Set(said.split(',').map((name) => name.trim())), plain: url.searchParams.has('plain'), parts: url.searchParams.has('parts') };
     if (area === 'posts' && request.method === 'GET') {
       if (!id) return json(files.outside({ posts: releases.published(space).map((post) => cards.give(shelf.give(post, way))) }));
       const post = releases.publishedAs(decodeURIComponent(id), space);
@@ -630,6 +640,6 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); releases.resume(); events.resume(); },
     /** Whether something is going on that no request waits for. */
-    get busy() { return releases.busy || files.busy || events.busy; },
+    get busy() { return releases.busy || outlets.busy || files.busy || events.busy; },
   };
 }

@@ -10,6 +10,8 @@ import { faceOf, fetchOut, leadsOut } from './face.ts';
 import type { Files } from './files.ts';
 import { Mistake } from './mistake.ts';
 import { searchModels } from './outside.ts';
+import type { Outlets } from './outlets.ts';
+import { BLANKS, GENERATORS } from './pages.ts';
 import type { Sites } from './sites.ts';
 import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
@@ -22,6 +24,7 @@ const FILE_TIMEOUT = 60_000;
 export interface Desk {
   store: Store;
   sites: Sites;
+  outlets: Outlets;
   files: Files;
   texts: Texts;
   config: Config;
@@ -66,7 +69,7 @@ const readSettings = (settings: SettingsFields) => Object.fromEntries(Object.ent
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, sites, files, texts, config, songs: shop, post, posts, share, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, outlets, files, texts, config, songs: shop, post, posts, share, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -80,7 +83,7 @@ export function libraryTools({ store, sites, files, texts, config, songs: shop, 
     return { address: home?.post ?? address, translation: home?.translation ?? translation, draft: sites.draft(id) ?? '' };
   };
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', hook: sites.links(space.id).hook, key: sites.links(space.id).key } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
   });
 
@@ -120,11 +123,18 @@ export function libraryTools({ store, sites, files, texts, config, songs: shop, 
     },
     {
       name: 'connect_site',
-      description: 'Ties a site to its space here: the hook that is called when a post goes out or comes back in, and the key the site reads posts with. Says how it stands when neither is given. The addresses are set with save_space.',
+      description: 'Ties a site to its space here: the hook that is called when a post goes out or comes back in, and the key the site reads posts with. A site built from files, such as one by Hugo or Hexo, takes a repository instead: each post is then committed there as a page of Markdown. Says how it stands when nothing is given. The addresses are set with save_space.',
       needs: 'manage',
       properties: {
         space: string('Id or name of the site\'s space. The first site when left out.'),
         hook: string('A deploy hook or any address that takes a POST. Empty for none.'),
+        repository: string('Address of the site\'s repository at GitHub, Gitea or Forgejo, such as https://github.com/ada/blog. Empty to stop writing there; the pages stay.'),
+        repository_key: string('An access token that may write there. Can be left out to change something else about the same repository.'),
+        branch: string('The usual one of the repository when left out.'),
+        generator: string('What the site is built with. Found out when left out.', { enum: [...GENERATORS] }),
+        place: string('Where a post goes, such as content/posts/{slug}.{lang}.md. The site\'s usual language does without the {lang} part.'),
+        front: string(`The lines on top of a page, in YAML, as the site's theme wants them. Blanks: ${BLANKS.map((name) => `{${name}}`).join(' ')}. A line with nothing to say is left out.`),
+        send_all: flag('Writes every published post to the repository, in one commit. For after connecting it or changing how pages are written.'),
         new_key: flag('Makes a key and gives it, this once. The one before stops working, so the site needs the new one right away.'),
       },
       run: async (input) => {
@@ -136,8 +146,20 @@ export function libraryTools({ store, sites, files, texts, config, songs: shop, 
           if (hook && !await leadsOut(hook)) throw new Mistake('A hook has to be an https address out on the web. The owner can set one inside their own network under settings.');
           if (!sites.setHook(id, hook)) throw new Mistake('That is not an address.');
         }
+        const about = ['repository', 'repository_key', 'branch', 'generator', 'place', 'front'].filter((name) => input[name] !== undefined);
+        if (input.repository === '') outlets.leave(id);
+        else if (about.length) {
+          const address = input.repository === undefined ? sites.outlet(id)?.web : String(input.repository).trim();
+          if (!address) throw new Mistake('Say which repository.');
+          if (!await leadsOut(address.includes('://') ? address : `https://${address}`)) throw new Mistake('A repository has to be out on the web. The owner can set one inside their own network under settings.');
+          const said = (name: string) => (input[name] === undefined ? undefined : String(input[name]));
+          const refused = await outlets.connect(id, { address, key: said('repository_key'), branch: said('branch'), generator: said('generator'), place: said('place'), front: said('front') });
+          if (refused) throw new Mistake(`${refused.error}${refused.field ? ` (${refused.field})` : ''}.`);
+        }
+        const sent = input.send_all === true ? await outlets.sendAll(id) : null;
+        if (sent?.error) throw new Mistake(`${sent.error}.`);
         const key = input.new_key === true ? { new_key: sites.newKey(id) } : {};
-        return { ...describe(store.get('space', id)!), reads_from: `${config.origin}/api/site/posts`, ...key };
+        return { ...describe(store.get('space', id)!), reads_from: `${config.origin}/api/site/posts`, ...key, ...(sent ? { sent: sent.sent } : {}) };
       },
     },
     {

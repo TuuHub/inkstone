@@ -14,6 +14,7 @@ import { Icon } from './icons.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
 import { nameTrouble, openSpace, spaceName, useSpaces } from './spaces.tsx';
+import { OutletRow } from './Outlet.tsx';
 import { sure } from './ui/Over.tsx';
 import { Button, Menu, Pop, say } from './ui/ui.tsx';
 
@@ -81,6 +82,7 @@ function Site({ space, named, links, onLinks }: { space: Space; named: boolean; 
       <Row name={t('Draft page')}><Line label={t('Draft page')} placeholder={(main && library.draft) || `${library.origin}/draft/{key}/{lang}`} value={space.draft} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
       <Row name={t('Share images')}><Line label={t('Share images')} placeholder={t('Off@card')} value={space.card ?? ''} check={card} onSave={(address) => set({ card: address })} /></Row>
       {hasThemes(space) && <Row name={t('Share image look')}><CardLook space={space} onPick={(cardTheme) => set({ cardTheme })} /></Row>}
+      {links && <OutletRow space={space.id} outlet={links.outlet} onLinks={onLinks} />}
       <Row name={t('Deploy hook')}>
         {links && (links.hook && !editing ? (
           <>

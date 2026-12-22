@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
 import { pictureIn } from '../src/client/glimpses.ts';
-import { withFootnotes } from '../src/server/reader.ts';
+import { withFootnotes } from '../src/server/body.ts';
 import { Texts } from '../src/server/text.ts';
 
 const texts = new Texts([]);
