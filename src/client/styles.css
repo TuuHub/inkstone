@@ -1389,10 +1389,11 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-references .references { margin: 0; font-size: 0.9em; line-height: 1.6; overflow-wrap: anywhere; }
 .ed-references ol.references { padding-inline-start: 2.4em; list-style: none; counter-reset: reference; }
 .ed-references ol.references > li { counter-increment: reference; }
-.ed-references ol.references > li::before { content: '[' counter(reference) ']'; float: left; margin-inline-start: -2.7em; font-variant-numeric: tabular-nums; }
+.ed-references ol.references > li::before { content: '[' counter(reference) ']'; float: left; margin-inline-start: -2.4em; font-variant-numeric: tabular-nums; }
 .ed-references ul.references { padding: 0; list-style: none; }
 .ed-references ul.references > li { padding-inline-start: 1.6em; text-indent: -1.6em; }
 .ed-references .references > li { margin: 0.35em 0; }
+.ed-references .ed-tools { top: auto; bottom: calc(100% - 6px); right: 0; }
 .ed-uncited { font-size: 0.86em; line-height: 1.6; color: var(--ink-3); }
 .ed-uncited > p { margin: 0.3em 0; }
 .ed-uncited > p:first-child { font: 450 12px/18px var(--sans); }

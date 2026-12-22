@@ -87,6 +87,8 @@ export class Paper {
   said(to: unknown, as: (reference: Reference) => string = ({ said }) => said): string {
     const all = keysOf(to).map((key) => this.refer(key));
     const works = all.filter(({ key }) => !kindOf(key));
+    // `[1, 2]` and not `[2, 1]`. One that is lost comes last.
+    if (this.style === 'numbers') works.sort((a, b) => (Number(a.said) || Infinity) - (Number(b.said) || Infinity) || 0);
     const places = all.filter(({ key }) => kindOf(key));
     const wide = /^(?:zh|ja)/u.test(this.lang);
     const [open, close] = this.style === 'authors' ? (wide ? ['（', '）'] : ['(', ')']) : ['[', ']'];
@@ -186,7 +188,8 @@ export const EquationNode = Node.create({
   markdownTokenizer: {
     name: 'equation',
     level: 'block',
-    start: (source: string) => source.search(/^ {0,3}(?:\$\$|\\\[|\\begin\{)/mu),
+    // At the start of a line, and the first one here is not.
+    start: (source: string) => { const at = source.search(/\n {0,3}(?:\$\$|\\\[|\\begin\{)/u); return at < 0 ? at : at + 1; },
     tokenize(source: string) {
       const found = readDisplay(source);
       return found ? { type: 'equation', raw: found.raw, text: found.tex, label: found.label } as MarkdownToken : undefined;
@@ -246,5 +249,9 @@ export const paperNodes = () => [MathNode, EquationNode, CiteNode, ReferencesNod
 export function keepDollars(manager: unknown): void {
   const writer = manager as { escapeMarkdownSyntax: (text: string) => string };
   const usual = writer.escapeMarkdownSyntax.bind(writer);
-  writer.escapeMarkdownSyntax = (text) => usual(text).replace(/\$/gu, (sign, at: number, whole: string) => (whole[at + 1] === '$' || readInline(whole.slice(at).replaceAll('\\\\', '\\')) ? '\\$' : sign));
+  writer.escapeMarkdownSyntax = (text) => {
+    const said = usual(text).replace(/\$/gu, (sign, at: number, whole: string) => (whole[at + 1] === '$' || whole[at - 1] === '$' || readInline(whole.slice(at).replaceAll('\\\\', '\\')) ? '\\$' : sign));
+    // An escaped bracket would begin a formula.
+    return readDisplay(said) ? said.replace('\\[', '&#91;') : said;
+  };
 }

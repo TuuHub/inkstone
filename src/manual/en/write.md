@@ -4,7 +4,7 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 ## Put something in
 
-Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, callouts, link cards, footnotes and more. Type after the slash to narrow it down.
+Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down.
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
@@ -24,10 +24,23 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | three backticks | A code block |
 | `---` | A divider |
 | `==word==` | A highlight |
+| `$x^2$` | A formula |
+| `$$` and a space | A formula on its own line |
 
 A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning.
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
+
+## Write a paper
+
+Formulas are written in LaTeX and drawn as you type. Click one to change it. An `equation` or `align` copied from a paper can be pasted as it is.
+
+- **References**: paste BibTeX into the text. It joins the list at the end and is cited where you are. After that, press `@` and find it by author, year or title. Works you do not cite are not published.
+- **Numbers**: pictures, galleries, videos, widgets and formulas have a `#` that numbers them. For a table it is in the menu at the left of its first row, where its caption is too. Refer to one with `@`, and it gets its number by itself.
+- Numbers and the order of the list follow the text, also after something is moved or deleted.
+- Cite by number or by author and year: the switch is at the top right of the list.
+
+Browsers draw the formulas themselves, so a page needs no script for them.
 
 ## Move things around
 

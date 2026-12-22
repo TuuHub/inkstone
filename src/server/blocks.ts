@@ -114,7 +114,7 @@ export class Shelf {
     if (node.type === 'htmlBlock') return null;
     const markdown = this.texts.blockMarkdown(node);
     // A heading or code is worth more to a theme as what it is, whatever small thing is lost.
-    return node.type === 'codeBlock' || node.type === 'heading' || saysTheSame(markdown, this.texts.markup([node])) ? markdown : null;
+    return node.type === 'codeBlock' || (node.type === 'heading' && !node.content?.some(({ type }) => type === 'math' || type === 'cite')) || saysTheSame(markdown, this.texts.markup([node])) ? markdown : null;
   }
 
   /** A text part by part. What went out before there were parts is one. */

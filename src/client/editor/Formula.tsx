@@ -18,6 +18,13 @@ function Field({ editor, asked }: { editor: Editor; asked: Asked }) {
   const sent = React.useRef(tex);
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   React.useLayoutEffect(() => { const dom = editor.view.nodeDOM(pos); setAnchor(dom instanceof HTMLElement ? dom : null); }, [editor, pos]);
+  const field = React.useRef<HTMLTextAreaElement>(null);
+  // It is there as soon as the mouse goes down, and the text takes the focus back when it comes up.
+  React.useEffect(() => {
+    const focus = () => field.current?.focus({ preventScroll: true });
+    anchor?.addEventListener('click', focus);
+    return () => anchor?.removeEventListener('click', focus);
+  }, [anchor]);
   // Somebody else changed it.
   React.useEffect(() => { if (tex !== sent.current) { sent.current = tex; setDraft(tex); } }, [tex]);
 
@@ -54,6 +61,7 @@ function Field({ editor, asked }: { editor: Editor; asked: Asked }) {
   return (
     <Hang anchor={anchor} label={t('Formula')} className="ed-formula" onClose={() => leave('away')}>
       <textarea
+        ref={field}
         autoFocus
         className="area"
         value={draft}

@@ -20,12 +20,12 @@ function Line({ anchor, value, onSave, onClose }: { anchor: HTMLElement; value: 
   const [draft, setDraft] = React.useState(value);
   const done = () => { if (draft.trim() !== value) onSave(draft.trim()); onClose(); };
   return (
-    <Hang anchor={anchor} label={t('Caption')} className="ed-ask" onClose={done}>
+    <Hang anchor={anchor} placement="top-start" label={t('Table caption')} className="ed-ask" onClose={done}>
       <input
         autoFocus
         value={draft}
-        placeholder={t('Add a caption')}
-        aria-label={t('Caption')}
+        placeholder={t('Table caption')}
+        aria-label={t('Table caption')}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
           if (composing(event)) return;
@@ -40,8 +40,8 @@ function Line({ anchor, value, onSave, onClose }: { anchor: HTMLElement; value: 
 export function Tables({ editor, host }: { editor: Editor; host: React.RefObject<HTMLElement | null> }) {
   const [spot, setSpot] = React.useState<Spot | null>(null);
   const [menu, setMenu] = React.useState<{ of: 'row' | 'col'; anchor: HTMLElement } | null>(null);
-  /** What the caption is asked at. */
-  const [asking, setAsking] = React.useState<HTMLElement | null>(null);
+  /** While the caption is asked for, the table stays the one it is for. */
+  const [asking, setAsking] = React.useState(false);
   const away = React.useRef(0);
 
   /** Where the table begins in the text, and its grid. */
@@ -56,6 +56,7 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
   };
 
   const look = useLatest((cell: HTMLElement | null) => {
+    if (asking) return;
     const table = cell?.closest<HTMLElement>('table');
     const grid = table && host.current && editor.view.dom.contains(table) ? gridOf(table) : null;
     if (!cell || !table || !grid) { setSpot(null); return; }
@@ -90,6 +91,14 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
       away.current = window.setTimeout(() => look(null), AWAY_MS);
     };
     const leave = (event: PointerEvent) => { if (event.pointerType !== 'mouse') return; window.clearTimeout(away.current); away.current = window.setTimeout(() => look(null), AWAY_MS); };
+    // What stands over a table is no part of any cell.
+    const press = (event: MouseEvent) => {
+      const table = event.target as HTMLElement;
+      if (!table.matches('.prose table[data-caption], .prose table[data-numbered]') || !editor.isEditable || event.clientY > table.querySelector('tr')!.getBoundingClientRect().top) return;
+      look(table.querySelector<HTMLElement>('th, td'));
+      setAsking(true);
+    };
+    element.addEventListener('click', press);
     element.addEventListener('pointermove', over);
     element.addEventListener('pointerleave', leave);
     editor.on('selectionUpdate', written);
@@ -97,6 +106,7 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
     editor.on('focus', written);
     return () => {
       window.clearTimeout(away.current);
+      element.removeEventListener('click', press);
       element.removeEventListener('pointermove', over);
       element.removeEventListener('pointerleave', leave);
       editor.off('selectionUpdate', written);
@@ -143,7 +153,7 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
   ] : [
     ...(row === 0 ? [{ id: 'head', label: t('Header row'), icon: 'check' as const, checked: headed, run: run((chain) => chain.toggleHeaderRow()) }] : []),
     ...(row === 0 ? [
-      { id: 'caption', label: t('Caption'), icon: 'letter' as const, run: () => setAsking(menu!.anchor) },
+      { id: 'caption', label: t('Table caption'), icon: 'letter' as const, run: () => setAsking(true) },
       { id: 'number', label: t('Number'), icon: 'number' as const, checked: Boolean(node.attrs.label), run: () => set({ label: node.attrs.label ? '' : nameFor('table', String(node.attrs.caption), paperOf(editor.state)) }) },
     ] : []),
     { id: 'before', label: t('Add row above'), icon: 'plus', apart: row === 0, run: run((chain) => chain.addRowBefore()) },
@@ -175,7 +185,7 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
       {(spot.lastCol || menu) && <button type="button" className="ed-table-add" data-of="col" style={{ left: box.left + box.width + 4, top: box.top, height: box.height }} aria-label={t('Add column')} onMouseDown={(event) => event.preventDefault()} onClick={() => add('col')}><Icon name="plus" size={12} /></button>}
       {(spot.lastRow || menu) && <button type="button" className="ed-table-add" data-of="row" style={{ left: box.left, top: box.top + box.height + 4, width: box.width }} aria-label={t('Add row')} onMouseDown={(event) => event.preventDefault()} onClick={() => add('row')}><Icon name="plus" size={12} /></button>}
       {menu && <Hang anchor={menu.anchor} label={menu.of === 'row' ? t('Row') : t('Column')} onClose={close}><Menu items={items} onDone={() => setMenu(null)} /></Hang>}
-      {asking && <Line anchor={asking} value={String(node.attrs.caption)} onSave={(caption) => set({ caption })} onClose={() => { setAsking(null); editor.view.focus(); }} />}
+      {asking && <Line anchor={spot.table} value={String(node.attrs.caption)} onSave={(caption) => set({ caption })} onClose={() => { setAsking(false); editor.view.focus(); }} />}
     </div>
   );
 }

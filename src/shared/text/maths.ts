@@ -18,13 +18,19 @@ export const isMaths = (tex: string): boolean => !draw || draw(tex, false) !== n
 const CJK = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/u;
 /** Whether what stands between two dollar signs is a formula and not a sum of money. `typed`: nobody knows yet what comes after it. */
 export const isTex = (text: string, typed = false): boolean =>
-  (/\\/u.test(text) || !CJK.test(text)) && !/^\s|\s$/u.test(text) && (!typed || !/^\d/u.test(text) || /[\\^_=+*/<>]/u.test(text));
+  (/\\/u.test(text) || !CJK.test(text)) && !/^\s|\s$/u.test(text) && !/^\d[^\\^_=+*/<>]*\s/u.test(text) && (!typed || !/^\d/u.test(text) || /[\\^_=+*/<>]/u.test(text));
+
+/**
+ * Whether what stands between escaped brackets is TeX: `\[` is also how
+ * Markdown says that a bracket is only a bracket.
+ */
+const isMeant = (text: string): boolean => /^\n[\s\S]*\n[ \t]*$/u.test(text) || /(?<!\\)\\[a-zA-Z]{2,}/u.test(text) || (!CJK.test(text) && !/^\s*\^/u.test(text) && (/[\^_=+<>|]/u.test(text) || text.trim().length <= 2) && !/[[\]\\@!]/u.test(text));
 
 /** `$…$` at the start of `source`. As Pandoc reads it: no space inside its ends, and no number right after. */
 export function readInline(source: string): { raw: string; tex: string } | null {
   const [raw, tex] = source.match(/^\$(?!\$)((?:\\[\s\S]|[^$\\\n])+?)\$(?![\d$])/u) ?? source.match(/^\\\(((?:(?!\\\))[\s\S])+)\\\)/u) ?? [];
   const said = raw?.startsWith('\\') ? tex!.trim() : tex;
-  return raw && said && isTex(said) ? { raw, tex: said } : null;
+  return raw && said && isTex(said) && (!raw.startsWith('\\') || isMeant(tex!)) ? { raw, tex: said } : null;
 }
 
 const LABEL = '(?:[ \\t]*\\{#([\\w:.-]+)\\})?';
@@ -37,7 +43,7 @@ const FORMS = [
 export function readDisplay(source: string): { raw: string; tex: string; label: string } | null {
   for (const [index, form] of FORMS.entries()) {
     const match = source.match(form);
-    if (!match || (index < 2 && /\n[ \t]*\n/u.test(match[1]!.trim()))) continue;
+    if (!match || (index < 2 && /\n[ \t]*\n/u.test(match[1]!.trim())) || (index === 1 && !isMeant(match[1]!))) continue;
     const { tex, label } = plainTex(match[1]!);
     if (tex) return { raw: match[0], tex, label: (index < 2 && match[2]) || label };
   }

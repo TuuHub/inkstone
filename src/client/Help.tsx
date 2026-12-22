@@ -26,6 +26,7 @@ const TYPED: Entry[] = [
   typed('strike', 'Strikethrough', '~~…~~', 'strike delete shanchuxian', 'S'),
   typed('inline', 'Inline code', '`…`', 'code daima', 'code'),
   typed('link', 'Link', '⌘K', 'link url lianjie 网址', 'link'),
+  typed('cite', 'Refer to a work, figure or formula', '@', 'cite reference figure equation yinyong wenxian 引用 文献 参考', 'works'),
   typed('comment', 'Comment@margin', '⌘⌥M', 'comment note pizhu', 'comment'),
   typed('move', 'Move block', '⌥↑ ⌥↓', 'move block yidong 上移 下移', 'grip'),
   typed('preview', 'Preview', '⌘⇧E', 'preview yulan', 'eye'),

@@ -19,7 +19,7 @@ let coming: Promise<void> | null = null;
 const fetchMaths = () => {
   coming ??= late(() => import('../../shared/text/temml.ts')).then(() => {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(`@layer maths{${MATHS}${AROUND.replaceAll('.math', '.prose .math')}}`);
+    sheet.replaceSync(`@layer maths{${MATHS}${AROUND.replace(/(?<=^|\})(?=[a-z]*\.math)/gu, '.prose ')}}`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     for (const draw of shown) draw();
   }, () => { coming = null; });

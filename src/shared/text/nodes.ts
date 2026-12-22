@@ -2,7 +2,7 @@
 // written to HTML and Markdown. The browser adds its views on top; the server
 // uses these as they are.
 
-import { Node, mergeAttributes, type Extensions } from '@tiptap/core';
+import { Node, mergeAttributes, type Extensions, type JSONContent } from '@tiptap/core';
 import { Heading } from '@tiptap/extension-heading';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
@@ -158,6 +158,9 @@ export const HtmlBlockNode = Node.create({
 // --- Tables ------------------------------------------------------------------------
 
 /** No widths in the markup: a page lays its columns out by what is in them. */
+/** In a table `\|` is only a bar, so the two bars of TeX go by their other name there. */
+const barless = (json: JSONContent): JSONContent =>
+  (json.type === 'math' ? { ...json, attrs: { ...json.attrs, tex: String(json.attrs?.tex).replace(/\\\|\s*/gu, '\\Vert ') } } : { ...json, ...(json.content ? { content: json.content.map(barless) } : {}) });
 export const TableNode = Table.extend({
   addAttributes() {
     return {
@@ -172,7 +175,8 @@ export const TableNode = Table.extend({
   renderMarkdown: (json, helpers, context) => {
     const { caption, label } = json.attrs ?? {};
     const more = [caption && String(caption).replace(/\s+/gu, ' '), label && `{#${String(label)}}`].filter(Boolean).join(' ');
-    return `${(Table.config.renderMarkdown as (...given: unknown[]) => string)(json, helpers, context)}${more ? `\n\n: ${more}` : ''}`;
+    const table = (Table.config.renderMarkdown as (...given: unknown[]) => string)(barless(json), helpers, context);
+    return more ? `${table.trimEnd()}\n\n: ${more}` : table;
   },
 });
 const cell = {
