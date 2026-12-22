@@ -38,6 +38,8 @@ keeps every version, and a way out to the site that shows the posts.
 - **Hand one note to somebody.** A link opens it without an account, and lets
   them comment in the margin under a name they give. Take the link back and it
   leads nowhere.
+- **Write with others.** Let somebody in with a link, for all of it or for some
+  spaces. You see each other's carets in the text and type at the same time.
 - **As many sites as you have.** Each has its own drafts, address, deploy hook
   and key.
 - **See it in your own theme.** The preview is your site's real page, at full
@@ -50,7 +52,7 @@ keeps every version, and a way out to the site that shows the posts.
   of the result, canonical address, version history.
 
 The interface is in English and Chinese, and follows your browser until you
-choose one.
+choose one, there on the page where you sign in or later in the settings.
 
 How to use it is in the manual: [English](docs/en/start.md), [中文](docs/zh/start.md).
 The app shows the same pages at `/docs`, and beside a page where you press its
@@ -101,6 +103,35 @@ It can be set from outside too, with `S3_ENDPOINT`, `S3_BUCKET`,
 before that, and its key is in the database, and so in its backups. The backups
 themselves are never put in the bucket, which may be open to anybody.
 
+## What happens to your writing
+
+Every letter goes into the browser's own database first and to the server after.
+Without a network, or with the server down, you go on writing, close the page,
+open it again. When there is a line again the two sides compare what they have.
+
+- People, tabs and devices may write in one text at once, on the line or off it.
+  What was put into the same paragraph from two sides is all there.
+- When one threw out a paragraph in which another was writing unseen, the text
+  can only be one way. The other way is among its versions, and a note says so.
+- A post deleted elsewhere comes back if you wrote in it without knowing.
+- If you may no longer write somewhere, what had not been sent is handed to you
+  as a file.
+- If the server is put back to a backup, browsers give it what it has lost and
+  they still have.
+
+What nothing here can help with:
+
+- Writing that never left the browser goes with it: when its data is cleared, a
+  private window is closed, or the device breaks before there was a line. The
+  sidebar says "Offline" for as long as that may be. Safari clears sites after
+  seven days of use without a visit to them; an app on the home screen counts
+  its own days.
+- When the power goes, so may the last second or so of typing.
+- Of a title, a tag or a setting changed in two places, the later one stays.
+
+`bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at
+random while several people write, and looks for every word afterwards.
+
 ## At the edge
 
 The same Inkstone runs on Cloudflare without a server: the database and the
@@ -129,6 +160,30 @@ What is different:
 
 To try it on your own machine: `bun run build`, then `bunx wrangler dev --var
 ORIGIN:http://localhost:8787`.
+
+## Write with others
+
+Settings, People, Invite: give their email, what they may do and which spaces
+they see, and send them the link you get, in whatever way you talk. It works once,
+within seven days. They say what they go by, pick a face and choose a passkey or a password.
+Faces are drawn, with shapes from [boring-avatars](https://github.com/boringdesigners/boring-avatars)
+and colours from [Nice Color Palettes](https://github.com/Jam3/nice-color-palettes), both MIT.
+
+| They may | |
+| --- | --- |
+| Read | Posts, comments and versions. |
+| Comment | Also say something in the margin. |
+| Edit | Also write, begin posts, and ask an agent for something. |
+| Everything | Also put posts before readers and delete; and, let into every space, change spaces, connections, storage and settings. |
+
+Each can be switched by itself, as for agents. The server sends a page only what is in the
+spaces of whoever is signed in there, so what they do not see never reaches their
+browser. Who gets in stays with you: only the first person, who set it up, invites
+people and connects agents.
+
+Change what somebody may do and it holds at once. Remove them and they are signed out
+everywhere; what they wrote stays, under their name. If they cannot get in, make
+them a new link.
 
 ## Make it yours
 

@@ -5,14 +5,16 @@ import { t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { useShell } from './App.tsx';
 import { DocsList } from './Docs.tsx';
+import { Drawn } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useWorld } from './library.tsx';
+import { allows, homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useTrouble, useWorld } from './library.tsx';
+import { TROUBLE } from './trouble.ts';
 import { Logo } from './Marks.tsx';
 import { Face, inShelf, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, shelfPath, useRoute, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
-import { findSettings, openSetting, SCOPES } from './settings.ts';
+import { findSettings, openSetting, scopesFor } from './settings.ts';
 import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
 import { openMenu } from './ui/Over.tsx';
 import { Button, composing, Keys, Menu, Pop, say, type MenuItem, Unfold } from './ui/ui.tsx';
@@ -91,7 +93,7 @@ function Note({ post, space }: { post: Post; space: Space }) {
           {post.shared && <Icon name="link" size={12} />}
         </Link>
         {inside && <Fold open={open} always onTurn={() => turn([post.id])} />}
-        <Button icon="plus" label={t('New note under it')} shortcut={KEYS.under} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />
+        {allows(world, 'write') && <Button icon="plus" label={t('New note under it')} shortcut={KEYS.under} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />}
       </div>
       {inside && <Unfold open={open}><Notes space={space} under={post.id} /></Unfold>}
     </li>
@@ -122,7 +124,8 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
   const others = spaces.filter(({ id }) => id !== MAIN);
   const index = others.indexOf(space);
   const swap = (with_: Space) => { others.map((other) => (other === space ? with_ : other === with_ ? space : other)).forEach((other, order) => { if (other.order !== order + 1) sync.update('space', other.id, { order: order + 1 }); }); };
-  const items: MenuItem[] = [
+  const runs = allows(world, 'manage', true);
+  const items = ([
     { id: 'new', label, icon: 'plus', keys: KEYS.create, run: begin },
     { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: () => onName(space.id) },
     ...(notes ? [] : [
@@ -135,18 +138,18 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
       id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
       run: () => { if (at) go('/'); sync.remove('space', space.id); },
     }] satisfies MenuItem[]),
-  ];
+  ] satisfies MenuItem[] as MenuItem[]).filter(({ id }) => id === 'see' || (id === 'new' ? allows(world, 'write') : runs));
   const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) moveTo(world, post, space); }, () => 'in');
   return (
     <li className="side-group">
       <div className="side-space" {...rowKeys(() => items, spaceName(space))} onContextMenu={(event) => openMenu(event, items, spaceName(space))} {...drop}>
         {naming ? <Naming space={space} onDone={() => onName(null)} /> : (
           <>
-            <Link to={shelfPath('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => onName(space.id)} draggable={false}>
+            <Link to={shelfPath('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (runs) onName(space.id); }} draggable={false}>
               <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>
             </Link>
             <Fold open={!folded} onTurn={() => turn([space.id])} />
-            <Button icon="plus" label={label} onClick={begin} />
+            {allows(world, 'write') && <Button icon="plus" label={label} onClick={begin} />}
           </>
         )}
       </div>
@@ -220,7 +223,10 @@ function Library({ onHide }: { onHide: () => void }) {
     turn(over, true);
     // Only when another is opened, or has just arrived: it can be folded again after that.
   }, [open, posts.some(({ id }) => id === open)]);
-  const [me] = authorsOf({ authors: [] }, settings);
+  const [first] = authorsOf({ authors: [] }, settings);
+  // Whoever is signed in, with the picture they have as an author.
+  const { person } = library;
+  const me = person ? { name: person.name, avatar: settings.authors.find(({ name }) => name === person.name)?.avatar ?? '' } : first;
   return (
     <>
       <div className="side-top">
@@ -231,7 +237,7 @@ function Library({ onHide }: { onHide: () => void }) {
       <div className="side-scroll">
         <ul>
           {spaces.map((space) => <Group key={space.id} space={space} naming={naming === space.id} onName={setNaming} />)}
-          <li>
+          {allows(world, 'manage', true) && <li>
             <Pop label={t('New space')} placement="bottom-start" button={(props) => <button type="button" className="side-row side-new" {...props}><Icon name="plus" /><span className="row-label">{t('New space')}</span></button>}>
               {(close) => (
                 <Menu
@@ -243,7 +249,7 @@ function Library({ onHide }: { onHide: () => void }) {
                 />
               )}
             </Pop>
-          </li>
+          </li>}
         </ul>
         <ul className="side-more">
           <li><Row to="/tags" icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>
@@ -267,7 +273,7 @@ function Library({ onHide }: { onHide: () => void }) {
           </Pop>
         </li>
         <li><Row to="/settings/look" icon="gear" name={t('Settings')} /></li>
-        {me && <li><Link to="/settings/authors" className="side-row side-me"><Face of={me} size={22} /><span className="row-label">{me.name}</span></Link></li>}
+        {me && <li><Link to="/settings/account" className="side-row side-me">{person && !me.avatar ? <Drawn face={person.face} size={22} /> : <Face of={me} size={22} />}<span className="row-label">{me.name}</span></Link></li>}
       </ul>
     </>
   );
@@ -278,13 +284,15 @@ const STATUS = { starting: '', offline: t('Offline'), sending: '', synced: '', '
 
 function Status() {
   const status = useStatus();
-  return <p className="side-status" data-status={status} role="status">{STATUS[status]}</p>;
+  const trouble = useTrouble();
+  return <p className="side-status" data-status={trouble ?? status} role="status">{trouble ? TROUBLE[trouble]() : STATUS[status]}</p>;
 }
 
 function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
   const [query, setQuery] = React.useState('');
   const [active, setActive] = React.useState(0);
-  const found = findSettings(query);
+  const world = useWorld();
+  const found = findSettings(world, query);
   const at = Math.min(active, found.length - 1);
   return (
     <>
@@ -324,7 +332,7 @@ function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
             ))}
             {!found.length && <li className="side-none">{t('No results')}</li>}
           </ul>
-        ) : SCOPES.map(({ name, sections }) => (
+        ) : scopesFor(world).map(({ name, sections }) => (
           <section key={name}>
             <h2>{name}</h2>
             <ul>{sections.map(([id, label, icon]) => <li key={id}><Row to={`/settings/${id}`} icon={icon} name={label} current={id === section} /></li>)}</ul>

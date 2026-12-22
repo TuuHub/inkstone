@@ -8,11 +8,12 @@ import { GuestDoor } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
 import { DocsDoor } from './Docs.tsx';
 import { writeIn } from './look.ts';
-import { makeWorld, WorldProvider, type World } from './library.tsx';
+import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx';
 import { isNew, Login } from './Login.tsx';
 import { useRoute } from './route.ts';
 import './styles.css';
 import { startFiles } from './sync/files.ts';
+import { mender } from './sync/mend.ts';
 import { Sync } from './sync/sync.ts';
 import { Over } from './ui/Over.tsx';
 import { Notes } from './ui/ui.tsx';
@@ -24,9 +25,10 @@ const KEPT = 'library';
 const asksIn = window.location.pathname === '/authorize';
 
 async function openWorld(library: Library): Promise<World> {
-  const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`);
+  const reader = makeReader(library);
+  const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`, mender(reader.schema), library.person?.id);
   startFiles(sync);
-  const world = makeWorld(library, sync);
+  const world = makeWorld(library, sync, reader);
   // Markup kept from an import becomes blocks as soon as there are blocks for it.
   void import('./outside/turn.ts').then(({ keepTurning }) => keepTurning(world));
   await Promise.all([world.glimpses.ready, writeIn(sync.settings.font)]);
@@ -45,7 +47,9 @@ function Root() {
   const start = React.useCallback(async () => {
     if (asksIn) {
       const answer = await api.me();
-      if (!answer.owner || isNew(answer)) return stop(answer);
+      if (!answer.in || isNew(answer)) return stop(answer);
+      // Who gets in is the owner's to say.
+      if (!answer.owner) return window.location.assign('/');
       setOwner(answer);
       return letIn();
     }
@@ -55,13 +59,16 @@ function Root() {
     if (kept && window.location.pathname !== '/login') {
       setWorld(await openWorld(JSON.parse(kept) as Library));
       const answer = await asked;
-      if (answer?.owner) localStorage.setItem(KEPT, JSON.stringify(answer));
-      if (answer && (!answer.owner || isNew(answer))) stop(answer);
+      if (answer?.in) {
+        localStorage.setItem(KEPT, JSON.stringify(answer));
+        if ((answer.person?.id ?? 'owner') !== ((JSON.parse(kept) as Library).person?.id ?? 'owner') && !isNew(answer)) return window.location.reload();
+      }
+      if (answer && (!answer.in || isNew(answer))) stop(answer);
       return;
     }
     const answer = await asked;
     if (!answer) return;
-    if (!answer.owner || isNew(answer)) return stop(answer);
+    if (!answer.in || isNew(answer)) return stop(answer);
     localStorage.setItem(KEPT, JSON.stringify(answer));
     setWorld(await openWorld(answer as Library));
     letIn();
@@ -70,10 +77,15 @@ function Root() {
 
   // The session ran out while the page was open.
   React.useEffect(() => world?.sync.subscribe(() => {
-    if (world.sync.status === 'signed-out') void api.me().then((answer) => { if (!answer.owner) stop(answer); });
+    if (world.sync.status === 'signed-out') void api.me().then((answer) => {
+      if (!answer.in) return stop(answer);
+      // Somebody else came in through another tab. This one still has the copy of who was here before.
+      if (answer.person?.id !== world.library.person?.id) { localStorage.setItem(KEPT, JSON.stringify(answer)); window.location.reload(); }
+    });
   }), [world]);
 
-  const enter = React.useCallback(() => { if (world) window.location.reload(); else void start(); }, [world, start]);
+  // Whoever comes in now need not be who was here before: nothing of theirs is shown first.
+  const enter = React.useCallback(() => { localStorage.removeItem(KEPT); if (world) window.location.reload(); else void start(); }, [world, start]);
   const leave = React.useCallback(() => setDoor(null), []);
   if (door && !door.open && route.page === 'docs') return <DocsDoor doc={route.doc} />;
   return (

@@ -27,6 +27,16 @@ CREATE TABLE IF NOT EXISTS records (
 CREATE TABLE IF NOT EXISTS about (id TEXT NOT NULL) STRICT;
 INSERT INTO about (id) SELECT lower(hex(randomblob(8))) WHERE NOT EXISTS (SELECT 1 FROM about);
 
+/* Each start of the server, and how far the log and the texts were by then. A
+   page that knows of more than its last start allows, or of a start that is
+   not here, has seen a future this copy was put back from. */
+CREATE TABLE IF NOT EXISTS runs (
+  n INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  sync INTEGER NOT NULL,
+  rev INTEGER NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS log (
   sync INTEGER PRIMARY KEY AUTOINCREMENT,
   tx TEXT UNIQUE,
@@ -151,7 +161,17 @@ CREATE TABLE IF NOT EXISTS people (
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
   password TEXT,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  /* The number their face is drawn from: shared/face.ts. */
+  face INTEGER,
+  /* As for agents. */
+  may TEXT NOT NULL DEFAULT 'publish',
+  without TEXT,
+  spaces TEXT,
+  /* How far the log was when what they may see last changed: a copy from before then is not theirs any more. */
+  let_in INTEGER NOT NULL DEFAULT 0,
+  /* They are gone, but what they wrote still says who it was. */
+  left_at TEXT
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -233,6 +253,7 @@ const SINCE: Record<string, Record<string, string>> = {
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
+  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', face: 'INTEGER' },
   agents: { spaces: 'TEXT', without: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
   // A repository, its key, and how pages in it are written.
@@ -246,5 +267,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
+  // Whoever was here before there were faces.
+  db.exec('UPDATE people SET face = abs(random()) % 4294967296 WHERE face IS NULL');
   return db;
 }

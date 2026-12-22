@@ -17,8 +17,18 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') event.respondWith(page(event));
   else if (pathname.startsWith('/assets/')) event.respondWith(kept(APP, request));
   else if (pathname.startsWith('/media/')) event.respondWith(kept(MEDIA, request));
-  else event.respondWith(fetch(request).catch(async () => (await caches.match(request)) ?? Response.error()));
+  else event.respondWith(other(request));
 });
+
+/** As the server has it, or as it was here: a network that takes the question and never answers must not keep the page shut. */
+async function other(request) {
+  const newest = fetch(request);
+  const here = await caches.match(request);
+  if (!here) return newest;
+  const good = newest.then((response) => (response.ok ? response : here), () => here);
+  const slow = new Promise((resolve) => { setTimeout(() => resolve(here), PATIENCE_MS); });
+  return Promise.race([good, slow]);
+}
 
 /** The newest page, or the one kept here when the network is gone or slow, or the server is not up. */
 async function page(event) {

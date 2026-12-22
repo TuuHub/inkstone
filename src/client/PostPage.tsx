@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import type { Issue } from '../shared/checks.ts';
 import { authorsOf, bodyId, inLang, langField, langsOf, type Post } from '../shared/model.ts';
+import type { Caret } from '../shared/protocol.ts';
 import { listed, t } from '../shared/words.ts';
 import { postMenu, takePublishing, takeTitling } from './actions.ts';
 import { api } from './api.ts';
@@ -12,14 +13,15 @@ import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from './icons.tsx';
 import {
-  languageName, ownName, titleOf, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useText, useWorld, type Reading,
+  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useKnows, useOthers, useText, useTrouble, useWorld, type Reading,
 } from './library.tsx';
-import { AgentMark } from './Marks.tsx';
+import { AgentMark, ByMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
 import { Area, Face, Head, lengthOf } from './parts.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
+import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
 import { go, Link, shelfPath } from './route.ts';
 import { Share } from './Share.tsx';
@@ -27,6 +29,7 @@ import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { useKept, useKeptOne } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
+import { TROUBLE } from './trouble.ts';
 import { ago, Button, Menu, NARROW, Pop, say, useLatest, useMedia, useTip } from './ui/ui.tsx';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
@@ -52,10 +55,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const world = useWorld();
   const { sync } = world;
   const { name } = useSettings();
+  const writes = useAllows('write');
+  const speaks = useAllows('suggest');
+  const publishes = useAllows('publish');
   const narrow = useMedia(NARROW);
   const wide = useMedia('(min-width: 1180px)');
   const reading = useReading(post);
   const text = useText(bodyId(post, lang));
+  const opens = useKnows(text?.doc);
   const [side, setSide] = useKeptOne('side', ['panel', 'margin', 'none'], 'panel');
   const [sheet, setSheet] = React.useState(false);
   const [beside, setBeside] = useKept('beside', false);
@@ -122,8 +129,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const openPanel = () => (narrow ? setSheet(!sheet) : setSide(panelOpen ? 'none' : 'panel'));
   usePageKeys(() => [
     ...postMenu(world, post, here),
-    ...(note ? [] : [
+    ...(note || !publishes ? [] : [
       { id: 'publish', label: t('Publish'), keys: KEYS.publish, run: here.onPublish },
+    ]),
+    ...(note || !writes ? [] : [
       { id: 'preview', label: t('Preview'), keys: KEYS.preview, run: () => setView(view ? null : 'page') },
     ]),
     { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openPanel },
@@ -134,6 +143,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // --- The margin ---
 
   const body = bodyId(post, lang);
+  const { others } = world;
+  React.useEffect(() => others?.open(body), [others, body]);
+  const worldNow = useLatest(() => world);
+  const carets = React.useMemo(() => (others ? {
+    list: () => others.in(post.id).flatMap(({ line, by, body: at, caret, moves }) => (at === body && caret ? [{ line, caret, moves, name: nameOf(worldNow(), by), hue: hueOf(by, worldNow().library.people) }] : [])),
+    subscribe: others.subscribe,
+    move: (caret: Caret | undefined) => others.move(body, caret),
+  } : undefined), [others, body, post.id, worldNow]);
   const threads = useThreads(body);
   const [active, setActive] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<Draft | null>(null);
@@ -168,7 +185,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const info = reading.texts[lang];
-  const panelNode = <Panel post={post} lang={lang} reading={reading} focus={focusField} onFocused={() => setFocusField(null)} />;
+  const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
   return (
     <>
       <Head sideOpen={sideOpen}>
@@ -176,9 +193,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
         <Around post={post} sideOpen={sideOpen} />
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
-        {!note && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
-        {!note && <Publish post={post} reading={reading} open={publishing} onOpen={setPublishing} onIssue={showIssue} />}
-        {note && <Share post={post} />}
+        {!note && writes && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
+        {!note && publishes && <Publish post={post} reading={reading} open={publishing} onOpen={setPublishing} onIssue={showIssue} />}
+        {note && publishes && <Share post={post} />}
         <More post={post} here={here} />
         {(!narrow || threads.length > 0) && (
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen || docked} onClick={openMargin}>{threads.length || undefined}</Button>
@@ -190,11 +207,12 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {besideOpen && view !== 'beside' && <Original post={post} />}
         <div ref={setScroller} className="scroll spread">
           <div className="page"><article className="column">
-            <Cover post={post} onChange={() => setPicking(true)} onDown={() => title.current?.focus()} />
+            <Cover post={post} fixed={!writes} onChange={() => setPicking(true)} onDown={() => title.current?.focus()} />
             <Area
               ref={title}
               className="title"
               label={t('Title')}
+              fixed={!writes}
               lang={lang}
               placeholder={main ? t('Title') : t('Title in {language}', { language: languageName(lang) })}
               value={inLang(post, 'title', lang)}
@@ -207,20 +225,22 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               }}
             />
             <p className="meta">
-              {!note && <Byline post={post} />}
+              {!note && <Byline post={post} fixed={!writes} />}
               <span>{lengthOf(info?.words ?? 0, lang)}</span>
               <Saved post={post} onHistory={() => setHistory(true)} />
-              {post.madeBy && <span>{t('Drafted by {name}', { name: post.madeBy })}</span>}
-              {!note && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />{t('Add cover')}</button>}
+              {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
+              {!note && writes && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />{t('Add cover')}</button>}
             </p>
-            {text && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
-            {text && (
+            {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
+            {text && !opens && <p className="blank">{t('This text needs a newer version of the page')}</p>}
+            {text && opens && (
               <Writing
                 key={bodyId(post, lang)}
                 body={bodyId(post, lang)}
                 doc={text.doc}
                 lang={lang}
                 space={post.space}
+                editable={writes}
                 scroller={scroller}
                 before={before}
                 onEditor={setEditor}
@@ -230,7 +250,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                   title.current?.setSelectionRange(title.current.value.length, title.current.value.length);
                 }}
                 onCredit={() => { if (!note) openField('credits'); }}
-                remarks={{ shown, active: draft ? DRAFT : active, onPick: look, onRemark: begin, onTaken: retake }}
+                carets={carets}
+                remarks={{ shown, active: draft ? DRAFT : active, onPick: look, onRemark: speaks ? begin : undefined, onTaken: retake }}
               />
             )}
           </article></div>
@@ -242,7 +263,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       </div>
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
-      <Agents post={post} lang={lang} looking={before !== null} onLook={setBefore} onPublish={() => setPublishing(true)} />
+      {writes && <Agents post={post} lang={lang} looking={before !== null} onLook={setBefore} onPublish={() => setPublishing(true)} />}
       {docked && <Dock {...margin} onClose={undock} />}
       {narrow && sheet && (
         <div className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) setSheet(false); }}>
@@ -272,14 +293,16 @@ function Path({ post }: { post: Post }) {
 }
 
 /** Whose name the readers see over it, changed by a press. */
-function Byline({ post }: { post: Post }) {
+function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixed: boolean }) {
   const { sync } = useWorld();
   const settings = useSettings();
   const authors = authorsOf(post, settings);
+  const names = authors.map((author) => <span key={author.id}><Face of={author} size={18} />{author.name || t('Untitled')}</span>);
+  if (fixed) return names.length ? <span className="meta-by">{names}</span> : null;
   if (!authors.length) return <button type="button" onClick={() => go('/settings/authors')}><Icon name="user" size={14} />{t('Add author')}</button>;
   return (
     <AuthorPick post={post} onChange={(ids) => sync.update('post', post.id, { authors: ids })} className="meta-by">
-      {authors.map((author) => <span key={author.id}><Face of={author} size={18} />{author.name || t('Untitled')}</span>)}
+      {names}
     </AuthorPick>
   );
 }
@@ -310,13 +333,22 @@ function Views({ view, wide, onView, onOpen }: { view: View; wide: boolean; onVi
 /** What else is going on: an agent at work, a line that is down. */
 function Around({ post, sideOpen }: { post: Post; sideOpen: boolean }) {
   const agent = usePresence(post.id);
+  const others = useOthers(post.id);
   const status = useStatus();
+  const trouble = useTrouble();
   return (
     <span className="around" role="status">
+      {others.length > 0 && <span className="around-people">{others.slice(0, 4).map((one) => <Here key={one.by} by={one.by} name={one.name} hue={one.hue} />)}{others.length > 4 && <span>+{others.length - 4}</span>}</span>}
       {agent && <span className="around-agent"><AgentMark name={agent} />{t('{by} is here', { by: agent })}</span>}
-      {status === 'offline' && !sideOpen && <span>{t('Offline')}</span>}
+      {trouble && !sideOpen ? <span>{TROUBLE[trouble]()}</span> : status === 'offline' && !sideOpen && <span>{t('Offline')}</span>}
     </span>
   );
+}
+
+/** Somebody else who has it open, in the colour of their caret. */
+function Here({ by, name, hue }: { by: string; name: string; hue: number }) {
+  const { props, tip } = useTip(t('{by} is here', { by: name }));
+  return <><span className="around-one" role="img" aria-label={t('{by} is here', { by: name })} style={{ '--hue': hue } as React.CSSProperties} {...props}><ByMark by={by} size={22} /></span>{tip}</>;
 }
 
 function Languages({ post, lang, reading }: { post: Post; lang: string; reading: Reading }) {

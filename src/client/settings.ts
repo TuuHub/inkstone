@@ -2,14 +2,22 @@
 
 import { t } from '../shared/words.ts';
 import type { IconName } from './icons.tsx';
+import { allows, type World } from './library.tsx';
 import { go, type Section } from './route.ts';
 
 /** Whose each setting is: this person's, the site's, or somebody else's way in. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
   { name: t('You'), sections: [['look', t('Appearance'), 'brush'], ['account', t('Sign-in'), 'key']] },
-  { name: t('Site'), sections: [['site', t('General'), 'home'], ['authors', t('Authors'), 'user'], ['blocks', t('Blocks'), 'block'], ['sites', t('Connection'), 'link']] },
+  { name: t('Site'), sections: [['site', t('General'), 'home'], ['authors', t('Authors'), 'user'], ['people', t('People'), 'people'], ['blocks', t('Blocks'), 'block'], ['sites', t('Connection'), 'link']] },
   { name: t('Data'), sections: [['agents', 'MCP', 'bot'], ['storage', t('Storage'), 'disk'], ['transfer', t('Import and export'), 'swap']] },
 ];
+/** The pages somebody may use: their own always, the library's with what it takes, and who gets in only as its owner. */
+export function opensTo(world: World, section: Section): boolean {
+  if (section === 'look' || section === 'account') return true;
+  if (section === 'people' || section === 'agents') return world.library.owner;
+  return allows(world, section === 'transfer' ? 'write' : 'manage', section !== 'transfer');
+}
+export const scopesFor = (world: World) => SCOPES.map((scope) => ({ ...scope, sections: scope.sections.filter(([id]) => opensTo(world, id)) })).filter(({ sections }) => sections.length);
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;
 const ICONS = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, , icon]) => [id, icon]))) as Record<Section, IconName>;
 
@@ -35,6 +43,7 @@ const ROWS: [Section, string, string][] = [
   ['sites', t('Site key'), 'token key secret api miyao 密钥'],
   ['sites', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 模块 样式'],
   ['authors', t('Authors'), 'author byline writer name avatar zuozhe 署名 头像'],
+  ['people', t('Invite'), 'invite people member team share collaborate yaoqing chengyuan xiezuo 邀请 成员 协作 多人 加人'],
   ['site', t('Writing language'), 'language writing yuyan xiezuo'],
   ['site', t('Translations'), 'translation bilingual fanyi 双语'],
   ['blocks', t('Blocks'), 'block component shortcode syntax template css kuai zidingyi yufa mokuai 语法 组件 模板 自定义'],
@@ -48,10 +57,10 @@ const ROWS: [Section, string, string][] = [
   ['transfer', t('Export'), 'export backup download markdown zip daochu beifen 备份 下载'],
 ];
 
-export function findSettings(query: string): Found[] {
+export function findSettings(world: World, query: string): Found[] {
   const words = query.trim().toLowerCase();
   if (!words) return [];
-  return ROWS.filter(([section, name, more]) => `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
+  return ROWS.filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
     .map(([section, name]) => ({ section, name, icon: ICONS[section] }));
 }
 

@@ -31,8 +31,9 @@ let database: Promise<IDBDatabase> | null = null;
 const open = () => database ??= new Promise((resolve, reject) => {
   const request = indexedDB.open('inkstone-files', 1);
   request.onupgradeneeded = () => request.result.createObjectStore('files', { keyPath: 'id' });
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error);
+  // A browser may take it away under a page. The next to ask opens it again.
+  request.onsuccess = () => { request.result.onclose = () => { database = null; }; resolve(request.result); };
+  request.onerror = () => { database = null; reject(request.error); };
 });
 async function store<T>(mode: IDBTransactionMode, work: (files: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await open();
@@ -143,6 +144,9 @@ export function startFiles(with_: Sync): void {
   window.addEventListener('online', () => void sendWaiting());
 }
 
+/** Whether any file is still only here. */
+export const filesWaiting = async (): Promise<boolean> => (await store<Waiting[]>('readonly', (files) => files.getAll())).some(({ blob }) => blob);
+
 export async function sendWaiting(): Promise<void> {
   if (sending || !sync) return;
   sending = true;
@@ -158,7 +162,7 @@ export async function sendWaiting(): Promise<void> {
         await store('readwrite', (files) => files.put({ id, body, url, at: at ?? Date.now() } satisfies Waiting));
         await settleFiles(body);
       } catch (error) {
-        if (error instanceof Refused && error.status !== 401 && error.status < 500) troubles.set(id, error.status === 413 ? t('File too large') : t('Unsupported format'));
+        if (error instanceof Refused && [400, 413, 415].includes(error.status)) troubles.set(id, error.status === 413 ? t('File too large') : t('Unsupported format'));
         else again = true;
       }
       tell();

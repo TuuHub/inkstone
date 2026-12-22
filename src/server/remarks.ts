@@ -6,6 +6,7 @@ import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { bodyId, NEW_REMARK, type Post, type Remark, type RemarkFields } from '../shared/model.ts';
 import { hunks, makeHunk, steps, type Hunk } from '../shared/text/hunks.ts';
 import { findPlace, findWords, letters, makePlace, type Range } from '../shared/text/places.ts';
+import type { People } from './people.ts';
 import { Mistake } from './mistake.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -16,7 +17,7 @@ const LINE = '\n';
 const once = (all: string, part: string) => (part ? all.split(part).length - 1 : 0);
 
 export class Remarks {
-  constructor(private store: Store, private texts: Texts) {}
+  constructor(private store: Store, private texts: Texts, private people: People) {}
 
   private open(body: string) {
     const doc = this.store.doc(body);
@@ -75,7 +76,7 @@ export class Remarks {
   close(id: string, text: string | null, by: string): void {
     const thread = this.get(id);
     if (thread.closed) throw new Mistake('That thread is closed already.');
-    if (thread.edit && thread.by !== by) throw new Mistake('Only the owner takes or leaves a suggestion.');
+    if (thread.edit && thread.by !== by) throw new Mistake('Only a person takes or leaves a suggestion.');
     if (text?.trim()) this.reply(id, text, by);
     this.store.set('remark', thread.id, { closed: thread.edit ? 'left' : 'done' }, by);
   }
@@ -168,7 +169,7 @@ export class Remarks {
         comment: remark.id,
         ...(post ? {} : { post: about.id, title: about.title }),
         lang: remark.body.split(':')[1] ?? about.lang,
-        by: remark.by,
+        ...this.people.voice(remark.by),
         // Whoever has the link reads along.
         ...(remark.guest ? { guest: remark.guest.name } : {}),
         ...(remark.asks ? { for: remark.asks } : {}),
@@ -177,7 +178,7 @@ export class Remarks {
         ...(remark.quote && now !== remark.quote ? { reads_now: now || null } : {}),
         ...(remark.text ? { text: remark.text } : {}),
         ...(remark.edit ? { suggests: this.becomes({ inline: remark.edit.inline, content: Fragment.fromJSON(this.texts.schema, remark.edit.content) }) } : {}),
-        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ by, ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: asks } : {}), at: createdAt, text })),
+        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ ...this.people.voice(by), ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: asks } : {}), at: createdAt, text })),
         ...(remark.closed ? { closed: { done: 'resolved', taken: 'taken', left: 'left' }[remark.closed] } : {}),
       };
     });

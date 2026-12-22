@@ -1,0 +1,67 @@
+import { expect, test } from 'bun:test';
+import * as Y from 'yjs';
+
+import { compact, lostIn, overruledBy, takesAway } from '../src/shared/text/lost.ts';
+import { line, words, write } from './fakes.ts';
+
+interface Side { doc: Y.Doc; before: Uint8Array; update: Uint8Array }
+/** Two copies of one text, and what each did since. */
+function apart(one: (doc: Y.Doc) => void, other: (doc: Y.Doc) => void) {
+  const start = new Y.Doc();
+  write(start, 'first');
+  write(start, 'second');
+  return [one, other].map((change) => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(start));
+    const before = Y.encodeStateVector(doc);
+    change(doc);
+    return { doc, before: Y.encodeStateAsUpdate(start), update: Y.encodeStateAsUpdate(doc, before) };
+  }) as [Side, Side];
+}
+const more = (doc: Y.Doc) => line(doc, 0).insert(5, ' and more');
+const drop = (doc: Y.Doc) => doc.getXmlFragment('default').delete(0, 1);
+const bring = (doc: Y.Doc, update: Uint8Array) => overruledBy(doc, [update], () => Y.applyUpdate(doc, update));
+
+test('a paragraph thrown out by one who did not see what was written in it is told of', () => {
+  const [writer, dropper] = apart(more, drop);
+  expect(takesAway(writer.update)).toBe(false);
+  expect(takesAway(dropper.update)).toBe(true);
+  expect(bring(writer.doc, dropper.update)).toEqual({ gone: true, own: true, unborn: false });
+  expect(bring(dropper.doc, writer.update)).toEqual({ gone: false, own: false, unborn: true });
+  expect(words(writer.doc)).toBe(words(dropper.doc));
+});
+
+test('one thrown out by somebody who had read it is not', () => {
+  const [writer] = apart(more, () => undefined);
+  const reader = new Y.Doc();
+  Y.applyUpdate(reader, Y.encodeStateAsUpdate(writer.doc));
+  const before = Y.encodeStateVector(reader);
+  drop(reader);
+  expect(bring(writer.doc, Y.encodeStateAsUpdate(reader, before))).toEqual({ gone: false, own: false, unborn: false });
+});
+
+test('letters put into one paragraph from both sides are nobody\'s loss', () => {
+  const [one, other] = apart(more, (doc) => line(doc, 0).insert(0, 'the '));
+  expect(bring(one.doc, other.update)).toEqual({ gone: false, own: false, unborn: false });
+  expect(words(one.doc)).toBe('the first and more|second');
+});
+
+test('of changes that lie side by side, how the text stood before one took the other out is found again', () => {
+  const [writer, dropper] = apart(more, drop);
+  const whole = Y.encodeStateAsUpdate(writer.doc);
+  const states = lostIn([dropper.update, whole]);
+  expect(states.map((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return words(doc); })).toEqual(['first and more|second']);
+  const small = new Y.Doc();
+  Y.applyUpdate(small, compact([whole, dropper.update]));
+  expect(words(small)).toBe('second');
+});
+
+test('also when the words came in a change that took something away itself', () => {
+  // Enter in the middle of a line: its second half goes into a new paragraph.
+  const split = (doc: Y.Doc) => doc.transact(() => { line(doc, 0).delete(3, 2); line(doc, 0).insert(3, ' unseen'); });
+  const [writer, dropper] = apart(split, drop);
+  for (const order of [[writer.update, dropper.update], [dropper.update, writer.update]]) {
+    const states = lostIn([writer.before, ...order]);
+    expect(states.some((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return words(doc).includes('unseen'); })).toBe(true);
+  }
+});
