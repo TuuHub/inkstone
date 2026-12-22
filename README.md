@@ -46,6 +46,6 @@ The last line prints a link that signs you in. [Installing Inkstone](docs/en/ins
 
 ## Licence
 
-Inkstone is source available under the [TuuHub License](LICENSE). Use it, change it and share it freely, also for a site of your own that earns money. Selling it, hosting it for a fee and other commercial use need permission.
+Inkstone is source available under the [TuuHub License](LICENSE). Use it, change it and share it freely, also for your own site or that of your company. Selling it, hosting it for a fee and putting it into a commercial product need permission.
 
 The packages in [`packages/`](packages) are [MIT](packages/site/LICENSE), so that they can go into any site. Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
