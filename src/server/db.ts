@@ -92,6 +92,20 @@ CREATE TABLE IF NOT EXISTS published (
   at TEXT NOT NULL
 ) STRICT;
 
+/* Posts that were deleted, with what was said beside them, as they stood in records.
+   Their texts and versions stay where they are. Under top is the one it was deleted with, or itself. */
+CREATE TABLE IF NOT EXISTS trash (
+  model TEXT NOT NULL,
+  id TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  top TEXT NOT NULL,
+  by TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (model, id)
+) STRICT;
+
 /* The addresses posts went out under, also those they no longer have. */
 CREATE TABLE IF NOT EXISTS addresses (
   space TEXT NOT NULL,

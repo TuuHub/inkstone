@@ -8,6 +8,7 @@
 // at who may, and tests/verbs.test.ts sees that none is out of reach.
 
 import type { Offer } from './agents.ts';
+import { TRASH_DAYS } from '../shared/model.ts';
 import { Mistake } from './mistake.ts';
 import { flag, list, string, type Input } from './tool.ts';
 
@@ -47,6 +48,7 @@ const PLACES: Record<string, { name: string; takes: Record<string, string>; /** 
   spaces: { name: 'list_spaces', takes: {}, whole: true },
   tags: { name: 'list_tags', takes: {}, whole: true },
   blocks: { name: 'list_blocks', takes: {}, whole: true },
+  trash: { name: 'list_trash', takes: {}, whole: true },
   photos: { name: 'find_photos', takes: { words: 'query', lang: 'lang' } },
   songs: { name: 'find_songs', takes: { words: 'query' } },
   models: { name: 'find_models', takes: { words: 'query' } },
@@ -244,23 +246,25 @@ function plans(offers: Map<string, Offer>): Plan[] {
     },
     {
       name: 'undo',
-      leads: ['undo_changes', 'restore_version'],
-      description: () => 'Takes back what agents changed in a post since the owner last looked, and nothing the owner wrote. Or brings a text back to an earlier version; how it is now is kept as a version too.',
+      leads: ['undo_changes', 'restore_version', 'restore_post'],
+      description: () => 'Takes back what agents changed in a post since the owner last looked, and nothing the owner wrote. Or brings a text back to an earlier version; how it is now is kept as a version too. Or brings back what was deleted.',
       properties: {
         post: [POST, 'undo_changes'],
         by: [string('Only what this agent did, you or another, by name.'), 'undo_changes'],
         to: [{ type: 'integer', description: 'To this earlier version of the text, by its number from find in versions.' }, 'restore_version'],
+        deleted: [string('Instead: a post or note that was deleted, by its title, or its id from find in trash. It comes back where it was, with all that went with it.'), 'restore_post'],
       },
       steps: (input) => {
+        if (input.deleted !== undefined) return [{ name: 'restore_post', input: { post: input.deleted } }];
         if (input.to !== undefined) return [{ name: 'restore_version', input: { version: input.to, ...only(input, 'post') } }];
-        if (input.post === undefined) throw new Mistake('Say which post, or to which version.');
+        if (input.post === undefined) throw new Mistake('Say which post, or in deleted which one is to come back.');
         return [{ name: 'undo_changes', input: only(input, 'post', 'by') }];
       },
     },
     {
       name: 'delete',
       leads: ['delete'],
-      description: () => 'Removes one thing for good; nothing brings it back. Only when the owner asked for that very thing to be deleted. A post or note has to be archived first (write), a space has to be empty.',
+      description: () => `Removes one thing, only when the owner asked for that very thing to be deleted. A post or note can be had back for ${TRASH_DAYS} days with undo. All else is gone for good. What readers have has to be unpublished first, and a space has to be empty.`,
       properties: Object.fromEntries(Object.entries(offers.get('delete')?.schema.properties ?? {}).map(([name, schema]) => [name, [schema] as Said])),
       steps: (input) => [{ name: 'delete', input }],
     },
@@ -391,7 +395,7 @@ const CALLED: Record<string, string> = {
   create_post: 'write', edit_post: 'write', set_post: 'write',
   suggest_edits: 'comment', add_comment: 'comment', resolve_comment: 'comment with done', answer_suggestion: 'comment with take', wait_for_comments: 'wait',
   publish_post: 'publish', unpublish_post: 'publish with off', retry_release: 'publish with again', share_note: 'publish with link',
-  undo_changes: 'undo', restore_version: 'undo',
+  undo_changes: 'undo', restore_version: 'undo', restore_post: 'undo with deleted',
   add_file: 'attach', crop_picture: 'attach', make_link_card: 'attach', make_widget: 'attach', redraw_blocks: 'set_up for block',
   edit_speech: 'speak', make_speech: 'speak',
 };

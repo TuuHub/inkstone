@@ -11,7 +11,7 @@ import { api, Refused, type BucketForm, type Storage as Kept } from '../api.ts';
 import { Ask } from '../Docs.tsx';
 import { Choose, Group, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { Button, say } from '../ui/ui.tsx';
-import { failed } from './parts.tsx';
+import { failed, showWhole } from './parts.tsx';
 
 const EMPTY: BucketForm = { endpoint: '', bucket: '', key: '', secret: '', public: '', prefix: '', region: '' };
 
@@ -76,7 +76,7 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Kept['bucket']; onDone: 
     }
   };
   return (
-    <form className="set-key" onSubmit={(event) => void connect(event)}>
+    <form className="set-key" ref={showWhole} onSubmit={(event) => void connect(event)}>
       {field('endpoint', t('Endpoint'), 'https://….r2.cloudflarestorage.com', { autoFocus: true, inputMode: 'url' })}
       {field('bucket', t('Bucket'))}
       {field('key', t('Access key'))}
@@ -89,8 +89,8 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Kept['bucket']; onDone: 
         </>
       ) : <div><Button type="button" icon="down" onClick={() => setMore(true)}>{t('More options')}</Button></div>}
       <div>
-        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Trying it') : t('Connect@bucket')}</Button>
         <Button type="button" disabled={busy} onClick={onLeave}>{t('Cancel')}</Button>
+        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Trying it') : t('Connect@bucket')}</Button>
       </div>
     </form>
   );

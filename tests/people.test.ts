@@ -248,7 +248,7 @@ test('over the socket a person hears, reads and changes only what is theirs', as
   store.apply(tx('post', 'create', 'post-passing', { space: 'space-secret' }));
   store.apply(tx('post', 'delete', 'post-passing'));
   store.apply(tx('post', 'delete', 'post-theirs'));
-  await until(() => JSON.stringify(theirs.heard.at(-1)).includes('"delete"'));
+  await until(() => theirs.heard.some((message) => JSON.stringify(message).includes('"delete"')));
   expect(JSON.stringify(theirs.heard)).not.toContain('post-passing');
 
   // With less to do they are cut off, and come back to that.

@@ -248,6 +248,10 @@ export const api = {
   schedule: (id: string, at: string) => post<{ at: string } | { issues: Issue[] }>(`posts/${id}/schedule`, { at }),
   unschedule: (id: string) => post(`posts/${id}/unschedule`),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
+  /** Out of the trash, with what went there along with it. */
+  bringBack: (id: string) => post(`trash/${id}`),
+  forget: (id: string) => ask('DELETE', `trash/${id}`),
+  emptyTrash: () => ask('DELETE', 'trash'),
   /** The address of the post as readers will see it. */
   draft: (id: string, lang: string) => post<{ url: string }>(`posts/${id}/draft`, { lang }).then(({ url }) => url),
   adopt: (id: string) => post<{ ok: boolean }>(`posts/${id}/adopt`),

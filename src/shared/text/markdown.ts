@@ -247,7 +247,8 @@ export function openingOf(node: ProseMirrorNode, length = 120): string {
     // Notes and marks are not where a text begins, nor do references say anything here.
     if (!/^\s*\[(?:\^[^\]]+\]:|![a-z][\s\S]*\]\s*$)/iu.test(line)) text += `${line.replace(/\[\^[^\]]+\]/gu, '')} `;
   });
-  text = text.replace(/\s+/gu, ' ').trim();
+  // One paragraph after the other, and after a Chinese full stop there is no space.
+  text = text.replace(/\s+/gu, ' ').replace(/(?<=[\u3000-\u303f\uff00-\uffef]) /gu, '').trim();
   return text.length > length ? `${text.slice(0, length).trimEnd()}…` : text;
 }
 

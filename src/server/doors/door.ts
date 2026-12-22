@@ -46,5 +46,6 @@ export const owner = right((me) => me.id === OWNER);
 export const runs = right((me) => may(me, 'manage') && me.spaces === null);
 export const publishes = can('publish');
 export const writes = can('write');
+export const deletes = can('delete');
 /** Anybody who is signed in. What of the library is theirs is looked at where it is answered. */
 export const reads = can('read');

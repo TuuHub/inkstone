@@ -37,6 +37,7 @@ export const pages = {
   post: createRoute({ getParentRoute, path: '/p/$id/{-$lang}' }),
   tags: createRoute({ getParentRoute, path: '/tags' }),
   tag: createRoute({ getParentRoute, path: '/tags/$id' }),
+  trash: createRoute({ getParentRoute, path: '/trash' }),
   docs: createRoute({ getParentRoute, path: '/docs/{-$doc}', params: { parse: ({ doc }) => ({ doc: doc ?? 'start' }), stringify: ({ doc }) => ({ doc }) } }),
   /** The same in one language, whatever the browser's is. */
   told: createRoute({ getParentRoute, path: '/docs/$tongue/$doc' }),
@@ -75,6 +76,7 @@ export const to = {
   text: ({ id, lang: own }: Pick<Post, 'id' | 'lang'>, lang: string): Place => linkOptions({ to: '/p/$id/{-$lang}', params: { id, lang: lang === own ? undefined : lang } }),
   tags: (): Place => linkOptions({ to: '/tags' }),
   tag: (id: string): Place => linkOptions({ to: '/tags/$id', params: { id } }),
+  trash: (): Place => linkOptions({ to: '/trash' }),
   /** `part`: a heading there. */
   doc: (doc = 'start', part = ''): Place => (spoken
     ? linkOptions({ to: '/docs/$tongue/$doc', params: { tongue: spoken, doc }, hash: part })
@@ -98,6 +100,7 @@ export type Route =
   | { page: 'post'; id: string; lang: string | null }
   | { page: 'tags' }
   | { page: 'tag'; id: string }
+  | { page: 'trash' }
   | { page: 'docs'; doc: string }
   | { page: 'settings'; section: Section; item?: string };
 
@@ -109,6 +112,7 @@ export function read(match: Match | undefined): Route {
     case '/p/$id/{-$lang}': return { page: 'post', id: match.params.id, lang: match.params.lang ?? null };
     case '/tags': return { page: 'tags' };
     case '/tags/$id': return { page: 'tag', ...match.params };
+    case '/trash': return { page: 'trash' };
     case '/docs/{-$doc}': return { page: 'docs', ...match.params };
     case '/docs/$tongue/$doc': return { page: 'docs', doc: match.params.doc };
     case '/settings/{-$section}/{-$item}': return { page: 'settings', ...match.params };

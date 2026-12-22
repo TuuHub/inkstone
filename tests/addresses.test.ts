@@ -144,8 +144,9 @@ test('a page can have an address of its own, in every language', () => {
   expect(at({ pages: 'https://example.com/{lang}/{slug}' })).toBe('https://example.com/en/about');
 });
 
-test('what a deleted post left behind is free', async () => {
+test('what a post left behind is free once it is gone for good', async () => {
   app.releases.unpublish('post-rain', 'owner');
   apply('delete', 'post-rain');
+  app.store.forget('post-rain');
   expect(app.store.db.query('SELECT 1 FROM addresses WHERE post = ?').all('post-rain')).toEqual([]);
 });

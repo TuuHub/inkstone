@@ -6,6 +6,7 @@ import * as React from 'react';
 import { relay, t } from '../shared/words.ts';
 import { api, Refused, type Generator, type Outlet, type OutletForm } from './api.ts';
 import { SetRow as Row, Tabs } from './parts.tsx';
+import { showWhole } from './settings/parts.tsx';
 import { sure } from './ui/Over.tsx';
 import { Button, say } from './ui/ui.tsx';
 
@@ -45,7 +46,7 @@ function Connect({ space, outlet, onDone, onLeave }: { space: string; outlet: Ou
     }
   };
   return (
-    <form className="set-key" onSubmit={(event) => void connect(event)}>
+    <form className="set-key" ref={showWhole} onSubmit={(event) => void connect(event)}>
       {field('address', t('Repository'), { autoFocus: !outlet, inputMode: 'url', placeholder: 'https://github.com/ada/blog' })}
       {field('key', t('Access token'), { type: 'password', autoComplete: 'new-password', placeholder: outlet ? t('Unchanged') : '' })}
       {outlet && (
@@ -61,8 +62,8 @@ function Connect({ space, outlet, onDone, onLeave }: { space: string; outlet: Ou
         </>
       )}
       <div>
-        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Trying it') : outlet ? t('Save') : t('Connect@bucket')}</Button>
         <Button type="button" disabled={busy} onClick={onLeave}>{t('Cancel')}</Button>
+        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Trying it') : outlet ? t('Save') : t('Connect@bucket')}</Button>
       </div>
     </form>
   );

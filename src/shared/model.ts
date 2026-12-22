@@ -357,6 +357,9 @@ export const isBack = ({ deferred, live, archivedAt }: Deferrable, today = dayOf
 /** As somebody put them beside one another. */
 export const byPlace = (a: Post, b: Post): number => a.order - b.order || a.createdAt.localeCompare(b.createdAt);
 
+/** How many days a deleted post can still be had back. */
+export const TRASH_DAYS = 30;
+
 /** Everything that lies under a note, however deep. */
 export function below(posts: readonly Post[], id: string): Post[] {
   const near = posts.filter((post) => post.under === id);

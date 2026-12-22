@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { owner, publishes, reads, runs, writes } from '../src/server/doors/door.ts';
+import { deletes, owner, publishes, reads, runs, writes } from '../src/server/doors/door.ts';
 import { Place } from './fakes.ts';
 
 const at = new Place();
@@ -17,7 +17,7 @@ afterAll(() => at.stop());
 const OPEN = /^\/api\/(?:me$|login\/|note\/|site\/)/u;
 
 test('every address of the app says who may, and lets nobody else in', async () => {
-  const rights = new Set<unknown>([owner, runs, publishes, writes, reads]);
+  const rights = new Set<unknown>([owner, runs, publishes, deletes, writes, reads]);
   const routes = at.up!.app.routes as { method: string; path: string; handler: unknown }[];
   const behind = Map.groupBy(routes.filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/') && !OPEN.test(path)), ({ method, path }) => `${method} ${path}`);
   expect(behind.size).toBeGreaterThan(50);
@@ -45,7 +45,7 @@ const SAME: Record<string, string> = {
   'POST /api/posts/:id/publish': 'publish_post', 'POST /api/posts/:id/schedule': 'publish_post', 'POST /api/posts/:id/unschedule': 'publish_post', 'POST /api/posts/:id/adopt': 'publish_post',
   'POST /api/posts/:id/unpublish': 'unpublish_post', 'POST /api/posts/:id/share': 'share_note', 'POST /api/posts/:id/draft': 'preview_post', 'POST /api/releases/:id/retry': 'retry_release',
   'GET /api/posts/:id/links': 'read_post', 'POST /api/posts/:id/take-back': 'undo_changes', 'GET /api/versions/:body': 'list_versions', 'GET /api/versions/:version{[0-9]+}': 'read_version', 'POST /api/versions/:version{[0-9]+}': 'restore_version',
-  'GET /api/export': 'export_all', 'GET /api/export/:id': 'export_post', 'PATCH /api/account/prefs': 'set_preferences', 'GET /api/backups': 'set_backups', 'PATCH /api/backups': 'set_backups',
+  'POST /api/trash/:id': 'restore_post', 'GET /api/export': 'export_all', 'GET /api/export/:id': 'export_post', 'PATCH /api/account/prefs': 'set_preferences', 'GET /api/backups': 'set_backups', 'PATCH /api/backups': 'set_backups',
   'GET /api/sites': 'list_spaces', 'POST /api/sites/look': 'save_space', 'PATCH /api/sites/:id': 'connect_site', 'POST /api/sites/:id/notices': 'connect_site', 'POST /api/sites/:id/notices/:listener/test': 'connect_site', 'DELETE /api/sites/:id/notices/:listener': 'connect_site', 'POST /api/sites/:id/key': 'connect_site', 'DELETE /api/sites/:id/key': 'connect_site',
   'POST /api/sites/:id/outlet': 'connect_site', 'PUT /api/sites/:id/outlet': 'connect_site', 'DELETE /api/sites/:id/outlet': 'connect_site',
   'GET /api/storage': 'connect_storage', 'PUT /api/storage': 'connect_storage', 'DELETE /api/storage': 'connect_storage', 'POST /api/storage/buckets/:id': 'connect_storage', 'POST /api/storage/move': 'connect_storage',
@@ -57,6 +57,7 @@ const PEOPLE: [RegExp, string][] = [
   [/ \/api\/(?:account(?!\/prefs)|logout|devices|passkey|people|places|agents|oauth)/u, 'who gets in, and how'],
   [/ \/api\/wants\//u, 'the word an agent waits for'],
   [/ \/api\/posts\/:id\/(?:keep|dismiss|parts|without)$/u, 'looking over what agents did'],
+  [/^DELETE \/api\/trash/u, 'after which nothing brings it back'],
   [/ \/api\/(?:backups\/:name|speech\/key\/:maker)$/u, 'the keys to everything, and to what costs money'],
   [/ \/api\/(?:restate\/:body|media\/:name\/preview|photos|mark\/:name|piece|speech\/tries\/:id|widgets\/:name)$/u, 'what an open page needs to draw, or says of what it drew'],
   [/ \/api\/(?:ask|blocks\/design|widgets\/design)$/u, 'asking a model, which an agent is'],

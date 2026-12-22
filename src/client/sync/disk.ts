@@ -274,13 +274,18 @@ export class Disk {
     });
   }
 
-  /** Lets a text go, unless a tab still has something in it to send. */
-  dropBody(body: string, whatever = false): Promise<void> {
+  /** Lets a text go, unless a tab still has something in it to send, other than what was `sent`. */
+  dropBody(body: string, sent: Record<string, number> = {}): Promise<void> {
     return this.write(['bodies', 'updates'], (tx) => {
       const bodies = tx.objectStore('bodies');
       const there = bodies.get(body);
       there.onsuccess = () => {
-        if (!whatever && there.result && isDirty(readMeta(there.result as BodyMeta))) return;
+        const meta = there.result && readMeta(there.result as BodyMeta);
+        const open = strike(meta?.open ?? {}, sent);
+        if (Object.keys(open).length) {
+          bodies.put({ ...meta, open });
+          return;
+        }
         bodies.delete(body);
         const cursor = tx.objectStore('updates').index('body').openCursor(body);
         cursor.onsuccess = () => {

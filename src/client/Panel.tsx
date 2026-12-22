@@ -22,7 +22,7 @@ function Section({ name, id, start = false, force, children }: { name: string; i
   React.useEffect(() => { if (force) setOpen(true); }, [force]);
   return (
     <section className="prop-section">
-      <h3><button type="button" aria-expanded={open} onClick={() => { localStorage.setItem(`section:${id}`, open ? '0' : '1'); setOpen(!open); }}>{name}<Icon name="right" size={12} /></button></h3>
+      <h2><button type="button" aria-expanded={open} onClick={() => { localStorage.setItem(`section:${id}`, open ? '0' : '1'); setOpen(!open); }}>{name}<Icon name="right" size={12} /></button></h2>
       <Unfold open={open} className="prop-fold">{children}</Unfold>
     </section>
   );
@@ -228,9 +228,11 @@ function Authors({ post, onChange }: { post: Post; onChange: (authors: string[])
 
 export function AuthorPick({ post, onChange, className, children }: { post: Post; onChange: (authors: string[]) => void; className?: string; children: React.ReactNode }) {
   const settings = useSettings();
-  const now = authorsOf(post, settings).map(({ id }) => id);
+  const them = authorsOf(post, settings);
+  const now = them.map(({ id }) => id);
+  const label = [t('Author'), them.map(({ name }) => name || t('Untitled')).join(', ')].filter(Boolean).join(': ');
   return (
-    <Pop label={t('Author')} button={(props) => <button type="button" className={className} aria-label={t('Author')} {...props}>{children}</button>}>
+    <Pop label={t('Author')} button={(props) => <button type="button" className={className} aria-label={label} {...props}>{children}</button>}>
       {(close) => (
         <Menu
           onDone={close}
@@ -249,8 +251,9 @@ export function AuthorPick({ post, onChange, className, children }: { post: Post
 }
 
 function Choose<Id extends string>({ label, value, options, onChange }: { label: string; value: Id; options: { id: Id; label: string; hint?: string }[]; onChange: (id: Id) => void }) {
+  const now = options.find((option) => option.id === value)?.label ?? value;
   return (
-    <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={label} {...props}>{options.find((option) => option.id === value)?.label ?? value}<Icon name="down" size={12} /></button>}>
+    <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={`${label}: ${now}`} {...props}>{now}<Icon name="down" size={12} /></button>}>
       {(close) => <Menu onDone={close} items={options.map((option) => ({ ...option, checked: option.id === value, run: () => onChange(option.id) }))} />}
     </Pop>
   );

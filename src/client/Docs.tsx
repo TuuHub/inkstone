@@ -277,7 +277,7 @@ export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: bool
           {writes && Desk && text && text !== 'missing'
             ? <Desk key={`${doc} ${turn}`} id={doc} original={text} spot={begun?.spot} begun={begun?.doc === doc} scroller={scroller} />
             : <Text id={doc} at={at} onGo={(id, place) => open_({ id, at: place })} onWrite={(spot) => setBegun({ doc, spot })} />}
-          <DocEnd groups={GROUPS} doc={doc} label={t('Docs')} A={DocA} />
+          <DocEnd groups={GROUPS} doc={doc} label={t('More')} A={DocA} />
         </div>
       </div>
     </>

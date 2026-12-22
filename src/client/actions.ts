@@ -72,7 +72,7 @@ export async function removePost(world: World, post: Post): Promise<void> {
   const along = below(sync.posts, post.id).map(({ id }) => id);
   remove(sync, 'post', post.id, {
     along,
-    said: along.length ? t('Deleted, with {n} page under it|Deleted, with {n} pages under it', { n: along.length }) : undefined,
+    said: along.length ? t('Moved to the trash, with {n} page under it|Moved to the trash, with {n} pages under it', { n: along.length }) : post.title.trim() ? t('Moved to the trash') : undefined,
     back: () => { if (here) go(to.post(post.id)); },
   });
 }

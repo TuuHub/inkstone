@@ -18,7 +18,7 @@ Every agent reads your posts and what is said beside them. The rest you choose f
 | --- | --- |
 | Edit posts | Changing texts and fields, and beginning posts. With **Suggest only** it comments and proposes changes, and the text only changes when you take one. |
 | Publish | Putting posts before readers, taking them back, and sharing notes. |
-| Delete | Posts, notes, tags, spaces, blocks and comments. |
+| Delete | Posts, notes, tags, spaces, blocks and comments. Posts and notes go to the trash, which only a person can empty. |
 | Change settings | Spaces, sites, blocks, storage, backups and all other settings. |
 | Spaces | Which of them it knows of at all. |
 

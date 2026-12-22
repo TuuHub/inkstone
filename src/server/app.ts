@@ -186,6 +186,14 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const remarks = new Remarks(store, texts, people);
   const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));
+  /** What each line heard of the trash last. That something happened there which is not theirs is not theirs to know either. */
+  const heard = new WeakMap<Line, string>();
+  const tellTrash = (line: Line, me: Member) => {
+    const said = JSON.stringify({ type: 'trash', trash: people.trash(me) } satisfies FromServer);
+    if (heard.get(line) !== said) line.send(said);
+    heard.set(line, said);
+  };
+  store.onTrash(() => { for (const line of [...lines]) { const end = line.ready ? endOf(line) : null; if (end) tellTrash(line, end.me); } });
   const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, notices, wants, links, {
     wear: (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; },
     likes: () => prefs.of(OWNER),
@@ -242,6 +250,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
       else answer({ type: 'all', db: store.id, run, sync: last, records: sight.records(), bodies, ...(strayed ? { gone: sight.gone() } : {}) });
       answer({ type: 'agents', agents: sight.agents(events.states()) });
       if (me.id === OWNER) answer({ type: 'wants', wants: wants.waiting() });
+      tellTrash(line, me);
       for (const other of lines) {
         const by = other !== line && other.here?.body && sight.post(postOfBody(other.here.body)) ? endOf(other)?.me.id : null;
         if (by && by !== me.id) answer({ type: 'here', line: other.id, by, ...other.here! });
@@ -280,28 +289,34 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   }
 
   function answerBody(line: Line, frame: ReturnType<typeof readBody>, { me, sight }: { me: Member; sight: Sight }): void {
+    const { kind, body } = frame;
+    const post = postOfBody(body);
     // One they may not see is answered as one that is not there.
-    const there = sight.post(postOfBody(frame.body));
-    if (there && frame.kind !== BODY.ask && !people.writes(me, frame.body)) {
-      line.send(JSON.stringify({ type: 'barred', body: frame.body } satisfies FromServer));
-    } else if (frame.kind === BODY.ask) {
-      const { rev, state: kept } = there ? store.body(frame.body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
-      // Letters that were typed and deleted lie in it for a while, and are not for somebody who came later.
-      const state = there && sight.since(postOfBody(frame.body)) ? Y.encodeStateAsUpdate(store.docFrom(kept)) : kept;
-      line.send(writeBody({
-        kind: BODY.answer, body: frame.body, rev,
-        data: frame.data.length ? Y.diffUpdate(state, frame.data) : state,
-        vector: Y.encodeStateVectorFromUpdate(state),
-      }));
-    } else if (frame.kind === BODY.update) {
-      const { rev, change, left } = !there ? { rev: null } : frame.vector.length ? remarks.bringTogether(frame, me.id, line) : { rev: store.write(frame.body, frame.data, me.id, line, frame.by) };
-      if (change) line.send(writeBody({ kind: BODY.update, body: frame.body, rev: rev!, by: 'server', data: change }));
-      // Revision 0 when its post is gone: the page decides what becomes of it.
-      line.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0, by: left ? 'left' : '' }));
-    } else if (frame.kind === BODY.keep) {
-      if (there) store.keepBoth(frame.body, frame.data, me.id);
-      line.send(writeBody({ kind: BODY.keep, body: frame.body, by: frame.by }));
-    }
+    const there = sight.post(post);
+    const writes = people.writes(me, body);
+    // One that was deleted while they wrote in it takes that in as any other does, to come back with it. They hear of
+    // revision 0, which says that its post is gone: the page decides what becomes of it.
+    const takes = there || writes;
+    if (there && kind !== BODY.ask && !writes) line.send(JSON.stringify({ type: 'barred', body } satisfies FromServer));
+    else store.whereItLies(post, () => {
+      if (kind === BODY.ask) {
+        const { rev, state: kept } = takes ? store.body(body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
+        // Letters that were typed and deleted lie in it for a while, and are not for somebody who came later.
+        const state = takes && sight.since(post) ? Y.encodeStateAsUpdate(store.docFrom(kept)) : kept;
+        line.send(writeBody({
+          kind: BODY.answer, body, rev: there ? rev : 0,
+          data: frame.data.length ? Y.diffUpdate(state, frame.data) : state,
+          vector: Y.encodeStateVectorFromUpdate(state),
+        }));
+      } else if (kind === BODY.update) {
+        const { rev, change, left } = !takes ? { rev: null } : frame.vector.length ? remarks.bringTogether(frame, me.id, line) : { rev: store.write(body, frame.data, me.id, line, frame.by) };
+        if (there && change) line.send(writeBody({ kind: BODY.update, body, rev: rev!, by: 'server', data: change }));
+        line.send(writeBody({ kind: BODY.ack, body, number: frame.number, rev: there ? rev ?? 0 : 0, by: there && left ? 'left' : '' }));
+      } else if (kind === BODY.keep) {
+        if (takes) store.keepBoth(body, frame.data, me.id);
+        line.send(writeBody({ kind: BODY.keep, body, by: frame.by }));
+      }
+    });
   }
 
   const whoIs = (request: Request): Member | null => {
@@ -330,7 +345,7 @@ export function createApp(config: Config, under: Under) {
   return {
     config, store, texts, links, releases, auth, people, agents, remarks, files, exports, speech, notices, outlets, oauth, backups, lines, leave, hear, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
-    resume: () => { moveIn(store, config.origin); releases.resume(); notices.resume(); events.resume(); },
+    resume: () => { moveIn(store, config.origin); store.sweep(); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } events.stop(); },
     /** When a post is to go out, and sending it once that is come. */

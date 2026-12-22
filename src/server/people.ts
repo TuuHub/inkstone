@@ -3,10 +3,10 @@
 // are the ones agents have, so that both are given the same way.
 
 import { authorsOf, ID, isPerson, LENT, MAIN, NEW_SPACE, OWNER, SETTINGS, newPerson, postOfBody, type Author, type Post, type Remark, type Settings, type Tag, type Writable } from '../shared/model.ts';
-import type { AgentState, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
+import type { AgentState, Snapshot, SyncAction, Thrown, Tx } from '../shared/protocol.ts';
 import { drawnAt, newLook } from '../shared/face/address.ts';
 import { isFace } from '../shared/face/number.ts';
-import { ABILITIES, LENDS, mayAt, mayIn, maySome, seesPost, seesSpace, type Lent } from '../shared/may.ts';
+import { ABILITIES, LENDS, mayAt, mayIn, maySome, seesPost, seesSpace, type Lent, type Reach, type There } from '../shared/may.ts';
 import { cleanEmail, isLeave, may, type Ability, type Agent, type Auth, type Leave, type Permission } from './auth.ts';
 import type { Store } from './store.ts';
 
@@ -171,8 +171,8 @@ export class People {
     if (!known || (level && !(LENDS.includes(level) && this.isPlace(place)))) return false;
     const { [place]: before, ...others } = known.places;
     if (!level && !before) return false;
-    // Those that are gone meanwhile are not kept.
-    const kept = Object.fromEntries(Object.entries(others).filter(([other]) => this.isPlace(other)));
+    // Those that are gone meanwhile are not kept. One in the trash may come back.
+    const kept = Object.fromEntries(Object.entries(others).filter(([other]) => this.isPlace(other) || this.store.wasIn(other) !== null));
     const next = level ? { ...kept, [place]: { may: level, since: before?.since ?? new Date().toISOString() } } : kept;
     this.store.db.query('UPDATE people SET places = ?, let_in = CASE WHEN ? THEN ? ELSE let_in END WHERE id = ?').run(JSON.stringify(next), before && level ? 0 : 1, this.store.last(), id);
     return true;
@@ -223,17 +223,25 @@ export class People {
 
   // --- What they may change -------------------------------------------------------
 
+  /** Deleted posts they could have back: those that were where they may write. */
+  trash = (member: Reach, need: Permission | Ability = 'write'): Thrown[] => this.store.trash().filter(({ space }) => mayIn(member, need, space));
+
   /** Why they may not send this change, or null when they may. The store then looks at the change itself. */
-  trouble(member: Member, { model, op, record, set }: Tx): string | null {
+  trouble(member: Member, tx: Tx): string | null {
+    const { model, op, record, set } = tx;
     if (member.id === OWNER) return null;
     const says = (yes: boolean) => (yes ? null : 'may');
     // One that is not there is refused by the store, in the same words as one they do not see.
-    const reach = (post: Post | null) => post === null || seesPost(member, post);
-    const at = (need: Permission | Ability, post: Post | null) => says(post === null || mayAt(member, need, post));
+    const reach = (post: There | null) => post === null || seesPost(member, post);
+    const at = (need: Permission | Ability, post: There | null) => says(post === null || mayAt(member, need, post));
+    /** Also where it was before it was deleted, which they may not have heard of yet. */
+    const place = (id: string): There | null => { const space = this.store.get('post', id)?.space ?? this.store.wasIn(id); return space === null ? null : { id, space }; };
     switch (model as Writable) {
       case 'post': {
-        const post = this.store.get('post', record);
+        const post = place(record);
         if (!reach(post)) return 'gone';
+        // It was deleted while they wrote in it, and would come back where it was.
+        if (post && op === 'create' && !this.store.has('post', record) && !mayIn(member, 'write', post.space)) return 'may';
         // Not taken in somewhere else, as one of the owner's would be: they may not see where that is.
         const space = set.space ?? (op === 'create' ? MAIN : undefined);
         if (space !== undefined && !(seesSpace(member, String(space)) && this.store.get('space', String(space)))) return 'space';
@@ -244,7 +252,7 @@ export class People {
       }
       case 'remark': {
         const remark = this.store.get('remark', record);
-        const post = this.store.get('post', String(op === 'create' ? set.post : remark?.post));
+        const post = place(String(op === 'create' ? set.post : remark?.post ?? this.store.lies(tx)));
         if (!reach(post) || !reach(remark && this.store.get('post', remark.post))) return 'gone';
         if (op !== 'create' || !set.asks) return at('suggest', post);
         // An agent does what it is asked with its own hands, so asking one takes as much as writing does.
@@ -267,10 +275,11 @@ export class People {
     return member.spaces === null && member.id === OWNER || sync > (this.row(member.id)?.let_in ?? Infinity);
   }
 
-  /** Whether they may write in this text. */
+  /** Whether they may write in this text, or might where it was before it was deleted. */
   writes(member: Member, body: string): boolean {
-    const post = this.store.get('post', postOfBody(body));
-    return post !== null && mayAt(member, 'write', post);
+    const id = postOfBody(body);
+    const space = this.store.get('post', id)?.space ?? this.store.wasIn(id);
+    return space !== null && mayAt(member, 'write', { id, space });
   }
 
   /** Whether they may clear away what others said there. */
@@ -341,7 +350,7 @@ export class Sight {
   }
 
   post(id: string): boolean {
-    if (this.all) return true;
+    if (this.all) return ID.test(id) && this.store.has('post', id);
     const post = ID.test(id) ? this.store.get('post', id) : null;
     return post !== null && seesPost(this.me, post);
   }

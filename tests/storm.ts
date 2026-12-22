@@ -12,7 +12,7 @@ import { Browser, line, Place, plain, state, swap, until, words, write, type Tab
 /** The same storm for the same seed, as far as the timing allows. */
 const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 
-export async function storm(seed: number, steps = 220): Promise<{ words: number; deleted: number; versions: number; restarts: number; beside: number; aside: number }> {
+export async function storm(seed: number, steps = 220): Promise<{ words: number; deleted: number; versions: number; restarts: number; beside: number; aside: number; thrown: number }> {
   const random = dice(seed);
   const pick = <T>(from: T[]): T => from[Math.floor(random() * from.length)]!;
   const place = await new Place().start();
@@ -30,6 +30,9 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
   const tags = new Map<string, 'on' | 'off'>();
   let count = 0;
   let restarts = 0;
+  let thrown = 0;
+  /** Its own, so that all else is as it was before anything was thrown out. */
+  const fate = dice(seed + 7777);
   try {
     for (let step = 0; step < steps; step += 1) {
       const browser = pick(browsers);
@@ -109,19 +112,31 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
         tags.set(gone, 'off');
         by!.sync.update('post', post!, { tags: record.tags.filter((tag) => tag !== gone) });
       }
+      // Whole posts are deleted, by somebody who has not heard of all that was written in them, and come back.
+      const end = fate();
+      if (end < 0.03 && all.length) {
+        const { sync } = all[Math.floor(fate() * all.length)]!;
+        const there = sync.posts.filter(({ id }) => homes.has(id));
+        if (there.length) { sync.remove('post', there[Math.floor(fate() * there.length)]!.id); thrown += 1; }
+      } else if (end < 0.06 && place.up) for (const { id } of place.store.trash()) place.store.restore(id, 'owner');
       if (random() < 0.5) await Bun.sleep(random() * 40);
     }
     if (!place.up) await place.start();
     for (const browser of browsers) browser.goOnline();
     const tabs = () => browsers.flatMap((browser) => [...browser.tabs]);
     const bodies = [...homes.keys()].filter((post) => [...written.values()].includes(post));
-    for (const tab of tabs()) for (const body of bodies) void tab.text(body);
     // What a killed tab left is found by the sweep, which comes round less often than this.
     const nudge = setInterval(() => { for (const { sync } of tabs()) void (sync as unknown as { sweep(): Promise<void> }).sweep(); }, 150);
-    try {
+    const quiet = async () => {
       await until(() => tabs().every(({ sync }) => sync.status === 'synced'), 'everything to be sent', 15_000);
       await Bun.sleep(500);
       await until(() => tabs().every(({ sync }) => sync.status === 'synced'), 'everything to be sent', 15_000);
+    };
+    try {
+      if (place.store.trash().length || thrown) await quiet();
+      for (const { id } of place.store.trash()) place.store.restore(id, 'owner');
+      for (const tab of tabs()) for (const body of bodies) void tab.text(body);
+      await quiet();
     } catch (error) {
       throw new Error(`Seed ${seed}: ${String(error)}\n${state(...tabs())}`);
     } finally { clearInterval(nudge); }
@@ -139,7 +154,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       const laid = place.store.list('remark').flatMap((remark: { body: string; edit: object | null; closed: string | null }) => (remark.body === body && remark.edit && !remark.closed ? [JSON.stringify(remark.edit)] : []));
       aside += laid.length;
       const all = new Set([now, ...laid, ...kept].flatMap((text: string) => text.match(/w\d+/gu) ?? []));
-      for (const [word, where] of written) if (where === body && !deleted.has(word) && !all.has(word)) missing.push(word);
+      for (const [word, where] of written) if (where === body && !deleted.has(word) && !all.has(word)) missing.push(`${word} in ${body.slice(0, 6)}`);
     }
     const record = place.store.get('post', posts[0]);
     const margin = place.store.list('remark').flatMap(({ wish, closed }: { wish: { words: string } | null; closed: string | null }) => (wish && !closed ? [wish.words] : []));
@@ -148,7 +163,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
     for (const [tag, is] of tags) if (record.tags.includes(tag) !== (is === 'on')) missing.push(`${tag} is not ${is}`);
     for (const { sync } of tabs()) if (sync.posts.find(({ id }) => id === posts[0])?.title !== record.title) throw new Error(`Seed ${seed}: a browser and the server disagree about the title`);
     if (missing.length) throw new Error(`Seed ${seed}: lost ${missing.join(', ')}\n${record.title}\n${margin.join('\n')}`);
-    return { words: written.size, deleted: deleted.size, versions, restarts, beside: margin.length, aside };
+    return { words: written.size, deleted: deleted.size, versions, restarts, beside: margin.length, aside, thrown };
   } finally {
     for (const browser of browsers) for (const tab of [...browser.tabs]) tab.kill();
     place.stop();

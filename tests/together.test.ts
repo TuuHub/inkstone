@@ -157,9 +157,9 @@ test('small edits and the whole text go together', async () => {
   const { version } = await ada('edit_post', { post: id, edits: [{ find: 'Two.', replace: 'Two, better.' }] });
   await ada('edit_post', { post: id, version, markdown: 'One.\n\nTwo, best.\n\nThree.' });
   expect(now(id)).toBe('One.\n\nTwo, best.\n\nThree.\n\nFour, by the owner.');
-  // Nothing of a text is left behind when it is deleted.
-  await ada('set_post', { post: id, archived: true });
+  // Nothing of a text is left behind once it is gone for good.
   await ada('delete', { post: id });
+  app.store.forget(id);
   expect(app.store.get('post', id)).toBeFalsy();
   expect(app.store.db.query('SELECT count(*) AS count FROM seen WHERE body = ?').get(id)).toEqual({ count: 0 });
 });

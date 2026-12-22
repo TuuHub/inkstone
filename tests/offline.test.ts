@@ -230,6 +230,33 @@ test('a server put back to an older copy is given what it lacks', async () => {
   expect(tab.sync.list('tag').length).toBe(12);
 }, 15_000);
 
+test('a server that only started again is not taken for one that was put back', async () => {
+  const at = await place();
+  const [mine, other] = [browser(at), browser(at)];
+  const [one, two, away] = [await mine.open(), await mine.open(), await other.open()];
+  await begin(one);
+  await until(() => two.sync.posts.length === 1 && away.sync.posts.length === 1);
+  const recovered: string[] = [];
+  const inside = two.sync as unknown as { recover: (...given: unknown[]) => void; connect?: (now?: boolean) => void };
+  const { recover } = inside;
+  inside.recover = function (this: unknown, ...given: unknown[]) { recovered.push('two'); recover.apply(this, given); };
+  // This tab takes its time to come back, and the one beside it has long gone on with the new life of the server.
+  inside.connect = () => undefined;
+  at.stop();
+  await at.start();
+  const later = await begin(away, 'Later', 'more');
+  await until(() => one.sync.posts.length === 2);
+  await until(() => one.sync.copies().get(later), 'the later text');
+  await quiet();
+  delete inside.connect;
+  two.cut();
+  (two.sync as unknown as { connect(now?: boolean): void }).connect(true);
+  await until(() => two.sync.posts.length === 2);
+  await settled(two);
+  expect(recovered).toEqual([]);
+  expect(words(await two.text(later))).toBe('more');
+}, 15_000);
+
 test('an address that is taken gets a number, and the title is not lost over it', async () => {
   const at = await place();
   const mine = browser(at);

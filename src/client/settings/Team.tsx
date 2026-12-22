@@ -97,7 +97,7 @@ function Connect({ onAdded }: { onAdded: () => void }) {
       </Row>
       <Row name={t('Access key@agent')} icon="key">{name === null && <Button kind="plain" onClick={() => { setKey(null); setName(''); }}>{t('Create')}</Button>}</Row>
       {name !== null && (
-        <form className="set-row" onSubmit={add}>
+        <form className="set-row" ref={showWhole} onSubmit={add}>
           <input className="field" aria-label={t('Name')} placeholder={t('Name of the agent')} autoFocus autoComplete="off" data-1p-ignore="" value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
           <div>
             <Button onClick={() => setName(null)}>{t('Cancel')}</Button>

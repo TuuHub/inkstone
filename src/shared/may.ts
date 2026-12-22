@@ -40,7 +40,7 @@ export interface Lent { may: Permission; /** Since when: what a post was before 
 export const LENDS: readonly Permission[] = ['read', 'suggest', 'write'];
 /** `spaces`: where the level and what it goes without hold, null for everywhere. `places`: what was shared one by one, by its id. */
 export interface Reach extends Grant { spaces: readonly string[] | null; places: Readonly<Record<string, Lent>> }
-type There = { id: string; space: string };
+export type There = { id: string; space: string };
 
 const within = ({ spaces }: Pick<Reach, 'spaces'>, space: string) => spaces === null || spaces.includes(space);
 /** Whether they see a space, with all that is in it. */

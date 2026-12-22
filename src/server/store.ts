@@ -2,10 +2,10 @@
 
 import * as Y from 'yjs';
 
-import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
+import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TRASH_DAYS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { bring, holds, pick } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
-import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
+import type { Op, Snapshot, SyncAction, Thrown, Tx } from '../shared/protocol.ts';
 import { overruledBy, takesAway } from '../shared/text/lost.ts';
 import type { Database } from './db.ts';
 
@@ -17,6 +17,8 @@ const FOLD_AFTER = 200;
 const STAY_LOOSE = 50;
 /** How many texts are held ready. */
 const OPEN = 4;
+/** A post, and what is said beside it. */
+const WITH_POST = "((model = 'post' AND id = ?1) OR (model = 'remark' AND fields ->> 'post' = ?1))";
 const plainly = (name: string) => name.normalize('NFKC').trim().toLowerCase();
 /** One writer's changes this close together are one version. */
 const VERSION_EVERY_MS = 10 * 60_000;
@@ -46,6 +48,9 @@ const settle = ({ asked, due }: Post, goesOut: boolean): Fields => (goesOut ? {}
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 export class Store {
   private listeners = new Set<(actions: SyncAction[]) => void>();
+  private trashListeners = new Set<() => void>();
+  /** What is done now is nobody's to hear. */
+  private hush = false;
   private bodyListeners = new Set<(change: { body: string; rev: number; by: string; data: Uint8Array; from: unknown }) => void>();
 
   constructor(readonly db: Database, private now: () => Date = () => new Date()) {
@@ -92,11 +97,14 @@ export class Store {
     return this.db.query<{ record: string }, []>("SELECT DISTINCT record FROM log WHERE op = 'delete'").all().map(({ record }) => record);
   }
 
+  /** The last there ever was, also when its text went for good with its post: a page may still know of it. */
   private lastRev(): number {
-    return this.db.query<{ rev: number | null }, []>('SELECT MAX(rev) AS rev FROM (SELECT rev FROM bodies UNION ALL SELECT rev FROM body_updates)').get()?.rev ?? 0;
+    return this.db.query<{ rev: number | null }, []>("SELECT MAX(rev) AS rev FROM (SELECT rev FROM bodies UNION ALL SELECT seq FROM sqlite_sequence WHERE name = 'body_updates')").get()?.rev ?? 0;
   }
 
   onActions(listen: (actions: SyncAction[]) => void): void { this.listeners.add(listen); }
+  /** What was deleted and can be had back is not what it was. */
+  onTrash(listen: () => void): void { this.trashListeners.add(listen); }
   onBody(listen: (change: { body: string; rev: number; by: string; data: Uint8Array; from: unknown }) => void): void { this.bodyListeners.add(listen); }
 
   // --- Records ---------------------------------------------------------------
@@ -125,6 +133,10 @@ export class Store {
   get<M extends ModelName>(model: M, id: string): Models[M] | null {
     const row = this.db.query<Row, [string, string]>('SELECT * FROM records WHERE model = ? AND id = ?').get(model, id);
     return row ? (toRecord(row) as unknown as Models[M]) : null;
+  }
+
+  has(model: ModelName, id: string): boolean {
+    return this.db.query('SELECT 1 FROM records WHERE model = ? AND id = ?').get(model, id) !== null;
   }
 
   /** What a post is there for. One whose space is nowhere to be found stays in. */
@@ -231,14 +243,29 @@ export class Store {
     const read = readFields(tx.model, tx.set);
     if ('bad' in read) return { refused: read.bad };
     if (tx.model === 'post' && read.fields.tags) read.fields.tags = this.oneOfEach(read.fields.tags as string[]);
+    const lies = this.lies(tx);
+    if (lies !== null) {
+      this.whereItLies(lies, () => this.apply(tx, by, all));
+      return { refused: 'gone' };
+    }
 
     // What goes along with it, such as the answers under a remark.
     const along: SyncAction[] = [];
+    let back = false;
     const done = this.db.transaction((): SyncAction | { refused: string } => {
       const at = this.now().toISOString();
+      let mine = read.fields;
+      if (tx.op === 'create' && tx.model === 'post' && this.inTrash(tx.record)) {
+        // Somebody wrote in it without knowing that it was deleted. It comes back as it was, and what they wrote is a change to that.
+        along.push(...this.outOfTrash(tx.record, by));
+        const { was = {} } = tx;
+        mine = Object.fromEntries(Object.entries(mine).filter(([key, value]) => key !== 'space' && key !== 'under' && JSON.stringify(value) !== JSON.stringify(was[key])));
+        tx = { ...tx, op: 'update' };
+        back = true;
+      }
       const record = this.get(tx.model, tx.record);
-      const sent = { ...read.fields };
-      const { set, over } = this.brought(tx, read.fields, record as Fields | null);
+      const sent = { ...mine };
+      const { set, over } = this.brought(tx, mine, record as Fields | null);
       const trouble = tx.model === 'remark' ? this.remarkTrouble(tx.op, record as Remark | null, set, by, all)
         : tx.model === 'space' ? this.spaceTrouble(tx.op, record as Space | null, set, by)
           : tx.model === 'block' ? this.blockTrouble(tx.op, tx.record, set, by) : null;
@@ -263,8 +290,10 @@ export class Store {
       if (tx.op === 'delete') {
         const inside = tx.model === 'post' ? below(this.list('post'), tx.record) : [];
         if (tx.model === 'post' && [record as Post, ...inside].some((post) => post.live)) return { refused: 'live' };
-        for (const { id } of inside) along.push(...this.drop('post', id, by), this.log('delete', 'post', id, {}, by, null));
-        along.push(...this.drop(tx.model, tx.record, by));
+        // With nothing in any of it, nobody will want it back.
+        const kept = tx.model === 'post' && ![tx.record, ...inside.map(({ id }) => id)].every((id) => this.isBlank(id));
+        for (const { id } of inside) along.push(...this.drop('post', id, by, kept ? tx.record : null), this.log('delete', 'post', id, {}, by, null));
+        along.push(...this.drop(tx.model, tx.record, by, kept ? tx.record : null));
         return this.log('delete', tx.model, tx.record, {}, by, tx.id);
       }
       if (tx.model === 'post') {
@@ -287,21 +316,159 @@ export class Store {
     if ('refused' in done) return done;
     if (tx.model === 'post' && tx.op === 'update' && WRITTEN.test(Object.keys(done.set).join(' '))) this.atWork(tx.record, by);
     this.tell([...along, done]);
+    if (back) this.retell(along);
+    if (back || (tx.model === 'post' && tx.op === 'delete')) this.sweep(true);
     return done;
   }
 
-  /** Takes a record out, and gives back what else went with it. */
-  private drop(model: ModelName, id: string, by: string): SyncAction[] {
+  /** Takes a record out, and gives back what else went with it. A post goes to the trash with the one at the `top`, or for good without one. */
+  private drop(model: ModelName, id: string, by: string, top: string | null = null): SyncAction[] {
     if (model === 'post') {
-      this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
-      this.db.query('DELETE FROM addresses WHERE post = ?').run(id);
-      for (const table of ['bodies', 'body_updates', 'versions', 'seen']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
+      if (top === null) this.wipe(id);
+      else this.lay(id, top, by, this.now().toISOString());
     }
     this.db.query('DELETE FROM records WHERE model = ? AND id = ?').run(model, id);
     if (model === 'space') for (const table of ['sites', 'listeners']) this.db.query(`DELETE FROM ${table} WHERE space = ?`).run(id);
     if (model !== 'post' && model !== 'remark') return [];
     return this.db.query<{ id: string }, [string, string]>("DELETE FROM records WHERE model = 'remark' AND fields ->> ? = ? RETURNING id").all(model === 'post' ? 'post' : 'parent', id)
       .map((remark) => this.log('delete', 'remark', remark.id, {}, by, null));
+  }
+
+  // --- What was deleted ----------------------------------------------------------
+
+  /** Whether nothing is in it or beside it. */
+  private isBlank(id: string): boolean {
+    const text = (body: string) => { const doc = this.doc(body); const is = doc.getXmlFragment('default').toString(); doc.destroy(); return is; };
+    return !Object.entries(this.get('post', id)!).some(([key, value]) => (WRITTEN.test(key) || key === 'cover' || key === 'shareImage') && value)
+      && !this.db.query("SELECT 1 FROM versions WHERE body = ?1 OR body LIKE ?1 || ':%'").get(id)
+      && !this.list('remark').some(({ post }) => post === id)
+      && Object.keys(this.newest(id)).every((body) => !text(body).replace(/<\/?paragraph>/gu, ''));
+  }
+
+  /** Puts a post into the trash as it stands, with what was said beside it. */
+  private lay(id: string, top: string, by: string, at: string): void {
+    this.db.query(`INSERT OR REPLACE INTO trash (model, id, fields, created_at, updated_at, top, by, at) SELECT model, id, fields, created_at, updated_at, ?2, ?3, ?4 FROM records WHERE ${WITH_POST}`).run(id, top, by, at);
+  }
+
+  /** The deleted post that a change is about. One that would make it anew brings it back instead. */
+  lies({ model, record, op, set }: Pick<Tx, 'model' | 'record' | 'op' | 'set'>): string | null {
+    const id = model === 'post' ? (op === 'update' ? record : null) : model !== 'remark' ? null : op === 'create' ? String(set.post)
+      : this.db.query<{ post: string }, [string]>("SELECT fields ->> 'post' AS post FROM trash WHERE model = 'remark' AND id = ?").get(record)?.post ?? null;
+    return id !== null && this.inTrash(id) ? id : null;
+  }
+  /**
+   * Does something to a post, also to one that was deleted before whoever does it heard of that: it is done
+   * to it where it lies, as if it had come a moment sooner. Nobody is told, as nobody has it.
+   */
+  whereItLies<T>(id: string, make: () => T): T {
+    if (!this.inTrash(id)) return make();
+    return this.db.transaction(() => {
+      const { top, by, at } = this.db.query<{ top: string; by: string; at: string }, [string]>("SELECT top, by, at FROM trash WHERE model = 'post' AND id = ?").get(id)!;
+      const last = this.last();
+      this.db.query(`INSERT INTO records (model, id, fields, created_at, updated_at) SELECT model, id, fields, created_at, updated_at FROM trash WHERE ${WITH_POST}`).run(id);
+      this.db.query(`DELETE FROM trash WHERE ${WITH_POST}`).run(id);
+      this.hush = true;
+      try { return make(); } catch (error) {
+        // None of it was made, so what is held ready is not what there is.
+        this.open.clear();
+        throw error;
+      } finally {
+        this.hush = false;
+        this.db.query('DELETE FROM log WHERE sync > ?').run(last);
+        this.lay(id, top, by, at);
+        this.db.query(`DELETE FROM records WHERE ${WITH_POST}`).run(id);
+      }
+    })();
+  }
+
+  /** All that there is of a post besides its record. */
+  private wipe(id: string): void {
+    this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
+    this.db.query('DELETE FROM addresses WHERE post = ?').run(id);
+    for (const table of ['bodies', 'body_updates', 'versions', 'seen']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
+  }
+
+  /** The deleted posts that can be had back, the latest first, each with those it took along. */
+  trash(): Thrown[] {
+    return this.db.query<{ id: string; fields: string; by: string; at: string; along: number }, [string]>(`
+      SELECT id, fields, by, at, (SELECT COUNT(*) FROM trash AS other WHERE other.model = 'post' AND other.top = trash.id AND other.id <> trash.id) AS along
+      FROM trash WHERE model = 'post' AND id = top AND at > ? ORDER BY at DESC, rowid DESC`).all(this.tooOld())
+      .map(({ fields, ...one }) => { const { title, space, ...post } = JSON.parse(fields) as Post; return { ...one, title: title || Object.entries(post).find(([key, value]) => key.startsWith('title:') && value)?.[1] as string || '', space }; });
+  }
+  private tooOld = () => new Date(this.now().getTime() - TRASH_DAYS * 24 * 60 * 60_000).toISOString();
+  inTrash(id: string): boolean {
+    return this.db.query("SELECT 1 FROM trash WHERE model = 'post' AND id = ? AND at > ?").get(id, this.tooOld()) !== null;
+  }
+  /** Where a deleted post was. */
+  wasIn(id: string): string | null {
+    return this.db.query<{ space: string }, [string]>("SELECT fields ->> 'space' AS space FROM trash WHERE model = 'post' AND id = ?").get(id)?.space ?? null;
+  }
+
+  /** Brings a deleted post back where it was, with those it took along. False when it is not there any more. */
+  restore(id: string, by: string): boolean {
+    if (!this.inTrash(id)) return false;
+    const back = this.db.transaction(() => this.outOfTrash(id, by))();
+    this.tell(back);
+    this.retell(back);
+    this.sweep(true);
+    return true;
+  }
+  /** The texts of posts that are here again. Whoever had them let go of them. */
+  private retell(back: SyncAction[]): void {
+    for (const { model, record } of back) if (model === 'post') for (const [body, rev] of Object.entries(this.newest(record))) {
+      const doc = this.doc(body);
+      for (const listen of this.bodyListeners) listen({ body, rev, by: 'server', data: Y.encodeStateAsUpdate(doc), from: null });
+      doc.destroy();
+    }
+  }
+
+  private outOfTrash(id: string, by: string): SyncAction[] {
+    const rows = this.db.query<Row, [string]>("SELECT * FROM trash WHERE model = 'post' AND (id = ?1 OR top = ?1)").all(id);
+    const under = (row: Row) => String((JSON.parse(row.fields) as Fields).under ?? '');
+    const back: SyncAction[] = [];
+    // The one above first, or there is nothing yet to lie under.
+    for (let next = rows.filter((row) => row.id === id); next.length; next = rows.filter((row) => row.id !== id && next.some((above) => above.id === under(row)))) for (const row of next) back.push(...this.putBack(row, by));
+    // What lay under one that came back before them.
+    const left = (row: Row) => this.db.query("SELECT 1 FROM trash WHERE model = 'post' AND id = ?").get(row.id) !== null;
+    for (const row of rows) if (left(row)) back.push(...this.putBack(row, by));
+    return back;
+  }
+  private putBack(row: Row, by: string): SyncAction[] {
+    const insert = ({ model, id, created_at: made, updated_at: changed }: Row, fields: Fields, who = by): SyncAction => {
+      this.db.query('INSERT INTO records (model, id, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(model, id, JSON.stringify(fields), made, changed);
+      this.db.query('DELETE FROM trash WHERE model = ? AND id = ?').run(model, id);
+      return this.log('create', model, id, { ...fields, createdAt: made, updatedAt: changed }, who, null);
+    };
+    // One that was never heard of may still be on its way.
+    const gone = (tag: string) => this.db.query("SELECT 1 FROM log WHERE model = 'tag' AND record = ? AND op = 'delete'").get(tag) !== null && !this.has('tag', tag);
+    const post = { ...NEW.post, ...JSON.parse(row.fields) as Fields } as unknown as Post;
+    this.house(row.id, post);
+    // What was to happen to it is not asked for any more, and its time may have passed.
+    Object.assign(post, { asked: null, due: null, tags: this.oneOfEach(post.tags).filter((tag) => !gone(tag)) });
+    if (this.kindOf(post) === 'site') post.slug = this.freeSlug('post', row.id, post.slug, post.space);
+    const said = this.db.query<Row, [string]>("SELECT * FROM trash WHERE model = 'remark' AND fields ->> 'post' = ? ORDER BY created_at").all(row.id);
+    // Nobody says it now, so no agent is to hear of it as something new.
+    return [insert(row, post as unknown as Fields), ...said.map((remark) => insert(remark, JSON.parse(remark.fields) as Fields, 'server'))];
+  }
+
+  /** Deletes for good: this one with what went with it, or whatever has been there too long. */
+  forget(id: string): boolean {
+    if (!this.inTrash(id)) return false;
+    this.db.transaction(() => this.clear("id = ?1 OR top = ?1", id))();
+    this.sweep(true);
+    return true;
+  }
+  sweep(changed = false): void {
+    const old = this.db.transaction(() => this.clear('at <= ?1', this.tooOld()))();
+    if (changed || old) for (const listen of this.trashListeners) listen();
+  }
+  private clear(which: string, value: string): number {
+    const posts = this.db.query<{ id: string }, [string]>(`SELECT id FROM trash WHERE model = 'post' AND (${which})`).all(value);
+    for (const { id } of posts) {
+      this.wipe(id);
+      this.db.query("DELETE FROM trash WHERE id = ?1 OR (model = 'remark' AND fields ->> 'post' = ?1)").run(id);
+    }
+    return posts.length;
   }
 
   // --- Where things are kept -----------------------------------------------------
@@ -440,6 +607,7 @@ export class Store {
   }
 
   private tell(actions: SyncAction[]): void {
+    if (this.hush) return;
     for (const listen of this.listeners) listen(actions);
   }
 
@@ -460,13 +628,18 @@ export class Store {
 
   // --- Texts -----------------------------------------------------------------
 
-  /** The newest revision of each text. */
-  revisions(): Record<string, number> {
-    const rows = this.db.query<{ body: string; rev: number }, []>(`
+  /** The newest revision of each text there is, or of each of one post. */
+  newest(of?: string): Record<string, number> {
+    const rows = this.db.query<{ body: string; rev: number }, [string | null]>(`
       SELECT body, MAX(rev) AS rev FROM (
         SELECT body, rev FROM bodies UNION ALL SELECT body, rev FROM body_updates
-      ) GROUP BY body`).all();
+      ) WHERE ?1 IS NULL OR body = ?1 OR body LIKE ?1 || ':%' GROUP BY body`).all(of ?? null);
     return Object.fromEntries(rows.map((row) => [row.body, row.rev]));
+  }
+  /** The same, without a word of those in the trash. */
+  revisions(): Record<string, number> {
+    const thrown = new Set(this.db.query<{ id: string }, []>("SELECT id FROM trash WHERE model = 'post'").all().map(({ id }) => id));
+    return Object.fromEntries(Object.entries(this.newest()).filter(([body]) => !thrown.has(postOfBody(body))));
   }
 
   /** One text, whole. */
@@ -563,7 +736,7 @@ export class Store {
     this.atWork(post.id, by);
     for (const old of [...this.open.keys()].slice(0, -OPEN)) this.open.delete(old);
     if (moved) this.tell([moved]);
-    for (const listen of this.bodyListeners) listen({ body, rev, by, data, from });
+    if (!this.hush) for (const listen of this.bodyListeners) listen({ body, rev, by, data, from });
     return rev;
   }
 

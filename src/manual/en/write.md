@@ -86,6 +86,14 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 
 `⌘Z` takes a step back, `⌘⇧Z` takes it again. To go further back, open **Version history** by clicking the time of the last edit under the title: Inkstone keeps the text as it was before each spell of writing, and before anybody else changed it. Compare any version with the current one, and restore it if you like.
 
+## Bring back what you deleted
+
+Deleted posts and notes stay in the **Trash** for 30 days, with the pages under them, their comments and their earlier versions. The sidebar has it while there is something in it. Press **Restore**, and a post is back where it was. One that was published comes back as a draft.
+
+Did somebody go on writing in it without knowing? Then it comes back by itself, with what they wrote.
+
+**Empty** deletes all of it for good.
+
 ## Comment in the margin
 
 Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. Readers see none of this.

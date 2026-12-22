@@ -110,6 +110,9 @@ export interface You {
   faces: Record<string, string>;
 }
 
+/** A post that was deleted and can still be had back. `along`: how many lay under it and went with it. */
+export interface Thrown { id: string; title: string; space: string; by: string; at: string; along: number }
+
 export type FromClient =
   /** `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. */
   | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number }
@@ -138,7 +141,9 @@ export type FromServer =
   /** How the person at this screen likes it, on every screen of theirs. */
   | { type: 'prefs'; prefs: Prefs }
   /** All that waits for the owner's word, whenever that changes. Nobody else is told. */
-  | { type: 'wants'; wants: Want[] };
+  | { type: 'wants'; wants: Want[] }
+  /** The deleted posts they could have back, the latest first, whenever that changes. */
+  | { type: 'trash'; trash: Thrown[] };
 
 export const BODY = {
   /** Browser: here is what I have (a state vector). */

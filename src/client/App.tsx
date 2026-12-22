@@ -24,6 +24,7 @@ import { Sharing } from './Share.tsx';
 import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { TagPage, Tags } from './Tags.tsx';
+import { Trash } from './Trash.tsx';
 import { openTo, useSpaces } from './spaces.tsx';
 import { Tab } from './Tab.tsx';
 import { useKept } from './theme.ts';
@@ -181,6 +182,7 @@ pages.tag.update({
     return <TagPage key={id} id={id} sideOpen={useSide()} />;
   },
 });
+pages.trash.update({ component: () => <Trash sideOpen={useSide()} /> });
 pages.docs.update({ component: () => <DocsPage {...pages.docs.useParams()} sideOpen={useSide()} /> });
 pages.told.update({ component: () => <DocsPage doc={pages.told.useParams().doc} sideOpen={useSide()} /> });
 pages.settings.update({ component: () => <Settings {...pages.settings.useParams()} sideOpen={useSide()} /> });

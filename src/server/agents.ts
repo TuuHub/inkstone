@@ -7,9 +7,9 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, VISIBILITIES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
-import type { Presence, Tx } from '../shared/protocol.ts';
+import type { Presence, Thrown, Tx } from '../shared/protocol.ts';
 import { bring, pick } from '../shared/merge.ts';
 import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blocks/guide.ts';
 import { way, withLeave, type Way } from '../shared/may.ts';
@@ -186,9 +186,15 @@ export class Agents {
     const [one, ...others] = titles.some(({ archivedAt }) => !archivedAt) ? titles.filter(({ archivedAt }) => !archivedAt) : titles;
     if (one && !others.length) return one;
     if (one) throw new Mistake(`${titles.length} are called "${name}". Say which by its id: ${[one, ...others].map(({ id, space }) => `${id} in ${nameOf(this.store, this.store.get('space', space)!)}`).join(', ')}.`);
+    const gone = this.thrown(agent, name)[0];
+    if (gone) throw missing(`"${gone.title}" was deleted by ${this.nameOf(gone.by)}. restore_post brings it back, if the owner wants that.`);
     const near = this.posts(agent).filter(({ title, slug }) => said.length > 1 && [plain(title), slug].some((other) => other && (other.includes(said) || said.includes(other)))).slice(0, 5);
     throw missing(`There is no post "${name}". ${near.length ? `Close to it: ${near.map(({ id, title }) => `"${title}" (${id})`).join(', ')}.` : 'list_posts shows them.'}`);
   };
+
+  /** What was deleted of what this agent may know of, or only what goes by this name. */
+  private thrown = (agent: Agent, name?: string): Thrown[] =>
+    this.store.trash().filter(({ id, title, space }) => sees(agent, space) && (name === undefined || id === name || (title && plain(title) === plain(name))));
 
   /** One that is there for readers, as a note is not. */
   private outgoing(input: Input, agent: Agent): Post {
@@ -934,6 +940,31 @@ export class Agents {
           if (!parts.length) throw new Mistake(whose !== undefined && post.unread ? `There is nothing of ${whose}'s to take back, only of ${post.unread.by.join(' and ')}.` : 'There is nothing to take back.');
           this.unread.takeBack(post.id, agent.name, whose);
           return { taken_back: { by: parts.map(({ by }) => by), fields: [...new Set(parts.flatMap(({ fields }) => Object.keys(fields)))], texts: new Set(parts.flatMap(({ bodies }) => bodies)).size } };
+        },
+      },
+      {
+        name: 'list_trash',
+        description: `The posts and notes that were deleted in the last ${TRASH_DAYS} days, the latest first. After that they are gone for good.`,
+        needs: 'read',
+        properties: {},
+        run: () => ({ trash: this.thrown(agent).map(({ id, title, space, by, at, along }) => {
+          const place = this.store.get('space', space);
+          return { id, title, space: place && nameOf(this.store, place), deleted_by: this.nameOf(by), deleted_at: at, ...(along ? { notes_with_it: along } : {}) };
+        }) }),
+      },
+      {
+        name: 'restore_post',
+        description: 'Brings back a post or note that was deleted, to where it was, with its versions, its comments and the notes that went with it.',
+        needs: 'write',
+        properties: { post: string('Its title, or its id from list_trash.') },
+        required: ['post'],
+        run: (input) => {
+          const name = String(input.post);
+          const [one, ...others] = this.thrown(agent, name);
+          if (!one) throw missing(`No "${name}" was deleted lately. list_trash shows what was.`);
+          if (others.length && one.id !== name) throw new Mistake(`${others.length + 1} that were deleted are called "${name}". Say which by its id: ${[one, ...others].map(({ id, at }) => `${id}, deleted ${at}`).join('; ')}.`);
+          this.store.restore(one.id, agent.name);
+          return { ...this.describe(this.store.get('post', one.id)!), ...(one.along ? { notes_with_it: one.along } : {}) };
         },
       },
       ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), own: this.own, change: this.change }, agent),

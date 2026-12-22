@@ -116,14 +116,16 @@ test('one that was let in before there was a choice asks for posts to go out, as
 test('a no stays a no, and one that cannot be done says why', async () => {
   const lark = await agentWith('Lark', { asks: ['manage', 'delete'] });
   const post = (await lark.use('create_post', { title: 'Drizzle' })).data;
+  at.store.set('space', 'default', { sort: 'hand' });
+  await lark.use('create_post', { title: 'Drops', under: post.id });
   const owner = await page();
   await lark.use('delete', { post: post.id });
   await until(() => owner.wants()?.length);
   expect(owner.wants()).toMatchObject([{ what: 'delete', post: post.id }]);
-  // It was not archived, which the agent is told as it would be if it had done it itself.
+  // Another lies under it, which the agent is told as it would be if it had done it itself.
   const said = await call('POST', `wants/${owner.wants()![0]!.id}/yes`);
-  expect(said.data).toMatchObject({ done: false, why: expect.stringContaining('Archive it first') });
-  expect(await lark.use('delete', { post: post.id })).toMatchObject({ bad: true, said: expect.stringContaining('Archive it first') });
+  expect(said.data).toMatchObject({ done: false, why: expect.stringContaining('1 more lie under it') });
+  expect(await lark.use('delete', { post: post.id })).toMatchObject({ bad: true, said: expect.stringContaining('1 more lie under it') });
 
   await lark.use('save_space', { name: 'Puddles', kind: 'notes' });
   await until(() => owner.wants()?.length);
@@ -138,13 +140,12 @@ test('a no stays a no, and one that cannot be done says why', async () => {
 test('it hears what came of a deletion though the post is gone', async () => {
   const finch = await agentWith('Finch', { asks: ['delete'] });
   const post = (await finch.use('create_post', { title: 'Hail' })).data;
-  await finch.use('set_post', { post: post.id, archived: true });
   await finch.use('delete', { post: post.id });
   const owner = await page();
   await until(() => owner.wants()?.length);
   expect((await call('POST', `wants/${owner.wants()![0]!.id}/yes`)).data).toEqual({ done: true });
   expect(at.store.get('post', post.id)).toBeNull();
-  expect((await finch.use('delete', { post: post.id })).data).toEqual({ deleted: true });
+  expect((await finch.use('delete', { post: post.id })).data).toEqual({ deleted: true, can_be_restored_for_days: 30 });
   owner.close();
 });
 

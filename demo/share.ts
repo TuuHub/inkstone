@@ -83,7 +83,7 @@ function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) =
         body: `<div id="root">${drawDoc({
           id: name, tongue, doc, pathOf: (id) => pathOf(id, tongue),
           groups: SHELF.map((group) => ({ name: named(group.name, tongue), docs: group.docs.filter(([id]) => IDS.includes(id)).map(([id, label, icon]) => [id, named(label, tongue), icon]) })),
-          words: { docs: named('Docs', tongue), all: docs, search: named('Search', tongue), edit: named('Edit@text', tongue) },
+          words: { docs: named('Docs', tongue), all: docs, more: named('More', tongue), search: named('Search', tongue), edit: named('Edit@text', tongue) },
         })}</div>`,
       };
     }

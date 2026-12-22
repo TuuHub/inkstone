@@ -4,6 +4,7 @@
 
 import * as Y from 'yjs';
 
+import { postOfBody } from '../shared/model.ts';
 import { postsAt } from '../shared/text/posts.ts';
 import type { Store } from './store.ts';
 
@@ -27,7 +28,12 @@ export function moveIn(store: Store, origin: string): void {
     const set = Object.fromEntries(Object.entries(record).flatMap(([name, value]) => { const next = moved(value); return next === undefined ? [] : [[name, next]]; }));
     if (Object.keys(set).length) store.set(model, record.id, set);
   }
-  for (const [body, rev] of Object.entries(store.revisions())) {
+  // What was deleted may come back.
+  for (const { model, id, fields } of db.query<{ model: string; id: string; fields: string }, []>('SELECT model, id, fields FROM trash').all()) {
+    const next = here(fields);
+    if (next !== fields) db.query('UPDATE trash SET fields = ? WHERE model = ? AND id = ?').run(next, model, id);
+  }
+  for (const [body, rev] of Object.entries(store.newest())) {
     const { state } = store.body(body);
     if (!['/media/', '/p/'].some((part) => Buffer.from(state).includes(part))) continue;
     const doc = store.docFrom(state);
@@ -53,7 +59,7 @@ export function moveIn(store: Store, origin: string): void {
       }
     };
     doc.transact(() => visit(doc.getXmlFragment('default')));
-    if (changed) store.restate(body, Y.encodeStateAsUpdate(doc, since), rev);
+    if (changed) store.whereItLies(postOfBody(body), () => store.restate(body, Y.encodeStateAsUpdate(doc, since), rev));
     doc.destroy();
   }
   // What went out goes on being the same release.

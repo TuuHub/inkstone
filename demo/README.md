@@ -11,6 +11,8 @@ away and makes it again; it comes out the same for everybody.
 - **样样都坏了一点** is a draft in which something is wrong with every block.
 - Drafts stand at every stage. One is put off for some weeks, one without a day,
   and one was put off until today.
+- One was deleted by an agent, and a note with the page under it by the owner. They
+  are in the trash.
 - The others are long, titled at length, in many scripts, unlisted, put away,
   changed since they went out, or waiting for a yes to an agent.
 

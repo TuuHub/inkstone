@@ -53,6 +53,7 @@ export function Tab() {
   const parts = route.page === 'posts' ? [route.shelf === 'all' ? '' : SHELF_NAMES[route.shelf], space && spaceName(space)]
     : route.page === 'tags' ? [t('Tags')]
     : route.page === 'tag' ? [tags.find(({ id }) => id === route.id)?.name, t('Tags')]
+    : route.page === 'trash' ? [t('Trash')]
     : route.page === 'settings' ? [SECTION_NAMES[route.section], t('Settings')]
     // A post and a page of the manual know their own names.
     : null;

@@ -43,7 +43,8 @@ const having = (type: string, attrs: Record<string, unknown> = {}) => all.some((
 test('the demo asks nothing of the network', () => {
   // Pages of other tests in the same process ask for paths of their own, and visitors.test.ts for its own pages.
   expect(asked.filter((address) => URL.canParse(address) && !address.startsWith('http://localhost:4798/'))).toEqual([]);
-  expect(posts).toHaveLength(demoPosts().length);
+  expect(posts).toHaveLength(demoPosts().filter(({ front }) => !front.deleted).length);
+  expect(store.trash().map(({ title, by, along }) => [title, by, along]).sort()).toEqual([['共享雨伞使用体验', 'Drizzle', 0], ['去年的雨具清单', 'owner', 1]]);
 });
 
 test('every kind of content is in it', () => {

@@ -38,6 +38,8 @@ interface Front extends Partial<Omit<Post, 'tags' | 'authors'>> {
   at?: string;
   /** For how many days from now it is put off. */
   deferFor?: number;
+  /** By whom it was deleted since. What lies under it goes along, and says the same. */
+  deleted?: string;
 }
 /** Each picture in a few dozen points, as the first browser to see it would have made it. */
 const PREVIEWS: Partial<Record<string, string>> = previews;
@@ -161,7 +163,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
   // From the top down: one lies under another only once that is there.
   const depth = ({ front }: DemoPost): number => { const above = front.under && posts.find((post) => post.front.id === front.under); return above ? 1 + depth(above) : 0; };
   for (const { slug, folder, front, text, others } of posts.sort((a, b) => depth(a) - depth(b))) {
-    const { id, cover, coverAlt, coverCaption, tags = [], authors = [], open, unfilled = [], deferFor, at: begun, ...fields } = front;
+    const { id, cover, coverAlt, coverCaption, tags = [], authors = [], open, unfilled = [], deferFor, deleted: _, at: begun, ...fields } = front;
     const by = cover ? CREDITS[cover] : undefined;
     const site = SPACES[folder]?.set.kind !== 'notes';
     const at = begun ?? fields.publishedAt ?? '2026-06-20T09:00:00+08:00';
@@ -225,5 +227,9 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
     post: GUEST.post, body: GUEST.post, parent: null, ...makePlace(texts.fragment(doc), node, findWords(node, on)!), quote: on,
     text, edit: null, closed: null, by: 'guest', guest: { id: 'demo-guest', name },
   }, 'guest');
+  for (const { front: { id, under, deleted } } of posts) if (deleted && !posts.some(({ front }) => front.deleted && front.id === under)) {
+    const done = store.apply({ id: crypto.randomUUID(), model: 'post', record: id!, op: 'delete', set: {}, at: new Date().toISOString() }, deleted);
+    if ('refused' in done) throw new Error(`Deleting ${id}: ${done.refused}`);
+  }
   return media;
 }

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { footnotes } from '../src/client/editor/Lint.ts';
 import * as Y from 'yjs';
 
 import { pictureIn } from '../src/client/glimpses.ts';
@@ -123,6 +124,12 @@ test('marks are not part of what a text says', () => {
   const { node } = through('[!mood id=12]\n\n正文从这里开始[^1]\n\n[^1]: 注');
   expect(texts.opening(node)).toBe('正文从这里开始');
   expect(texts.words(through('[!mood id=12]\n\n四个字啊').node)).toBe(4);
+  expect(texts.opening(through('第一句。\n\n第二句。\n\nThird one.\n\nFourth.').node)).toBe('第一句。第二句。Third one. Fourth.');
+});
+
+test('footnotes are numbered by where they are first used, once there is a note', () => {
+  const { node } = through('甲[^b]乙[^a]，又[^b]，没有[^c]\n\n[^a]: 一\n\n[^b]: 二');
+  expect(footnotes(node).marks.map(({ label, number }) => [label, number])).toEqual([[false, 1], [false, 2], [false, 1], [false, undefined], [true, 2], [true, 1]]);
 });
 
 test('a list shows the first picture of a text, one inside kept markup too', () => {

@@ -20,6 +20,7 @@ import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
 import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, turn, useDrop, useFolds, useNamed, useSpaces } from './spaces.tsx';
+import { useTrash } from './Trash.tsx';
 import { Emojis } from './ui/Emojis.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
 import { Button, composing, Keys, Menu, Pop, say, Unfold, useTip } from './ui/ui.tsx';
@@ -253,6 +254,7 @@ function Library({ onHide }: { onHide: () => void }) {
   const posts = usePosts();
   const { openCommand, openHelp } = useShell();
   const route = useRoute();
+  const trash = useTrash();
   const settings = useSettings();
   const spaces = useSpaces();
   // The way to the one that is open is open too.
@@ -292,6 +294,7 @@ function Library({ onHide }: { onHide: () => void }) {
         </ul>
         <ul className="side-more">
           {whole.length > 0 && <li><Row to={to.tags()} icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>}
+          {(trash.length > 0 || route.page === 'trash') && <li><Row to={to.trash()} icon="trash" name={t('Trash')} current={route.page === 'trash'} /></li>}
           <li><a href={homeUrl(library, spaces.find(({ id }) => id === MAIN))} target="_blank" rel="noopener" className="side-row"><Icon name="globe" /><span className="row-label">{t('View site')}</span></a></li>
         </ul>
       </div>

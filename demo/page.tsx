@@ -16,7 +16,7 @@ export function drawDoc({ id, tongue, doc, groups, words, pathOf }: {
   tongue: string;
   doc: Doc;
   groups: Group[];
-  words: Record<'docs' | 'all' | 'search' | 'edit', string>;
+  words: Record<'docs' | 'more' | 'all' | 'search' | 'edit', string>;
   pathOf: (id: string) => string;
 }): string {
   const A: DocLink = ({ doc: to, ...rest }) => <a href={pathOf(to)} {...rest} />;
@@ -41,7 +41,7 @@ export function drawDoc({ id, tongue, doc, groups, words, pathOf }: {
             <div className="doc-page">
               <DocFace groups={groups} doc={id} />
               <article className="doc" data-of={`${tongue}/${id}`} dangerouslySetInnerHTML={{ __html: tongue === 'zh' ? doc.html.replaceAll('href="/docs/', 'href="/docs/zh/') : doc.html }} />
-              <DocEnd groups={groups} doc={id} label={words.docs} A={A} />
+              <DocEnd groups={groups} doc={id} label={words.more} A={A} />
             </div>
           </div>
         </main>

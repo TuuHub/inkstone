@@ -6,6 +6,7 @@ import type { Space } from '../shared/model.ts';
 import { relay, t } from '../shared/words.ts';
 import { api, Refused, type Listener } from './api.ts';
 import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
+import { showWhole } from './settings/parts.tsx';
 import { Button, Menu, Pop, say } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
@@ -57,7 +58,7 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
         </Row>
       )}
       {secret && (
-        <div className="set-key">
+        <div className="set-key" ref={showWhole}>
           <p>{t('The key is shown only once')}</p>
           <Copied name={t('Key')} text={secret} />
           <div><Button kind="main" onClick={() => setSecret(null)}>{t('Done')}</Button></div>

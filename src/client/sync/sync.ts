@@ -14,7 +14,7 @@ import type { BlockFields } from '../../shared/blocks/define.ts';
 import { seesPost, seesSpace } from '../../shared/may.ts';
 import { NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '../../shared/model.ts';
 import type { Prefs } from '../../shared/prefs.ts';
-import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Want, type Whereabouts, type You } from '../../shared/protocol.ts';
+import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '../../shared/protocol.ts';
 import { bring, pick } from '../../shared/merge.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
@@ -99,6 +99,8 @@ export class Sync {
   agents: AgentState[] = [];
   /** What agents may only do with the owner's word, and wait for. */
   wants: Want[] = [];
+  /** Deleted posts that can be had back, the latest first. */
+  trash: Thrown[] = [];
   /** Who the person at this screen is, by the server's last word. */
   you: You | null = null;
 
@@ -161,9 +163,12 @@ export class Sync {
   static async start(url: string, mend: Mend = () => ({ mended: false, lost: false }), person?: string): Promise<Sync> {
     const sync = new Sync(await Disk.open(person), url, mend, person);
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
-    const [records, pending, bodies, last, db, run, you] = await Promise.all([
-      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<string>('run'), sync.disk.get<You>('you'),
+    const [records, pending, bodies, last, db, you] = await Promise.all([
+      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<You>('you'),
     ]);
+    // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
+    // say that it was put back.
+    const run = await sync.disk.get<string>('run');
     sync.db = db ?? '';
     sync.run = run ?? '';
     sync.you = you ?? null;
@@ -511,7 +516,8 @@ export class Sync {
     doc.on('update', (update: Uint8Array, origin: unknown) => {
       if ((origin === REMOTE && !text.mended) || text.closed) return;
       text.mended = false;
-      this.owe(body, update);
+      // One that was let go with its post, and came back: the disk has nothing for this to go into.
+      this.owe(body, this.meta.has(body) ? update : Y.encodeStateAsUpdate(doc));
       this.tell({ body, data: update });
       text.waiting.push(update);
       if (!text.timer) text.timer = window.setTimeout(() => { text.timer = 0; if (!text.composing) this.sendText(body, text); }, TEXT_AFTER_MS);
@@ -549,12 +555,15 @@ export class Sync {
   /** Whether words of this tab, or of one beside it, may be in there with nobody else to look after them. */
   private wroteHere = (text: Text): boolean => text.near || Y.getState(text.doc.store, text.doc.clientID) > 0;
 
-  /** What other tabs have not sent, as the disk says; what this one has not, as it knows itself. */
+  /**
+   * What other tabs have not sent, as the disk says; what this one has not, as it knows itself. So with the revision:
+   * another tab may have it from a life of the server that this one never spoke to.
+   */
   private learn(meta: BodyMeta): void {
     const here = this.meta.get(meta.body);
     const { [this.tab]: _, ...others } = meta.open;
     const own = here?.open[this.tab];
-    this.meta.set(meta.body, { ...meta, ...(here?.before ? { before: here.before } : {}), ...(here?.at && here.at > (meta.at ?? '') ? { at: here.at } : {}), rev: here ? here.rev : meta.rev, open: { ...others, ...(own === undefined ? {} : { [this.tab]: own }) } });
+    this.meta.set(meta.body, { ...meta, ...(here?.before ? { before: here.before } : {}), ...(here?.at && here.at > (meta.at ?? '') ? { at: here.at } : {}), rev: here?.rev ?? 0, open: { ...others, ...(own === undefined ? {} : { [this.tab]: own }) } });
   }
 
   /** Notes that the server lacks something of this text. */
@@ -694,9 +703,9 @@ export class Sync {
     }
     const [bodies, pending] = await Promise.all([this.disk.bodies(), this.disk.pending()]).catch(() => [null, null]);
     if (!bodies || !pending) return;
-    this.letGoOfSent(new Set(pending.map(({ tx }) => tx.id)));
     const left = new Map<string, string | null>();
     for (const { body, open } of bodies) for (const [tab, number] of Object.entries(open)) if (tab !== this.tab) left.set(`${body} ${tab} ${number}`, body);
+    this.letGoOfSent(new Set([...left.keys(), ...pending.map(({ tx }) => tx.id)]));
     for (const { tx } of pending) if (!this.mine.has(tx.id)) left.set(tx.id, null);
     const orphans = [...left].filter(([key]) => this.left.has(key));
     this.left = new Set(left.keys());
@@ -717,8 +726,18 @@ export class Sync {
   private letGoOfSent(there: Set<string>): void {
     const sent = this.pending.filter(({ tx: { id } }) => !this.mine.has(id) && !this.inFlight.has(id) && !there.has(id));
     const told = sent.filter(({ tx }) => this.gone.has(tx.id));
-    this.gone = new Set(sent.map(({ tx }) => tx.id));
-    if (!told.length) return;
+    const gone = new Set(sent.map(({ tx }) => tx.id));
+    let news = told.length > 0;
+    for (const [body, meta] of this.meta) {
+      const others = Object.entries(meta.open).filter(([tab, number]) => tab !== this.tab && !there.has(`${body} ${tab} ${number}`));
+      for (const [tab, number] of others) gone.add(`${body} ${tab} ${number}`);
+      const struck = others.filter(([tab, number]) => this.gone.has(`${body} ${tab} ${number}`));
+      if (!struck.length) continue;
+      this.meta.set(body, { ...meta, open: strike(meta.open, Object.fromEntries(struck)) });
+      news = true;
+    }
+    this.gone = gone;
+    if (!news) return;
     this.pending = this.pending.filter((entry) => !told.includes(entry));
     this.changed(...MODELS);
   }
@@ -821,18 +840,20 @@ export class Sync {
       text.acked = Math.max(text.acked, frame.number);
       const sent = text.covers.get(frame.number);
       text.covers.delete(frame.number);
-      // Revision 0 says that its post is not there. Whatever becomes of that, it is not saved.
-      if (frame.rev && sent) {
+      // Revision 0 says that its post is not there. One that is still on this screen is on its way back. One that was
+      // deleted has what was written in it now, or nobody wants it any more.
+      if (!frame.rev && this.list('post').some(({ id }) => id === postOfBody(body))) setTimeout(() => { if (this.greeted) this.want(body); }, 1000);
+      else if (sent) {
         const { before, ...rest } = meta;
         const met = Boolean(before) && text.apart > 0 && frame.number >= text.apart;
         if (met) text.apart = 0;
-        this.meta.set(body, { ...rest, rev: Math.max(meta.rev, frame.rev), open: strike(meta.open, sent), ...(before && !met ? { before } : {}) });
-        void this.disk.saveBody(body, { rev: frame.rev, sent, ...(met ? { before: null } : {}) });
+        const open = strike(meta.open, sent);
+        if (frame.rev || Object.keys(open).length) {
+          this.meta.set(body, { ...rest, rev: Math.max(meta.rev, frame.rev), open, ...(before && !met ? { before } : {}) });
+          void this.disk.saveBody(body, { rev: frame.rev, sent, ...(met ? { before: null } : {}) });
+        } else this.dropText(body, sent);
         if (frame.by === 'left') this.say({ what: 'both', body });
         this.stuck.delete(body);
-      } else if (!frame.rev) {
-        if (this.list('post').some(({ id }) => id === postOfBody(body))) setTimeout(() => { if (this.greeted) this.want(body); }, 1000);
-        else this.meta.delete(body);
       }
       this.changed();
       this.letGo(body);
@@ -1022,9 +1043,9 @@ export class Sync {
         this.greet(message.bodies);
         break;
       case 'since':
-        this.take(message.actions, message.sync);
         this.run = message.run;
         void this.disk.set('run', message.run);
+        this.take(message.actions, message.sync);
         this.greet(message.bodies);
         break;
       case 'sync':
@@ -1068,6 +1089,10 @@ export class Sync {
         this.wants = message.wants;
         this.changed();
         break;
+      case 'trash':
+        this.trash = message.trash;
+        this.changed();
+        break;
       case 'presence':
         this.presence.set(message.presence.by, { ...message.presence, at: Date.now() });
         this.changed();
@@ -1101,9 +1126,8 @@ export class Sync {
   private without({ model, record, op, set, was, at }: Tx, reason: string): void {
     const refused = reason === 'live' ? ['space', 'under'] : [reason];
     const rest = Object.fromEntries(Object.entries(set).filter(([key]) => !refused.includes(key)));
-    // Two browsers brought back the same post: whatever differs is a change to it.
-    if (op === 'create' && reason === 'exists' && model !== 'remark') this.update(model, record, rest);
-    else if (refused.some((key) => key in set) && (op === 'create' || Object.keys(rest).length)) {
+    // Two browsers brought back the same post: whatever differs is a change to it. One that says how it knew it changes nothing.
+    if (op === 'create' && reason === 'exists' && model !== 'remark') { if (!was) this.update(model, record, rest); } else if (refused.some((key) => key in set) && (op === 'create' || Object.keys(rest).length)) {
       const entry: PendingTx = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record, op, set: rest, ...(was ? { was } : {}), at } };
       this.pending = [...this.pending, entry];
       this.keepPending(entry);
@@ -1113,15 +1137,22 @@ export class Sync {
 
   // --- What would have been lost ------------------------------------------------------
 
-  /** Makes a record again that the server does not have, with all that was changed in it here. */
-  private revive(model: Writable, record: AnyRecord): void {
+  /**
+   * Makes a record again that the server does not have, with all that was changed in it here.
+   * `known`: the server had it like this, and has it still as it was when it was deleted, or did until lately.
+   * Then that is what comes back, and each change goes to it by itself.
+   */
+  private revive(model: Writable, record: AnyRecord, known = false): void {
     const mine = this.pending.filter(({ tx }) => tx.model === model && tx.record === record.id);
     if (mine.some(({ tx }) => tx.op !== 'update')) return;
     for (const { tx } of mine) this.settle(tx.id);
-    const whole: Fields = mine.reduce((now, { tx }) => laid(now, tx), record);
-    const entry: PendingTx = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record: record.id, op: 'create', set: writable(model, whole), at: String(record.createdAt) } };
-    this.pending = [...this.pending, entry];
-    this.keepPending(entry);
+    const set = writable(model, known ? record : mine.reduce((now, { tx }) => laid(now, tx), record));
+    const made: Tx = { id: '', model, record: record.id, op: 'create', set, ...(known ? { was: set } : {}), at: String(record.createdAt) };
+    for (const tx of [made, ...(known ? mine.map(({ tx }) => tx) : [])]) {
+      const entry: PendingTx = { order: ++this.order, tx: { ...tx, id: crypto.randomUUID() } };
+      this.pending = [...this.pending, entry];
+      this.keepPending(entry);
+    }
     if (model !== 'post') return;
     for (const [body, meta] of this.meta) {
       if (postOfBody(body) !== record.id) continue;
@@ -1164,7 +1195,7 @@ export class Sync {
   private missed(there: Set<string>): void {
     for (const record of topFirst([...this.base.post.values()])) {
       if (there.has(record.id) || this.pending.some(({ tx }) => tx.op === 'delete' && tx.record === record.id)) continue;
-      if (this.wroteIn(record.id)) this.revive('post', record);
+      if (this.wroteIn(record.id)) this.revive('post', record, true);
       else this.forget(record.id, false);
     }
   }
@@ -1248,7 +1279,7 @@ export class Sync {
         if (model !== 'post') continue;
         // Somebody threw it away without having seen what was written in it here.
         if (record && this.wroteIn(id) && !wasMeant(id)) {
-          this.revive('post', record);
+          this.revive('post', record, true);
           revived.push(id);
         } else this.forget(id, wasMeant(id));
         continue;
@@ -1347,13 +1378,18 @@ export class Sync {
     return this.pending.some(({ tx }) => tx.record === post && tx.op === 'update') || [...this.meta.values()].some((meta) => postOfBody(meta.body) === post && isDirty(meta));
   }
 
-  private forget(post: string, whatever: boolean): void {
-    for (const body of [...this.meta.keys()]) {
+  /** `meant`: deleted here. What was written before that goes to the server first, to come back with it. */
+  private forget(post: string, meant: boolean): void {
+    for (const [body, meta] of [...this.meta]) {
       if (postOfBody(body) !== post) continue;
-      this.meta.delete(body);
-      delete this.revisions[body];
-      void this.disk.dropBody(body, whatever);
+      if (meant && isDirty(meta)) this.want(body);
+      else this.dropText(body);
     }
+  }
+  private dropText(body: string, sent?: Record<string, number>): void {
+    this.meta.delete(body);
+    delete this.revisions[body];
+    void this.disk.dropBody(body, sent);
   }
 
   private flush(): void {

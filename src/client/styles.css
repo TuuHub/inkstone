@@ -8,8 +8,8 @@
   --page: light-dark(#fefefd, #191918);
   --raise: light-dark(#fff, #232322);
   --ink: light-dark(#262523, #e8e6e2);
-  --ink-2: light-dark(#65625d, #a8a59e);
-  --ink-3: light-dark(#7a7771, #868379);
+  --ink-2: light-dark(#5c5954, #a8a59e);
+  --ink-3: light-dark(#6e6b65, #908d83);
   --line: light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.07));
   --line-2: light-dark(rgb(38 37 35 / 0.16), rgb(255 253 249 / 0.16));
   --hover: light-dark(rgb(38 37 35 / 0.045), rgb(255 253 249 / 0.05));
@@ -454,7 +454,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .caps svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .row > .caps, .side-search .caps, .set-row .caps { color: var(--ink-2); }
 .caps { align-items: center; }
-.caps-then { margin: 0 2px; font-size: 11px; opacity: .6; }
+.caps-then { margin: 0 2px; font-size: 11px; }
 .caps kbd { transition: background 80ms, color 80ms, border-color 80ms; }
 :root[data-held] { --lit: var(--ink); --lit-ink: var(--raise); }
 :root[data-held~='mod'] :is(.guide-list, .awaited) kbd[data-hold='mod'], :root[data-held~='shift'] :is(.guide-list, .awaited) kbd[data-hold='shift'], :root[data-held~='alt'] :is(.guide-list, .awaited) kbd[data-hold='alt'] { border-color: transparent; background: var(--lit); color: var(--lit-ink); }
@@ -731,6 +731,8 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entry-cover { --round: 9px; --soft: 4px; grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
 .entry:hover .entry-cover { scale: 1.03; }
 .entry-more { top: 14px; right: -8px; }
+.entries:not([data-no-covers]) .entry-cover + .entry-more { right: 131px; }
+.entries[data-dense]:not([data-no-covers]) .entry-cover + .entry-more { right: 88px; }
 
 /* What somebody puts in order: its number, and what it belongs to by how far in it stands. */
 .contents { margin: 0; padding: 0; list-style: none; }
@@ -781,6 +783,15 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 [data-found] { animation: named 1.8s var(--ease); }
 @keyframes named { from, 60% { background-color: var(--accent-soft); } }
 
+/* What was deleted: only names, so nothing in a row leads anywhere. */
+.trash-list li { height: auto; min-height: 48px; }
+.trash-what { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-width: 0; padding: 8px 0; }
+.trash-what b { min-width: 0; font-size: 15px; font-weight: 550; overflow-wrap: anywhere; }
+.trash-what small { color: var(--ink-3); font-size: 13px; }
+.trash-list li > .button:last-child { opacity: 1; }
+.tag-list .trash-days { color: var(--ink-3); font-size: 13px; }
+.tag-list .trash-days:hover { background: none; }
+
 /* A group is a card of rows: what each is on the left, how it stands on the right. */
 .set { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .set-over { display: flex; align-items: center; justify-content: space-between; min-height: 24px; padding: 0 4px 0 16px; }
@@ -791,6 +802,9 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .set-box > * + *, .set-fold > .set-row + .set-row { box-shadow: inset 0 1px 0 var(--line); }
 .set-row > .icon { flex: none; color: var(--ink-3); }
 .set-row > :is(span:not([class]), .set-long, .field) { flex: 1 0 auto; min-width: 0; }
+form.set-row { scroll-margin: 24px; }
+form.set-row > input.field { flex: 1 1 0; }
+form.set-row > input.field + div { flex: none; }
 .set-row > .set-long { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-row > div { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .set-row .line { flex: 0 1 300px; width: 300px; }
@@ -1075,6 +1089,8 @@ button.agent-top:hover { background: var(--hover); }
 }
 .set-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; scroll-margin: 24px; }
 .set-key > div { display: flex; gap: 6px; }
+.set-key > div:last-child { justify-content: flex-end; }
+.set-key > div:not(:last-child) > .button { margin-left: -10px; }
 .set-key label { display: grid; gap: 6px; }
 .set-key textarea.set-code { height: auto; padding-block: 8px; font: 13px/1.6 var(--code); resize: vertical; white-space: pre; }
 .set-bad { margin-left: 10px; color: var(--danger); }
@@ -1390,7 +1406,11 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-lint::after { content: attr(data-issue); position: absolute; top: calc(100% - 2px); left: 0; max-width: 100%; overflow: hidden; font: 450 12px/18px var(--sans); color: var(--danger); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .ed-note { font-size: 14px; line-height: 1.7; color: var(--ink-2); }
 .ed-note-label { color: var(--ink-3); }
+.ed-note-label[data-number] { font-size: 0; }
+.ed-note-label[data-number]::after { content: attr(data-number); font-size: 14px; font-variant-numeric: tabular-nums; }
 .ed-reference { font-size: 0.72em; vertical-align: 0.42em; line-height: 0; color: var(--accent); }
+.ed-reference[data-number] { font-size: 0; vertical-align: baseline; }
+.ed-reference[data-number]::after { content: attr(data-number); padding-inline: 1px; font-size: 12.5px; vertical-align: 6px; }
 .ed-cite { color: var(--accent); cursor: default; }
 .ed-cite::before { content: attr(data-said); }
 .ed-cite[data-bad] { color: var(--danger); }
@@ -1793,8 +1813,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prop-tall .field { min-height: 32px; }
 .prop-tall .field:is(textarea) { padding: 6px 10px; }
 .prop-section { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
-.prop-section h3 button { display: flex; align-items: center; gap: 4px; width: 100%; height: 32px; font-weight: 550; }
-.prop-section h3 .icon { color: var(--ink-3); transition: rotate 140ms var(--ease); }
+.prop-section h2 button { display: flex; align-items: center; gap: 4px; width: 100%; height: 32px; font-weight: 550; }
+.prop-section h2 .icon { color: var(--ink-3); transition: rotate 140ms var(--ease); }
 .prop-section [aria-expanded='true'] .icon { rotate: 90deg; }
 .prop-links a { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-inline: -8px; padding: 4px 8px; border-radius: 7px; }
 .prop-links a:hover { background: var(--hover); }
@@ -1865,6 +1885,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* Looks of the picture for shared links. */
 .dialog-looks { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); background: var(--page); }
 .looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 16px; min-height: 0; padding: 4px 20px 24px; overflow-y: auto; overscroll-behavior: none; }
+.dialog-looks .looks-by { margin: 0; padding: 12px 20px 16px; box-shadow: inset 0 1px 0 var(--line); }
 .looks > button { display: grid; gap: 8px; color: var(--ink-2); text-align: start; }
 .looks > button[aria-pressed='true'] { font-weight: 550; color: var(--ink); }
 .looks .card { aspect-ratio: 1200 / 630; border-radius: 8px; background: var(--hover); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
@@ -2194,6 +2215,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .ed-grip { display: none; }
   .ed-insert .button { width: 36px; height: 36px; }
   :is(.side-space, .side-note) > .button { top: 5px; opacity: 1; }
+  .tag-list .button { opacity: 1; }
   .prose[contenteditable='true'] .song { padding-right: 76px; }
 }
 

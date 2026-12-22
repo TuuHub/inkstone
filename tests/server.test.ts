@@ -776,10 +776,7 @@ test('an agent can do whatever the owner does here, except to let others in', as
   expect(back).not.toHaveProperty('deferred');
   expect([await inShelf('draft', { stage: 'revising' }), await inShelf('draft', { stage: 'ready' })]).toEqual([true, false]);
 
-  // Gone for good only from the archive.
-  expect((await tool('delete', { post: inner.id })).error).toContain('Archive it first');
-  await tool('set_post', { post: inner.id, archived: true });
-  expect((await tool('delete', { post: inner.id })).data).toEqual({ deleted: true });
+  expect((await tool('delete', { post: inner.id })).data).toEqual({ deleted: true, can_be_restored_for_days: 30 });
   expect((await tool('delete', { space: '工作' })).data).toEqual({ deleted: true });
   expect(app.store.get('space', opened.space)).toBeNull();
 
@@ -961,7 +958,7 @@ test('each site has its own address, hook and key, and reads only what is its ow
   store.set('space', 'space-second', { sort: 'date' }, by);
   expect((await read('posts', key)).posts[0]).not.toHaveProperty('under');
   for (const one of [inside, before]) await tool('unpublish_post', { post: one.id });
-  for (const one of [inside, chapter, before]) { await tool('set_post', { post: one.id, archived: true }); await tool('delete', { post: one.id }); }
+  for (const one of [inside, chapter, before]) await tool('delete', { post: one.id });
 
   store.set('space', 'space-second', { address: 'https://second.example/{slug}', draft: 'https://second.example/draft/{key}/{lang}' }, by);
   const { url } = (await (await post(`/api/posts/${id}/draft`)).json()) as { url: string };
@@ -981,7 +978,6 @@ test('each site has its own address, hook and key, and reads only what is its ow
   expect((await tool('connect_site', { space: '第二站', hook: '' })).data).toMatchObject({ hook: null });
   await tool('unpublish_post', { post: first.id });
   await tool('unpublish_post', { post: id });
-  await tool('set_post', { post: id, archived: true });
   await tool('delete', { post: id });
   await tool('delete', { space: '第二站' });
   expect((await ask('posts', data.new_key)).status).toBe(401);

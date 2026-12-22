@@ -6,7 +6,7 @@ import { CARD_SERVICE, CARD_THEMES, readCard } from '../shared/card.ts';
 import { BLOCK_CHECKS, FIELD_TYPES, whyNot } from '../shared/blocks/define.ts';
 import { largest, pixelsOf, shapeOf } from '../shared/crop.ts';
 import { authorLook } from '../shared/face/address.ts';
-import { below, hasSteps, isByHand, MAIN, OWNER, slugify, type Author, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
+import { below, hasSteps, isByHand, MAIN, OWNER, slugify, TRASH_DAYS, type Author, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
 import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
@@ -465,7 +465,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     } satisfies Tool] : []),
     {
       name: 'delete',
-      description: 'Removes one thing for good; nothing brings it back. Only when the owner asked for that very thing to be deleted. A post or note has to be archived first (set_post), a space has to be empty.',
+      description: `Removes one thing, only when the owner asked for that very thing to be deleted. A post or note can be had back for ${TRASH_DAYS} days with restore_post. All else is gone for good. What readers have has to be unpublished first, and a space has to be empty.`,
       needs: 'delete',
       final: true,
       properties: { post: string('A post or note: its id.'), with_notes_under: flag('Needed when other notes lie under it: they go too.'), tag: string('Its name, slug or id.'), space: string('Its id or name.'), comment: string('Its id.'), block: string('One made here: its name. Texts that hold it keep its words.') },
@@ -475,11 +475,12 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         if (!model || more) throw new Mistake('Name one thing to delete.');
         if (model === 'post') {
           const entry = post(input, agent);
-          if (!entry.archivedAt) throw new Mistake('Archive it first with set_post. From there it can still be brought back.');
           const inside = below(store.list('post'), entry.id);
           if (inside.length && under !== true) throw new Mistake(`${inside.length} more lie under it and would go too: ${inside.slice(0, 10).map(({ title }) => title || 'Untitled').join(', ')}. Move them, or say with_notes_under.`);
           change({ model, record: entry.id, op: 'delete', set: {} }, agent);
-        } else if (model === 'tag') {
+          return { deleted: true, ...(store.inTrash(entry.id) ? { can_be_restored_for_days: TRASH_DAYS } : {}) };
+        }
+        if (model === 'tag') {
           const { id, name: called } = tagOf(name);
           const used = store.list('post').filter((entry) => entry.tags.includes(id));
           if (used.length) throw new Mistake(`"${called}" is on ${used.length} ${used.length === 1 ? 'post' : 'posts'}. Take it off them first.`);
