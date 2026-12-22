@@ -41,6 +41,8 @@ export interface PostFields {
   /** The cover: in lists, on shared cards, and on top of the page where the site puts one. */
   shareImage: string;
   shareImageAlt: string;
+  /** What is written under it. */
+  shareImageCaption: string;
   shareImageBy: PictureBy | null;
   /** Where this text first appeared, when that is elsewhere. */
   canonical: string;
@@ -145,7 +147,7 @@ export const isWritable = (model: string): model is Writable => Object.hasOwn(CH
 
 export const NEW_POST: PostFields = {
   slug: '', status: 'draft', visibility: 'public', featured: false, tags: [], lang: 'en', langs: [], credits: [],
-  shareImage: '', shareImageAlt: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null,
+  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null,
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
 
@@ -194,6 +196,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
       typeof credit === 'object' && credit !== null && text(200)((credit as Credit).ai) && text(500)((credit as Credit).note)),
     shareImage: address,
     shareImageAlt: text(1000),
+    shareImageCaption: text(1000),
     shareImageBy: (value) => value === null || (typeof value === 'object' && text(200)((value as PictureBy).name) && address((value as PictureBy).url)),
     canonical: address,
     noindex: flag,

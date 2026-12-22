@@ -30,17 +30,78 @@ export function useMedia(query: string): boolean {
 }
 export const NARROW = '(max-width: 860px)';
 
-export function Button({ icon, label, kind = 'quiet', children, className = '', ...rest }: {
+// --- What an icon does, said beside it -------------------------------------------------
+
+const TIP_AFTER_MS = 500;
+/** Just after one was read, the next one along needs no waiting. */
+const TIP_WARM_MS = 400;
+let warmUntil = 0;
+
+/** The keys of a shortcut, each on its own cap. */
+export const Keys = ({ of }: { of: string }) => (
+  <span className="caps">{keys(of).match(/Ctrl|Shift|Alt|./gu)?.filter((key) => key.trim()).map((key, index) => <kbd key={index}>{key}</kbd>)}</span>
+);
+
+/** Hangs the words on an element for as long as the pointer rests there. */
+export function useTip(label: string | undefined, shortcut?: string) {
+  const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
+  const timer = React.useRef(0);
+  const hide = () => {
+    window.clearTimeout(timer.current);
+    if (anchor) warmUntil = Date.now() + TIP_WARM_MS;
+    setAnchor(null);
+  };
+  React.useEffect(() => () => window.clearTimeout(timer.current), []);
+  const props = label ? {
+    onPointerEnter: (event: React.PointerEvent<HTMLElement>) => {
+      if (event.pointerType !== 'mouse') return;
+      const element = event.currentTarget;
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setAnchor(element), Date.now() < warmUntil ? 0 : TIP_AFTER_MS);
+    },
+    onPointerLeave: hide,
+    onPointerDown: hide,
+  } : {};
+  return { props, tip: anchor && label ? <Tip anchor={anchor} label={label} shortcut={shortcut} /> : null };
+}
+
+function Tip({ anchor, label, shortcut }: { anchor: HTMLElement; label: string; shortcut?: string }) {
+  const tip = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const element = tip.current!;
+    // Above what opened under it, when something did.
+    const isOpen = anchor.getAttribute('aria-expanded') === 'true';
+    void computePosition(anchor, element, { placement: isOpen ? 'top' : 'bottom', strategy: 'fixed', middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })] })
+      .then(({ x, y }) => { element.style.translate = `${Math.round(x)}px ${Math.round(y)}px`; element.dataset.placed = ''; });
+  }, [anchor]);
+  return createPortal(<div ref={tip} className="tip" role="tooltip">{label}{shortcut && <Keys of={shortcut} />}</div>, document.body);
+}
+
+export function Button({ icon, label, shortcut, kind = 'quiet', children, className = '', onPointerEnter, onPointerLeave, onPointerDown, ...rest }: {
   icon?: IconName;
   /** For a button that is only an icon: what it does, read out and on hover. */
   label?: string;
+  /** Said beside the label: `⌘B`. */
+  shortcut?: string;
   kind?: 'quiet' | 'plain' | 'main' | 'danger';
 } & React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> }) {
+  const { props, tip } = useTip(children ? undefined : label, shortcut);
   return (
-    <button type="button" className={`button button-${kind} ${children ? '' : 'button-icon'} ${className}`} aria-label={label} title={children ? undefined : label} {...rest}>
-      {icon && <Icon name={icon} />}
-      {children}
-    </button>
+    <>
+      <button
+        type="button"
+        className={`button button-${kind} ${children ? '' : 'button-icon'} ${className}`}
+        aria-label={label}
+        onPointerEnter={(event) => { props.onPointerEnter?.(event); onPointerEnter?.(event); }}
+        onPointerLeave={(event) => { props.onPointerLeave?.(); onPointerLeave?.(event); }}
+        onPointerDown={(event) => { props.onPointerDown?.(); onPointerDown?.(event); }}
+        {...rest}
+      >
+        {icon && <Icon name={icon} />}
+        {children}
+      </button>
+      {tip}
+    </>
   );
 }
 
@@ -276,7 +337,7 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
     element.showModal();
     return () => element.close();
   }, []);
-  return (
+  return createPortal(
     <dialog
       ref={dialog}
       className={`dialog ${className}`}
@@ -286,7 +347,8 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
       onPointerDown={(event) => { if (event.target === dialog.current) onClose(); }}
     >
       <div className="dialog-in">{children}</div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 

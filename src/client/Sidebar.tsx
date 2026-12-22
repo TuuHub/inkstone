@@ -6,8 +6,8 @@ import { Icon } from './icons.tsx';
 import { titleOf, usePosts, useSettings, useStatus, useWorld } from './library.tsx';
 import { AgentMark, Logo } from './Marks.tsx';
 import { Dot, useStanding } from './parts.tsx';
-import { Link, useRoute } from './route.ts';
-import { Button, keys } from './ui/ui.tsx';
+import { go, Link, useRoute } from './route.ts';
+import { Button } from './ui/ui.tsx';
 
 const SHOWN = 15;
 
@@ -27,7 +27,8 @@ function Row({ post, current }: { post: Post; current: boolean }) {
   );
 }
 
-const STATUS = { starting: '载入中', offline: '离线', sending: '保存中', synced: '', 'signed-out': '已退出' };
+// Saving is a matter of course. Only what is not as it should be is said.
+const STATUS = { starting: '', offline: '离线', sending: '', synced: '', 'signed-out': '已退出' };
 
 export function Sidebar({ onHide }: { onHide: () => void }) {
   const world = useWorld();
@@ -52,7 +53,7 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
     <nav aria-label="文章">
       <div className="side-top">
         <Link to="/" className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
-        <Button icon="search" label={`搜索 ${keys('⌘K')}`} onClick={openCommand} />
+        <Button icon="search" label="搜索" shortcut="⌘K" onClick={openCommand} />
         <Button icon="compose" label="新文章" onClick={() => newPost(world)} />
       </div>
       <div className="side-scroll">
@@ -65,8 +66,8 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
       </div>
       <div className="side-foot">
         <span className="side-status" data-status={status} role="status">{STATUS[status]}</span>
-        <Link to="/settings" className="button button-quiet button-icon" aria-label="设置" title="设置"><Icon name="gear" /></Link>
-        <Button icon="sidebar" label={`收起侧栏 ${keys('⌘\\')}`} onClick={onHide} />
+        <Button icon="gear" label="设置" onClick={() => go('/settings')} />
+        <Button icon="sidebar" label="收起侧栏" shortcut={'⌘\\'} onClick={onHide} />
       </div>
     </nav>
   );

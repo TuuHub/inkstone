@@ -4,6 +4,7 @@
 import type { JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
+import type { CalloutColor } from './cards.ts';
 import { CJK } from './cjk.ts';
 import { parseMusicDirective, type SongSource } from './music-input.ts';
 
@@ -13,19 +14,84 @@ const STRONG = /^\*\*(?=[^\s*])((?:[^*\n]|\*(?!\*))*?[^\s*])\*\*(?!\*)/u;
 interface MarkedLike {
   use: (extension: { tokenizer: Record<string, unknown> }) => unknown;
 }
+interface Tokenizer {
+  lexer: { inlineTokens: (source: string) => unknown[]; blockTokens: (source: string) => unknown[] };
+  html: (source: string) => { raw: string; text: string } | undefined;
+  tag: (source: string) => { raw: string } | undefined;
+}
+/** What `use` put its own in front of. */
+const usual = (tokenizer: Tokenizer) => Object.getPrototypeOf(tokenizer) as Tokenizer;
+
+/** Tags of HTML, so that the `<T>` of a text about code stays text. */
+const TAG = /^<\/?(?:a|abbr|address|article|aside|audio|b|bdi|bdo|big|blockquote|br|button|canvas|center|cite|code|dd|del|details|dfn|div|dl|dt|em|embed|fieldset|figcaption|figure|font|footer|form|h[1-6]|header|hr|i|iframe|img|input|ins|kbd|label|li|link|main|mark|math|nav|noscript|object|ol|p|picture|pre|q|s|samp|script|section|select|small|source|span|strike|strong|style|sub|summary|sup|svg|table|tbody|td|textarea|tfoot|th|thead|time|tr|tt|u|ul|var|video|wbr)(?=[\s/>])/iu;
+/** Of these, the ones a text has a mark for. */
+const MARKS = /^<\/?(?:a|b|code|del|em|i|s|strike|strong)(?=[\s/>])/iu;
+
+/** And the ones that are a thing themselves: never dropped for having no words. */
+const THING = /^ {0,3}<\/?(audio|button|canvas|embed|form|iframe|math|object|picture|select|svg|video)(?=[\s/>])/iu;
+
+/** A thing at the start of a line, which CommonMark would leave inside a paragraph. */
+function readThing(source: string): string | null {
+  const name = source.match(THING)?.[1];
+  if (!name) return null;
+  const close = source.match(new RegExp(`</${name}\\s*>[^\\n]*(?:\\n|$)`, 'iu'));
+  const end = close ? close.index! + close[0].length : source.search(/\n[ \t]*\n/u);
+  return end < 0 ? source : source.slice(0, end);
+}
+
+const attribute = (tag: string, name: string) => {
+  const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'iu'));
+  return (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').replaceAll('&amp;', '&').replaceAll('&quot;', '"');
+};
+
+/** `<details>` with whatever is in it, blank lines and all, up to the one that closes it. */
+function readDetails(source: string): { raw: string; summary: string; inside: string } | null {
+  const open = source.match(/^ {0,3}<details\b[^>]*>\s*(?:<summary\b[^>]*>([\s\S]*?)<\/summary>)?/iu);
+  if (!open) return null;
+  let depth = 1;
+  for (const tag of source.slice(open[0].length).matchAll(/<(\/?)details\b[^>]*>/giu)) {
+    depth += tag[1] ? -1 : 1;
+    if (depth) continue;
+    const end = open[0].length + tag.index;
+    const raw = source.slice(0, end + tag[0].length);
+    return { raw: raw + (source.slice(raw.length).match(/^[ \t]*\n?/u)?.[0] ?? ''), summary: (open[1] ?? '').replace(/<[^>]*>/gu, '').replace(/\s+/gu, ' ').trim(), inside: source.slice(open[0].length, end).trim() };
+  }
+  return null;
+}
 
 /**
  * CommonMark closes `**重点：**后面` only when a space follows, which Chinese does
  * not write. Next to a Han character the stars mean bold whatever is beside them.
  *
- * And `[^1]: a note` would be the address of a link called `^1`. Here it is a
+ * `[^1]: a note` would be the address of a link called `^1`. Here it is a
  * footnote, a paragraph like any other.
+ *
+ * And markup among the lines is kept whole, for `outside/text.ts` to read as the
+ * blocks it stands for, where there is a browser to do it.
  */
 export function teachMarkdown(marked: unknown): void {
   (marked as MarkedLike).use({
     tokenizer: {
       // `false` leaves it to the usual rule; nothing at all says it is not one.
       def: (src: string) => (/^ {0,3}\[\^/u.test(src) ? undefined : false),
+      html(this: Tokenizer, src: string) {
+        const details = readDetails(src);
+        if (details) return { type: 'container-toggle', raw: details.raw, words: details.summary, attributes: {}, tokens: this.lexer.blockTokens(details.inside) };
+        const thing = readThing(src);
+        const token = thing ? { raw: thing, text: thing } : usual(this).html.call(this, src);
+        if (!token) return undefined;
+        if (/^\s*<!--[\s\S]*-->\s*$/u.test(token.raw)) return { type: 'space', raw: token.raw };
+        return TAG.test(token.text.trimStart()) ? { type: 'code', codeBlockStyle: 'indented', raw: token.raw, lang: 'html raw', text: token.text.trim() } : false;
+      },
+      tag(this: Tokenizer, src: string) {
+        const token = usual(this).tag.call(this, src);
+        if (!token || !TAG.test(token.raw)) return token?.raw.startsWith('<!--') ? { type: 'nothing', raw: token.raw } : false;
+        if (/^<br\b/iu.test(token.raw)) return { type: 'br', raw: token.raw };
+        if (/^<img\b/iu.test(token.raw) && attribute(token.raw, 'src')) return { type: 'image', raw: token.raw, href: attribute(token.raw, 'src'), title: null, text: attribute(token.raw, 'alt') };
+        if (THING.test(token.raw)) return { type: 'text', raw: token.raw, text: token.raw };
+        // The words of a tag there is no mark for are what it was about.
+        return MARKS.test(token.raw) ? false : { type: 'nothing', raw: token.raw };
+      },
       emStrong(this: { lexer: { inlineTokens: (src: string) => unknown[] } }, src: string, _masked: string, previous = '') {
         const match = src.match(STRONG);
         if (!match) return false;
@@ -52,25 +118,93 @@ function splitNotes(node: JSONContent): JSONContent[] {
   return parts.length > 1 ? parts.map((part) => ({ ...node, content: part })) : [node];
 }
 
+const isBreak = (node: JSONContent | undefined) => node?.type === 'hardBreak' || (node?.type === 'text' && !node.text?.trim());
+const isItalic = (node: JSONContent) => Boolean(node.marks?.some((mark) => mark.type === 'italic'));
+
+/**
+ * A picture alone on its line arrives inside a paragraph. It is a block of its
+ * own, between what came before it and what comes after; a line in italics
+ * right under it is how Markdown writes a caption.
+ */
+function liftFigures(node: JSONContent): JSONContent[] {
+  const content = node.content ?? [];
+  if (!content.some((child) => child.type === 'figure')) return [node];
+  const parts: JSONContent[] = [];
+  let line: JSONContent[] = [];
+  const end = () => {
+    while (isBreak(line[0])) line.shift();
+    while (isBreak(line.at(-1))) line.pop();
+    const last = line.at(-1);
+    if (last?.text) line = [...line.slice(0, -1), { ...last, text: last.text.trimEnd() }];
+    if (line.length) parts.push({ ...node, content: line });
+    line = [];
+  };
+  for (let index = 0; index < content.length; index += 1) {
+    const child = content[index]!;
+    if (child.type !== 'figure') {
+      line.push(child);
+      continue;
+    }
+    end();
+    let next = index + 1;
+    while (isBreak(content[next])) next += 1;
+    const from = next;
+    while (content[next] && content[next]!.type !== 'hardBreak' && isItalic(content[next]!)) next += 1;
+    const under = next > from && from > index + 1 && (!content[next] || content[next]!.type === 'hardBreak');
+    parts.push(under && !child.content?.length
+      ? { ...child, content: content.slice(from, next).map(({ marks, ...text }) => { const rest = marks?.filter((mark) => mark.type !== 'italic'); return rest?.length ? { ...text, marks: rest } : text; }) }
+      : child);
+    if (under && !child.content?.length) index = next - 1;
+  }
+  end();
+  return parts;
+}
+
+const ALERTS: Record<string, [string, CalloutColor]> = {
+  note: ['📝', 'blue'], info: ['ℹ️', 'blue'], abstract: ['📋', 'blue'], summary: ['📋', 'blue'], tldr: ['📋', 'blue'], todo: ['☑️', 'blue'],
+  tip: ['💡', 'green'], hint: ['💡', 'green'], success: ['✅', 'green'], check: ['✅', 'green'], done: ['✅', 'green'],
+  important: ['❗', 'purple'], example: ['🔎', 'purple'], question: ['❓', 'yellow'], help: ['❓', 'yellow'], faq: ['❓', 'yellow'],
+  warning: ['⚠️', 'yellow'], attention: ['⚠️', 'yellow'], caution: ['🛑', 'red'], danger: ['🛑', 'red'], error: ['🛑', 'red'], failure: ['❌', 'red'], bug: ['🐛', 'red'],
+};
+
+/** `> [!tip]` as GitHub and Obsidian write it. */
+function readAlert(node: JSONContent): JSONContent[] | null {
+  const [first, ...others] = node.content ?? [];
+  const mark = first?.type === 'paragraph' ? first.content?.[0]?.text?.match(/^\[!(\w+)\][+-]?[ \t]*/u) : null;
+  const alert = ALERTS[mark?.[1]?.toLowerCase() ?? ''];
+  if (!mark || !alert) return null;
+  const [head, ...tail] = first!.content!;
+  const words = head!.text!.slice(mark[0].length);
+  const line = [...(words ? [{ ...head!, text: words }] : []), ...tail];
+  // What follows the mark on its own line is a title.
+  const stop = line.findIndex((child) => child.type === 'hardBreak');
+  const title = (stop < 0 ? line : line.slice(0, stop)).map((child) => (child.type === 'text' && !child.marks?.some(({ type }) => type === 'bold') ? { ...child, marks: [...(child.marks ?? []), { type: 'bold' }] } : child));
+  const lines = [title, stop < 0 ? [] : line.slice(stop + 1)];
+  let at = 0;
+  for (; others[at]?.type === 'paragraph'; at += 1) lines.push(others[at]!.content ?? []);
+  const said = lines.filter((part) => part.length).flatMap((part, index) => (index ? [{ type: 'hardBreak' }, ...part] : part));
+  return [{ type: 'callout', attrs: { emoji: alert[0], color: alert[1] }, content: said }, ...others.slice(at)];
+}
+
+const HOLDERS = new Set(['blockquote', 'toggle', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'table', 'tableRow', 'tableCell', 'tableHeader']);
+
 /** Parsed Markdown brought to what a post allows, songs and pictures in their places. */
 export function settle(content: JSONContent[], sources: SongSource[]): JSONContent[] {
   return content.flatMap((node): JSONContent[] => {
     if (node.type === 'paragraph') {
       const music = parseMusicDirective(plainText(node), sources);
-      if (music) return [{ type: 'music', attrs: { ...music } }];
-      // A picture alone on its line arrives inside a paragraph.
-      const figures = (node.content ?? []).filter((child) => child.type === 'figure');
-      if (figures.length) {
-        const rest = (node.content ?? []).filter((child) => child.type !== 'figure');
-        return rest.some((child) => plainText(child).trim()) ? [{ ...node, content: rest }, ...figures] : figures;
-      }
-      return splitNotes(node);
+      return music ? [{ type: 'music', attrs: { ...music } }] : liftFigures(node).flatMap((part) => (part.type === 'paragraph' ? splitNotes(part) : [part]));
     }
     if (node.type === 'codeBlock' && /^html\s+raw$/u.test(String(node.attrs?.language ?? ''))) {
       return [{ type: 'htmlBlock', attrs: { html: plainText(node) } }];
     }
-    if (node.type === 'blockquote' && node.content) return [{ ...node, content: settle(node.content, sources) }];
-    return [node];
+    if (!node.content || !HOLDERS.has(node.type!)) return [node];
+    const alert = node.type === 'blockquote' ? readAlert(node) : null;
+    if (alert) return settle(alert, sources);
+    const inside = settle(node.content, sources);
+    // An item begins with a line of text, if an empty one.
+    if (/Item$/u.test(node.type!) && inside[0]?.type !== 'paragraph') inside.unshift({ type: 'paragraph' });
+    return [{ ...node, content: inside }];
   });
 }
 

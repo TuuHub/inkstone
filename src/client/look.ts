@@ -89,7 +89,7 @@ export function useLook({ accent, font, logo, logoInk }: SettingsFields): void {
       pen.fillStyle = system.matches ? '#eeeeec' : '#262523';
       pen.fillRect(0, 0, ICON, ICON);
       icon.href = pen.canvas.toDataURL();
-    }, () => undefined);
+    }).catch(() => undefined);
     tint();
     system.addEventListener('change', tint);
     return () => { over = true; system.removeEventListener('change', tint); };

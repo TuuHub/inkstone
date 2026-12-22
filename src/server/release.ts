@@ -31,6 +31,7 @@ export interface Published {
   credits: Post['credits'];
   shareImage: string;
   shareImageAlt: string;
+  shareImageCaption: string;
   shareImageBy: PictureBy | null;
   canonical: string;
   noindex: boolean;
@@ -120,6 +121,7 @@ export class Releases {
       credits: post.credits,
       shareImage: post.shareImage,
       shareImageAlt: post.shareImageAlt,
+      shareImageCaption: post.shareImageCaption,
       shareImageBy: post.shareImageBy,
       canonical: post.canonical,
       noindex: post.noindex,

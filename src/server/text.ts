@@ -8,9 +8,18 @@ import { renderToHTMLString } from '@tiptap/static-renderer/pm/html-string';
 import { updateYFragment, yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 
+import type { Picture } from '../shared/text/cards.ts';
 import { openingOf, plainText, settle, teachMarkdown, wordsIn } from '../shared/text/markdown.ts';
 import type { SongSource } from '../shared/text/music-input.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
+
+/** A cell of one line is that line, not a paragraph in a box. */
+const cell = (tag: 'td' | 'th') => ({ node, children }: { node: ProseMirrorNode; children?: unknown }) => {
+  const { colspan, rowspan, align } = node.attrs as { colspan: number; rowspan: number; align: string | null };
+  const inside = [children].flat().join('');
+  const line = node.childCount === 1 && node.firstChild!.type.name === 'paragraph' ? inside.replace(/^<p>([\s\S]*)<\/p>$/u, '$1') : inside;
+  return `<${tag}${colspan > 1 ? ` colspan="${colspan}"` : ''}${rowspan > 1 ? ` rowspan="${rowspan}"` : ''}${align ? ` style="text-align:${align}"` : ''}>${line}</${tag}>`;
+};
 
 /** The name Tiptap's collaboration keeps the text under. */
 const FIELD = 'default';
@@ -40,13 +49,14 @@ export class Texts {
     return renderToHTMLString({
       extensions: this.extensions,
       content: { ...doc, content },
-      options: { nodeMapping: { htmlBlock: ({ node: block }) => String(block.attrs.html) } },
+      options: { nodeMapping: { htmlBlock: ({ node: block }) => String(block.attrs.html), tableCell: cell('td'), tableHeader: cell('th') } },
     });
   }
 
   /** Marks of our own come out as they are written, not with Markdown's backslashes. */
   private write(json: JSONContent): string {
-    const markdown = this.markdown.serialize({ type: 'doc', content: [json] }).trim();
+    // A picture an item begins with goes on the item's own line.
+    const markdown = this.markdown.serialize({ type: 'doc', content: [json] }).trim().replace(/^(\s*(?:[-*+]|\d+\.)(?: \[[ x]\])?) *\n+\s+(?=!\[)/gmu, '$1 ');
     if (json.type === 'codeBlock' || json.type === 'htmlBlock' || !markdown.includes('\\[')) return markdown;
     const said = plainText(json);
     if (json.type === 'paragraph' && /^\[!\w[^\n]*\]$/u.test(said) && plainText({ content: this.markdown.parse(said).content }) === said) return said;
@@ -72,15 +82,19 @@ export class Texts {
   fromMarkdown(markdown: string, before: ProseMirrorNode): ProseMirrorNode {
     const kept = new Map<string, JSONContent[]>();
     for (const { markdown: text, json } of this.blocks(before)) if (text) kept.set(text, [...(kept.get(text) ?? []), json]);
-    const pictures = new Map<string, Record<string, unknown>>();
-    before.descendants((node) => { if (node.type.name === 'figure') pictures.set(String(node.attrs.src), node.attrs); });
+    // Markdown has no place for a picture's size. The picture has not changed.
+    const sizes = new Map<string, { w: unknown; h: unknown }>();
+    const see = ({ src, w, h }: Record<string, unknown>) => { if (src && w && h) sizes.set(String(src), { w, h }); };
+    before.descendants((node) => { see(node.attrs); if (node.type.name === 'gallery') (node.attrs.pictures as Picture[]).forEach((picture) => see({ ...picture })); });
+    const sized = (json: JSONContent): JSONContent => ({
+      ...json,
+      ...(json.content ? { content: json.content.map(sized) } : {}),
+      ...(json.type === 'figure' || json.type === 'video' ? { attrs: { ...json.attrs, ...sizes.get(String(json.attrs?.src)) } } : {}),
+      ...(json.type === 'gallery' ? { attrs: { ...json.attrs, pictures: (json.attrs!.pictures as Picture[]).map((picture) => ({ ...picture, ...sizes.get(picture.src) })) } } : {}),
+    });
     const content = settle(this.markdown.parse(markdown).content ?? [], this.sources).map((json) => {
       const text = this.write(json);
-      const whole = kept.get(text)?.shift();
-      if (whole) return whole;
-      // Markdown has no place for a picture's size. The picture has not changed.
-      const picture = json.type === 'figure' && pictures.get(String(json.attrs?.src));
-      return picture ? { ...json, attrs: { ...json.attrs, w: picture.w, h: picture.h } } : json;
+      return kept.get(text)?.shift() ?? sized(json);
     });
     const node = ProseMirrorNode.fromJSON(this.schema, { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] });
     node.check();

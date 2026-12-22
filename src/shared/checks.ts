@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { inLang, said, type Post } from './model.ts';
+import type { Picture } from './text/cards.ts';
 import type { DirectiveGrammar } from './text/grammar.ts';
 import { findProblems } from './text/problems.ts';
 
@@ -53,11 +54,15 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
     node.descendants((child, pos) => {
       const at = { from: pos, to: pos + child.nodeSize };
       if (child.type.name === 'music' && !child.attrs.id) add('stop', lang, `${name}有音乐没选歌`, { at });
-      if (child.type.name === 'figure') {
-        if (/^(?:blob|data|local):/u.test(String(child.attrs.src))) add('stop', lang, `${name}图片还没传完`, { at });
-        else if (!child.attrs.alt && child.content.size === 0) bare.push(at);
-        return false;
-      }
+      const { name: type } = child.type;
+      const pictures = type === 'gallery' ? child.attrs.pictures as Picture[] : type === 'figure' ? [child.attrs as Picture] : [];
+      if ([child.attrs.src, child.attrs.poster, child.attrs.cover, child.attrs.image, ...pictures.map(({ src }) => src)].some((src) => /^(?:blob|data|local):/u.test(String(src ?? '')))) add('stop', lang, `${name}文件还没传完`, { at });
+      // What a caption says about one picture it says for whoever cannot see it.
+      else for (const picture of pictures) if (!picture.alt && !(type === 'figure' && child.content.size)) bare.push(at);
+      if (type === 'gallery' && !pictures.length) add('stop', lang, `${name}图集没有图片`, { at });
+      if (type === 'button' && !child.attrs.href) add('stop', lang, `${name}按钮没有链接`, { at });
+      if (type === 'button' && !child.content.size) add('stop', lang, `${name}按钮没有文字`, { at });
+      if ((type === 'bookmark' && !child.attrs.url) || (/^(?:video|audio|embed|figure)$/u.test(type) && !child.attrs.src)) add('stop', lang, `${name}有一块没填内容`, { at });
       return !child.isTextblock;
     });
     if (bare.length) add('warn', lang, `${name}${bare.length} 张图没有替代文字`, { at: bare[0] });

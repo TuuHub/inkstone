@@ -1,0 +1,108 @@
+// What other places give you to leave with, read into the blocks of this one.
+
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { getSchema } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { MarkdownManager } from '@tiptap/markdown';
+import { Window } from 'happy-dom';
+
+import { grammarFor } from '../src/shared/text/grammar.ts';
+import { settle, teachMarkdown } from '../src/shared/text/markdown.ts';
+import { bareNodes } from '../src/shared/text/nodes.ts';
+
+const window = new Window();
+const globals = ['DOMParser', 'Node', 'NodeFilter', 'Element', 'document'] as const;
+const before = new Map(globals.map((name) => [name, (globalThis as Record<string, unknown>)[name]]));
+// A parser per page, as in a browser: happy-dom ties one to its window.
+beforeAll(() => { for (const name of globals) (globalThis as Record<string, unknown>)[name] = window[name as keyof Window]; });
+afterAll(() => { for (const [name, value] of before) (globalThis as Record<string, unknown>)[name] = value; });
+
+const { readHtml, settleMarkdown, withoutMarkup } = await import('../src/client/outside/text.ts');
+const { readWordPressText } = await import('../src/client/outside/wordpress.ts');
+const { readFront, readMarkdown } = await import('../src/client/outside/pages.ts');
+
+const schema = getSchema(bareNodes([]));
+const grammar = grammarFor({ clip: { kind: 'block', attributes: { id: { required: true } }, from: '^https://example\\.com/clip\\?id=(?<id>\\d+)' } });
+const read = (html: string) => readHtml(html, schema, grammar).node;
+/** The blocks in a line each: what they are, what they show, what they say. */
+const outline = (node: ProseMirrorNode) => {
+  const lines: string[] = [];
+  node.forEach((block) => {
+    const { attrs } = block;
+    const shows = (attrs.pictures as { src: string }[] | undefined)?.map(({ src }) => src.split('/').at(-1)).join('+') ?? attrs.src ?? attrs.url ?? attrs.href ?? '';
+    lines.push([block.type.name, shows, attrs.width && attrs.width !== 'regular' ? `(${attrs.width})` : '', block.textContent].filter(Boolean).join(' '));
+  });
+  return lines;
+};
+
+test('Ghost: every card it has becomes a block', () => {
+  expect(outline(read(`
+    <figure class="kg-card kg-gallery-card kg-width-wide kg-card-hascaption"><div class="kg-gallery-container"><div class="kg-gallery-row"><div class="kg-gallery-image"><img src="https://a.b/1.jpg" width="10" height="20"></div><div class="kg-gallery-image"><img src="https://a.b/2.jpg"></div></div></div><figcaption><p><span style="white-space: pre-wrap;">Two of them</span></p></figcaption></figure>
+    <figure class="kg-card kg-video-card kg-width-regular" data-kg-thumbnail="https://a.b/t.jpg"><div class="kg-video-container"><video src="https://a.b/f.mp4" poster="https://img.spacergif.org/v1/1x1/0a/spacer.png" width="16" height="9"></video></div><figcaption>The sea</figcaption></figure>
+    <figure class="kg-card kg-image-card"><a href="https://c.d/"><img src="https://a.b/3.jpg"></a></figure>
+    <div class="kg-card kg-callout-card kg-callout-card-blue"><div class="kg-callout-emoji">💡</div><div class="kg-callout-text">Mind <b>this</b></div></div>
+    <figure class="kg-card kg-embed-card"><iframe width="200" height="150" src="https://www.youtube.com/embed/abcdefghijk?feature=oembed"></iframe></figure>
+    <iframe src="https://example.com/clip?id=42"></iframe>
+  `))).toEqual([
+    'gallery 1.jpg+2.jpg (wide) Two of them', 'video https://a.b/f.mp4 The sea', 'figure https://a.b/3.jpg', 'callout Mind this',
+    'embed https://www.youtube.com/embed/abcdefghijk?feature=oembed', 'paragraph [!clip id=42]',
+  ]);
+});
+
+test('WordPress: blocks, and the shortcodes of older posts', () => {
+  expect(outline(read('<p>a <a href="https://c.d/"><img src="https://a.b/1.jpg"></a><br><em>under</em><br>b</p><p><img src="https://a.b/2.jpg"></p>'))).toEqual(['paragraph a', 'figure https://a.b/1.jpg under', 'paragraph b', 'figure https://a.b/2.jpg']);
+  expect(outline(read(readWordPressText(`<!-- wp:gallery {"ids":[1,2]} -->
+<figure class="wp-block-gallery has-nested-images columns-2"><figure class="wp-block-image"><img src="https://a.b/1.jpg" alt=""/></figure><figure class="wp-block-image"><img src="https://a.b/2.jpg" alt=""/></figure><figcaption class="blocks-gallery-caption wp-element-caption">Both</figcaption></figure>
+<!-- /wp:gallery -->
+<!-- wp:embed {"url":"https://youtu.be/abcdefghijk"} -->
+<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">
+https://youtu.be/abcdefghijk
+</div><figcaption>A film</figcaption></figure>
+<!-- /wp:embed -->
+<!-- wp:table --><figure class="wp-block-table"><table><tbody><tr><td>a</td><td>b</td></tr></tbody></table></figure><!-- /wp:table -->
+<!-- wp:details --><details class="wp-block-details"><summary>More</summary><!-- wp:paragraph --><p>inside</p><!-- /wp:paragraph --></details><!-- /wp:details -->
+<ul><li><label><input type="checkbox" checked> done</label></li><li>open</li></ul>
+<!-- wp:buttons --><div class="wp-block-buttons"><div class="wp-block-button"><a class="wp-block-button__link" href="https://c.d/">Go</a></div></div><!-- /wp:buttons -->`)))).toEqual([
+    'gallery 1.jpg+2.jpg (wide) Both', 'embed https://www.youtube-nocookie.com/embed/abcdefghijk A film', 'table ab', 'toggle inside', 'taskList doneopen', 'button https://c.d/ Go',
+  ]);
+
+  const attached = new Map([['7', { src: 'https://a.b/7.jpg', alt: 'seven', caption: '', w: 4, h: 3 }], ['8', { src: 'https://a.b/8.jpg', alt: '', caption: '', w: null, h: null }]]);
+  expect(outline(read(readWordPressText(`First line
+second line
+
+[caption id="x" align="alignnone" width="300"]<a href="https://a.b/9.jpg"><img src="https://a.b/9-300x200.jpg" width="300" height="200" /></a> Under it[/caption]
+
+[gallery ids="7,8"]
+
+[video src="https://a.b/f.mp4"][/video]
+
+https://vimeo.com/123456`, { attached })))).toEqual([
+    'paragraph First linesecond line', 'figure https://a.b/9.jpg Under it', 'gallery 7.jpg+8.jpg (wide)', 'video https://a.b/f.mp4', 'embed https://player.vimeo.com/video/123456',
+  ]);
+});
+
+test('a file of Markdown says what it is on top', () => {
+  expect(readFront('---\ntitle: "A: b"\ntags: [one, two]\ndraft: true\ncategories:\n  - three\n---\nText').about).toEqual({ title: 'A: b', tags: ['one', 'two'], draft: true, categories: ['three'] });
+  const post = readMarkdown('posts/2024-05-01-by-the-sea.md', '# By the sea\n\nIt was ![[shore.png|300]] late.');
+  expect(post).toMatchObject({ title: 'By the sea', slug: 'by-the-sea', publishedAt: '2024-05-01T00:00:00.000Z', folder: 'posts', markdown: '\nIt was ![](<shore.png>) late.' });
+});
+
+test('markup and bare addresses in Markdown become what they show', () => {
+  const manager = new MarkdownManager({ extensions: bareNodes([]), markedOptions: { gfm: true, breaks: true } });
+  teachMarkdown(manager.instance);
+  const from = (markdown: string) => outline(schema.nodeFromJSON({ type: 'doc', content: settleMarkdown(settle(manager.parse(markdown).content ?? [], []), schema, grammar) }));
+  expect(from('<p align="center">\n  <img src="https://a.b/1.png" width="300">\n</p>\n\nhttps://youtu.be/abcdefghijk\n\nhttps://example.com/clip?id=42\n\nhttps://example.com/\n\n<video src="https://a.b/f.mp4" controls></video>\n\n<div>\n\ninside\n\n</div>')).toEqual([
+    'figure https://a.b/1.png', 'embed https://www.youtube-nocookie.com/embed/abcdefghijk', 'paragraph [!clip id=42]', 'paragraph https://example.com/', 'video https://a.b/f.mp4', 'paragraph inside',
+  ]);
+});
+
+test('markup kept from before turns into blocks, and only what cannot stays', () => {
+  const doc = schema.nodeFromJSON({ type: 'doc', content: [
+    { type: 'paragraph', content: [{ type: 'text', text: 'Before' }] },
+    { type: 'htmlBlock', attrs: { html: '<figure class="kg-card kg-gallery-card"><img src="https://a.b/1.jpg"><img src="https://a.b/2.jpg"></figure>' } },
+    { type: 'htmlBlock', attrs: { html: '<svg viewBox="0 0 1 1"><path d="M0 0"/></svg>' } },
+  ] });
+  const turned = withoutMarkup(doc, schema, grammar)!;
+  expect(outline(turned)).toEqual(['paragraph Before', 'gallery 1.jpg+2.jpg', 'htmlBlock']);
+  expect(withoutMarkup(turned, schema, grammar)).toBeNull();
+});

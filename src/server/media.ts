@@ -2,15 +2,18 @@
 // address never changes meaning and the same file is kept once.
 
 import { mkdirSync } from 'node:fs';
+import { rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { DATA } from './db.ts';
 
 const TYPES: Record<string, string> = {
   'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/avif': 'avif', 'image/svg+xml': 'svg',
-  'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'video/mp4': 'mp4', 'video/webm': 'webm',
+  'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/wav': 'wav', 'audio/ogg': 'ogg',
+  'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
 };
-export const MEDIA_LIMIT = 50 * 1024 * 1024;
+/** A phone's film of a few minutes. */
+export const MEDIA_LIMIT = 500 * 1024 * 1024;
 const FOLDER = join(DATA, 'media');
 const NAME = /^[a-f0-9]{32}\.(\w+)$/u;
 
@@ -18,23 +21,47 @@ export async function keepMedia(request: Request): Promise<{ url: string } | { e
   const type = request.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
   const ending = TYPES[type];
   if (!ending) return { error: 'type', status: 415 };
-  const bytes = await request.arrayBuffer();
-  if (!bytes.byteLength || bytes.byteLength > MEDIA_LIMIT) return { error: 'size', status: 413 };
-  const name = `${new Bun.CryptoHasher('sha256').update(bytes).digest('hex').slice(0, 32)}.${ending}`;
+  if (!request.body) return { error: 'size', status: 413 };
   mkdirSync(FOLDER, { recursive: true });
-  const file = Bun.file(join(FOLDER, name));
-  if (!(await file.exists())) await Bun.write(file, bytes);
+  // Straight to the disk: a film does not belong in memory whole.
+  const coming = join(FOLDER, `.${crypto.randomUUID()}`);
+  const hash = new Bun.CryptoHasher('sha256');
+  const writer = Bun.file(coming).writer();
+  let size = 0;
+  try {
+    for await (const chunk of request.body as unknown as AsyncIterable<Uint8Array>) {
+      size += chunk.byteLength;
+      if (size > MEDIA_LIMIT) break;
+      hash.update(chunk);
+      writer.write(chunk);
+      await writer.flush();
+    }
+  } finally {
+    await writer.end();
+    if (!size || size > MEDIA_LIMIT) await unlink(coming).catch(() => undefined);
+  }
+  if (!size || size > MEDIA_LIMIT) return { error: 'size', status: 413 };
+  const name = `${hash.digest('hex').slice(0, 32)}.${ending}`;
+  await rename(coming, join(FOLDER, name));
   return { url: `/media/${name}` };
 }
 
-export async function serveMedia(name: string): Promise<Response> {
+export async function serveMedia(name: string, request: Request): Promise<Response> {
   const ending = name.match(NAME)?.[1];
   const type = Object.entries(TYPES).find(([, value]) => value === ending)?.[0];
   const file = type ? Bun.file(join(FOLDER, name)) : null;
   if (!file || !(await file.exists())) return new Response(null, { status: 404 });
-  return new Response(file, {
+  // A film is asked for in parts, and Safari plays none that comes whole.
+  const range = request.headers.get('range')?.match(/^bytes=(\d*)-(\d*)$/u);
+  const from = range?.[1] ? Number(range[1]) : range?.[2] ? Math.max(0, file.size - Number(range[2])) : 0;
+  const to = range?.[1] && range[2] ? Math.min(Number(range[2]), file.size - 1) : file.size - 1;
+  if (range && from > to) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${file.size}` } });
+  return new Response(range ? file.slice(from, to + 1) : file, {
+    status: range ? 206 : 200,
     headers: {
-      'Content-Type': type!,
+      ...(range ? { 'Content-Range': `bytes ${from}-${to}/${file.size}` } : {}),
+      'Accept-Ranges': 'bytes',
+      'Content-Type': type === 'video/quicktime' ? 'video/mp4' : type!,
       'Cache-Control': 'public, max-age=31536000, immutable',
       'Access-Control-Allow-Origin': '*',
       'X-Content-Type-Options': 'nosniff',

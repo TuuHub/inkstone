@@ -126,7 +126,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {besideOpen && <Original post={post} />}
         <div ref={setScroller} className="scroll page">
           <article className="column">
-            <Cover post={post} onChange={() => setPicking(true)} />
+            <Cover post={post} onChange={() => setPicking(true)} onDown={() => title.current?.focus()} />
             <Area
               ref={title}
               className="title"
@@ -275,7 +275,7 @@ function Translate({ post, lang, editor }: { post: Post; lang: string; editor: E
 
 const FIELD_NAMES: Record<string, string> = {
   title: '标题', excerpt: '摘要', seoTitle: '搜索标题', seoDescription: '搜索描述', slug: '网址', tags: '标签', featured: '置顶', visibility: '公开',
-  credits: 'AI 声明', shareImage: '封面', shareImageAlt: '封面', shareImageBy: '封面', canonical: '原文地址', noindex: '收录', comments: '评论', langs: '语言', publishedAt: '日期', archivedAt: '归档', lang: '语言',
+  credits: 'AI 声明', shareImage: '封面', shareImageAlt: '封面', shareImageCaption: '封面', shareImageBy: '封面', canonical: '原文地址', noindex: '收录', comments: '评论', langs: '语言', publishedAt: '日期', archivedAt: '归档', lang: '语言',
 };
 
 /** Waits at the foot of the page until the owner has looked at what an agent did. */

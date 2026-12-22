@@ -39,6 +39,13 @@ Writing notes:
 - The title is a field, not a heading. Headings in the text are ## to ####.
 - Chinese needs no space around **bold**, links or code.
 ${music ? '- A song is a line of its own: [!music id=<Apple Music song id>]\n' : ''}- A picture is ![what it shows](address "caption"). Say what it shows.
+- Other blocks open with ::: and a name and close with a line of :::. What stands between is their text:
+  - :::gallery holds one picture per line, then an empty line and the caption.
+  - :::video {src="…"} and :::embed {src="…"} hold a caption. :::audio {src="…"} holds a title.
+  - :::bookmark {url="…" title="…" description="…" image="…"} is a link with a face. It holds a caption.
+  - :::callout 💡 {color="blue"} is a short note set apart. :::toggle Title hides what it holds until it is opened.
+  - :::button {href="…"} holds the words on it.
+  - Tables are GitHub's.
 - A footnote is [^1] in the text and a paragraph "[^1]: note".
 - A fenced block marked "html raw" is kept as it is. Leave those alone unless asked.
 
@@ -120,7 +127,7 @@ export class Agents {
     for (const [from, to] of [['title', 'title'], ['excerpt', 'excerpt'], ['seo_title', 'seoTitle'], ['seo_description', 'seoDescription']] as const) {
       if (input[from] !== undefined) set[langField(at, to, lang)] = String(input[from]);
     }
-    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments'], ['translations', 'langs']] as const) {
+    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments'], ['translations', 'langs']] as const) {
       if (input[from] !== undefined) set[to] = input[from];
     }
     if (Array.isArray(set.credits)) set.credits = set.credits.map((credit: { model?: string; note?: string }) => ({ ai: String(credit.model ?? ''), note: String(credit.note ?? '') }));

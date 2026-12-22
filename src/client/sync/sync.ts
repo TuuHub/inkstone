@@ -370,7 +370,7 @@ export class Sync {
       this.meta.set(body, next);
       void this.disk.saveBody(next, frame.data);
       if (text) Y.applyUpdate(text.doc, frame.data, REMOTE);
-      if (frame.by !== 'owner') for (const listener of this.edits) listener(body, frame.by);
+      if (frame.by !== 'owner' && frame.by !== 'server') for (const listener of this.edits) listener(body, frame.by);
       this.changed();
       this.turned(body);
     }

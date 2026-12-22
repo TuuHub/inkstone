@@ -1,10 +1,12 @@
 import { posToDOMRect, type Editor } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
+import { CellSelection } from '@tiptap/pm/tables';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 
+import { LINED } from '../../shared/text/cards.ts';
 import { Icon } from '../icons.tsx';
-import { keys } from '../ui/ui.tsx';
+import { useTip } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
 
 const BLOCKS = [
@@ -15,6 +17,7 @@ const BLOCKS = [
   { id: 'quote', label: '引用', run: (editor: Editor) => editor.chain().focus().toggleBlockquote().run() },
   { id: 'bullet', label: '列表', run: (editor: Editor) => editor.chain().focus().toggleBulletList().run() },
   { id: 'ordered', label: '编号列表', run: (editor: Editor) => editor.chain().focus().toggleOrderedList().run() },
+  { id: 'task', label: '待办', run: (editor: Editor) => editor.chain().focus().toggleTaskList().run() },
   { id: 'code', label: '代码', run: (editor: Editor) => editor.chain().focus().setCodeBlock().run() },
 ] as const;
 
@@ -102,6 +105,11 @@ function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
   );
 }
 
+function BarButton({ label, shortcut, on, onClick, children }: { label: string; shortcut: string; on: boolean; onClick: () => void; children: React.ReactNode }) {
+  const { props, tip } = useTip(label, shortcut);
+  return <><button type="button" aria-label={label} aria-pressed={on} onClick={onClick} {...props}>{children}</button>{tip}</>;
+}
+
 export interface ToolbarHandle {
   /** ⌘K: true when there is something here to link. */
   editLink: () => boolean;
@@ -116,17 +124,18 @@ export function Toolbar({ editor, handle }: { editor: Editor; handle: React.RefO
     editor,
     selector: ({ editor: ed }) => {
       const { selection } = ed.state;
-      const text = !selection.empty && !(selection instanceof NodeSelection)
+      const text = !selection.empty && !(selection instanceof NodeSelection) && !(selection instanceof CellSelection)
         && !ed.isActive('codeBlock') && ed.state.doc.textBetween(selection.from, selection.to, ' ').trim() !== '';
       const block = ed.isActive('heading', { level: 2 }) ? 'h2' : ed.isActive('heading', { level: 3 }) ? 'h3'
-        : ed.isActive('heading', { level: 4 }) ? 'h4' : ed.isActive('bulletList') ? 'bullet' : ed.isActive('orderedList') ? 'ordered'
+        : ed.isActive('heading', { level: 4 }) ? 'h4' : ed.isActive('bulletList') ? 'bullet' : ed.isActive('orderedList') ? 'ordered' : ed.isActive('taskList') ? 'task'
           : ed.isActive('blockquote') ? 'quote' : 'paragraph';
       return {
         text,
         from: selection.from,
         to: selection.to,
         block,
-        caption: ed.isActive('figure'),
+        caption: LINED.has(selection.$from.parent.type.name),
+        plain: selection.$from.parent.type.spec.marks === '',
         bold: ed.isActive('bold'),
         italic: ed.isActive('italic'),
         strike: ed.isActive('strike'),
@@ -168,7 +177,7 @@ export function Toolbar({ editor, handle }: { editor: Editor; handle: React.RefO
     },
   }), [now.text, now.link]);
 
-  const open = mode === 'link' || (now.text && !held && !dismissed && now.focused);
+  const open = mode === 'link' || (now.text && !now.plain && !held && !dismissed && now.focused);
 
   React.useEffect(() => {
     if (!open || mode === 'link') return;
@@ -198,16 +207,7 @@ export function Toolbar({ editor, handle }: { editor: Editor; handle: React.RefO
   if (!open) return null;
 
   const mark = (id: 'bold' | 'italic' | 'strike' | 'code', label: string, shortcut: string, face: React.ReactNode) => (
-    <button
-      key={id}
-      type="button"
-      aria-label={label}
-      aria-pressed={now[id]}
-      title={`${label} ${keys(shortcut)}`}
-      onClick={() => editor.chain().focus().toggleMark(id).run()}
-    >
-      {face}
-    </button>
+    <BarButton label={label} shortcut={shortcut} on={now[id]} onClick={() => editor.chain().focus().toggleMark(id).run()}>{face}</BarButton>
   );
 
   return (
@@ -242,9 +242,7 @@ export function Toolbar({ editor, handle }: { editor: Editor; handle: React.RefO
           {mark('italic', '强调', '⌘I', <i>I</i>)}
           {mark('strike', '删除线', '⌘⇧X', <s>S</s>)}
           {mark('code', '行内代码', '⌘E', <Icon name="code" />)}
-          <button type="button" aria-label="链接" aria-pressed={now.link} title={`链接 ${keys('⌘K')}`} onClick={() => setMode('link')}>
-            <Icon name="link" />
-          </button>
+          <BarButton label="链接" shortcut="⌘K" on={now.link} onClick={() => setMode('link')}><Icon name="link" /></BarButton>
           {mode === 'blocks' && (
             <div className="ed-bar-blocks">
               {BLOCKS.map((block) => (

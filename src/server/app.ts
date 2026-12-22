@@ -14,6 +14,7 @@ import { Agents } from './agents.ts';
 import { Auth, type Permission } from './auth.ts';
 import type { Config } from './config.ts';
 import { openDatabase } from './db.ts';
+import { faceOf } from './face.ts';
 import { keepMedia, MEDIA_LIMIT, serveMedia } from './media.ts';
 import { allModels, findSong, providerMark, searchModels, searchSongs } from './outside.ts';
 import { Photos } from './photos.ts';
@@ -188,6 +189,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         if (id === 'search') return json({ songs: await searchSongs(url.searchParams.get('q') ?? '').catch(() => []) });
         if (!id || !/^\d{1,20}$/u.test(id)) return no(400, 'id');
         return json(await findSong(id, url.searchParams.get('source'), config));
+      case 'face':
+        return json({ face: await faceOf(url.searchParams.get('url') ?? '') });
       case 'photos':
         if (method === 'POST') { photos.use(String((await read<{ src?: string }>()).src ?? '')); return json({ ok: true }); }
         return json(await photos.search(url.searchParams.get('q') ?? '', Math.max(1, Math.min(200, Math.trunc(Number(url.searchParams.get('page'))) || 1))));
@@ -207,6 +210,11 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         if (method !== 'POST') return no(405);
         const kept = await keepMedia(request);
         return 'error' in kept ? no(kept.status, kept.error) : json({ url: new URL(kept.url, config.origin).href }, 201);
+      }
+      case 'restate': {
+        const body = decodeURIComponent(id ?? '');
+        if (method !== 'POST' || !isBody(body)) return no(400);
+        return store.restate(body, new Uint8Array(await request.arrayBuffer()), Number(url.searchParams.get('rev'))) ? json({ ok: true }) : no(409, 'moved');
       }
       case 'versions': {
         const body = decodeURIComponent(id ?? '');
@@ -343,7 +351,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         case 'app.webmanifest':
           return manifest();
         case 'media':
-          return await serveMedia(rest[0] ?? '');
+          return await serveMedia(rest[0] ?? '', request);
         case 'read':
           return await reader(rest.filter(Boolean));
         case 'health':

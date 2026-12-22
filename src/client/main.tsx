@@ -18,6 +18,8 @@ async function openWorld(library: Library): Promise<World> {
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`);
   startFiles(sync);
   const world = makeWorld(library, sync);
+  // Markup kept from an import becomes blocks as soon as there are blocks for it.
+  void import('./outside/turn.ts').then(({ keepTurning }) => keepTurning(world));
   await Promise.all([world.glimpses.ready, writeIn(sync.settings.font)]);
   return world;
 }

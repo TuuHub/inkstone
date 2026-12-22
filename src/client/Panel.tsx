@@ -27,7 +27,7 @@ function Section({ name, id, start = false, force, children }: { name: string; i
   );
 }
 
-const SEO_FIELDS = ['seoTitle', 'seoDescription', 'shareImage', 'shareImageAlt', 'canonical', 'noindex'];
+const SEO_FIELDS = ['seoTitle', 'seoDescription', 'shareImage', 'shareImageAlt', 'shareImageCaption', 'canonical', 'noindex'];
 
 export function Panel({ post, lang, reading, focus, onFocused }: {
   post: Post;
@@ -282,7 +282,7 @@ function History({ body, post }: { body: string; post: Post }) {
           <li key={version.id}>
             <button type="button" onClick={() => void api.version(version.id).then((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); setShown({ version, doc }); }, () => say('打不开这一版', { bad: true }))}>
               <span>{moment(version.at)}</span>
-              <span>{version.before === 'owner' ? '' : `${version.before} 改之前`}</span>
+              <span>{version.before === 'owner' ? '' : version.before === 'server' ? '转换之前' : `${version.before} 改之前`}</span>
             </button>
           </li>
         ))}

@@ -6,8 +6,8 @@ keeps every version, and a way out to the site that shows the posts.
 - **Local first.** The library lives in your browser and on your server at once.
   The app opens and takes what you write without a network, and catches up
   when there is one. Two tabs, two devices: always the same text.
-- **What you see is what goes out.** Songs, pictures, footnotes, link cards and
-  AI credits appear as you write them. What will not work is said where it is
+- **What you see is what goes out.** Galleries, films, sound, tables, callouts,
+  link cards, songs and footnotes appear, and are changed, where you write. What will not work is said where it is
   written, and stops a post from going out.
 - **From writing to live, watched.** Publishing tells your site, then reads the
   public page until the new version is really there, and says so.
@@ -20,8 +20,10 @@ keeps every version, and a way out to the site that shows the posts.
   faces to write in, light and dark.
 - **Pictures from anywhere.** Drop them, paste them, give an address, or search
   Unsplash without leaving the page. The photographer is credited for you.
+- **Bring what you have.** WordPress, Ghost, Markdown and HTML come in as the
+  same blocks you would have made here, not as markup you cannot touch.
 - Tags, covers, featured, unlisted, search title and description with a preview
-  of the result, canonical address, version history, Ghost import.
+  of the result, canonical address, version history.
 
 The interface is in Chinese for now.
 
@@ -60,6 +62,21 @@ What the code of your site decides is in `config.json` in the data folder: where
 posts live, the marks it understands, how to preview them. The rest of this
 page is about those. All of it is optional.
 
+## Bring your posts
+
+Settings, Import, or drop the file there:
+
+| From | What to take |
+| --- | --- |
+| WordPress | The `.xml` of Tools, Export. Blocks and the shortcodes of older posts both work. |
+| Ghost | The `.json` of its export. |
+| Markdown | Files, or a zip of a folder with its pictures: Hugo, Hexo, Jekyll, Obsidian, Notion. Dates, tags, covers and the like are read from the top of a file. |
+| HTML | Pages, or a zip of them, such as Medium's. |
+
+Galleries, films, captions, embeds and the rest become blocks. What there is no
+block for, such as a script, is kept as it was written. A post whose address is
+taken is left out, so the same file can be brought in twice.
+
 ## Connect your site
 
 Without a site, posts appear at `/read` on Inkstone itself. With one, write a
@@ -97,23 +114,33 @@ Your site then does three things:
 A site that builds itself can report a failed build to
 `POST /api/site/releases/{release}` with `{ "state": "failed", "error": "…" }`.
 
+### What the HTML looks like
+
+Blocks go out under the class names Ghost uses, which many themes style:
+`kg-image-card`, `kg-gallery-card`, `kg-video-card`, `kg-audio-card`,
+`kg-bookmark-card`, `kg-embed-card`, `kg-callout-card`, `kg-toggle-card` (a
+`<details>`), `kg-button-card`, with `kg-width-wide` and `kg-width-full`. Lists
+of things to do are `contains-task-list`, as on GitHub. The styles of the
+built-in reader, `src/server/reader.ts`, are a short start to copy.
+
 ### Marks of your own
 
 A song goes out as a paragraph with `[!music id=…]`, its Apple Music number. If
-your site understands more marks, like `[!youtube id=…]`, describe them and
+your site understands more marks, like `[!map id=…]`, describe them and
 Inkstone checks them while you write:
 
 ```json
 {
   "directives": {
-    "youtube": {
+    "map": {
       "kind": "block",
       "attributes": {
-        "id": { "required": true, "pattern": "^[A-Za-z0-9_-]{11}$" },
-        "start": { "pattern": "^\\d+$" }
+        "id": { "required": true, "pattern": "^[a-z0-9-]+$" },
+        "zoom": { "pattern": "^\\d+$" }
       },
-      "label": "YouTube",
-      "about": "A video, by the id in its address."
+      "label": "Map",
+      "about": "A walk, by the id in its address.",
+      "from": "^https://example\\.com/walks/(?<id>[a-z0-9-]+)"
     }
   },
   "code": {
@@ -124,6 +151,8 @@ Inkstone checks them while you write:
 
 `code` is for code blocks that your site draws as something else. A `label` puts
 a block in the insert menu; `about` and `start` tell agents how to write one.
+`from` is a pattern for addresses: paste one, or bring in a post with it framed,
+and the mark is written for you, its attributes taken from the named groups.
 
 ### See your blocks while you write
 
@@ -134,7 +163,7 @@ source in the text. The source comes back when the caret is in it.
 { "preview": "https://example.com/api/preview" }
 ```
 
-It is asked with `POST { "html": "<p>[!youtube id=…]</p>", "lang": "en" }`, the
+It is asked with `POST { "html": "<p>[!map id=…]</p>", "lang": "en" }`, the
 same HTML a published post would have, with `SITE_TOKEN` as a bearer token. So
 the answer is often one call to the code your site already renders posts with:
 
@@ -142,7 +171,7 @@ the answer is often one call to the code your site already renders posts with:
 | --- | --- |
 | `{ "html": "<link rel=\"stylesheet\" href=\"https://…\"><div>…</div>" }` | Shown with the styles it brings, and without scripts. Write addresses in full. In the dark theme the page around it is `<html class="dark" data-theme="dark">`. |
 | `{ "frame": "https://…/embed?id=1&theme={theme}", "height": 320 }` | A page of its own, scripts and all. It can set its height by posting a message with a `height` to its parent. |
-| `{ "problem": "There is no such video." }` | Said under the source. Goes with either of the others too. |
+| `{ "problem": "There is no such walk." }` | Said under the source. Goes with either of the others too. |
 
 Styles and fonts may come from the address of the preview and of your posts.
 
@@ -164,7 +193,8 @@ Settings, Agent, give it a name. Inkstone prints the command for Claude Code;
 any other client that speaks MCP over HTTP uses the same address,
 `https://your-inkstone/mcp`, with the key as a bearer token.
 
-An agent works in Markdown. Its edits go into the open document live, and the
+An agent works in Markdown, with `:::gallery`, `:::callout` and the like for what
+Markdown has no signs for. Its edits go into the open document live, and the
 parts it did not touch stay exactly as they were. One without permission to
 publish can ask you to.
 

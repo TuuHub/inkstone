@@ -4,10 +4,10 @@ import * as React from 'react';
 import type { SettingsFields } from '../shared/model.ts';
 import { api, type Agent, type Permission } from './api.ts';
 import { Icon } from './icons.tsx';
-import { importGhost, readGhost, type GhostExport, type Imported } from './import-ghost.ts';
 import { languageName, ownName, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
 import { AgentMark, Logo } from './Marks.tsx';
+import type { Imported, Shelf } from './outside/import.ts';
 import { Head, Line } from './parts.tsx';
 import { keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
@@ -252,27 +252,46 @@ function Agents() {
 
 // --- Import --------------------------------------------------------------------------------------
 
+const TAKES = '.json,.xml,.zip,.md,.markdown,.mdx,.txt,.html,.htm';
+
 function Import() {
   const world = useWorld();
   const files = React.useRef<HTMLInputElement>(null);
-  const [found, setFound] = React.useState<GhostExport | null>(null);
+  const [shelf, setShelf] = React.useState<Shelf | null>(null);
+  const [reading, setReading] = React.useState(false);
+  const [over, setOver] = React.useState(false);
   const [home, setHome] = React.useState(() => URL.parse(world.library.site.post)?.origin ?? '');
   const [adopt, setAdopt] = React.useState(true);
   const [step, setStep] = React.useState<number | null>(null);
   const [done, setDone] = React.useState<Imported | null>(null);
-  const needsHome = found?.posts.some((post) => post.html?.includes('__GHOST_URL__')) ?? false;
-  const published = found?.posts.filter((post) => post.status === 'published').length ?? 0;
+  const live = shelf?.posts.filter((post) => post.live).length ?? 0;
+  const count = shelf?.posts.length ?? 0;
+
+  const look = async (picked: File[]) => {
+    if (!picked.length) return;
+    setDone(null);
+    setReading(true);
+    try {
+      const { readShelf } = await import('./outside/import.ts');
+      setShelf(await readShelf(picked));
+    } catch {
+      say('没有找到文章', { bad: true });
+    } finally {
+      setReading(false);
+    }
+  };
 
   const run = async () => {
-    if (!found) return;
+    if (!shelf) return;
     setStep(0);
     try {
-      const result = await importGhost(world, found, home.replace(/\/$/u, ''), setStep);
+      const { bringIn } = await import('./outside/import.ts');
+      const result = await bringIn(world, shelf, home.replace(/\/$/u, ''), setStep);
       // The server has to have every text before it can call them published.
       while (world.sync.status !== 'synced') await new Promise((resolve) => { window.setTimeout(resolve, 200); });
       if (adopt) for (const id of result.live) await api.adopt(id);
       setDone(result);
-      setFound(null);
+      setShelf(null);
     } catch {
       say('导入中断，重选文件可继续', { bad: true });
     } finally {
@@ -282,27 +301,27 @@ function Import() {
 
   return (
     <Section name="导入">
-      <input
-        ref={files}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = '';
-          setDone(null);
-          void file?.text().then((text) => setFound(readGhost(text))).catch(() => say('不是 Ghost 的导出文件', { bad: true }));
-        }}
-      />
-      {!found && <Row name="Ghost"><Button kind="plain" onClick={() => files.current?.click()}>选择 JSON</Button></Row>}
-      {found && (
+      <input ref={files} type="file" accept={TAKES} multiple hidden onChange={(event) => { const picked = [...event.target.files ?? []]; event.target.value = ''; void look(picked); }} />
+      {!shelf && (
+        <div
+          className="set-row set-drop"
+          data-over={over || undefined}
+          onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setOver(true); } }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(event) => { event.preventDefault(); setOver(false); void look([...event.dataTransfer.files]); }}
+        >
+          <span>WordPress、Ghost、Markdown、HTML</span>
+          <div><Button kind="plain" disabled={reading} onClick={() => files.current?.click()}>{reading ? '读取中' : '选择文件'}</Button></div>
+        </div>
+      )}
+      {shelf && (
         <div className="set-key">
-          <p>{found.posts.length} 篇，{published} 篇已发布</p>
-          {needsHome && <label>原站网址<input className="field" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
-          {published > 0 && <label className="set-check"><input type="checkbox" checked={adopt} onChange={(event) => setAdopt(event.target.checked)} />保留已发布状态</label>}
+          <p>{shelf.from}，{count} 篇{live > 0 && `，${live} 篇已发布`}</p>
+          {shelf.home && <label>原站网址<input className="field" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
+          {live > 0 && <label className="set-check"><input type="checkbox" checked={adopt} onChange={(event) => setAdopt(event.target.checked)} />保留已发布状态</label>}
           <div>
-            <Button kind="main" disabled={step !== null} onClick={() => void run()}>{step === null ? '导入' : `${step}/${found.posts.length}`}</Button>
-            <Button disabled={step !== null} onClick={() => setFound(null)}>取消</Button>
+            <Button kind="main" disabled={step !== null} onClick={() => void run()}>{step === null ? '导入' : `${step}/${count}`}</Button>
+            <Button disabled={step !== null} onClick={() => setShelf(null)}>取消</Button>
           </div>
         </div>
       )}

@@ -28,6 +28,12 @@ export interface DirectiveRule {
   words?: string[];
   /** How to write one, for agents. */
   about?: string;
+  /**
+   * An address this mark stands for, as a pattern whose named groups are its
+   * attributes: `^https://example\\.com/embed\\?id=(?<id>\\d+)`. A frame of it in an
+   * old post becomes the mark, and so does the address pasted on its own.
+   */
+  from?: string;
 }
 
 /** A code block in one of these languages is something else on the site. */
@@ -42,6 +48,17 @@ export interface CodeRule {
 export type DirectiveGrammar = Record<string, DirectiveRule>;
 
 const number: AttributeRule = { pattern: '^[1-9]\\d*$' };
+
+/** The mark an address stands for on this site, written out. */
+export function markOf(address: string, grammar: DirectiveGrammar): string | null {
+  for (const [name, { from }] of Object.entries(grammar)) {
+    const match = from ? address.trim().match(new RegExp(from, 'iu')) : null;
+    if (!match) continue;
+    const attributes = Object.entries(match.groups ?? {}).filter(([, value]) => value).map(([key, value]) => ` ${key}=${/^[\w-]+$/u.test(value) ? value : `"${value.replaceAll('"', '')}"`}`);
+    return `[!${name}${attributes.join('')}]`;
+  }
+  return null;
+}
 
 export function grammarFor(extra: DirectiveGrammar = {}, sources: SongSource[] = []): DirectiveGrammar {
   const keys = ['id', ...sources.map((source) => source.key)];

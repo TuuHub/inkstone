@@ -1,5 +1,6 @@
 import type { Issue } from '../shared/checks.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
+import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
 
 export interface Me {
@@ -74,9 +75,25 @@ export const api = {
     if (!response.ok) throw new Refused(response.status, {});
     return response.bytes();
   },
+  /** The same text in other blocks, if it still stands at `rev`. */
+  restate: (body: string, rev: number, update: Uint8Array<ArrayBuffer>) => post(`restate/${encodeURIComponent(body)}?rev=${rev}`, new Blob([update], { type: 'application/octet-stream' })),
   restore: (id: number) => post(`versions/${id}`),
 
-  keepMedia: (file: Blob) => post<{ url: string }>('media', file).then(({ url }) => url),
+  /** By the one kind of request that says how far along it is. */
+  keepMedia: (file: Blob, onPart?: (part: number) => void) => new Promise<string>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', '/api/media');
+    request.setRequestHeader('Content-Type', file.type);
+    request.responseType = 'json';
+    request.upload.onprogress = ({ loaded, total }) => onPart?.(total ? loaded / total : 0);
+    request.onload = () => {
+      const data = (request.response ?? {}) as Record<string, unknown>;
+      if (request.status < 300) resolve(String(data.url));
+      else reject(new Refused(request.status, data));
+    };
+    request.onerror = () => reject(new Error('network'));
+    request.send(file);
+  }),
   /** Kept here once heard, so a card has its song without a network too. */
   song: async (id: string, source: string | null): Promise<SongAnswer> => {
     const key = `song:${source ?? ''}:${id}`;
@@ -89,6 +106,8 @@ export const api = {
   photos: (words: string, page: number, signal?: AbortSignal) => get<PhotosAnswer>(`photos?q=${encodeURIComponent(words)}&page=${page}`, signal),
   /** Unsplash asks to hear which of its pictures end up somewhere. */
   usePhoto: (src: string) => post('photos', { src }),
+  /** What a page says about itself, for a link card. */
+  face: (url: string) => get<{ face: LinkFace | null }>(`face?url=${encodeURIComponent(url)}`).then(({ face }) => face),
   piece: (node: object, lang: string) => post<PieceAnswer>('piece', { node, lang }),
   searchSongs: (words: string, signal?: AbortSignal) => get<{ songs: Song[] }>(`songs/search?q=${encodeURIComponent(words)}`, signal).then(({ songs }) => songs),
   searchModels: (words: string, signal?: AbortSignal) => get<{ models: CreditModel[] }>(`models?q=${encodeURIComponent(words)}`, signal).then(({ models }) => models),

@@ -334,6 +334,59 @@ test('a picture is kept by its content and served without scripts', async () => 
   expect((await fetch(`${origin}/media/..%2Finkstone.db`)).status).toBe(404);
 });
 
+test('a film can be asked for in parts, and one that is no film is not kept', async () => {
+  const { url } = await (await call('/api/media', { method: 'POST', body: new Blob(['0123456789'], { type: 'video/mp4' }) })).json() as { url: string };
+  const part = await fetch(url, { headers: { Range: 'bytes=2-4' } });
+  expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([206, 'bytes 2-4/10', '234']);
+  expect(await (await fetch(url, { headers: { Range: 'bytes=-3' } })).text()).toBe('789');
+  expect((await fetch(url, { headers: { Range: 'bytes=20-' } })).status).toBe(416);
+  expect(await (await fetch(url)).text()).toBe('0123456789');
+  expect((await call('/api/media', { method: 'POST', body: new Blob(['x'], { type: 'text/html' }) })).status).toBe(415);
+});
+
+test('the same text in other blocks is not news to readers, unless somebody wrote meanwhile', async () => {
+  const { store } = app;
+  const made = connect();
+  await made.hello();
+  const id = 'restated-1';
+  made.tx(id, { title: 'T', slug: 'restated', lang: 'zh' }, 'create');
+  await until(() => store.get('post', id));
+  const doc = new Y.Doc();
+  const write = (text: string) => {
+    const vector = Y.encodeStateVector(doc);
+    const line = new Y.XmlElement('paragraph');
+    line.insert(0, [new Y.XmlText(text)]);
+    doc.getXmlFragment('default').push([line]);
+    return new Uint8Array(Y.encodeStateAsUpdate(doc, vector));
+  };
+  made.socket.send(writeBody({ kind: BODY.update, body: id, data: write('one') }));
+  await until(() => store.revisions()[id]);
+  expect((await post(`/api/posts/${id}/publish`)).status).toBe(200);
+  const changed = store.get('post', id)!.updatedAt;
+  const rev = store.revisions()[id]!;
+  const restate = (at: number, update: Uint8Array) => call(`/api/restate/${id}?rev=${at}`, { method: 'POST', body: update as Uint8Array<ArrayBuffer> });
+
+  expect((await restate(rev, write('two'))).status).toBe(200);
+  const live = store.get('post', id)!;
+  expect(live.live!.bodies[id]).toBe(store.revisions()[id]!);
+  expect(live.updatedAt).toBe(changed);
+  // That one was made from a text that is no longer there.
+  expect((await restate(rev, write('three'))).status).toBe(409);
+  made.socket.close();
+});
+
+test('a link card reads a page, and never one inside the network', async () => {
+  const { isInside, leadsOut, readFace } = await import('../src/server/face.ts');
+  expect(['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1'].filter((address) => !isInside(address))).toEqual([]);
+  expect(['1.1.1.1', '172.32.0.1', '2606:4700::1111'].filter(isInside)).toEqual([]);
+  const names = (async () => [{ address: '192.168.0.4', family: 4 }]) as never;
+  for (const address of ['http://localhost/', 'http://127.0.0.1/', 'http://[::1]/', 'ftp://example.com/', 'http://printer/', 'http://2130706433/', 'https://example.com:22/']) expect(await leadsOut(address)).toBe(false);
+  expect(await leadsOut('https://example.com/', names)).toBe(false);
+  expect(await readFace('<head><title>Plain</title><meta property="og:title" content="A &amp; B"><meta name="description" content="  About\n it "><meta property="og:image" content="/i.png"><link rel="icon" href="fav.svg"><meta property="og:site_name" content="Site"></head>', 'https://e.com/x/y')).toEqual({
+    title: 'A & B', description: 'About it', icon: 'https://e.com/x/fav.svg', site: 'Site', author: '', image: 'https://e.com/i.png',
+  });
+});
+
 test('pictures come from Unsplash by its rules, for the owner and for agents', async () => {
   const find = async (query: string) => (await call(`/api/photos?${query}`)).json() as Promise<{ ok: boolean; reason?: string; more?: boolean; photos?: { src: string; w: number; h: number; alt: string; by: { name: string; url: string } }[] }>;
   expect((await fetch(`${origin}/api/photos?q=sea`)).status).toBe(401);

@@ -222,6 +222,20 @@ export class Store {
     return rev;
   }
 
+  /**
+   * The same text said another way, as when markup from an import becomes
+   * blocks. Only if nobody wrote in the meantime, and readers who had what was
+   * there have what is there now.
+   */
+  restate(body: string, data: Uint8Array, rev: number): boolean {
+    const post = this.get('post', postOfBody(body));
+    if (!post || (this.revisions()[body] ?? 0) !== rev) return false;
+    const next = this.write(body, data, 'server');
+    if (next === null) return false;
+    if (post.live?.bodies[body] === rev) this.set('post', post.id, { live: { ...post.live, bodies: { ...post.live.bodies, [body]: next } } });
+    return true;
+  }
+
   private fold(body: string): void {
     const { rev, state } = this.body(body);
     // Through a document, which drops what was typed and deleted again.
