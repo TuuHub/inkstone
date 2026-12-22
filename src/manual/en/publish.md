@@ -17,7 +17,7 @@ Once a post is out, the word tells how it stands with your site, and nobody has 
 Inkstone looks the post over and lists what it finds. Press an entry to go to the place.
 
 - Some things stop a post: no title, a file that is still uploading, a block that is not filled in.
-- Others are only worth a look: a picture without alt text, a title too long for search results.
+- Others are only worth a look: a picture without alt text, a title too long for search results, a link to a post that is not published.
 - Below them is what still waits for you: comments without an answer, and agents' changes you have not looked at. They do not stop it either.
 
 The address is made from the title and shown above the button. To choose it yourself, fill in **Address** in the properties first.

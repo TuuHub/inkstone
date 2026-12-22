@@ -42,6 +42,12 @@ async function sure(path: string): Promise<void> {
   try { await file.sync(); } catch { /* It is as sure as it gets. */ } finally { await file.close(); }
 }
 
+/** A WebP or PNG that moves would stand still once it is made smaller. */
+function isMoving(picture: Uint8Array): boolean {
+  const begin = Buffer.from(picture.subarray(0, 4096)).toString('latin1');
+  return begin.startsWith('RIFF') ? begin.slice(12, 16) === 'VP8X' && (picture[20]! & 2) > 0 : begin.startsWith('\x89PNG') && begin.includes('acTL');
+}
+
 /** A folder for the files, and for those on their way through. */
 export class Folder implements Ground {
   readonly kind = 'disk';
@@ -99,6 +105,37 @@ export class Folder implements Ground {
   }
 
   remove(name: string): Promise<void> { return unlink(join(this.folder, name)); }
+
+  /** One after another: each needs the room of a whole picture. */
+  private smaller: Promise<unknown> = Promise.resolve();
+  small(name: string, width: number, whole: () => Promise<Uint8Array<ArrayBuffer>>): Promise<Blob | null> {
+    const folder = join(this.folder, '.small');
+    const path = join(folder, `${name}.${width}.webp`);
+    const kept = async () => { const file = Bun.file(path); return await file.exists() ? file : null; };
+    const make = async () => {
+      const known = await kept();
+      if (known) return known;
+      const picture = await whole();
+      if (isMoving(picture)) return null;
+      try {
+        const out = await new Bun.Image(picture, { maxPixels: MOST_PIXELS }).resize(width, undefined, { withoutEnlargement: true }).webp({ quality: 82 }).bytes();
+        mkdirSync(folder, { recursive: true });
+        const coming = `${path}.${crypto.randomUUID()}`;
+        await Bun.write(coming, out as Uint8Array<ArrayBuffer>);
+        await rename(coming, path);
+        return Bun.file(path);
+      } catch (error) {
+        if (!String((error as { code?: string }).code).startsWith('ERR_IMAGE_')) throw error;
+        return null;
+      }
+    };
+    return kept().then((known) => {
+      if (known) return known;
+      const next = this.smaller.then(make, make);
+      this.smaller = next.catch(() => undefined);
+      return next;
+    });
+  }
 
   async cut(picture: Uint8Array<ArrayBuffer>, choose: (w: number, h: number) => Part) {
     try {

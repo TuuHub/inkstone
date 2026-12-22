@@ -12,6 +12,7 @@ import { takeBlock } from '../src/shared/blocks/file.ts';
 import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
+import { linkTo } from '../src/shared/text/posts.ts';
 import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, FIRST, fortyDays, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, WREN, WREN_HERE } from './library.ts';
 import { ASKS } from './colleague.ts';
 import { CREDITS } from './media/credits.ts';
@@ -146,8 +147,8 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
     return text
       .replace(/(?:\.\.\/)+widgets\/([\w.-]+)/gu, (_, name: string) => code.get(name)!)
       .replace(/(?:\.\.\/)+media\/([\w.-]+)/gu, (_, name: string) => find(name))
-      .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => `${config.origin}/read/${slug}`)
-      .replace(/(?:\.\.\/)+p\/([\w-]+)/gu, (_, id: string) => `${config.origin}/p/${id}${lang === spoken ? '' : `/${lang}`}`)
+      .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => linkTo(config.origin, posts.find((post) => post.slug === slug)!.front.id!))
+      .replace(/(?:\.\.\/)+p\/([\w-]+)/gu, (_, id: string) => linkTo(config.origin, id) + (lang === spoken ? '' : `/${lang}`))
       .replace(/(?:\.\.\/)+docs\/([\w-]+)\.md/gu, (_, doc: string) => `${config.origin}/docs/${lang}/${doc}`);
   };
   /** Markdown says nothing of sizes, and a page without them jumps. */

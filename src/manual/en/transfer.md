@@ -15,6 +15,8 @@ Galleries, videos, captions and the like become blocks you can edit. Dates, tags
 
 If the site has [fields of its own](sites.md#fields-of-your-own), a post's custom field in WordPress, or a line on top of its file, fills in the field of the same name. An answer that does not fit is left out.
 
+Links between your posts lead to the posts here, whatever their addresses become. That goes for `[[Name]]` in Obsidian, links to other files, and `ref`, `post_url` and `post_link` in Hugo, Jekyll and Hexo. One whose post did not come along keeps only its words.
+
 ## Keep the old site up
 
 WordPress and Ghost leave pictures and attached files out of their exports, so Inkstone fetches them from the old site. Import while it is still there, or choose its folder of uploads together with the export. Ghost does not say where it was: type its address into **Old site**.

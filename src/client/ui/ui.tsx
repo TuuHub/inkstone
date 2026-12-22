@@ -505,11 +505,14 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
   React.useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
+    // The first button would be next to press, and some browsers draw a ring around it. Only a question wants an answer at once.
+    if (document.activeElement instanceof HTMLButtonElement && !element.classList.contains('dialog-sure')) element.focus();
     return () => element.close();
   }, []);
   return createPortal(
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className={`dialog ${className}`}
       aria-label={label}
       onCancel={(event) => { event.preventDefault(); onClose(); }}

@@ -13,6 +13,7 @@ import type { Audio } from '../shared/speech.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Heading } from './headings.ts';
+import type { Links } from './links.ts';
 import type { Outlets } from './outlets.ts';
 import { looksIn } from './people.ts';
 import type { Sites } from './sites.ts';
@@ -101,6 +102,7 @@ export class Releases {
     private sites: Sites,
     private outlets: Outlets,
     private speech: Speech,
+    private links: Links,
     private times = { every: 4_000, late: 12 * 60_000 },
   ) {}
 
@@ -137,7 +139,7 @@ export class Releases {
   }
 
   check(post: Post): Issue[] {
-    return checkPost(post, this.read(post), this.shelf.now.grammar, this.fields(post));
+    return checkPost(post, this.read(post), this.shelf.now.grammar, this.fields(post), { origin: this.config.origin, posts: (one) => this.store.get('post', one) ?? null });
   }
 
   private fields = (post: Post) => fieldsOf(this.store.get('space', post.space));
@@ -173,8 +175,10 @@ export class Releases {
     const issues = checkPost(post, texts, this.shelf.now.grammar, this.fields(post)).filter((issue) => issue.level === 'stop');
     if (issues.length) return { issues };
     const before = isListed(now);
+    const stood = this.addresses(id);
     const { release, url } = this.record(post, texts, by);
     this.begin(release, { post: id, space: post.space, kind: 'publish', by, url, before });
+    if (this.addresses(id) !== stood) this.tell(this.links.to(id));
     this.speech.followUp(post, by, () => { void this.sound(id); });
     return { release };
   }
@@ -272,11 +276,22 @@ export class Releases {
     this.store.db.transaction(() => {
       for (const { row, content } of all) this.store.db.query('UPDATE published SET content = ? WHERE post = ?').run(JSON.stringify(content), row.post);
     })();
-    for (const space of new Set(all.map(({ row }) => row.space))) {
-      const posts = all.filter(({ row }) => row.space === space).map(({ row, content }) => ({ id: row.post, slug: content.slug }));
+    this.tell(all.map(({ row, content }) => ({ ...row, slug: content.slug })));
+    return all.map(({ row }) => row.post);
+  }
+
+  /** Where readers find a post, in all its languages. */
+  private addresses(id: string): string {
+    const row = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(id);
+    return row ? Object.entries((JSON.parse(row.content) as Published).texts).map(([lang, { url }]) => `${lang} ${url}`).sort().join('\n') : '';
+  }
+
+  /** Their sites hear that these look different, though nobody published them again. */
+  private tell(all: { post: string; space: string; slug: string }[]): void {
+    for (const space of new Set(all.map((one) => one.space))) {
+      const posts = all.filter((one) => one.space === space).map(({ post, slug }) => ({ id: post, slug }));
       void this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event: 'blocks', posts }); });
     }
-    return all.map(({ row }) => row.post);
   }
 
   /** A post as readers have it, whatever was written since. */
@@ -327,6 +342,7 @@ export class Releases {
     this.store.db.query('DELETE FROM published WHERE post = ?').run(id);
     this.store.set('post', id, { status: 'draft', live: null, asked: null, due: null }, by);
     this.begin(release, { post: id, space: post.space, kind: 'unpublish', by, url: post.live.url, before: isListed(post) });
+    this.tell(this.links.to(id));
     return { release };
   }
 

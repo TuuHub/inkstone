@@ -1,9 +1,10 @@
-// Files, and widgets in what went out, stand under this server's whole address, so that
+// Files, widgets in what went out and links between posts stand under this server's whole address, so that
 // a page anywhere can show them. When Inkstone moves to another address, all of
 // them are given the new one, once, before anybody reads them.
 
 import * as Y from 'yjs';
 
+import { postsAt } from '../shared/text/posts.ts';
 import type { Store } from './store.ts';
 
 const FILE = /https?:\/\/[^\s"'<>()\\/]+\/(media|widget)\/([a-f0-9]{32}\.\w+)/gu;
@@ -14,7 +15,7 @@ export function moveIn(store: Store, origin: string): void {
   if (before === origin) return;
   // Before it was written down where home is, a name that is known here says enough.
   const known = db.query('SELECT 1 FROM files WHERE name = ?');
-  const here = (text: string) => text.replace(FILE, (address, folder: string, name: string) => (address.startsWith(`${before}/${folder}/`) || known.get(name) ? `${origin}/${folder}/${name}` : address));
+  const here = (text: string) => (before ? text.replaceAll(postsAt(before), postsAt(origin)) : text).replace(FILE, (address, folder: string, name: string) => (address.startsWith(`${before}/${folder}/`) || known.get(name) ? `${origin}/${folder}/${name}` : address));
   /** The same with every address in it as it is now, or undefined when there is none to change. */
   const moved = <Of>(value: Of): Of | undefined => {
     const whole = JSON.stringify(value) ?? '';
@@ -28,7 +29,7 @@ export function moveIn(store: Store, origin: string): void {
   }
   for (const [body, rev] of Object.entries(store.revisions())) {
     const { state } = store.body(body);
-    if (!Buffer.from(state).includes('/media/')) continue;
+    if (!['/media/', '/p/'].some((part) => Buffer.from(state).includes(part))) continue;
     const doc = store.docFrom(state);
     const since = Y.encodeStateVector(doc);
     let changed = false;

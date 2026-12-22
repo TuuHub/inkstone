@@ -14,7 +14,7 @@ for (const name of ['react', 'recharts']) writeFileSync(join(dist, `parts/${name
 
 const { ASKS, Colleague } = await import('../demo/colleague.ts');
 const { fill } = await import('../demo/fill.ts');
-const { AGENT, WREN } = await import('../demo/library.ts');
+const { AGENT, SPEECH_HERE, WREN } = await import('../demo/library.ts');
 const { createApp } = await import('../src/server/app.ts');
 const { OWNER } = await import('../src/server/auth.ts');
 const { configFrom } = await import('../src/server/config.ts');
@@ -22,7 +22,7 @@ const { Folder, openDatabase, pagesFrom } = await import('../src/server/machine.
 const { MAIN } = await import('../src/shared/model.ts');
 const { BLOCKS } = await import('../src/shared/protocol.ts');
 
-const config = configFrom({}, { ORIGIN: 'http://localhost:4682' });
+const config = configFrom({}, { ORIGIN: 'http://localhost:4682', SPEECH_INSIDE: SPEECH_HERE.address });
 const ground = new Folder(join(folder, 'media'));
 const made = async (lang: 'zh' | 'en') => {
   const db = openDatabase(':memory:');

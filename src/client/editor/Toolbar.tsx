@@ -9,6 +9,7 @@ import { t } from '../../shared/words.ts';
 import { Icon } from '../icons.tsx';
 import { Menu, Pop, useTip } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
+import { find, type Targets } from './posts.ts';
 import { BOXES, Glyph, kindAt, LISTS, TEXTS, turnInto } from './menu.ts';
 
 /** Turns what someone types for an address into one, or says why it is not. */
@@ -27,9 +28,14 @@ export function readAddress(raw: string): { href: string } | { message: string }
   return { message: t('Not a link') };
 }
 
-function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
+function LinkField({ editor, targets, onDone }: { editor: Editor; targets: Targets; onDone: () => void }) {
   const current = (editor.getAttributes('link').href as string | undefined) ?? '';
-  const [value, setValue] = React.useState(current);
+  // A post here goes by its title.
+  const [first] = React.useState(() => targets.at(current)?.title ?? current);
+  const [value, setValue] = React.useState(first);
+  const [active, setActive] = React.useState(0);
+  const listId = React.useId();
+  const found = React.useMemo(() => (value === first ? [] : find(targets, value)), [targets, value, first]);
   const [trouble, setTrouble] = React.useState<string | null>(null);
   const input = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
@@ -38,6 +44,10 @@ function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
   }, []);
   const remove = () => {
     editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    onDone();
+  };
+  const lead = (href: string) => {
+    editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
     onDone();
   };
   return (
@@ -56,20 +66,31 @@ function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
           }
           return;
         }
+        if (current && value === first) {
+          editor.commands.focus();
+          onDone();
+          return;
+        }
         const read = readAddress(value);
+        // `/rain` can be an address and `Rain 2.0` a title: a title that is there goes first.
+        if (found.length && ('message' in read || !/[/:@]/u.test(value))) {
+          lead(found[Math.min(active, found.length - 1)]!.address);
+          return;
+        }
         if ('message' in read) {
           setTrouble(read.message);
           return;
         }
-        editor.chain().focus().extendMarkRange('link').setLink({ href: read.href }).run();
-        onDone();
+        lead(read.href);
       }}
     >
       <div className="ed-link-row">
         <input
           ref={input}
           value={value}
-          placeholder={t('Paste a link')}
+          placeholder={targets.all().length ? t('Link or title') : t('Paste a link')}
+          role="combobox" aria-expanded={found.length > 0} aria-controls={listId} aria-autocomplete="list"
+          aria-activedescendant={found.length ? `${listId}-${active}` : undefined}
           aria-label={t('Link address')}
           aria-invalid={trouble ? true : undefined}
           spellCheck={false}
@@ -78,8 +99,14 @@ function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
           onChange={(event) => {
             setTrouble(null);
             setValue(event.target.value);
+            setActive(0);
           }}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (found.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+              event.preventDefault();
+              setActive((index) => (index + (event.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length);
+            }
             if (event.key === 'Escape') {
               event.preventDefault();
               event.stopPropagation();
@@ -91,6 +118,17 @@ function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
         {current && <button type="button" onClick={remove}>{t('Remove')}</button>}
       </div>
       {trouble && <p role="status">{trouble}</p>}
+      {found.length > 0 && (
+        <ul id={listId} role="listbox" aria-label={t('Posts')}>
+          {found.map(({ id, title, hint, address }, index) => (
+            <li key={id} id={`${listId}-${index}`} className="row" role="option" aria-selected={index === active} onPointerMove={() => setActive(index)} onClick={() => lead(address)}>
+              <Icon name="posts" />
+              <span className="row-label">{title}</span>
+              {hint && <span className="row-hint">{hint}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
     </form>
   );
 }
@@ -105,7 +143,7 @@ export interface ToolbarHandle {
   editLink: () => boolean;
 }
 
-export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
+export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor; targets: Targets; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
   const [held, setHeld] = React.useState(false);
   const [mode, setMode] = React.useState<'marks' | 'link'>('marks');
   /** Which of the two menus is open. The text has no focus then, and keeps its selection. */
@@ -233,7 +271,7 @@ export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: 
       }}
     >
       {mode === 'link' ? (
-        <LinkField editor={editor} onDone={() => setMode('marks')} />
+        <LinkField editor={editor} targets={targets} onDone={() => setMode('marks')} />
       ) : (
         <>
           {!now.caption && (

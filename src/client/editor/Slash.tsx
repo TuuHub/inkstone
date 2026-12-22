@@ -29,6 +29,8 @@ export interface SlashItem {
   turns?: boolean;
   /** One of the site's: what it is called there goes before what it is close to here. */
   own?: boolean;
+  /** One of so many that it is only there for whoever asks for it. */
+  rest?: boolean;
 }
 
 export const icon = (name: IconName) => <Icon name={name} />;
@@ -157,7 +159,7 @@ function readTrigger(state: EditorState): Omit<SlashState, 'open'> | null {
 export function matchItems(items: SlashItem[], raw: string): SlashItem[] {
   // An input method shows pinyin with spaces or apostrophes between syllables.
   const query = raw.toLowerCase().replace(/[\s\u2006'’]/gu, '');
-  if (!query) return items;
+  if (!query) return items.filter(({ rest }) => !rest);
   const score = (item: SlashItem) => {
     const names = [item.label.toLowerCase().replace(/\s/gu, ''), ...item.words];
     if (names.some((name) => name === query)) return 0;
@@ -226,6 +228,9 @@ export const Slash = Extension.create<SlashOptions>({
 
 const closeMenu = (view: EditorView, of: PluginKey<SlashState>) => view.dispatch(view.state.tr.setMeta(of, 'close').setMeta('addToHistory', false));
 
+/** More than anybody looks through. */
+const MOST = 60;
+
 export function SlashMenu({ editor, items: given, onKey, of: key = SLASH }: { editor: Editor; /** Or what makes them, once they are asked for. */ items: SlashItem[] | ((editor: Editor) => SlashItem[]); onKey: React.RefObject<KeyHandler | null>; of?: PluginKey<SlashState> }) {
   const [state, setState] = React.useState<SlashState>(CLOSED);
   const [active, setActive] = React.useState(0);
@@ -245,7 +250,7 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH }: { ed
   }, [editor, key]);
 
   const items = React.useMemo(() => (typeof given !== 'function' ? given : state.open ? given(editor) : []), [given, editor, state.open]);
-  const found = React.useMemo(() => (state.open ? matchItems(items, state.query) : []), [items, state]);
+  const found = React.useMemo(() => (state.open ? matchItems(items, state.query).slice(0, MOST) : []), [items, state]);
   const open = state.open && found.length > 0;
 
   const choose = (item: SlashItem) => {

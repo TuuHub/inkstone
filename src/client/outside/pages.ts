@@ -36,6 +36,19 @@ export function readFront(text: string): { about: Record<string, Value>; rest: s
 const nameOf = (path: string) => path.split('/').at(-1)!.replace(/\.\w+$/u, '');
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
+/** Code is what it is: `[[ -f x ]]` in it is no link. */
+const CODE = /^([^\S\n]*)(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?\n)??[^\S\n]*\2[^\n]*$|(?<!`)(`+)(?!`)[^\n]*?(?<!`)\3(?!`)/gmu;
+export function besidesCode(text: string, change: (part: string) => string): string {
+  let last = 0;
+  let out = '';
+  for (const { 0: code, index } of text.matchAll(CODE)) { out += change(text.slice(last, index)) + code; last = index + code.length; }
+  return out + change(text.slice(last));
+}
+
+/** A link that names a file and not an address: `[[Name]]` in Obsidian, `ref` in Hugo and others of their kind. */
+export const BY_NAME = 'named:';
+const byName = (said: string, to: string) => `[${said}](<${BY_NAME}${to.trim()}>)`;
+
 export function readMarkdown(path: string, text: string): Incoming {
   const { about, rest } = readFront(text);
   const say = (...names: string[]) => names.map((name) => about[name]).find((value): value is string => typeof value === 'string' && value !== '') ?? '';
@@ -57,10 +70,13 @@ export function readMarkdown(path: string, text: string): Incoming {
     ...BLANK,
     title: say('title') || heading?.[1]?.trim() || plain.replace(/[-_]+/gu, ' '),
     slug: say('slug', 'permalink', 'url').replace(/^\/|\/$/gu, '').split('/').at(-1)?.replace(/\.html?$/u, '') || slugify(plain),
-    markdown: (heading ? rest.slice(heading[0].length) : rest)
+    markdown: besidesCode(heading ? rest.slice(heading[0].length) : rest, (part) => part
       .replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu, (_match, file: string, alt?: string) => `![${alt && !/^\d+(?:x\d+)?$/u.test(alt) ? alt : ''}](<${file.trim()}>)`)
-      .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu, (_match, to: string, said?: string) => said ?? to)
-      .replace(/<!--\s*more\s*-->/giu, ''),
+      .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu, (_match, to: string, said?: string) => byName(said || to.replace(/^#/u, '').replace(/#\^?/gu, ' › '), to))
+      .replace(/\]\(<?\{\{[<%]\s*(?:rel)?ref\s+"([^"\n]+)"\s*[%>]\}\}>?\)/gu, (_match, to: string) => `](<${BY_NAME}${to}>)`)
+      .replace(/\]\(<?\{%\s*(?:post_url|link)\s+([^%\n]+?)\s*%\}>?\)/gu, (_match, to: string) => `](<${BY_NAME}${to}>)`)
+      .replace(/\{%\s*post_link\s+(\S+)(?:\s+([^%\n]*?))?\s*%\}/gu, (_match, to: string, said?: string) => byName(said?.replace(/^(['"])(.*)\1.*$/u, '$2') || to, to))
+      .replace(/<!--\s*more\s*-->/giu, '')),
     excerpt: say('excerpt', 'description', 'summary', 'subtitle'),
     seoTitle: say('seo_title', 'seotitle', 'meta_title'),
     seoDescription: say('seo_description', 'seodescription', 'meta_description'),

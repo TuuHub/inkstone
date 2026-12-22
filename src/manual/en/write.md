@@ -31,6 +31,15 @@ A code block shows its language in the corner: click it to choose another, and t
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 
+## Lead to another post
+
+Press `@`, or type `[[`, and a part of its title. For words that are there already, select them, press `⌘K` and type the title in place of an address. A post's own address in Inkstone, pasted into the text, becomes its title too.
+
+- Readers get the address the post has by then, in the language they are reading. When you change it, the links go along.
+- A post that is not published has no address yet: readers see the words and no link. It is listed before you publish.
+- `⌘` and a click on a link opens it.
+- **Linked from** in the properties lists the posts and notes that lead to this one, drafts among them.
+
 ## Write a paper
 
 Formulas are written in LaTeX and drawn as you type. Click one to change it. An `equation` or `align` copied from a paper can be pasted as it is.
@@ -45,6 +54,10 @@ Browsers draw the formulas themselves, so a page needs no script for them.
 ## Move things around
 
 Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on the handle turns it into something else, copies it or deletes it.
+
+## Find and replace
+
+`⌘F` looks for words in the text: `Enter` goes to the next place, `⇧Enter` back. The arrow at the left opens the line to replace them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. Press `⌘F` again for the browser's own search.
 
 ## Something to play with
 

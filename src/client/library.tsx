@@ -239,7 +239,7 @@ const NOTHING: Reading = { issues: [], texts: {} };
 
 /** Every language of a post, read and checked again a moment after each change. */
 export function useReading(post: Post): Reading {
-  const { sync, host, read } = useWorld();
+  const { sync, host, read, library: { origin } } = useWorld();
   const [reading, setReading] = React.useState<Reading>(NOTHING);
   const latest = React.useRef(post);
   React.useLayoutEffect(() => { latest.current = post; });
@@ -260,7 +260,7 @@ export function useReading(post: Post): Reading {
         return { lang, node, opening: openingOf(node) };
       });
       setReading({
-        issues: checkPost(latest.current, texts, host.grammar, fields.current),
+        issues: checkPost(latest.current, texts, host.grammar, fields.current, { origin, posts: (id) => sync.posts.find((other) => other.id === id) }),
         texts: Object.fromEntries(texts.map(({ lang, node, opening }) => [lang, {
           words: wordsIn(node), opening, empty: node.textContent === '' && node.childCount <= 1 && !node.firstChild?.isAtom,
         }])),
@@ -281,7 +281,7 @@ export function useReading(post: Post): Reading {
         held.release();
       }
     };
-  }, [sync, host, read, post.id, langs, epochs]);
+  }, [sync, host, read, origin, post.id, langs, epochs]);
   React.useEffect(() => again.current(), [post, asks]);
   return reading;
 }

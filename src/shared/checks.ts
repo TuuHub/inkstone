@@ -9,6 +9,7 @@ import { answerTo, ownKey, whyNotAnswer } from './fields.ts';
 import { inLang, said, type Post } from './model.ts';
 import type { Picture } from './text/cards.ts';
 import type { DirectiveGrammar } from './text/grammar.ts';
+import { linkedIn } from './text/posts.ts';
 import { findProblems } from './text/problems.ts';
 import { locale, t } from './words.ts';
 
@@ -37,7 +38,7 @@ export const TITLE_ROOM = 60;
 export const DESCRIPTION_ROOM = 160;
 export { room };
 
-export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGrammar, fields: BlockField[] = []): Issue[] {
+export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGrammar, fields: BlockField[] = [], library?: { origin: string; /** Undefined where nobody here can tell. */ posts: (id: string) => Pick<Post, 'live'> | null | undefined }): Issue[] {
   const issues: Issue[] = [];
   const add = (level: Issue['level'], lang: string, message: string, more: Partial<Issue> = {}) => issues.push({ level, lang, message, ...more });
 
@@ -74,6 +75,9 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
       return !child.isTextblock;
     });
     if (bare.length) add('warn', lang, name(t('{n} picture has no alt text|{n} pictures have no alt text', { n: bare.length })), { at: bare[0] });
+
+    const waiting = library ? [...linkedIn(node, library.origin)].filter(([id]) => { const other = id === post.id ? undefined : library.posts(id); return other !== undefined && !other?.live; }) : [];
+    if (waiting.length) add('warn', lang, name(t('{n} linked post is not published|{n} linked posts are not published', { n: waiting.length })), { at: waiting[0]![1] });
 
     if (post.visibility !== 'unlisted' && !post.noindex) {
       const { title, description } = said(post, lang, opening);

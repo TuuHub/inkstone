@@ -47,7 +47,7 @@ const rendered = (extensions: Extensions, content: ProseMirrorNode, paper: Paper
       math: ({ node: { attrs } }) => `<span class="math">${drawMaths(String(attrs.tex), false)}</span>`,
       equation: ({ node: { attrs } }) => {
         const place = paper.places.get(String(attrs.label));
-        return `<div class="math"${place ? ` id="${escape(String(attrs.label))}"` : ''}>${drawMaths(String(attrs.tex), true)}${place ? `<span class="math-number">(${place.n})</span>` : ''}</div>`;
+        return `<div class="math"${place ? ` id="${escape(String(attrs.label))}"` : ''}><span class="math-box">${drawMaths(String(attrs.tex), true)}</span>${place ? `<span class="math-number">(${place.n})</span>` : ''}</div>`;
       },
       cite: ({ node: { attrs } }) => citeHtml(paper, attrs.to),
       references: () => listHtml(paper) } },

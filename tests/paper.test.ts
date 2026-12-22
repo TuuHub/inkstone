@@ -92,7 +92,8 @@ $$ {#eq:two}
 
 ${LIST}`);
     expect(out).toContain('id="eq:two"');
-    expect(out).toContain('<span class="math-number">(1)</span>');
+    // Beside what may be too wide for a screen, and not in it.
+    expect(out).toContain('</math></span><span class="math-number">(1)</span>');
     expect(out).toMatch(/<caption><strong data-number>[^<]+1<\/strong> 第二<\/caption>/u);
     expect(out).toMatch(/<figcaption><strong data-number>[^<]+1<\/strong> 海/u);
     // As they are first referred to, and only those that are.

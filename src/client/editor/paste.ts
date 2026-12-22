@@ -13,6 +13,7 @@ import { bring, settleHeadings } from '../outside/bring.ts';
 import { settleMarkdown, shownAs } from '../outside/text.ts';
 import { insertBlock } from './blocks.ts';
 import { takeBibtex } from './cite.ts';
+import { putLink, type Target } from './posts.ts';
 
 const MARKDOWN_SIGNS = [
   /^#{1,6}\s\S/mu,
@@ -38,13 +39,13 @@ const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|
 export const endStep = (view: EditorView) =>
   (yUndoPluginKey.getState(view.state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
 
-export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void }>({
+export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,
 
   addOptions() {
-    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined };
+    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined, leadsTo: () => null };
   },
 
   onCreate() {
@@ -86,7 +87,7 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
   },
 
   addProseMirrorPlugins() {
-    const { editor, options: { sources, takesSongs, grammar, hand } } = this;
+    const { editor, options: { sources, takesSongs, grammar, hand, leadsTo } } = this;
     return [
       new Plugin({
         key: new PluginKey('markdownPaste'),
@@ -127,6 +128,9 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
             }
 
             if (takeBibtex(editor, text)) return true;
+
+            const post = selection.empty && selection.$from.parent.type.spec.marks !== '' ? leadsTo(text.trim()) : null;
+            if (post) { putLink(editor, post); return true; }
 
             const shown = shownAs(text, grammar(), takesSongs());
             if (shown && selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size) {

@@ -1,4 +1,5 @@
-// `@` in the text: the works, figures, tables and formulas there are to refer to.
+// `@` in the text, or `[[` for whoever is used to that: the other posts, and the
+// works, figures, tables and formulas there are to refer to.
 
 import { Extension, type Editor } from '@tiptap/core';
 import { PluginKey, type EditorState } from '@tiptap/pm/state';
@@ -19,6 +20,8 @@ function readAt(state: EditorState): { from: number; to: number; query: string }
   const text = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc');
   // Not the one in an address.
   const match = text.match(/(?:^|[^\p{Script=Latin}\p{N}._%+-])([@＠]([^@＠\n，。；、]{0,40}))$/u);
+  const pair = match ? null : text.match(/((?:\[\[|【【)([^[\]【】\n]{0,40}))$/u);
+  if (pair) return { from: $from.pos - pair[1]!.length, to: $from.pos, query: pair[2]! };
   return match ? { from: $from.pos - match[1]!.length, to: $from.pos, query: match[2]! } : null;
 }
 
@@ -78,7 +81,7 @@ export function takeBibtex(editor: Editor, text: string): boolean {
 }
 
 const ICONS = { figure: 'image', table: 'table', equation: 'sum' } as const;
-export function citeItems(editor: Editor): SlashItem[] {
+export function citeItems(editor: Editor, posts: SlashItem[] = []): SlashItem[] {
   const paper = paperOf(editor.state);
   const works = [...paper.works.values()].map((work): SlashItem => ({
     id: `work-${work.key}`, label: [shortly(work), yearOf(work)].filter(Boolean).join(', '), hint: work.fields.title,
@@ -106,5 +109,5 @@ export function citeItems(editor: Editor): SlashItem[] {
     });
     return kind === 'table';
   });
-  return [...works, ...places, { id: 'references', label: paper.listed ? t('Edit references') : t('Add references'), hint: 'BibTeX', words: ['bibtex', 'references', 'wenxian', 'wx'], icon: icon('plus'), run: () => addReferences(editor) }];
+  return [...works, ...places, ...posts, { id: 'references', label: paper.listed ? t('Edit references') : t('Add references'), hint: 'BibTeX', words: ['bibtex', 'references', 'wenxian', 'wx'], icon: icon('plus'), run: () => addReferences(editor) }];
 }

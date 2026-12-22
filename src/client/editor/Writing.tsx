@@ -39,6 +39,7 @@ import { Changes, showChanges } from './changes.ts';
 import { CITES, citeItems, Cites } from './cite.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
+import { Find } from './find.ts';
 import { Formula } from './Formula.tsx';
 import { Hand } from './hand.ts';
 import { HtmlBlock } from './HtmlBlock.tsx';
@@ -52,6 +53,7 @@ import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
 import { drawAgain, Pieces, type PieceHost } from './Pieces.ts';
+import { NO_TARGETS, targetItems, targetsIn } from './posts.ts';
 import { References } from './References.tsx';
 import { Remarker } from './Remarker.tsx';
 import { Heard } from './heard.ts';
@@ -129,7 +131,10 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
     const place = editor && remarks ? placeHere(editor.view, doc.getXmlFragment('default')) : null;
     if (place) remarks!.onRemark?.(place);
   });
-  const { sync } = useWorld();
+  const { sync, library } = useWorld();
+  const targets = React.useMemo(() => (bare ? NO_TARGETS : targetsIn({ sync, library }, body.split(':')[0]!, lang)), [sync, library, body, lang, bare]);
+  const named = React.useCallback((ed: Editor) => citeItems(ed, targetItems(targets)), [targets]);
+  const leadsTo = useLatest((address: string) => targets.at(address));
   const { music, credits } = useSettings();
   const { spell } = usePrefs();
   const takesSongs = useLatest(() => music);
@@ -166,17 +171,18 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Maths, Equation, CiteNode, References, Numbers.configure({ lang }),
       Lint.configure({ grammar: grammarNow }),
       Changes,
+      Find,
       Composing.configure({ hold: () => sync.compose(body) }),
       Carets.configure({ host: carets ?? null }),
       Heard,
       Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ lang, host: piecesNow }),
-      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand }),
+      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand, leadsTo }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken, carets, sync, body]),
+    ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
@@ -274,9 +280,9 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
-      {ready && editable && <Toolbar editor={editor} handle={toolbar} onRemark={remarks && remark} />}
+      {ready && editable && <Toolbar editor={editor} handle={toolbar} targets={targets} onRemark={remarks && remark} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
-      {ready && editable && <SlashMenu editor={editor} items={citeItems} onKey={citeKey} of={CITES} />}
+      {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} />}
       {ready && editable && <Formula editor={editor} />}
       {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}
       {ready && editable && <Tables editor={editor} host={host} />}

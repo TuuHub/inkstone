@@ -70,6 +70,12 @@ async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: nu
   return blob && (!known || scale < 1 || blob.size < file.size) ? { blob, w, h } : { blob: file, w: width, h: height };
 }
 
+/** What an iPhone takes, and few programs but Apple's own open. Some browsers do not say what it is. */
+export const isHeic = ({ name, type }: Pick<File, 'name' | 'type'>): boolean => /^image\/hei[cf]/iu.test(type) || /\.hei[cf]$/iu.test(name);
+/** Why it could not be taken in. */
+export const whyNot = ({ name, type }: File, called: string): string => (isHeic({ name, type })
+  ? t('{name} is HEIC, which this browser does not open. Use JPEG', { name: name || called }) : t('{name} will not open', { name: name || called }));
+
 /** Keeps a file here, shows it at once and sends it when it can. */
 export async function keep(blob: Blob, body: string): Promise<string> {
   const id = crypto.randomUUID();

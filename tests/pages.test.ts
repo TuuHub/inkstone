@@ -217,6 +217,24 @@ test('a post is a page there, moves with its address, and goes when it does', as
   expect(await owner('POST')).toMatchObject({ sent: 1, error: null });
   expect(commits).toHaveLength(before);
 
+  // One that leads to it is brought along when it moves.
+  const { id: other, link } = { ...await tool('create_post', { title: 'Autumn', slug: 'autumn', lang: 'en', markdown: 'x' }), link: `${origin}/p/${id}` } as { id: string; link: string };
+  await tool('edit_post', { post: other, edits: [{ find: 'x', replace: `After [summer](${link})` }] });
+  await tool('publish_post', { post: other });
+  await settled();
+  const autumn = 'source/_posts/autumn.md';
+  expect(lies.get(autumn)).toContain('After [summer](');
+  expect(lies.get(autumn)).toContain('/late-summer');
+  await tool('set_post', { post: id, slug: 'last-summer' });
+  await tool('publish_post', { post: id });
+  await settled();
+  expect(lies.get(autumn)).toContain('/last-summer');
+  await tool('set_post', { post: id, slug: 'late-summer' });
+  await tool('publish_post', { post: id });
+  await tool('unpublish_post', { post: other });
+  await settled();
+  const later = commits.length;
+
   // What somebody changed there is theirs, also when the post goes.
   const page2 = lies.get('source/_posts/late-summer.md')!;
   lies.set('source/_posts/late-summer.md', 'their words');
@@ -225,7 +243,7 @@ test('a post is a page there, moves with its address, and goes when it does', as
   await tool('unpublish_post', { post: id });
   await settled();
   expect(lies.get('source/_posts/late-summer.md')).toBe('their words');
-  expect(commits).toHaveLength(before);
+  expect(commits).toHaveLength(later);
   // Deleted there, it is written again.
   lies.delete('source/_posts/late-summer.md');
   await tool('publish_post', { post: id });

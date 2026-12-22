@@ -7,7 +7,6 @@ import { MAIN } from '../shared/model.ts';
 import { former } from './addresses.ts';
 import type { Shelf } from './blocks.ts';
 import type { Cards } from './cards.ts';
-import type { Files } from './files.ts';
 import { canHide, frontTrouble, GENERATORS, isApart, isPlace, pagesOf, PROFILES, recognise, type Form, type Generator } from './pages.ts';
 import type { Published } from './release.ts';
 import { commit, listed, nameOf, openRepo, RepoTrouble, type Changes, type Repo, type RepoField } from './repos.ts';
@@ -26,7 +25,7 @@ export class Outlets {
   private under = 0;
   get busy(): boolean { return this.under > 0; }
 
-  constructor(private store: Store, private sites: Sites, private shelf: Shelf, private files: Files, private cards: Cards) {}
+  constructor(private store: Store, private sites: Sites, private shelf: Shelf, private outside: <Of>(content: Of, lang?: string) => Of, private cards: Cards) {}
 
   /** Tries it before it is kept. What is left out is found out, or stays as it was. */
   async connect(space: string, input: OutletInput): Promise<OutletRefusal | null> {
@@ -91,10 +90,11 @@ export class Outlets {
       for (const post of posts) {
         const row = db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE post = ? AND space = ?').get(post, space);
         if (!row) continue;
-        const out = this.files.outside(this.cards.give(JSON.parse(row.content) as Published));
+        const given = this.cards.give(JSON.parse(row.content) as Published);
+        const out = this.outside(given);
         // Better on no page than in every list.
         if (out.visibility !== 'public' && !canHide(outlet.front) && !isApart(out, outlet.generator, apart)) { hidden += 1; continue; }
-        for (const page of pagesOf({ ...out, former: former(db, space, out) }, outlet, usual, (one) => this.shelf.whole(one), apart)) { changes.set(page.path, page.text); owner.set(page.path, post); }
+        for (const page of pagesOf({ ...out, former: former(db, space, out) }, outlet, usual, (_, lang) => this.outside(this.shelf.whole(given.texts[lang]!), lang), apart)) { changes.set(page.path, page.text); owner.set(page.path, post); }
       }
       for (const post of posts) {
         for (const { path } of db.query<{ path: string }, [string, string]>('SELECT path FROM filed WHERE space = ? AND post = ?').all(space, post)) if (!changes.has(path)) changes.set(path, null);

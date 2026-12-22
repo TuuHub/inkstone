@@ -14,7 +14,7 @@ export const KEYS = {
   all: 'G A', waiting: 'G W', drafts: 'G D', published: 'G P', tags: 'G T', settings: 'G S',
   down: '↓', up: '↑', open: '↵', tab: '⌘↵', write: '↵', name: 'R', under: '⇧C',
   copy: 'L', page: 'V', history: 'H', export: '⇧E', pin: 'P', unlisted: 'U', move: 'M', status: 'S', defer: 'D',
-  preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', archive: 'A', remove: '⌘⌫',
+  find: '⌘F', preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', archive: 'A', remove: '⌘⌫',
 } as const;
 
 export interface Told { label: string; keys: string[]; words?: string }
@@ -76,6 +76,7 @@ export const PARTS: Part[] = [
     { label: t('Quote'), keys: ['⌘⇧B'], words: 'quote yinyong' },
     { label: t('Code block'), keys: ['⌘⇧\\'], words: 'code daima' },
     { label: t('Move block'), keys: ['⌥↑', '⌥↓'], words: 'move block yidong' },
+    { label: t('Find and replace'), keys: [KEYS.find], words: 'find search replace chazhao tihuan sousuo' },
     { label: t('Undo'), keys: ['⌘Z'], words: 'undo chexiao' },
     { label: t('Redo'), keys: ['⌘⇧Z'], words: 'redo chongzuo' },
     { label: t('Leave the text'), keys: ['Esc'], words: 'leave blur likai' },

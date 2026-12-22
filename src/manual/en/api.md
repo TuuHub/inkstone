@@ -38,6 +38,16 @@ A page with a light and a dark look can take the editor's: the frame's `window.n
 
 Blocks go out under the class names Ghost uses, which many themes style: `kg-image-card`, `kg-gallery-card`, `kg-video-card`, `kg-audio-card`, `kg-file-card`, `kg-bookmark-card`, `kg-embed-card`, `kg-callout-card`, `kg-toggle-card` (a `<details>`), `kg-button-card`, with `kg-width-wide` and `kg-width-full`. Lists of things to do are `contains-task-list`, as on GitHub. The styles of the built-in reader, `src/server/reader.ts`, are a short start to copy.
 
+## Links between posts
+
+A link to another post has that post's public address in `html` and `markdown`, in the language of the text when there is one. A post that is not published is not linked: the words stand there alone. When its address changes, ask again: the texts that lead to it are different, and so is their `ETag`.
+
+## Pictures
+
+A picture from `/media/` comes in smaller sizes. In `html` it has a `srcset` for them, so that a phone does not load more than it shows. For a cover you draw yourself, ask for them with `?w=480`, `?w=800` or `?w=1320`. None is wider than the picture was, and other widths give the whole one.
+
+Drawings and pictures that move come only as they are. So do those in a bucket with a public address, and all of them on Cloudflare.
+
 ## Contents
 
 Every heading has an `id` made from its words, in any script, so a link can lead to it: `/blog/first-rain#in-the-cloud`. The same ones are in `headings` of each text, in order:
@@ -69,7 +79,7 @@ A site that has a look of its own for some of them gets those as they were writt
 
 A song is `music`: as written it is `[!music id=…]`, its Apple Music number.
 
-When a look changes and the posts are brought up to date, the deploy hook is called with `"event": "blocks"` and the posts it was about.
+When a look changes and the posts are brought up to date, the deploy hook is called with `"event": "blocks"` and the posts it was about. The same goes for posts that link to one which goes out, comes back or gets another address.
 
 A widget is a frame that names its page here and has its height at any width, so your site needs nothing for it but to allow frames from your Inkstone. One line more, and it follows the light and dark of your page and grows when something in it opens:
 

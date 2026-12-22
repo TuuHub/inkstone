@@ -17,7 +17,7 @@ const VERSION = '/versions/:version{[0-9]+}';
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
 export const posts = (house: House) => {
-  const { store, texts, releases, drafts, exports, guests, unread, agents, people, schedule } = house;
+  const { store, texts, releases, drafts, exports, guests, unread, agents, people, schedule, links } = house;
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -73,6 +73,8 @@ export const posts = (house: House) => {
       return json({ doc: doc && texts.read(doc).toJSON() });
     })
     .get('/posts/:id/parts', reads, seen, inside, ({ req }) => json({ parts: unread.parts(req.param('id')) }))
+    /** What leads to it, of what they may see. */
+    .get('/posts/:id/links', reads, seen, (c) => json({ from: links.from(c.req.param('id')).filter((post) => c.get('sight').post(post.id)).map(({ id }) => id) }))
     .post('/posts/:id/dismiss', writes, written, inside, (c) => { store.set('post', c.req.param('id'), { asked: null }, c.get('me').id); return done(); })
     .post('/releases/:id/retry', publishes, (c) => {
       const id = c.req.param('id');

@@ -63,6 +63,7 @@ export const ask = {
   /** Again and again while files move, to say how far along they are. */
   storage: queryOptions({ queryKey: ['storage'], queryFn: api.storage, refetchInterval: ({ state }) => (state.data?.moving ? 1000 : false) }),
   backups: queryOptions({ queryKey: ['backups'], queryFn: api.backups }),
+  linked: (post: string) => queryOptions({ queryKey: ['linked', post], queryFn: () => api.linked(post) }),
   oldLooks: (block: string) => queryOptions({ queryKey: ['old looks', block], queryFn: () => api.oldLooks(block) }),
   /** As they were when they were opened, and anew each time they are. */
   versions: (body: string) => queryOptions({ queryKey: ['versions', body], queryFn: () => api.versions(body), staleTime: Infinity, gcTime: 0 }),

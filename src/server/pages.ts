@@ -189,7 +189,7 @@ export const isApart = (post: Pick<Published, 'visibility'>, generator: Generato
 export interface Page { path: string; text: string }
 
 /** Every language of a post as a file of its own. `usual`: the language of the site. */
-export function pagesOf(post: Published, { generator, place, front }: Form, usual: string, partsOf: (text: PublishedText) => Whole, apart = false): Page[] {
+export function pagesOf(post: Published, { generator, place, front }: Form, usual: string, partsOf: (text: PublishedText, lang: string) => Whole, apart = false): Page[] {
   const own = isApart(post, generator, apart);
   const hidden = post.visibility !== 'public' && !own;
   return Object.entries(post.texts).map(([lang, text]) => {
@@ -204,7 +204,7 @@ export function pagesOf(post: Published, { generator, place, front }: Form, usua
       comments: post.comments !== 'closed', words: text.words, former: post.former ?? [],
       ...Object.fromEntries(Object.entries(post.fields ?? {}).map(([key, value]) => [`fields.${key}`, value])),
     };
-    return { path: pathOf(own ? PROFILES[generator].pages![lang === usual ? 'own' : 'abroad'] : place, { slug: post.slug, lang, usual, date: post.publishedAt }), text: `${frontOf(front, values)}\n${bodyOf({ ...partsOf(text), release: post.release }, PROFILES[generator])}` };
+    return { path: pathOf(own ? PROFILES[generator].pages![lang === usual ? 'own' : 'abroad'] : place, { slug: post.slug, lang, usual, date: post.publishedAt }), text: `${frontOf(front, values)}\n${bodyOf({ ...partsOf(text, lang), release: post.release }, PROFILES[generator])}` };
   });
 }
 

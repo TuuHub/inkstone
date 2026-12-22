@@ -24,13 +24,13 @@ const MAP = 'sitemap.xml';
 /** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
 const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
 
-export const views = ({ config, store, sites, releases, drafts, guests, files, cards, shelf, pages, guard }: House) => {
+export const views = ({ config, store, sites, releases, drafts, guests, outside, cards, shelf, pages, guard }: House) => {
   const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, {
     status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
   });
   const xml = (body: string, type: string) => new Response(body, { headers: { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' } });
   const nothing = () => html('<!doctype html><title>404</title>404', 404);
-  const whole = (published: Published) => files.outside(cards.give(shelf.give(published, { draws: new Set() })));
+  const whole = (published: Published) => outside(cards.give(shelf.give(published, { draws: new Set() })));
   function show(published: Published, lang: string, isDraft = false): Response {
     const post = whole(published);
     const text = post.texts[lang];
@@ -49,7 +49,7 @@ export const views = ({ config, store, sites, releases, drafts, guests, files, c
     // A site that is given files makes its page of the Markdown in them.
     const said = (post: Published, code: string) => {
       const out = saidOf(whole(post), code);
-      return filed ? { ...out, html: shownBy(files.outside(shelf.whole(post.texts[code]!))) } : out;
+      return filed ? { ...out, html: shownBy(outside(shelf.whole(post.texts[code]!), code)) } : out;
     };
     const now = said(published, lang);
     const end = scriptsFor(now.html, config.origin);
@@ -67,7 +67,7 @@ export const views = ({ config, store, sites, releases, drafts, guests, files, c
     const home = `${config.origin}/read${space.id === MAIN ? '' : `/~${space.id}`}`;
     if (!slug) return html(renderList(releases.published(space.id), settings, `${home}/${FEED}`));
     if (slug === FEED) {
-      const posts = releases.published(space.id).map((post) => files.outside(shelf.give(post, { draws: new Set(), plain: true })));
+      const posts = releases.published(space.id).map((post) => outside(shelf.give(post, { draws: new Set(), plain: true })));
       return xml(feedOf(posts, { name: settings.name, home, feed: `${home}/${FEED}` }), 'application/atom+xml');
     }
     if (slug === MAP) return xml(mapOf(releases.published(space.id)), 'application/xml');

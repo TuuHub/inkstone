@@ -22,9 +22,12 @@ const OWN: Record<string, string> = { 'text/jsx': 'jsx', 'text/html': 'html', 't
 /** A phone's film of a few minutes. */
 export const MEDIA_LIMIT = 500 * 1024 * 1024;
 export const PREVIEW_LIMIT = 4096;
+/** How wide the smaller ones of a picture are, for whoever has a small screen. */
+export const WIDTHS = [480, 800, 1320];
 /** What each kind starts with. No SVG: that one can be drawn small as it is. */
 const BEGINS = { 'image/webp': /^RIFF.{4}WEBP/su, 'image/png': /^\x89PNG\r\n/u, 'image/jpeg': /^\xff\xd8\xff/u };
 const NAME = /^[a-f0-9]{32}\.(\w+)$/u;
+const IN_SIZES = /\.(?:webp|png|jpg)$/u;
 export const HERE = 'here';
 
 export const typeOf = (name: string): string | null => {
@@ -60,6 +63,8 @@ export interface Ground {
   size(name: string): Promise<number | null>;
   remove(name: string): Promise<void>;
   /** Cuts a picture down, where there is something that can open one. Null for a kind it cannot. `choose` is told the measures and gives the part in pixels. */
+  /** The same picture no wider than this, made the first time it is asked for. Null for one that has to stay as it is. */
+  small?(name: string, width: number, whole: () => Promise<Uint8Array<ArrayBuffer>>): Promise<Blob | null>;
   cut?(picture: Uint8Array<ArrayBuffer>, choose: (w: number, h: number) => Part): Promise<{ picture: Response; w: number; h: number } | null>;
 }
 
@@ -220,6 +225,11 @@ export class Files {
     try {
       const file = await this.find(name);
       const place = file && this.at(file.place);
+      const width = Number(new URL(request.url).searchParams.get('w'));
+      if (place && WIDTHS.includes(width) && this.ground.small && IN_SIZES.test(name)) {
+        const small = await this.ground.small(name, width, async () => new Uint8Array(await new Response(await place.read(name)).arrayBuffer()));
+        if (small) return await answerWith(request, 'image/webp', small.size, (part) => Promise.resolve(part ? small.slice(part[0], part[1] + 1) : small));
+      }
       return place ? await answerWith(request, typeOf(name)!, file.size, (part) => place.read(name, part)) : new Response(null, { status: 404 });
     } catch (error) {
       if (!(error instanceof BucketTrouble)) throw error;
@@ -272,17 +282,26 @@ export class Files {
     };
   }
 
-  /** For readers: files that anybody can have from their bucket are named by its address there. */
+  /** For readers: files that anybody can have from their bucket are named by its address there, and pictures from here come in several sizes. */
   outside<Of>(content: Of): Of {
     const { origin } = this;
-    const whole = JSON.stringify(content);
-    if (!whole.includes(`${origin}/media/`)) return content;
+    const said = JSON.stringify(content);
+    if (!said.includes(`${origin}/media/`)) return content;
     const open = new Map<string, string>();
     for (const { id, public: address, prefix } of [...this.db.query<BucketRow, []>('SELECT * FROM buckets').all(), ...(this.fixed ? [{ ...this.fixed, id: idOf(this.fixed) }] : [])]) if (address) open.set(id, `${address}/${prefix}`);
-    if (!open.size) return content;
     const place = this.db.query<{ place: string }, [string]>('SELECT place FROM files WHERE name = ?');
-    return JSON.parse(whole.replaceAll(new RegExp(`${origin.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}/media/([a-f0-9]{32}\\.\\w+)`, 'gu'), (address, name: string) => {
-      const base = open.get(place.get(name)?.place ?? '');
+    const baseOf = (name: string) => (open.size ? open.get(place.get(name)?.place ?? '') : undefined);
+    const media = `${origin.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}/media/([a-f0-9]{32}\\.\\w+)`;
+    // In JSON, where every quote has a stroke before it.
+    const whole = !this.ground.small ? said : said.replaceAll(new RegExp(`<img (?:[^<>]*? )?src=\\\\"${media}\\\\"[^<>]*>`, 'gu'), (image, name: string) => {
+      const wide = Number(image.match(/ width=\\"(\d+)\\"/u)?.[1]);
+      // One from a bucket is read there, and this server may be out of a reader's reach.
+      const sizes = !IN_SIZES.test(name) || / srcset=/u.test(image) || baseOf(name) ? [] : WIDTHS.filter((width) => width * 1.2 < wide);
+      return sizes.length ? image.replace('<img ', `<img srcset=\\"${[...sizes.map((width) => `${origin}/media/${name}?w=${width} ${width}w`), `${origin}/media/${name} ${wide}w`].join(', ')}\\" sizes=\\"${/ loading=\\"lazy\\"/u.test(image) ? 'auto, ' : ''}100vw\\" `) : image;
+    });
+    if (!open.size) return whole === said ? content : JSON.parse(whole) as Of;
+    return JSON.parse(whole.replaceAll(new RegExp(media, 'gu'), (address, name: string) => {
+      const base = baseOf(name);
       return base ? `${base}${name}` : address;
     })) as Of;
   }

@@ -432,6 +432,7 @@ test('somebody is invited to one post by name, and sees that post and nothing ar
   store.apply(tx('post', 'create', 'post-lent', { space: 'space-secret', title: '屋顶', under: 'post-above', deferred: '2027-03-09', tags: ['tag-known'] }));
   store.apply(tx('post', 'create', 'post-below', { space: 'space-secret', title: '下面那篇', under: 'post-lent', tags: ['tag-secret'] }));
   store.write('post-lent', letters('雨停了'));
+  store.write('post-below', app.texts.difference(store.doc('post-below'), app.texts.piece(`[去](${origin}/p/post-lent)`))!);
   await invite('bystander@example.com', { spaces: ['space-shared'] });
 
   for (const [place, who, may, error] of [['post-nowhere', '阿光', 'write', 'place'], ['post-lent', ' ', 'write', 'who'], ['post-lent', 'a@b', 'write', 'who'], ['post-lent', 'owner', 'publish', 'leave'], ['post-lent', 'lin@example.com', 'write', 'who']]) {
@@ -455,6 +456,11 @@ test('somebody is invited to one post by name, and sees that post and nothing ar
   const told = JSON.stringify(theirs.heard);
   for (const word of ['屋顶', 'tag-known', 'shared-notes']) expect(told).toContain(word);
   for (const word of ['space-secret', '日记', 'post-above', 'post-below', '上面', '下面', '体检', 'post-secret', 'post-shared', '一起写', '2027-03-09']) expect(told).not.toContain(word);
+
+  // That something leads to it is known to whoever sees that.
+  expect((await owner('GET', 'posts/post-lent/links')).data).toEqual({ from: ['post-below'] });
+  expect((await them('GET', 'posts/post-lent/links')).data).toEqual({ from: [] });
+  expect((await them('GET', 'posts/post-below/links')).status).toBe(404);
 
   // What goes on beside it is not heard, what happens to it is, and still not where it is.
   store.apply(tx('post', 'update', 'post-below', { title: '还是下面' }));

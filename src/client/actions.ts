@@ -123,7 +123,7 @@ const TAKES: Record<string, Permission | Ability> = {
 };
 /** What has to do with where it is, which somebody it was shared with alone is not told of. */
 const PLACED = new Set(['under', 'move', 'back', 'defer', 'archive', 'pin', 'hide', 'show', 'copy']);
-type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void };
+type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void; /** Left out where the text is not in sight. */ onFind?: () => void };
 
 /** All that can be done with a post, the same in every list and on its own page. */
 export const postMenu = (world: World, post: Post, here?: Here): MenuItem[] =>
@@ -162,7 +162,8 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
       ] satisfies MenuItem[]),
       { ...name, apart: !here },
       ...under,
-      ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
+      ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
+    ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
       { id: 'export', label: t('Export Markdown'), icon: 'down-tray', keys: KEYS.export, disabled: offline, run: () => download(`/api/export/${post.id}`) },
       ...(steps && !post.archivedAt ? [{ id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) }] satisfies MenuItem[] : []),
       ...move,
@@ -181,6 +182,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     ...under,
     { id: 'copy', label: t('Copy link'), icon: 'link', keys: KEYS.copy, disabled: !post.slug, run: () => void copyUrl(world, post, here?.lang) },
     ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', keys: KEYS.page, run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
+    ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
     ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
     { id: 'export', label: t('Export Markdown'), icon: 'down-tray', keys: KEYS.export, disabled: offline, run: () => download(`/api/export/${post.id}`) },
     ...(post.live || post.archivedAt ? [] : [

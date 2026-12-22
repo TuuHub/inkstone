@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
 import { cutPng } from '../src/server/png.ts';
-import { Folder } from '../src/server/machine.ts';
+import { Files } from '../src/server/files.ts';
+import { Folder, openDatabase } from '../src/server/machine.ts';
 import { isWhole, largest, moved, pixelsOf, pulled, shapeOf, WHOLE, type Hold } from '../src/shared/crop.ts';
 import { cutOf, cutThere, measuresAt, measuresIn } from '../src/shared/pictures.ts';
 
@@ -124,4 +125,44 @@ test('the server cuts a picture and keeps its kind; what is none is refused', as
   expect(await new Bun.Image(await small.picture.bytes()).metadata()).toMatchObject({ width: 32, height: 32, format: 'jpeg' });
 
   expect(await ground.cut(new TextEncoder().encode('not a picture at all'), () => WHOLE)).toBeNull();
+});
+
+test('a picture comes in smaller sizes, each made once, and one that moves stays as it is', async () => {
+  const ground = new Folder(mkdtempSync(join(folder, 'small-')));
+  let read = 0;
+  const wide = await new Bun.Image(picture()).resize(1200, 600, { fit: 'fill' }).jpeg().bytes() as Uint8Array<ArrayBuffer>;
+  const ask = (width: number, bytes = wide, name = 'a.jpg') => ground.small(name, width, () => { read += 1; return Promise.resolve(bytes); });
+  const [one, two] = await Promise.all([ask(480), ask(480)]);
+  expect(await new Bun.Image(await one!.bytes()).metadata()).toMatchObject({ width: 480, height: 240, format: 'webp' });
+  expect([await two!.bytes(), read]).toEqual([await one!.bytes(), 1]);
+  expect(await new Bun.Image(await (await ask(1320))!.bytes()).metadata()).toMatchObject({ width: 1200 });
+  const moving = new Uint8Array(40);
+  moving.set(new TextEncoder().encode('RIFF....WEBPVP8X'));
+  moving[20] = 2;
+  expect(await ask(480, moving, 'b.webp')).toBeNull();
+  expect(await ask(480, new TextEncoder().encode('no picture'), 'c.png')).toBeNull();
+  expect(ground.list()).toEqual([]);
+});
+
+test('readers are offered them, and only where there are any', async () => {
+  const ground = new Folder(mkdtempSync(join(folder, 'offer-')));
+  const origin = 'https://ink.example';
+  const files = new Files(openDatabase(':memory:'), ground, null, origin);
+  const wide = await new Bun.Image(picture()).resize(1200, 600, { fit: 'fill' }).png().bytes() as Uint8Array<ArrayBuffer>;
+  const { url } = await files.keep(new Response(wide, { headers: { 'content-type': 'image/png' } })) as { url: string };
+  const at = origin + url;
+  const image = (src: string, width: number) => `<img src="${src}" alt="a &quot;b&quot;" class="kg-image" loading="lazy" width="${width}" height="600">`;
+  const shown = files.outside({ html: `<p>${image(at, 1200)}</p>` }).html;
+  expect(shown).toBe(`<p><img srcset="${at}?w=480 480w, ${at}?w=800 800w, ${at} 1200w" sizes="auto, 100vw" ${image(at, 1200).slice(5)}</p>`);
+  expect(files.outside(shown)).toBe(shown);
+  for (const same of [image(at, 500), image(`https://else.example${url}`, 1200), image(at.replace('.png', '.gif'), 1200), `![a](${at})`]) expect(files.outside(same)).toBe(same);
+  const get = (query: string) => files.serve(url.split('/').at(-1)!, new Request(at + query));
+  const small = await get('?w=480');
+  expect([small.headers.get('content-type'), small.headers.get('content-length')]).toEqual(['image/webp', String((await small.clone().bytes()).length)]);
+  for (const query of ['', '?w=481', '?w=x']) expect((await (await get(query)).bytes()).length).toBe(wide.length);
+
+  // In a bucket that anybody can read from, this server is not asked.
+  const lent = new Files(openDatabase(':memory:'), ground, { address: 'https://s3.example/b', region: 'auto', prefix: '', key: 'k', secret: 's', public: 'https://cdn.example' } as never, origin);
+  (lent as unknown as { note: (name: string, size: number, place: string) => void }).note(url.split('/').at(-1)!, 1, (lent as unknown as { used: { id: string } }).used.id);
+  expect(lent.outside(image(at, 1200))).toBe(image(`https://cdn.example/${url.split('/').at(-1)}`, 1200));
 });

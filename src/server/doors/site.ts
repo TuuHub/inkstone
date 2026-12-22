@@ -24,7 +24,7 @@ async function marked(known: string | undefined, answer: Response): Promise<Resp
 
 interface SiteEnv { Variables: { space: string } }
 
-export const site = ({ sites, shelf, cards, files, releases, drafts }: House) => {
+export const site = ({ sites, shelf, cards, outside, releases, drafts }: House) => {
   /** Made ready for whoever asks. A site says what it draws itself, or somebody set that up for it. */
   const readyFor = (c: Context<SiteEnv>) => {
     const { draws, plain, parts } = c.req.query();
@@ -43,15 +43,15 @@ export const site = ({ sites, shelf, cards, files, releases, drafts }: House) =>
     .get('/posts', (c) => {
       const brief = c.req.query('brief') !== undefined;
       const posts = releases.published(c.get('space')).map(readyFor(c)).map((post) => (brief ? withoutTexts(post) : post));
-      return marked(c.req.header('if-none-match'), json(files.outside({ posts })));
+      return marked(c.req.header('if-none-match'), json(outside({ posts })));
     })
     .get('/posts/:slug', (c) => {
       const post = releases.publishedAs(c.req.param('slug'), c.get('space'));
-      return post ? json(files.outside({ post: readyFor(c)(post) })) : no(404);
+      return post ? json(outside({ post: readyFor(c)(post) })) : no(404);
     })
     .get('/drafts/:key', async (c) => {
       const post = await drafts.read(c.req.param('key'), c.get('space'));
-      return post ? json(files.outside({ post: readyFor(c)(post) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
+      return post ? json(outside({ post: readyFor(c)(post) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
     })
     .post('/releases/:id', async (c) => {
       const { state, error } = await sent<{ state: string; error: string }>(c);

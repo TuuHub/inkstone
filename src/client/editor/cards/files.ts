@@ -7,6 +7,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { endingOf, PAPERS, titleFrom } from '../../../shared/attachments.ts';
 import { t } from '../../../shared/words.ts';
 import { insertBlock } from '../blocks.ts';
+import { isHeic, whyNot } from '../../sync/files.ts';
 
 export interface FilesOptions {
   /** Each takes a file in and gives the attributes to show it by. */
@@ -19,7 +20,7 @@ export interface FilesOptions {
   onTrouble: (message: string) => void;
 }
 
-const kindOf = ({ name, type }: File) => (type.match(/^(image|video|audio)\//u)?.[1] ?? (PAPERS[endingOf(name)] && 'paper')) as 'image' | 'video' | 'audio' | 'paper' | undefined;
+const kindOf = ({ name, type }: File) => (type.match(/^(image|video|audio)\//u)?.[1] ?? (isHeic({ name, type }) ? 'image' : PAPERS[endingOf(name)] && 'paper')) as 'image' | 'video' | 'audio' | 'paper' | undefined;
 const isCode = ({ name, type }: File) => /\.(?:jsx|tsx|html?)$/iu.test(name) || type === 'text/html';
 const known = (list: FileList | undefined | null) => [...(list ?? [])].filter((file) => kindOf(file) || isCode(file));
 /** A drawing that does something is no picture. */
@@ -43,7 +44,7 @@ export async function insertFiles(view: EditorView, all: File[], { picture, film
   const files = all.filter((_, index) => codes[index] === null);
   for (const code of codes) if (code) { hand(code); put('widget', {}); }
   const pictures = files.filter((file) => kindOf(file) === 'image');
-  const tell = (file: File) => onTrouble(t('{name} will not open', { name: file.name || t('This file') }));
+  const tell = (file: File) => onTrouble(whyNot(file, t('This file')));
   const taken = (await Promise.all(pictures.map((file) => picture(file).catch(() => { tell(file); return null; })))).filter((one) => one !== null);
   if (taken.length > 1) put('gallery', { pictures: taken.map((one) => ({ ...one, alt: '' })), width: 'wide' });
   else if (taken[0]) put('figure', taken[0]);

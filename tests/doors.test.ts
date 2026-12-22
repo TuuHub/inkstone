@@ -44,7 +44,7 @@ test('every address of the app says who may, and lets nobody else in', async () 
 const SAME: Record<string, string> = {
   'POST /api/posts/:id/publish': 'publish_post', 'POST /api/posts/:id/schedule': 'publish_post', 'POST /api/posts/:id/unschedule': 'publish_post', 'POST /api/posts/:id/adopt': 'publish_post',
   'POST /api/posts/:id/unpublish': 'unpublish_post', 'POST /api/posts/:id/share': 'share_note', 'POST /api/posts/:id/draft': 'preview_post', 'POST /api/releases/:id/retry': 'retry_release',
-  'POST /api/posts/:id/take-back': 'undo_changes', 'GET /api/versions/:body': 'list_versions', 'GET /api/versions/:version{[0-9]+}': 'read_version', 'POST /api/versions/:version{[0-9]+}': 'restore_version',
+  'GET /api/posts/:id/links': 'read_post', 'POST /api/posts/:id/take-back': 'undo_changes', 'GET /api/versions/:body': 'list_versions', 'GET /api/versions/:version{[0-9]+}': 'read_version', 'POST /api/versions/:version{[0-9]+}': 'restore_version',
   'GET /api/export': 'export_all', 'GET /api/export/:id': 'export_post', 'PATCH /api/account/prefs': 'set_preferences', 'GET /api/backups': 'set_backups', 'PATCH /api/backups': 'set_backups',
   'GET /api/sites': 'list_spaces', 'POST /api/sites/look': 'save_space', 'PATCH /api/sites/:id': 'connect_site', 'POST /api/sites/:id/notices': 'connect_site', 'POST /api/sites/:id/notices/:listener/test': 'connect_site', 'DELETE /api/sites/:id/notices/:listener': 'connect_site', 'POST /api/sites/:id/key': 'connect_site', 'DELETE /api/sites/:id/key': 'connect_site',
   'POST /api/sites/:id/outlet': 'connect_site', 'PUT /api/sites/:id/outlet': 'connect_site', 'DELETE /api/sites/:id/outlet': 'connect_site',

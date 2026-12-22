@@ -6,6 +6,7 @@ import { dirOf, type SettingsFields } from '../shared/model.ts';
 import { withFootnotes } from './body.ts';
 import { coloured } from './coloured.ts';
 import type { Config } from './config.ts';
+import { WIDTHS } from './files.ts';
 import type { Published, PublishedText } from './release.ts';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
@@ -97,6 +98,10 @@ const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {
  */
 export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(look)){name=look;document.documentElement.dataset.theme=look.slice(9)}};wear(name);addEventListener('message',({data})=>{if(data==='inkstone:changed')location.reload();else wear(data)});parent.postMessage('inkstone:ready','*')}";
 
+/** The other sizes of a picture that is kept here. One from elsewhere has only itself. */
+const smaller = (address: string, origin: string): string => (address.startsWith(`${origin}/media/`) && /\/[a-f0-9]{32}\.(?:webp|png|jpg)$/u.test(address)
+  ? ` srcset="${WIDTHS.map((width) => `${escape(address)}?w=${width} ${width}w`).join(', ')}" sizes="(max-width: 760px) 100vw, 760px"` : '');
+
 export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, draft = false): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
   const head = [
@@ -120,7 +125,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const by = post.shareImageBy;
   const credit = by ? (/^https?:/u.test(by.url) ? `<a href="${escape(by.url)}">${escape(by.name)}</a>` : escape(by.name)) : '';
   const caption = [escape(post.shareImageCaption ?? ''), credit].filter(Boolean).join(' · ');
-  const cover = post.shareImage ? `<figure class="cover"><img src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
+  const cover = post.shareImage ? `<figure class="cover"><img${smaller(post.shareImage, config.origin)} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
   // Who wrote an About and when is no news.
   const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>`}${others}`;
   return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);

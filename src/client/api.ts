@@ -253,6 +253,8 @@ export const api = {
   adopt: (id: string) => post<{ ok: boolean }>(`posts/${id}/adopt`),
   dismiss: (id: string) => post(`posts/${id}/dismiss`),
   /** What each agent did that nobody has looked at yet. `by`: only what this one did. */
+  /** The posts that lead to it. */
+  linked: (id: string) => get<{ from: string[] }>(`posts/${id}/links`).then(({ from }) => from),
   parts: (id: string) => get<{ parts: Part[] }>(`posts/${id}/parts`).then(({ parts }) => parts),
   keep: (id: string, by?: string) => post(`posts/${id}/keep`, { by }),
   takeBack: (id: string, by?: string) => post(`posts/${id}/take-back`, { by }),

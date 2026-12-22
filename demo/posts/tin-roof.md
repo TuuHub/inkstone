@@ -15,6 +15,6 @@ canonical: https://example.com/reviews/tin-roof
 
 I rented a room under a tin roof for a week, to hear what everybody writes songs about.
 
-The first night was wonderful. A light rain on tin is like being applauded by very small people.
+The first night was wonderful. A [light rain](../posts/the-rains-come-back.md) on tin is like being applauded by very small people.
 
 On the third night I bought earplugs.

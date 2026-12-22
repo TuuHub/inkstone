@@ -38,7 +38,7 @@ const viewOf = (display: boolean) => ({ node }: { node: ProseMirrorNode }) => {
     dom.title = wrong ? t('This formula cannot be drawn') : '';
     if (blank) dom.textContent = t('Formula');
     // Drawn from a tree in which every word is escaped.
-    else dom.innerHTML = drawMaths(tex, display);
+    else dom.innerHTML = display ? `<span class="math-box">${drawMaths(tex, true)}</span>` : drawMaths(tex, false);
   };
   shown.add(draw);
   draw();

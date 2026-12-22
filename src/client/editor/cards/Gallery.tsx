@@ -8,6 +8,7 @@ import { t } from '../../../shared/words.ts';
 import { canCrop, Crop } from '../../Crop.tsx';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
+import { whyNot } from '../../sync/files.ts';
 import { api } from '../../api.ts';
 import { Alt, Caption, Numbered, State, Tools, useCard, useFile, Widths } from './parts.tsx';
 import { Img } from '../../ui/Img.tsx';
@@ -83,7 +84,7 @@ function GalleryView(props: NodeViewProps) {
         const { src, w, h } = await take(file);
         set(latest.current = [...latest.current, { src, alt: '', w, h }]);
       } catch {
-        onTrouble(t('{name} will not open', { name: file.name || t('This picture') }));
+        onTrouble(whyNot(file, t('This picture')));
       }
     }
   };

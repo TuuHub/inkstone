@@ -24,6 +24,7 @@ beforeAll(enter);
 afterAll(leave);
 
 enter();
+const { readMarkdown } = await import('../src/client/outside/pages.ts');
 const { readHtml } = await import('../src/client/outside/text.ts');
 const { answers, bringIn, readShelf } = await import('../src/client/outside/import.ts');
 const { api } = await import('../src/client/api.ts');
@@ -94,7 +95,7 @@ async function withServer<T>(run: (asked: string[]) => Promise<T>, gone = false)
   try { return await run(asked); } finally { globalThis.fetch = real; api.keepMedia = keepMedia; }
 }
 
-test('files of the old site come along, each once, and links lead to where the posts are now', async () => {
+test('files of the old site come along, each once, and links lead to the posts that are here now', async () => {
   for (const [name, old] of [['ghost.json', 'https://old.example'], ['wordpress.xml', 'http://old-press.example']] as const) {
     await withServer(async (asked) => {
       const { world, sync, space, text } = library({ address: 'https://new.example/{slug}' });
@@ -111,7 +112,7 @@ test('files of the old site come along, each once, and links lead to where the p
         expect(own).not.toContain('__GHOST_URL__');
         expect(post.shareImage).not.toContain(old);
       }
-      expect(text(name === 'ghost.json' ? 'every-card' : 'every-block')).toContain(`https://new.example/${name === 'ghost.json' ? 'words' : 'classic'}`);
+      expect(text(name === 'ghost.json' ? 'every-card' : 'every-block')).toContain(`"https://ink.example/p/${sync.posts.find(({ slug }) => slug === (name === 'ghost.json' ? 'words' : 'classic'))!.id}"`);
       // A page stays one, and is in no list.
       const pages = sync.posts.filter(({ visibility }) => visibility === 'page').map(({ slug }) => slug);
       expect(pages).toEqual(name === 'ghost.json' ? ['about', 'about-2'] : ['sample-page', 'about-us']);
@@ -165,13 +166,37 @@ test('notes that highlight with two signs are read that way, and code is not', a
   expect(text('marks')).toContain('a == b == c');
 });
 
-test('files stay where they are when nobody asks for them, and so do links without a new address', async () => {
+test('links in files that name other files lead to those posts', async () => {
+  const { world, space, text, sync } = library({});
+  const files = {
+    'posts/sea.md': ['By the sea', 'See [[Rain]], [[posts/rain|the rain]], [[Rain#Second half]], [this](../notes/2024-01-02-harbour.md), [ref]({{< ref "rain.md" >}}), [[Nowhere|gone]] and [a file](other.md).\n\n```sh\nif [[ -f x ]]; then\n```\n\nAlso `[[Rain]]`.'],
+    'posts/rain.md': ['Rain', 'Back to [the sea]({% post_url sea %}) and {% post_link harbour "the harbour" %}, or http://old.example:3000/p/post-one-1'],
+    'notes/2024-01-02-harbour.md': ['Harbour', '[Sea](http://old.example:3000/p/post-one-1#end)'],
+  };
+  const posts = Object.entries(files).map(([path, [title, markdown]]) => readMarkdown(path, `---\ntitle: ${title}\n${title === 'By the sea' ? 'id: post-one-1\n' : ''}---\n${markdown}`));
+  await bringIn(world, { from: 'files', posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
+  const at = (slug: string) => `https://ink.example/p/${sync.posts.find((post) => post.slug === slug)!.id}`;
+  const links = (slug: string) => [...text(slug).matchAll(/<link [^>]*?href="([^"]+)"[^>]*>([^<]*)</gu)].map(([, to, said]) => [said, to]);
+  expect(links('sea')).toEqual([['Rain', at('rain')], ['the rain', at('rain')], ['Rain › Second half', `${at('rain')}#second-half`], ['this', at('harbour')], ['ref', at('rain')], ['a file', 'other.md']]);
+  expect(text('sea')).toContain('gone and');
+  expect(text('sea')).toContain('if [[ -f x ]]; then');
+  expect(text('sea')).toContain('<code>[[Rain]]</code>');
+  expect(at('sea')).toEndWith('/post-one-1');
+  expect(links('rain').slice(0, 2)).toEqual([['the sea', at('sea')], ['the harbour', at('harbour')]]);
+  expect(text('rain')).not.toContain('old.example');
+  expect(links('harbour')).toEqual([['Sea', `${at('sea')}#end`]]);
+  // Once more: what is skipped is still what the others lead to.
+  posts.push(readMarkdown('posts/last.md', 'To [[Rain]].'));
+  await bringIn(world, { from: 'files', posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
+  expect(links('last')).toEqual([['Rain', at('rain')]]);
+});
+
+test('files stay where they are when nobody asks for them', async () => {
   await withServer(async (asked) => {
     const { world, space, text, sync } = library({});
     const done = await bringIn(world, await shelfOf('ghost.json'), 'https://old.example', space, { fetchFiles: false, onStep: () => undefined });
     expect([asked.length, done.away]).toEqual([0, 0]);
     expect(text('every-card')).toContain('https://old.example/content/images/2026/12/sea-1.jpg');
-    expect(text('every-card')).toContain('https://old.example/words/');
     expect(sync.settings.authors).toMatchObject([{ name: 'Ada Example', url: 'https://ada.example/', avatar: 'https://old.example/content/images/2026/12/ada.jpg' }]);
   });
 });

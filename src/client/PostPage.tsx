@@ -19,6 +19,7 @@ import { AgentMark, ByMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
+import { FindBar } from './FindBar.tsx';
 import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
 import { Area, Face, lengthOf } from './parts.tsx';
@@ -85,6 +86,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const [focusField, setFocusField] = React.useState<string | null>(null);
   const [publishing, setPublishing] = React.useState(() => takePublishing(post.id));
   const [history, setHistory] = React.useState(false);
+  /** Counts how often it was asked for, so that asking again brings the caret back to it. */
+  const [finding, setFinding] = React.useState(0);
   const [view, setView] = React.useState<View | null>(null);
   const [aside, setAside] = useWidth('aside', ASIDE);
   const [picking, setPicking] = React.useState(false);
@@ -138,7 +141,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     }, 60);
   };
 
-  const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); } };
+  const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); }, onFind: view === null || view === 'beside' ? () => setFinding((n) => n + 1) : undefined };
   const openPanel = () => {
     if (narrow) { setSheet(panelOpen ? null : 'panel'); return; }
     setSide(panelOpen ? 'none' : 'panel');
@@ -216,7 +219,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const info = reading.texts[lang];
-  const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
+  const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
   return (
     <>
       <Head sideOpen={sideOpen}>
@@ -244,7 +247,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       <div className="desk" data-side={narrow ? undefined : view === 'beside' ? 'none' : side} data-beside={(besideOpen && view !== 'beside') || undefined} data-view={view ?? undefined}>
         {besideOpen && view !== 'beside' && <Original post={post} />}
         <div ref={setScroller} className="scroll spread">
-          <div className="page"><article className="column">
+          <div className="page">{finding > 0 && editor && scroller && <FindBar key={body} asked={finding} editor={editor} scroller={scroller} onClose={() => setFinding(0)} />}<article className="column">
             <Cover post={post} fixed={!writes} onChange={() => setPicking(true)} onDown={() => title.current?.focus()} />
             <Area
               ref={title}

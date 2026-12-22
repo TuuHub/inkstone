@@ -38,6 +38,16 @@ parent.postMessage('inkstone:ready', editor);
 
 模块用的是 Ghost 的类名，很多主题都有它们的样式：`kg-image-card`、`kg-gallery-card`、`kg-video-card`、`kg-audio-card`、`kg-file-card`、`kg-bookmark-card`、`kg-embed-card`、`kg-callout-card`、`kg-toggle-card`（一个 `<details>`）、`kg-button-card`，还有 `kg-width-wide` 和 `kg-width-full`。待办列表和 GitHub 一样，是 `contains-task-list`。自带阅读页的样式在 `src/server/reader.ts`，不长，可以抄来开头。
 
+## 文章之间的链接
+
+指向另一篇文章的链接，在 `html` 和 `markdown` 里都是那篇文章的公开网址，有对应语言时用正文的语言。还没发布的文章不加链接，只有文字。它的网址变了以后，再取一次就行：链接到它的正文和 `ETag` 都会跟着变。
+
+## 图片
+
+`/media/` 下的图片有几种较小的尺寸。`html` 里已经写好 `srcset`，手机不会下载用不到的大图。自己排封面的话，在地址后加 `?w=480`、`?w=800` 或 `?w=1320`。得到的图片不会比原图宽，写别的数字时给的是原图。
+
+矢量图和动图只有原样。放在有公开地址的存储桶里的图片，以及部署在 Cloudflare 上时的所有图片，也只有原样。
+
 ## 目录
 
 每个标题都有 `id`，由它的文字生成，中文也可以，所以能直接链接到某一节：`/blog/first-rain#在云里`。每种语言的正文里还有 `headings`，按顺序列出它们：
@@ -69,7 +79,7 @@ parent.postMessage('inkstone:ready', editor);
 
 歌曲叫 `music`，原文是 `[!music id=…]`，填的是 Apple Music 的编号。
 
-模块的样子改过、文章也更新了以后，部署钩子会被调用，带着 `"event": "blocks"` 和涉及的文章。
+模块的样子改过、文章也更新了以后，部署钩子会被调用，带着 `"event": "blocks"` 和涉及的文章。一篇文章发布、取消发布或换了网址时，链接到它的文章也会这样通知。
 
 小组件是一个框，指向 Inkstone 上的页面，各种宽度下的高度都已写好，所以网站只要允许放进来自你的 Inkstone 的框。再加一行，它就会跟着网页切换深浅色，里面展开内容时也会变高：
 

@@ -8,10 +8,10 @@ import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
 import { Answer } from './Fields.tsx';
 import { Icon } from './icons.tsx';
-import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
+import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, titleOf, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
-import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.tsx';
-import { go, to } from './route.ts';
+import { Area, Dot, Face, Line, PostDot, Row, STATE_NAMES, useStanding } from './parts.tsx';
+import { go, Link, to } from './route.ts';
 import { moveTo, openTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
 import { StageWord } from './stage.tsx';
@@ -30,10 +30,12 @@ function Section({ name, id, start = false, force, children }: { name: string; i
 
 const SEO_FIELDS = ['seoTitle', 'seoDescription', 'shareImage', 'shareImageAlt', 'shareImageCaption', 'canonical', 'noindex'];
 
-export function Panel({ post, lang, reading, focus, onFocused }: {
+export function Panel({ post, lang, reading, open, focus, onFocused }: {
   post: Post;
   lang: string;
   reading: Reading;
+  /** It is there while it is out of sight too. */
+  open: boolean;
   /** A field to bring the writer to. */
   focus: string | null;
   onFocused: () => void;
@@ -83,6 +85,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
           <Place post={post} />
           <Row icon="tag" name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
           <Row icon="clock" name={t('Created')}><span className="prop-text">{moment(post.createdAt)}</span></Row>
+          <LinkedFrom key={post.id} post={post} open={open} />
         </>
       ) : (
         <>
@@ -147,12 +150,33 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
               {fields.map((field) => <Answer key={field.key} post={post} field={field} onChange={(answer) => set({ [ownKey(field.key)]: answer })} />)}
             </Section>
           )}
+          <LinkedFrom key={post.id} post={post} open={open} />
           <Section name={t('Search and sharing')} id="seo" start force={focus !== null && SEO_FIELDS.includes(focus)}>
             <Seo post={post} lang={lang} opening={reading.texts[lang]?.opening ?? ''} />
           </Section>
         </>
       )}
     </div>
+  );
+}
+
+/** How many are listed at first. */
+const SOME = 6;
+
+/** What was written that leads here, once anything does. */
+function LinkedFrom({ post, open }: { post: Post; open: boolean }) {
+  const posts = usePosts();
+  const [all, setAll] = React.useState(false);
+  const { data = [] } = useQuery({ ...ask.linked(post.id), enabled: open });
+  const from = data.flatMap((id) => posts.find((other) => other.id === id) ?? []);
+  if (!from.length) return null;
+  return (
+    <Section name={t('Linked from')} id="linked" start>
+      <ul className="prop-links">
+        {(all ? from : from.slice(0, SOME)).map((other) => <li key={other.id}><Link to={to.post(other.id)}><PostDot post={other} /><span>{titleOf(other)}</span></Link></li>)}
+      </ul>
+      {!all && from.length > SOME && <Button className="prop-use" onClick={() => setAll(true)}>{t('More')}</Button>}
+    </Section>
   );
 }
 
