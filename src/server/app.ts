@@ -11,7 +11,7 @@ import { ID, isBody, MAIN, SETTINGS } from '../shared/model.ts';
 import type { Song } from '../shared/outside.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
-import { Auth, type Permission } from './auth.ts';
+import { Auth, type Leave, type Permission } from './auth.ts';
 import type { Config } from './config.ts';
 import { openDatabase } from './db.ts';
 import { faceOf } from './face.ts';
@@ -196,18 +196,18 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         return (await auth.register(await read(), request).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
       case 'oauth': {
         if (method !== 'POST') return no(405);
-        const { asked = {}, name, may } = await read<{ asked?: AskedFor; name?: string; may?: Permission | null }>();
-        return json(id === 'look' ? await oauth.look(asked) : await oauth.answer(asked, String(name ?? ''), may ?? null));
+        const { asked = {}, name, may, spaces } = await read<{ asked?: AskedFor; name?: string; may?: Permission | null; spaces?: string[] | null }>();
+        return json(id === 'look' ? await oauth.look(asked) : await oauth.answer(asked, String(name ?? ''), may ?? null, spaces ?? null));
       }
       case 'agents': {
         if (method === 'GET') return json({ agents: auth.agents() });
         if (method === 'DELETE' && id) { auth.removeAgent(id); return json({ ok: true }); }
-        const { name, may } = await read<{ name?: string; may?: Permission }>();
+        const { name, ...leave } = await read<{ name?: string } & Leave>();
         if (method === 'POST') {
-          const made = auth.addAgent(String(name ?? ''), may ?? 'write');
+          const made = auth.addAgent(String(name ?? ''), leave.may ?? 'write', leave.spaces ?? null);
           return made ? json(made, 201) : no(400, 'name');
         }
-        if (method === 'PATCH' && id) return auth.allowAgent(id, may!) ? json({ ok: true }) : no(400);
+        if (method === 'PATCH' && id) return auth.allowAgent(id, leave) ? json({ ok: true }) : no(400);
         return no(405);
       }
       case 'piece': {

@@ -95,6 +95,8 @@ CREATE TABLE IF NOT EXISTS agents (
   name TEXT NOT NULL UNIQUE,
   hash TEXT NOT NULL UNIQUE,
   may TEXT NOT NULL,
+  /* A list, or nothing for all of them. */
+  spaces TEXT,
   created_at TEXT NOT NULL,
   seen_at TEXT
 ) STRICT;
@@ -120,6 +122,7 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 const SINCE: Record<string, Record<string, string>> = {
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT' },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''" },
+  agents: { spaces: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
 };
 

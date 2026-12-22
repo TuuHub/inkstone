@@ -26,7 +26,7 @@ interface Code { client: string; redirect: string; challenge: string; agent: str
 
 /** What the app put in the address when it sent the owner here. */
 export type AskedFor = Record<string, string>;
-export interface Look { name: string; host: string; local: boolean; may: Permission | null }
+export interface Look { name: string; host: string; local: boolean; may: Permission | null; spaces: string[] | null }
 
 const isRedirect = (address: string) => {
   const url = URL.parse(address);
@@ -151,14 +151,15 @@ export class OAuth {
     if ('problem' in found) return found;
     const url = new URL(found.redirect);
     const name = this.nameOf(found.client, found.redirect);
+    const known = this.auth.agents().find((agent) => agent.name === name);
     return {
       name, local: LOCAL.test(url.hostname) || !/^https?:$/u.test(url.protocol), host: url.hostname || url.protocol.slice(0, -1),
-      may: this.auth.agents().find((agent) => agent.name === name)?.may ?? null,
+      may: known?.may ?? null, spaces: known?.spaces ?? null,
     };
   }
 
   /** Where the owner's browser goes next. `may` is null for a no. */
-  async answer(asked: AskedFor, name: string, may: Permission | null): Promise<{ to: string } | { problem: string }> {
+  async answer(asked: AskedFor, name: string, may: Permission | null, spaces: string[] | null = null): Promise<{ to: string } | { problem: string }> {
     const found = await this.read(asked);
     if ('problem' in found) return found;
     const to = new URL(found.redirect);
@@ -168,7 +169,7 @@ export class OAuth {
       to.searchParams.set('error', 'access_denied');
       return { to: to.href };
     }
-    const agent = this.auth.agentNamed(name || this.nameOf(found.client, found.redirect), may);
+    const agent = this.auth.agentNamed(name || this.nameOf(found.client, found.redirect), may, spaces);
     if (!agent) return { problem: 'name' };
     const code = secret();
     for (const [key, { until }] of this.codes) if (until < Date.now()) this.codes.delete(key);
