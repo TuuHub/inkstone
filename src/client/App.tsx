@@ -4,12 +4,13 @@ import { MAIN, postOfBody } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { newPost } from './actions.ts';
 import { Command } from './Command.tsx';
+import { DocPanel, DocsPage } from './Docs.tsx';
 import { Help } from './Help.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { useLook } from './look.ts';
 import { PostPage } from './PostPage.tsx';
 import { Posts } from './Posts.tsx';
-import { go, leaveSettings, shelfPath, useRoute } from './route.ts';
+import { go, leaveDocs, leaveSettings, shelfPath, useRoute } from './route.ts';
 import { Settings } from './Settings.tsx';
 import { KEYS, useShortcuts, type Does } from './shortcuts.ts';
 import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
@@ -94,7 +95,7 @@ export function App() {
     { keys: KEYS.published, run: () => go(shelfPath('published')) },
     { keys: KEYS.tags, run: () => go('/tags') },
     { keys: KEYS.settings, run: () => go('/settings/look') },
-    { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'tag') go('/tags'); } },
+    { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'docs') leaveDocs(); else if (route.page === 'tag') go('/tags'); } },
   ];
   useShortcuts(does, ({ element, label }, items) => {
     const box = element?.getBoundingClientRect();
@@ -136,6 +137,7 @@ export function App() {
           {route.page === 'post' ? <PostPage key={route.id} id={route.id} lang={route.lang} sideOpen={sideOpen} />
             : route.page === 'tags' ? <Tags sideOpen={sideOpen} />
               : route.page === 'tag' ? <TagPage key={route.id} id={route.id} sideOpen={sideOpen} />
+                : route.page === 'docs' ? <DocsPage doc={route.doc} sideOpen={sideOpen} />
                 : route.page === 'settings' ? <Settings section={route.section} item={route.item} sideOpen={sideOpen} />
                   : <Posts key={route.space} space={route.space} shelf={route.shelf} sideOpen={sideOpen} />}
         </main>
@@ -143,6 +145,7 @@ export function App() {
       {command && <Command onClose={() => setCommand(false)} />}
       <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
       <Awaited />
+      {route.page !== 'docs' && <DocPanel />}
       {help && <Help onClose={() => setHelp(false)} />}
     </ShellContext.Provider>
   );

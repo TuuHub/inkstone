@@ -78,7 +78,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
     `<meta property="og:title" content="${escape(text.seo.title)}">`,
     `<meta property="og:description" content="${escape(text.seo.description)}">`,
     `<meta property="og:url" content="${escape(text.url ?? '')}">`,
-    post.shareImage ? `<meta property="og:image" content="${escape(new URL(post.shareImage, config.origin).href)}"><meta name="twitter:card" content="summary_large_image">` : '',
+    text.seo.image ? `<meta property="og:image" content="${escape(text.seo.image)}"><meta name="twitter:card" content="summary_large_image">` : '',
   ].join('');
   const others = Object.entries(post.texts).filter(([other]) => other !== lang)
     .map(([other, { url }]) => `<a hreflang="${escape(other)}" href="${escape(url ?? '')}">${escape(new Intl.DisplayNames([other], { type: 'language' }).of(other) ?? other)}</a>`).join('');

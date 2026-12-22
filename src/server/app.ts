@@ -5,13 +5,14 @@ import { createHash } from 'node:crypto';
 import * as Y from 'yjs';
 
 import { SKILL, skillFor } from '../shared/blocks/guide.ts';
-import { ID, isBody, langsOf, MAIN, SETTINGS } from '../shared/model.ts';
+import { ID, isBody, langsOf, MAIN, NEW_SETTINGS, SETTINGS } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { said } from '../shared/text/widget-code.ts';
 import { Agents, instructions, ownBlocks } from './agents.ts';
 import { answerQuestion, designBlock, designWidget } from './ask.ts';
-import { Auth, hash, type Leave, type Permission } from './auth.ts';
+import { Auth, hash, OWNER, type Leave, type Permission } from './auth.ts';
 import { Shelf } from './blocks.ts';
+import { Cards } from './cards.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { Drafts } from './drafts.ts';
@@ -70,8 +71,8 @@ const no = (status: number, error = '') => json({ error }, status);
 const DRAFT_POLICY = (origin: string) => `${READER_POLICY(origin)}; script-src ${origin}/widgets.js 'sha256-${createHash('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
 const READER_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src *; frame-src https: ${origin}/widget/; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`;
 /** `site`: where the styles and letters of previews come from. They run no scripts. */
-const appPolicy = (site: string) => [
-  "default-src 'self'", "img-src 'self' https: data: blob:", "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
+const appPolicy = (site: string, cards: string) => [
+  "default-src 'self'", `img-src 'self' https: data: blob: ${cards}`, "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
   `style-src 'self' 'unsafe-inline' ${site}`, `font-src 'self' data: ${site}`, `frame-src 'self' https: blob: data: ${site}`,
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
@@ -80,6 +81,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
+  const cards = new Cards(store, config);
   const songs = new Songs(db, config, sites);
   const shelf = new Shelf(store, texts, config, songs);
   const releases = new Releases(store, texts, shelf, config, sites, times);
@@ -92,7 +94,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const guests = new Guests(db, store, texts, new URL(config.origin).protocol === 'https:');
   const auth = new Auth(db, config.origin);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
-  const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+  const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' '), sites.cards().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   const lines = new Set<Line>();
   const tell = (message: string | Uint8Array, but?: unknown) => { for (const line of lines) if (line.ready && line !== but) line.send(message); };
 
@@ -201,8 +203,9 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     if (area === 'me' && method === 'GET') {
       const owner = auth.isOwner(request);
       return json({
-        owner, passkeys: auth.passkeys(), name: store.settings.name, logo: store.settings.logo, logoInk: store.settings.logoInk,
+        owner, passkeys: auth.passkeys(), passwords: auth.passwords(), named: store.settings.name !== NEW_SETTINGS.name, name: store.settings.name, logo: store.settings.logo, logoInk: store.settings.logoInk,
         ...(owner ? {
+          person: auth.person(OWNER),
           directives: config.directives,
           code: config.code,
           previews: Boolean(config.preview),
@@ -217,17 +220,25 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     if (area === 'login' && method === 'POST') {
       if (id === 'link') {
         const { code } = await read<{ code?: string }>();
-        if (!auth.useLink(String(code ?? ''))) return no(401, 'link');
+        const person = auth.useLink(String(code ?? ''));
+        if (!person) return no(401, 'link');
         // The first one in most likely writes in the language they browse in.
         const { createdAt, updatedAt } = store.settings;
         const tongue = /^[a-z]{2,3}/u.exec(request.headers.get('accept-language')?.toLowerCase() ?? '')?.[0];
         if (createdAt === updatedAt && tongue) store.set('settings', SETTINGS, { languages: [tongue] }, 'owner');
-        return json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request) });
+        return json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request, person) });
       }
       if (id === 'options') return json(await auth.loginOptions());
       if (id === 'passkey') {
-        const good = await auth.login(await read()).catch(() => false);
-        return good ? json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request) }) : no(401, 'passkey');
+        const person = await auth.login(await read()).catch(() => null);
+        return person ? json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request, person) }) : no(401, 'passkey');
+      }
+      if (id === 'password') {
+        const { email, password } = await read<{ email?: string; password?: string }>();
+        const known = await auth.knows(String(email ?? ''), String(password ?? ''));
+        if (!known) return no(401, 'password');
+        if ('wait' in known) return json({ error: 'wait', seconds: Math.ceil(known.wait / 1000) }, 429);
+        return json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request, known.person) });
       }
       return no(404);
     }
@@ -235,6 +246,25 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     if (!auth.isOwner(request)) return no(401, 'login');
 
     switch (area) {
+      // What the owner goes by, and at first what the site is called as well.
+      case 'account': {
+        if (id === 'password') {
+          if (method === 'DELETE') { auth.dropPassword(OWNER); return json({ ok: true }); }
+          const { password } = await read<{ password?: string }>();
+          return method !== 'POST' ? no(405) : await auth.setPassword(OWNER, String(password ?? '')) ? json({ ok: true }) : no(400, 'password');
+        }
+        if (method !== 'POST') return no(405);
+        const { site, name, email } = await read<{ site?: string; name?: string; email?: string }>();
+        const first = !auth.person(OWNER);
+        const wrong = auth.setPerson(OWNER, String(name ?? ''), String(email ?? ''));
+        if (wrong) return no(400, wrong);
+        const person = auth.person(OWNER)!;
+        const called = typeof site === 'string' ? site.trim().slice(0, 80) : '';
+        // Whoever sets it up is most likely who writes.
+        const authors = first && !store.settings.authors.length ? { authors: [{ id: crypto.randomUUID(), name: person.name, url: '', avatar: '', bio: '' }] } : {};
+        if (called || 'authors' in authors) store.set('settings', SETTINGS, { ...(called ? { name: called } : {}), ...authors }, 'owner');
+        return json({ person });
+      }
       case 'logout': {
         const here = auth.sessionOf(request);
         if (method !== 'POST') return no(405);
@@ -250,8 +280,8 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       case 'passkey':
         if (method === 'DELETE' && id) { auth.removePasskey(decodeURIComponent(id)); return json({ ok: true }); }
         if (method !== 'POST') return no(405);
-        if (id === 'options') return json(await auth.registerOptions(store.settings.name));
-        return (await auth.register(await read(), request).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
+        if (id === 'options') return json(await auth.registerOptions(store.settings.name, OWNER));
+        return (await auth.register(await read(), request, OWNER).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
       case 'oauth': {
         if (method !== 'POST') return no(405);
         const { asked = {}, name, may, spaces } = await read<{ asked?: AskedFor; name?: string; may?: Permission | null; spaces?: string[] | null }>();
@@ -493,13 +523,13 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     const said = url.searchParams.get('draws');
     const way = { draws: said === null ? shelf.drawnBy(space) : new Set(said.split(',').map((name) => name.trim())), plain: url.searchParams.has('plain') };
     if (area === 'posts' && request.method === 'GET') {
-      if (!id) return json(files.outside({ posts: releases.published(space).map((post) => shelf.give(post, way)) }));
+      if (!id) return json(files.outside({ posts: releases.published(space).map((post) => cards.give(shelf.give(post, way))) }));
       const post = releases.publishedAs(decodeURIComponent(id), space);
-      return post ? json(files.outside({ post: shelf.give(post, way) })) : no(404);
+      return post ? json(files.outside({ post: cards.give(shelf.give(post, way)) })) : no(404);
     }
     if (area === 'drafts' && request.method === 'GET' && id) {
       const post = await drafts.read(id, space);
-      return post ? json(files.outside({ post: shelf.give(post, way) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
+      return post ? json(files.outside({ post: cards.give(shelf.give(post, way)) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
     }
     if (area === 'releases' && request.method === 'POST' && id) {
       const { state, error } = (await request.json().catch(() => ({}))) as { state?: string; error?: string };
@@ -534,7 +564,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   }
 
   async function show(published: Published, lang: string, isDraft = false): Promise<Response> {
-    const post = files.outside(shelf.give(published, { draws: new Set() }));
+    const post = files.outside(cards.give(shelf.give(published, { draws: new Set() })));
     const text = post.texts[lang];
     if (!text) return nothing();
     return html(renderPost(post, lang, text, config, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' } : {});
