@@ -18,7 +18,7 @@ import type { ModelName, Remark, SettingsFields, Writable } from './model.ts';
  * takes what it does not know for damage and deletes it, so a page from before
  * then is sent for the new one instead of being given a text.
  */
-export const BLOCKS = 6;
+export const BLOCKS = 7;
 
 type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';

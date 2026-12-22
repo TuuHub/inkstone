@@ -64,7 +64,7 @@ export function App() {
   React.useEffect(() => sync.onNews((turned) => {
     if (turned.what === 'aside') { void offerBack(sync); return; }
     const id = turned.what === 'revived' ? turned.post : postOfBody(turned.body);
-    const { title = '' } = sync.posts.find((post) => post.id === id) ?? {};
+    const title = sync.posts.find((post) => post.id === id)?.title.trim() || t('Untitled');
     say(turned.what === 'revived' ? t('{title} was deleted elsewhere. You wrote in it, so it is back', { title: titled(title) }) : t('{title} changed in the same place elsewhere. Both are in its versions', { title: titled(title) }), { action: { label: t('Open'), run: () => go(`/p/${id}`) } });
   }), [sync]);
   // Asked again each time until there is an answer.
