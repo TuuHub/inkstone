@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { Database } from 'bun:sqlite';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as Y from 'yjs';
@@ -9,6 +10,7 @@ process.env.DATA_DIR = folder;
 writeFileSync(join(folder, 'config.json'), JSON.stringify({ name: 'Test' }));
 
 const { createApp } = await import('../src/server/app.ts');
+const { backUp } = await import('../src/server/backup.ts');
 const { readConfig } = await import('../src/server/config.ts');
 const { openDatabase } = await import('../src/server/db.ts');
 const { BODY, readBody, writeBody } = await import('../src/shared/protocol.ts');
@@ -21,7 +23,7 @@ const site = Bun.serve({ port: 0, async fetch(request) {
   return new Response(null, { status: hookStatus });
 } });
 
-const port = 4699;
+const port = 4789;
 const origin = `http://localhost:${port}`;
 const app = createApp(
   readConfig({ PORT: String(port), ORIGIN: origin, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret' }, folder),
@@ -220,6 +222,16 @@ test('taking it down is checked too, and a post with a gap does not go out', asy
   const refused = await post('/api/posts/post-one-1/publish');
   expect(refused.status).toBe(422);
   expect(((await refused.json()) as { issues: { field: string }[] }).issues[0]!.field).toBe('slug');
+});
+
+test('a day is backed up once, whole, and only two weeks are kept', () => {
+  const at = join(folder, 'backups');
+  for (let day = 1; day <= 16; day += 1) expect(backUp(app.store.db, at, new Date(Date.UTC(2026, 0, day)))).not.toBeNull();
+  expect(backUp(app.store.db, at, new Date(Date.UTC(2026, 0, 16, 9)))).toBeNull();
+  expect(readdirSync(at).sort()[0]).toBe('2026-01-03.db');
+  expect(readdirSync(at)).toHaveLength(14);
+  const copy = new Database(join(at, '2026-01-16.db'), { readonly: true });
+  expect(copy.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM records').get()!.n).toBeGreaterThan(0);
 });
 
 test('a picture is kept by its content and served without scripts', async () => {

@@ -44,6 +44,8 @@ const toggle = (url: string) => {
 
 function SongCard({ song }: { song: Song }) {
   const on = React.useSyncExternalStore((listener) => { playing.listeners.add(listener); return () => playing.listeners.delete(listener); }, () => playing.url === song.preview && song.preview !== '');
+  // A cover that will not load leaves its plain square, not a broken picture.
+  const [lost, setLost] = React.useState('');
   return (
     <div className="song" data-playing={on || undefined}>
       <button
@@ -55,7 +57,7 @@ function SongCard({ song }: { song: Song }) {
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => toggle(song.preview)}
       >
-        {song.artwork && <img src={song.artwork} alt="" width="52" height="52" referrerPolicy="no-referrer" />}
+        {song.artwork && lost !== song.artwork && <img src={song.artwork} alt="" width="52" height="52" referrerPolicy="no-referrer" onError={() => setLost(song.artwork)} />}
         {song.preview && <span className="song-play"><Icon name={on ? 'pause' : 'play'} /></span>}
       </button>
       <span className="song-text">

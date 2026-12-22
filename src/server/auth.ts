@@ -9,7 +9,7 @@ import {
 
 const DAY = 24 * 60 * 60_000;
 const SESSION_MS = 90 * DAY;
-const LINK_MS = 10 * 60_000;
+export const LINK_MINUTES = 10;
 const COOKIE = 'inkstone';
 
 export type Permission = 'read' | 'write' | 'publish';
@@ -34,10 +34,10 @@ export class Auth {
   // --- The owner ---------------------------------------------------------------
 
   /** A way in for whoever can read the server's own output. */
-  makeLink(): string {
+  makeLink(minutes = LINK_MINUTES): string {
     const code = secret();
     this.db.query('DELETE FROM links WHERE expires_at < ?').run(Date.now());
-    this.db.query('INSERT INTO links (hash, expires_at) VALUES (?, ?)').run(hash(code), Date.now() + LINK_MS);
+    this.db.query('INSERT INTO links (hash, expires_at) VALUES (?, ?)').run(hash(code), Date.now() + minutes * 60_000);
     // After the #, so it stays out of every log on the way.
     return `${this.rp.origin}/login#${code}`;
   }

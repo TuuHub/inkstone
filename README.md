@@ -1,0 +1,121 @@
+# Inkstone
+
+A writing app for a blog of your own: an editor that feels quiet, a server that
+keeps every version, and a way out to the site that shows the posts.
+
+- **Local first.** The library lives in your browser and on your server at once.
+  The app opens and takes what you write without a network, and catches up
+  when there is one. Two tabs, two devices: always the same text.
+- **What you see is what goes out.** Songs, pictures, footnotes, link cards and
+  AI credits appear as you write them. What will not work is said where it is
+  written, and stops a post from going out.
+- **From writing to live, watched.** Publishing tells your site, then reads the
+  public page until the new version is really there, and says so.
+- **Agents are writers too.** Each has a name, a key and a permission: read,
+  write, or publish. What one changes is marked, and can be taken back in one
+  go without touching what you wrote in between.
+- **More than one language.** Every post can have a text per language, written
+  side by side.
+- Tags, featured, unlisted, search title and description with a preview of the
+  result, share image, canonical address, version history, Ghost import.
+
+The interface is in Chinese for now.
+
+## Run it
+
+You need Docker, and an address with HTTPS for passkeys.
+
+```sh
+echo '{ "name": "My blog", "languages": ["en", "zh"] }' > config.json
+# Set ORIGIN in compose.yaml to where your browser will reach it.
+docker compose up -d
+docker compose exec inkstone bun build/server/link.js
+```
+
+The last line prints a link that signs you in once. Add a passkey under
+settings, and you will not need another.
+
+Everything is in the `/data` volume: the database, the pictures in `media/`,
+and a whole copy of the database per day in `backups/`, for two weeks. Copy the
+folder somewhere else to be safe.
+
+## Connect your site
+
+Without a site, posts appear at `/read` on Inkstone itself. With one, add it to
+`config.json`:
+
+```json
+{
+  "name": "My blog",
+  "languages": ["en", "zh"],
+  "site": {
+    "post": "https://example.com/blog/{slug}",
+    "translation": "https://example.com/{lang}/blog/{slug}"
+  }
+}
+```
+
+and set two variables in the environment:
+
+| Variable | What it is for |
+| --- | --- |
+| `SITE_HOOK` | Called with `POST` when a post goes out or comes back in. A deploy hook will do. |
+| `SITE_TOKEN` | Any long random text. Signs those calls, and lets your site read what is published. |
+
+Your site then does three things:
+
+1. **Reads the posts.** `GET /api/site/posts` lists what is published, and
+   `GET /api/site/posts/{id or slug}` gives one, with
+   `Authorization: Bearer $SITE_TOKEN`. A post carries its HTML and Markdown
+   per language, tags, credits, and everything for the page's head.
+2. **Says which version it shows.** Put the post's `release` in the page:
+   `<meta name="inkstone-release" content="…">`. Inkstone looks for it to know
+   that a version is live.
+3. **Checks who calls**, if the hook is more than a deploy button: the
+   `X-Inkstone-Signature` header is `sha256=` and the HMAC-SHA256 of the body
+   under `SITE_TOKEN`.
+
+A site that builds itself can report a failed build to
+`POST /api/site/releases/{release}` with `{ "state": "failed", "error": "…" }`.
+
+### Marks of your own
+
+If your site understands marks like `[!youtube id=…]` in a paragraph, describe
+them and Inkstone checks them while you write:
+
+```json
+{
+  "directives": {
+    "youtube": {
+      "kind": "block",
+      "attributes": {
+        "id": { "required": true, "pattern": "^[A-Za-z0-9_-]{11}$" },
+        "start": { "pattern": "^\\d+$" }
+      }
+    }
+  }
+}
+```
+
+## Connect an agent
+
+Settings, Agent, give it a name. Inkstone prints the command for Claude Code;
+any other client that speaks MCP over HTTP uses the same address,
+`https://your-inkstone/mcp`, with the key as a bearer token.
+
+An agent works in Markdown. Its edits go into the open document live, and the
+parts it did not touch stay exactly as they were. One without permission to
+publish can ask you to.
+
+## Work on it
+
+```sh
+bun install
+bun run dev     # the app on :4681, the server on :4680
+bun test
+bun run check
+```
+
+`src/shared` is what both sides agree on, `src/server` the server,
+`src/client` the app. Posts and their fields travel as small changes with a
+number each; texts are [Yjs](https://yjs.dev) documents.

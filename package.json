@@ -7,9 +7,9 @@
     "dev": "bun run --parallel --no-orphans 'dev:*'",
     "dev:client": "vite",
     "dev:server": "bun --watch src/server/main.ts",
-    "build": "vite build",
-    "start": "NODE_ENV=production bun src/server/main.ts",
-    "link": "bun src/server/link.ts",
+    "build": "vite build && bun build src/server/main.ts src/server/link.ts --target=bun --outdir=build/server",
+    "start": "NODE_ENV=production bun build/server/main.js",
+    "link": "bun build/server/link.js",
     "check": "tsc --noEmit",
     "test": "bun test"
   },

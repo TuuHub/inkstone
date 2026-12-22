@@ -1,8 +1,10 @@
 import { createApp } from './app.ts';
+import { backUpDaily } from './backup.ts';
 import { readConfig } from './config.ts';
 
 const app = createApp(readConfig());
 const server = app.start();
+backUpDaily(app.store.db);
 console.log(`${app.config.name} is on ${app.config.origin} (port ${server.port})`);
 if (!app.auth.passkeys()) console.log(`Sign in within ten minutes: ${app.auth.makeLink()}`);
 

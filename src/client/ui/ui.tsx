@@ -324,14 +324,17 @@ export function Notes() {
 
 const RELATIVE = new Intl.RelativeTimeFormat('zh', { numeric: 'auto' });
 export function ago(date: string, now = Date.now()): string {
-  const minutes = Math.round((Date.parse(date) - now) / 60_000);
+  const minutes = Math.trunc((Date.parse(date) - now) / 60_000);
   if (minutes > -1) return '刚刚';
   if (minutes > -60) return RELATIVE.format(minutes, 'minute');
-  if (minutes > -60 * 24) return RELATIVE.format(Math.round(minutes / 60), 'hour');
-  if (minutes > -60 * 24 * 7) return RELATIVE.format(Math.round(minutes / 60 / 24), 'day');
+  if (minutes > -60 * 24) return RELATIVE.format(Math.trunc(minutes / 60), 'hour');
+  // By the calendar: what was written last night was written yesterday.
+  const days = Math.round((new Date(date).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 60_000 / 60 / 24);
+  if (days > -7) return RELATIVE.format(days, 'day');
   return day(date);
 }
+const year = (date: string) => (new Date(date).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' } as const);
 export const day = (date: string) => new Intl.DateTimeFormat('zh', {
-  ...(new Date(date).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }), month: 'long', day: 'numeric',
+  ...year(date), month: 'long', day: 'numeric',
 }).format(new Date(date));
-export const moment = (date: string) => new Intl.DateTimeFormat('zh', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(date));
+export const moment = (date: string) => new Intl.DateTimeFormat('zh', { ...year(date), month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(date));
