@@ -58,6 +58,21 @@ export const useSettings = (): SettingsFields => { const { sync } = useWorld(); 
 export const useStatus = () => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.status); };
 export const usePost = (id: string) => usePosts().find((post) => post.id === id);
 
+/** Whose word is waiting on each post: an agent's, until the owner answers it or closes it. */
+export function useWaiting(): ReadonlyMap<string, string> {
+  const { sync } = useWorld();
+  const remarks = React.useSyncExternalStore(sync.subscribe, () => sync.remarks);
+  return React.useMemo(() => {
+    const waiting = new Map<string, string>();
+    for (const first of remarks) {
+      if (first.parent || first.closed) continue;
+      const last = remarks.reduce((late, remark) => (remark.parent === first.id && remark.createdAt > late.createdAt ? remark : late), first);
+      if (last.by !== 'owner') waiting.set(first.post, last.by);
+    }
+    return waiting;
+  }, [remarks]);
+}
+
 export function useLastRelease(post: string): Release | undefined {
   return useReleases().filter((release) => release.post === post).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 }

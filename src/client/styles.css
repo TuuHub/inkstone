@@ -426,7 +426,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .desk[data-beside][data-side='panel'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--aside); }
 /* The margin moves with the text, so it is inside what scrolls. It opens as the
    panel closes and the text between them stays where it is. */
-.spread { display: grid; grid-template-columns: minmax(0, 1fr) 0; grid-auto-rows: minmax(100%, max-content); transition: grid-template-columns 220ms var(--ease); }
+.spread { display: grid; grid-template-columns: minmax(0, 1fr) 0; transition: grid-template-columns 220ms var(--ease); }
 .desk[data-side='margin'] > .spread { grid-template-columns: minmax(0, 1fr) var(--aside); }
 .page { position: relative; container: page / inline-size; }
 .version .title { margin-bottom: 24px; }
@@ -882,7 +882,10 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-come[data-active] { --come: light-dark(rgb(58 125 84 / 0.2), rgb(134 196 157 / 0.24)); }
 .ed-leave[data-active] { background: light-dark(rgb(168 64 47 / 0.09), rgb(226 146 131 / 0.14)); }
 .ed-come-block { margin: 0 -10px 0.9em; padding: 6px 10px; border-radius: 8px; box-shadow: inset 2px 0 0 var(--come-line); }
+.ed-come-block > :first-child { margin-top: 0; }
 .ed-come-block > :last-child { margin-bottom: 0; }
+/* An item stands among the others, its dot on the green too. */
+:is(ul, ol) > .ed-come-block { margin: 0 -10px 4px -28px; padding: 2px 10px 2px 28px; }
 
 .margin { position: relative; min-width: 0; overflow: clip; border-left: 1px solid transparent; }
 .margin-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: 4px; width: calc(var(--aside) - 1px); padding: 8px 12px 8px 20px; background: var(--page); color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -890,14 +893,16 @@ textarea.title::placeholder { opacity: 0.45; }
 .margin-in { position: absolute; top: 0; left: 0; width: calc(var(--aside) - 1px); padding-bottom: 80px; }
 .margin-none { width: calc(var(--aside) - 1px); padding: 52px 20px; color: var(--ink-3); }
 
-.remark { padding: 12px 12px 8px; border-radius: 12px; outline: 0; }
+.remark { padding: 8px 12px 10px; border-radius: 12px; outline: 0; }
 .margin-in > .remark { position: absolute; top: 0; left: 8px; right: 16px; box-shadow: 0 0 0 1px var(--line); background: var(--page); cursor: pointer; }
 /* They glide when one makes room for another, and simply are where they are at first. */
 .margin-in > .remark[data-moves] { transition: translate 220ms var(--ease), box-shadow var(--quick); }
 .margin-in > .remark:hover { box-shadow: 0 0 0 1px var(--line-2); }
 .margin-in > .remark[data-active] { z-index: 1; background: var(--raise); box-shadow: var(--shadow); cursor: default; }
 .remark-top { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
-.remark-top .button { height: 24px; width: 24px; margin: 0 -4px 0 0; }
+.remark-top .remark-who { flex: 1; }
+.remark-top .button { width: 26px; height: 26px; }
+.remark-top > :last-child:is(.button) { margin-right: -6px; }
 .remark-who { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .remark-who b { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .remark-who time { flex: none; color: var(--ink-3); }
@@ -905,7 +910,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .remark-text a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .remark-text code { padding: 1px 4px; border-radius: 4px; background: var(--hover); font: 12px var(--code); }
 .remark-entry + .remark-entry { margin-top: 8px; }
-.remark-quote, .remark-change { display: -webkit-box; margin: 4px 0; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.remark-quote, .remark-change { display: -webkit-box; margin: 2px 0; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .remark-quote { padding-left: 9px; box-shadow: inset 2px 0 0 color-mix(in oklab, var(--remark) 65%, transparent); color: var(--ink-3); }
 .remark-change del { color: var(--ink-3); text-decoration-color: color-mix(in oklab, var(--danger) 60%, transparent); }
 .remark-change ins { text-decoration: none; }

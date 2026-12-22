@@ -16,7 +16,9 @@ export interface Thread { first: Remark; answers: Remark[] }
 /** Not said yet: where it will stand. */
 export type Draft = Required<Quoted>;
 export const DRAFT = 'draft';
-const GAP = 10;
+const GAP = 8;
+/** Under what stands at the top while there is more than one change. */
+const BAR = 48;
 
 /** The open threads beside one text, in the order they began. */
 export function useThreads(body: string): Thread[] {
@@ -134,7 +136,7 @@ function Field({ label, start = '', send, onSend, onQuit, focus }: { label: stri
   );
 }
 
-function Entry({ remark, active }: { remark: Remark; active: boolean }) {
+function Entry({ remark, active, tools }: { remark: Remark; active: boolean; tools?: React.ReactNode }) {
   const { sync } = useWorld();
   const [editing, setEditing] = React.useState(false);
   const mine = remark.by === 'owner';
@@ -151,6 +153,7 @@ function Entry({ remark, active }: { remark: Remark; active: boolean }) {
             {(shut) => <Menu items={items} onDone={shut} />}
           </Pop>
         )}
+        {tools}
       </div>
       {editing
         ? <Field label={t('Comment@margin')} start={remark.text} send={t('Save')} focus onSend={(text) => { sync.update('remark', remark.id, { text }); setEditing(false); }} onQuit={() => setEditing(false)} />
@@ -163,22 +166,33 @@ function Card({ thread, editor, active, lost, plain = false }: { thread: Thread;
   const world = useWorld();
   const { first, answers } = thread;
   const change = first.edit;
+  const drop = () => close(world, thread, 'left');
+  const accept = () => take(world, editor!, [thread]);
+  const done = () => close(world, thread, 'done');
+  const tools = plain ? null : change ? (
+    <>
+      <Button icon="close" label={t('Reject')} onClick={(event) => { event.stopPropagation(); drop(); }} />
+      <Button icon="check" label={t('Accept')} disabled={!editor || lost} onClick={(event) => { event.stopPropagation(); accept(); }} />
+    </>
+  ) : <Button icon="check" label={t('Resolve')} onClick={(event) => { event.stopPropagation(); done(); }} />;
   return (
     <>
-      <Entry remark={first} active={active} />
+      <Entry remark={first} active={active} tools={tools} />
       {change && (plain || lost || !first.text) && <Change quote={first.quote} edit={change} />}
       {!change && (plain || lost) && first.quote && <p className="remark-quote">{first.quote}</p>}
       {lost && <p className="remark-lost">{t('The words here have changed')}</p>}
       {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} />)}
       {active && <Field label={t('Reply')} send={t('Reply')} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text }); }} />}
-      <div className="remark-do">
-        {change ? (
-          <>
-            <Button onClick={() => close(world, thread, 'left')}>{t('Reject')}</Button>
-            <Button kind="plain" disabled={!editor || lost} onClick={() => take(world, editor!, [thread])}>{t('Accept')}</Button>
-          </>
-        ) : <Button onClick={() => close(world, thread, 'done')}>{t('Resolve')}</Button>}
-      </div>
+      {plain && (
+        <div className="remark-do">
+          {change ? (
+            <>
+              <Button onClick={drop}>{t('Reject')}</Button>
+              <Button kind="plain" disabled={!editor || lost} onClick={accept}>{t('Accept')}</Button>
+            </>
+          ) : <Button onClick={done}>{t('Resolve')}</Button>}
+        </div>
+      )}
     </>
   );
 }
@@ -236,11 +250,12 @@ export function Margin(props: MarginProps & { shown: boolean }) {
     const at = new Map<string, number>();
     const chosen = Math.max(0, order.findIndex(({ id }) => id === (draft ? DRAFT : active)));
     // The one looked at stands level with its words, and the others make room.
-    let next = 0;
+    const start = changes.length > 1 ? BAR : 0;
+    let next = start;
     for (const card of order.slice(0, chosen)) { at.set(card.id, Math.max(next, card.wish)); next = at.get(card.id)! + card.height + GAP; }
     const picked = order[chosen];
     if (picked) {
-      const level = Number.isFinite(picked.wish) ? picked.wish : next;
+      const level = Number.isFinite(picked.wish) ? Math.max(start, picked.wish) : next;
       let above = level;
       for (const card of order.slice(0, chosen).reverse()) {
         if (at.get(card.id)! + card.height + GAP <= above) break;
@@ -271,7 +286,8 @@ export function Margin(props: MarginProps & { shown: boolean }) {
 
   const place = (id: string): React.CSSProperties => {
     const top = tops?.at.get(id);
-    return top === undefined ? { visibility: 'hidden' } : { translate: `0 ${Math.round(top)}px` };
+    // Out of sight, but there: a hidden field takes no focus.
+    return top === undefined ? { opacity: 0 } : { translate: `0 ${Math.round(top)}px` };
   };
   return (
     <aside className="margin" aria-label={t('Comments@margin')} inert={!shown}>
