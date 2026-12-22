@@ -1,11 +1,13 @@
 // What is there when Inkstone is opened anew: by its first address, and not by
 // a link into it, a reload or a step back.
 
-import { bodyId, MAIN, type Post } from '../shared/model.ts';
+import { bodyId, langsOf, MAIN, type Post } from '../shared/model.ts';
+import { tongue } from '../shared/words.ts';
 import { newPost } from './actions.ts';
 import { allows, type World } from './library.tsx';
 import { prefs } from './prefs.ts';
-import { go, read, router, to } from './route.ts';
+import { go, read, router, showFirst, to } from './route.ts';
+import type { Sync } from './sync/sync.ts';
 
 const KEPT = 'last';
 const wayIn = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
@@ -32,11 +34,26 @@ const isBlank = ({ glimpses }: World, post: Post) => {
   return post.space === MAIN && !post.live && !post.archivedAt && !post.title && !post.shareImage && !opening && !picture;
 };
 
-/** Before the first page is drawn. */
-export function openFirst(world: World): void {
+/** The server has answered, or cannot be reached. */
+const heard = (sync: Sync) => new Promise<void>((resolve) => {
+  if (sync.status !== 'starting') return resolve();
+  const stop = sync.subscribe(() => { if (sync.status !== 'starting') { stop(); resolve(); } });
+});
+
+/** Before the first page is drawn. `entered`: they have just come in through the door. */
+export async function openFirst(world: World, entered: boolean): Promise<void> {
+  const { sync } = world;
+  showFirst(world.library.demo?.first);
+  const shown = entered && window.location.pathname === '/' ? world.library.demo?.first : undefined;
+  // This browser has nothing of the library yet.
+  if (shown) await heard(sync);
+  const first = shown && sync.posts.find(({ id }) => id === shown);
+  if (first) {
+    anew = false;
+    return go(to.text(first, langsOf(first).includes(tongue) ? tongue : first.lang), 'replace');
+  }
   if (!anew) return;
   anew = false;
-  const { sync } = world;
   switch (prefs().opens) {
     case 'waiting': return go(to.shelf('waiting'), 'replace');
     case 'new': {

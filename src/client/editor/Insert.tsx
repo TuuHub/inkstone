@@ -127,7 +127,7 @@ export function Insert({ editor, items, host, scroller }: { editor: Editor; item
 
   if (!place && !open && !held) return null;
   return (
-    <div className="ed-insert" style={{ top: place?.top }}>
+    <div className="ed-insert" data-fold={(place && editor.state.doc.nodeAt(place.pos)?.type.name === 'toggle') || undefined} style={{ top: place?.top }}>
       <Pop
         label={t('Insert')}
         open={open}
