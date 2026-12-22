@@ -55,8 +55,8 @@ export function blockTools({ change, store, config }: Pick<Desk, 'change' | 'sto
         const known = own(was ?? next.name);
         if (was !== undefined && !known) throw new Mistake(`The owner has no block "${String(was)}".`);
         if (was !== undefined && next.name !== known!.name && shelf.now.all.has(next.name)) throw new Mistake(`Another one goes by the name "${next.name}".`);
-        change({ model: 'block', record: known?.id ?? crypto.randomUUID(), op: known ? 'update' : 'create', set: { ...next } }, agent);
-        return { block: next.name, page: `${config.origin}/settings/blocks/${next.name}`, ...sample(next), posts_with_the_old_look: releases.waiting(next.name).length };
+        const said = change({ model: 'block', record: known?.id ?? crypto.randomUUID(), op: known ? 'update' : 'create', set: { ...next } }, agent);
+        return { block: next.name, ...said, page: `${config.origin}/settings/blocks/${next.name}`, ...sample(next), posts_with_the_old_look: releases.waiting(next.name).length };
       },
     },
     {

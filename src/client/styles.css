@@ -52,6 +52,8 @@
 
 *, ::before, ::after { box-sizing: border-box; }
 
+/* At its end a panel stops, and the window behind it does not give either. On a phone a pull still reloads. */
+@media (hover: hover) { html { overscroll-behavior: none; } }
 body {
   margin: 0;
   background: var(--ground);
@@ -152,7 +154,7 @@ a { color: inherit; text-decoration: none; }
 .logo { flex: none; border-radius: 22%; object-fit: cover; }
 svg.logo { border-radius: 0; color: var(--ink); }
 .logo-ink { border-radius: 0; background: var(--ink); mask: center / contain no-repeat; }
-.side-scroll { flex: 1; min-height: 0; padding: 2px 10px 16px; overflow-y: auto; scrollbar-width: none; }
+.side-scroll { flex: 1; min-height: 0; padding: 2px 10px 16px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
 .side-scroll section + section { margin-top: 18px; }
 .side-scroll h2 { padding: 0 8px 4px; font-size: 12px; color: var(--ink-3); }
 
@@ -362,7 +364,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hang:not([data-placed]), .ed-floating:not([data-placed]) { opacity: 0; }
 @keyframes appear { from { opacity: 0; } }
 
-.menu { min-width: 180px; max-height: min(440px, var(--room, 100vh)); padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.menu { min-width: 180px; max-height: min(440px, var(--room, 100vh)); padding: 4px; overflow-y: auto; overscroll-behavior: none; }
 .row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 4px 10px; border-radius: 7px; cursor: pointer; }
 .row > .icon, .row .mark { color: var(--ink-2); }
 .row:is([aria-selected='true'], :focus-visible, :focus) { background: var(--hover); outline: 0; }
@@ -386,7 +388,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 :is(.menu, .picker ul, .guide-list)[data-above]::before, :is(.menu, .picker ul, .guide-list)[data-below]::after { opacity: 1; }
 .picker { display: flex; flex-direction: column; min-height: 0; }
 .picker input { flex: none; height: 42px; padding: 0 14px; border-bottom: 1px solid var(--line); }
-.picker ul { padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.picker ul { padding: 4px; overflow-y: auto; overscroll-behavior: none; }
 .picker-note { padding: 12px 14px; color: var(--ink-3); }
 .picker-group { padding: 10px 10px 4px; font-size: 12px; color: var(--ink-3); }
 .picker-group:first-child { padding-top: 6px; }
@@ -419,7 +421,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .guide-top .caps { flex: 1; color: var(--ink-2); }
 .guide-find { display: flex; align-items: center; gap: 8px; height: 34px; margin: 0 12px 6px; padding: 0 10px; border-radius: 8px; background: var(--hover); color: var(--ink-3); }
 .guide-find input { flex: 1; min-width: 0; color: var(--ink); }
-.guide-list { flex: 1; min-height: 0; padding: 0 18px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; outline: 0; }
+.guide-list { flex: 1; min-height: 0; padding: 0 18px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; outline: 0; }
 .guide-list h3 { padding: 16px 0 6px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
 .guide-list::after { bottom: 0; }
 .guide-list > :last-child { padding-bottom: 20px; }
@@ -433,7 +435,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .awaited > .caps { padding-right: 16px; border-right: 1px solid var(--line); color: var(--ink); }
 .dialog-help .picker { height: min(520px, 72dvh); max-height: none; }
 .dialog-help .row code { flex: none; font: inherit; color: var(--ink-3); }
-.answer { display: grid; gap: 12px; align-content: start; padding: 16px 18px 20px; overflow-y: auto; font-size: 14px; line-height: 22px; }
+.answer { display: grid; gap: 12px; align-content: start; padding: 16px 18px 20px; overflow-y: auto; overscroll-behavior: none; font-size: 14px; line-height: 22px; }
 .answer p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .answer-asked { color: var(--ink-3); }
 .answer-text { border-radius: 10px; background: var(--hover); }
@@ -485,7 +487,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .pictures-top input { flex: 1; min-width: 0; height: 36px; padding: 0 6px; font-size: 15px; }
 .pictures-top input::-webkit-search-cancel-button { display: none; }
 .pictures-top .spinner { flex: none; margin-right: 6px; }
-.pictures-in { flex: 1; min-height: 0; padding: 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.pictures-in { flex: 1; min-height: 0; padding: 12px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .wall { --row: 168px; display: flex; flex-wrap: wrap; gap: 8px; transition: opacity 160ms; }
 .wall[data-dim] { opacity: 0.45; }
 /* The last row keeps its own size. */
@@ -738,7 +740,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-block p { color: var(--ink-2); }
 .dialog-block .dialog-in > div:last-child { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .dialog-block .button { height: 32px; padding: 0 14px; border-radius: 8px; }
-.dialog-block .board { margin: 4px 0; max-height: 320px; overflow: auto; }
+.dialog-block .board { margin: 4px 0; max-height: 320px; overflow: auto; overscroll-behavior: none; }
 @media (max-width: 1080px) {
   .sets:has(> .block-page) { max-width: 600px; }
   .block-page { grid-template-columns: minmax(0, 1fr); }
@@ -905,7 +907,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-insert .button:is(:hover, [aria-expanded='true']) { color: var(--ink); }
 
 .meta button { display: inline-flex; align-items: center; gap: 5px; margin: -4px -8px; padding: 4px 8px; border-radius: 6px; color: var(--ink-2); }
-.meta-by span { display: inline-flex; align-items: center; gap: 6px; }
+.meta-by > span { display: inline-flex; align-items: center; gap: 6px; }
 .meta-by { gap: 10px !important; color: var(--ink) !important; }
 .meta button:hover { background: var(--hover); color: var(--ink); }
 .prose { outline: 0; font-size: 16px; font-weight: 420; line-height: 1.75; caret-color: var(--accent); overflow-wrap: break-word; }
@@ -1195,7 +1197,7 @@ textarea.title::placeholder { opacity: 0.45; }
 
 /* What a block says, asked for one by one. */
 .fill { width: min(380px, calc(100vw - 16px)); }
-.fill > div { display: grid; gap: 2px; max-height: min(460px, var(--room, 460px)); padding: 6px 8px 10px 14px; overflow-y: auto; }
+.fill > div { display: grid; gap: 2px; max-height: min(460px, var(--room, 460px)); padding: 6px 8px 10px 14px; overflow-y: auto; overscroll-behavior: none; }
 .fill-top { display: flex; align-items: center; gap: 2px; margin-bottom: 2px; }
 .fill-top > span { flex: 1; min-width: 0; overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .fill-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; align-items: start; }
@@ -1273,7 +1275,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .panel { min-width: 0; overflow: hidden; }
 .desk > .panel { border-left: 1px solid transparent; }
 .desk[data-side='panel'] > .panel { border-color: var(--line); }
-.panel-in { width: calc(var(--aside) - 1px); height: 100%; padding: 12px 20px 48px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.panel-in { width: calc(var(--aside) - 1px); height: 100%; padding: 12px 20px 48px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .prop { display: flex; align-items: flex-start; gap: 10px; padding: 2px 0; }
 .prop-name { display: flex; flex: none; align-items: center; gap: 8px; width: 92px; min-height: 28px; line-height: 18px; color: var(--ink-3); }
 .prop-name > span { min-width: 0; }
@@ -1361,7 +1363,7 @@ textarea.title::placeholder { opacity: 0.45; }
 
 /* Looks of the picture for shared links. */
 .dialog-looks { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); background: var(--page); }
-.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 16px; min-height: 0; padding: 4px 20px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 16px; min-height: 0; padding: 4px 20px 24px; overflow-y: auto; overscroll-behavior: none; }
 .looks > button { display: grid; gap: 8px; color: var(--ink-2); text-align: start; }
 .looks > button[aria-pressed='true'] { font-weight: 550; color: var(--ink); }
 .looks .card { aspect-ratio: 1200 / 630; border-radius: 8px; background: var(--hover); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
@@ -1374,7 +1376,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .publish-button { margin: 0 4px; }
 .publish-button[data-standing='trouble'] { color: var(--danger); }
 .publish-button[data-asked]::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border: 2px solid var(--page); border-radius: 50%; background: var(--accent); box-sizing: content-box; }
-.publish { width: min(320px, calc(100vw - 16px)); max-height: var(--room, 80vh); padding: 14px 16px 12px; overflow-y: auto; }
+.publish { width: min(320px, calc(100vw - 16px)); max-height: var(--room, 80vh); padding: 14px 16px 12px; overflow-y: auto; overscroll-behavior: none; }
 .publish-url { margin-bottom: 4px; overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .publish-url a { display: inline-flex; align-items: center; gap: 4px; }
 .publish-url a:hover { color: var(--accent); }
@@ -1442,6 +1444,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .remark-quote { padding-left: 9px; box-shadow: inset 2px 0 0 color-mix(in oklab, var(--remark) 65%, transparent); color: var(--ink-3); }
 .remark-change del { color: var(--ink-3); text-decoration-color: color-mix(in oklab, var(--danger) 60%, transparent); }
 .remark-change ins { text-decoration: none; }
+.remark-field-name { margin-right: 6px; color: var(--ink-3); }
 .remark-lost { color: var(--warn); }
 .remark-asked { display: flex; align-items: center; gap: 6px; min-height: 26px; margin-top: 2px; color: var(--ink-3); }
 .remark-asked .mark { scale: 0.86; }
@@ -1462,7 +1465,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .remark-whom .mark { scale: 0.86; }
 .remark-guest { flex: none; padding: 0 5px; border-radius: 5px; background: var(--hover); color: var(--ink-3); font-size: 11px; line-height: 17px; }
 
-.dock { position: absolute; z-index: 30; right: 0; bottom: 0; left: 0; max-height: 52dvh; padding: 4px 8px max(8px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; border-radius: 16px 16px 0 0; background: var(--raise); box-shadow: var(--shadow); animation: rise 200ms var(--ease); }
+.dock { position: absolute; z-index: 30; right: 0; bottom: 0; left: 0; max-height: 52dvh; padding: 4px 8px max(8px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: none; border-radius: 16px 16px 0 0; background: var(--raise); box-shadow: var(--shadow); animation: rise 200ms var(--ease); }
 .dock-top { display: flex; align-items: center; gap: 2px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .dock-top > :last-child { margin-left: auto; }
 .dock .remark { padding: 6px 12px 8px; }
@@ -1512,7 +1515,7 @@ textarea.title::placeholder { opacity: 0.45; }
   .ed-put-block::before, .ed-cut-block::before { left: -11px; }
 
   .under { position: fixed; z-index: 40; inset: 0; display: flex; align-items: flex-end; background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); animation: appear 160ms; }
-  .under .panel { width: 100%; max-height: 82dvh; border-radius: 16px 16px 0 0; background: var(--page); animation: up 260ms var(--ease); overflow-y: auto; overscroll-behavior: contain; }
+  .under .panel { width: 100%; max-height: 82dvh; border-radius: 16px 16px 0 0; background: var(--page); animation: up 260ms var(--ease); overflow-y: auto; overscroll-behavior: none; }
   @keyframes up { from { translate: 0 40%; } }
   .under-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 4px 20px; background: var(--page); font-weight: 600; }
   .under .panel-in { width: auto; height: auto; padding-top: 0; padding-bottom: calc(32px + env(safe-area-inset-bottom)); }

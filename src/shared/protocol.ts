@@ -2,7 +2,8 @@
 //
 // Fields travel as transactions and come back as a log. Each change the server
 // takes gets the next number; a browser remembers the last number it has and
-// asks for what came after. The later write to a field wins.
+// asks for what came after. A change says what its writer had before them, so
+// that two made apart both count: see merge.ts.
 //
 // Text travels as Yjs updates in binary frames, so two edits of one paragraph
 // made apart both survive.
@@ -25,12 +26,17 @@ type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';
 
 export interface Tx {
-  /** Sent again after a lost answer, so the server must know it by name. */
+  /**
+   * Sent again after a lost answer, so the server must know it by name. With `.1`, `.2` behind it, it is
+   * the same change as its writer went on with it, when another tab may have sent it as it was before.
+   */
   id: string;
   model: Writable;
   record: string;
   op: Op;
   set: Fields;
+  /** What its writer had before them in those fields. Without it the change lands as it is. */
+  was?: Fields;
   at: string;
 }
 
@@ -122,7 +128,11 @@ export const BODY = {
   answer: 1,
   /** Either way: a change. */
   update: 2,
-  /** Server: your change number n is on disk, as this revision. Revision 0: its post is not here. */
+  /**
+   * Server: your change number n is on disk, as this revision. Revision 0: its
+   * post is not here. `by` is `left` when something in it, or in what was here,
+   * found no place in the text and is among the versions.
+   */
   ack: 3,
   /** Browser: put this among the versions, `by` being its name. Server: done. */
   keep: 4,
@@ -135,10 +145,10 @@ export interface BodyFrame {
   number: number;
   /** The text's revision on the server. */
   rev: number;
-  /** Who made the change. */
+  /** Who made the change. In one from a browser: when it was written, if that was a while ago. */
   by: string;
   data: Uint8Array;
-  /** `answer`: the server's state vector. */
+  /** `answer`: the server's state vector. `update` from a browser: the text as it stood there before it was brought together with the server's, if both were written in. */
   vector: Uint8Array;
 }
 

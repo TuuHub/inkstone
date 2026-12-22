@@ -4,6 +4,7 @@
 
 import * as Y from 'yjs';
 
+import { bring } from '../shared/merge.ts';
 import type { Post, Unread } from '../shared/model.ts';
 import type { Store } from './store.ts';
 
@@ -80,12 +81,13 @@ export class UnreadEdits {
     const record = this.store.get('post', post) as unknown as Record<string, unknown> | null;
     const back: Record<string, unknown> = {};
     // Newest first, so a field changed twice ends where it began.
-    for (const row of rows.reverse()) {
+    for (const row of record ? rows.reverse() : []) {
       for (const [key, { from, to }] of Object.entries(row.fields ? (JSON.parse(row.fields) as FieldChange) : {})) {
-        // The owner has set it to something else since: theirs stays.
-        if (record && same(key in back ? back[key] : record[key], to)) back[key] = from;
+        // Only what the agent did to it: a tag or a word the owner put there since stays.
+        back[key] = bring({ [key]: to }, { [key]: from }, { [key]: back[key] ?? record![key] }, () => true).set[key];
       }
     }
+    for (const key of Object.keys(back)) if (same(back[key], record![key])) delete back[key];
     while (Object.keys(back).length) {
       const done = this.store.apply({ id: crypto.randomUUID(), model: 'post', record: post, op: 'update', set: back, at: new Date().toISOString() }, by);
       if (!('refused' in done)) break;

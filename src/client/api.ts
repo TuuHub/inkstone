@@ -178,7 +178,8 @@ export const api = {
   changeOnNote: (key: string, id: string, text: string) => ask('PATCH', `note/${key}/remarks/${id}`, { text }),
   removeOnNote: (key: string, id: string) => ask('DELETE', `note/${key}/remarks/${id}`),
 
-  publish: (post_: string) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`),
+  /** `seen`: what of it was on the screen, which is what goes out. */
+  publish: (post_: string, seen: { sync: number; revisions: Record<string, number> }) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`, { seen }),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
   /** The address of the post as readers will see it. */
   draft: (id: string, lang: string) => post<{ url: string }>(`posts/${id}/draft`, { lang }).then(({ url }) => url),

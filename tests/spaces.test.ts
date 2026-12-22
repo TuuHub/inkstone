@@ -88,11 +88,12 @@ test('an address is taken within a site only', () => {
   expect(tx('post', 'create', 'second-post', { slug: 'about', space: 'space-site' })).toBe('done');
   expect(store.get('post', 'second-post')!.slug).toBe('about');
   tx('post', 'create', 'third-post', { slug: 'about' });
-  expect(store.get('post', 'third-post')!.slug).toBe('');
-  expect(tx('post', 'update', 'third-post', { slug: 'about' })).toBe('slug');
-  // Moved to where it is taken, it starts over.
+  expect(store.get('post', 'third-post')!.slug).toBe('about-2');
+  expect(tx('post', 'update', 'third-post', { slug: 'about' })).toBe('done');
+  expect(store.get('post', 'third-post')!.slug).toBe('about-2');
+  // The same when it is moved to where it is taken.
   expect(tx('post', 'update', 'second-post', { space: MAIN })).toBe('done');
-  expect(store.get('post', 'second-post')!.slug).toBe('');
+  expect(store.get('post', 'second-post')!.slug).toBe('about-3');
 });
 
 test('each site has addresses of its own', () => {

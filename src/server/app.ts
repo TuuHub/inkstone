@@ -30,7 +30,7 @@ import { People, Sight, type Member } from './people.ts';
 import { Photos } from './photos.ts';
 import { previewPiece } from './preview.ts';
 import { FOLLOW, renderList, renderPost } from './reader.ts';
-import { Releases, type Published } from './release.ts';
+import { Releases, type Published, type Sighting } from './release.ts';
 import { Remarks } from './remarks.ts';
 import type { BucketInput } from './s3.ts';
 import { Sites } from './sites.ts';
@@ -161,7 +161,8 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     return theirs.length ? { type: 'sync', actions: theirs } : null;
   }));
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts, people), (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets);
+  const remarks = new Remarks(store, texts, people);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets);
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     const frame = writeBody({ kind: BODY.update, ...change });
@@ -258,9 +259,10 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         vector: Y.encodeStateVectorFromUpdate(state),
       }));
     } else if (frame.kind === BODY.update) {
-      const rev = there ? store.write(frame.body, frame.data, me.id, line) : null;
+      const { rev, change, left } = !there ? { rev: null } : frame.vector.length ? remarks.bringTogether(frame, me.id, line) : { rev: store.write(frame.body, frame.data, me.id, line, frame.by) };
+      if (change) line.send(writeBody({ kind: BODY.update, body: frame.body, rev: rev!, by: 'server', data: change }));
       // Revision 0 when its post is gone: the page decides what becomes of it.
-      line.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0 }));
+      line.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0, by: left ? 'left' : '' }));
     } else if (frame.kind === BODY.keep) {
       if (there) store.keepBoth(frame.body, frame.data, me.id);
       line.send(writeBody({ kind: BODY.keep, body: frame.body, by: frame.by }));
@@ -577,9 +579,10 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         if (method !== 'POST' || !id || !ID.test(id) || !sight.post(id) || !Object.hasOwn(TAKES, more ?? '')) return no(404);
         if (!may(me, TAKES[more!]!)) return no(403, 'may');
         if (more === 'publish') {
-          const done = await releases.publish(id, me.id);
+          const { seen } = await read<{ seen?: Pick<Sighting, 'sync' | 'revisions'> }>();
+          const done = await releases.publish(id, me.id, { sync: Number.isInteger(seen?.sync) ? seen!.sync : undefined, revisions: seen?.revisions ?? {} });
           if (done && 'release' in done) unread.keep(id);
-          return done ? json(done, 'issues' in done ? 422 : 200) : no(404);
+          return done ? json(done, 'issues' in done ? 422 : 'behind' in done ? 409 : 200) : no(404);
         }
         if (more === 'draft') {
           const address = drafts.open(id, String((await read<{ lang?: string }>()).lang ?? store.get('post', id)?.lang ?? ''));

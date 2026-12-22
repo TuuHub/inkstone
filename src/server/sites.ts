@@ -15,7 +15,13 @@ import type { Store } from './store.ts';
 /** What the owner is shown: enough to tell one from another. */
 export interface SiteLinks { space: string; hook: string | null; key: boolean; /** Set here, so it can be taken away here. */ own: { hook: boolean; key: boolean }; /** The repository its pages go to. */ outlet: (Omit<Form, 'generator'> & { generator: string; address: string; branch: string }) | null }
 
-interface Row { space: string; hook: string | null; key: string | null; outlet: string | null }
+interface Row { space: string; hook: string | null; key: string | null; /** The keys, as JSON. The last one made is also `key`. */ ring: string | null; outlet: string | null }
+/** `used`: whether the site ever came with it. `until`: when it stops, once a later one was used. */
+interface Key { key: string; used: boolean; until: number | null }
+
+/** How long an old key goes on after the new one was first used: a site may run in more than one place. */
+const OVERLAP_MS = 24 * 60 * 60_000;
+const KEPT = 5;
 
 const same = (a: string, b: string) => {
   const [left, right] = [Buffer.from(a), Buffer.from(b)];
@@ -37,8 +43,16 @@ export class Sites {
   }
 
   private put(space: string, set: Partial<Omit<Row, 'space'>>): void {
-    const { hook, key, outlet } = { hook: null, key: null, outlet: null, ...this.row(space), ...set };
-    this.store.db.query('INSERT INTO sites (space, hook, key, outlet) VALUES (?, ?, ?, ?) ON CONFLICT (space) DO UPDATE SET hook = excluded.hook, key = excluded.key, outlet = excluded.outlet').run(space, hook, key, outlet);
+    const { hook, key, ring, outlet } = { hook: null, key: null, ring: null, outlet: null, ...this.row(space), ...set };
+    this.store.db.query('INSERT INTO sites (space, hook, key, ring, outlet) VALUES (?, ?, ?, ?, ?) ON CONFLICT (space) DO UPDATE SET hook = excluded.hook, key = excluded.key, ring = excluded.ring, outlet = excluded.outlet').run(space, hook, key, ring, outlet);
+  }
+
+  /** Every key that opens, the last one made first. */
+  private ring(space: string): Key[] {
+    const row = this.row(space);
+    if (row?.ring) return (JSON.parse(row.ring) as Key[]).filter(({ until }) => until === null || until > Date.now());
+    const key = row?.key ?? (space === MAIN ? this.config.siteToken : null);
+    return key === null ? [] : [{ key, used: true, until: null }];
   }
 
   /** The space of a site, or null when it is something else. */
@@ -51,8 +65,15 @@ export class Sites {
     return this.row(space)?.hook ?? (space === MAIN ? this.config.hook : null);
   }
 
+  /** The one the site has, as far as anybody can tell: a new one counts from when it first came with it. */
   key(space: string = MAIN): string | null {
-    return this.row(space)?.key ?? (space === MAIN ? this.config.siteToken : null);
+    const ring = this.ring(space);
+    return (ring.find(({ used }) => used) ?? ring[0])?.key ?? null;
+  }
+
+  /** All that it may have by now, that one first. */
+  keys(space: string): string[] {
+    return [...new Set([this.key(space), ...this.ring(space).map(({ key }) => key)])].filter((key) => key !== null);
   }
 
   outlet(space: string): Outlet | null {
@@ -71,8 +92,15 @@ export class Sites {
 
   /** Which site is asking. */
   whose(key: string): string | null {
-    const all = this.store.list('space').filter(({ kind }) => kind === 'site');
-    return all.find(({ id }) => { const known = this.key(id); return known !== null && same(key, known); })?.id ?? null;
+    for (const { id, kind } of this.store.list('space')) {
+      const ring = kind === 'site' ? this.ring(id) : [];
+      const at = ring.findIndex((known) => same(key, known.key));
+      if (at < 0) continue;
+      // It has arrived, so those before it have a day left.
+      if (!ring[at]!.used) this.put(id, { ring: JSON.stringify(ring.map((known, index) => (index < at ? known : index === at ? { ...known, used: true } : { ...known, until: known.until ?? Date.now() + OVERLAP_MS }))) });
+      return id;
+    }
+    return null;
   }
 
   links(space: string): SiteLinks {
@@ -94,15 +122,16 @@ export class Sites {
     return true;
   }
 
-  /** The one before opens nothing from here on. */
+  /** The one before goes on until the site has this one, so nothing breaks in between, nor when two make one at once. */
   newKey(space: string): string {
     const key = secret('site_');
-    this.put(space, { key });
+    this.put(space, { key, ring: JSON.stringify([{ key, used: false, until: null }, ...this.ring(space)].slice(0, KEPT)) });
     return key;
   }
 
+  /** Every one made here stops at once. */
   dropKey(space: string): void {
-    this.put(space, { key: null });
+    this.put(space, { key: null, ring: null });
   }
 
   /** Where pages and pieces of them are shown from, for the policy of the app's own page. */

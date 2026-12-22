@@ -19,7 +19,7 @@ import { AgentMark, ByMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
-import { Area, Face, Head, lengthOf } from './parts.tsx';
+import { Area, Face, Head, lengthOf, FIELD_NAMES } from './parts.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
@@ -27,7 +27,7 @@ import { go, Link, shelfPath } from './route.ts';
 import { Share } from './Share.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
-import { useKept, useKeptOne } from './theme.ts';
+import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { TROUBLE } from './trouble.ts';
 import { ago, Button, Menu, NARROW, Pop, say, useLatest, useMedia, useTip } from './ui/ui.tsx';
@@ -63,7 +63,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const reading = useReading(post);
   const text = useText(bodyId(post, lang));
   const opens = useKnows(text?.doc);
-  const [side, setSide] = useKeptOne('side', ['panel', 'margin', 'none'], 'panel');
+  // The page is for writing. Only who opens the properties themselves finds them open the next time.
+  const [stays, setStays] = useKept('properties', false);
+  const [side, setSide] = React.useState<'panel' | 'margin' | 'none'>(stays ? 'panel' : 'none');
   const [sheet, setSheet] = React.useState(false);
   const [beside, setBeside] = useKept('beside', false);
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
@@ -126,7 +128,11 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); } };
-  const openPanel = () => (narrow ? setSheet(!sheet) : setSide(panelOpen ? 'none' : 'panel'));
+  const openPanel = () => {
+    if (narrow) { setSheet(!sheet); return; }
+    setSide(panelOpen ? 'none' : 'panel');
+    setStays(!panelOpen);
+  };
   usePageKeys(() => [
     ...postMenu(world, post, here),
     ...(note || !publishes ? [] : [
@@ -258,7 +264,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
           {!narrow && <Margin {...margin} shown={marginOpen} />}
         </div>
         {view && <Preview post={post} lang={lang} view={view} />}
-        {!narrow && (panelOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={() => setSide('none')} />}
+        {!narrow && (panelOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={() => (panelOpen ? openPanel() : setSide('none'))} />}
         {!narrow && <aside className="panel" aria-label={t('Properties')} inert={!panelOpen}>{panelNode}</aside>}
       </div>
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}
@@ -412,12 +418,6 @@ function Translate({ post, lang, editor }: { post: Post; lang: string; editor: E
     </p>
   );
 }
-
-const FIELD_NAMES: Record<string, string> = {
-  authors: t('Author'),
-  title: t('Title'), excerpt: t('Excerpt'), seoTitle: t('Search title'), seoDescription: t('Search description'), slug: t('Address'), tags: t('Tags'), featured: t('Pin'), visibility: t('Visibility'),
-  credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'),
-};
 
 /** Waits at the foot of the page until the owner has looked at what an agent did. */
 function Agents({ post, lang, looking, onLook, onPublish }: { post: Post; lang: string; looking: boolean; onLook: (before: object | null) => void; onPublish: () => void }) {

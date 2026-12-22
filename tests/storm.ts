@@ -1,16 +1,18 @@
 // Everything goes wrong at once, over and over: lines drop, tabs are killed,
 // the server stops in the middle, and people write, split and delete all the
 // while. At the end every word has to be somewhere it can be found again: in
-// the text, or among its versions, unless somebody who saw it deleted it.
+// the text, in the margin or among its versions, unless somebody who saw it
+// deleted it or wrote over it. The same goes for the words of a title, which
+// are in the title or in the margin, and for tags.
 
 import * as Y from 'yjs';
 
-import { Browser, line, Place, state, until, words, write, type Tab } from './fakes.ts';
+import { Browser, line, Place, plain, state, swap, until, words, write, type Tab } from './fakes.ts';
 
 /** The same storm for the same seed, as far as the timing allows. */
 const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 
-export async function storm(seed: number, steps = 220): Promise<{ words: number; deleted: number; versions: number; restarts: number }> {
+export async function storm(seed: number, steps = 220): Promise<{ words: number; deleted: number; versions: number; restarts: number; beside: number; aside: number }> {
   const random = dice(seed);
   const pick = <T>(from: T[]): T => from[Math.floor(random() * from.length)]!;
   const place = await new Place().start();
@@ -24,6 +26,8 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
   const written = new Map<string, string>();
   const deleted = new Set<string>();
   const homes = new Map(posts.map((post) => [post, null as Browser | null]));
+  const inTitle = new Set<string>();
+  const tags = new Map<string, 'on' | 'off'>();
   let count = 0;
   let restarts = 0;
   try {
@@ -37,12 +41,19 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
         const post = pick(known);
         const doc = await tab.text(post);
         const fragment = doc.getXmlFragment('default');
-        const word = `w${count += 1}`;
+        // All as long as each other, so that none is found inside another.
+        const word = `w${String(count += 1).padStart(3, '0')}`;
         written.set(word, post);
         const how = random();
-        if (how < 0.35 || !fragment.length) write(doc, ` ${word} `);
-        else {
-          const at = Math.floor(random() * fragment.length);
+        const at = Math.floor(random() * fragment.length);
+        const over = how < 0.55 && fragment.length ? [...plain(line(doc, at)).matchAll(/w\d+(?: +w\d+)?/gu)] : [];
+        if (how < 0.25 || !fragment.length) write(doc, ` ${word} `);
+        else if (over.length) {
+          // Another word for one or two that are there.
+          const was = pick(over);
+          for (const gone of was[0].match(/w\d+/gu)!) { deleted.add(gone); if (process.env.SAY) console.log('USER WRITES OVER', gone, word); }
+          swap(was[0], word, at)(doc);
+        } else {
           const text = line(doc, at);
           const place_ = Math.floor(random() * (text.length + 1));
           // Between words, not in the middle of another.
@@ -77,6 +88,27 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       else if (roll < 0.94) { tab.kill(); if (!browser.tabs.size) await browser.open(); }
       else if (roll < 0.97 && browser.tabs.size < 3) await browser.open();
       else if (place.up) { place.stop(); restarts += 1; } else await place.start();
+      // The fields of the one post that everybody has.
+      const [post] = posts;
+      const all = browsers.flatMap((one) => [...one.tabs]);
+      const by = all.length ? pick(all) : null;
+      const record = by?.sync.posts.find(({ id }) => id === post);
+      const how = random();
+      if (record && how < 0.2 && inTitle.size < 60) {
+        const word = `t${String(inTitle.size + 1).padStart(2, '0')}`;
+        inTitle.add(word);
+        const line = record.title.split(' ');
+        line.splice(Math.floor(random() * (line.length + 1)), 0, word);
+        by!.sync.update('post', post!, { title: line.join(' ') });
+      } else if (record && how < 0.27 && tags.size < 25) {
+        const tag = `tag-number-${tags.size + 1}`;
+        tags.set(tag, 'on');
+        by!.sync.update('post', post!, { tags: [...record.tags, tag] });
+      } else if (record && how < 0.3 && record.tags.length) {
+        const gone = pick(record.tags);
+        tags.set(gone, 'off');
+        by!.sync.update('post', post!, { tags: record.tags.filter((tag) => tag !== gone) });
+      }
       if (random() < 0.5) await Bun.sleep(random() * 40);
     }
     if (!place.up) await place.start();
@@ -94,6 +126,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       throw new Error(`Seed ${seed}: ${String(error)}\n${state(...tabs())}`);
     } finally { clearInterval(nudge); }
     let versions = 0;
+    let aside = 0;
     const missing: string[] = [];
     for (const body of bodies) {
       const now = place.text(body);
@@ -103,11 +136,19 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       }
       const kept = place.store.versions(body).map(({ id }: { id: number }) => words(place.store.docFrom(place.store.version(id).state)));
       versions += kept.length;
-      const all = new Set([now, ...kept].flatMap((text: string) => text.match(/w\d+/gu) ?? []));
+      const laid = place.store.list('remark').flatMap((remark: { body: string; edit: object | null; closed: string | null }) => (remark.body === body && remark.edit && !remark.closed ? [JSON.stringify(remark.edit)] : []));
+      aside += laid.length;
+      const all = new Set([now, ...laid, ...kept].flatMap((text: string) => text.match(/w\d+/gu) ?? []));
       for (const [word, where] of written) if (where === body && !deleted.has(word) && !all.has(word)) missing.push(word);
     }
-    if (missing.length) throw new Error(`Seed ${seed}: lost ${missing.join(', ')}`);
-    return { words: written.size, deleted: deleted.size, versions, restarts };
+    const record = place.store.get('post', posts[0]);
+    const margin = place.store.list('remark').flatMap(({ wish, closed }: { wish: { words: string } | null; closed: string | null }) => (wish && !closed ? [wish.words] : []));
+    const found = new Set([record.title, ...margin].flatMap((line: string) => line.split(' ')));
+    missing.push(...[...inTitle].filter((word) => !found.has(word)));
+    for (const [tag, is] of tags) if (record.tags.includes(tag) !== (is === 'on')) missing.push(`${tag} is not ${is}`);
+    for (const { sync } of tabs()) if (sync.posts.find(({ id }) => id === posts[0])?.title !== record.title) throw new Error(`Seed ${seed}: a browser and the server disagree about the title`);
+    if (missing.length) throw new Error(`Seed ${seed}: lost ${missing.join(', ')}\n${record.title}\n${margin.join('\n')}`);
+    return { words: written.size, deleted: deleted.size, versions, restarts, beside: margin.length, aside };
   } finally {
     for (const browser of browsers) for (const tab of [...browser.tabs]) tab.kill();
     place.stop();

@@ -1,9 +1,9 @@
 // The records every browser keeps a copy of. A post's text is not among them:
 // each language of it is a Yjs document of its own, named by bodyId().
 //
-// Fields are flat, because the later write to a field wins and a field must be
-// as small as what one person changes at a time. What differs by language is a
-// field per language: `title` in the post's own, `title:en` in English.
+// Fields are flat, so that a field is as small as what one person changes at a
+// time; see merge.ts for two that change the same one. What differs by language
+// is a field per language: `title` in the post's own, `title:en` in English.
 
 import { CARD_SERVICE, readCard } from './card.ts';
 import { BLOCK_CHECKS, NEW_BLOCK, type BlockFields } from './blocks/define.ts';
@@ -179,6 +179,9 @@ export interface Edit {
   inline: boolean;
 }
 
+/** Other words for a title or the like. */
+export interface Wish { field: string; words: string }
+
 /** Something said in the margin, between the owner and agents. Readers never see it. */
 export interface RemarkFields {
   post: string;
@@ -194,12 +197,14 @@ export interface RemarkFields {
   text: string;
   /** A change waiting for a yes. */
   edit: Edit | null;
+  /** The same for a field of the post: what somebody wrote there while somebody else did. */
+  wish: Wish | null;
   /** How the thread ended: talked out, the change made, or the change turned down. */
   closed: 'done' | 'taken' | 'left' | null;
   /** The agent it is put to, by name. Null when it is put to nobody. */
   asks: string | null;
 }
-export const NEW_REMARK: RemarkFields = { post: '', body: '', parent: null, start: '', end: '', quote: '', text: '', edit: null, closed: null, asks: null };
+export const NEW_REMARK: RemarkFields = { post: '', body: '', parent: null, start: '', end: '', quote: '', text: '', edit: null, wish: null, closed: null, asks: null };
 
 /** A link that lets anyone who has it read a note. */
 export interface Shared {
@@ -259,6 +264,8 @@ export const NEW: Record<ModelName, Record<string, unknown>> = {
 };
 
 export const ID = /^[A-Za-z0-9_-]{6,64}$/u;
+/** That of a change, and how often its writer went on with it. */
+export const TX = /^[A-Za-z0-9_-]{6,64}(?:\.\d{1,9})?$/u;
 export const LANG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/u;
 export const SLUG = /^[\p{Ll}\p{Lo}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{N}]+)*$/u;
 
@@ -377,7 +384,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     credits: flag,
     comments: flag,
   },
-  // A change is an agent's to propose, so `edit` is not among them.
+  // A change is an agent's to propose, so neither `edit` nor `wish` is among them.
   remark: {
     post: id,
     body: (value) => typeof value === 'string' && isBody(value),
@@ -391,6 +398,9 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
   },
 };
 const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [], remark: [], space: [], block: [] };
+
+/** Whether a browser or an agent may say it, rather than this server alone. */
+export const isField = (model: ModelName, key: string): boolean => isWritable(model) && Object.hasOwn(CHECKS[model], key.split(':', 1)[0]!);
 
 /** What of `input` the record may take, or the name of the first field it may not. */
 export function readFields(model: Writable, input: unknown): { fields: Record<string, unknown> } | { bad: string } {
