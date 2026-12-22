@@ -29,7 +29,8 @@ export interface Library extends Me {
 }
 
 export type Permission = 'read' | 'suggest' | 'write' | 'publish';
-export interface Agent { id: string; name: string; may: Permission; /** null: all of them. */ spaces: string[] | null; createdAt: string; seenAt: string | null }
+export type Ability = Exclude<Permission, 'read'> | 'delete' | 'manage';
+export interface Agent { id: string; name: string; may: Permission; /** Taken out of that. */ without: Ability[]; /** null: all of them. */ spaces: string[] | null; createdAt: string; seenAt: string | null }
 export interface Device { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
 export interface Passkey { id: string; device: string; createdAt: string }
 /** An app at the door: what it calls itself, and where it goes back to. */
@@ -98,7 +99,7 @@ export const api = {
 
   agents: () => get<{ agents: Agent[] }>('agents').then(({ agents }) => agents),
   addAgent: (name: string, may: Permission, spaces: string[] | null = null) => post<{ agent: Agent; key: string }>('agents', { name, may, spaces }),
-  allowAgent: (id: string, leave: Partial<Pick<Agent, 'may' | 'spaces'>>) => ask('PATCH', `agents/${id}`, leave),
+  allowAgent: (id: string, leave: Partial<Pick<Agent, 'may' | 'without' | 'spaces'>>) => ask('PATCH', `agents/${id}`, leave),
   removeAgent: (id: string) => ask('DELETE', `agents/${id}`),
 
   sites: () => get<{ sites: SiteLinks[] }>('sites').then(({ sites }) => sites),
@@ -107,8 +108,8 @@ export const api = {
   dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
 
   /** Posts that are out with blocks as they were defined before. */
-  oldLooks: () => get<{ waiting: number }>('blocks').then(({ waiting }) => waiting),
-  redraw: () => post<{ redrawn: number }>('blocks/redraw').then(({ redrawn }) => redrawn),
+  oldLooks: (block: string) => get<{ waiting: number }>(`blocks?block=${encodeURIComponent(block)}`).then(({ waiting }) => waiting),
+  redraw: (block: string) => post<{ redrawn: number }>(`blocks/redraw?block=${encodeURIComponent(block)}`).then(({ redrawn }) => redrawn),
 
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),

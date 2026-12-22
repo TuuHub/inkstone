@@ -1,13 +1,15 @@
 // What a tool for agents is made of.
 
-import type { Permission } from './auth.ts';
+import type { Ability, Permission } from './auth.ts';
 
 export type Input = Record<string, unknown>;
 
 export interface Tool {
   name: string;
   description: string;
-  needs: Permission;
+  needs: Permission | Ability;
+  /** Also there for one that may do this instead, which finds out inside what it gets. */
+  or?: Ability;
   properties: Record<string, object>;
   required?: string[];
   /** `signal`: whoever asked has gone. */

@@ -12,6 +12,8 @@ copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
 const { NEW_BLOCK, troubleIn } = await import('../src/shared/blocks/define.ts');
 const { blockIn, blocksOf, draw } = await import('../src/shared/blocks/draw.ts');
+const { readBlock, writeBlock } = await import('../src/shared/blocks/file.ts');
+const { STARTS } = await import('../src/shared/blocks/starts.ts');
 const { frameOf, fromAddress, readLines, writeMark } = await import('../src/shared/blocks/read.ts');
 const { safeCss, safeHtml } = await import('../src/shared/blocks/safe.ts');
 const { fill, readTemplate, TemplateError } = await import('../src/shared/blocks/template.ts');
@@ -37,7 +39,7 @@ const none = { directives: {}, code: {} };
 const blocks = blocksOf([eatery], none);
 const drawnFrom = (markdown: string, from = blocks) => {
   const { inside, ...found } = blockIn(nodes(markdown)[0]!, from)!;
-  return draw({ ...found, ...(inside ? { content: texts.markup(inside) } : {}) }, from.all.get(found.name)!);
+  return draw({ ...found, ...(inside ? { content: [texts.markup(inside)] } : {}) }, from.all.get(found.name)!);
 };
 
 test('nothing a template holds can run, load a script or leave its box open', () => {
@@ -148,6 +150,23 @@ const tool = async (name: string, args: object = {}) => {
 };
 const read = async (path: string) => ((await (await fetch(`http://localhost:${port}/api/site/${path}`, { headers: { authorization: 'Bearer secret' } })).json()) as { post: { texts: Record<string, { html: string; markdown: string; blocks?: unknown }> } }).post.texts.en!;
 
+test('a block goes away as a file and comes back the same', () => {
+  const file = writeBlock(eatery);
+  expect(JSON.parse(file)).toMatchObject({ inkstone: 'block', name: 'eatery' });
+  // What was left empty is not worth a line.
+  expect(file).not.toContain('"frame"');
+  expect(readBlock(file)).toEqual(eatery);
+  for (const { block } of STARTS) expect(readBlock(writeBlock(block))).toEqual(block);
+
+  const wrong = (set: object) => readBlock(JSON.stringify({ ...JSON.parse(file) as object, ...set }));
+  expect(wrong({ inkstone: 'post' })).toBeNull();
+  expect(wrong({ template: '{{#if name}}' })).toBeNull();
+  expect(wrong({ template: '' })).toBeNull();
+  expect(wrong({ fields: 'name' })).toBeNull();
+  expect(readBlock('{ "db": [] }')).toBeNull();
+  expect(readBlock('not at all')).toBeNull();
+});
+
 test('any site gets a block finished, and one that draws it gets it as it was written', async () => {
   app.store.db.query('INSERT INTO songs (key, song, at) VALUES (?, ?, ?)').run('tape:7', JSON.stringify({ id: '7', title: 'Rain & sun', artist: 'Nobody', artwork: 'https://a.b/7.jpg', url: 'https://a.b/7' }), Date.now());
   const made = await tool('save_block', { ...eatery, icon: '🍜' });
@@ -198,9 +217,13 @@ test('what is out keeps its look until it is given the new one', async () => {
   const changed = await tool('save_block', { block: 'eatery', template: '<h2>{{name}}</h2>', css: 'h2 { color: olive }' });
   expect(changed.posts_with_the_old_look).toBe(1);
   expect((await read('posts/out')).html).toContain('<h3 class="eatery-title">Ah Po</h3>');
+  expect(await tool('redraw_blocks', { block: 'poem' })).toEqual({ redrawn: 0 });
   expect(await tool('redraw_blocks')).toEqual({ redrawn: 1 });
   const { html } = await read('posts/out');
   expect(html).toContain('<h2>Ah Po</h2></div>');
+  // Also where it stands in another one.
+  expect(html).toContain('<h2>Inner</h2></div>');
+  expect((await read('posts/out?plain')).html).toContain('<h2>Inner</h2>');
   expect(html).toContain('.ink-eatery h2{color:olive}');
   expect(html).not.toContain('teal');
   expect(html).toContain('<p>Before</p><div');

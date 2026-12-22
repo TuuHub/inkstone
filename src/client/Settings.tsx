@@ -3,15 +3,15 @@ import * as React from 'react';
 import { MAIN, type Author, type SettingsFields } from '../shared/model.ts';
 import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
 import { Blocks } from './Blocks.tsx';
-import { api, type Agent, type Device, type Passkey, type Permission } from './api.ts';
+import { Agents } from './Agents.tsx';
+import { api, type Device, type Passkey } from './api.ts';
 import { Icon } from './icons.tsx';
-import { languageName, ownName, useAgents, usePosts, useSettings, useWorld } from './library.tsx';
+import { languageName, ownName, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
-import { AgentMark, Logo } from './Marks.tsx';
+import { Logo } from './Marks.tsx';
 import type { Imported, Shelf } from './outside/import.ts';
-import { Area, Copied, Face, Group, Head, Line, MAY, SetRow as Row, Tabs, type Level } from './parts.tsx';
+import { Area, Face, Group, Head, Line, SetRow as Row, Tabs } from './parts.tsx';
 import { addPasskey } from './passkey.ts';
-import { Reach } from './Reach.tsx';
 import { go, Link, type Section } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
@@ -226,7 +226,7 @@ function Languages() {
   const { languages, translate } = useSettings();
   const [main, ...others] = languages as [string, ...string[]];
   return (
-    <Group>
+    <Group name={t('Languages')}>
       <Row name={t('Writing language')}>
         <Pop label={t('Writing language')} className="hang-picker" placement="bottom-end" button={(props) => <Button {...props}>{ownName(main)}<Icon name="down" size={12} /></Button>}>
           {(close) => <PickLanguage without={[main]} onPick={(code) => { sync.set({ languages: [code, ...others.filter((other) => other !== code)] }); close(); }} />}
@@ -255,86 +255,8 @@ function Extras() {
   const { sync } = useWorld();
   const settings = useSettings();
   return (
-    <Group>
+    <Group name={t('Features')}>
       {EXTRAS.map(([key, name]) => <Row key={key} name={name}><Switch label={name} on={settings[key]} onChange={(on) => sync.set({ [key]: on })} /></Row>)}
-    </Group>
-  );
-}
-
-// --- Agents -----------------------------------------------------------------------------------
-
-function May({ value, onChange }: { value: Permission; onChange: (may: Permission) => void }) {
-  return (
-    <Pop label={t('Permission')} placement="bottom-end" button={(props) => <Button {...props}>{MAY[value]}<Icon name="down" size={12} /></Button>}>
-      {(close) => <Menu onDone={close} items={(Object.keys(MAY) as Level[]).map((id) => ({ id, label: MAY[id], checked: id === value, run: () => onChange(id) }))} />}
-    </Pop>
-  );
-}
-
-function Agents() {
-  const { library } = useWorld();
-  const settings = useSettings();
-  const ears = useAgents();
-  const [agents, setAgents] = React.useState<Agent[] | null>(null);
-  const [name, setName] = React.useState('');
-  const [level, setLevel] = React.useState<Permission>('publish');
-  const spaces = useSpaces();
-  const [reach, setReach] = React.useState<string[] | null>(null);
-  const [made, setMade] = React.useState<{ name: string; key: string } | null>(null);
-  const [byKey, setByKey] = React.useState(false);
-  const load = React.useCallback(() => { api.agents().then(setAgents, () => setAgents([])); }, []);
-  React.useEffect(load, [load]);
-  const address = `${library.origin}/mcp`;
-  const called = settings.name.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '') || 'inkstone';
-  return (
-    <Group>
-      <div className="set-key" data-name="MCP">
-        <Copied name={t('Address@link')} text={address} />
-        <Copied name="Claude Code" text={`claude mcp add --transport http ${called} ${address}`} />
-      </div>
-      {agents?.map((agent) => (
-        <div key={agent.id} className="set-row set-agent">
-          <AgentMark name={agent.name} />
-          <span>{agent.name}<span>{ears.some(({ name: called, listens }) => called === agent.name && listens) ? t('Listening') : agent.seenAt ? ago(agent.seenAt) : t('Not used yet')}</span></span>
-          <div>
-            {spaces.length > 1 && <Reach rooms={spaces} value={agent.spaces} onChange={(open) => void api.allowAgent(agent.id, { spaces: open }).then(load, failed)} />}
-            <May value={agent.may} onChange={(may) => void api.allowAgent(agent.id, { may }).then(load, failed)} />
-            <Button icon="trash" label={t('Remove {name}', { name: agent.name })} onClick={() => void api.removeAgent(agent.id).then(() => { load(); say(t('Removed')); }, failed)} />
-          </div>
-        </div>
-      ))}
-      {made ? (
-        <div className="set-key">
-          <p>{t('The key is shown only once')}</p>
-          <Copied name={t('Address@link')} text={address} />
-          <Copied name={t('Key')} text={made.key} />
-          <Copied name="Claude Code" text={`claude mcp add --transport http ${called} ${address} --header "Authorization: Bearer ${made.key}"`} />
-          <div><Button kind="main" onClick={() => setMade(null)}>{t('Done')}</Button></div>
-        </div>
-      ) : !byKey ? (
-        <Row name={t('Connect with a key')}><Button kind="plain" onClick={() => setByKey(true)}>{t('Add')}</Button></Row>
-      ) : (
-        <form
-          className="set-row"
-          onSubmit={(event) => {
-            event.preventDefault();
-            api.addAgent(name, level, reach).then(({ key, agent }) => {
-              setMade({ name: agent.name, key });
-              setName('');
-              setReach(null);
-              setByKey(false);
-              load();
-            }, () => say(t('The name is taken'), { bad: true }));
-          }}
-        >
-          <input className="field" aria-label={t('Name')} placeholder={t('Name')} autoFocus value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
-          <div>
-            {spaces.length > 1 && <Reach rooms={spaces} value={reach} onChange={setReach} />}
-            <May value={level} onChange={setLevel} />
-            <Button kind="plain" type="submit" disabled={!name.trim()}>{t('Add')}</Button>
-          </div>
-        </form>
-      )}
     </Group>
   );
 }
@@ -393,7 +315,7 @@ function Import() {
   };
 
   return (
-    <Group>
+    <Group name={t('Import')}>
       <input ref={files} type="file" accept={TAKES} multiple hidden onChange={(event) => { const picked = [...event.target.files ?? []]; event.target.value = ''; void look(picked); }} />
       {!shelf && (
         <div
@@ -443,7 +365,7 @@ function Export() {
   const posts = usePosts();
   const [media, setMedia] = React.useState(true);
   return (
-    <Group>
+    <Group name={t('Export')}>
       <Row name={t('Pictures and media')}><Switch label={t('Pictures and media')} on={media} onChange={setMedia} /></Row>
       <Row name="Markdown + JSON">
         <span className="set-aside">{t('{n} post|{n} posts', { n: posts.length })}</span>
@@ -452,6 +374,9 @@ function Export() {
     </Group>
   );
 }
+
+const General = () => <><Site /><Languages /><Extras /></>;
+const Transfer = () => <><Import /><Export /></>;
 
 // --- The page ---------------------------------------------------------------------------------------
 
@@ -530,7 +455,7 @@ function Account() {
   );
 }
 
-const PAGES: Record<Section, (props: { item?: string }) => React.ReactNode> = { look: Look, account: Account, site: Site, sites: Sites, authors: Authors, languages: Languages, blocks: Blocks, features: Extras, agents: Agents, storage: StoragePage, import: Import, export: Export };
+const PAGES: Record<Section, (props: { item?: string }) => React.ReactNode> = { look: Look, account: Account, site: General, authors: Authors, blocks: Blocks, sites: Sites, agents: Agents, storage: StoragePage, transfer: Transfer };
 
 export function Settings({ section, item, sideOpen }: { section: Section; item?: string; sideOpen: boolean }) {
   const Page = PAGES[section];

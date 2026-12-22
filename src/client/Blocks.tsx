@@ -150,7 +150,7 @@ function Board({ drawn, plain, dark }: { drawn: Out; plain?: boolean; dark?: boo
   React.useLayoutEffect(() => {
     theme.current = dark;
     stage.current!.dress();
-    stage.current!.put(plain ? { html: drawn.plain, css: '.page *{margin-block:0 .35em}' } : { html: drawn.html, css: drawn.sheet });
+    stage.current!.put(plain ? { html: drawn.plain, css: '.page *{margin-block:0 .35em}.page a{color:inherit}' } : { html: drawn.html, css: drawn.sheet });
   }, [drawn, plain, dark]);
   return <div ref={box} className="board" style={dark === undefined ? undefined : { colorScheme: dark ? 'dark' : 'light' }} />;
 }
@@ -218,7 +218,7 @@ function Field({ block, field, onChange, fixed }: { block: BlockFields; field: B
   const digits = (value: string) => (value.trim() === '' ? { good: '' } : Number.isFinite(Number(value)) ? { good: value.trim() } : { bad: t('Not a number') });
   const says = listed([
     ...(field.required ? [t('Required')] : []),
-    ...(type === 'number' && (field.min !== undefined || field.max !== undefined) ? [`${field.min ?? ''}–${field.max ?? ''}`] : []),
+    ...(type === 'number' && (field.min !== undefined || field.max !== undefined) ? [field.max === undefined ? `≥ ${field.min}` : field.min === undefined ? `≤ ${field.max}` : `${field.min}–${field.max}`] : []),
     ...(type === 'choice' ? [t('{n} choice|{n} choices', { n: field.options?.length ?? 0 })] : []),
   ]);
   return (
@@ -283,9 +283,9 @@ function One({ name }: { name: string }) {
   const [waiting, setWaiting] = React.useState(0);
   const drawn = useDrawn(block ?? NEW_BLOCK);
   React.useEffect(() => {
-    const wait = window.setTimeout(() => void api.oldLooks().then(setWaiting, () => undefined), record ? 900 : 0);
+    const wait = window.setTimeout(() => void api.oldLooks(name).then(setWaiting, () => undefined), record ? 900 : 0);
     return () => window.clearTimeout(wait);
-  }, [record]);
+  }, [record, name]);
   if (!block) return <p className="set-note">{t('There is no such block')}</p>;
 
   const set = (news: Partial<BlockFields>) => {
@@ -328,7 +328,7 @@ function One({ name }: { name: string }) {
     <div className="block-page">
       <header>
         <Line label={t('Name')} value={block.label} placeholder={name} onSave={(label) => set({ label: label.slice(0, 80) })} />
-        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw().then((n) => { setWaiting(0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} published post|Update {n} published posts', { n: waiting })}</Button>}
+        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw(name).then((n) => { setWaiting(0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} published post|Update {n} published posts', { n: waiting })}</Button>}
         <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
           {(close) => (
             <Menu
@@ -396,7 +396,7 @@ function One({ name }: { name: string }) {
           <Row name={t('Other names')}><Line label={t('Other names')} placeholder={t('Separate with commas')} value={block.words.join(', ')} onSave={(text) => set({ words: text.split(/[,，、]/u).map((word) => word.trim().slice(0, 40)).filter(Boolean).slice(0, 40) })} /></Row>
           <Row name={t('For agents')}><Area className="field" lines label={t('For agents')} value={block.about} onChange={(about) => set({ about: about.slice(0, 2000) })} /></Row>
           <details className="block-plain" open={Boolean(block.plain) && !fixed}>
-            <summary>{t('Its own look in feeds and mail')}</summary>
+            <summary>{t('Its own look in feeds and mail')}<Icon name="down" size={12} /></summary>
             <Code label={t('In feeds and mail')} value={block.plain} onChange={(plain) => set({ plain })} trouble={of('plain')} blanks={blanks} />
           </details>
         </Group>

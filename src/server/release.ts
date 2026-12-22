@@ -189,20 +189,20 @@ export class Releases {
     return { release, url };
   }
 
-  /** Posts that are out and would look different by the blocks as they are defined now. */
-  private outdated(): { row: { post: string; space: string }; content: Published }[] {
+  /** Posts that are out and would look different by the blocks, or the one, as defined now. */
+  private outdated(only?: string): { row: { post: string; space: string }; content: Published }[] {
     return this.store.db.query<{ post: string; space: string; content: string }, []>('SELECT post, space, content FROM published').all().flatMap(({ content: was, ...row }) => {
       const content = JSON.parse(was) as Published;
-      const next = { ...content, texts: Object.fromEntries(Object.entries(content.texts).map(([lang, text]) => [lang, this.shelf.redone(text)])) };
+      const next = { ...content, texts: Object.fromEntries(Object.entries(content.texts).map(([lang, text]) => [lang, this.shelf.redone(text, only)])) };
       return JSON.stringify(next) === was ? [] : [{ row, content: next }];
     });
   }
   /** Their ids. */
-  waiting = (): string[] => this.outdated().map(({ row }) => row.post);
+  waiting = (only?: string): string[] => this.outdated(only).map(({ row }) => row.post);
 
   /** Gives readers of what is out the blocks as they are defined now. */
-  redraw(): string[] {
-    const all = this.outdated();
+  redraw(only?: string): string[] {
+    const all = this.outdated(only);
     this.store.db.transaction(() => {
       for (const { row, content } of all) this.store.db.query('UPDATE published SET content = ? WHERE post = ?').run(JSON.stringify(content), row.post);
     })();
