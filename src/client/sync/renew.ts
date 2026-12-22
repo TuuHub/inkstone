@@ -18,14 +18,16 @@ export async function renew(): Promise<void> {
   window.location.reload();
 }
 
-export async function staysNew(disk: Disk): Promise<void> {
+/** `onOld`: a newer page is at work on the same copy, and this one could not be loaded again. */
+export async function staysNew(disk: Disk, onOld: () => void): Promise<void> {
   const known = await disk.get<number>('blocks') ?? 0;
   if (known > BLOCKS) {
     await renew();
+    onOld();
     return;
   }
   if (known < BLOCKS) await disk.set('blocks', BLOCKS);
   const others = new BroadcastChannel('inkstone-blocks');
-  others.onmessage = ({ data }) => { if (Number(data) > BLOCKS) void renew(); };
+  others.onmessage = ({ data }) => { if (Number(data) > BLOCKS) void renew().then(onOld); };
   others.postMessage(BLOCKS);
 }

@@ -6,7 +6,8 @@ import { newPost, postMenu } from './actions.ts';
 import { useShell } from './App.tsx';
 import { DocsList } from './Docs.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useWorld } from './library.tsx';
+import { homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useTrouble, useWorld } from './library.tsx';
+import { TROUBLE } from './trouble.ts';
 import { Logo } from './Marks.tsx';
 import { Face, inShelf, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, shelfPath, useRoute, type Section, type Shelf } from './route.ts';
@@ -278,7 +279,8 @@ const STATUS = { starting: '', offline: t('Offline'), sending: '', synced: '', '
 
 function Status() {
   const status = useStatus();
-  return <p className="side-status" data-status={status} role="status">{STATUS[status]}</p>;
+  const trouble = useTrouble();
+  return <p className="side-status" data-status={trouble ?? status} role="status">{trouble ? TROUBLE[trouble]() : STATUS[status]}</p>;
 }
 
 function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {

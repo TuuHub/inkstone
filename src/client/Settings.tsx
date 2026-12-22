@@ -19,7 +19,7 @@ import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { SCOPES, SECTION_NAMES } from './settings.ts';
 import { Sites } from './Sites.tsx';
 import { StoragePage } from './Storage.tsx';
-import { keepPicture } from './sync/files.ts';
+import { filesWaiting, keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
 import { sure } from './ui/Over.tsx';
 import { ago, Button, Dialog, Keys, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
@@ -467,7 +467,8 @@ function Account() {
   const endLink = React.useCallback(() => { setLinking(false); load(); }, [load]);
   const add = () => void addPasskey().then((added) => { if (added) { say(t('Added')); load(); } }, failed);
   const leave = async () => {
-    if (sync.status !== 'synced' && !await sure(t('Sign out?'), t('Sign out'), t('Some changes are not synced yet and will be lost'))) return;
+    const waits = sync.status !== 'synced' || (await Promise.all([sync.unsent(), filesWaiting()]).catch(() => [true])).some(Boolean);
+    if (waits && !await sure(t('Sign out?'), t('Sign out'), t('Some changes are not synced yet and will be lost'))) return;
     void api.logout().catch(() => undefined).then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
       window.location.assign('/');

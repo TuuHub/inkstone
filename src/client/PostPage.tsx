@@ -12,7 +12,7 @@ import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from './icons.tsx';
 import {
-  languageName, ownName, titleOf, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useText, useWorld, type Reading,
+  languageName, ownName, titleOf, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useKnows, useText, useTrouble, useWorld, type Reading,
 } from './library.tsx';
 import { AgentMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
@@ -27,6 +27,7 @@ import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { useKept, useKeptOne } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
+import { TROUBLE } from './trouble.ts';
 import { ago, Button, Menu, NARROW, Pop, say, useLatest, useMedia, useTip } from './ui/ui.tsx';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
@@ -56,6 +57,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const wide = useMedia('(min-width: 1180px)');
   const reading = useReading(post);
   const text = useText(bodyId(post, lang));
+  const opens = useKnows(text?.doc);
   const [side, setSide] = useKeptOne('side', ['panel', 'margin', 'none'], 'panel');
   const [sheet, setSheet] = React.useState(false);
   const [beside, setBeside] = useKept('beside', false);
@@ -214,7 +216,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               {!note && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />{t('Add cover')}</button>}
             </p>
             {text && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
-            {text && (
+            {text && !opens && <p className="blank">{t('This text needs a newer version of the page')}</p>}
+            {text && opens && (
               <Writing
                 key={bodyId(post, lang)}
                 body={bodyId(post, lang)}
@@ -311,10 +314,11 @@ function Views({ view, wide, onView, onOpen }: { view: View; wide: boolean; onVi
 function Around({ post, sideOpen }: { post: Post; sideOpen: boolean }) {
   const agent = usePresence(post.id);
   const status = useStatus();
+  const trouble = useTrouble();
   return (
     <span className="around" role="status">
       {agent && <span className="around-agent"><AgentMark name={agent} />{t('{by} is here', { by: agent })}</span>}
-      {status === 'offline' && !sideOpen && <span>{t('Offline')}</span>}
+      {trouble && !sideOpen ? <span>{TROUBLE[trouble]()}</span> : status === 'offline' && !sideOpen && <span>{t('Offline')}</span>}
     </span>
   );
 }

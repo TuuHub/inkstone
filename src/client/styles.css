@@ -208,7 +208,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .path a:hover { background: var(--hover); color: var(--ink); }
 .path .icon { flex: none; }
 .side-status { flex: none; padding: 0 18px; font-size: 12px; color: var(--ink-3); }
-.side-status[data-status='offline'] { color: var(--warn); }
+.side-status:is([data-status='offline'], [data-status='unkept'], [data-status='stuck'], [data-status='old']) { color: var(--warn); }
 .side-foot { flex: none; padding: 8px 10px 12px; }
 .side-me { height: 38px; padding-left: 5px; gap: 7px; color: var(--ink); }
 .face { display: inline-grid; flex: none; place-items: center; border-radius: 50%; background: var(--press); font-weight: 600; line-height: 1; color: var(--ink-2); object-fit: cover; }
