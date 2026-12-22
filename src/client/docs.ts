@@ -30,6 +30,7 @@ export function readDoc(source: string, { origin, keys = (text) => text }: { ori
       },
       link({ href, tokens }) {
         const inside = this.parser.parseInline(tokens);
+        if (href.startsWith('#')) return `<a href="${escape(href)}">${inside}</a>`;
         const [, page, place = ''] = /^([\w-]+)\.md(#.*)?$/u.exec(href) ?? [];
         return page ? `<a href="/docs/${page}${escape(place)}">${inside}</a>` : `<a href="${escape(href)}" target="_blank" rel="noopener">${inside}</a>`;
       },

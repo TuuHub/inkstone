@@ -1,0 +1,15 @@
+{
+  "name": "inkstone-site",
+  "version": "0.1.0",
+  "description": "Posts written in Inkstone, for a site made with Next.js or any other JavaScript",
+  "keywords": ["nextjs", "cms", "blog"],
+  "type": "module",
+  "exports": { ".": { "types": "./dist/types/packages/site/src/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["dist"],
+  "scripts": {
+    "check": "tsc",
+    "build": "bun build src/index.ts --outdir=dist --target=node && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
+    "prepublishOnly": "bun run check && bun run build"
+  },
+  "devDependencies": { "@types/bun": "^1.5.0", "typescript": "7.1.2" }
+}

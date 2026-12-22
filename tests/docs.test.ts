@@ -23,6 +23,8 @@ describe('the manual', () => {
           expect(pages(tongue)).toContain(to!);
           if (place) expect(readDoc(source(tongue, to!)).parts.map(({ at }) => at)).toContain(place);
         }
+        const { html, parts } = readDoc(source(tongue, page));
+        for (const [, place] of html.matchAll(/<a href="#([^"]+)">/gu)) expect(parts.map(({ at }) => at)).toContain(place!);
       }
     }
   });

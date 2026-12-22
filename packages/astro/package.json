@@ -4,11 +4,11 @@
   "description": "Posts written in Inkstone, as a content collection of an Astro site",
   "keywords": ["astro-loader", "withastro", "cms", "blog"],
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "exports": { ".": { "types": "./dist/types/packages/astro/src/index.d.ts", "default": "./dist/index.js" } },
   "files": ["dist"],
   "scripts": {
     "check": "tsc",
-    "build": "bun build src/index.ts --outdir=dist --target=node && tsc --noEmit false --emitDeclarationOnly --outDir dist/types && mv dist/types/packages/astro/src/index.d.ts dist/ && rm -r dist/types",
+    "build": "bun build src/index.ts --outdir=dist --target=node && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
     "prepublishOnly": "bun run check && bun run build"
   },
   "peerDependencies": { "astro": ">=6" },
