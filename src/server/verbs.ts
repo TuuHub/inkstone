@@ -125,7 +125,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         post: [POST],
         lang: [...LANG],
         version: [{ type: 'integer', description: 'With post: an earlier text of it, by its number from find in versions.' }, 'read_version'],
-        as: [string('preview: an address that shows the post as readers will see it, good for twelve hours. file: a Markdown file with the fields on top, or without a post everything here as one zip. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', ...(has('read_speech') ? ['speech'] : [])] })],
+        as: [string('preview: an address that shows the post as readers will see it, good for twelve hours. file: a Markdown file with the fields on top, or without a post everything here as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
         setup: [string('Instead of a post: how one of these is set up, and with can_set what set_up takes for it.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
         widget: [string('Instead: the code of a widget, by the address the text has for it.'), 'read_widget'],
@@ -147,8 +147,9 @@ function plans(offers: Map<string, Offer>): Plan[] {
           case 'text': if (!input.post) throw new Mistake('Say what: post, setup, version, widget or guide. find shows the posts.'); return [{ name: 'read_post', input: post }];
           case 'preview': return [{ name: 'preview_post', input: post }];
           case 'file': return [input.post === undefined ? { name: 'export_all', input: {} } : { name: 'export_post', input: post }];
+          case 'word': case 'pdf': if (!input.post) throw new Mistake('Say which post.'); return [{ name: 'export_post', input: { ...post, as: input.as } }];
           case 'speech': return [{ name: 'read_speech', input: post }];
-          default: throw new Mistake('as is text, preview, file or speech.');
+          default: throw new Mistake('as is text, preview, file, word, pdf or speech.');
         }
       },
     },

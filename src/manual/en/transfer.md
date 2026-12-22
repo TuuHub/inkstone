@@ -38,4 +38,10 @@ A post whose address is taken is skipped, so the same file can be brought in aga
 
 **Export**, under **Settings, Data**, gives you a zip: a Markdown file for each text, the pictures and media, and a JSON file with what Markdown cannot say. Inkstone can read it back in.
 
-A single post: `⇧E`, or Export Markdown in its menu.
+A single post: `⇧E`, or **Export** in its menu.
+
+- **PDF** opens the pages in a new tab and asks to print them. Choose Save as PDF as the printer. On an iPhone or iPad, open Share in the print sheet and save it to Files.
+- **Word** gives a document whose headings, footnotes, tables and formulas can be edited in Word. A film, a recording or a widget becomes a link or words.
+- **Markdown** gives a zip with the text in every language, its fields on top and its pictures beside it. This one can be read back in.
+
+The language you are looking at is the one that is exported to PDF and Word. All three need a connection. On Cloudflare, WebP pictures are left out of Word.

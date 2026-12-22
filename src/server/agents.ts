@@ -22,6 +22,7 @@ import type { Config } from './config.ts';
 import type { Drafts } from './drafts.ts';
 import type { Events } from './events.ts';
 import type { Exports } from './export.ts';
+import { isKind, KINDS } from './sheets/index.ts';
 import type { Guests } from './guests.ts';
 import { libraryTools, linkTo, nameOf, sees, spaceOf, type Own } from './library-tools.ts';
 import { Mistake, missing } from './mistake.ts';
@@ -873,14 +874,15 @@ export class Agents {
       },
       {
         name: 'export_post',
-        description: 'The post or note as a Markdown file with its fields on top, as the owner gets it from Export.',
+        description: 'The post or note as a file, as the owner gets it from Export: a Markdown file with its fields on top, or an address for a Word document or for pages that print themselves, to be kept as a PDF.',
         needs: 'read',
-        properties: { post: POST, lang: LANG },
+        properties: { post: POST, lang: LANG, as: string('markdown when left out.', { enum: ['markdown', ...KINDS] }) },
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);
           const lang = this.lang(input, post);
-          return { name: this.exports.name(post, lang), markdown: this.exports.markdown(post, lang) };
+          if (!isKind(input.as)) return { name: this.exports.name(post, lang), markdown: this.exports.markdown(post, lang) };
+          return { url: this.drafts.file(post.id, lang, input.as), note: input.as === 'word' ? 'A Word document. Whoever has the address can fetch it for twelve hours.' : 'Give this address to the owner. Opened in a browser it asks to be printed, and Save as PDF keeps it. It opens for twelve hours.' };
         },
       },
       {

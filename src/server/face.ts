@@ -58,7 +58,7 @@ const plain = (text: string | null | undefined, most: number) => [...(text ?? ''
   }).replace(/\s+/gu, ' ').trim()].slice(0, most).join('');
 
 /** No more of it than its head can be long. */
-async function begin(response: Response, limit = LIMIT): Promise<Uint8Array> {
+export async function begin(response: Response, limit = LIMIT): Promise<Uint8Array> {
   const parts: Uint8Array[] = [];
   let size = 0;
   const reader = response.body?.getReader();

@@ -80,7 +80,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}ul.posts{marg
 /** Letters that come as files are only asked for where they are used. Inter is what stands beside any of them. */
 const letters = (font: Look['font']) => [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
 
-const page = (lang: string, { accent, font }: Look, head: string, body: string) => `<!doctype html>
+export const page = (lang: string, { accent, font }: Look, head: string, body: string) => `<!doctype html>
 <html lang="${escape(lang)}" dir="${dirOf(lang)}" data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font)}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 
 /** Published by an earlier version, a post names nobody. */

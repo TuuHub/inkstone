@@ -61,7 +61,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   find_models: [['find', { in: 'models', words: 'claude' }]],
   read_post: [['read', { post: 'p', lang: 'en' }]],
   preview_post: [['read', { post: 'p', lang: 'en', as: 'preview' }]],
-  export_post: [['read', { post: 'p', lang: 'en', as: 'file' }]],
+  export_post: [['read', { post: 'p', lang: 'en', as: 'file' }], ['read', { post: 'p', lang: 'en', as: 'word' }]],
   export_all: [['read', { as: 'file' }]],
   read_version: [['read', { post: 'p', version: 3 }]],
   read_widget: [['read', { widget: '/widget/x' }]],

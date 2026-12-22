@@ -18,6 +18,7 @@ import { doors } from './doors/index.ts';
 import { Drafts } from './drafts.ts';
 import { Events } from './events.ts';
 import { Exports } from './export.ts';
+import { Sheets } from './sheets/index.ts';
 import { Files, type Ground } from './files.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
@@ -107,6 +108,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   releases.onLive = (release) => { notices.reached(release); void sites.hear(release.space ?? MAIN); };
   const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config, files);
+  const sheets = new Sheets(store, releases, shelf, links, files, outside, config.origin);
   const unread = new UnreadEdits(store);
   const widgets = new Widgets(db, files, pages, config.origin);
   shelf.heights = (name) => widgets.known(name);
@@ -326,14 +328,14 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   };
 
   return {
-    config, pages, store, texts, links, sites, cards, songs, shelf, files, outside, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks,
+    config, pages, store, texts, links, sites, cards, songs, shelf, files, outside, outlets, releases, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, links, releases, schedule, outlets, auth, agents, files, exports, events, speech, notices, people, remarks, oauth, backups, lines, leave, hear, whoIs } = house;
+  const { store, texts, links, releases, schedule, outlets, auth, agents, files, drafts, exports, events, speech, notices, people, remarks, oauth, backups, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -344,7 +346,7 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, links, releases, auth, people, agents, remarks, files, exports, speech, notices, outlets, oauth, backups, lines, leave, hear, fetch, routes,
+    config, store, texts, links, releases, auth, people, agents, remarks, files, drafts, exports, speech, notices, outlets, oauth, backups, lines, leave, hear, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */

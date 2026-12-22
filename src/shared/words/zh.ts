@@ -600,7 +600,6 @@ export const zh = {
   'Hex': '色值',
   'Pick from the screen': '从屏幕取色',
   'Open in new tab': '在新标签页打开',
-  'Export Markdown': '导出 Markdown',
   'Publish…': '发布…',
   'Pinned': '已置顶',
   '{by} asks to publish': '{by} 请求发布',

@@ -11,6 +11,8 @@ import { feedOf, mapOf } from '../feed.ts';
 import { shownBy } from '../pages.ts';
 import { scriptsFor, FOLLOW, renderList, renderPost } from '../reader.ts';
 import type { Published } from '../release.ts';
+import { isKind } from '../sheets/index.ts';
+import { asSheet } from './posts.ts';
 
 const READER_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src *; frame-src https: ${origin}/widget/; style-src 'unsafe-inline' ${origin}/faces/; font-src ${origin}/assets/; base-uri 'none'; form-action 'none'`;
 /** A draft is shown in a frame, and says when it is there. */
@@ -24,7 +26,7 @@ const MAP = 'sitemap.xml';
 /** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
 const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
 
-export const views = ({ config, store, sites, releases, drafts, guests, outside, cards, shelf, pages, guard }: House) => {
+export const views = ({ config, store, sites, releases, drafts, sheets, guests, outside, cards, shelf, pages, guard }: House) => {
   const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, {
     status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
   });
@@ -82,6 +84,9 @@ export const views = ({ config, store, sites, releases, drafts, guests, outside,
     .get('/read/:slug?/:lang?', ({ req }) => read(MAIN, req.param('slug'), req.param('lang')))
     // A post by the key to it, as the reader will show it once it is out.
     .get('/draft/:key/:lang?', async ({ req }) => {
+      const as = req.query('as');
+      const taken = isKind(as) ? drafts.post(req.param('key')) : null;
+      if (taken && isKind(as)) return asSheet(sheets, taken, req.param('lang') ?? taken.lang, as, config.origin);
       const post = await drafts.read(req.param('key'));
       if (!post) return nothing();
       const wanted = req.param('lang');

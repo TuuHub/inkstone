@@ -411,6 +411,19 @@ test('a program signs in to the copy of whoever says yes', async () => {
   expect(await token({ grant_type: 'refresh_token', refresh_token: 'made-up' })).toMatchObject({ error: 'invalid_grant' });
 });
 
+test('a post is taken away as a file, also by whoever only has the address', async () => {
+  const { at } = await place();
+  const one = browser(at);
+  await one.me();
+  for (const as of ['word', 'pdf']) expect((await one.ask('GET', `/api/export/demo-rain?as=${as}`)).status).toBe(200);
+  const { key } = await (await one.ask('POST', '/api/agents', { name: 'Kettle', may: 'read' })).json();
+  const said = await (await browser(at).ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'read', arguments: { post: 'demo-rain', as: 'word' } } }, { authorization: `Bearer ${key}` })).json();
+  const { url } = JSON.parse(said.result.content[0].text) as { url: string };
+  const answer = await browser(at).ask('GET', new URL(url).pathname + new URL(url).search);
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get('content-type')).toContain('wordprocessingml');
+});
+
 test('a link to one text opens it for others, and nothing else', async () => {
   const { at } = await place();
   const [one, other, stranger] = [browser(at), browser(at), browser(at)];

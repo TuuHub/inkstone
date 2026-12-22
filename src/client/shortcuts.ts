@@ -56,7 +56,7 @@ export const PARTS: Part[] = [
     { label: t('Pin'), keys: [KEYS.pin], words: 'pin zhiding' },
     { label: t('Unlisted'), keys: [KEYS.unlisted], words: 'unlisted public gongkai' },
     { label: t('Move to'), keys: [KEYS.move], words: 'move space yidong' },
-    { label: t('Export Markdown'), keys: [KEYS.export], words: 'export markdown daochu' },
+    { label: t('Export'), keys: [KEYS.export], words: 'export pdf word docx markdown daochu' },
     { label: t('Archive'), keys: [KEYS.archive], words: 'archive guidang' },
     { label: t('Delete'), keys: [KEYS.remove], words: 'delete remove shanchu' },
   ] },

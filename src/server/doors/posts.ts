@@ -4,9 +4,11 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { encodeStateAsUpdate } from 'yjs';
 
 import { mayAt, mayIn, type Permission } from '../../shared/may.ts';
-import { ID, isBody, langsOf, postOfBody } from '../../shared/model.ts';
+import { ID, isBody, langsOf, postOfBody, type Post } from '../../shared/model.ts';
 import type { House } from '../app.ts';
 import { zip } from '../export.ts';
+import { DOCX, isKind, type Kind } from '../sheets/index.ts';
+import { PRINT_POLICY } from '../sheets/print.ts';
 import type { Sight } from '../people.ts';
 import type { Sighting } from '../release.ts';
 import { deletes, done, json, no, publishes, reads, sent, writes, type Env } from './door.ts';
@@ -17,7 +19,7 @@ const VERSION = '/versions/:version{[0-9]+}';
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
 export const posts = (house: House) => {
-  const { store, texts, releases, drafts, exports, guests, unread, agents, people, schedule, links } = house;
+  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links } = house;
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -120,11 +122,21 @@ export const posts = (house: House) => {
     .get('/export/:id', reads, seen, async (c) => {
       const { req } = c;
       const post = c.get('sight').shown(store.get('post', req.param('id'))!)!;
+      const as = req.query('as');
+      if (isKind(as)) return asSheet(sheets, post, req.query('lang') ?? post.lang, as, config.origin);
       const name = exports.name(post, post.lang);
       if (langsOf(post).length === 1) return new Response(exports.markdown(post, post.lang), asFile(name, 'text/markdown; charset=utf-8'));
       return new Response(zip(await exports.entries([post], req.query('media') !== '0', c.get('sight'))), asFile(`${name.replace(/\.md$/u, '')}.zip`, 'application/zip'));
     });
 };
+
+/** One post for Word, or on pages to be printed. */
+export async function asSheet(sheets: House['sheets'], post: Post, lang: string, as: Kind, origin: string): Promise<Response> {
+  if (as === 'word') return new Response(await sheets.word(post, lang) as Uint8Array<ArrayBuffer>, asFile(sheets.name(post, lang, 'docx'), DOCX));
+  return new Response(await sheets.pages(post, lang), { headers: {
+    'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': PRINT_POLICY(origin), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
+  } });
+}
 
 /** All that whoever sees this much may take with them. */
 export async function asZip({ store, exports }: Pick<House, 'store' | 'exports'>, sight: Sight, withMedia = true): Promise<Response> {

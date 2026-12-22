@@ -18,6 +18,8 @@ import { cutPng } from './png.ts';
 
 /** Four bytes each while it is open. */
 const MOST_PIXELS = 50_000_000;
+/** Of a picture across a printed page, sharp enough for print. */
+const PAGE_WIDTH = 1600;
 
 export const DATA = process.env.DATA_DIR ?? 'data';
 
@@ -135,6 +137,21 @@ export class Folder implements Ground {
       this.smaller = next.catch(() => undefined);
       return next;
     });
+  }
+
+  async forWord(picture: Uint8Array<ArrayBuffer>): Promise<Uint8Array | null> {
+    const begins = Buffer.from(picture.subarray(0, 32)).toString('latin1');
+    // One that moves stays so, and one that is drawn line by line keeps every dot.
+    if (begins.startsWith('GIF8') || begins.startsWith('\x89PNG')) return picture;
+    // A WebP says whether one can see through it.
+    const clear = begins.startsWith('RIFF') && ((begins.slice(12, 16) === 'VP8X' && (picture[20]! & 0x10) > 0) || (begins.slice(12, 16) === 'VP8L' && (picture[24]! & 0x10) > 0));
+    try {
+      const image = new Bun.Image(picture, { maxPixels: MOST_PIXELS }).resize(PAGE_WIDTH, undefined, { withoutEnlargement: true });
+      return await (clear ? image.png() : image.jpeg({ quality: 86 })).bytes();
+    } catch (error) {
+      if (!String((error as { code?: string }).code).startsWith('ERR_IMAGE_')) throw error;
+      return null;
+    }
   }
 
   async cut(picture: Uint8Array<ArrayBuffer>, choose: (w: number, h: number) => Part) {

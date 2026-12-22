@@ -26,12 +26,12 @@ export const PREVIEW_LIMIT = 4096;
 export const WIDTHS = [480, 800, 1320];
 /** What each kind starts with. No SVG: that one can be drawn small as it is. */
 const BEGINS = { 'image/webp': /^RIFF.{4}WEBP/su, 'image/png': /^\x89PNG\r\n/u, 'image/jpeg': /^\xff\xd8\xff/u };
-const NAME = /^[a-f0-9]{32}\.(\w+)$/u;
+export const MEDIA_NAME = /^[a-f0-9]{32}\.(\w+)$/u;
 const IN_SIZES = /\.(?:webp|png|jpg)$/u;
 export const HERE = 'here';
 
 export const typeOf = (name: string): string | null => {
-  const ending = name.match(NAME)?.[1];
+  const ending = name.match(MEDIA_NAME)?.[1];
   return Object.entries(TYPES).find(([, value]) => value === ending)?.[0] ?? (ending && Object.values(OWN).includes(ending) ? 'text/plain; charset=utf-8' : null);
 };
 
@@ -65,6 +65,8 @@ export interface Ground {
   /** Cuts a picture down, where there is something that can open one. Null for a kind it cannot. `choose` is told the measures and gives the part in pixels. */
   /** The same picture no wider than this, made the first time it is asked for. Null for one that has to stay as it is. */
   small?(name: string, width: number, whole: () => Promise<Uint8Array<ArrayBuffer>>): Promise<Blob | null>;
+  /** As Word can show it: JPEG or PNG, upright, and no larger than a page needs. Null for one that cannot be opened. */
+  forWord?(picture: Uint8Array<ArrayBuffer>): Promise<Uint8Array | null>;
   cut?(picture: Uint8Array<ArrayBuffer>, choose: (w: number, h: number) => Part): Promise<{ picture: Response; w: number; h: number } | null>;
 }
 
@@ -237,6 +239,9 @@ export class Files {
       return new Response(null, { status: 502 });
     }
   }
+
+  /** Where nothing can open a picture it stays as it is. */
+  forWord = (picture: Uint8Array<ArrayBuffer>): Promise<Uint8Array | null> => this.ground.forWord?.(picture) ?? Promise.resolve(picture);
 
   get cuts(): boolean { return Boolean(this.ground.cut); }
 

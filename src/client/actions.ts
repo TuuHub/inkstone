@@ -125,6 +125,16 @@ const TAKES: Record<string, Permission | Ability> = {
 const PLACED = new Set(['under', 'move', 'back', 'defer', 'archive', 'pin', 'hide', 'show', 'copy']);
 type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void; /** Left out where the text is not in sight. */ onFind?: () => void };
 
+/** As a file, in the language that is in sight. Markdown has all of them. */
+const exportItems = (post: Post, lang = post.lang): MenuItem[] => {
+  const as = (kind: string) => `/api/export/${post.id}?as=${kind}&lang=${encodeURIComponent(lang)}`;
+  return [
+    { id: 'pdf', label: 'PDF', run: () => void window.open(as('pdf'), '_blank') },
+    { id: 'word', label: 'Word', run: () => download(as('word')) },
+    { id: 'markdown', label: 'Markdown', run: () => download(`/api/export/${post.id}`) },
+  ];
+};
+
 /** All that can be done with a post, the same in every list and on its own page. */
 export const postMenu = (world: World, post: Post, here?: Here): MenuItem[] =>
   itemsFor(world, post, here).filter(({ id }) => (id !== 'delete' || !post.live || allows(world, 'publish', post)) && allows(world, TAKES[id] ?? 'read', post) && !(isLent(post.space) && PLACED.has(id)));
@@ -164,7 +174,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
       ...under,
       ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
     ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
-      { id: 'export', label: t('Export Markdown'), icon: 'down-tray', keys: KEYS.export, disabled: offline, run: () => download(`/api/export/${post.id}`) },
+      { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
       ...(steps && !post.archivedAt ? [{ id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) }] satisfies MenuItem[] : []),
       ...move,
       post.archivedAt
@@ -184,7 +194,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', keys: KEYS.page, run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
     ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
     ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
-    { id: 'export', label: t('Export Markdown'), icon: 'down-tray', keys: KEYS.export, disabled: offline, run: () => download(`/api/export/${post.id}`) },
+    { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
     ...(post.live || post.archivedAt ? [] : [
       ...(steps ? [{ id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) }] satisfies MenuItem[] : []),
       { id: 'defer', label: t('Defer'), icon: 'clock', keys: KEYS.defer, apart: !steps, more: deferItems(world, post) },
