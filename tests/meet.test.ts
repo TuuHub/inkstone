@@ -6,6 +6,7 @@ import * as Y from 'yjs';
 
 import { meet } from '../src/shared/text/meet.ts';
 import { add, all, drop, joinUp, line, part, swap, turn, words, write, type Hand } from './fakes.ts';
+import { meeting } from './meetings.ts';
 
 const at = (doc: Y.Doc, vector?: Uint8Array) => Y.encodeStateAsUpdate(doc, vector);
 const from = (...updates: Uint8Array[]) => { const doc = new Y.Doc(); for (const update of updates) Y.applyUpdate(doc, update); return doc; };
@@ -16,7 +17,8 @@ function both(lines: string[], mine: Hand, theirs: Hand, stands: 'mine' | 'their
   const [here, there] = [from(at(start)), from(at(start))];
   mine(here);
   theirs(there);
-  const [before, server] = [at(here), at(there)];
+  // A browser forgets what a letter was that is taken out. The server has all that came to it.
+  const [before, server] = [at(here), Y.mergeUpdates([at(start), at(there, Y.encodeStateVector(start))])];
   // As the browser does it: what the server has comes in first, and what it lacks goes out.
   Y.applyUpdate(here, server);
   const came = at(here, Y.encodeStateVector(there));
@@ -138,4 +140,9 @@ test('said twice, it is done once', () => {
   expect(meet(mine, now, mine, 'mine')).toEqual({ change: null, wished: null, left: false });
   Y.applyUpdate(here, server);
   expect(meet(at(here), now, at(here), 'mine')).toEqual({ change: null, wished: null, left: false });
+});
+
+// More of them: `bun tests/meetings.ts <from> <to>`.
+test('whatever two write apart, at random, is in the text or beside it, and in whole words', () => {
+  for (let seed = 1; seed <= 2_000; seed += 1) expect(meeting(seed)).toBeNull();
 });

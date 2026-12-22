@@ -41,7 +41,8 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
         const post = pick(known);
         const doc = await tab.text(post);
         const fragment = doc.getXmlFragment('default');
-        const word = `w${count += 1}`;
+        // All as long as each other, so that none is found inside another.
+        const word = `w${String(count += 1).padStart(3, '0')}`;
         written.set(word, post);
         const how = random();
         const at = Math.floor(random() * fragment.length);

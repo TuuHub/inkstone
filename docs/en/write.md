@@ -49,4 +49,4 @@ Select some words and press `⌘⌥M`. You can put a comment to a connected agen
 
 ## Several at once
 
-Another device, another person or an agent can work on the same post at the same time, also while offline. Words, tags and authors that each of you added all stay. Where two gave one title different words, the later ones stand and the others wait in the margin, a click away. An agent never writes over what you have just written.
+Another device, another person or an agent can work on the same post at the same time, also while offline. Words, tags and authors that each of you added all stay. Where two gave one title or one sentence different words, the later ones stand and the others wait in the margin, a click away. An agent never writes over what you have just written.
