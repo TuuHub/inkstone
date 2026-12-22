@@ -1,7 +1,7 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 
-import { isShownFirst, openPost } from '../route.ts';
+import { isShownFirst, openPost, router } from '../route.ts';
 import { moveBlock } from './blocks.ts';
 
 export interface KeysOptions {
@@ -72,7 +72,10 @@ export const Keys = Extension.create<KeysOptions>({
             const link = (event.target as Element).closest?.('a[href]');
             // The post a demo begins with is there to be read as well.
             if (!link || !(event.metaKey || event.ctrlKey || isShownFirst(openPost()))) return false;
-            window.open((link as HTMLAnchorElement).href, '_blank', 'noopener,noreferrer');
+            const { href, origin, pathname } = link as HTMLAnchorElement;
+            // Another text of this library opens here.
+            if (origin === window.location.origin && pathname.startsWith('/p/')) void router.navigate({ to: pathname });
+            else window.open(href, '_blank', 'noopener,noreferrer');
             return true;
           },
         },

@@ -8,6 +8,7 @@ import type { Maker, Reading as Spoken, SpeechSettings } from '../shared/speech.
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { WidgetWish } from '../shared/text/widget-guide.ts';
+import { tongue } from '../shared/words.ts';
 import type { Room } from './Reach.tsx';
 import type { Made } from './widgets.ts';
 
@@ -155,7 +156,7 @@ export const api = {
   dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
   /** A copy of the demo for this visitor alone. */
-  makeDemo: (said: { site: string; name: string; avatar: string }) => post('demo', said),
+  makeDemo: (said: { site: string; name: string; avatar: string }) => post('demo', { ...said, lang: tongue }),
   dropDemo: () => ask('DELETE', 'demo'),
   passkeyOptions: () => post<never>('passkey/options'),
   addPasskey: (answer: unknown) => post('passkey/register', answer),

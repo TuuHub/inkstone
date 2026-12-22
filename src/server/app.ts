@@ -306,14 +306,14 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   };
 
   return {
-    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups,
+    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, releases, schedule, outlets, auth, agents, files, exports, events, speech, notices, lines, leave, hear, whoIs } = house;
+  const { store, texts, releases, schedule, outlets, auth, agents, files, exports, events, speech, notices, people, remarks, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -324,7 +324,7 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, releases, auth, agents, files, exports, lines, leave, hear, fetch, routes,
+    config, store, texts, releases, auth, people, agents, remarks, files, exports, lines, leave, hear, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */

@@ -5,24 +5,36 @@ excerpt: What Inkstone does, as a draft that you can edit.
 
 Inkstone is a writing app that runs on your own server. This introduction is open in its editor. **Click anywhere and change it**. Only you will see it.
 
-:::widget {src="../widgets/rings.html" title="Click the water"}
-:::
+## Write with a colleague and an agent
 
-## Write
-
-What you write looks the way readers will see it. Pictures, code and tables are under `/`, and Markdown works too. The water above is a widget: paste code that Claude wrote, and it runs inside the text.
-
-- [ ] Press Enter at the end of this line, then type `/` to see
-
-## Get help from agents
-
-Connect Claude or ChatGPT. You decide what they may do. Whatever they change is marked, for you to keep or undo.
-
-Drizzle has a suggestion for this sentence:
+Wren is the colleague in this demo, played by a program. Drizzle is an agent that only suggests. All of you can change this paragraph at once:
 
 Last night the rain was very, very heavy.
 
-- [ ] Open it and accept
+- [ ] While Wren types, add a few words to the same paragraph
+- [ ] Open Drizzle's suggestion and accept
+
+Connect Claude or ChatGPT and decide what they may do. Every change shows who made it, and can be undone.
+
+## Write a paper
+
+Formulas are LaTeX and references BibTeX. Figures, tables and formulas number themselves, and `@` refers to them.
+
+$$
+\operatorname{Attention}(Q, K, V) = \operatorname{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
+$$
+
+- [ ] Click the formula and change a few letters
+- [ ] Open [Attention Is All You Need](../p/demo-paper) and write section 2 with Wren
+
+## Write a post
+
+What you write looks the way readers will see it. Pictures, code and tables are under `/`, and Markdown works too. Code that Claude wrote becomes a widget you can use when you paste it:
+
+:::widget {src="../widgets/rings.html" title="Click the water"}
+:::
+
+- [ ] Press Enter at the end of this line, then type `/` to see
 
 ## Publish
 
@@ -34,6 +46,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 
 :::toggle Writing
 - **[Writing](../docs/write.md)**: what you see is what readers get, with a slash menu and Markdown
+- **Papers**: LaTeX formulas, BibTeX references, numbers and citations, with no script on the page
 - **More languages**: write two side by side and publish them together
 - **Version history**: a copy is kept before each session, to compare and restore
 - **Offline**: a copy lives in the browser and syncs once you are back

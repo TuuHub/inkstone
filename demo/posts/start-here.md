@@ -9,24 +9,36 @@ stage: ready
 
 Inkstone 是装在自己服务器上的写作工具。这篇介绍就开在它的编辑器里，**点任何一处都能修改**，仅你可见。
 
-:::widget {src="../widgets/rings.html" title="点一下水面"}
-:::
+## 和同事、和 Agent 一起写
 
-## 写
-
-写的时候，就是读者看到的样子。图片、代码、表格都在 `/` 里，也可以直接用 Markdown。上面的水面是一个小组件：把 Claude 写的代码粘贴进来，就能在正文里运行。
-
-- [ ] 在这一行末尾按回车，再输入 `/` 看看
-
-## 让 Agent 帮忙
-
-Claude 和 ChatGPT 都可以连接。它能做什么由你决定，改过的地方会标出来，保留或撤回都可以。
-
-下面这句，Drizzle 有一条建议：
+Wren 是演示里的同事，由程序扮演。Drizzle 是 Agent，只提建议。下面这段可以同时修改：
 
 昨天夜里的雨下得非常非常大。
 
-- [ ] 点开它，选择采纳
+- [ ] Wren 写字的时候，在同一段里也写几个字
+- [ ] 点开 Drizzle 的建议，选择采纳
+
+Claude 和 ChatGPT 都可以连接，能做什么由你决定。谁改了哪里，都有标记，可以撤回。
+
+## 写论文
+
+公式用 LaTeX，文献用 BibTeX。图、表和公式自动编号，按 `@` 引用。
+
+$$
+\operatorname{Attention}(Q, K, V) = \operatorname{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
+$$
+
+- [ ] 点一下公式，改几个字母
+- [ ] 打开 [Attention Is All You Need](../p/demo-paper)，和 Wren 一起写第 2 节
+
+## 写文章
+
+写的时候，就是读者看到的样子。图片、代码、表格都在 `/` 里，也可以直接用 Markdown。Claude 写的代码粘贴进来，会变成能操作的小组件：
+
+:::widget {src="../widgets/rings.html" title="点一下水面"}
+:::
+
+- [ ] 在这一行末尾按回车，再输入 `/` 看看
 
 ## 发布
 
@@ -38,6 +50,7 @@ Claude 和 ChatGPT 都可以连接。它能做什么由你决定，改过的地�
 
 :::toggle 写作
 - **[写作](../docs/write.md)**：所见即所得，斜杠菜单和 Markdown
+- **论文**：LaTeX 公式、BibTeX 文献、编号和引用，页面不需要额外的脚本
 - **多种语言**：两种语言并排写，一起发布
 - **历史版本**：每次动笔之前自动存一份，可以对比和恢复
 - **断网可写**：内容也存在浏览器里，联网后自动同步

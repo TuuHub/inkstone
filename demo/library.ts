@@ -4,19 +4,24 @@
 import type { SettingsFields, SpaceFields, TagFields } from '../src/shared/model.ts';
 import type { Song } from '../src/shared/outside.ts';
 
+/** Somebody who writes along in the public demo: colleague.ts. */
+export const WREN = 'p_0e4a7c52-6b1d-4f38-9c27-5a8e13d0b964';
+export const WREN_HERE = { name: 'Wren', email: 'wren@example.com', avatar: '/face/7.svg' };
+
 export const SETTINGS_HERE: Partial<SettingsFields> = {
   name: 'Rain Check', languages: ['zh', 'en'], music: true, credits: true, comments: true,
   authors: [
     { id: 'demo-yan', name: '阿檐', url: '', avatar: '', bio: '住过几座多雨的城市。', person: 'owner' },
     { id: 'demo-moss', name: 'Moss Keller', url: 'https://example.com/moss', avatar: '', bio: 'Keeps a bucket on the roof.' },
+    { id: 'demo-wren', name: 'Wren', url: '', avatar: '', bio: '', person: WREN },
   ],
 };
 export const OWNER_HERE = { name: '阿檐', email: 'yan@example.com', avatar: 'cat-face.jpg' };
 
-/** By the folder their posts are in. */
-export const SPACES: Record<string, { id: string; set: Partial<SpaceFields> }> = {
-  notes: { id: 'demo-notes', set: { name: '笔记', icon: '🌧️', kind: 'notes', order: 1 } },
-  diary: { id: 'demo-diary', set: { name: '日记', kind: 'notes', sort: 'date', order: 2 } },
+/** By the folder their posts are in. `en`: its name for whoever reads English. */
+export const SPACES: Record<string, { id: string; en?: string; set: Partial<SpaceFields> }> = {
+  notes: { id: 'demo-notes', en: 'Notes', set: { name: '笔记', icon: '🌧️', kind: 'notes', order: 1 } },
+  diary: { id: 'demo-diary', en: 'Diary', set: { name: '日记', kind: 'notes', sort: 'date', order: 2 } },
   gauge: { id: 'demo-gauge', set: { name: 'The Gauge', icon: '🪣', kind: 'site', order: 3 } },
   manual: { id: 'demo-manual', set: { name: 'Gauge Manual', kind: 'site', sort: 'hand', order: 4 } },
 };
@@ -70,7 +75,11 @@ export const AGENT_ASKS = [
   { name: 'delete', arguments: { post: 'demo-archived' } },
 ];
 export const ANSWERS = [{ post: 'demo-asked', quote: 'petrichor', text: 'Half a sentence, yes. Not more.' }];
-export const GUEST = { post: 'demo-note-lines', name: '路过的人', on: '伞是一小块可以带走的屋檐', text: '这句可以用。' };
+export const GUEST = {
+  post: 'demo-note-lines',
+  zh: { name: '路过的人', on: '伞是一小块可以带走的屋檐', text: '这句可以用。' },
+  en: { name: 'Somebody passing', on: 'An umbrella is a small piece of roof', text: 'This one works.' },
+};
 
 /** Something long, to scroll through: forty days, a heading each. */
 export function fortyDays(): string {
