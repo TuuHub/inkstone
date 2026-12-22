@@ -16,7 +16,7 @@ export interface PublishedText {
   title: string;
   excerpt: string;
   /** What to put in <title> and the description, stand-ins filled in. */
-  seo: { title: string; description: string };
+  seo: { title: string; description: string; /** For shared links, put in as it is read out: see cards.ts. */ image?: string };
   html: string;
   /** Where the blocks are in it. Not for the site: see `Shelf.give`. */
   blocks?: Placed[];
