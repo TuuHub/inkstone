@@ -5,7 +5,7 @@ import * as React from 'react';
 import type { Issue } from '../shared/checks.ts';
 import { authorsOf, bodyId, inLang, langField, langsOf, type Post } from '../shared/model.ts';
 import { listed, t } from '../shared/words.ts';
-import { postMenu, takePublishing } from './actions.ts';
+import { postMenu, takePublishing, takeTitling } from './actions.ts';
 import { api } from './api.ts';
 import { Cover, CoverPicker } from './Cover.tsx';
 import { placesOf } from './editor/remarks.ts';
@@ -23,6 +23,7 @@ import { openPreview, Preview, type View } from './Preview.tsx';
 import { Publish } from './Publish.tsx';
 import { go, Link, shelfPath } from './route.ts';
 import { Share } from './Share.tsx';
+import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { useKept, useKeptOne } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
@@ -78,7 +79,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
 
   React.useEffect(() => { document.title = `${titleOf(post, lang)} · ${name}`; }, [post, lang, name]);
   // A post just begun starts at its title.
-  React.useEffect(() => { if (!inLang(post, 'title', lang)) title.current?.focus({ preventScroll: true }); }, [post.id, lang]);
+  React.useEffect(() => {
+    if (takeTitling(post.id)) { title.current?.focus({ preventScroll: true }); title.current?.select(); }
+    else if (!inLang(post, 'title', lang)) title.current?.focus({ preventScroll: true });
+  }, [post.id, lang]);
   React.useEffect(() => setBefore(null), [lang, post.unread?.at]);
 
   React.useEffect(() => {
@@ -114,20 +118,18 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     }, 60);
   };
 
-  React.useEffect(() => {
-    const press = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'p') {
-        event.preventDefault();
-        if (!note) setPublishing(true);
-      }
-      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'e') {
-        event.preventDefault();
-        if (!note) setView((now) => (now ? null : 'page'));
-      }
-    };
-    document.addEventListener('keydown', press);
-    return () => document.removeEventListener('keydown', press);
-  }, [note]);
+  const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); } };
+  const openPanel = () => (narrow ? setSheet(!sheet) : setSide(panelOpen ? 'none' : 'panel'));
+  usePageKeys(() => [
+    ...postMenu(world, post, here),
+    ...(note ? [] : [
+      { id: 'publish', label: t('Publish'), keys: KEYS.publish, run: here.onPublish },
+      { id: 'preview', label: t('Preview'), keys: KEYS.preview, run: () => setView(view ? null : 'page') },
+    ]),
+    { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openPanel },
+    { id: 'write', label: t('Writing'), keys: KEYS.write, run: () => editor?.view.focus() },
+    { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : go(shelfPath('all', post.space))) },
+  ]);
 
   // --- The margin ---
 
@@ -174,14 +176,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
         <Around post={post} sideOpen={sideOpen} />
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
-        {!note && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut="⌘⇧E" aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
+        {!note && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
         {!note && <Publish post={post} reading={reading} open={publishing} onOpen={setPublishing} onIssue={showIssue} />}
         {note && <Share post={post} />}
-        <More post={post} lang={lang} onPublish={() => setPublishing(true)} onHistory={() => setHistory(true)} />
+        <More post={post} here={here} />
         {(!narrow || threads.length > 0) && (
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen || docked} onClick={openMargin}>{threads.length || undefined}</Button>
         )}
-        <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} onClick={() => (narrow ? setSheet(!sheet) : setSide(panelOpen ? 'none' : 'panel'))} />
+        <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />
       </Head>
       {view && !narrow && <Views view={view} wide={wide} onView={setView} onOpen={() => openPreview(post, lang)} />}
       <div className="desk" data-side={narrow ? undefined : view === 'beside' ? 'none' : side} data-beside={(besideOpen && view !== 'beside') || undefined} data-view={view ?? undefined}>
@@ -285,7 +287,7 @@ function Byline({ post }: { post: Post }) {
 function Saved({ post, onHistory }: { post: Post; onHistory: () => void }) {
   const [, again] = React.useReducer((count: number) => count + 1, 0);
   React.useEffect(() => { const timer = window.setInterval(again, 30_000); return () => window.clearInterval(timer); }, []);
-  const { props, tip } = useTip(t('Version history'));
+  const { props, tip } = useTip(t('Version history'), KEYS.history);
   return <><button type="button" onClick={onHistory} {...props}>{t('Edited {when}', { when: ago(post.updatedAt) })}</button>{tip}</>;
 }
 
@@ -337,11 +339,11 @@ function Languages({ post, lang, reading }: { post: Post; lang: string; reading:
   );
 }
 
-function More({ post, lang, onPublish, onHistory }: { post: Post; lang: string; onPublish: () => void; onHistory: () => void }) {
+function More({ post, here }: { post: Post; here: Parameters<typeof postMenu>[2] }) {
   const world = useWorld();
   return (
     <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
-      {(close) => <Menu items={postMenu(world, post, { lang, onPublish, onHistory })} onDone={close} />}
+      {(close) => <Menu items={postMenu(world, post, here)} onDone={close} />}
     </Pop>
   );
 }

@@ -13,12 +13,14 @@ import { addPasskey } from './passkey.ts';
 import { Reach } from './Reach.tsx';
 import { go, type Section } from './route.ts';
 import { useSpaces } from './spaces.tsx';
+import { KEYS } from './shortcuts.ts';
+import { openShortcuts } from './Shortcuts.tsx';
 import { SCOPES, SECTION_NAMES } from './settings.ts';
 import { Sites } from './Sites.tsx';
 import { keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
 import { sure } from './ui/Over.tsx';
-import { ago, Button, Dialog, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
+import { ago, Button, Dialog, Keys, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
@@ -178,6 +180,7 @@ function Look() {
         <Row name={t('Theme')}><Tabs<Theme> label={t('Theme')} value={theme} options={[['system', t('System')], ['light', t('Light')], ['dark', t('Dark')]]} onChange={setTheme} /></Row>
         <Row name={t('Interface language')}><Tabs<Tongue | 'system'> label={t('Interface language')} value={chosenTongue() ?? 'system'} options={[['system', t('System')], ...TONGUES]} onChange={(next) => chooseTongue(next === 'system' ? null : next)} /></Row>
         <Row name={t('Accent')}><Accent /></Row>
+        <Row name={t('Shortcuts')}><Keys of={KEYS.guide} /><Button kind="plain" onClick={openShortcuts}>{t('Open')}</Button></Row>
       </Group>
       <Group name={t('Writing font')}>
         <div className="faces" data-name={t('Writing font')} role="group" aria-label={t('Writing font')}>

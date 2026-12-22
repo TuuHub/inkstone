@@ -8,6 +8,7 @@ import type { CodeRule, DirectiveGrammar } from '../../shared/text/grammar.ts';
 import { t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { insertBlock } from './blocks.ts';
+import { useMore } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
 
 // The insert menu. Own plugin rather than a stock suggestion because of what a
@@ -273,6 +274,8 @@ export function SlashMenu({ editor, items, onKey }: { editor: Editor; items: Sla
       return new DOMRect(at.left, at.top, 0, at.bottom - at.top);
     },
   });
+
+  useMore(panel, open);
 
   React.useEffect(() => {
     panel.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });

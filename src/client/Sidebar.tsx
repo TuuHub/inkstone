@@ -9,6 +9,8 @@ import { homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useWorld 
 import { Logo } from './Marks.tsx';
 import { Face, inShelf, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, shelfPath, useRoute, type Section, type Shelf } from './route.ts';
+import { KEYS, rowKeys } from './shortcuts.ts';
+import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, SCOPES } from './settings.ts';
 import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
 import { openMenu } from './ui/Over.tsx';
@@ -80,7 +82,7 @@ function Note({ post, space }: { post: Post; space: Space }) {
   const drop = useDrop((id, where) => { place(world, id, post, where); if (where === 'in') turn([post.id], true); }, byHeight);
   return (
     <li>
-      <div className="side-note" onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop}>
+      <div className="side-note" {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop}>
         <Link to={`/p/${post.id}`} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
           <Icon name="posts" />
           <span className="row-label">{titleOf(post)}</span>
@@ -88,7 +90,7 @@ function Note({ post, space }: { post: Post; space: Space }) {
           {post.shared && <Icon name="link" size={12} />}
         </Link>
         {inside && <Fold open={open} always onTurn={() => turn([post.id])} />}
-        <Button icon="plus" label={t('New note under it')} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />
+        <Button icon="plus" label={t('New note under it')} shortcut={KEYS.under} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />
       </div>
       {inside && open && <Notes space={space} under={post.id} />}
     </li>
@@ -120,8 +122,8 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
   const index = others.indexOf(space);
   const swap = (with_: Space) => { others.map((other) => (other === space ? with_ : other === with_ ? space : other)).forEach((other, order) => { if (other.order !== order + 1) sync.update('space', other.id, { order: order + 1 }); }); };
   const items: MenuItem[] = [
-    { id: 'new', label, icon: 'plus', run: begin },
-    { id: 'name', label: t('Rename'), icon: 'pencil', run: () => onName(space.id) },
+    { id: 'new', label, icon: 'plus', keys: KEYS.create, run: begin },
+    { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: () => onName(space.id) },
     ...(notes ? [] : [
       { id: 'see', label: t('View site'), icon: 'globe', apart: true, run: () => void window.open(homeUrl(world.library, space), '_blank', 'noopener') },
       { id: 'connect', label: t('Connection'), icon: 'link', run: () => go('/settings/sites') },
@@ -129,14 +131,14 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
     ...(index > 0 ? [{ id: 'up', label: t('Move up'), icon: 'up', apart: true, run: () => swap(others[index - 1]!) }] satisfies MenuItem[] : []),
     ...(index >= 0 && index < others.length - 1 ? [{ id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => swap(others[index + 1]!) }] satisfies MenuItem[] : []),
     ...(space.id === MAIN ? [] : [{
-      id: 'delete', label: t('Delete'), icon: 'trash', danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
+      id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
       run: () => { if (at) go('/'); sync.remove('space', space.id); },
     }] satisfies MenuItem[]),
   ];
   const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) moveTo(world, post, space); }, () => 'in');
   return (
     <li className="side-group">
-      <div className="side-space" onContextMenu={(event) => openMenu(event, items, spaceName(space))} {...drop}>
+      <div className="side-space" {...rowKeys(() => items, spaceName(space))} onContextMenu={(event) => openMenu(event, items, spaceName(space))} {...drop}>
         {naming ? <Naming space={space} onDone={() => onName(null)} /> : (
           <>
             <Link to={shelfPath('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => onName(space.id)} draggable={false}>
@@ -220,9 +222,9 @@ function Library({ onHide }: { onHide: () => void }) {
     <>
       <div className="side-top">
         <Link to="/" className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
-        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={'⌘\\'} onClick={onHide} />
+        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />
       </div>
-      <button type="button" className="side-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of="⌘K" /></button>
+      <button type="button" className="side-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of={KEYS.commands} /></button>
       <div className="side-scroll">
         <ul>
           {spaces.map((space) => <Group key={space.id} space={space} naming={naming === space.id} onName={setNaming} />)}
@@ -248,6 +250,7 @@ function Library({ onHide }: { onHide: () => void }) {
       <Status />
       <ul className="side-foot">
         <li><button type="button" className="side-row" onClick={openHelp}><Icon name="help" /><span className="row-label">{t('Writing help')}</span></button></li>
+        <li><button type="button" className="side-row" onClick={openShortcuts}><Icon name="keyboard" /><span className="row-label">{t('Shortcuts')}</span></button></li>
         <li><Row to="/settings/look" icon="gear" name={t('Settings')} /></li>
         {me && <li><Link to="/settings/authors" className="side-row side-me"><Face of={me} size={22} /><span className="row-label">{me.name}</span></Link></li>}
       </ul>
@@ -272,7 +275,7 @@ function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
     <>
       <div className="side-top">
         <button type="button" className="side-back" onClick={leaveSettings}><Icon name="left" /><span>{t('Settings')}</span></button>
-        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={'⌘\\'} onClick={onHide} />
+        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />
       </div>
       <label className="side-search">
         <Icon name="search" />

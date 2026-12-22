@@ -1,5 +1,5 @@
 import { Extension } from '@tiptap/core';
-import { Plugin } from '@tiptap/pm/state';
+import { Plugin, TextSelection } from '@tiptap/pm/state';
 
 import { moveBlock } from './blocks.ts';
 
@@ -76,5 +76,23 @@ export const Keys = Extension.create<KeysOptions>({
         },
       }),
     ];
+  },
+});
+
+/** Escape, when nothing else wanted it: first what is selected is let go, then the text itself. */
+export const Leave = Extension.create({
+  name: 'leave',
+  priority: 1,
+
+  addKeyboardShortcuts() {
+    return {
+      Escape: () => {
+        const { view, state } = this.editor;
+        if (view.composing) return false;
+        if (state.selection instanceof TextSelection && !state.selection.empty) view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, state.selection.head)));
+        else view.dom.blur();
+        return true;
+      },
+    };
   },
 });

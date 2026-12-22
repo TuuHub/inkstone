@@ -20,6 +20,7 @@ const ROWS: [Section, string, string][] = [
   ['look', t('Theme'), 'theme dark light mode zhuti shense qianse 深色 浅色 夜间'],
   ['look', t('Interface language'), 'language interface english chinese yuyan 英文 中文 双语'],
   ['look', t('Accent'), 'accent color colour yanse qiangdiaose 颜色'],
+  ['look', t('Shortcuts'), 'shortcuts keyboard keys kuaijiejian 键盘'],
   ['look', t('Writing font'), 'font face serif kai mono ziti 宋体 楷体'],
   ['account', t('Passkey'), 'passkey password login miyao denglu 密码 登录'],
   ['account', t('Devices'), 'devices sign out session shebei tuichu 退出 登录'],
