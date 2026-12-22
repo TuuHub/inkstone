@@ -4,6 +4,7 @@
 // like any other.
 
 import { t } from '../words.ts';
+import { fitsLine } from './read.ts';
 import { readTemplate, namesIn, TemplateError } from './template.ts';
 
 export const FIELD_TYPES = ['text', 'long', 'number', 'choice', 'switch', 'picture', 'link', 'list'] as const;
@@ -99,7 +100,31 @@ export const BLOCK_CHECKS: Record<keyof BlockFields, (value: unknown) => boolean
   example: (value) => isText(value, 10_000),
 };
 
-export interface BlockTrouble { part: 'template' | 'plain' | 'frame' | 'line'; line?: number; message: string }
+/** Why a part may not be that, in words somebody can go by. Null when it may. */
+export function whyNot(part: keyof BlockFields, value: unknown): string | null {
+  if (BLOCK_CHECKS[part](value)) return null;
+  const small = t('Small latin letters, digits and -');
+  if (part === 'name') return small;
+  if (part === 'frame' || part === 'from') return t('Begins with https://');
+  if (part === 'form') return t('“{name}” is one of {choices}', { name: part, choices: BLOCK_FORMS.join(', ') });
+  if (part === 'fields' && Array.isArray(value)) {
+    const keys = new Set<unknown>();
+    for (const field of value as Partial<BlockField>[]) {
+      const name = String(field?.key ?? '');
+      if (!FIELD_KEY.test(name)) return `${name || 'key'}: ${small}`;
+      if (keys.has(name)) return `${name}: ${t('The name is taken')}`;
+      keys.add(name);
+      if (!FIELD_TYPES.includes(field.type!)) return `${name}: ${t('“{name}” is one of {choices}', { name: 'type', choices: FIELD_TYPES.join(', ') })}`;
+      const { key: _k, label: _l, type: _t, required: _r, options: _o, min: _n, max: _m, start: _s, ...more } = field;
+      const [extra] = Object.keys(more);
+      if (extra) return `${name}: ${t('There is no “{name}” here', { name: extra })}`;
+      if (!isField(field)) return `${name}: ${t('“{name}” will not do', { name: 'field' })}`;
+    }
+  }
+  return t('“{name}” will not do', { name: part });
+}
+
+export interface BlockTrouble { part: 'template' | 'plain' | 'frame' | 'line' | 'example'; line?: number; message: string }
 
 /** What in a definition will not come out as it was meant. */
 export function troubleIn(block: BlockFields): BlockTrouble[] {
@@ -117,5 +142,9 @@ export function troubleIn(block: BlockFields): BlockTrouble[] {
   }
   for (const [, name] of block.frame.matchAll(/\{([^}]*)\}/gu)) if (!known.has(name!)) found.push({ part: 'frame', message: t('There is no {name} to fill in', { name: `{${name}}` }) });
   if (block.form === 'lines' && block.line && !/\{[a-z][a-z0-9-]*\}/iu.test(block.line)) found.push({ part: 'line', message: t('A line needs a blank, such as {example}', { example: '{text}' }) });
+  else if (block.form === 'lines') {
+    const first = block.example.split('\n').find((line) => line.trim() && !/^\s*(?:@|-{3})/u.test(line));
+    if (first && !fitsLine(first, block)) found.push({ part: 'example', message: t('“{line}” does not read as {shape}', { line: first.trim().slice(0, 40), shape: block.line }) });
+  }
   return found;
 }
