@@ -56,4 +56,16 @@ function Root() {
   return <WorldProvider value={world}><App /></WorldProvider>;
 }
 
+/** What this page loaded before the worker was there to keep it. */
+async function keepApp(): Promise<void> {
+  await navigator.serviceWorker.register('/sw.js');
+  const app = await caches.open('app');
+  const files = performance.getEntriesByType('resource').map((entry) => new URL(entry.name))
+    .filter((url) => url.origin === window.location.origin && (/^\/(?:assets\/|theme\.js)/u).test(url.pathname));
+  for (const file of ['/', ...files.map((url) => url.pathname)]) if (!(await app.match(file))) await app.add(file);
+}
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => void keepApp().catch(() => undefined));
+}
+
 createRoot(document.getElementById('root')!).render(<><Root /><Notes /></>);

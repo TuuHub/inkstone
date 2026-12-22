@@ -5,7 +5,7 @@ import type { Post } from '../shared/model.ts';
 import { api, Refused } from './api.ts';
 import { Icon } from './icons.tsx';
 import { languageName, publicUrl, useLastRelease, useStatus, useWorld, type Reading } from './library.tsx';
-import { useStanding } from './parts.tsx';
+import { Dot, useStanding } from './parts.tsx';
 import { Button, moment, Pop, say } from './ui/ui.tsx';
 
 export function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) => void }) {
@@ -45,6 +45,24 @@ function Progress({ post }: { post: Post }) {
           : state === 'late' ? error : down ? '等线上的页面消失' : '等线上换成这一版'}
       </Step>
     </ol>
+  );
+}
+
+/** Asks once more, in place: readers lose the page the moment it is done. */
+function TakeDown({ disabled, onDone }: { disabled: boolean; onDone: () => void }) {
+  const [sure, setSure] = React.useState(false);
+  return (
+    <Button
+      disabled={disabled}
+      className={sure ? 'take-down' : undefined}
+      onBlur={() => setSure(false)}
+      onClick={() => {
+        setSure(!sure);
+        if (sure) onDone();
+      }}
+    >
+      {sure ? '确定撤下，读者会打不开' : '撤下来'}
+    </Button>
   );
 }
 
@@ -100,7 +118,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
       onOpen={onOpen}
       button={(props) => (
         <Button {...props} kind={canSend ? 'main' : 'quiet'} className="publish-button" data-standing={standing} data-asked={post.asked ? '' : undefined}>
-          {standing === 'going' && <i className="spinner" />}
+          {!canSend && <Dot state={standing} />}
           {label}
         </Button>
       )}
@@ -110,7 +128,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
           {post.slug && (
             <p className="publish-url">
               {post.live
-                ? <a href={publicUrl(library, post)} target="_blank" rel="noopener">{publicUrl(library, post).replace(/^https?:\/\//u, '')}<Icon name="out" size={12} /></a>
+                ? <a href={publicUrl(library, post)} target="_blank" rel="noopener">{decodeURIComponent(publicUrl(library, post)).replace(/^https?:\/\//u, '')}<Icon name="out" size={12} /></a>
                 : decodeURIComponent(publicUrl(library, post)).replace(/^https?:\/\//u, '')}
             </p>
           )}
@@ -121,7 +139,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
               </p>
               {reading.issues.length > 0 && <Issues issues={reading.issues} onIssue={onIssue} />}
               <div className="publish-foot">
-                {post.live && <Button disabled={busy} onClick={() => void act(() => api.unpublish(post.id))}>撤下来</Button>}
+                {post.live && <TakeDown disabled={busy || status === 'offline'} onDone={() => void act(() => api.unpublish(post.id))} />}
                 <Button kind="main" disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => void publish()}>
                   {status === 'offline' ? '联网后才能发布' : stops.length ? `还有 ${stops.length} 处要改` : post.live ? '更新' : '发布'}
                 </Button>
@@ -131,7 +149,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
             <>
               <Progress post={post} />
               <div className="publish-foot">
-                <Button disabled={busy} onClick={() => void act(() => api.unpublish(post.id))}>撤下来</Button>
+                <TakeDown disabled={busy || status === 'offline'} onDone={() => void act(() => api.unpublish(post.id))} />
                 {standing === 'trouble' && <Button kind="main" disabled={busy} onClick={() => void act(() => api.retry(release!.id))}>再试一次</Button>}
                 {standing === 'live' && <Button kind="plain" onClick={() => { close(); window.open(publicUrl(library, post), '_blank', 'noopener'); }}>看线上</Button>}
               </div>

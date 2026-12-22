@@ -1,10 +1,11 @@
 import * as React from 'react';
+import * as Y from 'yjs';
 
 import type { Issue } from '../shared/checks.ts';
 import { bodyId, inLang, langField, SLUG, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
 import type { CreditModel } from '../shared/outside.ts';
 import { api, type VersionInfo } from './api.ts';
-import { cleanHtml } from './editor/clean.ts';
+import { Writing } from './editor/Writing.tsx';
 import { Icon } from './icons.tsx';
 import { languageName, titleOf, usePosts, useTags, useWorld, type Reading } from './library.tsx';
 import { Area, Line } from './parts.tsx';
@@ -261,7 +262,7 @@ function History({ body, post }: { body: string; post: Post }) {
   const { sync } = useWorld();
   const [versions, setVersions] = React.useState<VersionInfo[] | null>(null);
   const [failed, setFailed] = React.useState(false);
-  const [shown, setShown] = React.useState<{ version: VersionInfo; html: string } | null>(null);
+  const [shown, setShown] = React.useState<{ version: VersionInfo; doc: Y.Doc } | null>(null);
   const load = React.useCallback(() => { api.versions(body).then((list) => { setVersions(list); setFailed(false); }, () => setFailed(true)); }, [body]);
   React.useEffect(load, [load, post.updatedAt]);
   if (failed) return <p className="prop-note">联网后才能看历史版本</p>;
@@ -272,7 +273,7 @@ function History({ body, post }: { body: string; post: Post }) {
       <ul className="history">
         {versions.slice(0, 40).map((version) => (
           <li key={version.id}>
-            <button type="button" onClick={() => void api.version(version.id).then((html) => setShown({ version, html }), () => say('没有读到这一版', { bad: true }))}>
+            <button type="button" onClick={() => void api.version(version.id).then((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); setShown({ version, doc }); }, () => say('没有读到这一版', { bad: true }))}>
               <span>{moment(version.at)}</span>
               <span>{version.before === 'owner' ? '' : `${version.before} 改之前`}</span>
             </button>
@@ -295,7 +296,12 @@ function History({ body, post }: { body: string; post: Post }) {
               回到这一版
             </Button>
           </header>
-          <div className="scroll"><article className="column"><p className="title">{shown.version.title || titleOf(post)}</p><div className="prose" dangerouslySetInnerHTML={{ __html: cleanHtml(shown.html) }} /></article></div>
+          <div className="scroll page">
+            <article className="column version">
+              <p className="title">{shown.version.title || titleOf(post)}</p>
+              <Writing body={`version:${shown.version.id}`} doc={shown.doc} lang={body.split(':')[1] ?? post.lang} editable={false} scroller={null} />
+            </article>
+          </div>
         </Dialog>
       )}
     </>

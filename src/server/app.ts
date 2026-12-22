@@ -192,7 +192,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         if (method === 'POST') return json({ changed: agents.restore(Number(id), 'owner') });
         if (/^\d+$/u.test(body)) {
           const version = store.version(Number(body));
-          return version ? json({ html: texts.html(texts.read(store.docFrom(version.state))) }) : no(404);
+          return version ? new Response(new Uint8Array(version.state), { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : no(404);
         }
         return isBody(body) ? json({ versions: store.versions(body) }) : no(400);
       }
@@ -263,13 +263,21 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
 
   // --- The app's own files --------------------------------------------------------------------
 
-  function files(path: string): Response {
+  const zipped = new Map<string, Uint8Array<ArrayBuffer>>();
+
+  async function files(path: string, request: Request): Promise<Response> {
     const wanted = normalize(join(dist, decodeURIComponent(path)));
     const isFile = wanted.startsWith(`${dist}/`) && existsSync(wanted) && path !== '/' && !path.endsWith('/');
     const file = Bun.file(isFile ? wanted : join(dist, 'index.html'));
     if (!isFile && /\.\w+$/u.test(path)) return new Response(null, { status: 404 });
-    return new Response(file, {
+    // Not every server in front of this one compresses.
+    const zips = /\.(?:js|css|html|svg|webmanifest)$/u.test(file.name ?? '') && request.headers.get('accept-encoding')?.includes('gzip');
+    const key = `${file.name}:${file.lastModified}`;
+    if (zips && !zipped.has(key)) zipped.set(key, Bun.gzipSync(await file.arrayBuffer()));
+    return new Response(zips ? zipped.get(key) : file, {
       headers: {
+        ...(zips ? { 'Content-Encoding': 'gzip', 'Content-Type': file.type } : {}),
+        Vary: 'Accept-Encoding',
         'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
         'Content-Security-Policy': APP_POLICY,
         'X-Content-Type-Options': 'nosniff',
@@ -304,7 +312,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         case 'health':
           return new Response('ok');
         default:
-          return files(url.pathname);
+          return await files(url.pathname, request);
       }
     } catch (error) {
       console.error(request.method, url.pathname, error);

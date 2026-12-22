@@ -3,7 +3,7 @@ import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
-import { settle, teachChineseBold } from '../../shared/text/markdown.ts';
+import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { musicFromAddress, parseMusicDirective, type SongSource } from '../../shared/text/music-input.ts';
 import { insertBlock } from './blocks.ts';
 
@@ -37,7 +37,7 @@ export const Paste = Extension.create<{ sources: SongSource[] }>({
   },
 
   onCreate() {
-    if (this.editor.markdown) teachChineseBold(this.editor.markdown.instance);
+    if (this.editor.markdown) teachMarkdown(this.editor.markdown.instance);
   },
 
   addInputRules() {
@@ -63,6 +63,8 @@ export const Paste = Extension.create<{ sources: SongSource[] }>({
       new Plugin({
         key: new PluginKey('markdownPaste'),
         props: {
+          // A title there is a heading here: the post's own title stands above it.
+          transformPastedHTML: (html) => html.replace(/(<\/?)h1(?=[\s>])/giu, '$1h2').replace(/(<\/?)h[56](?=[\s>])/giu, '$1h4'),
           handlePaste(view, event) {
             const data = event.clipboardData;
             const text = data?.getData('text/plain') ?? '';

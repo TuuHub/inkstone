@@ -24,12 +24,35 @@ figure{margin:2rem 0}figcaption{color:var(--soft);font-size:.9rem;text-align:cen
 blockquote{margin:1.5rem 0;padding-inline-start:1rem;border-inline-start:2px solid var(--line)}
 pre{overflow:auto;padding:1rem;border-radius:8px;background:var(--line);font-size:.85rem;line-height:1.6}
 hr{border:0;border-top:1px solid var(--line);margin:2.5rem 0}
+li>p{margin:.25em 0}
 ul.posts{list-style:none;padding:0}ul.posts li{display:flex;gap:1rem;justify-content:space-between;padding:.6rem 0}ul.posts time{color:var(--soft);font-size:.9rem;white-space:nowrap}
-.song{display:flex;gap:.9rem;align-items:center;margin:1.75rem 0;text-decoration:none}.song img{width:56px;height:56px}.song span{color:var(--soft);font-size:.9rem;display:block}
+.notes{margin-top:3rem;padding-top:1.5rem;border-top:1px solid var(--line);font-size:.9rem;color:var(--soft)}sup{line-height:0;font-size:.72em}sup a{text-decoration:none;padding:0 .15em}
+.song{display:flex;gap:.9rem;align-items:center;margin:1.75rem 0;text-decoration:none}.song img{width:56px;height:56px}.song span{font-weight:400;color:var(--soft);font-size:.9rem;display:block}
 `;
 
 const page = (lang: string, head: string, body: string) => `<!doctype html>
 <html lang="${escape(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
+
+/** `[^1]` and the `[^1]: …` that explains it, as links to notes at the end. */
+export function withFootnotes(html: string): string {
+  const notes = new Map<string, string>();
+  const text = html.replace(/<p>\s*\[\^([^\]<]+)\]:\s*([\s\S]*?)<\/p>/gu, (_, label: string, note: string) => {
+    if (!notes.has(label)) notes.set(label, note);
+    return '';
+  });
+  if (!notes.size) return html;
+  const order: string[] = [];
+  // Code keeps what it says.
+  const linked = text.split(/(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>)/u).map((part, index) => (index % 2 ? part : part.replace(/\[\^([^\]<]+)\]/gu, (whole, label: string) => {
+    if (!notes.has(label)) return whole;
+    const first = !order.includes(label);
+    if (first) order.push(label);
+    const number = order.indexOf(label) + 1;
+    return `<sup><a href="#fn${number}"${first ? ` id="ref${number}"` : ''}>${number}</a></sup>`;
+  }))).join('');
+  const list = order.map((label, index) => `<li id="fn${index + 1}">${notes.get(label)!} <a href="#ref${index + 1}" aria-label="↑">↑</a></li>`).join('');
+  return `${linked}<ol class="notes">${list}</ol>`;
+}
 
 export function renderPost(post: Published, lang: string, text: PublishedText, songs: Map<string, Song>, config: Config): string {
   const hidden = post.noindex || post.visibility === 'unlisted';
@@ -48,7 +71,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, s
   ].join('');
   const others = Object.entries(post.texts).filter(([other]) => other !== lang)
     .map(([other, { url }]) => `<a hreflang="${escape(other)}" href="${escape(url ?? '')}">${escape(new Intl.DisplayNames([other], { type: 'language' }).of(other) ?? other)}</a>`).join('');
-  const html = text.html.replace(/<p>\[!music (\w+)=(\d+)\]<\/p>/gu, (whole, source: string, id: string) => {
+  const html = withFootnotes(text.html).replace(/<p>\[!music (\w+)=(\d+)\]<\/p>/gu, (whole, source: string, id: string) => {
     const song = songs.get(`${source}:${id}`);
     return song ? `<a class="song" href="${escape(song.url)}"><img src="${escape(song.artwork)}" alt=""><b>${escape(song.title)}<span>${escape(song.artist)}</span></b></a>` : whole;
   });

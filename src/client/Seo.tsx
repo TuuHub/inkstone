@@ -58,7 +58,7 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
             <div className="serp" lang={lang}>
               <span className="serp-site"><i>{library.name.charAt(0)}</i><span><b>{library.name}</b><span>{[url?.host, ...path].join(' › ')}</span></span></span>
               <strong>{cut(seen.title || '标题', TITLE_ROOM)}</strong>
-              <p>{cut(seen.description || '描述', DESCRIPTION_ROOM)}</p>
+              <p data-empty={!seen.description || undefined}>{cut(seen.description || '写了正文，这里会是它的开头', DESCRIPTION_ROOM)}</p>
             </div>
             <figcaption>搜索结果里</figcaption>
           </figure>

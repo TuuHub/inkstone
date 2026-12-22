@@ -11,7 +11,7 @@ import {
   languageName, ownName, publicUrl, titleOf, usePost, usePresence, useReading, useStatus, useText, useWorld, type Reading,
 } from './library.tsx';
 import { Panel } from './Panel.tsx';
-import { Area, Head, PostDot, STATE_NAMES, useStanding } from './parts.tsx';
+import { Area, Head } from './parts.tsx';
 import { Publish } from './Publish.tsx';
 import { go } from './route.ts';
 import { useKept } from './theme.ts';
@@ -105,10 +105,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   return (
     <>
       <Head sideOpen={sideOpen}>
-        <Standing post={post} />
         <Languages post={post} lang={lang} reading={reading} />
         <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
-        <Around post={post} />
+        <Around post={post} sideOpen={sideOpen} />
         {!main && wide && <Button icon="split" label={beside ? '收起原文' : '对照原文'} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
         <Publish post={post} reading={reading} open={publishing} onOpen={setPublishing} onIssue={showIssue} />
         <More post={post} lang={lang} />
@@ -129,7 +128,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               onDown={() => editor?.commands.focus('start')}
             />
             <p className="meta">
-              <span>{(info?.words ?? 0).toLocaleString('zh')} 字</span>
+              <span>{(info?.words ?? 0).toLocaleString('zh')} {/^(?:zh|ja)/u.test(lang) ? '字' : '词'}</span>
               <span>{ago(post.updatedAt)}改过</span>
               {post.madeBy && <span>{post.madeBy} 起的稿</span>}
             </p>
@@ -154,7 +153,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         </div>
         {!narrow && <aside className="panel" aria-label="属性" inert={!panelOpen}>{panelNode}</aside>}
       </div>
-      <Agents post={post} lang={lang} looking={before !== null} onLook={setBefore} />
+      <Agents post={post} lang={lang} looking={before !== null} onLook={setBefore} onPublish={() => setPublishing(true)} />
       {narrow && sheet && (
         <div className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) setSheet(false); }}>
           <aside className="panel" aria-label="属性">
@@ -167,19 +166,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   );
 }
 
-function Standing({ post }: { post: Post }) {
-  const state = useStanding(post);
-  return <span className="standing"><PostDot post={post} /><span>{STATE_NAMES[state]}</span></span>;
-}
-
 /** What else is going on: an agent at work, a line that is down. */
-function Around({ post }: { post: Post }) {
+function Around({ post, sideOpen }: { post: Post; sideOpen: boolean }) {
   const agent = usePresence(post.id);
   const status = useStatus();
   return (
     <span className="around" role="status">
       {agent && <span className="around-agent"><Icon name="spark" size={14} />{agent} 正在看这篇</span>}
-      {status === 'offline' && <span>离线，先存在本机</span>}
+      {status === 'offline' && !sideOpen && <span>离线，先存在本机</span>}
     </span>
   );
 }
@@ -270,7 +264,7 @@ const FIELD_NAMES: Record<string, string> = {
 };
 
 /** Waits at the foot of the page until the owner has looked at what an agent did. */
-function Agents({ post, lang, looking, onLook }: { post: Post; lang: string; looking: boolean; onLook: (before: object | null) => void }) {
+function Agents({ post, lang, looking, onLook, onPublish }: { post: Post; lang: string; looking: boolean; onLook: (before: object | null) => void; onPublish: () => void }) {
   const { unread, asked } = post;
   const [busy, setBusy] = React.useState(false);
   if (!unread && !asked) return null;
@@ -301,6 +295,7 @@ function Agents({ post, lang, looking, onLook }: { post: Post; lang: string; loo
         <>
           <p>{asked!.by} 请你发布{asked!.note && `：${asked!.note}`}</p>
           <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>先不发</Button>
+          <Button kind="plain" disabled={busy} onClick={onPublish}>看看再发</Button>
         </>
       )}
     </div>

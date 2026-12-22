@@ -23,7 +23,7 @@ export function Command({ onClose }: { onClose: () => void }) {
   const acts: Act[] = [
     ...(here ? [
       ...[...new Set([here.lang, ...library.languages])].filter((lang) => lang !== (route.page === 'post' ? route.lang ?? here.lang : ''))
-        .map((lang): Act => ({ id: `lang:${lang}`, name: 'split', label: `切到${ownName(lang)}版`, words: 'language yuyan qiehuan', run: () => go(lang === here.lang ? `/p/${here.id}` : `/p/${here.id}/${lang}`) })),
+        .map((lang): Act => ({ id: `lang:${lang}`, name: 'split', label: `切到 ${ownName(lang)}`, words: 'language yuyan qiehuan', run: () => go(lang === here.lang ? `/p/${here.id}` : `/p/${here.id}/${lang}`) })),
       { id: 'copy', name: 'copy', label: '复制网址', words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act,
       { id: 'feature', name: 'pin', label: here.featured ? '取消置顶' : '置顶', words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
       { id: 'list', name: 'hidden', label: here.visibility === 'public' ? '设为不公开' : '设为公开', words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,

@@ -64,12 +64,24 @@ export const api = {
   retry: (release: string) => post(`releases/${release}/retry`),
 
   versions: (body: string) => get<{ versions: VersionInfo[] }>(`versions/${encodeURIComponent(body)}`).then(({ versions }) => versions),
-  version: (id: number) => get<{ html: string }>(`versions/${id}`).then(({ html }) => html),
+  /** How a text stood then, as Yjs keeps it. */
+  version: async (id: number): Promise<Uint8Array> => {
+    const response = await fetch(`/api/versions/${id}`, { cache: 'no-store' });
+    if (!response.ok) throw new Refused(response.status, {});
+    return response.bytes();
+  },
   restore: (id: number) => post(`versions/${id}`),
 
   keepMedia: (file: Blob) => post<{ url: string }>('media', file).then(({ url }) => url),
-  song: (id: string, source: string | null) => get<SongAnswer>(`songs/${id}${source ? `?source=${encodeURIComponent(source)}` : ''}`)
-    .catch((): SongAnswer => ({ ok: false, reason: 'unavailable' })),
+  /** Kept here once heard, so a card has its song without a network too. */
+  song: async (id: string, source: string | null): Promise<SongAnswer> => {
+    const key = `song:${source ?? ''}:${id}`;
+    const answer = await get<SongAnswer>(`songs/${id}${source ? `?source=${encodeURIComponent(source)}` : ''}`).catch(() => null);
+    if (answer?.ok) localStorage.setItem(key, JSON.stringify(answer));
+    if (answer && (answer.ok || answer.reason === 'missing')) return answer;
+    const kept = localStorage.getItem(key);
+    return kept ? JSON.parse(kept) as SongAnswer : { ok: false, reason: 'unavailable' };
+  },
   searchSongs: (words: string, signal?: AbortSignal) => get<{ songs: Song[] }>(`songs/search?q=${encodeURIComponent(words)}`, signal).then(({ songs }) => songs),
   searchModels: (words: string, signal?: AbortSignal) => get<{ models: CreditModel[] }>(`models?q=${encodeURIComponent(words)}`, signal).then(({ models }) => models),
   model: (id: string) => get<{ model: CreditModel | null }>(`model?id=${encodeURIComponent(id)}`).then(({ model }) => model),

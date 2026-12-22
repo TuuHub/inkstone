@@ -203,7 +203,7 @@ export class Sync {
     const entry = this.pending.find(({ tx }) => tx.id === id);
     if (!entry) return null;
     this.pending = this.pending.filter((other) => other !== entry);
-    void this.disk.dropPending(entry.order);
+    void this.disk.dropPending(id);
     return entry.tx;
   }
 

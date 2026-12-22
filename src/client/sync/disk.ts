@@ -28,7 +28,7 @@ export class Disk {
       const { result: db } = request;
       db.createObjectStore('meta');
       db.createObjectStore('records');
-      db.createObjectStore('pending', { keyPath: 'order' });
+      db.createObjectStore('pending', { keyPath: 'tx.id' });
       db.createObjectStore('bodies', { keyPath: 'body' });
       db.createObjectStore('updates', { autoIncrement: true }).createIndex('body', 'body');
     };
@@ -67,16 +67,18 @@ export class Disk {
     });
   }
 
-  pending(): Promise<PendingTx[]> {
-    return done(this.db.transaction('pending').objectStore('pending').getAll()) as Promise<PendingTx[]>;
+  /** Another tab's may be among them; the server takes each once. */
+  async pending(): Promise<PendingTx[]> {
+    const entries = await done(this.db.transaction('pending').objectStore('pending').getAll()) as PendingTx[];
+    return entries.sort((a, b) => a.order - b.order || a.tx.at.localeCompare(b.tx.at));
   }
 
   savePending(entry: PendingTx): Promise<void> {
     return this.write(['pending'], (tx) => { tx.objectStore('pending').put(entry); });
   }
 
-  dropPending(order: number): Promise<void> {
-    return this.write(['pending'], (tx) => { tx.objectStore('pending').delete(order); });
+  dropPending(id: string): Promise<void> {
+    return this.write(['pending'], (tx) => { tx.objectStore('pending').delete(id); });
   }
 
   bodies(): Promise<BodyMeta[]> {

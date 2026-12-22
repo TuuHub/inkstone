@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
+import { withFootnotes } from '../src/server/reader.ts';
 import { Texts } from '../src/server/text.ts';
 
 const texts = new Texts([]);
@@ -18,6 +19,7 @@ describe('Markdown through Yjs and back', () => {
     '> 引用的话\n\n---\n\n[链接](https://example.com/a) 后面',
     '![窗外](https://example.com/a.jpg "傍晚 {wide}")\n\n后面一段',
     '[!music id=1158040840]',
+    '[!mood id="a_b" title=*]\n\n甲[^1]，*乙*[^2]\n\n[^1]: 注一\n\n[^2]: 注*二*',
     '```ts\nconst a = 1;\n```',
     '```html raw\n<table><tr><td>一格</td></tr></table>\n```',
   ])('keeps %p', (markdown) => {
@@ -52,4 +54,23 @@ test('writing what is already there changes nothing', () => {
   const { doc, node } = through('一段\n\n二段');
   expect(texts.difference(doc, texts.fromMarkdown(texts.toMarkdown(node), node))).toBeNull();
   expect(texts.toMarkdown(blank())).toBe('');
+});
+
+test('a text goes out without the empty lines it was left with', () => {
+  const node = texts.fromMarkdown('一段', blank());
+  const json = node.toJSON();
+  json.content.push({ type: 'paragraph' }, { type: 'paragraph' });
+  expect(texts.html(texts.schema.nodeFromJSON(json))).toBe('<p>一段</p>');
+});
+
+test('footnotes become links to notes at the end, and code keeps its marks', () => {
+  const html = withFootnotes('<p>甲[^a]，乙[^b]，又甲[^a]</p><pre><code>x[^a]</code></pre><p>[^b]: 乙的</p><p>[^a]: 甲的</p>');
+  expect(html).toContain('甲<sup><a href="#fn1" id="ref1">1</a></sup>，乙<sup><a href="#fn2" id="ref2">2</a></sup>，又甲<sup><a href="#fn1">1</a></sup>');
+  expect(html).toContain('<code>x[^a]</code>');
+  expect(html).toContain('<ol class="notes"><li id="fn1">甲的 ');
+});
+
+test('footnotes written line under line are notes of their own', () => {
+  const { node } = through('甲[^1]乙[^2]\n\n[^1]: 注一\n[^2]: 注二');
+  expect(texts.toMarkdown(node)).toBe('甲[^1]乙[^2]\n\n[^1]: 注一\n\n[^2]: 注二');
 });

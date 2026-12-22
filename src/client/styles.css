@@ -162,9 +162,9 @@ a { color: inherit; text-decoration: none; }
 .dot { flex: none; fill: none; stroke: var(--ink-3); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .dot[data-state='draft'], .dot[data-state='archived'] { stroke-dasharray: 2.1 2.02; }
 .dot[data-state='archived'] { opacity: 0.6; }
-.dot[data-state='live'], .dot[data-state='news'] { stroke: var(--accent); }
-.dot[data-state='live'] circle { fill: var(--accent); }
-.dot[data-state='live'] path { stroke: var(--page); }
+/* Most posts are out and settled; only what is on its way or waiting has colour. */
+.dot[data-state='live'] { opacity: 0.75; }
+.dot[data-state='news'] { stroke: var(--accent); }
 .dot[data-state='news'] .dot-in { fill: var(--accent); stroke: none; }
 .dot[data-state='trouble'] { stroke: var(--danger); }
 .dot[data-state='trouble'] .dot-in { fill: var(--danger); stroke: none; }
@@ -191,7 +191,6 @@ a { color: inherit; text-decoration: none; }
   transition: opacity var(--quick), translate var(--quick) var(--ease);
 }
 .head-now[data-shown] { opacity: 1; translate: 0; }
-.standing { display: flex; align-items: center; gap: 7px; margin-right: 6px; color: var(--ink-2); white-space: nowrap; }
 .around { display: flex; align-items: center; gap: 12px; color: var(--ink-3); white-space: nowrap; }
 .around-agent { display: flex; align-items: center; gap: 5px; color: var(--accent); }
 
@@ -250,7 +249,7 @@ a { color: inherit; text-decoration: none; }
 .glyph { width: 16px; font-size: 11px; font-weight: 650; color: var(--ink-2); text-align: center; }
 
 .picker { display: flex; flex-direction: column; min-height: 0; }
-.picker input { height: 42px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.picker input { flex: none; height: 42px; padding: 0 14px; border-bottom: 1px solid var(--line); }
 .picker ul { padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
 .picker-note { padding: 12px 14px; color: var(--ink-3); }
 .picker-group { padding: 10px 10px 4px; font-size: 12px; color: var(--ink-3); }
@@ -274,6 +273,7 @@ a { color: inherit; text-decoration: none; }
 .dialog-head h2 { flex: 1; font-weight: 600; }
 
 .notes { position: fixed; z-index: 90; right: 0; bottom: max(20px, env(safe-area-inset-bottom)); left: 0; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+:root:has(.agent-bar) .notes { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 56px); }
 .notes p { display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 9px 14px; border-radius: 10px; background: var(--ink); color: var(--page); animation: rise 160ms var(--ease); pointer-events: auto; }
 .notes button { font-weight: 600; color: color-mix(in oklab, var(--accent) 45%, var(--page)); }
 
@@ -288,7 +288,7 @@ a { color: inherit; text-decoration: none; }
 .post-title > :first-child { flex: 0 1 auto; font-size: 14px; font-weight: 500; }
 .post-other { flex: 1 1 0; color: var(--ink-3); }
 .post-tags { max-width: 30%; overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
-.post-row time { min-width: 84px; color: var(--ink-3); font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.post-row time { flex: none; width: 112px; color: var(--ink-3); font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
 
 .blank { display: grid; justify-items: center; gap: 12px; padding: 22vh 24px 0; color: var(--ink-2); }
 .blank a { color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
@@ -352,6 +352,7 @@ a { color: inherit; text-decoration: none; }
 .desk[data-beside] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 0; }
 .desk[data-beside][data-panel] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 312px; }
 .page { position: relative; container: page / inline-size; }
+.version .title { margin-bottom: 24px; }
 .original { border-right: 1px solid var(--line); }
 .original .column { color: var(--ink-2); }
 
@@ -396,6 +397,9 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-lint-text { text-decoration: underline wavy color-mix(in oklab, var(--danger) 70%, transparent) 1px; text-underline-offset: 0.3em; }
 /* Hangs in the gap under the paragraph, so coming and going moves nothing. */
 .ed-lint::after { content: attr(data-issue); position: absolute; top: calc(100% - 2px); left: 0; max-width: 100%; overflow: hidden; font: 450 12px/18px var(--sans); color: var(--danger); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.ed-note { font-size: 14px; line-height: 1.7; color: var(--ink-2); }
+.ed-note-label { color: var(--ink-3); }
+.ed-reference { font-size: 0.72em; vertical-align: 0.42em; line-height: 0; color: var(--accent); }
 .ed-found { animation: found 1.4s var(--ease); }
 @keyframes found { from { background: color-mix(in oklab, var(--danger) 16%, transparent); } }
 
@@ -407,6 +411,8 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-broken { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 68px; padding: 10px 14px; border-radius: 10px; background: var(--danger-soft); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .ed-broken strong { font-weight: 550; color: var(--danger); }
 .ed-broken p { margin: 0; }
+.ed-broken[data-quiet] { background: var(--hover); }
+.ed-broken[data-quiet] strong { color: inherit; }
 
 .ed-music { position: relative; margin-block: 1.3em; }
 .song { display: flex; align-items: center; gap: 14px; height: 68px; padding: 8px 16px 8px 8px; border-radius: 12px; background: var(--hover); }
@@ -423,7 +429,8 @@ textarea.title::placeholder { opacity: 0.45; }
 .song-ghost { gap: 8px; }
 .song-ghost i { width: 148px; height: 11px; border-radius: 3px; background: var(--press); }
 .song-ghost i + i { width: 92px; }
-.song-change { position: absolute; top: 20px; right: 12px; opacity: 0; }
+.song-change { position: absolute; top: 20px; right: 12px; font-size: 13px; line-height: 20px; opacity: 0; }
+.prose[contenteditable='true'] .ed-music:is(:hover, [data-selected]) .song { padding-right: 76px; }
 .ed-music:is(:hover, [data-selected]) .song-change, .song-change:focus-visible { opacity: 1; }
 .song-field { position: relative; }
 .song-ask { display: flex; align-items: center; gap: 12px; height: 68px; padding: 0 12px 0 18px; border-radius: 12px; background: var(--hover); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent); }
@@ -432,7 +439,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .song-ask input { flex: 1; font-size: 15px; }
 .song-note { position: absolute; top: 100%; left: 18px; font-size: 12px; line-height: 20px; color: var(--ink-2); }
 .song-ask[data-bad] + .song-note { color: var(--danger); }
-.song-results.ed-floating { width: 100%; }
+.prose .song-results.ed-floating { width: 100%; padding: 4px; }
 .song-results img { display: block; flex: none; border-radius: 4px; background: var(--press); }
 .song-empty { width: 100%; height: 68px; padding: 0 18px; border-radius: 12px; background: var(--danger-soft); font-size: 15px; color: var(--danger); }
 
@@ -462,6 +469,17 @@ textarea.title::placeholder { opacity: 0.45; }
 .kg-gallery-container { display: grid; gap: 8px; }
 .kg-gallery-row { display: flex; gap: 8px; }
 .kg-gallery-image img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+
+/* Ghost's link cards. */
+.kg-bookmark-container { display: flex; border-radius: 10px; background: var(--hover); font-size: 13px; line-height: 20px; text-decoration: none !important; overflow: hidden; }
+.kg-bookmark-content { display: grid; flex: 1; gap: 2px; min-width: 0; padding: 12px 16px; }
+.kg-bookmark-content > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kg-bookmark-title { font-size: 15px; font-weight: 580; line-height: 22px; }
+.kg-bookmark-description, .kg-bookmark-metadata { color: var(--ink-3); }
+.kg-bookmark-metadata { display: flex; align-items: center; gap: 6px; }
+.kg-bookmark-icon { width: 16px; height: 16px; }
+.kg-bookmark-thumbnail { flex: none; width: 140px; }
+.kg-bookmark-thumbnail img { display: block; width: 100%; height: 100%; max-height: 92px; object-fit: cover; }
 
 /* --- Selection bar, slash menu ------------------------------------------------------------------ */
 
@@ -527,9 +545,9 @@ textarea.title::placeholder { opacity: 0.45; }
 .room[data-over] { color: var(--warn); }
 
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.chip { display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--hover); }
+.chip { display: flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--hover); }
 .chip .icon { width: 0; opacity: 0; transition: width var(--quick), opacity var(--quick); }
-.chip:is(:hover, :focus-visible) .icon { width: 10px; opacity: 1; }
+.chip:is(:hover, :focus-visible) .icon { width: 10px; margin-left: 4px; opacity: 1; }
 .chip-add { width: 24px; height: 24px; }
 .when { display: grid; justify-items: start; gap: 6px; padding: 10px; }
 .when input { height: 32px; padding: 0 8px; border-radius: 7px; background: var(--hover); }
@@ -567,6 +585,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .look { margin: 4px 0 8px; }
 .look figcaption { display: flex; align-items: center; justify-content: space-between; min-height: 28px; font-size: 12px; color: var(--ink-3); }
 .serp { padding: 12px 14px 14px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--line); font: 400 13px/20px arial, 'PingFang SC', sans-serif; color: #4d5156; overflow-wrap: anywhere; }
+.serp p[data-empty] { opacity: 0.6; }
 .serp-site { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; }
 .serp-site > i { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #eef0f2; font-size: 12px; font-style: normal; color: #444; }
 .serp-site > span { display: grid; min-width: 0; font-size: 12px; line-height: 16px; }
@@ -593,6 +612,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .publish-url a:hover { color: var(--accent); }
 .publish-what { margin-bottom: 10px; color: var(--ink-2); }
 .publish-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.take-down { color: var(--danger) !important; }
 .publish-foot > :first-child:not(:only-child) { margin: 0 auto 0 -10px; }
 .steps { display: grid; gap: 2px; margin: 10px 0 4px; }
 .steps li { display: flex; gap: 10px; padding: 3px 0; }
@@ -622,8 +642,7 @@ textarea.title::placeholder { opacity: 0.45; }
 
   .head { gap: 2px; padding: 0 8px; }
   .head .tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .standing > span:last-child, .around-agent { font-size: 0; gap: 0; }
-  .standing { margin: 0 2px; }
+  .around-agent { font-size: 0; gap: 0; }
   .head-now { padding: 0 4px; font-size: 0; }
   .around > span:not(.around-agent) { overflow: hidden; max-width: 5em; text-overflow: ellipsis; }
 
@@ -633,7 +652,7 @@ textarea.title::placeholder { opacity: 0.45; }
   .ed-changed::before { left: -11px; }
   .post-tags { display: none; }
   .post-row { gap: 10px; }
-  .post-row time { min-width: 0; }
+  .post-row time { width: auto; }
   .post-other { display: none; }
   .tag-table { padding-inline: 16px; }
   .tag-table :is(th, td):nth-child(2), .tag-table .button { display: none; }
@@ -650,6 +669,7 @@ textarea.title::placeholder { opacity: 0.45; }
 @media (pointer: coarse) {
   /* Under 16px, iOS zooms the page into a field when it takes focus. */
   input, textarea:not(.title) { font-size: 16px !important; }
+  .field { line-height: 1.5; }
   .button { height: 36px; }
   .button-icon { width: 36px; }
   .tabs button { height: 34px; }
@@ -661,6 +681,7 @@ textarea.title::placeholder { opacity: 0.45; }
   .ed-bar button { min-width: 40px; height: 40px; }
   /* Nothing hovers here, so what waits for a pointer cannot. */
   .song-change, .credit .button { opacity: 1; }
+  .prose[contenteditable='true'] .song { padding-right: 76px; }
   .song-play { background: rgb(0 0 0 / 0.28); opacity: 1; }
 }
 

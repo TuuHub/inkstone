@@ -95,6 +95,7 @@ export class Releases {
     if (!post || post.live || !post.slug || !post.publishedAt) return false;
     const { release, url } = this.record(post, 'owner');
     this.store.add('release', release, { post: id, kind: 'publish', by: 'owner', url, state: 'live', error: null, liveAt: post.publishedAt });
+    this.store.backdate(id, post.publishedAt);
     return true;
   }
 

@@ -138,6 +138,14 @@ export class Store {
     this.tell([this.db.transaction(() => this.change(model, id, set, by, null))()]);
   }
 
+  /** For a post brought in from elsewhere: it was last touched there, not now. */
+  backdate(id: string, at: string): void {
+    this.tell([this.db.transaction(() => {
+      this.db.query("UPDATE records SET updated_at = ? WHERE model = 'post' AND id = ?").run(at, id);
+      return this.change('post', id, {}, 'server', null);
+    })()]);
+  }
+
   add(model: ModelName, id: string, fields: Fields, by = 'server'): void {
     const at = this.now().toISOString();
     this.tell([this.db.transaction(() => {

@@ -253,7 +253,7 @@ function MusicView({ node, editor, getPos, selected, updateAttributes }: NodeVie
     const from = songSources.find((entry) => entry.key === source)?.label;
     issue = missing ? (from ? `${from} ${id} 里没有歌` : 'Apple Music 里没有这首歌') : navigator.onLine ? `${from ?? 'Apple Music'} 没有回应` : '没有网络，歌名晚点再显示';
     body = (
-      <div className="ed-broken">
+      <div className="ed-broken" data-quiet={!missing || undefined}>
         <p><strong>{issue}</strong> {missing ? '读者会看不到它' : '歌还在，不影响发布'}</p>
         {live && (
           <span>
