@@ -3,7 +3,7 @@
 export const zh = {
   'A demo takes no files': 'demo 里不能上传文件',
   'Too many people are here right now. Come back in a while': '当前访问人数较多，请稍后再试',
-  'This is a demo, so put in anything. Only you will see it': '这里是 demo，内容可以随意填写，仅你可见',
+  'Inkstone is a writing app that runs on your own server. This is a demo, so put in anything, only you will see it': 'Inkstone 是装在自己服务器上的写作工具。这里是 demo，内容可以随意填写，仅你可见',
   'Your name goes on posts. A demo needs no email and no password': '名字会显示在文章上。demo 无需邮箱和密码',
   'Making an Inkstone of your own': '正在创建你的专属实例',
   'It is deleted once you are away for {n} hour|It is deleted once you are away for {n} hours': '离开 {n} 小时后会自动删除',

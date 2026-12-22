@@ -124,7 +124,8 @@ export async function fill(app: App): Promise<void> {
     return text
       .replace(/(?:\.\.\/)+widgets\/([\w.-]+)/gu, (_, name: string) => code.get(name)!)
       .replace(/(?:\.\.\/)+media\/([\w.-]+)/gu, (_, name: string) => find(name))
-      .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => `${config.origin}/read/${slug}`);
+      .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => `${config.origin}/read/${slug}`)
+      .replace(/(?:\.\.\/)+docs\/([\w-]+)\.md/gu, (_, doc: string) => `${config.origin}/docs/${lang}/${doc}`);
   };
   /** Markdown says nothing of sizes, and a page without them jumps. */
   const sized = (json: JSONContent): JSONContent => {

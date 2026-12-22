@@ -39,8 +39,8 @@ export interface Me {
   name: string;
   logo: string;
   logoInk: boolean;
-  /** Every visitor has a library of their own here, and it goes when they have been away for so many hours. */
-  demo?: { hours: number };
+  /** Every visitor has a library of their own here, and it goes when they have been away for so many hours. `first` is the post they begin in. */
+  demo?: { hours: number; first?: string };
 }
 
 export interface Library extends Me {

@@ -37,6 +37,9 @@ export const SONGS: Song[] = [{
   url: 'https://music.apple.com/us/album/24-pr%C3%A9ludes-op-28-no-15-in-d-flat-major-sostenuto-raindrop/1481992380?i=1481992568',
 }];
 
+/** The post that says what Inkstone does. Whoever comes in for the first time begins there. */
+export const FIRST = 'demo-start';
+
 /** What an agent does once everything is there, as it would over MCP. */
 export const AGENT = 'Drizzle';
 /** Others that work on the same texts, so that there is a crowd somewhere. */
@@ -57,6 +60,8 @@ export const AGENT_DOES: { by?: string; name: string; arguments: Record<string, 
     { find: 'his sign and and lights', replace: 'his sign and lights', why: '“and” is there twice.' },
     { find: 'The dogs knew an hour ago.', replace: 'The dogs **knew** an hour ago.' },
   ] } },
+  { name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '昨天夜里的雨下得非常非常大。', replace: '昨天夜里的雨，盖过了整条街的声音。', why: '写听见的，比写有多大更具体' }] } },
+  { name: 'suggest_edits', arguments: { post: FIRST, lang: 'en', edits: [{ find: 'Last night the rain was very, very heavy.', replace: 'Last night the rain drowned out the whole street.', why: 'What was heard says more than how heavy it was' }] } },
   { name: 'publish_post', arguments: { post: 'demo-asked', note: 'One typo left, see the suggestion. Otherwise ready.' } },
 ];
 /** What it asks the owner for: these two are done only once somebody says yes. */

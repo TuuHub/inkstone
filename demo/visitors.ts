@@ -14,6 +14,7 @@ import type { Coming } from '../src/server/files.ts';
 import { SETTINGS } from '../src/shared/model.ts';
 import { Folder, openDatabase, sockets, type Peer } from '../src/server/machine.ts';
 import { fill } from './fill.ts';
+import { FIRST } from './library.ts';
 
 const MB = 1024 * 1024;
 const HOUR = 60 * 60_000;
@@ -75,7 +76,7 @@ export class Visitors {
 
   private constructor(private folder: string, private config: Config, private pages: Pages, limits: Partial<Limits>, private now: () => number) {
     this.limits = { ...LIMITS, ...limits };
-    this.config = { ...config, demo: { hours: this.limits.hours } };
+    this.config = { ...config, demo: { hours: this.limits.hours, first: FIRST } };
     this.shared = new Folder(join(folder, 'media'));
     this.list = new sqlite.Database(join(folder, 'visitors.db'), { create: true, strict: true });
     this.list.exec(`PRAGMA journal_mode = WAL;

@@ -1255,6 +1255,8 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed { position: relative; }
 /* Its own edge reaches the text, so nothing lies between the two. */
 .ed-insert { position: absolute; z-index: 5; right: 100%; display: flex; padding: 4px 6px 4px 4px; translate: 0 -50%; animation: appear 90ms 60ms both; }
+/* Not over the arrow that opens it. */
+.ed-insert[data-fold] { margin-right: 26px; }
 .ed-insert .button { width: 26px; height: 28px; border-radius: 6px; color: var(--ink-3); }
 .ed-grip { cursor: grab; }
 .ed-grip:active { cursor: grabbing; }
@@ -2166,7 +2168,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .wall li::after, .wall a { opacity: 1; }
   .wall a { font-size: 11px; }
   /* No gutter to stand in, and nothing to hover with: at the end of the empty line. */
-  .ed-insert { right: -8px; left: auto; padding: 0; }
+  .ed-insert, .ed-insert[data-fold] { right: -8px; left: auto; margin: 0; padding: 0; }
   .ed-grip { display: none; }
   .ed-insert .button { width: 36px; height: 36px; }
   :is(.side-space, .side-note) > .button { top: 5px; opacity: 1; }

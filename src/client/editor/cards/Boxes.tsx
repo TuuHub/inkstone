@@ -6,6 +6,7 @@ import * as React from 'react';
 import { ButtonNode, CALLOUT_COLORS, CalloutNode, ToggleNode, type CalloutColor } from '../../../shared/text/cards.ts';
 import { t } from '../../../shared/words.ts';
 import { Icon } from '../../icons.tsx';
+import { isShownFirst, openPost } from '../../route.ts';
 import { Emojis } from '../../ui/Emojis.tsx';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { Ask, isAddress, Tools, useCard } from './parts.tsx';
@@ -47,7 +48,8 @@ function ToggleView(props: NodeViewProps) {
   const { node, editor, getPos, selected, updateAttributes } = props;
   const { live } = useCard(props);
   const summary = String(node.attrs.summary);
-  const [open, setOpen] = React.useState(true);
+  // The post a demo begins with says the short of it first. Everywhere else what is folded lies open to be written in.
+  const [open, setOpen] = React.useState(() => !node.textContent || !isShownFirst(openPost()));
   const title = React.useRef<HTMLInputElement>(null);
   const [draft, setDraft] = React.useState<string | null>(null);
 
@@ -79,6 +81,7 @@ function ToggleView(props: NodeViewProps) {
           readOnly={!live}
           placeholder={t('Title')}
           aria-label={t('Toggle title')}
+          onFocus={() => setOpen(true)}
           onCompositionStart={(event) => setDraft(event.currentTarget.value)}
           onCompositionEnd={(event) => { setDraft(null); updateAttributes({ summary: event.currentTarget.value }); }}
           onChange={(event) => (draft === null ? updateAttributes({ summary: event.target.value }) : setDraft(event.target.value))}
@@ -115,7 +118,7 @@ function PressView(props: NodeViewProps) {
   const { live } = useCard(props);
   return (
     <NodeViewWrapper className="ed-block ed-card ed-press" data-align={align} data-selected={selected ? '' : undefined}>
-      <NodeViewContent className="ed-press-text" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={live ? t('Button text') : ''} data-bad={href ? undefined : ''} />
+      <NodeViewContent className="ed-press-text" onClick={() => { if (href && isShownFirst(openPost())) window.open(href, '_blank', 'noopener,noreferrer'); }} data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={live ? t('Button text') : ''} data-bad={href ? undefined : ''} />
       {live && (
         <Tools>
           <Ask label={t('Link')} placeholder={t('Paste a link')} value={href} check={isAddress} onSave={(next) => updateAttributes({ href: next })} button={(more) => <Button {...more} icon="link" aria-pressed={Boolean(href)}>{href ? '' : t('Add link')}</Button>} />
