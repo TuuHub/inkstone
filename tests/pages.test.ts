@@ -242,12 +242,12 @@ test('a text can be had in its order, each part with what it is', async () => {
 
   // What Claude made is a block too, but none with styles or fields.
   const src = `${origin}/media/${'a'.repeat(32)}.html`;
-  const made = await tool('create_post', { title: 'W', slug: 'w', markdown: `:::widget {src="${src}" title="W"}\n:::` });
+  const made = await tool('create_post', { title: 'W', slug: 'w', markdown: `Hi\n\n:::widget {src="${src}" title="W"}\n:::` });
   await tool('publish_post', { post: made.id });
   const shown = Object.values(((await (await fetch(`${origin}/api/site/posts/w?parts`, { headers: { authorization: 'Bearer site' } })).json()) as any).post.texts)[0] as any;
   expect(Object.keys(shown.styles)).toEqual(['cards']);
-  expect(shown.parts).toHaveLength(1);
-  expect(shown.parts[0]).toMatchObject({ markdown: null, html: expect.stringMatching(/^<figure[^>]*>.*<iframe data-widget=.*height:/u), plain: expect.stringContaining('<a href=') });
+  expect(shown.parts).toHaveLength(2);
+  expect(shown.parts[1]).toMatchObject({ markdown: null, html: expect.stringMatching(/^<figure[^>]*>.*<iframe data-widget=.*height:/u), plain: expect.stringContaining('<a href=') });
 });
 
 test('what a site says of its look reaches every block, and nothing is missing where it says nothing', () => {
