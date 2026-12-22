@@ -99,7 +99,7 @@ export const api = {
 
   agents: () => get<{ agents: Agent[] }>('agents').then(({ agents }) => agents),
   addAgent: (name: string, may: Permission, spaces: string[] | null = null) => post<{ agent: Agent; key: string }>('agents', { name, may, spaces }),
-  allowAgent: (id: string, leave: Partial<Pick<Agent, 'may' | 'spaces'>>) => ask('PATCH', `agents/${id}`, leave),
+  allowAgent: (id: string, leave: Partial<Pick<Agent, 'may' | 'without' | 'spaces'>>) => ask('PATCH', `agents/${id}`, leave),
   removeAgent: (id: string) => ask('DELETE', `agents/${id}`),
 
   sites: () => get<{ sites: SiteLinks[] }>('sites').then(({ sites }) => sites),

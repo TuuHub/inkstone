@@ -8,8 +8,10 @@ import { MAIN } from '../shared/model.ts';
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'published', 'unlisted', 'archived'] as const;
 export type Shelf = (typeof SHELVES)[number];
-export const SECTIONS = ['look', 'account', 'site', 'sites', 'authors', 'languages', 'blocks', 'features', 'agents', 'storage', 'import', 'export'] as const;
+export const SECTIONS = ['look', 'account', 'site', 'authors', 'blocks', 'sites', 'agents', 'storage', 'transfer'] as const;
 export type Section = (typeof SECTIONS)[number];
+/** Pages that went into another one: their addresses still work. */
+const MOVED: Partial<Record<string, Section>> = { languages: 'site', features: 'site', import: 'transfer', export: 'transfer' };
 
 export type Route =
   | { page: 'posts'; space: string; shelf: Shelf }
@@ -25,7 +27,7 @@ export function readRoute(path: string): Route {
   const [first, second, third] = path.split('/').filter(Boolean);
   if (first === 'p' && second) return { page: 'post', id: second, lang: third ?? null };
   if (first === 'tags') return second ? { page: 'tag', id: second } : { page: 'tags' };
-  if (first === 'settings') return { page: 'settings', section: SECTIONS.find((section) => section === second) ?? 'look', item: third };
+  if (first === 'settings') return { page: 'settings', section: SECTIONS.find((section) => section === second) ?? MOVED[second ?? ''] ?? 'look', item: third };
   const [space, shelf] = first === 's' && second ? [second, third] : [MAIN, first];
   return { page: 'posts', space, shelf: SHELVES.find((other) => other === shelf) ?? 'all' };
 }
