@@ -658,9 +658,31 @@ shows it.
 ```sh
 bun install
 bun run dev     # the app on :4681, the server on :4680
+bun run demo    # the same, with something in it
 bun test
 bun run check
 ```
+
+### The demo
+
+`bun run demo` fills a folder of its own, `data/demo`, the first time, and says
+how to sign in. What you write in `data` stays as it is. `bun run demo --fresh`
+throws the demo away and makes it again; it comes out the same for everybody.
+
+- **雨季总会再来 / The Rains Come Back** is one article in two languages with a
+  bit of everything in its place: five widgets, film, sound, a chat, a poem.
+- **One of Everything** has each kind of content in every form it can take. Look
+  here after a change to how something is drawn.
+- **样样都坏了一点** is a draft in which something is wrong with every block.
+- The others are long, titled at length, in many scripts, unlisted, put away,
+  changed since they went out, or waiting for a yes to an agent. There are notes
+  under notes, one of them shared, and a second site.
+
+It is all in `demo/`, as Markdown that names its pictures and widgets by path.
+**A new kind of content, or a new form of one, goes into
+`demo/posts/one-of-everything.md`**: `tests/demo.test.ts` fails until each is
+there. Nothing in the demo is about anybody. Pictures and sounds are free to pass
+on, and `demo/media/credits.ts` says whose they are.
 
 `src/shared` is what both sides agree on, `src/server` the server,
 `src/client` the app. In the server, `machine.ts` is what is only true with Bun

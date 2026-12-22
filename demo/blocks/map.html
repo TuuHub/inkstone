@@ -1,0 +1,13 @@
+---
+block: map
+label: Map
+icon: 🗺️
+words: [place, 地图, ditu]
+form: mark
+fields:
+  - { key: box, label: Corners, type: text, required: true }
+frame: https://www.openstreetmap.org/export/embed.html?bbox={box}&layer=mapnik
+height: 320
+about: A piece of the map, by its west, south, east and north.
+example: '[!map box="91.48,25.22,91.68,25.38"]'
+---

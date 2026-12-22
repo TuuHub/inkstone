@@ -1,0 +1,78 @@
+import { afterAll, expect, test } from 'bun:test';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const folder = mkdtempSync(join(tmpdir(), 'inkstone-demo-'));
+process.env.DATA_DIR ??= folder;
+// The libraries of widgets, by name only: nothing runs here.
+const dist = join(folder, 'dist');
+mkdirSync(join(dist, 'parts'), { recursive: true });
+const PARTS = { react: { gives: ['react', 'react/jsx-runtime', 'react-dom/client'], needs: [] }, recharts: { gives: ['recharts'], needs: ['react'] } };
+writeFileSync(join(dist, 'parts/index.json'), JSON.stringify(PARTS));
+writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: {}, nodes: {} }));
+for (const name of Object.keys(PARTS)) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
+
+const { demoPosts, fill } = await import('../demo/fill.ts');
+const { CREDITS } = await import('../demo/media/credits.ts');
+const { configFrom } = await import('../src/server/config.ts');
+const { Folder, openDatabase, start } = await import('../src/server/machine.ts');
+const { bodyId, hasNews, langsOf } = await import('../src/shared/model.ts');
+const { builtIn } = await import('../src/shared/blocks/builtin.ts');
+const { CALLOUT_COLORS } = await import('../src/shared/text/cards.ts');
+
+const asked: string[] = [];
+const real = globalThis.fetch;
+globalThis.fetch = Object.assign((async (input: Request | string | URL) => { asked.push(String(input instanceof Request ? input.url : input)); throw new Error('no network'); }) as unknown as typeof fetch, { preconnect: real.preconnect });
+const { app, server } = start(configFrom({}, { ORIGIN: 'http://localhost:4681' }), { db: openDatabase(':memory:'), dist, ground: new Folder(join(folder, 'media')), port: 0 });
+await fill(app);
+globalThis.fetch = real;
+afterAll(async () => { await server.stop(true); rmSync(folder, { recursive: true, force: true }); });
+
+const { store, texts, releases } = app;
+const posts = store.list('post');
+const written = posts.flatMap((post) => langsOf(post).map((lang) => ({ post, lang, node: texts.read(store.doc(bodyId(post, lang))) })));
+const all: ProseMirrorNode[] = [];
+for (const { node } of written) node.descendants((child) => { all.push(child); });
+const having = (type: string, attrs: Record<string, unknown> = {}) => all.some((node) => node.type.name === type && Object.entries(attrs).every(([key, value]) => node.attrs[key] === value));
+
+test('the demo asks nothing of the network', () => {
+  // Pages of other tests in the same process ask for paths of their own.
+  expect(asked.filter((address) => URL.canParse(address))).toEqual([]);
+  expect(posts).toHaveLength(demoPosts().length);
+});
+
+test('every kind of content is in it', () => {
+  // A new kind belongs in `demo/posts/one-of-everything.md`, in each of its forms.
+  expect(Object.keys(texts.schema.nodes).filter((name) => name !== 'doc' && !having(name))).toEqual([]);
+  const marks = new Set(all.flatMap((node) => node.marks.map((mark) => mark.type.name)));
+  expect(Object.keys(texts.schema.marks).filter((name) => !marks.has(name))).toEqual([]);
+});
+
+test('so is every form of it', () => {
+  for (const type of ['figure', 'video', 'gallery', 'widget'] as const) for (const width of ['regular', 'wide', 'full']) expect([type, width, having(type, { width })]).toEqual([type, width, true]);
+  for (const color of CALLOUT_COLORS) expect([color, having('callout', { color })]).toEqual([color, true]);
+  for (const level of [2, 3, 4]) expect(having('heading', { level })).toBe(true);
+  for (const align of ['left', 'center']) expect(having('button', { align })).toBe(true);
+  const said = [...all].filter((node) => node.isTextblock).map((node) => (node.type.name === 'codeBlock' ? `[!${String(node.attrs.language)}` : node.textContent));
+  for (const { name } of [...builtIn(), ...store.list('block')]) expect([name, name === 'music' ? having('music') : said.some((text) => text.startsWith(`[!${name}`))]).toEqual([name, true]);
+});
+
+test('what is out may be out, and what is broken says so', () => {
+  const stops = (id: string) => releases.check(store.get('post', id)!).filter(({ level }) => level === 'stop').map(({ message }) => message);
+  for (const post of posts.filter(({ live }) => live)) expect([post.slug, stops(post.id)]).toEqual([post.slug, []]);
+  expect(new Set(stops('demo-broken')).size).toBeGreaterThanOrEqual(10);
+  expect(posts.filter((post) => hasNews(post, store.revisions())).map(({ id }) => id)).toEqual(['demo-changed']);
+  expect(store.get('post', 'demo-asked')!.asked?.by).toBeTruthy();
+});
+
+test('its texts survive being written out as Markdown', () => {
+  const bare = (node: ProseMirrorNode) => JSON.stringify(node.toJSON()).replace(/"(?:w|h)":\d+/gu, (size) => `${size.slice(0, 3)}:null`);
+  // All but the one with blocks that hold nothing yet.
+  for (const { post, lang, node } of written) if (post.id !== 'demo-broken') expect([post.slug, lang, bare(texts.piece(texts.toMarkdown(node)))]).toEqual([post.slug, lang, bare(node)]);
+});
+
+test('every file is credited, and every credit has its file', () => {
+  expect(readdirSync(join(import.meta.dir, '../demo/media')).filter((name) => !name.endsWith('.ts')).sort()).toEqual(Object.keys(CREDITS).sort());
+});

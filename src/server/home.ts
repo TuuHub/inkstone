@@ -1,4 +1,4 @@
-// Files stand in texts and settings under this server's whole address, so that
+// Files, and widgets in what went out, stand under this server's whole address, so that
 // a page anywhere can show them. When Inkstone moves to another address, all of
 // them are given the new one, once, before anybody reads them.
 
@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 
 import type { Store } from './store.ts';
 
-const FILE = /https?:\/\/[^\s"'<>()\\/]+\/media\/([a-f0-9]{32}\.\w+)/gu;
+const FILE = /https?:\/\/[^\s"'<>()\\/]+\/(media|widget)\/([a-f0-9]{32}\.\w+)/gu;
 
 export function moveIn(store: Store, origin: string): void {
   const { db } = store;
@@ -14,7 +14,7 @@ export function moveIn(store: Store, origin: string): void {
   if (before === origin) return;
   // Before it was written down where home is, a name that is known here says enough.
   const known = db.query('SELECT 1 FROM files WHERE name = ?');
-  const here = (text: string) => text.replace(FILE, (address, name: string) => (address.startsWith(`${before}/media/`) || known.get(name) ? `${origin}/media/${name}` : address));
+  const here = (text: string) => text.replace(FILE, (address, folder: string, name: string) => (address.startsWith(`${before}/${folder}/`) || known.get(name) ? `${origin}/${folder}/${name}` : address));
   /** The same with every address in it as it is now, or undefined when there is none to change. */
   const moved = <Of>(value: Of): Of | undefined => {
     const whole = JSON.stringify(value) ?? '';
