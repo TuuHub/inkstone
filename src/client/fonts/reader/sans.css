@@ -1,0 +1,4 @@
+/* These are for the built-in reader, which asks for them by name: see vite.config.ts.
+   The last line keeps the build from taking one for the app's own, which has another address. */
+@import '@fontsource-variable/inter/index.css';
+:root { --face: sans; }

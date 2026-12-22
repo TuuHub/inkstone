@@ -271,6 +271,21 @@ test('readers learn who a post is by, and the first author stands in for nobody'
   app.store.set('settings', app.store.list('settings')[0]!.id, { authors: [] });
 });
 
+test('the built-in pages wear what the owner chose', async () => {
+  const settings = app.store.list('settings')[0]!.id;
+  app.store.set('settings', settings, { font: 'kai', accent: '#3366cc' });
+  const answer = await fetch(`${origin}/read/yantai`);
+  const page = await answer.text();
+  expect(page).toContain('data-font="kai" data-own style="--own:#3366cc"');
+  expect(page).toContain('href="/faces/face-kai.css"');
+  expect(answer.headers.get('content-security-policy')).toContain(`font-src ${origin}/assets/`);
+  app.store.set('settings', settings, { font: 'mono', accent: '' });
+  const plain = await (await fetch(`${origin}/read/yantai`)).text();
+  expect(plain).not.toContain('data-own style');
+  expect(plain).not.toContain('face-mono');
+  app.store.set('settings', settings, { font: 'sans' });
+});
+
 test('a draft is seen with its key and in no other way', async () => {
   const id = 'post-one-1';
   const title = app.store.get('post', id)!.title;

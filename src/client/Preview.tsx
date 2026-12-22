@@ -7,10 +7,12 @@ import { bodyId, langsOf, type Post } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { api } from './api.ts';
 import { useWorld } from './library.tsx';
+import { isDark, onDark } from './theme.ts';
 import { Button } from './ui/ui.tsx';
 
 export type View = 'page' | 'phone' | 'beside';
 const QUIET_MS = 700;
+const wear = () => (isDark() ? 'inkstone:dark' : 'inkstone:light');
 
 export function Preview({ post, lang, view }: { post: Post; lang: string; view: View }) {
   const { sync } = useWorld();
@@ -20,6 +22,7 @@ export function Preview({ post, lang, view }: { post: Post; lang: string; view: 
   const [tries, setTries] = React.useState(0);
   /** The page answers for itself: it can load again without losing its place. */
   const follows = React.useRef(false);
+  const theme = React.useSyncExternalStore(onDark, wear);
 
   React.useEffect(() => {
     let current = true;
@@ -62,9 +65,13 @@ export function Preview({ post, lang, view }: { post: Post; lang: string; view: 
     return () => { stop(); window.clearTimeout(timer); };
   }, [url, sync, post.id, post.lang, post.langs]);
 
+  React.useEffect(() => {
+    if (url && follows.current) frame.current?.contentWindow?.postMessage(theme, new URL(url).origin);
+  }, [url, theme]);
+
   return (
     <div className="preview" data-view={view}>
-      {url && <iframe ref={frame} key={url} src={url} title={t('Preview')} data-state={state} onLoad={() => setState('shown')} />}
+      {url && <iframe ref={frame} key={url} name={theme} src={url} title={t('Preview')} data-state={state} onLoad={() => setState('shown')} />}
       {state === 'waiting' && <i className="spinner" />}
       {state === 'bad' && <div className="preview-bad"><p>{t('The preview did not load')}</p><Button kind="plain" onClick={() => setTries(tries + 1)}>{t('Try again')}</Button></div>}
     </div>

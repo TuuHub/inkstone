@@ -49,6 +49,10 @@ parent.postMessage('inkstone:ready', editor);
 
 A page that never says `inkstone:ready` is loaded again from outside instead.
 
+A page with a light and a dark look can take the editor's: the frame's
+`window.name` is `inkstone:light` or `inkstone:dark` from the start, and the same
+word comes as a message when it changes.
+
 ## What the HTML looks like
 
 Blocks go out under the class names Ghost uses, which many themes style:

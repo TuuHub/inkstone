@@ -9,7 +9,7 @@ import type { House } from '../app.ts';
 import { FOLLOW, renderList, renderPost } from '../reader.ts';
 import type { Published } from '../release.ts';
 
-const READER_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src *; frame-src https: ${origin}/widget/; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`;
+const READER_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src *; frame-src https: ${origin}/widget/; style-src 'unsafe-inline' ${origin}/faces/; font-src ${origin}/assets/; base-uri 'none'; form-action 'none'`;
 /** A draft is shown in a frame, and says when it is there. */
 const DRAFT_POLICY = (origin: string) => `${READER_POLICY(origin)}; script-src ${origin}/widgets.js 'sha256-${createHash('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
 
@@ -22,7 +22,7 @@ export const views = ({ config, store, releases, drafts, guests, files, cards, s
     const post = files.outside(cards.give(shelf.give(published, { draws: new Set() })));
     const text = post.texts[lang];
     if (!text) return nothing();
-    return html(renderPost(post, lang, text, config, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' } : {});
+    return html(renderPost(post, lang, text, config, store.settings, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' } : {});
   }
 
   const read = (id: string, slug?: string, lang?: string): Response => {

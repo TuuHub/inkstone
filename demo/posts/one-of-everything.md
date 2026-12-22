@@ -350,13 +350,15 @@ The whole width, and 200 pixels high
 
 ## Blocks
 
-```conversation names=off
+```conversation
+@conversation names=off
 Ada: Two people, without their names
 me: Rain?
 Ada: Rain
 ```
 
-```conversation avatars=off
+```conversation
+@conversation avatars=off
 Ada: Names, but no faces
 Ben: Three of us now
 Ben: I say a lot. So much that it does not fit on one line and has to go on over the next one, and perhaps the one after it
