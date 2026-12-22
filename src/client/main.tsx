@@ -6,9 +6,11 @@ import { api, type Library, type Me } from './api.ts';
 import { App } from './App.tsx';
 import { GuestDoor } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
+import { DocsDoor } from './Docs.tsx';
 import { writeIn } from './look.ts';
 import { makeWorld, WorldProvider, type World } from './library.tsx';
 import { Login } from './Login.tsx';
+import { useRoute } from './route.ts';
 import './styles.css';
 import { startFiles } from './sync/files.ts';
 import { Sync } from './sync/sync.ts';
@@ -35,6 +37,7 @@ function Root() {
   const [world, setWorld] = React.useState<World | null>(null);
   const [me, setMe] = React.useState<Me | null>(null);
   const [owner, setOwner] = React.useState<Me | null>(null);
+  const route = useRoute();
 
   const start = React.useCallback(async () => {
     if (asksIn) {
@@ -70,6 +73,7 @@ function Root() {
     if (world.sync.status === 'signed-out') void api.me().then((answer) => { if (!answer.owner) setMe(answer); });
   }), [world]);
 
+  if (me && route.page === 'docs') return <DocsDoor doc={route.doc} />;
   if (me) return <Login me={me} onIn={() => { if (world) window.location.reload(); else void start(); }} />;
   if (owner) return <Authorize me={owner} />;
   if (!world) return null;

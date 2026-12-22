@@ -782,4 +782,16 @@ export const zh = {
   'Moonlight before my bed': '床前明月光，疑是地上霜',
   'perhaps frost on the ground': '举头望明月，低头思故乡',
   'Li Bai': '李白',
+
+  // The manual
+  'Help': '帮助',
+  'Docs': '文档',
+  'Full page': '整页查看',
+  'Getting started': '开始使用',
+  'Publishing': '发布',
+  'Notes and spaces': '笔记和空间',
+  'Server': '服务器',
+  'Running it': '自己部署',
+  // Headings a question mark leads to, as they stand in docs/
+  'Share a note': '分享笔记',
 };

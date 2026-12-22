@@ -1,0 +1,46 @@
+import { describe, expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { placeOf, readDoc } from '../src/client/docs.ts';
+import { zh } from '../src/shared/words/zh.ts';
+
+const FOLDER = join(import.meta.dir, '../docs');
+const pages = (tongue: string) => readdirSync(join(FOLDER, tongue)).sort();
+const source = (tongue: string, page: string) => readFileSync(join(FOLDER, tongue, page), 'utf8');
+
+describe('the manual', () => {
+  test('every page is there in both languages, with the same parts', () => {
+    expect(pages('zh')).toEqual(pages('en'));
+    const shape = (tongue: string, page: string) => source(tongue, page).split('\n').filter((line) => /^(?:#+ |```|\| ---)/u.test(line)).map((line) => line.split(' ')[0]);
+    for (const page of pages('en')) expect([page, shape('zh', page)]).toEqual([page, shape('en', page)]);
+  });
+
+  test('links between pages lead somewhere', () => {
+    for (const tongue of ['en', 'zh']) {
+      for (const page of pages(tongue)) {
+        for (const [, to, place] of source(tongue, page).matchAll(/\]\(([\w-]+\.md)(?:#([^)]+))?\)/gu)) {
+          expect(pages(tongue)).toContain(to!);
+          if (place) expect(readDoc(source(tongue, to!)).parts.map(({ at }) => at)).toContain(place);
+        }
+      }
+    }
+  });
+
+  test('a question mark finds its heading in both languages', () => {
+    const at = (tongue: string) => readDoc(source(tongue, 'notes.md')).parts.map((part) => part.at);
+    expect(at('en')).toContain(placeOf('Share a note'));
+    expect(at('zh')).toContain(placeOf(zh['Share a note']));
+  });
+
+  test('a page as it is shown', () => {
+    const { title, html, parts } = readDoc('# One\n\nPress `⌘K` or run `x <y>`.\n\n## Two, *then*\n\nSee [there](other.md#a-b) and https://write.example.com/link\n', { origin: 'https://ink.test', keys: (text) => text.replace('⌘', 'Ctrl ') });
+    expect(title).toBe('One');
+    expect(html).toContain('<kbd>Ctrl K</kbd>');
+    expect(html).toContain('<code>x &lt;y&gt;</code>');
+    expect(html).toContain('<h2 id="two-then">');
+    expect(html).toContain('href="/docs/other#a-b"');
+    expect(html).toContain('https://ink.test/link');
+    expect(parts.map(({ at }) => at)).toEqual(['', 'two-then']);
+  });
+});
