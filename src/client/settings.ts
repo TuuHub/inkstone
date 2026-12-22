@@ -32,7 +32,7 @@ const ROWS: [Section, string, string][] = [
   ['sites', t('Draft page'), 'draft preview yulan 预览'],
   ['sites', t('Deploy hook'), 'deploy hook webhook build bushu gouzi 部署'],
   ['sites', t('Site key'), 'token key secret api miyao 密钥'],
-  ['sites', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 块 样式'],
+  ['sites', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 模块 样式'],
   ['authors', t('Authors'), 'author byline writer name avatar zuozhe 署名 头像'],
   ['site', t('Writing language'), 'language writing yuyan xiezuo'],
   ['site', t('Translations'), 'translation bilingual fanyi 双语'],

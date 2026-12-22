@@ -115,10 +115,10 @@ test('a file made here says everything it needs to come back', () => {
 
 test('blocks come along with an export', async () => {
   const file = (name: string, text: string) => new File([text], name);
-  const card = JSON.stringify({ inkstone: 'block', name: 'card', label: 'Card', template: '<p>{{title}}</p>', fields: [{ key: 'title', label: 'Title', type: 'text' }] });
-  const shelf = await readShelf([file('sea.md', '# By the sea'), file('card.json', card), file('inkstone.json', '{ "entries": [], "blocks": [] }')]);
-  expect(shelf).toMatchObject({ from: 'Markdown', posts: [{ title: 'By the sea' }], blocks: [{ name: 'card', form: 'mark' }] });
-  expect((await readShelf([file('card.json', card)])).blocks).toHaveLength(1);
+  const card = '---\nblock: card\nfields:\n  - { key: title }\n---\n<p>{{title}}</p>\n';
+  const shelf = await readShelf([file('sea.md', '# By the sea'), file('blocks/card.html', card), file('page.html', '<title>Hello</title><p>x</p>'), file('inkstone.json', '{ "entries": [], "blocks": [] }')]);
+  expect(shelf).toMatchObject({ from: 'Markdown and HTML', posts: [{ title: 'By the sea' }, { title: 'Hello' }], blocks: [{ name: 'card', label: 'card', form: 'mark' }] });
+  expect((await readShelf([file('card.html', card)])).blocks).toHaveLength(1);
   await expect(readShelf([file('inkstone.json', '{}')])).rejects.toThrow();
 });
 

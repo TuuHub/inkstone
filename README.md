@@ -160,26 +160,54 @@ page is about those. All of it is optional.
 
 ## Make your own blocks
 
-Settings, Blocks. Conversations, poems and songs are there from the start and
-can be made over; a new one begins as a card, a timeline, a box or an embedded
-page. A block has:
+Settings, Blocks. Say what you would like, "a book with its cover, author and a
+line on it", and give it to an agent:
 
-| Part | What it is |
-| --- | --- |
-| Name | What stands in the text, such as `eatery` in `[!eatery name="Ah Po" score=4]`. |
-| Fields | What the form asks for: text, number, choice, switch, picture, link, list. Numbers have limits, choices have options, and a post with a wrong one does not go out. |
-| HTML, CSS | How it looks. `{{name}}` puts a field in, `{{#if photo}}…{{else}}…{{/if}}` asks for one, `{{#each lines}}…{{/each}}` goes through several, `{{stars score}}` and `{{host link}}` write a number and an address nicely. |
-| Page | Instead of HTML: an address that is framed, for what needs scripts. |
-| Addresses | `https://maps.example.com/at/{id}`: paste one like it and it becomes the block. |
+- **Any chat.** Copy for an agent puts your wish and all there is to know about
+  blocks on the clipboard. Paste its answer back on the same page: you see the
+  block before you take it, and what is wrong is said with its line.
+- **An agent that is connected** at `/mcp` reads the same from
+  `how_to_make_a_block`, saves with `save_block`, and the block is there.
+- **A coding agent** can keep it as a skill: Skill downloads one.
+- **In Inkstone itself**, when it has a model to ask (see `ASK_URL` below).
+
+The page of a block has the same box for changes, a form, and the code. That is
+one file, and all of the block:
+
+```html
+---
+block: eatery
+label: Restaurant
+icon: 🍜
+form: mark
+fields:
+  - { key: name, label: Name, type: text, required: true }
+  - { key: score, label: Score, type: number, min: 1, max: 5 }
+  - { key: photo, label: Photo, type: picture }
+example: '[!eatery name="Ah Po" score=4]'
+---
+
+{{#if photo}}<img src="{{photo}}" alt="{{name}}">{{/if}}
+<h3>{{name}}</h3>
+{{#if score}}<p>{{stars score}}</p>{{/if}}
+
+<style>
+h3 { margin: 0; }
+</style>
+```
+
+`frame: https://maps.example.com/embed/{id}` instead of HTML puts a page there,
+for what needs scripts. `from: [https://maps.example.com/at/{id}]` turns such an
+address into the block when it is pasted. The rest is in
+[guide.ts](src/shared/blocks/guide.ts), which is what agents are given.
 
 There are three ways to write one: a line, `[!eatery …]`; a code block in its
 language, for one thing per line; and a quote that begins with `[!poem] Title`,
 for text with everything text can have.
 
 A block cannot bring a script, reach outside its own box, or style anything but
-itself, so one from a stranger is safe to take in. It is a single JSON file:
-Export in the menu of a block, Import on the list. An agent can make one too:
-ask it for `save_block`.
+itself, so one from a stranger is safe to take in. Export, in the menu of a
+block, gives its file; Import takes one, and so does pasting it on the list.
 
 A published post keeps the look it went out with. After a change, the page of
 the block offers to bring the posts that have it up to date.
