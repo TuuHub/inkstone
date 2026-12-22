@@ -6,7 +6,8 @@ import type { Song } from '../src/shared/outside.ts';
 
 /** Somebody who writes along in the public demo: colleague.ts. */
 export const WREN = 'p_0e4a7c52-6b1d-4f38-9c27-5a8e13d0b964';
-export const WREN_HERE = { name: 'Wren', email: 'wren@example.com', avatar: '/face/7.svg' };
+/** The name says it wherever it stands: at the caret, in the margin, on the face. */
+export const WREN_HERE = { zh: 'Wren（演示）', en: 'Wren (demo)', email: 'wren@example.com', avatar: '/face/7.svg' };
 
 export const SETTINGS_HERE: Partial<SettingsFields> = {
   name: 'Rain Check', languages: ['zh', 'en'], music: true, credits: true, comments: true,

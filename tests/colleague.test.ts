@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import * as Y from 'yjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-colleague-'));
 process.env.DATA_DIR ??= folder;
@@ -72,6 +73,24 @@ test('a colleague comes with the visitor, writes once, and leaves with them', as
   expect(others()).toEqual([]);
 });
 
+test('the colleague goes on below once the visitor has written in the paragraph, not before', async () => {
+  const more = '猫还在窗台上，等它再下一场。';
+  goTo('demo-start');
+  await until(() => said('demo-start').includes('屋檐还在往下滴。'));
+  await Bun.sleep(50);
+  expect(said('demo-start')).not.toContain('猫还在窗台上');
+  const { find } = wren as unknown as { find: (body: string, words: string) => { line: { insert(at: number, words: string): void; doc: import('yjs').Doc }; at: number } };
+  // The visitor's own copy of the text, changed as a browser would.
+  const theirs = app.store.doc('demo-start');
+  const before = Y.encodeStateVector(theirs);
+  const line = find.call({ app, doc: () => theirs, find }, 'demo-start', '屋檐还在往下滴。').line;
+  line.insert(0, '我写的。');
+  app.store.write('demo-start', Y.encodeStateAsUpdate(theirs, before), OWNER);
+  await until(() => said('demo-start').includes(more));
+  expect(said('demo-start')).toContain(`屋檐还在往下滴。${more}`);
+  expect(said('demo-start')).toContain('我写的。昨天夜里');
+});
+
 test('leaves in the middle of a word, and nothing is written after that', async () => {
   goTo('demo-start');
   await until(() => said('demo-start').includes('天亮'));
@@ -112,5 +131,10 @@ test('whoever reads English finds the notes, spaces and tags in English', async 
   expect(notes).toHaveLength(10);
   const all = [...names, ...notes.flatMap(({ id, title }) => [title, other.texts.read(other.store.doc(id)).textContent])];
   expect(all.filter((words) => !words || /\p{Script=Han}/u.test(words))).toEqual([]);
+  // And beside the introduction only what an agent suggests in English.
+  expect(other.store.list('remark').filter(({ post, edit }) => post === 'demo-start' && edit).map(({ body }) => body)).toEqual(['demo-start']);
+  // What has both languages begins with English.
+  expect(other.store.list('post').filter(({ title }) => /^\p{Script=Han}/u.test(title)).map(({ id }) => id)).toEqual(['demo-broken']);
+  expect(other.texts.read(other.store.doc('demo-start:zh')).textContent).toContain('点任何一处都能修改');
   other.close();
 });

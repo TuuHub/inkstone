@@ -13,17 +13,19 @@ import { AGENT, WREN } from './library.ts';
 type Step =
   /** Puts the caret behind words that are there, and writes on. */
   | { after: string; type: string }
+  /** Goes on in a line of its own below those words, once the visitor has written something in theirs and stopped. */
+  | { below: string; type: string }
   /** What an agent suggests about it. */
   | { find: string; replace: string; why: string }
   /** What is said to the last suggestion, before waiting until somebody takes or leaves it. */
   | { say: string }
   | { rest: number };
 
-/** By text, in the order they happen. A part whose words are there already is not done again. */
+/** By post and language, in the order they happen. A part whose words are there already is not done again. */
 const DOES: Record<string, Step[][]> = {
-  'demo-start': [[{ after: '昨天夜里的雨下得非常非常大。', type: '天亮以后，屋檐还在往下滴。' }]],
-  'demo-start:en': [[{ after: 'Last night the rain was very, very heavy.', type: ' In the morning the eaves were still dripping.' }]],
-  'demo-paper': [
+  'demo-start:zh': [[{ after: '昨天夜里的雨下得非常非常大。', type: '天亮以后，屋檐还在往下滴。' }], [{ below: '天亮以后，屋檐', type: '猫还在窗台上，等它再下一场。' }]],
+  'demo-start:en': [[{ after: 'Last night the rain was very, very heavy.', type: ' In the morning the eaves were still dripping.' }], [{ below: ' In the morning the eaves', type: 'The cat is still on the sill, waiting for more.' }]],
+  'demo-paper:zh': [
     [
       { after: '一组权重只能表达一种关系。', type: '于是把 512 维分给 8 个头，每个头 512 维，各自计算，再拼接起来：' }, { rest: 1200 },
       { find: '每个头 512 维', replace: '每个头 64 维', why: '512 分给 8 个头，每个头是 64 维' }, { rest: 2600 }, { say: '是我写错了，接受吧。' },
@@ -40,23 +42,23 @@ const DOES: Record<string, Step[][]> = {
 };
 
 /** What Wren asked in the margin, and what an answer to it leads to. */
-export const ASKS: { body: string; lang: string; on: string; text: string; adds: string; done: string; not: string }[] = [
-  { body: 'demo-paper', lang: 'zh', on: '训练也更快', text: '要不要写上具体的数字？', adds: '，只用了 3.5 天', done: '写上了。', not: '好，那就不写。' },
-  { body: 'demo-paper:en', lang: 'en', on: 'trains faster', text: 'Shall we give the number here?', adds: ', in 3.5 days', done: 'Done.', not: 'All right, we leave it out.' },
+export const ASKS: { post: string; lang: string; on: string; text: string; adds: string; done: string; not: string }[] = [
+  { post: 'demo-paper', lang: 'zh', on: '训练也更快', text: '要不要写上具体的数字？', adds: '，只用了 3.5 天', done: '写上了。', not: '好，那就不写。' },
+  { post: 'demo-paper', lang: 'en', on: 'trains faster', text: 'Shall we give the number here?', adds: ', in 3.5 days', done: 'Done.', not: 'All right, we leave it out.' },
 ];
 const NO = /不(?:用|要|必|写|加|需|行|好)|别|算了|\b(?:no|not|don['’]t|leave it|skip)\b/iu;
 
-/** How long after a letter of the visitor's Wren waits, when both are in the same line. */
-const GIVES_WAY = 1200;
-const COMES = 1800;
+/** How long after a letter of the visitor's Wren waits, wherever it was: a line that grows would move theirs. */
+const GIVES_WAY = 1500;
+const COMES = 2400;
 
 export class Colleague {
   private line: Line | null = null;
   private body = '';
   private docs = new Map<string, Y.Doc>();
   private caret: Y.RelativePosition | null = null;
-  /** Which line somebody else wrote in last, and when. */
-  private others: { line: Y.AbstractType<unknown> | null; at: number } = { line: null, at: 0 };
+  /** When somebody else wrote last, and which lines they wrote in. */
+  private others = { at: 0, lines: new Set<unknown>() };
   /** Counts up whenever what is going on is to end. */
   private turn = 0;
   private pen: Promise<unknown> = Promise.resolve();
@@ -72,7 +74,7 @@ export class Colleague {
   look(): void {
     const there = [...this.app.lines].filter((line) => line !== this.line).flatMap(({ here }) => (here?.body ? [here.body] : []));
     if (this.body && there.includes(this.body)) return;
-    const next = there.find((body) => body in DOES);
+    const next = there.find((body) => this.does(body));
     if (this.body) this.go();
     if (next && this.app.people.member(WREN)) { this.body = next; void this.work(next, this.turn); }
   }
@@ -87,7 +89,12 @@ export class Colleague {
     if (this.line) { const { line } = this; this.line = null; this.app.leave(line); }
     for (const doc of this.docs.values()) doc.destroy();
     this.docs.clear();
+    this.others = { at: 0, lines: new Set() };
   }
+
+  /** Which language a text without a suffix is in, the post says. */
+  private lang = (body: string) => body.split(':')[1] ?? this.app.store.get('post', postOfBody(body))?.lang;
+  private does = (body: string) => DOES[`${postOfBody(body)}:${this.lang(body)}`];
 
   // --- Being there ------------------------------------------------------------------
 
@@ -99,7 +106,7 @@ export class Colleague {
   private async work(body: string, turn: number): Promise<void> {
     if (!(await this.rest(COMES, turn))) return;
     this.come();
-    for (const part of DOES[body]!) if (!(await this.part(body, part, turn))) return;
+    for (const part of this.does(body)!) if (!(await this.part(body, part, turn))) return;
   }
 
   private come(): void {
@@ -126,7 +133,7 @@ export class Colleague {
     if (known) return known;
     const doc = new Y.Doc();
     Y.applyUpdate(doc, this.app.store.body(body).state, 'others');
-    this.app.texts.fragment(doc).observeDeep((events, { origin }) => { if (origin === 'others') this.others = { line: events[0]!.target, at: Date.now() }; });
+    this.app.texts.fragment(doc).observeDeep((events, { origin }) => { if (origin !== 'others') return; this.others.at = Date.now(); for (const { target } of events) this.others.lines.add(target); });
     doc.on('update', (change: Uint8Array, origin: unknown) => { if (origin !== 'others') this.app.store.write(body, change, WREN, this); });
     this.docs.set(body, doc);
     return doc;
@@ -149,6 +156,7 @@ export class Colleague {
   private async part(body: string, steps: Step[], turn: number): Promise<boolean> {
     const [first] = steps;
     // It was done before, or the visitor took away what it was about.
+    if (first && 'below' in first) return this.below(body, first, turn);
     if (!first || !('after' in first) || this.find(body, first.type.trim().slice(0, 12)) || !this.find(body, first.after)) return true;
     let last: string | null = null;
     for (const step of steps) {
@@ -160,7 +168,7 @@ export class Colleague {
       } else if ('find' in step) {
         last = await this.suggest(body, step);
         if (!last) return true;
-      } else if (last) {
+      } else if ('say' in step && last) {
         const thread = last;
         if (!this.open(thread)) continue;
         this.app.remarks.reply(thread, step.say, WREN);
@@ -170,6 +178,25 @@ export class Colleague {
     }
     return turn === this.turn;
   }
+  private async below(body: string, { below, type }: { below: string; type: string }, turn: number): Promise<boolean> {
+    if (this.find(body, type.slice(0, 12))) return true;
+    for (;;) {
+      const found = this.find(body, below);
+      if (!found) return true;
+      if (this.others.lines.has(found.line) && this.quiet(2)) break;
+      if (!(await this.rest(400, turn))) return false;
+    }
+    const line = this.find(body, below)!.line.parent;
+    const around = line?.parent;
+    if (!(line instanceof Y.XmlElement) || !(around instanceof Y.XmlFragment)) return true;
+    const [next, words] = [new Y.XmlElement('paragraph'), new Y.XmlText()];
+    next.insert(0, [words]);
+    around.insert(around.toArray().indexOf(line) + 1, [next]);
+    this.caret = Y.createRelativePositionFromTypeIndex(words, 0, -1);
+    this.tell();
+    return (await this.rest(700, turn)) && this.type(body, type, turn);
+  }
+  private quiet = (times = 1) => Date.now() - this.others.at >= GIVES_WAY * times * this.pace;
   private open = (id: string) => { const thread = this.app.store.get('remark', id); return Boolean(thread && !thread.closed); };
 
   /** One thing at a time: the pen is with whatever asked for it first. */
@@ -189,8 +216,8 @@ export class Colleague {
     for (const letter of words) {
       const doc = this.doc(body);
       let place = this.caret && Y.createAbsolutePositionFromRelativePosition(this.caret, doc);
-      // Whoever types in the same line goes first.
-      while (place && this.others.line === place.type && Date.now() - this.others.at < GIVES_WAY * this.pace) {
+      // The visitor goes first.
+      while (place && !this.quiet()) {
         if (!(await this.rest(300, turn))) return false;
         place = this.caret && Y.createAbsolutePositionFromRelativePosition(this.caret, doc);
       }
@@ -223,12 +250,13 @@ export class Colleague {
     const { line, turn } = this;
     if (!remark?.parent || !line || !isBody(remark.body)) return;
     const first = this.app.store.get('remark', remark.parent);
-    const asked = ASKS.find(({ body, text }) => body === remark.body && first?.by === WREN && first.text === text);
+    const asked = ASKS.find(({ post, text }) => post === remark.post && first?.by === WREN && first.text === text);
     if (first && asked) void this.answer(first, remark.text, asked, turn);
   }
 
-  private async answer(thread: Remark, said: string, { body, on, adds, done, not }: (typeof ASKS)[number], turn: number): Promise<void> {
+  private async answer(thread: Remark, said: string, { on, adds, done, not }: (typeof ASKS)[number], turn: number): Promise<void> {
     if (!(await this.rest(1600, turn)) || !this.open(thread.id)) return;
+    const { body } = thread;
     const no = NO.test(said);
     if (!no && !this.find(body, on + adds) && !(await this.write(body, on, adds, turn))) return;
     if (await this.rest(600, turn)) this.app.remarks.reply(thread.id, no ? not : done, WREN);

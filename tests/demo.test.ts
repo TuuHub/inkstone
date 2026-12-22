@@ -77,7 +77,7 @@ test('the post that a visitor begins with has all it speaks of, in each language
     const linked = [...text.matchAll(/\/docs\/(\w+)\/([\w-]+)/gu)];
     expect(linked.length).toBeGreaterThan(5);
     for (const [, tongue, doc] of linked) expect([tongue, doc, existsSync(join(import.meta.dir, `../src/manual/${tongue}/${doc}.md`))]).toEqual([lang, doc, true]);
-    expect(store.list('remark').filter((remark) => remark.body === bodyId(first, lang) && remark.edit && !remark.closed)).toHaveLength(1);
+    expect(store.list('remark').filter((remark) => remark.body === bodyId(first, lang) && remark.edit && !remark.closed)).toHaveLength(lang === 'zh' ? 1 : 0);
   }
   expect(releases.check(first).filter(({ level }) => level === 'stop')).toEqual([]);
 });

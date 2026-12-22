@@ -9,7 +9,7 @@ at: 2026-07-02T10:00:00+08:00
 ---
 
 :::callout 📄
-演示用的草稿。结构、公式和数据来自 [Attention Is All You Need](https://arxiv.org/abs/1706.03762) [@vaswani2017]，文字是重新写的。
+演示用的草稿。结构、公式和数据来自 [Attention Is All You Need](https://arxiv.org/abs/1706.03762) [@vaswani2017]，文字是重新写的。合作者 Wren 由程序扮演。
 :::
 
 ## 摘要

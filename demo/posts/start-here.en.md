@@ -3,7 +3,7 @@ title: Write here, publish to your own site
 excerpt: What Inkstone does, as a draft that you can edit.
 ---
 
-Inkstone is a writing app that runs on your own server. This introduction is open in its editor. **Click anywhere and change it**. Only you will see it.
+Inkstone is a writing app that runs on [your own server](../docs/install.md), for posts and for papers. This introduction is open in its editor. **Click anywhere and change it**. Only you will see it.
 
 ## Write with a colleague and an agent
 
@@ -11,10 +11,19 @@ Wren is the colleague in this demo, played by a program. Drizzle is an agent tha
 
 Last night the rain was very, very heavy.
 
-- [ ] While Wren types, add a few words to the same paragraph
+- [ ] Add a few words to that paragraph, and Wren goes on from there
 - [ ] Open Drizzle's suggestion and accept it
 
 Connect Claude or ChatGPT and decide what they may do. Every change shows who made it, and can be undone.
+
+## Write a post
+
+What you write looks the way readers will see it. Pictures, code and tables are under `/`, and Markdown works too. Code that Claude wrote becomes a widget you can use when you paste it:
+
+:::widget {src="../widgets/rings.html" title="Click the water"}
+:::
+
+- [ ] Press Enter at the end of this line, then type `/` to see
 
 ## Write a paper
 
@@ -26,15 +35,6 @@ $$
 
 - [ ] Click the formula and change a few letters
 - [ ] Open [Attention Is All You Need](../p/demo-paper) and write section 2 with Wren
-
-## Write a post
-
-What you write looks the way readers will see it. Pictures, code and tables are under `/`, and Markdown works too. Code that Claude wrote becomes a widget you can use when you paste it:
-
-:::widget {src="../widgets/rings.html" title="Click the water"}
-:::
-
-- [ ] Press Enter at the end of this line, then type `/` to see
 
 ## Publish
 

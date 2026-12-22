@@ -9,10 +9,10 @@ import { parse } from 'yaml';
 import type { App } from '../src/server/app.ts';
 import { OWNER } from '../src/server/auth.ts';
 import { takeBlock } from '../src/shared/blocks/file.ts';
-import { bodyId, dayOf, MAIN, postOfBody, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
+import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
-import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, fortyDays, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, WREN, WREN_HERE } from './library.ts';
+import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, FIRST, fortyDays, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, WREN, WREN_HERE } from './library.ts';
 import { ASKS } from './colleague.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
@@ -31,6 +31,8 @@ interface Front extends Partial<Omit<Post, 'tags' | 'authors'>> {
   unfilled?: string[];
   /** Whether a link to the note is out. */
   open?: boolean;
+  /** Of a translation: it stands in place of the text for those who read it, and not beside it. */
+  instead?: boolean;
   /** When it was begun, where that is told by nothing else. */
   at?: string;
   /** For how many days from now it is put off. */
@@ -62,7 +64,8 @@ export function demoPosts(): DemoPost[] {
 
 /**
  * Gives where each file from `media` is found in it. `spoken`: what whoever comes in reads.
- * Posts have both languages, notes only that one.
+ * It comes first in posts, and notes have
+ * only that one.
  */
 export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<string, string>> {
   const { store, texts, files, releases, auth, agents, speech, notices, config } = app;
@@ -110,7 +113,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
   for (const song of SONGS) store.db.query('INSERT INTO songs (key, song, at) VALUES (?, ?, ?)').run(`:${song.id}`, JSON.stringify(song), Date.now());
   put('settings', SETTINGS, { ...SETTINGS_HERE, languages: spoken === 'en' ? ['en', 'zh'] : ['zh', 'en'], authors: SETTINGS_HERE.authors!.map((author) => ({ ...author, avatar: author.avatar && find(author.avatar.replace('media/', '')) })) }, 'update');
   auth.setPerson(OWNER, OWNER_HERE.name, OWNER_HERE.email, find(OWNER_HERE.avatar));
-  store.db.query("INSERT INTO people (id, name, email, created_at, may, let_in, avatar) VALUES (?, ?, ?, ?, 'write', ?, ?)").run(WREN, WREN_HERE.name, WREN_HERE.email, '2026-06-01T09:00:00+08:00', store.last(), WREN_HERE.avatar);
+  store.db.query("INSERT INTO people (id, name, email, created_at, may, let_in, avatar) VALUES (?, ?, ?, ?, 'write', ?, ?)").run(WREN, WREN_HERE[spoken], WREN_HERE.email, '2026-06-01T09:00:00+08:00', store.last(), WREN_HERE.avatar);
   for (const { id, en, set } of Object.values(SPACES)) put('space', id, { ...set, ...(en && spoken === 'en' ? { name: en } : {}) });
   for (const { name, 'name:en': en, ...tag } of TAGS) put('tag', `demo-tag-${tag.slug}`, { ...tag, ...(spoken === 'en' ? { name: en!, 'name:zh': name } : { name, 'name:en': en }) });
   for (const file of readdirSync(join(HERE, 'blocks'))) {
@@ -126,8 +129,14 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
 
   const posts = demoPosts().map((post) => {
     const { en, ...others } = post.others;
-    if (SPACES[post.folder]?.set.kind !== 'notes' || !en) return post;
-    return spoken === 'en' ? { ...post, front: { ...post.front, ...en.front, lang: 'en' }, text: en.text, others } : { ...post, others };
+    if (!en) return post;
+    const { instead, ...front } = en.front;
+    const alone = instead || SPACES[post.folder]?.set.kind === 'notes';
+    if (spoken !== 'en') return alone ? { ...post, others } : post;
+    // One whose translation is not finished stays as it is.
+    if (!front.title) return post;
+    const { title, excerpt } = post.front;
+    return { ...post, front: { ...post.front, ...front, lang: 'en' }, text: en.text, others: alone ? others : { ...others, zh: { front: { ...(title ? { title } : {}), ...(excerpt ? { excerpt } : {}) }, text: post.text } } };
   });
   /** Files beside a post go by their path, so that it reads well where it lies too. */
   const linked = async (text: string, lang: string): Promise<string> => {
@@ -138,7 +147,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
       .replace(/(?:\.\.\/)+widgets\/([\w.-]+)/gu, (_, name: string) => code.get(name)!)
       .replace(/(?:\.\.\/)+media\/([\w.-]+)/gu, (_, name: string) => find(name))
       .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => `${config.origin}/read/${slug}`)
-      .replace(/(?:\.\.\/)+p\/([\w-]+)/gu, (_, id: string) => `${config.origin}/p/${id}${lang === 'zh' ? '' : `/${lang}`}`)
+      .replace(/(?:\.\.\/)+p\/([\w-]+)/gu, (_, id: string) => `${config.origin}/p/${id}${lang === spoken ? '' : `/${lang}`}`)
       .replace(/(?:\.\.\/)+docs\/([\w-]+)\.md/gu, (_, doc: string) => `${config.origin}/docs/${lang}/${doc}`);
   };
   /** Markdown says nothing of sizes, and a page without them jumps. */
@@ -195,7 +204,11 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
 
   // --- What others did ----------------------------------------------------------------
 
-  for (const { by, name, arguments: given } of AGENT_DOES) await ask(name, given, by);
+  for (const { by, name, arguments: given } of AGENT_DOES) {
+    // In the introduction only what they can read, since both would stand beside its button to publish.
+    if (given.post === FIRST && ('lang' in given) !== (spoken === 'en')) continue;
+    await ask(name, given, by);
+  }
   auth.allowAgent(helpers.get(AGENT)!.id, { asks: ['publish', 'delete', 'manage'] });
   helpers.set(AGENT, auth.agent(helpers.get(AGENT)!.id)!);
   for (const { name, arguments: given } of AGENT_ASKS) await ask(name, given);
@@ -203,7 +216,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
     const first = store.list('remark').find((remark) => remark.post === post && remark.quote === quote)!;
     put('remark', `${first.id}-answer`, { post, body: first.body, parent: first.id, text });
   }
-  for (const { body, lang, on, text } of ASKS) app.remarks.add(store.get('post', postOfBody(body))!, lang, on, text, WREN);
+  for (const { post, lang, on, text } of ASKS) app.remarks.add(store.get('post', post)!, lang, on, text, WREN);
   const { on, name, text } = GUEST[spoken];
   const doc = store.doc(GUEST.post);
   const node = texts.read(doc);

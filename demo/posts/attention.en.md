@@ -4,7 +4,7 @@ excerpt: The draft of a paper, written with a colleague and an agent.
 ---
 
 :::callout 📄
-A draft for this demo. Its structure, formulas and figures come from [Attention Is All You Need](https://arxiv.org/abs/1706.03762) [@vaswani2017]. The words are our own.
+A draft for this demo. Its structure, formulas and figures come from [Attention Is All You Need](https://arxiv.org/abs/1706.03762) [@vaswani2017]. The words are our own. Wren, the co-author, is played by a program.
 :::
 
 ## Abstract
