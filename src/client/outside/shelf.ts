@@ -2,7 +2,7 @@
 // all look alike, whoever they came from.
 
 import type { BlockFields } from '../../shared/blocks/define.ts';
-import type { PictureBy } from '../../shared/model.ts';
+import type { Author, PictureBy } from '../../shared/model.ts';
 
 export interface Incoming {
   /** The one it had, when that can go on being its id here. */
@@ -21,6 +21,10 @@ export interface Incoming {
   tags: { name: string; slug: string }[];
   /** Names of those who wrote it, when it says. */
   authors?: string[];
+  /** Only some could read it, or read all of it. It waits as a draft, so that nothing gets out. */
+  closed?: boolean;
+  /** Where readers found it, for links to it in other texts. */
+  address?: string;
   archived?: boolean;
   cover: { src: string; alt: string; caption: string; by: PictureBy | null };
   publishedAt: string | null;
@@ -41,6 +45,12 @@ export interface Shelf {
   home: string | null;
   /** Pictures and the like that came along, by their path. */
   files: Map<string, Blob>;
+  /** What is known of those who wrote. */
+  people?: Pick<Author, 'name' | 'url' | 'avatar' | 'bio'>[];
+  /** The beginnings of the addresses its own files are at, which go when the old site does. */
+  keeps?: string[];
+  /** What was in it that has no place here. */
+  left?: { pages: number; comments: number };
   /** Blocks somebody made, when it came from here. */
   blocks?: BlockFields[];
 }

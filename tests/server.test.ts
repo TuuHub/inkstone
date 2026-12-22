@@ -407,6 +407,34 @@ test('a picture is kept by its content and served without scripts', async () => 
   expect((await fetch(`${origin}/media/..%2Finkstone.db`)).status).toBe(404);
 });
 
+test('a file is fetched from an address out in the world, and from nowhere in here', async () => {
+  const from = (address: string) => call('/api/media/from', { method: 'POST', body: JSON.stringify({ url: address }), headers: { 'content-type': 'application/json' } });
+  const real = globalThis.fetch;
+  const asked: string[] = [];
+  globalThis.fetch = ((address: string | Request | URL, init?: RequestInit) => {
+    const at = String(address instanceof Request ? address.url : address);
+    if (!at.startsWith('http://93.184.215.14/')) return real(address, init);
+    asked.push(at);
+    if (at.endsWith('/moved.jpg')) return Promise.resolve(new Response(null, { status: 302, headers: { location: `${origin}/health` } }));
+    if (at.endsWith('/gone.jpg')) return Promise.resolve(new Response('no', { status: 404 }));
+    const type = at.endsWith('.wav') ? 'audio/x-wav' : at.endsWith('.webm') ? 'application/octet-stream' : 'text/html';
+    return Promise.resolve(new Response('0123', { headers: { 'content-type': type } }));
+  }) as typeof fetch;
+  try {
+    const status = async (address: string) => (await from(address)).status;
+    const tone = await from('http://93.184.215.14/tone.wav');
+    expect([tone.status, ((await tone.json()) as { url: string }).url.endsWith('.wav')]).toEqual([201, true]);
+    expect(((await (await from('http://93.184.215.14/film.webm')).json()) as { url: string }).url).toEndWith('.webm');
+    expect(await status('http://93.184.215.14/page')).toBe(415);
+    expect(await status('http://93.184.215.14/gone.jpg')).toBe(404);
+    expect(await status('http://93.184.215.14/moved.jpg')).toBe(404);
+    expect(await status(`${origin}/health`)).toBe(404);
+    expect(await status('file:///etc/passwd')).toBe(404);
+    expect(asked).toHaveLength(5);
+    expect((await fetch(`${origin}/api/media/from`, { method: 'POST', body: '{}' })).status).toBeGreaterThanOrEqual(400);
+  } finally { globalThis.fetch = real; }
+});
+
 test('a film can be asked for in parts, and one that is no film is not kept', async () => {
   const { url } = await (await call('/api/media', { method: 'POST', body: new Blob(['0123456789'], { type: 'video/mp4' }) })).json() as { url: string };
   const part = await fetch(url, { headers: { Range: 'bytes=2-4' } });

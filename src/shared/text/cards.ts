@@ -24,7 +24,7 @@ export const widthOf = (box: Element | null, regular: Width = 'regular'): Width 
 export const classes = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
 export const widthClass = (width: unknown) => (width === 'wide' || width === 'full') && `kg-width-${width}`;
 export const sizeOf = (element: Element) => {
-  const [w, h] = ['width', 'height'].map((name) => Number.parseInt(element.getAttribute(name) ?? '', 10) || null);
+  const [w, h] = ['width', 'height'].map((name) => { const said = element.getAttribute(name) ?? ''; return said.endsWith('%') ? null : Number.parseInt(said, 10) || null; });
   return { w: w ?? null, h: h ?? null };
 };
 export const captionOf = (element: globalThis.Node): HTMLElement => (element as HTMLElement).querySelector<HTMLElement>('figcaption') ?? element.ownerDocument!.createElement('figcaption');

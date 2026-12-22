@@ -7,8 +7,8 @@ import * as Y from 'yjs';
 import { SKILL, skillFor } from '../shared/blocks/guide.ts';
 import { ID, isBody, langsOf, MAIN, SETTINGS } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
-import { Agents, instructions, ownBlocks } from './agents.ts';
 import { said } from '../shared/text/widget-code.ts';
+import { Agents, instructions, ownBlocks } from './agents.ts';
 import { answerQuestion, designBlock, designWidget } from './ask.ts';
 import { Auth, hash, type Leave, type Permission } from './auth.ts';
 import { Shelf } from './blocks.ts';
@@ -17,9 +17,8 @@ import type { Database } from './db.ts';
 import { Drafts } from './drafts.ts';
 import { Events } from './events.ts';
 import { Exports, zip } from './export.ts';
-import { faceOf } from './face.ts';
-import { Files, type Ground } from './files.ts';
-import { Widgets, WidgetTrouble } from './widgets/index.ts';
+import { faceOf, fetchOut } from './face.ts';
+import { asNamed, Files, type Ground } from './files.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
@@ -36,6 +35,7 @@ import { Songs } from './songs.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
+import { Widgets, WidgetTrouble } from './widgets/index.ts';
 
 /** One browser that is connected. */
 export interface Line {
@@ -340,7 +340,14 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       }
       case 'media': {
         if (method !== 'POST') return no(405);
-        const kept = await files.keep(request);
+        let file: Request | Response = request;
+        if (id === 'from') {
+          const { url: address } = await read<{ url?: unknown }>();
+          const found = await fetchOut(String(address ?? ''), AbortSignal.timeout(120_000), { Accept: 'image/*,audio/*,video/*' }).catch(() => null);
+          if (!found?.response.ok) return no(404, 'address');
+          file = asNamed(found.response, found.at);
+        }
+        const kept = await files.keep(file);
         return 'error' in kept ? no(kept.status, kept.error) : json({ url: new URL(kept.url, config.origin).href }, 201);
       }
       case 'storage': {

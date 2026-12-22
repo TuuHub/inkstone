@@ -157,6 +157,8 @@ export const api = {
   restate: (body: string, rev: number, update: Uint8Array<ArrayBuffer>) => post(`restate/${encodeURIComponent(body)}?rev=${rev}`, new Blob([update], { type: 'application/octet-stream' })),
   restore: (id: number) => post(`versions/${id}`),
 
+  /** Fetched by the server: a page may not read what is on another site. */
+  takeMedia: (url: string) => post<{ url: string }>('media/from', { url }).then((kept) => kept.url),
   /** By the one kind of request that says how far along it is. */
   keepMedia: (file: Blob, onPart?: (part: number) => void) => new Promise<string>((resolve, reject) => {
     const request = new XMLHttpRequest();

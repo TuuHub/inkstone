@@ -1,0 +1,554 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`ghost.json: every post, by whom, when, and who may read it 1`] = `
+{
+  "keeps": [
+    "__GHOST_URL__/content/images/",
+    "__GHOST_URL__/content/media/",
+    "__GHOST_URL__/content/files/",
+  ],
+  "left": {
+    "comments": 0,
+    "pages": 2,
+  },
+  "people": [
+    {
+      "avatar": "__GHOST_URL__/content/images/2026/12/ada.jpg",
+      "bio": "Writes by the sea",
+      "name": "Ada Example",
+      "url": "https://ada.example/",
+    },
+  ],
+  "posts": [
+    {
+      "by": "Ada Example",
+      "cover": "https://static.ghost.org/v4.0.0/images/feature-image.jpg",
+      "live": true,
+      "on": "2026-12-22",
+      "slug": "coming-soon",
+      "tags": "News",
+      "title": "Coming soon",
+    },
+    {
+      "alt": "Cover words",
+      "by": "Ada Example",
+      "closed": true,
+      "cover": "__GHOST_URL__/content/images/2026/12/sea-1.jpg",
+      "excerpt": "All of them",
+      "featured": true,
+      "on": "2024-03-01",
+      "seoTitle": "Seo title",
+      "slug": "every-card",
+      "tags": "Travel,长文 与 图",
+      "title": "Every card",
+    },
+    {
+      "by": "Ada Example",
+      "live": true,
+      "on": "2023-05-06",
+      "slug": "hai-bian",
+      "title": "中文文章：海边",
+    },
+    {
+      "by": "Ada Example",
+      "live": true,
+      "on": "2022-01-01",
+      "slug": "words",
+      "title": "Words <b> & "quotes"",
+    },
+    {
+      "by": "Ada Example",
+      "slug": "a-draft",
+      "title": "A draft",
+    },
+    {
+      "by": "Ada Example",
+    },
+    {
+      "by": "Ada Example",
+      "on": "2030-01-01",
+      "slug": "later",
+      "title": "Later",
+    },
+    {
+      "by": "Ada Example",
+      "closed": true,
+      "on": "2024-04-01",
+      "slug": "for-members",
+      "title": "For members",
+    },
+    {
+      "by": "Ada Example",
+      "live": true,
+      "on": "2020-01-01",
+      "slug": "old-editor",
+      "title": "Old editor",
+    },
+    {
+      "by": "Ada Example",
+      "live": true,
+      "on": "2026-12-22",
+      "slug": "as-html",
+      "title": "Sent as HTML",
+    },
+  ],
+}
+`;
+
+exports[`wordpress.xml: every post, by whom, when, and who may read it 1`] = `
+{
+  "keeps": [
+    "http://old-press.example/wp-content/uploads/",
+  ],
+  "left": {
+    "comments": 1,
+    "pages": 3,
+  },
+  "people": [
+    {
+      "avatar": "",
+      "bio": "",
+      "name": "ada",
+      "url": "",
+    },
+    {
+      "avatar": "",
+      "bio": "",
+      "name": "Lin Example",
+      "url": "",
+    },
+  ],
+  "posts": [
+    {
+      "live": true,
+      "on": "2023-05-06",
+      "slug": "中文文章：海边",
+      "title": "中文文章：海边",
+    },
+    {
+      "title": "A draft",
+    },
+    {},
+    {
+      "title": "Pending",
+    },
+    {
+      "on": "2029-12-31",
+      "slug": "later",
+      "title": "Later",
+    },
+    {
+      "closed": true,
+      "on": "2026-12-22",
+      "slug": "private-one",
+      "title": "Private one",
+      "unlisted": true,
+    },
+    {
+      "closed": true,
+      "on": "2026-12-22",
+      "slug": "with-password",
+      "title": "With password",
+      "unlisted": true,
+    },
+    {
+      "live": true,
+      "on": "2026-12-22",
+      "slug": "words-quotes",
+      "title": "Words <b> & "quotes" ]]>",
+    },
+    {
+      "by": "ada",
+      "live": true,
+      "on": "2026-12-22",
+      "slug": "hello-world",
+      "title": "Hello world!",
+    },
+    {
+      "alt": "Alt of 1",
+      "by": "ada",
+      "cover": "http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg",
+      "excerpt": "All of them, said by hand",
+      "featured": true,
+      "live": true,
+      "on": "2024-03-01",
+      "slug": "every-block",
+      "tags": "Asia,Travel,长文 & 图",
+      "title": "Every block",
+    },
+    {
+      "by": "Lin Example",
+      "live": true,
+      "on": "2019-02-02",
+      "slug": "classic",
+      "tags": "Travel,"长文",old",
+      "title": "Classic",
+    },
+  ],
+}
+`;
+
+exports[`ghost.json: every text, block by block: coming-soon 1`] = `
+"
+paragraph: This is Test Ghost, a brand new site by Ada Example that's just getting started. Things will be up and running here shortly, but you can <link #/portal/>subscribe</> in the meantime if you'd like to stay up to date and receive emails when new content is published!
+"
+`;
+
+exports[`ghost.json: every text, block by block: every-card 1`] = `
+"
+paragraph: Every card.
+heading level=2: Heading one
+heading level=2: Heading two
+heading level=3: Heading three
+heading level=4: Heading four
+heading level=4: Heading five
+heading level=4: Heading six
+paragraph: <bold>bold</> <italic>italic</> <strike>struck</> under <code>code</> sub sup mark <italic><bold>both</></> <link __GHOST_URL__/words/>inside link</> <link https://example.com/?a=1&b=2>outside</>
+paragraph: One line{hardBreak}and the next
+bulletList
+  listItem
+    paragraph: one
+  listItem
+    paragraph: two
+    bulletList
+      listItem
+        paragraph: two and a half
+orderedList start=1
+  listItem
+    paragraph: first
+  listItem
+    paragraph: second
+blockquote
+  paragraph: A quote.
+blockquote
+  paragraph: An aside.
+figure src=__GHOST_URL__/content/images/2026/12/sea-1.jpg alt=The sea w=1200 h=800: Regular, <link https://example.com>linked</>
+figure src=__GHOST_URL__/content/images/2026/12/sea-2.jpg width=wide w=1200 h=800: Wide
+figure src=__GHOST_URL__/content/images/2026/12/sea-3.jpg width=full w=1200 h=800 href=https://example.com/linked
+gallery pictures=[{"src":"__GHOST_URL__/content/images/2026/12/sea-1.jpg","alt":"First of four","w":1200,"h":800},{"src":"__GHOST_URL__/content/images/2026/12/sea-2.jpg","alt":"","w":1200,"h":800},{"src":"__GHOST_URL__/content/images/2026/12/sea-3.jpg","alt":"","w":1200,"h":800},{"src":"__GHOST_URL__/content/images/2026/12/sea-4.jpg","alt":"","w":1200,"h":800}] width=wide: Four seas
+heading level=2: From Markdown
+paragraph: With a note[^1] and a table:
+table
+  tableRow
+    tableHeader colspan=1 rowspan=1
+      paragraph: a
+    tableHeader colspan=1 rowspan=1
+      paragraph: b
+  tableRow
+    tableCell colspan=1 rowspan=1
+      paragraph: 1
+    tableCell colspan=1 rowspan=1
+      paragraph: 2
+bulletList
+  listItem
+    paragraph: [ ] open
+  listItem
+    paragraph: [x] done
+paragraph: [^1]: The note.
+paragraph: Own <italic>markup</>
+htmlBlock html=<form action="https://example.com"><input name="q"><button>Search</button></form>
+horizontalRule
+codeBlock language=js: const a = 1 < 2;
+
+if (a) go();
+paragraph: Some code
+callout emoji=💡 color=yellow: Mind <bold>this</>
+callout color=grey: No sign
+toggle summary=Question
+  paragraph: Answer one
+  bulletList
+    listItem
+      paragraph: point
+  paragraph: Answer two
+button href=https://example.com/go align=center: Go there
+button href=__GHOST_URL__/words/ align=left: Left
+bookmark url=https://ghost.org/ title=Ghost description=Independent publishing icon=__GHOST_URL__/content/images/2026/12/sea-5.jpg site=Ghost.org author=Ann image=__GHOST_URL__/content/images/2026/12/sea-5.jpg: Worth a look
+video src=__GHOST_URL__/content/media/2026/12/film.webm poster=__GHOST_URL__/content/images/2026/12/sea-1.jpg w=320 h=180 width=wide: A film
+video src=__GHOST_URL__/content/media/2026/12/film.webm poster=__GHOST_URL__/content/images/2026/12/sea-2.jpg w=320 h=180 loop=true
+audio src=__GHOST_URL__/content/media/2026/12/tone.wav cover=__GHOST_URL__/content/images/2026/12/sea-4.jpg: A tone
+bookmark url=__GHOST_URL__/content/files/2026/12/notes.txt title=Notes description=To fetch site=notes.txt · 24 Bytes
+embed src=https://www.youtube.com/embed/aqz-KE-bpKQ?feature=oembed title=Big Buck Bunny w=16 h=9: A rabbit
+blockquote
+  paragraph: just setting up my twttr
+  paragraph: — <link https://twitter.com/jack/status/20>jack</>
+embed src=https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC?utm_source=oembed h=352
+heading level=2: Old header
+paragraph: Old sub
+button href=https://example.com/h1 align=center: Old button
+figure src=__GHOST_URL__/content/images/2026/12/sea-2.jpg
+heading level=2: New header
+paragraph: New sub
+button href=https://example.com/h2 align=center: New button
+heading level=2: Sign up
+paragraph: Every week
+paragraph: No spam
+figure src=__GHOST_URL__/content/images/2026/12/sea-3.jpg w=1200 h=800
+heading level=3: A product
+paragraph: Well made
+paragraph: ★★★★☆
+button href=https://example.com/buy align=center: Buy
+figure src=__GHOST_URL__/content/images/2026/12/sea-5.jpg
+paragraph: SPONSORED
+paragraph: Come along
+paragraph: today
+button href=https://example.com/cta align=center: Learn more
+paragraph: Members only words
+paragraph: After the wall.
+"
+`;
+
+exports[`ghost.json: every text, block by block: hai-bian 1`] = `
+"
+paragraph: <bold>重点：</>后面的话。
+paragraph: 第二段，有“引号”。
+"
+`;
+
+exports[`ghost.json: every text, block by block: words 1`] = `
+"
+paragraph: Plain & simple <b>not bold</b>
+"
+`;
+
+exports[`ghost.json: every text, block by block: a-draft 1`] = `
+"
+paragraph: Not out yet
+figure src=__GHOST_URL__/content/images/2026/12/sea-2.jpg w=1200 h=800
+"
+`;
+
+exports[`ghost.json: every text, block by block: untitled 1`] = `
+"
+paragraph: No title
+"
+`;
+
+exports[`ghost.json: every text, block by block: later 1`] = `
+"
+paragraph: In a while
+"
+`;
+
+exports[`ghost.json: every text, block by block: for-members 1`] = `
+"
+paragraph: Free part
+paragraph: Paid part
+"
+`;
+
+exports[`ghost.json: every text, block by block: old-editor 1`] = `
+"
+paragraph: <bold>Strong</>{hardBreak}<link https://example.com>link</>
+figure src=__GHOST_URL__/content/images/2026/12/sea-1.jpg width=wide: From before
+paragraph: Some <bold>md</>
+horizontalRule
+heading level=2: End
+"
+`;
+
+exports[`ghost.json: every text, block by block: as-html 1`] = `
+"
+paragraph: Hello
+table
+  tableRow
+    tableHeader colspan=1 rowspan=1
+      paragraph: h
+  tableRow
+    tableCell colspan=1 rowspan=1
+      paragraph: c
+blockquote
+  paragraph: q{hardBreak}r
+figure src=__GHOST_URL__/content/images/2026/12/sea-4.jpg alt=in line
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: 中文文章：海边 1`] = `
+"
+paragraph: 中文正文，**不是** Markdown。
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: untitled 1`] = `
+"
+paragraph: Not out
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: untitled 2`] = `
+"
+paragraph: No title
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: untitled 3`] = `
+"
+paragraph: Look at it
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: later 1`] = `
+"
+paragraph: Later
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: private-one 1`] = `
+"
+paragraph: Mine
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: with-password 1`] = `
+"
+paragraph: Secret
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: words-quotes 1`] = `
+"
+paragraph: Bad ]]> end & <3
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: hello-world 1`] = `
+"
+paragraph: Welcome to WordPress. This is your first post. Edit or delete it, then start writing!
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: every-block 1`] = `
+"
+paragraph: Every block. <bold>bold</> <italic>italic</> <strike>struck</> <code>code</> H₂O x² red ⌘K <link https://example.com/?a=1&b=2>outside</> <link http://old-press.example/classic/>inside</>{hardBreak}next line
+paragraph: Dropped and centred
+paragraph: With a note[^1].
+heading level=2: Heading 1
+heading level=2: Heading 2
+heading level=3: Heading 3
+heading level=4: Heading 4
+heading level=4: Heading 5
+heading level=4: Heading 6
+bulletList
+  listItem
+    paragraph: one
+  listItem
+    paragraph: two
+    orderedList start=1
+      listItem
+        paragraph: deep
+orderedList start=3
+  listItem
+    paragraph: third
+blockquote
+  paragraph: Quoted
+  paragraph: Twice
+  paragraph: — Somebody
+blockquote
+  paragraph: Pulled
+  paragraph: — Another
+paragraph: roses{hardBreak}are red{hardBreak}violets
+codeBlock: pre  formatted
+text
+codeBlock: const a = 1 < 2;
+
+if (a) go();
+figure src=http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg alt=Alt of 1 w=1200 h=800: Under <link https://example.com>it</>
+figure src=http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg alt=Alt of 2 width=wide w=1200 h=800
+figure src=http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg alt=Alt of 3 width=full w=1200 h=800 href=https://example.com/x
+figure src=http://old-press.example/wp-content/uploads/2026/12/sea-4.jpg alt=Alt of 4 w=1200 h=800
+gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg","alt":"Alt of 1","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg","alt":"Alt of 2","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg","alt":"Alt of 3","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-4.jpg","alt":"Alt of 4","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-5.jpg","alt":"Alt of 5","w":1200,"h":800}] width=wide: All seas
+video src=http://old-press.example/wp-content/uploads/2026/12/film.webm poster=http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg: A film
+audio src=http://old-press.example/wp-content/uploads/2026/12/tone.wav: A tone
+bookmark url=http://old-press.example/wp-content/uploads/2026/12/notes.txt title=Notes
+embed src=https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ w=16 h=9: A rabbit
+bookmark url=https://twitter.com/jack/status/20
+bookmark url=https://wordpress.org/news
+table
+  tableRow
+    tableHeader colspan=1 rowspan=1
+      paragraph: h1
+    tableHeader colspan=1 rowspan=1
+      paragraph: h2
+  tableRow
+    tableCell colspan=1 rowspan=1
+      paragraph: a <bold>b</>
+    tableCell colspan=1 rowspan=1
+      paragraph: c
+  tableRow
+    tableCell colspan=1 rowspan=1
+      paragraph: f1
+    tableCell colspan=1 rowspan=1
+      paragraph: f2
+paragraph: A table
+button href=https://example.com/go align=center: Go
+button href=https://example.com/also align=center: Also
+horizontalRule
+paragraph: Left column
+figure src=http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg alt=Alt of 1 w=1200 h=800
+paragraph: Right column
+heading level=3: In a group
+paragraph: Grouped
+figure src=http://old-press.example/wp-content/uploads/2026/12/sea-5.jpg
+paragraph: On a cover
+figure src=http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg alt=beside
+paragraph: Beside a picture
+toggle summary=More about it
+  paragraph: Hidden words
+  figure src=http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg alt=Alt of 2 w=1200 h=800
+toggle summary=Fold one
+  paragraph: Folded one
+toggle summary=Fold two
+  paragraph: Folded two
+heading level=3: Tab A
+paragraph: In A
+heading level=3: Tab B
+paragraph: In B
+htmlBlock html=<math display="block"><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="application/x-tex">x^2</annotation></semantics></math>
+audio src=http://old-press.example/wp-content/uploads/2026/12/tone.wav: Track one
+paragraph: Own <italic>markup</>
+embed src=https://player.vimeo.com/video/76979871 w=16 h=9
+paragraph:  [unknown_plugin id="3"]
+paragraph: From the classic block
+bulletList
+  listItem
+    paragraph: <link https://example.com/me>Mastodon</>
+paragraph: old one
+paragraph: old two
+paragraph: On page two
+paragraph: [^1]: The <italic>note</>.
+"
+`;
+
+exports[`wordpress.xml: every text, block by block: classic 1`] = `
+"
+paragraph: First line with "quotes" & <bold>bold</>{hardBreak}second line
+heading level=2: A heading
+paragraph:  Text right under it
+figure src=http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg alt=Alt of 1 w=1200 h=800: Under the <italic>sea</>
+figure src=http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg w=1200 h=800
+gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg","alt":"Alt of 1","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg","alt":"Alt of 2","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg","alt":"Alt of 3","w":1200,"h":800}] width=wide: Caption of 1 · Caption of 2 · Caption of 3
+gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2019/02/small.png","alt":"","w":300,"h":300}] width=wide
+video src=http://old-press.example/wp-content/uploads/2026/12/film.webm w=320 h=180
+audio src=http://old-press.example/wp-content/uploads/2026/12/tone.wav
+audio src=http://old-press.example/wp-content/uploads/2026/12/tone.wav
+embed src=https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ w=16 h=9
+embed src=https://player.vimeo.com/video/76979871 w=16 h=9
+blockquote
+  paragraph: Quoted{hardBreak}over lines
+  paragraph: and paragraphs
+bulletList
+  listItem
+    paragraph: one
+  listItem
+    paragraph: two
+codeBlock: kept
+  as it is
+table
+  tableRow
+    tableCell colspan=1 rowspan=1
+      paragraph: a
+    tableCell colspan=1 rowspan=1
+      paragraph: b
+paragraph: An [unknown_plugin id="3"] in a line, [gallery] escaped, and  
+paragraph: Second page
+"
+`;
