@@ -79,7 +79,7 @@ function Site({ space, named, links, onLinks }: { space: Space; named: boolean; 
         <Row name={t('Translation address')}><Line label={t('Translation address')} placeholder={space.address || usual.translation} value={space.translation} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
       )}
       <Row name={t('Draft page')}><Line label={t('Draft page')} placeholder={(main && library.draft) || `${library.origin}/draft/{key}/{lang}`} value={space.draft} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
-      <Row name={t('Share images')}><Line label={t('Share images')} placeholder="https://og.example.com" value={space.card ?? ''} check={card} onSave={(address) => set({ card: address })} /></Row>
+      <Row name={t('Share images')}><Line label={t('Share images')} placeholder={t('Off@card')} value={space.card ?? ''} check={card} onSave={(address) => set({ card: address })} /></Row>
       {hasThemes(space) && <Row name={t('Share image look')}><CardLook space={space} onPick={(cardTheme) => set({ cardTheme })} /></Row>}
       <Row name={t('Deploy hook')}>
         {links && (links.hook && !editing ? (

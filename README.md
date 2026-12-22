@@ -265,10 +265,13 @@ A site that builds itself can report a failed build to
 
 ### Pictures for shared links
 
-A post without a cover can still have a picture where its link is shared. Run
-an [OGIS](https://github.com/bunizao/ogis) of your own and put its address
-under Settings, Connection, Share images, then pick a look. It gets the title,
-description, author, first tag, date, and your name, logo and accent colour.
+A post without a cover still has a picture where its link is shared, drawn by
+[OGIS](https://github.com/bunizao/ogis). Pick a look under Settings,
+Connection. The service gets the title, description, author, first tag, date,
+and your name, logo and accent colour, also of a draft while you look at its
+share card. It is `https://og.tuuhub.com` until you put the address of your own
+under Share images; empty the row to have none.
+
 Further options of OGIS can stand in the address: `https://og.example.com/api/og?pixelFont=zpix`.
 
 Any other service will do whose address says what goes where:

@@ -5,7 +5,7 @@
 // as small as what one person changes at a time. What differs by language is a
 // field per language: `title` in the post's own, `title:en` in English.
 
-import { readCard } from './card.ts';
+import { CARD_SERVICE, readCard } from './card.ts';
 import { BLOCK_CHECKS, NEW_BLOCK, type BlockFields } from './blocks/define.ts';
 
 export interface Credit {
@@ -65,7 +65,7 @@ export interface SpaceFields {
 }
 /** The one that is always there: the site this server was set up for. */
 export const MAIN = 'default';
-export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '', draws: [], card: '', cardTheme: '' };
+export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '' };
 
 export interface PostFields {
   /** The space it is kept in. */

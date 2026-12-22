@@ -578,6 +578,7 @@ export const zh = {
   'Translation address': '译文地址',
   'Draft page': '草稿预览页',
   'Share images': '分享图服务',
+  'Off@card': '已关闭',
   'Share image look': '分享图样式',
   'Usual': '默认',
   'Say where the title goes, with {mark}': '用 {mark} 标出标题的位置',

@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 const { openDatabase } = await import('../src/server/machine.ts');
 const { Store } = await import('../src/server/store.ts');
 const { Cards } = await import('../src/server/cards.ts');
-const { cardAddress, hasThemes, readCard } = await import('../src/shared/card.ts');
+const { CARD_SERVICE, cardAddress, hasThemes, readCard } = await import('../src/shared/card.ts');
 const { MAIN } = await import('../src/shared/model.ts');
 
 test('an address is taken for an OGIS, or filled in where it says so', () => {
@@ -44,8 +44,13 @@ test('a cover goes before a drawn picture, and each language has its own', () =>
   const cards = new Cards(store, { origin: 'https://ink.example.com' } as never);
   const text = (title: string) => ({ title, excerpt: '', seo: { title, description: 'About' }, html: '', markdown: '', words: 0, url: null });
   const out = { release: 'r1', id: 'post-one', shareImage: '', authors: [{ name: 'Ada', url: '', avatar: '/media/a.png', bio: '' }], tags: [{ slug: 't', name: '石', names: { en: 'Stone' } }], publishedAt: '2026-01-02T12:00:00.000Z', updatedAt: '2026-01-03T00:00:00.000Z', lang: 'zh', texts: { zh: text('石头'), en: text('Stones') } } as never;
+  const name = (card: string) => store.apply({ id: crypto.randomUUID(), model: 'space', record: MAIN, op: 'update', set: { card }, at: new Date().toISOString() }, 'owner');
+  // Also for a library from before there was a choice.
+  store.db.query("UPDATE records SET fields = json_remove(fields, '$.card') WHERE id = ?").run(MAIN);
+  expect(cards.give(out).texts.zh!.seo.image).toStartWith(`${CARD_SERVICE}/api/og?`);
+  name('');
   expect(cards.give(out).texts.zh!.seo.image).toBe('');
-  store.apply({ id: 'tx-card-1', model: 'space', record: MAIN, op: 'update', set: { card: 'https://og.example.com' }, at: new Date().toISOString() }, 'owner');
+  name('https://og.example.com');
   const { zh, en } = cards.give(out).texts;
   expect(Object.fromEntries(new URL(en!.seo.image!).searchParams)).toMatchObject({ title: 'Stones', excerpt: 'About', author: 'Ada', avatar: 'https://ink.example.com/media/a.png', tag: 'Stone', date: 'January 2, 2026', ts: String(Date.parse('2026-01-03')) });
   expect(new URL(zh!.seo.image!).searchParams.get('tag')).toBe('石');

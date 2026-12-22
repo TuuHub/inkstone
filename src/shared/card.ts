@@ -5,6 +5,9 @@
 
 import type { SpaceFields } from './model.ts';
 
+/** Who draws it until the owner names another, or none. */
+export const CARD_SERVICE = 'https://og.tuuhub.com';
+
 /** The looks OGIS has. It falls back to its first for one it does not know. */
 export const CARD_THEMES: [string, string][] = [
   ['pixel', 'Pixel'], ['modern', 'Modern'], ['editorial', 'Editorial'], ['swiss', 'Swiss'], ['terminal', 'Terminal'], ['gallery', 'Gallery'],
