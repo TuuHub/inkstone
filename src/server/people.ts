@@ -2,8 +2,9 @@
 // may do, and what of the library reaches them. Levels, abilities and spaces
 // are the ones agents have, so that both are given the same way.
 
-import { ID, MAIN, OWNER, newPerson, postOfBody, type Post, type Remark, type Writable } from '../shared/model.ts';
+import { ID, isPerson, MAIN, OWNER, newPerson, postOfBody, type Post, type Remark, type Writable } from '../shared/model.ts';
 import type { AgentState, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
+import { ABILITIES } from '../shared/may.ts';
 import { cleanEmail, isLeave, may, type Ability, type Auth, type Leave, type Permission } from './auth.ts';
 import { sees } from './library-tools.ts';
 import type { Store } from './store.ts';
@@ -31,6 +32,9 @@ const COLUMNS = `id, name, email, may, without, spaces, let_in, created_at,
   (SELECT MAX(seen_at) FROM sessions WHERE person = people.id) AS seen_at,
   (SELECT MAX(expires_at) FROM links WHERE person = people.id AND expires_at > ?) AS waits`;
 
+/** How an agent is told who said something. An agent and a guest go by what the log has for them. */
+export type Voice = { by: string } | { by: 'person'; name: string; /** What they may do here themselves, which is as far as their word goes. */ may: Ability[] };
+
 export class People {
   constructor(private store: Store, private auth: Auth) {}
 
@@ -55,6 +59,19 @@ export class People {
   /** What each goes by, those who left too: the log still speaks of them. */
   names(): Record<string, string> {
     return Object.fromEntries(this.store.db.query<{ id: string; name: string }, []>("SELECT id, name FROM people WHERE name <> ''").all().map(({ id, name }) => [id, name]));
+  }
+
+  voice(by: string): Voice {
+    if (by === OWNER || !isPerson(by)) return { by };
+    const member = this.member(by);
+    const name = this.store.db.query<{ name: string }, [string]>('SELECT name FROM people WHERE id = ?').get(by)?.name ?? '';
+    return { by: 'person', name, may: member ? ABILITIES.filter((ability) => may(member, ability)) : [] };
+  }
+
+  /** Whether an agent does what this one puts to it: the owner, and whoever may write in that place themselves. */
+  asks(by: string, post: Pick<Post, 'space'>): boolean {
+    const member = isPerson(by) ? this.member(by) : null;
+    return member !== null && sees(member, post.space) && may(member, 'write');
   }
 
   private fits(leave: Leave): boolean {
@@ -122,7 +139,8 @@ export class People {
         const remark = this.store.get('remark', record);
         const post = String(op === 'create' ? set.post : remark?.post);
         if (!reach(this.store.get('post', post)) || !reach(remark && this.store.get('post', remark.post))) return 'gone';
-        return wants('suggest');
+        // An agent does what it is asked with its own hands, so asking one takes as much as writing does.
+        return wants(op === 'create' && set.asks ? 'write' : 'suggest');
       }
       case 'tag':
         return wants(op === 'delete' ? 'delete' : 'write', op === 'delete');

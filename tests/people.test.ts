@@ -280,6 +280,31 @@ test('who has a post open is told to those who may see it, and to nobody else', 
   for (const { socket } of [two, far, late]) socket.close();
 });
 
+test('an agent hears a person by name, with how far their word goes', async () => {
+  const { data: { key } } = await owner('POST', 'agents', { name: 'Helper', may: 'publish' });
+  const call = async (tool: string, args: object = {}) => {
+    const response = await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) });
+    return JSON.parse((await response.json() as any).result.content[0].text);
+  };
+  const { id, link } = await invite('asks@example.com', { may: 'write', spaces: ['space-shared'] });
+  const cookie = (await enter(link))!;
+  await as(cookie)('POST', 'account', { name: '小满', email: 'asks@example.com' });
+  store.apply(tx('post', 'create', 'post-asks', { space: 'space-shared', title: '问' }));
+  const said = { post: 'post-asks', body: 'post-asks', text: '帮我改短', asks: 'Helper' };
+  const theirs = await line(cookie);
+  theirs.send(tx('remark', 'create', 'asked-by-person', said));
+  await until(() => store.get('remark', 'asked-by-person'));
+  const mine = (await call('list_comments', { for_me: true })).threads;
+  expect(mine).toMatchObject([{ comment: 'asked-by-person', by: 'person', name: '小满', may: ['suggest', 'write'], for: 'Helper', text: '帮我改短' }]);
+  expect(JSON.stringify(mine)).not.toContain(id);
+  // Whoever may only comment does not write through an agent either.
+  await owner('PATCH', `people/${id}`, { may: 'suggest' });
+  expect((await call('list_comments', { for_me: true })).threads).toEqual([]);
+  const now = people.member(id)!;
+  expect(people.trouble(now, tx('remark', 'create', 'asked-again', said) as Tx)).toBe('may');
+  expect(people.trouble(now, tx('remark', 'create', 'just-said', { ...said, asks: null }) as Tx)).toBeNull();
+});
+
 test('two who write at once are one version each, an agent in between makes more', () => {
   store.apply(tx('post', 'create', 'post-turns', { space: 'space-shared' }));
   const other = 'p_00000000-0000-4000-8000-000000000001';

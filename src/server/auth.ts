@@ -43,7 +43,7 @@ export const hash = (text: string) => createHash('sha256').update(text).digest('
 /** These are how the log names other hands. */
 export const cleanName = (name: string) => {
   const clean = name.replace(/\s+/gu, ' ').trim().slice(0, 40);
-  return /^(?:owner|server|guest)$/iu.test(clean) || isPerson(clean) ? '' : clean;
+  return /^(?:owner|server|guest|person)$/iu.test(clean) || isPerson(clean) ? '' : clean;
 };
 
 export { may, OWNER, type Ability, type Permission };

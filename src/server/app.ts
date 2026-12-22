@@ -82,7 +82,7 @@ const appPolicy = (site: string) => [
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 
-export function createApp(config: Config, { db, ground, pages, times, reach }: { db: Database; ground: Ground; pages: Pages; times?: { every: number; late: number }; /** How agents that wait at an address are told. */ reach?: ConstructorParameters<typeof Events>[4] }) {
+export function createApp(config: Config, { db, ground, pages, times, reach }: { db: Database; ground: Ground; pages: Pages; times?: { every: number; late: number }; /** How agents that wait at an address are told. */ reach?: ConstructorParameters<typeof Events>[5] }) {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
@@ -152,8 +152,8 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     const theirs = sight.actions(actions);
     return theirs.length ? { type: 'sync', actions: theirs } : null;
   }));
-  const events = new Events(store, auth, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events, shelf);
+  const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts, people), (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf);
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     const frame = writeBody({ kind: BODY.update, ...change });

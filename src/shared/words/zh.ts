@@ -664,6 +664,7 @@ export const zh = {
   'Your name': '你的名字',
   'Reply to {name}': '回复 {name}',
   'Select words to comment': '选中文字就能批注',
+  'No comments yet': '还没有批注',
   'Too fast, wait a minute': '太快了，等一分钟',
   'Comments are closed': '批注已关闭',
   'There is no room for more comments': '批注太多了，放不下',
