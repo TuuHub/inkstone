@@ -298,3 +298,27 @@ test('a tab that only looks on does not pass a deletion off as one made knowingl
   const kept = at.store.versions(id).map((version: { id: number }) => words(at.store.docFrom(at.store.version(version.id).state)));
   expect(kept).toContain('first unseen');
 });
+
+test('a text first written after the backup is given back too, by a page that was closed in between', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const tab = await mine.open();
+  const id = tab.sync.createPost({ title: 'Only a title' });
+  await until(() => at.store.get('post', id), 'the post');
+  at.store.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  const copy = join(at.folder, 'backup.db');
+  copyFileSync(at.file, copy);
+  write(await tab.text(id), 'its first words');
+  tab.sync.createTag({ name: 'later' });
+  await settled(tab);
+  expect(at.text(id)).toBe('its first words');
+  await quiet();
+  tab.kill();
+  at.stop();
+  at.file = copy;
+  await at.start();
+  expect(at.text(id)).toBe('');
+  const again = await mine.open();
+  await until(() => at.text(id) === 'its first words', 'the text');
+  await settled(again);
+}, 15_000);
