@@ -125,6 +125,9 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const asked = shelf === 'waiting' ? wants : [];
   const writes = allows(world, 'write', at);
   const begin = () => newPost(world, { space: at });
+  // On a phone there are more of them than fit.
+  const tabs = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { tabs.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [shelf, at, sideOpen]);
   if (!space) return <><Head sideOpen={sideOpen}>{null}</Head>{world.sync.status !== 'starting' && <div className="blank"><p>{t('Nothing here yet')}</p></div>}</>;
   const name = spaceName(space);
   const items = spaceMenu(world, space, { named: sideOpen, left: true });
@@ -133,7 +136,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
       <Head sideOpen={sideOpen}>
         {/* The sidebar has these, as long as it is there. */}
         {sideOpen ? <h1 className="head-title">{shelf === 'all' ? name : SHELF_NAMES[shelf]}</h1> : (
-          <div className="tabs" role="group" aria-label={spaceName(space)}>
+          <div ref={tabs} className="tabs" role="group" aria-label={spaceName(space)}>
             {(['all', ...shelvesOf(space)] as Shelf[]).map((id) => {
               const count = within(id).length + (id === 'waiting' ? wants.length : 0);
               if (!count && id !== 'all' && id !== shelf) return null;

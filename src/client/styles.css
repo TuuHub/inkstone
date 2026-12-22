@@ -332,6 +332,13 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .tabs button { height: 28px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); white-space: nowrap; }
 .tabs button:hover { background: var(--hover); }
 .tabs button[aria-pressed='true'] { background: var(--press); color: var(--ink); }
+/* What goes on past an edge fades there, only as long as it does. */
+@property --before { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --after { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes past { 0% { --before: 0px; --after: 28px; } 12%, 88% { --before: 28px; --after: 28px; } 100% { --before: 28px; --after: 0px; } }
+@supports (animation-timeline: scroll(self inline)) {
+  .head .tabs, .prose table, .doc-table { mask-image: linear-gradient(to right, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self inline); }
+}
 .tab-count { margin-left: 6px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .tabs button[data-blank]:not([aria-pressed='true']) { color: var(--ink-3); }
 
@@ -1917,7 +1924,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* An item stands among the others, its dot on the green too. */
 :is(ul, ol) > .ed-come-block { margin: 0 -10px 4px -28px; padding: 2px 10px 2px 28px; }
 
-.margin { position: relative; min-width: 0; overflow: clip; border-left: 1px solid transparent; }
+.margin { position: relative; min-width: 0; overflow: clip; }
 .margin-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: 4px; width: calc(var(--aside) - 1px); padding: 8px 12px 8px 20px; background: var(--page); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .margin-top span { flex: 1; }
 .margin-in { position: absolute; top: 0; left: 0; width: calc(var(--aside) - 1px); padding-bottom: 80px; }
@@ -2069,6 +2076,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sheet, .app:not([data-side]) .sheet { height: 100dvh; margin: 0; border: 0; border-radius: 0; }
 
   .head { gap: 2px; padding: 0 8px; }
+  .head .tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 32px; }
   .head-lang { gap: 4px; padding: 0 8px; }
   .head-lang .icon { color: var(--ink-3); }
   .around-agent { font-size: 0; gap: 0; }
