@@ -24,6 +24,15 @@ Markdown you paste turns into the real thing. `⌘/` lists everything the editor
 
 Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on the handle turns it into something else, copies it or deletes it.
 
+## Something to play with
+
+A chart to hover over or a small simulation, made by Claude or another assistant, can go into the text as a widget.
+
+- Paste its code, or drop the `.jsx` or `.html` file into the text.
+- Or press `/`, choose **Widget** and say what you want. Give that to an agent and paste its answer in the same place.
+
+A widget runs in a frame of its own: it can neither see nor change the page around it, and it cannot fetch data. Pictures from https addresses work.
+
 ## Another language
 
 Add a language to a post with `⌘K`, and write the two side by side. Which languages there are, and whether new posts start with them, is under **Settings, General**.
