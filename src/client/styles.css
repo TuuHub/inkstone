@@ -1472,7 +1472,9 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-widget[data-still] iframe { pointer-events: none; }
 .ed-widget > .ed-broken { min-height: 0; margin-top: 8px; padding: 8px 8px 8px 14px; font-family: var(--sans); }
 .ed-widget > .ed-broken .button { flex: none; }
-.ed-make { margin: 0; font-family: var(--sans); }
+.ed-make { margin: 0; font: 13px/20px var(--sans); }
+/* The box shows by itself where one is. */
+.prose :is(.ed-here, .ed-widget):has(.ed-make:focus-within) { outline: 0; }
 .ed-media + .ed-make { margin-top: 8px; }
 .ed-make > .area { display: block; resize: none; field-sizing: content; }
 .ed-make > .ed-make-code { max-height: min(420px, 60dvh); font: 12.5px/20px var(--code); tab-size: 2; white-space: pre; }
