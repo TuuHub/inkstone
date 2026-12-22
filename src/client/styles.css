@@ -1449,3 +1449,19 @@ textarea.title::placeholder { opacity: 0.45; }
 .lend-link { display: flex; align-items: center; gap: 4px; margin: 8px 0; padding: 3px 3px 3px 10px; border-radius: 9px; background: var(--hover); }
 .lend-link code { flex: 1; overflow: hidden; font: inherit; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
 .lend p { margin-top: 4px; color: var(--ink-3); }
+
+/* --- Widgets --------------------------------------------------------------------------------------- */
+
+/* A card that asks for something first has no place yet for what will be written under it. */
+.react-renderer > [data-node-view-content-react] { display: none; }
+.ed-widget { container-type: inline-size; }
+.ed-widget iframe { display: block; width: 100%; border: 0; border-radius: 8px; }
+/* The first press picks it; what is in it is for the next one. */
+.ed-widget[data-still] iframe { pointer-events: none; }
+.ed-widget > .ed-broken { min-height: 0; margin-top: 8px; padding: 8px 8px 8px 14px; font-family: var(--sans); }
+.ed-widget > .ed-broken .button { flex: none; }
+.ed-make { margin: 0; font-family: var(--sans); }
+.ed-media + .ed-make { margin-top: 8px; }
+.ed-make > .area { display: block; resize: none; field-sizing: content; }
+.ed-make > .ed-make-code { max-height: min(420px, 60dvh); font: 12.5px/20px var(--code); tab-size: 2; white-space: pre; }
+.ed-make[data-working] > .area { max-height: 84px; overflow: hidden; opacity: 0.5; mask-image: linear-gradient(#000 30%, transparent); }

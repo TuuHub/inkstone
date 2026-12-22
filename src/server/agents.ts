@@ -10,6 +10,8 @@ import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blo
 import { hash, may, type Agent } from './auth.ts';
 import type { Shelf } from './blocks.ts';
 import { blockTools } from './block-tools.ts';
+import { widgetTools } from './widget-tools.ts';
+import type { Widgets } from './widgets/index.ts';
 import type { Config } from './config.ts';
 import type { Drafts } from './drafts.ts';
 import type { Events } from './events.ts';
@@ -45,6 +47,7 @@ ${music ? '- A song is a line of its own: [!music id=<Apple Music song id>]\n' :
 - Other blocks open with ::: and a name and close with a line of :::. What stands between is their text:
   - :::gallery holds one picture per line, then an empty line and the caption.
   - :::video {src="…"} and :::embed {src="…"} hold a caption. :::audio {src="…"} holds a title.
+  - :::widget {src="…" title="…"} is something interactive made for this text; it holds a caption. make_widget gives it, read_widget its code. Leave the address as it is.
   - :::bookmark {url="…" title="…" description="…" image="…"} is a link with a face. It holds a caption.
   - :::callout 💡 {color="blue"} is a short note set apart. :::toggle Title hides what it holds until it is opened.
   - :::button {href="…"} holds the words on it.
@@ -105,6 +108,7 @@ export class Agents {
     private files: Files,
     private events: Events,
     private shelf: Shelf,
+    private widgets: Widgets,
   ) {}
 
   // --- Helpers ---------------------------------------------------------------
@@ -648,6 +652,7 @@ export class Agents {
         },
       },
       ...libraryTools({ store: this.store, sites: this.sites, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), change: this.change }, agent),
+      ...widgetTools(this.widgets, this.texts, this.config),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
     ];
   }

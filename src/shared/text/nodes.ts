@@ -10,6 +10,7 @@ import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 
 import { captionOf, cardNodes, own, sizeOf, widthOf, type Width } from './cards.ts';
+import { WidgetNode } from './widgets.ts';
 import { writePicture } from './containers.ts';
 import { appleMusicId, parseMusicDirective, writeMusicDirective, type SongSource } from './music-input.ts';
 import { t } from '../words.ts';
@@ -217,4 +218,4 @@ export function textNodes(): Extensions {
 
 /** The same vocabulary without a browser. */
 export const bareNodes = (sources: SongSource[]): Extensions =>
-  [...textNodes(), MusicNode.configure({ sources }), FigureNode, ...cardNodes(), HtmlBlockNode];
+  [...textNodes(), MusicNode.configure({ sources }), FigureNode, ...cardNodes(), WidgetNode, HtmlBlockNode];

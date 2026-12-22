@@ -650,6 +650,26 @@ export const zh = {
   'Redo': '重做',
   'Leave the text': '离开正文',
 
+  // Widgets
+  'Widget': '小组件',
+  'Paste what Claude made, or say what you want': '粘贴 Claude 写的代码，或说想要什么',
+  'Paste the answer here': '把它写的贴到这里',
+  'Code, or what you want': '代码，或想要什么',
+  'What should change?': '要改什么？',
+  'Choose a file': '选文件',
+  'Change it': '改',
+  'What it is': '名字',
+  'What it is, in a few words': '一句话说它是什么',
+  'Height in pixels': '高度（像素）',
+  'It stopped': '出错了',
+  'Mend it': '修好它',
+  'Without {what}, which cannot be had': '拿不到 {what}，先不用它',
+  'It cannot ask other places for anything': '它不能联网取数据，数据要写在代码里',
+  'It is larger than 1 MB': '超过 1 MB 了',
+  'This is neither a component nor HTML': '这不是组件，也不是 HTML',
+  'There is no icon {names}': '没有图标 {names}',
+  'There is no library {name}. There are {names}': '没有 {name} 这个库，能用的是 {names}',
+
   // Blocks
   '“{line}” does not read as {shape}': '“{line}”对不上 {shape}',
   'What you want': '想要什么',
