@@ -4,6 +4,7 @@ import * as Y from 'yjs';
 import { compact, lostIn, overruledBy, takesAway } from '../src/shared/text/lost.ts';
 import { line, words, write } from './fakes.ts';
 
+interface Side { doc: Y.Doc; before: Uint8Array; update: Uint8Array }
 /** Two copies of one text, and what each did since. */
 function apart(one: (doc: Y.Doc) => void, other: (doc: Y.Doc) => void) {
   const start = new Y.Doc();
@@ -14,8 +15,8 @@ function apart(one: (doc: Y.Doc) => void, other: (doc: Y.Doc) => void) {
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(start));
     const before = Y.encodeStateVector(doc);
     change(doc);
-    return { doc, update: Y.encodeStateAsUpdate(doc, before) };
-  }) as [{ doc: Y.Doc; update: Uint8Array }, { doc: Y.Doc; update: Uint8Array }];
+    return { doc, before: Y.encodeStateAsUpdate(start), update: Y.encodeStateAsUpdate(doc, before) };
+  }) as [Side, Side];
 }
 const more = (doc: Y.Doc) => line(doc, 0).insert(5, ' and more');
 const drop = (doc: Y.Doc) => doc.getXmlFragment('default').delete(0, 1);
@@ -53,4 +54,14 @@ test('of changes that lie side by side, how the text stood before one took the o
   const small = new Y.Doc();
   Y.applyUpdate(small, compact([whole, dropper.update]));
   expect(words(small)).toBe('second');
+});
+
+test('also when the words came in a change that took something away itself', () => {
+  // Enter in the middle of a line: its second half goes into a new paragraph.
+  const split = (doc: Y.Doc) => doc.transact(() => { line(doc, 0).delete(3, 2); line(doc, 0).insert(3, ' unseen'); });
+  const [writer, dropper] = apart(split, drop);
+  for (const order of [[writer.update, dropper.update], [dropper.update, writer.update]]) {
+    const states = lostIn([writer.before, ...order]);
+    expect(states.some((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return words(doc).includes('unseen'); })).toBe(true);
+  }
 });
