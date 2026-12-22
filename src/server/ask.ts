@@ -3,6 +3,8 @@
 
 import { readBlock, writeBlock } from '../shared/blocks/file.ts';
 import { promptFor } from '../shared/blocks/guide.ts';
+import { codeIn, kindOf } from '../shared/text/widget-code.ts';
+import { widgetPrompt, type WidgetWish } from '../shared/text/widget-guide.ts';
 import type { Config } from './config.ts';
 import type { Texts } from './text.ts';
 
@@ -36,6 +38,22 @@ export async function designBlock({ wish, file }: { wish: string; file?: string 
     if (read?.block && !read.trouble.length) return writeBlock(read.block);
     if (!left) return null;
     turns.push({ role: 'assistant', content: said }, { role: 'user', content: read ? `This is wrong with it:\n${read.trouble.map(({ line, message }) => `${line ? `Line ${line}: ` : ''}${message}`).join('\n')}\n\nGive the whole file again.` : 'There is no block in this. Give the whole file, in one code block.' });
+  }
+}
+
+/** A widget as somebody described it. `make` says what is wrong with one, and that goes back once. */
+export async function designWidget<Made>({ wish, code, trouble, around }: WidgetWish, make: (code: string) => Promise<Made | { wrong: string }>, config: Config): Promise<Made | null> {
+  if (!config.ask) return null;
+  const turns: Turn[] = [{ role: 'user', content: widgetPrompt(config.origin, { wish: wish.slice(0, LIMIT), code: code?.slice(0, 200_000), trouble: trouble?.slice(0, LIMIT), around: around?.slice(0, LIMIT) }) }];
+  for (let left = 1; ; left -= 1) {
+    const said = await ask(config.ask, turns, 3 * TIMEOUT);
+    const written = codeIn(said);
+    const made = kindOf(written) ? await make(written) : { wrong: 'There is no code in this. Give all of it, in one code block.' };
+    if (!(made && typeof made === 'object' && 'wrong' in made)) return made as Made;
+    if (!left) return null;
+    turns.push({ role: 'assistant', content: said }, { role: 'user', content: `${made.wrong}
+
+Give all of it again.` });
   }
 }
 

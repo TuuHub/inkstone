@@ -49,6 +49,10 @@ keeps every version, and a way out to the site that shows the posts.
 The interface is in English and Chinese, and follows your browser until you
 choose one.
 
+How to use it is in the manual: [English](docs/en/start.md), [中文](docs/zh/start.md).
+The app shows the same pages at `/docs`, and beside a page where you press its
+question mark. This README is for running Inkstone and connecting things to it.
+
 ## Run it
 
 On a machine of your own, as below, or [at the edge](#at-the-edge) on Cloudflare.
@@ -85,25 +89,8 @@ add a new one there, by a link; a password goes on working.
 
 ## Keep files in a bucket
 
-Settings, Storage, Connect a bucket. It takes four things: the address of the S3
-API, the bucket's name, an access key and its secret. The key has to read and
-write there; it need not list or delete.
-
-| | Address |
-| --- | --- |
-| Cloudflare R2 | `https://<account>.r2.cloudflarestorage.com` |
-| AWS | `https://s3.<region>.amazonaws.com` |
-| Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
-| MinIO, Garage, RustFS and others | Where yours runs, such as `http://minio:9000` |
-
-Inkstone writes a file there, reads it back and takes it away before it uses the
-bucket, and says which field is wrong if one is. The region is found out by
-itself. New files go there from then on; Move brings those you have.
-
-The bucket can stay private: files are read through Inkstone, under the address
-they always had. With a **public address**, such as a domain on an R2 bucket,
-published posts name their files there instead, and readers no longer need your
-Inkstone to be up. Drafts and the editor go on as before.
+Settings, Storage takes R2 or any bucket that speaks S3; [Storage](docs/en/storage.md)
+says how, and what to look at when it does not work.
 
 It can be set from outside too, with `S3_ENDPOINT`, `S3_BUCKET`,
 `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and if you like `S3_REGION`,
@@ -212,23 +199,36 @@ block, gives its file; Import takes one, and so does pasting it on the list.
 A published post keeps the look it went out with. After a change, the page of
 the block offers to bring the posts that have it up to date.
 
+## Put in what Claude made
+
+A chart to hover over, a small simulation, a drawing that moves: what Claude
+makes as an artifact or shows in a chat goes into a text as it is. It is made
+for that one place, so it is in no list; a block is for what comes back.
+
+- **Paste its code** into the text, or drop the `.jsx` or `.html` file there. A
+  React component or HTML, either will do. Undo gives you the code instead.
+- **Say what you want**: type `/`, Widget. What you write there goes to an agent,
+  with what stands around it, and its answer is pasted back in the same place.
+- **An agent that is connected** has `make_widget` and puts it in by itself.
+
+What is wrong is said with its line. The code stays with the text: open it, change
+it, or say what should be different.
+
+React, recharts, lucide-react, motion, d3, three, chart.js, mathjs, lodash,
+papaparse, Tailwind and the usual parts of shadcn/ui are there. HTML that loads a
+library or a Google font has it brought in once, and is given it from here after
+that. It runs in a frame of its own, so it cannot see or change the page around
+it, whoever wrote it. It cannot ask for data either: `fetch` and `window.claude`
+do not work. Pictures from https addresses do.
+
 ## Bring your posts
 
-Settings, Import and export, or drop the file there:
+WordPress, Ghost, Markdown and HTML, under Settings, Import and export. What to
+take from each, and what does not come along, is in
+[Import and export](docs/en/transfer.md).
 
-| From | What to take |
-| --- | --- |
-| WordPress | The `.xml` of Tools, Export. Blocks and the shortcodes of older posts both work. |
-| Ghost | The `.json` of its export. |
-| Markdown | Files, or a zip of a folder with its pictures: Hugo, Hexo, Jekyll, Obsidian, Notion. Dates, tags, covers and the like are read from the top of a file. |
-| HTML | Pages, or a zip of them, such as Medium's. |
-
-With more than one space, say which one they go into. In a space for notes the
-folders of a vault become notes that lie under one another.
-
-Galleries, films, captions, embeds and the rest become blocks. What there is no
-block for, such as a script, is kept as it was written. A post whose address is
-taken is left out, so the same file can be brought in twice.
+`tests/exports` holds an export of each, made by Ghost 6.85 and WordPress 7.2
+from posts with everything their editors have.
 
 ## Connect your site
 
@@ -240,6 +240,7 @@ site of your own, open Settings, Connection:
 | Post address | Where a post ends up, such as `https://example.com/blog/{slug}`. |
 | Translation address | The same for a translation: `https://example.com/{lang}/blog/{slug}`. |
 | Deploy hook | Called with `POST` when a post goes out or comes back in. |
+| Share images | Draws the picture shared links show for a post without a cover. See below. |
 | Site key | Lets your site read what is published, and signs those calls. |
 
 New space, Site opens another one, with its own drafts, address, hook and key.
@@ -266,6 +267,25 @@ Your site then does three things:
 
 A site that builds itself can report a failed build to
 `POST /api/site/releases/{release}` with `{ "state": "failed", "error": "…" }`.
+
+### Pictures for shared links
+
+A post without a cover still has a picture where its link is shared, drawn by
+[OGIS](https://github.com/bunizao/ogis). Pick a look under Settings,
+Connection. The service gets the title, description, author, first tag, date,
+and your name, logo and accent colour, also of a draft while you look at its
+share card. It is `https://og.tuuhub.com` until you put the address of your own
+under Share images; empty the row to have none.
+
+Further options of OGIS can stand in the address: `https://og.example.com/api/og?pixelFont=zpix`.
+
+Any other service will do whose address says what goes where:
+`https://img.example.com/{title}.png?by={author}`. The marks are `{title}`,
+`{excerpt}`, `{site}`, `{author}`, `{avatar}`, `{tag}`, `{date}`, `{icon}`,
+`{accent}`, `{lang}` and `{ts}`, which changes with every version.
+
+For your page's `og:image`, use `seo.image` of the text: the cover, or else
+this picture, or empty. `shareImage` stays the cover alone.
 
 ### Show a draft on your own page
 
@@ -326,6 +346,17 @@ A song is `music`: as written it is `[!music id=…]`, its Apple Music number.
 
 When a look changes and the posts are brought up to date, the deploy hook is
 called with `"event": "blocks"` and the posts it was about.
+
+A widget is a frame that names its page here and has its height at any width, so
+your site needs nothing for it but to allow frames from your Inkstone. One line
+more, and it follows the light and dark of your page and grows when something in
+it opens:
+
+```html
+<script src="https://your-inkstone/widgets.js" defer></script>
+```
+
+In feeds and mail, where nothing runs, it is a link with its title.
 
 ### Marks your site already has
 
@@ -427,10 +458,12 @@ Connect with a key. It goes in the `Authorization` header as a bearer token.
 Each of these can also be switched by itself: one that may edit and publish, say,
 but not delete.
 
-An agent works in Markdown, with `:::gallery`, `:::callout` and the like for what
-Markdown has no signs for. Its edits go into the open document live, and the
-parts it did not touch stay exactly as they were. One without permission to
-publish can ask you to.
+An agent works in Markdown, with `:::gallery`, `:::callout`, `:::widget` and the
+like for what Markdown has no signs for. Its edits go into the open document live, and the
+parts it did not touch stay exactly as they were. What you wrote while it worked
+stays too, even when it sends the whole text back. Where you both changed the
+same paragraph yours stands, and what the agent wanted waits beside it as a
+suggestion. One without permission to publish can ask you to.
 
 ### Ask it something
 
@@ -466,6 +499,11 @@ and a disk, `edge.ts` what is only true on Cloudflare; the rest runs on both, so
 uses neither `Bun` nor `node:fs`, and starts nothing when a module loads.
 `tests/whole.ts` walks through a running one from outside, whichever it is. Posts, tags and settings travel as small changes with a
 number each; texts are [Yjs](https://yjs.dev) documents.
+
+The manual is Markdown in `docs/`, a file per page and language. Name a new page
+in `SHELF` in `src/client/Docs.tsx`; one called like a page of settings (`sites`,
+`agents`, `blocks`) gives that page its question mark. A change to what somebody
+sees or does belongs in the same commit as the change to its page.
 
 Colours, faces and spacing are custom properties at the top of
 `src/client/styles.css`. To add a setting, give it a type, a default and a check

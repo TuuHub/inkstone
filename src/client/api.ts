@@ -4,7 +4,9 @@ import type { Block, Shared } from '../shared/model.ts';
 import type { GuestNote } from '../shared/protocol.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
+import type { WidgetWish } from '../shared/text/widget-guide.ts';
 import type { Room } from './Reach.tsx';
+import type { Made } from './widgets.ts';
 
 export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean }
 export interface Me {
@@ -124,6 +126,12 @@ export const api = {
   /** By the model behind the server, when there is one. Gives the file. */
   designBlock: (wish: string, file?: string) => post<{ file: string }>('blocks/design', { wish, file }).then((made) => made.file),
 
+  makeWidget: (code: string, title: string) => post<Made>('widgets', { code, title }),
+  designWidget: (wish: WidgetWish & { title: string }) => post<Made>('widgets/design', wish),
+  widgetCode: (name: string) => get<{ code: string }>(`widgets/${name}`).then(({ code }) => code),
+  widgetSizes: (name: string, sizes: number[]) => ask<{ ok: true }>('PUT', `widgets/${name}`, { sizes }),
+  widgetsWaiting: () => get<{ waiting: string[] }>('widgets').then(({ waiting }) => waiting),
+
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),
   leaveBucket: () => ask<Storage>('DELETE', 'storage'),
@@ -159,6 +167,8 @@ export const api = {
   restate: (body: string, rev: number, update: Uint8Array<ArrayBuffer>) => post(`restate/${encodeURIComponent(body)}?rev=${rev}`, new Blob([update], { type: 'application/octet-stream' })),
   restore: (id: number) => post(`versions/${id}`),
 
+  /** Fetched by the server: a page may not read what is on another site. */
+  takeMedia: (url: string) => post<{ url: string }>('media/from', { url }).then((kept) => kept.url),
   /** By the one kind of request that says how far along it is. */
   keepMedia: (file: Blob, onPart?: (part: number) => void) => new Promise<string>((resolve, reject) => {
     const request = new XMLHttpRequest();

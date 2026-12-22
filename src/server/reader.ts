@@ -78,7 +78,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
     `<meta property="og:title" content="${escape(text.seo.title)}">`,
     `<meta property="og:description" content="${escape(text.seo.description)}">`,
     `<meta property="og:url" content="${escape(text.url ?? '')}">`,
-    post.shareImage ? `<meta property="og:image" content="${escape(new URL(post.shareImage, config.origin).href)}"><meta name="twitter:card" content="summary_large_image">` : '',
+    text.seo.image ? `<meta property="og:image" content="${escape(text.seo.image)}"><meta name="twitter:card" content="summary_large_image">` : '',
   ].join('');
   const others = Object.entries(post.texts).filter(([other]) => other !== lang)
     .map(([other, { url }]) => `<a hreflang="${escape(other)}" href="${escape(url ?? '')}">${escape(new Intl.DisplayNames([other], { type: 'language' }).of(other) ?? other)}</a>`).join('');
@@ -87,7 +87,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const credit = by ? (/^https?:/u.test(by.url) ? `<a href="${escape(by.url)}">${escape(by.name)}</a>` : escape(by.name)) : '';
   const caption = [escape(post.shareImageCaption ?? ''), credit].filter(Boolean).join(' · ');
   const cover = post.shareImage ? `<figure class="cover"><img src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
-  return page(lang, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}${day(post.publishedAt, lang)}${others}</p>${html}</article>${draft ? `<script>${FOLLOW}</script>` : ''}`);
+  return page(lang, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}${day(post.publishedAt, lang)}${others}</p>${html}</article>${html.includes('data-widget=') ? `<script src="${escape(config.origin)}/widgets.js" defer></script>` : ''}${draft ? `<script>${FOLLOW}</script>` : ''}`);
 }
 
 export function renderList(posts: Published[], { name, languages }: SettingsFields): string {

@@ -6,9 +6,11 @@ import { api, type Library, type Me } from './api.ts';
 import { App } from './App.tsx';
 import { GuestDoor } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
+import { DocsDoor } from './Docs.tsx';
 import { writeIn } from './look.ts';
 import { makeWorld, WorldProvider, type World } from './library.tsx';
 import { isNew, Login } from './Login.tsx';
+import { useRoute } from './route.ts';
 import './styles.css';
 import { startFiles } from './sync/files.ts';
 import { Sync } from './sync/sync.ts';
@@ -38,6 +40,7 @@ function Root() {
   const stop = (me: Me) => setDoor({ me, open: false });
   const letIn = () => setDoor((now) => now && { ...now, open: true });
   const [owner, setOwner] = React.useState<Me | null>(null);
+  const route = useRoute();
 
   const start = React.useCallback(async () => {
     if (asksIn) {
@@ -72,6 +75,7 @@ function Root() {
 
   const enter = React.useCallback(() => { if (world) window.location.reload(); else void start(); }, [world, start]);
   const leave = React.useCallback(() => setDoor(null), []);
+  if (door && !door.open && route.page === 'docs') return <DocsDoor doc={route.doc} />;
   return (
     <>
       {(!door || door.open) && (owner ? <Authorize me={owner} /> : world && <WorldProvider value={world}><App /></WorldProvider>)}

@@ -14,15 +14,34 @@ const set = (next: boolean) => { open = next; for (const listener of listeners) 
 export const openShortcuts = (): void => set(true);
 export const turnShortcuts = (): void => set(!open);
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
+export const closeShortcuts = (): void => { if (open) set(false); };
+export const useShortcutsOpen = (): boolean => React.useSyncExternalStore(subscribe, () => open);
+
+/** Escape closes what stands beside the page, before the page hears it and goes back. */
+export function useEscape(panel: React.RefObject<HTMLElement | null>, close: () => void): void {
+  React.useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || document.querySelector('dialog[open], .hang')) return;
+      const { target } = event;
+      if (!(target instanceof Node && panel.current?.contains(target)) && target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea'))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    };
+    document.addEventListener('keydown', escape, true);
+    return () => document.removeEventListener('keydown', escape, true);
+  }, [panel, close]);
+}
 
 export function Guide({ of }: { of: Part['id'] }) {
-  return React.useSyncExternalStore(subscribe, () => open) ? <Open of={of} /> : null;
+  return useShortcutsOpen() ? <Open of={of} /> : null;
 }
 
 function Open({ of }: { of: Part['id'] }) {
   const [query, setQuery] = React.useState('');
   const input = React.useRef<HTMLInputElement>(null);
   const list = React.useRef<HTMLDivElement>(null);
+  const panel = React.useRef<HTMLElement>(null);
   const back = React.useRef(document.activeElement);
   useMore(list);
   const close = React.useCallback(() => {
@@ -30,19 +49,7 @@ function Open({ of }: { of: Part['id'] }) {
     if (back.current instanceof HTMLElement && back.current.isConnected) back.current.focus({ preventScroll: true });
   }, []);
   React.useEffect(() => input.current?.focus({ preventScroll: true }), []);
-  React.useEffect(() => {
-    // Before the page hears it, which would go back.
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing || document.querySelector('dialog[open], .hang')) return;
-      const mine = event.target instanceof Element && event.target.closest('.guide');
-      if (!mine && event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea'))) return;
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    };
-    document.addEventListener('keydown', escape, true);
-    return () => document.removeEventListener('keydown', escape, true);
-  }, [close]);
+  useEscape(panel, close);
   React.useEffect(() => { list.current?.scrollTo({ top: 0 }); }, [query, of]);
 
   const words = query.trim().toLowerCase();
@@ -50,7 +57,7 @@ function Open({ of }: { of: Part['id'] }) {
     .map((part) => ({ ...part, list: part.list.filter(({ label, words: more }) => !words || `${part.name} ${label} ${more}`.toLowerCase().includes(words)) }))
     .filter((part) => part.list.length);
   return (
-    <aside className="guide" role="dialog" aria-label={t('Shortcuts')}>
+    <aside ref={panel} className="guide" role="dialog" aria-label={t('Shortcuts')}>
       <div className="guide-top">
         <h2>{t('Shortcuts')}</h2>
         <Keys of={KEYS.guide} />

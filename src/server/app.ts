@@ -7,17 +7,19 @@ import * as Y from 'yjs';
 import { SKILL, skillFor } from '../shared/blocks/guide.ts';
 import { ID, isBody, langsOf, MAIN, NEW_SETTINGS, SETTINGS } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
+import { said } from '../shared/text/widget-code.ts';
 import { Agents, instructions, ownBlocks } from './agents.ts';
-import { answerQuestion, designBlock } from './ask.ts';
+import { answerQuestion, designBlock, designWidget } from './ask.ts';
 import { Auth, hash, OWNER, type Leave, type Permission } from './auth.ts';
 import { Shelf } from './blocks.ts';
+import { Cards } from './cards.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { Drafts } from './drafts.ts';
 import { Events } from './events.ts';
 import { Exports, zip } from './export.ts';
-import { faceOf } from './face.ts';
-import { Files, type Ground } from './files.ts';
+import { faceOf, fetchOut } from './face.ts';
+import { asNamed, Files, type Ground } from './files.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
@@ -34,6 +36,7 @@ import { Songs } from './songs.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
+import { Widgets, WidgetTrouble } from './widgets/index.ts';
 
 /** One browser that is connected. */
 export interface Line {
@@ -65,11 +68,11 @@ const json = (data: unknown, status = 200, headers: Record<string, string> = {})
 const no = (status: number, error = '') => json({ error }, status);
 
 /** A draft is shown in a frame, and says when it is there. */
-const DRAFT_POLICY = (reader: string) => `${reader}; script-src 'sha256-${createHash('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
-const READER_POLICY = "default-src 'none'; img-src * data:; media-src *; frame-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+const DRAFT_POLICY = (origin: string) => `${READER_POLICY(origin)}; script-src ${origin}/widgets.js 'sha256-${createHash('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
+const READER_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src *; frame-src https: ${origin}/widget/; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`;
 /** `site`: where the styles and letters of previews come from. They run no scripts. */
-const appPolicy = (site: string) => [
-  "default-src 'self'", "img-src 'self' https: data: blob:", "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
+const appPolicy = (site: string, cards: string) => [
+  "default-src 'self'", `img-src 'self' https: data: blob: ${cards}`, "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
   `style-src 'self' 'unsafe-inline' ${site}`, `font-src 'self' data: ${site}`, `frame-src 'self' https: blob: data: ${site}`,
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
@@ -78,6 +81,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
+  const cards = new Cards(store, config);
   const songs = new Songs(db, config, sites);
   const shelf = new Shelf(store, texts, config, songs);
   const releases = new Releases(store, texts, shelf, config, sites, times);
@@ -85,10 +89,12 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const files = new Files(db, ground, config.bucket, config.origin);
   const exports = new Exports(store, texts, config, files);
   const unread = new UnreadEdits(store);
+  const widgets = new Widgets(db, files, pages, config.origin);
+  shelf.heights = (name) => widgets.known(name);
   const guests = new Guests(db, store, texts, new URL(config.origin).protocol === 'https:');
   const auth = new Auth(db, config.origin);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
-  const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+  const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' '), sites.cards().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   const lines = new Set<Line>();
   const tell = (message: string | Uint8Array, but?: unknown) => { for (const line of lines) if (line.ready && line !== but) line.send(message); };
 
@@ -99,7 +105,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   // First, so that a page has heard of a comment before it hears that an agent has.
   store.onActions((actions) => send({ type: 'sync', actions }));
   const events = new Events(store, auth, config.origin, (states) => send({ type: 'agents', agents: states }), reach);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events, shelf);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events, shelf, widgets);
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     tell(writeBody({ kind: BODY.update, ...change }), from);
@@ -299,6 +305,24 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
           return made ? json({ file: made }) : no(502, 'design');
         }
         return method === 'POST' && id === 'redraw' ? json({ redrawn: releases.redraw(url.searchParams.get('block') ?? undefined).length }) : no(405);
+      case 'widgets': {
+        if (method === 'POST') {
+          const asked = await read<{ code?: string; title?: string; wish?: string; trouble?: string; around?: string }>();
+          const wrong = (error: unknown) => { if (!(error instanceof WidgetTrouble)) throw error; return { note: error.note, line: error.line }; };
+          if (id === 'design') {
+            const made = await designWidget({ ...asked, wish: String(asked.wish ?? '') }, (code) => widgets.make(code, asked.title).catch((error: unknown) => {
+              const { note, line } = wrong(error);
+              return { wrong: `${line ? `Line ${line}: ` : ''}${typeof note === 'string' ? note : said(note)}` };
+            }), config).catch((error: unknown) => { console.error('design', error); return null; });
+            return made ? json(made, 201) : no(502, 'design');
+          }
+          return await widgets.make(String(asked.code ?? ''), String(asked.title ?? '')).then((made) => json(made, 201), (error: unknown) => json({ error: 'code', ...wrong(error) }, 422));
+        }
+        if (method === 'PUT') return widgets.measured(id ?? '', (await read<{ sizes?: number[] }>()).sizes) ? json({ ok: true }) : no(400, 'sizes');
+        if (!id) return json({ waiting: widgets.waiting() });
+        const code = await widgets.code(id);
+        return code === null ? no(404) : json({ code });
+      }
       case 'piece': {
         if (method !== 'POST') return no(405);
         const { node, lang } = await read<{ node?: object; lang?: string }>();
@@ -346,7 +370,14 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       }
       case 'media': {
         if (method !== 'POST') return no(405);
-        const kept = await files.keep(request);
+        let file: Request | Response = request;
+        if (id === 'from') {
+          const { url: address } = await read<{ url?: unknown }>();
+          const found = await fetchOut(String(address ?? ''), AbortSignal.timeout(120_000), { Accept: 'image/*,audio/*,video/*' }).catch(() => null);
+          if (!found?.response.ok) return no(404, 'address');
+          file = asNamed(found.response, found.at);
+        }
+        const kept = await files.keep(file);
         return 'error' in kept ? no(kept.status, kept.error) : json({ url: new URL(kept.url, config.origin).href }, 201);
       }
       case 'storage': {
@@ -466,13 +497,13 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     const said = url.searchParams.get('draws');
     const way = { draws: said === null ? shelf.drawnBy(space) : new Set(said.split(',').map((name) => name.trim())), plain: url.searchParams.has('plain') };
     if (area === 'posts' && request.method === 'GET') {
-      if (!id) return json(files.outside({ posts: releases.published(space).map((post) => shelf.give(post, way)) }));
+      if (!id) return json(files.outside({ posts: releases.published(space).map((post) => cards.give(shelf.give(post, way))) }));
       const post = releases.publishedAs(decodeURIComponent(id), space);
-      return post ? json(files.outside({ post: shelf.give(post, way) })) : no(404);
+      return post ? json(files.outside({ post: cards.give(shelf.give(post, way)) })) : no(404);
     }
     if (area === 'drafts' && request.method === 'GET' && id) {
       const post = await drafts.read(id, space);
-      return post ? json(files.outside({ post: shelf.give(post, way) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
+      return post ? json(files.outside({ post: cards.give(shelf.give(post, way)) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
     }
     if (area === 'releases' && request.method === 'POST' && id) {
       const { state, error } = (await request.json().catch(() => ({}))) as { state?: string; error?: string };
@@ -485,7 +516,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   // --- The built-in reader ------------------------------------------------------------------
 
   const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, {
-    status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': READER_POLICY, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
+    status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
   });
   const nothing = () => html('<!doctype html><title>404</title>404', 404);
 
@@ -507,10 +538,10 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   }
 
   async function show(published: Published, lang: string, isDraft = false): Promise<Response> {
-    const post = files.outside(shelf.give(published, { draws: new Set() }));
+    const post = files.outside(cards.give(shelf.give(published, { draws: new Set() })));
     const text = post.texts[lang];
     if (!text) return nothing();
-    return html(renderPost(post, lang, text, config, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(READER_POLICY), 'X-Robots-Tag': 'noindex' } : {});
+    return html(renderPost(post, lang, text, config, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' } : {});
   }
 
   // --- The app's own files --------------------------------------------------------------------
@@ -549,6 +580,8 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
           return manifest();
         case 'media':
           return await files.serve(rest[0] ?? '', request);
+        case 'widget':
+          return await widgets.serve(rest[0] ?? '', request);
         case 'read':
           return await reader(rest.filter(Boolean));
         case 'draft':

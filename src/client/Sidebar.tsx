@@ -4,6 +4,7 @@ import { authorsOf, MAIN, type Post, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { useShell } from './App.tsx';
+import { DocsList } from './Docs.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
@@ -14,7 +15,7 @@ import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, SCOPES } from './settings.ts';
 import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
 import { openMenu } from './ui/Over.tsx';
-import { Button, composing, Keys, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
+import { Button, composing, Keys, Menu, Pop, say, type MenuItem, Unfold } from './ui/ui.tsx';
 
 const Row = ({ to, icon, name, count, current, away }: { to: string; icon?: IconName; name: string; count?: number; current?: boolean; away?: boolean }) => {
   const inside = (
@@ -92,7 +93,7 @@ function Note({ post, space }: { post: Post; space: Space }) {
         {inside && <Fold open={open} always onTurn={() => turn([post.id])} />}
         <Button icon="plus" label={t('New note under it')} shortcut={KEYS.under} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />
       </div>
-      {inside && open && <Notes space={space} under={post.id} />}
+      {inside && <Unfold open={open}><Notes space={space} under={post.id} /></Unfold>}
     </li>
   );
 }
@@ -149,8 +150,10 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
           </>
         )}
       </div>
-      {!folded && notes && <Notes space={space} />}
-      {!folded && shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <li key={shelf}><Row to={shelfPath(shelf, space.id)} name={SHELF_NAMES[shelf]} count={count(shelf)} current={at === shelf} /></li>)}</ul>}
+      <Unfold open={!folded}>
+        {notes && <Notes space={space} />}
+        {shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <li key={shelf}><Row to={shelfPath(shelf, space.id)} name={SHELF_NAMES[shelf]} count={count(shelf)} current={at === shelf} /></li>)}</ul>}
+      </Unfold>
     </li>
   );
 }
@@ -249,8 +252,20 @@ function Library({ onHide }: { onHide: () => void }) {
       </div>
       <Status />
       <ul className="side-foot">
-        <li><button type="button" className="side-row" onClick={openHelp}><Icon name="help" /><span className="row-label">{t('Writing help')}</span></button></li>
-        <li><button type="button" className="side-row" onClick={openShortcuts}><Icon name="keyboard" /><span className="row-label">{t('Shortcuts')}</span></button></li>
+        <li>
+          <Pop label={t('Help')} placement="top-start" button={(props) => <button type="button" className="side-row" {...props}><Icon name="help" /><span className="row-label">{t('Help')}</span></button>}>
+            {(close) => (
+              <Menu
+                onDone={close}
+                items={[
+                  { id: 'docs', label: t('Docs'), icon: 'book', run: () => go('/docs/start') },
+                  { id: 'writing', label: t('Writing help'), icon: 'text', keys: KEYS.help, run: openHelp },
+                  { id: 'shortcuts', label: t('Shortcuts'), icon: 'keyboard', keys: KEYS.guide, run: openShortcuts },
+                ]}
+              />
+            )}
+          </Pop>
+        </li>
         <li><Row to="/settings/look" icon="gear" name={t('Settings')} /></li>
         {me && <li><Link to="/settings/authors" className="side-row side-me"><Face of={me} size={22} /><span className="row-label">{me.name}</span></Link></li>}
       </ul>
@@ -323,6 +338,7 @@ function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
 
 export function Sidebar({ onHide }: { onHide: () => void }) {
   const route = useRoute();
+  if (route.page === 'docs') return <nav aria-label={t('Docs')}><DocsList doc={route.doc} onHide={onHide} /></nav>;
   return route.page === 'settings'
     ? <nav aria-label={t('Settings')}><Scopes section={route.section} onHide={onHide} /></nav>
     : <nav aria-label={t('Posts')}><Library onHide={onHide} /></nav>;

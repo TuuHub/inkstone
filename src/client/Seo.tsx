@@ -4,6 +4,7 @@ import { DESCRIPTION_ROOM, room, TITLE_ROOM } from '../shared/checks.ts';
 import { inLang, langField, said, type Post, type PostFields } from '../shared/model.ts';
 import { atWidth } from '../shared/pictures.ts';
 import { t } from '../shared/words.ts';
+import { Card, cardOf } from './Card.tsx';
 import { CoverPicker, NO_COVER } from './Cover.tsx';
 import { Icon } from './icons.tsx';
 import { publicUrl, siteName, useSettings, useWorld } from './library.tsx';
@@ -40,6 +41,7 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
   const seen = said(post, lang, opening);
   const url = URL.parse(publicUrl(world, post, lang));
   const path = url ? decodeURIComponent(url.pathname).split('/').filter(Boolean) : [];
+  const card = cardOf(world, settings, post, lang, seen.description);
   const hidden = post.noindex || post.visibility === 'unlisted';
 
   return (
@@ -59,7 +61,7 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
       <figure className="look">
         <div className="share" lang={lang}>
           <button type="button" className="share-image" data-field="shareImage" aria-label={post.shareImage ? t('Change cover') : t('Choose a cover')} onClick={() => setPicking(true)}>
-            {post.shareImage ? <img src={atWidth(post.shareImage, 800)} alt="" referrerPolicy="no-referrer" /> : <span><Icon name="image" />{t('Choose a cover')}</span>}
+            {post.shareImage ? <img src={atWidth(post.shareImage, 800)} alt="" referrerPolicy="no-referrer" /> : <Card src={card}><Icon name="image" />{t('Choose a cover')}</Card>}
           </button>
           <span className="share-text"><span>{url?.host}</span><b>{seen.title || t('Title')}</b></span>
         </div>
