@@ -65,3 +65,15 @@ test('also when the words came in a change that took something away itself', () 
     expect(states.some((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return words(doc).includes('unseen'); })).toBe(true);
   }
 });
+
+test('and when what they stood in was cleared away before they came', () => {
+  const [writer, dropper] = apart(more, drop);
+  // Folded, the text on the disk no longer knows what stood in the paragraph.
+  const folded = compact([Y.encodeStateAsUpdate(dropper.doc)]);
+  const states = lostIn([folded, writer.update]);
+  expect(states.map((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return words(doc); })).toEqual(['second| and more']);
+  // What its own writer took back is nobody's loss.
+  const before = Y.encodeStateVector(writer.doc);
+  line(writer.doc, 0).delete(5, 9);
+  expect(lostIn([folded, writer.update, Y.encodeStateAsUpdate(writer.doc, before)])).toEqual([]);
+});
