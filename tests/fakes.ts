@@ -18,7 +18,7 @@ const RealChannel = globalThis.BroadcastChannel;
 
 export class Place {
   /** Every library in one test file has a port of its own. */
-  private static next = 4801;
+  private static next = Number(process.env.PORTS ?? 4801);
   readonly port = Place.next++;
   readonly origin = `http://localhost:${this.port}`;
   readonly folder = mkdtempSync(join(tmpdir(), 'inkstone-off-'));
@@ -110,7 +110,7 @@ export class Browser {
         this.tabs.delete(tab);
         const inside = sync as Any;
         inside.connect = () => undefined;
-        inside.dead = true;
+        inside.shut = true;
         for (const timer of ['retry', 'sendTimer', 'watch', 'sweeper']) { clearTimeout(inside[timer]); clearInterval(inside[timer]); }
         for (const text of (inside.texts as Map<string, Any>).values()) clearTimeout(text.timer as number);
         for (const channel of channels) channel.close();

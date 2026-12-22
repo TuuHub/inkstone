@@ -13,8 +13,8 @@ import * as Y from 'yjs';
 import type { BlockFields } from '../../shared/blocks/define.ts';
 import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
+import { ahead, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
-import { alive, ahead, overruled } from './lost.ts';
 import { renew, staysNew } from './renew.ts';
 
 type Fields = Record<string, unknown>;
@@ -103,6 +103,7 @@ export class Sync {
   private run = '';
   private stuck = new Set<string>();
   private old = false;
+  private shut = false;
   private left = new Set<string>();
   private news = new Set<(turned: Turned) => void>();
   private tabs = new BroadcastChannel('inkstone-texts');
@@ -297,7 +298,7 @@ export class Sync {
 
   private keepPending(entry: PendingTx, inPlaceOf?: string): void {
     this.mine.add(entry.tx.id);
-    void this.disk.savePending(entry, inPlaceOf).then(() => this.tabs.postMessage({ pending: true } satisfies FromTab));
+    void this.disk.savePending(entry, inPlaceOf).then(() => this.tell({ pending: true }));
   }
 
   /** What a socket on its way out does not take is sent again over the next. */
@@ -385,7 +386,7 @@ export class Sync {
       if ((origin === REMOTE && !text.mended) || text.closed) return;
       text.mended = false;
       this.owe(body, update);
-      this.tabs.postMessage({ body, data: update } satisfies FromTab);
+      this.tell({ body, data: update });
       text.waiting.push(update);
       if (!text.timer) text.timer = window.setTimeout(() => this.sendText(body, text), TEXT_AFTER_MS);
       if (text.waiting.length === 1) this.changed();
@@ -399,7 +400,7 @@ export class Sync {
   private async fill(body: string, text: Text): Promise<void> {
     const { meta, updates } = await this.disk.text(body);
     if (text.closed) return;
-    if (this.bring(text, updates)) this.putBy(body, text.doc, { quietly: true });
+    if (this.bring(text, updates)) this.putBy(body, {}, Y.encodeStateAsUpdate(text.doc), true);
     if (meta) this.learn(meta);
     if (updates.length > FOLD_AFTER) void this.disk.fold(body, Y.mergeUpdates).catch(() => undefined);
   }
@@ -436,10 +437,33 @@ export class Sync {
     return lost;
   }
 
-  /** Has the server keep a text as it is now among its versions. */
-  private putBy(body: string, doc: Y.Doc, { quietly, ...with_ }: { rev?: number; update?: Uint8Array; quietly?: boolean } = {}, data: Uint8Array = Y.encodeStateAsUpdate(doc)): void {
+  /**
+   * Takes in a change and keeps it. If that threw out something written here
+   * that its author never saw, the text as it was goes among the versions.
+   * `whole`: all that came while the two were apart, so it goes the other way too.
+   */
+  private receive(body: string, text: Text, update: Uint8Array, rev: number, whole = false): void {
+    const owes = isDirty(this.meta.get(body));
+    const wrote = Y.getState(text.doc.store, text.doc.clientID) > 0;
+    let before: Uint8Array | undefined;
+    let unfit = false;
+    const work = () => { unfit = this.bring(text, [update]); };
+    if ((owes || wrote) && (whole || takesAway(update))) {
+      const state = Y.encodeStateAsUpdate(text.doc);
+      const found = overruledBy(text.doc, [update], work);
+      if (found.own || (owes && found.gone) || (owes && whole && found.unborn) || unfit) before = state;
+    } else work();
+    if (before) this.putBy(body, { rev, update }, before);
+    else {
+      void this.disk.saveBody(body, { rev, update });
+      if (unfit) this.putBy(body, {}, Y.encodeStateAsUpdate(text.doc));
+    }
+  }
+
+  /** Has the server keep this state of a text among its versions. `known`: what is put by in the same stroke. */
+  private putBy(body: string, known: { rev?: number; update?: Uint8Array }, data: Uint8Array, quietly = false): void {
     const keep: Keep = { id: crypto.randomUUID(), body, data };
-    void this.disk.saveBody(body, { ...with_, keep });
+    void this.disk.saveBody(body, { ...known, keep });
     if (this.greeted) this.sendKeep(keep);
     if (!quietly) this.say({ what: 'both', body });
   }
@@ -447,10 +471,16 @@ export class Sync {
     this.send(writeBody({ kind: BODY.keep, body, by: id, data }));
   }
 
+  private tell(message: FromTab): void {
+    if (!this.shut) this.tabs.postMessage(message);
+  }
+
   private hearTab(message: FromTab): void {
+    // It would not know what it is given.
+    if (this.old) return;
     if ('body' in message) {
       const text = this.texts.get(message.body);
-      if (text) void text.loaded.then(() => { this.bring(text, [message.data]); this.turned(message.body); });
+      if (text) void text.loaded.then(() => { this.receive(message.body, text, message.data, 0); this.turned(message.body); });
     } else if (!this.greeted) {
       // With a line, the server tells of it soon enough.
       void this.recall().then(() => this.changed(...MODELS));
@@ -582,17 +612,8 @@ export class Sync {
     }
 
     if (frame.kind === BODY.answer && text) {
-      const news = frame.data.length > 2;
-      const owes = isDirty(meta);
-      const theirs = news ? frame.data : undefined;
-      // Written apart: each side may have thrown out what the other was at work on.
-      const mine = news && owes ? { state: Y.encodeStateAsUpdate(text.doc), items: alive(text.doc, frame.vector), vector: Y.encodeStateVector(text.doc) } : null;
-      const unfit = news && this.bring(text, [frame.data]);
-      if (mine && (unfit || overruled(text.doc, mine.items, frame.data, mine.vector))) this.putBy(body, text.doc, { rev: frame.rev, update: theirs }, mine.state);
-      else {
-        if (unfit) this.putBy(body, text.doc);
-        void this.disk.saveBody(body, { rev: frame.rev, update: theirs });
-      }
+      if (frame.data.length > 2) this.receive(body, text, frame.data, frame.rev, true);
+      else void this.disk.saveBody(body, { rev: frame.rev });
       text.level = true;
       text.waiting = [];
       // Read again: fitting the two together may have added to it.
@@ -621,8 +642,8 @@ export class Sync {
       const whole = !this.behind.includes(body) && (!text || text.level);
       const rev = whole ? frame.rev : meta.rev;
       this.meta.set(body, { ...meta, rev });
-      void this.disk.saveBody(body, { rev, update: frame.data });
-      if (text && this.bring(text, [frame.data])) this.putBy(body, text.doc);
+      if (text) this.receive(body, text, frame.data, rev);
+      else void this.disk.saveBody(body, { rev, update: frame.data });
       if (frame.by !== 'owner' && frame.by !== 'server') for (const listener of this.edits) listener(body, frame.by);
       this.changed();
       this.turned(body);
@@ -992,6 +1013,8 @@ export class Sync {
   async signOut(): Promise<void> {
     this.status = 'signed-out';
     clearInterval(this.sweeper);
+    this.shut = true;
+    this.tabs.close();
     this.socket?.close();
     await this.disk.clear();
   }

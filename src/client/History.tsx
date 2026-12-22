@@ -159,7 +159,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
                   <button type="button" aria-pressed={id === picked} title={ago(at)} onClick={() => setPicked(id)}>
                     <time dateTime={at}>{id === NOW ? t('Now') : clock.format(new Date(at))}</time>
                     <span>
-                      {by === 'owner' ? <b>{t('Me')}</b> : by === 'server' ? <b>{t('Conversion')}</b> : by && <><AgentMark name={by} /><b>{by}</b></>}
+                      {by === 'owner' ? <b>{t('Me')}</b> : by === 'server' ? <b>{t('Conversion')}</b> : by === 'merge' ? <b>{t('Merged')}</b> : by && <><AgentMark name={by} /><b>{by}</b></>}
                       <Counted count={counts.get(id)} />
                     </span>
                   </button>

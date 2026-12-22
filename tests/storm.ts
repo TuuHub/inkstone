@@ -1,0 +1,122 @@
+// Everything goes wrong at once, over and over: lines drop, tabs are killed,
+// the server stops in the middle, and people write, split and delete all the
+// while. At the end every word has to be somewhere it can be found again: in
+// the text, or among its versions, unless somebody who saw it deleted it.
+
+import * as Y from 'yjs';
+
+import { Browser, line, Place, until, words, write, type Tab } from './fakes.ts';
+
+/** The same storm for the same seed, as far as the timing allows. */
+const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+
+export async function storm(seed: number, steps = 220): Promise<{ words: number; deleted: number; versions: number; restarts: number }> {
+  const random = dice(seed);
+  const pick = <T>(from: T[]): T => from[Math.floor(random() * from.length)]!;
+  const place = await new Place().start();
+  const browsers = [new Browser(place), new Browser(place), new Browser(place)];
+  for (const browser of browsers) await browser.open();
+  const first = [...browsers[0]!.tabs][0]!;
+  const posts = [first.sync.createPost({ title: 'A' })];
+  write(await first.text(posts[0]!), 'start');
+  await until(() => browsers.every((browser) => [...browser.tabs].every(({ sync }) => sync.posts.length === 1)), 'the first post');
+
+  const written = new Map<string, string>();
+  const deleted = new Set<string>();
+  const homes = new Map(posts.map((post) => [post, null as Browser | null]));
+  let count = 0;
+  let restarts = 0;
+  try {
+    for (let step = 0; step < steps; step += 1) {
+      const browser = pick(browsers);
+      if (!browser.tabs.size) await browser.open();
+      const tab: Tab = pick([...browser.tabs]);
+      const known = [...homes].filter(([post, home]) => (!home || home === browser) && tab.sync.posts.some(({ id }) => id === post)).map(([post]) => post);
+      const roll = random();
+      if (roll < 0.62 && known.length) {
+        const post = pick(known);
+        const doc = await tab.text(post);
+        const fragment = doc.getXmlFragment('default');
+        const word = `w${count += 1}`;
+        written.set(word, post);
+        const how = random();
+        if (how < 0.35 || !fragment.length) write(doc, ` ${word} `);
+        else {
+          const at = Math.floor(random() * fragment.length);
+          const text = line(doc, at);
+          const place_ = Math.floor(random() * (text.length + 1));
+          // Between words, not in the middle of another.
+          const cut = text.toString().indexOf(' ', place_);
+          text.insert(cut < 0 ? text.length : cut, ` ${word} `);
+          // Enter in the middle: the rest of the line goes into a new paragraph, as an editor does it.
+          if (how > 0.8 && text.length > 8) {
+            const half = text.toString().indexOf(' ', Math.floor(text.length / 2));
+            if (half > 0) doc.transact(() => {
+              const rest = text.toString().slice(half);
+              text.delete(half, text.length - half);
+              const paragraph = new Y.XmlElement('paragraph');
+              paragraph.insert(0, [new Y.XmlText(rest)]);
+              fragment.insert(at + 1, [paragraph]);
+            });
+          }
+        }
+      } else if (roll < 0.68 && known.length) {
+        const doc = await tab.text(pick(known));
+        const fragment = doc.getXmlFragment('default');
+        if (fragment.length > 1) {
+          const at = Math.floor(random() * fragment.length);
+          for (const word of line(doc, at).toString().match(/w\d+/gu) ?? []) deleted.add(word);
+          fragment.delete(at, 1);
+        }
+      } else if (roll < 0.71) {
+        const post = tab.sync.createPost({ title: `P${step}` });
+        homes.set(post, browser);
+      } else if (roll < 0.78) browser.goOffline();
+      else if (roll < 0.86) browser.goOnline();
+      else if (roll < 0.9) tab.cut();
+      else if (roll < 0.94) { tab.kill(); if (!browser.tabs.size) await browser.open(); }
+      else if (roll < 0.97 && browser.tabs.size < 3) await browser.open();
+      else if (place.up) { place.stop(); restarts += 1; } else await place.start();
+      if (random() < 0.5) await Bun.sleep(random() * 40);
+    }
+    if (!place.up) await place.start();
+    for (const browser of browsers) browser.goOnline();
+    const tabs = () => browsers.flatMap((browser) => [...browser.tabs]);
+    const bodies = [...homes.keys()].filter((post) => [...written.values()].includes(post));
+    for (const tab of tabs()) for (const body of bodies) void tab.text(body);
+    // What a killed tab left is found by the sweep, which comes round less often than this.
+    const nudge = setInterval(() => { for (const { sync } of tabs()) void (sync as unknown as { sweep(): Promise<void> }).sweep(); }, 150);
+    try {
+      await until(() => tabs().every(({ sync }) => sync.status === 'synced'), 'everything to be sent', 15_000);
+      await Bun.sleep(500);
+      await until(() => tabs().every(({ sync }) => sync.status === 'synced'), 'everything to be sent', 15_000);
+    } finally { clearInterval(nudge); }
+    let versions = 0;
+    const missing: string[] = [];
+    for (const body of bodies) {
+      const now = place.text(body);
+      for (const tab of tabs()) {
+        const there = words(await tab.text(body));
+        if (there !== now) throw new Error(`Seed ${seed}: a browser and the server disagree about ${body}\n${there}\n${now}`);
+      }
+      const kept = place.store.versions(body).map(({ id }: { id: number }) => words(place.store.docFrom(place.store.version(id).state)));
+      versions += kept.length;
+      const all = new Set([now, ...kept].flatMap((text: string) => text.match(/w\d+/gu) ?? []));
+      for (const [word, where] of written) if (where === body && !deleted.has(word) && !all.has(word)) missing.push(word);
+    }
+    if (missing.length) throw new Error(`Seed ${seed}: lost ${missing.join(', ')}`);
+    return { words: written.size, deleted: deleted.size, versions, restarts };
+  } finally {
+    for (const browser of browsers) for (const tab of [...browser.tabs]) tab.kill();
+    place.stop();
+  }
+}
+
+if (import.meta.main) {
+  const [from = 1, to = 10] = process.argv.slice(2).map(Number);
+  let bad = 0;
+  for (let seed = from; seed <= to; seed += 1) {
+    try { console.log(seed, JSON.stringify(await storm(seed))); } catch (error) { bad += 1; console.log(seed, 'FAILED', error instanceof Error ? error.message.slice(0, 600) : error); }
+  }
+  process.exit(bad ? 1 : 0);
+}

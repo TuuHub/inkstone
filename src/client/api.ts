@@ -155,7 +155,9 @@ export const api = {
     request.upload.onprogress = ({ loaded, total }) => onPart?.(total ? loaded / total : 0);
     request.onload = () => {
       const data = (request.response ?? {}) as Record<string, unknown>;
-      if (request.status < 300) resolve(String(data.url));
+      if (request.status < 300 && typeof data.url === 'string') resolve(data.url);
+      // Whoever answered, it was not the server, and it has no picture.
+      else if (request.status < 300) reject(new Error('answer'));
       else reject(new Refused(request.status, data));
     };
     request.onerror = () => reject(new Error('network'));

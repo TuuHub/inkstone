@@ -78,8 +78,7 @@ export function makeReader(library: Pick<Library, 'songSources' | 'directives' |
   return { schema, hostOf, read, readMarkdown };
 }
 
-export function makeWorld(library: Library, sync: Sync): World {
-  const reader = makeReader(library);
+export function makeWorld(library: Library, sync: Sync, reader = makeReader(library)): World {
   return { ...reader, host: reader.hostOf(sync.blocks), library, sync, glimpses: new Glimpses(sync, reader.read) };
 }
 
@@ -101,10 +100,7 @@ export const useTrouble = () => { const { sync } = useWorld(); return React.useS
 export function useKnows(doc: Y.Doc | undefined): boolean {
   const { schema } = useWorld();
   const old = useTrouble() === 'old';
-  const subscribe = React.useCallback((tell: () => void) => { doc?.on('update', tell); return () => doc?.off('update', tell); }, [doc]);
-  const seen = React.useMemo(() => (doc ? knows(schema, doc) : true), [doc, schema]);
-  void subscribe;
-  return seen && !old;
+  return React.useMemo(() => !doc || knows(schema, doc), [doc, schema]) && !old;
 }
 export const usePost = (id: string) => usePosts().find((post) => post.id === id);
 

@@ -5,12 +5,15 @@ import * as Y from 'yjs';
 import { below, ID, isBody, isWritable, MAIN, NEW, NEW_SETTINGS, NEW_SPACE, postOfBody, readFields, SETTINGS, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
+import { overruledBy, takesAway } from '../shared/text/lost.ts';
 import type { Database } from './db.ts';
 
 type Fields = Record<string, unknown>;
 
 /** Loose updates of one text before they are folded into a single state. */
 const FOLD_AFTER = 200;
+/** How many texts are held ready. */
+const OPEN = 4;
 /** One writer's changes this close together are one version. */
 const VERSION_EVERY_MS = 10 * 60_000;
 
@@ -339,6 +342,32 @@ export class Store {
     return doc;
   }
 
+  /** Texts being written in now, so that not every letter has to read the whole of one. */
+  private open = new Map<string, { rev: number; doc: Y.Doc }>();
+
+  /**
+   * The text with a change in it, and whether that took away words its writer
+   * cannot have known of, as when a paragraph is turned into a heading while
+   * somebody else goes on in it.
+   */
+  private bring(body: string, data: Uint8Array): { doc: Y.Doc | null; unseen: boolean } {
+    const rev = this.revOf(body);
+    const there = this.open.get(body);
+    // Taken out first: a change that then does not reach the disk was never made.
+    this.open.delete(body);
+    const takes = rev > 0 && takesAway(data);
+    const doc = there?.rev === rev ? there.doc : takes ? this.doc(body) : null;
+    if (!doc) return { doc, unseen: false };
+    const work = () => Y.applyUpdate(doc, data);
+    if (takes) return { doc, unseen: overruledBy(doc, [data], work).gone };
+    work();
+    return { doc, unseen: false };
+  }
+
+  private revOf(body: string): number {
+    return this.db.query<{ rev: number | null }, [string]>('SELECT MAX(rev) AS rev FROM (SELECT rev FROM bodies WHERE body = ?1 UNION ALL SELECT rev FROM body_updates WHERE body = ?1)').get(body)?.rev ?? 0;
+  }
+
   /** Adds a change to a text and passes it on. Null when its post is gone. */
   write(body: string, data: Uint8Array, by = 'owner', from: unknown = null): number | null {
     const post = isBody(body) ? this.get('post', postOfBody(body)) : null;
@@ -346,8 +375,10 @@ export class Store {
     // Throws on bytes that are not an update, before they reach the disk.
     Y.decodeUpdate(data);
     let moved: SyncAction | null = null;
+    const { doc, unseen } = this.bring(body, data);
     const rev = this.db.transaction(() => {
       const now = this.now();
+      if (unseen) this.addVersion(body, post, this.body(body).state, by);
       try { this.keepVersion(body, post, by, now); } catch (error) { console.error('No version kept:', body, error); }
       const written = this.db.query<{ rev: number }, [string, Uint8Array]>(
         'INSERT INTO body_updates (body, data) VALUES (?, ?) RETURNING rev',
@@ -359,6 +390,8 @@ export class Store {
       if (now.getTime() - Date.parse(post.updatedAt) > 60_000) moved = this.change('post', post.id, {}, by, null);
       return written;
     })();
+    if (doc) this.open.set(body, { rev, doc });
+    for (const old of [...this.open.keys()].slice(0, -OPEN)) this.open.delete(old);
     if (moved) this.tell([moved]);
     for (const listen of this.bodyListeners) listen({ body, rev, by, data, from });
     return rev;
@@ -412,17 +445,20 @@ export class Store {
     if (!post) return;
     Y.decodeUpdate(state);
     this.db.transaction(() => {
-      const latest = this.db.query<{ state: Uint8Array }, [string]>('SELECT state FROM versions WHERE body = ? ORDER BY id DESC LIMIT 20').all(body);
-      const same = (other: Uint8Array) => other.length === state.length && other.every((byte, index) => byte === state[index]);
-      if (latest.some((version) => same(version.state))) return;
-      const at = this.now().toISOString();
-      const lang = body.split(':')[1];
-      const title = (lang ? post[`title:${lang}`] : post.title) ?? '';
-      const add = (what: Uint8Array, before: string) => this.db.query('INSERT INTO versions (body, title, state, before, at) VALUES (?, ?, ?, ?, ?)').run(body, title, what, before, at);
       const here = this.body(body);
-      if (here.rev) add(here.state, 'owner');
-      add(state, 'merge');
+      if (here.rev) this.addVersion(body, post, here.state, 'owner');
+      this.addVersion(body, post, state, 'merge');
     })();
+  }
+
+  /** A version, unless one just like it was put by lately. */
+  private addVersion(body: string, post: Post, state: Uint8Array, before: string): void {
+    const looks = (of: Uint8Array) => { const doc = this.docFrom(of); const seen = Y.snapshot(doc); doc.destroy(); return seen; };
+    const it = looks(state);
+    const latest = this.db.query<{ state: Uint8Array }, [string]>('SELECT state FROM versions WHERE body = ? ORDER BY id DESC LIMIT 8').all(body);
+    if (latest.some((version) => Y.equalSnapshots(looks(version.state), it))) return;
+    const lang = body.split(':')[1];
+    this.db.query('INSERT INTO versions (body, title, state, before, at) VALUES (?, ?, ?, ?, ?)').run(body, (lang ? post[`title:${lang}`] : post.title) ?? '', state, before, this.now().toISOString());
   }
 
   versions(body: string): VersionInfo[] {

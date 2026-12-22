@@ -1,0 +1,84 @@
+// What becomes of writing when changes made apart are brought together.
+// Letters put into one paragraph from both sides all survive. A paragraph that
+// one side threw out, or turned into a heading, takes along whatever the other
+// side was writing in it, without a word. This finds that out.
+//
+// Whoever throws a block out names everything in it that they knew of. What
+// goes with it and is not named is what they never saw.
+
+import * as Y from 'yjs';
+
+interface Span { clock: number; len: number }
+type Spans = Map<number, Span[]>;
+export interface Overruled {
+  /** Something that stood in the text is gone, by one who did not know it was there. */
+  gone: boolean;
+  /** The same, for what was written in this very document. */
+  own: boolean;
+  /** Something that came was dead on arrival: its place had been thrown out here. */
+  unborn: boolean;
+}
+
+/** `spans` without what `known` covers. */
+function without(spans: Span[], known: Span[] = []): Span[] {
+  let left = spans;
+  for (const { clock, len } of known) {
+    left = left.flatMap((span) => {
+      const end = span.clock + span.len;
+      if (clock + len <= span.clock || clock >= end) return [span];
+      return [{ clock: span.clock, len: clock - span.clock }, { clock: clock + len, len: end - clock - len }].filter((rest) => rest.len > 0);
+    });
+  }
+  return left;
+}
+
+const structsOf = (doc: Y.Doc): Map<number, (Y.Item | Y.GC)[]> => (doc.store as unknown as { clients: Map<number, (Y.Item | Y.GC)[]> }).clients;
+
+/** Words, pictures and the like. Space and empty lines are no loss. */
+const matters = ({ content }: Y.Item): boolean =>
+  (content instanceof Y.ContentString ? content.str.trim() !== '' : content instanceof Y.ContentAny || content instanceof Y.ContentEmbed);
+const meets = (struct: { id: Y.ID; length: number }, spans: Span[]) => spans.some(({ clock, len }) => struct.id.clock < clock + len && struct.id.clock + struct.length > clock);
+
+/** Whether a change takes anything away, which is all that has to be looked at closely. */
+export const takesAway = (update: Uint8Array): boolean => Y.decodeUpdate(update).ds.clients.size > 0;
+
+/** Does `work`, which brings in `updates`, and tells what was thrown out unseen. */
+export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void): Overruled {
+  const named: Spans = new Map();
+  const came: Y.Item[] = [];
+  for (const update of updates) {
+    const { structs, ds } = Y.decodeUpdate(update);
+    const add = (client: number, spans: Span[]) => named.set(client, [...(named.get(client) ?? []), ...spans]);
+    for (const [client, spans] of ds.clients as Spans) add(client, spans);
+    for (const struct of structs) {
+      if (struct instanceof Y.GC || (struct instanceof Y.Item && struct.content instanceof Y.ContentDeleted)) add(struct.id.client, [{ clock: struct.id.clock, len: struct.length }]);
+      else if (struct instanceof Y.Item && matters(struct)) came.push(struct);
+    }
+  }
+  const found: Overruled = { gone: false, own: false, unborn: false };
+  const look = (transaction: Y.Transaction) => {
+    for (const [client, spans] of transaction.deleteSet.clients as Spans) {
+      const before = transaction.beforeState.get(client) ?? 0;
+      const unseen = without(spans, [...(named.get(client) ?? []), { clock: before, len: Infinity }]);
+      if (!unseen.length || !(structsOf(doc).get(client) ?? []).some((struct) => struct instanceof Y.Item && matters(struct) && meets(struct, unseen))) continue;
+      found.gone = true;
+      if (client === doc.clientID) found.own = true;
+    }
+  };
+  const had = new Map(came.map(({ id: { client } }) => [client, Y.getState(doc.store, client)]));
+  doc.on('afterTransaction', look);
+  try { work(); } finally { doc.off('afterTransaction', look); }
+  // Where its place is long cleared away, it never became part of the text at all.
+  found.unborn = came.some((struct) => {
+    const { client, clock } = struct.id;
+    const spans = without([{ clock, len: struct.length }], [...(named.get(client) ?? []), { clock: 0, len: had.get(client)! }]);
+    return spans.length > 0 && (structsOf(doc).get(client) ?? []).some((there) => there.deleted && meets(there, spans));
+  });
+  return found;
+}
+
+/** Whether `doc` has anything a side with this state vector lacks. */
+export function ahead(doc: Y.Doc, vector: Uint8Array): boolean {
+  const seen = Y.decodeStateVector(vector);
+  return [...Y.decodeStateVector(Y.encodeStateVector(doc))].some(([client, clock]) => clock > (seen.get(client) ?? 0));
+}
