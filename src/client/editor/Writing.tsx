@@ -28,6 +28,7 @@ import { CardKeys } from './cards/keys.ts';
 import { Audio, Video } from './cards/Media.tsx';
 import { Bookmark, Embed } from './cards/Pages.tsx';
 import { Tables } from './cards/Tables.tsx';
+import { hand, Widget } from './cards/Widget.tsx';
 import { Carets, type CaretHost } from './carets.ts';
 import { Changes, showChanges } from './changes.ts';
 import { Figure } from './Figure.tsx';
@@ -82,7 +83,7 @@ const cards = (files: Parameters<typeof insertFiles>[2]) => {
   return [
     Figure.configure({ take, onTrouble }), Gallery.configure({ take, onTrouble }),
     Video.configure({ take, onTrouble, takeOwn: files.film }), Audio.configure({ take, onTrouble, takeOwn: files.sound }),
-    Bookmark, Embed, Callout, Toggle, Press, Files.configure(files), CardKeys,
+    Bookmark, Embed, Widget, Callout, Toggle, Press, Files.configure(files), CardKeys,
   ];
 };
 
@@ -116,6 +117,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
     picture: (file: File) => takePicture(file, body),
     film: (file: File) => takeFilm(file, body),
     sound: (file: File) => takeSound(file, body),
+    hand,
     onTrouble: (message: string) => say(message, { bad: true }),
   }), [body]);
 
@@ -141,7 +143,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
       Carets.configure({ host: carets ?? null }),
       Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ lang, host: piecesNow }),
-      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow }),
+      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),

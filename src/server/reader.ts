@@ -87,7 +87,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const credit = by ? (/^https?:/u.test(by.url) ? `<a href="${escape(by.url)}">${escape(by.name)}</a>` : escape(by.name)) : '';
   const caption = [escape(post.shareImageCaption ?? ''), credit].filter(Boolean).join(' · ');
   const cover = post.shareImage ? `<figure class="cover"><img src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
-  return page(lang, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}${day(post.publishedAt, lang)}${others}</p>${html}</article>${draft ? `<script>${FOLLOW}</script>` : ''}`);
+  return page(lang, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}${day(post.publishedAt, lang)}${others}</p>${html}</article>${html.includes('data-widget=') ? `<script src="${escape(config.origin)}/widgets.js" defer></script>` : ''}${draft ? `<script>${FOLLOW}</script>` : ''}`);
 }
 
 export function renderList(posts: Published[], { name, languages }: SettingsFields): string {

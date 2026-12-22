@@ -63,7 +63,7 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
       if (type === 'gallery' && !pictures.length) add('stop', lang, name(t('A gallery has no pictures')), { at });
       if (type === 'button' && !child.attrs.href) add('stop', lang, name(t('A button has no link')), { at });
       if (type === 'button' && !child.content.size) add('stop', lang, name(t('A button has no text')), { at });
-      if ((type === 'bookmark' && !child.attrs.url) || (/^(?:video|audio|embed|figure)$/u.test(type) && !child.attrs.src)) add('stop', lang, name(t('A block is not filled in')), { at });
+      if ((type === 'bookmark' && !child.attrs.url) || (/^(?:video|audio|embed|widget|figure)$/u.test(type) && !child.attrs.src)) add('stop', lang, name(t('A block is not filled in')), { at });
       return !child.isTextblock;
     });
     if (bare.length) add('warn', lang, name(t('{n} picture has no alt text|{n} pictures have no alt text', { n: bare.length })), { at: bare[0] });

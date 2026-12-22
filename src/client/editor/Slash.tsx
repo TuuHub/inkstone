@@ -99,6 +99,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'audio', label: t('Audio'), words: ['audio', 'sound', 'mp3', 'podcast', 'yinpin', 'yp', 'luyin', '录音', '播客'], icon: icon('audio'), run: block('audio') },
     { id: 'bookmark', label: t('Link card'), words: ['bookmark', 'link', 'card', 'lianjie', 'lj', 'ljkp', 'kapian', '网址'], icon: icon('bookmark'), run: block('bookmark') },
     { id: 'embed', label: t('Embed'), words: ['embed', 'iframe', 'youtube', 'bilibili', 'vimeo', 'spotify', 'qianru', 'qr', '嵌入'], icon: icon('frame'), run: block('embed') },
+    { id: 'widget', label: t('Widget'), words: ['widget', 'artifact', 'jsx', 'react', 'interactive', 'claude', 'xiaozujian', 'xzj', 'zujian', 'zj', 'jiaohu', '组件', '交互'], icon: icon('widget'), run: block('widget') },
     { id: 'h2', turns: true, label: t('Heading 1'), hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H1'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
     { id: 'h3', turns: true, label: t('Heading 2'), hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
     { id: 'h4', turns: true, label: t('Heading 3'), hint: '####', words: ['h4', 'heading', 'xiaobiaoti', 'biaoti', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 4 }) },

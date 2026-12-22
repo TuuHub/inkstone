@@ -8,7 +8,9 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { cardStyles, CARDS } from '../shared/blocks/cards.ts';
 import type { BlockFields } from '../shared/blocks/define.ts';
 import { betweenHeld, blocksOf, drawData, drawNode, exampleOf, held, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
+import { escapeHtml } from '../shared/blocks/safe.ts';
 import { MAIN } from '../shared/model.ts';
+import { widgetPage, withRoom } from '../shared/text/widgets.ts';
 import type { Config } from './config.ts';
 import type { Published, PublishedText } from './release.ts';
 import type { Songs } from './songs.ts';
@@ -76,17 +78,29 @@ export class Shelf {
     // The letters that mark a place below are nobody else's.
     const { content = [] } = JSON.parse(JSON.stringify(node.toJSON()).replace(/[\uE000-\uE01F]/gu, '')) as JSONContent;
     const body = this.texts.markup(swapped(content, (json) => {
+      if (json.type === 'widget') return held(found.push(this.widget(json)) - 1);
       const it = drawNode(json, this.now, { markup: this.texts.markup, song: this.songs.known, css });
       if (!it) return null;
       const { name, html, plain, data } = it;
       return held(found.push({ name, html, plain, data, source: this.texts.markup([json]) }) - 1);
     }));
-    const cards = cardStyles(body);
+    const cards = cardStyles(body + found.map((piece) => (typeof piece !== 'string' && piece.name === 'widget' ? piece.html : '')).join(''));
     return join([
       ...[...css].map(([name, sheet]) => styles(name, sheet)),
       ...(cards ? [styles(CARDS, cards)] : []),
       ...betweenHeld(body, found),
     ]);
+  }
+
+  /** How tall a widget is, once a browser has looked. */
+  heights: (name: string) => number[] | null = () => null;
+
+  /** Where nothing runs, there is a way to where it does. */
+  private widget(json: JSONContent): Exclude<Piece, string> {
+    const html = this.texts.markup([json]);
+    const { src = '', title = '' } = json.attrs as { src?: string; title?: string };
+    const caption = json.content?.length ? this.texts.markup([{ type: 'paragraph', content: json.content }]) : '';
+    return { name: 'widget', html, source: html, plain: `<p><a href="${escapeHtml(widgetPage(src))}">${escapeHtml(title || widgetPage(src))}</a></p>${caption}` };
   }
 
   /** What a definition makes of its own example. */
@@ -120,7 +134,7 @@ export class Shelf {
     const as = (piece: Piece) => (typeof piece === 'string' ? piece : draws.has('*') || draws.has(piece.name) ? piece.source : plain ? piece.plain : piece.html);
     return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => {
       const { blocks: _, ...rest } = text;
-      return [lang, { ...rest, html: apart(text).map(as).join('') }];
+      return [lang, { ...rest, html: withRoom(apart(text).map(as).join(''), this.heights) }];
     })) };
   }
 }

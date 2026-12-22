@@ -238,6 +238,28 @@ block, gives its file; Import takes one, and so does pasting it on the list.
 A published post keeps the look it went out with. After a change, the page of
 the block offers to bring the posts that have it up to date.
 
+## Put in what Claude made
+
+A chart to hover over, a small simulation, a drawing that moves: what Claude
+makes as an artifact or shows in a chat goes into a text as it is. It is made
+for that one place, so it is in no list; a block is for what comes back.
+
+- **Paste its code** into the text, or drop the `.jsx` or `.html` file there. A
+  React component or HTML, either will do. Undo gives you the code instead.
+- **Say what you want**: type `/`, Widget. What you write there goes to an agent,
+  with what stands around it, and its answer is pasted back in the same place.
+- **An agent that is connected** has `make_widget` and puts it in by itself.
+
+What is wrong is said with its line. The code stays with the text: open it, change
+it, or say what should be different.
+
+React, recharts, lucide-react, motion, d3, three, chart.js, mathjs, lodash,
+papaparse, Tailwind and the usual parts of shadcn/ui are there. HTML that loads a
+library or a Google font has it brought in once, and is given it from here after
+that. It runs in a frame of its own, so it cannot see or change the page around
+it, whoever wrote it. It cannot ask for data either: `fetch` and `window.claude`
+do not work. Pictures from https addresses do.
+
 ## Bring your posts
 
 Settings, Import and export, or drop the file there:
@@ -255,6 +277,20 @@ folders of a vault become notes that lie under one another.
 Galleries, films, captions, embeds and the rest become blocks. What there is no
 block for, such as a script, is kept as it was written. A post whose address is
 taken is left out, so the same file can be brought in twice.
+
+Neither WordPress nor Ghost puts pictures and media in its export, so Inkstone
+fetches them from the old site: import while that is still up, or choose its
+upload folder together with the export. Ghost does not say where it was, so its
+address has to be typed in.
+
+- Posts for members, private ones and ones with a password come in as drafts.
+- Links between posts lead to their new addresses if the space has a post address.
+- Pages and comments do not come along, and neither do attachments such as a
+  PDF: links to those still lead to the old site.
+- Underline and highlight are lost, the words stay.
+
+`tests/exports` holds an export of each, made by Ghost 6.85 and WordPress 7.2
+from posts with everything their editors have.
 
 ## Connect your site
 
@@ -352,6 +388,17 @@ A song is `music`: as written it is `[!music id=…]`, its Apple Music number.
 
 When a look changes and the posts are brought up to date, the deploy hook is
 called with `"event": "blocks"` and the posts it was about.
+
+A widget is a frame that names its page here and has its height at any width, so
+your site needs nothing for it but to allow frames from your Inkstone. One line
+more, and it follows the light and dark of your page and grows when something in
+it opens:
+
+```html
+<script src="https://your-inkstone/widgets.js" defer></script>
+```
+
+In feeds and mail, where nothing runs, it is a link with its title.
 
 ### Marks your site already has
 
@@ -453,10 +500,12 @@ Connect with a key. It goes in the `Authorization` header as a bearer token.
 Each of these can also be switched by itself: one that may edit and publish, say,
 but not delete.
 
-An agent works in Markdown, with `:::gallery`, `:::callout` and the like for what
-Markdown has no signs for. Its edits go into the open document live, and the
-parts it did not touch stay exactly as they were. One without permission to
-publish can ask you to.
+An agent works in Markdown, with `:::gallery`, `:::callout`, `:::widget` and the
+like for what Markdown has no signs for. Its edits go into the open document live, and the
+parts it did not touch stay exactly as they were. What you wrote while it worked
+stays too, even when it sends the whole text back; where you both changed the
+same paragraph it is told to read again, and nothing is written over. One
+without permission to publish can ask you to.
 
 ### Ask it something
 

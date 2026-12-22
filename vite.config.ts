@@ -11,7 +11,7 @@ export default defineConfig({
     // Behind a tunnel the page has another name; the server checks who comes in.
     allowedHosts: true,
     proxy: {
-      ...Object.fromEntries(['/api', '/mcp', '/media', '/read', '/app.webmanifest'].map((path) => [path, server])),
+      ...Object.fromEntries(['/api', '/mcp', '/media', '/widget', '/read', '/app.webmanifest'].map((path) => [path, server])),
       '/sync': { target: server.replace('http', 'ws'), ws: true },
     },
   },

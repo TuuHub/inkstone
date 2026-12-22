@@ -2,6 +2,8 @@
 // and the same history the owner has, under the agent's own name, so what it
 // wrote can be seen and undone. Spoken over MCP at /mcp.
 
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+
 import type { Blocks } from '../shared/blocks/draw.ts';
 import { authorsOf, bodyId, inLang, isPerson, langField, langsOf, MAIN, newLangs, postOfBody, slugify, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
@@ -10,6 +12,8 @@ import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blo
 import { hash, may, type Agent } from './auth.ts';
 import type { Shelf } from './blocks.ts';
 import { blockTools } from './block-tools.ts';
+import { widgetTools } from './widget-tools.ts';
+import type { Widgets } from './widgets/index.ts';
 import type { Config } from './config.ts';
 import type { Drafts } from './drafts.ts';
 import type { Events } from './events.ts';
@@ -24,6 +28,7 @@ import type { Sites } from './sites.ts';
 import type { Files } from './files.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
+import { Clash, Seen, together } from './together.ts';
 import { flag, list, string, type Input, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
 
@@ -31,12 +36,13 @@ export interface Message { id?: string | number | null; method?: string; params?
 export type Answer = { result: Record<string, unknown> } | { error: { code: number; message: string; data?: object } };
 const VERSION = '0.1.0';
 const POST = string('The post or note: its id, or the slug of a post.');
+const SEEN = string('With markdown: the version read_post gave you, or your last edit_post. What others wrote since then stays.');
 
 export const instructions = ({ music, credits }: SettingsFields) => `This is where the owner writes and publishes. You are a user here with a name of your own: the owner sees what you change as it happens and can undo it.
 
 Everything lies in a space (list_spaces). A site's space holds drafts and what readers have. A space for notes is the owner's own: its notes lie under one another, have no address and never go out. Do not carry what a note says into a post unless the owner asks for it.
 
-Texts are Markdown on the way in and out. Read a post before you edit it. Prefer edit_post with small find/replace edits over sending the whole text: the owner may be typing in it at the same moment, and small edits merge.
+Texts are Markdown on the way in and out. Read a post before you edit it. Prefer edit_post with small find/replace edits over sending the whole text: the owner may be typing in it at the same moment. When you do send all of it, give the version it was made from, so that what they wrote since stays.
 
 Writing notes:
 - The title is a field, not a heading. Headings in the text are ## to ####.
@@ -45,6 +51,7 @@ ${music ? '- A song is a line of its own: [!music id=<Apple Music song id>]\n' :
 - Other blocks open with ::: and a name and close with a line of :::. What stands between is their text:
   - :::gallery holds one picture per line, then an empty line and the caption.
   - :::video {src="…"} and :::embed {src="…"} hold a caption. :::audio {src="…"} holds a title.
+  - :::widget {src="…" title="…"} is something interactive made for this text; it holds a caption. make_widget gives it, read_widget its code. Leave the address as it is.
   - :::bookmark {url="…" title="…" description="…" image="…"} is a link with a face. It holds a caption.
   - :::callout 💡 {color="blue"} is a short note set apart. :::toggle Title hides what it holds until it is opened.
   - :::button {href="…"} holds the words on it.
@@ -90,6 +97,8 @@ const REFUSED: Record<string, string> = {
 };
 
 export class Agents {
+  private seen: Seen;
+
   constructor(
     private store: Store,
     private texts: Texts,
@@ -108,7 +117,10 @@ export class Agents {
     private files: Files,
     private events: Events,
     private shelf: Shelf,
-  ) {}
+    private widgets: Widgets,
+  ) {
+    this.seen = new Seen(store.db);
+  }
 
   // --- Helpers ---------------------------------------------------------------
 
@@ -215,13 +227,33 @@ export class Agents {
     return set as Partial<PostFields>;
   }
 
-  private write(post: Post, lang: string, agent: Agent, make: (markdown: string) => string, isNew = false): boolean {
+  /**
+   * All of a text, as an agent sends it, with what others wrote there since the
+   * agent last saw it. What it may be, next to what is there.
+   */
+  private whole(markdown: string, body: string, before: ProseMirrorNode, agent: Agent, version: unknown): { markdown: string; joined: boolean } {
+    const now = this.texts.inBlocks(before);
+    if (!now.length) return { markdown, joined: false };
+    const was = this.seen.find(agent.id, body, version === undefined ? undefined : String(version));
+    if (!was) throw new Mistake(version === undefined ? 'You have not read this text yet, and there is something in it. Read the post first.' : `There is no version "${String(version)}" of it. Read the post again.`);
+    if (JSON.stringify(was) === JSON.stringify(now)) return { markdown, joined: false };
+    try {
+      return { markdown: together(was, this.texts.inBlocks(this.texts.fromMarkdown(markdown, before)), now).join('\n\n'), joined: true };
+    } catch (error) {
+      if (!(error instanceof Clash)) throw error;
+      const places = error.blocks.slice(0, 3).map((block) => `"${block.length > 60 ? `${block.slice(0, 60)}…` : block}"`).join(', ');
+      throw new Mistake(`Nothing was changed. Since you read it, somebody else changed what you changed too, where it said ${places}. Read the post again.`);
+    }
+  }
+
+  /** `make` is given the text in Markdown and says what it is to be. */
+  private write(post: Post, lang: string, agent: Agent, make: (markdown: string, before: ProseMirrorNode) => string, isNew = false): boolean {
     const body = bodyId(post, lang);
     const { state } = this.store.body(body);
     const doc = this.store.docFrom(state);
     const before = this.texts.read(doc);
     const was = this.texts.toMarkdown(before);
-    const markdown = make(was);
+    const markdown = make(was, before);
     const change = this.texts.difference(doc, this.texts.fromMarkdown(markdown, before));
     if (!change) return false;
     this.store.write(body, change, agent.name);
@@ -231,6 +263,9 @@ export class Agents {
     if (set.langs) this.change({ model: 'post', record: post.id, op: 'update', set }, agent);
     return true;
   }
+
+  /** Remembers a text as this agent has it before it, and names it. */
+  private saw = (post: Post, lang: string, agent: Agent, markdown: string): string => this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(this.texts.piece(markdown)));
 
   private describe(post: Post) {
     const tags = this.store.list('tag');
@@ -349,6 +384,7 @@ export class Agents {
             seo_description: inLang(post, 'seoDescription', lang),
             credits: post.credits.map((credit) => ({ model: credit.ai, note: credit.note })),
             words: this.texts.words(node),
+            version: this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)),
             markdown: this.texts.toMarkdown(node),
             issues: this.issues(post),
           };
@@ -372,19 +408,23 @@ export class Agents {
           this.change({ model: 'post', record: id, op: 'create', set: { ...langs, ...set } }, agent);
           const post = this.store.get('post', id)!;
           this.present({ by: agent.name, post: id, doing: 'writing' });
-          if (input.markdown) this.write(post, lang, agent, () => String(input.markdown), true);
+          if (input.markdown) {
+            this.write(post, lang, agent, () => String(input.markdown), true);
+            this.saw(post, lang, agent, String(input.markdown));
+          }
           return { ...this.describe(this.store.get('post', id)!), issues: this.issues(this.store.get('post', id)!) };
         },
       },
       {
         name: 'edit_post',
-        description: 'Changes the text. Give edits (each find must occur exactly once in the Markdown read_post returned) or the whole markdown. To translate a post, write its other language with lang and markdown.',
+        description: 'Changes the text. Give edits (each find must occur exactly once in the Markdown read_post returned) or the whole markdown, with the version you made it from. To translate a post, write its other language with lang and markdown.',
         needs: 'write',
         properties: {
           post: POST,
           lang: LANG,
           edits: { type: 'array', items: { type: 'object', properties: { find: string('Exact text.'), replace: string('What takes its place. Empty deletes it.') }, required: ['find', 'replace'] } },
           markdown: string('The whole text, instead of edits.'),
+          version: SEEN,
         },
         required: ['post'],
         run: (input) => {
@@ -392,9 +432,8 @@ export class Agents {
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'writing' });
           if ((input.markdown === undefined) === (input.edits === undefined)) throw new Mistake('Give either edits or markdown.');
-          const changed = this.write(post, lang, agent, (before) => {
-            if (input.markdown !== undefined) return String(input.markdown);
-            let text = before;
+          let joined = false;
+          const edited = (text: string) => {
             for (const [index, edit] of (input.edits as { find?: unknown; replace?: unknown }[]).entries()) {
               const find = String(edit.find ?? '');
               const times = find ? text.split(find).length - 1 : 0;
@@ -402,8 +441,23 @@ export class Agents {
               text = text.replace(find, () => String(edit.replace ?? ''));
             }
             return text;
+          };
+          const known = this.seen.find(agent.id, bodyId(post, lang))?.join('\n\n');
+          const changed = this.write(post, lang, agent, (was, before) => {
+            if (input.markdown === undefined) return edited(was);
+            const whole = this.whole(String(input.markdown), bodyId(post, lang), before, agent, input.version);
+            joined = whole.joined;
+            return whole.markdown;
           });
-          return { changed, issues: this.issues(this.store.get('post', post.id)!) };
+          // What it knows of the text now: what it sent, or what it knew with the same edits.
+          let knows: string | undefined = input.markdown === undefined ? undefined : String(input.markdown);
+          if (knows === undefined && known !== undefined) try { knows = edited(known); } catch { /* It knew another one. */ }
+          return {
+            changed,
+            ...(knows === undefined ? {} : { version: this.saw(post, lang, agent, knows) }),
+            ...(joined ? { note: 'Others wrote in it since you read it. What they wrote is still there, so the text is not only what you sent: read it before you go on.' } : {}),
+            issues: this.issues(this.store.get('post', post.id)!),
+          };
         },
       },
       {
@@ -415,6 +469,7 @@ export class Agents {
           lang: LANG,
           edits: { type: 'array', items: { type: 'object', properties: { find: string('Exact text. Occurs exactly once in the Markdown read_post returned.'), replace: string('What should stand there. Empty takes it out.'), why: string('The reason, in a few words. Leave it out for a plain slip.') }, required: ['find', 'replace'] } },
           markdown: string('The whole text, instead of edits.'),
+          version: SEEN,
         },
         required: ['post'],
         run: (input) => {
@@ -422,7 +477,8 @@ export class Agents {
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           if ((input.markdown === undefined) === (input.edits === undefined)) throw new Mistake('Give either edits or markdown.');
-          return { suggested: this.remarks.suggest(post, lang, input.edits === undefined ? String(input.markdown) : input.edits as object[], agent.name) };
+          const wanted = input.edits as object[] | undefined ?? this.whole(String(input.markdown), bodyId(post, lang), this.texts.read(this.store.doc(bodyId(post, lang))), agent, input.version).markdown;
+          return { suggested: this.remarks.suggest(post, lang, wanted, agent.name) };
         },
       },
       {
@@ -651,6 +707,7 @@ export class Agents {
         },
       },
       ...libraryTools({ store: this.store, sites: this.sites, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), change: this.change }, agent),
+      ...widgetTools(this.widgets, this.texts, this.config),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
     ];
   }
