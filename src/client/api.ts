@@ -48,6 +48,8 @@ export interface Library extends Me {
   /** The first site's page for drafts, where one was named outside. */
   draft: string | null;
   origin: string;
+  /** This library is a visitor's own, and goes when they have been away for so many hours. */
+  demo?: { hours: number };
 }
 
 export type { Ability, Permission };
@@ -116,6 +118,8 @@ export const api = {
   setPassword: (password: string) => post('account/password', { password }),
   dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
+  /** A demo as it was before this visitor touched it. */
+  startOver: () => post('demo'),
   passkeyOptions: () => post<never>('passkey/options'),
   addPasskey: (answer: unknown) => post('passkey/register', answer),
   removePasskey: (id: string) => ask('DELETE', `passkey/${encodeURIComponent(id)}`),
