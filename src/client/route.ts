@@ -1,9 +1,11 @@
 // Where in the app this is, kept in the address so that back, reload and a
-// shared link all work.
+// shared link all work. Every address the app has is here, and `to` is the only
+// way to write one down: a page that is not there cannot be linked to.
 
+import { createRootRoute, createRoute, createRouter, Link as RouterLink, linkOptions, useLocation, useMatches, type LinkOptions } from '@tanstack/react-router';
 import * as React from 'react';
 
-import { MAIN } from '../shared/model.ts';
+import { MAIN, type Post } from '../shared/model.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'published', 'unlisted', 'archived'] as const;
@@ -13,69 +15,115 @@ export type Section = (typeof SECTIONS)[number];
 /** Pages that went into another one: their addresses still work. */
 const MOVED: Partial<Record<string, Section>> = { languages: 'site', features: 'site', import: 'transfer', export: 'transfer' };
 
+// --- The addresses ----------------------------------------------------------------
+
+export const root = createRootRoute();
+const getParentRoute = () => root;
+
+/** What is not one of them is all of them, and is not written out. */
+const shelfFrom = ({ shelf }: { shelf?: string }): { shelf: Shelf } => ({ shelf: SHELVES.find((known) => known === shelf) ?? 'all' });
+const shelfTo = ({ shelf }: { shelf: Shelf }) => ({ shelf: shelf === 'all' ? undefined : shelf });
+
+export const pages = {
+  /** The first site has the short addresses. */
+  posts: createRoute({ getParentRoute, path: '/{-$shelf}', params: { parse: shelfFrom, stringify: shelfTo } }),
+  space: createRoute({
+    getParentRoute, path: '/s/$space/{-$shelf}',
+    params: { parse: ({ space, shelf }) => ({ space, ...shelfFrom({ shelf }) }), stringify: ({ space, shelf }) => ({ space, ...shelfTo({ shelf }) }) },
+  }),
+  post: createRoute({ getParentRoute, path: '/p/$id/{-$lang}' }),
+  tags: createRoute({ getParentRoute, path: '/tags' }),
+  tag: createRoute({ getParentRoute, path: '/tags/$id' }),
+  docs: createRoute({ getParentRoute, path: '/docs/{-$doc}', params: { parse: ({ doc }) => ({ doc: doc ?? 'start' }), stringify: ({ doc }) => ({ doc }) } }),
+  settings: createRoute({
+    getParentRoute, path: '/settings/{-$section}/{-$item}',
+    params: {
+      parse: ({ section, item }) => ({ section: SECTIONS.find((known) => known === section) ?? MOVED[section ?? ''] ?? 'look' as const, item }),
+      stringify: ({ section, item }) => ({ section, item }),
+    },
+  }),
+  /** Where a link to sign in leads, with the code behind the `#`. */
+  login: createRoute({ getParentRoute, path: '/login' }),
+  /** Where an app sends somebody that wants in. */
+  authorize: createRoute({ getParentRoute, path: '/authorize' }),
+};
+
+export const router = createRouter({
+  routeTree: root.addChildren(pages),
+  scrollRestoration: true,
+  // The manual looks for the place in a page itself, once the page is there.
+  defaultHashScrollIntoView: false,
+  // Nothing here stands behind a `?`. What an app that wants in has there is its own, to the letter.
+  parseSearch: (text) => (text ? { text } : {}),
+  stringifySearch: ({ text }) => text ?? '',
+});
+declare module '@tanstack/react-router' { interface Register { router: typeof router } }
+
+/** A place in the app, for a link to lead to. */
+export type Place = LinkOptions;
+export const to = {
+  shelf: (shelf: Shelf = 'all', space: string = MAIN): Place => (space === MAIN
+    ? linkOptions({ to: '/{-$shelf}', params: { shelf } })
+    : linkOptions({ to: '/s/$space/{-$shelf}', params: { space, shelf } })),
+  post: (id: string): Place => linkOptions({ to: '/p/$id/{-$lang}', params: { id } }),
+  /** In one of its languages. The one it began in is not written out. */
+  text: ({ id, lang: own }: Pick<Post, 'id' | 'lang'>, lang: string): Place => linkOptions({ to: '/p/$id/{-$lang}', params: { id, lang: lang === own ? undefined : lang } }),
+  tags: (): Place => linkOptions({ to: '/tags' }),
+  tag: (id: string): Place => linkOptions({ to: '/tags/$id', params: { id } }),
+  /** `part`: a heading there. */
+  doc: (doc = 'start', part = ''): Place => linkOptions({ to: '/docs/{-$doc}', params: { doc }, hash: part }),
+  /** `item`: one of what is listed there. */
+  settings: (section: Section = 'look', item?: string): Place => linkOptions({ to: '/settings/{-$section}/{-$item}', params: { section, item } }),
+};
+
+/** What to put where only a whole address will do, as in a new tab. */
+export const addressOf = (place: Place): string => router.buildLocation(place).href;
+export const go = (place: Place, how: 'push' | 'replace' = 'push'): void => void router.navigate({ ...place, replace: how === 'replace' });
+
+/** A link that does not reload, and still opens in a new tab when asked to. The one that leads here says so. */
+export const Link = ({ to: place, ...rest }: { to: Place } & React.AnchorHTMLAttributes<HTMLAnchorElement>) =>
+  React.createElement(RouterLink, { ...rest, ...place, activeOptions: { exact: true }, activeProps: {} } as React.ComponentProps<typeof RouterLink>);
+
+// --- Where it is now --------------------------------------------------------------
+
 export type Route =
   | { page: 'posts'; space: string; shelf: Shelf }
   | { page: 'post'; id: string; lang: string | null }
   | { page: 'tags' }
   | { page: 'tag'; id: string }
   | { page: 'docs'; doc: string }
-  | { page: 'settings'; section: Section; /** One of what is listed there. */ item?: string };
+  | { page: 'settings'; section: Section; item?: string };
 
-/** The first site has the short addresses. */
-export const shelfPath = (shelf: Shelf, space: string = MAIN) => `${space === MAIN ? '' : `/s/${space}`}${shelf === 'all' ? '' : `/${shelf}`}` || '/';
-
-export function readRoute(path: string): Route {
-  const [first, second, third] = path.split('/').filter(Boolean);
-  if (first === 'p' && second) return { page: 'post', id: second, lang: third ?? null };
-  if (first === 'tags') return second ? { page: 'tag', id: second } : { page: 'tags' };
-  if (first === 'docs') return { page: 'docs', doc: second ?? 'start' };
-  if (first === 'settings') return { page: 'settings', section: SECTIONS.find((section) => section === second) ?? MOVED[second ?? ''] ?? 'look', item: third };
-  const [space, shelf] = first === 's' && second ? [second, third] : [MAIN, first];
-  return { page: 'posts', space, shelf: SHELVES.find((other) => other === shelf) ?? 'all' };
+type Match = ReturnType<typeof router.matchRoutes>[number];
+/** Somewhere is always open: the list, where nothing else is. */
+export function read(match: Match | undefined): Route {
+  switch (match?.routeId) {
+    case '/s/$space/{-$shelf}': return { page: 'posts', ...match.params };
+    case '/p/$id/{-$lang}': return { page: 'post', id: match.params.id, lang: match.params.lang ?? null };
+    case '/tags': return { page: 'tags' };
+    case '/tags/$id': return { page: 'tag', ...match.params };
+    case '/docs/{-$doc}': return { page: 'docs', ...match.params };
+    case '/settings/{-$section}/{-$item}': return { page: 'settings', ...match.params };
+    case '/{-$shelf}': return { page: 'posts', space: MAIN, ...match.params };
+    default: return { page: 'posts', space: MAIN, shelf: 'all' };
+  }
 }
-
-const listeners = new Set<() => void>();
-const tell = () => { for (const listener of listeners) listener(); };
-window.addEventListener('popstate', tell);
+export function useRoute(): Route {
+  const match = useMatches({ select: (matches) => matches.at(-1) });
+  return React.useMemo(() => read(match), [match]);
+}
+/** The post that is open, for what is not on the page itself. */
+export const openPost = (): string | null => { const route = read(router.state.matches.at(-1)); return route.page === 'post' ? route.id : null; };
+/** The place on a page, for one that is long enough to have any. */
+export const useHash = (): string => useLocation({ select: ({ hash }) => hash });
 
 /** Where the settings and the manual were opened from. */
 const before = { settings: '/', docs: '/' };
-export const leaveSettings = () => go(before.settings);
-export const leaveDocs = () => go(before.docs);
-
-export function go(path: string, how: 'push' | 'replace' = 'push'): void {
-  const { pathname, hash } = window.location;
-  if (path === pathname + hash) return;
-  if (!pathname.startsWith('/docs')) {
-    before.docs = pathname;
-    if (!pathname.startsWith('/settings')) before.settings = pathname;
-  }
-  window.history[how === 'push' ? 'pushState' : 'replaceState'](null, '', path);
-  tell();
-}
-
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
-/** The place on a page, for one that is long enough to have any. */
-export const useHash = (): string => React.useSyncExternalStore(subscribe, () => { try { return decodeURIComponent(window.location.hash.slice(1)); } catch { return ''; } });
-
-export function useRoute(): Route {
-  const path = React.useSyncExternalStore(
-    subscribe,
-    () => window.location.pathname,
-  );
-  return React.useMemo(() => readRoute(path), [path]);
-}
-
-/** A link that does not reload, and still opens in a new tab when asked to. */
-export function Link({ to, ...rest }: { to: string } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
-  return React.createElement('a', {
-    ...rest,
-    href: to,
-    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
-      rest.onClick?.(event);
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-      event.preventDefault();
-      go(to);
-    },
-  });
-}
+router.subscribe('onBeforeNavigate', ({ fromLocation }) => {
+  const from = fromLocation?.pathname;
+  if (!from || from.startsWith('/docs')) return;
+  before.docs = from;
+  if (!from.startsWith('/settings')) before.settings = from;
+});
+export const leaveSettings = () => void router.navigate({ href: before.settings });
+export const leaveDocs = () => void router.navigate({ href: before.docs });

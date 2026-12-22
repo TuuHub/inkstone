@@ -37,6 +37,8 @@ bun run build
 
 Posts, tags and settings travel as small changes with a number each. Texts are [Yjs](https://yjs.dev) documents.
 
+Requests come in through [Hono](https://hono.dev), a file per subject in `src/server/doors`. A route names who may use it before it says what it does. In the app, `route.ts` has every address, and links are made with `to` from there; `answers.ts` has what the server is asked while somebody looks at it.
+
 ## Things to keep to
 
 - Server code outside `machine.ts` runs in both places, so it uses neither `Bun` nor `node:fs`, and starts nothing when a module loads.

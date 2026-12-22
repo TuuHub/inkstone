@@ -1,16 +1,18 @@
 // The people who write here: letting somebody in, and what each may do and see.
 // Nothing is mailed. The owner hands the link over in whatever way they talk.
 
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { OWNER } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { Abilities } from './Agents.tsx';
+import { ask, askAgain, useChange } from './answers.ts';
 import { api, Refused, type Member } from './api.ts';
 import { Icon } from './icons.tsx';
 import { useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
-import { Copied, Group, Levels, MAY, type Level } from './parts.tsx';
+import { Copied, Group, Levels, MAY, NoAnswer, type Level } from './parts.tsx';
 import { Reach } from './Reach.tsx';
 import { useSpaces } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
@@ -103,21 +105,11 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
 
 export function People() {
   const { library } = useWorld();
-  const [people, setPeople] = React.useState<Member[] | null>(null);
+  const people = useQuery(ask.people);
+  const change = useChange<Member, Change>(ask.people, api.allowPerson, failed);
   const [open, setOpen] = React.useState<string | null>(null);
   const [inviting, setInviting] = React.useState(false);
-  const load = React.useCallback(() => { api.people().then(setPeople, () => setPeople((known) => known ?? [])); }, []);
-  React.useEffect(() => {
-    load();
-    // Somebody may have come in while the owner was sending the link.
-    window.addEventListener('focus', load);
-    return () => window.removeEventListener('focus', load);
-  }, [load]);
-
-  const change = (person: Member, set: Change) => {
-    setPeople((known) => known?.map((other) => (other.id === person.id ? { ...other, ...set } : other)) ?? null);
-    api.allowPerson(person.id, set).catch(() => { failed(); load(); });
-  };
+  const load = React.useCallback(() => askAgain(ask.people), []);
   const remove = async (person: Member) => {
     if (!await sure(t('Remove {name}?', { name: person.name || person.email }), t('Remove'), person.name ? t('They are signed out at once. What they wrote stays') : undefined)) return;
     api.removePerson(person.id).then(() => { load(); say(t('Removed')); }, failed);
@@ -135,18 +127,19 @@ export function People() {
             <span className="agent-may">{t('Owner')}</span>
           </div>
         </li>
-        {people?.map((person) => (
+        {people.data?.map((person) => (
           <One
             key={person.id}
             person={person}
             open={open === person.id}
             onOpen={() => setOpen(open === person.id ? null : person.id)}
-            onChange={(set) => change(person, set)}
+            onChange={(set) => change(person.id, set)}
             onRemove={() => void remove(person)}
             onLink={load}
           />
         ))}
       </ul>
+      <NoAnswer to={people} />
       <Button kind="plain" icon="plus" className="invite-new" onClick={() => setInviting(true)}>{t('Invite')}</Button>
       {inviting && <Invite onClose={close} onMade={load} />}
     </Group>

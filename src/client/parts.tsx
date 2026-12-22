@@ -1,5 +1,6 @@
 // Pieces several pages share.
 
+import type { UseQueryResult } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { mixWords } from '../shared/merge.ts';
@@ -264,6 +265,12 @@ export const Group = ({ name, children }: { name?: string; children: React.React
 export const SetRow = ({ name, children }: { name: string; children: React.ReactNode }) => (
   <div className="set-row" data-name={name}><span>{name}</span><div>{children}</div></div>
 );
+
+/** In place of what the server was asked and did not say. Without a network it comes by itself later. */
+export function NoAnswer({ to: asked }: { to: Pick<UseQueryResult, 'data' | 'isError' | 'isPaused' | 'refetch'> }) {
+  if (asked.data !== undefined || !(asked.isPaused || asked.isError)) return null;
+  return <p className="set-note set-none">{asked.isPaused ? t('Offline') : <>{t('Did not load')}<Button kind="plain" onClick={() => void asked.refetch()}>{t('Try again')}</Button></>}</p>;
+}
 
 export function Copied({ name, text }: { name: string; text: string }) {
   return (

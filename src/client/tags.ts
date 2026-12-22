@@ -6,7 +6,7 @@ import type { Tag } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { newPost } from './actions.ts';
 import { usePosts, type World } from './library.tsx';
-import { go } from './route.ts';
+import { go, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { sure } from './ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
@@ -23,7 +23,7 @@ export function useTagCounts(): Map<string, number> {
 export async function removeTag({ sync }: World, tag: Tag): Promise<void> {
   const posts = sync.posts.filter((post) => post.tags.includes(tag.id));
   if (posts.length && !await sure(t('Delete the tag {name}?', { name: titled(tag.name) }), t('Delete'), t('It comes off {n} post. The post stays|It comes off {n} posts. The posts stay', { n: posts.length }))) return;
-  if (window.location.pathname === `/tags/${tag.id}`) go('/tags', 'replace');
+  if (window.location.pathname === `/tags/${tag.id}`) go(to.tags(), 'replace');
   for (const post of posts) sync.update('post', post.id, { tags: post.tags.filter((id) => id !== tag.id) });
   sync.remove('tag', tag.id);
   say(t('Deleted'));
@@ -36,10 +36,10 @@ export const takeNaming = (tag: string): boolean => {
   if (mine) naming = null;
   return mine;
 };
-export const nameTag = (tag: string): void => { naming = tag; go(`/tags/${tag}`); };
+export const nameTag = (tag: string): void => { naming = tag; go(to.tag(tag)); };
 
 export const tagMenu = (world: World, tag: Tag): MenuItem[] => [
-  { id: 'open', label: t('Open'), icon: 'tag', keys: KEYS.open, run: () => go(`/tags/${tag.id}`) },
+  { id: 'open', label: t('Open'), icon: 'tag', keys: KEYS.open, run: () => go(to.tag(tag.id)) },
   { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: () => nameTag(tag.id) },
   { id: 'new', label: t('New post'), icon: 'compose', keys: KEYS.create, apart: true, run: () => newPost(world, { tags: [tag.id] }) },
   { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removeTag(world, tag) },

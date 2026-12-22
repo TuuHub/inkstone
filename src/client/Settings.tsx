@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { MAIN, type Author, type SettingsFields } from '../shared/model.ts';
 import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
 import { Agents } from './Agents.tsx';
-import { api, Refused, type Device, type Passkey, type Person } from './api.ts';
+import { ask, askAgain, heard } from './answers.ts';
+import { api, Refused, type Person } from './api.ts';
 import { Ask } from './Docs.tsx';
 import { FacePicker } from './face/FacePicker.tsx';
 import { Icon } from './icons.tsx';
@@ -11,9 +13,9 @@ import { languageName, ownName, usePosts, useSettings, useWorld } from './librar
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
 import { Logo } from './Marks.tsx';
 import type { Imported, Shelf } from './outside/import.ts';
-import { Area, Face, Group, Head, Line, SetRow as Row, Tabs } from './parts.tsx';
+import { Area, Face, Group, Head, Line, NoAnswer, SetRow as Row, Tabs } from './parts.tsx';
 import { addPasskey } from './passkey.ts';
-import { go, Link, type Section } from './route.ts';
+import { go, Link, to, type Section } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
@@ -444,10 +446,10 @@ function PasswordDialog({ person, onClose, onDone }: { person: Person; onClose: 
 }
 
 function Account() {
-  const [person, setPerson] = React.useState<Person | null>(null);
+  const me = useQuery(ask.me);
+  const person = me.data;
+  const setPerson = (next: Person) => void heard(ask.me, next);
   const [changing, setChanging] = React.useState(false);
-  const who = React.useCallback(() => { api.me().then((me) => setPerson(me.person ?? null), () => undefined); }, []);
-  React.useEffect(who, [who]);
   const { sync } = useWorld();
   const rename = (set: Partial<Pick<Person, 'name' | 'email' | 'face'>>) => {
     if (!person) return;
@@ -456,10 +458,9 @@ function Account() {
       else failed();
     });
   };
-  const [seen, setSeen] = React.useState<{ devices: Device[]; passkeys: Passkey[] } | null>(null);
+  const { data: seen } = useQuery(ask.devices);
   const [linking, setLinking] = React.useState(false);
-  const load = React.useCallback(() => { api.devices().then(setSeen, () => undefined); }, []);
-  React.useEffect(load, [load]);
+  const load = React.useCallback(() => askAgain(ask.devices), []);
   const [all, setAll] = React.useState(false);
   const devices = seen?.devices ?? [{ id: '', device: '', createdAt: null, seenAt: null, here: true }];
   // The one in hand first, then by when they were last here.
@@ -478,16 +479,17 @@ function Account() {
   };
   return (
     <Group>
+      <NoAnswer to={me} />
       {person && (
         <>
           <Row name={t('Face')}><FacePicker face={person.face} size={36} onChange={(face) => { setPerson({ ...person, face }); rename({ face }); }} /></Row>
           <Row name={t('Your name')}><Line label={t('Your name')} value={person.name} check={(name) => (name ? { good: name } : { bad: t('Required') })} onSave={(name) => rename({ name })} /></Row>
           <Row name={t('Email')}><Line label={t('Email')} value={person.email} check={(email) => (email ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
           <Row name={t('Password')}>
-            {person.password && Boolean(seen?.passkeys.length) && <Button onClick={() => void api.dropPassword().then(() => { who(); say(t('Removed')); }, failed)}>{t('Remove')}</Button>}
+            {person.password && Boolean(seen?.passkeys.length) && <Button onClick={() => void api.dropPassword().then(() => { askAgain(ask.me); say(t('Removed')); }, failed)}>{t('Remove')}</Button>}
             <Button kind="plain" onClick={() => setChanging(true)}>{person.password ? t('Change@password') : t('Set@password')}</Button>
           </Row>
-          {changing && <PasswordDialog person={person} onClose={() => setChanging(false)} onDone={() => { setChanging(false); who(); }} />}
+          {changing && <PasswordDialog person={person} onClose={() => setChanging(false)} onDone={() => { setChanging(false); askAgain(ask.me); }} />}
         </>
       )}
       <Row name={t('Passkey')}><Button kind="plain" onClick={add}>{t('Add')}</Button></Row>
@@ -535,13 +537,13 @@ export function Settings({ section, item, sideOpen }: { section: Section; item?:
               <Menu
                 onDone={close}
                 items={[
-                  ...scopesFor(world).flatMap((scope, index) => scope.sections.map(([id, label, icon], at) => ({ id, label, icon, checked: id === section, apart: index > 0 && at === 0, run: () => go(`/settings/${id}`) }))),
+                  ...scopesFor(world).flatMap((scope, index) => scope.sections.map(([id, label, icon], at) => ({ id, label, icon, checked: id === section, apart: index > 0 && at === 0, run: () => go(to.settings(id)) }))),
                 ]}
               />
             )}
           </Pop>
         )}
-        {item && <nav className="path" aria-label={t('Where it is')}><Link to={`/settings/${section}`}><Icon name="left" />{SECTION_NAMES[section]}</Link></nav>}
+        {item && <nav className="path" aria-label={t('Where it is')}><Link to={to.settings(section)}><Icon name="left" />{SECTION_NAMES[section]}</Link></nav>}
       </Head>
       <div className="scroll">
         <div className="sets">

@@ -23,7 +23,7 @@ import { Area, Face, Head, lengthOf, FIELD_NAMES } from './parts.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
-import { go, Link, shelfPath } from './route.ts';
+import { go, Link, to } from './route.ts';
 import { Share } from './Share.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
@@ -37,12 +37,12 @@ export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | nu
   const status = useStatus();
   // A language can be taken off a post while its text is open.
   const gone = post && lang && !langsOf(post).includes(lang);
-  React.useEffect(() => { if (gone) go(`/p/${id}`, 'replace'); }, [gone, id]);
+  React.useEffect(() => { if (gone) go(to.post(id), 'replace'); }, [gone, id]);
   if (!post) {
     return (
       <>
         <Head sideOpen={sideOpen}>{null}</Head>
-        {status !== 'starting' && <div className="blank"><p>{t('No such post')}</p><Button kind="plain" onClick={() => go('/')}>{t('All posts')}</Button></div>}
+        {status !== 'starting' && <div className="blank" data-late=""><p>{t('No such post')}</p><Button kind="plain" onClick={() => go(to.shelf())}>{t('All posts')}</Button></div>}
       </>
     );
   }
@@ -113,7 +113,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
   const showIssue = (issue: Issue) => {
     setPublishing(false);
-    if (issue.lang !== lang) go(issue.lang === post.lang ? `/p/${post.id}` : `/p/${post.id}/${issue.lang}`);
+    if (issue.lang !== lang) go(to.text(post, issue.lang));
     // After the other language, or the panel, is there.
     window.setTimeout(() => {
       if (issue.field) openField(issue.field);
@@ -143,7 +143,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     ]),
     { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openPanel },
     { id: 'write', label: t('Writing'), keys: KEYS.write, run: () => editor?.view.focus() },
-    { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : go(shelfPath('all', post.space))) },
+    { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : go(to.shelf('all', post.space))) },
   ]);
 
   // --- The margin ---
@@ -292,8 +292,8 @@ function Path({ post }: { post: Post }) {
   if (!space) return null;
   return (
     <nav className="path" aria-label={t('Where it is')}>
-      <Link to={shelfPath('all', space.id)}>{spaceName(space)}</Link>
-      {over.map((up) => <React.Fragment key={up.id}><Icon name="right" size={12} /><Link to={`/p/${up.id}`}>{titleOf(up)}</Link></React.Fragment>)}
+      <Link to={to.shelf('all', space.id)}>{spaceName(space)}</Link>
+      {over.map((up) => <React.Fragment key={up.id}><Icon name="right" size={12} /><Link to={to.post(up.id)}>{titleOf(up)}</Link></React.Fragment>)}
     </nav>
   );
 }
@@ -305,7 +305,7 @@ function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixe
   const authors = authorsOf(post, settings);
   const names = authors.map((author) => <span key={author.id}><Face of={author} size={18} />{author.name || t('Untitled')}</span>);
   if (fixed) return names.length ? <span className="meta-by">{names}</span> : null;
-  if (!authors.length) return <button type="button" onClick={() => go('/settings/authors')}><Icon name="user" size={14} />{t('Add author')}</button>;
+  if (!authors.length) return <button type="button" onClick={() => go(to.settings('authors'))}><Icon name="user" size={14} />{t('Add author')}</button>;
   return (
     <AuthorPick post={post} onChange={(ids) => sync.update('post', post.id, { authors: ids })} className="meta-by">
       {names}
@@ -369,7 +369,7 @@ function Languages({ post, lang, reading }: { post: Post; lang: string; reading:
           lang={code}
           aria-pressed={code === lang}
           data-blank={(code !== post.lang && (reading.texts[code]?.empty ?? true)) || undefined}
-          onClick={() => go(code === post.lang ? `/p/${post.id}` : `/p/${post.id}/${code}`)}
+          onClick={() => go(to.text(post, code))}
         >
           {ownName(code)}
         </button>
@@ -443,7 +443,7 @@ function Agents({ post, lang, looking, onLook, onPublish }: { post: Post; lang: 
               {looking ? t('Collapse') : t('Show changes')}
             </Button>
           )}
-          {!here && elsewhere && <Button onClick={() => go(elsewhere === post.id ? `/p/${post.id}` : `/p/${post.id}/${elsewhere.split(':')[1]}`)}>{t('View')}</Button>}
+          {!here && elsewhere && <Button onClick={() => go(to.text(post, elsewhere.split(':')[1] ?? post.lang))}>{t('View')}</Button>}
           <Button disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{t('Revert')}</Button>
           <Button kind="plain" disabled={busy} onClick={() => run(api.keep(post.id))}>{t('Keep')}</Button>
         </>

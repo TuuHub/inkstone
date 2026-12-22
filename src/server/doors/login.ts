@@ -1,0 +1,59 @@
+// The way in, and who is there: all that is answered before anybody is signed in.
+
+import { Hono } from 'hono';
+
+import type { House } from '../app.ts';
+import { OWNER } from '../auth.ts';
+import { NEW_SETTINGS, SETTINGS } from '../../shared/model.ts';
+import { json, no, sent, type Env } from './door.ts';
+
+export const login = ({ config, store, auth, people, whoIs }: House) => {
+  const letIn = (request: Request, person: string) => json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request, person) });
+
+  return new Hono<Env>()
+    .get('/me', ({ req }) => {
+      const me = whoIs(req.raw);
+      const { name, logo, logoInk } = store.settings;
+      return json({
+        in: Boolean(me), owner: me?.id === OWNER, passkeys: auth.passkeys(), passwords: auth.passwords(), named: name !== NEW_SETTINGS.name, name, logo, logoInk,
+        ...(me ? {
+          person: auth.person(me.id),
+          ways: auth.passkeys(me.id),
+          may: me.may, without: me.without, spaces: me.spaces,
+          people: people.names(),
+          faces: people.faces(),
+          directives: config.directives,
+          code: config.code,
+          previews: Boolean(config.preview),
+          asks: Boolean(config.ask),
+          songSources: config.songSources.map(({ key, label, address }) => ({ key, label, address: address.source })),
+          site: config.site ?? { post: `${config.origin}/read/{slug}`, translation: `${config.origin}/read/{slug}/{lang}` },
+          draft: config.draft,
+          origin: config.origin,
+          ...(config.demo ? { demo: config.demo } : {}),
+        } : {}),
+      }, 200, me ? { 'Set-Cookie': auth.renewed(req.raw) } : {});
+    })
+    .post('/login/link', async (c) => {
+      const { code } = await sent<{ code: string }>(c);
+      const person = auth.useLink(String(code ?? ''));
+      if (!person) return no(401, 'link');
+      // The first one in most likely writes in the language they browse in.
+      const { createdAt, updatedAt } = store.settings;
+      const tongue = /^[a-z]{2,3}/u.exec(c.req.header('accept-language')?.toLowerCase() ?? '')?.[0];
+      if (createdAt === updatedAt && tongue) store.set('settings', SETTINGS, { languages: [tongue] }, 'owner');
+      return letIn(c.req.raw, person);
+    })
+    .post('/login/options', async () => json(await auth.loginOptions()))
+    .post('/login/passkey', async (c) => {
+      const person = await auth.login(await sent(c) as Parameters<typeof auth.login>[0]).catch(() => null);
+      return person ? letIn(c.req.raw, person) : no(401, 'passkey');
+    })
+    .post('/login/password', async (c) => {
+      const { email, password } = await sent<{ email: string; password: string }>(c);
+      const known = await auth.knows(String(email ?? ''), String(password ?? ''));
+      if (!known) return no(401, 'password');
+      if ('wait' in known) return json({ error: 'wait', seconds: Math.ceil(known.wait / 1000) }, 429);
+      return letIn(c.req.raw, known.person);
+    });
+};

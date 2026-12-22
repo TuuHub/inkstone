@@ -6,7 +6,7 @@ import { Icon } from './icons.tsx';
 import { languageName, usePosts, useSettings, useStatus, useTags, useWorld } from './library.tsx';
 import { Entries } from './Posts.tsx';
 import { Head, Line, Row } from './parts.tsx';
-import { go, Link } from './route.ts';
+import { go, Link, to } from './route.ts';
 import { rowKeys, usePageKeys } from './shortcuts.ts';
 import { nameTag, tagMenu, takeNaming, useTagCounts } from './tags.ts';
 import { openMenu } from './ui/Over.tsx';
@@ -29,7 +29,7 @@ export function Tags({ sideOpen }: { sideOpen: boolean }) {
             {tags.map((tag) => (
               <li key={tag.id} {...rowKeys(() => tagMenu(world, tag), tag.name)} onContextMenu={(event) => openMenu(event, tagMenu(world, tag), tag.name)}>
                 <Icon name="tag" />
-                <Link to={`/tags/${tag.id}`}>{tag.name}</Link>
+                <Link to={to.tag(tag.id)}>{tag.name}</Link>
                 {tag.slug !== tag.name && <span className="tag-slug">{tag.slug}</span>}
                 <span className="tag-count">{t('{n} post|{n} posts', { n: counts.get(tag.id) ?? 0 })}</span>
                 <Pop label={tag.name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
@@ -52,7 +52,7 @@ export function TagPage({ id, sideOpen }: { id: string; sideOpen: boolean }) {
   return (
     <>
       <Head sideOpen={sideOpen}>{null}</Head>
-      {status !== 'starting' && <div className="blank"><p>{t('No such tag')}</p><Button kind="plain" onClick={() => go('/tags')}>{t('Tags')}</Button></div>}
+      {status !== 'starting' && <div className="blank" data-late=""><p>{t('No such tag')}</p><Button kind="plain" onClick={() => go(to.tags())}>{t('Tags')}</Button></div>}
     </>
   );
 }
@@ -80,7 +80,7 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
   return (
     <>
       <Head sideOpen={sideOpen}>
-        <Link to="/tags" className="head-up">{t('Tags')}</Link>
+        <Link to={to.tags()} className="head-up">{t('Tags')}</Link>
         <Icon name="right" size={12} />
         <h1 className="head-title">{tag.name}</h1>
         <span className="head-space" />

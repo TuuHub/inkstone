@@ -1,15 +1,15 @@
+import { useQueries, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { authorsOf, bodyId, inLang, langField, langsOf, SLUG, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
-import type { CreditModel } from '../shared/outside.ts';
 import { t, titled } from '../shared/words.ts';
 import { takeDown } from './actions.ts';
-import { api } from './api.ts';
+import { ask, heard, useSettled } from './answers.ts';
 import { Icon } from './icons.tsx';
 import { languageName, publicUrl, useGlimpses, useKind, usePosts, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
 import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.tsx';
-import { go } from './route.ts';
+import { go, to } from './route.ts';
 import { moveTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
 import { Button, Menu, moment, Picker, Pop, Switch, Unfold } from './ui/ui.tsx';
@@ -185,7 +185,7 @@ function Status({ post, lang }: { post: Post; lang: string }) {
 /** Who the readers are told wrote it. */
 function Authors({ post, onChange }: { post: Post; onChange: (authors: string[]) => void }) {
   const settings = useSettings();
-  if (!settings.authors.length) return <button type="button" className="prop-button" data-blank="" onClick={() => go('/settings/authors')}>{t('Add')}</button>;
+  if (!settings.authors.length) return <button type="button" className="prop-button" data-blank="" onClick={() => go(to.settings('authors'))}>{t('Add')}</button>;
   return <AuthorPick post={post} onChange={onChange} className="prop-button">{authorsOf(post, settings).map((author) => <span key={author.id} className="author"><Face of={author} size={18} />{author.name || t('Untitled')}</span>)}</AuthorPick>;
 }
 
@@ -203,7 +203,7 @@ export function AuthorPick({ post, onChange, className, children }: { post: Post
               // Several can have written it; somebody has to have.
               run: () => onChange(now.includes(author.id) ? (now.length > 1 ? now.filter((id) => id !== author.id) : now) : [...now, author.id]),
             })),
-            { id: 'edit', label: t('Edit authors'), icon: 'pencil', apart: true, run: () => go('/settings/authors') },
+            { id: 'edit', label: t('Edit authors'), icon: 'pencil', apart: true, run: () => go(to.settings('authors')) },
           ]}
         />
       )}
@@ -274,38 +274,16 @@ function Tags({ post, onChange }: { post: Post; onChange: (tags: string[]) => vo
   );
 }
 
-const models = new Map<string, CreditModel | null>();
 function Credits({ credits, onChange }: { credits: Credit[]; onChange: (credits: Credit[]) => void }) {
   const [query, setQuery] = React.useState('');
-  const [found, setFound] = React.useState<CreditModel[]>([]);
-  const [note, setNote] = React.useState<string | null>(null);
   const [picking, setPicking] = React.useState(false);
-  const [, redraw] = React.useReducer((count: number) => count + 1, 0);
-  const ids = credits.map((credit) => credit.ai).join(',');
-  React.useEffect(() => {
-    for (const id of ids.split(',').filter((entry) => entry && !models.has(entry))) {
-      api.model(id).then((model) => { models.set(id, model); redraw(); }, () => undefined);
-    }
-  }, [ids]);
-  React.useEffect(() => {
-    if (!picking) return;
-    const abort = new AbortController();
-    const timer = window.setTimeout(() => {
-      api.searchModels(query.trim(), abort.signal).then(
-        (list) => { setFound(list); setNote(list.length ? null : t('No results')); },
-        () => { if (!abort.signal.aborted) setNote(t('Did not load')); },
-      );
-    }, query ? 120 : 0);
-    return () => {
-      window.clearTimeout(timer);
-      abort.abort();
-    };
-  }, [picking, query]);
+  const models = useQueries({ queries: credits.map((credit) => ask.model(credit.ai)) });
+  const { data: found = [], isSuccess, isError } = useQuery({ ...ask.models(useSettled(query.trim(), 120)), enabled: picking });
   return (
     <div className="prop prop-tall credits" data-field="credits">
       <span className="prop-name">{t('AI credits')}</span>
       {credits.map((credit, index) => {
-        const model = models.get(credit.ai);
+        const model = models[index]?.data;
         const name = model?.name ?? credit.ai.split('/').at(-1)!;
         return (
           <div className="credit" key={credit.ai} data-bad={model === null || undefined}>
@@ -329,11 +307,11 @@ function Credits({ credits, onChange }: { credits: Credit[]; onChange: (credits:
             placeholder={t('Search models')}
             query={query}
             onQuery={setQuery}
-            note={note}
+            note={isError ? t('Did not load') : isSuccess && !found.length ? t('No results') : null}
             choices={found.map((model) => ({ id: model.id, label: model.name, hint: model.providerName, checked: credits.some((credit) => credit.ai === model.id), icon: <Mark provider={model.provider} name={model.providerName} /> }))}
             onPick={(id) => {
               const model = found.find((entry) => entry.id === id);
-              if (model) models.set(id, model);
+              if (model) void heard(ask.model(id), model);
               onChange(credits.some((credit) => credit.ai === id) ? credits.filter((credit) => credit.ai !== id) : [...credits, { ai: id, note: '' }]);
               close();
               setPicking(false);

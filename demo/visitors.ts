@@ -50,9 +50,14 @@ class Shelf extends Folder {
     return next;
   }
   private async takeOne(body: ReadableStream<Uint8Array>, limit: number): Promise<Coming | null> {
-    // With those that came whole and have no name yet.
-    const room = this.limits.code - readdirSync(this.own).reduce((sum, name) => sum + (statSync(join(this.own, name), { throwIfNoEntry: false })?.size ?? 0), 0);
+    const room = this.limits.code - this.taken();
     return room > 0 ? super.take(body, Math.min(limit, room)) : null;
+  }
+  /** With those that came whole and have no name yet. */
+  private taken(): number {
+    const sizes = readdirSync(this.own).map((name) => statSync(join(this.own, name), { throwIfNoEntry: false })?.size);
+    // One got its name between the two looks, and would count for nothing.
+    return sizes.includes(undefined) ? this.taken() : sizes.reduce<number>((sum, size) => sum + size!, 0);
   }
   override read = async (name: string, part?: [number, number]) => await super.read(name, part) ?? await this.shared.read(name, part);
   override size = async (name: string) => await super.size(name) ?? await this.shared.size(name);

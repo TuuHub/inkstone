@@ -1,18 +1,20 @@
 // The sites posts go out to: where on each of them a post is, and how it is
 // told that something changed. The first is there from the start.
 
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { CARDS } from '../shared/blocks/cards.ts';
 import { hasThemes, readCard } from '../shared/card.ts';
 import { MAIN, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
+import { ask, askAgain, useAskAgain } from './answers.ts';
 import { api, type SiteLinks } from './api.ts';
 import { CardLook } from './Card.tsx';
 import { useHost } from './editor/host.ts';
 import { Icon } from './icons.tsx';
 import { useSettings, useWorld } from './library.tsx';
-import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
+import { Copied, Group, Line, NoAnswer, SetRow as Row } from './parts.tsx';
 import { nameTrouble, openSpace, spaceName, useSpaces } from './spaces.tsx';
 import { OutletRow } from './Outlet.tsx';
 import { Button, Menu, Pop, say } from './ui/ui.tsx';
@@ -128,14 +130,14 @@ export function Sites() {
   const world = useWorld();
   const spaces = useSpaces();
   const sites = spaces.filter(({ kind }) => kind === 'site');
-  const [links, setLinks] = React.useState<SiteLinks[]>([]);
-  const load = React.useCallback(() => { void api.sites().then(setLinks, () => undefined); }, []);
+  const links = useQuery(ask.sites);
   // The server has to have heard of a new one before it can tell.
-  React.useEffect(() => { const wait = window.setTimeout(load, links.length ? 400 : 0); return () => window.clearTimeout(wait); }, [load, sites.length]);
+  useAskAgain(ask.sites, sites.length, 400);
   return (
     <div className="set-sites">
+      <NoAnswer to={links} />
       {sites.map((space) => (
-        <Site key={space.id} space={space} named={sites.length > 1} links={links.find((link) => link.space === space.id)} onLinks={load} />
+        <Site key={space.id} space={space} named={sites.length > 1} links={links.data?.find((link) => link.space === space.id)} onLinks={() => askAgain(ask.sites)} />
       ))}
       <div className="set-more"><Button icon="plus" kind="plain" onClick={() => openSpace(world, 'site')}>{t('Add site')}</Button></div>
     </div>

@@ -8,7 +8,7 @@ import { t, titled } from '../shared/words.ts';
 import { api } from './api.ts';
 import type { World } from './library.tsx';
 import { allows, publicUrl, titleOf } from './library.tsx';
-import { go, shelfPath } from './route.ts';
+import { addressOf, go, openPost, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { isNote, lastIn, moveTo, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
@@ -23,7 +23,7 @@ export function newPost(world: World, set: Partial<PostFields> = {}): void {
   const { lang, langs } = newLangs(sync.settings);
   const kind = sync.spaces.find((space) => space.id === (set.space ?? MAIN))?.kind;
   // A note comes in the one language it is written in.
-  go(`/p/${sync.createPost({ lang, ...(kind === 'notes' ? { langs: [], order: lastIn(world, set.space!, set.under) } : { langs }), ...set })}`);
+  go(to.post(sync.createPost({ lang, ...(kind === 'notes' ? { langs: [], order: lastIn(world, set.space!, set.under) } : { langs }), ...set })));
 }
 
 export function archive({ sync }: World, post: Post): void {
@@ -67,7 +67,7 @@ export async function removePost(world: World, post: Post): Promise<void> {
       return;
     }
   }
-  if (window.location.pathname.startsWith(`/p/${post.id}`)) go(post.under ? `/p/${post.under}` : shelfPath('all', post.space));
+  if (openPost() === post.id) go(post.under ? to.post(post.under) : to.shelf('all', post.space));
   sync.remove('post', post.id);
   say(t('Deleted'));
 }
@@ -111,19 +111,19 @@ export const postMenu = (world: World, post: Post, here?: Here): MenuItem[] =>
 function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
   const { sync } = world;
   const offline = sync.status === 'offline';
-  const path = `/p/${post.id}`;
+  const place = to.post(post.id);
   const note = isNote(world, post);
   const spaces = spacesOf(world);
   const move: MenuItem[] = spaces.length < 2 ? [] : [{
     id: 'move', label: t('Move to'), icon: 'folder', keys: KEYS.move, apart: true, disabled: Boolean(post.live), hint: post.live ? t('Unpublish first') : undefined,
     ...(post.live ? {} : { more: spaces.map((space) => ({ id: space.id, label: spaceName(space), icon: React.createElement(SpaceIcon, { space }), checked: space.id === post.space, run: () => moveTo(world, post, space) })) }),
   }];
-  const name: MenuItem = { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: here?.onName ?? (() => { naming = post.id; go(path); }) };
+  const name: MenuItem = { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: here?.onName ?? (() => { naming = post.id; go(place); }) };
   if (note) {
     return [
       ...(here ? [] : [
-        { id: 'edit', label: t('Open'), icon: 'posts', keys: KEYS.open, run: () => go(path) },
-        { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(path, '_blank') },
+        { id: 'edit', label: t('Open'), icon: 'posts', keys: KEYS.open, run: () => go(place) },
+        { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(addressOf(place), '_blank') },
       ] satisfies MenuItem[]),
       { ...name, apart: !here },
       { id: 'under', label: t('New note under it'), icon: 'plus', keys: KEYS.under, run: () => newPost(world, { space: post.space, under: post.id }) },
@@ -132,14 +132,14 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
       ...move,
       post.archivedAt
         ? { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
-        : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, apart: !move.length, run: () => { archive(world, post); if (here) go(shelfPath('all', post.space)); } },
+        : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, apart: !move.length, run: () => { archive(world, post); if (here) go(to.shelf('all', post.space)); } },
       { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removePost(world, post) },
     ];
   }
   return [
     ...(here ? [] : [
-      { id: 'edit', label: t('Open'), icon: 'posts', keys: KEYS.open, run: () => go(path) },
-      { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(path, '_blank') },
+      { id: 'edit', label: t('Open'), icon: 'posts', keys: KEYS.open, run: () => go(place) },
+      { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(addressOf(place), '_blank') },
     ] satisfies MenuItem[]),
     { ...name, apart: !here },
     { id: 'copy', label: t('Copy link'), icon: 'link', keys: KEYS.copy, disabled: !post.slug, run: () => void copyUrl(world, post, here?.lang) },
@@ -154,10 +154,10 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     ...(post.live
       ? [{ id: 'down', label: t('Unpublish'), icon: 'lower', keys: KEYS.unpublish, apart: true, disabled: offline, run: () => void takeDown(post) }] satisfies MenuItem[]
       : [
-        ...(post.archivedAt ? [] : [{ id: 'publish', label: t('Publish…'), icon: 'upload', keys: KEYS.publish, apart: true, run: here?.onPublish ?? (() => { publishing = post.id; go(path); }) }] satisfies MenuItem[]),
+        ...(post.archivedAt ? [] : [{ id: 'publish', label: t('Publish…'), icon: 'upload', keys: KEYS.publish, apart: true, run: here?.onPublish ?? (() => { publishing = post.id; go(place); }) }] satisfies MenuItem[]),
         post.archivedAt
           ? { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
-          : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, run: () => { archive(world, post); if (here) go('/'); } },
+          : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, run: () => { archive(world, post); if (here) go(to.shelf()); } },
       ] satisfies MenuItem[]),
     { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: Boolean(post.live) && offline, run: () => void removePost(world, post) },
   ];
