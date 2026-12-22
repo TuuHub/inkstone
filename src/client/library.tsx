@@ -1,60 +1,130 @@
 // What every page needs: the library's settings and its live copy.
 
 import * as React from 'react';
-import { getSchema } from '@tiptap/core';
+import { getSchema, type JSONContent } from '@tiptap/core';
+import { MarkdownManager } from '@tiptap/markdown';
 import { yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap';
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import type * as Y from 'yjs';
 
+import type { BlockFields } from '../shared/blocks/define.ts';
+import { blocksOf } from '../shared/blocks/draw.ts';
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
-import { bodyId, hasNews, inLang, type Post, type Release, type Tag } from '../shared/model.ts';
-import { grammarFor } from '../shared/text/grammar.ts';
-import { openingOf, wordsIn } from '../shared/text/markdown.ts';
+import { addressOf, bodyId, hasNews, inLang, langsOf, MAIN, type Block, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
+import type { AgentState } from '../shared/protocol.ts';
+import { markupOf } from '../shared/text/html.ts';
+import { openingOf, settle, teachMarkdown, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
+import { t } from '../shared/words.ts';
 import type { Library } from './api.ts';
-import type { EditorHost } from './editor/host.ts';
+import { HostProvider, type EditorHost } from './editor/host.ts';
 import { Glimpses, type Glimpse } from './glimpses.ts';
+import type { GuestRoom } from './guest.ts';
 import type { Sync } from './sync/sync.ts';
 
 export interface World {
   library: Library;
   sync: Sync;
   host: EditorHost;
+  hostOf: (blocks: BlockFields[]) => EditorHost;
   schema: Schema;
+  readMarkdown: (markdown: string) => JSONContent[];
   read: (doc: Y.Doc) => ProseMirrorNode;
   glimpses: Glimpses;
+  /** Set where a guest reads one note, and not the owner everything. */
+  guest?: GuestRoom;
 }
 
 const WorldContext = React.createContext<World | null>(null);
-export const WorldProvider = WorldContext.Provider;
+/** The blocks there are can change while everything else stands. */
+export function WorldProvider({ value, children }: { value: World; children: React.ReactNode }) {
+  const { sync } = value;
+  const blocks = React.useSyncExternalStore(sync.subscribe, () => sync.blocks);
+  const world = React.useMemo(() => ({ ...value, host: value.hostOf(blocks) }), [value, blocks]);
+  return <WorldContext.Provider value={world}><HostProvider value={world.host}>{children}</HostProvider></WorldContext.Provider>;
+}
 export function useWorld(): World {
   const world = React.useContext(WorldContext);
   if (!world) throw new Error('No library around this.');
   return world;
 }
 
-export function makeWorld(library: Library, sync: Sync): World {
+/** What reads a text here, and what its blocks may ask about. */
+export function makeReader(library: Pick<Library, 'songSources' | 'directives' | 'code' | 'previews'>): Pick<World, 'schema' | 'hostOf' | 'read' | 'readMarkdown'> {
   const songSources = library.songSources.map(({ address, ...source }) => ({ ...source, address: new RegExp(address, 'iu') }));
-  const schema = getSchema(bareNodes(songSources));
+  const nodes = bareNodes(songSources);
+  const schema = getSchema(nodes);
   const read = (doc: Y.Doc) => {
     const fragment = doc.getXmlFragment('default');
     return fragment.length ? yXmlFragmentToProseMirrorRootNode(fragment, schema) : schema.nodes.doc!.createAndFill()!;
   };
-  return {
-    library,
-    sync,
-    schema,
-    host: { songSources, grammar: grammarFor(library.directives, songSources), code: library.code, previews: library.previews },
-    read,
-    glimpses: new Glimpses(sync, read),
+  const site = { songSources, markup: markupOf(nodes), previews: library.previews, named: new Set([...Object.keys(library.directives), ...Object.keys(library.code)]) };
+  const hostOf = (made: BlockFields[]): EditorHost => {
+    const blocks = blocksOf(made, library, songSources);
+    return { ...site, blocks, grammar: blocks.grammar, code: blocks.code };
   };
+  let markdown: MarkdownManager | null = null;
+  const readMarkdown = (text: string) => {
+    if (!markdown) {
+      markdown = new MarkdownManager({ extensions: nodes, markedOptions: { gfm: true, breaks: true } });
+      teachMarkdown(markdown.instance);
+    }
+    return settle(markdown.parse(text).content ?? [], songSources);
+  };
+  return { schema, hostOf, read, readMarkdown };
+}
+
+export function makeWorld(library: Library, sync: Sync): World {
+  const reader = makeReader(library);
+  return { ...reader, host: reader.hostOf(sync.blocks), library, sync, glimpses: new Glimpses(sync, reader.read) };
 }
 
 export const usePosts = (): Post[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.posts); };
 export const useTags = (): Tag[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.tags); };
+export const useSpaces = (): Space[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.spaces); };
+export const useBlocks = (): Block[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.blocks); };
+/** The blocks the site of a space draws in a look of its own. */
+export function useDraws(space?: string): ReadonlySet<string> {
+  const { host } = useWorld();
+  const draws = useSpaces().find(({ id }) => id === space)?.draws;
+  return React.useMemo(() => new Set([...(draws ?? []), ...(space === MAIN ? host.named : [])]), [draws, space, host.named]);
+}
 export const useReleases = (): Release[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.releases); };
+export const useSettings = (): SettingsFields => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.settings); };
 export const useStatus = () => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.status); };
 export const usePost = (id: string) => usePosts().find((post) => post.id === id);
+
+/** What a post is there for. One whose space is not known here stays in. */
+export const useKind = (post: Post | undefined): Space['kind'] => useSpaces().find((space) => space.id === post?.space)?.kind ?? 'notes';
+
+/** An agent, or a guest who goes by any name they like. */
+export interface Caller { name: string; guest: boolean }
+
+/** Whose word is waiting on each post: an agent's or a guest's, until the owner answers it or closes it. */
+export function useWaiting(): ReadonlyMap<string, Caller> {
+  const { sync } = useWorld();
+  const remarks = React.useSyncExternalStore(sync.subscribe, () => sync.remarks);
+  return React.useMemo(() => {
+    const waiting = new Map<string, Caller>();
+    for (const first of remarks) {
+      if (first.parent || first.closed) continue;
+      const last = remarks.reduce((late, remark) => (remark.parent === first.id && remark.createdAt > late.createdAt ? remark : late), first);
+      if (last.by !== 'owner') waiting.set(first.post, { name: last.guest?.name ?? last.by, guest: last.guest !== null });
+    }
+    return waiting;
+  }, [remarks]);
+}
+
+/** Posts somebody wants something for, and who: a yes to publish, an answer, or a look at what was changed. */
+export function useNeeds(): ReadonlyMap<string, Caller> {
+  const waiting = useWaiting();
+  const posts = usePosts();
+  return React.useMemo(() => new Map(posts.filter((post) => !post.archivedAt).flatMap((post) => {
+    const agent = post.asked?.by ?? (waiting.has(post.id) ? undefined : post.unread?.by[0]);
+    const by = agent ? { name: agent, guest: false } : waiting.get(post.id);
+    return by ? [[post.id, by] as const] : [];
+  })), [posts, waiting]);
+}
 
 export function useLastRelease(post: string): Release | undefined {
   return useReleases().filter((release) => release.post === post).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
@@ -66,6 +136,8 @@ export function useGlimpses(): Record<string, Glimpse> {
   return React.useSyncExternalStore(glimpses.subscribe, () => glimpses.seen);
 }
 
+const NOBODY: AgentState[] = [];
+
 /** The agent at work on this post right now. */
 export function usePresence(post: string): string | null {
   const { sync } = useWorld();
@@ -73,6 +145,13 @@ export function usePresence(post: string): string | null {
     for (const { by, post: at, at: when } of sync.presence.values()) if (at === post && Date.now() - when < 20_000) return by;
     return null;
   });
+}
+
+/** The agents that can answer in the margin of a post, or everywhere when none is given. */
+export function useAgents(post?: Post): AgentState[] {
+  const { sync, guest } = useWorld();
+  const agents = React.useSyncExternalStore(sync.subscribe, () => (guest ? NOBODY : sync.agents));
+  return post ? agents.filter(({ spaces }) => !spaces || spaces.includes(post.space)) : agents;
 }
 
 export function useNews(post: Post): boolean {
@@ -102,12 +181,12 @@ const NOTHING: Reading = { issues: [], texts: {} };
 
 /** Every language of a post, read and checked again a moment after each change. */
 export function useReading(post: Post): Reading {
-  const { sync, library, host, read } = useWorld();
+  const { sync, host, read } = useWorld();
   const [reading, setReading] = React.useState<Reading>(NOTHING);
   const latest = React.useRef(post);
   React.useLayoutEffect(() => { latest.current = post; });
   const again = React.useRef<() => void>(() => undefined);
-  const langs = [...new Set([post.lang, ...library.languages])].join(',');
+  const langs = langsOf(post).join(',');
   React.useEffect(() => {
     const open = langs.split(',').map((lang) => ({ lang, held: sync.open(bodyId(latest.current, lang)) }));
     let timer = 0;
@@ -145,7 +224,7 @@ export function useReading(post: Post): Reading {
   return reading;
 }
 
-export const titleOf = (post: Post, lang = post.lang) => inLang(post, 'title', lang).trim() || (lang === post.lang ? '' : post.title.trim()) || '没有标题';
+export const titleOf = (post: Post, lang = post.lang) => inLang(post, 'title', lang).trim() || (lang === post.lang ? '' : post.title.trim()) || t('Untitled');
 /** 中文 / English: each language by its own name. */
 export const ownName = (lang: string) => {
   const name = new Intl.DisplayNames([lang], { type: 'language' }).of(lang) ?? lang;
@@ -153,6 +232,16 @@ export const ownName = (lang: string) => {
 };
 export { languageName };
 
-/** Where readers find a post, as the config words it. */
-export const publicUrl = (library: Library, post: Post, lang = post.lang) =>
-  library.site[lang === post.lang ? 'post' : 'translation'].replaceAll('{slug}', encodeURIComponent(post.slug)).replaceAll('{lang}', lang);
+/** The front page of a site. */
+export const homeUrl = ({ site, origin: here }: Library, space?: Space) => {
+  const post = space?.address || (!space || space.id === MAIN ? site.post : here);
+  const { origin } = new URL(post.replaceAll(/[{}]/gu, ''));
+  return origin === new URL(here).origin ? `${origin}/read${!space || space.id === MAIN ? '' : `/~${space.id}`}` : origin;
+};
+
+/** What readers know a site by. */
+export const siteName = ({ sync }: World, id: string): string => (id === MAIN ? '' : sync.spaces.find((space) => space.id === id)?.name) || sync.settings.name;
+
+/** Where readers find a post. */
+export const publicUrl = ({ library, sync }: World, post: Post, lang = post.lang) =>
+  addressOf(post, lang, sync.spaces.find((space) => space.id === post.space), library.site, library.origin);

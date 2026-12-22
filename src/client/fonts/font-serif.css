@@ -1,0 +1,4 @@
+/* The folder's files are named font-*: the worker keeps those between versions. */
+@import '@fontsource-variable/source-serif-4/index.css';
+@import '@fontsource-variable/source-serif-4/wght-italic.css';
+@import '@fontsource-variable/noto-serif-sc/index.css';

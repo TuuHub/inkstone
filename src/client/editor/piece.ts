@@ -1,9 +1,14 @@
-// One block as the site will show it: in a frame of its own, so that the site's
-// styles stay in there and none of its scripts can reach the writer's session.
+// One block as readers will see it. What Inkstone draws stands in the text
+// itself, behind a border no style crosses, in the letters and colours around
+// it. What the site draws comes in a frame of its own, so that its styles stay
+// in there and none of its scripts can reach the writer's session.
 
+import type { Drawn } from '../../shared/blocks/draw.ts';
 import type { PieceAnswer } from '../../shared/outside.ts';
+import { t } from '../../shared/words.ts';
 import { api, Refused } from '../api.ts';
 import { isDark, onDark } from '../theme.ts';
+import { Stage } from './stage.ts';
 
 // --- Answers, kept in this browser too: a text opens the way it was closed ---------
 
@@ -50,11 +55,17 @@ const PAGE = 'html,body{height:auto!important;min-height:0!important;margin:0!im
 /** While typing, how long to wait for the next letter. */
 const PAUSE = 250;
 
+/** How Inkstone draws it, and what to say while there is nothing to see. */
+export interface Drawing extends Drawn { name: string; isBlank: boolean }
+
 export type PieceState = 'waiting' | 'shown' | 'plain';
 
 export class PieceView {
   readonly dom = document.createElement('div');
   private frame: HTMLIFrameElement | null = null;
+  /** Where Inkstone's own drawing goes. */
+  private own: Stage | null = null;
+  private drawn: Drawing | null = null;
   private note = document.createElement('p');
   private key = '';
   private answer: PieceAnswer | null = null;
@@ -75,21 +86,30 @@ export class PieceView {
       const height = Number((event.data as { height?: unknown } | null)?.height);
       if (event.source === this.frame?.contentWindow && this.answer && 'frame' in this.answer && height > 0) this.size(height);
     };
-    const again = () => { if (this.dom.dataset.state === 'plain') this.look(this.node, this.key, true); };
+    const again = () => { if (this.asks && (this.dom.dataset.state === 'plain' || this.own)) this.look(this.node, this.key, true); };
     window.addEventListener('message', hear);
     window.addEventListener('online', again);
     this.stop.push(() => window.removeEventListener('message', hear), () => window.removeEventListener('online', again), onDark(() => this.dress()));
   }
 
   private node: object = {};
+  private asks = false;
 
-  show(node: object): void {
+  /** `asks`: the site has a look of its own for it. `drawn`: how Inkstone draws it, if it knows how. */
+  show(node: object, asks: boolean, drawn: Drawing | null): void {
+    this.drawn = drawn;
+    this.asks = asks;
+    window.clearTimeout(this.typing);
+    if (!asks) {
+      this.key = '';
+      this.draw();
+      return;
+    }
     const key = JSON.stringify([this.lang, node]);
     if (key === this.key) return;
     const first = !this.key;
     this.key = key;
     this.node = node;
-    window.clearTimeout(this.typing);
     if (first || asked.has(key)) this.look(node, key, true);
     else this.typing = window.setTimeout(() => this.look(node, key, false), PAUSE);
   }
@@ -104,12 +124,31 @@ export class PieceView {
       if (current()) this.put(answer, 0);
     }).catch(async (error: unknown) => {
       if (await shelf || !current()) return;
-      this.say(error instanceof Refused ? '网站没有给出预览，先显示源码' : '没有网络，先显示源码', false);
+      if (this.drawn) this.draw();
+      else this.say(error instanceof Refused ? t('No preview') : t('Offline, no preview'), false);
     });
+  }
+
+  /** Inkstone's own drawing: there at once, with or without a network. */
+  private draw(): void {
+    const { drawn } = this;
+    if (!drawn) { this.say('', false); return; }
+    this.frame?.remove();
+    this.frame = null;
+    this.answer = null;
+    if (!this.own) {
+      this.own = new Stage();
+      this.dom.prepend(this.own.element);
+    }
+    this.own.put(drawn);
+    this.dom.dataset.state = 'shown' satisfies PieceState;
+    this.tell(drawn.problem ?? '', true);
   }
 
   private put(answer: PieceAnswer, tall: number): void {
     const same = JSON.stringify(answer) === JSON.stringify(this.answer);
+    this.own?.element.remove();
+    this.own = null;
     this.answer = answer;
     if (!('html' in answer) && !('frame' in answer)) {
       this.say(answer.problem, true);
@@ -129,8 +168,8 @@ export class PieceView {
 
   private say(message: string, bad: boolean): void {
     this.dom.dataset.state = 'plain' satisfies PieceState;
-    this.frame?.remove();
-    this.frame = null;
+    for (const element of [this.frame, this.own?.element]) element?.remove();
+    this.frame = this.own = null;
     this.answer = null;
     this.tell(message, bad);
   }
@@ -148,7 +187,7 @@ export class PieceView {
     this.tall = tall;
     const frame = document.createElement('iframe');
     frame.dataset.kind = kind;
-    frame.title = '预览';
+    frame.title = t('Preview');
     frame.tabIndex = -1;
     if (kind === 'html') {
       // No scripts, so being let in from here costs nothing.
@@ -189,8 +228,9 @@ export class PieceView {
 
   /** The theme of the app, said the ways most sites listen to. */
   private dress(): void {
-    if (!this.frame || !this.answer) return;
     const theme = isDark() ? 'dark' : 'light';
+    this.own?.dress();
+    if (!this.frame || !this.answer) return;
     if ('html' in this.answer) {
       const root = this.frame.contentDocument?.documentElement;
       if (!root) return;
@@ -227,21 +267,28 @@ export class PieceView {
 
   /** Where in `source` the words under the pointer are written, if they are. */
   find(event: MouseEvent, source: string): number | null {
+    const root = this.own?.root;
     const page = this.frame?.dataset.kind === 'html' ? this.frame.contentDocument : null;
-    if (!page) return null;
-    const box = this.frame!.getBoundingClientRect();
-    const range = page.caretRangeFromPoint?.(event.clientX - box.left, event.clientY - box.top);
-    const words = range?.startContainer.nodeType === Node.TEXT_NODE ? range.startContainer.textContent! : '';
-    if (!words.trim()) return null;
+    let spot: { node: Node; offset: number } | null = null;
+    if (root) {
+      const at = document.caretPositionFromPoint?.(event.clientX, event.clientY, { shadowRoots: [root] });
+      spot = at ? { node: at.offsetNode, offset: at.offset } : null;
+    } else if (page) {
+      const box = this.frame!.getBoundingClientRect();
+      const range = page.caretRangeFromPoint?.(event.clientX - box.left, event.clientY - box.top);
+      spot = range ? { node: range.startContainer, offset: range.startOffset } : null;
+    }
+    const words = spot?.node.nodeType === Node.TEXT_NODE ? spot.node.textContent! : '';
+    if (!spot || !words.trim()) return null;
     // The same words may be there more than once.
-    const walk = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT);
+    const walk = document.createTreeWalker(this.own?.page ?? page!.body, NodeFilter.SHOW_TEXT);
     let at = -1;
     while (walk.nextNode()) {
-      if (walk.currentNode !== range!.startContainer && walk.currentNode.textContent !== words) continue;
+      if (walk.currentNode !== spot.node && walk.currentNode.textContent !== words) continue;
       at = source.indexOf(words, at + 1);
-      if (walk.currentNode === range!.startContainer) break;
+      if (walk.currentNode === spot.node) break;
     }
-    return at < 0 ? null : at + range!.startOffset;
+    return at < 0 ? null : at + spot.offset;
   }
 
   destroy(): void {

@@ -21,7 +21,7 @@ export function readAnswer(data: Record<string, unknown>): PieceAnswer | null {
 }
 
 /** Null when the site gives no answer that can be used. */
-export async function previewPiece(node: object, lang: string, texts: Texts, config: Config): Promise<PieceAnswer | null> {
+export async function previewPiece(node: object, lang: string, texts: Texts, config: Config, key: string | null): Promise<PieceAnswer | null> {
   if (!config.preview) return null;
   let html: string;
   try {
@@ -32,7 +32,7 @@ export async function previewPiece(node: object, lang: string, texts: Texts, con
   try {
     const response = await fetch(config.preview, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(config.siteToken ? { Authorization: `Bearer ${config.siteToken}` } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify({ html, lang }),
       signal: AbortSignal.timeout(TIMEOUT),
     });

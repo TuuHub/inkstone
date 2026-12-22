@@ -1,11 +1,18 @@
 import * as React from 'react';
 
-import { postOfBody, type Post } from '../shared/model.ts';
+import { langsOf, postOfBody, type Post } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
 import { archive, copyUrl, newPost } from './actions.ts';
+import { useShell } from './App.tsx';
+import { DOCS } from './Docs.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { ownName, titleOf, usePosts, useWorld } from './library.tsx';
+import { languageName, titleOf, usePosts, useSettings, useWorld } from './library.tsx';
+import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
 import { go, useRoute } from './route.ts';
+import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
+import { KEYS } from './shortcuts.ts';
+import { openShortcuts } from './Shortcuts.tsx';
 import { setTheme } from './theme.ts';
 import { Dialog, Picker, type Choice } from './ui/ui.tsx';
 
@@ -13,7 +20,9 @@ interface Act extends Choice { words: string; name: IconName; run: () => void }
 
 export function Command({ onClose }: { onClose: () => void }) {
   const world = useWorld();
-  const { sync, library, read } = world;
+  const { sync, read } = world;
+  const { openHelp } = useShell();
+  const settings = useSettings();
   const route = useRoute();
   const posts = usePosts();
   const [query, setQuery] = React.useState('');
@@ -22,18 +31,32 @@ export function Command({ onClose }: { onClose: () => void }) {
 
   const acts: Act[] = [
     ...(here ? [
-      ...[...new Set([here.lang, ...library.languages])].filter((lang) => lang !== (route.page === 'post' ? route.lang ?? here.lang : ''))
-        .map((lang): Act => ({ id: `lang:${lang}`, name: 'split', label: `切到 ${ownName(lang)}`, words: 'language yuyan qiehuan', run: () => go(lang === here.lang ? `/p/${here.id}` : `/p/${here.id}/${lang}`) })),
-      { id: 'copy', name: 'copy', label: '复制网址', words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act,
-      { id: 'feature', name: 'pin', label: here.featured ? '取消置顶' : '置顶', words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
-      { id: 'list', name: 'hidden', label: here.visibility === 'public' ? '设为不公开' : '设为公开', words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,
-      ...(here.live || here.archivedAt ? [] : [{ id: 'archive', name: 'archive', label: '归档', words: 'archive guidang', run: () => { archive(world, here); go('/'); } } satisfies Act]),
+      ...[...new Set([...langsOf(here), ...settings.languages])].filter((lang) => lang !== (route.page === 'post' ? route.lang ?? here.lang : ''))
+        .map((lang): Act => ({
+          id: `lang:${lang}`,
+          name: 'split',
+          label: langsOf(here).includes(lang) ? t('Switch to {language}', { language: languageName(lang) }) : t('Add {language}', { language: languageName(lang) }),
+          words: 'language translate yuyan qiehuan fanyi',
+          run: () => {
+            if (!langsOf(here).includes(lang)) sync.update('post', here.id, { langs: [...here.langs, lang] });
+            go(lang === here.lang ? `/p/${here.id}` : `/p/${here.id}/${lang}`);
+          },
+        })),
+      { id: 'copy', keys: KEYS.copy, name: 'copy', label: t('Copy link'), words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act,
+      { id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
+      { id: 'list', keys: KEYS.unlisted, name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,
+      ...(here.live || here.archivedAt ? [] : [{ id: 'archive', keys: KEYS.archive, name: 'archive', label: t('Archive'), words: 'archive guidang', run: () => { archive(world, here); go('/'); } } satisfies Act]),
     ] : []),
-    { id: 'new', name: 'compose', label: '新文章', words: 'new post xinwenzhang xie', run: () => newPost(world) },
-    { id: 'tags', name: 'tag', label: '管理标签', words: 'tags biaoqian', run: () => go('/tags') },
-    { id: 'settings', name: 'gear', label: '设置', words: 'settings shezhi agent import ghost daoru passkey', run: () => go('/settings') },
-    { id: 'light', name: 'sun', label: '浅色', words: 'light theme qianse', run: () => setTheme('light') },
-    { id: 'dark', name: 'moon', label: '深色', words: 'dark theme shense', run: () => setTheme('dark') },
+    { id: 'new', keys: KEYS.create, name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world) },
+    { id: 'tags', keys: KEYS.tags, name: 'tag', label: t('Manage tags'), words: 'tags biaoqian', run: () => go('/tags') },
+    { id: 'settings', keys: KEYS.settings, name: 'gear', label: t('Settings'), words: 'settings shezhi', run: () => go('/settings/look') },
+    { id: 'help', keys: KEYS.help, name: 'help', label: t('Writing help'), words: 'help syntax markdown yufa bangzhu', run: openHelp },
+    ...DOCS.map(([doc, label, name], index): Act => ({ id: `doc:${doc}`, name: index ? name : 'book', label: index ? `${t('Docs')} › ${label}` : t('Docs'), words: 'docs manual help wendang bangzhu', run: () => go(`/docs/${doc}`) })).slice(0, words ? undefined : 1),
+    { id: 'shortcuts', keys: KEYS.guide, name: 'keyboard', label: t('Shortcuts'), words: 'shortcuts keyboard kuaijiejian', run: openShortcuts },
+    ...findSettings(query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
+    ...FONT_NAMES.filter(([font]) => font !== settings.font).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => sync.set({ font }) })),
+    { id: 'light', name: 'sun', label: t('Light'), words: 'light theme qianse', run: () => setTheme('light') },
+    { id: 'dark', name: 'moon', label: t('Dark'), words: 'dark theme shense', run: () => setTheme('dark') },
   ];
 
   // Texts are searched too, from this browser's own copy.
@@ -62,20 +85,20 @@ export function Command({ onClose }: { onClose: () => void }) {
   };
   const actions = acts.filter((act) => !words || `${act.label} ${act.words}`.toLowerCase().includes(words));
   const choices: Choice[] = [
-    ...(words ? [] : actions.slice(0, here ? 5 : 1).map((act) => ({ ...act, group: here ? titleOf(here) : '做点什么' }))),
-    ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: <PostDot post={post} />, hint: post.slug, group: '文章' })),
-    ...inText.slice(0, 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: <PostDot post={post} />, hint: around(post), group: '正文里提到' })),
-    ...(words ? actions : actions.slice(here ? 5 : 1)).map((act) => ({ ...act, group: words ? '做点什么' : '别的' })),
+    ...(words ? [] : actions.slice(0, here ? 5 : 1).map((act) => ({ ...act, group: here ? titleOf(here) : t('Actions') }))),
+    ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: <PostDot post={post} />, hint: post.slug, group: t('Posts') })),
+    ...inText.slice(0, 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: <PostDot post={post} />, hint: around(post), group: t('Text') })),
+    ...(words ? actions : actions.slice(here ? 5 : 1)).map((act) => ({ ...act, group: t('Actions') })),
   ].map((choice) => ('name' in choice ? { ...choice, icon: <Icon name={choice.name as IconName} /> } : choice));
 
   return (
-    <Dialog label="命令" className="dialog-command" onClose={onClose}>
+    <Dialog label={t('Commands')} className="dialog-command" onClose={onClose}>
       <Picker
-        placeholder="找文章，或说要做什么"
+        placeholder={t('Search posts and actions')}
         query={query}
         onQuery={setQuery}
         choices={choices}
-        note={choices.length ? null : `没有找到「${query.trim()}」`}
+        note={choices.length ? null : t('No results')}
         onPick={(id) => {
           onClose();
           if (id.startsWith('post:')) go(`/p/${id.slice(5)}`);

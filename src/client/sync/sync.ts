@@ -6,9 +6,11 @@
 
 import * as Y from 'yjs';
 
-import { NEW_POST, postOfBody, type ModelName, type Models, type Post, type PostFields, type Release, type Tag, type TagFields } from '../../shared/model.ts';
-import { BODY, readBody, writeBody, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
+import type { BlockFields } from '../../shared/blocks/define.ts';
+import { NEW, NEW_SETTINGS, postOfBody, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable } from '../../shared/model.ts';
+import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx } from '../../shared/protocol.ts';
 import { Disk, type BodyMeta, type PendingTx } from './disk.ts';
+import { renew, staysNew } from './renew.ts';
 
 type Fields = Record<string, unknown>;
 type AnyRecord = Fields & { id: string };
@@ -20,12 +22,7 @@ const TEXT_AFTER_MS = 120;
 const FOLD_AFTER = 80;
 const REMOTE = Symbol('remote');
 
-const MODELS: ModelName[] = ['post', 'tag', 'release'];
-const NEW: Record<ModelName, Fields> = {
-  post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null },
-  tag: { slug: '', name: '' },
-  release: {},
-};
+const MODELS = Object.keys(NEW) as ModelName[];
 
 /** One text, open or being brought up to date. */
 interface Text {
@@ -49,8 +46,10 @@ export class Sync {
   /** The server's last word on what there is. */
   revisions: Record<string, number> = {};
   presence = new Map<string, Presence & { at: number }>();
+  /** Who can answer in the margin, and who would hear of it now. */
+  agents: AgentState[] = [];
 
-  private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map() };
+  private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map(), settings: new Map(), remark: new Map(), space: new Map(), block: new Map() };
   private pending: PendingTx[] = [];
   private inFlight = new Set<string>();
   private lastSync = 0;
@@ -77,11 +76,13 @@ export class Sync {
 
   static async start(url: string): Promise<Sync> {
     const sync = new Sync(await Disk.open(), url);
+    await staysNew(sync.disk);
     const [records, pending, bodies, last, db] = await Promise.all([
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'),
     ]);
     sync.db = db ?? '';
-    for (const { model, record } of records) sync.base[model].set(record.id, record);
+    // A copy made by an earlier version lacks the fields that came since.
+    for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
     sync.pending = pending;
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
     for (const meta of bodies) sync.meta.set(meta.body, meta);
@@ -130,6 +131,10 @@ export class Sync {
   get posts(): Post[] { return this.list('post'); }
   get tags(): Tag[] { return this.list('tag'); }
   get releases(): Release[] { return this.list('release'); }
+  get remarks(): Remark[] { return this.list('remark'); }
+  get spaces(): Space[] { return this.list('space'); }
+  get blocks(): Block[] { return this.list('block'); }
+  get settings(): SettingsFields { return this.list('settings')[0] ?? NEW_SETTINGS; }
 
   private overlay(model: ModelName): AnyRecord[] {
     const mine = this.pending.filter(({ tx }) => tx.model === model);
@@ -166,18 +171,40 @@ export class Sync {
     return id;
   }
 
-  update(model: 'post' | 'tag', id: string, set: Partial<PostFields> | Partial<TagFields>): void {
+  createSpace(set: Partial<SpaceFields>): string {
+    const id = crypto.randomUUID();
+    this.add('space', id, 'create', set);
+    return id;
+  }
+
+  createBlock(set: Partial<BlockFields>): string {
+    const id = crypto.randomUUID();
+    this.add('block', id, 'create', set);
+    return id;
+  }
+
+  createRemark(set: Partial<RemarkFields>): string {
+    const id = crypto.randomUUID();
+    this.add('remark', id, 'create', set);
+    return id;
+  }
+
+  set(settings: Partial<SettingsFields>): void {
+    this.update('settings', SETTINGS, settings);
+  }
+
+  update(model: Writable, id: string, set: Partial<PostFields> | Partial<TagFields> | Partial<SettingsFields> | Partial<RemarkFields> | Partial<SpaceFields> | Partial<BlockFields>): void {
     const record = this.list(model).find((entry) => entry.id === id) as unknown as Fields | undefined;
     if (!record) return;
     const news = Object.fromEntries(Object.entries(set).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(record[key] ?? (key.includes(':') ? '' : undefined))));
     if (Object.keys(news).length) this.add(model, id, 'update', news);
   }
 
-  remove(model: 'post' | 'tag', id: string): void {
+  remove(model: 'post' | 'tag' | 'remark' | 'space' | 'block', id: string): void {
     this.add(model, id, 'delete', {});
   }
 
-  private add(model: 'post' | 'tag', record: string, op: Tx['op'], set: Fields): void {
+  private add(model: Writable, record: string, op: Tx['op'], set: Fields): void {
     const at = new Date().toISOString();
     const last = this.pending.findLast(({ tx }) => tx.model === model && tx.record === record);
     let entry: PendingTx;
@@ -363,7 +390,7 @@ export class Sync {
       this.meta.set(body, next);
       void this.disk.saveBody(next, frame.data);
       if (text) Y.applyUpdate(text.doc, frame.data, REMOTE);
-      if (frame.by !== 'owner') for (const listener of this.edits) listener(body, frame.by);
+      if (frame.by !== 'owner' && frame.by !== 'server') for (const listener of this.edits) listener(body, frame.by);
       this.changed();
       this.turned(body);
     }
@@ -393,7 +420,7 @@ export class Sync {
     const socket = new WebSocket(this.url);
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db }));
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db, blocks: BLOCKS }));
     socket.onmessage = ({ data }) => {
       if (typeof data === 'string') this.hear(JSON.parse(data) as FromServer);
       else this.hearBody(readBody(new Uint8Array(data as ArrayBuffer)));
@@ -418,7 +445,10 @@ export class Sync {
 
   /** A refused socket says nothing of why, so ask in a way that does. */
   private async again(): Promise<void> {
-    const answer = await fetch('/api/me', { cache: 'no-store' }).then((response) => response.json() as Promise<{ owner?: boolean }>, () => null);
+    // With the server gone, what stands in front of it may answer, and not in JSON.
+    const answer = await fetch('/api/me', { cache: 'no-store' })
+      .then((response) => response.json() as Promise<{ owner?: boolean }>)
+      .catch(() => null);
     if (answer && answer.owner === false) {
       this.status = 'signed-out';
       this.changed();
@@ -457,6 +487,13 @@ export class Sync {
         if (tx) for (const listener of this.refusals) listener(message.reason, tx);
         break;
       }
+      case 'old':
+        void renew();
+        break;
+      case 'agents':
+        this.agents = message.agents;
+        this.changed();
+        break;
       case 'presence':
         this.presence.set(message.presence.by, { ...message.presence, at: Date.now() });
         this.changed();

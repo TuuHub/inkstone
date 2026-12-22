@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type * as Y from 'yjs';
 
+import type { Picture } from '../shared/text/cards.ts';
 import { openingOf, wordsIn } from '../shared/text/markdown.ts';
 import type { Sync } from './sync/sync.ts';
 
@@ -24,7 +25,10 @@ export function pictureIn(node: ProseMirrorNode): string {
   let found = '';
   node.descendants((child) => {
     if (found) return false;
-    if (child.type.name === 'figure') found = String(child.attrs.src);
+    const { type: { name }, attrs } = child;
+    if (name === 'figure') found = String(attrs.src);
+    if (name === 'gallery') found = (attrs.pictures as Picture[])[0]?.src ?? '';
+    if (name === 'video') found = String(attrs.poster);
     if (child.type.name === 'htmlBlock') found = String(child.attrs.html).match(/<img\b[^>]*?\ssrc="(https?:[^"]+)"/iu)?.[1]?.replaceAll('&amp;', '&') ?? '';
     return !found;
   });

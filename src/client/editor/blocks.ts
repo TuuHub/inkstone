@@ -5,6 +5,8 @@ import type { Command } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 
+import { LINED } from '../../shared/text/cards.ts';
+
 /**
  * Puts `node` at the caret: in place of an empty line, otherwise under the
  * current one. A node that can be selected ends up selected, so a block that
@@ -14,9 +16,12 @@ export function insertBlock(node: ProseMirrorNode): Command {
   return ({ tr, dispatch }) => {
     const { $from } = tr.selection;
     const block = $from.depth > 0 ? $from.node($from.depth) : null;
+    // A table holds lines, not blocks: whatever is put in one goes under it.
+    let table = 0;
+    for (let depth = $from.depth; depth > 0; depth -= 1) if ($from.node(depth).type.name === 'table') table = depth;
     // A picture without a caption is not an empty line.
-    const blank = Boolean(block?.isTextblock && block.content.size === 0 && block.type.name !== 'figure');
-    const from = $from.depth > 0 ? (blank ? $from.before() : $from.after()) : tr.selection.to;
+    const blank = !table && Boolean(block?.isTextblock && block.content.size === 0 && !LINED.has(block.type.name));
+    const from = table ? $from.after(table) : $from.depth > 0 ? (blank ? $from.before() : $from.after()) : tr.selection.to;
     const to = blank ? $from.after() : from;
     if (!dispatch) return true;
 
@@ -45,7 +50,7 @@ export function insertBlock(node: ProseMirrorNode): Command {
   };
 }
 
-const HOLDERS = new Set(['doc', 'bulletList', 'orderedList', 'blockquote']);
+const HOLDERS = new Set(['doc', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'toggle']);
 
 /** Swaps the selected block (or list item) with its neighbour, caret and all. */
 export function moveBlock(direction: -1 | 1): Command {

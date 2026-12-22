@@ -6,6 +6,7 @@ import * as React from 'react';
 import type { Song, SongAnswer } from '../../shared/outside.ts';
 import { readMusicInput, type SongRef } from '../../shared/text/music-input.ts';
 import { MusicNode } from '../../shared/text/nodes.ts';
+import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
 import { Icon } from '../icons.tsx';
 import { Button, composing } from '../ui/ui.tsx';
@@ -52,7 +53,7 @@ function SongCard({ song }: { song: Song }) {
         type="button"
         className="song-art"
         disabled={!song.preview}
-        aria-label={song.preview ? `${on ? '停下' : '试听'} ${song.title}` : song.title}
+        aria-label={song.preview ? t(on ? 'Stop {title}' : 'Play {title}', { title: song.title }) : song.title}
         aria-pressed={on}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => toggle(song.preview)}
@@ -95,9 +96,9 @@ function SongField({ hasSong, onPick, onLeave }: {
         (songs) => {
           setResults(songs);
           setActive(0);
-          setTrouble(songs.length ? null : '没找到这首歌，换个写法，或直接贴 Apple Music 的链接');
+          setTrouble(songs.length ? null : t('No results, try pasting a link'));
         },
-        () => { if (!abort.signal.aborted) setTrouble(navigator.onLine ? 'Apple Music 没有回应，等一下再试' : '没有网络，联网后才能找歌'); },
+        () => { if (!abort.signal.aborted) setTrouble(navigator.onLine ? t('Apple Music did not answer') : t('Offline, cannot search')); },
       );
     }, SEARCH_DELAY_MS);
     return () => {
@@ -125,8 +126,8 @@ function SongField({ hasSong, onPick, onLeave }: {
         <input
           ref={input}
           value={value}
-          placeholder="歌名，或 Apple Music 链接"
-          aria-label="歌名，或 Apple Music 链接"
+          placeholder={t('Song, or an Apple Music link')}
+          aria-label={t('Song, or an Apple Music link')}
           role="combobox"
           aria-expanded={open}
           aria-controls={listId}
@@ -156,11 +157,11 @@ function SongField({ hasSong, onPick, onLeave }: {
             event.preventDefault();
           }}
         />
-        {hasSong && <Button onClick={() => onLeave('escape')}>取消</Button>}
+        {hasSong && <Button onClick={() => onLeave('escape')}>{t('Cancel')}</Button>}
       </div>
       {message && <p className="song-note" role="status">{message}</p>}
       {open && (
-        <ul ref={list} className="menu ed-floating song-results" id={listId} role="listbox" aria-label="搜到的歌">
+        <ul ref={list} className="menu ed-floating song-results" id={listId} role="listbox" aria-label={t('Songs found')}>
           {results!.map((song, index) => (
             <li
               key={song.id}
@@ -243,8 +244,8 @@ function MusicView({ node, editor, getPos, selected, updateAttributes }: NodeVie
       />
     );
   } else if (!id) {
-    issue = '还没选歌';
-    body = <button type="button" className="song-empty" onClick={() => setChanging(true)}>还没选歌，点这里找一首</button>;
+    issue = t('No song chosen');
+    body = <button type="button" className="song-empty" onClick={() => setChanging(true)}>{t('Choose a song')}</button>;
   } else if (!answer) {
     // The card's own box, so the answer lands without moving the text below.
     body = <div className="song" aria-hidden="true"><span className="song-art" /><span className="song-text song-ghost"><i /><i /></span></div>;
@@ -253,14 +254,14 @@ function MusicView({ node, editor, getPos, selected, updateAttributes }: NodeVie
   } else {
     const missing = answer.reason === 'missing';
     const from = songSources.find((entry) => entry.key === source)?.label;
-    issue = missing ? (from ? `${from} ${id} 里没有歌` : 'Apple Music 里没有这首歌') : navigator.onLine ? `${from ?? 'Apple Music'} 没有回应` : '没有网络，歌名晚点再显示';
+    issue = missing ? (from ? t('No song in {source} {id}', { source: from, id }) : t('Not on Apple Music')) : navigator.onLine ? t('{source} did not answer', { source: from ?? 'Apple Music' }) : t('Offline');
     body = (
       <div className="ed-broken" data-quiet={!missing || undefined}>
-        <p><strong>{issue}</strong> {missing ? '读者会看不到它' : '歌还在，不影响发布'}</p>
+        <p><strong>{issue}</strong></p>
         {live && (
           <span>
-            {!missing && <Button onClick={() => setAttempt((n) => n + 1)}>再试</Button>}
-            <Button onClick={() => setChanging(true)}>换一首</Button>
+            {!missing && <Button onClick={() => setAttempt((n) => n + 1)}>{t('Try again')}</Button>}
+            <Button onClick={() => setChanging(true)}>{t('Change song')}</Button>
           </span>
         )}
       </div>
@@ -270,7 +271,7 @@ function MusicView({ node, editor, getPos, selected, updateAttributes }: NodeVie
   return (
     <NodeViewWrapper className="ed-block ed-music" data-selected={selected && !asking ? '' : undefined} data-issue={issue ?? undefined}>
       {body}
-      {live && answer?.ok && !asking && <Button className="song-change" onClick={() => setChanging(true)}>换一首</Button>}
+      {live && answer?.ok && !asking && <Button className="song-change" onClick={() => setChanging(true)}>{t('Change song')}</Button>}
     </NodeViewWrapper>
   );
 }

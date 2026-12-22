@@ -1,37 +1,79 @@
 import type { Issue } from '../shared/checks.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
+import type { Block, Shared } from '../shared/model.ts';
+import type { GuestNote } from '../shared/protocol.ts';
+import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
+import type { WidgetWish } from '../shared/text/widget-guide.ts';
+import type { Room } from './Reach.tsx';
+import type { Made } from './widgets.ts';
 
+export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean }
 export interface Me {
   owner: boolean;
   passkeys: number;
+  passwords: boolean;
+  /** The site was given a name already. */
+  named: boolean;
+  /** Who is signed in. Null when they have not said yet, absent when nobody is. */
+  person?: Person | null;
   name: string;
+  logo: string;
+  logoInk: boolean;
 }
 
 export interface Library extends Me {
-  languages: string[];
   directives: DirectiveGrammar;
   code: Record<string, CodeRule>;
   /** Whether the site shows pieces of a text on request. */
   previews: boolean;
+  /** Whether a question about how to write something can be put to a model. */
+  asks: boolean;
   songSources: { key: string; label: string; address: string }[];
   site: { post: string; translation: string };
+  /** The first site's page for drafts, where one was named outside. */
+  draft: string | null;
   origin: string;
 }
 
-export type Permission = 'read' | 'write' | 'publish';
-export interface Agent { id: string; name: string; may: Permission; createdAt: string; seenAt: string | null }
+export type Permission = 'read' | 'suggest' | 'write' | 'publish';
+export type Ability = Exclude<Permission, 'read'> | 'delete' | 'manage';
+export interface Agent { id: string; name: string; may: Permission; /** Taken out of that. */ without: Ability[]; /** null: all of them. */ spaces: string[] | null; createdAt: string; seenAt: string | null }
+export interface Device { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
+export interface Passkey { id: string; device: string; createdAt: string }
+/** An app at the door: what it calls itself, and where it goes back to. */
+export interface Asking { name: string; host: string; local: boolean; may: Permission | null; spaces: string[] | null; rooms: Room[] }
+export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string }
+
+/** How a site is told of a post, and whether it can read them. */
+export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean } }
+
+/** Where files lie. Null for a bucket: with Inkstone itself. */
+export interface Storage {
+  here: 'disk' | 'r2';
+  bucket: { address: string; region: string; prefix: string; key: string; public: string; fixed: boolean } | null;
+  files: number;
+  bytes: number;
+  elsewhere: number;
+  moving: { done: number; of: number } | null;
+  failed: number;
+}
+export type BucketForm = Record<'endpoint' | 'bucket' | 'key' | 'secret' | 'public' | 'prefix' | 'region', string>;
+
+/** What is said, and what can go into the text as it is. */
+export type GuestLibrary = Pick<Library, 'directives' | 'code' | 'songSources'> & { blocks: Block[] };
+export type AnswerPart = { said: string } | { markdown: string; nodes: object[] };
 
 export class Refused extends Error {
   constructor(readonly status: number, readonly data: Record<string, unknown>) { super(String(data.error ?? status)); }
 }
 
-async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, cache: RequestCache = 'no-store'): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method,
     signal,
-    cache: 'no-store',
+    cache,
     ...(body instanceof Blob ? { body, headers: { 'Content-Type': body.type } }
       : body === undefined ? {} : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
   });
@@ -43,22 +85,70 @@ async function ask<T>(method: string, path: string, body?: unknown, signal?: Abo
 const get = <T>(path: string, signal?: AbortSignal) => ask<T>('GET', path, undefined, signal);
 const post = <T>(path: string, body?: unknown) => ask<T>('POST', path, body);
 
+/** Where songs are looked up. A guest may only ask for those in the note. */
+let songs = 'songs';
+export const songsFrom = (path: string) => { songs = path; };
+
 export const api = {
   me: () => get<Me | Library>('me'),
   useLink: (code: string) => post('login/link', { code }),
   loginOptions: () => post<never>('login/options'),
   login: (answer: unknown) => post('login/passkey', answer),
+  loginWith: (email: string, password: string) => post('login/password', { email, password }),
+  saveAccount: (said: { site?: string; name: string; email: string }) => post<{ person: Person }>('account', said).then(({ person }) => person),
+  setPassword: (password: string) => post('account/password', { password }),
+  dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
   passkeyOptions: () => post<never>('passkey/options'),
   addPasskey: (answer: unknown) => post('passkey/register', answer),
+  removePasskey: (id: string) => ask('DELETE', `passkey/${encodeURIComponent(id)}`),
+  devices: () => get<{ devices: Device[]; passkeys: Passkey[] }>('devices'),
+  signOutDevice: (id: string) => ask('DELETE', `devices/${id}`),
+  loginLink: () => post<{ link: string }>('devices').then(({ link }) => link),
+
+  askedIn: (asked: Record<string, string>) => post<Asking | Problem>('oauth/look', { asked }),
+  letIn: (asked: Record<string, string>, name: string, may: Permission | null, spaces: string[] | null) => post<{ to: string } | Problem>('oauth/allow', { asked, name, may, spaces }),
 
   agents: () => get<{ agents: Agent[] }>('agents').then(({ agents }) => agents),
-  addAgent: (name: string, may: Permission) => post<{ agent: Agent; key: string }>('agents', { name, may }),
-  allowAgent: (id: string, may: Permission) => ask('PATCH', `agents/${id}`, { may }),
+  addAgent: (name: string, may: Permission, spaces: string[] | null = null) => post<{ agent: Agent; key: string }>('agents', { name, may, spaces }),
+  allowAgent: (id: string, leave: Partial<Pick<Agent, 'may' | 'without' | 'spaces'>>) => ask('PATCH', `agents/${id}`, leave),
   removeAgent: (id: string) => ask('DELETE', `agents/${id}`),
+
+  sites: () => get<{ sites: SiteLinks[] }>('sites').then(({ sites }) => sites),
+  setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
+  newSiteKey: (space: string) => post<{ key: string }>(`sites/${space}/key`).then(({ key }) => key),
+  dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
+
+  /** Posts that are out with blocks as they were defined before. */
+  oldLooks: (block: string) => get<{ waiting: number }>(`blocks?block=${encodeURIComponent(block)}`).then(({ waiting }) => waiting),
+  redraw: (block: string) => post<{ redrawn: number }>(`blocks/redraw?block=${encodeURIComponent(block)}`).then(({ redrawn }) => redrawn),
+
+  /** By the model behind the server, when there is one. Gives the file. */
+  designBlock: (wish: string, file?: string) => post<{ file: string }>('blocks/design', { wish, file }).then((made) => made.file),
+
+  makeWidget: (code: string, title: string) => post<Made>('widgets', { code, title }),
+  designWidget: (wish: WidgetWish & { title: string }) => post<Made>('widgets/design', wish),
+  widgetCode: (name: string) => get<{ code: string }>(`widgets/${name}`).then(({ code }) => code),
+  widgetSizes: (name: string, sizes: number[]) => ask<{ ok: true }>('PUT', `widgets/${name}`, { sizes }),
+  widgetsWaiting: () => get<{ waiting: string[] }>('widgets').then(({ waiting }) => waiting),
+
+  storage: () => get<Storage>('storage'),
+  connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),
+  leaveBucket: () => ask<Storage>('DELETE', 'storage'),
+  moveFiles: () => post<Storage>('storage/move'),
+
+  share: (id: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
+  /** A note by its link. Null when the link leads nowhere, or no longer does. */
+  readNote: (key: string) => ask<GuestNote & { own?: string; library: GuestLibrary }>('GET', `note/${key}`, undefined, undefined, 'no-cache')
+    .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
+  sayOnNote: (key: string, said: object) => post(`note/${key}/remarks`, said),
+  changeOnNote: (key: string, id: string, text: string) => ask('PATCH', `note/${key}/remarks/${id}`, { text }),
+  removeOnNote: (key: string, id: string) => ask('DELETE', `note/${key}/remarks/${id}`),
 
   publish: (post_: string) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
+  /** The address of the post as readers will see it. */
+  draft: (id: string, lang: string) => post<{ url: string }>(`posts/${id}/draft`, { lang }).then(({ url }) => url),
   adopt: (id: string) => post<{ ok: boolean }>(`posts/${id}/adopt`),
   dismiss: (id: string) => post(`posts/${id}/dismiss`),
   keep: (id: string) => post(`posts/${id}/keep`),
@@ -73,21 +163,42 @@ export const api = {
     if (!response.ok) throw new Refused(response.status, {});
     return response.bytes();
   },
+  /** The same text in other blocks, if it still stands at `rev`. */
+  restate: (body: string, rev: number, update: Uint8Array<ArrayBuffer>) => post(`restate/${encodeURIComponent(body)}?rev=${rev}`, new Blob([update], { type: 'application/octet-stream' })),
   restore: (id: number) => post(`versions/${id}`),
 
-  keepMedia: (file: Blob) => post<{ url: string }>('media', file).then(({ url }) => url),
+  /** Fetched by the server: a page may not read what is on another site. */
+  takeMedia: (url: string) => post<{ url: string }>('media/from', { url }).then((kept) => kept.url),
+  /** By the one kind of request that says how far along it is. */
+  keepMedia: (file: Blob, onPart?: (part: number) => void) => new Promise<string>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', '/api/media');
+    request.setRequestHeader('Content-Type', file.type);
+    request.responseType = 'json';
+    request.upload.onprogress = ({ loaded, total }) => onPart?.(total ? loaded / total : 0);
+    request.onload = () => {
+      const data = (request.response ?? {}) as Record<string, unknown>;
+      if (request.status < 300) resolve(String(data.url));
+      else reject(new Refused(request.status, data));
+    };
+    request.onerror = () => reject(new Error('network'));
+    request.send(file);
+  }),
   /** Kept here once heard, so a card has its song without a network too. */
   song: async (id: string, source: string | null): Promise<SongAnswer> => {
     const key = `song:${source ?? ''}:${id}`;
-    const answer = await get<SongAnswer>(`songs/${id}${source ? `?source=${encodeURIComponent(source)}` : ''}`).catch(() => null);
+    const answer = await get<SongAnswer>(`${songs}/${id}${source ? `?source=${encodeURIComponent(source)}` : ''}`).catch(() => null);
     if (answer?.ok) localStorage.setItem(key, JSON.stringify(answer));
     if (answer && (answer.ok || answer.reason === 'missing')) return answer;
     const kept = localStorage.getItem(key);
     return kept ? JSON.parse(kept) as SongAnswer : { ok: false, reason: 'unavailable' };
   },
+  ask: (question: string, more: { around?: string; problem?: string; lang?: string }) => post<{ parts: AnswerPart[] }>('ask', { question, ...more }).then(({ parts }) => parts),
   photos: (words: string, page: number, signal?: AbortSignal) => get<PhotosAnswer>(`photos?q=${encodeURIComponent(words)}&page=${page}`, signal),
   /** Unsplash asks to hear which of its pictures end up somewhere. */
   usePhoto: (src: string) => post('photos', { src }),
+  /** What a page says about itself, for a link card. */
+  face: (url: string) => get<{ face: LinkFace | null }>(`face?url=${encodeURIComponent(url)}`).then(({ face }) => face),
   piece: (node: object, lang: string) => post<PieceAnswer>('piece', { node, lang }),
   searchSongs: (words: string, signal?: AbortSignal) => get<{ songs: Song[] }>(`songs/search?q=${encodeURIComponent(words)}`, signal).then(({ songs }) => songs),
   searchModels: (words: string, signal?: AbortSignal) => get<{ models: CreditModel[] }>(`models?q=${encodeURIComponent(words)}`, signal).then(({ models }) => models),

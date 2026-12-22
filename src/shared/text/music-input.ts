@@ -1,3 +1,5 @@
+import { listed, t } from '../words.ts';
+
 // What a person can paste or type into the music block, read into one of a few
 // intents. Pure, so the paste handler, the input rule and the block share it.
 
@@ -74,10 +76,10 @@ export function readMusicInput(raw: string, sources: SongSource[] = []): MusicIn
     const song = appleMusicId(full);
     if (song) return { kind: 'song', ref: { id: song, source: null } };
     if (/music\.apple\.com/iu.test(full)) {
-      return { kind: 'error', message: '这个链接里没有单曲。打开那首歌，再复制它的链接。' };
+      return { kind: 'error', message: t('Not a link to one song') };
     }
-    const known = ['Apple Music', ...sources.map((source) => source.label)].join('、');
-    return { kind: 'error', message: `只认 ${known} 的链接，也可以直接输歌名找。` };
+    const known = listed(['Apple Music', ...sources.map((source) => source.label)]);
+    return { kind: 'error', message: t('Only links from {known} work', { known }) };
   }
 
   // Apple's song ids run to nine digits and more; shorter numbers are titles (1989).

@@ -1,0 +1,477 @@
+// The margin beside the text: what the owner and agents say about it, and the
+// changes agents propose, each level with the words it is about.
+
+import type { Editor } from '@tiptap/core';
+import * as React from 'react';
+
+import type { Edit, Post, Remark } from '../shared/model.ts';
+import type { Quoted } from '../shared/text/places.ts';
+import { t } from '../shared/words.ts';
+import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
+import { useAgents, usePost, useSettings, useWorld, type World } from './library.tsx';
+import { Icon } from './icons.tsx';
+import { AgentMark, Logo } from './Marks.tsx';
+import { ago, Button, composing, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
+
+export interface Thread { first: Remark; answers: Remark[] }
+/** Not said yet: where it will stand. */
+export type Draft = Required<Quoted>;
+export const DRAFT = 'draft';
+const GAP = 8;
+/** Under what stands at the top while there is more than one change. */
+const BAR = 48;
+
+/** The open threads beside one text, in the order they began. */
+export function useThreads(body: string): Thread[] {
+  const { sync } = useWorld();
+  const remarks = React.useSyncExternalStore(sync.subscribe, () => sync.remarks);
+  return React.useMemo(() => {
+    const here = remarks.filter((remark) => remark.body === body).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return here.filter((remark) => !remark.parent && !remark.closed).map((first) => ({ first, answers: here.filter((remark) => remark.parent === first.id) }));
+  }, [remarks, body]);
+}
+
+/** What the text marks: every thread with a place, and the one being written. */
+export function useShown(threads: Thread[], draft: Draft | null): Shown[] {
+  const pick = ({ id, start, end, quote, edit }: Shown) => ({ id, start, end, quote, edit });
+  const all: Shown[] = [...threads.map(({ first }) => pick(first)), ...(draft ? [{ ...draft, id: DRAFT, edit: null }] : [])];
+  // The same until one of them changes, so that an answer does not draw the text again.
+  const told = JSON.stringify(all);
+  return React.useMemo(() => JSON.parse(told) as Shown[], [told]);
+}
+
+// --- What can be done with them ------------------------------------------------------------
+
+function close({ sync }: World, { first }: Thread, how: 'done' | 'left'): void {
+  sync.update('remark', first.id, { closed: how });
+  say(t(how === 'done' ? 'Resolved' : 'Rejected'), { action: { label: t('Undo'), run: () => sync.update('remark', first.id, { closed: null }) } });
+}
+
+function take({ sync }: World, editor: Editor, threads: Thread[]): void {
+  // From the end, so that what is made leaves the places before it alone.
+  const at = placesOf(editor.view);
+  const ids = threads.map(({ first }) => first.id).sort((a, b) => (at.get(b)?.from ?? 0) - (at.get(a)?.from ?? 0));
+  const made = takeEdits(editor.view, ids);
+  for (const id of made) sync.update('remark', id, { closed: 'taken' });
+  if (made.length < ids.length) say(made.length ? t('{n} was left, its words have changed|{n} were left, their words have changed', { n: ids.length - made.length }) : t('The words here have changed'), { bad: true });
+}
+
+// --- One of them ----------------------------------------------------------------------------
+
+/** Agents write Markdown out of habit. The little of it that turns up in a sentence. */
+function Said({ text }: { text: string }) {
+  return (
+    <p className="remark-text">
+      {text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|https?:\/\/[^\s<>()，。；、）]+)/u).map((part, index) => {
+        if (index % 2 === 0) return part;
+        if (part.startsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>;
+        if (part.startsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>;
+        return <a key={index} href={part} target="_blank" rel="noopener noreferrer">{part.replace(/^https?:\/\//u, '')}</a>;
+      })}
+    </p>
+  );
+}
+
+/** Whether whoever is at this screen said it: the owner, or the guest this page is for. */
+const isMine = ({ guest }: World, remark: Remark) => (guest ? remark.guest?.id === 'me' : remark.by === 'owner');
+
+function Who({ remark }: { remark: Remark }) {
+  const world = useWorld();
+  const settings = useSettings();
+  const { by, guest, createdAt } = remark;
+  return (
+    <span className="remark-who">
+      {by === 'owner' ? <Logo of={settings} size={16} /> : <AgentMark name={guest?.name ?? by} guest={guest !== null} />}
+      <b>{isMine(world, remark) ? t('Me') : guest?.name ?? (by === 'owner' ? settings.name : by)}</b>
+      {guest && !world.guest && <span className="remark-guest">{t('Guest')}</span>}
+      <time dateTime={createdAt}>{ago(createdAt)}</time>
+    </span>
+  );
+}
+
+const wordsOf = (content: object[]): string => content.map((node) => {
+  const { text = '', content: inside = [], type } = node as { text?: string; content?: object[]; type?: string };
+  return text || wordsOf(inside) || (type === 'hardBreak' ? ' ' : '');
+}).join(' ').trim();
+
+/** A change in words, for where the text itself cannot show it. */
+function Change({ quote, edit }: { quote: string; edit: Edit }) {
+  const come = edit.inline ? edit.content.map((node) => (node as { text?: string }).text ?? '').join('') : wordsOf(edit.content);
+  return (
+    <p className="remark-change">
+      {quote && <del>{quote}</del>}
+      {quote && come && ' '}
+      {come && <ins>{come}</ins>}
+      {!quote && !come && t('Another block')}
+    </p>
+  );
+}
+
+// --- Whom it is put to -------------------------------------------------------------------------
+
+const ASKED = 'asks';
+const CALL = t('Listen for the comments I put to you in Inkstone, and answer each as it comes.');
+
+/**
+ * Who it would be put to: whoever is in this thread, or was asked last, or
+ * listens. Null for nobody. With no agent around there is nothing to choose.
+ */
+function useAsk(post: string, thread?: Thread) {
+  const agents = useAgents(usePost(post));
+  const [picked, setPicked] = React.useState<string | null>();
+  const here = (name: string | null | undefined) => agents.some((agent) => agent.name === name);
+  const inside = thread && [thread.first, ...thread.answers].reverse().flatMap(({ by, asks }) => [by, asks]).find(here);
+  const last = localStorage.getItem(ASKED);
+  const usual = inside ?? (last === '' ? null : here(last) ? last : (agents.find(({ listens }) => listens) ?? agents[0])?.name ?? null);
+  const asks = picked === undefined || (picked && !here(picked)) ? usual : picked;
+  const pick = (name: string | null) => { setPicked(name); localStorage.setItem(ASKED, name ?? ''); };
+  // A guest would read an agent's answer in their own thread.
+  return { agents: thread?.first.guest ? [] : agents, asks: thread?.first.guest ? null : asks ?? null, pick };
+}
+type Ask = ReturnType<typeof useAsk>;
+
+function Whom({ ask: { agents, asks, pick }, open, onOpen }: { ask: Ask; open: boolean; onOpen: (open: boolean) => void }) {
+  if (!agents.length) return null;
+  return (
+    <Pop
+      label={t('Who to ask')}
+      placement="bottom-start"
+      open={open}
+      onOpen={onOpen}
+      button={(props) => <Button className="remark-whom" {...props}>{asks ? <><AgentMark name={asks} />{t('Ask {name}', { name: asks })}</> : t('Ask nobody')}<Icon name="down" size={12} /></Button>}
+    >
+      {(shut) => (
+        <Menu
+          onDone={shut}
+          items={[
+            ...agents.map(({ name, listens }) => ({ id: name, label: name, icon: <AgentMark name={name} />, hint: listens ? t('Listening') : undefined, checked: name === asks, run: () => pick(name) })),
+            { id: '', label: t('Ask nobody'), icon: 'comment' as const, checked: asks === null, apart: true, run: () => pick(null) },
+          ]}
+        />
+      )}
+    </Pop>
+  );
+}
+
+/** Long enough for it to think between one look and the next. */
+const AT_WORK = 60_000;
+
+/** What became of it, until the answer is there. */
+function Asked({ remark }: { remark: Remark }) {
+  const { sync } = useWorld();
+  const name = remark.asks!;
+  const listens = useAgents().find((agent) => agent.name === name)?.listens;
+  const looked = React.useSyncExternalStore(sync.subscribe, () => { const here = sync.presence.get(name); return here?.post === remark.post ? here.at : 0; });
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setTimeout(() => setNow(Date.now()), AT_WORK + 100);
+    return () => clearTimeout(timer);
+  }, [looked, remark.heard]);
+  const state = remark.heard ? (now - looked < AT_WORK ? 'busy' : 'heard') : listens ? 'soon' : 'away';
+  return (
+    <p className="remark-asked" data-state={state} role="status">
+      <AgentMark name={name} />
+      <span>
+        {state === 'busy' ? t('{by} is here', { by: name })
+          : state === 'heard' ? <>{t('{name} got it', { name })}<time dateTime={remark.heard!}>{ago(remark.heard!)}</time></>
+            : state === 'soon' ? t('Waiting for {name}', { name }) : t('{name} is not listening', { name })}
+      </span>
+      {state === 'away' && <Button onClick={(event) => { event.stopPropagation(); void navigator.clipboard.writeText(CALL).then(() => say(t('Copied, now send it to {name}', { name }))); }}>{t('Call it over')}</Button>}
+    </p>
+  );
+}
+
+/** A field that grows, sends with ⌘⏎ and gives up with Escape. */
+function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label: string; start?: string; send: string; onSend: (text: string) => void; onQuit?: () => void; focus?: boolean; ask?: Ask }) {
+  const { guest } = useWorld();
+  const [text, setText] = React.useState(start);
+  const [choosing, setChoosing] = React.useState(false);
+  const [name, setName] = React.useState('');
+  const field = React.useRef<HTMLTextAreaElement>(null);
+  const caller = React.useRef<HTMLInputElement>(null);
+  // A guest says who they are once, with the first thing they write.
+  const nameless = guest !== undefined && !guest.name;
+  React.useEffect(() => {
+    if (!focus) return;
+    field.current?.focus({ preventScroll: true });
+    field.current?.setSelectionRange(start.length, start.length);
+  }, [focus, start]);
+  const done = () => {
+    if (!text.trim()) return;
+    if (nameless) {
+      if (!name.trim()) { caller.current?.focus(); return; }
+      guest.call(name.trim());
+    }
+    onSend(text.trim());
+    setText('');
+  };
+  return (
+    <form className="remark-field" data-full={text.trim() ? '' : undefined} onSubmit={(event) => { event.preventDefault(); done(); }}>
+      <textarea
+        ref={field}
+        rows={1}
+        value={text}
+        aria-label={label}
+        placeholder={label}
+        maxLength={5000}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (composing(event)) return;
+          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); done(); }
+          if (event.key === 'Escape') { event.stopPropagation(); setText(''); field.current?.blur(); onQuit?.(); }
+          // As one calls somebody anywhere else.
+          if (event.key === '@' && ask?.agents.length && /(?:^|\s)$/u.test(text.slice(0, event.currentTarget.selectionStart))) { event.preventDefault(); setChoosing(true); }
+        }}
+        onBlur={(event) => { if (!text.trim() && !choosing && !event.currentTarget.form!.contains(event.relatedTarget)) onQuit?.(); }}
+      />
+      {(text.trim() || choosing) && (
+        <div className="remark-send">
+          {ask && <Whom ask={ask} open={choosing} onOpen={(open) => { setChoosing(open); if (!open) field.current?.focus({ preventScroll: true }); }} />}
+          {nameless && <input ref={caller} value={name} aria-label={t('Your name')} placeholder={t('Your name')} maxLength={40} autoComplete="name" onChange={(event) => setName(event.target.value)} />}
+          <Button type="submit" kind="main" disabled={!text.trim()}>{send}</Button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+function Entry({ remark, active, tools, waits = false }: { remark: Remark; active: boolean; tools?: React.ReactNode; /** An agent has not answered it yet. */ waits?: boolean }) {
+  const world = useWorld();
+  const { sync } = world;
+  const [editing, setEditing] = React.useState(false);
+  const mine = isMine(world, remark);
+  const items: MenuItem[] = [
+    ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),
+    ...(mine || !world.guest ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => sync.remove('remark', remark.id) }] : []),
+  ];
+  return (
+    <div className="remark-entry">
+      <div className="remark-top">
+        <Who remark={remark} />
+        {active && !remark.edit && items.length > 0 && (
+          <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+            {(shut) => <Menu items={items} onDone={shut} />}
+          </Pop>
+        )}
+        {tools}
+      </div>
+      {editing
+        ? <Field label={t('Comment@margin')} start={remark.text} send={t('Save')} focus onSend={(text) => { sync.update('remark', remark.id, { text }); setEditing(false); }} onQuit={() => setEditing(false)} />
+        : remark.text && <Said text={remark.text} />}
+      {waits && <Asked remark={remark} />}
+    </div>
+  );
+}
+
+function Card({ thread, editor, active, lost, plain = false }: { thread: Thread; editor: Editor | null; active: boolean; lost: boolean; plain?: boolean }) {
+  const world = useWorld();
+  const { first, answers } = thread;
+  const ask = useAsk(first.post, thread);
+  // Only the last word to an agent is still waiting for one.
+  const asked = answers.findLast((remark) => remark.asks) ?? (first.asks ? first : null);
+  const waits = !world.guest && asked && !answers.some(({ by, createdAt }) => by === asked.asks && createdAt > asked.createdAt) ? asked.id : null;
+  const change = first.edit;
+  const drop = () => close(world, thread, 'left');
+  const accept = () => take(world, editor!, [thread]);
+  const done = () => close(world, thread, 'done');
+  const tools = plain || world.guest ? null : change ? (
+    <>
+      <Button icon="close" label={t('Reject')} onClick={(event) => { event.stopPropagation(); drop(); }} />
+      <Button icon="check" label={t('Accept')} disabled={!editor || lost} onClick={(event) => { event.stopPropagation(); accept(); }} />
+    </>
+  ) : <Button icon="check" label={t('Resolve')} onClick={(event) => { event.stopPropagation(); done(); }} />;
+  return (
+    <>
+      <Entry remark={first} active={active} tools={tools} waits={waits === first.id} />
+      {change && (plain || lost || !first.text) && <Change quote={first.quote} edit={change} />}
+      {!change && (plain || lost) && first.quote && <p className="remark-quote">{first.quote}</p>}
+      {lost && <p className="remark-lost">{t('The words here have changed')}</p>}
+      {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} waits={waits === remark.id} />)}
+      {active && <Field label={first.guest && !world.guest ? t('Reply to {name}', { name: first.guest.name }) : t('Reply')} send={t('Reply')} ask={ask} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text, asks: ask.asks }); }} />}
+      {plain && !world.guest && (
+        <div className="remark-do">
+          {change ? (
+            <>
+              <Button onClick={drop}>{t('Reject')}</Button>
+              <Button kind="plain" disabled={!editor || lost} onClick={accept}>{t('Accept')}</Button>
+            </>
+          ) : <Button onClick={done}>{t('Resolve')}</Button>}
+        </div>
+      )}
+    </>
+  );
+}
+
+// --- Beside the text -----------------------------------------------------------------------
+
+export interface MarginProps {
+  post: Post;
+  body: string;
+  editor: Editor | null;
+  threads: Thread[];
+  active: string | null;
+  onActive: (id: string | null) => void;
+  draft: Draft | null;
+  onDraft: (draft: Draft | null) => void;
+}
+
+function useSend({ post, body, draft, onDraft, onActive }: MarginProps) {
+  const { sync } = useWorld();
+  const ask = useAsk(post.id);
+  const send = (text: string) => {
+    onActive(sync.createRemark({ post: post.id, body, ...draft, text, asks: ask.asks }));
+    onDraft(null);
+  };
+  return { ask, send };
+}
+
+/** Where each would like to stand, in the scroller's own measure. */
+function wishes(editor: Editor | null, threads: Thread[], draft: Draft | null, top: number): Map<string, number> {
+  const at = editor && !editor.isDestroyed ? placesOf(editor.view) : new Map<string, { from: number }>();
+  const ids = [...threads.map(({ first }) => first.id), ...(draft ? [DRAFT] : [])];
+  return new Map(ids.flatMap((id) => {
+    const place = at.get(id);
+    if (!place) return [];
+    const dom = editor!.view.nodeDOM(place.from);
+    const box = dom instanceof HTMLElement ? dom.getBoundingClientRect() : editor!.view.coordsAtPos(place.from);
+    return [[id, box.top - top] as const];
+  }));
+}
+
+export function Margin(props: MarginProps & { shown: boolean }) {
+  const { editor, threads, active, onActive, draft, onDraft, shown } = props;
+  const world = useWorld();
+  const { ask, send } = useSend(props);
+  const column = React.useRef<HTMLDivElement>(null);
+  const [tops, setTops] = React.useState<{ at: ReadonlyMap<string, number>; lost: ReadonlySet<string>; height: number } | null>(null);
+  const changes = threads.filter(({ first }) => first.edit);
+
+  const settle = useLatest(() => {
+    const box = column.current;
+    if (!box) return;
+    const wish = wishes(editor, threads, draft, box.getBoundingClientRect().top);
+    const cards = [...box.querySelectorAll<HTMLElement>(':scope > .remark')].map((card) => ({ id: card.dataset.id!, height: card.offsetHeight }));
+    const lost = new Set(threads.filter(({ first }) => first.start && !wish.has(first.id)).map(({ first }) => first.id));
+    // What is about the whole comes first, what has lost its words last.
+    const order = cards.map((card) => ({ ...card, wish: wish.get(card.id) ?? (lost.has(card.id) ? Infinity : 0) })).sort((a, b) => a.wish - b.wish);
+    const at = new Map<string, number>();
+    const chosen = Math.max(0, order.findIndex(({ id }) => id === (draft ? DRAFT : active)));
+    // The one looked at stands level with its words, and the others make room.
+    const start = changes.length > 1 ? BAR : 0;
+    let next = start;
+    for (const card of order.slice(0, chosen)) { at.set(card.id, Math.max(next, card.wish)); next = at.get(card.id)! + card.height + GAP; }
+    const picked = order[chosen];
+    if (picked) {
+      const level = Number.isFinite(picked.wish) ? Math.max(start, picked.wish) : next;
+      let above = level;
+      for (const card of order.slice(0, chosen).reverse()) {
+        if (at.get(card.id)! + card.height + GAP <= above) break;
+        above -= card.height + GAP;
+        at.set(card.id, above);
+      }
+      next = level;
+      for (const card of order.slice(chosen)) { at.set(card.id, Number.isFinite(card.wish) ? Math.max(next, card.wish) : next); next = at.get(card.id)! + card.height + GAP; }
+    }
+    setTops((now) => {
+      const same = now && now.height === next && now.at.size === at.size && [...at].every(([id, top]) => Math.abs((now.at.get(id) ?? NaN) - top) < 1) && now.lost.size === lost.size && [...lost].every((id) => now.lost.has(id));
+      return same ? now : { at, lost, height: next };
+    });
+  });
+
+  React.useLayoutEffect(() => { if (shown) settle(); });
+  React.useEffect(() => {
+    if (!shown || !editor) return;
+    let frame = 0;
+    const soon = () => { frame ||= requestAnimationFrame(() => { frame = 0; settle(); }); };
+    // The text grows, pictures come in, a card opens.
+    const watch = new ResizeObserver(soon);
+    watch.observe(editor.view.dom);
+    for (const card of column.current!.children) watch.observe(card);
+    editor.on('transaction', soon);
+    return () => { cancelAnimationFrame(frame); watch.disconnect(); editor.off('transaction', soon); };
+  }, [shown, editor, settle, threads, draft]);
+
+  const place = (id: string): React.CSSProperties => {
+    const top = tops?.at.get(id);
+    // Out of sight, but there: a hidden field takes no focus.
+    return top === undefined ? { opacity: 0 } : { translate: `0 ${Math.round(top)}px` };
+  };
+  return (
+    <aside className="margin" aria-label={t('Comments@margin')} inert={!shown}>
+      {changes.length > 1 && (
+        <div className="margin-top">
+          <span>{t('{n} change|{n} changes', { n: changes.length })}</span>
+          <Button onClick={() => { for (const { first } of changes) world.sync.update('remark', first.id, { closed: 'left' }); }}>{t('Reject all')}</Button>
+          <Button kind="plain" disabled={!editor} onClick={() => take(world, editor!, changes)}>{t('Accept all')}</Button>
+        </div>
+      )}
+      <div ref={column} className="margin-in" style={{ minHeight: tops?.height }}>
+        {threads.map((thread) => {
+          const { id } = thread.first;
+          return (
+            <section
+              key={id}
+              className="remark"
+              data-id={id}
+              data-active={id === active || undefined}
+              data-moves={tops?.at.has(id) || undefined}
+              style={place(id)}
+              tabIndex={-1}
+              onClick={() => { if (id !== active) onActive(id); }}
+              onKeyDown={(event) => { if (event.key === 'Escape' && !composing(event)) onActive(null); }}
+            >
+              <Card thread={thread} editor={editor} active={id === active} lost={tops?.lost.has(id) ?? false} />
+            </section>
+          );
+        })}
+        {draft && (
+          <section className="remark" data-id={DRAFT} data-active="" style={place(DRAFT)}>
+            <Field label={t('Comment@margin')} send={t('Send')} focus ask={ask} onSend={send} onQuit={() => onDraft(null)} />
+          </section>
+        )}
+      </div>
+      {!threads.length && !draft && <p className="margin-none">{world.guest ? t('Select words to comment') : t('Select words to comment, then ask an agent to look')}</p>}
+    </aside>
+  );
+}
+
+/** On a phone: one at a time under the text, with a way to the next. */
+export function Dock(props: MarginProps & { onClose: () => void }) {
+  const { editor, threads, active, onActive, draft, onDraft, onClose } = props;
+  const { ask, send } = useSend(props);
+  const at = editor ? placesOf(editor.view) : new Map<string, { from: number }>();
+  const order = [...threads].sort((a, b) => (at.get(a.first.id)?.from ?? 0) - (at.get(b.first.id)?.from ?? 0));
+  const index = Math.max(0, order.findIndex(({ first }) => first.id === active));
+  const thread = order[index];
+  const last = React.useRef(0);
+  React.useEffect(() => {
+    // Done with one: on to what came after it.
+    if (!draft && thread && thread.first.id !== active) onActive(order[Math.min(last.current, order.length - 1)]!.first.id);
+    else last.current = index;
+    if (!draft && !thread) onClose();
+  });
+  if (!draft && !thread) return null;
+  return (
+    <aside className="dock" aria-label={t('Comments@margin')}>
+      {draft ? (
+        <section className="remark" data-active="">
+          <p className="remark-quote">{draft.quote}</p>
+          <Field label={t('Comment@margin')} send={t('Send')} focus ask={ask} onSend={send} onQuit={() => { onDraft(null); onClose(); }} />
+        </section>
+      ) : (
+        <>
+          <div className="dock-top">
+            <Button icon="left" label={t('Previous')} disabled={index === 0} onClick={() => onActive(order[index - 1]!.first.id)} />
+            <span>{index + 1} / {order.length}</span>
+            <Button icon="right" label={t('Next')} disabled={index === order.length - 1} onClick={() => onActive(order[index + 1]!.first.id)} />
+            <Button icon="close" label={t('Collapse')} onClick={onClose} />
+          </div>
+          <section className="remark" data-active="">
+            <Card key={thread!.first.id} thread={thread!} editor={editor} active lost={Boolean(thread!.first.start) && !at.has(thread!.first.id)} plain />
+          </section>
+        </>
+      )}
+    </aside>
+  );
+}

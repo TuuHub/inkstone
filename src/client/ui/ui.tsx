@@ -4,7 +4,9 @@ import { autoUpdate, computePosition, flip, offset, shift, size, type Placement 
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
+import { locale, t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
+import { ofMenu } from '../shortcuts.ts';
 
 /** A callback whose identity never changes and whose body is always the latest. */
 export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) => Result): (...args: Args) => Result {
@@ -14,7 +16,7 @@ export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) =>
 }
 
 export const isMac = /Mac|iPhone|iPad/u.test(navigator.platform);
-export const keys = (text: string) => (isMac ? text : text.replace('⌘', 'Ctrl ').replace('⇧', 'Shift ').replace('⌥', 'Alt '));
+export const keys = (text: string) => (isMac ? text : text.replaceAll('⌘', 'Ctrl ').replaceAll('⇧', 'Shift ').replaceAll('⌥', 'Alt '));
 /** The input method is still using this key. */
 export const composing = (event: React.KeyboardEvent) => event.nativeEvent.isComposing || event.keyCode === 229;
 
@@ -28,19 +30,120 @@ export function useMedia(query: string): boolean {
     () => window.matchMedia(query).matches,
   );
 }
+/** Says on a list that there is more of it above or below, so that it is seen to scroll. */
+export function useMore(list: React.RefObject<HTMLElement | null>, shown = true): void {
+  React.useLayoutEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    const look = () => {
+      element.toggleAttribute('data-above', element.scrollTop > 2);
+      element.toggleAttribute('data-below', element.scrollTop + element.clientHeight < element.scrollHeight - 2);
+    };
+    look();
+    const size = new ResizeObserver(look);
+    size.observe(element);
+    const rows = new MutationObserver(look);
+    rows.observe(element, { childList: true });
+    element.addEventListener('scroll', look, { passive: true });
+    return () => { size.disconnect(); rows.disconnect(); element.removeEventListener('scroll', look); };
+  }, [list, shown]);
+}
 export const NARROW = '(max-width: 860px)';
 
-export function Button({ icon, label, kind = 'quiet', children, className = '', ...rest }: {
+// --- What an icon does, said beside it -------------------------------------------------
+
+const TIP_AFTER_MS = 500;
+/** Just after one was read, the next one along needs no waiting. */
+const TIP_WARM_MS = 400;
+let warmUntil = 0;
+
+/** All as high and as wide as each other, in a box of 24: they stand in one line and are seen as one set. */
+const SIGNS: Record<string, string> = {
+  '⌘': 'M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3',
+  '⇧': 'M8 20.500v-8H3.500L12 3.500l8.500 9H16v8Z',
+  '⌥': 'M3 5h5.500l7 14H21M14 5h7',
+  '↑': 'M12 20.500v-17M4.500 11 12 3.500l7.500 7.500',
+  '↓': 'M12 3.500v17M4.500 13l7.500 7.500 7.500-7.500',
+  '↵': 'M20.500 4v7a3 3 0 0 1-3 3H3.500M9 8.500 3.500 14 9 19.500',
+  '⌫': 'M9 4.500h12v15H9L2.500 12ZM17.500 9l-6 6M11.500 9l6 6',
+};
+const HELD: Record<string, string> = { '⌘': 'mod', Ctrl: 'mod', '⇧': 'shift', Shift: 'shift', '⌥': 'alt', Alt: 'alt' };
+/** The keys of a shortcut, each on its own cap. Signs are drawn, as high as the letters beside them. One that is held down lights up. */
+export const Keys = ({ of }: { of: string }) => (
+  <span className="caps">
+    {of.split(' ').map((step, at) => (
+      <React.Fragment key={at}>
+        {at > 0 && <span className="caps-then">{t('then')}</span>}
+        {keys(step).match(/Ctrl|Shift|Alt|Esc|\S/gu)?.map((key, index) => (
+          <kbd key={index} data-hold={HELD[key]}>{SIGNS[key] ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SIGNS[key]} /></svg><span className="unseen">{key}</span></> : key}</kbd>
+        ))}
+      </React.Fragment>
+    ))}
+  </span>
+);
+/** Whether it is a shortcut and not signs to be typed. */
+export const isKeys = (text: string) => /[⌘⌥⇧]/u.test(text);
+
+/** Hangs the words on an element for as long as the pointer rests there. */
+export function useTip(label: string | undefined, shortcut?: string) {
+  const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
+  const timer = React.useRef(0);
+  const hide = () => {
+    window.clearTimeout(timer.current);
+    if (anchor) warmUntil = Date.now() + TIP_WARM_MS;
+    setAnchor(null);
+  };
+  React.useEffect(() => () => window.clearTimeout(timer.current), []);
+  const props = label ? {
+    onPointerEnter: (event: React.PointerEvent<HTMLElement>) => {
+      if (event.pointerType !== 'mouse') return;
+      const element = event.currentTarget;
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setAnchor(element), Date.now() < warmUntil ? 0 : TIP_AFTER_MS);
+    },
+    onPointerLeave: hide,
+    onPointerDown: hide,
+  } : {};
+  return { props, tip: anchor && label ? <Tip anchor={anchor} label={label} shortcut={shortcut} /> : null };
+}
+
+function Tip({ anchor, label, shortcut }: { anchor: HTMLElement; label: string; shortcut?: string }) {
+  const tip = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const element = tip.current!;
+    // Above what opened under it, when something did.
+    const isOpen = anchor.getAttribute('aria-expanded') === 'true';
+    void computePosition(anchor, element, { placement: isOpen ? 'top' : 'bottom', strategy: 'fixed', middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })] })
+      .then(({ x, y }) => { element.style.translate = `${Math.round(x)}px ${Math.round(y)}px`; element.dataset.placed = ''; });
+  }, [anchor]);
+  return createPortal(<div ref={tip} className="tip" role="tooltip">{label}{shortcut && <Keys of={shortcut} />}</div>, document.body);
+}
+
+export function Button({ icon, label, shortcut, kind = 'quiet', children, className = '', onPointerEnter, onPointerLeave, onPointerDown, ...rest }: {
   icon?: IconName;
   /** For a button that is only an icon: what it does, read out and on hover. */
   label?: string;
+  /** Said beside the label: `⌘B`. */
+  shortcut?: string;
   kind?: 'quiet' | 'plain' | 'main' | 'danger';
 } & React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> }) {
+  const { props, tip } = useTip(children ? undefined : label, shortcut);
   return (
-    <button type="button" className={`button button-${kind} ${children ? '' : 'button-icon'} ${className}`} aria-label={label} title={children ? undefined : label} {...rest}>
-      {icon && <Icon name={icon} />}
-      {children}
-    </button>
+    <>
+      <button
+        type="button"
+        className={`button button-${kind} ${children ? '' : 'button-icon'} ${className}`}
+        aria-label={label}
+        onPointerEnter={(event) => { props.onPointerEnter?.(event); onPointerEnter?.(event); }}
+        onPointerLeave={(event) => { props.onPointerLeave?.(); onPointerLeave?.(event); }}
+        onPointerDown={(event) => { props.onPointerDown?.(); onPointerDown?.(event); }}
+        {...rest}
+      >
+        {icon && <Icon name={icon} />}
+        {children}
+      </button>
+      {tip}
+    </>
   );
 }
 
@@ -50,9 +153,55 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: bo
   );
 }
 
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** What stood there fades away after it is gone, so that nothing waits for it. */
+export function fadeOut(element: HTMLElement): void {
+  if (still() || !element.isConnected) return;
+  const shade = element.cloneNode(true) as HTMLElement;
+  const scrolled = element.querySelectorAll('*');
+  shade.classList.add('leaving');
+  shade.inert = true;
+  for (const attribute of ['id', 'role', 'aria-label']) shade.removeAttribute(attribute);
+  shade.querySelectorAll('[id]').forEach((inside) => inside.removeAttribute('id'));
+  document.body.append(shade);
+  shade.scrollTop = element.scrollTop;
+  shade.querySelectorAll('*').forEach((inside, index) => { inside.scrollTop = scrolled[index]!.scrollTop; });
+  void shade.animate({ opacity: 0, scale: 0.98 }, { duration: 90, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
+}
+
+/** Something that opens downwards in its place and closes the same way. */
+export function Unfold({ open, className, children }: { open: boolean; className?: string; children: React.ReactNode }) {
+  const box = React.useRef<HTMLDivElement>(null);
+  const [here, setHere] = React.useState(open);
+  const was = React.useRef(open);
+  if (open && !here) setHere(true);
+  React.useLayoutEffect(() => {
+    const element = box.current;
+    if (was.current === open || !element) return;
+    was.current = open;
+    if (still()) { if (!open) setHere(false); return; }
+    // From wherever it was when it is turned around half way.
+    const running = element.getAnimations().length > 0;
+    const from = running ? element.offsetHeight : open ? 0 : element.scrollHeight;
+    const faint = running ? getComputedStyle(element).opacity : open ? '0' : '1';
+    element.getAnimations().forEach((animation) => animation.cancel());
+    const to = open ? element.scrollHeight : 0;
+    const moving = element.animate(
+      [{ height: `${from}px`, opacity: faint, overflow: 'clip' }, { height: `${to}px`, opacity: open ? 1 : 0, overflow: 'clip' }],
+      { duration: open ? 200 : 150, easing: 'cubic-bezier(0.25, 0.8, 0.35, 1)', fill: open ? 'none' : 'forwards' },
+    );
+    if (!open) moving.onfinish = () => setHere(false);
+  }, [open]);
+  return here ? <div ref={box} className={className} inert={!open}>{children}</div> : null;
+}
+
+/** A place on the screen, for what opens where the pointer was. */
+export interface Spot { x: number; y: number }
+
 /** A panel hung on something. Closes on a click elsewhere, on Escape and when focus leaves. */
 export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, className = '', children, label }: {
-  anchor: HTMLElement | null;
+  anchor: HTMLElement | Spot | null;
   onClose: () => void;
   placement?: Placement;
   gap?: number;
@@ -63,10 +212,15 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
   const panel = React.useRef<HTMLDivElement>(null);
   const close = useLatest(onClose);
   React.useLayoutEffect(() => {
+    const element = panel.current!;
+    return () => fadeOut(element);
+  }, []);
+  React.useLayoutEffect(() => {
     const element = panel.current;
     if (!element || !anchor) return;
-    return autoUpdate(anchor, element, () => {
-      void computePosition(anchor, element, {
+    const at = anchor instanceof HTMLElement ? anchor : { getBoundingClientRect: () => new DOMRect(anchor.x, anchor.y, 0, 0) };
+    return autoUpdate(at, element, () => {
+      void computePosition(at, element, {
         placement,
         strategy: 'fixed',
         middleware: [offset(gap), flip({ padding: 12 }), shift({ padding: 8 }), size({
@@ -84,7 +238,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
   React.useEffect(() => {
     const outside = (event: PointerEvent) => {
       const target = event.target as Element;
-      if (!panel.current?.contains(target) && !anchor?.contains(target)) close();
+      if (!panel.current?.contains(target) && !(anchor instanceof HTMLElement && anchor.contains(target))) close();
     };
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
@@ -99,7 +253,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
         if (event.key !== 'Escape' || composing(event)) return;
         event.stopPropagation();
         close();
-        anchor?.focus();
+        if (anchor instanceof HTMLElement) anchor.focus();
       }}
     >
       {children}
@@ -135,51 +289,109 @@ export interface MenuItem {
   label: string;
   icon?: IconName | React.ReactElement;
   hint?: string;
+  /** The shortcut for it, which works while the menu is open too. */
+  keys?: string;
   checked?: boolean;
   danger?: boolean;
   disabled?: boolean;
   /** A thin gap above. */
   apart?: boolean;
-  run: () => void;
+  /** Opens these beside it instead of doing something. */
+  more?: MenuItem[];
+  run?: () => void;
 }
 
-export function Menu({ items, onDone }: { items: MenuItem[]; onDone: () => void }) {
-  const root = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => { root.current?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')?.focus({ preventScroll: true }); }, []);
+/** The menu beside a row of a menu. */
+function Beside({ row, items, onDone, onBack }: { row: HTMLElement; items: MenuItem[]; onDone: () => void; onBack: () => void }) {
+  const panel = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const element = panel.current!;
+    void computePosition(row, element, { placement: 'right-start', strategy: 'fixed', middleware: [offset({ mainAxis: 4, crossAxis: -4 }), flip({ padding: 8 }), shift({ padding: 8 })] })
+      .then(({ x, y }) => { element.style.left = `${Math.round(x)}px`; element.style.top = `${Math.round(y)}px`; element.dataset.placed = ''; });
+  }, [row]);
   return (
     <div
-      ref={root}
-      role="menu"
-      className="menu"
+      ref={panel}
+      className="hang menu-beside"
       onKeyDown={(event) => {
-        const rows = [...root.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
-        const at = rows.indexOf(document.activeElement as HTMLElement);
-        if (event.key === 'ArrowDown') rows[(at + 1) % rows.length]?.focus();
-        else if (event.key === 'ArrowUp') rows[(at - 1 + rows.length) % rows.length]?.focus();
-        else return;
-        event.preventDefault();
+        if (event.key === 'ArrowLeft') { row.focus(); onBack(); }
+        // The rest of the keys are this menu's own; Escape closes it all.
+        if (event.key !== 'Escape') event.stopPropagation();
       }}
     >
-      {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
-          aria-checked={item.checked}
-          disabled={item.disabled}
-          className="row"
-          data-apart={item.apart || undefined}
-          data-danger={item.danger || undefined}
-          onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
-          onClick={() => { onDone(); item.run(); }}
-        >
-          {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
-          <span className="row-label">{item.label}</span>
-          {item.hint && <span className="row-hint">{item.hint}</span>}
-          {item.checked && <Icon name="check" />}
-        </button>
-      ))}
+      <Menu items={items} onDone={onDone} />
     </div>
+  );
+}
+
+/** `many`: more than one of them can be checked. */
+export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () => void; many?: boolean }) {
+  const root = React.useRef<HTMLDivElement>(null);
+  const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
+  useMore(root);
+  React.useEffect(() => { (root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true }); }, []);
+  const open = beside && items.find((item) => item.id === beside.id)?.more;
+  return (
+    <>
+      <div
+        ref={root}
+        role="menu"
+        className="menu"
+        onKeyDown={(event) => {
+          const meant = ofMenu(items, event.nativeEvent);
+          if (meant) {
+            event.preventDefault();
+            event.stopPropagation();
+            // By its own row, which knows whether it opens another menu.
+            root.current!.querySelector<HTMLElement>(`[data-id=${CSS.escape(meant.id)}]`)!.click();
+            return;
+          }
+          const rows = [...root.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
+          const at = rows.indexOf(document.activeElement as HTMLElement);
+          if (event.key === 'ArrowDown') rows[(at + 1) % rows.length]?.focus();
+          else if (event.key === 'ArrowUp') rows[(at - 1 + rows.length) % rows.length]?.focus();
+          else if (event.key === 'ArrowRight' && document.activeElement?.hasAttribute('aria-haspopup')) (document.activeElement as HTMLElement).click();
+          else return;
+          event.preventDefault();
+        }}
+      >
+        {items.map((item) => (
+          <button
+            key={item.id}
+            data-id={item.id}
+            type="button"
+            role={item.checked === undefined ? 'menuitem' : many ? 'menuitemcheckbox' : 'menuitemradio'}
+            aria-checked={item.checked}
+            aria-haspopup={item.more ? 'menu' : undefined}
+            aria-expanded={item.more ? beside?.id === item.id : undefined}
+            disabled={item.disabled}
+            className="row"
+            data-apart={item.apart || undefined}
+            data-danger={item.danger || undefined}
+            onPointerMove={(event) => {
+              const row = event.currentTarget;
+              if (beside?.id === item.id) return;
+              row.focus({ preventScroll: true });
+              if (item.more) setBeside({ id: item.id, row });
+              else if (beside) setBeside(null);
+            }}
+            onClick={(event) => {
+              if (item.more) { setBeside({ id: item.id, row: event.currentTarget }); return; }
+              onDone();
+              item.run?.();
+            }}
+          >
+            {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
+            <span className="row-label">{item.label}</span>
+            {item.hint && (isKeys(item.hint) ? <Keys of={item.hint} /> : <span className="row-hint">{item.hint}</span>)}
+            {item.keys && !item.hint && <Keys of={item.keys} />}
+            {item.checked && <Icon name="check" />}
+            {item.more && <Icon name="right" size={12} />}
+          </button>
+        ))}
+      </div>
+      {beside && open && <Beside key={beside.id} row={beside.row} items={open} onDone={onDone} onBack={() => setBeside(null)} />}
+    </>
   );
 }
 
@@ -187,6 +399,7 @@ export interface Choice {
   id: string;
   label: string;
   hint?: string;
+  keys?: string;
   icon?: React.ReactNode;
   checked?: boolean;
   /** Starts a new part of the list, under this name. */
@@ -207,6 +420,7 @@ export function Picker({ choices, query, onQuery, onPick, placeholder, note, onB
   const input = React.useRef<HTMLInputElement>(null);
   const list = React.useRef<HTMLUListElement>(null);
   const listId = React.useId();
+  useMore(list, choices.length > 0);
   React.useEffect(() => input.current?.focus({ preventScroll: true }), []);
   React.useEffect(() => setActive(0), [query]);
   const at = Math.min(active, choices.length - 1);
@@ -257,6 +471,7 @@ export function Picker({ choices, query, onQuery, onPick, placeholder, note, onB
                 {choice.icon}
                 <span className="row-label">{choice.label}</span>
                 {choice.hint && <span className="row-hint">{choice.hint}</span>}
+                {choice.keys && <Keys of={choice.keys} />}
                 {choice.checked && <Icon name="check" />}
               </li>
             </React.Fragment>
@@ -276,7 +491,7 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
     element.showModal();
     return () => element.close();
   }, []);
-  return (
+  return createPortal(
     <dialog
       ref={dialog}
       className={`dialog ${className}`}
@@ -286,7 +501,8 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
       onPointerDown={(event) => { if (event.target === dialog.current) onClose(); }}
     >
       <div className="dialog-in">{children}</div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 
@@ -323,10 +539,12 @@ export function Notes() {
 
 // --- Time, said the way people say it ------------------------------------------------
 
-const RELATIVE = new Intl.RelativeTimeFormat('zh', { numeric: 'auto' });
+const RELATIVE_FORMAT = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+// A thin line of air between figures and Han, as in the rest of the interface.
+const RELATIVE = { format: (n: number, unit: Intl.RelativeTimeFormatUnit) => RELATIVE_FORMAT.format(n, unit).replace(/(\d)(?=\p{Script=Han})/gu, '$1 ') };
 export function ago(date: string, now = Date.now()): string {
   const minutes = Math.trunc((Date.parse(date) - now) / 60_000);
-  if (minutes > -1) return '刚刚';
+  if (minutes > -1) return t('Just now');
   if (minutes > -60) return RELATIVE.format(minutes, 'minute');
   if (minutes > -60 * 24) return RELATIVE.format(Math.trunc(minutes / 60), 'hour');
   // By the calendar: what was written last night was written yesterday.
@@ -335,7 +553,7 @@ export function ago(date: string, now = Date.now()): string {
   return day(date);
 }
 const year = (date: string) => (new Date(date).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' } as const);
-export const day = (date: string) => new Intl.DateTimeFormat('zh', {
+export const day = (date: string) => new Intl.DateTimeFormat(locale, {
   ...year(date), month: 'long', day: 'numeric',
 }).format(new Date(date));
-export const moment = (date: string) => new Intl.DateTimeFormat('zh', { ...year(date), month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(date));
+export const moment = (date: string) => new Intl.DateTimeFormat(locale, { ...year(date), month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(date));

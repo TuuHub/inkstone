@@ -33,22 +33,23 @@ function footnotes(doc: ProseMirrorNode): Decoration[] {
   return marks;
 }
 
-export const Lint = Extension.create<{ grammar: DirectiveGrammar }>({
+export const Lint = Extension.create<{ grammar: () => DirectiveGrammar }>({
   name: 'directiveLint',
 
   addOptions() {
-    return { grammar: {} };
+    return { grammar: () => ({}) };
   },
 
   addProseMirrorPlugins() {
     const { grammar } = this.options;
-    let last: { doc: ProseMirrorNode; found: Finding[]; notes: Decoration[] } | null = null;
+    let last: { doc: ProseMirrorNode; rules: DirectiveGrammar; found: Finding[]; notes: Decoration[] } | null = null;
     return [
       new Plugin({
         key: new PluginKey('directiveLint'),
         props: {
           decorations(state) {
-            if (last?.doc !== state.doc) last = { doc: state.doc, found: findProblems(state.doc, grammar), notes: footnotes(state.doc) };
+            const rules = grammar();
+            if (last?.doc !== state.doc || last.rules !== rules) last = { doc: state.doc, rules, found: findProblems(state.doc, rules), notes: footnotes(state.doc) };
             const { from: caretFrom, to: caretTo } = state.selection;
             const seen = new Set<number>();
             const decorations = last.found.flatMap(({ from, to, message }) => {

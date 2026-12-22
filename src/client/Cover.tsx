@@ -2,20 +2,23 @@ import * as React from 'react';
 
 import type { Post, PostFields } from '../shared/model.ts';
 import { atWidth, isUnsplash, UNSPLASH_HOME } from '../shared/pictures.ts';
+import { t } from '../shared/words.ts';
 import { api } from './api.ts';
+import { Alt } from './editor/cards/parts.tsx';
 import { useWorld } from './library.tsx';
 import { Pictures } from './Pictures.tsx';
+import { Area } from './parts.tsx';
 import { keepPicture } from './sync/files.ts';
 import { Button, say } from './ui/ui.tsx';
 
-export const NO_COVER: Partial<PostFields> = { shareImage: '', shareImageAlt: '', shareImageBy: null };
+export const NO_COVER: Partial<PostFields> = { shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null };
 
 export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void }) {
   const { sync } = useWorld();
   const set = (fields: Partial<PostFields>) => sync.update('post', post.id, { ...NO_COVER, ...fields });
   return (
     <Pictures
-      label="选封面"
+      label={t('Choose a cover')}
       onClose={onClose}
       onAddress={({ src }) => set({ shareImage: src })}
       onPhoto={(photo) => {
@@ -23,15 +26,15 @@ export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void
         void api.usePhoto(photo.src).catch(() => undefined);
       }}
       onFiles={([file]) => {
-        say('正在上传封面');
-        keepPicture(file!).then((shareImage) => set({ shareImage }), () => say('这张图没传上去，换一张或等一下再试', { bad: true }));
+        say(t('Uploading'));
+        keepPicture(file!).then((shareImage) => set({ shareImage }), () => say(t('Upload failed, try again'), { bad: true }));
       }}
     />
   );
 }
 
 /** On top of the page, the way most sites show it. */
-export function Cover({ post, onChange }: { post: Post; onChange: () => void }) {
+export function Cover({ post, onChange, onDown }: { post: Post; onChange: () => void; onDown: () => void }) {
   const { sync } = useWorld();
   const [bad, setBad] = React.useState<string | null>(null);
   const { shareImage: src, shareImageBy: by } = post;
@@ -39,13 +42,17 @@ export function Cover({ post, onChange }: { post: Post; onChange: () => void }) 
   return (
     <figure className="cover">
       {bad === src
-        ? <p className="cover-bad">封面打不开：{src}</p>
+        ? <p className="cover-bad" title={src}>{t('The cover will not open')}</p>
         : <img src={atWidth(src, 1600)} alt={post.shareImageAlt} referrerPolicy="no-referrer" onError={() => setBad(src)} />}
-      <div className="cover-tools">
-        <Button onClick={onChange}>换一张</Button>
-        <Button onClick={() => sync.update('post', post.id, NO_COVER)}>去掉</Button>
+      <div className="ed-tools">
+        <Alt value={post.shareImageAlt} onSave={(shareImageAlt) => sync.update('post', post.id, { shareImageAlt })} />
+        <Button icon="swap" label={t('Replace')} onClick={onChange} />
+        <Button icon="close" label={t('Remove')} onClick={() => sync.update('post', post.id, NO_COVER)} />
       </div>
-      {by && <figcaption>摄影：{by.url ? <a href={by.url} target="_blank" rel="noreferrer">{by.name}</a> : by.name}{isUnsplash(by.url) && <> / <a href={UNSPLASH_HOME} target="_blank" rel="noreferrer">Unsplash</a></>}</figcaption>}
+      <figcaption className="ed-caption">
+        <Area label={t('Cover caption')} placeholder={t('Add a caption')} value={post.shareImageCaption} onChange={(shareImageCaption) => sync.update('post', post.id, { shareImageCaption })} onDown={onDown} />
+        {by && <span>{by.url ? <a href={by.url} target="_blank" rel="noreferrer">{by.name}</a> : by.name}{isUnsplash(by.url) && <> / <a href={UNSPLASH_HOME} target="_blank" rel="noreferrer">Unsplash</a></>}</span>}
+      </figcaption>
     </figure>
   );
 }

@@ -2,24 +2,52 @@
 
 import * as React from 'react';
 
-import type { Post } from '../shared/model.ts';
+import type { Author, Post } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
+import type { Permission } from './api.ts';
 import { useShell } from './App.tsx';
+import { Icon, type IconName } from './icons.tsx';
 import { useLastRelease, useNews } from './library.tsx';
-import { Button } from './ui/ui.tsx';
+import type { Shelf } from './route.ts';
+import { pictureUrl } from './sync/files.ts';
+import { Button, say } from './ui/ui.tsx';
 
 export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
   const { openSide } = useShell();
   return (
     <header className="head">
-      {!sideOpen && <Button icon="sidebar" label="打开侧栏" onClick={openSide} />}
+      {!sideOpen && <Button icon="sidebar" label={t('Open sidebar')} onClick={openSide} />}
       {children}
     </header>
   );
 }
 
+export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), published: t('Published'), unlisted: t('Unlisted'), archived: t('Archived') };
+/** What stands in a part of the list. What was put away is only among its own. */
+export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post): boolean => {
+  if (shelf === 'archived' || post.archivedAt) return shelf === 'archived' && Boolean(post.archivedAt);
+  return shelf === 'all' || (shelf === 'drafts' ? !post.live : shelf === 'published' ? Boolean(post.live) : post.visibility === 'unlisted');
+};
+
+/** Han text is counted by the character, the rest by the word. */
+export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
+
+/** Somebody's picture, or the first letter of their name. */
+export function Face({ of: { name, avatar }, size = 20 }: { of: Pick<Author, 'name' | 'avatar'>; size?: number }) {
+  const [bad, setBad] = React.useState('');
+  return avatar && avatar !== bad
+    ? <img className="face" src={pictureUrl(avatar) ?? undefined} width={size} height={size} alt="" referrerPolicy="no-referrer" onError={() => setBad(avatar)} />
+    : <span className="face" style={{ width: size, height: size, fontSize: size * 0.5 }} aria-hidden="true">{[...name.trim()][0]?.toUpperCase() ?? ''}</span>;
+}
+
+/** A name on the left, what can be set on the right. */
+export function Row({ icon, name, field, children }: { icon?: IconName; name: string; field?: string; children: React.ReactNode }) {
+  return <div className="prop" data-field={field}><span className="prop-name">{icon && <Icon name={icon} />}<span>{name}</span></span><div className="prop-value">{children}</div></div>;
+}
+
 export type Standing = 'draft' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
 export const STATE_NAMES: Record<Standing, string> = {
-  draft: '草稿', live: '已上线', news: '有改动没发', going: '正在上线', trouble: '没上线', archived: '归档',
+  draft: t('Draft'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
 };
 
 /** How a post stands with its readers, in one word. */
@@ -48,7 +76,7 @@ export function Dot({ state }: { state: Standing }) {
 export const PostDot = ({ post }: { post: Post }) => <Dot state={useStanding(post)} />;
 
 /** A one-line field that keeps what is typed to itself until it is done. */
-export function Line({ value, onSave, label, placeholder, prefix, lang, check, autoFocus, ref }: {
+export function Line({ value, onSave, label, placeholder, prefix, lang, check, autoFocus, onLeave, ref }: {
   value: string;
   onSave: (value: string) => void;
   label: string;
@@ -58,12 +86,14 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
   /** Says what is wrong with it, or gives it back as it should be. */
   check?: (value: string) => { bad: string } | { good: string };
   autoFocus?: boolean;
+  /** Done with, saved or not. */
+  onLeave?: () => void;
   ref?: React.Ref<HTMLInputElement>;
 }) {
   const [draft, setDraft] = React.useState<string | null>(null);
   const [bad, setBad] = React.useState<string | null>(null);
   const save = () => {
-    if (draft === null) return;
+    if (draft === null) { onLeave?.(); return; }
     const checked = check ? check(draft.trim()) : { good: draft.trim() };
     if ('bad' in checked) {
       setBad(checked.bad);
@@ -71,6 +101,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
     }
     if (checked.good !== value) onSave(checked.good);
     setDraft(null);
+    onLeave?.();
   };
   return (
     <span className="line" data-bad={bad ? '' : undefined}>
@@ -103,15 +134,18 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
 }
 
 /** Text that grows with what is in it and is saved as it is typed. */
-export function Area({ value, onChange, label, placeholder, lang, className = '', onDown, ref }: {
+export function Area({ value, onChange, label, placeholder, lang, className = '', lines, onDown, onBlur, ref }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   placeholder?: string;
   lang?: string;
   className?: string;
+  /** Can go over more than one. */
+  lines?: boolean;
   /** Enter, or ↓ from the end: on to whatever comes next. */
   onDown?: () => void;
+  onBlur?: () => void;
   ref?: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const own = React.useRef<HTMLTextAreaElement>(null);
@@ -131,13 +165,14 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
     watch.observe(element.parentElement!);
     return () => watch.disconnect();
   }, [shown, field]);
-  const clean = (text: string) => text.replace(/\s*\n\s*/gu, ' ');
+  const clean = (text: string) => (lines ? text : text.replace(/\s*\n\s*/gu, ' '));
   return (
     <textarea
       ref={field}
       rows={1}
       lang={lang}
       className={`area ${className}`}
+      data-lines={lines || undefined}
       value={shown}
       placeholder={placeholder}
       aria-label={label}
@@ -146,8 +181,9 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
       onCompositionStart={(event) => { composing.current = true; setDraft(event.currentTarget.value); }}
       onCompositionEnd={(event) => { composing.current = false; setDraft(null); onChange(clean(event.currentTarget.value)); }}
       onChange={(event) => (composing.current ? setDraft(event.target.value) : onChange(clean(event.target.value)))}
+      onBlur={onBlur}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+        if (event.nativeEvent.isComposing || event.keyCode === 229 || lines) return;
         const { selectionStart, selectionEnd, value: text } = event.currentTarget;
         const atEnd = selectionStart === text.length && selectionEnd === text.length;
         if (event.key === 'Enter' || (event.key === 'ArrowDown' && atEnd && onDown)) {
@@ -156,5 +192,47 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
         }
       }}
     />
+  );
+}
+
+/** One of a few, all of them in sight. */
+export function Tabs<Id extends string>({ label, value, options, onChange, className = '' }: {
+  label: string;
+  value: Id | null;
+  options: [Id, string][];
+  onChange: (id: Id) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`tabs ${className}`} role="group" aria-label={label}>
+      {options.map(([id, name]) => <button key={id} type="button" data-id={id} aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>)}
+    </div>
+  );
+}
+
+export type Level = Permission;
+/** What an agent may do. */
+export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Everything@may') };
+/** None is lit when it is something in between. */
+export const Levels = ({ value, onChange }: { value: Level | null; onChange: (level: Level) => void }) =>
+  <Tabs label={t('Permission')} className="levels" value={value} options={Object.entries(MAY) as [Level, string][]} onChange={onChange} />;
+
+// --- Rows of settings ------------------------------------------------------------
+
+/** A group of rows; named only where a page has more than one. */
+export const Group = ({ name, children }: { name?: string; children: React.ReactNode }) => (
+  <section className="set" data-name={name}>{name && <h2>{name}</h2>}{children}</section>
+);
+export const SetRow = ({ name, children }: { name: string; children: React.ReactNode }) => (
+  <div className="set-row" data-name={name}><span>{name}</span><div>{children}</div></div>
+);
+
+export function Copied({ name, text }: { name: string; text: string }) {
+  return (
+    <div className="set-copy">
+      <span>{name}</span>
+      <code>{text}</code>
+      <Button icon="copy" label={t('Copy {name}', { name })} onClick={() => void navigator.clipboard.writeText(text).then(() => say(t('Copied')))} />
+    </div>
   );
 }

@@ -10,7 +10,15 @@
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 
-import type { ModelName } from './model.ts';
+import type { ModelName, Remark, SettingsFields, Writable } from './model.ts';
+
+/**
+ * Raised whenever a text may hold something it could not before, or the log
+ * may speak of a record a page has not heard of. An editor
+ * takes what it does not know for damage and deletes it, so a page from before
+ * then is sent for the new one instead of being given a text.
+ */
+export const BLOCKS = 6;
 
 type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';
@@ -18,7 +26,7 @@ export type Op = 'create' | 'update' | 'delete';
 export interface Tx {
   /** Sent again after a lost answer, so the server must know it by name. */
   id: string;
-  model: 'post' | 'tag';
+  model: Writable;
   record: string;
   op: Op;
   set: Fields;
@@ -48,8 +56,16 @@ export interface Presence {
   doing: 'reading' | 'writing';
 }
 
+/** An agent that can answer in the margin, and whether a word to it would reach it now. */
+export interface AgentState {
+  name: string;
+  /** The spaces it is let into, or null for all of them. */
+  spaces: string[] | null;
+  listens: boolean;
+}
+
 export type FromClient =
-  | { type: 'hello'; sync: number; db: string }
+  | { type: 'hello'; sync: number; db: string; blocks: number }
   | { type: 'tx'; tx: Tx };
 
 export type FromServer =
@@ -57,7 +73,10 @@ export type FromServer =
   | { type: 'since'; sync: number; actions: SyncAction[]; bodies: Record<string, number> }
   | { type: 'sync'; actions: SyncAction[] }
   | { type: 'refused'; tx: string; reason: string }
-  | { type: 'presence'; presence: Presence };
+  /** This page is of an earlier version and has to be loaded again. */
+  | { type: 'old' }
+  | { type: 'presence'; presence: Presence }
+  | { type: 'agents'; agents: AgentState[] };
 
 export const BODY = {
   /** Browser: here is what I have (a state vector). */
@@ -110,4 +129,23 @@ export function readBody(bytes: Uint8Array): BodyFrame {
     data: decoding.readVarUint8Array(input).slice(),
     vector: decoding.readVarUint8Array(input).slice(),
   };
+}
+
+// --- Guests ------------------------------------------------------------------------
+//
+// Whoever comes by a link asks over plain requests, and is told only what is here.
+
+/** `guest.id` is `me` for one's own, and for the others a number that says nothing. */
+export interface GuestRemark extends Pick<Remark, 'id' | 'parent' | 'quote' | 'text' | 'by' | 'guest' | 'createdAt' | 'updatedAt'> {
+  /** Where it stands in the text given here. Null when it is about the whole, or `lost` when its words are gone. */
+  at: { from: number; to: number } | 'lost' | null;
+}
+export interface GuestNote {
+  of: Pick<SettingsFields, 'name' | 'logo' | 'logoInk' | 'accent' | 'font'>;
+  note: { title: string; lang: string; updatedAt: string };
+  text: object;
+  /** The name they go by, once they have said something. */
+  me: string | null;
+  /** Null where nothing can be said. */
+  remarks: GuestRemark[] | null;
 }

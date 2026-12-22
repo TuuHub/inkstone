@@ -1,87 +1,155 @@
 import * as React from 'react';
 
-import { postOfBody } from '../shared/model.ts';
+import { MAIN, postOfBody } from '../shared/model.ts';
+import { t, titled } from '../shared/words.ts';
+import { newPost } from './actions.ts';
 import { Command } from './Command.tsx';
-import { HostProvider } from './editor/host.ts';
-import { useWorld } from './library.tsx';
+import { DocPanel, DocsPage } from './Docs.tsx';
+import { Help } from './Help.tsx';
+import { useSettings, useWorld } from './library.tsx';
+import { useLook } from './look.ts';
 import { PostPage } from './PostPage.tsx';
 import { Posts } from './Posts.tsx';
-import { go, useRoute } from './route.ts';
+import { go, leaveDocs, leaveSettings, shelfPath, useRoute } from './route.ts';
 import { Settings } from './Settings.tsx';
+import { KEYS, useShortcuts, type Does } from './shortcuts.ts';
+import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
 import { Sidebar } from './Sidebar.tsx';
-import { Tags } from './Tags.tsx';
+import { TagPage, Tags } from './Tags.tsx';
 import { useKept } from './theme.ts';
+import { Edge, useWidth } from './ui/Edge.tsx';
+import { openMenu } from './ui/Over.tsx';
 import { NARROW, say, useMedia } from './ui/ui.tsx';
+import { lookAtNew } from './widgets.ts';
 
 export interface Shell {
   openSide: () => void;
   openCommand: () => void;
+  /** How to write what: every mark a text can hold. */
+  openHelp: () => void;
 }
-const ShellContext = React.createContext<Shell>({ openSide: () => undefined, openCommand: () => undefined });
+const ShellContext = React.createContext<Shell>({ openSide: () => undefined, openCommand: () => undefined, openHelp: () => undefined });
 export const useShell = () => React.useContext(ShellContext);
 
 const REFUSED: Record<string, string> = {
-  slug: '这个网址已经有别的文章在用，换一个',
-  live: '还在线上的文章不能删，先撤下来',
+  slug: t('The address is taken'),
+  live: t('Unpublish first'),
+  full: t('Empty the space first'),
+  name: t('Another space has this name'),
+  under: t('It cannot go under itself'),
 };
 
+const SIDE = { start: 248, least: 200, most: 400 };
+/** How far from the edge a sidebar that was put away looks in. */
+const PEEK_AFTER_MS = 80;
+
 export function App() {
-  const { sync, host, library } = useWorld();
+  const world = useWorld();
+  const { sync } = world;
+  const settings = useSettings();
+  useLook(settings);
   const route = useRoute();
   const narrow = useMedia(NARROW);
   const [drawer, setDrawer] = React.useState(false);
   const [side, setSide] = useKept('side', true);
+  const [width, setWidth] = useWidth('side', SIDE);
+  const [peek, setPeek] = React.useState(false);
   const [command, setCommand] = React.useState(false);
+  const [help, setHelp] = React.useState(false);
 
   React.useEffect(() => sync.onRefused((reason, tx) => {
     // Something here was already undone when the server heard of it.
-    if (reason !== 'gone' && reason !== 'exists') say(REFUSED[reason] ?? '这处改动没存上，再改一次', { bad: true, action: tx.model === 'post' ? { label: '去看看', run: () => go(`/p/${tx.record}`) } : undefined });
+    if (reason !== 'gone' && reason !== 'exists') say(REFUSED[reason] ?? t('Not saved, change it again'), { bad: true, action: tx.model === 'post' ? { label: t('Open'), run: () => go(`/p/${tx.record}`) } : undefined });
   }), [sync]);
 
   React.useEffect(() => sync.onEdit((body, by) => {
     const post = postOfBody(body);
     if (!window.location.pathname.startsWith(`/p/${post}`)) {
       const title = sync.posts.find((entry) => entry.id === post)?.title;
-      if (title) say(`${by} 改了《${title}》`, { action: { label: '打开', run: () => go(`/p/${post}`) } });
+      if (title) say(t('{by} changed {title}', { by, title: titled(title) }), { action: { label: t('Open'), run: () => go(`/p/${post}`) } });
     }
   }), [sync]);
 
-  React.useEffect(() => {
-    const press = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return;
-      if (event.key.toLowerCase() === 'k' && !event.shiftKey) setCommand((open) => !open);
-      else if (event.key === '\\' && !event.shiftKey) setSide(!side);
-      else return;
-      event.preventDefault();
-    };
-    document.addEventListener('keydown', press);
-    return () => document.removeEventListener('keydown', press);
-  }, [side, setSide]);
+  const at = route.page === 'posts' ? route.space : route.page === 'post' ? sync.posts.find(({ id }) => id === route.id)?.space : undefined;
+  const does: Does[] = [
+    { keys: KEYS.commands, always: true, run: () => setCommand((open) => !open) },
+    // Before the slash, which is the same key.
+    { keys: KEYS.guide, run: turnShortcuts },
+    { keys: KEYS.search, run: () => setCommand(true) },
+    { keys: KEYS.help, always: true, run: () => setHelp((open) => !open) },
+    { keys: KEYS.side, run: () => (narrow ? setDrawer(!drawer) : setSide(!side)) },
+    { keys: KEYS.create, run: () => newPost(world, { space: at ?? MAIN }) },
+    { keys: KEYS.all, run: () => go('/') },
+    { keys: KEYS.waiting, run: () => go(shelfPath('waiting')) },
+    { keys: KEYS.drafts, run: () => go(shelfPath('drafts')) },
+    { keys: KEYS.published, run: () => go(shelfPath('published')) },
+    { keys: KEYS.tags, run: () => go('/tags') },
+    { keys: KEYS.settings, run: () => go('/settings/look') },
+    { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'docs') leaveDocs(); else if (route.page === 'tag') go('/tags'); } },
+  ];
+  useShortcuts(does, ({ element, label }, items) => {
+    const box = element?.getBoundingClientRect();
+    openMenu({ clientX: box ? box.left + 40 : window.innerWidth - 260, clientY: box ? box.top + 34 : 56, preventDefault: () => undefined }, items, label || undefined);
+  });
 
   React.useEffect(() => setDrawer(false), [route]);
-  React.useEffect(() => { if (route.page !== 'post') document.title = library.name; }, [route, library.name]);
+  React.useEffect(() => { if (side || narrow) setPeek(false); }, [side, narrow]);
+  React.useEffect(() => { if (route.page !== 'post') document.title = settings.name; }, [route, settings.name]);
+  // An agent may have made a widget while nobody was here to see how tall it is.
+  React.useEffect(() => {
+    const look = () => { if (!document.hidden && navigator.onLine) void lookAtNew().catch(() => undefined); };
+    const first = window.setTimeout(look, 5000);
+    const again = window.setInterval(look, 120_000);
+    return () => { window.clearTimeout(first); window.clearInterval(again); };
+  }, []);
 
   const shell = React.useMemo<Shell>(() => ({
     openSide: () => (narrow ? setDrawer(true) : setSide(true)),
     openCommand: () => setCommand(true),
+    openHelp: () => setHelp(true),
   }), [narrow, setSide]);
 
   const sideOpen = narrow ? drawer : side;
   return (
     <ShellContext.Provider value={shell}>
-      <HostProvider value={host}>
-        <div className="app" data-side={sideOpen || undefined}>
-          {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true" />}
-          <div className="side" inert={!sideOpen}><Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(false))} /></div>
-          <main className="sheet">
-            {route.page === 'post' ? <PostPage key={route.id} id={route.id} lang={route.lang} sideOpen={sideOpen} />
-              : route.page === 'tags' ? <Tags sideOpen={sideOpen} />
-                : route.page === 'settings' ? <Settings sideOpen={sideOpen} />
-                  : <Posts sideOpen={sideOpen} />}
-          </main>
+      <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
+        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true" />}
+        {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
+        <div
+          className="side"
+          inert={!sideOpen && !peek}
+          onPointerLeave={(event) => { if (peek && !(event.relatedTarget instanceof Element && event.relatedTarget.closest('.hang'))) setPeek(false); }}
+        >
+          <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
         </div>
-        {command && <Command onClose={() => setCommand(false)} />}
-      </HostProvider>
+        {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
+        <main className="sheet">
+          {route.page === 'post' ? <PostPage key={route.id} id={route.id} lang={route.lang} sideOpen={sideOpen} />
+            : route.page === 'tags' ? <Tags sideOpen={sideOpen} />
+              : route.page === 'tag' ? <TagPage key={route.id} id={route.id} sideOpen={sideOpen} />
+                : route.page === 'docs' ? <DocsPage doc={route.doc} sideOpen={sideOpen} />
+                : route.page === 'settings' ? <Settings section={route.section} item={route.item} sideOpen={sideOpen} />
+                  : <Posts key={route.space} space={route.space} shelf={route.shelf} sideOpen={sideOpen} />}
+        </main>
+      </div>
+      {command && <Command onClose={() => setCommand(false)} />}
+      <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
+      <Awaited />
+      {route.page !== 'docs' && <DocPanel />}
+      {help && <Help onClose={() => setHelp(false)} />}
     </ShellContext.Provider>
+  );
+}
+
+/** The strip at the edge that brings the sidebar out for a look. */
+function Peek({ onPeek }: { onPeek: () => void }) {
+  const timer = React.useRef(0);
+  React.useEffect(() => () => window.clearTimeout(timer.current), []);
+  return (
+    <div
+      className="peek"
+      onPointerEnter={(event) => { if (event.pointerType === 'mouse') timer.current = window.setTimeout(onPeek, PEEK_AFTER_MS); }}
+      onPointerLeave={() => window.clearTimeout(timer.current)}
+    />
   );
 }

@@ -13,14 +13,14 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const { origin, pathname } = new URL(request.url);
   if (request.method !== 'GET' || origin !== self.location.origin) return;
-  if (/^\/(?:api|mcp|sync|read|health)(?:\/|$)/u.test(pathname)) return;
+  if (/^\/(?:api|mcp|sync|read|n|draft|widget|widgets\.js|health|oauth|\.well-known)(?:\/|$)/u.test(pathname)) return;
   if (request.mode === 'navigate') event.respondWith(page(event));
   else if (pathname.startsWith('/assets/')) event.respondWith(kept(APP, request));
   else if (pathname.startsWith('/media/')) event.respondWith(kept(MEDIA, request));
   else event.respondWith(fetch(request).catch(async () => (await caches.match(request)) ?? Response.error()));
 });
 
-/** The newest page, or the one kept here when the network is gone or slow. */
+/** The newest page, or the one kept here when the network is gone or slow, or the server is not up. */
 async function page(event) {
   const newest = fetch(event.request).then(async (response) => {
     if (response.ok && response.headers.get('content-type')?.startsWith('text/html')) await keepPage(response.clone());
@@ -29,18 +29,22 @@ async function page(event) {
   event.waitUntil(newest.catch(() => undefined));
   const here = await caches.match('/', { cacheName: APP });
   if (!here) return newest;
+  // What stands in front of a server answers for it when it is gone.
+  const good = newest.then((response) => (response.status >= 500 ? here : response), () => here);
   const slow = new Promise((resolve) => { setTimeout(() => resolve(here), PATIENCE_MS); });
-  return Promise.race([newest.catch(() => here), slow]);
+  return Promise.race([good, slow]);
 }
 
 async function keepPage(response) {
   const app = await caches.open(APP);
   const html = await response.clone().text();
+  // Somebody else's page at this address, such as a sign-in in front of it, is not the app.
+  if (!html.includes('id="root"')) return;
   await app.put('/', response);
-  // Yesterday's code goes. Fonts keep their names from one version to the next.
+  // Yesterday's code goes. Fonts, and the sheets that name them, stay the same from one version to the next.
   for (const request of await app.keys()) {
     const { pathname } = new URL(request.url);
-    if (/^\/assets\/.+\.(?:js|css)$/u.test(pathname) && !html.includes(pathname)) await app.delete(request);
+    if (/^\/assets\/(?!font-).+\.(?:js|css)$/u.test(pathname) && !html.includes(pathname)) await app.delete(request);
   }
 }
 

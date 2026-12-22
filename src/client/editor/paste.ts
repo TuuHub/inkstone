@@ -1,10 +1,15 @@
 import { Extension, InputRule, type JSONContent } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
+import type { DirectiveGrammar } from '../../shared/text/grammar.ts';
 import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
-import { musicFromAddress, parseMusicDirective, type SongSource } from '../../shared/text/music-input.ts';
+import { parseMusicDirective, type SongSource } from '../../shared/text/music-input.ts';
+import { kindOf, runs } from '../../shared/text/widget-code.ts';
+import { bring, settleHeadings } from '../outside/bring.ts';
+import { settleMarkdown, shownAs } from '../outside/text.ts';
 import { insertBlock } from './blocks.ts';
 
 const MARKDOWN_SIGNS = [
@@ -27,13 +32,13 @@ const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|
 export const endStep = (view: EditorView) =>
   (yUndoPluginKey.getState(view.state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
 
-export const Paste = Extension.create<{ sources: SongSource[] }>({
+export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,
 
   addOptions() {
-    return { sources: [] };
+    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined };
   },
 
   onCreate() {
@@ -58,13 +63,20 @@ export const Paste = Extension.create<{ sources: SongSource[] }>({
   },
 
   addProseMirrorPlugins() {
-    const { editor, options: { sources } } = this;
+    const { editor, options: { sources, takesSongs, grammar, hand } } = this;
     return [
       new Plugin({
         key: new PluginKey('markdownPaste'),
         props: {
           // A title there is a heading here: the post's own title stands above it.
-          transformPastedHTML: (html) => html.replace(/(<\/?)h1(?=[\s>])/giu, '$1h2').replace(/(<\/?)h[56](?=[\s>])/giu, '$1h4'),
+          transformPastedHTML: (html) => {
+            // From this editor: it is what it is.
+            if (/data-pm-slice/u.test(html)) return html;
+            const page = new DOMParser().parseFromString(html, 'text/html');
+            bring(page.body, { grammar: grammar() });
+            settleHeadings(page.body, page);
+            return page.body.innerHTML;
+          },
           handlePaste(view, event) {
             const data = event.clipboardData;
             const text = data?.getData('text/plain') ?? '';
@@ -73,8 +85,26 @@ export const Paste = Extension.create<{ sources: SongSource[] }>({
             const asIs = Boolean((view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey);
             if (!text.trim() || asIs || selection.$from.parent.type.spec.code) return false;
 
-            const song = musicFromAddress(text);
-            if (song && selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size) {
+            const code = runs(text);
+            if (code) {
+              // Two steps here too: one undo leaves it as code to be read.
+              const { codeBlock, widget } = view.state.schema.nodes;
+              const put = (node: ProseMirrorNode, over: boolean) => {
+                const { tr } = view.state;
+                if (over) tr.setSelection(TextSelection.create(tr.doc, tr.selection.$from.start(), tr.selection.$from.end())).deleteSelection().setBlockType(tr.selection.from, tr.selection.from, view.state.schema.nodes.paragraph!);
+                insertBlock(node)({ tr, dispatch: () => undefined } as never);
+                view.dispatch(tr.setMeta('paste', true).scrollIntoView());
+                endStep(view);
+              };
+              endStep(view);
+              put(codeBlock!.create({ language: kindOf(code) === 'jsx' ? 'jsx' : 'html' }, view.state.schema.text(code)), false);
+              hand(code);
+              put(widget!.create(), true);
+              return true;
+            }
+
+            const shown = shownAs(text, grammar(), takesSongs());
+            if (shown && selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size) {
               // Two steps in the history: one undo gives the address back as text.
               endStep(view);
               view.dispatch(view.state.tr.insertText(text.trim()).setMeta('paste', true));
@@ -82,8 +112,11 @@ export const Paste = Extension.create<{ sources: SongSource[] }>({
               const { tr } = view.state;
               const { $from } = tr.selection;
               tr.delete($from.start(), $from.end());
-              insertBlock(view.state.schema.nodes.music!.create(song))({ tr, dispatch: () => undefined } as never);
-              tr.setSelection(TextSelection.near(tr.doc.resolve(tr.selection.to), 1));
+              const at = tr.selection.$from.before();
+              insertBlock(view.state.schema.nodeFromJSON(shown))({ tr, dispatch: () => undefined } as never);
+              const after = at + tr.doc.nodeAt(at)!.nodeSize;
+              if (!tr.doc.nodeAt(after)) tr.insert(after, view.state.schema.nodes.paragraph!.create());
+              tr.setSelection(TextSelection.near(tr.doc.resolve(after), 1));
               view.dispatch(tr.scrollIntoView());
               endStep(view);
               return true;
@@ -92,7 +125,7 @@ export const Paste = Extension.create<{ sources: SongSource[] }>({
             if (isRichHtml(data?.getData('text/html') ?? '') || !looksLikeMarkdown(text) || !editor.markdown) return false;
             let content: JSONContent[];
             try {
-              content = settle(editor.markdown.parse(text).content ?? [], sources);
+              content = settleMarkdown(settle(editor.markdown.parse(text).content ?? [], sources), view.state.schema, grammar(), takesSongs());
             } catch {
               return false;
             }

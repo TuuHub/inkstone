@@ -1,70 +1,345 @@
+import * as React from 'react';
 
-import type { Post } from '../shared/model.ts';
-import { newPost } from './actions.ts';
+import { authorsOf, MAIN, type Post, type Space } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
+import { newPost, postMenu } from './actions.ts';
 import { useShell } from './App.tsx';
-import { Icon } from './icons.tsx';
-import { titleOf, usePosts, useStatus, useWorld } from './library.tsx';
-import { PostDot } from './parts.tsx';
-import { Link, useRoute } from './route.ts';
-import { Button, keys } from './ui/ui.tsx';
+import { DocsList } from './Docs.tsx';
+import { Icon, type IconName } from './icons.tsx';
+import { homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useWorld } from './library.tsx';
+import { Logo } from './Marks.tsx';
+import { Face, inShelf, SHELF_NAMES } from './parts.tsx';
+import { go, leaveSettings, Link, shelfPath, useRoute, type Section, type Shelf } from './route.ts';
+import { KEYS, rowKeys } from './shortcuts.ts';
+import { openShortcuts } from './Shortcuts.tsx';
+import { findSettings, openSetting, SCOPES } from './settings.ts';
+import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
+import { openMenu } from './ui/Over.tsx';
+import { Button, composing, Keys, Menu, Pop, say, type MenuItem, Unfold } from './ui/ui.tsx';
 
-const SHOWN = 15;
+const Row = ({ to, icon, name, count, current, away }: { to: string; icon?: IconName; name: string; count?: number; current?: boolean; away?: boolean }) => {
+  const inside = (
+    <>
+      {icon && <Icon name={icon} />}
+      <span className="row-label">{name}</span>
+      {Boolean(count) && <span className="side-count">{count}</span>}
+    </>
+  );
+  return away
+    ? <a href={to} target="_blank" rel="noopener" className="side-row">{inside}</a>
+    : <Link to={to} className="side-row" aria-current={current ? 'page' : undefined}>{inside}</Link>;
+};
 
-function Row({ post, current }: { post: Post; current: boolean }) {
+/** What is being dragged can go here: `where` says how, if it may. */
+function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (event: React.DragEvent) => Where) {
+  const [where, setWhere] = React.useState<Where | null>(null);
+  return {
+    'data-drop': where ?? undefined,
+    onDragOver: (event: React.DragEvent) => {
+      if (!dragging()) return;
+      event.preventDefault();
+      setWhere(whereAt(event));
+    },
+    onDragLeave: () => setWhere(null),
+    onDrop: (event: React.DragEvent) => {
+      const id = dragging();
+      setWhere(null);
+      if (!id) return;
+      event.preventDefault();
+      onDrop(id, whereAt(event));
+    },
+  };
+}
+const byHeight = (event: React.DragEvent): Where => {
+  const { top, height } = event.currentTarget.getBoundingClientRect();
+  const at = (event.clientY - top) / height;
+  return at < 0.28 ? 'before' : at > 0.72 ? 'after' : 'in';
+};
+
+/** This many at the top of a space, the rest a click away. */
+const AT_MOST = 24;
+
+function Notes({ space, under = '' }: { space: Space; under?: string }) {
+  const posts = usePosts();
+  const notes = notesIn(posts, space.id, under);
+  if (!notes.length) return null;
+  const some = under ? notes : notes.slice(0, AT_MOST);
+  return (
+    <ul>
+      {some.map((post) => <Note key={post.id} post={post} space={space} />)}
+      {some.length < notes.length && <li><Row to={shelfPath('all', space.id)} name={t('{n} more', { n: notes.length - some.length })} /></li>}
+    </ul>
+  );
+}
+
+function Note({ post, space }: { post: Post; space: Space }) {
+  const world = useWorld();
+  const route = useRoute();
+  const posts = usePosts();
+  const open = useFolds().has(post.id);
+  const needs = useNeeds();
+  const inside = posts.some((other) => other.under === post.id && !other.archivedAt);
+  const current = route.page === 'post' && route.id === post.id;
+  const drop = useDrop((id, where) => { place(world, id, post, where); if (where === 'in') turn([post.id], true); }, byHeight);
   return (
     <li>
-      <Link to={`/p/${post.id}`} className="side-row" aria-current={current ? 'page' : undefined}>
-        <PostDot post={post} />
-        <span className="row-label">{titleOf(post)}</span>
-        {post.unread || post.asked
-          ? <span className="side-agent" title={post.asked ? `${post.asked.by} 请你发布` : `${post.unread!.by.join('、')} 改过`}><Icon name="spark" size={12} /></span>
-          : post.visibility === 'unlisted' ? <span className="side-mark" title="不公开"><Icon name="hidden" size={12} /></span>
-            : post.featured ? <span className="side-mark" title="置顶"><Icon name="pin" size={12} /></span> : null}
-      </Link>
+      <div className="side-note" {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop}>
+        <Link to={`/p/${post.id}`} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
+          <Icon name="posts" />
+          <span className="row-label">{titleOf(post)}</span>
+          {needs.has(post.id) && <span className="side-dot" title={t('{by} waits for an answer', { by: needs.get(post.id)!.name })} />}
+          {post.shared && <Icon name="link" size={12} />}
+        </Link>
+        {inside && <Fold open={open} always onTurn={() => turn([post.id])} />}
+        <Button icon="plus" label={t('New note under it')} shortcut={KEYS.under} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />
+      </div>
+      {inside && <Unfold open={open}><Notes space={space} under={post.id} /></Unfold>}
     </li>
   );
 }
 
-const STATUS = { starting: '正在打开', offline: '离线，改动先存在本机', sending: '正在保存', synced: '都存好了', 'signed-out': '已退出登录' };
+const Fold = ({ open, always, onTurn }: { open: boolean; always?: boolean; onTurn: () => void }) => (
+  <button type="button" className="side-fold" data-always={always || undefined} aria-expanded={open} aria-label={open ? t('Collapse') : t('Expand')} onClick={onTurn}><Icon name="right" size={12} /></button>
+);
 
-export function Sidebar({ onHide }: { onHide: () => void }) {
+/** A space, and the states its posts can be in or the notes it holds. */
+function Group({ space, naming, onName }: { space: Space; naming: boolean; onName: (id: string | null) => void }) {
   const world = useWorld();
-  const { openCommand } = useShell();
+  const { sync } = world;
   const route = useRoute();
   const posts = usePosts();
-  const status = useStatus();
-  const here = route.page === 'post' ? route.id : null;
-  const drafts = posts.filter((post) => !post.live && !post.archivedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const live = posts.filter((post) => post.live && !post.archivedAt).sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''));
-
-  const section = (name: string, list: Post[]) => list.length > 0 && (
-    <section>
-      <h2>{name}</h2>
-      <ul>{list.slice(0, SHOWN).map((post) => <Row key={post.id} post={post} current={post.id === here} />)}</ul>
-      {list.length > SHOWN && <Link to="/" className="side-row side-more">还有 {list.length - SHOWN} 篇</Link>}
-    </section>
-  );
-
+  const needs = useNeeds();
+  const spaces = useSpaces();
+  const folded = useFolds().has(space.id);
+  const mine = posts.filter((post) => post.space === space.id);
+  const at = route.page === 'posts' && route.space === space.id ? route.shelf : null;
+  const count = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post))).length;
+  // The rare ones only where there is something in them.
+  const shelves = shelvesOf(space.kind).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || count(shelf));
+  const notes = space.kind === 'notes';
+  const label = notes ? t('New note') : t('New post');
+  const begin = () => newPost(world, { space: space.id });
+  const others = spaces.filter(({ id }) => id !== MAIN);
+  const index = others.indexOf(space);
+  const swap = (with_: Space) => { others.map((other) => (other === space ? with_ : other === with_ ? space : other)).forEach((other, order) => { if (other.order !== order + 1) sync.update('space', other.id, { order: order + 1 }); }); };
+  const items: MenuItem[] = [
+    { id: 'new', label, icon: 'plus', keys: KEYS.create, run: begin },
+    { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: () => onName(space.id) },
+    ...(notes ? [] : [
+      { id: 'see', label: t('View site'), icon: 'globe', keys: KEYS.page, apart: true, run: () => void window.open(homeUrl(world.library, space), '_blank', 'noopener') },
+      { id: 'connect', label: t('Connection'), icon: 'link', run: () => go('/settings/sites') },
+    ] satisfies MenuItem[]),
+    ...(index > 0 ? [{ id: 'up', label: t('Move up'), icon: 'up', apart: true, run: () => swap(others[index - 1]!) }] satisfies MenuItem[] : []),
+    ...(index >= 0 && index < others.length - 1 ? [{ id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => swap(others[index + 1]!) }] satisfies MenuItem[] : []),
+    ...(space.id === MAIN ? [] : [{
+      id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
+      run: () => { if (at) go('/'); sync.remove('space', space.id); },
+    }] satisfies MenuItem[]),
+  ];
+  const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) moveTo(world, post, space); }, () => 'in');
   return (
-    <nav aria-label="文章">
-      <div className="side-top">
-        <Link to="/" className="side-name">{world.library.name}</Link>
-        <Button icon="search" label={`搜索 ${keys('⌘K')}`} onClick={openCommand} />
-        <Button icon="compose" label="新文章" onClick={() => newPost(world)} />
+    <li className="side-group">
+      <div className="side-space" {...rowKeys(() => items, spaceName(space))} onContextMenu={(event) => openMenu(event, items, spaceName(space))} {...drop}>
+        {naming ? <Naming space={space} onDone={() => onName(null)} /> : (
+          <>
+            <Link to={shelfPath('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => onName(space.id)} draggable={false}>
+              <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>
+            </Link>
+            <Fold open={!folded} onTurn={() => turn([space.id])} />
+            <Button icon="plus" label={label} onClick={begin} />
+          </>
+        )}
       </div>
+      <Unfold open={!folded}>
+        {notes && <Notes space={space} />}
+        {shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <li key={shelf}><Row to={shelfPath(shelf, space.id)} name={SHELF_NAMES[shelf]} count={count(shelf)} current={at === shelf} /></li>)}</ul>}
+      </Unfold>
+    </li>
+  );
+}
+
+/** Its name where it stands. An emoji in front becomes its mark. */
+function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
+  const world = useWorld();
+  const left = React.useRef(false);
+  const [bad, setBad] = React.useState<string | null>(null);
+  /** `stay`: with a name that will not do, there is another try. */
+  const save = (text: string, stay: boolean) => {
+    if (left.current) return;
+    const { icon, name: typed } = readName(text);
+    // Only the first site can do without one.
+    const name = typed || (space.id === MAIN ? '' : space.name);
+    const trouble = nameTrouble(world, space, name);
+    if (trouble && stay) { setBad(trouble); return; }
+    left.current = true;
+    if (trouble) say(trouble, { bad: true });
+    else if (name !== space.name || icon !== space.icon) world.sync.update('space', space.id, { name, icon });
+    onDone();
+  };
+  return (
+    <label className="side-row side-naming" data-bad={bad ? '' : undefined}>
+      <SpaceIcon space={space} />
+      <input
+        autoFocus
+        defaultValue={[space.icon, space.name].filter(Boolean).join(' ')}
+        placeholder={spaceName({ ...space, name: '' })}
+        aria-label={t('Name')}
+        maxLength={80}
+        spellCheck={false}
+        autoComplete="off"
+        aria-invalid={bad ? true : undefined}
+        onFocus={(event) => event.target.select()}
+        onChange={() => setBad(null)}
+        onBlur={(event) => save(event.target.value, false)}
+        onKeyDown={(event) => {
+          if (composing(event)) return;
+          if (event.key === 'Enter') save(event.currentTarget.value, true);
+          if (event.key === 'Escape') { left.current = true; onDone(); }
+        }}
+      />
+      {bad && <span className="line-bad" role="alert">{bad}</span>}
+    </label>
+  );
+}
+
+function Library({ onHide }: { onHide: () => void }) {
+  const world = useWorld();
+  const { library } = world;
+  const posts = usePosts();
+  const [naming, setNaming] = React.useState<string | null>(null);
+  const { openCommand, openHelp } = useShell();
+  const route = useRoute();
+  const settings = useSettings();
+  const spaces = useSpaces();
+  const begin = (kind: Space['kind']) => setNaming(openSpace(world, kind));
+  // The way to the note that is open is open too.
+  const open = route.page === 'post' ? route.id : null;
+  React.useEffect(() => {
+    const over: string[] = [];
+    for (let up = posts.find(({ id }) => id === open)?.under; up && !over.includes(up); up = posts.find(({ id }) => id === up)?.under) over.push(up);
+    turn(over, true);
+    // Only when another is opened, or has just arrived: it can be folded again after that.
+  }, [open, posts.some(({ id }) => id === open)]);
+  const [me] = authorsOf({ authors: [] }, settings);
+  return (
+    <>
+      <div className="side-top">
+        <Link to="/" className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
+        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />
+      </div>
+      <button type="button" className="side-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of={KEYS.commands} /></button>
       <div className="side-scroll">
         <ul>
-          <li><Link to="/" className="side-row" aria-current={route.page === 'posts' ? 'page' : undefined}><Icon name="posts" /><span className="row-label">全部文章</span></Link></li>
-          <li><Link to="/tags" className="side-row" aria-current={route.page === 'tags' ? 'page' : undefined}><Icon name="tag" /><span className="row-label">标签</span></Link></li>
+          {spaces.map((space) => <Group key={space.id} space={space} naming={naming === space.id} onName={setNaming} />)}
+          <li>
+            <Pop label={t('New space')} placement="bottom-start" button={(props) => <button type="button" className="side-row side-new" {...props}><Icon name="plus" /><span className="row-label">{t('New space')}</span></button>}>
+              {(close) => (
+                <Menu
+                  onDone={close}
+                  items={[
+                    { id: 'notes', label: t('Notes'), icon: 'book', hint: t('Stays in here'), run: () => begin('notes') },
+                    { id: 'site', label: t('Site@kind'), icon: 'posts', hint: t('Goes out to readers'), run: () => begin('site') },
+                  ]}
+                />
+              )}
+            </Pop>
+          </li>
         </ul>
-        {section('草稿', drafts)}
-        {section('已发布', live)}
+        <ul className="side-more">
+          <li><Row to="/tags" icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>
+          <li><Row to={homeUrl(library, spaces.find(({ id }) => id === MAIN))} icon="globe" name={t('View site')} away /></li>
+        </ul>
       </div>
-      <div className="side-foot">
-        <span className="side-status" data-status={status} role="status">{STATUS[status]}</span>
-        <Link to="/settings" className="button button-quiet button-icon" aria-label="设置" title="设置"><Icon name="gear" /></Link>
-        <Button icon="sidebar" label={`收起侧栏 ${keys('⌘\\')}`} onClick={onHide} />
-      </div>
-    </nav>
+      <Status />
+      <ul className="side-foot">
+        <li>
+          <Pop label={t('Help')} placement="top-start" button={(props) => <button type="button" className="side-row" {...props}><Icon name="help" /><span className="row-label">{t('Help')}</span></button>}>
+            {(close) => (
+              <Menu
+                onDone={close}
+                items={[
+                  { id: 'docs', label: t('Docs'), icon: 'book', run: () => go('/docs/start') },
+                  { id: 'writing', label: t('Writing help'), icon: 'text', keys: KEYS.help, run: openHelp },
+                  { id: 'shortcuts', label: t('Shortcuts'), icon: 'keyboard', keys: KEYS.guide, run: openShortcuts },
+                ]}
+              />
+            )}
+          </Pop>
+        </li>
+        <li><Row to="/settings/look" icon="gear" name={t('Settings')} /></li>
+        {me && <li><Link to="/settings/authors" className="side-row side-me"><Face of={me} size={22} /><span className="row-label">{me.name}</span></Link></li>}
+      </ul>
+    </>
   );
+}
+
+// Saving is a matter of course. Only what is not as it should be is said.
+const STATUS = { starting: '', offline: t('Offline'), sending: '', synced: '', 'signed-out': t('Signed out') };
+
+function Status() {
+  const status = useStatus();
+  return <p className="side-status" data-status={status} role="status">{STATUS[status]}</p>;
+}
+
+function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
+  const [query, setQuery] = React.useState('');
+  const [active, setActive] = React.useState(0);
+  const found = findSettings(query);
+  const at = Math.min(active, found.length - 1);
+  return (
+    <>
+      <div className="side-top">
+        <button type="button" className="side-back" onClick={leaveSettings}><Icon name="left" /><span>{t('Settings')}</span></button>
+        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />
+      </div>
+      <label className="side-search">
+        <Icon name="search" />
+        <input
+          value={query}
+          placeholder={t('Search settings')}
+          aria-label={t('Search settings')}
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(event) => { setQuery(event.target.value); setActive(0); }}
+          onKeyDown={(event) => {
+            if (composing(event)) return;
+            if (event.key === 'ArrowDown') setActive((at + 1) % (found.length || 1));
+            else if (event.key === 'ArrowUp') setActive((at - 1 + found.length) % (found.length || 1));
+            else if (event.key === 'Enter' && found[at]) openSetting(found[at]);
+            else if (event.key === 'Escape' && query) setQuery('');
+            else return;
+            event.preventDefault();
+          }}
+        />
+      </label>
+      <div className="side-scroll">
+        {query.trim() ? (
+          <ul>
+            {found.map((entry, index) => (
+              <li key={`${entry.section}:${entry.name}`}>
+                <button type="button" className="side-row" data-active={index === at || undefined} onPointerMove={() => setActive(index)} onClick={() => openSetting(entry)}>
+                  <Icon name={entry.icon} /><span className="row-label">{entry.name}</span>
+                </button>
+              </li>
+            ))}
+            {!found.length && <li className="side-none">{t('No results')}</li>}
+          </ul>
+        ) : SCOPES.map(({ name, sections }) => (
+          <section key={name}>
+            <h2>{name}</h2>
+            <ul>{sections.map(([id, label, icon]) => <li key={id}><Row to={`/settings/${id}`} icon={icon} name={label} current={id === section} /></li>)}</ul>
+          </section>
+        ))}
+      </div>
+      <Status />
+    </>
+  );
+}
+
+export function Sidebar({ onHide }: { onHide: () => void }) {
+  const route = useRoute();
+  if (route.page === 'docs') return <nav aria-label={t('Docs')}><DocsList doc={route.doc} onHide={onHide} /></nav>;
+  return route.page === 'settings'
+    ? <nav aria-label={t('Settings')}><Scopes section={route.section} onHide={onHide} /></nav>
+    : <nav aria-label={t('Posts')}><Library onHide={onHide} /></nav>;
 }

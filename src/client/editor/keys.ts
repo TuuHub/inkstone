@@ -1,5 +1,5 @@
 import { Extension } from '@tiptap/core';
-import { Plugin } from '@tiptap/pm/state';
+import { Plugin, TextSelection } from '@tiptap/pm/state';
 
 import { moveBlock } from './blocks.ts';
 
@@ -8,6 +8,8 @@ export interface KeysOptions {
   onLink: () => boolean;
   /** The caret left through the top of the text. */
   onTop: () => void;
+  /** ⌘S, though there is nothing to do. */
+  onSave: () => void;
 }
 
 export const Keys = Extension.create<KeysOptions>({
@@ -15,7 +17,7 @@ export const Keys = Extension.create<KeysOptions>({
   priority: 900,
 
   addOptions() {
-    return { onLink: () => false, onTop: () => undefined };
+    return { onLink: () => false, onTop: () => undefined, onSave: () => undefined };
   },
 
   addKeyboardShortcuts() {
@@ -26,7 +28,7 @@ export const Keys = Extension.create<KeysOptions>({
       'Mod-Shift-x': () => this.editor.commands.toggleStrike(),
       'Mod-Shift-\\': () => this.editor.commands.toggleCodeBlock(),
       // Everything is saved as it is typed; the key must not open the browser's dialog.
-      'Mod-s': () => true,
+      'Mod-s': () => { this.options.onSave(); return true; },
       Backspace: () => {
         const { $from, empty } = this.editor.state.selection;
         if (!empty || $from.parentOffset > 0) return false;
@@ -74,5 +76,23 @@ export const Keys = Extension.create<KeysOptions>({
         },
       }),
     ];
+  },
+});
+
+/** Escape, when nothing else wanted it: first what is selected is let go, then the text itself. */
+export const Leave = Extension.create({
+  name: 'leave',
+  priority: 1,
+
+  addKeyboardShortcuts() {
+    return {
+      Escape: () => {
+        const { view, state } = this.editor;
+        if (view.composing) return false;
+        if (state.selection instanceof TextSelection && !state.selection.empty) view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, state.selection.head)));
+        else view.dom.blur();
+        return true;
+      },
+    };
   },
 });

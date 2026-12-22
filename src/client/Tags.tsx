@@ -1,63 +1,112 @@
 import * as React from 'react';
 
-import { SLUG, slugify } from '../shared/model.ts';
-import { languageName, usePosts, useTags, useWorld } from './library.tsx';
-import { Head, Line } from './parts.tsx';
-import { Button, say } from './ui/ui.tsx';
+import { langsOf, SLUG, slugify, type Tag } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
+import { Icon } from './icons.tsx';
+import { languageName, usePosts, useSettings, useStatus, useTags, useWorld } from './library.tsx';
+import { Entries } from './Posts.tsx';
+import { Head, Line, Row } from './parts.tsx';
+import { go, Link } from './route.ts';
+import { rowKeys, usePageKeys } from './shortcuts.ts';
+import { nameTag, tagMenu, takeNaming, useTagCounts } from './tags.ts';
+import { openMenu } from './ui/Over.tsx';
+import { Button, Menu, Pop } from './ui/ui.tsx';
 
 export function Tags({ sideOpen }: { sideOpen: boolean }) {
-  const { sync, library } = useWorld();
-  const posts = usePosts();
-  const [fresh, setFresh] = React.useState<string | null>(null);
-  const others = library.languages.slice(1);
-  const tags = useTags().map((tag) => ({ tag, count: posts.filter((post) => post.tags.includes(tag.id)).length }))
-    .sort((a, b) => Number(b.tag.id === fresh) - Number(a.tag.id === fresh) || b.count - a.count || a.tag.name.localeCompare(b.tag.name, 'zh'));
-  const slugs = new Set(tags.map(({ tag }) => tag.slug));
-  const readSlug = (text: string, now: string) => {
-    if (!SLUG.test(text)) return { bad: '只用小写字母、数字、汉字和连字符' };
-    return text !== now && slugs.has(text) ? { bad: '已经有标签用了这个' } : { good: text };
+  const world = useWorld();
+  const counts = useTagCounts();
+  const tags = useTags().toSorted((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name));
+  return (
+    <>
+      <Head sideOpen={sideOpen}>
+        <h1 className="head-title">{t('Tags')}</h1>
+        <span className="head-space" />
+        <Button icon="plus" kind="plain" onClick={() => nameTag(world.sync.createTag({ name: t('New tag'), slug: '' }))}>{t('New tag')}</Button>
+      </Head>
+      <div className="scroll">
+        {tags.length === 0 ? <div className="blank"><p>{t('No tags yet')}</p></div> : (
+          <ul className="tag-list">
+            {tags.map((tag) => (
+              <li key={tag.id} {...rowKeys(() => tagMenu(world, tag), tag.name)} onContextMenu={(event) => openMenu(event, tagMenu(world, tag), tag.name)}>
+                <Icon name="tag" />
+                <Link to={`/tags/${tag.id}`}>{tag.name}</Link>
+                {tag.slug !== tag.name && <span className="tag-slug">{tag.slug}</span>}
+                <span className="tag-count">{t('{n} post|{n} posts', { n: counts.get(tag.id) ?? 0 })}</span>
+                <Pop label={tag.name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+                  {(close) => <Menu items={tagMenu(world, tag)} onDone={close} />}
+                </Pop>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** One tag: what it is called, and what is under it. */
+export function TagPage({ id, sideOpen }: { id: string; sideOpen: boolean }) {
+  const tag = useTags().find((entry) => entry.id === id);
+  const status = useStatus();
+  if (tag) return <Open tag={tag} sideOpen={sideOpen} />;
+  return (
+    <>
+      <Head sideOpen={sideOpen}>{null}</Head>
+      {status !== 'starting' && <div className="blank"><p>{t('No such tag')}</p><Button kind="plain" onClick={() => go('/tags')}>{t('Tags')}</Button></div>}
+    </>
+  );
+}
+
+function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
+  const world = useWorld();
+  const { sync } = world;
+  const { languages, translate } = useSettings();
+  const all = usePosts();
+  const tags = useTags();
+  const posts = all.filter((post) => post.tags.includes(tag.id));
+  // A name per language that is in use somewhere.
+  const others = [...new Set([...languages.slice(1).filter((lang) => translate || all.some((post) => langsOf(post).includes(lang))), ...Object.keys(tag).filter((key) => key.startsWith('name:') && tag[key as `name:${string}`]).map((key) => key.slice(5))])];
+  const name = React.useRef<HTMLInputElement>(null);
+  usePageKeys(() => tagMenu(world, tag).filter(({ id }) => id !== 'open').map((item) => (item.id === 'name' ? { ...item, run: () => { name.current?.focus(); name.current?.select(); } } : item)));
+  React.useEffect(() => {
+    if (!takeNaming(tag.id)) return;
+    name.current?.focus();
+    name.current?.select();
+  }, [tag.id]);
+  const readSlug = (text: string) => {
+    if (!SLUG.test(text)) return { bad: t('Only lowercase letters, numbers and hyphens') };
+    return tags.some((other) => other.id !== tag.id && other.slug === text) ? { bad: t('Taken') } : { good: text };
   };
   return (
     <>
       <Head sideOpen={sideOpen}>
-        <h1 className="head-title">标签</h1>
+        <Link to="/tags" className="head-up">{t('Tags')}</Link>
+        <Icon name="right" size={12} />
+        <h1 className="head-title">{tag.name}</h1>
         <span className="head-space" />
-        <Button icon="plus" kind="plain" onClick={() => setFresh(sync.createTag({ name: '新标签', slug: '' }))}>新标签</Button>
+        <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+          {(close) => <Menu items={tagMenu(world, tag).filter((item) => item.id === 'new' || item.id === 'delete').map((item, index) => ({ ...item, apart: index > 0 }))} onDone={close} />}
+        </Pop>
       </Head>
       <div className="scroll">
-        {tags.length === 0 ? <div className="blank"><p>写文章时加上的标签会列在这里</p></div> : (
-          <table className="tag-table">
-            <thead><tr><th>名字</th>{others.map((lang) => <th key={lang}>{languageName(lang)}</th>)}<th>网址</th><th>文章</th><th /></tr></thead>
-            <tbody>
-              {tags.map(({ tag, count }) => (
-                <tr key={tag.id}>
-                  <td>
-                    <Line
-                      label="名字"
-                      value={tag.name}
-                      autoFocus={tag.id === fresh}
-                      check={(text) => (text ? { good: text } : { bad: '要有个名字' })}
-                      onSave={(name) => sync.update('tag', tag.id, { name, ...(tag.slug ? {} : { slug: slugify(name) }) })}
-                    />
-                  </td>
-                  {others.map((lang) => (
-                    <td key={lang}><Line label={`${languageName(lang)}名字`} lang={lang} placeholder="没有" value={tag[`name:${lang}`] ?? ''} onSave={(name) => sync.update('tag', tag.id, { [`name:${lang}`]: name })} /></td>
-                  ))}
-                  <td><Line label="网址" value={tag.slug} check={(text) => readSlug(text, tag.slug)} onSave={(slug) => sync.update('tag', tag.id, { slug })} /></td>
-                  <td className="number">{count}</td>
-                  <td>
-                    <Button
-                      icon="trash"
-                      label={count ? `有 ${count} 篇文章在用，不能删` : '删掉'}
-                      disabled={count > 0}
-                      onClick={() => { sync.remove('tag', tag.id); say(`标签「${tag.name}」删掉了`); }}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <div className="entries tag-page">
+          <Line
+            ref={name}
+            label={t('Name')}
+            value={tag.name}
+            check={(text) => (text ? { good: text } : { bad: t('Cannot be empty') })}
+            onSave={(text) => sync.update('tag', tag.id, { name: text, ...(tag.slug ? {} : { slug: slugify(text) }) })}
+          />
+          <div className="tag-fields">
+            <Row icon="link" name={t('Address')}><Line label={t('Address')} value={tag.slug} check={readSlug} onSave={(slug) => sync.update('tag', tag.id, { slug })} /></Row>
+            {others.map((lang) => (
+              <Row key={lang} icon="tongue" name={languageName(lang)}>
+                <Line label={languageName(lang)} lang={lang} placeholder={t('Add')} value={tag[`name:${lang}`] ?? ''} onSave={(text) => sync.update('tag', tag.id, { [`name:${lang}`]: text })} />
+              </Row>
+            ))}
+          </div>
+          {posts.length ? <Entries posts={posts} /> : <p className="tag-none">{t('Nothing here yet')}</p>}
+        </div>
       </div>
     </>
   );

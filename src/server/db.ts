@@ -1,8 +1,18 @@
-import { Database } from 'bun:sqlite';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+// The tables, and the little that the rest asks of a database. Whether that is
+// a file on a machine or the storage of an object at the edge is not its business.
 
-export const DATA = process.env.DATA_DIR ?? 'data';
+export interface Query<Row, Given extends unknown[]> {
+  all(...given: Given): Row[];
+  get(...given: Given): Row | null;
+  run(...given: Given): { changes: number };
+}
+
+export interface Database {
+  query<Row = unknown, Given extends unknown[] = unknown[]>(sql: string): Query<Row, Given>;
+  /** All of it, or none. */
+  transaction<Result>(work: () => Result): () => Result;
+  exec(sql: string): unknown;
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS records (
@@ -15,7 +25,7 @@ CREATE TABLE IF NOT EXISTS records (
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS about (id TEXT NOT NULL) STRICT;
-INSERT INTO about SELECT lower(hex(randomblob(8))) WHERE NOT EXISTS (SELECT 1 FROM about);
+INSERT INTO about (id) SELECT lower(hex(randomblob(8))) WHERE NOT EXISTS (SELECT 1 FROM about);
 
 CREATE TABLE IF NOT EXISTS log (
   sync INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,7 +61,6 @@ CREATE TABLE IF NOT EXISTS versions (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS versions_body ON versions (body, id);
 
-/* What readers get: the post as it stood when it was sent out. */
 CREATE TABLE IF NOT EXISTS agent_edits (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   post TEXT NOT NULL,
@@ -63,12 +72,76 @@ CREATE TABLE IF NOT EXISTS agent_edits (
   at TEXT NOT NULL
 ) STRICT;
 
+/* What readers get: the post as it stood when it was sent out. */
 CREATE TABLE IF NOT EXISTS published (
   post TEXT PRIMARY KEY,
+  space TEXT NOT NULL DEFAULT 'default',
   release TEXT NOT NULL,
   slug TEXT NOT NULL,
   content TEXT NOT NULL,
   at TEXT NOT NULL
+) STRICT;
+
+/* How a site is told, and what it is known by. */
+CREATE TABLE IF NOT EXISTS sites (
+  space TEXT PRIMARY KEY,
+  hook TEXT,
+  key TEXT
+) STRICT;
+
+/* Buckets that files lie in, or did. New ones go to the one in use, if any. */
+CREATE TABLE IF NOT EXISTS buckets (
+  id TEXT PRIMARY KEY,
+  address TEXT NOT NULL,
+  region TEXT NOT NULL,
+  prefix TEXT NOT NULL,
+  key TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  public TEXT NOT NULL,
+  used INTEGER NOT NULL
+) STRICT;
+
+/* Pictures, sound and film: how large each is and where it lies. */
+CREATE TABLE IF NOT EXISTS files (
+  name TEXT PRIMARY KEY,
+  size INTEGER NOT NULL,
+  place TEXT NOT NULL
+) STRICT;
+
+/* A text as an agent last had it before it, block by block. */
+CREATE TABLE IF NOT EXISTS seen (
+  agent TEXT NOT NULL,
+  body TEXT NOT NULL,
+  version TEXT NOT NULL,
+  blocks TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (agent, body, version)
+) STRICT;
+
+/* What was written for one place in a text, made into a page of its own. */
+CREATE TABLE IF NOT EXISTS widgets (
+  name TEXT PRIMARY KEY,
+  page TEXT NOT NULL,
+  title TEXT NOT NULL,
+  notes TEXT NOT NULL,
+  /** How tall it is at each of a few widths. */
+  sizes TEXT
+) STRICT;
+
+/* Songs that were looked up, so that a post can go out while their catalogue is away. */
+CREATE TABLE IF NOT EXISTS songs (
+  key TEXT PRIMARY KEY,
+  song TEXT NOT NULL,
+  at INTEGER NOT NULL
+) STRICT;
+
+/* Whoever signs in. The first of them is "owner", which is also how the log names them. */
+CREATE TABLE IF NOT EXISTS people (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password TEXT,
+  created_at TEXT NOT NULL
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -78,6 +151,13 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 CREATE TABLE IF NOT EXISTS links (
   hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* Ways to look at a post that is not out yet. */
+CREATE TABLE IF NOT EXISTS drafts (
+  hash TEXT PRIMARY KEY,
+  post TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 ) STRICT;
 
@@ -94,15 +174,65 @@ CREATE TABLE IF NOT EXISTS agents (
   name TEXT NOT NULL UNIQUE,
   hash TEXT NOT NULL UNIQUE,
   may TEXT NOT NULL,
+  /* A list, or nothing for all of them. */
+  spaces TEXT,
   created_at TEXT NOT NULL,
   seen_at TEXT
 ) STRICT;
+
+/* Where an agent wants to be told of something, and how far it has been told. */
+CREATE TABLE IF NOT EXISTS hooks (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL,
+  name TEXT NOT NULL,
+  wanted TEXT NOT NULL,
+  url TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  told INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* Whoever said something on a note they had a link to. */
+CREATE TABLE IF NOT EXISTS guests (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+) STRICT;
+
+/* Apps that introduced themselves, so that an agent can be let in with a click. */
+CREATE TABLE IF NOT EXISTS oauth_clients (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  redirects TEXT NOT NULL,
+  created_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS oauth_tokens (
+  hash TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  client TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
 `;
 
-export function openDatabase(path?: string): Database {
-  if (!path) mkdirSync(DATA, { recursive: true });
-  const db = new Database(path ?? join(DATA, 'inkstone.db'), { create: true, strict: true });
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
+/** What a table made by an earlier version lacks. */
+const SINCE: Record<string, Record<string, string>> = {
+  about: { home: 'TEXT' },
+  sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
+  links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
+  passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
+  agents: { spaces: 'TEXT', without: 'TEXT' },
+  published: { space: "TEXT NOT NULL DEFAULT 'default'" },
+};
+
+/** Makes what is not there yet. */
+export function prepare<Of extends Database>(db: Of): Of {
   db.exec(SCHEMA);
+  for (const [table, columns] of Object.entries(SINCE)) {
+    const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
+    for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+  }
   return db;
 }

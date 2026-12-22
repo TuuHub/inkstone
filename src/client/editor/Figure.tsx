@@ -1,151 +1,80 @@
 import type { NodeViewProps } from '@tiptap/core';
-import { Plugin, TextSelection } from '@tiptap/pm/state';
-import type { EditorView } from '@tiptap/pm/view';
-import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
+import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import { FigureNode, type FigureWidth } from '../../shared/text/nodes.ts';
-import { isLocal, pictureTrouble, pictureUrl, subscribeFiles } from '../sync/files.ts';
-import { composing } from '../ui/ui.tsx';
-import { insertBlock } from './blocks.ts';
+import { FigureNode } from '../../shared/text/nodes.ts';
+import type { Width } from '../../shared/text/cards.ts';
+import { t } from '../../shared/words.ts';
+import { api } from '../api.ts';
+import { Pictures } from '../Pictures.tsx';
+import { Button } from '../ui/ui.tsx';
+import type { GalleryOptions } from './cards/Gallery.tsx';
+import { Alt, Ask, Caption, isAddress, State, Tools, useCard, useFile, Widths } from './cards/parts.tsx';
 
-const WIDTHS: { value: FigureWidth; label: string }[] = [
-  { value: 'regular', label: '正文宽' },
-  { value: 'wide', label: '加宽' },
-  { value: 'full', label: '铺满' },
-];
+function FigureView(props: NodeViewProps) {
+  const { node, selected, updateAttributes, extension } = props;
+  const { src, alt, width, w, h, href } = node.attrs as { src: string; alt: string; width: Width; w: number | null; h: number | null; href: string };
+  const { take, onTrouble } = extension.options as GalleryOptions;
+  const card = useCard(props);
+  const file = useFile(src);
+  const [broken, setBroken] = React.useState<string | null>(null);
+  const [picking, setPicking] = React.useState<'more' | 'other' | null>(null);
+  const one = { src, alt, w, h };
+  /** Next to another one, a picture is a gallery. */
+  const join = (more: { src: string; alt: string; w: number | null; h: number | null }[]) => card.become({
+    type: 'gallery', attrs: { pictures: [one, ...more], width: width === 'full' ? 'full' : 'wide' }, ...(node.content.size ? { content: node.content.toJSON() as object[] } : {}),
+  });
+  const swap = (next: { src: string; w: number | null; h: number | null; alt?: string }) => updateAttributes({ alt: '', ...next });
 
-function FigureView({ node, editor, getPos, selected, updateAttributes }: NodeViewProps) {
-  const { src, alt, width, w, h } = node.attrs as { src: string; alt: string; width: FigureWidth; w: number | null; h: number | null };
-  const url = React.useSyncExternalStore(subscribeFiles, () => pictureUrl(src));
-  const trouble = React.useSyncExternalStore(subscribeFiles, () => pictureTrouble(src));
-  const [broken, setBroken] = React.useState(false);
-  React.useEffect(() => setBroken(false), [url]);
-  const waiting = isLocal(src);
-  const issue = trouble ?? (broken ? '图片打不开' : waiting && !url ? '图片还在另一台设备上，等它连上网传过来' : null);
-  const live = editor.isEditable;
   return (
-    <NodeViewWrapper as="figure" className={`ed-block ed-figure ed-figure-${width}`} data-selected={selected ? '' : undefined} data-issue={issue ?? undefined}>
-      {!url || broken ? (
-        <div className="ed-broken" contentEditable={false}><p><strong>{issue}</strong>{waiting ? '' : ` ${src}`}</p></div>
-      ) : (
-        <div className="ed-picture" contentEditable={false}>
-          <img
-            src={url}
-            alt={alt}
-            width={w ?? undefined}
-            height={h ?? undefined}
-            referrerPolicy="no-referrer"
-            draggable={false}
-            onError={() => setBroken(true)}
-            onMouseDown={(event) => {
-              if (event.button !== 0 || !live) return;
-              event.preventDefault();
-              const pos = getPos();
-              if (pos !== undefined) editor.chain().focus().setNodeSelection(pos).run();
-            }}
-          />
-          {waiting && <span className="ed-picture-state">{trouble ?? (navigator.onLine ? '正在上传' : '联网后上传')}</span>}
-          {selected && live && (
-            <div className="ed-figure-tools">
-              {WIDTHS.map((option) => (
-                <button key={option.value} type="button" aria-pressed={width === option.value} onMouseDown={(event) => event.preventDefault()} onClick={() => updateAttributes({ width: option.value })}>
-                  {option.label}
-                </button>
-              ))}
-              <input
-                value={alt}
-                placeholder="替代文字：图上是什么"
-                aria-label="替代文字：图上是什么"
-                onChange={(event) => updateAttributes({ alt: event.target.value })}
-                onKeyDown={(event) => {
-                  event.stopPropagation();
-                  if (!composing(event) && (event.key === 'Enter' || event.key === 'Escape')) editor.commands.focus();
-                }}
-              />
-            </div>
+    <NodeViewWrapper as="figure" className={`ed-block ed-card ed-figure ed-${width}`} data-selected={selected ? '' : undefined}>
+      <div className="ed-media" contentEditable={false}>
+        {!file.url || broken === file.url
+          ? <div className="ed-broken" onMouseDown={card.select}><p><strong>{file.trouble ?? (src ? t('The picture will not open') : t('No picture'))}</strong>{file.waiting ? '' : ` ${src}`}</p></div>
+          : (
+            <img
+              src={file.url}
+              alt={alt}
+              width={w ?? undefined}
+              height={h ?? undefined}
+              referrerPolicy="no-referrer"
+              draggable={false}
+              onError={() => setBroken(file.url)}
+              onMouseDown={(event) => { if (event.button === 0) { event.preventDefault(); card.select(); } }}
+            />
           )}
-        </div>
+        <State of={file} />
+        {card.live && (
+          <Tools>
+            <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
+            <Alt value={alt} onSave={(next) => updateAttributes({ alt: next })} />
+            <Ask label={t('Link')} placeholder={t('Paste a link')} value={href} check={isAddress} onSave={(next) => updateAttributes({ href: next })} button={(more) => <Button {...more} icon="link" label={t('Link')} aria-pressed={Boolean(href)} />} />
+            <Button icon="swap" label={t('Replace')} onClick={() => setPicking('other')} />
+            <Button icon="gallery" label={t('Add pictures')} onClick={() => setPicking('more')} />
+          </Tools>
+        )}
+      </div>
+      <Caption node={node} live={card.live} />
+      {picking && (
+        <Pictures
+          label={picking === 'more' ? t('Add picture') : t('Replace picture')}
+          many={picking === 'more'}
+          onClose={() => setPicking(null)}
+          onFiles={(files) => void Promise.all(files.map(take)).then((taken) => (picking === 'more' ? join(taken.map((next) => ({ ...next, alt: '' }))) : swap(taken[0]!)), () => onTrouble(t('The picture will not open')))}
+          onAddress={(next) => (picking === 'more' ? join([{ ...next, alt: '' }]) : swap(next))}
+          onPhoto={({ src: address, alt: said, w: wide, h: high }) => {
+            const next = { src: address, alt: said, w: wide, h: high };
+            if (picking === 'more') join([next]);
+            else swap(next);
+            void api.usePhoto(address).catch(() => undefined);
+          }}
+        />
       )}
-      <NodeViewContent as={'figcaption' as 'div'} className="ed-caption" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={live ? '写图注' : ''} />
     </NodeViewWrapper>
   );
 }
 
-const pictures = (list: FileList | undefined | null) => [...(list ?? [])].filter((file) => file.type.startsWith('image/'));
-
-export interface FigureOptions {
-  /** Takes a picture in; the attributes to show it by. */
-  take: (file: File) => Promise<{ src: string; w: number; h: number }>;
-  onTrouble: (message: string) => void;
-}
-
-export async function insertPictures(view: EditorView, files: File[], { take, onTrouble }: FigureOptions): Promise<void> {
-  for (const file of files) {
-    try {
-      const node = view.state.schema.nodes.figure!.create(await take(file));
-      const { tr } = view.state;
-      insertBlock(node)({ tr, dispatch: () => undefined } as never);
-      view.dispatch(tr);
-    } catch {
-      onTrouble(`${file.name || '这张图'} 打不开，可能不是浏览器认识的格式`);
-    }
-  }
-}
-
-export const Figure = FigureNode.extend<FigureOptions>({
-  addOptions() {
-    return { take: () => Promise.reject(new Error('nowhere to put it')), onTrouble: () => undefined };
-  },
-
-  addNodeView() {
-    return ReactNodeViewRenderer(FigureView);
-  },
-
-  addKeyboardShortcuts() {
-    return {
-      // Enter in a caption leaves the picture; a caption is one line.
-      Enter: ({ editor }) => {
-        const { $from, empty } = editor.state.selection;
-        if (!empty || $from.parent.type !== this.type) return false;
-        const after = $from.after();
-        return editor.chain().insertContentAt(after, { type: 'paragraph' })
-          .command(({ tr }) => { tr.setSelection(TextSelection.create(tr.doc, after + 1)); return true; })
-          .scrollIntoView().run();
-      },
-      Backspace: ({ editor }) => {
-        const { $from, empty } = editor.state.selection;
-        if (!empty || $from.parent.type !== this.type || $from.parentOffset > 0) return false;
-        return editor.commands.setNodeSelection($from.before());
-      },
-    };
-  },
-
-  addProseMirrorPlugins() {
-    const { options } = this;
-    return [
-      new Plugin({
-        props: {
-          handlePaste(view, event) {
-            const files = pictures(event.clipboardData?.files);
-            // Word and Pages also put a picture of the text on the clipboard.
-            const written = event.clipboardData?.getData('text/html').replace(/<img\b[^>]*>|<meta\b[^>]*>/giu, '').replace(/<[^>]+>/gu, '').trim();
-            if (!files.length || written) return false;
-            void insertPictures(view, files, options);
-            return true;
-          },
-          handleDrop(view, event, _slice, moved) {
-            if (moved) return false;
-            const files = pictures(event.dataTransfer?.files);
-            if (!files.length) return false;
-            event.preventDefault();
-            const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
-            if (at) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
-            void insertPictures(view, files, options);
-            return true;
-          },
-        },
-      }),
-    ];
-  },
+export const Figure = FigureNode.extend<GalleryOptions>({
+  addOptions: () => ({ take: () => Promise.reject(new Error('nowhere to put it')), onTrouble: () => undefined }),
+  addNodeView: () => ReactNodeViewRenderer(FigureView),
 });

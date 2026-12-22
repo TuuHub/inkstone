@@ -1,22 +1,15 @@
 import { posToDOMRect, type Editor } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
+import { CellSelection } from '@tiptap/pm/tables';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 
+import { LINED } from '../../shared/text/cards.ts';
+import { t } from '../../shared/words.ts';
 import { Icon } from '../icons.tsx';
-import { keys } from '../ui/ui.tsx';
+import { Menu, Pop, useTip } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
-
-const BLOCKS = [
-  { id: 'paragraph', label: '正文', run: (editor: Editor) => editor.chain().focus().setParagraph().run() },
-  { id: 'h2', label: '大标题', run: (editor: Editor) => editor.chain().focus().setHeading({ level: 2 }).run() },
-  { id: 'h3', label: '小标题', run: (editor: Editor) => editor.chain().focus().setHeading({ level: 3 }).run() },
-  { id: 'h4', label: '更小的标题', run: (editor: Editor) => editor.chain().focus().setHeading({ level: 4 }).run() },
-  { id: 'quote', label: '引用', run: (editor: Editor) => editor.chain().focus().toggleBlockquote().run() },
-  { id: 'bullet', label: '列表', run: (editor: Editor) => editor.chain().focus().toggleBulletList().run() },
-  { id: 'ordered', label: '编号列表', run: (editor: Editor) => editor.chain().focus().toggleOrderedList().run() },
-  { id: 'code', label: '代码', run: (editor: Editor) => editor.chain().focus().setCodeBlock().run() },
-] as const;
+import { BOXES, Glyph, kindAt, LISTS, TEXTS, turnInto } from './menu.ts';
 
 /** Turns what someone types for an address into one, or says why it is not. */
 export function readAddress(raw: string): { href: string } | { message: string } {
@@ -25,13 +18,13 @@ export function readAddress(raw: string): { href: string } | { message: string }
     try {
       return { href: new URL(text).href };
     } catch {
-      return { message: '这个地址不对，检查一下' };
+      return { message: t('Bad address') };
     }
   }
   if (/^(?:mailto:)?[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/iu.test(text)) return { href: text.startsWith('mailto:') ? text : `mailto:${text}` };
   if (/^(?:\/(?!\/)|#)\S+$/u.test(text)) return { href: text };
   if (/^[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+(?:[/?#]\S*)?$/u.test(text)) return { href: `https://${text}` };
-  return { message: '这不是一个链接' };
+  return { message: t('Not a link') };
 }
 
 function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
@@ -76,8 +69,8 @@ function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
         <input
           ref={input}
           value={value}
-          placeholder="粘贴链接"
-          aria-label="链接地址"
+          placeholder={t('Paste a link')}
+          aria-label={t('Link address')}
           aria-invalid={trouble ? true : undefined}
           spellCheck={false}
           autoComplete="off"
@@ -95,11 +88,16 @@ function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
             }
           }}
         />
-        {current && <button type="button" onClick={remove}>去掉</button>}
+        {current && <button type="button" onClick={remove}>{t('Remove')}</button>}
       </div>
       {trouble && <p role="status">{trouble}</p>}
     </form>
   );
+}
+
+function BarButton({ label, shortcut, on, onClick, children }: { label: string; shortcut: string; on: boolean; onClick: () => void; children: React.ReactNode }) {
+  const { props, tip } = useTip(label, shortcut);
+  return <><button type="button" aria-label={label} aria-pressed={on} onClick={onClick} {...props}>{children}</button>{tip}</>;
 }
 
 export interface ToolbarHandle {
@@ -107,26 +105,26 @@ export interface ToolbarHandle {
   editLink: () => boolean;
 }
 
-export function Toolbar({ editor, handle }: { editor: Editor; handle: React.RefObject<ToolbarHandle | null> }) {
+export function Toolbar({ editor, handle, onRemark }: { editor: Editor; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
   const [held, setHeld] = React.useState(false);
-  const [mode, setMode] = React.useState<'marks' | 'blocks' | 'link'>('marks');
+  const [mode, setMode] = React.useState<'marks' | 'link'>('marks');
+  /** Which of the two menus is open. The text has no focus then, and keeps its selection. */
+  const [menu, setMenu] = React.useState<'text' | 'list' | null>(null);
   const [dismissed, setDismissed] = React.useState(false);
 
   const now = useEditorState({
     editor,
     selector: ({ editor: ed }) => {
       const { selection } = ed.state;
-      const text = !selection.empty && !(selection instanceof NodeSelection)
+      const text = !selection.empty && !(selection instanceof NodeSelection) && !(selection instanceof CellSelection)
         && !ed.isActive('codeBlock') && ed.state.doc.textBetween(selection.from, selection.to, ' ').trim() !== '';
-      const block = ed.isActive('heading', { level: 2 }) ? 'h2' : ed.isActive('heading', { level: 3 }) ? 'h3'
-        : ed.isActive('heading', { level: 4 }) ? 'h4' : ed.isActive('bulletList') ? 'bullet' : ed.isActive('orderedList') ? 'ordered'
-          : ed.isActive('blockquote') ? 'quote' : 'paragraph';
       return {
         text,
         from: selection.from,
         to: selection.to,
-        block,
-        caption: ed.isActive('figure'),
+        kind: kindAt(ed),
+        caption: LINED.has(selection.$from.parent.type.name),
+        plain: selection.$from.parent.type.spec.marks === '',
         bold: ed.isActive('bold'),
         italic: ed.isActive('italic'),
         strike: ed.isActive('strike'),
@@ -168,18 +166,18 @@ export function Toolbar({ editor, handle }: { editor: Editor; handle: React.RefO
     },
   }), [now.text, now.link]);
 
-  const open = mode === 'link' || (now.text && !held && !dismissed && now.focused);
+  const open = mode === 'link' || (now.text && !now.plain && !held && !dismissed && (now.focused || menu !== null));
 
   React.useEffect(() => {
     if (!open || mode === 'link') return;
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (mode === 'blocks') setMode('marks');
-      else setDismissed(true);
+      // A menu closes on its own; the bar goes with the next one.
+      if (menu === null) setDismissed(true);
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [open, mode]);
+  }, [open, mode, menu]);
 
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const bar = useFloating<HTMLDivElement>({
@@ -198,16 +196,26 @@ export function Toolbar({ editor, handle }: { editor: Editor; handle: React.RefO
   if (!open) return null;
 
   const mark = (id: 'bold' | 'italic' | 'strike' | 'code', label: string, shortcut: string, face: React.ReactNode) => (
-    <button
-      key={id}
-      type="button"
-      aria-label={label}
-      aria-pressed={now[id]}
-      title={`${label} ${keys(shortcut)}`}
-      onClick={() => editor.chain().focus().toggleMark(id).run()}
+    <BarButton label={label} shortcut={shortcut} on={now[id]} onClick={() => editor.chain().focus().toggleMark(id).run()}>{face}</BarButton>
+  );
+
+  const turns = (name: 'text' | 'list', label: string, face: React.ReactNode, of: (typeof TEXTS)[]) => (
+    <Pop
+      label={label}
+      className="ed-bar-menu"
+      open={menu === name}
+      onOpen={(next) => { setMenu(next ? name : null); if (!next) editor.view.focus(); }}
+      button={(props) => <button type="button" className="ed-bar-kind" aria-label={label} aria-pressed={of.flat().some(({ id }) => id === now.kind && id !== 'paragraph')} {...props}>{face}<Icon name="down" size={10} /></button>}
     >
-      {face}
-    </button>
+      {(close) => (
+        <Menu
+          onDone={close}
+          items={of.flatMap((part, at) => part.map((turn, row) => ({
+            id: turn.id, label: turn.label, icon: turn.icon, hint: turn.hint, checked: turn.id === now.kind, apart: at > 0 && row === 0, run: () => turnInto(editor, turn, now.kind),
+          })))}
+        />
+      )}
+    </Pop>
   );
 
   return (
@@ -215,7 +223,7 @@ export function Toolbar({ editor, handle }: { editor: Editor; handle: React.RefO
       ref={bar}
       className="ed-bar ed-floating"
       role="toolbar"
-      aria-label="文字格式"
+      aria-label={t('Formatting')}
       data-mode={mode}
       // The selection stays put while the bar is used; only the link field takes focus.
       onMouseDown={(event) => {
@@ -227,41 +235,19 @@ export function Toolbar({ editor, handle }: { editor: Editor; handle: React.RefO
       ) : (
         <>
           {!now.caption && (
-            <button
-              type="button"
-              className="ed-bar-kind"
-              aria-label="换成别的段落"
-              aria-expanded={mode === 'blocks'}
-              onClick={() => setMode(mode === 'blocks' ? 'marks' : 'blocks')}
-            >
-              {BLOCKS.find((block) => block.id === now.block)?.label}
-              <Icon name="down" size={12} />
-            </button>
+            <>
+              {turns('text', t('Text style'), <Glyph>Aa</Glyph>, [TEXTS, BOXES])}
+              {turns('list', t('List'), <Icon name={now.kind === 'ordered' ? 'ordered' : now.kind === 'task' ? 'task' : 'bullet'} />, [LISTS])}
+              <i className="ed-bar-line" />
+            </>
           )}
-          {mark('bold', '加粗', '⌘B', <b>B</b>)}
-          {mark('italic', '强调', '⌘I', <i>I</i>)}
-          {mark('strike', '删除线', '⌘⇧X', <s>S</s>)}
-          {mark('code', '行内代码', '⌘E', <Icon name="code" />)}
-          <button type="button" aria-label="链接" aria-pressed={now.link} title={`链接 ${keys('⌘K')}`} onClick={() => setMode('link')}>
-            <Icon name="link" />
-          </button>
-          {mode === 'blocks' && (
-            <div className="ed-bar-blocks">
-              {BLOCKS.map((block) => (
-                <button
-                  key={block.id}
-                  type="button"
-                  aria-pressed={now.block === block.id}
-                  onClick={() => {
-                    block.run(editor);
-                    setMode('marks');
-                  }}
-                >
-                  {block.label}
-                </button>
-              ))}
-            </div>
-          )}
+          {mark('bold', t('Bold'), '⌘B', <b>B</b>)}
+          {mark('italic', t('Italic'), '⌘I', <i>I</i>)}
+          {mark('strike', t('Strikethrough'), '⌘⇧X', <s>S</s>)}
+          {mark('code', t('Inline code'), '⌘E', <Icon name="code" />)}
+          <i className="ed-bar-line" />
+          <BarButton label={t('Link')} shortcut="⌘K" on={now.link} onClick={() => setMode('link')}><Icon name="link" /></BarButton>
+          {onRemark && <BarButton label={t('Comment@margin')} shortcut="⌘⌥M" on={false} onClick={onRemark}><Icon name="comment" /></BarButton>}
         </>
       )}
     </div>

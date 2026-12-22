@@ -1,0 +1,185 @@
+// What is said in the margin, as an agent sees it: where the owner sees a line
+// marked in the text, an agent gives and gets the words themselves.
+
+import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+
+import { bodyId, NEW_REMARK, type Post, type Remark, type RemarkFields } from '../shared/model.ts';
+import { hunks, makeHunk, steps, type Hunk } from '../shared/text/hunks.ts';
+import { findPlace, findWords, letters, makePlace, type Range } from '../shared/text/places.ts';
+import { Mistake } from './mistake.ts';
+import type { Store } from './store.ts';
+import type { Texts } from './text.ts';
+
+const MOST = 200;
+const LINE = '\n';
+
+const once = (all: string, part: string) => (part ? all.split(part).length - 1 : 0);
+
+export class Remarks {
+  constructor(private store: Store, private texts: Texts) {}
+
+  private open(body: string) {
+    const doc = this.store.doc(body);
+    return { fragment: this.texts.fragment(doc), node: this.texts.read(doc) };
+  }
+
+  /** The first of the thread a comment is in. */
+  get(id: string): Remark {
+    const remark = this.store.get('remark', id);
+    if (!remark) throw new Mistake(`There is no comment "${id}". list_comments shows them.`);
+    return remark.parent ? this.get(remark.parent) : remark;
+  }
+
+  openOn = (post: Post): number => this.store.list('remark').filter((remark) => remark.post === post.id && !remark.parent && !remark.closed).length;
+
+  /** The words given, where they stand. Written in Markdown or as they read. */
+  private find(node: ProseMirrorNode, words: string): Range {
+    const said = [words.trim(), letters(this.texts.piece(words)).text.trim()];
+    const found = findWords(node, said[0]!) ?? findWords(node, said[1]!);
+    if (found) return found;
+    // Something without words, such as a picture.
+    const same: Range[] = [];
+    node.forEach((block, from) => { if (this.texts.blockMarkdown(block.toJSON() as object) === words.trim()) same.push({ from, to: from + block.nodeSize }); });
+    if (same.length === 1) return same[0]!;
+    const times = Math.max(same.length, once(letters(node).text, said[1]!));
+    throw new Mistake(times ? `Those words occur ${times} times. Add some from around them.` : 'Those words are not in the text. Read the post again; it may have changed.');
+  }
+
+  private make(set: Partial<RemarkFields>, by: string): string {
+    const id = crypto.randomUUID();
+    this.store.add('remark', id, { ...NEW_REMARK, ...set, by }, by);
+    return id;
+  }
+
+  private said(text: string): string {
+    const said = text.trim();
+    if (!said) throw new Mistake('text is empty.');
+    if (said.length > 5000) throw new Mistake('text is too long for a comment.');
+    return said;
+  }
+
+  add(post: Post, lang: string, on: string | null, text: string, by: string): string {
+    const body = bodyId(post, lang);
+    const said = this.said(text);
+    if (on === null) return this.make({ post: post.id, body, text: said }, by);
+    const { fragment, node } = this.open(body);
+    const range = this.find(node, on);
+    return this.make({ post: post.id, body, ...makePlace(fragment, node, range), quote: this.quote(node, range), text: said }, by);
+  }
+
+  reply(to: string, text: string, by: string): string {
+    const { id, post, body } = this.get(to);
+    return this.make({ post, body, parent: id, text: this.said(text) }, by);
+  }
+
+  close(id: string, text: string | null, by: string): void {
+    const thread = this.get(id);
+    if (thread.closed) throw new Mistake('That thread is closed already.');
+    if (thread.edit && thread.by !== by) throw new Mistake('Only the owner takes or leaves a suggestion.');
+    if (text?.trim()) this.reply(id, text, by);
+    this.store.set('remark', thread.id, { closed: thread.edit ? 'left' : 'done' }, by);
+  }
+
+  /** Makes a suggested change in the text, as the owner does with a click. Gives back what was written. */
+  take(id: string, by: string): { body: string; state: Uint8Array; change: Uint8Array } | null {
+    const { id: thread, body, edit, closed, ...place } = this.get(id);
+    if (!edit) throw new Mistake('That is a comment, not a suggestion.');
+    if (closed) throw new Mistake('That suggestion is closed already.');
+    const { state } = this.store.body(body);
+    const doc = this.store.docFrom(state);
+    const node = this.texts.read(doc);
+    const range = findPlace(this.texts.fragment(doc), node, place);
+    if (!range || (place.quote && range.from === range.to)) throw new Mistake('The words it was about have changed since.');
+    const content = Fragment.fromJSON(this.texts.schema, edit.content);
+    const change = this.texts.difference(doc, steps(node, { ...range, content, inline: edit.inline }).reduce(makeHunk, node));
+    if (change) this.store.write(body, change, by);
+    this.store.set('remark', thread, { closed: 'taken' }, by);
+    return change && { body, state, change };
+  }
+
+  leave(id: string, by: string): void {
+    const { id: thread, edit, closed } = this.get(id);
+    if (!edit) throw new Mistake('That is a comment, not a suggestion.');
+    if (closed) throw new Mistake('That suggestion is closed already.');
+    this.store.set('remark', thread, { closed: 'left' }, by);
+  }
+
+  private quote = (node: ProseMirrorNode, { from, to }: Range) => node.textBetween(from, to, LINE).slice(0, 2000);
+
+  /** One suggestion for each spot that would differ. All of them, or a mistake and none. */
+  suggest(post: Post, lang: string, wanted: string | { find?: unknown; replace?: unknown; why?: unknown; markdown?: string }[], by: string): { comment: string; was: string; becomes: string }[] {
+    const body = bodyId(post, lang);
+    const { fragment, node } = this.open(body);
+    const before = this.texts.toMarkdown(node);
+    const whole = typeof wanted === 'string' ? [{ markdown: wanted, why: '' }] : wanted.map((edit, index) => {
+      if (edit.markdown !== undefined) return { markdown: edit.markdown, why: this.why(edit.why) };
+      const find = String(edit.find ?? '');
+      const times = once(before, find);
+      if (times !== 1) throw new Mistake(`Edit ${index + 1}: its find text occurs ${times} times, so nothing was suggested. ${times ? 'Add words around it.' : 'Read the post again; it may have changed.'}`);
+      return { markdown: before.replace(find, () => String(edit.replace ?? '')), why: this.why(edit.why) };
+    });
+    const found = whole.map(({ markdown, why }, index) => {
+      const changes = hunks(node, this.texts.fromMarkdown(markdown, node));
+      if (!changes.length) throw new Mistake(typeof wanted === 'string' ? 'That is how the text reads already.' : `Edit ${index + 1} changes nothing.`);
+      return { changes, why };
+    });
+    const count = found.reduce((sum, { changes }) => sum + changes.length, 0);
+    if (count > MOST) throw new Mistake(`That is ${count} separate changes. Suggest at most ${MOST} at once.`);
+
+    const mine = this.store.list('remark').filter((remark) => remark.body === body && remark.edit && !remark.closed && remark.by === by)
+      .map((remark) => ({ id: remark.id, at: findPlace(fragment, node, remark) }));
+    const meets = (a: Range, b: Range) => (a.from === a.to || b.from === b.to ? a.from <= b.to && b.from <= a.to : a.from < b.to && b.from < a.to);
+    return found.flatMap(({ changes, why }) => changes.map((change, index) => {
+      for (const { id, at } of mine) if (!at || meets(at, change)) this.store.set('remark', id, { closed: 'left' }, by);
+      mine.splice(0, mine.length, ...mine.filter(({ id }) => !this.store.get('remark', id)!.closed));
+      const id = this.make({
+        post: post.id, body, ...makePlace(fragment, node, change), quote: this.quote(node, change),
+        text: index === 0 ? why : '', edit: { content: change.content.toJSON() as object[] ?? [], inline: change.inline },
+      }, by);
+      return { comment: id, was: this.quote(node, change), becomes: this.becomes(change) };
+    }));
+  }
+
+  /** The same for what an agent could not write itself. Null when there is too much of it. */
+  lay(post: Post, lang: string, markdown: string, by: string) {
+    try { return this.suggest(post, lang, markdown, by); } catch (error) { if (error instanceof Mistake) return null; throw error; }
+  }
+
+  private why = (why: unknown) => String(why ?? '').trim().slice(0, 1000);
+
+  private becomes({ content, inline }: Pick<Hunk, 'content' | 'inline'>): string {
+    if (!content.childCount) return '';
+    if (inline) return this.texts.blockMarkdown({ type: 'paragraph', content: content.toJSON() as object[] });
+    return content.content.map((block) => this.texts.blockMarkdown(block.toJSON() as object)).join('\n\n');
+  }
+
+  /** In one post, or in every one that `sees` lets through. */
+  threads(post: Post | null, closed: boolean, sees: (post: Post) => boolean, only: Set<string> | null = null) {
+    const seen = new Map(this.store.list('post').filter(sees).map((entry) => [entry.id, entry]));
+    const all = this.store.list('remark').filter((remark) => (post ? remark.post === post.id : seen.has(remark.post)));
+    const texts = new Map<string, ReturnType<Remarks['open']>>();
+    return all.filter((remark) => !remark.parent && (closed || !remark.closed) && (!only || only.has(remark.id))).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MOST).map((remark) => {
+      if (!texts.has(remark.body)) texts.set(remark.body, this.open(remark.body));
+      const { fragment, node } = texts.get(remark.body)!;
+      const range = findPlace(fragment, node, remark);
+      const about = post ?? seen.get(remark.post)!;
+      const now = range && this.quote(node, range);
+      return {
+        comment: remark.id,
+        ...(post ? {} : { post: about.id, title: about.title }),
+        lang: remark.body.split(':')[1] ?? about.lang,
+        by: remark.by,
+        // Whoever has the link reads along.
+        ...(remark.guest ? { guest: remark.guest.name } : {}),
+        ...(remark.asks ? { for: remark.asks } : {}),
+        at: remark.createdAt,
+        on: remark.quote || null,
+        ...(remark.quote && now !== remark.quote ? { reads_now: now || null } : {}),
+        ...(remark.text ? { text: remark.text } : {}),
+        ...(remark.edit ? { suggests: this.becomes({ inline: remark.edit.inline, content: Fragment.fromJSON(this.texts.schema, remark.edit.content) }) } : {}),
+        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ by, ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: asks } : {}), at: createdAt, text })),
+        ...(remark.closed ? { closed: { done: 'resolved', taken: 'taken', left: 'left' }[remark.closed] } : {}),
+      };
+    });
+  }
+}

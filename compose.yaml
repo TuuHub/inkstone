@@ -3,14 +3,22 @@ services:
     build: .
     restart: unless-stopped
     ports: ["127.0.0.1:4680:4680"]
-    # config.json has to be there first; see the README.
-    volumes: ["data:/data", "./config.json:/data/config.json:ro"]
+    volumes:
+      - data:/data
+      # Optional: what your site understands. Write the file first; see the README.
+      # - ./config.json:/data/config.json:ro
     environment:
       # Where your browser reaches it. Passkeys belong to this address.
       ORIGIN: https://write.example.com
       # Optional: the site that shows the posts.
       SITE_HOOK: ${SITE_HOOK:-}
       SITE_TOKEN: ${SITE_TOKEN:-}
+      # Optional: keep files in a bucket. It can be connected in the app instead.
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
       # Optional: search Unsplash for pictures.
       UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
 

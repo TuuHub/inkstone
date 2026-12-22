@@ -1,0 +1,25 @@
+// Inkstone at the edge, on Cloudflare. See "At the edge" in the README.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "inkstone",
+  "main": "src/server/edge.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    // Where your browser reaches it. Passkeys belong to this address.
+    "ORIGIN": "",
+    // What config.json holds on a machine.
+    "CONFIG": {}
+  },
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/*", "!/assets/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "INKSTONE", "class_name": "Inkstone" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inkstone"] }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "inkstone-media" }],
+  "observability": { "enabled": true }
+}

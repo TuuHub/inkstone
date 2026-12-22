@@ -3,9 +3,13 @@ import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/s
 import type { EditorView } from '@tiptap/pm/view';
 import * as React from 'react';
 
-import type { CodeRule, DirectiveGrammar } from '../../shared/text/grammar.ts';
+import type { Blocks } from '../../shared/blocks/draw.ts';
+import { LINED } from '../../shared/text/cards.ts';
+import { t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { insertBlock } from './blocks.ts';
+import { asking, PIECES } from './Pieces.ts';
+import { useMore } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
 
 // The insert menu. Own plugin rather than a stock suggestion because of what a
@@ -40,26 +44,37 @@ function addFootnote(editor: Editor): void {
   }).focus('end').run();
 }
 
-/** The site's own blocks, as far as it gave them a name. */
-function ownItems({ grammar, code }: { grammar: DirectiveGrammar; code: Record<string, CodeRule> }): SlashItem[] {
+/** Every kind of block that has a name: the library's, the ones built in and the site's own. */
+function ownItems({ all, grammar, code }: Blocks): SlashItem[] {
+  const mark = (name: string) => (all.get(name)?.icon ? <span className="emoji" aria-hidden="true">{all.get(name)!.icon}</span> : icon('block'));
   const languages = Object.entries(code).flatMap(([language, { label, words = [], start = '' }]): SlashItem[] => (label ? [{
-    id: `code-${language}`, own: true, label, words: [language, ...words], icon: icon('block'),
-    run: (editor) => editor.commands.command(insertBlock(editor.schema.nodes.codeBlock!.create({ language }, start ? editor.schema.text(start) : null))),
+    id: `code-${language}`, own: true, label, words: [language, ...words], icon: mark(language),
+    run: (editor) => editor.chain().command(insertBlock(editor.schema.nodes.codeBlock!.create({ language }, start ? editor.schema.text(start) : null))).command(({ tr }) => {
+      // On from what it starts with.
+      tr.setSelection(TextSelection.create(tr.doc, tr.selection.$from.end()));
+      return true;
+    }).run(),
   }] : []));
   const marks = Object.entries(grammar).flatMap(([name, { label, words = [], kind, attributes = {} }]): SlashItem[] => {
     if (!label) return [];
     const needs = Object.entries(attributes).filter(([, rule]) => rule.required).map(([attribute]) => ` ${attribute}=`);
-    const opening = `[!${name}${needs[0] ?? ''}`;
+    const block = all.get(name);
+    // With fields it asks for them in a form, and nothing has to be typed out.
+    const asks = block?.form === 'mark' && block.fields.length > 0;
+    const opening = `[!${name}${asks ? '' : needs[0] ?? ''}`;
     return [{
-      id: `mark-${name}`, own: true, label, words: [name, ...words], icon: icon('block'),
+      id: `mark-${name}`, own: true, label, words: [name, ...words], icon: mark(name),
       run: (editor) => {
         const { paragraph, blockquote } = editor.schema.nodes;
-        const line = paragraph!.create(null, editor.schema.text(`${opening}${needs.slice(1).join('')}]`));
+        const line = paragraph!.create(null, editor.schema.text(`${opening}${asks ? '' : needs.slice(1).join('')}]`));
         const node = kind === 'inline' ? blockquote!.create(null, line) : line;
-        // The caret goes where the first answer goes, or after the mark.
         editor.chain().command(insertBlock(node)).command(({ tr }) => {
-          const start = tr.selection.$from.start();
-          tr.setSelection(TextSelection.create(tr.doc, start + opening.length + (needs.length ? 0 : 1)));
+          if (asks) { tr.setMeta(PIECES, asking(tr.selection.$from.before())); return true; }
+          const { $from } = tr.selection;
+          // There is nothing to say about it: on to the next line.
+          if (kind === 'block' && !needs.length) { tr.setSelection(TextSelection.near(tr.doc.resolve($from.after()), 1)); return true; }
+          // The caret goes where the first answer goes, or after the mark.
+          tr.setSelection(TextSelection.create(tr.doc, $from.start() + opening.length + (needs.length ? 0 : 1)));
           return true;
         }).run();
       },
@@ -68,20 +83,41 @@ function ownItems({ grammar, code }: { grammar: DirectiveGrammar; code: Record<s
   return [...languages, ...marks];
 }
 
-export function slashItems(actions: { pickImage: () => void; credit: () => void }, own: Parameters<typeof ownItems>[0]): SlashItem[] {
+/** Puts a block here and leaves the caret in it. */
+const block = (name: string, attrs: object = {}) => (editor: Editor) => { editor.commands.command(insertBlock(editor.schema.nodes[name]!.createAndFill(attrs)!)); };
+const table = (editor: Editor) => {
+  const row = (type: string) => ({ type: 'tableRow', content: [1, 2, 3].map(() => ({ type, content: [{ type: 'paragraph' }] })) });
+  editor.commands.command(insertBlock(editor.schema.nodeFromJSON({ type: 'table', content: [row('tableHeader'), row('tableCell'), row('tableCell')] })));
+};
+
+export function slashItems(actions: { pickImage: () => void; pickGallery: () => void; credit: () => void; help: () => void }, blocks: Blocks): SlashItem[] {
   return [
-    { id: 'image', label: '图片', words: ['image', 'picture', 'photo', 'tupian', 'tp', 'zhaopian', '照片'], icon: icon('image'), run: () => actions.pickImage() },
-    { id: 'music', label: '音乐', words: ['music', 'song', 'apple', 'yinyue', 'yy', 'ge', 'gequ', '歌'], icon: icon('music'), run: (editor) => editor.commands.insertMusic() },
-    { id: 'h2', turns: true, label: '大标题', hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
-    { id: 'h3', turns: true, label: '小标题', hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
-    { id: 'quote', turns: true, label: '引用', hint: '>', words: ['quote', 'blockquote', 'poem', 'yinyong', 'yy', 'shi', '诗'], icon: icon('quote'), run: (editor) => editor.commands.setBlockquote() },
-    { id: 'bullet', turns: true, label: '列表', hint: '-', words: ['list', 'bullet', 'ul', 'liebiao', 'lb', 'wuxu'], icon: icon('bullet'), run: (editor) => editor.commands.toggleBulletList() },
-    { id: 'ordered', turns: true, label: '编号列表', hint: '1.', words: ['ordered', 'number', 'ol', 'list', 'bianhao', 'bhlb', 'youxu', '有序'], icon: icon('ordered'), run: (editor) => editor.commands.toggleOrderedList() },
-    { id: 'code', turns: true, label: '代码', hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock() },
-    { id: 'note', label: '脚注', hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },
-    { id: 'rule', turns: true, label: '分隔线', hint: '---', words: ['rule', 'divider', 'hr', 'line', 'fengexian', 'fgx'], icon: icon('rule'), run: (editor) => editor.commands.setHorizontalRule() },
-    { id: 'credit', label: 'AI 声明', words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: icon('spark'), run: () => actions.credit() },
-    ...ownItems(own),
+    { id: 'image', label: t('Picture'), words: ['image', 'picture', 'photo', 'tupian', 'tp', 'zhaopian', '照片'], icon: icon('image'), run: () => actions.pickImage() },
+    { id: 'gallery', label: t('Gallery'), words: ['gallery', 'album', 'tuji', 'tj', 'zutu', '组图'], icon: icon('gallery'), run: () => actions.pickGallery() },
+    { id: 'video', label: t('Video'), words: ['video', 'movie', 'film', 'mp4', 'shipin', 'sp'], icon: icon('video'), run: block('video') },
+    { id: 'music', label: t('Music'), words: ['music', 'song', 'apple', 'yinyue', 'yy', 'ge', 'gequ', '歌'], icon: icon('music'), run: (editor) => editor.commands.insertMusic() },
+    { id: 'audio', label: t('Audio'), words: ['audio', 'sound', 'mp3', 'podcast', 'yinpin', 'yp', 'luyin', '录音', '播客'], icon: icon('audio'), run: block('audio') },
+    { id: 'bookmark', label: t('Link card'), words: ['bookmark', 'link', 'card', 'lianjie', 'lj', 'ljkp', 'kapian', '网址'], icon: icon('bookmark'), run: block('bookmark') },
+    { id: 'embed', label: t('Embed'), words: ['embed', 'iframe', 'youtube', 'bilibili', 'vimeo', 'spotify', 'qianru', 'qr', '嵌入'], icon: icon('frame'), run: block('embed') },
+    { id: 'widget', label: t('Widget'), words: ['widget', 'artifact', 'jsx', 'react', 'interactive', 'claude', 'xiaozujian', 'xzj', 'zujian', 'zj', 'jiaohu', '组件', '交互'], icon: icon('widget'), run: block('widget') },
+    { id: 'h2', turns: true, label: t('Heading 1'), hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H1'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
+    { id: 'h3', turns: true, label: t('Heading 2'), hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
+    { id: 'h4', turns: true, label: t('Heading 3'), hint: '####', words: ['h4', 'heading', 'xiaobiaoti', 'biaoti', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 4 }) },
+    { id: 'quote', turns: true, label: t('Quote'), hint: '>', words: ['quote', 'blockquote', 'poem', 'yinyong', 'yy', 'shi', '诗'], icon: icon('quote'), run: (editor) => editor.commands.setBlockquote() },
+    { id: 'bullet', turns: true, label: t('Bulleted list'), hint: '-', words: ['list', 'bullet', 'ul', 'liebiao', 'lb', 'wuxu'], icon: icon('bullet'), run: (editor) => editor.commands.toggleBulletList() },
+    { id: 'ordered', turns: true, label: t('Numbered list'), hint: '1.', words: ['ordered', 'number', 'ol', 'list', 'bianhao', 'bhlb', 'youxu', '有序'], icon: icon('ordered'), run: (editor) => editor.commands.toggleOrderedList() },
+    { id: 'task', turns: true, label: t('To-do'), hint: '[ ]', words: ['task', 'todo', 'check', 'checklist', 'list', 'daiban', 'db', 'renwu', '任务', '清单'], icon: icon('task'), run: (editor) => editor.commands.toggleTaskList() },
+    { id: 'callout', label: t('Callout'), words: ['callout', 'note', 'tip', 'info', 'tishi', 'tsk', 'ts', '提示'], icon: icon('bulb'), run: block('callout') },
+    { id: 'toggle', label: t('Toggle'), words: ['toggle', 'details', 'collapse', 'accordion', 'zhedie', 'zd'], icon: icon('toggle'), run: block('toggle') },
+    { id: 'table', label: t('Table'), words: ['table', 'grid', 'biaoge', 'bg'], icon: icon('table'), run: table },
+    { id: 'button', label: t('Button'), words: ['button', 'cta', 'anniu', 'an'], icon: icon('press'), run: block('button') },
+    { id: 'code', turns: true, label: t('Code block'), hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock() },
+    { id: 'note', label: t('Footnote'), hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },
+    { id: 'rule', turns: true, label: t('Divider'), hint: '---', words: ['rule', 'divider', 'hr', 'line', 'fengexian', 'fgx'], icon: icon('rule'), run: (editor) => editor.commands.setHorizontalRule() },
+    { id: 'credit', label: t('AI credits'), words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: glyph('AI'), run: () => actions.credit() },
+    { id: 'html', label: 'HTML', words: ['html', 'code', 'script', 'svg', 'daima'], icon: icon('code'), run: block('htmlBlock') },
+    ...ownItems(blocks),
+    { id: 'help', label: t('Writing help'), hint: '⌘/', words: ['help', 'syntax', 'ask', 'bangzhu', 'yufa', 'wen', '怎么写', '语法', '问'], icon: icon('help'), run: () => actions.help() },
   ];
 }
 
@@ -98,7 +134,7 @@ const key = new PluginKey<SlashState>('slash');
 /** What sits before the caret, when it is a `/…` that may open or keep the menu. */
 function readTrigger(state: EditorState): Omit<SlashState, 'open'> | null {
   const { $from, empty } = state.selection;
-  if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code || $from.parent.type.name === 'figure') return null;
+  if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code || LINED.has($from.parent.type.name)) return null;
   if ($from.marks().some((mark) => mark.type.name === 'code')) return null;
   const text = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc');
   // 、 is a comma in the middle of a sentence; only on an empty line is it a slash.
@@ -252,13 +288,15 @@ export function SlashMenu({ editor, items, onKey }: { editor: Editor; items: Sla
     },
   });
 
+  useMore(panel, open);
+
   React.useEffect(() => {
     panel.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [active, panel]);
 
   if (!open) return null;
   return (
-    <ul ref={panel} id={listId} className="menu ed-floating" role="listbox" aria-label="插入">
+    <ul ref={panel} id={listId} className="menu ed-floating" role="listbox" aria-label={t('Insert')}>
       {found.map((item, index) => (
         <li
           key={item.id}

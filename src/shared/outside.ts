@@ -24,6 +24,14 @@ export interface CreditModel {
   providerName: string;
 }
 
+const MAKERS: [RegExp, string][] = [
+  [/claude|anthropic/iu, 'anthropic'], [/codex|gpt|openai/iu, 'openai'], [/gemini|google/iu, 'google'], [/grok|xai/iu, 'xai'],
+  [/copilot/iu, 'github-copilot'], [/deepseek/iu, 'deepseek'], [/kimi|moonshot/iu, 'moonshotai'], [/qwen|alibaba/iu, 'alibaba'],
+  [/glm|zhipu/iu, 'zhipuai'], [/mistral/iu, 'mistral'], [/minimax/iu, 'minimax'],
+];
+/** Whose mark an agent goes by, as far as its name says. */
+export const makerOf = (agent: string): string => MAKERS.find(([words]) => words.test(agent))?.[1] ?? '';
+
 /** A picture from Unsplash. */
 export interface Photo {
   src: string;

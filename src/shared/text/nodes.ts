@@ -4,12 +4,16 @@
 
 import { Node, mergeAttributes, type Extensions } from '@tiptap/core';
 import { Heading } from '@tiptap/extension-heading';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 
+import { captionOf, cardNodes, own, sizeOf, widthOf, type Width } from './cards.ts';
+import { WidgetNode } from './widgets.ts';
+import { writePicture } from './containers.ts';
 import { appleMusicId, parseMusicDirective, writeMusicDirective, type SongSource } from './music-input.ts';
-
-export type FigureWidth = 'regular' | 'wide' | 'full';
+import { t } from '../words.ts';
 
 /** A song, kept as an id and written as a `[!music …]` line. */
 export const MusicNode = Node.create<{ sources: SongSource[] }>({
@@ -66,82 +70,66 @@ export const FigureNode = Node.create({
   isolating: true,
   draggable: true,
 
-  addAttributes() {
-    return {
-      // Read by the rules below; an <img width="1200"> is not this width.
-      src: { default: '', rendered: false, parseHTML: () => null },
-      alt: { default: '', rendered: false, parseHTML: () => null },
-      width: { default: 'regular', rendered: false, parseHTML: () => null },
-      // The picture's own size, so that a page can keep its place while it loads.
-      w: { default: null, rendered: false, parseHTML: () => null },
-      h: { default: null, rendered: false, parseHTML: () => null },
-    };
-  },
+  addAttributes: () => ({
+    src: own(''),
+    alt: own(''),
+    width: own<Width>('regular'),
+    // The picture's own size, so that a page can keep its place while it loads.
+    w: own<number | null>(null),
+    h: own<number | null>(null),
+    /** Where a click on it goes. */
+    href: own(''),
+  }),
 
   parseHTML() {
-    const attrs = (image: Element | null, box: Element | null) => {
+    const read = (image: Element | null, box: Element | null) => {
       const src = image?.getAttribute('src');
-      if (!src) return false;
-      const width: FigureWidth = box?.classList.contains('kg-width-full') ? 'full'
-        : box?.classList.contains('kg-width-wide') ? 'wide' : 'regular';
-      const [w, h] = ['width', 'height'].map((name) => Number(image!.getAttribute(name)) || null);
-      return { src, alt: image!.getAttribute('alt') ?? '', width, w, h };
+      return src ? { src, alt: image!.getAttribute('alt') ?? '', width: widthOf(box), ...sizeOf(image!), href: image!.closest('a')?.getAttribute('href') ?? '' } : false;
     };
     return [
-      {
-        tag: 'figure',
-        contentElement: (element) =>
-          (element as HTMLElement).querySelector<HTMLElement>('figcaption') ?? document.createElement('figcaption'),
-        getAttrs: (element) => (element.querySelector('iframe') ? false : attrs(element.querySelector('img'), element)),
-      },
-      { tag: 'img[src]', contentElement: () => document.createElement('figcaption'), getAttrs: (element) => attrs(element, null) },
+      { tag: 'figure', contentElement: captionOf, getAttrs: (element) => read(element.querySelector('img'), element) },
+      { tag: 'img[src]', contentElement: (element) => element.ownerDocument!.createElement('figcaption'), getAttrs: (element) => read(element, null) },
     ];
   },
 
   // The class names are Ghost's, which many themes already style.
   renderHTML({ node }) {
-    const { src, alt, width, w, h } = node.attrs as { src: string; alt: string; width: FigureWidth; w: number | null; h: number | null };
+    const { src, alt, width, w, h, href } = node.attrs as { src: string; alt: string; width: Width; w: number | null; h: number | null; href: string };
     const captioned = node.childCount > 0;
     const classes = ['kg-card', 'kg-image-card', width === 'regular' ? '' : `kg-width-${width}`, captioned ? 'kg-card-hascaption' : '']
       .filter(Boolean).join(' ');
-    const image = ['img', { src, alt, class: 'kg-image', loading: 'lazy', ...(w && h ? { width: w, height: h } : {}) }] as const;
-    return captioned
-      ? ['figure', { class: classes }, image, ['figcaption', 0]]
-      : ['figure', { class: classes }, image];
+    const image = ['img', { src, alt, class: 'kg-image', loading: 'lazy', ...(w && h ? { width: w, height: h } : {}) }];
+    const shown = href ? ['a', { href }, image] : image;
+    return (captioned ? ['figure', { class: classes }, shown, ['figcaption', 0]] : ['figure', { class: classes }, shown]) as never;
   },
 
   renderMarkdown: (node, helpers) => {
     const caption = helpers.renderChildren(node.content ?? []);
-    const { src = '', alt = '', width = 'regular' } = node.attrs ?? {};
-    // Markdown has no caption and no width; a quoted title carries both.
-    const title = [caption, width === 'regular' ? '' : `{${width}}`].filter(Boolean).join(' ').replaceAll('"', '”');
-    return `![${alt}](${src}${title ? ` "${title}"` : ''})`;
+    const { src = '', alt = '', width = 'regular', href = '' } = node.attrs ?? {};
+    // Markdown has no caption, no width and no link; a quoted title carries them.
+    const more = [width === 'regular' ? '' : width, href ? `link=${href}` : ''].filter(Boolean).join(' ');
+    return writePicture(src, alt, [caption, more && `{${more}}`].filter(Boolean).join(' '));
   },
 
   markdownTokenName: 'image',
   parseMarkdown: (token, helpers) => {
     const title = token.title ?? '';
-    const width = title.match(/\{(wide|full)\}\s*$/u)?.[1] ?? 'regular';
-    const caption = title.replace(/\s*\{(?:wide|full)\}\s*$/u, '');
+    const more = title.match(/\{((?:wide|full)?\s*(?:link=\S+)?)\}\s*$/u);
+    const caption = more ? title.slice(0, more.index).trim() : title;
     // A title is plain text to Markdown. A credit in it still has its links.
     const said = caption.split(/(\[[^\]]+\]\(https?:\/\/[^\s)]+\))/u).filter(Boolean).map((part: string) => {
       const [, text, href] = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/u) ?? [];
       return text ? helpers.createTextNode(text, [{ type: 'link', attrs: { href } }]) : helpers.createTextNode(part);
     });
-    return helpers.createNode('figure', { src: token.href, alt: token.text ?? '', width }, said);
+    const [, width = 'regular'] = more?.[1]?.match(/^(wide|full)/u) ?? [];
+    const [, href = ''] = more?.[1]?.match(/link=(\S+)/u) ?? [];
+    return helpers.createNode('figure', { src: token.href, alt: token.text ?? '', width, href }, said);
   },
 });
 
-const holdsSong = (element: Element) => Boolean(element.querySelector('iframe[src*="music.apple.com"]'));
-/** One picture and at most a caption: what the figure block can hold without loss. */
-const isPlainImage = (element: Element) =>
-  element.tagName === 'FIGURE' && element.querySelectorAll('img').length === 1
-  && [...element.children].every((child) => child.matches('img, picture, figcaption'));
-
 /**
- * Whatever there is no block for yet (galleries, videos, bookmarks, tables),
- * kept as it was written and written back byte for byte. Losing a card in an
- * import would be worse than not being able to edit it.
+ * Markup there is no block for (a script, a drawing, a form), kept as it was
+ * written and written back byte for byte. The one place where a text holds code.
  */
 export const HtmlBlockNode = Node.create({
   name: 'htmlBlock',
@@ -150,39 +138,53 @@ export const HtmlBlockNode = Node.create({
   selectable: true,
   draggable: true,
 
-  addAttributes() {
-    return { html: { default: '', rendered: false, parseHTML: () => null } };
-  },
+  addAttributes: () => ({ html: own('') }),
 
-  parseHTML() {
-    const keep = (element: HTMLElement) =>
-      (holdsSong(element) || isPlainImage(element) ? false : { html: element.outerHTML });
-    return [
-      { tag: 'figure', priority: 70, getAttrs: keep },
-      { tag: 'div.kg-card', priority: 70, getAttrs: keep },
-      { tag: 'iframe', priority: 60, getAttrs: keep },
-      { tag: 'video', priority: 60, getAttrs: keep },
-      { tag: 'audio', priority: 60, getAttrs: keep },
-      { tag: 'table', priority: 60, getAttrs: keep },
-      { tag: 'details', priority: 60, getAttrs: keep },
-    ];
-  },
+  // Only what an import or the clipboard marked: see outside/bring.ts.
+  parseHTML: () => [{ tag: '[data-raw-html]', priority: 100, getAttrs: (element) => ({ html: element.getAttribute('data-raw-html') }) }],
 
   // For the clipboard. The server writes the source itself (see text.ts).
-  renderHTML({ node }) {
-    const template = document.createElement('template');
-    template.innerHTML = String(node.attrs.html);
-    const only = template.content.childElementCount === 1 && template.content.childNodes.length === 1
-      ? template.content.firstElementChild : null;
-    if (only) return only as HTMLElement;
-    const box = document.createElement('div');
-    box.append(template.content);
-    return box;
-  },
-
+  renderHTML: ({ node }) => ['div', { 'data-raw-html': String(node.attrs.html) }],
   renderText: () => '',
   renderMarkdown: (node) => `\`\`\`html raw\n${String(node.attrs?.html ?? '')}\n\`\`\``,
 });
+
+// --- Tables ------------------------------------------------------------------------
+
+/** No widths in the markup: a page lays its columns out by what is in them. */
+export const TableNode = Table.extend({
+  renderHTML: () => ['table', ['tbody', 0]] as never,
+});
+const cell = {
+  addAttributes: () => ({
+    colspan: { default: 1, parseHTML: (element: HTMLElement) => (element as HTMLTableCellElement).colSpan || 1, renderHTML: ({ colspan }: { colspan?: number }) => (colspan! > 1 ? { colspan } : {}) },
+    rowspan: { default: 1, parseHTML: (element: HTMLElement) => (element as HTMLTableCellElement).rowSpan || 1, renderHTML: ({ rowspan }: { rowspan?: number }) => (rowspan! > 1 ? { rowspan } : {}) },
+    // The table's own rules ask for it.
+    colwidth: own<number[] | null>(null),
+    align: {
+      default: null,
+      parseHTML: (element: HTMLElement) => {
+        const align = element.style.textAlign || element.getAttribute('align') || element.className.match(/has-text-align-(\w+)/u)?.[1] || '';
+        return align === 'center' || align === 'right' ? align : null;
+      },
+      renderHTML: ({ align }: { align?: string | null }) => (align ? { style: `text-align:${align}` } : {}),
+    },
+  }),
+};
+export const CellNode = TableCell.extend(cell);
+export const HeaderCellNode = TableHeader.extend(cell);
+const tableNodes = () => [TableNode.configure({ resizable: false, View: null }), TableRow, HeaderCellNode, CellNode];
+
+// --- Things to do --------------------------------------------------------------------
+
+// GitHub's class names, which many themes already style.
+export const TaskListNode = TaskList.extend({
+  renderHTML: () => ['ul', { class: 'contains-task-list', 'data-type': 'taskList' }, 0],
+});
+export const TaskItemNode = TaskItem.extend({
+  renderHTML: ({ node }) => ['li', { class: 'task-list-item', 'data-type': 'taskItem', 'data-checked': String(Boolean(node.attrs.checked)) },
+    ['input', { type: 'checkbox', disabled: '', ...(node.attrs.checked ? { checked: '' } : {}) }], ['div', 0]] as never,
+}).configure({ nested: true, a11y: { checkboxLabel: (node) => node.firstChild?.textContent || t('To-do') } });
 
 /** `#` and `######` have no level of their own here; the nearest one keeps them headings. */
 const HeadingNode = Heading.extend({
@@ -208,9 +210,12 @@ export function textNodes(): Extensions {
     }),
     Markdown.configure({ markedOptions: { gfm: true, breaks: true } }),
     HeadingNode,
+    ...tableNodes(),
+    TaskListNode,
+    TaskItemNode,
   ];
 }
 
 /** The same vocabulary without a browser. */
 export const bareNodes = (sources: SongSource[]): Extensions =>
-  [...textNodes(), MusicNode.configure({ sources }), FigureNode, HtmlBlockNode];
+  [...textNodes(), MusicNode.configure({ sources }), FigureNode, ...cardNodes(), WidgetNode, HtmlBlockNode];
