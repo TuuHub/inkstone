@@ -11,6 +11,12 @@ Inkstone looks the post over and lists what it finds. Press an entry to go to th
 
 `⌘⇧E` shows the post as readers will see it.
 
+## The picture where it is shared
+
+The **share card** in the properties shows what a link to the post looks like in a chat or on social media. The post's cover is used. Without one, a picture with its title is drawn by the service in the row **Share images** under **Settings, Connection**.
+
+That service is sent the title, description, author, first tag and date, and the name, logo and accent colour of your site, also of a draft while you look at its share card. Empty the row to turn it off.
+
 ## Until it is live
 
 Your site often needs a minute or two to build. Inkstone keeps reading the public page until the new version is really there, and only then says **Live**.
