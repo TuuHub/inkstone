@@ -15,6 +15,29 @@ Under **Settings, Sites**, press the + and give its address. Inkstone reads its 
 
 Many feeds only give the latest posts. To bring all of them, [import an export](transfer.md) of the old site. For a site made of files, give the address of its repository instead.
 
+## A site that says it itself
+
+When your site hands out a file at `/.well-known/inkstone.json`, its address is all you give Inkstone. Everything in the file can be left out:
+
+```json
+{
+  "name": "Rain Check",
+  "posts": "/blog/{slug}/",
+  "translations": "/{lang}/blog/{slug}/",
+  "pages": "/{slug}/",
+  "drafts": "/draft/{key}/{lang}",
+  "time_zone": "Asia/Shanghai",
+  "draws": ["cards"],
+  "fields": [{ "key": "rating", "label": "Rating", "type": "number" }]
+}
+```
+
+- Put it where the site keeps what it hands out as it is: `public` in Astro and Next.js, `static` in Hugo. If it has to be elsewhere, say so in the head of the front page: `<link rel="inkstone" href="/inkstone.json">`.
+- For a site that is here already, type its address into **Post address**, such as `example.com`.
+- Empty rows then show in grey what the file says. What you put into a row goes before it.
+- Everybody can read the file, so keep keys and deploy hooks out of it. Its addresses have to be at the same site.
+- Inkstone reads it again when a post goes live and when you open the settings. While the file is missing or has a mistake, the last good one counts.
+
 ## What the rows are for
 
 | Row | What it does |

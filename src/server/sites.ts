@@ -6,10 +6,13 @@
 import { timingSafeEqual } from 'node:crypto';
 
 import { MAIN, type Space } from '../shared/model.ts';
+import { placesOf } from '../shared/says.ts';
 import { secret } from './auth.ts';
 import type { Config } from './config.ts';
+import { heardAt, heardFrom } from './face.ts';
 import type { Outlet } from './outlets.ts';
 import type { Form } from './pages.ts';
+import type { Heard } from './says.ts';
 import type { Store } from './store.ts';
 
 /** What the owner is shown: enough to tell one from another. */
@@ -32,7 +35,7 @@ const same = (a: string, b: string) => {
 const hint = (hook: string) => new URL(hook).host;
 
 export class Sites {
-  constructor(private store: Store, private config: Config) {}
+  constructor(private store: Store, private config: Config, private listen = { at: (file: string) => heardAt(file), from: (site: string) => heardFrom(site) }) {}
 
   private row(space: string): Row | null {
     return this.store.db.query<Row, [string]>('SELECT * FROM sites WHERE space = ?').get(space);
@@ -83,7 +86,8 @@ export class Sites {
 
   /** The site's own page for a post that is not out yet. */
   draft(space: string): string | null {
-    return this.get(space)?.draft || (space === MAIN ? this.config.draft : null);
+    const it = this.get(space);
+    return (it && placesOf(it).draft) || (space === MAIN ? this.config.draft : null);
   }
 
   /** Which site is asking. */
@@ -110,6 +114,24 @@ export class Sites {
     return this.store.list('space').filter(({ kind }) => kind === 'site').map(({ id }) => this.links(id));
   }
 
+  /**
+   * Asks a site what it says of itself, and goes by that from then on. `address`:
+   * where the site is, when it was not asked before. Null when nothing was said:
+   * that may be for a moment only, so what was said before stays.
+   */
+  async hear(space: string, address?: string): Promise<Heard | null> {
+    const at = this.get(space)?.says?.at;
+    const heard = address ? await this.listen.from(address) : at ? await this.listen.at(at) : null;
+    const now = this.get(space);
+    if (now && heard && 'says' in heard && JSON.stringify(heard.says) !== JSON.stringify(now.says ?? null)) this.store.set('space', space, { says: heard.says });
+    return heard;
+  }
+
+  /** From now on only what is set here counts. */
+  forget(space: string): void {
+    if (this.get(space)?.says) this.store.set('space', space, { says: null });
+  }
+
   /** An empty one takes it away. */
   setHook(space: string, address: string): boolean {
     const url = address ? URL.parse(address) : null;
@@ -133,7 +155,7 @@ export class Sites {
   /** Where pages and pieces of them are shown from, for the policy of the app's own page. */
   origins(): string[] {
     const { preview, draft, site } = this.config;
-    const all = [preview, draft, site?.post, ...this.store.list('space').flatMap((space) => [space.address, space.pages, space.draft])];
+    const all = [preview, draft, site?.post, ...this.store.list('space').flatMap((space) => { const { address, pages, draft: page } = placesOf(space); return [address, pages, page]; })];
     return [...new Set(all.flatMap((address) => { const url = address ? URL.parse(address.replaceAll(/[{}]/gu, '')) : null; return url ? [url.origin] : []; }))];
   }
 

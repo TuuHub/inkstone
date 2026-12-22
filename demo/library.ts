@@ -3,6 +3,7 @@
 
 import type { SettingsFields, SpaceFields, TagFields } from '../src/shared/model.ts';
 import type { Song } from '../src/shared/outside.ts';
+import type { Says } from '../src/shared/says.ts';
 
 /** Somebody who writes along in the public demo: colleague.ts. */
 export const WREN = 'p_0e4a7c52-6b1d-4f38-9c27-5a8e13d0b964';
@@ -25,6 +26,15 @@ export const SPACES: Record<string, { id: string; en?: string; set: Partial<Spac
   diary: { id: 'demo-diary', en: 'Diary', set: { name: '日记', kind: 'notes', sort: 'date', order: 2 } },
   gauge: { id: 'demo-gauge', set: { name: 'The Gauge', icon: '🪣', kind: 'site', order: 3 } },
   manual: { id: 'demo-manual', set: { name: 'Gauge Manual', kind: 'site', sort: 'hand', order: 4 } },
+};
+
+/** What the site of The Gauge says of itself: every week has two numbers it shows in a chart. */
+export const GAUGE_SAYS: Says = {
+  at: 'https://gauge.example.com/.well-known/inkstone.json',
+  fields: [
+    { key: 'rain', label: 'Rain, mm', type: 'number', min: 0, required: true },
+    { key: 'wettest', label: 'Wettest day', type: 'choice', options: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] },
+  ],
 };
 
 export const TAGS: (TagFields & { slug: string })[] = [

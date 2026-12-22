@@ -82,11 +82,17 @@ Now `npm run dev`, and your first post is at `http://localhost:4321/blog/`.
 
 Any host that builds Astro will do, such as Cloudflare, Netlify or Vercel. Set `INKSTONE_URL` and `INKSTONE_KEY` there as well: `.env` is only on your computer.
 
-Make a deploy hook at the host. That is an address which builds the site anew when it is called. Then tell Inkstone, under **Settings, Sites**:
+In `public/.well-known/inkstone.json` the site says where its posts are, so that [you need not](sites.md#a-site-that-says-it-itself):
+
+```json
+{ "posts": "/blog/{slug}/" }
+```
+
+Make a deploy hook at the host. That is an address which builds the site anew when it is called. Once the site is online, tell Inkstone, under **Settings, Sites**:
 
 | Row | What to put there |
 | --- | --- |
-| Post address | `https://example.com/blog/{slug}/` |
+| Post address | `example.com` |
 | Deploy after publishing | The address your host gave you |
 
 ## Publish

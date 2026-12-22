@@ -13,6 +13,8 @@ away and makes it again; it comes out the same for everybody.
   and one was put off until today.
 - One was deleted by an agent, and a note with the page under it by the owner. They
   are in the trash.
+- The site of **The Gauge** says itself that it wants two numbers of each week, and
+  the draft of week 25 cannot go out without one.
 - The others are long, titled at length, in many scripts, unlisted, put away,
   changed since they went out, or waiting for a yes to an agent.
 
@@ -40,8 +42,15 @@ ORIGIN=https://demo.example.com docker compose -f demo/compose.yaml up -d --buil
 - Put something in front that speaks HTTPS. If that is a proxy, name the header
   it puts a visitor's address in as `ADDRESS_HEADER`, such as `CF-Connecting-IP`,
   or all visitors count as one.
-- A visitor can write 8 MB and upload nothing. An address gets 20 copies an hour,
-  and there are 300 at most.
+- A visitor can write 8 MB and upload nothing. An address gets 60 copies an hour.
+  There are 1,200 at most, 300 of them with a page open, and together they take no
+  more than 3 GB. When it is full, those who only looked go first, and whoever
+  comes waits on a page that lets them in by itself.
+- What takes long is done one after another for each visitor, so that nobody keeps
+  the others waiting. If one thing still blocks it for ten seconds, the server ends
+  and has to be started again: `compose.yaml` does.
+- A link to a text opens it for others too. A widget in it is shown there and
+  nowhere else.
 - Search engines get the first page and the manual, a page for each language. What
   they are told is in `demo/share.ts`; everything else asks to be left out.
 - The server asks no address that a visitor names, so buckets, repositories and
@@ -49,6 +58,6 @@ ORIGIN=https://demo.example.com docker compose -f demo/compose.yaml up -d --buil
   already, to see how it looks: `demo/elsewhere.ts` answers for them.
 - Nothing is asked that costs money or wants a key. Some posts have readings made
   ahead, a search for pictures finds the demo's own, and nobody can leave a key.
-- Two backups are kept of each copy, for as long as the copy is.
+- Two backups are kept of each copy that was changed, for as long as the copy is.
 
 The rules are in `demo/visitors.ts`.

@@ -458,6 +458,7 @@ export class Agents {
       open_comments: this.remarks.openOn(post),
     };
     const stage = this.stageOf(post);
+    const own = fieldsOf(space);
     const said = stage ? { stage } : {};
     const place = space && isByHand(space) ? { under: post.under || null, order: post.order, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length } : {};
     if (space?.kind !== 'site') {
@@ -476,7 +477,7 @@ export class Agents {
       featured: post.featured,
       authors: authorsOf(post, this.store.settings).map(({ name }) => name),
       translations: langsOf(post).slice(1),
-      ...(space.fields?.length ? { fields: fieldsFor(post, space.fields) } : {}),
+      ...(own.length ? { fields: fieldsFor(post, own) } : {}),
       published_at: post.publishedAt,
       url: post.live?.url ?? null,
     };

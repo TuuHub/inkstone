@@ -13,6 +13,7 @@ import { Backups } from '../src/server/backup.ts';
 import type { Config } from '../src/server/config.ts';
 import type { Coming } from '../src/server/files.ts';
 import { SETTINGS } from '../src/shared/model.ts';
+import { BODY } from '../src/shared/protocol.ts';
 import { Folder, openDatabase, sockets, type Peer } from '../src/server/machine.ts';
 import { Colleague } from './colleague.ts';
 import { fill } from './fill.ts';
@@ -26,9 +27,12 @@ const COOKIE = 'inkstone-demo';
 export interface Limits {
   /** How long a library waits for whoever left it. */
   hours: number;
-  /** How many there are at most, and how many are held ready. */
+  /** How many there are at most, how many of them may be here at once, and how many are held ready. */
   visitors: number;
+  here: number;
   open: number;
+  /** What all of them together may take on the disk. */
+  disk: number;
   /** New ones for one address in an hour. */
   each: number;
   /** What widgets and readings put together may take, and what they write. Files of their own nobody can put in. */
@@ -37,13 +41,35 @@ export interface Limits {
   /** The header that whatever stands in front puts a visitor's address in. Without one, whoever connects is the visitor. */
   addressIn: string | null;
 }
-const LIMITS: Limits = { hours: 24, visitors: 300, open: 60, each: 20, code: 6 * MB, writing: 8 * MB, addressIn: null };
+const LIMITS: Limits = { hours: 24, visitors: 1200, here: 300, open: 60, disk: 3 * 1024 * MB, each: 60, code: 6 * MB, writing: 8 * MB, addressIn: null };
 /** Whoever was here this lately is not sent away for somebody new. */
 const LATELY = HOUR;
+/** And whoever only looked, and has closed the page, this long. */
+const LOOKED = 10 * 60_000;
+/** From the door to the page, at most. */
+const COMING = 20_000;
+/** How often it is looked again whether there is room, once there is none. */
+const AGAIN = 5000;
 /** Copies of a library that are kept beside it. */
 const BACKUPS = 2;
 /** One that is closed again so soon would only be opened again. */
 const RESTS = 2 * 60_000;
+
+// There is one processor for all, so nobody has it for long. What takes long is
+// done one after another for each, with a pause as long as it took.
+const PAUSE = 2000;
+/** What only waits lets the next one go. */
+const PATIENCE = 3000;
+/** How many wait their turn. Whoever sends more is told to slow down. */
+const IN_LINE = 40;
+/** How long the lines of one may keep the processor busy, and how much of the time that comes back. */
+const BUSY = 3000;
+const COMES_BACK = 0.25;
+/** So many stars, brackets and ticks in one paragraph are no text, and take minutes to read. */
+const MARKS = 3000;
+/** As long as a book, or in more pieces than one: nobody tries a demo with it. */
+const LETTERS = 300_000;
+const PARAGRAPHS = 4000;
 
 /** The demo's own files lie in one place for all, and nobody can change them. Only what the server made for a visitor is kept beside: the code of widgets, and readings. */
 class Shelf extends Folder {
@@ -70,7 +96,7 @@ class Shelf extends Folder {
   has = (name: string) => existsSync(join(this.own, name));
 }
 
-interface Visitor { id: string; app: App; wren: Colleague; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number }
+interface Visitor { id: string; app: App; wren: Colleague; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number; /** Whether they changed anything. */ wrote: boolean; /** What takes long: the last of it, and how many wait. */ last: Promise<unknown>; inLine: number; busy: { ms: number; at: number } }
 
 export class Visitors {
   private open = new Map<string, Visitor>();
@@ -92,6 +118,7 @@ export class Visitors {
       PRAGMA foreign_keys = ON;`);
     // When a post of somebody who is not here is to go out.
     if (!this.list.query("SELECT 1 FROM pragma_table_info('visitors') WHERE name = 'due'").get()) this.list.exec('ALTER TABLE visitors ADD COLUMN due INTEGER');
+    if (!this.list.query("SELECT 1 FROM pragma_table_info('visitors') WHERE name = 'wrote'").get()) this.list.exec('ALTER TABLE visitors ADD COLUMN wrote INTEGER NOT NULL DEFAULT 1');
   }
 
   /** Makes the demo anew each time, so that it is always the one this code comes with. */
@@ -140,19 +167,30 @@ export class Visitors {
   private room(from: string): boolean {
     const lately = (this.came.get(from) ?? []).filter((at) => at > this.now() - HOUR);
     if (lately.length) this.came.set(from, lately); else this.came.delete(from);
-    return lately.length < this.limits.each && (this.count < this.limits.visitors || this.oldest() !== null);
+    return lately.length < this.limits.each && this.here < this.limits.here && (!this.full || this.oldest() !== null);
   }
-  /** Who has been away longest, if anybody has been for a while. */
+  private get full(): boolean { return this.count >= this.limits.visitors || this.taken >= this.limits.disk; }
+  /** How many have a page open, or are about to. */
+  private get here(): number { return [...this.open.values()].filter(({ app, usedAt }) => app.lines.size || usedAt > this.now() - COMING).length; }
+  /** On the disk, as of the last look. */
+  private taken = 0;
+  private noneUntil = 0;
+  /** Who can go for somebody new: first those who only looked, then whoever has been away longest. */
   private oldest(): string | null {
-    for (const visitor of this.open.values()) this.note(visitor);
-    return this.list.query<{ id: string }, [number]>('SELECT id FROM visitors WHERE used_at < ? ORDER BY used_at LIMIT 1').get(this.now() - LATELY)?.id ?? null;
+    const now = this.now();
+    if (now < this.noneUntil) return null;
+    this.list.transaction(() => { for (const visitor of this.open.values()) this.note(visitor); })();
+    const old = this.list.query<{ id: string; used_at: number }, [number, number]>('SELECT id, used_at FROM visitors WHERE used_at < ? OR (NOT wrote AND used_at < ?) ORDER BY wrote, used_at').all(now - LATELY, now - LOOKED)
+      .find(({ id, used_at: usedAt }) => usedAt < now - LATELY || !this.open.get(id)?.app.lines.size);
+    if (!old) this.noneUntil = now + AGAIN;
+    return old?.id ?? null;
   }
 
   /** Gives what the browser has to keep, or null when there is no room. */
   private make(from: string, lang: 'zh' | 'en'): string | null {
     if (!this.room(from)) return null;
     this.came.set(from, [...(this.came.get(from) ?? []), this.now()]);
-    if (this.count >= this.limits.visitors) { const old = this.oldest(); if (old) this.remove(old); }
+    if (this.full) { const old = this.oldest(); if (old) this.remove(old); }
     const token = randomBytes(24).toString('base64url');
     const id = hash(token);
     mkdirSync(this.home(id), { recursive: true });
@@ -162,13 +200,15 @@ export class Visitors {
     const db = new sqlite.Database(path);
     db.query('UPDATE about SET id = ?').run(crypto.randomUUID());
     db.close();
-    this.list.query('INSERT INTO visitors (id, used_at) VALUES (?, ?)').run(id, this.now());
+    this.list.query('INSERT INTO visitors (id, used_at, wrote) VALUES (?, ?, 0)').run(id, this.now());
+    this.taken += statSync(path).size;
     return token;
   }
 
   /** What the visitor said at the door: the site goes by it, and they are who wrote the posts. */
   private introduce(id: string, { site, name, avatar }: { site?: unknown; name?: unknown; avatar?: unknown }): void {
-    const { auth, store } = this.visitor(id).app;
+    const visitor = this.visitor(id);
+    const { auth, store } = visitor.app;
     const words = (said: unknown) => String(typeof said === 'string' ? said : '').trim().slice(0, 80);
     const before = auth.person(OWNER)!;
     const [first, ...others] = store.settings.authors;
@@ -178,6 +218,9 @@ export class Visitors {
       ...(words(site) ? { name: words(site) } : {}),
       ...(called !== before.name ? { authors: [{ ...first!, name: called, avatar: '', bio: '' }, ...others] } : {}),
     }, OWNER);
+    // What the demo shares already has a link of its own in each copy.
+    for (const { id: post, shared } of store.list('post')) if (shared) store.set('post', post, { shared: { ...shared, key: randomBytes(15).toString('base64url') } }, OWNER);
+    this.learnLinks(visitor);
   }
 
   private visitor(id: string): Visitor {
@@ -198,15 +241,26 @@ export class Visitors {
       const offer = app.exports.offer.bind(app.exports);
       app.exports.offer = (agent) => { const address = offer(agent); this.keep(address.split('/').at(-1)!, id); return address; };
       app.resume();
-      this.open.set(id, visitor = { id, app, wren: new Colleague(app), backups, db, usedAt: 0, going: 0 });
-      this.backUp(visitor);
+      const wrote = Boolean(this.list.query<{ wrote: number }, [string]>('SELECT wrote FROM visitors WHERE id = ?').get(id)?.wrote);
+      this.open.set(id, visitor = { id, app, wren: new Colleague(app), backups, db, usedAt: 0, going: 0, wrote, last: Promise.resolve(), inLine: 0, busy: { ms: 0, at: 0 } });
+      if (wrote) this.backUp(visitor);
     }
     visitor.usedAt = this.now();
     return visitor;
   }
 
+  /** The links to what they share, so that others find it with them. */
+  private learnLinks({ id, app }: Visitor): void {
+    for (const { shared } of app.store.list('post')) if (shared && this.behind(shared.key) !== id) this.keep(shared.key, id);
+  }
+
   private rests = ({ app, going }: Visitor) => !going && !app.lines.size && !app.busy;
-  private note = ({ id, usedAt, app }: Visitor) => { this.list.query('UPDATE visitors SET used_at = ?, due = ? WHERE id = ?').run(usedAt, app.next, id); };
+  private note = ({ id, usedAt, app, wrote }: Visitor) => { this.list.query('UPDATE visitors SET used_at = ?, due = ?, wrote = ? WHERE id = ?').run(usedAt, app.next, Number(wrote), id); };
+  private writes(visitor: Visitor): void {
+    if (visitor.wrote) return;
+    visitor.wrote = true;
+    this.note(visitor);
+  }
   private backUp({ backups }: Visitor): void {
     try { backups.run(new Date(this.now())); } catch (error) { console.error('Backup failed:', error); }
   }
@@ -236,6 +290,7 @@ export class Visitors {
     const visitor = this.open.get(id);
     if (visitor) this.shut(visitor);
     this.list.query('DELETE FROM visitors WHERE id = ?').run(id);
+    this.taken -= sizeOf(this.home(id));
     rmSync(this.home(id), { recursive: true, force: true });
   }
 
@@ -243,12 +298,13 @@ export class Visitors {
   sweep(): void {
     for (const visitor of [...this.open.values()]) {
       this.note(visitor);
-      this.backUp(visitor);
+      if (visitor.wrote) this.backUp(visitor);
       if (this.rests(visitor) && visitor.usedAt < this.now() - RESTS) this.shut(visitor);
     }
     for (const { id } of this.list.query<{ id: string }, [number]>('SELECT id FROM visitors WHERE used_at < ?').all(this.now() - this.limits.hours * HOUR)) this.remove(id);
     // One that was only half made, or half deleted.
     for (const id of readdirSync(join(this.folder, 'visitors'))) if (!this.known(id)) rmSync(this.home(id), { recursive: true, force: true });
+    this.taken = sizeOf(join(this.folder, 'visitors'));
     for (const from of [...this.came.keys()]) this.room(from);
     for (const [from, times] of this.apps) if (times.at(-1)! < this.now() - HOUR) this.apps.delete(from);
   }
@@ -289,6 +345,10 @@ export class Visitors {
     }
 
     const id = this.of(request);
+    // Whoever has the link to one text reads that one, and nothing else of theirs.
+    const key = area === 'n' ? rest[0] : area === 'api' && rest[0] === 'note' ? rest[1] : undefined;
+    const lender = this.behind(key);
+    if (lender && lender !== id) return this.pass(asGuest(request), lender, server);
     const asks = area === 'api' && rest.length === 1 ? rest[0] : null;
     const inside = /^(?:same-origin|none)$/u.test(request.headers.get('sec-fetch-site') ?? 'none') && [null, this.config.origin].includes(request.headers.get('origin'));
     if (asks === 'me' && request.method === 'GET') {
@@ -317,24 +377,25 @@ export class Visitors {
     }
     if (id) {
       const answer = await this.pass(request, id, server);
+      if (answer?.status === 404 && area === 'widget') return await this.lentWidget(rest[0]!, request) ?? answer;
       answer?.headers.set('X-Robots-Tag', 'noindex');
       return answer;
     }
 
     if (request.method !== 'GET' && request.method !== 'HEAD' || area === 'sync') return Response.json({ error: 'login' }, { status: 401 });
-    if (request.headers.get('sec-fetch-dest') === 'document' && !/^(?:read|draft|n|widget|media|face)$/u.test(area ?? '') && !this.room(this.from(request, server))) return full(request);
+    if (request.headers.get('sec-fetch-dest') === 'document' && !/^(?:docs|read|draft|n|widget|media|face)$/u.test(area ?? '') && !this.room(this.from(request, server))) return full(request);
     const answer = await this.demo.fetch(request, { upgrade: () => null, wait: () => undefined }) as Response;
     // Posts nobody wrote are not for a search engine. What is, share.ts says.
     if (area === 'read' || area === 'draft') answer.headers.set('X-Robots-Tag', 'noindex');
     // The code of a widget is asked for by a frame, and a frame that comes from nowhere has no cookies.
-    return answer.status === 404 && area === 'widget' && /^[a-f0-9]{32}\.js$/u.test(rest[0] ?? '') ? await this.code(rest[0]!, request) ?? answer : answer;
+    return answer.status === 404 && area === 'widget' ? await this.lentWidget(rest[0]!, request) ?? answer : answer;
   }
 
   // --- Programs that sign in ---------------------------------------------------------------
 
   /** Whose library a key opens. A program says nothing else of where it belongs. */
   private behind = (key: string | null | undefined) => (key ? this.list.query<{ visitor: string }, [string]>('SELECT visitor FROM keys WHERE hash = ?').get(hash(key))?.visitor : undefined);
-  private keep = (key: string, id: string) => { this.list.query('INSERT INTO keys (hash, visitor) VALUES (?, ?)').run(hash(key), id); };
+  private keep = (key: string, id: string) => { this.list.query('INSERT INTO keys (hash, visitor) VALUES (?, ?) ON CONFLICT DO NOTHING').run(hash(key), id); };
 
   /** They make themselves known to the demo, as nobody knows yet whom they come for. That is the visitor who says yes to them. */
   private async signIn(request: Request, action: string | undefined, from: string): Promise<Response> {
@@ -386,21 +447,74 @@ export class Visitors {
     return address.includes(':') ? address.split(':').slice(0, 4).join(':') : address;
   };
 
-  private async code(name: string, request: Request): Promise<Response | null> {
-    const has = this.list.query<{ id: string }, []>('SELECT id FROM visitors').all().find(({ id }) => existsSync(join(this.home(id), 'media', name)));
-    return has ? await this.pass(request, has.id) ?? null : null;
+  /** A widget in a text somebody shared: in the frame it has there and nowhere else, so that nobody puts up a page of their own here. Its code is asked for by that frame, which comes from nowhere. */
+  private async lentWidget(name: string, request: Request): Promise<Response | null> {
+    const framed = request.headers.get('sec-fetch-dest') === 'iframe' && request.headers.get('sec-fetch-site') === 'same-origin';
+    if (!(framed ? /^[a-f0-9]{32}\.\w+$/u : /^[a-f0-9]{32}\.js$/u).test(name)) return null;
+    const has = this.list.query<{ id: string }, []>('SELECT id FROM visitors WHERE wrote').all().find(({ id }) => existsSync(join(this.home(id), 'media', name)));
+    return has ? await this.pass(asGuest(request), has.id) ?? null : null;
+  }
+
+  /** Waits until it is their turn, and gives what ends it. Null when too many of theirs wait already. */
+  private async turn(visitor: Visitor): Promise<(() => void) | null> {
+    if (visitor.inLine >= IN_LINE) return null;
+    visitor.inLine += 1;
+    const before = visitor.last;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    visitor.last = promise;
+    await before;
+    const began = performance.now();
+    let over = false;
+    const end = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(late);
+      visitor.inLine -= 1;
+      const took = performance.now() - began;
+      if (took < 50) resolve(); else setTimeout(resolve, Math.min(took, PAUSE));
+    };
+    const late = setTimeout(end, PATIENCE);
+    return end;
   }
 
   private async pass(request: Request, id: string, server?: Bun.Server<Peer>): Promise<Response | undefined> {
+    const { pathname } = new URL(request.url);
+    const changes = request.method !== 'GET' && request.method !== 'HEAD';
+    if (!changes && !/^\/(?:mcp|v1|takeout|read|draft|api\/(?:export|backups))(?:\/|$)/u.test(pathname)) return this.hand(request, id, server);
+    const visitor = this.visitor(id);
+    // It is not closed while something of theirs waits.
+    visitor.going += 1;
+    try {
+      if (changes && await isHeavy(request)) return Response.json({ error: 'large', message: 'That is too much text at once for this demo.' }, { status: 413 });
+      const end = await this.turn(visitor);
+      if (!end) return Response.json({ error: 'wait', message: 'Too many requests at once. Slow down.' }, { status: 429, headers: { 'Retry-After': '5' } });
+      try { return await this.hand(request, id, server); } finally { end(); }
+    } finally {
+      visitor.going -= 1;
+    }
+  }
+
+  private async hand(request: Request, id: string, server?: Bun.Server<Peer>): Promise<Response | undefined> {
     const visitor = this.visitor(id);
     const { app } = visitor;
     // Writing keeps it, a page that is only left open does not.
     const to: Peer['to'] = { lines: app.lines, leave: (line) => { app.leave(line); visitor.wren.look(); }, hear: (line, message) => {
       if (message !== '{"type":"ping"}') visitor.usedAt = this.now();
+      if (typeof message === 'string' ? message.startsWith('{"type":"tx"') : message[0] !== BODY.ask) this.writes(visitor);
+      const { busy } = visitor;
+      const began = performance.now();
       app.hear(line, message);
       if (typeof message === 'string' && message.startsWith('{"type":"here"')) visitor.wren.look();
+      if (typeof message === 'string' && message.includes('"shared"')) this.learnLinks(visitor);
+      const now = performance.now();
+      busy.ms = Math.max(0, busy.ms - (began - busy.at) * COMES_BACK) + now - began;
+      busy.at = now;
+      // The page comes back by itself in a while, and has kept what was not sent.
+      if (busy.ms > BUSY) line.close(1013, 'slow down');
     } };
     const { pathname } = new URL(request.url);
+    if (request.method !== 'GET' && request.method !== 'HEAD') this.writes(visitor);
+    if (pathname.startsWith('/api/backups')) this.backUp(visitor);
     visitor.going += 1;
     try {
       if (pathname.startsWith('/api/oauth/')) await this.tellOf(request.clone(), id);
@@ -418,6 +532,7 @@ export class Visitors {
         const code = to && new URL(to).searchParams.get('code');
         if (code) this.keep(code, id);
       }
+      if (visitor.wrote) this.learnLinks(visitor);
       // What stands in between must not hand it to others, or keep it for longer than it is here.
       if (/^\/(?:media|widget)\//u.test(pathname) && answer.headers.get('cache-control')?.startsWith('public')) answer.headers.set('Cache-Control', 'private, max-age=600');
       return answer;
@@ -435,10 +550,41 @@ export class Visitors {
   }
 }
 
+/** As somebody who is not signed in there: of the cookies, only the one that says which guest it is. */
+function asGuest(request: Request): Request {
+  const headers = new Headers(request.headers);
+  const guest = headers.get('cookie')?.match(/(?:^|;\s*)(inkstone_guest=[^;]*)/u)?.[1];
+  if (guest) headers.set('cookie', guest); else headers.delete('cookie');
+  headers.delete('authorization');
+  return new Request(request, { headers });
+}
+
+const sizeOf = (path: string): number => {
+  const it = statSync(path, { throwIfNoEntry: false });
+  return !it ? 0 : it.isDirectory() ? readdirSync(path).reduce((sum, name) => sum + sizeOf(join(path, name)), 0) : it.size;
+};
+
+/** Whether it holds what would take the reader of Markdown far too long. */
+async function isHeavy(request: Request): Promise<boolean> {
+  if (Number(request.headers.get('content-length') ?? MARKS) < MARKS) return false;
+  const said = await request.clone().text();
+  if (said.length > LETTERS) return true;
+  // Code is not read as Markdown.
+  if (new URL(request.url).pathname === '/api/widgets') return false;
+  let [marks, paragraphs] = [0, 0];
+  for (const [sign] of said.matchAll(/[*_~`[>]|\\n[ \t]*\\n/gu)) {
+    if (sign.length > 1) { marks = 0; paragraphs += 1; } else marks += 1;
+    if (marks > MARKS || paragraphs > PARAGRAPHS) return true;
+  }
+  return false;
+}
+
+/** It looks again by itself, and lets them in once somebody has left. */
 function full(request: Request): Response {
   const zh = request.headers.get('accept-language')?.toLowerCase().startsWith('zh');
-  const said = zh ? '现在来的人太多了，过一会儿再来' : 'Too many people are here right now. Come back in a while';
-  return new Response(`<!doctype html><html lang="${zh ? 'zh' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${said}</title><style>:root{color-scheme:light dark}body{display:grid;place-items:center;min-height:100svh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}</style><p>${said}</p></html>`, {
-    status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '600' },
+  const [said, more, manual] = zh ? ['现在来的人太多了，过一会儿再来', '留着这一页，有了空位会自动进去。', '先看看手册']
+    : ['Too many people are here right now. Come back in a while', 'Or leave this page open. It lets you in once there is room.', 'Read the manual meanwhile'];
+  return new Response(`<!doctype html><html lang="${zh ? 'zh' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="45"><title>${said}</title><style>:root{color-scheme:light dark}body{display:grid;place-content:center;min-height:100svh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}p{margin:0 0 4px}p+p{opacity:.65}a{color:inherit;margin-top:20px;text-underline-offset:4px}</style><p>${said}</p><p>${more}</p><a href="/docs">${manual}</a></html>`, {
+    status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '45' },
   });
 }

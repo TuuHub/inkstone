@@ -5,7 +5,9 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
+import { SAYS_AT } from '../shared/says.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
+import { readSays, type Heard } from './says.ts';
 
 const TIMEOUT = 6_000;
 const LIMIT = 512 * 1024;
@@ -148,13 +150,15 @@ const FEED_LIMIT = 16 * 1024 * 1024;
 const USUAL_FEEDS = ['/rss.xml', '/feed.xml', '/index.xml', '/atom.xml', '/feed'];
 const isFeed = (text: string) => /<(?:rss|feed|rdf:RDF)\b/u.test(text.slice(0, 2000));
 
-export interface SiteFace { address: string; name: string; icon: string; /** What it is built with, where it says so. */ generator: string; /** The posts it gives to readers of feeds, as it wrote them down. */ feed: string | null }
+export interface SiteFace { address: string; name: string; icon: string; /** What it is built with, where it says so. */ generator: string; /** The posts it gives to readers of feeds, as it wrote them down. */ feed: string | null; /** What it says of itself for whoever writes for it. Null when it says nothing. */ heard: Heard | null }
 
-export async function readSite(html: string, address: string): Promise<Omit<SiteFace, 'feed' | 'address'> & { feeds: string[] }> {
+export async function readSite(html: string, address: string): Promise<Pick<SiteFace, 'name' | 'icon' | 'generator'> & { feeds: string[]; /** Where it says something of itself. */ file: string }> {
   const feeds: string[] = [];
+  let file = '';
   let generator = '';
   const page = new HTMLRewriter()
     .on('meta[name=generator]', { element(meta) { generator ||= plain(meta.getAttribute('content'), 60); } })
+    .on('link[rel=inkstone][href]', { element(link) { file ||= URL.parse(plain(link.getAttribute('href'), 2000), address)?.href ?? ''; } })
     .on('link[rel][href]', { element(link) {
       if (!/\balternate\b/iu.test(link.getAttribute('rel')!) || !/^application\/(?:rss|atom)\+xml/iu.test(link.getAttribute('type') ?? '')) return;
       const at = URL.parse(plain(link.getAttribute('href'), 2000), address);
@@ -164,7 +168,30 @@ export async function readSite(html: string, address: string): Promise<Omit<Site
   await page.transform(new Response(html, { headers: { 'Content-Type': 'text/html;charset=utf-8' } })).text();
   const { site, title, icon } = await readFace(html, address);
   // "Astro v5.1.2" goes by its name.
-  return { name: site || title.split(/\s+[|–—·-]\s+/u)[0]!, icon, generator: generator.replace(/[\s/]+v?\d.*$/u, '').replace(/\s*\(.*$/u, ''), feeds };
+  return { name: site || title.split(/\s+[|–—·-]\s+/u)[0]!, icon, generator: generator.replace(/[\s/]+v?\d.*$/u, '').replace(/\s*\(.*$/u, ''), feeds, file: file || new URL(SAYS_AT, address).href };
+}
+
+const SAYS_LIMIT = 256 * 1024;
+
+/** The file a site says what it has to say in. Null where there is none: many a site answers with its front page then. */
+export async function heardAt(at: string, get: typeof fetchOut = fetchOut): Promise<Heard | null> {
+  try {
+    const found = await get(at, AbortSignal.timeout(TIMEOUT), { Accept: 'application/json' });
+    if (!found?.response.ok) return null;
+    const text = lettersOf(await begin(found.response, SAYS_LIMIT), 'charset=utf-8').trim();
+    return !text || text.startsWith('<') ? null : readSays(text, found.at);
+  } catch {
+    return null;
+  }
+}
+
+/** The same by the address of the site, whose front page may say where the file is. */
+export async function heardFrom(site: string, get: typeof fetchOut = fetchOut): Promise<Heard | null> {
+  const found = await get(site, AbortSignal.timeout(TIMEOUT), { Accept: 'text/html,application/xhtml+xml' }).catch(() => null);
+  if (!found) return null;
+  const type = found.response.headers.get('content-type') ?? '';
+  const html = found.response.ok && /html/iu.test(type) ? lettersOf(await begin(found.response).catch(() => new Uint8Array()), type) : '';
+  return heardAt((await readSite(html, found.at)).file, get);
 }
 
 /** Looks a site over that somebody has already, to take it in here. Null where nobody answers. */
@@ -176,12 +203,14 @@ export async function siteAt(given: string, get: typeof fetchOut = fetchOut): Pr
   };
   const found = await ask(given, 'text/html,application/xhtml+xml');
   if (!found || !/html/iu.test(found.response.headers.get('content-type') ?? '')) return null;
-  const { feeds, ...about } = await readSite(lettersOf(await begin(found.response), found.response.headers.get('content-type')!), found.at);
+  const { feeds, file, ...about } = await readSite(lettersOf(await begin(found.response), found.response.headers.get('content-type')!), found.at);
+  const heard = await heardAt(file, get);
+  if (heard && 'says' in heard && heard.name) about.name = heard.name;
   let feed: string | null = null;
   for (const at of [...new Set([...feeds.slice(0, 2), ...feeds.length ? [] : USUAL_FEEDS.map((path) => new URL(path, found.at).href)])]) {
     const came = await ask(at, 'application/rss+xml,application/atom+xml,application/xml,text/xml');
     const text = came && lettersOf(await begin(came.response, FEED_LIMIT).catch(() => new Uint8Array()), came.response.headers.get('content-type') ?? '');
     if (text && isFeed(text)) { feed = text; break; }
   }
-  return { address: new URL(found.at).origin, ...about, feed };
+  return { address: new URL(found.at).origin, ...about, feed, heard };
 }

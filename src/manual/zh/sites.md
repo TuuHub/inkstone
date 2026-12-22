@@ -15,6 +15,29 @@
 
 很多订阅源只给最近几篇。想要全部文章，就从旧站导出，再[导入](transfer.md)。用文件生成的网站，直接填仓库地址。
 
+## 让网站自己说明
+
+网站上放一个 `/.well-known/inkstone.json`，连接时只填网站地址就行。里面每一项都可以不写：
+
+```json
+{
+  "name": "Rain Check",
+  "posts": "/blog/{slug}/",
+  "translations": "/{lang}/blog/{slug}/",
+  "pages": "/{slug}/",
+  "drafts": "/draft/{key}/{lang}",
+  "time_zone": "Asia/Shanghai",
+  "draws": ["cards"],
+  "fields": [{ "key": "rating", "label": "Rating", "type": "number" }]
+}
+```
+
+- 放在网站原样输出文件的目录里：Astro 和 Next.js 是 `public`，Hugo 是 `static`。要放在别处，就在首页的 head 里写明：`<link rel="inkstone" href="/inkstone.json">`。
+- 网站已经在这里了，就把网站地址填进**文章地址**，比如 `example.com`。
+- 没填的行会用灰字显示文件里写的内容。你填了的，以你填的为准。
+- 这个文件谁都能看到，不要写密钥和部署钩子。里面的地址必须在同一个网站上。
+- 文章上线后和打开设置时，Inkstone 会重新读一次。文件不见了或者写错了，就沿用上一次的内容。
+
 ## 每一行是什么
 
 | 哪一行 | 做什么用 |

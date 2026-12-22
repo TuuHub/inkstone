@@ -168,11 +168,17 @@ export const POST = ink.hook(() => revalidateTag('inkstone', 'max'));
 
 能运行 Next.js 的地方都行：Vercel，或者自己的服务器，用 `npm run build` 和 `npm start`。那边也要设置 `INKSTONE_URL` 和 `INKSTONE_KEY`。
 
-然后在**设置 › 网站**里，告诉 Inkstone 网站在哪：
+在 `public/.well-known/inkstone.json` 里写明文章在哪，[就不用在 Inkstone 里填了](sites.md#让网站自己说明)：
+
+```json
+{ "posts": "/blog/{slug}" }
+```
+
+上线以后，在**设置 › 网站**里告诉 Inkstone 网站在哪：
 
 | 哪一行 | 填什么 |
 | --- | --- |
-| 文章地址 | `https://example.com/blog/{slug}` |
+| 文章地址 | `example.com` |
 | 发布后自动部署 | `https://example.com/api/inkstone` |
 
 ## 发布
@@ -214,7 +220,7 @@ export default async function Draft({ params }: { params: Promise<{ key: string;
 }
 ```
 
-重新部署网站，把**草稿预览**填成 `https://example.com/draft/{key}/{lang}`。以后预览看到的就是你自己的网页，边写边更新。
+在 `inkstone.json` 里加上 `"drafts": "/draft/{key}/{lang}"`，重新部署网站，再打开**设置 › 网站**。以后预览看到的就是你自己的网页，边写边更新。
 
 ## 没有开启 Cache Components 的网站
 

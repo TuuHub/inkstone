@@ -11,7 +11,7 @@ import { Icon } from './icons.tsx';
 import { readAddress } from './editor/Toolbar.tsx';
 import { Picture } from './editor/Fill.tsx';
 import { usePosts, useWorld } from './library.tsx';
-import { Area, Group, Line, Row } from './parts.tsx';
+import { Area, Group, Line, Row, SetRow } from './parts.tsx';
 import { Button, Menu, Pop, Switch } from './ui/ui.tsx';
 
 // --- What there is to answer -------------------------------------------------------------
@@ -97,6 +97,8 @@ export function SiteFields({ space }: { space: Space }) {
   const { sync } = useWorld();
   const posts = usePosts();
   const fields = space.fields ?? [];
+  /** Those the site itself asks for. */
+  const theirs = space.says?.fields ?? [];
   const set = (next: BlockField[], step?: Step) => {
     if (!BLOCK_CHECKS.fields(next)) return;
     sync.update('space', space.id, { fields: next });
@@ -110,7 +112,7 @@ export function SiteFields({ space }: { space: Space }) {
   };
   const free = (name: string, but?: BlockField) => {
     let next = name;
-    for (let n = 2; fields.some((other) => other !== but && other.key === next); n += 1) next = `${name.slice(0, 27)}-${n}`;
+    for (let n = 2; [...theirs, ...fields].some((other) => other !== but && other.key === next); n += 1) next = `${name.slice(0, 27)}-${n}`;
     return next;
   };
   /** One nobody has named for the site yet goes by what it is called, where that can be. */
@@ -120,7 +122,8 @@ export function SiteFields({ space }: { space: Space }) {
   };
   return (
     <Group name={t('Fields')} tail={<Button icon="plus" onClick={() => set([...fields, { key: free('field'), label: t('New field'), type: 'text' }])}>{t('Add field')}</Button>}>
-      {!fields.length && <p className="set-note">{t('None yet')}</p>}
+      {!fields.length && !theirs.length && <p className="set-note">{t('None yet')}</p>}
+      {theirs.map(({ key, label }) => <SetRow key={key} name={label || key}><span className="set-aside">{t('Set by the site')}</span></SetRow>)}
       {fields.map((field, index) => <Field key={index} fields={fields} field={field} keyName={t('Name for the site')} showKey onChange={set} onNamed={() => named(field)} />)}
     </Group>
   );

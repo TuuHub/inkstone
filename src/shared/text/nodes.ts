@@ -202,7 +202,10 @@ const tableNodes = () => [TableNode.configure({ resizable: false, View: null }),
 // --- Things to do --------------------------------------------------------------------
 
 // GitHub's class names, which many themes already style.
+const { markdownTokenizer: tasks } = TaskList.config;
 export const TaskListNode = TaskList.extend({
+  // It takes the whole rest of a text apart before it looks whether there is a task at all.
+  markdownTokenizer: { ...tasks!, tokenize: (source, tokens, lexer) => (/^\s*[-+*]\s+\[[ x]\]\s/iu.test(source) ? tasks!.tokenize(source, tokens, lexer) : undefined) },
   renderHTML: () => ['ul', { class: 'contains-task-list', 'data-type': 'taskList' }, 0],
 });
 export const TaskItemNode = TaskItem.extend({

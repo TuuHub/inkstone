@@ -82,11 +82,17 @@ export const collections = { blog };
 
 能构建 Astro 的平台都行，比如 Cloudflare、Netlify、Vercel。那边也要设置 `INKSTONE_URL` 和 `INKSTONE_KEY`，因为 `.env` 只在你的电脑上。
 
-在托管平台上建一个部署钩子，也就是一个网址，被访问时就会重新构建网站。然后在**设置 › 网站**里告诉 Inkstone：
+在 `public/.well-known/inkstone.json` 里写明文章在哪，[就不用在 Inkstone 里填了](sites.md#让网站自己说明)：
+
+```json
+{ "posts": "/blog/{slug}/" }
+```
+
+在托管平台上建一个部署钩子，也就是一个网址，被访问时就会重新构建网站。网站上线以后，在**设置 › 网站**里告诉 Inkstone：
 
 | 哪一行 | 填什么 |
 | --- | --- |
-| 文章地址 | `https://example.com/blog/{slug}/` |
+| 文章地址 | `example.com` |
 | 发布后自动部署 | 托管平台给你的网址 |
 
 ## 发布

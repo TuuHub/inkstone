@@ -170,11 +170,11 @@ const world = (pages: Record<string, string | null>) => {
 };
 
 test('a site says what it is called, what made it and where its posts are', async () => {
-  expect(await readSite(HOME, 'https://harbour.example/')).toEqual({ name: 'Harbour Notes', icon: 'https://harbour.example/mark.svg', generator: 'Hugo', feeds: ['https://harbour.example/index.xml'] });
+  expect(await readSite(HOME, 'https://harbour.example/')).toEqual({ name: 'Harbour Notes', icon: 'https://harbour.example/mark.svg', generator: 'Hugo', feeds: ['https://harbour.example/index.xml'], file: 'https://harbour.example/.well-known/inkstone.json' });
   const { asked, get } = world({ 'https://harbour.example/': HOME, 'https://www.harbour.example/index.xml': FEED });
   // It is where it was sent on to.
-  expect(await siteAt('https://harbour.example/', get)).toEqual({ address: 'https://www.harbour.example', name: 'Harbour Notes', icon: 'https://www.harbour.example/mark.svg', generator: 'Hugo', feed: FEED });
-  expect(asked).toEqual(['https://harbour.example/', 'https://www.harbour.example/index.xml']);
+  expect(await siteAt('https://harbour.example/', get)).toEqual({ address: 'https://www.harbour.example', name: 'Harbour Notes', icon: 'https://www.harbour.example/mark.svg', generator: 'Hugo', feed: FEED, heard: null });
+  expect(asked).toEqual(['https://harbour.example/', 'https://www.harbour.example/.well-known/inkstone.json', 'https://www.harbour.example/index.xml']);
 
   // One that names no feed is asked where they usually lie. A page that says it is not there is none.
   const bare = world({ 'https://harbour.example/': '<title>Harbour</title>', 'https://www.harbour.example/rss.xml': '<title>Not here</title>', 'https://www.harbour.example/feed.xml': FEED });

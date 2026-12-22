@@ -6,14 +6,15 @@ import type { BlockField } from './blocks/define.ts';
 import { ruleOf } from './blocks/draw.ts';
 import { typedOf, writeMark } from './blocks/read.ts';
 import type { Post, Space } from './model.ts';
+import { fieldsWith } from './says.ts';
 import { checkDirective } from './text/directives.ts';
 
 export type FieldValue = string | number | boolean | string[];
 
 export const ownKey = (key: string): `own:${string}` => `own:${key}`;
 const NONE: BlockField[] = [];
-/** The fields of a post in this space. A space of before there were any does not say. */
-export const fieldsOf = (space: Pick<Space, 'kind' | 'fields'> | null | undefined): BlockField[] => (space?.kind === 'site' ? space.fields ?? NONE : NONE);
+/** The fields of a post in this space. What the site itself says is among them. */
+export const fieldsOf = (space: Pick<Space, 'kind' | 'fields' | 'says'> | null | undefined): BlockField[] => (space?.kind === 'site' ? fieldsWith(space) : NONE);
 export const answerTo = (post: Post, key: string): string => post[ownKey(key)] ?? '';
 
 /** What a site is told: a switch always, everything else where there is an answer. */

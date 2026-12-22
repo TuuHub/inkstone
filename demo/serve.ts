@@ -9,6 +9,7 @@ import { DATA, pagesFrom } from '../src/server/machine.ts';
 import { shared } from './share.ts';
 import { elsewhere, onlyTo } from './elsewhere.ts';
 import { Visitors } from './visitors.ts';
+import { endWhenStuck } from './watch.ts';
 
 const folder = join(DATA, 'visitors-demo');
 mkdirSync(folder, { recursive: true });
@@ -22,6 +23,7 @@ visitors = await Visitors.start(folder, config, shared(pagesFrom(join(import.met
 const server = visitors.serve(config.port);
 setInterval(() => visitors.sweep(), 5 * 60_000);
 setInterval(() => void visitors.keepTime(), 1000);
+endWhenStuck();
 console.log(`The demo is on ${config.origin} (port ${server.port}), with ${visitors.count} visitors`);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { void server.stop(true); visitors.stop(); process.exit(0); });

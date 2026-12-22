@@ -13,7 +13,9 @@ import { REFERENCES } from './paper.ts';
 const wide = new RegExp(`[${CJK}]`, 'u');
 const STRONG = /^\*\*(?=[^\s*])((?:[^*\n]|\*(?!\*))*?[^\s*])\*\*(?!\*)/u;
 
+type Start = (source: string) => unknown;
 interface MarkedLike {
+  defaults: { extensions?: { startBlock?: Start[]; startInline?: Start[] } | null };
   use: (extension: { tokenizer: Record<string, unknown> }) => unknown;
 }
 interface Tokenizer {
@@ -39,6 +41,24 @@ function readThing(source: string): string | null {
   const close = source.match(new RegExp(`</${name}\\s*>[^\\n]*(?:\\n|$)`, 'iu'));
   const end = close ? close.index! + close[0].length : source.search(/\n[ \t]*\n/u);
   return end < 0 ? source : source.slice(0, end);
+}
+
+/** As far as the first empty line, with it. */
+function paragraphOf(source: string): string {
+  const end = source.search(/\n[ \t]*\n/u);
+  return end < 0 ? source : source.slice(0, source.indexOf('\n', end + 1) + 1);
+}
+
+const lineOf = (source: string): string => source.slice(0, source.indexOf('\n') + 1 || undefined);
+
+/** More cells than any table has. A row is filled up to as many as the first has, so a few letters could ask for millions. */
+const MOST_CELLS = 20_000;
+/** A table with more than that, which is kept as it was written. */
+function readHuge(source: string): string | null {
+  const second = source.indexOf('\n') + 1;
+  if (!second || !/^[ \t]*[|:-]/u.test(source.slice(second, second + 200))) return null;
+  const table = paragraphOf(source).trimEnd();
+  return (table.slice(0, second).split('|').length - 1) * table.split('\n').length > MOST_CELLS ? table : null;
 }
 
 const attribute = (tag: string, name: string) => {
@@ -72,9 +92,20 @@ function readDetails(source: string): { raw: string; summary: string; inside: st
  * blocks it stands for, where there is a browser to do it.
  */
 export function teachMarkdown(marked: unknown): void {
+  // Each paragraph asks where the next block of ours begins, and each few words where
+  // the next mark does. A paragraph ends at an empty line and words at the end of
+  // theirs whatever comes after that, so nobody has to look through the whole rest.
+  const { extensions } = (marked as MarkedLike).defaults;
+  const within = (part: (source: string) => string) => (start: Start) => function look(this: unknown, source: string) { return start.call(this, part(source)); };
+  if (extensions?.startBlock) extensions.startBlock = extensions.startBlock.map(within(paragraphOf));
+  if (extensions?.startInline) extensions.startInline = extensions.startInline.map(within(lineOf));
   (marked as MarkedLike).use({
     tokenizer: {
       // `false` leaves it to the usual rule; nothing at all says it is not one.
+      table(src: string) {
+        const huge = readHuge(src);
+        return huge === null ? false : { type: 'code', raw: huge, lang: '', text: huge };
+      },
       def: (src: string) => (/^ {0,3}\[\^/u.test(src) ? undefined : false),
       html(this: Tokenizer, src: string) {
         const details = readDetails(src);

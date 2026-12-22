@@ -4,6 +4,7 @@ import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '.
 import type { Block, Part, Shared } from '../shared/model.ts';
 import type { Prefs } from '../shared/prefs.ts';
 import type { GuestNote } from '../shared/protocol.ts';
+import type { Says } from '../shared/says.ts';
 import type { Maker, Reading as Spoken, SpeechSettings } from '../shared/speech.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
@@ -72,7 +73,9 @@ export interface SiteLinks { space: string; hook: string | null; key: boolean; o
 /** Whoever is told when a post is out. */
 export interface Listener { id: string; name: string; address: string; chat: boolean; at: string | null; trouble: string | null }
 /** One that is somewhere already: what it calls itself, what it is built with, and the feed of its posts. */
-export interface SiteFace { address: string; name: string; icon: string; generator: string; feed: string | null }
+/** What is wrong with the file a site describes itself in: which part of it, or none for all. */
+export interface SaysWrong { name: string; why: string }
+export interface SiteFace { address: string; name: string; icon: string; generator: string; feed: string | null; heard: { says: Says; name: string } | { wrong: SaysWrong } | null }
 /** The repository of a site that is built from files, and how a page in it is written. */
 export interface Outlet { address: string; branch: string; generator: Generator; place: string; front: string }
 export type Generator = 'hugo' | 'hexo' | 'other';
@@ -189,6 +192,9 @@ export const api = {
   sites: () => get<{ sites: SiteLinks[] }>('sites').then(({ sites }) => sites),
   /** What a site that is not here yet says of itself. Null where nobody answers. */
   lookAt: (address: string, signal?: AbortSignal) => ask<SiteFace>('POST', 'sites/look', { address }, signal).catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
+  /** Asks a site what it says of itself, by its address or where it said so before. */
+  hearSite: (space: string, address?: string) => post<{ says: Says | null; wrong: SaysWrong | null }>(`sites/${space}/says`, { address }),
+  forgetSite: (space: string) => ask('DELETE', `sites/${space}/says`),
   setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
   addListener: (space: string, url: string) => post<{ id: string; secret: string | null }>(`sites/${space}/notices`, { url }),
   testListener: (space: string, id: string) => post<{ trouble: string | null }>(`sites/${space}/notices/${id}/test`),

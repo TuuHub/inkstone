@@ -7,6 +7,8 @@ services:
       context: ..
       target: demo
     restart: unless-stopped
+    # The first process of a container cannot end itself (watch.ts), so it is not the first.
+    init: true
     environment:
       # Where browsers reach it.
       ORIGIN: ${ORIGIN:?Where browsers reach it, such as https://demo.example.com}

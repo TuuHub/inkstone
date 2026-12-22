@@ -154,6 +154,17 @@ test('what other places write in Markdown reads as blocks', () => {
   for (const markdown of ['- ![](https://e.com/a.png)\n- b', '- [ ] ![](https://e.com/a.png)', '- [ ] a\n  - [x] b\n- [x] c']) expect(texts.toMarkdown(read(markdown))).toBe(markdown);
 });
 
+test('a long text takes no longer for each paragraph than a short one, and a table is not blown up', () => {
+  const took = (markdown: string) => { const began = performance.now(); texts.fromMarkdown(markdown, blank()); return performance.now() - began; };
+  took('Word\n\n'.repeat(500));
+  // It took fifty times as long as this before.
+  expect(took('Word\n\n'.repeat(12_000))).toBeLessThan(2500);
+  const wide = `|${'a|'.repeat(1000)}\n|${'-|'.repeat(1000)}\n${'|a|b\n'.repeat(500)}`;
+  expect(texts.fromMarkdown(wide, blank()).nodeSize).toBeLessThan(20_000);
+  // What comes next to a paragraph is still found.
+  expect(texts.fromMarkdown('a\n- [ ] b\n\nc\n:::callout\nd\n:::\n\ne\n\n| f | g |\n| - | - |\n| h | i |', blank()).toString()).toBe('doc(paragraph("a"), taskList(taskItem(paragraph("b"))), paragraph("c"), callout("d"), paragraph("e"), table(tableRow(tableHeader(paragraph("f")), tableHeader(paragraph("g"))), tableRow(tableCell(paragraph("h")), tableCell(paragraph("i")))))');
+});
+
 test('code inside bold or a link is read as one of the two', () => {
   const said = (markdown: string) => texts.toMarkdown(texts.fromMarkdown(markdown, blank()));
   expect(said('**`a`** and *b `c`*')).toBe('`a` and *b* `c`');

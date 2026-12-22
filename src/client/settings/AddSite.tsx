@@ -8,14 +8,14 @@ import { isDated } from '../../shared/model.ts';
 import { freeName } from '../../shared/spaces.ts';
 import { listed, relay, sentence, t } from '../../shared/words.ts';
 import { ask, askAgain, useSettled } from '../answers.ts';
-import { api, Refused } from '../api.ts';
+import { api, Refused, type SaysWrong } from '../api.ts';
 import { useWorld } from '../library.tsx';
 import { hasTexts, patternOf, readFeed } from '../outside/feed.ts';
-import { Group } from '../parts.tsx';
+import { Copied, Group } from '../parts.tsx';
 import { go, to } from '../route.ts';
 import { Button, say } from '../ui/ui.tsx';
 import { bring, untilSynced } from './bring.ts';
-import { failed, SwitchRow, zoneHere } from './parts.tsx';
+import { failed, showWhole, SwitchRow, zoneHere } from './parts.tsx';
 
 const TYPED_MS = 500;
 const PATIENCE_MS = 20_000;
@@ -25,6 +25,22 @@ const FORGES = /^(?:github\.com|codeberg\.org|gitea\.com)$/u;
 function repositoryIn(url: URL): string | null {
   const [owner, name] = url.pathname.split('/').filter(Boolean);
   return owner && name && (FORGES.test(url.hostname) || name.endsWith('.git')) ? `${owner}/${name.replace(/\.git$/u, '')}` : null;
+}
+
+/** `drafts: has to be at this site`, of the file a site describes itself in. */
+export const saidWrong = ({ name, why }: SaysWrong): string => `inkstone.json: ${[name, relay(why)].filter(Boolean).join(': ')}`;
+
+/** What a site needs to read its posts, this once. */
+export function SiteKey({ siteKey, instead = false, onDone }: { siteKey: string; /** Of another. */ instead?: boolean; onDone: () => void }) {
+  const { library } = useWorld();
+  return (
+    <div className="set-key" ref={showWhole}>
+      <p>{t('The key is shown only once')}{instead && <><br />{t('The old one goes on until a day after the site has this one')}</>}</p>
+      <Copied name={t('Address@link')} text={library.origin} />
+      <Copied name={t('Key')} text={siteKey} />
+      <div><Button kind="main" onClick={onDone}>{t('Done')}</Button></div>
+    </div>
+  );
 }
 
 const Icon = ({ src, name }: { src: string; name: string }) => {
@@ -40,7 +56,9 @@ export function AddSite() {
   const [takes, setTakes] = React.useState(true);
   const [step, setStep] = React.useState<string | null>(null);
   const [bad, setBad] = React.useState<string | null>(null);
-  /** It is there as soon as the repository is tried, and gone again when that comes to nothing. */
+  /** The one that reads its posts from here, with its key. */
+  const [reads, setReads] = React.useState<{ space: string; key: string } | null>(null);
+  /** It is there as soon as that is tried, and gone again when it comes to nothing. */
   const made = React.useRef<string | null>(null);
   const typed = text.trim();
   const url = /^\S+\.[^\s.]+$/u.test(typed) ? URL.parse(/^https?:\/\//iu.test(typed) ? typed : `https://${typed}`) : null;
@@ -52,13 +70,16 @@ export function AddSite() {
   const feed = React.useMemo(() => (found?.feed ? readFeed(found.feed, found.address) : null), [found]);
   const whole = React.useMemo(() => feed && hasTexts(feed), [feed]);
   const count = whole?.posts.length ?? 0;
+  const heard = found?.heard ?? null;
+  const says = heard && 'says' in heard ? heard.says : null;
   const name = repository ?? (found?.name || url?.host.replace(/^www\./u, '') || '');
 
   const spaceNow = (fields: { name: string; address: string; zone?: string }) => {
     const { spaces } = sync;
     return sync.createSpace({ kind: 'site', ...fields, name: freeName(fields.name, spaces), order: Math.max(0, ...spaces.map(({ order }) => order)) + 1 });
   };
-  const leave = () => { if (made.current) sync.remove('space', made.current); go(to.settings('site')); };
+  const drop = () => { if (made.current) sync.remove('space', made.current); made.current = null; };
+  const leave = () => { drop(); go(to.settings('site')); };
 
   const connect = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -72,8 +93,13 @@ export function AddSite() {
         await untilSynced(world, PATIENCE_MS);
         await api.connectOutlet(id, { address: url.href, key, branch: '', generator: '', place: '', front: '' });
       } else {
-        const address = (feed && patternOf(feed)) || `${found?.address ?? url.origin}/{slug}`;
-        id = spaceNow({ name, address, zone: isDated(address) ? zoneHere() : '' });
+        // What it says itself need not be set here too.
+        const address = says?.address ? '' : (feed && patternOf(feed)) || `${found?.address ?? url.origin}/{slug}`;
+        id = made.current ??= spaceNow({ name, address, zone: isDated(says?.address ?? address) && !says?.zone ? zoneHere() : '' });
+        if (says) {
+          await untilSynced(world, PATIENCE_MS);
+          await api.hearSite(id, found!.address);
+        }
         const space = sync.spaces.find((one) => one.id === id)!;
         if (takes && whole && count) {
           setStep(`0/${count}`);
@@ -86,8 +112,9 @@ export function AddSite() {
         }
       }
       made.current = null;
+      const siteKey = says ? await api.newSiteKey(id) : null;
       askAgain(ask.sites);
-      go(to.settings('site', id));
+      if (siteKey) setReads({ space: id, key: siteKey }); else go(to.settings('site', id));
     } catch (error) {
       const said = error instanceof Refused && error.status === 400 ? error.data.error : null;
       if (typeof said === 'string') setBad(relay(said)); else failed();
@@ -95,6 +122,7 @@ export function AddSite() {
     }
   };
 
+  if (reads) return <Group name={name}><SiteKey siteKey={reads.key} onDone={() => go(to.settings('site', reads.space))} /></Group>;
   return (
     <Group name={t('Add site')}>
       <form className="site-new" onSubmit={(event) => void connect(event)}>
@@ -109,7 +137,7 @@ export function AddSite() {
           placeholder={t('Address of the site or its repository')}
           value={text}
           disabled={step !== null}
-          onChange={(event) => { setText(event.target.value); setBad(null); }}
+          onChange={(event) => { drop(); setText(event.target.value); setBad(null); }}
         />
         {url && (
           <div className="set-row set-tall" role="status">
@@ -129,6 +157,7 @@ export function AddSite() {
           </label>
         )}
         {count > 0 && !repository && <SwitchRow name={t('Import {n} post|Import {n} posts', { n: count })} on={takes} onChange={setTakes} />}
+        {heard && 'wrong' in heard && <p className="set-note set-wrong">{saidWrong(heard.wrong)}</p>}
         {bad && <p className="set-note set-wrong" role="alert">{bad}</p>}
         <div className="set-row site-end">
           <Button disabled={step !== null && !repository} onClick={leave}>{t('Cancel')}</Button>

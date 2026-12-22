@@ -85,7 +85,12 @@ if (draft instanceof Response) return draft;
 <Post {...draft.data}><Fragment set:html={draft.html} /></Post>
 ```
 
-In Inkstone, set Settings, Sites, Draft preview to
-`https://example.com/draft/{key}/{lang}`. The page keeps to Inkstone's frame and
+Say so in `public/.well-known/inkstone.json`, which Inkstone reads:
+
+```json
+{ "posts": "/blog/{slug}/", "drafts": "/draft/{key}/{lang}" }
+```
+
+The page keeps to Inkstone's frame and
 out of caches and searches. Code in it has no colours yet; it gets them when the
 post goes out.

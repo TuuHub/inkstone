@@ -4,7 +4,7 @@
 import * as Y from 'yjs';
 
 import { mayIn } from '../shared/may.ts';
-import { isBody, isPerson, postOfBody } from '../shared/model.ts';
+import { MAIN, isBody, isPerson, postOfBody } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
 import { Auth, OWNER } from './auth.ts';
@@ -103,7 +103,8 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const speech = new Speech(db, store, texts, files, config);
   const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, links, times);
   const notices = new Notices(db, store, (post) => outside(cards.give(post)), (id) => { const space = store.get('space', id); return space ? nameOf(store, space) : ''; });
-  releases.onLive = (release) => notices.reached(release);
+  // The site has just been built anew, so what it says of itself may be new too.
+  releases.onLive = (release) => { notices.reached(release); void sites.hear(release.space ?? MAIN); };
   const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config, files);
   const unread = new UnreadEdits(store);

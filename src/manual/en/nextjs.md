@@ -168,11 +168,17 @@ Now `npm run dev`, and your first post is at `http://localhost:3000/blog`.
 
 Anywhere that runs Next.js: Vercel, or a server of your own with `npm run build` and `npm start`. Set `INKSTONE_URL` and `INKSTONE_KEY` there as well.
 
-Then tell Inkstone where the site is, under **Settings, Sites**:
+In `public/.well-known/inkstone.json` the site says where its posts are, so that [you need not](sites.md#a-site-that-says-it-itself):
+
+```json
+{ "posts": "/blog/{slug}" }
+```
+
+Once it is online, tell Inkstone where, under **Settings, Sites**:
 
 | Row | What to put there |
 | --- | --- |
-| Post address | `https://example.com/blog/{slug}` |
+| Post address | `example.com` |
 | Deploy after publishing | `https://example.com/api/inkstone` |
 
 ## Publish
@@ -214,7 +220,7 @@ export default async function Draft({ params }: { params: Promise<{ key: string;
 }
 ```
 
-Put the site online again, and set **Draft preview** to `https://example.com/draft/{key}/{lang}`. The preview is now your own page, and follows what you type.
+Add `"drafts": "/draft/{key}/{lang}"` to `inkstone.json`, put the site online again and open **Settings, Sites**. The preview is now your own page, and follows what you type.
 
 ## A site without Cache Components
 

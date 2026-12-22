@@ -8,6 +8,7 @@ import * as React from 'react';
 import { CARDS } from '../../shared/blocks/cards.ts';
 import { CARD_SERVICE, hasThemes, readCard } from '../../shared/card.ts';
 import { isDated, isZone, MAIN, type SettingsFields, type Space } from '../../shared/model.ts';
+import { placesOf } from '../../shared/says.ts';
 import { t } from '../../shared/words.ts';
 import { ask, askAgain, useAskAgain } from '../answers.ts';
 import { api, Refused, type SiteLinks } from '../api.ts';
@@ -20,17 +21,18 @@ import { isInk } from '../look.ts';
 import { Logo } from '../Marks.tsx';
 import { Notices } from '../Notices.tsx';
 import { OutletRow } from '../Outlet.tsx';
-import { Copied, Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
+import { Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { go, Link, to } from '../route.ts';
+import { patternOf, readFeed } from '../outside/feed.ts';
 import { nameTrouble, spaceName, useSpaces } from '../spaces.tsx';
 import { keepPicture, whyNotSent } from '../sync/files.ts';
 import { sure } from '../ui/Over.tsx';
 import { Button, Menu, Pop, say, Switch } from '../ui/ui.tsx';
 import { remove } from '../undo.ts';
-import { AddSite } from './AddSite.tsx';
+import { AddSite, saidWrong, SiteKey } from './AddSite.tsx';
 import { Authors } from './Authors.tsx';
 import { Accents } from './Look.tsx';
-import { failed, showWhole, SwitchRow, zoneHere } from './parts.tsx';
+import { failed, SwitchRow, zoneHere } from './parts.tsx';
 
 /** Where one is added has an address like the others. No space goes by this name. */
 const NEW = 'new';
@@ -47,6 +49,12 @@ const pattern = (last: string, needs?: string) => (text: string): { good: string
   if (needs && !url.includes(needs)) return { bad: t('Say where the language goes, with {mark}', { mark: needs }) };
   if (!url.includes(last)) url = `${url.replace(/\/$/u, '')}/${last}`;
   return { good: url };
+};
+
+/** Where posts are, or only where the site is: that is looked at then. */
+const placeOrSite = (text: string): { good: string } | { bad: string } => {
+  const read = pattern('{slug}')(text);
+  return 'good' in read && text && !/[{}]/u.test(text) ? { good: read.good.replace(/\{slug\}$/u, '') } : read;
 };
 
 /** An OGIS, or any service whose address says where the title goes. */
@@ -139,18 +147,46 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
   const { languages } = useSettings();
   const main = space.id === MAIN;
   const set = (fields: Partial<Space>) => sync.update('space', space.id, fields);
-  /** What it comes to while nothing is said here. */
+  /** What it comes to while nothing is set here: as the site says, or in Inkstone itself. */
   const here = `${library.origin}/read/~${space.id}/{slug}`;
   const usual = main ? library.site : { post: here, translation: `${here}/{lang}` };
+  const { says } = space;
+  const { address } = placesOf(space);
+  const asked = useQuery({ ...ask.says(space.id), enabled: Boolean(says) });
+  const [looking, setLooking] = React.useState('');
+  /** A site knows where its posts are, or its feed shows it. */
+  const look = async (site: string) => {
+    setLooking(site);
+    let found = '';
+    try {
+      const { says: told, wrong } = await api.hearSite(space.id, site);
+      if (told?.address) { set({ address: '' }); return; }
+      if (wrong) say(saidWrong(wrong), { bad: true });
+      const seen = new URL(site).pathname === '/' ? await api.lookAt(site) : null;
+      found = seen?.feed ? patternOf(readFeed(seen.feed, seen.address)) : '';
+    } catch { /* Then it is as somebody typed it. */ } finally { setLooking(''); }
+    place(found || `${site}{slug}`);
+  };
+  const place = (post: string) => set({ address: post, ...(isDated(post) && !space.zone ? { zone: zoneHere() } : {}) });
   return (
     <Group name={t('Posts@site')}>
-      <Row name={t('Post address')} icon="link"><Line label={t('Post address')} placeholder={shortly(usual.post)} value={shortly(space.address)} check={pattern('{slug}')} onSave={(address) => set({ address, ...(isDated(address) && !space.zone ? { zone: zoneHere() } : {}) })} /></Row>
-      {isDated(space.address || usual.post) && <Row name={t('Time zone')} icon="clock"><Line label={t('Time zone')} placeholder="UTC" value={space.zone ?? ''} check={(zone) => (!zone || isZone(zone) ? { good: zone } : { bad: t('Not a time zone') })} onSave={(zone) => set({ zone })} /></Row>}
+      <Row name={t('Post address')} icon="link">
+        {looking && <span className="spinner" />}
+        <Line label={t('Post address')} placeholder={shortly(says?.address ?? usual.post)} value={shortly(looking || space.address)} check={placeOrSite} onSave={(next) => { if (!next || next.includes('{')) place(next); else void look(next); }} />
+      </Row>
+      {isDated(address || usual.post) && <Row name={t('Time zone')} icon="clock"><Line label={t('Time zone')} placeholder={says?.zone ?? 'UTC'} value={space.zone ?? ''} check={(zone) => (!zone || isZone(zone) ? { good: zone } : { bad: t('Not a time zone') })} onSave={(zone) => set({ zone })} /></Row>}
       {(languages.length > 1 || space.translation) && (
-        <Row name={t('Translation address')} icon="tongue"><Line label={t('Translation address')} placeholder={shortly(space.address || usual.translation)} value={shortly(space.translation)} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
+        <Row name={t('Translation address')} icon="tongue"><Line label={t('Translation address')} placeholder={shortly(space.address || says?.translation || address || usual.translation)} value={shortly(space.translation)} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
       )}
-      <Row name={t('Page address')} icon="file"><Line label={t('Page address')} placeholder={shortly(space.address || usual.post)} value={shortly(space.pages ?? '')} check={pattern('{slug}')} onSave={(pages) => set({ pages })} /></Row>
-      <Row name={t('Draft preview')} icon="eye"><Line label={t('Draft preview')} placeholder={shortly((main && library.draft) || `${library.origin}/draft/{key}/{lang}`)} value={shortly(space.draft)} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
+      <Row name={t('Page address')} icon="file"><Line label={t('Page address')} placeholder={shortly(says?.pages ?? (address || usual.post))} value={shortly(space.pages ?? '')} check={pattern('{slug}')} onSave={(pages) => set({ pages })} /></Row>
+      <Row name={t('Draft preview')} icon="eye"><Line label={t('Draft preview')} placeholder={shortly(says?.draft ?? ((main && library.draft) || `${library.origin}/draft/{key}/{lang}`))} value={shortly(space.draft)} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
+      {says && (
+        <Row name={t('Set by the site')} icon="globe">
+          <span className="set-aside">{shortly(says.at)}</span>
+          <Button icon="trash" label={t('Remove {name}', { name: t('Set by the site') })} onClick={() => void api.forgetSite(space.id).catch(failed)} />
+        </Row>
+      )}
+      {says && asked.data?.wrong && <p className="set-note set-wrong">{saidWrong(asked.data.wrong)}</p>}
       <Deploys space={space.id} links={links} onLinks={onLinks} />
     </Group>
   );
@@ -198,7 +234,7 @@ function Extras() {
 function Draws({ space, onChange }: { space: Space; onChange: (draws: string[]) => void }) {
   const { blocks: { all, code, grammar }, named } = useHost();
   const { draws } = space;
-  const fixed = space.id === MAIN ? [...named].filter((name) => !grammar[name]?.moves) : [];
+  const fixed = [...new Set([...space.says?.draws ?? [], ...(space.id === MAIN ? [...named].filter((name) => !grammar[name]?.moves) : [])])];
   const nameOf = (name: string) => (name === CARDS ? t('Galleries and cards') : all.get(name)?.label || grammar[name]?.label || code[name]?.label || name);
   const others = [...all.keys(), CARDS].filter((name) => !fixed.includes(name));
   return (
@@ -215,7 +251,7 @@ function Draws({ space, onChange }: { space: Space; onChange: (draws: string[]) 
 }
 
 function Ties({ space, links, onLinks }: { space: Space; links: SiteLinks; onLinks: () => void }) {
-  const { sync, library } = useWorld();
+  const { sync } = useWorld();
   const [made, setMade] = React.useState<{ key: string; instead: boolean } | null>(null);
   const make = () => void api.newSiteKey(space.id).then((key) => { setMade({ key, instead: links.key }); onLinks(); }, failed);
   return (
@@ -226,14 +262,7 @@ function Ties({ space, links, onLinks }: { space: Space; links: SiteLinks; onLin
         {links.own.key && <Button icon="trash" label={t('Remove {name}', { name: t('Access key@site') })} onClick={() => void api.dropSiteKey(space.id).then(() => { setMade(null); onLinks(); }, failed)} />}
         <Button kind="plain" onClick={make}>{links.key ? t('Replace') : t('Create')}</Button>
       </Row>
-      {made && (
-        <div className="set-key" ref={showWhole}>
-          <p>{t('The key is shown only once')}{made.instead && <><br />{t('The old one goes on until a day after the site has this one')}</>}</p>
-          <Copied name={t('Address@link')} text={library.origin} />
-          <Copied name={t('Key')} text={made.key} />
-          <div><Button kind="main" onClick={() => setMade(null)}>{t('Done')}</Button></div>
-        </div>
-      )}
+      {made && <SiteKey siteKey={made.key} instead={made.instead} onDone={() => setMade(null)} />}
       <Row name={t('Drawn by the site')} icon="block"><Draws space={space} onChange={(draws) => sync.update('space', space.id, { draws })} /></Row>
     </Group>
   );

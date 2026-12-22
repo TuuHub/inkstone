@@ -7,7 +7,7 @@ import { OWNER } from '../auth.ts';
 import { leadsOut, siteAt } from '../face.ts';
 import type { OutletInput } from '../outlets.ts';
 import type { BucketInput } from '../s3.ts';
-import { json, no, runs, sent, type Env } from './door.ts';
+import { done, json, no, runs, sent, type Env } from './door.ts';
 
 /** What only this machine can reach is the owner's to point at. */
 const reaches = async (c: Context<Env>, address: string, now?: string) => c.get('me').id === OWNER || address === now || await leadsOut(/^https?:/iu.test(address) ? address : `https://${address}`);
@@ -31,6 +31,13 @@ export const places = ({ sites, outlets, files, notices }: House) => {
       if (address && !await reaches(c, address)) return no(400, 'inside');
       return sites.setHook(id, address) ? json(links(id)) : no(400, 'hook');
     })
+    // What the site says of itself, by its address or as it was asked before.
+    .post('/sites/:id/says', runs, known, async (c) => {
+      const { address } = await sent<{ address: string }>(c);
+      const heard = await sites.hear(c.req.param('id'), address === undefined ? undefined : String(address).trim());
+      return json({ says: heard && 'says' in heard ? heard.says : null, wrong: heard && 'wrong' in heard ? heard.wrong : null });
+    })
+    .delete('/sites/:id/says', runs, known, ({ req }) => { sites.forget(req.param('id')); return done(); })
     // Whoever is told when something is out.
     .post('/sites/:id/notices', runs, known, async (c) => {
       const address = String((await sent<{ url: string }>(c)).url ?? '').trim();

@@ -16,7 +16,7 @@ A site that builds itself can report a failed build to `POST /api/site/releases/
 
 ## Show a draft on your own page
 
-Without this, the preview puts the draft into the page of a post that is already out, as far as it finds the text there: an element with `data-inkstone-release` as the last in the text makes that certain. Before there is one, it is the built-in reader. For drafts exactly as your site shows them, put the address of your page for drafts under Settings, Sites, Draft preview: `https://example.com/draft/{key}/{lang}`. For the first site it can also be [set from outside](#set-it-up-from-outside).
+Without this, the preview puts the draft into the page of a post that is already out, as far as it finds the text there: an element with `data-inkstone-release` as the last in the text makes that certain. Before there is one, it is the built-in reader. For drafts exactly as your site shows them, put the address of your page for drafts under Settings, Sites, Draft preview: `https://example.com/draft/{key}/{lang}`. Your site can also [say so itself](sites.md#a-site-that-says-it-itself). For the first site it can also be [set from outside](#set-it-up-from-outside).
 
 That page asks `GET /api/site/drafts/{key}` with `Authorization: Bearer <site key>`, gets `{ "post": … }` in the shape of a published post, and renders it like one. A key opens one post for 12 hours. Keep the page out of caches and search engines, and let it be framed by the address of your Inkstone.
 

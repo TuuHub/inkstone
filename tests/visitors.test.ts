@@ -410,3 +410,61 @@ test('a program signs in to the copy of whoever says yes', async () => {
   expect((await (await one.ask('GET', '/api/agents')).json()).agents.map(({ name }: { name: string }) => name)).toContain('Kettle');
   expect(await token({ grant_type: 'refresh_token', refresh_token: 'made-up' })).toMatchObject({ error: 'invalid_grant' });
 });
+
+test('a link to one text opens it for others, and nothing else', async () => {
+  const { at } = await place();
+  const [one, other, stranger] = [browser(at), browser(at), browser(at)];
+  await one.me(); await other.me();
+  const { key } = await (await one.ask('POST', '/api/agents', { name: 'Writer', may: 'publish' })).json() as { key: string };
+  const { id } = await (await one.ask('POST', '/v1/create_post', { title: 'Lent out', markdown: 'Only this' }, { authorization: `Bearer ${key}`, cookie: '' })).json() as { id: string };
+  const share = async (open: boolean) => (await (await one.ask('POST', `/api/posts/${id}/share`, { open })).json() as { shared: { key: string } | null }).shared;
+  const link = (await share(true))!.key;
+  for (const reader of [stranger, other]) {
+    expect(await (await reader.ask('GET', `/n/${link}`)).text()).toContain('Lent out');
+    const note = await (await reader.ask('GET', `/api/note/${link}`)).text();
+    expect([note.includes('Only this'), note.includes('"own"')]).toEqual([true, false]);
+    expect(await (await reader.ask('GET', '/v1/list_posts')).json()).toMatchObject({ error: 'key' });
+  }
+  expect(await (await one.ask('GET', `/api/note/${link}`)).text()).toContain('"own"');
+  // A guest who says something says it there.
+  expect((await stranger.ask('POST', `/api/note/${link}/remarks`, { id: crypto.randomUUID(), name: 'Guest', text: 'Well said' })).status).toBe(201);
+  expect(await (await one.ask('GET', `/api/note/${link}`)).text()).toContain('Well said');
+  // A widget of theirs is seen in its frame, never as a page of its own.
+  const { src } = await (await one.ask('POST', '/api/widgets', { code: '<!doctype html><p>mine</p>', title: 'W' })).json() as { src: string };
+  const seen = async (to: string) => (await stranger.ask('GET', new URL(src).pathname.replace('/media/', '/widget/'), undefined, { 'sec-fetch-dest': to, 'sec-fetch-site': to === 'iframe' ? 'same-origin' : 'none' })).status;
+  expect([await seen('iframe'), await seen('document')]).toEqual([200, 404]);
+  await share(false);
+  expect((await stranger.ask('GET', `/api/note/${link}`)).status).toBe(404);
+});
+
+test('whoever only looked makes room before whoever wrote, and waits for nobody', async () => {
+  const small = await place({ visitors: 2 });
+  const [wrote, looked, next, last] = [browser(small.at), browser(small.at), browser(small.at), browser(small.at)];
+  await wrote.me();
+  await wrote.ask('POST', '/api/agents', { name: 'Writer', may: 'read' });
+  await looked.me();
+  try {
+    ahead = 11 * 60_000;
+    expect((await next.me()).in).toBe(true);
+    expect((await looked.ask('GET', '/api/agents')).status).toBe(401);
+    expect((await wrote.ask('GET', '/api/agents')).status).toBe(200);
+    expect((await last.me()).error).toBe('full');
+    const page = await last.ask('GET', '/', undefined, { 'sec-fetch-dest': 'document' });
+    expect([page.status, (await page.text()).includes('http-equiv="refresh"')]).toEqual([503, true]);
+    expect((await last.ask('GET', '/docs', undefined, { 'sec-fetch-dest': 'document' })).status).toBe(200);
+  } finally { ahead = 0; }
+});
+
+test('one who asks for too much waits, and the others do not', async () => {
+  const { at } = await place();
+  const [greedy, other] = [browser(at), browser(at)];
+  await greedy.me(); await other.me();
+  const { key } = await (await greedy.ask('POST', '/api/agents', { name: 'Writer', may: 'write' })).json() as { key: string };
+  const all = Promise.all(Array.from({ length: 60 }, async () => (await greedy.ask('POST', '/v1/create_post', { title: 'Long', markdown: 'Word\n\n'.repeat(1000) }, { authorization: `Bearer ${key}`, cookie: '' })).status));
+  await Bun.sleep(300);
+  const began = performance.now();
+  expect((await other.ask('GET', '/read/')).status).toBe(200);
+  expect(performance.now() - began).toBeLessThan(1000);
+  expect(new Set(await all)).toEqual(new Set([200, 429]));
+  expect((await greedy.ask('POST', '/v1/create_post', { title: 'Stars', markdown: '*a '.repeat(4000) }, { authorization: `Bearer ${key}`, cookie: '' })).status).toBe(413);
+});

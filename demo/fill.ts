@@ -13,7 +13,7 @@ import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
 import { linkTo } from '../src/shared/text/posts.ts';
-import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, FIRST, fortyDays, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, WREN, WREN_HERE } from './library.ts';
+import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, FIRST, fortyDays, GAUGE_SAYS, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, WREN, WREN_HERE } from './library.ts';
 import { ASKS } from './colleague.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
@@ -118,6 +118,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
   auth.setPerson(OWNER, OWNER_HERE.name, OWNER_HERE.email, find(OWNER_HERE.avatar));
   store.db.query("INSERT INTO people (id, name, email, created_at, may, let_in, avatar) VALUES (?, ?, ?, ?, 'write', ?, ?)").run(WREN, WREN_HERE[spoken], WREN_HERE.email, '2026-06-01T09:00:00+08:00', store.last(), WREN_HERE.avatar);
   for (const { id, en, set } of Object.values(SPACES)) put('space', id, { ...set, ...(en && spoken === 'en' ? { name: en } : {}) });
+  store.set('space', SPACES.gauge!.id, { says: GAUGE_SAYS });
   for (const { name, 'name:en': en, ...tag } of TAGS) put('tag', `demo-tag-${tag.slug}`, { ...tag, ...(spoken === 'en' ? { name: en!, 'name:zh': name } : { name, 'name:en': en }) });
   for (const file of readdirSync(join(HERE, 'blocks'))) {
     const block = takeBlock(readFileSync(join(HERE, 'blocks', file), 'utf8'));

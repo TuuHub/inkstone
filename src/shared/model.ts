@@ -7,6 +7,7 @@
 
 import { CARD_SERVICE, readCard } from './card.ts';
 import { BLOCK_CHECKS, FIELD_KEY, NEW_BLOCK, type BlockField, type BlockFields } from './blocks/define.ts';
+import { placesOf, type Says } from './says.ts';
 
 export interface Credit {
   /** `provider/model`. */
@@ -290,7 +291,8 @@ export type Post = PostFields & Dated & {
   madeBy: string | null;
   shared: Shared | null;
 };
-export type Space = SpaceFields & Dated;
+/** `says`: what its site says of itself, for all that is not set here. See says.ts. */
+export type Space = SpaceFields & Dated & { says?: Says | null };
 export type Tag = TagFields & Dated;
 export type Release = ReleaseFields & Dated;
 export type Settings = SettingsFields & Dated;
@@ -316,7 +318,7 @@ export const NEW_POST: PostFields = {
 
 /** What each kind of record starts with, the server's part of it too. */
 export const NEW: Record<ModelName, Record<string, unknown>> = {
-  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE },
+  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE, says: null },
   block: { ...NEW_BLOCK },
 };
 
@@ -383,13 +385,14 @@ function abroad(pages: string, translation: string): string {
 }
 
 /** Where readers find a post. `home` is where this server was told its first site is. */
-export function addressOf(post: Pick<Post, 'slug' | 'lang' | 'space'> & Partial<Pick<Post, 'publishedAt' | 'visibility'>>, lang: string, space: SpaceFields | null | undefined, home: { post: string; translation: string } | null, origin: string): string {
+export function addressOf(post: Pick<Post, 'slug' | 'lang' | 'space'> & Partial<Pick<Post, 'publishedAt' | 'visibility'>>, lang: string, space: (SpaceFields & Pick<Space, 'says'>) | null | undefined, home: { post: string; translation: string } | null, origin: string): string {
   const own = lang === post.lang;
-  const mine = space?.address ? { post: space.address, translation: space.translation || space.address } : post.space === MAIN ? home : null;
-  const pages = post.visibility === 'page' && space?.pages;
+  const at = space && placesOf(space);
+  const mine = at?.address ? { post: at.address, translation: at.translation || at.address } : post.space === MAIN ? home : null;
+  const pages = post.visibility === 'page' && at?.pages;
   const pattern = pages ? own ? pages : abroad(pages, mine?.translation ?? '') : mine?.[own ? 'post' : 'translation'] ?? `${origin}/read/${post.space === MAIN ? '' : `~${post.space}/`}{slug}${own ? '' : '/{lang}'}`;
   const address = pattern.replaceAll('{slug}', encodeURIComponent(post.slug)).replaceAll('{lang}', lang);
-  return isDated(address) ? dated(address, post.publishedAt ? new Date(post.publishedAt) : new Date(), space?.zone || 'UTC') : address;
+  return isDated(address) ? dated(address, post.publishedAt ? new Date(post.publishedAt) : new Date(), at?.zone || 'UTC') : address;
 }
 
 /** What a post begun now starts with. */

@@ -10,6 +10,7 @@ import { below, hasSteps, isByHand, MAIN, OWNER, slugify, TRASH_DAYS, type Autho
 import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
+import { drawsWith, fieldsWith, placesOf, SAID, SAYS_AT } from '../shared/says.ts';
 import type { Agent } from './auth.ts';
 import type { Backups, Plan } from './backup.ts';
 import type { Config } from './config.ts';
@@ -124,12 +125,13 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     return found;
   };
   /** What it goes by, also where the owner has set that up outside. */
-  const addresses = ({ id, address, translation, pages }: Space) => {
-    const home = id === MAIN && !address ? config.site : null;
-    return { address: home?.post ?? address, translation: home?.translation ?? translation, pages: pages ?? '', draft: sites.draft(id) ?? '' };
+  const addresses = (space: Space) => {
+    const { address, translation, pages } = placesOf(space);
+    const home = space.id === MAIN && !address ? config.site : null;
+    return { address: home?.post ?? address, translation: home?.translation ?? translation, pages, draft: sites.draft(space.id) ?? '' };
   };
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: space.zone || 'UTC', draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: space.fields ?? [], hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: placesOf(space).zone || 'UTC', draws: drawsWith(space), card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: fieldsWith(space), ...(space.says ? { says_itself: space.says } : {}), hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
   });
 
@@ -181,6 +183,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       needs: 'manage',
       properties: {
         space: string('Id or name of the site\'s space. The first site when left out.'),
+        site: string(`The site's own address, such as https://example.com: it is asked what it says of itself, which then stands for all that save_space leaves empty. It says that in ${SAYS_AT}, a public file of JSON: ${Object.keys(SAID).join(', ')}, all optional. The addresses begin with / and have the blanks of save_space (drafts is its draft); draws and fields are as there. Asked again after each release. Empty to go by it no longer.`),
         hook: string('A deploy hook or any address that takes a POST. Empty for none.'),
         repository: string('Address of the site\'s repository at GitHub, Gitea or Forgejo, such as https://github.com/ada/blog. Empty to stop writing there; the pages stay.'),
         repository_key: string('An access token that may write there. Can be left out to change something else about the same repository.'),
@@ -198,6 +201,13 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       run: async (input) => {
         const { id, kind } = spaceOf(store, input.space ?? MAIN, agent);
         if (kind !== 'site') throw new Mistake('What is in that space does not go out. kind of save_space changes that.');
+        if (input.site === '') sites.forget(id);
+        else if (input.site !== undefined) {
+          const address = String(input.site).trim();
+          const heard = await sites.hear(id, address.includes('://') ? address : `https://${address}`);
+          if (!heard) throw new Mistake(`That site says nothing of itself: there is no ${SAYS_AT}. Put one there, or set the addresses with save_space.`);
+          if ('wrong' in heard) throw new Mistake(`${SAYS_AT}: ${[heard.wrong.name, heard.wrong.why].filter(Boolean).join(': ')}.`);
+        }
         if (input.hook !== undefined) {
           const hook = String(input.hook).trim();
           // What only this machine can reach is the owner's to point at.

@@ -660,7 +660,8 @@ test('an account is a name, an address and a way in that needs no mail', async (
   }
   await call('/api/account/password', { method: 'DELETE' });
   expect(await me()).toMatchObject({ passwords: false, person: { password: false } });
-});
+  // A dozen passwords are tried, each of which is slow to try on purpose.
+}, 20_000);
 
 test('the owner sees where they are signed in, and can end it elsewhere', async () => {
   const { link } = await (await post('/api/devices')).json() as { link: string };

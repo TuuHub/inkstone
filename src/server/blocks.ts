@@ -11,6 +11,7 @@ import { betweenHeld, blocksOf, drawData, drawNode, exampleOf, held, fieldsOf, s
 import { typedOf } from '../shared/blocks/read.ts';
 import { escapeHtml } from '../shared/blocks/safe.ts';
 import { MAIN } from '../shared/model.ts';
+import { drawsWith } from '../shared/says.ts';
 import { untrailed, type Markup } from '../shared/text/html.ts';
 import { readPaper } from '../shared/text/paper.ts';
 import { widgetPage, withRoom } from '../shared/text/widgets.ts';
@@ -174,8 +175,8 @@ export class Shelf {
 
   /** What the site of a space draws itself. */
   drawnBy(space: string): Set<string> {
-    const names = this.store.get('space', space)?.draws ?? [];
-    return new Set([...names, ...(space === MAIN ? [...Object.keys(this.config.directives), ...Object.keys(this.config.code)] : [])]);
+    const known = this.store.get('space', space);
+    return new Set([...(known ? drawsWith(known) : []), ...(space === MAIN ? [...Object.keys(this.config.directives), ...Object.keys(this.config.code)] : [])]);
   }
 
   /** `draws`: names of what whoever asked will draw, or `*` for all of it. */

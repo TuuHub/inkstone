@@ -10,6 +10,7 @@ import * as Y from 'yjs';
 import type { BlockFields } from '../shared/blocks/define.ts';
 import { blocksOf } from '../shared/blocks/draw.ts';
 import { fieldsOf } from '../shared/fields.ts';
+import { drawsWith, placesOf } from '../shared/says.ts';
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
 import { addressOf, bodyId, dayOf, hasNews, inLang, isLent, isPerson, langsOf, MAIN, NEW_SPACE, OWNER, type Block, type Post, type Release, type SettingsFields, type Space, type SpaceFields, type Tag } from '../shared/model.ts';
 import { may, mayAt, mayIn, maySome, type Ability, type Permission } from '../shared/may.ts';
@@ -104,8 +105,8 @@ export const useBlocks = (): Block[] => { const { sync } = useWorld(); return Re
 /** The blocks the site of a space draws in a look of its own. */
 export function useDraws(space?: string): ReadonlySet<string> {
   const { host } = useWorld();
-  const draws = useSpaces().find(({ id }) => id === space)?.draws;
-  return React.useMemo(() => new Set([...(draws ?? []), ...(space === MAIN ? host.named : [])]), [draws, space, host.named]);
+  const it = useSpaces().find(({ id }) => id === space);
+  return React.useMemo(() => new Set([...(it ? drawsWith(it) : []), ...(space === MAIN ? host.named : [])]), [it, space, host.named]);
 }
 export const useReleases = (): Release[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.releases); };
 export const useSettings = (): SettingsFields => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.settings); };
@@ -296,7 +297,7 @@ export { languageName };
 
 /** The front page of a site. */
 export const homeUrl = ({ site, origin: here }: Library, space?: Space) => {
-  const post = space?.address || (!space || space.id === MAIN ? site.post : here);
+  const post = (space && placesOf(space).address) || (!space || space.id === MAIN ? site.post : here);
   const { origin } = new URL(post.replaceAll(/[{}]/gu, ''));
   return origin === new URL(here).origin ? `${origin}/read${!space || space.id === MAIN ? '' : `/~${space.id}`}` : origin;
 };

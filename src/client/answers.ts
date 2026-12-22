@@ -57,6 +57,8 @@ export const ask = {
   sites: queryOptions({ queryKey: ['sites'], queryFn: api.sites }),
   /** One that is not here yet, by its address. */
   site: (address: string) => queryOptions({ queryKey: ['site', address], queryFn: ({ signal }) => api.lookAt(address, signal), ...ONCE }),
+  /** What it says of itself now. The space hears of that too, so this is only whether it was well said. */
+  says: (space: string) => queryOptions({ queryKey: ['says', space], queryFn: () => api.hearSite(space), staleTime: 60_000 }),
   speech: queryOptions({ queryKey: ['speech'], queryFn: api.speech }),
   /** Again and again while something is made. */
   reading: (body: string) => queryOptions({ queryKey: ['reading', body], queryFn: () => api.reading(body), refetchInterval: ({ state }) => (state.data?.making ? 1000 : false) }),
