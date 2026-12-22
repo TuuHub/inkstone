@@ -6,7 +6,7 @@ import type { LinkFace } from '../shared/text/cards.ts';
 import type { Agent } from './auth.ts';
 import type { Config } from './config.ts';
 import { faceOf, fetchOut, leadsOut } from './face.ts';
-import { keepMedia } from './media.ts';
+import type { Files } from './files.ts';
 import { Mistake } from './mistake.ts';
 import { searchModels, searchSongs } from './outside.ts';
 import type { Sites } from './sites.ts';
@@ -20,6 +20,7 @@ const FILE_TIMEOUT = 60_000;
 export interface Desk {
   store: Store;
   sites: Sites;
+  files: Files;
   texts: Texts;
   config: Config;
   post: (input: Input, agent: Agent) => Post;
@@ -62,7 +63,7 @@ const readSettings = (settings: SettingsFields) => Object.fromEntries(Object.ent
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, sites, texts, config, post, posts, share, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, files, texts, config, post, posts, share, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -134,6 +135,40 @@ export function libraryTools({ store, sites, texts, config, post, posts, share, 
       },
     },
     {
+      name: 'connect_storage',
+      description: 'Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. Says how it stands when nothing is given. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen.',
+      needs: 'publish',
+      outside: true,
+      properties: {
+        endpoint: string('Address of the S3 API, such as https://<account>.r2.cloudflarestorage.com.'),
+        bucket: string('Name of the bucket.'),
+        key: string('Access key id.'),
+        secret: string('Secret access key.'),
+        region: string('Found out from the endpoint when left out.'),
+        folder: string('Goes before the name of each file. None when left out.'),
+        public: string('Address where anybody can read the bucket. Published posts then take their files from there.'),
+        here: flag('Keeps new files on this server again.'),
+        move: flag('Brings the files that lie elsewhere to where new ones go. Goes on by itself; ask again to see how far it is.'),
+      },
+      run: async (input) => {
+        if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
+        if (input.here === true && input.endpoint !== undefined) throw new Mistake('Give either here or a bucket.');
+        if (input.here === true) files.leave();
+        if (input.endpoint !== undefined) {
+          for (const address of [input.endpoint, input.public]) {
+            const there = String(address ?? '').trim();
+            // What only this machine can reach is the owner's to point at.
+            if (there && !await leadsOut(/^https?:/iu.test(there) ? there : `https://${there}`)) throw new Mistake('A bucket has to be out on the web. The owner can connect one inside their own network under settings.');
+          }
+          const refused = await files.connect({ ...input, prefix: input.folder });
+          if (refused) throw new Mistake('field' in refused ? `The bucket was not taken: check ${refused.field}.` : `The bucket was not taken: ${{ unreachable: 'nothing answers at that address', denied: 'the key may not read and write there', public: 'the public address does not show its files', other: `it answered ${refused.code}` }[refused.trouble]}.`);
+        }
+        if (input.move === true) files.move();
+        const { bucket, ...rest } = files.storage();
+        return { kept: bucket ? 'in a bucket' : 'here', ...(bucket ? { bucket: { address: bucket.address, folder: bucket.prefix, public: bucket.public } } : {}), ...rest };
+      },
+    },
+    {
       name: 'share_note',
       description: 'Lets whoever has the link read a note, without signing in, or takes that back. Shared again it gets another link. Only that note: not what lies under it.',
       needs: 'publish',
@@ -199,7 +234,7 @@ export function libraryTools({ store, sites, texts, config, post, posts, share, 
           if (!found?.response.ok) throw new Mistake('There is no file to be had at that address.');
           file = found.response;
         } else file = new Response(Buffer.from(String(input.data), 'base64'), { headers: { 'Content-Type': String(input.type ?? '') } });
-        const kept = await keepMedia(file, FILE_LIMIT);
+        const kept = await files.keep(file, FILE_LIMIT);
         if ('error' in kept) throw new Mistake(kept.error === 'type' ? 'Only pictures, sound and film can be kept.' : 'The file is empty, or larger than 50 MB.');
         const src = new URL(kept.url, config.origin).href;
         const kind = kept.type.split('/')[0]!;

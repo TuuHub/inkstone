@@ -1,12 +1,11 @@
 // Everything here as files anybody can read: a page of Markdown for each text,
 // the pictures and sound beside them, and one JSON with what Markdown cannot say.
 
-import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 
 import { authorsOf, bodyId, inLang, langsOf, MAIN, type Post } from '../shared/model.ts';
 import type { Config } from './config.ts';
-import { DATA } from './db.ts';
+import type { Files } from './files.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
@@ -17,10 +16,10 @@ const line = (name: string, value: unknown): string[] => (value === '' || value 
 /** A title as a file can be called. */
 const plain = (text: string) => text.replace(/[\\/:*?"<>|\s\p{Cc}]+/gu, '-').replace(/^[-.]+|-+$/gu, '').slice(0, 60) || 'untitled';
 
-export interface Entry { path: string; bytes: Uint8Array | string | Bun.BunFile; at?: string }
+export interface Entry { path: string; bytes: Uint8Array | string | { stream(): Promise<ReadableStream<Uint8Array>> }; at?: string }
 
 export class Exports {
-  constructor(private store: Store, private texts: Texts, private config: Config) {}
+  constructor(private store: Store, private texts: Texts, private config: Config, private files: Files) {}
 
   /** One text with a few lines about itself on top. */
   markdown(post: Post, lang: string): string {
@@ -97,15 +96,15 @@ export class Exports {
       entries: posts.map((post) => ({ ...post, live: post.live && { at: post.live.at, url: post.live.url }, texts: Object.fromEntries(langsOf(post).map((lang) => [lang, this.texts.read(this.store.doc(bodyId(post, lang))).toJSON() as unknown])) })),
     };
     const files = await Promise.all([...media].map(async (name): Promise<Entry[]> => {
-      const file = Bun.file(join(DATA, 'media', name));
-      return (await file.exists()) ? [{ path: `media/${name}`, bytes: file }] : [];
+      const file = await this.files.open(name);
+      return file ? [{ path: `media/${name}`, bytes: file }] : [];
     }));
     return [...texts, { path: 'inkstone.json', bytes: local(JSON.stringify(whole, null, 1), '') }, ...files.flat()];
   }
 }
 
 const LIMIT = 0xFFFF_FFFF;
-const parts = (file: Bun.BunFile) => file.stream() as unknown as AsyncIterable<Uint8Array>;
+const parts = async (file: { stream(): Promise<ReadableStream<Uint8Array>> }) => await file.stream() as unknown as AsyncIterable<Uint8Array>;
 
 /** Files in one, as they are: pictures and film do not get smaller, and text is little. */
 export function zip(entries: Entry[]): ReadableStream<Uint8Array> {
@@ -118,7 +117,7 @@ export function zip(entries: Entry[]): ReadableStream<Uint8Array> {
       let sum = 0;
       let size = 0;
       // A film is read twice rather than held whole: its sum goes before it.
-      if (whole) { sum = crc32(whole); size = whole.length; } else for await (const chunk of parts(file!)) { sum = crc32(chunk, sum); size += chunk.length; }
+      if (whole) { sum = crc32(whole); size = whole.length; } else for await (const chunk of await parts(file!)) { sum = crc32(chunk, sum); size += chunk.length; }
       if (at + size > LIMIT) throw new Error('More than a zip can hold');
       const name = new TextEncoder().encode(path);
       const when = new Date(date ?? Date.now());
@@ -139,7 +138,7 @@ export function zip(entries: Entry[]): ReadableStream<Uint8Array> {
       entry.writeUInt32LE(at, 42);
       list.push(entry, name);
       yield head;
-      if (whole) yield whole; else for await (const chunk of parts(file!)) yield chunk;
+      if (whole) yield whole; else for await (const chunk of await parts(file!)) yield chunk;
       at += head.length + size;
     }
     const size = list.reduce((sum, part) => sum + part.length, 0);

@@ -52,6 +52,7 @@ const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node
 
 export class Releases {
   private watching = new Map<string, AbortController>();
+  get busy(): boolean { return this.watching.size > 0; }
 
   constructor(
     private store: Store,
@@ -264,7 +265,7 @@ export class Releases {
         if (!stop.signal.aborted) this.settle(release.id, 'late', 'The page has not changed yet');
         return;
       }
-      await Bun.sleep(wait);
+      await new Promise((resolve) => { setTimeout(resolve, wait); });
       wait = Math.min(this.times.every, wait * 2);
     }
   }

@@ -2,12 +2,8 @@
 // and the list of AI models from models.dev. Both are kept for a while, and
 // only good answers are: a timeout is not "no such song".
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { CreditModel, Song, SongAnswer } from '../shared/outside.ts';
 import type { Config } from './config.ts';
-import { DATA } from './db.ts';
 
 const TIMEOUT = 5_000;
 const STORE = process.env.APPLE_MUSIC_STORE ?? 'us';
@@ -90,10 +86,14 @@ interface Catalogue { [provider: string]: { id: string; name: string; models?: R
 let models: Promise<CreditModel[]> | null = null;
 let readAt = 0;
 
+/** Where the list outlives a restart, if anywhere. */
+interface Drawer { read(name: string): { text: string; at: number } | null; write(name: string, text: string): void }
+let drawer: Drawer = { read: () => null, write: () => undefined };
+export const keepListIn = (where: Drawer) => { drawer = where; };
+
 async function loadModels(): Promise<CreditModel[]> {
-  const path = join(DATA, 'models.json');
-  const age = existsSync(path) ? Date.now() - statSync(path).mtimeMs : Infinity;
-  if (age < FRESH_MS) return JSON.parse(readFileSync(path, 'utf8')) as CreditModel[];
+  const before = drawer.read('models.json');
+  if (before && Date.now() - before.at < FRESH_MS) return JSON.parse(before.text) as CreditModel[];
   try {
     const response = await fetch(`${MODELS}/api.json`, { signal: AbortSignal.timeout(20_000) });
     if (!response.ok) throw new Error(String(response.status));
@@ -104,12 +104,11 @@ async function loadModels(): Promise<CreditModel[]> {
       .flatMap((provider) => Object.values(provider.models ?? {})
         .sort((a, b) => (b.release_date ?? '').localeCompare(a.release_date ?? ''))
         .map((model): CreditModel => ({ id: `${provider.id}/${model.id}`, name: model.name, provider: provider.id, providerName: provider.name })));
-    mkdirSync(DATA, { recursive: true });
-    writeFileSync(path, JSON.stringify(list));
+    drawer.write('models.json', JSON.stringify(list));
     return list;
   } catch (error) {
     // Yesterday's list still names yesterday's models.
-    if (existsSync(path)) return JSON.parse(readFileSync(path, 'utf8')) as CreditModel[];
+    if (before) return JSON.parse(before.text) as CreditModel[];
     throw error;
   }
 }

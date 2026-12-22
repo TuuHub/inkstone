@@ -4,9 +4,10 @@
 // client that is either an address with its own description (CIMD) or one that
 // registered itself (DCR).
 
-import type { Database } from 'bun:sqlite';
+import { createHash } from 'node:crypto';
 
 import { cleanName, hash, secret, type Agent, type Auth, type Permission } from './auth.ts';
+import type { Database } from './db.ts';
 import { leadsOut } from './face.ts';
 
 const HOUR = 60 * 60_000;
@@ -199,7 +200,7 @@ export class OAuth {
       this.codes.delete(key);
       if (!code || code.until < Date.now() || (client && code.client !== client)) return wrong('invalid_grant', 'The code is not valid, or not any more.');
       if (asked.get('redirect_uri') && asked.get('redirect_uri') !== code.redirect) return wrong('invalid_grant', 'redirect_uri is not the one the code went to.');
-      const proof = new Bun.CryptoHasher('sha256').update(asked.get('code_verifier') ?? '').digest('base64url');
+      const proof = createHash('sha256').update(asked.get('code_verifier') ?? '').digest('base64url');
       if (proof !== code.challenge) return wrong('invalid_grant', 'code_verifier does not match.');
       return this.auth.agents().some((agent) => agent.id === code.agent) ? this.issue(code.agent, code.client) : wrong('invalid_grant', 'The owner took this back.');
     }

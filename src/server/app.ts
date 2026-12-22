@@ -1,9 +1,7 @@
 // Everything the server answers, on one port: the app, its socket, the agents'
 // door, the site's door and the built-in reader.
 
-import type { Server, ServerWebSocket, WebSocketHandler } from 'bun';
-import { existsSync } from 'node:fs';
-import { join, normalize } from 'node:path';
+import { createHash } from 'node:crypto';
 import * as Y from 'yjs';
 
 import { ID, isBody, langsOf, MAIN, SETTINGS } from '../shared/model.ts';
@@ -13,13 +11,13 @@ import { Agents, instructions, ownBlocks } from './agents.ts';
 import { answerQuestion } from './ask.ts';
 import { Auth, hash, type Leave, type Permission } from './auth.ts';
 import type { Config } from './config.ts';
-import { openDatabase } from './db.ts';
+import type { Database } from './db.ts';
 import { Drafts } from './drafts.ts';
 import { Exports, zip } from './export.ts';
 import { faceOf } from './face.ts';
+import { Files, type Ground } from './files.ts';
 import { Guests } from './guests.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
-import { keepMedia, MEDIA_LIMIT, serveMedia } from './media.ts';
 import { OAuth, type AskedFor } from './oauth.ts';
 import { allModels, findSong, providerMark, searchModels, searchSongs } from './outside.ts';
 import { Photos } from './photos.ts';
@@ -27,21 +25,35 @@ import { previewPiece } from './preview.ts';
 import { FOLLOW, renderList, renderPost } from './reader.ts';
 import { Releases, type Published } from './release.ts';
 import { Remarks } from './remarks.ts';
+import type { BucketInput } from './s3.ts';
 import { Sites } from './sites.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
 
-interface Peer { ready: boolean; session: string }
-type Socket = ServerWebSocket<Peer>;
+/** One browser that is connected. */
+export interface Line {
+  readonly session: string;
+  /** It said what it has, and hears of everything from then on. */
+  ready: boolean;
+  send(message: string | Uint8Array): void;
+  close(code: number, reason?: string): void;
+}
 
-const EVERYONE = 'all';
+/** The app's own files. An address without one of its own gets the page. */
+export interface Pages {
+  index(): Promise<string>;
+  file(path: string, request: Request, headers: Record<string, string>): Promise<Response>;
+}
+
+export type App = ReturnType<typeof createApp>;
+
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 const no = (status: number, error = '') => json({ error }, status);
 
 /** A draft is shown in a frame, and says when it is there. */
-const DRAFT_POLICY = (reader: string) => `${reader}; script-src 'sha256-${new Bun.CryptoHasher('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
+const DRAFT_POLICY = (reader: string) => `${reader}; script-src 'sha256-${createHash('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
 const READER_POLICY = "default-src 'none'; img-src * data:; media-src *; frame-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 /** `site`: where the styles and letters of previews come from. They run no scripts. */
 const appPolicy = (site: string) => [
@@ -50,66 +62,57 @@ const appPolicy = (site: string) => [
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 
-export function createApp(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times }: { db?: ReturnType<typeof openDatabase>; dist?: string; times?: { every: number; late: number } } = {}) {
+export function createApp(config: Config, { db, ground, pages, times }: { db: Database; ground: Ground; pages: Pages; times?: { every: number; late: number } }) {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
   const releases = new Releases(store, texts, config, sites, times);
   const drafts = new Drafts(db, store, releases, sites, config);
-  const exports = new Exports(store, texts, config);
+  const files = new Files(db, ground, config.bucket, config.origin);
+  const exports = new Exports(store, texts, config, files);
   const unread = new UnreadEdits(store);
   const guests = new Guests(db, store, texts, new URL(config.origin).protocol === 'https:');
   const auth = new Auth(db, config.origin);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
   const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
-  let server: Server<Peer> | undefined;
+  const lines = new Set<Line>();
+  const tell = (message: string | Uint8Array, but?: unknown) => { for (const line of lines) if (line.ready && line !== but) line.send(message); };
 
-  const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
+  const send = (message: FromServer) => tell(JSON.stringify(message));
   const present = (presence: Presence) => send({ type: 'presence', presence });
   const photos = new Photos(config);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files);
 
   store.onActions((actions) => send({ type: 'sync', actions }));
   store.onBody(({ from, ...change }) => {
-    const frame = writeBody({ kind: BODY.update, ...change });
-    // A socket's own publish leaves itself out.
-    if (from) (from as Socket).publish(EVERYONE, frame);
-    else server?.publish(EVERYONE, frame);
+    // Whoever wrote it has it.
+    tell(writeBody({ kind: BODY.update, ...change }), from);
   });
 
   // --- The socket ------------------------------------------------------------------
 
-  const sockets = new Set<Socket>();
   /** A device that was signed out hears nothing more. */
-  const hangUp = (session: string | null) => { for (const socket of sockets) if (socket.data.session === session) socket.close(4401, 'signed out'); };
+  const hangUp = (session: string | null) => { for (const line of lines) if (line.session === session) line.close(4401, 'signed out'); };
 
-  const websocket: WebSocketHandler<Peer> = {
-    maxPayloadLength: 8 * 1024 * 1024,
-    idleTimeout: 60,
-    perMessageDeflate: true,
-    open(socket) { sockets.add(socket); },
-    close(socket) { sockets.delete(socket); },
-    message(socket, message) {
-      try {
-        if (typeof message === 'string') hear(socket, JSON.parse(message) as FromClient);
-        else hearBody(socket, message);
-      } catch (error) {
-        console.error('socket', error);
-        socket.close(1003);
-      }
-    },
-  };
+  function hear(line: Line, message: string | Uint8Array): void {
+    try {
+      if (typeof message === 'string') hearRecord(line, JSON.parse(message) as FromClient);
+      else hearBody(line, message);
+    } catch (error) {
+      console.error('socket', error);
+      line.close(1003);
+    }
+  }
 
-  function hear(socket: Socket, message: FromClient): void {
-    const answer = (reply: FromServer) => socket.send(JSON.stringify(reply));
+  function hearRecord(line: Line, message: FromClient): void {
+    const answer = (reply: FromServer) => line.send(JSON.stringify(reply));
     if (message.type === 'hello') {
       if (!(message.blocks >= BLOCKS)) {
         answer({ type: 'old' });
-        socket.close(4426, 'old');
+        line.close(4426, 'old');
         return;
       }
-      socket.subscribe(EVERYONE);
-      socket.data.ready = true;
+      line.ready = true;
       const last = store.last();
       const bodies = store.revisions();
       const has = Number(message.sync) || 0;
@@ -123,20 +126,20 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     }
   }
 
-  function hearBody(socket: Socket, bytes: Uint8Array): void {
+  function hearBody(line: Line, bytes: Uint8Array): void {
     const frame = readBody(bytes);
-    if (!socket.data.ready || !isBody(frame.body)) return;
+    if (!line.ready || !isBody(frame.body)) return;
     if (frame.kind === BODY.ask) {
       const { rev, state } = store.body(frame.body);
-      socket.send(writeBody({
+      line.send(writeBody({
         kind: BODY.answer, body: frame.body, rev,
         data: frame.data.length ? Y.diffUpdate(state, frame.data) : state,
         vector: Y.encodeStateVectorFromUpdate(state),
       }));
     } else if (frame.kind === BODY.update) {
-      const rev = store.write(frame.body, frame.data, 'owner', socket);
+      const rev = store.write(frame.body, frame.data, 'owner', line);
       // Also when its post is gone: there is nothing left to wait for.
-      socket.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0 }));
+      line.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0 }));
     }
   }
 
@@ -279,8 +282,19 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
       }
       case 'media': {
         if (method !== 'POST') return no(405);
-        const kept = await keepMedia(request);
+        const kept = await files.keep(request);
         return 'error' in kept ? no(kept.status, kept.error) : json({ url: new URL(kept.url, config.origin).href }, 201);
+      }
+      case 'storage': {
+        if (method === 'GET') return json(files.storage());
+        if (method === 'PUT') {
+          const refused = await files.connect(await read<BucketInput>());
+          return refused ? json(refused, 400) : json(files.storage());
+        }
+        if (method === 'DELETE') files.leave();
+        else if (method === 'POST' && id === 'move') files.move();
+        else return no(405);
+        return json(files.storage());
       }
       case 'restate': {
         const body = decodeURIComponent(id ?? '');
@@ -371,7 +385,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     const face = note && guests.face(note);
     const head = Object.entries(face ? { title: face.title || name, site_name: name, description: face.opening } : {})
       .map(([property, content]) => (content ? `<meta property="og:${property}" content="${quote(content)}">` : '')).join('');
-    const page = (await Bun.file(join(dist, 'index.html')).text())
+    const page = (await pages.index())
       .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(face ? `${face.title || name} · ${name}` : name)}</title>${head}`)
       .replace(/<link rel="manifest"[^>]*>/u, '');
     return new Response(page, { status: note ? 200 : 404, headers: { ...guard(), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
@@ -385,13 +399,13 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     if (!space) return no(401);
     const [area, id] = path;
     if (area === 'posts' && request.method === 'GET') {
-      if (!id) return json({ posts: releases.published(space) });
+      if (!id) return json(files.outside({ posts: releases.published(space) }));
       const post = releases.publishedAs(decodeURIComponent(id), space);
-      return post ? json({ post }) : no(404);
+      return post ? json(files.outside({ post })) : no(404);
     }
     if (area === 'drafts' && request.method === 'GET' && id) {
       const post = drafts.read(id, space);
-      return post ? json({ post }, 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
+      return post ? json(files.outside({ post }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
     }
     if (area === 'releases' && request.method === 'POST' && id) {
       const { state, error } = (await request.json().catch(() => ({}))) as { state?: string; error?: string };
@@ -426,7 +440,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     return post ? show(post, lang && post.texts[lang] ? lang : post.lang, true) : nothing();
   }
 
-  async function show(post: Published, lang: string, isDraft = false): Promise<Response> {
+  async function show(published: Published, lang: string, isDraft = false): Promise<Response> {
+    const post = files.outside(published);
     const text = post.texts[lang];
     if (!text) return nothing();
     const ids = [...text.html.matchAll(/\[!music (\w+)=(\d+)\]/gu)].map((match) => [match[1]!, match[2]!] as const);
@@ -440,8 +455,6 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
 
   // --- The app's own files --------------------------------------------------------------------
 
-  const zipped = new Map<string, Uint8Array<ArrayBuffer>>();
-
   /** Installed on a phone or a desk, the app goes by the owner's name and mark. */
   function manifest(): Response {
     const { name, logo } = store.settings;
@@ -451,33 +464,15 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
     }, { headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache' } });
   }
 
-  async function files(path: string, request: Request): Promise<Response> {
-    const wanted = normalize(join(dist, decodeURIComponent(path)));
-    const isFile = wanted.startsWith(`${dist}/`) && existsSync(wanted) && path !== '/' && !path.endsWith('/');
-    const file = Bun.file(isFile ? wanted : join(dist, 'index.html'));
-    if (!isFile && /\.\w+$/u.test(path)) return new Response(null, { status: 404 });
-    // Not every server in front of this one compresses.
-    const zips = /\.(?:js|css|html|svg|webmanifest)$/u.test(file.name ?? '') && request.headers.get('accept-encoding')?.includes('gzip');
-    const key = `${file.name}:${file.lastModified}`;
-    if (zips && !zipped.has(key)) zipped.set(key, Bun.gzipSync(await file.arrayBuffer()));
-    return new Response(zips ? zipped.get(key) : file, {
-      headers: {
-        ...(zips ? { 'Content-Encoding': 'gzip', 'Content-Type': file.type } : {}),
-        Vary: 'Accept-Encoding',
-        'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-        ...guard(),
-      },
-    });
-  }
-
-  async function fetch(request: Request, running: Server<Peer>): Promise<Response | undefined> {
+  /** `upgrade` turns a request into a line for that session: an answer to give, nothing when it is taken care of, null when it cannot be done. */
+  async function fetch<Taken>(request: Request, upgrade: (session: string) => Taken | null): Promise<Response | Taken> {
     const url = new URL(request.url);
     const [, area, ...rest] = url.pathname.split('/');
     try {
       switch (area) {
         case 'sync':
           if (!auth.isOwner(request) || !auth.sameOrigin(request)) return no(401);
-          return running.upgrade(request, { data: { ready: false, session: auth.sessionOf(request)! } }) ? undefined : no(426);
+          return upgrade(auth.sessionOf(request)!) ?? no(426);
         case 'api':
           return await (rest[0] === 'site' ? siteApi(request, rest.slice(1), url) : rest[0] === 'note' ? guestApi(request, rest.slice(1), url) : api(request, rest, url));
         case 'mcp': {
@@ -492,7 +487,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         case 'app.webmanifest':
           return manifest();
         case 'media':
-          return await serveMedia(rest[0] ?? '', request);
+          return await files.serve(rest[0] ?? '', request);
         case 'read':
           return await reader(rest.filter(Boolean));
         case 'draft':
@@ -502,7 +497,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         case 'health':
           return new Response('ok');
         default:
-          return await files(url.pathname, request);
+          return await pages.file(url.pathname, request, guard());
       }
     } catch (error) {
       console.error(request.method, url.pathname, error);
@@ -511,11 +506,10 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   }
 
   return {
-    config, store, texts, releases, auth, agents,
-    start(port = config.port) {
-      server = Bun.serve<Peer>({ port, fetch, websocket, maxRequestBodySize: MEDIA_LIMIT });
-      releases.resume();
-      return server;
-    },
+    config, store, texts, releases, auth, agents, files, lines, hear, fetch,
+    /** What a stop cut short goes on. */
+    resume: () => releases.resume(),
+    /** Whether something is going on that no request waits for. */
+    get busy() { return releases.busy || files.busy; },
   };
 }

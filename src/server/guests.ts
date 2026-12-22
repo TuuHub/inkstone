@@ -2,12 +2,11 @@
 // and, where the owner lets them, say something in the margin under a name they
 // give. Nobody checks that name, so it is only ever shown as a guest's.
 
-import type { Database } from 'bun:sqlite';
-
 import { ID, type Post, type Remark, type Shared } from '../shared/model.ts';
 import type { GuestNote, GuestRemark } from '../shared/protocol.ts';
 import { findPlace, findWords, makePlace, type Quoted, type Range } from '../shared/text/places.ts';
 import { hash, secret } from './auth.ts';
+import type { Database } from './db.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 

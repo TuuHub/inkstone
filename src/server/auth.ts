@@ -2,13 +2,15 @@
 // ten minutes; after that, a passkey. Agents have names, and get in with a key
 // or by asking the owner on a page (oauth.ts).
 
-import type { Database } from 'bun:sqlite';
+import { createHash } from 'node:crypto';
+
 import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 
 import { ID } from '../shared/model.ts';
+import type { Database } from './db.ts';
 import { deviceOf } from './device.ts';
 
 const DAY = 24 * 60 * 60_000;
@@ -34,7 +36,7 @@ export interface Session { id: string; device: string; createdAt: string | null;
 export interface PasskeyInfo { id: string; device: string; createdAt: string }
 
 export const secret = (prefix = '') => prefix + Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url');
-export const hash = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex');
+export const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 
 /** These are how the log names other hands. */
 export const cleanName = (name: string) => {

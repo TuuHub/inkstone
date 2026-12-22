@@ -1,8 +1,18 @@
-import { Database } from 'bun:sqlite';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+// The tables, and the little that the rest asks of a database. Whether that is
+// a file on a machine or the storage of an object at the edge is not its business.
 
-export const DATA = process.env.DATA_DIR ?? 'data';
+export interface Query<Row, Given extends unknown[]> {
+  all(...given: Given): Row[];
+  get(...given: Given): Row | null;
+  run(...given: Given): { changes: number };
+}
+
+export interface Database {
+  query<Row = unknown, Given extends unknown[] = unknown[]>(sql: string): Query<Row, Given>;
+  /** All of it, or none. */
+  transaction<Result>(work: () => Result): () => Result;
+  exec(sql: string): unknown;
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS records (
@@ -79,6 +89,25 @@ CREATE TABLE IF NOT EXISTS sites (
   key TEXT
 ) STRICT;
 
+/* Buckets that files lie in, or did. New ones go to the one in use, if any. */
+CREATE TABLE IF NOT EXISTS buckets (
+  id TEXT PRIMARY KEY,
+  address TEXT NOT NULL,
+  region TEXT NOT NULL,
+  prefix TEXT NOT NULL,
+  key TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  public TEXT NOT NULL,
+  used INTEGER NOT NULL
+) STRICT;
+
+/* Pictures, sound and film: how large each is and where it lies. */
+CREATE TABLE IF NOT EXISTS files (
+  name TEXT PRIMARY KEY,
+  size INTEGER NOT NULL,
+  place TEXT NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS sessions (
   hash TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL
@@ -148,10 +177,8 @@ const SINCE: Record<string, Record<string, string>> = {
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
 };
 
-export function openDatabase(path?: string): Database {
-  if (!path) mkdirSync(DATA, { recursive: true });
-  const db = new Database(path ?? join(DATA, 'inkstone.db'), { create: true, strict: true });
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
+/** Makes what is not there yet. */
+export function prepare<Of extends Database>(db: Of): Of {
   db.exec(SCHEMA);
   for (const [table, columns] of Object.entries(SINCE)) {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);

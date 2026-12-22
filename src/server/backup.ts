@@ -1,11 +1,11 @@
 // A whole copy of the database every day, beside it. Copy the data folder
 // somewhere else and the copies go along.
 
-import type { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { DATA } from './db.ts';
+import type { Database } from './db.ts';
+import { DATA } from './machine.ts';
 
 const KEEP = 14;
 const HOUR_MS = 60 * 60_000;

@@ -2,10 +2,9 @@
 // page, which asks for it here, or by the built-in reader. The key in the
 // address opens one post for some hours, and is all that whoever has it can do.
 
-import type { Database } from 'bun:sqlite';
-
 import { hash, secret } from './auth.ts';
 import type { Config } from './config.ts';
+import type { Database } from './db.ts';
 import type { Published, Releases } from './release.ts';
 import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';

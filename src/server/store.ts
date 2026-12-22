@@ -1,11 +1,11 @@
 // The records and the texts, and the log every browser catches up from.
 
-import type { Database } from 'bun:sqlite';
 import * as Y from 'yjs';
 
 import { below, ID, isBody, isWritable, MAIN, NEW, NEW_SETTINGS, NEW_SPACE, postOfBody, readFields, SETTINGS, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
+import type { Database } from './db.ts';
 
 type Fields = Record<string, unknown>;
 

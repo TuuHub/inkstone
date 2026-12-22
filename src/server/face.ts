@@ -40,8 +40,9 @@ export async function leadsOut(address: string, find: typeof lookup = lookup): P
     const found = await find(host, { all: true });
     return found.length > 0 && found.every((entry) => !isInside(entry.address));
   } catch {
-    // Where a proxy does the asking, names are its business.
-    return throughProxy();
+    // Where a proxy does the asking, names are its business. At the edge there
+    // is no network around this to look into, and nobody to ask for a name.
+    return throughProxy() || navigator.userAgent === 'Cloudflare-Workers';
   }
 }
 

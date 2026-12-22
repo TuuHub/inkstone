@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,10 +17,8 @@ const dist = join(folder, 'dist');
 mkdirSync(dist);
 copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
-const { createApp } = await import('../src/server/app.ts');
 const { backUp } = await import('../src/server/backup.ts');
-const { readConfig } = await import('../src/server/config.ts');
-const { openDatabase } = await import('../src/server/db.ts');
+const { openDatabase, readConfig, start } = await import('../src/server/machine.ts');
 const { hasNews } = await import('../src/shared/model.ts');
 const { BLOCKS, BODY, readBody, writeBody } = await import('../src/shared/protocol.ts');
 type FromServer = import('../src/shared/protocol.ts').FromServer;
@@ -48,11 +46,10 @@ const port = 4789;
 const origin = `http://localhost:${port}`;
 const config = JSON.parse(readFileSync(join(folder, 'config.json'), 'utf8')) as object;
 writeFileSync(join(folder, 'config.json'), JSON.stringify({ ...config, preview: `http://localhost:${site.port}/preview` }));
-const app = createApp(
+const { app, server } = start(
   readConfig({ PORT: String(port), ORIGIN: origin, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret', UNSPLASH_ACCESS_KEY: 'photo-key', UNSPLASH_ADDRESS: `http://localhost:${site.port}/unsplash` }, folder),
   { db: openDatabase(':memory:'), dist, times: { every: 40, late: 400 } },
 );
-let server: ReturnType<typeof app.start>;
 let cookie = '';
 
 const call = (path: string, init: RequestInit = {}) => fetch(`${origin}${path}`, { ...init, headers: { cookie, ...(init.headers as Record<string, string>) } });
@@ -98,7 +95,6 @@ const tool = async (name: string, args: object = {}) => {
   return { error: result.isError ? result.content[0]!.text : null, data: result.isError ? null : JSON.parse(result.content[0]!.text) };
 };
 
-beforeAll(() => { server = app.start(); });
 afterAll(() => { void server.stop(true); void site.stop(true); });
 
 test('the link signs in once, and nothing answers without it', async () => {

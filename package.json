@@ -32,6 +32,7 @@
     "@tiptap/starter-kit": "3.35.3",
     "@tiptap/static-renderer": "3.35.3",
     "@tiptap/y-tiptap": "3.3.3",
+    "aws4fetch": "^1.0.20",
     "dompurify": "3.5.2",
     "lib0": "^0.2.121",
     "lxgw-wenkai-webfont": "^1.7.0",
