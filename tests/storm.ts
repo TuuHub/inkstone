@@ -1,18 +1,18 @@
 // Everything goes wrong at once, over and over: lines drop, tabs are killed,
 // the server stops in the middle, and people write, split and delete all the
 // while. At the end every word has to be somewhere it can be found again: in
-// the text, or among its versions, unless somebody who saw it deleted it. The
-// same goes for the words of a title, which are in the title or in the margin,
-// and for tags.
+// the text, in the margin or among its versions, unless somebody who saw it
+// deleted it or wrote over it. The same goes for the words of a title, which
+// are in the title or in the margin, and for tags.
 
 import * as Y from 'yjs';
 
-import { Browser, line, Place, state, until, words, write, type Tab } from './fakes.ts';
+import { Browser, line, Place, plain, state, swap, until, words, write, type Tab } from './fakes.ts';
 
 /** The same storm for the same seed, as far as the timing allows. */
 const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 
-export async function storm(seed: number, steps = 220): Promise<{ words: number; deleted: number; versions: number; restarts: number; beside: number }> {
+export async function storm(seed: number, steps = 220): Promise<{ words: number; deleted: number; versions: number; restarts: number; beside: number; aside: number }> {
   const random = dice(seed);
   const pick = <T>(from: T[]): T => from[Math.floor(random() * from.length)]!;
   const place = await new Place().start();
@@ -44,9 +44,15 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
         const word = `w${count += 1}`;
         written.set(word, post);
         const how = random();
-        if (how < 0.35 || !fragment.length) write(doc, ` ${word} `);
-        else {
-          const at = Math.floor(random() * fragment.length);
+        const at = Math.floor(random() * fragment.length);
+        const over = how < 0.55 && fragment.length ? [...plain(line(doc, at)).matchAll(/w\d+(?: +w\d+)?/gu)] : [];
+        if (how < 0.25 || !fragment.length) write(doc, ` ${word} `);
+        else if (over.length) {
+          // Another word for one or two that are there.
+          const was = pick(over);
+          for (const gone of was[0].match(/w\d+/gu)!) { deleted.add(gone); if (process.env.SAY) console.log('USER WRITES OVER', gone, word); }
+          swap(was[0], word, at)(doc);
+        } else {
           const text = line(doc, at);
           const place_ = Math.floor(random() * (text.length + 1));
           // Between words, not in the middle of another.
@@ -119,6 +125,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       throw new Error(`Seed ${seed}: ${String(error)}\n${state(...tabs())}`);
     } finally { clearInterval(nudge); }
     let versions = 0;
+    let aside = 0;
     const missing: string[] = [];
     for (const body of bodies) {
       const now = place.text(body);
@@ -128,7 +135,9 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       }
       const kept = place.store.versions(body).map(({ id }: { id: number }) => words(place.store.docFrom(place.store.version(id).state)));
       versions += kept.length;
-      const all = new Set([now, ...kept].flatMap((text: string) => text.match(/w\d+/gu) ?? []));
+      const laid = place.store.list('remark').flatMap((remark: { body: string; edit: object | null; closed: string | null }) => (remark.body === body && remark.edit && !remark.closed ? [JSON.stringify(remark.edit)] : []));
+      aside += laid.length;
+      const all = new Set([now, ...laid, ...kept].flatMap((text: string) => text.match(/w\d+/gu) ?? []));
       for (const [word, where] of written) if (where === body && !deleted.has(word) && !all.has(word)) missing.push(word);
     }
     const record = place.store.get('post', posts[0]);
@@ -138,7 +147,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
     for (const [tag, is] of tags) if (record.tags.includes(tag) !== (is === 'on')) missing.push(`${tag} is not ${is}`);
     for (const { sync } of tabs()) if (sync.posts.find(({ id }) => id === posts[0])?.title !== record.title) throw new Error(`Seed ${seed}: a browser and the server disagree about the title`);
     if (missing.length) throw new Error(`Seed ${seed}: lost ${missing.join(', ')}\n${record.title}\n${margin.join('\n')}`);
-    return { words: written.size, deleted: deleted.size, versions, restarts, beside: margin.length };
+    return { words: written.size, deleted: deleted.size, versions, restarts, beside: margin.length, aside };
   } finally {
     for (const browser of browsers) for (const tab of [...browser.tabs]) tab.kill();
     place.stop();

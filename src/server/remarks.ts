@@ -2,9 +2,12 @@
 // marked in the text, an agent gives and gets the words themselves.
 
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import * as Y from 'yjs';
 
 import { bodyId, NEW_REMARK, type Post, type Remark, type RemarkFields } from '../shared/model.ts';
+import type { BodyFrame } from '../shared/protocol.ts';
 import { hunks, makeHunk, steps, type Hunk } from '../shared/text/hunks.ts';
+import { meet } from '../shared/text/meet.ts';
 import { findPlace, findWords, letters, makePlace, type Range } from '../shared/text/places.ts';
 import { Mistake } from './mistake.ts';
 import type { Store } from './store.ts';
@@ -156,6 +159,42 @@ export class Remarks {
   /** The same for what an agent could not write itself. Null when there is too much of it. */
   lay(post: Post, lang: string, markdown: string, by: string) {
     try { return this.suggest(post, lang, markdown, by); } catch (error) { if (error instanceof Mistake) return null; throw error; }
+  }
+
+  /**
+   * Takes in what a browser wrote while somebody else wrote in the same text.
+   * Where both changed the same words, those written later stand and the others
+   * are laid beside. `change` is what that takes, on top of what came.
+   */
+  bringTogether({ body, data, vector, by: at }: BodyFrame, from: unknown): { rev: number | null; change?: Uint8Array | null; left?: boolean } {
+    const { rev: had, state } = this.store.body(body);
+    const last = this.store.lastHand(body)?.by ?? 'owner';
+    const stands = this.store.older(body, at) ? 'theirs' : 'mine';
+    let met: ReturnType<typeof meet> | null = null;
+    // Letter by letter it is still all there.
+    try { if (had) met = meet(vector, state, data, stands); } catch (error) { console.error('Not brought together:', body, error); }
+    if (met?.left) this.store.keepBoth(body, vector);
+    const rev = this.store.write(body, met?.change ? Y.mergeUpdates([data, met.change]) : data, 'owner', from, at);
+    if (rev === null || !met) return { rev };
+    let { left } = met;
+    if (met.wished) try { this.layState(body, met.wished, stands === 'mine' ? last : 'owner'); } catch (error) {
+      console.error('Not laid beside:', body, error);
+      this.store.keepBoth(body, stands === 'mine' ? state : vector);
+      left = true;
+    }
+    return { rev, change: met.change, left };
+  }
+
+  /** Lays beside a text how it would read in this state of it, a suggestion for each spot. */
+  private layState(body: string, state: Uint8Array, by: string): void {
+    const post = this.store.get('post', body.split(':')[0]!)!;
+    const { fragment, node } = this.open(body);
+    const open = this.store.list('remark').filter((remark) => remark.body === body && remark.edit && !remark.closed);
+    for (const change of hunks(node, this.texts.read(this.store.docFrom(state)))) {
+      const edit = { content: change.content.toJSON() as object[] ?? [], inline: change.inline };
+      const quote = this.quote(node, change);
+      if (!open.some((remark) => remark.quote === quote && JSON.stringify(remark.edit) === JSON.stringify(edit))) this.make({ post: post.id, body, ...makePlace(fragment, node, change), quote, edit }, by);
+    }
   }
 
   private why = (why: unknown) => String(why ?? '').trim().slice(0, 1000);

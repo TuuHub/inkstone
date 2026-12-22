@@ -97,7 +97,11 @@ export const BODY = {
   answer: 1,
   /** Either way: a change. */
   update: 2,
-  /** Server: your change number n is on disk, as this revision. Revision 0: its post is not here. */
+  /**
+   * Server: your change number n is on disk, as this revision. Revision 0: its
+   * post is not here. `by` is `left` when something in it, or in what was here,
+   * found no place in the text and is among the versions.
+   */
   ack: 3,
   /** Browser: put this among the versions, `by` being its name. Server: done. */
   keep: 4,
@@ -110,10 +114,10 @@ export interface BodyFrame {
   number: number;
   /** The text's revision on the server. */
   rev: number;
-  /** Who made the change. */
+  /** Who made the change. In one from a browser: when it was written, if that was a while ago. */
   by: string;
   data: Uint8Array;
-  /** `answer`: the server's state vector. */
+  /** `answer`: the server's state vector. `update` from a browser: the text as it stood there before it was brought together with the server's, if both were written in. */
   vector: Uint8Array;
 }
 

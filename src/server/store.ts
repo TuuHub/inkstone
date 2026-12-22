@@ -487,8 +487,20 @@ export class Store {
     return this.db.query<{ rev: number | null }, [string]>('SELECT MAX(rev) AS rev FROM (SELECT rev FROM bodies WHERE body = ?1 UNION ALL SELECT rev FROM body_updates WHERE body = ?1)').get(body)?.rev ?? 0;
   }
 
-  /** Adds a change to a text and passes it on. Null when its post is gone. */
-  write(body: string, data: Uint8Array, by = 'owner', from: unknown = null): number | null {
+  /** Who wrote in a text latest, and when, as far as that was noted. */
+  lastHand(body: string): { by: string; at: string } | null {
+    return this.db.query<{ by: string; at: string }, [string]>(`
+      SELECT by, at FROM (SELECT rev, by, at FROM bodies WHERE body = ?1 UNION ALL SELECT rev, by, at FROM body_updates WHERE body = ?1)
+      WHERE at IS NOT NULL ORDER BY at DESC, rev DESC LIMIT 1`).get(body);
+  }
+  /** Whether something written at `at` is older than what the latest hand in a text wrote. Nothing an agent wrote stands over a person's words. */
+  older(body: string, at: string): boolean {
+    const last = this.lastHand(body);
+    return last?.by === 'owner' && Date.parse(at) + AT_ONCE_MS < Date.parse(last.at);
+  }
+
+  /** Adds a change to a text and passes it on. Null when its post is gone. `at`: when it was written, if that was before now. */
+  write(body: string, data: Uint8Array, by = 'owner', from: unknown = null, at = ''): number | null {
     const post = isBody(body) ? this.get('post', postOfBody(body)) : null;
     if (!post) return null;
     // Throws on bytes that are not an update, before they reach the disk.
@@ -499,9 +511,9 @@ export class Store {
       const now = this.now();
       if (unseen) this.addVersion(body, post, this.body(body).state, by);
       try { this.keepVersion(body, post, by, now); } catch (error) { console.error('No version kept:', body, error); }
-      const written = this.db.query<{ rev: number }, [string, Uint8Array]>(
-        'INSERT INTO body_updates (body, data) VALUES (?, ?) RETURNING rev',
-      ).get(body, data)!.rev;
+      const written = this.db.query<{ rev: number }, [string, Uint8Array, string | null, string | null]>(
+        'INSERT INTO body_updates (body, data, by, at) VALUES (?, ?, ?, ?) RETURNING rev',
+      ).get(body, data, by === 'server' ? null : by, by === 'server' ? null : new Date(Math.min(Date.parse(at) || Infinity, now.getTime())).toISOString())!.rev;
       const loose = this.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM body_updates WHERE body = ?').get(body)!.n;
       // Where one row may only be so large, a text that outgrew it stays in its parts.
       if (loose >= FOLD_AFTER) try { this.fold(body); } catch (error) { console.error('Not folded:', body, error); }
@@ -533,11 +545,12 @@ export class Store {
 
   private fold(body: string): void {
     const { rev, state } = this.body(body);
+    const last = this.lastHand(body);
     // Through a document, which drops what was typed and deleted again.
     const doc = new Y.Doc();
     Y.applyUpdate(doc, state);
-    this.db.query('INSERT INTO bodies (body, rev, state) VALUES (?, ?, ?) ON CONFLICT (body) DO UPDATE SET rev = excluded.rev, state = excluded.state')
-      .run(body, rev, Y.encodeStateAsUpdate(doc));
+    this.db.query('INSERT INTO bodies (body, rev, state, by, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (body) DO UPDATE SET rev = excluded.rev, state = excluded.state, by = excluded.by, at = excluded.at')
+      .run(body, rev, Y.encodeStateAsUpdate(doc), last?.by ?? null, last?.at ?? null);
     this.db.query('DELETE FROM body_updates WHERE body = ?').run(body);
     doc.destroy();
   }

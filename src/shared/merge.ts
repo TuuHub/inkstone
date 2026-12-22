@@ -57,7 +57,7 @@ function spots(was: string[], now: string[], mine: boolean): Spot[] {
   return all;
 }
 
-const LETTER = /[\p{L}\p{N}\p{M}]/u;
+export const LETTER = /[\p{L}\p{N}\p{M}]/u;
 /** Whether two that end and begin at one spot would run into each other there, and make a word nobody wrote. */
 const runInto = (was: string[], left: Spot, right: Spot) =>
   left.to === right.from && LETTER.test((left.put.at(-1) ?? was[left.to - 1] ?? '').slice(-1)) && LETTER.test((right.put[0] ?? was[right.from] ?? '').slice(0, 1));

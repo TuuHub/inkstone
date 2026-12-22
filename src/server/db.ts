@@ -237,6 +237,9 @@ const SINCE: Record<string, Record<string, string>> = {
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
   // What the change took the place of, and what its writer sent where it came to something else.
   log: { was: 'TEXT', sent: 'TEXT' },
+  // Who wrote in a text last, and when.
+  bodies: { by: 'TEXT', at: 'TEXT' },
+  body_updates: { by: 'TEXT', at: 'TEXT' },
   // The keys that open, for a while also those before the last one.
   sites: { ring: 'TEXT' },
 };

@@ -105,7 +105,8 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   // First, so that a page has heard of a comment before it hears that an agent has.
   store.onActions((actions) => send({ type: 'sync', actions }));
   const events = new Events(store, auth, config.origin, (states) => send({ type: 'agents', agents: states }), reach);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events, shelf, widgets);
+  const remarks = new Remarks(store, texts);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, drafts, exports, guests, sites, files, events, shelf, widgets);
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     tell(writeBody({ kind: BODY.update, ...change }), from);
@@ -183,9 +184,10 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         vector: Y.encodeStateVectorFromUpdate(state),
       }));
     } else if (frame.kind === BODY.update) {
-      const rev = store.write(frame.body, frame.data, 'owner', line);
+      const { rev, change, left } = frame.vector.length ? remarks.bringTogether(frame, line) : { rev: store.write(frame.body, frame.data, 'owner', line, frame.by) };
+      if (change) line.send(writeBody({ kind: BODY.update, body: frame.body, rev: rev!, by: 'server', data: change }));
       // Revision 0 when its post is gone: the page decides what becomes of it.
-      line.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0 }));
+      line.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0, by: left ? 'left' : '' }));
     } else if (frame.kind === BODY.keep) {
       store.keepBoth(frame.body, frame.data);
       line.send(writeBody({ kind: BODY.keep, body: frame.body, by: frame.by }));

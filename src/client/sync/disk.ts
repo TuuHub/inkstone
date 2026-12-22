@@ -8,8 +8,10 @@ export interface PendingTx { order: number; tx: Tx }
  * How a text stands here. `open` holds what the server has not confirmed yet,
  * as the number of the last such change by each tab that made one. A tab only
  * strikes out what it knows was sent, so none can call another's work saved.
+ * `at`: when it was last written in here. `before`: how it stood when what the
+ * server had came in, until the server has brought the two together.
  */
-export interface BodyMeta { body: string; rev: number; open: Record<string, number> }
+export interface BodyMeta { body: string; rev: number; open: Record<string, number>; at?: string; before?: Uint8Array }
 /** A text as it stood before two sides were brought together, until the server has it. */
 export interface Keep { id: string; body: string; data: Uint8Array }
 /** What this browser held of another library, put by when this one took its place. */
@@ -17,8 +19,7 @@ export interface Aside { db: string; at: string; records: Snapshot[]; pending: P
 
 export const isDirty = (meta: BodyMeta | undefined): boolean => Boolean(meta && Object.keys(meta.open).length);
 /** Rows from before `open` only said whether there was anything. */
-const readMeta = (row: { body: string; rev: number; dirty?: boolean; open?: Record<string, number> }): BodyMeta =>
-  ({ body: row.body, rev: row.rev, open: row.open ?? (row.dirty ? { before: 1 } : {}) });
+const readMeta = ({ dirty, open, ...row }: Omit<BodyMeta, 'open'> & { dirty?: boolean; open?: Record<string, number> }): BodyMeta => ({ ...row, open: open ?? (dirty ? { before: 1 } : {}) });
 
 const NAME = 'inkstone';
 const KEEP = 'keep:';
@@ -186,14 +187,15 @@ export class Disk {
    * Puts by a change to a text and what is now known of it. `open` adds to what
    * waits for the server, `sent` strikes out what has reached it.
    */
-  saveBody(body: string, { rev = 0, open, sent, update, keep }: { rev?: number; open?: Record<string, number>; sent?: Record<string, number>; update?: Uint8Array; keep?: Keep }): Promise<void> {
+  saveBody(body: string, { rev = 0, open, at, before, sent, update, keep }: { rev?: number; open?: Record<string, number>; at?: string; before?: Uint8Array | null; sent?: Record<string, number>; update?: Uint8Array; keep?: Keep }): Promise<void> {
     if (update) this.makeSure();
     return this.write(['bodies', 'updates', 'meta'], (tx) => {
       const bodies = tx.objectStore('bodies');
       const there = bodies.get(body);
       there.onsuccess = () => {
-        const meta = there.result ? readMeta(there.result as BodyMeta) : { body, rev: 0, open: {} };
-        bodies.put({ body, rev: Math.max(meta.rev, rev), open: strike({ ...meta.open, ...open }, sent) });
+        const { before: had, ...meta } = there.result ? readMeta(there.result as BodyMeta) : { body, rev: 0, open: {}, before: undefined };
+        const stood = before === undefined ? had : before;
+        bodies.put({ ...meta, rev: Math.max(meta.rev, rev), open: strike({ ...meta.open, ...open }, sent), ...(at ? { at } : {}), ...(stood ? { before: stood } : {}) });
       };
       if (update) tx.objectStore('updates').add({ body, data: update });
       if (keep) tx.objectStore('meta').put(keep, `${KEEP}${keep.id}`);

@@ -59,6 +59,8 @@ interface Text {
   level: boolean;
   /** What each change on its way carries, so that an answer to it settles that and no more. */
   covers: Map<number, Record<string, number>>;
+  /** The number of the one that went out with how the text stood before the server's side came in. */
+  apart: number;
   /** Two sides were made to fit, so what came from there is news from here. */
   mended: boolean;
   /** Something in it does not fit where it stands. */
@@ -404,7 +406,7 @@ export class Sync {
 
   private load(body: string): Text {
     const doc = new Y.Doc();
-    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, sent: 0, acked: 0, level: false, covers: new Map(), mended: false, unfit: false, near: false, closed: false, ready: false };
+    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, sent: 0, acked: 0, level: false, covers: new Map(), apart: 0, mended: false, unfit: false, near: false, closed: false, ready: false };
     this.texts.set(body, text);
     doc.on('update', (update: Uint8Array, origin: unknown) => {
       if ((origin === REMOTE && !text.mended) || text.closed) return;
@@ -452,15 +454,16 @@ export class Sync {
     const here = this.meta.get(meta.body);
     const { [this.tab]: _, ...others } = meta.open;
     const own = here?.open[this.tab];
-    this.meta.set(meta.body, { body: meta.body, rev: here ? here.rev : meta.rev, open: { ...others, ...(own === undefined ? {} : { [this.tab]: own }) } });
+    this.meta.set(meta.body, { ...meta, ...(here?.before ? { before: here.before } : {}), ...(here?.at && here.at > (meta.at ?? '') ? { at: here.at } : {}), rev: here ? here.rev : meta.rev, open: { ...others, ...(own === undefined ? {} : { [this.tab]: own }) } });
   }
 
   /** Notes that the server lacks something of this text. */
   private owe(body: string, update?: Uint8Array): void {
     const meta = this.meta.get(body) ?? { body, rev: 0, open: {} };
     const open = { [this.tab]: ++this.count };
-    this.meta.set(body, { ...meta, open: { ...meta.open, ...open } });
-    void this.disk.saveBody(body, { open, update });
+    const at = new Date().toISOString();
+    this.meta.set(body, { ...meta, open: { ...meta.open, ...open }, at });
+    void this.disk.saveBody(body, { open, at, update });
   }
 
   /** Takes in what others wrote, all in one step. True when something could not be fitted in. */
@@ -482,7 +485,8 @@ export class Sync {
   /**
    * Takes in a change and keeps it. If that threw out something written here
    * that its author never saw, the text as it was goes among the versions.
-   * `rev` is null for what comes from another tab. `whole`: all that came while the two were apart, so it goes the other way too.
+   * `rev` is null for what comes from another tab. `whole`: all that came while the two were apart, so it goes the other way too,
+   * and where something of this one is still to go there, the server sees to both and says what became of it.
    */
   private receive(body: string, text: Text, update: Uint8Array, rev: number | null, whole = false): void {
     const owes = isDirty(this.meta.get(body));
@@ -501,11 +505,27 @@ export class Sync {
     } else work();
     // From a tab, it is on the disk already.
     const known = rev === null ? {} : { rev, update };
-    if (before) this.putBy(body, known, before);
+    if (before) this.putBy(body, known, before, whole && owes && !unfit);
     else {
       if (rev !== null) void this.disk.saveBody(body, known);
       if (unfit) this.putBy(body, {}, Y.encodeStateAsUpdate(text.doc));
     }
+  }
+
+  /** Takes in all that came while there was no line. Where there is something to send as well, notes how the text stood, for the server to bring the two together. */
+  private meetServer(body: string, text: Text, { data, rev }: BodyFrame): void {
+    const meta = this.meta.get(body);
+    const before = isDirty(meta) && !meta!.before ? Y.encodeStateAsUpdate(text.doc) : null;
+    let news = false;
+    const hear = () => { news = true; };
+    text.doc.on('update', hear);
+    // First on the disk: this tab may be gone before the server has it.
+    if (before) void this.disk.saveBody(body, { before });
+    this.receive(body, text, data, rev, true);
+    text.doc.off('update', hear);
+    if (!before) return;
+    if (news) this.meta.set(body, { ...this.meta.get(body)!, before });
+    else void this.disk.saveBody(body, { before: null });
   }
 
   /** Has the server keep this state of a text among its versions. `known`: what is put by in the same stroke. */
@@ -609,12 +629,14 @@ export class Sync {
     this.post(body, text, Y.mergeUpdates(updates), { [this.tab]: number });
   }
 
-  private post(body: string, text: Text, data: Uint8Array, covers: Record<string, number>): void {
+  /** `at`: when it was written, if not just now. `before`: how the text stood when the server's side came in. */
+  private post(body: string, text: Text, data: Uint8Array, covers: Record<string, number>, { at, before }: Pick<BodyMeta, 'at' | 'before'> = {}): void {
     text.sent += 1;
+    if (before) text.apart = text.sent;
     text.covers.set(text.sent, covers);
     // Its post first, or the server has no place for it.
     this.sendPending();
-    this.send(writeBody({ kind: BODY.update, body, number: text.sent, data }));
+    this.send(writeBody({ kind: BODY.update, body, number: text.sent, data, ...(at ? { by: at } : {}), ...(before ? { vector: before } : {}) }));
     this.expect();
   }
 
@@ -656,8 +678,12 @@ export class Sync {
       text.covers.delete(frame.number);
       // Revision 0 says that its post is not there. Whatever becomes of that, it is not saved.
       if (frame.rev && sent) {
-        this.meta.set(body, { body, rev: Math.max(meta.rev, frame.rev), open: strike(meta.open, sent) });
-        void this.disk.saveBody(body, { rev: frame.rev, sent });
+        const { before, ...rest } = meta;
+        const met = Boolean(before) && text.apart > 0 && frame.number >= text.apart;
+        if (met) text.apart = 0;
+        this.meta.set(body, { ...rest, rev: Math.max(meta.rev, frame.rev), open: strike(meta.open, sent), ...(before && !met ? { before } : {}) });
+        void this.disk.saveBody(body, { rev: frame.rev, sent, ...(met ? { before: null } : {}) });
+        if (frame.by === 'left') this.say({ what: 'both', body });
         this.stuck.delete(body);
       } else if (!frame.rev) {
         if (this.list('post').some(({ id }) => id === postOfBody(body))) setTimeout(() => { if (this.greeted) this.want(body); }, 1000);
@@ -669,22 +695,22 @@ export class Sync {
     }
 
     if (frame.kind === BODY.answer && text) {
-      if (frame.data.length > 2) this.receive(body, text, frame.data, frame.rev, true);
+      if (frame.data.length > 2) this.meetServer(body, text, frame);
       else void this.disk.saveBody(body, { rev: frame.rev });
       text.level = true;
       text.waiting = [];
       // Read again: fitting the two together may have added to it.
-      const { open } = this.meta.get(body) ?? meta;
-      this.meta.set(body, { body, rev: frame.rev, open });
+      const { open, before, at } = this.meta.get(body) ?? meta;
+      this.meta.set(body, { body, rev: frame.rev, open, ...(before ? { before } : {}), ...(at ? { at } : {}) });
       const missing = Y.encodeStateAsUpdate(text.doc, frame.vector);
       // An update with neither items nor deletions is two zero bytes. Deletions
       // alone are repeated even when known, so only a text changed here says any.
       // A server that was put back to an older copy lacks what nobody here owes it.
-      if (missing.length > 2 && (Object.keys(open).length || ahead(text.doc, frame.vector))) this.post(body, text, missing, { ...open });
+      if (missing.length > 2 && (Object.keys(open).length || ahead(text.doc, frame.vector))) this.post(body, text, missing, { ...open }, { at, before });
       else this.stuck.delete(body);
       if (Object.keys(open).length && missing.length <= 2) {
         this.meta.set(body, { body, rev: frame.rev, open: {} });
-        void this.disk.saveBody(body, { sent: open });
+        void this.disk.saveBody(body, { sent: open, before: null });
       }
       this.behind = this.behind.filter((other) => other !== body);
       this.catchUp();
