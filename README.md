@@ -448,7 +448,7 @@ They arrive finished: the styles of each kind once, then the block, with what
 was filled in around it for whoever wants to do more with it.
 
 ```html
-<style>.ink-eatery .eatery-title{…}</style>
+<style>.ink-block.ink-eatery .eatery-title{…}</style>
 <div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}">…</div>
 ```
 

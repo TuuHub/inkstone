@@ -133,7 +133,8 @@ export const fieldsOf = ({ given, title, by, lines }: BlockData): Record<string,
 
 export function draw(data: BlockData, block: BlockFields): Drawn {
   const { name } = block;
-  const root = `.ink-${name}`;
+  // Both names, so that what a theme says of every link and picture does not go before it.
+  const root = `.ink-block.ink-${name}`;
   const values = valuesOf(block.fields, data.given);
   // Not found, or not asked for yet: Apple still knows it by its number.
   const song: Scope = name === 'music' ? { ...data.song, song: data.song?.title || (data.given.id ? 'Apple Music' : '♪'), url: data.song?.url || (data.given.id ? `https://music.apple.com/us/song/${data.given.id}` : '') } : {};

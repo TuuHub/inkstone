@@ -91,7 +91,7 @@ test('a mark reads into its fields, and is checked like any other', () => {
   const { html, css, plain } = drawnFrom('[!eatery name="Ah <Po>" score=4 note="Noon only\nCome early" map=https://maps.example.com/1]');
   expect(html).toBe('<div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah &lt;Po&gt;&quot;,&quot;score&quot;:&quot;4&quot;,&quot;note&quot;:&quot;Noon only\\nCome early&quot;,&quot;map&quot;:&quot;https://maps.example.com/1&quot;}">'
     + '<h3 class="eatery-title">Ah &lt;Po&gt;</h3><span>★★★★</span><p>Noon only<br>Come early</p><a href="https://maps.example.com/1">maps.example.com</a></div>');
-  expect(css).toEndWith('.ink-eatery .eatery-title{color:teal}');
+  expect(css).toEndWith('.ink-block.ink-eatery .eatery-title{color:teal}');
   expect(plain).toBe('<h3>Ah &lt;Po&gt;</h3>★★★★<p>Noon only<br>Come early</p><a href="https://maps.example.com/1">maps.example.com</a>');
   const says = (text: string) => { const check = checkDirective(text, blocks.grammar); return check.status === 'bad' ? check.message : check.status; };
   expect(['[!eatery]', '[!eatery name=a score=9]', '[!eatery name=a score=0]', '[!eatery name=a open=dawn]', '[!eatery name=a map=x]', '[!eatery nam=a]', '[!eatery name=a score=5]'].map(says))
@@ -225,7 +225,7 @@ test('any site gets a block finished, and one that draws it gets it as it was wr
 
   const whole = await read('posts/out');
   expect(whole.blocks).toBeUndefined();
-  expect(whole.html).toStartWith('<style>.ink-eatery{');
+  expect(whole.html).toStartWith('<style>.ink-block.ink-eatery{');
   // The styles of each kind once, however often it is there.
   expect(whole.html.match(/<style>/gu)).toHaveLength(5);
   expect(whole.html).toContain('</style><p>Before</p><div class="ink-block ink-eatery"');
@@ -269,7 +269,7 @@ test('what is out keeps its look until it is given the new one', async () => {
   // Also where it stands in another one.
   expect(html).toContain('<h2>Inner</h2></div>');
   expect((await read('posts/out?plain')).html).toContain('<h2>Inner</h2>');
-  expect(html).toContain('.ink-eatery h2{color:olive}');
+  expect(html).toContain('.ink-block.ink-eatery h2{color:olive}');
   expect(html).not.toContain('teal');
   expect(html).toContain('<p>Before</p><div');
   expect((await read('posts/out?draws=*')).html).toContain('<p>[!eatery name="Ah Po" score=4]</p>');
