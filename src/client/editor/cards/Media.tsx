@@ -58,6 +58,7 @@ function VideoView(props: NodeViewProps) {
               key={`${file.url}:${loop}`}
               src={file.url}
               poster={still.url ?? undefined}
+              data-tall={w && h && h > w ? '' : undefined}
               style={w && h ? { aspectRatio: `${w} / ${h}` } : undefined}
               controls={!loop}
               autoPlay={loop}
