@@ -19,6 +19,8 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 | Published | What readers can open |
 | A space of notes | [Notes](notes.md), which never go out |
 
+The arrow in front of a name shows the titles in it, right in the sidebar.
+
 ## Finding your way
 
 - `⌘K` finds any post, by its title or its text, and every command. On Windows and Linux it is `Ctrl` instead of `⌘`.

@@ -175,8 +175,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-none { padding: 6px 8px; color: var(--ink-3); }
 .side-group { margin-bottom: 4px; }
 .side-more { margin-top: 14px; }
-.side-new { color: var(--ink-3); }
-:is(.side-space, .side-note) { position: relative; }
+.side-new, .side-others { color: var(--ink-3); }
+:is(.side-space, .side-note, .side-list) { position: relative; }
 :is(.side-space, .side-note) > .button { position: absolute; top: 2px; right: 2px; color: var(--ink-3); }
 .side-note > .button { top: 1px; opacity: 0; }
 .side-note:is(:hover, :focus-within) > .button { opacity: 1; }
@@ -203,8 +203,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-group ul::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: 0; width: 1px; background: var(--line-2); opacity: 0.7; }
 .side-group ul .side-row { height: 30px; }
 .side-group ul ul { margin: 0 0 2px 15.5px; padding-left: 4px; }
-.side-group ul:has(> li > .side-note) { padding-left: 4px; }
-.side-group ul.side-rest { margin-top: 0; padding-left: 30px; }
+.side-group ul:has(> li > :is(.side-note, .side-list)) { padding-left: 4px; }
+.side-group ul.side-rest { margin-top: 0; }
+/* Where the arrow stands, or would: the names are in one line with those of notes. */
+:is(.side-list > .side-row, .side-others) { padding-left: 34px; }
 .path { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--ink-3); }
 .path a { overflow: hidden; max-width: 200px; padding: 3px 6px; border-radius: 6px; text-overflow: ellipsis; white-space: nowrap; }
 .path a:has(> .icon) { display: flex; align-items: center; gap: 4px; padding-left: 2px; }

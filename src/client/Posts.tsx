@@ -8,7 +8,7 @@ import type { Glimpse } from './glimpses.ts';
 import { Icon } from './icons.tsx';
 import { allows, titleOf, useGlimpses, useNeeds, usePosts, useTags, useWaiting, useWorld } from './library.tsx';
 import { AgentMark } from './Marks.tsx';
-import { Dot, Head, inShelf, SHELF_NAMES, STATE_NAMES, useStanding } from './parts.tsx';
+import { dateOf, Dot, Head, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, useStanding } from './parts.tsx';
 import { go, Link, to, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { drag, shelvesOf, spaceName, useSpaces } from './spaces.tsx';
@@ -37,7 +37,7 @@ function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>;
   const cover = pictureUrl(post.shareImage || glimpse?.picture || '');
   const mine = post.tags.filter((id) => tags.has(id));
   const waiting = useWaiting().get(post.id);
-  const date = post.live ? post.publishedAt! : post.updatedAt;
+  const date = dateOf(post);
   return (
     <li className="entry" draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
       <time className="entry-date" dateTime={date} title={moment(date)}><b>{new Date(date).getDate()}</b><span>{inMonth.format(new Date(date))}</span></time>
@@ -69,11 +69,7 @@ export function Entries({ posts }: { posts: Post[] }) {
   const tags = useTags();
   const glimpses = useGlimpses();
   const names = React.useMemo(() => new Map(tags.map((tag) => [tag.id, tag.name])), [tags]);
-  const dateOf = (post: Post) => (post.live ? post.publishedAt! : post.updatedAt);
-  // What is still being written first, then what is out by when it came out.
-  const rank = (post: Post) => (post.archivedAt ? 2 : post.live ? 1 : 0);
-  const sorted = posts.toSorted((a, b) => rank(a) - rank(b) || dateOf(b).localeCompare(dateOf(a)));
-  const groups = Map.groupBy(sorted, groupOf);
+  const groups = Map.groupBy(inOrder(posts), groupOf);
   return (
     <>
       {[...groups].map(([name, list]) => (

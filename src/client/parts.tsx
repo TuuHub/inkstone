@@ -31,6 +31,12 @@ export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post): boolean =
   return shelf === 'all' || (shelf === 'drafts' ? !post.live : shelf === 'published' ? Boolean(post.live) : post.visibility === 'unlisted');
 };
 
+/** When it came out, or was last touched. */
+export const dateOf = (post: Post): string => (post.live ? post.publishedAt! : post.updatedAt);
+const rank = (post: Post) => (post.archivedAt ? 2 : post.live ? 1 : 0);
+/** What is still being written first, then what is out, and in each the latest. */
+export const inOrder = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => rank(a) - rank(b) || dateOf(b).localeCompare(dateOf(a)));
+
 /** Han text is counted by the character, the rest by the word. */
 export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
 

@@ -11,7 +11,7 @@ import { Icon, type IconName } from './icons.tsx';
 import { allows, homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useTrouble, useWorld } from './library.tsx';
 import { TROUBLE } from './trouble.ts';
 import { Logo } from './Marks.tsx';
-import { Face, inShelf, SHELF_NAMES } from './parts.tsx';
+import { Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
@@ -54,8 +54,50 @@ const byHeight = (event: React.DragEvent): Where => {
   return at < 0.28 ? 'before' : at > 0.72 ? 'after' : 'in';
 };
 
-/** This many at the top of a space, the rest a click away. */
+/** This many at the top of a space, or in a list of posts, and the rest a click away. */
 const AT_MOST = 24;
+const MOST_LISTED = 12;
+const More = ({ n, to: place }: { n: number; to: Place }) => (n > 0 ? <li><Link to={place} className="side-row side-others"><span className="row-label">{t('{n} more', { n })}</span></Link></li> : null);
+
+/** One post or note by its title. */
+function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
+  const route = useRoute();
+  const needs = useNeeds();
+  const current = route.page === 'post' && route.id === post.id;
+  return (
+    <Link to={to.post(post.id)} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
+      {children}
+      <span className="row-label">{titleOf(post)}</span>
+      {needs.has(post.id) && <span className="side-dot" title={t('{by} waits for an answer', { by: needs.get(post.id)!.name })} />}
+      {post.shared && <Icon name="link" size={12} />}
+    </Link>
+  );
+}
+
+/** Part of a site's posts. It leads to the list, and the arrow shows the titles right here. */
+function List({ space, shelf, posts, current }: { space: Space; shelf: Shelf; posts: Post[]; current: boolean }) {
+  const world = useWorld();
+  const key = `${space.id}:${shelf}`;
+  const open = useFolds().has(key) && posts.length > 0;
+  return (
+    <li>
+      <div className="side-list">
+        <Row to={to.shelf(shelf, space.id)} name={SHELF_NAMES[shelf]} count={posts.length} current={current} />
+        {posts.length > 0 && <Fold open={open} always onTurn={() => turn([key])} />}
+      </div>
+      <Unfold open={open}>
+        <ul>
+          {inOrder(posts).slice(0, MOST_LISTED).map((post) => (
+            <li key={post.id} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
+              <Titled post={post}><PostDot post={post} /></Titled>
+            </li>
+          ))}
+          <More n={posts.length - MOST_LISTED} to={to.shelf(shelf, space.id)} />
+        </ul>
+      </Unfold>
+    </li>
+  );
+}
 
 function Notes({ space, under = '' }: { space: Space; under?: string }) {
   const posts = usePosts();
@@ -65,29 +107,21 @@ function Notes({ space, under = '' }: { space: Space; under?: string }) {
   return (
     <ul>
       {some.map((post) => <Note key={post.id} post={post} space={space} />)}
-      {some.length < notes.length && <li><button type="button" className="side-row" onClick={() => go(to.shelf('all', space.id))}><span className="row-label">{t('{n} more', { n: notes.length - some.length })}</span></button></li>}
+      <More n={notes.length - some.length} to={to.shelf('all', space.id)} />
     </ul>
   );
 }
 
 function Note({ post, space }: { post: Post; space: Space }) {
   const world = useWorld();
-  const route = useRoute();
   const posts = usePosts();
   const open = useFolds().has(post.id);
-  const needs = useNeeds();
   const inside = posts.some((other) => other.under === post.id && !other.archivedAt);
-  const current = route.page === 'post' && route.id === post.id;
   const drop = useDrop((id, where) => { place(world, id, post, where); if (where === 'in') turn([post.id], true); }, byHeight);
   return (
     <li>
       <div className="side-note" {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop}>
-        <Link to={to.post(post.id)} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
-          <Icon name="posts" />
-          <span className="row-label">{titleOf(post)}</span>
-          {needs.has(post.id) && <span className="side-dot" title={t('{by} waits for an answer', { by: needs.get(post.id)!.name })} />}
-          {post.shared && <Icon name="link" size={12} />}
-        </Link>
+        <Titled post={post}><Icon name="posts" /></Titled>
         {inside && <Fold open={open} always onTurn={() => turn([post.id])} />}
         {allows(world, 'write') && <Button icon="plus" label={t('New note under it')} shortcut={KEYS.under} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />}
       </div>
@@ -111,9 +145,9 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
   const folded = useFolds().has(space.id);
   const mine = posts.filter((post) => post.space === space.id);
   const at = route.page === 'posts' && route.space === space.id ? route.shelf : null;
-  const count = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post))).length;
+  const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post)));
   // The rare ones only where there is something in them.
-  const shelves = shelvesOf(space.kind).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || count(shelf));
+  const shelves = shelvesOf(space.kind).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length);
   const notes = space.kind === 'notes';
   const label = notes ? t('New note') : t('New post');
   const begin = () => newPost(world, { space: space.id });
@@ -151,7 +185,7 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
       </div>
       <Unfold open={!folded}>
         {notes && <Notes space={space} />}
-        {shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <li key={shelf}><Row to={to.shelf(shelf, space.id)} name={SHELF_NAMES[shelf]} count={count(shelf)} current={at === shelf} /></li>)}</ul>}
+        {shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <List key={shelf} space={space} shelf={shelf} posts={within(shelf)} current={at === shelf} />)}</ul>}
       </Unfold>
     </li>
   );
