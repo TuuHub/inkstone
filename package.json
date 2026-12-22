@@ -55,7 +55,7 @@
     "@types/jsdom": "21",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "chart.js": "^4.6.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -72,7 +72,7 @@
     "recharts": "^3.11.3",
     "tailwind-merge": "^3.7.3",
     "three": "^0.188.0",
-    "typescript": "5.9.3",
+    "typescript": "7.1.2",
     "vite": "8.4.5"
   }
 }
