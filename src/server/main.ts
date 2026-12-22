@@ -5,7 +5,7 @@ const db = openDatabase();
 const { app, server } = start(readConfig(), { db });
 backUpDaily(db);
 console.log(`${app.store.settings.name} is on ${app.config.origin} (port ${server.port})`);
-if (!app.auth.passkeys()) console.log(`Sign in within ten minutes: ${app.auth.makeLink()}`);
+if (!app.auth.passkeys() && !app.auth.passwords()) console.log(`Sign in within ten minutes: ${app.auth.makeLink()}`);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {

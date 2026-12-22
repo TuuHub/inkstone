@@ -8,9 +8,15 @@ import type { WidgetWish } from '../shared/text/widget-guide.ts';
 import type { Room } from './Reach.tsx';
 import type { Made } from './widgets.ts';
 
+export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean }
 export interface Me {
   owner: boolean;
   passkeys: number;
+  passwords: boolean;
+  /** The site was given a name already. */
+  named: boolean;
+  /** Who is signed in. Null when they have not said yet, absent when nobody is. */
+  person?: Person | null;
   name: string;
   logo: string;
   logoInk: boolean;
@@ -92,6 +98,10 @@ export const api = {
   useLink: (code: string) => post('login/link', { code }),
   loginOptions: () => post<never>('login/options'),
   login: (answer: unknown) => post('login/passkey', answer),
+  loginWith: (email: string, password: string) => post('login/password', { email, password }),
+  saveAccount: (said: { site?: string; name: string; email: string }) => post<{ person: Person }>('account', said).then(({ person }) => person),
+  setPassword: (password: string) => post('account/password', { password }),
+  dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
   passkeyOptions: () => post<never>('passkey/options'),
   addPasskey: (answer: unknown) => post('passkey/register', answer),

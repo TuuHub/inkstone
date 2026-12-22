@@ -3,7 +3,7 @@ import * as React from 'react';
 import { MAIN, type Author, type SettingsFields } from '../shared/model.ts';
 import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
 import { Agents } from './Agents.tsx';
-import { api, type Device, type Passkey } from './api.ts';
+import { api, Refused, type Device, type Passkey, type Person } from './api.ts';
 import { Ask } from './Docs.tsx';
 import { Icon } from './icons.tsx';
 import { languageName, ownName, usePosts, useSettings, useWorld } from './library.tsx';
@@ -24,6 +24,7 @@ import { setTheme, useTheme, type Theme } from './theme.ts';
 import { sure } from './ui/Over.tsx';
 import { ago, Button, Dialog, Keys, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
 
+const LEAST_PASSWORD = 8;
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
 // --- The site ----------------------------------------------------------------------
@@ -419,7 +420,39 @@ function LinkDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+function PasswordDialog({ person, onClose, onDone }: { person: Person; onClose: () => void; onDone: () => void }) {
+  const [password, setPassword] = React.useState('');
+  const [short, setShort] = React.useState(false);
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (password.length < LEAST_PASSWORD) return setShort(true);
+    void api.setPassword(password).then(() => { say(t('Saved')); onDone(); }, failed);
+  };
+  return (
+    <Dialog onClose={onClose} className="dialog-sure" label={t('Password')}>
+      <h2>{t('Password')}</h2>
+      <form className="dialog-password" onSubmit={save} noValidate>
+        <input hidden type="email" autoComplete="username" value={person.email} readOnly />
+        <input className="field" type="password" autoComplete="new-password" autoFocus aria-label={t('Password')} value={password} onChange={(event) => { setShort(false); setPassword(event.target.value); }} />
+        <p role={short ? 'alert' : undefined}>{t('At least {n} characters', { n: LEAST_PASSWORD })}</p>
+        <div><Button onClick={onClose}>{t('Cancel')}</Button><Button kind="main" type="submit">{t('Save')}</Button></div>
+      </form>
+    </Dialog>
+  );
+}
+
 function Account() {
+  const [person, setPerson] = React.useState<Person | null>(null);
+  const [changing, setChanging] = React.useState(false);
+  const who = React.useCallback(() => { api.me().then((me) => setPerson(me.person ?? null), () => undefined); }, []);
+  React.useEffect(who, [who]);
+  const rename = (set: Partial<Pick<Person, 'name' | 'email'>>) => {
+    if (!person) return;
+    api.saveAccount({ name: person.name, email: person.email, ...set }).then(setPerson, (error) => {
+      if (error instanceof Refused && error.data.error === 'email') say(t('Check the email address'), { bad: true });
+      else failed();
+    });
+  };
   const { sync } = useWorld();
   const [seen, setSeen] = React.useState<{ devices: Device[]; passkeys: Passkey[] } | null>(null);
   const [linking, setLinking] = React.useState(false);
@@ -442,6 +475,17 @@ function Account() {
   };
   return (
     <Group>
+      {person && (
+        <>
+          <Row name={t('Your name')}><Line label={t('Your name')} value={person.name} check={(name) => (name ? { good: name } : { bad: t('Required') })} onSave={(name) => rename({ name })} /></Row>
+          <Row name={t('Email')}><Line label={t('Email')} value={person.email} check={(email) => (email ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
+          <Row name={t('Password')}>
+            {person.password && Boolean(seen?.passkeys.length) && <Button onClick={() => void api.dropPassword().then(() => { who(); say(t('Removed')); }, failed)}>{t('Remove')}</Button>}
+            <Button kind="plain" onClick={() => setChanging(true)}>{person.password ? t('Change@password') : t('Set@password')}</Button>
+          </Row>
+          {changing && <PasswordDialog person={person} onClose={() => setChanging(false)} onDone={() => { setChanging(false); who(); }} />}
+        </>
+      )}
       <Row name={t('Passkey')}><Button kind="plain" onClick={add}>{t('Add')}</Button></Row>
       {seen?.passkeys.map((key) => (
         <div key={key.id} className="set-row set-under">

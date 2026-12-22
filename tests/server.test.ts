@@ -605,6 +605,40 @@ test('an app is let in by the owner on a page, and keeps its own keys', async ()
   expect((await token({ grant_type: 'refresh_token', refresh_token: second.refresh_token })).status).toBe(400);
 });
 
+test('an account is a name, an address and a way in that needs no mail', async () => {
+  const me = async (as = cookie) => (await fetch(`${origin}/api/me`, { headers: { cookie: as } })).json() as Promise<{ owner: boolean; passwords: boolean; named: boolean; person?: { id: string; name: string; email: string; password: boolean } | null }>;
+  expect(await me()).toMatchObject({ owner: true, passwords: false, person: null });
+  expect((await fetch(`${origin}/api/account`, { method: 'POST', body: '{}' })).status).toBe(401);
+  expect(await (await post('/api/account', { name: ' ', email: 'lin@example.com' })).json()).toEqual({ error: 'name' });
+  for (const email of ['', 'lin', 'lin@localhost', 'a b@example.com', 'lin@@example.com']) expect(await (await post('/api/account', { name: '林一', email })).json()).toEqual({ error: 'email' });
+  const authors = app.store.settings.authors.length;
+  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false } });
+  expect(app.store.settings.name).toBe('海边');
+  expect(app.store.settings.authors.length).toBe(Math.max(1, authors));
+  // Later changes leave the site and its authors alone.
+  await post('/api/account', { name: '林二', email: 'lin@example.com' });
+  expect(app.store.settings.name).toBe('海边');
+  expect(app.store.settings.authors.length).toBe(Math.max(1, authors));
+
+  const into = (email: string, password: string) => fetch(`${origin}/api/login/password`, { method: 'POST', body: JSON.stringify({ email, password }) });
+  expect((await into('lin@example.com', '')).status).toBe(401);
+  expect((await post('/api/account/password', { password: 'short' })).status).toBe(400);
+  expect((await post('/api/account/password', { password: '海边的椅子倒了' + '两次' })).status).toBe(200);
+  const good = await into('LIN@example.com', '海边的椅子倒了两次');
+  expect(good.status).toBe(200);
+  expect(await me(good.headers.get('set-cookie')!.split(';')[0])).toMatchObject({ owner: true, passwords: true, person: { name: '林二', password: true } });
+  // Nobody outside is told what address there is.
+  expect(JSON.stringify(await me(''))).not.toContain('lin@');
+
+  // An address there is and one there is not answer alike, and both slow down.
+  for (const email of ['lin@example.com', 'nobody@example.com']) {
+    for (let time = 0; time < 5; time += 1) expect((await into(email, 'wrong')).status).toBe(401);
+    expect((await into(email, '海边的椅子倒了两次')).status).toBe(429);
+  }
+  await call('/api/account/password', { method: 'DELETE' });
+  expect(await me()).toMatchObject({ passwords: false, person: { password: false } });
+});
+
 test('the owner sees where they are signed in, and can end it elsewhere', async () => {
   const { link } = await (await post('/api/devices')).json() as { link: string };
   const phone = await fetch(`${origin}/api/login/link`, { method: 'POST', headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1' }, body: JSON.stringify({ code: link.split('#')[1] }) });
