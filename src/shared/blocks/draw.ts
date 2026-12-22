@@ -113,7 +113,7 @@ export interface Drawn {
 
 const PLAIN_TAGS = /<(\/?)(section|article|header|footer|aside|figure|figcaption|address)(?=[\s>])[^>]*>/giu;
 /** The same words and pictures with nothing around them. */
-const bare = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>/giu, '').replace(PLAIN_TAGS, '<$1div>')
+const bare = (html: string) => html.replace(/<\/(span|b|strong|small|time)>\s*<(?=(?:span|b|strong|small|time|a)[\s>])/giu, '</$1> <').replace(/<svg[\s\S]*?<\/svg>/giu, '').replace(PLAIN_TAGS, '<$1div>')
   .replace(/<([a-z][a-z0-9]*)((?:\s[^>]*)?)>/giu, (_, tag: string, attributes: string) => `<${tag}${[...attributes.matchAll(/\s(href|src|alt|controls|datetime|colspan|rowspan)(?:="[^"]*")?/giu)].map((match) => match[0]).join('')}>`)
   .replace(/<\/?span>/giu, '').replace(/\s*\n\s*/gu, '\n').trim();
 

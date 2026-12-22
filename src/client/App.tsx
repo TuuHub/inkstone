@@ -118,7 +118,7 @@ export function App() {
           {route.page === 'post' ? <PostPage key={route.id} id={route.id} lang={route.lang} sideOpen={sideOpen} />
             : route.page === 'tags' ? <Tags sideOpen={sideOpen} />
               : route.page === 'tag' ? <TagPage key={route.id} id={route.id} sideOpen={sideOpen} />
-                : route.page === 'settings' ? <Settings section={route.section} sideOpen={sideOpen} />
+                : route.page === 'settings' ? <Settings section={route.section} item={route.item} sideOpen={sideOpen} />
                   : <Posts key={route.space} space={route.space} shelf={route.shelf} sideOpen={sideOpen} />}
         </main>
       </div>

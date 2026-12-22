@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import { MAIN, type Author, type SettingsFields } from '../shared/model.ts';
 import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
+import { Blocks } from './Blocks.tsx';
 import { api, type Agent, type Device, type Passkey, type Permission } from './api.ts';
 import { Icon } from './icons.tsx';
 import { languageName, ownName, useAgents, usePosts, useSettings, useWorld } from './library.tsx';
@@ -11,7 +12,7 @@ import type { Imported, Shelf } from './outside/import.ts';
 import { Area, Copied, Face, Group, Head, Line, MAY, SetRow as Row, Tabs, type Level } from './parts.tsx';
 import { addPasskey } from './passkey.ts';
 import { Reach } from './Reach.tsx';
-import { go, type Section } from './route.ts';
+import { go, Link, type Section } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
@@ -529,9 +530,9 @@ function Account() {
   );
 }
 
-const PAGES: Record<Section, () => React.ReactNode> = { look: Look, account: Account, site: Site, sites: Sites, authors: Authors, languages: Languages, features: Extras, agents: Agents, storage: StoragePage, import: Import, export: Export };
+const PAGES: Record<Section, (props: { item?: string }) => React.ReactNode> = { look: Look, account: Account, site: Site, sites: Sites, authors: Authors, languages: Languages, blocks: Blocks, features: Extras, agents: Agents, storage: StoragePage, import: Import, export: Export };
 
-export function Settings({ section, sideOpen }: { section: Section; sideOpen: boolean }) {
+export function Settings({ section, item, sideOpen }: { section: Section; item?: string; sideOpen: boolean }) {
   const Page = PAGES[section];
   return (
     <>
@@ -549,11 +550,12 @@ export function Settings({ section, sideOpen }: { section: Section; sideOpen: bo
             )}
           </Pop>
         )}
+        {item && <nav className="path" aria-label={t('Where it is')}><Link to={`/settings/${section}`}><Icon name="left" />{SECTION_NAMES[section]}</Link></nav>}
       </Head>
       <div className="scroll">
         <div className="sets">
-          <h1>{SECTION_NAMES[section]}</h1>
-          <Page key={section} />
+          {!item && <h1>{SECTION_NAMES[section]}</h1>}
+          <Page key={section} item={item} />
         </div>
       </div>
     </>

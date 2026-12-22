@@ -3,14 +3,17 @@
 
 import * as React from 'react';
 
+import { CARDS } from '../shared/blocks/cards.ts';
 import { MAIN, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { api, type SiteLinks } from './api.ts';
+import { useHost } from './editor/host.ts';
+import { Icon } from './icons.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
 import { nameTrouble, openSpace, spaceName, useSpaces } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
-import { Button, say } from './ui/ui.tsx';
+import { Button, Menu, Pop, say } from './ui/ui.tsx';
 
 const showWhole = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 const failed = () => say(t('That did not work, try again'), { bad: true });
@@ -24,6 +27,26 @@ const pattern = (last: string, needs?: string) => (text: string): { good: string
   if (!url.includes(last)) url = `${url.replace(/\/$/u, '')}/${last}`;
   return { good: url };
 };
+
+/** Blocks this site has a look of its own for: it is given them as they were written. */
+function Draws({ space, onChange }: { space: Space; onChange: (draws: string[]) => void }) {
+  const { blocks: { all, code, grammar }, named } = useHost();
+  const { draws } = space;
+  const fixed = space.id === MAIN ? [...named].filter((name) => !grammar[name]?.moves) : [];
+  const nameOf = (name: string) => (name === CARDS ? t('Galleries and cards') : all.get(name)?.label || grammar[name]?.label || code[name]?.label || name);
+  const others = [...all.keys(), CARDS].filter((name) => !fixed.includes(name));
+  return (
+    <span className="chips">
+      {fixed.map((name) => <span key={name} className="chip">{nameOf(name)}</span>)}
+      {draws.filter((name) => !fixed.includes(name)).map((name) => (
+        <button key={name} type="button" className="chip" title={t('Remove {name}', { name: nameOf(name) })} onClick={() => onChange(draws.filter((other) => other !== name))}>{nameOf(name)}<Icon name="close" size={10} /></button>
+      ))}
+      <Pop label={t('Drawn by the site')} placement="bottom-end" button={(props) => <Button icon="plus" label={t('Add')} {...props} />}>
+        {(close) => <Menu many onDone={close} items={others.map((name) => ({ id: name, label: nameOf(name), checked: draws.includes(name), run: () => onChange(draws.includes(name) ? draws.filter((other) => other !== name) : [...draws, name]) }))} />}
+      </Pop>
+    </span>
+  );
+}
 
 function Site({ space, named, links, onLinks }: { space: Space; named: boolean; links: SiteLinks | undefined; onLinks: () => void }) {
   const world = useWorld();
@@ -76,6 +99,7 @@ function Site({ space, named, links, onLinks }: { space: Space; named: boolean; 
           </>
         )}
       </Row>
+      <Row name={t('Drawn by the site')}><Draws space={space} onChange={(draws) => set({ draws })} /></Row>
       {key && (
         <div className="set-key" ref={showWhole}>
           <p>{t('The key is shown only once')}</p>
