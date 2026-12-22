@@ -13,6 +13,7 @@ export const NOW = '2026-07-28';
 const BEFORE = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const VERSION = 'io.modelcontextprotocol/protocolVersion';
 const SERVER = 'io.modelcontextprotocol/serverInfo';
+const SKILLS = 'io.modelcontextprotocol/skills';
 const HOUR = 60 * 60_000;
 
 const reply = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -25,9 +26,9 @@ const fromHeader = (value: string | null) => {
 };
 
 /** `events` twice: once as the extension has it, once where clients looked before it was one. */
-const ABLE = { tools: {}, events: {}, extensions: { [EVENTS]: {} } };
+const ABLE = { tools: {}, prompts: {}, resources: {}, events: {}, extensions: { [EVENTS]: {}, [SKILLS]: {} } };
 /** What names what it is about, which a header has to say too. */
-const NAMED = ['tools/call', 'events/poll', 'events/stream', 'events/subscribe', 'events/unsubscribe'];
+const NAMED = ['tools/call', 'prompts/get', 'resources/read', 'events/poll', 'events/stream', 'events/subscribe', 'events/unsubscribe'];
 
 export async function answerMcp(request: Request, agent: Agent, agents: Agents, events: Events): Promise<Response> {
   const answer = async (message: Message) => await events.answer(message.method, message.params ?? {}, agent) ?? agents.answer(message, agent, request.signal);
@@ -46,7 +47,7 @@ export async function answerMcp(request: Request, agent: Agent, agents: Agents, 
     const answers: object[] = [];
     for (const one of Array.isArray(body) ? body : [body]) {
       const said = one.method === 'initialize'
-        ? { result: { protocolVersion: BEFORE.includes(String(one.params?.protocolVersion)) ? one.params!.protocolVersion : BEFORE[0], capabilities: { tools: {}, events: {} }, serverInfo: agents.about(), instructions: agents.instructions() } }
+        ? { result: { protocolVersion: BEFORE.includes(String(one.params?.protocolVersion)) ? one.params!.protocolVersion : BEFORE[0], capabilities: { tools: {}, prompts: {}, resources: {}, events: {} }, serverInfo: agents.about(), instructions: agents.instructions() } }
         : one.method === 'ping' ? { result: {} } : await answer(one);
       if (one.id !== undefined && one.id !== null) answers.push({ jsonrpc: '2.0', id: one.id, ...said });
     }
@@ -57,7 +58,7 @@ export async function answerMcp(request: Request, agent: Agent, agents: Agents, 
   const { id, method, params } = first;
   const mismatch = asked !== header ? 'MCP-Protocol-Version'
     : request.headers.get('mcp-method') !== method ? 'Mcp-Method'
-      : NAMED.includes(method ?? '') && fromHeader(request.headers.get('mcp-name')) !== params?.name ? 'Mcp-Name' : null;
+      : NAMED.includes(method ?? '') && fromHeader(request.headers.get('mcp-name')) !== (params?.name ?? params?.uri) ? 'Mcp-Name' : null;
   if (mismatch) return failed(id, 400, -32020, `The ${mismatch} header does not say what the request says.`);
   if (asked !== NOW) return failed(id, 400, -32022, `This server does not speak ${asked}.`, { supported: [NOW], requested: asked });
   if (id === undefined || id === null) return new Response(null, { status: 202 });
@@ -75,7 +76,7 @@ export async function answerMcp(request: Request, agent: Agent, agents: Agents, 
     result: {
       resultType: 'complete', ...said.result,
       // What an agent may do can change any time.
-      ...(method === 'tools/list' || method === 'events/list' ? { ttlMs: 60_000, cacheScope: 'private' } : {}),
+      ...(/^(?:(?:tools|events|prompts|resources|skills)\/list|(?:skills|prompts)\/get|resources\/(?:read|templates\/list))$/u.test(method ?? '') ? { ttlMs: 60_000, cacheScope: 'private' } : {}),
       _meta: { [SERVER]: agents.about() },
     },
   });

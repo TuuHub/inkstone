@@ -614,10 +614,24 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .block-row > .icon { flex: none; color: var(--ink-3); }
 .block-row code { margin-left: 10px; color: var(--ink-3); font: inherit; }
 .block-row:hover { background: linear-gradient(var(--hover), var(--hover)) no-repeat -10px 0 / calc(100% + 20px); }
-.block-new { display: flex; gap: 6px; padding-top: 12px; }
+.wish { width: 100%; margin-bottom: 8px; border-radius: 12px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line-2); }
+.wish:focus-within { box-shadow: inset 0 0 0 1px var(--ink-3); }
+.wish > .area { width: 100%; min-height: 64px; max-height: 240px; padding: 14px 16px 6px; overflow: auto; font-size: 14px; line-height: 1.6; }
+.wish > div { display: flex; align-items: center; gap: 2px; padding: 6px 8px 8px; }
+.wish > div > span { flex: 1; min-width: 0; padding: 0 8px; color: var(--ink-3); font-size: 13px; text-align: right; }
+.wish > div > .button { flex: none; }
+.wish > div > .button-icon { margin-right: 2px; }
+.wish > .code-bad { padding: 2px 16px 0; }
 .sets:has(> .block-page) { max-width: 1080px; padding-top: 20px; }
 .block-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 48px; align-items: start; }
-.block-page > header { display: flex; grid-column: 1 / -1; align-items: center; gap: 8px; }
+.block-page > header { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: 8px; }
+.block-page > header .line { flex: 1; }
+.block-page > header .wish { margin: 8px 0 0; }
+.block-page > header .wish { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.block-page > header .wish > .area { min-height: 44px; padding: 11px 16px; }
+.block-page > header .wish > div { grid-area: 1 / 2; }
+.block-page > header .wish > .code-bad { grid-column: 1 / -1; padding-bottom: 8px; }
+@media (max-width: 640px) { .block-page > header .wish { display: block; } .block-page > header .wish > .area { min-height: 40px; padding-bottom: 0; } }
 .block-page > header .line { margin-left: -10px; }
 .block-page > header .line input { height: 44px; padding: 0 10px; border-radius: 9px; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
 .block-page > header .line input:is(:hover, :focus) { background: var(--hover); }

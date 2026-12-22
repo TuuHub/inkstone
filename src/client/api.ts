@@ -111,6 +111,9 @@ export const api = {
   oldLooks: (block: string) => get<{ waiting: number }>(`blocks?block=${encodeURIComponent(block)}`).then(({ waiting }) => waiting),
   redraw: (block: string) => post<{ redrawn: number }>(`blocks/redraw?block=${encodeURIComponent(block)}`).then(({ redrawn }) => redrawn),
 
+  /** By the model behind the server, when there is one. Gives the file. */
+  designBlock: (wish: string, file?: string) => post<{ file: string }>('blocks/design', { wish, file }).then((made) => made.file),
+
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),
   leaveBucket: () => ask<Storage>('DELETE', 'storage'),

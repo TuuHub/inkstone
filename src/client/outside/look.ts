@@ -1,6 +1,6 @@
 // What somebody picked or dropped, whatever it is, as one shelf of posts.
 
-import { readBlock } from '../../shared/blocks/file.ts';
+import { takeBlock } from '../../shared/blocks/file.ts';
 import { listed } from '../../shared/words.ts';
 import { readGhost } from './ghost.ts';
 import { readMarkdown, readPage } from './pages.ts';
@@ -26,9 +26,7 @@ export async function readShelf(picked: File[]): Promise<Shelf> {
   for (const [path, blob] of files) {
     if (/\.json$/iu.test(path)) {
       const text = await blob.text();
-      const block = readBlock(text);
-      if (block) blocks.push(block);
-      else if (/"posts"\s*:/u.test(text)) several.push(readGhost(text));
+      if (/"posts"\s*:/u.test(text)) several.push(readGhost(text));
     } else if (/\.xml$/iu.test(path)) {
       const text = await blob.text();
       if (/<rss\b/u.test(text)) several.push(readWordPress(text));
@@ -36,7 +34,10 @@ export async function readShelf(picked: File[]): Promise<Shelf> {
       posts.push(readMarkdown(path, await blob.text()));
       from.add('Markdown');
     } else if (PAGES.test(path)) {
-      posts.push(readPage(path, await blob.text()));
+      const text = await blob.text();
+      const block = takeBlock(text);
+      if (block) { blocks.push(block); continue; }
+      posts.push(readPage(path, text));
       from.add('HTML');
     }
   }

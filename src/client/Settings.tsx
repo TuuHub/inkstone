@@ -2,7 +2,6 @@ import * as React from 'react';
 
 import { MAIN, type Author, type SettingsFields } from '../shared/model.ts';
 import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
-import { Blocks } from './Blocks.tsx';
 import { Agents } from './Agents.tsx';
 import { api, type Device, type Passkey } from './api.ts';
 import { Icon } from './icons.tsx';
@@ -456,7 +455,10 @@ function Account() {
   );
 }
 
-const PAGES: Record<Section, (props: { item?: string }) => React.ReactNode> = { look: Look, account: Account, site: General, authors: Authors, blocks: Blocks, sites: Sites, agents: Agents, storage: StoragePage, transfer: Transfer };
+/** With the reader of block files, which nothing else needs. */
+const Blocks = React.lazy(() => import('./Blocks.tsx').then((page) => ({ default: page.Blocks })));
+
+const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, blocks: Blocks, sites: Sites, agents: Agents, storage: StoragePage, transfer: Transfer };
 
 export function Settings({ section, item, sideOpen }: { section: Section; item?: string; sideOpen: boolean }) {
   const Page = PAGES[section];
@@ -481,7 +483,7 @@ export function Settings({ section, item, sideOpen }: { section: Section; item?:
       <div className="scroll">
         <div className="sets">
           {!item && <h1>{SECTION_NAMES[section]}</h1>}
-          <Page key={section} item={item} />
+          <React.Suspense><Page key={section} item={item} /></React.Suspense>
         </div>
       </div>
     </>
