@@ -10,6 +10,7 @@
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 
+import type { Ability, Permission } from './may.ts';
 import type { ModelName, Remark, SettingsFields, Writable } from './model.ts';
 
 /**
@@ -40,7 +41,7 @@ export interface SyncAction {
   record: string;
   op: Op;
   set: Fields;
-  /** `owner`, or the name an agent goes by. */
+  /** The id of a person (`owner` is the first), or the name an agent goes by. */
   by: string;
 }
 
@@ -64,6 +65,17 @@ export interface AgentState {
   listens: boolean;
 }
 
+/** Who the person at this screen is here, and what the others go by. It comes before anything else, and again when it changes. */
+export interface You {
+  id: string;
+  may: Permission;
+  without: Ability[];
+  /** The spaces they are let into, or null for all there are and will be. Whatever a page has from others is not theirs to keep. */
+  spaces: string[] | null;
+  /** The name of everybody who writes or wrote here, by id. */
+  people: Record<string, string>;
+}
+
 export type FromClient =
   /** `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. */
   | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number }
@@ -71,6 +83,9 @@ export type FromClient =
   | { type: 'tx'; tx: Tx };
 
 export type FromServer =
+  | { type: 'you'; you: You }
+  /** They may not write in this text, or not any more. What they wrote in it has not been taken. */
+  | { type: 'barred'; body: string }
   /** `gone` is there when this library was put back to an older copy of itself: what was deleted on purpose. */
   | { type: 'all'; db: string; run: string; sync: number; records: Snapshot[]; bodies: Record<string, number>; gone?: string[] }
   | { type: 'since'; run: string; sync: number; actions: SyncAction[]; bodies: Record<string, number> }

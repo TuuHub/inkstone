@@ -257,6 +257,12 @@ export const ID = /^[A-Za-z0-9_-]{6,64}$/u;
 export const LANG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/u;
 export const SLUG = /^[\p{Ll}\p{Lo}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{N}]+)*$/u;
 
+/** Whoever signs in, as the log names them. All the others in it are agents, a guest, or the server. */
+export const OWNER = 'owner';
+const PERSON = /^p_[0-9a-f-]{36}$/u;
+export const newPerson = () => `p_${crypto.randomUUID()}`;
+export const isPerson = (by: string): boolean => by === OWNER || PERSON.test(by);
+
 /** The document one language of a post is written in. */
 export const bodyId = (post: Pick<Post, 'id' | 'lang'>, lang: string) => (lang === post.lang ? post.id : `${post.id}:${lang}`);
 export const postOfBody = (body: string) => body.split(':', 1)[0]!;

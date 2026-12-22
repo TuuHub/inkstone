@@ -125,6 +125,23 @@ CREATE TABLE IF NOT EXISTS songs (
   at INTEGER NOT NULL
 ) STRICT;
 
+/* Whoever signs in. The first of them is "owner", which is also how the log names them. */
+CREATE TABLE IF NOT EXISTS people (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password TEXT,
+  created_at TEXT NOT NULL,
+  /* As for agents. */
+  may TEXT NOT NULL DEFAULT 'publish',
+  without TEXT,
+  spaces TEXT,
+  /* How far the log was when what they may see last changed: a copy from before then is not theirs any more. */
+  let_in INTEGER NOT NULL DEFAULT 0,
+  /* They are gone, but what they wrote still says who it was. */
+  left_at TEXT
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS sessions (
   hash TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL
@@ -201,8 +218,10 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 /** What a table made by an earlier version lacks. */
 const SINCE: Record<string, Record<string, string>> = {
   about: { home: 'TEXT' },
-  sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT' },
-  passkeys: { device: "TEXT NOT NULL DEFAULT ''" },
+  sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
+  links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
+  passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
+  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT' },
   agents: { spaces: 'TEXT', without: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
 };

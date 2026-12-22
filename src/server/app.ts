@@ -5,11 +5,11 @@ import { createHash } from 'node:crypto';
 import * as Y from 'yjs';
 
 import { SKILL, skillFor } from '../shared/blocks/guide.ts';
-import { ID, isBody, langsOf, MAIN, SETTINGS } from '../shared/model.ts';
+import { ID, isBody, langsOf, MAIN, NEW_SETTINGS, postOfBody, SETTINGS, type Post } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents, instructions, ownBlocks } from './agents.ts';
 import { answerQuestion, designBlock } from './ask.ts';
-import { Auth, hash, type Leave, type Permission } from './auth.ts';
+import { Auth, hash, may, OWNER, type Ability, type Leave, type Permission } from './auth.ts';
 import { Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
@@ -23,6 +23,7 @@ import { moveIn } from './home.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
 import { OAuth, type AskedFor } from './oauth.ts';
 import { allModels, providerMark, searchModels } from './outside.ts';
+import { People, Sight, type Member } from './people.ts';
 import { Photos } from './photos.ts';
 import { previewPiece } from './preview.ts';
 import { FOLLOW, renderList, renderPost } from './reader.ts';
@@ -87,28 +88,54 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const unread = new UnreadEdits(store);
   const guests = new Guests(db, store, texts, new URL(config.origin).protocol === 'https:');
   const auth = new Auth(db, config.origin);
+  const people = new People(store, auth);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
   const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   const lines = new Set<Line>();
-  const tell = (message: string | Uint8Array, but?: unknown) => { for (const line of lines) if (line.ready && line !== but) line.send(message); };
-
-  const send = (message: FromServer) => tell(JSON.stringify(message));
-  const present = (presence: Presence) => send({ type: 'presence', presence });
+  /** Who is at the other end of a line, and what of the library is theirs. Looked up again when that changes. */
+  const ends = new WeakMap<Line, { me: Member; sight: Sight }>();
+  function endOf(line: Line) {
+    const known = ends.get(line);
+    if (known) return known;
+    const person = auth.personIn(line.session);
+    const me = person && people.member(person);
+    if (!me) return null;
+    const end = { me, sight: new Sight(store, me.spaces) };
+    ends.set(line, end);
+    return end;
+  }
+  /** To every page that is connected, whatever of it is for the person there. */
+  function tell(make: (end: { me: Member; sight: Sight }) => FromServer | Uint8Array | null, but?: unknown): void {
+    for (const line of [...lines]) {
+      const end = line.ready && line !== but ? endOf(line) : null;
+      const message = end && make(end);
+      if (message) line.send(message instanceof Uint8Array ? message : JSON.stringify(message));
+    }
+  }
+  const introduce = () => tell(({ me }) => youAre(me));
+  const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
+  const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names() } });
   const photos = new Photos(config);
 
   // First, so that a page has heard of a comment before it hears that an agent has.
-  store.onActions((actions) => send({ type: 'sync', actions }));
-  const events = new Events(store, auth, config.origin, (states) => send({ type: 'agents', agents: states }), reach);
+  store.onActions((actions) => tell(({ sight }) => {
+    const theirs = sight.actions(actions);
+    return theirs.length ? { type: 'sync', actions: theirs } : null;
+  }));
+  const events = new Events(store, auth, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests, sites, files, events, shelf);
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
-    tell(writeBody({ kind: BODY.update, ...change }), from);
+    const frame = writeBody({ kind: BODY.update, ...change });
+    tell(({ sight }) => (sight.post(postOfBody(change.body)) ? frame : null), from);
   });
 
   // --- The socket ------------------------------------------------------------------
 
   /** A device that was signed out hears nothing more. */
   const hangUp = (session: string | null) => { for (const line of lines) if (line.session === session) line.close(4401, 'signed out'); };
+
+  const linesOf = (person: string) => [...lines].filter(({ session }) => auth.personIn(session) === person);
 
   function hear(line: Line, message: string | Uint8Array): void {
     try {
@@ -121,6 +148,9 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   }
 
   function hearRecord(line: Line, message: FromClient): void {
+    const end = endOf(line);
+    if (!end) return line.close(4401, 'signed out');
+    const { me, sight } = end;
     const answer = (reply: FromServer) => line.send(JSON.stringify(reply));
     if (message.type === 'hello') {
       if (!(message.blocks >= BLOCKS)) {
@@ -132,19 +162,21 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       // Before anything is said of what there is.
       const { run } = store;
       const last = store.last();
-      const bodies = store.revisions();
+      const bodies = sight.revisions();
       const has = Number(message.sync) || 0;
       const ours = message.db === store.id && has > 0;
       const strayed = ours && store.strayed({ run: message.run, sync: has, rev: Number(message.rev) || 0 });
-      if (ours && !strayed) answer({ type: 'since', run, sync: last, actions: store.since(has), bodies });
-      else answer({ type: 'all', db: store.id, run, sync: last, records: store.all(), bodies, ...(strayed ? { gone: store.gone() } : {}) });
-      answer({ type: 'agents', agents: events.states() });
+      answer(youAre(me));
+      if (ours && !strayed && people.current(me, has)) answer({ type: 'since', run, sync: last, actions: sight.actions(store.since(has)), bodies });
+      else answer({ type: 'all', db: store.id, run, sync: last, records: sight.records(), bodies, ...(strayed ? { gone: sight.gone() } : {}) });
+      answer({ type: 'agents', agents: sight.agents(events.states()) });
     } else if (message.type === 'ping') {
       answer({ type: 'pong' });
     } else if (message.type === 'tx') {
       let done: ReturnType<typeof store.apply>;
       try {
-        done = store.apply(message.tx);
+        const trouble = people.trouble(me, message.tx);
+        done = trouble ? { refused: trouble } : store.apply(message.tx, me.id, may(me, 'delete'));
       } catch (error) {
         // A full disk is no reason to hang up: the page keeps it, and the rest may go through.
         console.error('Not put by:', message.tx.id, error);
@@ -153,40 +185,65 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       }
       if ('refused' in done) answer({ type: 'refused', tx: message.tx.id, reason: done.refused });
       // One sent twice was told to everyone the first time.
-      else answer({ type: 'sync', actions: [done] });
+      else answer({ type: 'sync', actions: sight.actions([done]) });
     }
   }
 
   function hearBody(line: Line, bytes: Uint8Array): void {
     const frame = readBody(bytes);
-    if (!line.ready || !isBody(frame.body)) return;
+    const end = endOf(line);
+    if (!end || !line.ready || !isBody(frame.body)) return;
     try {
-      answerBody(line, frame);
+      answerBody(line, frame, end);
     } catch (error) {
       console.error('Not put by:', frame.body, error);
       line.send(JSON.stringify({ type: 'stuck', of: frame.body } satisfies FromServer));
     }
   }
 
-  function answerBody(line: Line, frame: ReturnType<typeof readBody>): void {
-    if (frame.kind === BODY.ask) {
-      const { rev, state } = store.body(frame.body);
+  function answerBody(line: Line, frame: ReturnType<typeof readBody>, { me, sight }: { me: Member; sight: Sight }): void {
+    // One they may not see is answered as one that is not there.
+    const there = sight.post(postOfBody(frame.body));
+    if (there && frame.kind !== BODY.ask && !may(me, 'write')) {
+      line.send(JSON.stringify({ type: 'barred', body: frame.body } satisfies FromServer));
+    } else if (frame.kind === BODY.ask) {
+      const { rev, state } = there ? store.body(frame.body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
       line.send(writeBody({
         kind: BODY.answer, body: frame.body, rev,
         data: frame.data.length ? Y.diffUpdate(state, frame.data) : state,
         vector: Y.encodeStateVectorFromUpdate(state),
       }));
     } else if (frame.kind === BODY.update) {
-      const rev = store.write(frame.body, frame.data, 'owner', line);
+      const rev = there ? store.write(frame.body, frame.data, me.id, line) : null;
       // Revision 0 when its post is gone: the page decides what becomes of it.
       line.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0 }));
     } else if (frame.kind === BODY.keep) {
-      store.keepBoth(frame.body, frame.data);
+      if (there) store.keepBoth(frame.body, frame.data, me.id);
       line.send(writeBody({ kind: BODY.keep, body: frame.body, by: frame.by }));
     }
   }
 
-  // --- The owner's requests ------------------------------------------------------------
+  // --- What the app asks for ------------------------------------------------------------
+
+  /** Whether they may ask for this at all. What it is about is looked at where it is answered. */
+  function mayAsk(me: Member, method: string, area: string | undefined): boolean {
+    if (me.id === OWNER) return true;
+    const runs = may(me, 'manage') && me.spaces === null;
+    switch (area) {
+      // Who gets in, and how, is the owner's alone.
+      case 'people': case 'agents': case 'oauth': return false;
+      case 'sites': case 'storage': return runs;
+      case 'blocks': return runs || (method === 'GET' && may(me, 'write'));
+      case 'ask': case 'media': case 'photos': case 'restate': return may(me, 'write');
+      default: return true;
+    }
+  }
+  const whoIs = (request: Request): Member | null => {
+    const person = auth.personOf(request);
+    return person === null ? null : people.member(person);
+  };
+  /** What each thing that is done to a post takes. */
+  const TAKES: Record<string, Permission | Ability> = { publish: 'publish', unpublish: 'publish', adopt: 'publish', share: 'publish', draft: 'write', keep: 'write', 'take-back': 'write', dismiss: 'write', without: 'read' };
 
   async function api(request: Request, path: string[], url: URL): Promise<Response> {
     const { method } = request;
@@ -194,11 +251,15 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     const read = async <T>() => (await request.json().catch(() => ({}))) as T;
     const [area, id, more] = path;
 
+    const me = whoIs(request);
     if (area === 'me' && method === 'GET') {
-      const owner = auth.isOwner(request);
       return json({
-        owner, passkeys: auth.passkeys(), name: store.settings.name, logo: store.settings.logo, logoInk: store.settings.logoInk,
-        ...(owner ? {
+        in: Boolean(me), owner: me?.id === OWNER, passkeys: auth.passkeys(), passwords: auth.passwords(), named: store.settings.name !== NEW_SETTINGS.name, name: store.settings.name, logo: store.settings.logo, logoInk: store.settings.logoInk,
+        ...(me ? {
+          person: auth.person(me.id),
+          ways: auth.passkeys(me.id),
+          may: me.may, without: me.without, spaces: me.spaces,
+          people: people.names(),
           directives: config.directives,
           code: config.code,
           previews: Boolean(config.preview),
@@ -208,29 +269,60 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
           draft: config.draft,
           origin: config.origin,
         } : {}),
-      }, 200, owner ? { 'Set-Cookie': auth.renewed(request) } : {});
+      }, 200, me ? { 'Set-Cookie': auth.renewed(request) } : {});
     }
     if (area === 'login' && method === 'POST') {
       if (id === 'link') {
         const { code } = await read<{ code?: string }>();
-        if (!auth.useLink(String(code ?? ''))) return no(401, 'link');
+        const person = auth.useLink(String(code ?? ''));
+        if (!person) return no(401, 'link');
         // The first one in most likely writes in the language they browse in.
         const { createdAt, updatedAt } = store.settings;
         const tongue = /^[a-z]{2,3}/u.exec(request.headers.get('accept-language')?.toLowerCase() ?? '')?.[0];
         if (createdAt === updatedAt && tongue) store.set('settings', SETTINGS, { languages: [tongue] }, 'owner');
-        return json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request) });
+        return json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request, person) });
       }
       if (id === 'options') return json(await auth.loginOptions());
       if (id === 'passkey') {
-        const good = await auth.login(await read()).catch(() => false);
-        return good ? json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request) }) : no(401, 'passkey');
+        const person = await auth.login(await read()).catch(() => null);
+        return person ? json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request, person) }) : no(401, 'passkey');
+      }
+      if (id === 'password') {
+        const { email, password } = await read<{ email?: string; password?: string }>();
+        const known = await auth.knows(String(email ?? ''), String(password ?? ''));
+        if (!known) return no(401, 'password');
+        if ('wait' in known) return json({ error: 'wait', seconds: Math.ceil(known.wait / 1000) }, 429);
+        return json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request, known.person) });
       }
       return no(404);
     }
 
-    if (!auth.isOwner(request)) return no(401, 'login');
+    if (!me) return no(401, 'login');
+    if (!mayAsk(me, method, area)) return no(403, 'may');
+    const sight = new Sight(store, me.spaces);
 
     switch (area) {
+      // What they go by, and from the owner at first what the site is called as well.
+      case 'account': {
+        if (id === 'password') {
+          if (method === 'DELETE') { auth.dropPassword(me.id); return json({ ok: true }); }
+          const { password } = await read<{ password?: string }>();
+          return method !== 'POST' ? no(405) : await auth.setPassword(me.id, String(password ?? '')) ? json({ ok: true }) : no(400, 'password');
+        }
+        if (method !== 'POST') return no(405);
+        const { site, name, email } = await read<{ site?: string; name?: string; email?: string }>();
+        const first = !auth.person(me.id);
+        const wrong = auth.setPerson(me.id, String(name ?? ''), String(email ?? ''));
+        if (wrong) return no(400, wrong);
+        const person = auth.person(me.id)!;
+        introduce();
+        if (me.id !== OWNER) return json({ person });
+        const called = typeof site === 'string' ? site.trim().slice(0, 80) : '';
+        // Whoever sets it up is most likely who writes.
+        const authors = first && !store.settings.authors.length ? { authors: [{ id: crypto.randomUUID(), name: person.name, url: '', avatar: '', bio: '' }] } : {};
+        if (called || 'authors' in authors) store.set('settings', SETTINGS, { ...(called ? { name: called } : {}), ...authors }, 'owner');
+        return json({ person });
+      }
       case 'logout': {
         const here = auth.sessionOf(request);
         if (method !== 'POST') return no(405);
@@ -239,15 +331,40 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         return json({ ok: true }, 200, { 'Set-Cookie': cookie });
       }
       case 'devices':
-        if (method === 'GET') return json({ devices: auth.sessions(request), passkeys: auth.passkeyList() });
-        if (method === 'DELETE' && id) { auth.endSession(id); hangUp(id); return json({ ok: true }); }
-        // A way in for a phone or another browser, handed over by the owner.
-        return method === 'POST' ? json({ link: auth.makeLink() }) : no(405);
+        if (method === 'GET') return json({ devices: auth.sessions(request), passkeys: auth.passkeyList(me.id) });
+        if (method === 'DELETE' && id) { if (auth.endSession(id, me.id)) hangUp(id); return json({ ok: true }); }
+        // A way in for a phone or another browser, handed over by whoever it is for.
+        return method === 'POST' ? json({ link: auth.makeLink(undefined, me.id) }) : no(405);
       case 'passkey':
-        if (method === 'DELETE' && id) { auth.removePasskey(decodeURIComponent(id)); return json({ ok: true }); }
+        if (method === 'DELETE' && id) { auth.removePasskey(decodeURIComponent(id), me.id); return json({ ok: true }); }
         if (method !== 'POST') return no(405);
-        if (id === 'options') return json(await auth.registerOptions(store.settings.name));
-        return (await auth.register(await read(), request).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
+        if (id === 'options') return json(await auth.registerOptions(store.settings.name, me.id));
+        return (await auth.register(await read(), request, me.id).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
+      case 'people': {
+        if (!id) {
+          if (method === 'GET') return json({ people: people.all() });
+          if (method !== 'POST') return no(405);
+          const { email, ...leave } = await read<{ email?: string } & Leave>();
+          const made = people.invite(String(email ?? ''), leave);
+          if ('wrong' in made) return no(400, made.wrong);
+          return json({ person: people.all().find((one) => one.id === made.id), link: people.linkFor(made.id) }, 201);
+        }
+        if (more === 'link') {
+          const link = method === 'POST' && people.linkFor(id);
+          return link ? json({ link }) : no(404);
+        }
+        const lines = linesOf(id);
+        if (method === 'DELETE') {
+          if (!people.remove(id)) return no(404);
+          for (const line of lines) { ends.delete(line); line.close(4401, 'signed out'); }
+          return json({ ok: true });
+        }
+        if (method !== 'PATCH') return no(405);
+        if (!people.allow(id, await read<Leave>())) return no(400, 'leave');
+        // They come straight back, and are given what is theirs now.
+        for (const line of lines) { ends.delete(line); line.close(4409, 'let into something else'); }
+        return json({ ok: true });
+      }
       case 'oauth': {
         if (method !== 'POST') return no(405);
         const { asked = {}, name, may, spaces } = await read<{ asked?: AskedFor; name?: string; may?: Permission | null; spaces?: string[] | null }>();
@@ -314,12 +431,12 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       case 'export': {
         if (method !== 'GET') return no(405);
         const post = id ? store.get('post', id) : null;
-        if (id && !post) return no(404);
+        if (id && !(post && sight.post(post.id))) return no(404);
         const file = (name: string, type: string) => ({ headers: { 'Content-Type': type, 'Content-Disposition': `attachment; filename="export.${name.split('.').at(-1)}"; filename*=UTF-8''${encodeURIComponent(name)}`, 'Cache-Control': 'no-store' } });
         // One text is one file. Anything more comes in a zip.
         if (post && langsOf(post).length === 1) return new Response(exports.markdown(post, post.lang), file(exports.name(post, post.lang), 'text/markdown; charset=utf-8'));
         const name = post ? exports.name(post, post.lang).replace(/\.md$/u, '') : `${store.settings.name.replace(/[\\/:*?"<>|]/gu, ' ').trim() || 'inkstone'} ${new Date().toISOString().slice(0, 10)}`;
-        return new Response(zip(await exports.entries(post ? [post] : store.list('post'), url.searchParams.get('media') !== '0')), file(`${name}.zip`, 'application/zip'));
+        return new Response(zip(await exports.entries(post ? [post] : store.list('post').filter(({ space }) => sight.space(space)), url.searchParams.get('media') !== '0')), file(`${name}.zip`, 'application/zip'));
       }
       case 'songs':
         if (id === 'search') return json({ songs: await songs.search(url.searchParams.get('q') ?? '').catch(() => []) });
@@ -361,21 +478,27 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       case 'restate': {
         const body = decodeURIComponent(id ?? '');
         if (method !== 'POST' || !isBody(body)) return no(400);
+        if (!sight.post(postOfBody(body))) return no(404);
         return store.restate(body, new Uint8Array(await request.arrayBuffer()), Number(url.searchParams.get('rev'))) ? json({ ok: true }) : no(409, 'moved');
       }
       case 'versions': {
         const body = decodeURIComponent(id ?? '');
-        if (method === 'POST') return json({ changed: agents.restore(Number(id), 'owner') });
-        if (/^\d+$/u.test(body)) {
-          const version = store.version(Number(body));
-          return version ? new Response(new Uint8Array(version.state), { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : no(404);
+        const version = /^\d+$/u.test(body) ? store.version(Number(body)) : null;
+        const seen = sight.post(postOfBody(version?.body ?? body));
+        if (method === 'POST') {
+          if (!version || !seen) return no(404);
+          return may(me, 'write') ? json({ changed: agents.restore(Number(id), me.id) }) : no(403, 'may');
         }
-        return isBody(body) ? json({ versions: store.versions(body) }) : no(400);
+        if (/^\d+$/u.test(body)) {
+          return version && seen ? new Response(new Uint8Array(version.state), { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : no(404);
+        }
+        return !isBody(body) ? no(400) : seen ? json({ versions: store.versions(body) }) : no(404);
       }
       case 'posts': {
-        if (method !== 'POST' || !id || !ID.test(id)) return no(404);
+        if (method !== 'POST' || !id || !ID.test(id) || !sight.post(id) || !Object.hasOwn(TAKES, more ?? '')) return no(404);
+        if (!may(me, TAKES[more!]!)) return no(403, 'may');
         if (more === 'publish') {
-          const done = await releases.publish(id, 'owner');
+          const done = await releases.publish(id, me.id);
           if (done && 'release' in done) unread.keep(id);
           return done ? json(done, 'issues' in done ? 422 : 200) : no(404);
         }
@@ -385,21 +508,22 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         }
         if (more === 'share') {
           const { open, remarks } = await read<{ open?: boolean; remarks?: boolean }>();
-          const shared = guests.share(id, open === true, typeof remarks === 'boolean' ? remarks : undefined, 'owner');
+          const shared = guests.share(id, open === true, typeof remarks === 'boolean' ? remarks : undefined, me.id);
           return shared === undefined ? no(404) : json({ shared });
         }
         if (more === 'adopt') return json({ ok: await releases.adopt(id) });
-        if (more === 'unpublish') return json(releases.unpublish(id, 'owner') ?? {});
+        if (more === 'unpublish') return json(releases.unpublish(id, me.id) ?? {});
         if (more === 'keep') { unread.keep(id); return json({ ok: true }); }
-        if (more === 'take-back') { unread.takeBack(id); return json({ ok: true }); }
+        if (more === 'take-back') { unread.takeBack(id, me.id); return json({ ok: true }); }
         if (more === 'without') {
           const doc = unread.without(id, String((await read<{ body?: string }>()).body ?? ''));
           return json({ doc: doc && texts.read(doc).toJSON() });
         }
-        if (more === 'dismiss') { store.set('post', id, { asked: null }, 'owner'); return json({ ok: true }); }
+        if (more === 'dismiss') { store.set('post', id, { asked: null }, me.id); return json({ ok: true }); }
         return no(404);
       }
       case 'releases':
+        if (id && !(may(me, 'publish') && sight.space(store.get('release', id)?.space ?? ''))) return no(404);
         return method === 'POST' && id && more === 'retry' && releases.retry(id) ? json({ ok: true }) : no(404);
       default:
         return no(404);
@@ -407,6 +531,11 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   }
 
   // --- A guest's requests: the one note they have a link to ------------------------------
+
+  const sees = (request: Request, note: Post) => {
+    const me = whoIs(request);
+    return Boolean(me && new Sight(store, me.spaces).space(note.space));
+  };
 
   async function guestApi(request: Request, [key = '', area, id]: string[], url: URL): Promise<Response> {
     const { method } = request;
@@ -418,8 +547,8 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       const answer = JSON.stringify({
         ...guests.read(note, guest),
         library: { directives: config.directives, code: config.code, blocks: store.list('block'), songSources: config.songSources.map(({ key: name, label, address }) => ({ key: name, label, address: address.source })) },
-        // The owner looking at their own link finds the way back.
-        ...(auth.isOwner(request) ? { own: note.id } : {}),
+        // Somebody who writes here finds the way back.
+        ...(sees(request, note) ? { own: note.id } : {}),
       });
       const tag = `"${hash(answer).slice(0, 24)}"`;
       const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-cache', ETag: tag, 'X-Robots-Tag': 'noindex' };
@@ -528,7 +657,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     try {
       switch (area) {
         case 'sync':
-          if (!auth.isOwner(request) || !auth.sameOrigin(request)) return no(401);
+          if (!whoIs(request) || !auth.sameOrigin(request)) return no(401);
           return hold.upgrade(auth.sessionOf(request)!) ?? no(426);
         case 'api':
           return await (rest[0] === 'site' ? siteApi(request, rest.slice(1), url) : rest[0] === 'note' ? guestApi(request, rest.slice(1), url) : api(request, rest, url));

@@ -3,7 +3,7 @@
 // wrote can be seen and undone. Spoken over MCP at /mcp.
 
 import type { Blocks } from '../shared/blocks/draw.ts';
-import { authorsOf, bodyId, inLang, langField, langsOf, MAIN, newLangs, postOfBody, slugify, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, isPerson, langField, langsOf, MAIN, newLangs, postOfBody, slugify, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
 import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blocks/guide.ts';
@@ -666,7 +666,7 @@ export class Agents {
     const change = this.texts.difference(this.store.docFrom(state), this.texts.read(this.store.docFrom(version.state)));
     if (!change) return false;
     this.store.write(version.body, change, by);
-    if (by !== 'owner') this.unread.noteBody(postOfBody(version.body), version.body, state, change, by);
+    if (!isPerson(by)) this.unread.noteBody(postOfBody(version.body), version.body, state, change, by);
     return true;
   }
 
