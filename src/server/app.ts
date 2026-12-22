@@ -128,14 +128,28 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         return;
       }
       line.ready = true;
+      // Before anything is said of what there is.
+      const { run } = store;
       const last = store.last();
       const bodies = store.revisions();
       const has = Number(message.sync) || 0;
-      if (message.db === store.id && has > 0 && has <= last) answer({ type: 'since', sync: last, actions: store.since(has), bodies });
-      else answer({ type: 'all', db: store.id, sync: last, records: store.all(), bodies });
+      const ours = message.db === store.id && has > 0;
+      const strayed = ours && store.strayed({ run: message.run, sync: has, rev: Number(message.rev) || 0 });
+      if (ours && !strayed) answer({ type: 'since', run, sync: last, actions: store.since(has), bodies });
+      else answer({ type: 'all', db: store.id, run, sync: last, records: store.all(), bodies, ...(strayed ? { gone: store.gone() } : {}) });
       answer({ type: 'agents', agents: events.states() });
+    } else if (message.type === 'ping') {
+      answer({ type: 'pong' });
     } else if (message.type === 'tx') {
-      const done = store.apply(message.tx);
+      let done: ReturnType<typeof store.apply>;
+      try {
+        done = store.apply(message.tx);
+      } catch (error) {
+        // A full disk is no reason to hang up: the page keeps it, and the rest may go through.
+        console.error('Not put by:', message.tx.id, error);
+        answer({ type: 'stuck', of: message.tx.id });
+        return;
+      }
       if ('refused' in done) answer({ type: 'refused', tx: message.tx.id, reason: done.refused });
       // One sent twice was told to everyone the first time.
       else answer({ type: 'sync', actions: [done] });
@@ -145,6 +159,15 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   function hearBody(line: Line, bytes: Uint8Array): void {
     const frame = readBody(bytes);
     if (!line.ready || !isBody(frame.body)) return;
+    try {
+      answerBody(line, frame);
+    } catch (error) {
+      console.error('Not put by:', frame.body, error);
+      line.send(JSON.stringify({ type: 'stuck', of: frame.body } satisfies FromServer));
+    }
+  }
+
+  function answerBody(line: Line, frame: ReturnType<typeof readBody>): void {
     if (frame.kind === BODY.ask) {
       const { rev, state } = store.body(frame.body);
       line.send(writeBody({
@@ -154,8 +177,11 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       }));
     } else if (frame.kind === BODY.update) {
       const rev = store.write(frame.body, frame.data, 'owner', line);
-      // Also when its post is gone: there is nothing left to wait for.
+      // Revision 0 when its post is gone: the page decides what becomes of it.
       line.send(writeBody({ kind: BODY.ack, body: frame.body, number: frame.number, rev: rev ?? 0 }));
+    } else if (frame.kind === BODY.keep) {
+      store.keepBoth(frame.body, frame.data);
+      line.send(writeBody({ kind: BODY.keep, body: frame.body, by: frame.by }));
     }
   }
 

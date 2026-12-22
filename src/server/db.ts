@@ -27,6 +27,16 @@ CREATE TABLE IF NOT EXISTS records (
 CREATE TABLE IF NOT EXISTS about (id TEXT NOT NULL) STRICT;
 INSERT INTO about (id) SELECT lower(hex(randomblob(8))) WHERE NOT EXISTS (SELECT 1 FROM about);
 
+/* Each start of the server, and how far the log and the texts were by then. A
+   page that knows of more than its last start allows, or of a start that is
+   not here, has seen a future this copy was put back from. */
+CREATE TABLE IF NOT EXISTS runs (
+  n INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  sync INTEGER NOT NULL,
+  rev INTEGER NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS log (
   sync INTEGER PRIMARY KEY AUTOINCREMENT,
   tx TEXT UNIQUE,

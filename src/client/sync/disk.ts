@@ -4,11 +4,34 @@
 import type { Snapshot, Tx } from '../../shared/protocol.ts';
 
 export interface PendingTx { order: number; tx: Tx }
-export interface BodyMeta { body: string; rev: number; dirty: boolean }
+/**
+ * How a text stands here. `open` holds what the server has not confirmed yet,
+ * as the number of the last such change by each tab that made one. A tab only
+ * strikes out what it knows was sent, so none can call another's work saved.
+ */
+export interface BodyMeta { body: string; rev: number; open: Record<string, number> }
+/** A text as it stood before two sides were brought together, until the server has it. */
+export interface Keep { id: string; body: string; data: Uint8Array }
+/** What this browser held of another library, put by when this one took its place. */
+export interface Aside { db: string; at: string; records: Snapshot[]; pending: PendingTx[]; texts: { body: string; data: Uint8Array }[] }
+
+export const isDirty = (meta: BodyMeta | undefined): boolean => Boolean(meta && Object.keys(meta.open).length);
+/** Rows from before `open` only said whether there was anything. */
+const readMeta = (row: { body: string; rev: number; dirty?: boolean; open?: Record<string, number> }): BodyMeta =>
+  ({ body: row.body, rev: row.rev, open: row.open ?? (row.dirty ? { before: 1 } : {}) });
 
 const NAME = 'inkstone';
+const KEEP = 'keep:';
+const ASIDE = 'aside';
+const AGAIN_MS = 2000;
+/** The writing is on its way to the disk at once, and sure to be on it this much later. */
+const SURE_MS = 1000;
 const STORES = ['meta', 'records', 'pending', 'bodies', 'updates'] as const;
 type StoreName = (typeof STORES)[number];
+
+/** Leaves out what was sent, if nothing newer has taken its place. */
+export const strike = (open: Record<string, number>, sent: Record<string, number> = {}): Record<string, number> =>
+  Object.fromEntries(Object.entries(open).filter(([tab, number]) => !(number <= (sent[tab] ?? 0))));
 
 const done = <T>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
@@ -20,10 +43,25 @@ const finished = (tx: IDBTransaction) => new Promise<void>((resolve, reject) => 
 });
 
 export class Disk {
-  private constructor(private db: IDBDatabase) {}
+  /** Said when the browser stops taking things in, and when it does again. */
+  onTrouble: () => void = () => undefined;
+  /** What it would not take, tried again until it does. */
+  private waiting: (() => Promise<void>)[] = [];
+  private again: ReturnType<typeof setTimeout> | undefined;
+  private sure: ReturnType<typeof setTimeout> | undefined;
+
+  private constructor(private db: IDBDatabase, private factory: IDBFactory) { this.mind(); }
 
   static async open(): Promise<Disk> {
-    const request = indexedDB.open(NAME, 1);
+    const factory = indexedDB;
+    const disk = new Disk(await Disk.reach(factory), factory);
+    // Ask not to be cleared when space runs short: a draft may exist only here.
+    void navigator.storage?.persist?.().catch(() => undefined);
+    return disk;
+  }
+
+  private static reach(factory: IDBFactory): Promise<IDBDatabase> {
+    const request = factory.open(NAME, 1);
     request.onupgradeneeded = () => {
       const { result: db } = request;
       db.createObjectStore('meta');
@@ -32,16 +70,68 @@ export class Disk {
       db.createObjectStore('bodies', { keyPath: 'body' });
       db.createObjectStore('updates', { autoIncrement: true }).createIndex('body', 'body');
     };
-    const disk = new Disk(await done(request));
-    // Ask not to be cleared when space runs short: a draft may exist only here.
-    void navigator.storage?.persist?.();
-    return disk;
+    return done(request);
   }
 
-  private async write(stores: StoreName[], work: (tx: IDBTransaction) => void): Promise<void> {
-    const tx = this.db.transaction(stores, 'readwrite');
-    work(tx);
-    await finished(tx);
+  /** A browser may take the database away under a page, as Safari does to one in the background. */
+  private mind(): void {
+    this.db.onclose = () => { void this.reopen().catch(() => undefined); };
+  }
+  private async reopen(): Promise<void> {
+    const next = await Disk.reach(this.factory);
+    this.db.onclose = null;
+    this.db.close();
+    this.db = next;
+    this.mind();
+  }
+
+  /** Whether something written here is only in this page's memory. */
+  get trouble(): boolean { return this.waiting.length > 0; }
+
+  private async write(stores: StoreName[], work: (tx: IDBTransaction) => void, durability: IDBTransactionDurability = 'default'): Promise<void> {
+    const go = async () => {
+      const tx = this.db.transaction(stores, 'readwrite', { durability });
+      try {
+        work(tx);
+      } catch (error) {
+        try { tx.abort(); } catch { /* It is over already. */ }
+        throw error;
+      }
+      await finished(tx);
+    };
+    // Behind those that wait, so that the order stays.
+    if (!this.waiting.length) {
+      try { return await go(); } catch (error) { console.error('Not kept in this browser yet:', error); }
+    }
+    await new Promise<void>((resolve) => {
+      this.waiting.push(() => go().then(resolve));
+      if (this.waiting.length === 1) this.onTrouble();
+      this.again ??= setTimeout(() => void this.catchUp(), AGAIN_MS);
+    });
+  }
+
+  private async catchUp(): Promise<void> {
+    try {
+      while (this.waiting.length) {
+        await this.waiting[0]!();
+        this.waiting.shift();
+      }
+      this.again = undefined;
+      this.onTrouble();
+    } catch {
+      // The connection itself may be what is broken.
+      await this.reopen().catch(() => undefined);
+      this.again = setTimeout(() => void this.catchUp(), AGAIN_MS);
+    }
+  }
+
+  /** Browsers let a change rest in memory for a while. After a pause in the writing it goes to the disk itself. */
+  private makeSure(): void {
+    if (this.sure !== undefined) return;
+    this.sure = setTimeout(() => {
+      this.sure = undefined;
+      void this.write(['meta'], (tx) => { tx.objectStore('meta').put(Date.now(), 'sure'); }, 'strict');
+    }, SURE_MS);
   }
 
   get<T>(key: string): Promise<T | undefined> {
@@ -73,24 +163,67 @@ export class Disk {
     return entries.sort((a, b) => a.order - b.order || a.tx.at.localeCompare(b.tx.at));
   }
 
-  savePending(entry: PendingTx): Promise<void> {
-    return this.write(['pending'], (tx) => { tx.objectStore('pending').put(entry); });
+  savePending(entry: PendingTx, inPlaceOf?: string): Promise<void> {
+    this.makeSure();
+    return this.write(['pending'], (tx) => {
+      const pending = tx.objectStore('pending');
+      if (inPlaceOf) pending.delete(inPlaceOf);
+      pending.put(entry);
+    });
   }
 
   dropPending(id: string): Promise<void> {
     return this.write(['pending'], (tx) => { tx.objectStore('pending').delete(id); });
   }
 
-  bodies(): Promise<BodyMeta[]> {
-    return done(this.db.transaction('bodies').objectStore('bodies').getAll()) as Promise<BodyMeta[]>;
+  async bodies(): Promise<BodyMeta[]> {
+    return (await done(this.db.transaction('bodies').objectStore('bodies').getAll()) as BodyMeta[]).map(readMeta);
   }
 
-  saveBody(meta: BodyMeta, update?: Uint8Array): Promise<void> {
-    return this.write(['bodies', 'updates'], (tx) => {
-      tx.objectStore('bodies').put(meta);
-      if (update) tx.objectStore('updates').add({ body: meta.body, data: update });
+  /**
+   * Puts by a change to a text and what is now known of it. `open` adds to what
+   * waits for the server, `sent` strikes out what has reached it.
+   */
+  saveBody(body: string, { rev = 0, open, sent, update, keep }: { rev?: number; open?: Record<string, number>; sent?: Record<string, number>; update?: Uint8Array; keep?: Keep }): Promise<void> {
+    if (update) this.makeSure();
+    return this.write(['bodies', 'updates', 'meta'], (tx) => {
+      const bodies = tx.objectStore('bodies');
+      const there = bodies.get(body);
+      there.onsuccess = () => {
+        const meta = there.result ? readMeta(there.result as BodyMeta) : { body, rev: 0, open: {} };
+        bodies.put({ body, rev: Math.max(meta.rev, rev), open: strike({ ...meta.open, ...open }, sent) });
+      };
+      if (update) tx.objectStore('updates').add({ body, data: update });
+      if (keep) tx.objectStore('meta').put(keep, `${KEEP}${keep.id}`);
     });
   }
+
+  /** The revisions known here are of a past the server does not share. */
+  doubtBodies(): Promise<void> {
+    return this.write(['bodies'], (tx) => {
+      const cursor = tx.objectStore('bodies').openCursor();
+      cursor.onsuccess = () => {
+        if (!cursor.result) return;
+        cursor.result.update({ ...readMeta(cursor.result.value as BodyMeta), rev: 0 });
+        cursor.result.continue();
+      };
+    });
+  }
+
+  /** A text and how it stands, both as of one moment. */
+  async text(body: string): Promise<{ meta: BodyMeta | null; updates: Uint8Array[] }> {
+    const tx = this.db.transaction(['bodies', 'updates']);
+    const [meta, rows] = await Promise.all([
+      done(tx.objectStore('bodies').get(body)) as Promise<BodyMeta | undefined>,
+      done(tx.objectStore('updates').index('body').getAll(body)) as Promise<{ data: Uint8Array }[]>,
+    ]);
+    return { meta: meta ? readMeta(meta) : null, updates: rows.map(({ data }) => data) };
+  }
+
+  keeps(): Promise<Keep[]> {
+    return done(this.db.transaction('meta').objectStore('meta').getAll(IDBKeyRange.bound(KEEP, `${KEEP}\uffff`))) as Promise<Keep[]>;
+  }
+  dropKeep(id: string): Promise<void> { return this.write(['meta'], (tx) => { tx.objectStore('meta').delete(`${KEEP}${id}`); }); }
 
   async updates(body: string): Promise<Uint8Array[]> {
     const rows = await done(this.db.transaction('updates').objectStore('updates').index('body').getAll(body)) as { data: Uint8Array }[];
@@ -111,16 +244,48 @@ export class Disk {
     await finished(tx);
   }
 
-  dropBody(body: string): Promise<void> {
+  /** Lets a text go, unless a tab still has something in it to send. */
+  dropBody(body: string, whatever = false): Promise<void> {
     return this.write(['bodies', 'updates'], (tx) => {
-      tx.objectStore('bodies').delete(body);
-      const cursor = tx.objectStore('updates').index('body').openCursor(body);
-      cursor.onsuccess = () => {
-        cursor.result?.delete();
-        cursor.result?.continue();
+      const bodies = tx.objectStore('bodies');
+      const there = bodies.get(body);
+      there.onsuccess = () => {
+        if (!whatever && there.result && isDirty(readMeta(there.result as BodyMeta))) return;
+        bodies.delete(body);
+        const cursor = tx.objectStore('updates').index('body').openCursor(body);
+        cursor.onsuccess = () => {
+          cursor.result?.delete();
+          cursor.result?.continue();
+        };
       };
     });
   }
+
+  /** Makes room for another library. What was there goes aside in the same stroke, or stays. */
+  async setAside(db: string, merge: (updates: Uint8Array[]) => Uint8Array): Promise<void> {
+    await this.write([...STORES], (tx) => {
+      const [meta, records, pending, updates] = (['meta', 'records', 'pending', 'updates'] as const).map((name) => tx.objectStore(name)) as [IDBObjectStore, IDBObjectStore, IDBObjectStore, IDBObjectStore];
+      const [before, had, waits, now, texts] = [meta.get(ASIDE), records.getAll(), pending.getAll(), meta.get('db'), updates.getAll()];
+      texts.onsuccess = () => {
+        // Another tab was here first.
+        if (now.result && now.result !== db) return;
+        const each = Map.groupBy(texts.result as { body: string; data: Uint8Array }[], ({ body }) => body);
+        const put: Aside = {
+          db, at: new Date().toISOString(), records: had.result as Snapshot[], pending: waits.result as PendingTx[],
+          texts: [...each].flatMap(([body, rows]) => {
+            // One damaged change must not hold up all the rest.
+            try { return [{ body, data: rows.length === 1 ? rows[0]!.data : merge(rows.map(({ data }) => data)) }]; } catch { return rows; }
+          }),
+        };
+        const all = (before.result as Aside[] | undefined) ?? [];
+        for (const store of STORES) tx.objectStore(store).clear();
+        if (put.texts.length || put.pending.length) all.push(put);
+        if (all.length) meta.put(all, ASIDE);
+      };
+    });
+  }
+  asides = async (): Promise<Aside[]> => (await this.get<Aside[]>(ASIDE)) ?? [];
+  dropAsides = (): Promise<void> => this.write(['meta'], (tx) => { tx.objectStore('meta').delete(ASIDE); });
 
   /** Signing out leaves nothing behind. */
   async clear(): Promise<void> {

@@ -5,7 +5,7 @@ import { getSchema, type JSONContent } from '@tiptap/core';
 import { MarkdownManager } from '@tiptap/markdown';
 import { yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap';
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
-import type * as Y from 'yjs';
+import * as Y from 'yjs';
 
 import type { BlockFields } from '../shared/blocks/define.ts';
 import { blocksOf } from '../shared/blocks/draw.ts';
@@ -20,6 +20,7 @@ import type { Library } from './api.ts';
 import { HostProvider, type EditorHost } from './editor/host.ts';
 import { Glimpses, type Glimpse } from './glimpses.ts';
 import type { GuestRoom } from './guest.ts';
+import { knows } from './sync/mend.ts';
 import type { Sync } from './sync/sync.ts';
 
 export interface World {
@@ -54,7 +55,10 @@ export function makeReader(library: Pick<Library, 'songSources' | 'directives' |
   const songSources = library.songSources.map(({ address, ...source }) => ({ ...source, address: new RegExp(address, 'iu') }));
   const nodes = bareNodes(songSources);
   const schema = getSchema(nodes);
-  const read = (doc: Y.Doc) => {
+  const read = (given: Y.Doc) => {
+    let doc = given;
+    // What the reader does not know it deletes, so it is given a copy to do that to.
+    if (!knows(schema, given)) Y.applyUpdate(doc = new Y.Doc(), Y.encodeStateAsUpdate(given));
     const fragment = doc.getXmlFragment('default');
     return fragment.length ? yXmlFragmentToProseMirrorRootNode(fragment, schema) : schema.nodes.doc!.createAndFill()!;
   };
@@ -92,6 +96,16 @@ export function useDraws(space?: string): ReadonlySet<string> {
 export const useReleases = (): Release[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.releases); };
 export const useSettings = (): SettingsFields => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.settings); };
 export const useStatus = () => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.status); };
+export const useTrouble = () => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.trouble); };
+/** Whether a text can be opened to write in: not by a page that would damage it. */
+export function useKnows(doc: Y.Doc | undefined): boolean {
+  const { schema } = useWorld();
+  const old = useTrouble() === 'old';
+  const subscribe = React.useCallback((tell: () => void) => { doc?.on('update', tell); return () => doc?.off('update', tell); }, [doc]);
+  const seen = React.useMemo(() => (doc ? knows(schema, doc) : true), [doc, schema]);
+  void subscribe;
+  return seen && !old;
+}
 export const usePost = (id: string) => usePosts().find((post) => post.id === id);
 
 /** What a post is there for. One whose space is not known here stays in. */

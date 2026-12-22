@@ -4,7 +4,7 @@
 import * as sqlite from 'bun:sqlite';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { rename, unlink } from 'node:fs/promises';
+import { open, rename, unlink } from 'node:fs/promises';
 import { join, normalize } from 'node:path';
 
 import { createApp, type App, type Line, type Pages } from './app.ts';
@@ -23,8 +23,17 @@ export function readConfig(env: Record<string, string | undefined> = process.env
 export function openDatabase(path?: string): Database & { close(): void } {
   if (!path) mkdirSync(DATA, { recursive: true });
   const db = new sqlite.Database(path ?? join(DATA, 'inkstone.db'), { create: true, strict: true }) as unknown as Database & { close(): void };
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
+  // FULL: a page lets go of its own copy of a change once it hears that the
+  // change is on the disk, so it has to be there even if the power goes next.
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 5000;');
   return prepare(db);
+}
+
+/** Waits until it is on the disk itself, or as near as the system can tell. */
+async function sure(path: string): Promise<void> {
+  const file = await open(path, 'r');
+  // Some file systems will not do it for a folder.
+  try { await file.sync(); } catch { /* It is as sure as it gets. */ } finally { await file.close(); }
 }
 
 /** A folder for the files, and for those on their way through. */
@@ -65,7 +74,11 @@ export class Folder implements Ground {
   }
 
   async put(name: string, coming: Coming): Promise<void> {
-    await rename((await coming.open() as Bun.BunFile).name!, join(this.folder, name));
+    const path = (await coming.open() as Bun.BunFile).name!;
+    // The page forgets the picture once this is said to be done.
+    await sure(path);
+    await rename(path, join(this.folder, name));
+    await sure(this.folder);
   }
 
   async read(name: string, part?: [number, number]): Promise<Blob | null> {
@@ -130,14 +143,15 @@ export function start(config: Config, { db = openDatabase(), dist = join(import.
       wait: () => running.timeout(request, 0),
     }),
     websocket: {
-      maxPayloadLength: 8 * 1024 * 1024,
+      maxPayloadLength: 64 * 1024 * 1024,
       idleTimeout: 60,
       perMessageDeflate: true,
       open(socket) {
         const line: Line = {
           session: socket.data.session,
           ready: false,
-          send: (message) => { socket.send(message as string); },
+          // 0: too much was waiting, and this was left out. The page has to start over, or it would never know.
+          send: (message) => { if (socket.send(message as string) === 0) socket.terminate(); },
           close: (code, reason) => socket.close(code, reason),
         };
         socket.data.line = line;

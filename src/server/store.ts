@@ -28,6 +28,7 @@ export class Store {
   private bodyListeners = new Set<(change: { body: string; rev: number; by: string; data: Uint8Array; from: unknown }) => void>();
 
   constructor(readonly db: Database, private now: () => Date = () => new Date()) {
+    this.began = { sync: this.last(), rev: this.lastRev() };
     if (!this.get('settings', SETTINGS)) this.add('settings', SETTINGS, { ...NEW_SETTINGS });
     if (!this.get('space', MAIN)) this.add('space', MAIN, { ...NEW_SPACE, kind: 'site' });
     this.nameSpaces();
@@ -41,6 +42,37 @@ export class Store {
       if (name !== space.name) this.set('space', space.id, { name });
       settled.push({ ...space, name });
     }
+  }
+
+  // --- Being put back ----------------------------------------------------------
+
+  /** This life of the server, written down when the first page asks. */
+  get run(): string { return this.begun ??= this.begin(); }
+  private begun: string | null = null;
+  private began: { sync: number; rev: number };
+  private begin(): string {
+    const id = crypto.randomUUID();
+    this.db.query('INSERT INTO runs (id, sync, rev) VALUES (?, ?, ?)').run(id, this.began.sync, this.began.rev);
+    return id;
+  }
+
+  /** Whether a page has seen changes that this copy of the library never made. */
+  strayed({ run, sync, rev = 0 }: { run?: string; sync: number; rev?: number }): boolean {
+    if (sync > this.last()) return true;
+    if (!run || run === this.run) return false;
+    const then = this.db.query<{ n: number }, [string]>('SELECT n FROM runs WHERE id = ?').get(run);
+    if (!then) return true;
+    const end = this.db.query<{ sync: number; rev: number }, [number]>('SELECT sync, rev FROM runs WHERE n > ? ORDER BY n LIMIT 1').get(then.n);
+    return end !== null && (sync > end.sync || rev > end.rev);
+  }
+
+  /** Everything that was ever deleted here. */
+  gone(): string[] {
+    return this.db.query<{ record: string }, []>("SELECT DISTINCT record FROM log WHERE op = 'delete'").all().map(({ record }) => record);
+  }
+
+  private lastRev(): number {
+    return this.db.query<{ rev: number | null }, []>('SELECT MAX(rev) AS rev FROM (SELECT rev FROM bodies UNION ALL SELECT rev FROM body_updates)').get()?.rev ?? 0;
   }
 
   onActions(listen: (actions: SyncAction[]) => void): void { this.listeners.add(listen); }
@@ -316,12 +348,13 @@ export class Store {
     let moved: SyncAction | null = null;
     const rev = this.db.transaction(() => {
       const now = this.now();
-      this.keepVersion(body, post, by, now);
+      try { this.keepVersion(body, post, by, now); } catch (error) { console.error('No version kept:', body, error); }
       const written = this.db.query<{ rev: number }, [string, Uint8Array]>(
         'INSERT INTO body_updates (body, data) VALUES (?, ?) RETURNING rev',
       ).get(body, data)!.rev;
       const loose = this.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM body_updates WHERE body = ?').get(body)!.n;
-      if (loose >= FOLD_AFTER) this.fold(body);
+      // Where one row may only be so large, a text that outgrew it stays in its parts.
+      if (loose >= FOLD_AFTER) try { this.fold(body); } catch (error) { console.error('Not folded:', body, error); }
       // The log only hears that the post moved, at most once a minute.
       if (now.getTime() - Date.parse(post.updatedAt) > 60_000) moved = this.change('post', post.id, {}, by, null);
       return written;
@@ -367,6 +400,29 @@ export class Store {
     const lang = body.split(':')[1];
     const title = (lang ? post[`title:${lang}`] : post.title) ?? '';
     this.db.query('INSERT INTO versions (body, title, state, before, at) VALUES (?, ?, ?, ?, ?)').run(body, title, state, by, now.toISOString());
+  }
+
+  /**
+   * Two sides wrote apart and one threw out what the other was at work on. Both
+   * go among the versions, first the one here and then the one given. Asked
+   * twice, as after a lost answer, it is done once.
+   */
+  keepBoth(body: string, state: Uint8Array): void {
+    const post = isBody(body) ? this.get('post', postOfBody(body)) : null;
+    if (!post) return;
+    Y.decodeUpdate(state);
+    this.db.transaction(() => {
+      const latest = this.db.query<{ state: Uint8Array }, [string]>('SELECT state FROM versions WHERE body = ? ORDER BY id DESC LIMIT 20').all(body);
+      const same = (other: Uint8Array) => other.length === state.length && other.every((byte, index) => byte === state[index]);
+      if (latest.some((version) => same(version.state))) return;
+      const at = this.now().toISOString();
+      const lang = body.split(':')[1];
+      const title = (lang ? post[`title:${lang}`] : post.title) ?? '';
+      const add = (what: Uint8Array, before: string) => this.db.query('INSERT INTO versions (body, title, state, before, at) VALUES (?, ?, ?, ?, ?)').run(body, title, what, before, at);
+      const here = this.body(body);
+      if (here.rev) add(here.state, 'owner');
+      add(state, 'merge');
+    })();
   }
 
   versions(body: string): VersionInfo[] {

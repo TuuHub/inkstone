@@ -1,0 +1,144 @@
+// Browsers without a browser: the real sync layer over a real socket to the
+// real server, on a database in memory. A tab can be killed, a line can be
+// cut, and the server can stop at any moment and come back.
+
+import { IDBFactory } from 'fake-indexeddb';
+import 'fake-indexeddb/auto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as Y from 'yjs';
+
+import type { Sync } from '../src/client/sync/sync.ts';
+
+type Any = Record<string, any>;
+
+const RealSocket = globalThis.WebSocket;
+const RealChannel = globalThis.BroadcastChannel;
+
+export class Place {
+  /** Every library in one test file has a port of its own. */
+  private static next = 4801;
+  readonly port = Place.next++;
+  readonly origin = `http://localhost:${this.port}`;
+  readonly folder = mkdtempSync(join(tmpdir(), 'inkstone-off-'));
+  file = join(this.folder, 'one.db');
+  up: { app: Any; server: { stop(now: boolean): unknown }; db: { close(): void } } | null = null;
+  cookie = '';
+
+  async start(): Promise<this> {
+    const { Folder, openDatabase, readConfig, start } = await import('../src/server/machine.ts');
+    const db = openDatabase(this.file);
+    const { app, server } = start(readConfig({ PORT: String(this.port), ORIGIN: this.origin }, this.folder), { db, dist: this.folder, ground: new Folder(join(this.folder, 'media')) });
+    this.up = { app, server, db };
+    const code = app.auth.makeLink().split('#')[1]!;
+    const answer = await RealFetch(`${this.origin}/api/login/link`, { method: 'POST', body: JSON.stringify({ code }), headers: { origin: this.origin } });
+    this.cookie = answer.headers.get('set-cookie')!.split(';')[0]!;
+    return this;
+  }
+
+  /** At once, with whatever was under way. */
+  stop(): void {
+    void this.up?.server.stop(true);
+    this.up?.db.close();
+    this.up = null;
+  }
+
+  get store(): Any { return this.up!.app.store; }
+  text(body: string): string { return words(this.store.doc(body)); }
+}
+const RealFetch = globalThis.fetch;
+
+/** The words of a text, a line per block. */
+export const words = (doc: Y.Doc): string => {
+  const say = (node: Y.XmlElement | Y.XmlText | Y.XmlHook | Y.XmlFragment): string =>
+    (node instanceof Y.XmlText ? (node.toDelta() as { insert: string }[]).map(({ insert }) => insert).join('') : (node as Y.XmlFragment).toArray().map((child) => say(child as Y.XmlElement)).join('|'));
+  return say(doc.getXmlFragment('default'));
+};
+
+/** Puts a paragraph at the end. */
+export const write = (doc: Y.Doc, line: string): Y.XmlText => {
+  const text = new Y.XmlText(line);
+  const paragraph = new Y.XmlElement('paragraph');
+  paragraph.insert(0, [text]);
+  const all = doc.getXmlFragment('default');
+  all.insert(all.length, [paragraph]);
+  return text;
+};
+export const line = (doc: Y.Doc, index: number) => (doc.getXmlFragment('default').get(index) as Y.XmlElement).get(0) as Y.XmlText;
+
+/** One browser on one device. Its tabs share what it keeps. */
+export class Browser {
+  private static count = 0;
+  readonly name = `b${Browser.count++}`;
+  readonly database = new IDBFactory();
+  tabs = new Set<Tab>();
+  online = true;
+  constructor(readonly place: Place) {}
+
+  async open(): Promise<Tab> {
+    const browser = this;
+    const sockets = new Set<WebSocket>();
+    let dead = false;
+    const target = new EventTarget();
+    const g = globalThis as Any;
+    g.indexedDB = this.database;
+    g.BroadcastChannel = class extends RealChannel {
+      constructor(name: string) { super(`${browser.name}:${name}`); (this as Any).unref?.(); channels.add(this); }
+    };
+    const channels = new Set<BroadcastChannel>();
+    g.WebSocket = class extends RealSocket {
+      constructor(url: string) {
+        super(browser.online && !dead ? url : 'ws://localhost:1/none', { headers: { cookie: browser.place.cookie } } as never);
+        sockets.add(this);
+        this.addEventListener('close', () => sockets.delete(this));
+      }
+    };
+    g.window = Object.assign(target, { setTimeout, clearTimeout, setInterval, clearInterval, location: { reload: () => undefined, pathname: '/' } });
+    g.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    g.sessionStorage = { getItem: () => null, setItem: () => undefined };
+    g.fetch = (input: string, init?: RequestInit) => (String(input).startsWith('/')
+      ? browser.online ? RealFetch(`${browser.place.origin}${input}`, { ...init, headers: { ...init?.headers as object, cookie: browser.place.cookie } }) : Promise.reject(new TypeError('offline'))
+      : RealFetch(input, init));
+    const { Sync } = await import('../src/client/sync/sync.ts');
+    const sync = await Sync.start(`${this.place.origin.replace('http', 'ws')}/sync`);
+    const tab: Tab = {
+      sync,
+      cut: () => { for (const socket of sockets) (socket as Any).terminate(); },
+      kill: () => {
+        dead = true;
+        this.tabs.delete(tab);
+        const inside = sync as Any;
+        inside.connect = () => undefined;
+        inside.dead = true;
+        for (const timer of ['retry', 'sendTimer', 'watch', 'sweeper']) { clearTimeout(inside[timer]); clearInterval(inside[timer]); }
+        for (const text of (inside.texts as Map<string, Any>).values()) clearTimeout(text.timer as number);
+        for (const channel of channels) channel.close();
+        for (const socket of sockets) (socket as Any).terminate();
+      },
+      text: async (body: string) => { const held = sync.open(body); await held.ready; return held.doc; },
+    };
+    this.tabs.add(tab);
+    return tab;
+  }
+
+  /** The line of every tab goes down, or may come up again. */
+  goOffline(): void { this.online = false; for (const tab of this.tabs) tab.cut(); }
+  goOnline(): void { this.online = true; for (const tab of this.tabs) (tab.sync as Any).connect(true); }
+}
+
+export interface Tab {
+  sync: Sync;
+  cut(): void;
+  kill(): void;
+  text(body: string): Promise<Y.Doc>;
+}
+
+export const until = async (true_: () => unknown, what = 'it', ms = 4000): Promise<void> => {
+  const end = Date.now() + ms;
+  while (!true_()) {
+    if (Date.now() > end) throw new Error(`Waited too long for ${what}`);
+    await Bun.sleep(5);
+  }
+};
+export const settled = (...tabs: Tab[]) => until(() => tabs.every(({ sync }) => sync.status === 'synced'), 'everything to be sent').catch((error) => { for (const { sync } of tabs) { const s = sync as Any; console.log(s.status, s.greeted, s.pending, [...s.meta.values()], [...s.texts].map(([b, t]: [string, Any]) => [b, t.waiting.length, t.sent, t.acked, t.level, t.held, [...t.covers]]), s.behind, s.stuck); } throw error; });
