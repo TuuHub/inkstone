@@ -435,8 +435,10 @@ but not delete.
 
 An agent works in Markdown, with `:::gallery`, `:::callout`, `:::widget` and the
 like for what Markdown has no signs for. Its edits go into the open document live, and the
-parts it did not touch stay exactly as they were. One without permission to
-publish can ask you to.
+parts it did not touch stay exactly as they were. What you wrote while it worked
+stays too, even when it sends the whole text back; where you both changed the
+same paragraph it is told to read again, and nothing is written over. One
+without permission to publish can ask you to.
 
 ### Ask it something
 
