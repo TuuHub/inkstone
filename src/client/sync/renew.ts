@@ -7,16 +7,23 @@ import type { Disk } from './disk.ts';
 
 const KEY = 'renewed';
 
-/** Loads the newest page, once a minute at most, and only when there is one. */
-export async function renew(): Promise<void> {
-  if (Date.now() - Number(sessionStorage.getItem(KEY)) < 60_000) return;
+/** Loads the newest page, once a minute at most, and only when there is one. Says whether it does. */
+export async function renew(): Promise<boolean> {
+  if (Date.now() - Number(sessionStorage.getItem(KEY)) < 60_000) return false;
   const page = await fetch('/', { cache: 'no-store' }).catch(() => null);
-  if (!page?.ok || !(await page.clone().text()).includes('id="root"')) return;
+  if (!page?.ok || !(await page.clone().text()).includes('id="root"')) return false;
   sessionStorage.setItem(KEY, String(Date.now()));
   // The one kept for a slow network is as old as this.
   if ('caches' in window) await (await caches.open('app')).put('/', page).catch(() => undefined);
   window.location.reload();
+  return true;
 }
+
+/** A part of the app that is loaded when it is needed. After an update the server no longer has the one this page asks for, so the page is loaded anew. */
+export const late = <T>(load: () => Promise<T>, anew = renew): Promise<T> => load().catch(async (error: unknown) => {
+  if (await anew()) await new Promise(() => undefined);
+  throw error;
+});
 
 /** `onOld`: a newer page is at work on the same copy, and this one could not be loaded again. */
 export async function staysNew(disk: Disk, onOld: () => void): Promise<void> {

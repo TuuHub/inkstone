@@ -10,6 +10,7 @@ import { Head } from './parts.tsx';
 import { go, leaveDocs, Link, to, useHash } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { closeShortcuts, useEscape, useShortcutsOpen } from './Shortcuts.tsx';
+import { late } from './sync/renew.ts';
 import { Button, composing, fadeOut, keys, Menu, NARROW, Pop, useMedia } from './ui/ui.tsx';
 
 const FILES = import.meta.glob<string>('../../docs/{en,zh}/*.md', { query: '?raw', import: 'default' });
@@ -31,7 +32,7 @@ function load(id: string): Promise<Doc> {
   let doc = read.get(id);
   if (!doc) {
     const file = fileOf(id);
-    doc = file ? file().then((source) => readDoc(source, { origin: window.location.origin, keys })) : Promise.reject(new Error('No such page'));
+    doc = file ? late(file).then((source) => readDoc(source, { origin: window.location.origin, keys })) : Promise.reject(new Error('No such page'));
     read.set(id, doc);
     // Without a network it may work the next time.
     doc.catch(() => read.delete(id));

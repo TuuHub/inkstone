@@ -105,7 +105,9 @@ async function keepApp(): Promise<void> {
   const app = await caches.open('app');
   const files = performance.getEntriesByType('resource').map((entry) => new URL(entry.name))
     .filter((url) => url.origin === window.location.origin && (/^\/(?:assets\/|theme\.js)/u).test(url.pathname));
-  for (const file of ['/', ...files.map((url) => url.pathname)]) if (!(await app.match(file))) await app.add(file);
+  // And what it only loads when somebody goes there.
+  const later = [...document.querySelectorAll<HTMLLinkElement>('link[rel=prefetch]')].map((link) => new URL(link.href));
+  for (const file of new Set(['/', ...[...files, ...later].map((url) => url.pathname)])) if (!(await app.match(file))) await app.add(file);
 }
 if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => void keepApp().catch(() => undefined));

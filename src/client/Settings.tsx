@@ -24,6 +24,7 @@ import { Sites } from './Sites.tsx';
 import { People } from './People.tsx';
 import { StoragePage } from './Storage.tsx';
 import { filesWaiting, keepPicture, whyNotSent } from './sync/files.ts';
+import { late } from './sync/renew.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
 import { sure } from './ui/Over.tsx';
 import { ago, Button, Dialog, Keys, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
@@ -295,7 +296,7 @@ function Import() {
     setDone(null);
     setReading(true);
     try {
-      const { readShelf } = await import('./outside/import.ts');
+      const { readShelf } = await late(() => import('./outside/import.ts'));
       setShelf(await readShelf(picked));
     } catch {
       say(t('No posts found'), { bad: true });
@@ -308,7 +309,7 @@ function Import() {
     if (!shelf || !space) return;
     setStep(0);
     try {
-      const { answers, bringIn } = await import('./outside/import.ts');
+      const { answers, bringIn } = await late(() => import('./outside/import.ts'));
       if (fetchFiles && !await answers(shelf, old)) {
         say(t('No pictures found at the old site'), { bad: true });
         return;
@@ -405,7 +406,7 @@ function LinkDialog({ onClose }: { onClose: () => void }) {
   const [code, setCode] = React.useState('');
   React.useEffect(() => {
     api.loginLink().then(async (made) => {
-      const { renderSVG } = await import('uqr');
+      const { renderSVG } = await late(() => import('uqr'));
       setCode(URL.createObjectURL(new Blob([renderSVG(made, { border: 0, blackColor: '#1c1b1a', whiteColor: 'transparent' })], { type: 'image/svg+xml' })));
       setLink(made);
     }, () => { failed(); onClose(); });
@@ -520,7 +521,7 @@ function Account() {
 }
 
 /** With the reader of block files, which nothing else needs. */
-const Blocks = React.lazy(() => import('./Blocks.tsx').then((page) => ({ default: page.Blocks })));
+const Blocks = React.lazy(() => late(() => import('./Blocks.tsx')).then((page) => ({ default: page.Blocks })));
 
 const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, people: People, blocks: Blocks, sites: Sites, agents: Agents, storage: StoragePage, transfer: Transfer };
 
