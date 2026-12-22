@@ -6,7 +6,7 @@ import { yXmlFragmentToProseMirrorRootNode, updateYFragment } from '@tiptap/y-ti
 import { Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
-import { NEW_REMARK, NEW_SETTINGS, type Remark, type RemarkFields, type SettingsFields } from '../shared/model.ts';
+import { NEW_REMARK, NEW_SETTINGS, type Block, type Remark, type RemarkFields, type SettingsFields, type Space } from '../shared/model.ts';
 import type { GuestNote, GuestRemark } from '../shared/protocol.ts';
 import { findPlace, makePlace } from '../shared/text/places.ts';
 import { t } from '../shared/words.ts';
@@ -39,6 +39,9 @@ export class GuestRoom {
   open = false;
   gone = false;
   remarks: Remark[] = [];
+  /** The library's own kinds of blocks. */
+  blocks: Block[] = [];
+  readonly spaces: Space[] = [];
 
   private told = '';
   private theirs: GuestRemark[] = [];
@@ -53,11 +56,12 @@ export class GuestRoom {
     songsFrom(`note/${key}/songs`);
     const reader = makeReader({ ...seen.library, previews: false });
     const room = new GuestRoom(key, reader.schema);
+    room.blocks = seen.library.blocks;
     room.take(seen);
     const again = () => { if (document.visibilityState === 'visible') void room.look(); };
     window.setInterval(again, AGAIN_MS);
     document.addEventListener('visibilitychange', again);
-    return { ...reader, library: { ...seen.library, origin: window.location.origin } as World['library'], sync: room as unknown as Sync, glimpses: null as never, guest: room };
+    return { ...reader, host: reader.hostOf(room.blocks), library: { ...seen.library, origin: window.location.origin } as unknown as World['library'], sync: room as unknown as Sync, glimpses: null as never, guest: room };
   }
 
   subscribe = (listener: () => void): (() => void) => {

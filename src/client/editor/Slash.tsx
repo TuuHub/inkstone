@@ -3,11 +3,12 @@ import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/s
 import type { EditorView } from '@tiptap/pm/view';
 import * as React from 'react';
 
+import type { Blocks } from '../../shared/blocks/draw.ts';
 import { LINED } from '../../shared/text/cards.ts';
-import type { CodeRule, DirectiveGrammar } from '../../shared/text/grammar.ts';
 import { t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { insertBlock } from './blocks.ts';
+import { asking, PIECES } from './Pieces.ts';
 import { useMore } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
 
@@ -43,26 +44,37 @@ function addFootnote(editor: Editor): void {
   }).focus('end').run();
 }
 
-/** The site's own blocks, as far as it gave them a name. */
-function ownItems({ grammar, code }: { grammar: DirectiveGrammar; code: Record<string, CodeRule> }): SlashItem[] {
+/** Every kind of block that has a name: the library's, the ones built in and the site's own. */
+function ownItems({ all, grammar, code }: Blocks): SlashItem[] {
+  const mark = (name: string) => (all.get(name)?.icon ? glyph(all.get(name)!.icon) : icon('block'));
   const languages = Object.entries(code).flatMap(([language, { label, words = [], start = '' }]): SlashItem[] => (label ? [{
-    id: `code-${language}`, own: true, label, words: [language, ...words], icon: icon('block'),
-    run: (editor) => editor.commands.command(insertBlock(editor.schema.nodes.codeBlock!.create({ language }, start ? editor.schema.text(start) : null))),
+    id: `code-${language}`, own: true, label, words: [language, ...words], icon: mark(language),
+    run: (editor) => editor.chain().command(insertBlock(editor.schema.nodes.codeBlock!.create({ language }, start ? editor.schema.text(start) : null))).command(({ tr }) => {
+      // On from what it starts with.
+      tr.setSelection(TextSelection.create(tr.doc, tr.selection.$from.end()));
+      return true;
+    }).run(),
   }] : []));
   const marks = Object.entries(grammar).flatMap(([name, { label, words = [], kind, attributes = {} }]): SlashItem[] => {
     if (!label) return [];
     const needs = Object.entries(attributes).filter(([, rule]) => rule.required).map(([attribute]) => ` ${attribute}=`);
-    const opening = `[!${name}${needs[0] ?? ''}`;
+    const block = all.get(name);
+    // With fields it asks for them in a form, and nothing has to be typed out.
+    const asks = block?.form === 'mark' && block.fields.length > 0;
+    const opening = `[!${name}${asks ? '' : needs[0] ?? ''}`;
     return [{
-      id: `mark-${name}`, own: true, label, words: [name, ...words], icon: icon('block'),
+      id: `mark-${name}`, own: true, label, words: [name, ...words], icon: mark(name),
       run: (editor) => {
         const { paragraph, blockquote } = editor.schema.nodes;
-        const line = paragraph!.create(null, editor.schema.text(`${opening}${needs.slice(1).join('')}]`));
+        const line = paragraph!.create(null, editor.schema.text(`${opening}${asks ? '' : needs.slice(1).join('')}]`));
         const node = kind === 'inline' ? blockquote!.create(null, line) : line;
-        // The caret goes where the first answer goes, or after the mark.
         editor.chain().command(insertBlock(node)).command(({ tr }) => {
-          const start = tr.selection.$from.start();
-          tr.setSelection(TextSelection.create(tr.doc, start + opening.length + (needs.length ? 0 : 1)));
+          if (asks) { tr.setMeta(PIECES, asking(tr.selection.$from.before())); return true; }
+          const { $from } = tr.selection;
+          // There is nothing to say about it: on to the next line.
+          if (kind === 'block' && !needs.length) { tr.setSelection(TextSelection.near(tr.doc.resolve($from.after()), 1)); return true; }
+          // The caret goes where the first answer goes, or after the mark.
+          tr.setSelection(TextSelection.create(tr.doc, $from.start() + opening.length + (needs.length ? 0 : 1)));
           return true;
         }).run();
       },
@@ -78,7 +90,7 @@ const table = (editor: Editor) => {
   editor.commands.command(insertBlock(editor.schema.nodeFromJSON({ type: 'table', content: [row('tableHeader'), row('tableCell'), row('tableCell')] })));
 };
 
-export function slashItems(actions: { pickImage: () => void; pickGallery: () => void; credit: () => void; help: () => void }, own: Parameters<typeof ownItems>[0]): SlashItem[] {
+export function slashItems(actions: { pickImage: () => void; pickGallery: () => void; credit: () => void; help: () => void }, blocks: Blocks): SlashItem[] {
   return [
     { id: 'image', label: t('Picture'), words: ['image', 'picture', 'photo', 'tupian', 'tp', 'zhaopian', '照片'], icon: icon('image'), run: () => actions.pickImage() },
     { id: 'gallery', label: t('Gallery'), words: ['gallery', 'album', 'tuji', 'tj', 'zutu', '组图'], icon: icon('gallery'), run: () => actions.pickGallery() },
@@ -103,7 +115,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'rule', turns: true, label: t('Divider'), hint: '---', words: ['rule', 'divider', 'hr', 'line', 'fengexian', 'fgx'], icon: icon('rule'), run: (editor) => editor.commands.setHorizontalRule() },
     { id: 'credit', label: t('AI credits'), words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: glyph('AI'), run: () => actions.credit() },
     { id: 'html', label: 'HTML', words: ['html', 'code', 'script', 'svg', 'daima'], icon: icon('code'), run: block('htmlBlock') },
-    ...ownItems(own),
+    ...ownItems(blocks),
     { id: 'help', label: t('Writing help'), hint: '⌘/', words: ['help', 'syntax', 'ask', 'bangzhu', 'yufa', 'wen', '怎么写', '语法', '问'], icon: icon('help'), run: () => actions.help() },
   ];
 }

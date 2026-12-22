@@ -3,6 +3,7 @@
 
 import { crc32 } from 'node:zlib';
 
+import { writeBlock } from '../shared/blocks/file.ts';
 import { authorsOf, bodyId, inLang, langsOf, MAIN, type Post } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Files } from './files.ts';
@@ -93,13 +94,15 @@ export class Exports {
       made: new Date().toISOString(),
       settings: JSON.parse(settings) as unknown,
       tags: this.store.list('tag'),
+      blocks: this.store.list('block'),
       entries: posts.map((post) => ({ ...post, live: post.live && { at: post.live.at, url: post.live.url }, texts: Object.fromEntries(langsOf(post).map((lang) => [lang, this.texts.read(this.store.doc(bodyId(post, lang))).toJSON() as unknown])) })),
     };
     const files = await Promise.all([...media].map(async (name): Promise<Entry[]> => {
       const file = await this.files.open(name);
       return file ? [{ path: `media/${name}`, bytes: file }] : [];
     }));
-    return [...texts, { path: 'inkstone.json', bytes: local(JSON.stringify(whole, null, 1), '') }, ...files.flat()];
+    const blocks = this.store.list('block').map((block): Entry => ({ path: `blocks/${block.name}.json`, bytes: writeBlock(block), at: block.updatedAt }));
+    return [...texts, ...blocks, { path: 'inkstone.json', bytes: local(JSON.stringify(whole, null, 1), '') }, ...files.flat()];
   }
 }
 

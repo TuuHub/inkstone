@@ -1,29 +1,45 @@
-// Blocks that are something of the site's own: a mark, a code block in one of
-// its languages, a card there is no block for. Each shows as the site will show
-// it. The source is there to edit while the caret is in it, with the result
-// under it.
+// Blocks that are something of their own: a mark, a code block in one of the
+// languages for them, a quote that begins with a name, a card there is no block
+// for. Each shows as readers will see it. The source is there to edit while the
+// caret is in it, with the result under it; one with fields has a form instead.
 
-import { Extension } from '@tiptap/core';
+import { Extension, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
+import { blockIn, drawFound } from '../../shared/blocks/draw.ts';
+import { pairsIn } from '../../shared/blocks/read.ts';
 import { checkDirective } from '../../shared/text/directives.ts';
-import type { CodeRule, DirectiveGrammar } from '../../shared/text/grammar.ts';
 import { changesShown } from './changes.ts';
 import { cleanHtml } from './clean.ts';
-import { PieceView } from './piece.ts';
+import type { EditorHost } from './host.ts';
+import { PieceView, type Drawing } from './piece.ts';
 
+export interface PieceHost extends EditorHost {
+  /** What the site this goes to draws in a way of its own. */
+  draws: ReadonlySet<string>;
+}
 export interface PieceOptions {
-  /** Whether there is a site to ask. */
-  on: boolean;
   lang: string;
-  grammar: DirectiveGrammar;
-  code: Record<string, CodeRule>;
+  host: () => PieceHost | null;
 }
 
-interface Piece { id: number; from: number; to: number; node: ProseMirrorNode }
-interface PiecesState { pieces: Piece[]; focused: boolean }
+interface Piece {
+  id: number;
+  from: number;
+  to: number;
+  node: ProseMirrorNode;
+  name: string;
+  /** Asks the site how it looks. */
+  asks: boolean;
+}
+interface PiecesState {
+  pieces: Piece[];
+  focused: boolean;
+  /** Where the block is whose form is open. */
+  asking: number | null;
+}
 
 const bare = new WeakMap<ProseMirrorNode, boolean>();
 /** A card of which nothing is left to see here once it is made safe. */
@@ -39,25 +55,50 @@ function isBare(node: ProseMirrorNode): boolean {
   return known;
 }
 
-function isPiece(node: ProseMirrorNode, { grammar, code }: PieceOptions): boolean {
+const wordsOf = (node: ProseMirrorNode) => node.textBetween(0, node.content.size, undefined, '\n');
+const nameOf = (text: string) => text.match(/^\s*\[!([a-z][a-z0-9-]*)/iu)?.[1]?.toLowerCase() ?? null;
+
+type Way = Pick<Piece, 'name' | 'asks'>;
+/** What a block of the text is drawn as, if it is something of its own. */
+function wayOf(node: ProseMirrorNode, host: PieceHost, asked: boolean): Way | null {
+  const { grammar, code, blocks: { all, theirs }, previews, draws } = host;
   const type = node.type.name;
-  if (type === 'codeBlock') return Object.hasOwn(code, String(node.attrs.language ?? '').toLowerCase());
-  if (type === 'htmlBlock') return isBare(node);
-  if (type !== 'paragraph' && type !== 'blockquote') return false;
+  const way = (name: string): Way | null => {
+    const asks = previews && (theirs.has(name) || draws.has(name));
+    return asks || all.has(name) ? { name, asks } : null;
+  };
+  if (type === 'codeBlock') {
+    const name = String(node.attrs.language ?? '').toLowerCase();
+    return Object.hasOwn(code, name) ? way(name) : null;
+  }
+  if (type === 'htmlBlock') return previews && isBare(node) ? { name: '', asks: true } : null;
+  if (type !== 'paragraph' && type !== 'blockquote') return null;
   const first = type === 'paragraph' ? node : node.firstChild;
-  if (!first?.isTextblock || !first.textContent.includes('[!')) return false;
-  const check = checkDirective(first.textBetween(0, first.content.size, undefined, '\n'), grammar);
+  if (!first?.isTextblock || !first.textContent.includes('[!')) return null;
+  const text = wordsOf(first);
+  const check = checkDirective(text, grammar);
+  if (check.status !== 'ok') {
+    // Half filled in is still itself while somebody fills it in.
+    const name = asked && type === 'paragraph' ? nameOf(text) : null;
+    return name && all.get(name)?.form === 'mark' ? { name, asks: false } : null;
+  }
   // A mark that opens a line belongs to the quote it is in.
-  return check.status === 'ok' && !grammar[check.directive.name]?.moves
-    && (grammar[check.directive.name]?.kind === 'inline') === (type === 'blockquote');
+  const rule = grammar[check.directive.name];
+  return !rule?.moves && (rule?.kind === 'inline') === (type === 'blockquote') ? way(check.directive.name) : null;
 }
 
 const key = new PluginKey<PiecesState>('pieces');
 
 let count = 0;
-function findPieces(doc: ProseMirrorNode, before: Piece[], options: PieceOptions): Piece[] {
+function findPieces(doc: ProseMirrorNode, before: Piece[], host: PieceHost | null, asking: number | null): Piece[] {
+  if (!host) return [];
   const found: Omit<Piece, 'id'>[] = [];
-  doc.forEach((node, from) => { if (isPiece(node, options)) found.push({ from, to: from + node.nodeSize, node }); });
+  doc.descendants((node, from) => {
+    if (!node.isBlock) return false;
+    const way = wayOf(node, host, asking === from);
+    if (way) found.push({ ...way, from, to: from + node.nodeSize, node });
+    return !way && !node.isTextblock;
+  });
   // The same piece keeps its view: by where it is now, or by what it says.
   const left = new Set(before);
   const take = (test: (piece: Piece) => boolean) => {
@@ -68,30 +109,64 @@ function findPieces(doc: ProseMirrorNode, before: Piece[], options: PieceOptions
   return found.map((piece, index) => ({ ...piece, id: ids[index] ?? take((old) => old.node.eq(piece.node)) ?? (count += 1) }));
 }
 
+/** What Inkstone makes of a piece by itself. One with nothing filled in yet is only its name. */
+function drawn({ node, name }: Piece, { blocks, markup }: EditorHost): Drawing | null {
+  const block = blocks.all.get(name);
+  if (!block) return null;
+  const css = new Map<string, string>();
+  const found = blockIn(node.toJSON(), blocks) ?? { name, given: pairsIn(wordsOf(node)) };
+  const own = drawFound(found, blocks, { markup, css, clean: (html) => cleanHtml(html, true) });
+  return { ...own, css: [...css.values()].join(''), name: block.label || name, isBlank: block.form === 'mark' && block.fields.length > 0 && !Object.values(found.given).some(Boolean) };
+}
+
+// --- The form of one ------------------------------------------------------------------
+
+type Meta = { focused?: boolean; asking?: number | null; again?: true };
+export const PIECES = key;
+/** Set on a transaction: opens the form of the block at this place in the new text, or closes it. */
+export const asking = (at: number | null): Meta => ({ asking: at });
+const views = new WeakMap<EditorView, Map<number, PieceView>>();
+
+export interface Asked { id: number; from: number; name: string; text: string }
+export function askedIn(state: EditorState): Asked | null {
+  const now = key.getState(state);
+  const piece = now && now.asking !== null ? now.pieces.find(({ from }) => from === now.asking) : null;
+  return piece ? { id: piece.id, from: piece.from, name: piece.name, text: wordsOf(piece.node) } : null;
+}
+export const elementOf = (view: EditorView, id: number): HTMLElement | null => views.get(view)?.get(id)?.dom ?? null;
+/** The kinds of blocks there are have changed. */
+export const drawAgain = (editor: Editor) => { editor.view.dispatch(editor.state.tr.setMeta(key, { again: true } satisfies Meta).setMeta('addToHistory', false)); };
+
 export const Pieces = Extension.create<PieceOptions>({
   name: 'pieces',
 
   addOptions() {
-    return { on: false, lang: '', grammar: {}, code: {} };
+    return { lang: '', host: () => null };
   },
 
   addProseMirrorPlugins() {
-    const { options, editor } = this;
-    if (!options.on) return [];
-    const views = new Map<number, PieceView>();
-    const isOpen = ({ focused }: PiecesState, { selection }: EditorState, piece: Piece) =>
-      focused && editor.isEditable && selection.from < piece.to && selection.to > piece.from;
+    const { options: { lang, host }, editor } = this;
+    const mine = new Map<number, PieceView>();
+    const isOpen = ({ focused, asking: at }: PiecesState, { selection }: EditorState, piece: Piece) =>
+      focused && at !== piece.from && editor.isEditable && selection.from < piece.to && selection.to > piece.from;
 
     const draw = (view: EditorView, id: number) => {
-      const known = views.get(id);
+      const known = mine.get(id);
       if (known) return known.dom;
-      const made = new PieceView(options.lang);
-      views.set(id, made);
+      const made = new PieceView(lang);
+      mine.set(id, made);
       made.dom.addEventListener('mousedown', (event) => {
         event.preventDefault();
-        const piece = key.getState(view.state)?.pieces.find((one) => one.id === id);
+        const now = key.getState(view.state);
+        const piece = now?.pieces.find((one) => one.id === id);
         if (!piece || !editor.isEditable) return;
         const { doc, tr } = view.state;
+        // Its words are for reading, not for picking apart: what it says is in its form.
+        const block = host()?.blocks.all.get(piece.name);
+        if (block?.form === 'mark' && block.fields.length) {
+          view.dispatch(tr.setMeta(key, asking(now!.asking === piece.from ? null : piece.from)).setMeta('addToHistory', false));
+          return;
+        }
         const code = Boolean(piece.node.type.spec.code);
         const at = code ? made.find(event, piece.node.textContent) : null;
         view.dispatch(tr.setSelection(piece.node.isAtom ? NodeSelection.create(doc, piece.from)
@@ -105,24 +180,38 @@ export const Pieces = Extension.create<PieceOptions>({
       new Plugin<PiecesState>({
         key,
         state: {
-          init: (_, { doc }) => ({ pieces: findPieces(doc, [], options), focused: false }),
+          init: (_, { doc }) => ({ pieces: findPieces(doc, [], host(), null), focused: false, asking: null }),
           apply(tr, state) {
-            const focused = (tr.getMeta(key) as { focused: boolean } | undefined)?.focused ?? state.focused;
-            if (!tr.docChanged) return focused === state.focused ? state : { ...state, focused };
+            const meta = (tr.getMeta(key) ?? {}) as Meta;
+            const focused = meta.focused ?? state.focused;
+            const place = state.asking === null ? null : tr.mapping.mapResult(state.asking, 1);
+            const at = meta.asking === undefined ? (place && !place.deleted ? place.pos : null) : meta.asking;
+            if (!tr.docChanged && !meta.again && at === state.asking) return focused === state.focused ? state : { ...state, focused };
             const moved = state.pieces.map((piece) => ({ ...piece, from: tr.mapping.map(piece.from) }));
-            return { focused, pieces: findPieces(tr.doc, moved, options) };
+            const pieces = findPieces(tr.doc, moved, host(), at);
+            return { focused, pieces, asking: pieces.some(({ from }) => from === at) ? at : null };
           },
         },
         view: (view) => {
+          views.set(view, mine);
+          // Nodes never change, so one that is still there needs no drawing again.
+          const shown = new WeakMap<PieceView, { node: ProseMirrorNode; host: PieceHost; asks: boolean }>();
           const settle = () => {
             const pieces = changesShown(view.state) ? [] : key.getState(view.state)?.pieces ?? [];
-            for (const { id, node } of pieces) views.get(id)?.show(node.toJSON() as object);
-            for (const [id, piece] of views) if (!pieces.some((one) => one.id === id)) { piece.destroy(); views.delete(id); }
+            const now = host();
+            for (const piece of pieces) {
+              const at = mine.get(piece.id);
+              const last = at && shown.get(at);
+              if (!at || !now || (last?.node === piece.node && last.host === now && last.asks === piece.asks)) continue;
+              shown.set(at, { node: piece.node, host: now, asks: piece.asks });
+              at.show(piece.node.toJSON() as object, piece.asks, drawn(piece, now));
+            }
+            for (const [id, piece] of mine) if (!pieces.some((one) => one.id === id)) { piece.destroy(); mine.delete(id); }
           };
           settle();
           return {
-            update: (_, before) => { if (before.doc !== view.state.doc || changesShown(before) !== changesShown(view.state)) settle(); },
-            destroy: () => { for (const piece of views.values()) piece.destroy(); views.clear(); },
+            update: (_, before) => { if (key.getState(before)?.pieces !== key.getState(view.state)?.pieces || changesShown(before) !== changesShown(view.state)) settle(); },
+            destroy: () => { for (const piece of mine.values()) piece.destroy(); mine.clear(); },
           };
         },
         props: {

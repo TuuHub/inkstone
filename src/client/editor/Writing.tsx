@@ -15,7 +15,7 @@ import { textNodes } from '../../shared/text/nodes.ts';
 import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
 import { useShell } from '../App.tsx';
-import { useSettings } from '../library.tsx';
+import { useDraws, useSettings } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
 import { hasArrived, settleFiles, takeFilm, takePicture, takeSound } from '../sync/files.ts';
@@ -30,6 +30,7 @@ import { Bookmark, Embed } from './cards/Pages.tsx';
 import { Tables } from './cards/Tables.tsx';
 import { Changes, showChanges } from './changes.ts';
 import { Figure } from './Figure.tsx';
+import { Fill } from './Fill.tsx';
 import { HtmlBlock } from './HtmlBlock.tsx';
 import { useHost } from './host.ts';
 import { holdHere } from './here.ts';
@@ -39,7 +40,7 @@ import { Lint } from './Lint.ts';
 import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
-import { Pieces } from './Pieces.ts';
+import { drawAgain, Pieces, type PieceHost } from './Pieces.ts';
 import { Remarker } from './Remarker.tsx';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
 import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from './Slash.tsx';
@@ -51,6 +52,8 @@ export interface WritingProps {
   lang: string;
   editable?: boolean;
   scroller: HTMLElement | null;
+  /** Where the post is, which says what its site draws itself. */
+  space?: string;
   /** How the text would stand without an agent's changes, while they are being looked at. */
   before?: object | null;
   /** Shows every edit since `before`, word by word, with this one picked. */
@@ -79,8 +82,13 @@ const cards = (files: Parameters<typeof insertFiles>[2]) => {
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, before = null, edit, onTop, onSave, onCredit, onEditor, remarks }: WritingProps) {
-  const { grammar, songSources, code, previews } = useHost();
+export function Writing({ body, doc, lang, editable = true, scroller, space, before = null, edit, onTop, onSave, onCredit, onEditor, remarks }: WritingProps) {
+  const around = useHost();
+  const { grammar, songSources, blocks } = around;
+  const draws = useDraws(space);
+  const pieces = React.useMemo<PieceHost>(() => ({ ...around, draws }), [around, draws]);
+  const piecesNow = useLatest(() => pieces);
+  const grammarNow = useLatest(() => grammar);
   const host = React.useRef<HTMLDivElement>(null);
   const [picking, setPicking] = React.useState<'image' | 'gallery' | null>(null);
   const toolbar = React.useRef<ToolbarHandle>(null);
@@ -124,15 +132,15 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       ...cards(files),
       CjkTyping,
       HtmlBlock,
-      Lint.configure({ grammar }),
+      Lint.configure({ grammar: grammarNow }),
       Changes,
       Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
-      Pieces.configure({ on: previews, lang, grammar, code }),
-      Paste.configure({ sources: songSources, takesSongs, grammar }),
+      Pieces.configure({ lang, host: piecesNow }),
+      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, grammar, songSources, code, previews, files, top, save, takesSongs, pick, remark, taken]),
+    ], [doc, lang, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
@@ -151,6 +159,14 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       told(null);
     };
   }, [editor, told]);
+
+  // Somebody defined a block, or the site took one on.
+  const drawnWith = React.useRef(pieces);
+  React.useEffect(() => {
+    if (!editor || !ready || drawnWith.current === pieces) return;
+    drawnWith.current = pieces;
+    drawAgain(editor);
+  }, [editor, ready, pieces]);
 
   // Whatever wants to put something into the text finds it here.
   React.useEffect(() => (editor && editable && ready ? holdHere({ editor, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, lang]);
@@ -180,8 +196,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
   React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);
 
   const items = React.useMemo(
-    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, { grammar, code }).filter(({ id }) => (id !== 'music' || music) && (id !== 'credit' || credits)),
-    [credit, openHelp, grammar, code, music, credits],
+    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (id !== 'music' || music) && (id !== 'credit' || credits)),
+    [credit, openHelp, blocks, music, credits],
   );
 
   React.useLayoutEffect(() => { itemsNow.current = items; });
@@ -223,6 +239,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}
       {ready && editable && <Tables editor={editor} host={host} />}
+      {ready && editable && <Fill editor={editor} blocks={blocks} />}
       {picking && (
         <Pictures
           label={picking === 'gallery' ? t('Insert gallery') : t('Insert picture')}

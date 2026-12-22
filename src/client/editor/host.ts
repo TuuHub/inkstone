@@ -2,14 +2,20 @@
 
 import * as React from 'react';
 
+import type { Blocks } from '../../shared/blocks/draw.ts';
 import type { CodeRule, DirectiveGrammar } from '../../shared/text/grammar.ts';
+import type { Markup } from '../../shared/text/html.ts';
 import type { SongSource } from '../../shared/text/music-input.ts';
 
 export interface EditorHost {
+  blocks: Blocks;
   grammar: DirectiveGrammar;
-  songSources: SongSource[];
   code: Record<string, CodeRule>;
+  songSources: SongSource[];
+  markup: Markup;
+  /** Whether there is a site to ask what it makes of a block, and the ones it named itself. */
   previews: boolean;
+  named: ReadonlySet<string>;
 }
 
 const HostContext = React.createContext<EditorHost | null>(null);

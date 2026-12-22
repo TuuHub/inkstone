@@ -53,7 +53,7 @@ export function blocksOf(made: BlockFields[], site: { directives: DirectiveGramm
   const code: Record<string, CodeRule> = {};
   for (const block of all.values()) {
     if (block.name === 'music') continue;
-    if (block.form === 'lines') code[block.name] = { label: block.label || block.name, words: block.words, about: block.about, start: block.example };
+    if (block.form === 'lines') code[block.name] = { label: block.label || block.name, words: block.words, about: block.about, start: block.example.split('\n').slice(0, 2).join('\n') };
     else grammar[block.name] = ruleFor(block);
   }
   for (const [name, rule] of Object.entries(site.directives)) if (!mine.has(name)) grammar[name] = rule;
@@ -160,6 +160,42 @@ export function draw(data: BlockData, block: BlockFields): Drawn {
     plain,
     ...(problem ? { problem } : {}),
   };
+}
+
+// --- One in a text, with all that is in it --------------------------------------------
+
+export interface DrawnNode extends Drawn { name: string; data: BlockData }
+export interface Drawing {
+  markup: (nodes: JSONContent[]) => string;
+  song?: (id: string, source: string | null) => Partial<Song> | null;
+  /** For a page that has something to lose: makes what the text itself holds safe to show. */
+  clean?: (html: string) => string;
+  /** Fills in with the styles of every kind that was drawn. */
+  css: Map<string, string>;
+}
+
+/** Everything in its place, with whatever `swap` gives instead of a block. */
+export const swapped = (nodes: JSONContent[], swap: (node: JSONContent) => string | null): JSONContent[] => nodes.map((node) => {
+  const html = swap(node);
+  if (html !== null) return { type: 'htmlBlock', attrs: { html } };
+  return node.content ? { ...node, content: swapped(node.content, swap) } : node;
+});
+
+export function drawFound({ inside, ...said }: BlockFound, blocks: Blocks, drawing: Drawing): DrawnNode {
+  const { markup, song, clean = (html) => html, css } = drawing;
+  const block = blocks.all.get(said.name)!;
+  const found = said.name === 'music' ? Object.entries(said.given).map(([source, id]) => song?.(id, source === 'id' ? null : source))[0] : null;
+  const within = (as: 'html' | 'plain') => (inside ? { content: clean(markup(swapped(inside, (node) => drawNode(node, blocks, drawing)?.[as] ?? null))) } : {});
+  const data: BlockData = { ...said, ...(found ? { song: found } : {}), ...within('html') };
+  const drawn = draw(data, block);
+  css.set(said.name, drawn.css);
+  const flat = within('plain');
+  return { ...drawn, name: said.name, data, plain: flat.content === data.content ? drawn.plain : draw({ ...data, ...flat }, block).plain };
+}
+
+export function drawNode(json: JSONContent, blocks: Blocks, drawing: Drawing): DrawnNode | null {
+  const found = blockIn(json, blocks);
+  return found && drawFound(found, blocks, drawing);
 }
 
 /** The example of a definition as a block in a text. `read`: Markdown, for what a quote holds. */

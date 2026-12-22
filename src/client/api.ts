@@ -1,6 +1,6 @@
 import type { Issue } from '../shared/checks.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
-import type { Shared } from '../shared/model.ts';
+import type { Block, Shared } from '../shared/model.ts';
 import type { GuestNote } from '../shared/protocol.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
@@ -53,7 +53,7 @@ export interface Storage {
 export type BucketForm = Record<'endpoint' | 'bucket' | 'key' | 'secret' | 'public' | 'prefix' | 'region', string>;
 
 /** What is said, and what can go into the text as it is. */
-export type GuestLibrary = Pick<Library, 'directives' | 'code' | 'songSources'>;
+export type GuestLibrary = Pick<Library, 'directives' | 'code' | 'songSources'> & { blocks: Block[] };
 export type AnswerPart = { said: string } | { markdown: string; nodes: object[] };
 
 export class Refused extends Error {
@@ -105,6 +105,10 @@ export const api = {
   setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
   newSiteKey: (space: string) => post<{ key: string }>(`sites/${space}/key`).then(({ key }) => key),
   dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
+
+  /** Posts that are out with blocks as they were defined before. */
+  oldLooks: () => get<{ waiting: number }>('blocks').then(({ waiting }) => waiting),
+  redraw: () => post<{ redrawn: number }>('blocks/redraw').then(({ redrawn }) => redrawn),
 
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),

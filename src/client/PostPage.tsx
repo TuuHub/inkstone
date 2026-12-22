@@ -220,6 +220,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 body={bodyId(post, lang)}
                 doc={text.doc}
                 lang={lang}
+                space={post.space}
                 scroller={scroller}
                 before={before}
                 onEditor={setEditor}
@@ -357,7 +358,7 @@ function Original({ post }: { post: Post }) {
       <article className="column">
         <p className="title" lang={post.lang}>{titleOf(post)}</p>
         <p className="meta"><span>{ownName(post.lang)}</span></p>
-        {text && <Writing key={post.id} body={post.id} doc={text.doc} lang={post.lang} editable={false} scroller={scroller} />}
+        {text && <Writing key={post.id} body={post.id} doc={text.doc} lang={post.lang} space={post.space} editable={false} scroller={scroller} />}
       </article>
     </div>
   );
