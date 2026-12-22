@@ -28,6 +28,7 @@ const ROWS: [Section, string, string][] = [
   ['site', t('Name@site'), 'site name title mingcheng 名称 名字'],
   ['sites', t('Post address'), 'address url link domain wangzhi yuming duijie 网址 域名 对接'],
   ['sites', t('Draft page'), 'draft preview yulan 预览'],
+  ['sites', t('Share images'), 'og ogis share card cover fenxiang fengmian 分享 封面 卡片'],
   ['sites', t('Deploy hook'), 'deploy hook webhook build bushu gouzi 部署'],
   ['sites', t('Site key'), 'token key secret api miyao 密钥'],
   ['authors', t('Authors'), 'author byline writer name avatar zuozhe 署名 头像'],

@@ -3,7 +3,6 @@
 // the release id so that Inkstone can see it arrived.
 
 import type { SettingsFields } from '../shared/model.ts';
-import type { Config } from './config.ts';
 import type { Published, PublishedText } from './release.ts';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
@@ -65,7 +64,7 @@ const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {
 /** Loads a draft again when the editor around it says that it has changed. */
 export const FOLLOW = "addEventListener('message',(event)=>{if(event.data==='inkstone:changed')location.reload()});parent.postMessage('inkstone:ready','*')";
 
-export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, draft = false): string {
+export function renderPost(post: Published, lang: string, text: PublishedText, draft = false): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
@@ -78,7 +77,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
     `<meta property="og:title" content="${escape(text.seo.title)}">`,
     `<meta property="og:description" content="${escape(text.seo.description)}">`,
     `<meta property="og:url" content="${escape(text.url ?? '')}">`,
-    post.shareImage ? `<meta property="og:image" content="${escape(new URL(post.shareImage, config.origin).href)}"><meta name="twitter:card" content="summary_large_image">` : '',
+    text.seo.image ? `<meta property="og:image" content="${escape(text.seo.image)}"><meta name="twitter:card" content="summary_large_image">` : '',
   ].join('');
   const others = Object.entries(post.texts).filter(([other]) => other !== lang)
     .map(([other, { url }]) => `<a hreflang="${escape(other)}" href="${escape(url ?? '')}">${escape(new Intl.DisplayNames([other], { type: 'language' }).of(other) ?? other)}</a>`).join('');

@@ -1,6 +1,7 @@
 // The rest of what the owner can do, for agents: what holds the posts, and how
 // the whole of it is set up. Who gets in, and how, is not among it.
 
+import { CARD_THEMES, readCard } from '../shared/card.ts';
 import { below, MAIN, slugify, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { Agent } from './auth.ts';
@@ -79,7 +80,7 @@ export function libraryTools({ store, sites, files, texts, config, songs: shop, 
     return { address: home?.post ?? address, translation: home?.translation ?? translation, draft: sites.draft(id) ?? '' };
   };
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), draws: space.draws, hook: sites.links(space.id).hook, key: sites.links(space.id).key } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', hook: sites.links(space.id).hook, key: sites.links(space.id).key } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
   });
 
@@ -99,9 +100,12 @@ export function libraryTools({ store, sites, files, texts, config, songs: shop, 
         space: string('The one to change: its id or name. A new one when left out.'), name: string('What it is called.'), icon: string('One emoji, or empty.'),
         kind: string('For a new one. It stays what it is.', { enum: ['notes', 'site'] }), address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. Empty for pages of this server.'),
         translation: string('For a site: the same for a translation, with {lang} in it too.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
+        card: string('For a site: the service that draws the picture shared links show for a post without a cover. The address of an OGIS, or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang} or {ts} where wanted. Empty for none.'),
+        card_theme: string(`For a site with an OGIS: the look, one of ${CARD_THEMES.map(([id]) => id).join(', ')}.`),
       },
       run: (input) => {
-        const { space: name, ...set } = input;
+        const { space: name, card_theme: cardTheme, ...rest } = input;
+        const set = { ...rest, ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
         if (name !== undefined) {
           const { id } = spaceOf(store, name, agent);
           change({ model: 'space', record: id, op: 'update', set }, agent);

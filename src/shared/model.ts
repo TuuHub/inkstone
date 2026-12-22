@@ -5,6 +5,7 @@
 // as small as what one person changes at a time. What differs by language is a
 // field per language: `title` in the post's own, `title:en` in English.
 
+import { readCard } from './card.ts';
 import { BLOCK_CHECKS, NEW_BLOCK, type BlockFields } from './blocks/define.ts';
 
 export interface Credit {
@@ -57,10 +58,14 @@ export interface SpaceFields {
   draft: string;
   /** Names of the blocks the site draws in its own way. It gets those as they are written, the others finished. */
   draws: string[];
+  /** The service that draws a picture for shared links where a post has no cover, see card.ts. Empty for none. */
+  card: string;
+  /** The look it is asked for. Empty for its usual one. */
+  cardTheme: string;
 }
 /** The one that is always there: the site this server was set up for. */
 export const MAIN = 'default';
-export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '', draws: [] };
+export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '', draws: [], card: '', cardTheme: '' };
 
 export interface PostFields {
   /** The space it is kept in. */
@@ -351,7 +356,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     seoDescription: text(2000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)) },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string) },
   block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',

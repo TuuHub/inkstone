@@ -3,9 +3,11 @@
 
 import * as React from 'react';
 
+import { hasThemes, readCard } from '../shared/card.ts';
 import { MAIN, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { api, type SiteLinks } from './api.ts';
+import { CardLook } from './Card.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
 import { nameTrouble, openSpace, spaceName, useSpaces } from './spaces.tsx';
@@ -23,6 +25,12 @@ const pattern = (last: string, needs?: string) => (text: string): { good: string
   if (needs && !url.includes(needs)) return { bad: t('Say where the language goes, with {mark}', { mark: needs }) };
   if (!url.includes(last)) url = `${url.replace(/\/$/u, '')}/${last}`;
   return { good: url };
+};
+
+/** An OGIS, or any service whose address says where the title goes. */
+const card = (text: string): { good: string } | { bad: string } => {
+  const good = readCard(text);
+  return good !== null ? { good } : { bad: /\{\w+\}/u.test(text) && !text.includes('{title}') ? t('Say where the title goes, with {mark}', { mark: '{title}' }) : t('Not an address') };
 };
 
 function Site({ space, named, links, onLinks }: { space: Space; named: boolean; links: SiteLinks | undefined; onLinks: () => void }) {
@@ -48,6 +56,8 @@ function Site({ space, named, links, onLinks }: { space: Space; named: boolean; 
         <Row name={t('Translation address')}><Line label={t('Translation address')} placeholder={space.address || usual.translation} value={space.translation} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
       )}
       <Row name={t('Draft page')}><Line label={t('Draft page')} placeholder={(main && library.draft) || `${library.origin}/draft/{key}/{lang}`} value={space.draft} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
+      <Row name={t('Share images')}><Line label={t('Share images')} placeholder="https://og.example.com" value={space.card ?? ''} check={card} onSave={(address) => set({ card: address })} /></Row>
+      {hasThemes(space) && <Row name={t('Share image look')}><CardLook space={space} onPick={(cardTheme) => set({ cardTheme })} /></Row>}
       <Row name={t('Deploy hook')}>
         {links && (links.hook && !editing ? (
           <>
