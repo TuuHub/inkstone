@@ -8,7 +8,7 @@ import { former } from './addresses.ts';
 import type { Shelf } from './blocks.ts';
 import type { Cards } from './cards.ts';
 import type { Files } from './files.ts';
-import { canHide, frontTrouble, GENERATORS, isPlace, pagesOf, PROFILES, recognise, type Form, type Generator } from './pages.ts';
+import { canHide, frontTrouble, GENERATORS, isApart, isPlace, pagesOf, PROFILES, recognise, type Form, type Generator } from './pages.ts';
 import type { Published } from './release.ts';
 import { commit, listed, nameOf, openRepo, RepoTrouble, type Changes, type Repo, type RepoField } from './repos.ts';
 import type { Sites } from './sites.ts';
@@ -85,6 +85,7 @@ export class Outlets {
     const mine = new Map(db.query<{ path: string; hash: string }, [string]>('SELECT path, hash FROM filed WHERE space = ?').all(space).map(({ path, hash }) => [path, hash]));
     let theirs: string[] = [];
     const owner = new Map<string, string>();
+    const apart = Boolean(this.store.get('space', space)?.pages);
     let hidden = 0;
     try {
       for (const post of posts) {
@@ -92,8 +93,8 @@ export class Outlets {
         if (!row) continue;
         const out = this.files.outside(this.cards.give(JSON.parse(row.content) as Published));
         // Better on no page than in every list.
-        if (out.visibility === 'unlisted' && !canHide(outlet.front)) { hidden += 1; continue; }
-        for (const page of pagesOf({ ...out, former: former(db, space, out) }, outlet, usual, (one) => this.shelf.whole(one))) { changes.set(page.path, page.text); owner.set(page.path, post); }
+        if (out.visibility !== 'public' && !canHide(outlet.front) && !isApart(out, outlet.generator, apart)) { hidden += 1; continue; }
+        for (const page of pagesOf({ ...out, former: former(db, space, out) }, outlet, usual, (one) => this.shelf.whole(one), apart)) { changes.set(page.path, page.text); owner.set(page.path, post); }
       }
       for (const post of posts) {
         for (const { path } of db.query<{ path: string }, [string, string]>('SELECT path FROM filed WHERE space = ? AND post = ?').all(space, post)) if (!changes.has(path)) changes.set(path, null);

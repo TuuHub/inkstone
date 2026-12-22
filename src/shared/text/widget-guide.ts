@@ -28,7 +28,7 @@ Tailwind classes work in a component, and in HTML that loads Tailwind.
 
 const HAND_OVER = (origin: string) => `## Handing it over
 
-If you have the tools of Inkstone (\`${origin}/mcp\`): give the code to \`make_widget\`. It answers with what is wrong, or with the Markdown that puts the widget in a text, which goes in with \`edit_post\`. To change one that is in a text, read it with \`read_widget\`, make it again, and put the new address where the old one was.
+If you have the tools of Inkstone (\`${origin}/mcp\`): give the code to \`attach\` as \`code\`, with a \`title\`. It answers with what is wrong, or with the Markdown that puts the widget in a text, which goes in with \`write\`. To change one that is in a text, read it with \`read\` as \`widget\`, make it again, and put the new address where the old one was.
 
 If not: answer with the whole code in one code block. It is pasted into the article in Inkstone, which shows it and says what is wrong.`;
 

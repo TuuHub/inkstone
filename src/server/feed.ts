@@ -28,7 +28,7 @@ export function feedOf(posts: Published[], { name, home, feed }: { name: string;
 
 /** Every page that wants to be found, in each of its languages. */
 export function mapOf(posts: Published[]): string {
-  const pages = posts.filter((post) => isListed(post) && !post.noindex && !post.canonical).flatMap((post) => {
+  const pages = posts.filter((post) => post.visibility !== 'unlisted' && !post.noindex && !post.canonical).flatMap((post) => {
     const all = Object.entries(post.texts).filter(([, { url }]) => url);
     const others = all.length > 1 ? all.map(([lang, { url }]) => `<xhtml:link rel="alternate" hreflang="${escape(lang)}" href="${escape(url!)}"/>`).join('') : '';
     return all.map(([, { url }]) => `<url><loc>${escape(url!)}</loc><lastmod>${escape(post.updatedAt)}</lastmod>${others}</url>`);

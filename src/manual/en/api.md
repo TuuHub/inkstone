@@ -6,7 +6,7 @@ What a site can ask of Inkstone, and what it gets. For a site made with Next.js,
 
 Your site does three things:
 
-1. **Reads the posts.** `GET /api/site/posts` lists what is published, and `GET /api/site/posts/{id or slug}` gives one, with `Authorization: Bearer <site key>`. A post carries its HTML and Markdown per language, tags, credits, and everything for the page's head. With `?parts` each text also comes in its order: `styles`, and `parts` with the `html` of each, its `markdown` where that says the same, and for a block its `module`: `{ "name": "eatery", "fields": { "score": 4 } }`. With `?brief` the list comes without the texts. Every list has an `ETag`: send it back as `If-None-Match`, and the answer is an empty 304 while nothing has changed. A post says in `former` which slugs it had before, and is also found by those: when its `slug` is not the one you asked for, send the reader there. `fields` holds the answers to [fields of your own](sites.md#fields-of-your-own): a number as a number, a switch as true or false, a list as a list, and nothing for one left empty.
+1. **Reads the posts.** `GET /api/site/posts` lists what is published, and `GET /api/site/posts/{id or slug}` gives one, with `Authorization: Bearer <site key>`. A post carries its HTML and Markdown per language, tags, credits, and everything for the page's head. With `?parts` each text also comes in its order: `styles`, and `parts` with the `html` of each, its `markdown` where that says the same, and for a block its `module`: `{ "name": "eatery", "fields": { "score": 4 } }`. With `?brief` the list comes without the texts. Every list has an `ETag`: send it back as `If-None-Match`, and the answer is an empty 304 while nothing has changed. A post says in `former` which slugs it had before, and is also found by those: when its `slug` is not the one you asked for, send the reader there. `visibility` is `public`, or `page` and `unlisted` for what belongs in no list. `fields` holds the answers to [fields of your own](sites.md#fields-of-your-own): a number as a number, a switch as true or false, a list as a list, and nothing for one left empty.
 2. **Says which version it shows.** Put the post's `release` in the page: `<meta name="inkstone-release" content="…">`. Inkstone looks for it to know that a version is live.
 3. **Checks who calls**, if the hook is more than a deploy button: the `X-Inkstone-Signature` header is `sha256=` and the HMAC-SHA256 of the body under the site key.
 
@@ -90,7 +90,7 @@ An address under [Notifications](sites.md#tell-others) gets a `POST` once reader
 }
 ```
 
-`type` is `post.published`, `post.updated`, `post.unpublished` or, from the settings, `test`. A post that becomes unlisted counts as unpublished. An unpublished one comes with `id`, `slug`, `title` and `url` alone.
+`type` is `post.published`, `post.updated`, `post.unpublished` or, from the settings, `test`. A post that becomes unlisted or a page counts as unpublished. An unpublished one comes with `id`, `slug`, `title` and `url` alone.
 
 They are signed as [Standard Webhooks](https://www.standardwebhooks.com) has it, so its libraries can check them: `webhook-signature` is `v1,` and the Base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`. The key is what stands after `whsec_` in the one you were shown, decoded from Base64.
 
@@ -170,7 +170,7 @@ layout: essay
 
 Blanks: `{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}` `{former}`, which is a list of the slugs it had before. [A field of your own](sites.md#fields-of-your-own) goes in under its name by itself. To put it elsewhere, write `{fields.rating}` there.
 
-Unlisted posts need a line with `{unlisted}` or `{list}` that the theme goes by. Without one they are not sent.
+Unlisted posts, and pages without a **Page address**, need a line with `{unlisted}` or `{list}` that the theme goes by. Without one they are not sent.
 
 ## Set it up from outside
 

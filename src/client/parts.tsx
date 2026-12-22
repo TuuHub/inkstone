@@ -16,12 +16,12 @@ import type { Shelf } from './route.ts';
 import { Segments } from './ui/Segments.tsx';
 import { Button, day, Menu, moment, Pop, say, type MenuItem } from './ui/ui.tsx';
 
-export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), unlisted: t('Unlisted'), archived: t('Archived') };
+export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), pages: t('Pages'), unlisted: t('Unlisted'), archived: t('Archived') };
 /** What stands in a part of the list. What was put away is only among its own. */
 export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post, today: string): boolean => {
   if (shelf === 'archived' || post.archivedAt) return shelf === 'archived' && Boolean(post.archivedAt);
   if (shelf === 'deferred' || isDeferred(post, today)) return (shelf === 'deferred' || shelf === 'all') && isDeferred(post, today);
-  return shelf === 'all' || (shelf === 'drafts' ? !post.live : shelf === 'published' ? Boolean(post.live) : post.visibility === 'unlisted');
+  return shelf === 'all' || (shelf === 'drafts' ? !post.live : shelf === 'published' ? Boolean(post.live) : post.visibility === (shelf === 'pages' ? 'page' : 'unlisted'));
 };
 
 /** When it came out, or was last touched. */

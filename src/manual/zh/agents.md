@@ -38,7 +38,7 @@ Agent 用 Markdown 写作，Markdown 没有的内容用 `:::gallery`、`:::callo
 
 ## 用脚本调用
 
-Agent 能做的，脚本也能做，名字都一样，只是用访问密钥直接调用：
+Agent 用的是 `find`、`write`、`publish` 等几个工具。同样的事脚本也都能做，每个操作有自己的地址，用访问密钥直接调用：
 
 ```sh
 curl 'https://write.example.com/v1/list_posts?status=draft' \

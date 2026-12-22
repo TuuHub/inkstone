@@ -7,6 +7,7 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { endingOf, nameAt, PAPERS, withName } from '../../shared/attachments.ts';
 import { api } from '../api.ts';
 import type { World } from '../library.tsx';
+import { asAnswer, fieldsOf, ownKey, whyNotAnswer } from '../../shared/fields.ts';
 import { addressOf, bodyId, langField, MAIN, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '../../shared/model.ts';
 import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { readHighlights } from '../../shared/text/marks.ts';
@@ -31,7 +32,20 @@ export async function answers(shelf: Shelf, home: string): Promise<boolean> {
   return came.includes(true);
 }
 
-export interface Imported { posts: number; translations: number; skipped: string[]; live: string[]; /** Files that are still where they were. */ away: number; /** Not for everybody before, so a draft here. */ closed: number }
+const visibilityOf = (post: Incoming): Post['visibility'] => (post.unlisted ? 'unlisted' : post.page ? 'page' : 'public');
+
+/** What it said under the name of a field this site has, where that will do as an answer. */
+export function answersIn({ more = {} }: Pick<Incoming, 'more'>, space: Pick<Space, 'kind' | 'fields'>): Partial<PostFields> {
+  const said = new Map(Object.entries(more).map(([key, value]) => [key.toLowerCase().replaceAll('_', '-'), asAnswer(value).trim()]));
+  return Object.fromEntries(fieldsOf(space).flatMap((field) => {
+    const given = said.get(field.key) ?? '';
+    // WordPress and many a file say yes and no in their own ways.
+    const answer = field.type === 'switch' ? given.replace(/^(?:1|true|yes)$/iu, 'on').replace(/^(?:0|false|no)$/iu, 'off') : given;
+    return answer && !whyNotAnswer(field, answer) ? [[ownKey(field.key), answer]] : [];
+  }));
+}
+
+export interface Imported { /** Among them `pages`. */ posts: number; pages: number; translations: number; skipped: string[]; live: string[]; /** Files that are still where they were. */ away: number; /** Not for everybody before, so a draft here. */ closed: number }
 
 export async function bringIn(world: World, shelf: Shelf, home: string, space: Space, { fetchFiles, onStep }: { fetchFiles: boolean; onStep: (done: number) => void }): Promise<Imported> {
   const { sync, schema } = world;
@@ -39,7 +53,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   // is here under the same name is somebody's work, and stays.
   for (const block of shelf.blocks ?? []) if (!sync.blocks.some(({ name }) => name === block.name)) sync.createBlock(block);
   const host = world.hostOf(sync.blocks);
-  const result: Imported = { posts: 0, translations: 0, skipped: [], live: [], away: 0, closed: 0 };
+  const result: Imported = { posts: 0, pages: 0, translations: 0, skipped: [], live: [], away: 0, closed: 0 };
   const taken = new Set(sync.posts.filter((post) => post.space === space.id).map((post) => post.slug).filter(Boolean));
   const cleanSlug = (post: Incoming) => (SLUG.test(post.slug) ? post.slug : slugify(post.slug || post.title));
   const settled = (text: string) => (shelf.home ? text.replaceAll(shelf.home, home) : text);
@@ -50,7 +64,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   if (isRead) for (const post of shelf.posts) {
     if (!post.address || post.address.includes('?') || post.translates) continue;
     const lang = post.lang ?? sync.settings.languages[0]!;
-    moved.set(bare(post.address), addressOf({ ...post, id: post.id ?? '', space: space.id, slug: cleanSlug(post), lang } as unknown as Post, lang, space, world.library.site, world.library.origin));
+    moved.set(bare(post.address), addressOf({ ...post, id: post.id ?? '', space: space.id, slug: cleanSlug(post), lang, visibility: visibilityOf(post) } as unknown as Post, lang, space, world.library.site, world.library.origin));
   }
   const whole = (text: string) => settled(text).replace(/(\shref=")([^"]+)"/gu, (all, before: string, address: string) => {
     const to = /^https?:/u.test(address) && moved.get(bare(address));
@@ -235,7 +249,8 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       ...newLangs({ ...sync.settings, translate: false }, lang),
       slug,
       featured: post.featured,
-      visibility: post.unlisted ? 'unlisted' : 'public',
+      visibility: visibilityOf(post),
+      ...answersIn(post, space),
       tags: tagIds(post),
       canonical: /^https?:\/\/\S+$/iu.test(post.canonical) ? post.canonical : '',
       ...(/^https?:\/\/\S+$/iu.test(src) ? { shareImage: src, shareImageAlt: post.cover.alt.slice(0, 1000), shareImageCaption: post.cover.caption.slice(0, 1000), shareImageBy: post.cover.by } : {}),
@@ -250,6 +265,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     if (credits.length) sync.set({ credits: true });
     taken.add(slug);
     result.posts += 1;
+    if (post.page) result.pages += 1;
     if (post.live && post.publishedAt) result.live.push(id);
     if (post.closed) result.closed += 1;
   }

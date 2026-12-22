@@ -23,6 +23,7 @@ async function agentWith(name: string, leave: object) {
   const mcp = async (method: string, params: object = {}) => (await (await fetch(`${at.origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()) as any;
   return {
     id: agent.id as string,
+    takes: async (verb: string) => ((await mcp('tools/list')).result.tools as { name: string; inputSchema: { properties: Record<string, { description: string }> } }[]).find(({ name }) => name === verb)?.inputSchema.properties,
     tools: async () => Object.fromEntries(((await mcp('tools/list')).result.tools as { name: string; description: string }[]).map((tool) => [tool.name, tool.description])),
     async use(tool: string, input: object) {
       const { result, error } = await mcp('tools/call', { name: tool, arguments: input });
@@ -66,9 +67,10 @@ test('what is asked for is what may not be done, and leave is for that one thing
 test('it waits for the owner, is done when they say yes, and the agent hears of it', async () => {
   const wren = await agentWith('Wren', { asks: ['manage', 'delete'] });
   const tools = await wren.tools();
-  expect(tools.set_settings).toContain('The owner is asked first');
-  expect(tools.edit_post).not.toContain('The owner is asked first');
-  expect(tools.publish_post).toBeUndefined();
+  expect(tools.delete).toContain('The owner is asked first');
+  // A tag it may change by itself, so that is said where it is not so.
+  expect(tools.write).not.toContain('The owner is asked first');
+  expect(tools.publish).toBeUndefined();
   const [owner, other] = [await page(), await page((await at.invite({ may: 'publish' })).cookie)];
   await until(() => owner.wants());
   expect(owner.wants()).toEqual([]);
@@ -102,11 +104,13 @@ test('one that was let in before there was a choice asks for posts to go out, as
   const { data: { agent } } = await call('POST', 'agents', { name: 'Heron', may: 'write' });
   expect(agent.asks).toBeNull();
   const tools = await (await agentWith('Egret', {})).tools();
-  expect(tools.publish_post).not.toContain('The owner is asked first');
-  for (const none of ['unpublish_post', 'share_note', 'delete', 'set_settings']) expect(tools[none]).toBeUndefined();
-  const all = await (await agentWith('Stork', { asks: ['publish'] })).tools();
-  for (const held of ['unpublish_post', 'share_note', 'answer_suggestion']) expect(all[held]).toContain('The owner is asked first');
-  expect(all.delete).toBeUndefined();
+  expect(tools.publish).not.toContain('The owner is asked first');
+  expect(tools.delete).toBeUndefined();
+  const stork = await agentWith('Stork', { asks: ['publish'] });
+  const { off, link, at: when } = (await stork.takes('publish'))!;
+  for (const held of [off, link, (await stork.takes('comment'))!.take]) expect(held!.description).toContain('The owner is asked first');
+  expect(when!.description).not.toContain('The owner is asked first');
+  expect((await stork.tools()).delete).toBeUndefined();
 });
 
 test('a no stays a no, and one that cannot be done says why', async () => {
@@ -119,7 +123,7 @@ test('a no stays a no, and one that cannot be done says why', async () => {
   // It was not archived, which the agent is told as it would be if it had done it itself.
   const said = await call('POST', `wants/${owner.wants()![0]!.id}/yes`);
   expect(said.data).toMatchObject({ done: false, why: expect.stringContaining('Archive it first') });
-  expect(await lark.use('delete', { post: post.id })).toMatchObject({ bad: true, said: said.data.why });
+  expect(await lark.use('delete', { post: post.id })).toMatchObject({ bad: true, said: expect.stringContaining('Archive it first') });
 
   await lark.use('save_space', { name: 'Puddles', kind: 'notes' });
   await until(() => owner.wants()?.length);

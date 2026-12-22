@@ -18,6 +18,10 @@ export interface Incoming {
   canonical: string;
   featured: boolean;
   unlisted: boolean;
+  /** No post but a page, such as an About. */
+  page?: boolean;
+  /** Whatever else it said of itself, for the fields a site has of its own. */
+  more?: Record<string, unknown>;
   tags: { name: string; slug: string }[];
   /** Names of those who wrote it, when it says. */
   authors?: string[];
@@ -53,7 +57,7 @@ export interface Shelf {
   /** The beginnings of the addresses its own files are at, which go when the old site does. */
   keeps?: string[];
   /** What was in it that has no place here. */
-  left?: { pages: number; comments: number };
+  left?: { /** Without a word on them: the old site filled them in. */ pages: number; comments: number };
   /** Blocks somebody made, when it came from here. */
   blocks?: BlockFields[];
 }

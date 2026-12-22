@@ -175,7 +175,7 @@ test('text written in one browser reaches the other and the disk', async () => {
 test('an agent writes under its own name and asks to publish', async () => {
   const made = (await (await post('/api/agents', { name: 'Quill', may: 'write' })).json()) as { key: string; agent: { id: string } };
   agentKey = made.key;
-  expect((await mcp('tools/list')).result.tools!.map((entry) => entry.name)).toContain('edit_post');
+  expect((await mcp('tools/list')).result.tools!.map((entry) => entry.name)).toContain('write');
 
   const read = await tool('read_post', { post: 'yantai' });
   expect(read.data).toMatchObject({ title: '甲', markdown: '墨分五色。' });
@@ -192,7 +192,7 @@ test('an agent writes under its own name and asks to publish', async () => {
   expect((await tool('set_post', { post: 'yantai', lang: 'en', title: 'Inkstone' })).error).toBeNull();
   expect(app.store.get('post', 'post-one-1')).toMatchObject({ title: '甲', 'title:en': 'Inkstone', seoTitle: '砚', langs: ['en'] });
   // What is switched off under settings is not on offer.
-  const fields = async () => Object.keys(((await mcp('tools/list')).result.tools as unknown as { name: string; inputSchema: { properties: object } }[]).find((entry) => entry.name === 'set_post')!.inputSchema.properties);
+  const fields = async () => Object.keys(((await mcp('tools/list')).result.tools as unknown as { name: string; inputSchema: { properties: object } }[]).find((entry) => entry.name === 'write')!.inputSchema.properties);
   expect(await fields()).not.toContain('credits');
   app.store.set('settings', 'settings', { credits: true });
   expect(await fields()).toContain('credits');
@@ -614,8 +614,7 @@ test('an app is let in by the owner on a page, and keeps its own keys', async ()
     const response = await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
     return response.ok ? ((await response.json()) as { result: { tools: { name: string }[] } }).result.tools.map(({ name }) => name) : response.status;
   };
-  expect(await names(first.access_token)).toContain('read_post');
-  expect(await names(first.access_token)).not.toContain('edit_post');
+  expect(await names(first.access_token)).toEqual(['find', 'read']);
   // A refresh token is no key.
   expect(await names(first.refresh_token)).toBe(401);
   const second = await (await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token })).json() as { access_token: string; refresh_token: string };
@@ -687,8 +686,7 @@ test('an agent that may only suggest leaves the text alone, and the owner decide
   app.store.write(id, app.texts.difference(doc, app.texts.piece('傍晚的海边没有人，风很大。\n\n第二段写了两次。\n\n第二段写了两次。'))!);
   agentKey = ((await (await post('/api/agents', { name: 'Reader', may: 'suggest' })).json()) as { key: string }).key;
   const names = (await mcp('tools/list')).result.tools!.map((entry) => entry.name);
-  expect(names).toContain('suggest_edits');
-  expect(names).not.toContain('edit_post');
+  expect(names).toEqual(['find', 'read', 'comment', 'wait']);
   const text = async () => (await tool('read_post', { post: id })).data.markdown as string;
   const was = await text();
 
@@ -1048,7 +1046,7 @@ test('a note is read by whoever has its link, and guests speak under a name they
   expect((await tool('read_post', { post: id })).data.shared.url).toBe(`${origin}/n/${first.key}`);
   agentKey = ((await (await post('/api/agents', { name: 'Clerk', may: 'write' })).json()) as { key: string }).key;
   expect((await tool('add_comment', { reply_to: remark.id, text: '好' })).error).toContain('Leave it to the owner');
-  expect((await mcp('tools/list')).result.tools!.some(({ name }) => name === 'share_note')).toBe(false);
+  expect((await tool('publish', { post: id, link: true })).error).toContain('does not let you');
 
   // One guest cannot speak for another, nor take away what the owner said.
   const other = (await say({ text: '伞', name: '阿周' }, '')).headers.get('set-cookie')!.split(';')[0]!;
@@ -1266,22 +1264,25 @@ test('an agent whose client knows no events can wait for a comment', async () =>
 test('single things can be taken from an agent, and stay taken', async () => {
   const made = (await (await post('/api/agents', { name: 'Porteress', may: 'publish' })).json()) as { key: string; agent: { id: string } };
   agentKey = made.key;
-  const names = async () => (await mcp('tools/list')).result.tools!.map((entry) => entry.name);
-  expect(await names()).toEqual(expect.arrayContaining(['delete', 'set_settings', 'publish_post', 'unpublish_post', 'edit_post']));
+  const verbs = async () => (await mcp('tools/list')).result.tools as unknown as { name: string; inputSchema: { properties: object } }[];
+  const names = async () => (await verbs()).map((entry) => entry.name);
+  expect(await names()).toEqual(expect.arrayContaining(['delete', 'set_up', 'publish', 'write']));
   const allow = (leave: object) => call(`/api/agents/${made.agent.id}`, { method: 'PATCH', body: JSON.stringify(leave) });
 
   expect((await allow({ without: ['delete', 'manage'] })).status).toBe(200);
   let now = await names();
-  for (const gone of ['delete', 'set_settings', 'save_space', 'connect_storage', 'save_block']) expect(now).not.toContain(gone);
-  expect(now).toEqual(expect.arrayContaining(['publish_post', 'edit_post']));
+  expect(now).not.toContain('delete');
+  // Tags are for whoever writes.
+  expect((await verbs()).find(({ name }) => name === 'set_up')!.inputSchema.properties).toMatchObject({ what: { enum: ['tag'] } });
+  for (const gone of ['set_settings', 'save_space', 'connect_storage', 'save_block']) expect(JSON.stringify(await mcp('tools/call', { name: gone, arguments: {} }))).toContain('No tool');
+  expect(now).toEqual(expect.arrayContaining(['publish', 'write']));
   expect(JSON.stringify(await mcp('tools/call', { name: 'delete', arguments: { tag: 'x' } }))).toContain('No tool');
 
   // It may still ask for what it may not do.
   await allow({ without: ['publish'] });
   now = await names();
-  expect(now).toContain('publish_post');
-  expect(now).not.toContain('unpublish_post');
-  expect(now).toContain('delete');
+  expect(now).toEqual(expect.arrayContaining(['publish', 'delete']));
+  expect((await verbs()).find(({ name }) => name === 'publish')!.inputSchema.properties).not.toHaveProperty('off');
 
   // Changing something else does not give it back.
   await allow({ spaces: null });

@@ -19,6 +19,8 @@ docker compose pull
 docker compose up -d
 ```
 
+第一行提示 denied，说明还没有现成的镜像，你用的是 Docker 从源码构建的。这时只运行 `docker compose up -d --build` 就行。
+
 Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。更新前先备份。
 
 ## 换网址

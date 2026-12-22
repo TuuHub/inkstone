@@ -186,6 +186,25 @@ test('a post is a page there, moves with its address, and goes when it does', as
   await settled();
   expect(front('content/posts/late-summer.md')).toMatchObject({ build: { list: 'never' }, robotsNoIndex: true });
 
+  // A page that has no address of its own lies among the posts, in no list. With one it lies where the site has its own.
+  await tool('set_post', { post: id, visibility: 'page' });
+  await tool('publish_post', { post: id });
+  await settled();
+  expect(front('content/posts/late-summer.md')).toMatchObject({ build: { list: 'never' } });
+  expect(front('content/posts/late-summer.md')).not.toHaveProperty('robotsNoIndex');
+  await tool('save_space', { space: 'default', pages: 'https://example.com/{slug}/' });
+  expect(await owner('POST')).toMatchObject({ sent: 1, error: null });
+  expect(lies.has('content/posts/late-summer.md')).toBe(false);
+  expect(front('content/late-summer.md')).not.toHaveProperty('build');
+  expect(await owner('PUT', { generator: 'hexo' })).toHaveProperty('outlet');
+  expect(await owner('POST')).toMatchObject({ sent: 1, error: null });
+  expect(lies.has('source/late-summer/index.md')).toBe(true);
+  await owner('PUT', { generator: 'hugo' });
+  await tool('save_space', { space: 'default', pages: '' });
+  await tool('set_post', { post: id, visibility: 'unlisted' });
+  await tool('publish_post', { post: id });
+  await settled();
+
   // It has none in Hexo, and better no page than one in every list.
   expect(await owner('PUT', { generator: 'hexo' })).toMatchObject({ outlet: { place: 'source/_posts/{slug}-{lang}.md' } });
   expect(await owner('POST')).toMatchObject({ sent: 1, error: 'This site cannot keep a post out of its lists' });

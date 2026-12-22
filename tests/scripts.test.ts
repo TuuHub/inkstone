@@ -1,9 +1,10 @@
-// The operations over HTTP: the same as over MCP, by the same names.
+// The operations over HTTP, each by its own name. The verbs agents have for them are in verbs.test.ts.
 
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { App } from '../src/server/app.ts';
 import { Place } from './fakes.ts';
 
 type Any = Record<string, any>;
@@ -45,17 +46,18 @@ test('a key says whose it is and how far it goes', async () => {
   expect(data.operations).not.toContain('set_settings');
 });
 
-test('the document has what this key may do, as it is over MCP', async () => {
+test('the document has what this key may do, each as it is meant', async () => {
   for (const [name, leave] of [['All', { may: 'publish' }], ['Some', { may: 'write' }], ['Look', { may: 'read' }]] as const) {
     const one = await script(name, leave);
     const { data } = await one.ask('/openapi.json');
-    const { tools } = await one.mcp('tools/list') as { tools: Any[] };
+    const { agents, auth } = at.up!.app as App;
+    const tools = agents.offers(auth.agents().find((agent) => agent.name === name)!);
     expect(Object.keys(data.paths)).toEqual(tools.map((tool) => `/${tool.name}`));
     for (const tool of tools) {
       const [method, said] = Object.entries(data.paths[`/${tool.name}`])[0] as [string, Any];
-      expect([tool.name, method, said.operationId, said.description]).toEqual([tool.name, tool.annotations.readOnlyHint ? 'get' : 'post', tool.name, tool.description]);
+      expect([tool.name, method, said.operationId, said.description]).toEqual([tool.name, tool.needs === 'read' ? 'get' : 'post', tool.name, tool.description]);
       const takes = method === 'get' ? said.parameters.map((one: Any) => one.name) : Object.keys(said.requestBody.content['application/json'].schema.properties);
-      expect([tool.name, takes]).toEqual([tool.name, Object.keys(tool.inputSchema.properties)]);
+      expect([tool.name, takes]).toEqual([tool.name, Object.keys(tool.schema.properties)]);
       expect([tool.name, Boolean(said.responses[202])]).toEqual([tool.name, name === 'Some' && tool.name === 'publish_post' || name === 'Some' && ['retry_release', 'unpublish_post', 'share_note', 'answer_suggestion', 'make_speech'].includes(tool.name)]);
     }
     // Whatever it points at is there.

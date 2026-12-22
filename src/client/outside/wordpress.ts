@@ -138,7 +138,11 @@ export function readWordPress(text: string): Shelf {
     const full = [wp(person, 'author_first_name'), wp(person, 'author_last_name')].filter(Boolean).join(' ');
     return [wp(person, 'author_login'), plain(wp(person, 'author_display_name')) || full || wp(person, 'author_login')];
   }));
-  const posts = items.filter((item) => wp(item, 'post_type') === 'post' && !['trash', 'auto-draft', 'inherit'].includes(wp(item, 'status'))).map((item): Incoming => {
+  const kept = items.filter((item) => !['trash', 'auto-draft', 'inherit'].includes(wp(item, 'status')));
+  // The page a theme lists the posts on has nothing in it.
+  const isPage = (item: Element) => wp(item, 'post_type') === 'page';
+  const isEmpty = (item: Element) => !encoded(item, 'content').trim();
+  const posts = kept.filter((item) => wp(item, 'post_type') === 'post' || (isPage(item) && !isEmpty(item))).map((item): Incoming => {
     const meta = metaOf(item);
     const terms = [...item.children].filter((child) => child.nodeName === 'category' && child.textContent.trim() && child.getAttribute('nicename') !== 'uncategorized');
     const cover = attached.get(meta.get('_thumbnail_id') ?? '');
@@ -160,6 +164,9 @@ export function readWordPress(text: string): Shelf {
       seoDescription: meta.get('_yoast_wpseo_metadesc') ?? meta.get('rank_math_description') ?? '',
       featured: wp(item, 'is_sticky') === '1',
       unlisted: closed,
+      page: isPage(item),
+      // Those with a line in front are WordPress's and its plugins' own.
+      more: Object.fromEntries([...meta].filter(([key]) => !key.startsWith('_'))),
       // Categories first: they say more than tags do.
       tags: [...terms].sort((a, b) => Number(a.getAttribute('domain') !== 'category') - Number(b.getAttribute('domain') !== 'category'))
         .map((term) => ({ name: plain(term.textContent), slug: term.getAttribute('nicename') ?? '' })),
@@ -175,6 +182,6 @@ export function readWordPress(text: string): Shelf {
   return {
     from: 'WordPress', posts, home: null, files: new Map(), keeps: [...keeps],
     people: [...new Set(people.values())].filter((name) => wrote.has(name)).map((name) => ({ name, url: '', avatar: '', bio: '' })),
-    left: { pages: items.filter((item) => wp(item, 'post_type') === 'page' && wp(item, 'status') !== 'trash').length, comments: items.reduce((sum, item) => sum + item.getElementsByTagNameNS(space, 'comment').length, 0) },
+    left: { pages: kept.filter((item) => isPage(item) && isEmpty(item)).length, comments: items.reduce((sum, item) => sum + item.getElementsByTagNameNS(space, 'comment').length, 0) },
   };
 }

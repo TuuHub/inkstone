@@ -1,5 +1,5 @@
-// For scripts and other programs: what agents have over MCP, one address each.
-// Nothing is defined here. The names, what they take and who may are agents.ts.
+// For scripts and other programs: what agents can do over MCP, with an address
+// for each operation. Nothing is defined here. The names, what they take and who may are agents.ts.
 
 import { Hono, type Context } from 'hono';
 

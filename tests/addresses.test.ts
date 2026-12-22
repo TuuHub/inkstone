@@ -74,16 +74,28 @@ test('a feed and a map hold what anybody may find', async () => {
   apply('create', 'post-shy', { title: 'Shy', slug: 'shy', lang: 'en', noindex: true });
   say('post-shy', 'Words.');
   await out('post-shy');
+  apply('create', 'post-about', { title: 'About us', slug: 'about', lang: 'en', visibility: 'page' });
+  say('post-about', 'Words.');
+  await out('post-about');
   const feed = await get('/read/feed.xml');
   expect(feed.headers.get('content-type')).toContain('application/atom+xml');
   const text = await feed.text();
   expect(text).toContain('<title>Rain &#38; &#60;b&#62;</title>');
   expect(text).toContain('Shy');
   expect(text).not.toContain('Quiet');
+  expect(text).not.toContain('About us');
   const map = await (await get('/read/sitemap.xml')).text();
   expect(map).toContain('hreflang="zh"');
   expect(map).not.toContain('/shy');
   expect(map).not.toContain('/quiet');
+  // A page wants to be found, and says neither who nor when.
+  expect(map).toContain('/read/about<');
+  const page = await (await get('/read/about')).text();
+  expect(page).not.toContain('noindex');
+  expect(page).not.toContain('<time');
+  const list = await (await get('/read')).text();
+  expect(list).toContain(`<nav class="pages"><a href="${origin}/read/about">About us</a></nav>`);
+  expect(list.match(/About us/gu)).toHaveLength(1);
   for (const [name, xml] of [['feed.xml', text], ['sitemap.xml', map]] as const) {
     const file = join(folder, name);
     writeFileSync(file, xml);
@@ -113,6 +125,20 @@ test('an address can have the day in it, where the site is', () => {
   expect(addressOf(post, 'en', { ...space, zone: 'Asia/Shanghai' }, null, origin)).toBe('https://example.com/2026/03/05/rain/');
   expect(readFields('space', { zone: 'Asia/Shanghai' })).not.toHaveProperty('bad');
   expect(readFields('space', { zone: 'Nowhere/Town' })).toHaveProperty('bad');
+});
+
+test('a page can have an address of its own, in every language', () => {
+  const site = { ...NEW_SPACE, kind: 'site' as const, address: 'https://example.com/{year}/{slug}/', pages: 'https://example.com/{slug}/' };
+  const page = { slug: 'about', lang: 'en', space: MAIN, publishedAt: '2026-03-04T18:30:00.000Z', visibility: 'page' as const };
+  const at = (set: object, lang = 'en', post = page) => addressOf(post, lang, { ...site, ...set }, null, origin);
+  expect(at({})).toBe('https://example.com/about/');
+  expect(at({ pages: '' })).toBe('https://example.com/2026/about/');
+  expect(addressOf({ ...page, visibility: 'public' }, 'en', site, null, origin)).toBe('https://example.com/2026/about/');
+  // Where the others have theirs.
+  expect(at({ translation: 'https://example.com/{lang}/{year}/{slug}/' }, 'zh')).toBe('https://example.com/zh/about/');
+  expect(at({}, 'zh')).toBe('https://example.com/about/zh/');
+  expect(at({ pages: 'https://example.com/{lang}/{slug}' }, 'zh')).toBe('https://example.com/zh/about');
+  expect(at({ pages: 'https://example.com/{lang}/{slug}' })).toBe('https://example.com/en/about');
 });
 
 test('what a deleted post left behind is free', async () => {

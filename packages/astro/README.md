@@ -62,6 +62,9 @@ inkstone({
 | `translations: true` | Translations too, each an entry of its own: `en/summer`. |
 | `unlisted: true` | Unlisted posts too. Only for a site that looks at `unlisted` before it lists one. |
 
+`posts()` leaves out what is a page in Inkstone, such as an About. `pages()` is a
+loader for those, for a collection of their own.
+
 ## Drafts in your own theme
 
 One page shows a post in your theme while you write it. It is made when it is

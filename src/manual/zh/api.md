@@ -6,7 +6,7 @@
 
 你的网站要做三件事：
 
-1. **读取文章。** `GET /api/site/posts` 列出已发布的文章，`GET /api/site/posts/{id 或 slug}` 取其中一篇，都要带上 `Authorization: Bearer <站点密钥>`。一篇文章里有每种语言的 HTML 和 Markdown、标签、署名，以及网页头部需要的全部信息。加上 `?parts`，正文还会按顺序拆开给你：`styles` 是样式，`parts` 里每段有 `html`，意思不变时有 `markdown`，模块则有 `module`：`{ "name": "eatery", "fields": { "score": 4 } }`。加上 `?brief`，列表里就不带正文。列表都有 `ETag`，下次放在 `If-None-Match` 里发回来，没有变化时只回一个空的 304。文章的 `former` 是它用过的旧网址，用旧网址也能取到文章：返回的 `slug` 和你请求的不一样时，把读者带到新网址去。`fields` 里是[自定义字段](sites.md#自定义字段)的内容：数字就是数字，开关是 true 或 false，列表就是列表，没填的不会出现。
+1. **读取文章。** `GET /api/site/posts` 列出已发布的文章，`GET /api/site/posts/{id 或 slug}` 取其中一篇，都要带上 `Authorization: Bearer <站点密钥>`。一篇文章里有每种语言的 HTML 和 Markdown、标签、署名，以及网页头部需要的全部信息。加上 `?parts`，正文还会按顺序拆开给你：`styles` 是样式，`parts` 里每段有 `html`，意思不变时有 `markdown`，模块则有 `module`：`{ "name": "eatery", "fields": { "score": 4 } }`。加上 `?brief`，列表里就不带正文。列表都有 `ETag`，下次放在 `If-None-Match` 里发回来，没有变化时只回一个空的 304。文章的 `former` 是它用过的旧网址，用旧网址也能取到文章：返回的 `slug` 和你请求的不一样时，把读者带到新网址去。`visibility` 是 `public`；不进列表的是 `page` 和 `unlisted`。`fields` 里是[自定义字段](sites.md#自定义字段)的内容：数字就是数字，开关是 true 或 false，列表就是列表，没填的不会出现。
 2. **说明显示的是哪一版。** 把文章的 `release` 写进网页：`<meta name="inkstone-release" content="…">`。Inkstone 靠它判断这一版有没有上线。
 3. **核对是谁在调用。** 部署钩子不只是触发部署时才需要：请求头 `X-Inkstone-Signature` 是 `sha256=` 加上用站点密钥对请求正文算出的 HMAC-SHA256。
 
@@ -90,7 +90,7 @@ parent.postMessage('inkstone:ready', editor);
 }
 ```
 
-`type` 是 `post.published`、`post.updated`、`post.unpublished`，或者从设置里发的 `test`。改成不公开列出的文章算作取消发布。取消发布的文章只带 `id`、`slug`、`title` 和 `url`。
+`type` 是 `post.published`、`post.updated`、`post.unpublished`，或者从设置里发的 `test`。改成不公开或页面的文章算作取消发布。取消发布的文章只带 `id`、`slug`、`title` 和 `url`。
 
 签名按照 [Standard Webhooks](https://www.standardwebhooks.com) 的规定，可以直接用它的库来核对：`webhook-signature` 是 `v1,` 加上对 `{webhook-id}.{webhook-timestamp}.{正文}` 算出的 HMAC-SHA256，用 Base64 写出。密钥是给你看过的那一串里 `whsec_` 后面的部分，先用 Base64 解码。
 
@@ -170,7 +170,7 @@ layout: essay
 
 可以填的有：`{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}`，以及 `{former}`，也就是用过的旧网址，是一个列表。[自定义字段](sites.md#自定义字段)会以自己的名字自动写进去；想放到别的位置，就在那里写 `{fields.rating}`。
 
-不公开列出的文章，需要有一行带 `{unlisted}` 或 `{list}`，而且主题认得它。没有的话这些文章不会送过去。
+不公开的文章，以及没有填**页面地址**时的页面，需要有一行带 `{unlisted}` 或 `{list}`，而且主题认得它。没有的话这些文章不会送过去。
 
 ## 在外面设置
 

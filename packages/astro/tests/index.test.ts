@@ -8,7 +8,7 @@ const post = (slug: string, more: Partial<Post> = {}): Post => ({
   canonical: '', noindex: false, comments: 'open', publishedAt: '2026-01-02T03:04:05.000Z', updatedAt: '2026-01-02T03:04:05.000Z', lang: 'zh', texts: { zh: text('夏', '<p>夏[^1]</p><p>[^1]: 注</p>'), en: text('Summer', '<p>Summer</p>') }, ...more,
 });
 
-let posts = [post('summer'), post('quiet', { visibility: 'unlisted' })];
+let posts = [post('summer'), post('quiet', { visibility: 'unlisted' }), post('about', { visibility: 'page' })];
 let status = 200;
 const server = Bun.serve({ port: 0, fetch: (request) => {
   const { pathname, search } = new URL(request.url);
@@ -22,7 +22,7 @@ const url = `http://localhost:${server.port}/ink`;
 
 const kept = new Map<string, any>();
 let drawn = 0;
-const load = (options: Partial<Parameters<typeof inkstone>[0]> = {}, more = {}) => inkstone({ url, key: 'k', ...options }).posts().load({
+const load = (options: Partial<Parameters<typeof inkstone>[0]> = {}, more: { pages?: boolean; watcher?: object } = {}) => inkstone({ url, key: 'k', ...options })[more.pages ? 'pages' : 'posts']().load({
   store: { keys: () => [...kept.keys()], get: (id: string) => kept.get(id), set: (entry: any) => kept.set(entry.id, entry), delete: (id: string) => kept.delete(id) },
   parseData: async ({ data }: any) => data, generateDigest: (value: string) => String(Bun.hash(value)), logger: { warn() {} },
   renderMarkdown: async (html: string) => { drawn += 1; return { html }; }, ...more,
@@ -38,6 +38,9 @@ test('posts are entries, drawn again only when they changed', async () => {
   expect(drawn).toBe(1);
   await load({ translations: true, unlisted: true, data: (_, { title }) => ({ name: title }) });
   expect(Object.fromEntries([...kept].map(([id, { data }]) => [id, data.name]))).toEqual({ summer: '夏', 'en/summer': 'Summer', quiet: '夏', 'en/quiet': 'Summer' });
+  kept.clear();
+  await load({}, { pages: true });
+  expect([...kept.keys()]).toEqual(['about']);
   posts = [post('late')];
   await load();
   expect([...kept.keys()]).toEqual(['late']);

@@ -31,6 +31,8 @@ export interface Entry {
   featured: boolean;
   /** Open to whoever has the address, and in no list. */
   unlisted: boolean;
+  /** No post but a page, such as an About. */
+  page: boolean;
   /** Search engines are to leave it out, for whichever reason. */
   noindex: boolean;
   canonical: string;
@@ -62,7 +64,7 @@ function entryOf(post: Post, lang: string): Entry {
     date: post.publishedAt, updated: post.updatedAt,
     tags: post.tags.map(({ slug, name, names }) => ({ slug, name: names[lang] || name })), authors: post.authors,
     cover: post.shareImage, coverAlt: post.shareImageAlt, shareImage: text.seo.image ?? '',
-    featured: post.featured, unlisted: post.visibility === 'unlisted', noindex: post.noindex || post.visibility === 'unlisted',
+    featured: post.featured, unlisted: post.visibility === 'unlisted', page: post.visibility === 'page', noindex: post.noindex || post.visibility === 'unlisted',
     canonical: post.canonical, words: text.words, audio: text.audio ?? null, url: text.url, fields: post.fields ?? {},
   };
 }
@@ -72,14 +74,18 @@ const unhex = (hex: string) => Uint8Array.from(hex.match(/../gu) ?? [], (pair) =
 
 export function inkstone({ url, key }: Options) {
   const { origin, ask } = reach(url, key);
+  const all = async (lang: string | undefined, ...kinds: Post['visibility'][]): Promise<Entry[]> => {
+    const response = await ask('posts');
+    if (!response.ok) throw new Error(`There is no Inkstone at ${origin}`);
+    const { posts } = await response.json() as { posts: Post[] };
+    return posts.filter((post) => kinds.includes(post.visibility) && (!lang || post.texts[lang])).map((post) => entryOf(post, lang ?? post.lang));
+  };
   return {
     /** Newest first, without their texts. In one language: only those that have it. */
-    async posts({ lang, unlisted = false }: { lang?: string; unlisted?: boolean } = {}): Promise<Entry[]> {
-      const response = await ask('posts');
-      if (!response.ok) throw new Error(`There is no Inkstone at ${origin}`);
-      const { posts } = await response.json() as { posts: Post[] };
-      return posts.filter((post) => (unlisted || post.visibility !== 'unlisted') && (!lang || post.texts[lang])).map((post) => entryOf(post, lang ?? post.lang));
-    },
+    posts: ({ lang, unlisted = false }: { lang?: string; unlisted?: boolean } = {}): Promise<Entry[]> => (unlisted ? all(lang, 'public', 'unlisted') : all(lang, 'public')),
+
+    /** Those that are no posts, such as an About. */
+    pages: ({ lang }: { lang?: string } = {}): Promise<Entry[]> => all(lang, 'page'),
 
     /**
      * One by its slug, in the language it was written in unless another is named. Null when there is none.

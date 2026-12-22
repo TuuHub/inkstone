@@ -64,6 +64,8 @@ export interface SpaceFields {
   zone: string;
   /** The same for a translation: `https://example.com/{lang}/blog/{slug}`. */
   translation: string;
+  /** Where its pages are, such as an About: `https://example.com/{slug}`. Empty for the address of its posts. */
+  pages: string;
   /** The site's page for a post that is not out yet: `https://example.com/draft/{key}/{lang}`. Empty for this server's own. */
   draft: string;
   /** Names of the blocks the site draws in its own way. It gets those as they are written, the others finished. */
@@ -91,11 +93,13 @@ export const MAIN = 'default';
  */
 export const LENT = { site: 'shared-site', notes: 'shared-notes' } as const;
 export const isLent = (space: string): boolean => space === LENT.site || space === LENT.notes;
-export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', zone: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '', fields: [] };
+export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', zone: '', translation: '', pages: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '', fields: [] };
 
 /** How far along a draft is, in the order it goes through them. Once it is out, the site tells. */
 export const STAGES = ['idea', 'writing', 'revising', 'ready'] as const;
 export type Stage = (typeof STAGES)[number];
+
+export const VISIBILITIES = ['public', 'page', 'unlisted'] as const;
 
 export interface PostFields {
   /** The space it is kept in. */
@@ -110,8 +114,12 @@ export interface PostFields {
   stage: Stage;
   /** Out of the way until this day, such as `2026-05-01`, or `someday`. Empty when it is not. The stage stays, for when it comes back. */
   deferred: string;
-  /** Unlisted: anyone with the address can read it, no list or search shows it. */
-  visibility: 'public' | 'unlisted';
+  /**
+   * Page: open to everybody and to searches, but no post, so it is in no list,
+   * such as an About. Unlisted: anyone with the address can read it, no list or
+   * search shows it.
+   */
+  visibility: (typeof VISIBILITIES)[number];
   featured: boolean;
   /** Tag ids, the main one first. */
   tags: string[];
@@ -364,11 +372,19 @@ function dated(address: string, date: Date, zone: string): string {
   return address.replace(DATED, (whole, name: string) => parts.find(({ type }) => type === name)?.value ?? whole);
 }
 
+/** A page in another language: with that where the site's other translations have it. */
+function abroad(pages: string, translation: string): string {
+  if (pages.includes('{lang}')) return pages;
+  const [, origin = '', path = ''] = pages.match(/^(https?:\/\/[^/]+)(.*)$/iu) ?? [];
+  return translation.startsWith(`${origin}/{lang}/`) ? `${origin}/{lang}${path}` : `${pages.replace(/\/$/u, '')}/{lang}${pages.endsWith('/') ? '/' : ''}`;
+}
+
 /** Where readers find a post. `home` is where this server was told its first site is. */
-export function addressOf(post: Pick<Post, 'slug' | 'lang' | 'space'> & Partial<Pick<Post, 'publishedAt'>>, lang: string, space: SpaceFields | null | undefined, home: { post: string; translation: string } | null, origin: string): string {
+export function addressOf(post: Pick<Post, 'slug' | 'lang' | 'space'> & Partial<Pick<Post, 'publishedAt' | 'visibility'>>, lang: string, space: SpaceFields | null | undefined, home: { post: string; translation: string } | null, origin: string): string {
   const own = lang === post.lang;
   const mine = space?.address ? { post: space.address, translation: space.translation || space.address } : post.space === MAIN ? home : null;
-  const pattern = mine?.[own ? 'post' : 'translation'] ?? `${origin}/read/${post.space === MAIN ? '' : `~${post.space}/`}{slug}${own ? '' : '/{lang}'}`;
+  const pages = post.visibility === 'page' && space?.pages;
+  const pattern = pages ? own ? pages : abroad(pages, mine?.translation ?? '') : mine?.[own ? 'post' : 'translation'] ?? `${origin}/read/${post.space === MAIN ? '' : `~${post.space}/`}{slug}${own ? '' : '/{lang}'}`;
   const address = pattern.replaceAll('{slug}', encodeURIComponent(post.slug)).replaceAll('{lang}', lang);
   return isDated(address) ? dated(address, post.publishedAt ? new Date(post.publishedAt) : new Date(), space?.zone || 'UTC') : address;
 }
@@ -424,7 +440,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     status: oneOf('draft', 'published'),
     stage: oneOf(...STAGES),
     deferred: (value) => value === '' || isDeferral(value),
-    visibility: oneOf('public', 'unlisted'),
+    visibility: oneOf(...VISIBILITIES),
     featured: flag,
     tags: ids(30),
     authors: ids(20),
@@ -448,7 +464,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     own: text(5000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), pages: pattern('{slug}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields },
   block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',

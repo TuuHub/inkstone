@@ -109,6 +109,8 @@ export class Visitors {
     const token = request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]+)`, 'u'))?.[1];
     return token ? this.known(hash(token)) : null;
   }
+  /** What somebody has who comes without the cookie. */
+  private leadsTo = (key: string, id: string) => { this.list.query('INSERT INTO keys (hash, visitor) VALUES (?, ?)').run(hash(key), id); };
   private known = (id: string) => this.list.query<{ id: string }, [string]>('SELECT id FROM visitors WHERE id = ?').get(id)?.id ?? null;
   get count(): number { return this.list.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM visitors').get()!.n; }
 
@@ -169,6 +171,9 @@ export class Visitors {
       const app = createApp(this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages });
       // Pictures, sound and film stay in the visitor's browser. A public server that takes them in holds anything.
       app.files.keep = () => Promise.resolve({ error: 'demo', status: 403 });
+      // An address that opens for anybody comes without a cookie, so whose it is has to be known here.
+      const offer = app.exports.offer.bind(app.exports);
+      app.exports.offer = (agent) => { const address = offer(agent); this.leadsTo(address.split('/').at(-1)!, id); return address; };
       app.resume();
       this.open.set(id, visitor = { id, app, db, usedAt: 0, going: 0 });
     }
@@ -231,10 +236,11 @@ export class Visitors {
     const [, area, ...rest] = pathname.split('/');
     // Outside a page of its own nobody can sign in, so apps come with a key.
     if (area === 'oauth' || area === '.well-known') return new Response(null, { status: 404 });
-    if (area === 'mcp' || area === 'v1') {
-      const key = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/iu)?.[1];
+    if (area === 'mcp' || area === 'v1' || area === 'takeout') {
+      const key = area === 'takeout' ? rest[0] : request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/iu)?.[1];
       const id = key && this.list.query<{ visitor: string }, [string]>('SELECT visitor FROM keys WHERE hash = ?').get(hash(key))?.visitor;
-      return id ? this.pass(request, id, server) : Response.json({ error: 'key' }, { status: 401 });
+      if (id) return this.pass(request, id, server);
+      return area === 'takeout' ? new Response(null, { status: 404 }) : Response.json({ error: 'key' }, { status: 401 });
     }
 
     const id = this.of(request);
@@ -313,7 +319,7 @@ export class Visitors {
       const { pathname } = new URL(request.url);
       if (pathname === '/api/agents' && answer.status === 201) {
         const { key } = await answer.clone().json() as { key: string };
-        this.list.query('INSERT INTO keys (hash, visitor) VALUES (?, ?)').run(hash(key), id);
+        this.leadsTo(key, id);
       }
       // What stands in between must not hand it to others, or keep it for longer than it is here.
       if (/^\/(?:media|widget)\//u.test(pathname) && answer.headers.get('cache-control')?.startsWith('public')) answer.headers.set('Cache-Control', 'private, max-age=600');

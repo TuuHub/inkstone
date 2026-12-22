@@ -38,7 +38,7 @@ One that may do everything can also have posts [read out](speech.md), which cost
 
 ## From a script
 
-A script does what an agent does, by the same names, with an access key instead of a conversation:
+An agent has a few tools, such as `find`, `write` and `publish`. A script can do all the same, with an address for each operation and an access key instead of a conversation:
 
 ```sh
 curl 'https://write.example.com/v1/list_posts?status=draft' \

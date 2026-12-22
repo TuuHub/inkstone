@@ -32,14 +32,14 @@ const PLACE = {
 const EVENT = {
   name: NAME,
   title: 'A comment for you',
-  description: 'The owner, or somebody who writes with them, put a comment to you in the margin of a post or note, or answered you there. Read the thread with list_comments, do what it asks, and answer with add_comment. What was said before you began to listen is in list_comments with for_me.',
+  description: 'The owner, or somebody who writes with them, put a comment to you in the margin of a post or note, or answered you there. Read the thread with find in comments, do what it asks, and answer with comment. What was said before you began to listen is in find in comments with for_me.',
   delivery: ['push', 'poll', 'webhook'],
   inputSchema: { type: 'object', properties: PLACE, additionalProperties: false },
   payloadSchema: {
     type: 'object',
     properties: {
       comment: string('Its id.'),
-      thread: string('The id of the comment that opened the thread, for add_comment and resolve_comment.'),
+      thread: string('The id of the comment that opened the thread, for `to` of comment.'),
       post: string('The id of the post or note.'),
       title: string('What that is called.'),
       lang: string('Which language of it.'),

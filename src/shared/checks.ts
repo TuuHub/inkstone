@@ -42,7 +42,7 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
   const add = (level: Issue['level'], lang: string, message: string, more: Partial<Issue> = {}) => issues.push({ level, lang, message, ...more });
 
   if (!post.slug) add('stop', post.lang, t('No address'), { field: 'slug' });
-  if (post.featured && post.visibility === 'unlisted') add('warn', post.lang, t('Pinned, but unlisted'), { field: 'visibility' });
+  if (post.featured && post.visibility !== 'public') add('warn', post.lang, post.visibility === 'page' ? t('Pinned, but a page') : t('Pinned, but unlisted'), { field: 'visibility' });
   for (const field of fields) {
     const answer = answerTo(post, field.key);
     const message = answer.trim() ? whyNotAnswer(field, answer) : field.required && !field.start && field.type !== 'switch' ? t('{key} is empty', { key: field.label || field.key }) : null;
@@ -75,7 +75,7 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
     });
     if (bare.length) add('warn', lang, name(t('{n} picture has no alt text|{n} pictures have no alt text', { n: bare.length })), { at: bare[0] });
 
-    if (post.visibility === 'public' && !post.noindex) {
+    if (post.visibility !== 'unlisted' && !post.noindex) {
       const { title, description } = said(post, lang, opening);
       if (room(title) > TITLE_ROOM) add('warn', lang, name(t('Title too long')), { field: 'seoTitle' });
       if (!inLang(post, 'seoDescription', lang) && !inLang(post, 'excerpt', lang)) add('warn', lang, name(t('No excerpt')), { field: 'excerpt' });

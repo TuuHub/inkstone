@@ -9,7 +9,7 @@ const post = (slug: string, more: Partial<Post> = {}): Post => ({
   release: `r-${slug}`, id: `id-${slug}`, slug, visibility: 'public', featured: false, authors: [], tags: [{ slug: 'a', name: '甲', names: { en: 'A' } }], shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null,
   canonical: '', noindex: false, comments: 'open', publishedAt: '2026-01-02T03:04:05.000Z', updatedAt: '2026-01-02T03:04:05.000Z', lang: 'zh', texts: { zh: text('夏', '<p>夏[^1]</p><p>[^1]: 注</p>') }, ...more,
 });
-const posts = [post('summer', { texts: { ...post('').texts, en: text('Summer', '<p>Summer</p>') } }), post('late'), post('quiet', { visibility: 'unlisted' })];
+const posts = [post('summer', { texts: { ...post('').texts, en: text('Summer', '<p>Summer</p>') } }), post('late'), post('quiet', { visibility: 'unlisted' }), post('about', { visibility: 'page' })];
 
 let status = 200;
 const server = Bun.serve({ port: 0, fetch: (request) => {
@@ -30,6 +30,7 @@ test('a list has what lists show, and unlisted posts only when asked', async () 
   expect(all[0]).toMatchObject({ title: '夏', lang: 'zh', langs: ['zh', 'en'], tags: [{ slug: 'a', name: '甲' }] });
   expect(all[0]).not.toHaveProperty('html');
   expect((await ink.posts({ lang: 'en' })).map(({ title, tags }) => [title, tags[0]!.name])).toEqual([['Summer', 'A']]);
+  expect((await ink.pages()).map(({ slug, page }) => [slug, page])).toEqual([['about', true]]);
   expect((await ink.posts({ unlisted: true })).at(-1)).toMatchObject({ slug: 'quiet', unlisted: true, noindex: true });
 });
 

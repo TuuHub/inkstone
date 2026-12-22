@@ -60,6 +60,7 @@ export function Entry({ post, tags, glimpse, steps, needs, diary = false }: { po
         <h3 className="entry-title">
           <Link to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link>
           {post.featured && <span className="entry-mark" title={t('Pinned')}><Icon name="pin" size={14} /></span>}
+          {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" size={14} /></span>}
           {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
         </h3>
         <p className="entry-opening" lang={post.lang}>{post.excerpt || glimpse?.opening || ''}</p>

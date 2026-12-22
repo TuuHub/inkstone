@@ -190,7 +190,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     { id: 'pin', label: post.featured ? t('Unpin') : t('Pin'), icon: 'pin', keys: KEYS.pin, apart: true, run: () => sync.update('post', post.id, { featured: !post.featured }) },
     post.visibility === 'public'
       ? { id: 'hide', label: t('Make unlisted'), icon: 'hidden', keys: KEYS.unlisted, run: () => sync.update('post', post.id, { visibility: 'unlisted' }) }
-      : { id: 'show', label: t('Make public'), icon: 'eye', keys: KEYS.unlisted, run: () => sync.update('post', post.id, { visibility: 'public' }) },
+      : { id: 'show', label: post.visibility === 'page' ? t('Make a post') : t('Make public'), icon: 'eye', keys: KEYS.unlisted, run: () => sync.update('post', post.id, { visibility: 'public' }) },
     ...move,
     ...(post.live
       ? [{ id: 'down', label: t('Unpublish'), icon: 'lower', keys: KEYS.unpublish, apart: true, disabled: offline, run: () => void takeDown(post) }] satisfies MenuItem[]

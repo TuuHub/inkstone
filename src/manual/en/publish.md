@@ -64,7 +64,7 @@ Under **Settings, Sites, Repository**, give the address of the site's repository
 From then on publishing commits a Markdown file there, and unpublishing takes it away. No other file is touched. If somebody has changed the file there, it stays as it is and you are told which one: delete it in the repository and publish again to use the version from here. **Send all posts** adds those that are already out. Fill in **Post address** too, so that Inkstone can see when a post is live.
 
 - Pictures stay with Inkstone or in your bucket, and readers have to be able to reach them there.
-- Hexo cannot keep a post out of its lists, so unlisted posts are not sent.
+- Hexo cannot keep a post out of its lists, so unlisted posts are not sent, and [pages](#pages) only with a **Page address**.
 
 ## Change a published post
 
@@ -76,7 +76,13 @@ A new address in the properties goes out with the next **Update**, and the old o
 
 ## Follow along
 
-Inkstone's own pages have a feed at `/read/feed.xml`, and a map for search engines at `/read/sitemap.xml`. Unlisted posts are in neither.
+Inkstone's own pages have a feed at `/read/feed.xml`, and a map for search engines at `/read/sitemap.xml`. Unlisted posts are in neither, and pages only in the map.
+
+## Pages
+
+An About or a list of friends is no post. Choose **Page**, in the properties under Visibility, and it is in no list and no feed, while search engines may still find it. Inkstone's own front page links to it at the top.
+
+If your site has its pages elsewhere than its posts, say where under **Settings, Sites, Page address**, such as `https://example.com/{slug}`. In Hugo and Hexo they then lie among the site's own pages: `content/about.md`, `source/about/index.md`. How to link to them is up to your theme.
 
 ## Take a post back
 

@@ -19,6 +19,8 @@ docker compose pull
 docker compose up -d
 ```
 
+If the first line says that it was denied, there is no finished image yet, and Docker built yours from the source. Then it is `docker compose up -d --build` alone.
+
 On Cloudflare it is `git pull`, `bun install` and `bun run deploy`. Make a backup first.
 
 ## Move to another address

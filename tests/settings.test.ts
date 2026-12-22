@@ -86,7 +86,7 @@ test('each has their own, and every page of theirs hears of it', async () => {
 
 test('an agent can set it for the owner, with leave and for the whole library', async () => {
   const wren = await agent('Wren', { may: 'publish' });
-  const { inputSchema: { properties } } = (await wren('tools/list')).find(({ name }: { name: string }) => name === 'set_preferences');
+  const { can_set: properties } = await wren('tools/call', { name: 'read', arguments: { setup: 'preferences' } });
   // Every one of them has a name there.
   expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length);
   const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, list_covers: false } });
@@ -99,9 +99,8 @@ test('an agent can set it for the owner, with leave and for the whole library', 
 
   const rail = await agent('Rail', { may: 'publish', spaces: ['default'] });
   for (const [name, input] of [['set_preferences', { text_size: 20 }], ['set_backups', { every: 'off' }]] as const) expect(await rail('tools/call', { name, arguments: input })).toContain('some spaces');
-  const none = (await (await agent('Snipe', { may: 'write' }))('tools/list')).map(({ name }: { name: string }) => name);
-  expect(none).not.toContain('set_preferences');
-  expect(none).not.toContain('set_backups');
+  const { inputSchema: { properties: { what } } } = (await (await agent('Snipe', { may: 'write' }))('tools/list')).find(({ name }: { name: string }) => name === 'set_up');
+  expect(what.enum).toEqual(['tag']);
 });
 
 // --- Copies ------------------------------------------------------------------------------

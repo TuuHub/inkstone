@@ -59,7 +59,7 @@ export function readGhost(text: string): Shelf {
     if (name) byPost.set(link.post_id, [...(byPost.get(link.post_id) ?? []), name]);
   }
   const metas = new Map((data.posts_meta ?? []).map((meta) => [meta.post_id, meta]));
-  const posts = data.posts.filter((post) => (post.type ?? 'post') === 'post').map((post): Incoming => {
+  const posts = data.posts.filter(({ type = 'post', html }) => type === 'post' || (type === 'page' && html)).map((post): Incoming => {
     const meta = metas.get(post.id);
     const mine = tagsOf.get(post.id) ?? [];
     const closed = (post.visibility ?? 'public') !== 'public' || /<!--\s*kg-gated-block:begin[^>]*nonMember:false/u.test(post.html ?? '');
@@ -80,6 +80,7 @@ export function readGhost(text: string): Shelf {
       seoTitle: meta?.meta_title ?? '',
       seoDescription: meta?.meta_description ?? '',
       canonical: post.canonical_url ?? '',
+      page: post.type === 'page',
       featured: Boolean(post.featured),
       unlisted: mine.some((tag) => tag.name.toLowerCase() === '#unlisted'),
       tags: mine.filter((tag) => tag.visibility !== 'internal' && !tag.name.startsWith('#')).map(({ name, slug }) => ({ name, slug })),
@@ -94,6 +95,6 @@ export function readGhost(text: string): Shelf {
     from: 'Ghost', posts, home: text.includes(HOME) ? HOME : null, files: new Map(),
     people: [...people.values()].filter(({ name }) => wrote.has(name)).map(({ name, website, profile_image: avatar, bio }) => ({ name, url: website ?? '', avatar: avatar ?? '', bio: bio ?? '' })),
     keeps: ['images', 'media', 'files'].map((kind) => `${HOME}/content/${kind}/`),
-    left: { pages: data.posts.filter((post) => post.type === 'page').length, comments: 0 },
+    left: { pages: data.posts.filter(({ type, html }) => type === 'page' && !html).length, comments: 0 },
   };
 }

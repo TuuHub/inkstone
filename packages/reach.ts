@@ -25,7 +25,8 @@ export interface Post {
   slug: string;
   /** The addresses it had before. They are to lead to this one. */
   former?: string[];
-  visibility: 'public' | 'unlisted';
+  /** `page`: for everybody, but no post, such as an About. */
+  visibility: 'public' | 'page' | 'unlisted';
   featured: boolean;
   authors: { name: string; url: string; avatar: string; bio: string }[];
   tags: { slug: string; name: string; names: Record<string, string> }[];

@@ -36,7 +36,7 @@ function operation(offer: Offer): object {
 
 export const openApi = (offers: Offer[], { name, version, origin }: { name: string; version: string; origin: string }) => ({
   openapi: '3.1.0',
-  info: { title: name, version, description: 'What this key may do. The same operations agents have over MCP, under the same names.' },
+  info: { title: name, version, description: 'What this key may do: each operation by itself, as an app or a script calls it. An agent has the same over MCP, folded into a few tools.' },
   servers: [{ url: `${origin}/v1` }],
   security: [{ key: [] }],
   tags: [...new Set(offers.map(({ needs }) => TITLES[needs]))].map((tag) => ({ name: tag })),

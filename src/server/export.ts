@@ -56,6 +56,7 @@ export class Exports {
       ...line('status', post.archivedAt ? 'archived' : post.live ? 'published' : 'draft'),
       ...line('stage', post.live || post.archivedAt || post.stage === NEW_POST.stage || !hasSteps(this.store.get('space', post.space) ?? NEW_SPACE) ? '' : post.stage),
       ...line('deferred', post.live || this.store.kindOf(post) !== 'site' ? '' : post.deferred),
+      ...line('page', post.visibility === 'page'),
       ...line('unlisted', post.visibility === 'unlisted'),
       ...line('featured', post.featured),
       ...line('authors', authorsOf(post, settings).map(({ name }) => name).filter(Boolean)),

@@ -71,6 +71,12 @@ test('whoever comes is in at once, in a library of their own', async () => {
   expect(await wrote.text()).not.toContain('"isError":true');
   // A script with the same key comes to the same place.
   expect(await (await one.ask('GET', '/v1/list_posts?query=mine', undefined, { authorization: `Bearer ${key}`, cookie: '' })).json()).toMatchObject({ total: 1, posts: [{ title: 'Only mine' }] });
+  // And the address of all there is opens for whoever has it, without a cookie, and only with what is theirs.
+  const { url } = await (await one.ask('POST', '/v1/export_all', {}, { authorization: `Bearer ${key}`, cookie: '' })).json() as { url: string };
+  const zip = await browser(at).ask('GET', new URL(url).pathname);
+  expect([zip.status, zip.headers.get('content-type')]).toEqual([200, 'application/zip']);
+  expect(new TextDecoder('latin1').decode(await zip.arrayBuffer())).toContain('Only-mine');
+  expect((await browser(at).ask('GET', `${new URL(url).pathname}x`)).status).toBe(404);
   const [mine, theirs] = [await one.library(), await other.library()];
   expect(mine.titles).toContain('Only mine');
   expect(theirs.titles).not.toContain('Only mine');
