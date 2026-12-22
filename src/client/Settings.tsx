@@ -13,7 +13,7 @@ import { Logo } from './Marks.tsx';
 import type { Imported, Shelf } from './outside/import.ts';
 import { Area, Face, Group, Head, Line, SetRow as Row, Tabs } from './parts.tsx';
 import { addPasskey } from './passkey.ts';
-import { go, Link, type Section } from './route.ts';
+import { go, Link, to, type Section } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
@@ -535,13 +535,13 @@ export function Settings({ section, item, sideOpen }: { section: Section; item?:
               <Menu
                 onDone={close}
                 items={[
-                  ...scopesFor(world).flatMap((scope, index) => scope.sections.map(([id, label, icon], at) => ({ id, label, icon, checked: id === section, apart: index > 0 && at === 0, run: () => go(`/settings/${id}`) }))),
+                  ...scopesFor(world).flatMap((scope, index) => scope.sections.map(([id, label, icon], at) => ({ id, label, icon, checked: id === section, apart: index > 0 && at === 0, run: () => go(to.settings(id)) }))),
                 ]}
               />
             )}
           </Pop>
         )}
-        {item && <nav className="path" aria-label={t('Where it is')}><Link to={`/settings/${section}`}><Icon name="left" />{SECTION_NAMES[section]}</Link></nav>}
+        {item && <nav className="path" aria-label={t('Where it is')}><Link to={to.settings(section)}><Icon name="left" />{SECTION_NAMES[section]}</Link></nav>}
       </Head>
       <div className="scroll">
         <div className="sets">

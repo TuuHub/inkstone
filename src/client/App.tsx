@@ -1,3 +1,4 @@
+import { Navigate, Outlet } from '@tanstack/react-router';
 import * as React from 'react';
 
 import { MAIN, postOfBody } from '../shared/model.ts';
@@ -8,9 +9,10 @@ import { DocPanel, DocsPage } from './Docs.tsx';
 import { Help } from './Help.tsx';
 import { nameOf, useSettings, useWorld, type World } from './library.tsx';
 import { useLook } from './look.ts';
+import { Head } from './parts.tsx';
 import { PostPage } from './PostPage.tsx';
 import { Posts } from './Posts.tsx';
-import { go, leaveDocs, leaveSettings, shelfPath, useRoute } from './route.ts';
+import { go, leaveDocs, leaveSettings, openPost, pages, root, to, useRoute, type Shelf } from './route.ts';
 import { Settings } from './Settings.tsx';
 import { opensTo } from './settings.ts';
 import { KEYS, useShortcuts, type Does } from './shortcuts.ts';
@@ -21,16 +23,18 @@ import { useSpaces } from './spaces.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
-import { NARROW, say, useMedia } from './ui/ui.tsx';
+import { Button, NARROW, say, useMedia } from './ui/ui.tsx';
 import { lookAtNew } from './widgets.ts';
 
 export interface Shell {
+  /** Whether the sidebar is there. What it lists has to be reached in another way while it is not. */
+  sideOpen: boolean;
   openSide: () => void;
   openCommand: () => void;
   /** How to write what: every mark a text can hold. */
   openHelp: () => void;
 }
-const ShellContext = React.createContext<Shell>({ openSide: () => undefined, openCommand: () => undefined, openHelp: () => undefined });
+const ShellContext = React.createContext<Shell>({ sideOpen: false, openSide: () => undefined, openCommand: () => undefined, openHelp: () => undefined });
 export const useShell = () => React.useContext(ShellContext);
 
 const REFUSED: Record<string, string> = {
@@ -61,7 +65,7 @@ export function App() {
 
   React.useEffect(() => sync.onRefused((reason, tx) => {
     // Something here was already undone when the server heard of it.
-    if (reason !== 'gone' && reason !== 'exists') say(REFUSED[reason] ?? t('Not saved, change it again'), { bad: true, action: tx.model === 'post' ? { label: t('Open'), run: () => go(`/p/${tx.record}`) } : undefined });
+    if (reason !== 'gone' && reason !== 'exists') say(REFUSED[reason] ?? t('Not saved, change it again'), { bad: true, action: tx.model === 'post' ? { label: t('Open'), run: () => go(to.post(tx.record)) } : undefined });
   }), [sync]);
 
   React.useEffect(() => sync.onNews((turned) => {
@@ -70,25 +74,25 @@ export function App() {
     if (turned.what === 'shut') { void handBack(world); return; }
     const id = turned.what === 'revived' ? turned.post : postOfBody(turned.body);
     const title = sync.posts.find((post) => post.id === id)?.title.trim() || t('Untitled');
-    say(turned.what === 'revived' ? t('{title} was deleted elsewhere. You wrote in it, so it is back', { title: titled(title) }) : t('{title} changed in the same place elsewhere. Both are in its versions', { title: titled(title) }), { action: { label: t('Open'), run: () => go(`/p/${id}`) } });
+    say(turned.what === 'revived' ? t('{title} was deleted elsewhere. You wrote in it, so it is back', { title: titled(title) }) : t('{title} changed in the same place elsewhere. Both are in its versions', { title: titled(title) }), { action: { label: t('Open'), run: () => go(to.post(id)) } });
   }), [sync]);
   // Asked again each time until there is an answer.
   React.useEffect(() => void offerBack(world).then(() => handBack(world)), [sync]);
 
   React.useEffect(() => sync.onEdit((body, by) => {
     const post = postOfBody(body);
-    if (!window.location.pathname.startsWith(`/p/${post}`)) {
+    if (openPost() !== post) {
       const title = sync.posts.find((entry) => entry.id === post)?.title;
-      if (title) say(t('{by} changed {title}', { by: nameOf(world, by), title: titled(title) }), { action: { label: t('Open'), run: () => go(`/p/${post}`) } });
+      if (title) say(t('{by} changed {title}', { by: nameOf(world, by), title: titled(title) }), { action: { label: t('Open'), run: () => go(to.post(post)) } });
     }
   }), [sync]);
 
   // Not everybody is let into the first site, which is where the app opens.
   const spaces = useSpaces();
   const lost = route.page === 'posts' && spaces.length > 0 && !spaces.some(({ id }) => id === route.space);
-  React.useEffect(() => { if (lost) go(shelfPath('all', spaces[0]!.id), 'replace'); }, [lost, spaces]);
+  React.useEffect(() => { if (lost) go(to.shelf('all', spaces[0]!.id), 'replace'); }, [lost, spaces]);
   const shut = route.page === 'settings' && !opensTo(world, route.section);
-  React.useEffect(() => { if (shut) go('/settings/look', 'replace'); }, [shut]);
+  React.useEffect(() => { if (shut) go(to.settings(), 'replace'); }, [shut]);
 
   const at = route.page === 'posts' ? route.space : route.page === 'post' ? sync.posts.find(({ id }) => id === route.id)?.space : undefined;
   const does: Does[] = [
@@ -99,13 +103,13 @@ export function App() {
     { keys: KEYS.help, always: true, run: () => setHelp((open) => !open) },
     { keys: KEYS.side, run: () => (narrow ? setDrawer(!drawer) : setSide(!side)) },
     { keys: KEYS.create, run: () => newPost(world, { space: at ?? spaces[0]?.id ?? MAIN }) },
-    { keys: KEYS.all, run: () => go('/') },
-    { keys: KEYS.waiting, run: () => go(shelfPath('waiting')) },
-    { keys: KEYS.drafts, run: () => go(shelfPath('drafts')) },
-    { keys: KEYS.published, run: () => go(shelfPath('published')) },
-    { keys: KEYS.tags, run: () => go('/tags') },
-    { keys: KEYS.settings, run: () => go('/settings/look') },
-    { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'docs') leaveDocs(); else if (route.page === 'tag') go('/tags'); } },
+    { keys: KEYS.all, run: () => go(to.shelf()) },
+    { keys: KEYS.waiting, run: () => go(to.shelf('waiting')) },
+    { keys: KEYS.drafts, run: () => go(to.shelf('drafts')) },
+    { keys: KEYS.published, run: () => go(to.shelf('published')) },
+    { keys: KEYS.tags, run: () => go(to.tags()) },
+    { keys: KEYS.settings, run: () => go(to.settings()) },
+    { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'docs') leaveDocs(); else if (route.page === 'tag') go(to.tags()); } },
   ];
   useShortcuts(does, ({ element, label }, items) => {
     const box = element?.getBoundingClientRect();
@@ -123,13 +127,14 @@ export function App() {
     return () => { window.clearTimeout(first); window.clearInterval(again); };
   }, []);
 
+  const sideOpen = narrow ? drawer : side;
   const shell = React.useMemo<Shell>(() => ({
+    sideOpen,
     openSide: () => (narrow ? setDrawer(true) : setSide(true)),
     openCommand: () => setCommand(true),
     openHelp: () => setHelp(true),
-  }), [narrow, setSide]);
+  }), [narrow, sideOpen, setSide]);
 
-  const sideOpen = narrow ? drawer : side;
   return (
     <ShellContext.Provider value={shell}>
       <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
@@ -143,14 +148,7 @@ export function App() {
           <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
         </div>
         {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
-        <main className="sheet">
-          {route.page === 'post' ? <PostPage key={route.id} id={route.id} lang={route.lang} sideOpen={sideOpen} />
-            : route.page === 'tags' ? <Tags sideOpen={sideOpen} />
-              : route.page === 'tag' ? <TagPage key={route.id} id={route.id} sideOpen={sideOpen} />
-                : route.page === 'docs' ? <DocsPage doc={route.doc} sideOpen={sideOpen} />
-                : route.page === 'settings' ? <Settings section={route.section} item={route.item} sideOpen={sideOpen} />
-                  : <Posts key={route.space} space={route.space} shelf={route.shelf} sideOpen={sideOpen} />}
-        </main>
+        <main className="sheet"><Outlet /></main>
       </div>
       {command && <Command onClose={() => setCommand(false)} />}
       <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
@@ -160,6 +158,40 @@ export function App() {
     </ShellContext.Provider>
   );
 }
+
+// --- What is at which address ------------------------------------------------------
+
+// Where a page has a `key`, what it holds of its own begins anew with another one.
+
+const useSide = () => useShell().sideOpen;
+const List = ({ space, shelf }: { space: string; shelf: Shelf }) => <Posts key={space} space={space} shelf={shelf} sideOpen={useSide()} />;
+pages.posts.update({ component: () => <List space={MAIN} shelf={pages.posts.useParams().shelf} /> });
+pages.space.update({ component: () => <List {...pages.space.useParams()} /> });
+pages.post.update({
+  component: () => {
+    const { id, lang = null } = pages.post.useParams();
+    return <PostPage key={id} id={id} lang={lang} sideOpen={useSide()} />;
+  },
+});
+pages.tags.update({ component: () => <Tags sideOpen={useSide()} /> });
+pages.tag.update({
+  component: () => {
+    const { id } = pages.tag.useParams();
+    return <TagPage key={id} id={id} sideOpen={useSide()} />;
+  },
+});
+pages.docs.update({ component: () => <DocsPage {...pages.docs.useParams()} sideOpen={useSide()} /> });
+pages.settings.update({ component: () => <Settings {...pages.settings.useParams()} sideOpen={useSide()} /> });
+/** The rest of the app is still there, and what was written is kept. */
+const Failed = () => (
+  <>
+    <Head sideOpen={useSide()}>{null}</Head>
+    <div className="blank"><p>{t('Did not load')}</p><Button kind="plain" onClick={() => window.location.reload()}>{t('Try again')}</Button></div>
+  </>
+);
+for (const page of Object.values(pages)) page.update({ errorComponent: Failed });
+// An address that is no longer there, or never was.
+root.update({ notFoundComponent: () => <Navigate {...to.shelf()} replace /> });
 
 /** Writing from the library that was at this address before is not thrown away, and not mixed in unasked. */
 async function offerBack({ sync, library }: World): Promise<void> {

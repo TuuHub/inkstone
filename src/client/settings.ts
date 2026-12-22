@@ -3,7 +3,7 @@
 import { t } from '../shared/words.ts';
 import type { IconName } from './icons.tsx';
 import { allows, type World } from './library.tsx';
-import { go, type Section } from './route.ts';
+import { go, to, type Section } from './route.ts';
 
 /** Whose each setting is: this person's, the site's, or somebody else's way in. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
@@ -66,7 +66,7 @@ export function findSettings(world: World, query: string): Found[] {
 
 /** Opens the page a setting is on and points at it for a moment. */
 export function openSetting({ section, name }: Found): void {
-  go(`/settings/${section}`);
+  go(to.settings(section));
   window.setTimeout(() => {
     const row = document.querySelector(`.sets [data-name=${CSS.escape(name)}]`);
     if (!row) return;

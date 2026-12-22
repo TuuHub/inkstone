@@ -550,6 +550,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-more { top: 14px; right: -8px; }
 
 .blank { display: grid; justify-items: center; gap: 12px; padding: 22vh 24px 0; color: var(--ink-2); }
+/* What was just deleted is on its way out, and nobody is told that it is gone. */
+.blank[data-late] { animation: late 0s 300ms backwards; }
 .blank-ink { gap: 0; padding-top: 11vh; }
 .blank-ink h2 { margin-top: -18px; font-size: 19px; font-weight: 550; letter-spacing: .01em; color: var(--ink); }
 .blank-ink .button { margin-top: 18px; }

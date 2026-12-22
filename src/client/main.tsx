@@ -1,4 +1,5 @@
 import '@fontsource-variable/inter/index.css';
+import { RouterProvider } from '@tanstack/react-router';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -10,7 +11,7 @@ import { DocsDoor } from './Docs.tsx';
 import { writeIn } from './look.ts';
 import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx';
 import { isNew, Login } from './Login.tsx';
-import { useRoute } from './route.ts';
+import { root, router, useRoute } from './route.ts';
 import './styles.css';
 import { startFiles } from './sync/files.ts';
 import { mender } from './sync/mend.ts';
@@ -108,4 +109,5 @@ if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => void keepApp().catch(() => undefined));
 }
 
-createRoot(document.getElementById('root')!).render(<>{lent ? <GuestDoor of={lent} /> : <Root />}<Over /><Notes /></>);
+root.update({ component: Root });
+createRoot(document.getElementById('root')!).render(<>{lent ? <GuestDoor of={lent} /> : <RouterProvider router={router} />}<Over /><Notes /></>);

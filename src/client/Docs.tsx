@@ -7,7 +7,7 @@ import { t, tongue } from '../shared/words.ts';
 import { placeOf, readDoc, type Doc } from './docs.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { Head } from './parts.tsx';
-import { go, leaveDocs, Link, useHash } from './route.ts';
+import { go, leaveDocs, Link, to, useHash } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { closeShortcuts, useEscape, useShortcutsOpen } from './Shortcuts.tsx';
 import { Button, composing, fadeOut, keys, Menu, NARROW, Pop, useMedia } from './ui/ui.tsx';
@@ -116,7 +116,7 @@ function Beside({ id, at }: { id: string; at: string }) {
     <aside ref={panel} className="guide doc-beside" role="dialog" aria-label={docTitle(id)}>
       <div className="guide-top">
         <span className="doc-space" />
-        <Button icon="out" label={t('Full page')} onClick={() => { set(null); go(`/docs/${id}${at && `#${at}`}`); }} />
+        <Button icon="out" label={t('Full page')} onClick={() => { set(null); go(to.doc(id, at)); }} />
         <Button icon="close" label={t('Close')} shortcut={KEYS.back} onClick={close} />
       </div>
       <div className="scroll" tabIndex={-1}><Text id={id} at={at} onGo={openDoc} /></div>
@@ -137,7 +137,7 @@ async function find(query: string): Promise<Hit[]> {
   return [...parts.filter(({ name }) => has(name)), ...parts.filter(({ name, text }) => !has(name) && has(text))].map(({ id, at, name, page }) => ({ id, at, name: at ? name : page, page }));
 }
 
-const open_ = (hit: Pick<Hit, 'id' | 'at'>) => go(`/docs/${hit.id}${hit.at && `#${hit.at}`}`);
+const open_ = (hit: Pick<Hit, 'id' | 'at'>) => go(to.doc(hit.id, hit.at));
 
 /** The list beside them. */
 export function DocsList({ doc, onHide }: { doc: string; onHide?: () => void }) {
@@ -194,7 +194,7 @@ export function DocsList({ doc, onHide }: { doc: string; onHide?: () => void }) 
         ) : GROUPS.map(({ name, docs }) => (
           <section key={name}>
             <h2>{name}</h2>
-            <ul>{docs.map(([id, title, icon]) => <li key={id}><Link to={`/docs/${id}`} className="side-row" aria-current={id === doc ? 'page' : undefined}><Icon name={icon} /><span className="row-label">{title}</span></Link></li>)}</ul>
+            <ul>{docs.map(([id, title, icon]) => <li key={id}><Link to={to.doc(id)} className="side-row" aria-current={id === doc ? 'page' : undefined}><Icon name={icon} /><span className="row-label">{title}</span></Link></li>)}</ul>
           </section>
         ))}
       </div>
@@ -212,7 +212,7 @@ export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: bool
       <Head sideOpen={sideOpen || Boolean(alone)}>
         {!sideOpen && (
           <Pop label={t('Docs')} button={(props) => <Button {...props}>{t('Docs')}<Icon name="down" size={12} /></Button>}>
-            {(close) => <Menu onDone={close} items={GROUPS.flatMap(({ docs }, group) => docs.map(([id, label, icon], index) => ({ id, label, icon, checked: id === doc, apart: group > 0 && index === 0, run: () => go(`/docs/${id}`) })))} />}
+            {(close) => <Menu onDone={close} items={GROUPS.flatMap(({ docs }, group) => docs.map(([id, label, icon], index) => ({ id, label, icon, checked: id === doc, apart: group > 0 && index === 0, run: () => go(to.doc(id)) })))} />}
           </Pop>
         )}
       </Head>
@@ -220,7 +220,7 @@ export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: bool
         <div className="doc-page">
           <Text id={doc} at={at} onGo={(id, place) => open_({ id, at: place })} />
           <nav className="doc-near" aria-label={t('Docs')}>
-            {near.map(([other, side]) => other && <Link key={side} to={`/docs/${other[0]}`} data-side={side}>{side === 'left' && <Icon name="left" />}{other[1]}{side === 'right' && <Icon name="right" />}</Link>)}
+            {near.map(([other, side]) => other && <Link key={side} to={to.doc(other[0])} data-side={side}>{side === 'left' && <Icon name="left" />}{other[1]}{side === 'right' && <Icon name="right" />}</Link>)}
           </nav>
         </div>
       </div>

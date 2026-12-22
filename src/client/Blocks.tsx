@@ -20,13 +20,13 @@ import { Stage } from './editor/stage.ts';
 import { Icon } from './icons.tsx';
 import { useBlocks, useWorld, type World } from './library.tsx';
 import { Area, Group, Line, SetRow as Row, Tabs } from './parts.tsx';
-import { go, Link } from './route.ts';
+import { go, Link, to } from './route.ts';
 import { isDark, onDark } from './theme.ts';
 import { sure } from './ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say, Switch } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
-const pageOf = (name: string) => `/settings/blocks/${name}`;
+const pageOf = (name: string) => to.settings('blocks', name);
 const FORMS = { mark: t('On one line'), lines: t('Line by line'), quote: t('Around text') };
 const TYPES: Record<FieldType, string> = {
   text: t('Words@type'), long: t('Long text'), number: t('Number@type'), choice: t('Choice'), switch: t('Switch'), picture: t('Picture'), link: t('Link'), list: t('List@type'),
@@ -409,7 +409,7 @@ function One({ name }: { name: string }) {
     if (!record || !await sure(kept ? t('Back to the built-in one?') : t('Delete {name}?', { name: block.label || name }), kept ? t('Restore') : t('Delete'), kept ? undefined : t('Published posts keep it, texts show its source'))) return;
     setHalf(null);
     sync.remove('block', record.id);
-    if (!kept) go('/settings/blocks');
+    if (!kept) go(to.settings('blocks'));
   };
   const save = () => {
     const link = document.createElement('a');
