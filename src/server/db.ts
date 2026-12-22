@@ -108,6 +108,14 @@ CREATE TABLE IF NOT EXISTS agents (
   seen_at TEXT
 ) STRICT;
 
+/* Whoever said something on a note they had a link to. */
+CREATE TABLE IF NOT EXISTS guests (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+) STRICT;
+
 /* Apps that introduced themselves, so that an agent can be let in with a click. */
 CREATE TABLE IF NOT EXISTS oauth_clients (
   id TEXT PRIMARY KEY,

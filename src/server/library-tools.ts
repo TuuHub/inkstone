@@ -1,7 +1,7 @@
 // The rest of what the owner can do, for agents: what holds the posts, and how
 // the whole of it is set up. Who gets in, and how, is not among it.
 
-import { below, MAIN, slugify, type Models, type Post, type SettingsFields, type Space } from '../shared/model.ts';
+import { below, MAIN, slugify, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { Agent } from './auth.ts';
 import type { Config } from './config.ts';
@@ -23,6 +23,8 @@ export interface Desk {
   post: (input: Input, agent: Agent) => Post;
   /** The posts and notes this agent may know of. */
   posts: (agent: Agent) => Post[];
+  /** Opens a note to whoever has its link, or shuts it. */
+  share: (id: string, open: boolean, remarks: boolean | undefined, by: string) => Shared | null | undefined;
   change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => void;
 }
 
@@ -55,7 +57,10 @@ const SETTINGS: Record<string, [keyof SettingsFields, object]> = {
 };
 const readSettings = (settings: SettingsFields) => Object.fromEntries(Object.entries(SETTINGS).map(([name, [field]]) => [name, settings[field]]));
 
-export function libraryTools({ store, texts, config, post, posts, change }: Desk, agent: Agent): Tool[] {
+/** Where a note that is handed out can be read. */
+export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
+
+export function libraryTools({ store, texts, config, post, posts, share, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -96,6 +101,18 @@ export function libraryTools({ store, texts, config, post, posts, change }: Desk
         const id = crypto.randomUUID();
         change({ model: 'space', record: id, op: 'create', set: { order: Math.max(0, ...store.list('space').map(({ order }) => order)) + 1, ...set } }, agent);
         return describe(store.get('space', id)!);
+      },
+    },
+    {
+      name: 'share_note',
+      description: 'Lets whoever has the link read a note, without signing in, or takes that back. Shared again it gets another link. Only that note: not what lies under it.',
+      needs: 'publish',
+      properties: { post: string('The note: its id.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.') },
+      required: ['post', 'open'],
+      run: (input) => {
+        const shared = share(post(input, agent).id, input.open === true, input.comments === undefined ? undefined : input.comments === true, agent.name);
+        if (shared === undefined) throw new Mistake('Only notes are shared by a link. A post is published, or shown early with preview_post.');
+        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks } : { shared: false };
       },
     },
     {

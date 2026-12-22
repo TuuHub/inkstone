@@ -161,12 +161,14 @@ export class Remarks {
         ...(post ? {} : { post: about.id, title: about.title }),
         lang: remark.body.split(':')[1] ?? about.lang,
         by: remark.by,
+        // Whoever has the link reads along.
+        ...(remark.guest ? { guest: remark.guest.name } : {}),
         at: remark.createdAt,
         on: remark.quote || null,
         ...(remark.quote && now !== remark.quote ? { reads_now: now || null } : {}),
         ...(remark.text ? { text: remark.text } : {}),
         ...(remark.edit ? { suggests: this.becomes({ inline: remark.edit.inline, content: Fragment.fromJSON(this.texts.schema, remark.edit.content) }) } : {}),
-        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, createdAt, text }) => ({ by, at: createdAt, text })),
+        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, createdAt, text }) => ({ by, ...(guest ? { guest: guest.name } : {}), at: createdAt, text })),
         ...(remark.closed ? { closed: { done: 'resolved', taken: 'taken', left: 'left' }[remark.closed] } : {}),
       };
     });

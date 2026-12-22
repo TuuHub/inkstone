@@ -668,3 +668,91 @@ test('an agent let into some spaces knows nothing of the others', async () => {
   const { data } = await tool('create_post', { title: '红烧肉' });
   expect(data).toMatchObject({ kind: 'note', space: '公开笔记' });
 });
+
+test('a note is read by whoever has its link, and guests speak under a name they give', async () => {
+  const id = 'note-lent-1';
+  const store = app.store;
+  if (!store.get('space', 'space-lent')) store.add('space', 'space-lent', { name: '手册', icon: '', kind: 'notes', order: 9, address: '', translation: '' }, 'owner');
+  const owner = connect();
+  await owner.hello();
+  owner.tx(id, { title: '出门前', space: 'space-lent', lang: 'zh', langs: [] }, 'create');
+  await until(() => store.get('post', id));
+  agentKey = ((await (await post('/api/agents', { name: 'Porter', may: 'publish' })).json()) as { key: string }).key;
+  await tool('edit_post', { post: id, markdown: '这句会删掉。' });
+  await tool('edit_post', { post: id, markdown: '关好窗户，带上钥匙。\n\n煤气也要关。' });
+  // What the owner and agents say to each other is not for guests.
+  await tool('add_comment', { post: id, on: '带上钥匙', text: '备用的在抽屉里' });
+
+  const share = async (open: boolean, remarks?: boolean) => ((await (await post(`/api/posts/${id}/share`, { open, remarks })).json()) as { shared: { key: string; remarks: boolean } | null }).shared;
+  const first = (await share(true))!;
+  expect(first).toMatchObject({ remarks: true });
+  expect((await share(true, true))!.key).toBe(first.key);
+  expect((await post('/api/posts/post-one-1/share', { open: true })).status).toBe(404);
+
+  let guest = '';
+  const at = (key: string, path = '', init: RequestInit = {}, as = guest) => fetch(`${origin}/api/note/${key}${path}`, { ...init, headers: { cookie: as, ...init.headers as Record<string, string> } });
+  const say = (body: object, as = guest) => at(first.key, '/remarks', { method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), ...body }) }, as);
+  const look = async (as = guest) => await (await at(first.key, '', {}, as)).json() as import('../src/shared/protocol.ts').GuestNote;
+
+  const seen = await look();
+  expect(seen).toMatchObject({ note: { title: '出门前' }, me: null, remarks: [] });
+  expect(JSON.stringify(seen.text)).toContain('煤气也要关。');
+  expect(JSON.stringify(seen)).not.toContain('这句会删掉');
+  expect(JSON.stringify(seen)).not.toContain('抽屉');
+  const tag = (await at(first.key)).headers.get('etag')!;
+  expect((await at(first.key, '', { headers: { 'if-none-match': tag } })).status).toBe(304);
+
+  // Where they saw it, or where those words are by now.
+  const { findPlace } = await import('../src/shared/text/places.ts');
+  const place = { at: { from: 16, to: 20 }, quote: '带上钥匙' };
+  expect(await (await say({ text: '车钥匙呢？', ...place })).json()).toEqual({ error: 'name' });
+  const said = await say({ text: '车钥匙呢？', name: ' 小林\n', ...place });
+  expect(said.status).toBe(201);
+  guest = said.headers.get('set-cookie')!.split(';')[0]!;
+  const remark = store.list('remark').find((entry) => entry.by === 'guest')!;
+  expect(remark).toMatchObject({ post: id, text: '车钥匙呢？', quote: '带上钥匙', guest: { name: '小林' }, edit: null });
+  const doc = store.doc(id);
+  expect(findPlace(app.texts.fragment(doc), app.texts.read(doc), remark)).toEqual({ from: 6, to: 10 });
+
+  // The owner answers there, and an agent is told it is a guest it hears.
+  owner.tx('remark-to-guest', { post: id, body: id, parent: remark.id, text: '也带上' }, 'create', undefined, 'remark');
+  await until(() => store.get('remark', 'remark-to-guest'));
+  const { remarks, me } = await look();
+  expect(me).toBe('小林');
+  expect(remarks).toMatchObject([{ text: '车钥匙呢？', guest: { id: 'me', name: '小林' } }, { text: '也带上', by: 'owner', guest: null }]);
+  const mine = remarks![0]!;
+  expect(mine.at).toEqual({ from: 6, to: 10 });
+  const { threads } = (await tool('list_comments', { post: id })).data;
+  expect(threads.find((thread: { comment: string }) => thread.comment === remark.id)).toMatchObject({ by: 'guest', guest: '小林' });
+
+  expect((await tool('read_post', { post: id })).data.shared.url).toBe(`${origin}/n/${first.key}`);
+  agentKey = ((await (await post('/api/agents', { name: 'Clerk', may: 'write' })).json()) as { key: string }).key;
+  expect((await tool('add_comment', { reply_to: remark.id, text: '好' })).error).toContain('Leave it to the owner');
+  expect((await mcp('tools/list')).result.tools!.some(({ name }) => name === 'share_note')).toBe(false);
+
+  // One guest cannot speak for another, nor take away what the owner said.
+  const other = (await say({ text: '伞', name: '阿周' }, '')).headers.get('set-cookie')!.split(';')[0]!;
+  const change = (method: string, which: string, as: string) => at(first.key, `/remarks/${which}`, { method, body: JSON.stringify({ text: '改' }) }, as);
+  expect((await change('PATCH', remark.id, other)).status).toBe(400);
+  expect((await change('PATCH', remark.id, guest)).status).toBe(200);
+  expect((await change('DELETE', remark.id, guest)).status).toBe(400);
+  expect((await change('DELETE', 'remark-to-guest', guest)).status).toBe(400);
+  expect((await look(other)).remarks!.map(({ guest: by }) => by?.id ?? null)).toEqual(['guest-1', null, 'me']);
+  expect((await at(first.key, '/remarks', { method: 'POST', headers: { origin: 'https://elsewhere.example' }, body: '{}' })).status).toBe(403);
+  expect((await say({ text: 'x', parent: store.list('remark').find((entry) => entry.by === 'Porter')!.id })).status).toBe(400);
+  for (let i = 0; i < 9; i += 1) await say({ text: `第 ${i} 句` });
+  expect((await say({ text: '太快了' })).status).toBe(429);
+
+  // Closed for words, then closed altogether. The next link is another.
+  await share(true, false);
+  expect((await look()).remarks).toBeNull();
+  expect((await say({ text: 'x' }, other)).status).toBe(400);
+  await share(false);
+  expect((await at(first.key)).status).toBe(404);
+  expect((await share(true))!.key).not.toBe(first.key);
+  // A site's post is not lent out.
+  owner.tx(id, { archivedAt: new Date().toISOString() });
+  await until(() => store.get('post', id)!.archivedAt);
+  expect((await at(store.get('post', id)!.shared!.key)).status).toBe(404);
+  owner.socket.close();
+});

@@ -10,7 +10,7 @@
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 
-import type { ModelName, Writable } from './model.ts';
+import type { ModelName, Remark, SettingsFields, Writable } from './model.ts';
 
 /**
  * Raised whenever a text may hold something it could not before, or the log
@@ -120,4 +120,23 @@ export function readBody(bytes: Uint8Array): BodyFrame {
     data: decoding.readVarUint8Array(input).slice(),
     vector: decoding.readVarUint8Array(input).slice(),
   };
+}
+
+// --- Guests ------------------------------------------------------------------------
+//
+// Whoever comes by a link asks over plain requests, and is told only what is here.
+
+/** `guest.id` is `me` for one's own, and for the others a number that says nothing. */
+export interface GuestRemark extends Pick<Remark, 'id' | 'parent' | 'quote' | 'text' | 'by' | 'guest' | 'createdAt' | 'updatedAt'> {
+  /** Where it stands in the text given here. Null when it is about the whole, or `lost` when its words are gone. */
+  at: { from: number; to: number } | 'lost' | null;
+}
+export interface GuestNote {
+  of: Pick<SettingsFields, 'name' | 'logo' | 'logoInk' | 'accent' | 'font'>;
+  note: { title: string; lang: string; updatedAt: string };
+  text: object;
+  /** The name they go by, once they have said something. */
+  me: string | null;
+  /** Null where nothing can be said. */
+  remarks: GuestRemark[] | null;
 }

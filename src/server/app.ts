@@ -12,12 +12,13 @@ import type { Song } from '../shared/outside.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents, instructions, ownBlocks } from './agents.ts';
 import { answerQuestion } from './ask.ts';
-import { Auth, type Leave, type Permission } from './auth.ts';
+import { Auth, hash, type Leave, type Permission } from './auth.ts';
 import type { Config } from './config.ts';
 import { openDatabase } from './db.ts';
 import { Drafts } from './drafts.ts';
 import { Exports, zip } from './export.ts';
 import { faceOf } from './face.ts';
+import { Guests } from './guests.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
 import { keepMedia, MEDIA_LIMIT, serveMedia } from './media.ts';
 import { OAuth, type AskedFor } from './oauth.ts';
@@ -60,15 +61,17 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
   const drafts = new Drafts(db, store, releases, config);
   const exports = new Exports(store, texts, config);
   const unread = new UnreadEdits(store);
+  const guests = new Guests(db, store, texts, new URL(config.origin).protocol === 'https:');
   const auth = new Auth(db, config.origin);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
   const policy = appPolicy([...new Set([config.preview, config.draft, config.site?.post].flatMap((address) => (address ? new URL(address).origin : [])))].join(' '));
+  const guard = { 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   let server: Server<Peer> | undefined;
 
   const send = (message: FromServer) => server?.publish(EVERYONE, JSON.stringify(message));
   const present = (presence: Presence) => send({ type: 'presence', presence });
   const photos = new Photos(config);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, new Remarks(store, texts), drafts, exports, guests);
 
   store.onActions((actions) => send({ type: 'sync', actions }));
   store.onBody(({ from, ...change }) => {
@@ -294,6 +297,11 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
           const address = drafts.open(id, String((await read<{ lang?: string }>()).lang ?? store.get('post', id)?.lang ?? ''));
           return address ? json({ url: address }) : no(404);
         }
+        if (more === 'share') {
+          const { open, remarks } = await read<{ open?: boolean; remarks?: boolean }>();
+          const shared = guests.share(id, open === true, typeof remarks === 'boolean' ? remarks : undefined, 'owner');
+          return shared === undefined ? no(404) : json({ shared });
+        }
         if (more === 'adopt') return json({ ok: releases.adopt(id) });
         if (more === 'unpublish') return json(releases.unpublish(id, 'owner') ?? {});
         if (more === 'keep') { unread.keep(id); return json({ ok: true }); }
@@ -310,6 +318,53 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
       default:
         return no(404);
     }
+  }
+
+  // --- A guest's requests: the one note they have a link to ------------------------------
+
+  async function guestApi(request: Request, [key = '', area, id]: string[], url: URL): Promise<Response> {
+    const { method } = request;
+    if (method !== 'GET' && !auth.sameOrigin(request)) return no(403, 'origin');
+    const note = guests.note(key);
+    if (!note) return no(404, 'gone');
+    const guest = guests.guestOf(request);
+    if (!area && method === 'GET') {
+      const answer = JSON.stringify({
+        ...guests.read(note, guest),
+        library: { directives: config.directives, code: config.code, songSources: config.songSources.map(({ key: name, label, address }) => ({ key: name, label, address: address.source })) },
+        // The owner looking at their own link finds the way back.
+        ...(auth.isOwner(request) ? { own: note.id } : {}),
+      });
+      const tag = `"${hash(answer).slice(0, 24)}"`;
+      const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-cache', ETag: tag, 'X-Robots-Tag': 'noindex' };
+      return request.headers.get('if-none-match')?.replace(/^W\//u, '') === tag ? new Response(null, { status: 304, headers }) : new Response(answer, { headers });
+    }
+    if (area === 'songs' && method === 'GET' && id) {
+      const source = url.searchParams.get('source');
+      return guests.hasSong(note, id, source) ? json(await findSong(id, source, config)) : no(404);
+    }
+    if (area !== 'remarks') return no(404);
+    const said = method === 'DELETE' ? {} : await request.json().catch(() => ({})) as Record<string, unknown>;
+    if (method === 'POST') {
+      const done = guests.say(note, guest, said);
+      return typeof done === 'string' ? no(done === 'pace' ? 429 : 400, done) : json({ me: done.guest.name }, 201, done.cookie ? { 'Set-Cookie': done.cookie } : {});
+    }
+    const trouble = method === 'PATCH' ? guests.change(note, guest, id ?? '', said.text) : method === 'DELETE' ? guests.remove(note, guest, id ?? '') : 'gone';
+    return trouble ? no(trouble === 'pace' ? 429 : 400, trouble) : json({ ok: true });
+  }
+
+  /** The app's own page, saying which note it is to whatever shows a link before it is opened. */
+  async function guestPage(key: string): Promise<Response> {
+    const note = guests.note(key);
+    const { name } = store.settings;
+    const quote = (text: string) => text.replace(/[&<>"]/gu, (letter) => `&#${letter.charCodeAt(0)};`);
+    const face = note && guests.face(note);
+    const head = Object.entries(face ? { title: face.title || name, site_name: name, description: face.opening } : {})
+      .map(([property, content]) => (content ? `<meta property="og:${property}" content="${quote(content)}">` : '')).join('');
+    const page = (await Bun.file(join(dist, 'index.html')).text())
+      .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(face ? `${face.title || name} · ${name}` : name)}</title>${head}`)
+      .replace(/<link rel="manifest"[^>]*>/u, '');
+    return new Response(page, { status: note ? 200 : 404, headers: { ...guard, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
   }
 
   // --- The site's requests: what is published, and how it went ---------------------------
@@ -399,9 +454,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
         ...(zips ? { 'Content-Encoding': 'gzip', 'Content-Type': file.type } : {}),
         Vary: 'Accept-Encoding',
         'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-        'Content-Security-Policy': policy,
-        'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
+        ...guard,
       },
     });
   }
@@ -415,7 +468,7 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
           if (!auth.isOwner(request) || !auth.sameOrigin(request)) return no(401);
           return running.upgrade(request, { data: { ready: false, session: auth.sessionOf(request)! } }) ? undefined : no(426);
         case 'api':
-          return await (rest[0] === 'site' ? siteApi(request, rest.slice(1), url) : api(request, rest, url));
+          return await (rest[0] === 'site' ? siteApi(request, rest.slice(1), url) : rest[0] === 'note' ? guestApi(request, rest.slice(1), url) : api(request, rest, url));
         case 'mcp': {
           if (comesFromElsewhere(request, config.origin)) return no(403, 'origin');
           const agent = auth.agentOf(request);
@@ -433,6 +486,8 @@ export function createApp(config: Config, { db = openDatabase(), dist = join(imp
           return await reader(rest.filter(Boolean));
         case 'draft':
           return await draft(rest.filter(Boolean));
+        case 'n':
+          return await guestPage(rest[0] ?? '');
         case 'health':
           return new Response('ok');
         default:
