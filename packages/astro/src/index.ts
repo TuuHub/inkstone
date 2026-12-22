@@ -11,8 +11,8 @@ import { bodyOf, withFootnotes, type Whole } from '../../../src/server/body.ts';
 export interface Text {
   title: string;
   excerpt: string;
-  /** For the page's head, never empty. */
-  seo: { title: string; description: string };
+  /** For the page's head. `image` is the cover, or one that was drawn. */
+  seo: { title: string; description: string; image?: string };
   html: string;
   markdown: string;
   words: number;
@@ -62,7 +62,7 @@ export function dataOf(post: Post, text: Text, lang: string): Record<string, unk
     title: text.title || text.seo.title, description: text.seo.description, excerpt: text.excerpt || undefined, lang, slug: post.slug,
     date, pubDate: date, updatedDate: updated,
     tags: post.tags.map(({ name, names }) => names[lang] || name), authors: post.authors.map(({ name }) => name), author: post.authors[0]?.name,
-    cover, coverAlt: cover && post.shareImageAlt, heroImage: cover,
+    cover, coverAlt: cover && post.shareImageAlt, heroImage: cover, shareImage: text.seo.image || undefined,
     featured: post.featured, unlisted: post.visibility === 'unlisted', noindex: post.noindex, canonical: post.canonical || undefined,
   };
   return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined));

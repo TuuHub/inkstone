@@ -5,6 +5,7 @@
 
 import { MAIN } from '../shared/model.ts';
 import type { Shelf } from './blocks.ts';
+import type { Cards } from './cards.ts';
 import type { Files } from './files.ts';
 import { canHide, frontTrouble, GENERATORS, isPlace, pagesOf, PROFILES, recognise, type Form, type Generator } from './pages.ts';
 import type { Published } from './release.ts';
@@ -24,7 +25,7 @@ export class Outlets {
   private under = 0;
   get busy(): boolean { return this.under > 0; }
 
-  constructor(private store: Store, private sites: Sites, private shelf: Shelf, private files: Files) {}
+  constructor(private store: Store, private sites: Sites, private shelf: Shelf, private files: Files, private cards: Cards) {}
 
   /** Tries it before it is kept. What is left out is found out, or stays as it was. */
   async connect(space: string, input: OutletInput): Promise<OutletRefusal | null> {
@@ -85,7 +86,7 @@ export class Outlets {
       for (const post of posts) {
         const row = db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE post = ? AND space = ?').get(post, space);
         if (!row) continue;
-        const out = this.files.outside(JSON.parse(row.content) as Published);
+        const out = this.files.outside(this.cards.give(JSON.parse(row.content) as Published));
         // Better on no page than in every list.
         if (out.visibility === 'unlisted' && !canHide(outlet.front)) { hidden += 1; continue; }
         for (const page of pagesOf(out, outlet, usual, (one) => this.shelf.whole(one))) { changes.set(page.path, page.text); owner.set(page.path, post); }

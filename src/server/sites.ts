@@ -111,4 +111,9 @@ export class Sites {
     const all = [preview, draft, site?.post, ...this.store.list('space').flatMap((space) => [space.address, space.draft])];
     return [...new Set(all.flatMap((address) => { const url = address ? URL.parse(address.replaceAll(/[{}]/gu, '')) : null; return url ? [url.origin] : []; }))];
   }
+
+  /** Where pictures for shared links come from, for the same policy: one on the owner's own network has no https. */
+  cards(): string[] {
+    return [...new Set(this.store.list('space').flatMap(({ card }) => { const url = card ? URL.parse(card.replaceAll(/[{}]/gu, '')) : null; return url ? [url.origin] : []; }))];
+  }
 }

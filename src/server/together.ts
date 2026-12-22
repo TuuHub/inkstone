@@ -1,15 +1,11 @@
 // Two that write in one text. An agent sends all of it back, and since it was
-// read somebody else wrote there too. Both hold on to what they did, block by
-// block, as long as they did not do it to the same one.
+// read somebody else wrote there too. Block by block, both keep what they did.
+// Where they did it to the same block, what stands there stays, and what the
+// agent wanted is laid beside it for the owner to take or leave.
 
 import { createHash } from 'node:crypto';
 
 import type { Database } from './db.ts';
-
-/** Both did something to the same place. */
-export class Clash extends Error {
-  constructor(readonly blocks: string[]) { super('clash'); }
-}
 
 /** Pairs of blocks beyond which nobody looks which one is which. */
 const MOST = 9_000_000;
@@ -36,15 +32,15 @@ interface Script {
   becomes: (string[] | null)[];
   /** What came in before each of them, and at the end. */
   before: string[][];
-  /** Blocks that were made into others together: the first of them and the last. */
-  runs: [number, number][];
+  /** Whether a block was made into others together with the one before it. */
+  tied: boolean[];
 }
 
 function script(was: string[], now: string[]): Script {
   const kept = stays(was, now);
   const becomes: Script['becomes'] = was.map(() => null);
   const before: string[][] = Array.from({ length: was.length + 1 }, () => []);
-  const runs: Script['runs'] = [];
+  const tied = was.map(() => false);
   for (let from = 0, at = 0; from <= was.length;) {
     let to = from;
     while (to < was.length && kept[to] === null) to += 1;
@@ -53,31 +49,43 @@ function script(was: string[], now: string[]): Script {
     if (!gone) before[from] = came;
     // One for one, each is taken for the one it was. Otherwise nobody can say which became which.
     else if (gone === came.length || !came.length) for (let i = 0; i < gone; i += 1) becomes[from + i] = came.length ? [came[i]!] : [];
-    else { becomes.fill([], from, to); becomes[from] = came; runs.push([from, to - 1]); }
+    else { becomes.fill([], from, to); becomes[from] = came; tied.fill(true, from + 1, to); }
     at = until + 1;
     from = to + 1;
   }
-  return { becomes, before, runs };
+  return { becomes, before, tied };
 }
 
-const same = (a: string[] | null, b: string[] | null) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
 
-/** `was` with what both made of it. Throws a Clash. */
-export function together(was: string[], mine: string[], theirs: string[]): string[] {
-  if (same(was, theirs) || same(mine, theirs)) return mine;
+/**
+ * What `was` is now that both changed it. `text` holds what nobody disagrees on,
+ * and theirs where they do; `wish` is the same with mine there.
+ */
+export function together(was: string[], mine: string[], theirs: string[]): { text: string[]; wish: string[] } {
+  if (same(was, theirs) || same(mine, theirs)) return { text: mine, wish: mine };
   const [a, b] = [script(was, mine), script(was, theirs)];
-  const clash = new Set<number>();
-  was.forEach((_, index) => { if (a.becomes[index] && b.becomes[index] && !same(a.becomes[index]!, b.becomes[index]!)) clash.add(index); });
-  for (const [one, other] of [[a, b], [b, a]] as const) for (const [from, to] of one.runs) {
-    if (other.runs.some(([start, end]) => start === from && end === to) && same(one.becomes[from]!, other.becomes[from]!)) continue;
-    const again = (index: number) => other.before[index]!.some((block) => one.becomes[from]!.includes(block));
-    for (let index = from; index <= to; index += 1) if (other.becomes[index] || (index > from ? other.before[index]!.length : again(from) || again(to + 1))) clash.add(index);
+  const [text, wish]: [string[], string[]] = [[], []];
+  const both = (blocks: string[]) => { text.push(...blocks); wish.push(...blocks); };
+  let last: string[] = [];
+  for (let from = 0; from <= was.length;) {
+    let to = from + 1;
+    while (to < was.length && (a.tied[to] || b.tied[to])) to += 1;
+    const blocks = was.slice(from, to);
+    const made = ({ becomes, before }: Script) => blocks.flatMap((block, index) => [...(index ? before[from + index]! : []), ...becomes[from + index] ?? [block]]);
+    // What they put in as well is there once, also when one of us made it out of what stands beside it.
+    const without = (list: string[], ...there: string[][]) => list.filter((block) => blocks.includes(block) || !there.flat().includes(block));
+    const their = made(b);
+    const my = without(made(a), b.before[from]!, b.before[to] ?? []);
+    both(b.before[from]!);
+    both(without(a.before[from]!, b.before[from]!, their, last));
+    if (same(my, their) || same(my, blocks)) both(their);
+    else if (same(their, blocks)) both(my);
+    else { text.push(...their); wish.push(...my); }
+    last = their;
+    from = to;
   }
-  if (clash.size) throw new Clash([...clash].map((index) => was[index]!));
-  return [...was, null].flatMap((block, index) => [
-    ...b.before[index]!, ...(same(a.before[index]!, b.before[index]!) ? [] : a.before[index]!),
-    ...(block === null ? [] : a.becomes[index] ?? b.becomes[index] ?? [block]),
-  ]);
+  return { text, wish };
 }
 
 const KEPT = 20;

@@ -59,7 +59,7 @@ export type Generator = (typeof GENERATORS)[number];
 
 // --- The lines on top ---------------------------------------------------------------
 
-export const BLANKS = ['title', 'slug', 'lang', 'date', 'updated', 'description', 'excerpt', 'tags', 'authors', 'cover', 'cover_alt', 'cover_caption', 'canonical', 'featured', 'noindex', 'unlisted', 'list', 'comments', 'words'] as const;
+export const BLANKS = ['title', 'slug', 'lang', 'date', 'updated', 'description', 'excerpt', 'tags', 'authors', 'cover', 'cover_alt', 'cover_caption', 'share_image', 'canonical', 'featured', 'noindex', 'unlisted', 'list', 'comments', 'words'] as const;
 export type Blank = (typeof BLANKS)[number];
 export type Front = Record<Blank, string | number | boolean | Date | string[]>;
 
@@ -71,7 +71,7 @@ description: {description}
 summary: {excerpt}
 tags: {tags}
 author: {authors}
-images: [{cover}]
+images: [{share_image}]
 cover: { image: {cover}, alt: {cover_alt}, caption: {cover_caption} }
 featured: {featured}
 robotsNoIndex: {noindex}
@@ -182,6 +182,7 @@ export function pagesOf(post: Published, { generator, place, front }: Form, usua
       title: text.title || post.titles[lang] || post.titles[post.lang] || '', slug: post.slug, lang, date: new Date(post.publishedAt), updated: new Date(post.updatedAt),
       description: text.seo.description, excerpt: text.excerpt, tags: post.tags.map(({ name, names }) => names[lang] || name), authors: post.authors.map(({ name }) => name).filter(Boolean),
       cover: post.shareImage, cover_alt: post.shareImage && post.shareImageAlt, cover_caption: post.shareImage && [post.shareImageCaption, by].filter(Boolean).join(' · '),
+      share_image: text.seo.image ?? '',
       // Said only when it is so: a line left out is what most themes take for no.
       canonical: post.canonical, featured: post.featured || '', noindex: post.noindex || post.visibility === 'unlisted' || '', unlisted: post.visibility === 'unlisted' || '', list: post.visibility === 'unlisted' ? 'never' : '',
       comments: post.comments !== 'closed', words: text.words,

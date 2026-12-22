@@ -42,8 +42,9 @@ posts. While you work on the site, it goes on with those of last time.
 ## What a theme gets
 
 `title` `description` `excerpt` `date` `pubDate` `updatedDate` `tags` `author`
-`authors` `cover` `coverAlt` `heroImage` `lang` `slug` `featured` `unlisted`
-`noindex` `canonical`. The collection's `schema` picks from them. Where a theme
+`authors` `cover` `coverAlt` `heroImage` `shareImage` `lang` `slug` `featured` `unlisted`
+`noindex` `canonical`. `shareImage` is for `og:image`: the cover, or the picture
+Inkstone has drawn for a post without one. The collection's `schema` picks from them. Where a theme
 has other names, say so:
 
 ```ts
