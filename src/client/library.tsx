@@ -11,6 +11,7 @@ import { bodyId, hasNews, inLang, langsOf, type Post, type Release, type Setting
 import { grammarFor } from '../shared/text/grammar.ts';
 import { openingOf, wordsIn } from '../shared/text/markdown.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
+import { t } from '../shared/words.ts';
 import type { Library } from './api.ts';
 import type { EditorHost } from './editor/host.ts';
 import { Glimpses, type Glimpse } from './glimpses.ts';
@@ -146,7 +147,7 @@ export function useReading(post: Post): Reading {
   return reading;
 }
 
-export const titleOf = (post: Post, lang = post.lang) => inLang(post, 'title', lang).trim() || (lang === post.lang ? '' : post.title.trim()) || '无标题';
+export const titleOf = (post: Post, lang = post.lang) => inLang(post, 'title', lang).trim() || (lang === post.lang ? '' : post.title.trim()) || t('Untitled');
 /** 中文 / English: each language by its own name. */
 export const ownName = (lang: string) => {
   const name = new Intl.DisplayNames([lang], { type: 'language' }).of(lang) ?? lang;

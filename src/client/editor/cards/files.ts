@@ -4,6 +4,7 @@ import { Extension } from '@tiptap/core';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { t } from '../../../shared/words.ts';
 import { insertBlock } from '../blocks.ts';
 
 export interface FilesOptions {
@@ -28,7 +29,7 @@ export async function insertFiles(view: EditorView, files: File[], { picture, fi
     view.dispatch(tr);
   };
   const pictures = files.filter((file) => kindOf(file) === 'image');
-  const tell = (file: File) => onTrouble(`${file.name || '这个文件'} 打不开`);
+  const tell = (file: File) => onTrouble(t('{name} will not open', { name: file.name || t('This file') }));
   const taken = (await Promise.all(pictures.map((file) => picture(file).catch(() => { tell(file); return null; })))).filter((one) => one !== null);
   if (taken.length > 1) put('gallery', { pictures: taken.map((one) => ({ ...one, alt: '' })), width: 'wide' });
   else if (taken[0]) put('figure', taken[0]);

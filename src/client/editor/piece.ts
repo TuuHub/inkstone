@@ -2,6 +2,7 @@
 // styles stay in there and none of its scripts can reach the writer's session.
 
 import type { PieceAnswer } from '../../shared/outside.ts';
+import { t } from '../../shared/words.ts';
 import { api, Refused } from '../api.ts';
 import { isDark, onDark } from '../theme.ts';
 
@@ -104,7 +105,7 @@ export class PieceView {
       if (current()) this.put(answer, 0);
     }).catch(async (error: unknown) => {
       if (await shelf || !current()) return;
-      this.say(error instanceof Refused ? '没有预览' : '离线，没有预览', false);
+      this.say(error instanceof Refused ? t('No preview') : t('Offline, no preview'), false);
     });
   }
 
@@ -148,7 +149,7 @@ export class PieceView {
     this.tall = tall;
     const frame = document.createElement('iframe');
     frame.dataset.kind = kind;
-    frame.title = '预览';
+    frame.title = t('Preview');
     frame.tabIndex = -1;
     if (kind === 'html') {
       // No scripts, so being let in from here costs nothing.

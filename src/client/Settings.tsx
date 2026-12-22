@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import type { SettingsFields } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
 import { api, type Agent, type Device, type Passkey, type Permission } from './api.ts';
 import { Icon } from './icons.tsx';
 import { languageName, ownName, useSettings, useWorld } from './library.tsx';
@@ -13,7 +14,7 @@ import { keepPicture } from './sync/files.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
 import { ago, Button, Dialog, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
 
-const failed = () => say('没有成功，再试一次', { bad: true });
+const failed = () => say(t('That did not work, try again'), { bad: true });
 
 const Section = ({ name, children }: { name: string; children: React.ReactNode }) => (
   <section className="set"><h2>{name}</h2>{children}</section>
@@ -33,16 +34,16 @@ function Site() {
   const take = (file: File | undefined) => {
     if (!file?.type.startsWith('image/')) return;
     setBusy(true);
-    Promise.all([keepPicture(file), isInk(file)]).then(([src, logoInk]) => sync.set({ logo: src, logoInk }), () => say('上传失败，再试一次', { bad: true })).finally(() => setBusy(false));
+    Promise.all([keepPicture(file), isInk(file)]).then(([src, logoInk]) => sync.set({ logo: src, logoInk }), () => say(t('Upload failed, try again'), { bad: true })).finally(() => setBusy(false));
   };
   return (
-    <Section name="站点">
+    <Section name={t('Site')}>
       <Row name="Logo">
-        {logo && <Button onClick={() => sync.set({ logo: '', logoInk: false })}>移除</Button>}
+        {logo && <Button onClick={() => sync.set({ logo: '', logoInk: false })}>{t('Remove')}</Button>}
         <button
           type="button"
           className="set-logo"
-          aria-label="更换 Logo"
+          aria-label={t('Change logo')}
           disabled={busy}
           onClick={() => files.current?.click()}
           onDragOver={(event) => event.preventDefault()}
@@ -52,8 +53,8 @@ function Site() {
         </button>
         <input ref={files} type="file" accept="image/*" hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
       </Row>
-      <Row name="名称">
-        <Line label="名称" value={name} check={(text) => (text ? { good: text.slice(0, 80) } : { bad: '不能为空' })} onSave={(text) => sync.set({ name: text })} />
+      <Row name={t('Name@site')}>
+        <Line label={t('Name@site')} value={name} check={(text) => (text ? { good: text.slice(0, 80) } : { bad: t('Cannot be empty') })} onSave={(text) => sync.set({ name: text })} />
       </Row>
     </Section>
   );
@@ -61,19 +62,19 @@ function Site() {
 
 // --- How it looks --------------------------------------------------------------------
 
-const ACCENTS: [string, string][] = [['', '墨'], ['#4c62b8', '靛蓝'], ['#3f7d5e', '松绿'], ['#a65a2e', '赭石'], ['#a3456b', '梅红']];
+const ACCENTS: [string, string][] = [['', t('Ink')], ['#4c62b8', t('Indigo')], ['#3f7d5e', t('Pine')], ['#a65a2e', t('Ochre')], ['#a3456b', t('Plum')]];
 
 function Accent() {
   const { sync } = useWorld();
   const { accent } = useSettings();
   const own = accent !== '' && !ACCENTS.some(([colour]) => colour === accent);
   return (
-    <div className="swatches" role="group" aria-label="强调色">
+    <div className="swatches" role="group" aria-label={t('Accent')}>
       {ACCENTS.map(([colour, name]) => (
         <button key={name} type="button" className="swatch" title={name} aria-label={name} aria-pressed={accent === colour} style={colour ? { background: colour } : undefined} onClick={() => sync.set({ accent: colour })} />
       ))}
-      <label className="swatch swatch-own" title="自选" data-on={own || undefined} style={own ? { background: accent } : undefined}>
-        <input type="color" aria-label="自选" value={accent || '#4c62b8'} onChange={(event) => sync.set({ accent: event.target.value })} />
+      <label className="swatch swatch-own" title={t('Custom')} data-on={own || undefined} style={own ? { background: accent } : undefined}>
+        <input type="color" aria-label={t('Custom')} value={accent || '#4c62b8'} onChange={(event) => sync.set({ accent: event.target.value })} />
       </label>
     </div>
   );
@@ -86,10 +87,10 @@ function Look() {
   // Each face says its own name.
   React.useEffect(() => { for (const [id] of FONT_NAMES) void loadFace(id).catch(() => undefined); }, []);
   return (
-    <Section name="外观">
-      <Row name="主题"><Tabs<Theme> label="主题" value={theme} options={[['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']]} onChange={setTheme} /></Row>
-      <Row name="强调色"><Accent /></Row>
-      <Row name="正文字体"><Tabs label="正文字体" className="faces" value={font} options={FONT_NAMES} onChange={(next) => sync.set({ font: next })} /></Row>
+    <Section name={t('Appearance')}>
+      <Row name={t('Theme')}><Tabs<Theme> label={t('Theme')} value={theme} options={[['system', t('System')], ['light', t('Light')], ['dark', t('Dark')]]} onChange={setTheme} /></Row>
+      <Row name={t('Accent')}><Accent /></Row>
+      <Row name={t('Writing font')}><Tabs label={t('Writing font')} className="faces" value={font} options={FONT_NAMES} onChange={(next) => sync.set({ font: next })} /></Row>
       <p className="set-sample" aria-hidden="true">落霞与孤鹜齐飞，秋水共长天一色。 Aa 123</p>
     </Section>
   );
@@ -108,10 +109,10 @@ function PickLanguage({ without, onPick }: { without: string[]; onPick: (lang: s
   const found = LANGUAGES.filter((code) => !without.includes(code) && `${code} ${ownName(code)} ${languageName(code)}`.toLowerCase().includes(words));
   return (
     <Picker
-      placeholder="搜索语言"
+      placeholder={t('Search languages')}
       query={query}
       onQuery={setQuery}
-      note={found.length ? null : '没有结果'}
+      note={found.length ? null : t('No results')}
       choices={found.map((code) => ({ id: code, label: ownName(code), hint: ownName(code) === languageName(code) ? undefined : languageName(code) }))}
       onPick={onPick}
     />
@@ -123,36 +124,36 @@ function Languages() {
   const { languages, translate } = useSettings();
   const [main, ...others] = languages as [string, ...string[]];
   return (
-    <Section name="语言">
-      <Row name="写作语言">
-        <Pop label="写作语言" className="hang-picker" placement="bottom-end" button={(props) => <Button {...props}>{ownName(main)}<Icon name="down" size={12} /></Button>}>
+    <Section name={t('Language')}>
+      <Row name={t('Writing language')}>
+        <Pop label={t('Writing language')} className="hang-picker" placement="bottom-end" button={(props) => <Button {...props}>{ownName(main)}<Icon name="down" size={12} /></Button>}>
           {(close) => <PickLanguage without={[main]} onPick={(code) => { sync.set({ languages: [code, ...others.filter((other) => other !== code)] }); close(); }} />}
         </Pop>
       </Row>
-      <Row name="译文">
+      <Row name={t('Translations')}>
         <span className="chips">
           {others.map((code) => (
             <button key={code} type="button" className="chip" title={`移除${languageName(code)}`} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" size={10} /></button>
           ))}
-          <Pop label="添加译文" className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" label="添加译文" {...props} />}>
+          <Pop label={t('Add translation')} className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" label={t('Add translation')} {...props} />}>
             {(close) => <PickLanguage without={languages} onPick={(code) => { sync.set({ languages: [...languages, code] }); close(); }} />}
           </Pop>
         </span>
       </Row>
-      {others.length > 0 && <Row name="新文章默认带译文"><Switch label="新文章默认带译文" on={translate} onChange={(on) => sync.set({ translate: on })} /></Row>}
+      {others.length > 0 && <Row name={t('Translate new posts')}><Switch label={t('Translate new posts')} on={translate} onChange={(on) => sync.set({ translate: on })} /></Row>}
     </Section>
   );
 }
 
 // --- What not every site has -----------------------------------------------------------------
 
-const EXTRAS: [keyof Pick<SettingsFields, 'music' | 'credits' | 'comments'>, string][] = [['music', 'Apple Music'], ['credits', 'AI 声明'], ['comments', '评论']];
+const EXTRAS: [keyof Pick<SettingsFields, 'music' | 'credits' | 'comments'>, string][] = [['music', 'Apple Music'], ['credits', t('AI credits')], ['comments', t('Comments')]];
 
 function Extras() {
   const { sync } = useWorld();
   const settings = useSettings();
   return (
-    <Section name="功能">
+    <Section name={t('Features')}>
       {EXTRAS.map(([key, name]) => <Row key={key} name={name}><Switch label={name} on={settings[key]} onChange={(on) => sync.set({ [key]: on })} /></Row>)}
     </Section>
   );
@@ -162,7 +163,7 @@ function Extras() {
 
 function May({ value, onChange }: { value: Permission; onChange: (may: Permission) => void }) {
   return (
-    <Pop label="权限" placement="bottom-end" button={(props) => <Button {...props}>{MAY[value]}<Icon name="down" size={12} /></Button>}>
+    <Pop label={t('Permission')} placement="bottom-end" button={(props) => <Button {...props}>{MAY[value]}<Icon name="down" size={12} /></Button>}>
       {(close) => <Menu onDone={close} items={(Object.keys(MAY) as Level[]).map((id) => ({ id, label: MAY[id], checked: id === value, run: () => onChange(id) }))} />}
     </Pop>
   );
@@ -173,7 +174,7 @@ function Copied({ name, text }: { name: string; text: string }) {
     <div className="set-copy">
       <span>{name}</span>
       <code>{text}</code>
-      <Button icon="copy" label={`复制${name}`} onClick={() => void navigator.clipboard.writeText(text).then(() => say('已复制'))} />
+      <Button icon="copy" label={`复制${name}`} onClick={() => void navigator.clipboard.writeText(text).then(() => say(t('Copied')))} />
     </div>
   );
 }
@@ -193,8 +194,8 @@ function Agents() {
   return (
     <Section name="Agent">
       <div className="set-key">
-        <p>把地址加进 Claude 或 ChatGPT，再点允许</p>
-        <Copied name="地址" text={address} />
+        <p>{t('Add this address in Claude or ChatGPT, then allow it')}</p>
+        <Copied name={t('Address@link')} text={address} />
         <Copied name="Claude Code" text={`claude mcp add --transport http ${called} ${address}`} />
       </div>
       {agents?.map((agent) => (
@@ -209,14 +210,14 @@ function Agents() {
       ))}
       {made ? (
         <div className="set-key">
-          <p>密钥只显示这一次</p>
-          <Copied name="地址" text={address} />
-          <Copied name="密钥" text={made.key} />
+          <p>{t('The key is shown only once')}</p>
+          <Copied name={t('Address@link')} text={address} />
+          <Copied name={t('Key')} text={made.key} />
           <Copied name="Claude Code" text={`claude mcp add --transport http ${called} ${address} --header "Authorization: Bearer ${made.key}"`} />
-          <div><Button kind="main" onClick={() => setMade(null)}>完成</Button></div>
+          <div><Button kind="main" onClick={() => setMade(null)}>{t('Done')}</Button></div>
         </div>
       ) : !byKey ? (
-        <Row name="用密钥连接"><Button kind="plain" onClick={() => setByKey(true)}>添加</Button></Row>
+        <Row name={t('Connect with a key')}><Button kind="plain" onClick={() => setByKey(true)}>{t('Add')}</Button></Row>
       ) : (
         <form
           className="set-row"
@@ -227,13 +228,13 @@ function Agents() {
               setName('');
               setByKey(false);
               load();
-            }, () => say('名字已被占用', { bad: true }));
+            }, () => say(t('The name is taken'), { bad: true }));
           }}
         >
-          <input className="field" aria-label="名字" placeholder="名字" autoFocus value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
+          <input className="field" aria-label={t('Name')} placeholder={t('Name')} autoFocus value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
           <div>
             <May value={level} onChange={setLevel} />
-            <Button kind="plain" type="submit" disabled={!name.trim()}>添加</Button>
+            <Button kind="plain" type="submit" disabled={!name.trim()}>{t('Add')}</Button>
           </div>
         </form>
       )}
@@ -266,7 +267,7 @@ function Import() {
       const { readShelf } = await import('./outside/import.ts');
       setShelf(await readShelf(picked));
     } catch {
-      say('没有找到文章', { bad: true });
+      say(t('No posts found'), { bad: true });
     } finally {
       setReading(false);
     }
@@ -284,14 +285,14 @@ function Import() {
       setDone(result);
       setShelf(null);
     } catch {
-      say('导入中断，重选文件可继续', { bad: true });
+      say(t('Import interrupted, choose the files again to go on'), { bad: true });
     } finally {
       setStep(null);
     }
   };
 
   return (
-    <Section name="导入">
+    <Section name={t('Import')}>
       <input ref={files} type="file" accept={TAKES} multiple hidden onChange={(event) => { const picked = [...event.target.files ?? []]; event.target.value = ''; void look(picked); }} />
       {!shelf && (
         <div
@@ -302,17 +303,17 @@ function Import() {
           onDrop={(event) => { event.preventDefault(); setOver(false); void look([...event.dataTransfer.files]); }}
         >
           <span>WordPress、Ghost、Markdown、HTML</span>
-          <div><Button kind="plain" disabled={reading} onClick={() => files.current?.click()}>{reading ? '读取中' : '选择文件'}</Button></div>
+          <div><Button kind="plain" disabled={reading} onClick={() => files.current?.click()}>{reading ? t('Reading') : t('Choose files')}</Button></div>
         </div>
       )}
       {shelf && (
         <div className="set-key">
           <p>{shelf.from}，{count} 篇{live > 0 && `，${live} 篇已发布`}</p>
-          {shelf.home && <label>原站网址<input className="field" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
-          {live > 0 && <label className="set-check"><input type="checkbox" checked={adopt} onChange={(event) => setAdopt(event.target.checked)} />保留已发布状态</label>}
+          {shelf.home && <label>{t('Old site')}<input className="field" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
+          {live > 0 && <label className="set-check"><input type="checkbox" checked={adopt} onChange={(event) => setAdopt(event.target.checked)} />{t('Keep published ones published')}</label>}
           <div>
-            <Button kind="main" disabled={step !== null} onClick={() => void run()}>{step === null ? '导入' : `${step}/${count}`}</Button>
-            <Button disabled={step !== null} onClick={() => setShelf(null)}>取消</Button>
+            <Button kind="main" disabled={step !== null} onClick={() => void run()}>{step === null ? t('Import') : `${step}/${count}`}</Button>
+            <Button disabled={step !== null} onClick={() => setShelf(null)}>{t('Cancel')}</Button>
           </div>
         </div>
       )}
@@ -341,13 +342,13 @@ function LinkDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
   React.useEffect(() => () => { if (code) URL.revokeObjectURL(code); }, [code]);
   return (
-    <Dialog onClose={onClose} className="dialog-link" label="登录其他设备">
-      <h2>登录其他设备</h2>
-      <div className="link-code">{code && <img src={code} alt="登录链接的二维码" />}</div>
-      <p>用另一台设备扫码，10 分钟内有效</p>
+    <Dialog onClose={onClose} className="dialog-link" label={t('Sign in on another device')}>
+      <h2>{t('Sign in on another device')}</h2>
+      <div className="link-code">{code && <img src={code} alt={t('QR code of the sign-in link')} />}</div>
+      <p>{t('Scan with the other device within 10 minutes')}</p>
       <div>
-        <Button onClick={onClose}>完成</Button>
-        <Button kind="plain" icon="copy" disabled={!link} onClick={() => void navigator.clipboard.writeText(link).then(() => say('已复制'))}>复制链接</Button>
+        <Button onClick={onClose}>{t('Done')}</Button>
+        <Button kind="plain" icon="copy" disabled={!link} onClick={() => void navigator.clipboard.writeText(link).then(() => say(t('Copied')))}>{t('Copy link')}</Button>
       </div>
     </Dialog>
   );
@@ -364,37 +365,37 @@ function Account() {
   // The one in hand first, then by when they were last here.
   const sorted = [...devices.filter((device) => device.here), ...devices.filter((device) => !device.here)];
   const others = sorted.filter((device) => !device.here);
-  const endOthers = () => void Promise.all(others.map((device) => api.signOutDevice(device.id))).then(() => { load(); say('已退出'); }, failed);
+  const endOthers = () => void Promise.all(others.map((device) => api.signOutDevice(device.id))).then(() => { load(); say(t('Signed out')); }, failed);
   const endLink = React.useCallback(() => { setLinking(false); load(); }, [load]);
-  const add = () => void addPasskey().then((added) => { if (added) { say('已添加'); load(); } }, failed);
+  const add = () => void addPasskey().then((added) => { if (added) { say(t('Added')); load(); } }, failed);
   const leave = () => {
-    if (sync.status !== 'synced' && !window.confirm('还有改动没有同步，退出会丢失')) return;
+    if (sync.status !== 'synced' && !window.confirm(t('Some changes are not synced yet and will be lost'))) return;
     void api.logout().catch(() => undefined).then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
       window.location.assign('/');
     });
   };
   return (
-    <Section name="登录">
-      <Row name="通行密钥"><Button kind="plain" onClick={add}>添加</Button></Row>
+    <Section name={t('Sign-in')}>
+      <Row name={t('Passkey')}><Button kind="plain" onClick={add}>{t('Add')}</Button></Row>
       {seen?.passkeys.map((key) => (
         <div key={key.id} className="set-row set-under">
           <Icon name="key" />
-          <span>{key.device || '通行密钥'}<span>{ago(key.createdAt)}添加</span></span>
-          <div><Button icon="trash" label={`移除 ${key.device || '通行密钥'}`} onClick={() => void api.removePasskey(key.id).then(() => { load(); say('已移除'); }, failed)} /></div>
+          <span>{key.device || t('Passkey')}<span>{ago(key.createdAt)}添加</span></span>
+          <div><Button icon="trash" label={`移除 ${key.device || t('Passkey')}`} onClick={() => void api.removePasskey(key.id).then(() => { load(); say(t('Removed')); }, failed)} /></div>
         </div>
       ))}
-      <Row name="设备">
-        {others.length > 1 && <Button onClick={endOthers}>退出其他设备</Button>}
-        <Button kind="plain" onClick={() => setLinking(true)}>登录其他设备</Button>
+      <Row name={t('Devices')}>
+        {others.length > 1 && <Button onClick={endOthers}>{t('Sign out others')}</Button>}
+        <Button kind="plain" onClick={() => setLinking(true)}>{t('Sign in on another device')}</Button>
       </Row>
       {(all || sorted.length < 7 ? sorted : sorted.slice(0, 5)).map((device) => (
         <div key={device.id} className="set-row set-under">
           <Icon name="device" />
-          <span>{device.device || (device.here ? '' : '未知设备')}<span>{device.here ? '这台设备' : device.seenAt ? ago(device.seenAt) : ''}</span></span>
+          <span>{device.device || (device.here ? '' : t('Unknown device'))}<span>{device.here ? t('This device') : device.seenAt ? ago(device.seenAt) : ''}</span></span>
           <div>{device.here
-            ? <Button onClick={leave}>退出登录</Button>
-            : <Button onClick={() => void api.signOutDevice(device.id).then(() => { load(); say('已退出'); }, failed)}>退出</Button>}</div>
+            ? <Button onClick={leave}>{t('Sign out')}</Button>
+            : <Button onClick={() => void api.signOutDevice(device.id).then(() => { load(); say(t('Signed out')); }, failed)}>{t('Sign out@other')}</Button>}</div>
         </div>
       ))}
       {!all && sorted.length > 6 && <div className="set-row set-under"><Button onClick={() => setAll(true)}>还有 {sorted.length - 5} 台</Button></div>}
@@ -406,7 +407,7 @@ function Account() {
 export function Settings({ sideOpen }: { sideOpen: boolean }) {
   return (
     <>
-      <Head sideOpen={sideOpen}><h1 className="head-title">设置</h1></Head>
+      <Head sideOpen={sideOpen}><h1 className="head-title">{t('Settings')}</h1></Head>
       <div className="scroll">
         <div className="sets">
           <Site />

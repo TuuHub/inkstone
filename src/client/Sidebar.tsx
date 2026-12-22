@@ -1,5 +1,6 @@
 
 import type { Post } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
 import { newPost } from './actions.ts';
 import { useShell } from './App.tsx';
 import { Icon } from './icons.tsx';
@@ -21,14 +22,14 @@ function Row({ post, current }: { post: Post; current: boolean }) {
         {post.unread || post.asked
           ? <span className="side-mark" title={post.asked ? `${post.asked.by} 请求发布` : `${post.unread!.by.join('、')} 改过`}><AgentMark name={post.asked?.by ?? post.unread!.by[0]!} /></span>
           : standing !== 'draft' && standing !== 'live' ? <Dot state={standing} />
-            : post.visibility === 'unlisted' ? <span className="side-mark" title="不公开"><Icon name="hidden" size={12} /></span> : null}
+            : post.visibility === 'unlisted' ? <span className="side-mark" title={t('Unlisted')}><Icon name="hidden" size={12} /></span> : null}
       </Link>
     </li>
   );
 }
 
 // Saving is a matter of course. Only what is not as it should be is said.
-const STATUS = { starting: '', offline: '离线', sending: '', synced: '', 'signed-out': '已退出' };
+const STATUS = { starting: '', offline: t('Offline'), sending: '', synced: '', 'signed-out': t('Signed out') };
 
 export function Sidebar({ onHide }: { onHide: () => void }) {
   const world = useWorld();
@@ -50,24 +51,24 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
   );
 
   return (
-    <nav aria-label="文章">
+    <nav aria-label={t('Posts')}>
       <div className="side-top">
         <Link to="/" className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
-        <Button icon="search" label="搜索" shortcut="⌘K" onClick={openCommand} />
-        <Button icon="compose" label="新文章" onClick={() => newPost(world)} />
+        <Button icon="search" label={t('Search')} shortcut="⌘K" onClick={openCommand} />
+        <Button icon="compose" label={t('New post')} onClick={() => newPost(world)} />
       </div>
       <div className="side-scroll">
         <ul>
-          <li><Link to="/" className="side-row" aria-current={route.page === 'posts' ? 'page' : undefined}><Icon name="posts" /><span className="row-label">全部文章</span></Link></li>
-          <li><Link to="/tags" className="side-row" aria-current={route.page === 'tags' ? 'page' : undefined}><Icon name="tag" /><span className="row-label">标签</span></Link></li>
+          <li><Link to="/" className="side-row" aria-current={route.page === 'posts' ? 'page' : undefined}><Icon name="posts" /><span className="row-label">{t('All posts')}</span></Link></li>
+          <li><Link to="/tags" className="side-row" aria-current={route.page === 'tags' ? 'page' : undefined}><Icon name="tag" /><span className="row-label">{t('Tags')}</span></Link></li>
         </ul>
-        {section('草稿', drafts)}
-        {section('已发布', live)}
+        {section(t('Draft'), drafts)}
+        {section(t('Published'), live)}
       </div>
       <div className="side-foot">
         <span className="side-status" data-status={status} role="status">{STATUS[status]}</span>
-        <Button icon="gear" label="设置" onClick={() => go('/settings')} />
-        <Button icon="sidebar" label="收起侧栏" shortcut={'⌘\\'} onClick={onHide} />
+        <Button icon="gear" label={t('Settings')} onClick={() => go('/settings')} />
+        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={'⌘\\'} onClick={onHide} />
       </div>
     </nav>
   );

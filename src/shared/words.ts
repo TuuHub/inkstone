@@ -1,0 +1,59 @@
+// What the interface says, in the language of whoever reads it. The words in
+// the code are English; words/zh.ts holds the same in Chinese, and leaving one
+// out there does not compile. To add a language, add a file like it.
+//
+//   t('Delete')                        a word
+//   t('{n} post|{n} posts', { n })     one and many
+//   t('Open@state')                    same word, other meaning: what follows @ is not shown
+
+import { zh } from './words/zh.ts';
+
+export type Words = keyof typeof zh;
+export type Tongue = 'en' | 'zh';
+const BOOKS: Record<Exclude<Tongue, 'en'>, Record<Words, string>> = { zh };
+/** Each by its own name. */
+export const TONGUES: [Tongue, string][] = [['en', 'English'], ['zh', '中文']];
+
+const KEPT = 'tongue';
+const inBrowser = typeof document !== 'undefined';
+
+/** What was chosen on this device, or null to go by the browser. */
+export const chosenTongue = (): Tongue | null => {
+  const kept = inBrowser ? localStorage.getItem(KEPT) : null;
+  return TONGUES.some(([id]) => id === kept) ? kept as Tongue : null;
+};
+
+/** Read once: words are taken all over the app as it loads, so a new choice loads it again. */
+export const tongue: Tongue = chosenTongue() ?? (inBrowser && navigator.languages.find((lang) => /^(?:zh|en)\b/iu.test(lang))?.toLowerCase().startsWith('zh') ? 'zh' : 'en');
+
+export function chooseTongue(next: Tongue | null): void {
+  if (next) localStorage.setItem(KEPT, next);
+  else localStorage.removeItem(KEPT);
+  window.location.reload();
+}
+
+/** For dates and numbers. */
+export const locale: string = tongue === 'en' && inBrowser ? navigator.languages.find((lang) => lang.startsWith('en')) ?? 'en' : tongue;
+
+const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/gu, (whole, key: string) => {
+  const value = values[key];
+  return value === undefined ? whole : typeof value === 'number' ? value.toLocaleString(locale) : value;
+});
+
+export function t(words: Words, values: Record<string, string | number> = {}): string {
+  const text = tongue === 'en' ? words.replace(/@\w+$/u, '') : BOOKS[tongue][words];
+  const [one, many] = text.split('|') as [string, string | undefined];
+  return fill(many !== undefined && values.n !== 1 ? many : one, values);
+}
+
+const lists = new Intl.ListFormat(locale, { type: 'conjunction' });
+export const listed = (names: string[]): string => (tongue === 'zh' ? names.join('、') : lists.format(names));
+/** The name of a post in a sentence. */
+export const titled = (title: string) => t('“{title}”', { title });
+
+/** What the server wrote down in English, in the reader's words where there are any. */
+export function relay(text: string): string {
+  const status = text.match(/^The site answered (\d+)$/u)?.[1];
+  if (status) return t('The site answered {status}', { status });
+  return Object.hasOwn(zh, text) ? t(text as Words) : text;
+}

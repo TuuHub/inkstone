@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import type { Edit, Post, Remark } from '../shared/model.ts';
 import type { Quoted } from '../shared/text/places.ts';
+import { t } from '../shared/words.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
 import { useSettings, useWorld, type World } from './library.tsx';
 import { AgentMark, Logo } from './Marks.tsx';
@@ -14,7 +15,7 @@ import { ago, Button, composing, Menu, Pop, say, useLatest, type MenuItem } from
 export interface Thread { first: Remark; answers: Remark[] }
 /** Not said yet: where it will stand. */
 export type Draft = Required<Quoted>;
-const DRAFT = 'draft';
+export const DRAFT = 'draft';
 const GAP = 10;
 
 /** The open threads beside one text, in the order they began. */
@@ -40,7 +41,7 @@ export function useShown(threads: Thread[], draft: Draft | null): Shown[] {
 
 function close({ sync }: World, { first }: Thread, how: 'done' | 'left'): void {
   sync.update('remark', first.id, { closed: how });
-  say(how === 'done' ? '已完成' : '没有采用', { action: { label: '撤销', run: () => sync.update('remark', first.id, { closed: null }) } });
+  say(t(how === 'done' ? 'Resolved' : 'Rejected'), { action: { label: t('Undo'), run: () => sync.update('remark', first.id, { closed: null }) } });
 }
 
 function take({ sync }: World, editor: Editor, threads: Thread[]): void {
@@ -49,7 +50,7 @@ function take({ sync }: World, editor: Editor, threads: Thread[]): void {
   const ids = threads.map(({ first }) => first.id).sort((a, b) => (at.get(b)?.from ?? 0) - (at.get(a)?.from ?? 0));
   const made = takeEdits(editor.view, ids);
   for (const id of made) sync.update('remark', id, { closed: 'taken' });
-  if (made.length < ids.length) say(made.length ? `${ids.length - made.length} 处的原文已经变了` : '原文已经变了', { bad: true });
+  if (made.length < ids.length) say(made.length ? t('{n} was left, its words have changed|{n} were left, their words have changed', { n: ids.length - made.length }) : t('The words here have changed'), { bad: true });
 }
 
 // --- One of them ----------------------------------------------------------------------------
@@ -73,7 +74,7 @@ function Who({ by, at }: { by: string; at: string }) {
   return (
     <span className="remark-who">
       {by === 'owner' ? <Logo of={settings} size={16} /> : <AgentMark name={by} />}
-      <b>{by === 'owner' ? '我' : by}</b>
+      <b>{by === 'owner' ? t('Me') : by}</b>
       <time dateTime={at}>{ago(at)}</time>
     </span>
   );
@@ -92,7 +93,7 @@ function Change({ quote, edit }: { quote: string; edit: Edit }) {
       {quote && <del>{quote}</del>}
       {quote && come && ' '}
       {come && <ins>{come}</ins>}
-      {!quote && !come && '换一块内容'}
+      {!quote && !come && t('Another block')}
     </p>
   );
 }
@@ -138,21 +139,21 @@ function Entry({ remark, active }: { remark: Remark; active: boolean }) {
   const [editing, setEditing] = React.useState(false);
   const mine = remark.by === 'owner';
   const items: MenuItem[] = [
-    ...(mine ? [{ id: 'edit', label: '编辑', icon: 'pencil' as const, run: () => setEditing(true) }] : []),
-    { id: 'delete', label: '删除', icon: 'trash', danger: true, run: () => sync.remove('remark', remark.id) },
+    ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),
+    { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, run: () => sync.remove('remark', remark.id) },
   ];
   return (
     <div className="remark-entry">
       <div className="remark-top">
         <Who by={remark.by} at={remark.createdAt} />
         {active && !remark.edit && (
-          <Pop label="更多" placement="bottom-end" button={(props) => <Button icon="more" label="更多" {...props} />}>
+          <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
             {(shut) => <Menu items={items} onDone={shut} />}
           </Pop>
         )}
       </div>
       {editing
-        ? <Field label="批注" start={remark.text} send="保存" focus onSend={(text) => { sync.update('remark', remark.id, { text }); setEditing(false); }} onQuit={() => setEditing(false)} />
+        ? <Field label={t('Comment@margin')} start={remark.text} send={t('Save')} focus onSend={(text) => { sync.update('remark', remark.id, { text }); setEditing(false); }} onQuit={() => setEditing(false)} />
         : remark.text && <Said text={remark.text} />}
     </div>
   );
@@ -167,16 +168,16 @@ function Card({ thread, editor, active, lost, plain = false }: { thread: Thread;
       <Entry remark={first} active={active} />
       {change && (plain || lost || !first.text) && <Change quote={first.quote} edit={change} />}
       {!change && (plain || lost) && first.quote && <p className="remark-quote">{first.quote}</p>}
-      {lost && <p className="remark-lost">原文已经变了</p>}
+      {lost && <p className="remark-lost">{t('The words here have changed')}</p>}
       {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} />)}
-      {active && <Field label="回复" send="回复" onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text }); }} />}
+      {active && <Field label={t('Reply')} send={t('Reply')} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text }); }} />}
       <div className="remark-do">
         {change ? (
           <>
-            <Button onClick={() => close(world, thread, 'left')}>不要</Button>
-            <Button kind="plain" disabled={!editor || lost} onClick={() => take(world, editor!, [thread])}>接受</Button>
+            <Button onClick={() => close(world, thread, 'left')}>{t('Reject')}</Button>
+            <Button kind="plain" disabled={!editor || lost} onClick={() => take(world, editor!, [thread])}>{t('Accept')}</Button>
           </>
-        ) : <Button onClick={() => close(world, thread, 'done')}>完成</Button>}
+        ) : <Button onClick={() => close(world, thread, 'done')}>{t('Resolve')}</Button>}
       </div>
     </>
   );
@@ -273,12 +274,12 @@ export function Margin(props: MarginProps & { shown: boolean }) {
     return top === undefined ? { visibility: 'hidden' } : { translate: `0 ${Math.round(top)}px` };
   };
   return (
-    <aside className="margin" aria-label="批注" inert={!shown}>
+    <aside className="margin" aria-label={t('Comments@margin')} inert={!shown}>
       {changes.length > 1 && (
         <div className="margin-top">
-          <span>{changes.length} 处修改</span>
-          <Button onClick={() => { for (const { first } of changes) world.sync.update('remark', first.id, { closed: 'left' }); }}>都不要</Button>
-          <Button kind="plain" disabled={!editor} onClick={() => take(world, editor!, changes)}>全部接受</Button>
+          <span>{t('{n} change|{n} changes', { n: changes.length })}</span>
+          <Button onClick={() => { for (const { first } of changes) world.sync.update('remark', first.id, { closed: 'left' }); }}>{t('Reject all')}</Button>
+          <Button kind="plain" disabled={!editor} onClick={() => take(world, editor!, changes)}>{t('Accept all')}</Button>
         </div>
       )}
       <div ref={column} className="margin-in" style={{ minHeight: tops?.height }}>
@@ -302,11 +303,11 @@ export function Margin(props: MarginProps & { shown: boolean }) {
         })}
         {draft && (
           <section className="remark" data-id={DRAFT} data-active="" style={place(DRAFT)}>
-            <Field label="批注" send="发送" focus onSend={send} onQuit={() => onDraft(null)} />
+            <Field label={t('Comment@margin')} send={t('Send')} focus onSend={send} onQuit={() => onDraft(null)} />
           </section>
         )}
       </div>
-      {!threads.length && !draft && <p className="margin-none">选中文字写批注，再让 Agent 来看</p>}
+      {!threads.length && !draft && <p className="margin-none">{t('Select words to comment, then ask an agent to look')}</p>}
     </aside>
   );
 }
@@ -328,19 +329,19 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
   });
   if (!draft && !thread) return null;
   return (
-    <aside className="dock" aria-label="批注">
+    <aside className="dock" aria-label={t('Comments@margin')}>
       {draft ? (
         <section className="remark" data-active="">
           <p className="remark-quote">{draft.quote}</p>
-          <Field label="批注" send="发送" focus onSend={send} onQuit={() => { onDraft(null); onClose(); }} />
+          <Field label={t('Comment@margin')} send={t('Send')} focus onSend={send} onQuit={() => { onDraft(null); onClose(); }} />
         </section>
       ) : (
         <>
           <div className="dock-top">
-            <Button icon="left" label="上一条" disabled={index === 0} onClick={() => onActive(order[index - 1]!.first.id)} />
+            <Button icon="left" label={t('Previous')} disabled={index === 0} onClick={() => onActive(order[index - 1]!.first.id)} />
             <span>{index + 1} / {order.length}</span>
-            <Button icon="right" label="下一条" disabled={index === order.length - 1} onClick={() => onActive(order[index + 1]!.first.id)} />
-            <Button icon="close" label="收起" onClick={onClose} />
+            <Button icon="right" label={t('Next')} disabled={index === order.length - 1} onClick={() => onActive(order[index + 1]!.first.id)} />
+            <Button icon="close" label={t('Collapse')} onClick={onClose} />
           </div>
           <section className="remark" data-active="">
             <Card key={thread!.first.id} thread={thread!} editor={editor} active lost={Boolean(thread!.first.start) && !at.has(thread!.first.id)} plain />

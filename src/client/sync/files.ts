@@ -4,6 +4,7 @@
 
 import * as Y from 'yjs';
 
+import { t } from '../../shared/words.ts';
 import { api, Refused } from '../api.ts';
 import type { Sync } from './sync.ts';
 
@@ -157,7 +158,7 @@ export async function sendWaiting(): Promise<void> {
         await store('readwrite', (files) => files.put({ id, body, url, at: at ?? Date.now() } satisfies Waiting));
         await settleFiles(body);
       } catch (error) {
-        if (error instanceof Refused && error.status !== 401 && error.status < 500) troubles.set(id, error.status === 413 ? '文件太大' : '格式不支持');
+        if (error instanceof Refused && error.status !== 401 && error.status < 500) troubles.set(id, error.status === 413 ? t('File too large') : t('Unsupported format'));
         else again = true;
       }
       tell();

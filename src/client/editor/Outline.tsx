@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
+import { t } from '../../shared/words.ts';
 
 interface Heading { pos: number; level: number; text: string }
 
@@ -44,7 +45,7 @@ export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLEl
   if (headings.length < 2) return null;
   const top = Math.min(...headings.map((heading) => heading.level));
   return (
-    <nav className="outline" aria-label="小节">
+    <nav className="outline" aria-label={t('Outline')}>
       <ul>
         {headings.map((heading, index) => (
           <li key={`${index}-${heading.level}`} style={{ '--depth': heading.level - top } as React.CSSProperties}>

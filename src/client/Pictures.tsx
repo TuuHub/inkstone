@@ -6,9 +6,11 @@ import { flushSync } from 'react-dom';
 
 import type { Photo } from '../shared/outside.ts';
 import { atWidth } from '../shared/pictures.ts';
+import { t } from '../shared/words.ts';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 import { Button, composing, Dialog, useLatest } from './ui/ui.tsx';
+import { Rich } from './ui/Rich.tsx';
 
 const TYPED_MS = 600;
 const ADDRESS = /^https?:\/\/[^\s/]+\/\S+$/iu;
@@ -91,9 +93,9 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
   // Gone first, so that the text has the focus back before anything is put in it.
   const leave = () => flushSync(onClose);
   const take = (list: File[]) => { if (list.length) { leave(); onFiles(many ? list : list.slice(0, 1)); } };
-  const hint = found?.trouble === 'key' ? '粘贴图片网址' : '搜索 Unsplash，或粘贴图片网址';
+  const hint = found?.trouble === 'key' ? t('Paste an image address') : t('Search Unsplash, or paste an image address');
   const nothing = found && !found.photos.length && !found.trouble;
-  const upload = <Button icon="upload" kind="plain" onClick={() => files.current?.click()}>上传</Button>;
+  const upload = <Button icon="upload" kind="plain" onClick={() => files.current?.click()}>{t('Upload')}</Button>;
 
   return (
     <Dialog label={label} className="dialog-pictures" onClose={onClose}>
@@ -140,9 +142,9 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
               event.preventDefault();
             }}
           />
-          {asking && <span className="spinner" role="status" aria-label="搜索中" />}
+          {asking && <span className="spinner" role="status" aria-label={t('Searching')} />}
           {upload}
-          <Button icon="close" label="关闭" onClick={onClose} />
+          <Button icon="close" label={t('Close')} onClick={onClose} />
         </div>
         <div ref={scroller} className="pictures-in">
           {address ? <Address src={address} onPick={(picture) => { leave(); onAddress(picture); }} />
@@ -151,22 +153,25 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
                 <div className="pictures-blank">
                   {found?.trouble && (
                     <>
-                      <p>拖入、粘贴或上传图片</p>
+                      <p>{t('Drop, paste or upload pictures')}</p>
                       {upload}
                     </>
                   )}
                   {found?.trouble === 'key' && (
                     <p className="pictures-why">
-                      搜索 <a href="https://unsplash.com/oauth/applications" target="_blank" rel="noreferrer">Unsplash</a> 需要在服务器设置 <code>UNSPLASH_ACCESS_KEY</code>
+                      <Rich
+                        of="To search {unsplash}, set {key} on the server"
+                        with={{ unsplash: <a href="https://unsplash.com/oauth/applications" target="_blank" rel="noreferrer">Unsplash</a>, key: <code>UNSPLASH_ACCESS_KEY</code> }}
+                      />
                     </p>
                   )}
-                  {found?.trouble === 'limit' && <p className="pictures-why">Unsplash 的次数用完了，过会儿再搜</p>}
-                  {found?.trouble === 'unavailable' && <p className="pictures-why">连不上 Unsplash <button type="button" onClick={again}>重试</button></p>}
-                  {nothing && <p>没有结果，试试英文</p>}
+                  {found?.trouble === 'limit' && <p className="pictures-why">{t('Unsplash has had enough for now, try later')}</p>}
+                  {found?.trouble === 'unavailable' && <p className="pictures-why">{t('Cannot reach Unsplash')} <button type="button" onClick={again}>{t('Try again')}</button></p>}
+                  {nothing && <p>{t('No results, try English')}</p>}
                 </div>
               )}
         </div>
-        {over && <p className="pictures-drop">松开放入</p>}
+        {over && <p className="pictures-drop">{t('Drop to add')}</p>}
         <input ref={files} type="file" accept="image/*" multiple={many} hidden onChange={(event) => { const picked = pictures(event.target.files); event.target.value = ''; take(picked); }} />
       </div>
     </Dialog>
@@ -180,9 +185,9 @@ function Address({ src, onPick }: { src: string; onPick: (picture: { src: string
   const good = size?.src === src ? size : null;
   return (
     <div className="pictures-address">
-      {bad === src ? <p>图片打不开</p>
+      {bad === src ? <p>{t('The picture will not open')}</p>
         : <img src={src} alt="" referrerPolicy="no-referrer" onLoad={({ currentTarget: image }) => setSize({ src, w: image.naturalWidth, h: image.naturalHeight })} onError={() => setBad(src)} />}
-      {good && <p>{good.w} × {good.h}<Button kind="main" onClick={() => onPick(good)}>使用</Button></p>}
+      {good && <p>{good.w} × {good.h}<Button kind="main" onClick={() => onPick(good)}>{t('Use')}</Button></p>}
     </div>
   );
 }
@@ -233,7 +238,7 @@ function Wall({ photos, dim, scroller, onEnd, onUp, onPick }: {
       <ul className="wall" data-dim={dim || undefined} onKeyDown={move}>
         {photos.map((photo) => (
           <li key={photo.src} style={{ '--ratio': photo.w / photo.h } as React.CSSProperties}>
-            <button type="button" aria-label={`${photo.alt || '图片'}，${photo.by.name}`} style={{ background: photo.color }} onClick={() => onPick(photo)}>
+            <button type="button" aria-label={`${photo.alt || t('Picture')}，${photo.by.name}`} style={{ background: photo.color }} onClick={() => onPick(photo)}>
               <img src={atWidth(photo.src, 480)} alt="" loading="lazy" decoding="async" draggable={false} />
             </button>
             <a href={photo.by.url} target="_blank" rel="noreferrer" tabIndex={-1}>{photo.by.name}</a>

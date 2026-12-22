@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { FigureNode } from '../../shared/text/nodes.ts';
 import type { Width } from '../../shared/text/cards.ts';
+import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
 import { Pictures } from '../Pictures.tsx';
 import { Button } from '../ui/ui.tsx';
@@ -29,7 +30,7 @@ function FigureView(props: NodeViewProps) {
     <NodeViewWrapper as="figure" className={`ed-block ed-card ed-figure ed-${width}`} data-selected={selected ? '' : undefined}>
       <div className="ed-media" contentEditable={false}>
         {!file.url || broken === file.url
-          ? <div className="ed-broken" onMouseDown={card.select}><p><strong>{file.trouble ?? (src ? '图片打不开' : '没有图片')}</strong>{file.waiting ? '' : ` ${src}`}</p></div>
+          ? <div className="ed-broken" onMouseDown={card.select}><p><strong>{file.trouble ?? (src ? t('The picture will not open') : t('No picture'))}</strong>{file.waiting ? '' : ` ${src}`}</p></div>
           : (
             <img
               src={file.url}
@@ -47,19 +48,19 @@ function FigureView(props: NodeViewProps) {
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
             <Alt value={alt} onSave={(next) => updateAttributes({ alt: next })} />
-            <Ask label="链接" placeholder="粘贴链接" value={href} check={isAddress} onSave={(next) => updateAttributes({ href: next })} button={(more) => <Button {...more} icon="link" label="链接" aria-pressed={Boolean(href)} />} />
-            <Button icon="swap" label="更换" onClick={() => setPicking('other')} />
-            <Button icon="gallery" label="加图成图集" onClick={() => setPicking('more')} />
+            <Ask label={t('Link')} placeholder={t('Paste a link')} value={href} check={isAddress} onSave={(next) => updateAttributes({ href: next })} button={(more) => <Button {...more} icon="link" label={t('Link')} aria-pressed={Boolean(href)} />} />
+            <Button icon="swap" label={t('Replace')} onClick={() => setPicking('other')} />
+            <Button icon="gallery" label={t('Add pictures')} onClick={() => setPicking('more')} />
           </Tools>
         )}
       </div>
       <Caption node={node} live={card.live} />
       {picking && (
         <Pictures
-          label={picking === 'more' ? '添加图片' : '更换图片'}
+          label={picking === 'more' ? t('Add picture') : t('Replace picture')}
           many={picking === 'more'}
           onClose={() => setPicking(null)}
-          onFiles={(files) => void Promise.all(files.map(take)).then((taken) => (picking === 'more' ? join(taken.map((next) => ({ ...next, alt: '' }))) : swap(taken[0]!)), () => onTrouble('图片打不开'))}
+          onFiles={(files) => void Promise.all(files.map(take)).then((taken) => (picking === 'more' ? join(taken.map((next) => ({ ...next, alt: '' }))) : swap(taken[0]!)), () => onTrouble(t('The picture will not open')))}
           onAddress={(next) => (picking === 'more' ? join([{ ...next, alt: '' }]) : swap(next))}
           onPhoto={({ src: address, alt: said, w: wide, h: high }) => {
             const next = { src: address, alt: said, w: wide, h: high };

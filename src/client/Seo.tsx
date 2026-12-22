@@ -3,6 +3,7 @@ import * as React from 'react';
 import { DESCRIPTION_ROOM, room, TITLE_ROOM } from '../shared/checks.ts';
 import { inLang, langField, said, type Post, type PostFields } from '../shared/model.ts';
 import { atWidth } from '../shared/pictures.ts';
+import { t } from '../shared/words.ts';
 import { CoverPicker, NO_COVER } from './Cover.tsx';
 import { Icon } from './icons.tsx';
 import { publicUrl, useSettings, useWorld } from './library.tsx';
@@ -43,55 +44,55 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
   return (
     <div className="seo">
       {hidden
-        ? <p className="prop-note">{post.visibility === 'unlisted' ? '不公开，不会被收录' : '不收录'}</p>
+        ? <p className="prop-note">{post.visibility === 'unlisted' ? t('Unlisted, so not indexed') : t('Not indexed')}</p>
         : (
           <figure className="look">
             <div className="serp" lang={lang}>
               <span className="serp-site"><i>{settings.logo ? <Logo of={settings} size={16} /> : name.charAt(0)}</i><span><b>{name}</b><span>{[url?.host, ...path].join(' › ')}</span></span></span>
-              <strong>{cut(seen.title || '标题', TITLE_ROOM)}</strong>
-              <p data-empty={!seen.description || undefined}>{cut(seen.description || '描述', DESCRIPTION_ROOM)}</p>
+              <strong>{cut(seen.title || t('Title'), TITLE_ROOM)}</strong>
+              <p data-empty={!seen.description || undefined}>{cut(seen.description || t('Description'), DESCRIPTION_ROOM)}</p>
             </div>
-            <figcaption>搜索结果</figcaption>
+            <figcaption>{t('Search result')}</figcaption>
           </figure>
         )}
       <figure className="look">
         <div className="share" lang={lang}>
-          <button type="button" className="share-image" data-field="shareImage" aria-label={post.shareImage ? '换封面' : '选封面'} onClick={() => setPicking(true)}>
-            {post.shareImage ? <img src={atWidth(post.shareImage, 800)} alt="" referrerPolicy="no-referrer" /> : <span><Icon name="image" />选封面</span>}
+          <button type="button" className="share-image" data-field="shareImage" aria-label={post.shareImage ? t('Change cover') : t('Choose a cover')} onClick={() => setPicking(true)}>
+            {post.shareImage ? <img src={atWidth(post.shareImage, 800)} alt="" referrerPolicy="no-referrer" /> : <span><Icon name="image" />{t('Choose a cover')}</span>}
           </button>
-          <span className="share-text"><span>{url?.host}</span><b>{seen.title || '标题'}</b></span>
+          <span className="share-text"><span>{url?.host}</span><b>{seen.title || t('Title')}</b></span>
         </div>
         <figcaption>
-          分享卡片
-          {post.shareImage && <Button onClick={() => set(NO_COVER)}>移除</Button>}
+          {t('Share card')}
+          {post.shareImage && <Button onClick={() => set(NO_COVER)}>{t('Remove')}</Button>}
         </figcaption>
       </figure>
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
       {post.shareImage && (
         <div className="prop prop-tall" data-field="shareImageAlt">
-          <span className="prop-name">封面描述</span>
-          <Area label="封面描述" className="field" value={post.shareImageAlt} onChange={(shareImageAlt) => set({ shareImageAlt })} />
+          <span className="prop-name">{t('Cover alt text')}</span>
+          <Area label={t('Cover alt text')} className="field" value={post.shareImageAlt} onChange={(shareImageAlt) => set({ shareImageAlt })} />
         </div>
       )}
       <div className="prop prop-tall" data-field="seoTitle">
-        <span className="prop-name">搜索标题<Room text={seen.title} most={TITLE_ROOM} /></span>
-        <Area label="搜索标题" lang={lang} className="field" placeholder={inLang(post, 'title', lang) } value={inLang(post, 'seoTitle', lang)} onChange={(text) => set({ [langField(post, 'seoTitle', lang)]: text })} />
+        <span className="prop-name">{t('Search title')}<Room text={seen.title} most={TITLE_ROOM} /></span>
+        <Area label={t('Search title')} lang={lang} className="field" placeholder={inLang(post, 'title', lang) } value={inLang(post, 'seoTitle', lang)} onChange={(text) => set({ [langField(post, 'seoTitle', lang)]: text })} />
       </div>
       <div className="prop prop-tall" data-field="seoDescription">
-        <span className="prop-name">搜索描述<Room text={seen.description} most={DESCRIPTION_ROOM} /></span>
-        <Area label="搜索描述" lang={lang} className="field" placeholder={inLang(post, 'excerpt', lang) || opening} value={inLang(post, 'seoDescription', lang)} onChange={(text) => set({ [langField(post, 'seoDescription', lang)]: text })} />
+        <span className="prop-name">{t('Search description')}<Room text={seen.description} most={DESCRIPTION_ROOM} /></span>
+        <Area label={t('Search description')} lang={lang} className="field" placeholder={inLang(post, 'excerpt', lang) || opening} value={inLang(post, 'seoDescription', lang)} onChange={(text) => set({ [langField(post, 'seoDescription', lang)]: text })} />
       </div>
       <div className="prop prop-tall" data-field="canonical">
-        <span className="prop-name">首发地址</span>
+        <span className="prop-name">{t('First published at')}</span>
         <span className="field"><Line
-          label="首发地址"
+          label={t('First published at')}
           placeholder="https://"
           value={post.canonical}
-          check={(text) => (!text || /^https?:\/\/\S+\.\S+$/u.test(text) ? { good: text } : { bad: '网址不完整' })}
+          check={(text) => (!text || /^https?:\/\/\S+\.\S+$/u.test(text) ? { good: text } : { bad: t('Incomplete address') })}
           onSave={(canonical) => set({ canonical })}
         /></span>
       </div>
-      <div className="prop" data-field="noindex"><span className="prop-name prop-name-long">搜索引擎收录</span><div className="prop-value prop-end"><Switch label="搜索引擎收录" on={!post.noindex} onChange={(on) => set({ noindex: !on })} /></div></div>
+      <div className="prop" data-field="noindex"><span className="prop-name prop-name-long">{t('Search engines')}</span><div className="prop-value prop-end"><Switch label={t('Search engines')} on={!post.noindex} onChange={(on) => set({ noindex: !on })} /></div></div>
     </div>
   );
 }

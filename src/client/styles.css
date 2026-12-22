@@ -17,6 +17,8 @@
   --accent: var(--ink);
   --on-accent: var(--page);
   --accent-soft: color-mix(in oklab, var(--accent) 10%, transparent);
+  /* A pencil line under words somebody has something to say about. */
+  --remark: light-dark(#d9a21b, #d3a94a);
   --danger: light-dark(#a8402f, #e29283);
   --danger-soft: light-dark(rgb(168 64 47 / 0.07), rgb(226 146 131 / 0.1));
   --warn: light-dark(#85641f, #cbaa66);
@@ -867,6 +869,59 @@ textarea.title::placeholder { opacity: 0.45; }
 .agent-bar p span { margin-left: 8px; color: var(--ink-3); }
 
 /* --- Narrow screens, fingers, calm ------------------------------------------------------------------------------------ */
+
+/* --- The margin --------------------------------------------------------------------------------- */
+
+.ed-remark { background: color-mix(in oklab, var(--remark) 15%, transparent); box-shadow: 0 1.5px 0 color-mix(in oklab, var(--remark) 65%, transparent); cursor: pointer; transition: background-color var(--quick); }
+.ed-remark[data-active] { background: color-mix(in oklab, var(--remark) 34%, transparent); }
+.ed-remark-block { border-radius: 10px; box-shadow: 0 0 0 2px color-mix(in oklab, var(--remark) 65%, transparent); }
+/* What would go is grey and struck out, what would come is ink with a line under it. */
+.ed-leave { color: var(--ink-3); text-decoration: line-through; text-decoration-color: color-mix(in oklab, var(--danger) 60%, transparent); cursor: pointer; }
+.ed-leave-block { border-radius: 10px; opacity: 0.45; box-shadow: 0 0 0 2px color-mix(in oklab, var(--danger) 45%, transparent); }
+.ed-come { text-decoration: none; border-radius: 2px; background: var(--come); box-shadow: 0 1.5px 0 var(--come-line); cursor: pointer; transition: background-color var(--quick); --come: light-dark(rgb(58 125 84 / 0.11), rgb(134 196 157 / 0.13)); --come-line: light-dark(rgb(58 125 84 / 0.55), rgb(134 196 157 / 0.55)); }
+.ed-come[data-active] { --come: light-dark(rgb(58 125 84 / 0.2), rgb(134 196 157 / 0.24)); }
+.ed-leave[data-active] { background: light-dark(rgb(168 64 47 / 0.09), rgb(226 146 131 / 0.14)); }
+.ed-come-block { margin: 0 -10px 0.9em; padding: 6px 10px; border-radius: 8px; box-shadow: inset 2px 0 0 var(--come-line); }
+.ed-come-block > :last-child { margin-bottom: 0; }
+
+.margin { position: relative; min-width: 0; overflow: clip; border-left: 1px solid transparent; }
+.margin-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: 4px; width: calc(var(--aside) - 1px); padding: 8px 12px 8px 20px; background: var(--page); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.margin-top span { flex: 1; }
+.margin-in { position: absolute; top: 0; left: 0; width: calc(var(--aside) - 1px); padding-bottom: 80px; }
+.margin-none { width: calc(var(--aside) - 1px); padding: 52px 20px; color: var(--ink-3); }
+
+.remark { padding: 12px 12px 8px; border-radius: 12px; outline: 0; }
+.margin-in > .remark { position: absolute; top: 0; left: 8px; right: 16px; box-shadow: 0 0 0 1px var(--line); background: var(--page); cursor: pointer; }
+/* They glide when one makes room for another, and simply are where they are at first. */
+.margin-in > .remark[data-moves] { transition: translate 220ms var(--ease), box-shadow var(--quick); }
+.margin-in > .remark:hover { box-shadow: 0 0 0 1px var(--line-2); }
+.margin-in > .remark[data-active] { z-index: 1; background: var(--raise); box-shadow: var(--shadow); cursor: default; }
+.remark-top { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+.remark-top .button { height: 24px; width: 24px; margin: 0 -4px 0 0; }
+.remark-who { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.remark-who b { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.remark-who time { flex: none; color: var(--ink-3); }
+.remark-text { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 21px; }
+.remark-text a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.remark-text code { padding: 1px 4px; border-radius: 4px; background: var(--hover); font: 12px var(--code); }
+.remark-entry + .remark-entry { margin-top: 8px; }
+.remark-quote, .remark-change { display: -webkit-box; margin: 4px 0; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.remark-quote { padding-left: 9px; box-shadow: inset 2px 0 0 color-mix(in oklab, var(--remark) 65%, transparent); color: var(--ink-3); }
+.remark-change del { color: var(--ink-3); text-decoration-color: color-mix(in oklab, var(--danger) 60%, transparent); }
+.remark-change ins { text-decoration: none; }
+.remark-lost { color: var(--warn); }
+.remark-do { display: flex; justify-content: flex-end; gap: 4px; margin: 6px -4px 0 0; }
+.remark-do .button { height: 26px; }
+.remark-field { display: grid; gap: 6px; margin-top: 8px; padding: 6px 6px 6px 10px; border-radius: 9px; background: var(--hover); }
+.remark > .remark-field:first-child { margin-top: 0; }
+.remark-field textarea { width: 100%; max-height: 40vh; field-sizing: content; padding: 1px 0; line-height: 20px; resize: none; }
+.remark-field .button { justify-self: end; height: 26px; }
+
+.dock { position: absolute; z-index: 30; right: 0; bottom: 0; left: 0; max-height: 52dvh; padding: 4px 8px max(8px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; border-radius: 16px 16px 0 0; background: var(--raise); box-shadow: var(--shadow); animation: rise 200ms var(--ease); }
+.dock-top { display: flex; align-items: center; gap: 2px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.dock-top > :last-child { margin-left: auto; }
+.dock .remark { padding: 6px 12px 8px; }
+.dock .remark-do .button { height: 38px; padding-inline: 18px; }
 
 @media (max-width: 860px) {
   .app, .app[data-side] { display: block; }

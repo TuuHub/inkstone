@@ -3,6 +3,7 @@ import * as Y from 'yjs';
 
 import { bodyId, inLang, langField, langsOf, SLUG, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
 import type { CreditModel } from '../shared/outside.ts';
+import { t } from '../shared/words.ts';
 import { api, type VersionInfo } from './api.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from './icons.tsx';
@@ -57,8 +58,8 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
 
   const readSlug = (raw: string) => {
     const text = raw.replace(/^.*\//u, '').toLowerCase().replace(/\s+/gu, '-');
-    if (text && !SLUG.test(text)) return { bad: '只用小写字母、数字、汉字、连字符' };
-    if (text && posts.some((other) => other.id !== post.id && other.slug === text)) return { bad: '已被占用' };
+    if (text && !SLUG.test(text)) return { bad: t('Only lowercase letters, numbers and hyphens') };
+    if (text && posts.some((other) => other.id !== post.id && other.slug === text)) return { bad: t('Taken') };
     return { good: text };
   };
   const suggested = slugify(post['title:en'] || post.title).split('-').slice(0, 8).join('-');
@@ -71,36 +72,36 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
 
   return (
     <div ref={root} className="panel-in">
-      <Row name="网址" field="slug">
-        <Line label="网址" value={post.slug} placeholder={free ? suggested : 'my-post'} check={readSlug} onSave={(slug) => set({ slug })} />
-        {!post.slug && free && <Button className="prop-use" onClick={() => set({ slug: suggested })}>用这个</Button>}
-        {moved && <p className="prop-note">旧网址会失效</p>}
+      <Row name={t('Address')} field="slug">
+        <Line label={t('Address')} value={post.slug} placeholder={free ? suggested : 'my-post'} check={readSlug} onSave={(slug) => set({ slug })} />
+        {!post.slug && free && <Button className="prop-use" onClick={() => set({ slug: suggested })}>{t('Use this')}</Button>}
+        {moved && <p className="prop-note">{t('The old address stops working')}</p>}
       </Row>
-      <Row name="标签" field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
-      <Row name="日期" field="publishedAt"><When post={post} onChange={(publishedAt) => set({ publishedAt })} /></Row>
-      <Row name="公开" field="visibility">
+      <Row name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
+      <Row name={t('Date')} field="publishedAt"><When post={post} onChange={(publishedAt) => set({ publishedAt })} /></Row>
+      <Row name={t('Visibility')} field="visibility">
         <Choose
-          label="谁能看"
+          label={t('Who can read')}
           value={post.visibility}
-          options={[{ id: 'public', label: '所有人' }, { id: 'unlisted', label: '不公开', hint: '凭链接可看' }]}
+          options={[{ id: 'public', label: t('Everyone') }, { id: 'unlisted', label: t('Unlisted'), hint: t('Anyone with the link') }]}
           onChange={(visibility) => set({ visibility })}
         />
       </Row>
-      <Row name="置顶" field="featured"><Switch label="置顶" on={post.featured} onChange={(featured) => set({ featured })} /></Row>
+      <Row name={t('Pin')} field="featured"><Switch label={t('Pin')} on={post.featured} onChange={(featured) => set({ featured })} /></Row>
       {comments && (
-        <Row name="评论" field="comments">
+        <Row name={t('Comments')} field="comments">
           <Choose
-            label="谁能评论"
+            label={t('Who can comment')}
             value={post.comments}
-            options={[{ id: 'open', label: '所有人' }, { id: 'verified', label: '已验证' }, { id: 'closed', label: '关闭' }]}
+            options={[{ id: 'open', label: t('Everyone') }, { id: 'verified', label: t('Verified people') }, { id: 'closed', label: t('Close') }]}
             onChange={(value) => set({ comments: value })}
           />
         </Row>
       )}
       {others.length > 0 && !settled && (
-        <Row name="语言" field="lang">
+        <Row name={t('Language')} field="lang">
           <Choose
-            label="语言"
+            label={t('Language')}
             value={post.lang}
             options={[post.lang, ...others].map((code) => ({ id: code, label: languageName(code) }))}
             onChange={(code) => set({ lang: code, langs: post.langs.map((other) => (other === code ? post.lang : other)) })}
@@ -112,11 +113,11 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
           <Switch label={`${languageName(code)}版`} on={post.langs.includes(code)} onChange={(on) => set({ langs: on ? [...post.langs, code] : post.langs.filter((other) => other !== code) })} />
         </Row>
       ))}
-      {(credits || post.credits.length > 0) && <Row name="AI 声明" field="credits"><Credits credits={post.credits} onChange={(value) => set({ credits: value })} /></Row>}
+      {(credits || post.credits.length > 0) && <Row name={t('AI credits')} field="credits"><Credits credits={post.credits} onChange={(value) => set({ credits: value })} /></Row>}
       <div className="prop prop-tall" data-field="excerpt">
-        <span className="prop-name">{lang === post.lang ? '摘要' : `${languageName(lang)}摘要`}</span>
+        <span className="prop-name">{lang === post.lang ? t('Excerpt') : `${languageName(lang)}摘要`}</span>
         <Area
-          label="摘要"
+          label={t('Excerpt')}
           lang={lang}
           className="field"
           placeholder={reading.texts[lang]?.opening }
@@ -124,10 +125,10 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
           onChange={(text) => set({ [langField(post, 'excerpt', lang)]: text })}
         />
       </div>
-      <Section name="搜索和分享" id="seo" start force={focus !== null && SEO_FIELDS.includes(focus)}>
+      <Section name={t('Search and sharing')} id="seo" start force={focus !== null && SEO_FIELDS.includes(focus)}>
         <Seo post={post} lang={lang} opening={reading.texts[lang]?.opening ?? ''} />
       </Section>
-      <Section name="历史版本" id="history"><History key={bodyId(post, lang)} body={bodyId(post, lang)} post={post} /></Section>
+      <Section name={t('Version history')} id="history"><History key={bodyId(post, lang)} body={bodyId(post, lang)} post={post} /></Section>
     </div>
   );
 }
@@ -143,17 +144,17 @@ function Choose<Id extends string>({ label, value, options, onChange }: { label:
 function When({ post, onChange }: { post: Post; onChange: (date: string | null) => void }) {
   const local = post.publishedAt ? new Date(Date.parse(post.publishedAt) - new Date(post.publishedAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '';
   return (
-    <Pop label="日期" button={(props) => <button type="button" className="prop-button" data-blank={post.publishedAt ? undefined : ''} {...props}>{post.publishedAt ? moment(post.publishedAt) : '发布时'}</button>}>
+    <Pop label={t('Date')} button={(props) => <button type="button" className="prop-button" data-blank={post.publishedAt ? undefined : ''} {...props}>{post.publishedAt ? moment(post.publishedAt) : t('When published')}</button>}>
       {(close) => (
         <div className="when">
           <input
             type="datetime-local"
-            aria-label="日期"
+            aria-label={t('Date')}
             value={local}
             max={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)}
             onChange={(event) => { if (event.target.value) onChange(new Date(event.target.value).toISOString()); }}
           />
-          {!post.live && post.publishedAt && <Button onClick={() => { onChange(null); close(); }}>改回发布时</Button>}
+          {!post.live && post.publishedAt && <Button onClick={() => { onChange(null); close(); }}>{t('Back to when published')}</Button>}
         </div>
       )}
     </Pop>
@@ -173,10 +174,10 @@ function Tags({ post, onChange }: { post: Post; onChange: (tags: string[]) => vo
       {mine.map((tag) => (
         <button key={tag.id} type="button" className="chip" title={`移除「${tag.name}」`} onClick={() => onChange(post.tags.filter((id) => id !== tag.id))}>{tag.name}<Icon name="close" size={10} /></button>
       ))}
-      <Pop label="加标签" className="hang-picker" onOpen={() => setQuery('')} button={(props) => (mine.length ? <Button icon="plus" label="加标签" className="chip-add" {...props} /> : <button type="button" className="prop-button" data-blank="" {...props}>添加</button>)}>
+      <Pop label={t('Add tag')} className="hang-picker" onOpen={() => setQuery('')} button={(props) => (mine.length ? <Button icon="plus" label={t('Add tag')} className="chip-add" {...props} /> : <button type="button" className="prop-button" data-blank="" {...props}>{t('Add')}</button>)}>
         {() => (
           <Picker
-            placeholder="搜索或新建"
+            placeholder={t('Search or create')}
             query={query}
             onQuery={setQuery}
             choices={[
@@ -213,8 +214,8 @@ function Credits({ credits, onChange }: { credits: Credit[]; onChange: (credits:
     const abort = new AbortController();
     const timer = window.setTimeout(() => {
       api.searchModels(query.trim(), abort.signal).then(
-        (list) => { setFound(list); setNote(list.length ? null : '没有结果'); },
-        () => { if (!abort.signal.aborted) setNote('载入失败'); },
+        (list) => { setFound(list); setNote(list.length ? null : t('No results')); },
+        () => { if (!abort.signal.aborted) setNote(t('Did not load')); },
       );
     }, query ? 120 : 0);
     return () => {
@@ -231,22 +232,22 @@ function Credits({ credits, onChange }: { credits: Credit[]; onChange: (credits:
           <div className="credit" key={credit.ai} data-bad={model === null || undefined}>
             <Mark provider={credit.ai.split('/')[0]!} name={name} />
             <div>
-              <span title={model === null ? '未知模型' : credit.ai}>{name}</span>
-              <Line label={`${name} 的用途`} placeholder="用途" value={credit.note} onSave={(text) => onChange(credits.map((other, at) => (at === index ? { ...other, note: text } : other)))} />
+              <span title={model === null ? t('Unknown model') : credit.ai}>{name}</span>
+              <Line label={`${name} 的用途`} placeholder={t('What it helped with')} value={credit.note} onSave={(text) => onChange(credits.map((other, at) => (at === index ? { ...other, note: text } : other)))} />
             </div>
             <Button icon="close" label={`移除 ${name}`} onClick={() => onChange(credits.filter((_, at) => at !== index))} />
           </div>
         );
       })}
       <Pop
-        label="添加模型"
+        label={t('Add model')}
         className="hang-picker"
         onOpen={(open) => { setPicking(open); setQuery(''); }}
-        button={(props) => <button type="button" className="prop-button" data-blank="" {...props}>添加</button>}
+        button={(props) => <button type="button" className="prop-button" data-blank="" {...props}>{t('Add')}</button>}
       >
         {(close) => (
           <Picker
-            placeholder="搜索模型"
+            placeholder={t('Search models')}
             query={query}
             onQuery={setQuery}
             note={note}
@@ -272,35 +273,35 @@ function History({ body, post }: { body: string; post: Post }) {
   const [shown, setShown] = React.useState<{ version: VersionInfo; doc: Y.Doc } | null>(null);
   const load = React.useCallback(() => { api.versions(body).then((list) => { setVersions(list); setFailed(false); }, () => setFailed(true)); }, [body]);
   React.useEffect(load, [load, post.updatedAt]);
-  if (failed) return <p className="prop-note">离线，看不了</p>;
+  if (failed) return <p className="prop-note">{t('Offline, not available')}</p>;
   if (!versions) return null;
-  if (!versions.length) return <p className="prop-note">还没有</p>;
+  if (!versions.length) return <p className="prop-note">{t('None yet')}</p>;
   return (
     <>
       <ul className="history">
         {versions.slice(0, 40).map((version) => (
           <li key={version.id}>
-            <button type="button" onClick={() => void api.version(version.id).then((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); setShown({ version, doc }); }, () => say('打不开这一版', { bad: true }))}>
+            <button type="button" onClick={() => void api.version(version.id).then((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); setShown({ version, doc }); }, () => say(t('This version will not open'), { bad: true }))}>
               <span>{moment(version.at)}</span>
-              <span>{version.before === 'owner' ? '' : version.before === 'server' ? '转换之前' : `${version.before} 改之前`}</span>
+              <span>{version.before === 'owner' ? '' : version.before === 'server' ? t('Before conversion') : `${version.before} 改之前`}</span>
             </button>
           </li>
         ))}
       </ul>
       {shown && (
-        <Dialog label="历史版本" className="dialog-page" onClose={() => setShown(null)}>
+        <Dialog label={t('Version history')} className="dialog-page" onClose={() => setShown(null)}>
           <header className="dialog-head">
             <h2>{moment(shown.version.at)}</h2>
-            <Button onClick={() => setShown(null)}>关闭</Button>
+            <Button onClick={() => setShown(null)}>{t('Close')}</Button>
             <Button
               kind="main"
               disabled={sync.status === 'offline'}
               onClick={() => {
-                void api.restore(shown.version.id).then(() => { say('已恢复'); load(); }, () => say('没有成功，再试一次', { bad: true }));
+                void api.restore(shown.version.id).then(() => { say(t('Restored')); load(); }, () => say(t('That did not work, try again'), { bad: true }));
                 setShown(null);
               }}
             >
-              恢复
+              {t('Restore')}
             </Button>
           </header>
           <div className="scroll page">

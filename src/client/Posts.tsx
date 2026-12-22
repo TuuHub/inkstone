@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import { bodyId, langsOf, type Post } from '../shared/model.ts';
 import { atWidth } from '../shared/pictures.ts';
+import { t } from '../shared/words.ts';
 import { newPost } from './actions.ts';
 import type { Glimpse } from './glimpses.ts';
 import { Icon } from './icons.tsx';
@@ -13,15 +14,15 @@ import { pictureUrl } from './sync/files.ts';
 import { ago, Button } from './ui/ui.tsx';
 
 const FILTERS = [
-  { id: 'all', name: '全部', keep: (post: Post) => !post.archivedAt },
-  { id: 'draft', name: '草稿', keep: (post: Post) => !post.archivedAt && !post.live },
-  { id: 'live', name: '已发布', keep: (post: Post) => !post.archivedAt && Boolean(post.live) },
-  { id: 'unlisted', name: '不公开', keep: (post: Post) => !post.archivedAt && post.visibility === 'unlisted' },
-  { id: 'archived', name: '归档', keep: (post: Post) => Boolean(post.archivedAt) },
+  { id: 'all', name: t('All'), keep: (post: Post) => !post.archivedAt },
+  { id: 'draft', name: t('Draft'), keep: (post: Post) => !post.archivedAt && !post.live },
+  { id: 'live', name: t('Published'), keep: (post: Post) => !post.archivedAt && Boolean(post.live) },
+  { id: 'unlisted', name: t('Unlisted'), keep: (post: Post) => !post.archivedAt && post.visibility === 'unlisted' },
+  { id: 'archived', name: t('Archive'), keep: (post: Post) => Boolean(post.archivedAt) },
 ];
 
 const inYear = new Intl.DateTimeFormat('zh', { month: 'long', day: 'numeric' });
-const groupOf = (post: Post) => (post.live ? `${new Date(post.publishedAt!).getFullYear()} 年` : post.archivedAt ? '归档' : '草稿');
+const groupOf = (post: Post) => (post.live ? `${new Date(post.publishedAt!).getFullYear()} 年` : post.archivedAt ? t('Archive') : t('Draft'));
 
 /** A picture at the end of the row, and nothing at all when it will not open. */
 function Cover({ src }: { src: string }) {
@@ -41,8 +42,8 @@ function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>;
       <div className="entry-text">
         <h3 className="entry-title">
           <Link to={`/p/${post.id}`} lang={post.lang}>{titleOf(post)}</Link>
-          {post.featured && <span className="entry-mark" title="置顶"><Icon name="pin" size={14} /></span>}
-          {post.visibility === 'unlisted' && <span className="entry-mark" title="不公开"><Icon name="hidden" size={14} /></span>}
+          {post.featured && <span className="entry-mark" title={t('Pin')}><Icon name="pin" size={14} /></span>}
+          {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
           {other && <span className="entry-other" lang={other}>{post[`title:${other}`]}</span>}
         </h3>
         <p className="entry-opening" lang={post.lang}>{post.excerpt || glimpse?.opening || ''}</p>
@@ -74,7 +75,7 @@ export function Posts({ sideOpen }: { sideOpen: boolean }) {
   return (
     <>
       <Head sideOpen={sideOpen}>
-        <h1 className="head-title">文章</h1>
+        <h1 className="head-title">{t('Posts')}</h1>
         <div className="tabs" role="group" aria-label="筛选">
           {FILTERS.map((entry) => {
             const count = posts.filter(entry.keep).length;
@@ -83,7 +84,7 @@ export function Posts({ sideOpen }: { sideOpen: boolean }) {
           })}
         </div>
         <span className="head-space" />
-        <Button icon="compose" kind="plain" className="head-new" onClick={() => newPost(world)}>新文章</Button>
+        <Button icon="compose" kind="plain" className="head-new" onClick={() => newPost(world)}>{t('New post')}</Button>
       </Head>
       <div className="scroll">
         {shown.length ? (
@@ -97,9 +98,9 @@ export function Posts({ sideOpen }: { sideOpen: boolean }) {
           </div>
         ) : (
           <div className="blank">
-            <p>还没有文章</p>
-            <Button kind="main" onClick={() => newPost(world)}>新文章</Button>
-            <Link to="/settings">导入</Link>
+            <p>{t('No posts yet')}</p>
+            <Button kind="main" onClick={() => newPost(world)}>{t('New post')}</Button>
+            <Link to="/settings">{t('Import')}</Link>
           </div>
         )}
       </div>

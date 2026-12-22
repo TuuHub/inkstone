@@ -2,6 +2,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { checkDirective, scanFootnotes } from './directives.ts';
 import type { DirectiveGrammar } from './grammar.ts';
+import { t } from '../words.ts';
 
 // Everything in a text that will not come out the way it was meant, with where.
 
@@ -31,7 +32,7 @@ export function findProblems(doc: ProseMirrorNode, grammar: DirectiveGrammar): F
 
     const notes = scanFootnotes(text);
     if (notes.definition) {
-      if (defined.has(notes.definition)) found.push({ from, to, message: `注释 ${notes.definition} 写了两遍` });
+      if (defined.has(notes.definition)) found.push({ from, to, message: t('Note {label} is there twice', { label: notes.definition }) });
       else defined.add(notes.definition);
     }
     for (const label of notes.references) waiting.push({ label, from, to });
@@ -39,7 +40,7 @@ export function findProblems(doc: ProseMirrorNode, grammar: DirectiveGrammar): F
   });
 
   for (const { label, from, to } of waiting) {
-    if (!defined.has(label)) found.push({ from, to, message: `[^${label}] 没有注释` });
+    if (!defined.has(label)) found.push({ from, to, message: t('{mark} has no note', { mark: `[^${label}]` }) });
   }
   return found;
 }

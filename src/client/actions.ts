@@ -1,6 +1,7 @@
 // The things that can be done from more than one place.
 
 import { newLangs, type Post } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
 import type { World } from './library.tsx';
 import { publicUrl } from './library.tsx';
 import { go } from './route.ts';
@@ -12,10 +13,10 @@ export function newPost({ sync }: World): void {
 
 export function archive({ sync }: World, post: Post): void {
   sync.update('post', post.id, { archivedAt: new Date().toISOString() });
-  say('已归档', { action: { label: '撤销', run: () => sync.update('post', post.id, { archivedAt: null }) } });
+  say(t('Archived'), { action: { label: t('Undo'), run: () => sync.update('post', post.id, { archivedAt: null }) } });
 }
 
 export async function copyUrl({ library }: World, post: Post, lang?: string): Promise<void> {
   await navigator.clipboard.writeText(publicUrl(library, post, lang));
-  say('已复制');
+  say(t('Copied'));
 }

@@ -12,8 +12,10 @@ import { photoBlock } from '../../shared/pictures.ts';
 import { LINED, type Picture } from '../../shared/text/cards.ts';
 import { CjkTyping } from '../../shared/text/cjk.ts';
 import { textNodes } from '../../shared/text/nodes.ts';
+import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
 import { useSettings } from '../library.tsx';
+import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
 import { hasArrived, settleFiles, takeFilm, takePicture, takeSound } from '../sync/files.ts';
 import { say, useLatest } from '../ui/ui.tsx';
@@ -36,6 +38,7 @@ import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
 import { Pieces } from './Pieces.ts';
+import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
 import { Slash, SlashMenu, slashItems, type SlashOptions } from './Slash.tsx';
 import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
 
@@ -50,6 +53,14 @@ export interface WritingProps {
   onTop?: () => void;
   onCredit?: () => void;
   onEditor?: (editor: Editor | null) => void;
+  /** What is said beside the text. Left out where nothing is. */
+  remarks?: {
+    shown: Shown[];
+    active: string | null;
+    onPick: (id: string | null) => void;
+    onRemark: (place: Draft) => void;
+    onTaken: (ids: string[], taken: boolean) => void;
+  };
 }
 
 /** What a file becomes, and everything else with a view of its own. */
@@ -62,7 +73,7 @@ const cards = (files: Parameters<typeof insertFiles>[2]) => {
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, before = null, onTop, onCredit, onEditor }: WritingProps) {
+export function Writing({ body, doc, lang, editable = true, scroller, before = null, onTop, onCredit, onEditor, remarks }: WritingProps) {
   const { grammar, songSources, code, previews } = useHost();
   const host = React.useRef<HTMLDivElement>(null);
   const [picking, setPicking] = React.useState<'image' | 'gallery' | null>(null);
@@ -72,6 +83,12 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
   const [ready, setReady] = React.useState(false);
   const top = useLatest(() => onTop?.());
   const credit = useLatest(() => onCredit?.());
+  const pick = useLatest((id: string | null) => remarks?.onPick(id));
+  const taken = useLatest((ids: string[], made: boolean) => remarks?.onTaken(ids, made));
+  const remark = useLatest(() => {
+    const place = editor && remarks ? placeHere(editor.view, doc.getXmlFragment('default')) : null;
+    if (place) remarks!.onRemark(place);
+  });
   const { music, credits } = useSettings();
   const takesSongs = useLatest(() => music);
   const files = React.useMemo(() => ({
@@ -89,8 +106,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       Placeholder.configure({
         includeChildren: false,
         placeholder: ({ editor: ed, node }) => {
-          if (node.type.name === 'heading') return '标题';
-          return ed.state.doc.childCount === 1 ? '开始写，按 / 插入' : '';
+          if (node.type.name === 'heading') return t('Title');
+          return ed.state.doc.childCount === 1 ? t('Write, or press / to insert') : '';
         },
         showOnlyCurrent: true,
       }),
@@ -100,15 +117,16 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       HtmlBlock,
       Lint.configure({ grammar }),
       Changes,
+      Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ on: previews, lang, grammar, code }),
       Paste.configure({ sources: songSources, takesSongs, grammar }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top }),
-    ], [doc, lang, grammar, songSources, code, previews, files, top, takesSongs]),
+    ], [doc, lang, grammar, songSources, code, previews, files, top, takesSongs, pick, remark, taken]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
-      attributes: { class: 'prose', lang, role: 'textbox', 'aria-multiline': 'true', 'aria-label': '正文', spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
+      attributes: { class: 'prose', lang, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
     }), [lang]),
   }, [doc]);
 
@@ -144,6 +162,9 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
     editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta('addToHistory', false));
     if (before) requestAnimationFrame(() => editor.view.dom.querySelector('.ed-changed, .ed-gone')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }, [editor, ready, before]);
+
+  const { shown, active = null } = remarks ?? {};
+  React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);
 
   const items = React.useMemo(
     () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit }, { grammar, code }).filter(({ id }) => (id !== 'music' || music) && (id !== 'credit' || credits)),
@@ -182,17 +203,17 @@ export function Writing({ body, doc, lang, editable = true, scroller, before = n
       <EditorContent editor={editor} className="ed-host" />
       {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
       {ready && <Outline editor={editor} scroller={scroller} />}
-      {ready && editable && <Toolbar editor={editor} handle={toolbar} />}
+      {ready && editable && <Toolbar editor={editor} handle={toolbar} onRemark={remarks && remark} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <Insert editor={editor} items={items} host={host} />}
       {ready && editable && <Tables editor={editor} host={host} />}
       {picking && (
         <Pictures
-          label={picking === 'gallery' ? '插入图集' : '插入图片'}
+          label={picking === 'gallery' ? t('Insert gallery') : t('Insert picture')}
           many
           onClose={() => setPicking(null)}
           onFiles={(picked) => {
-            if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble('图片打不开'));
+            if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble(t('The picture will not open')));
             else void insertFiles(editor.view, picked, files).then(() => editor.view.focus());
           }}
           onAddress={(one) => (picking === 'gallery' ? insertGallery({ ...one, alt: '' }) : insertPicture({ type: 'figure', attrs: { ...one, alt: '', width: 'regular' } }))}

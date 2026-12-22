@@ -6,6 +6,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection, TableMap } from '@tiptap/pm/tables';
 import * as React from 'react';
 
+import { t } from '../../../shared/words.ts';
 import { Icon } from '../../icons.tsx';
 import { Hang, Menu, useLatest, type MenuItem } from '../../ui/ui.tsx';
 
@@ -109,18 +110,18 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
   const headed = node.firstChild?.firstChild?.type.name === 'tableHeader';
   const run = (work: (chain: ReturnType<Editor['chain']>) => { run: () => boolean }) => () => { work(editor.chain()).run(); setSpot(null); };
   const items: MenuItem[] = menu?.of === 'col' ? [
-    { id: 'left', label: '靠左', icon: 'start', checked: !align, run: run((chain) => chain.setCellAttribute('align', null)) },
-    { id: 'center', label: '居中', icon: 'center', checked: align === 'center', run: run((chain) => chain.setCellAttribute('align', 'center')) },
-    { id: 'right', label: '靠右', icon: 'end', checked: align === 'right', run: run((chain) => chain.setCellAttribute('align', 'right')) },
-    { id: 'before', label: '左边加一列', icon: 'plus', apart: true, run: run((chain) => chain.addColumnBefore()) },
-    { id: 'after', label: '右边加一列', icon: 'plus', run: run((chain) => chain.addColumnAfter()) },
-    { id: 'cut', label: map.width > 1 ? '删除列' : '删除表格', icon: 'trash', danger: true, apart: true, run: run((chain) => (map.width > 1 ? chain.deleteColumn() : chain.deleteTable())) },
+    { id: 'left', label: t('Align left'), icon: 'start', checked: !align, run: run((chain) => chain.setCellAttribute('align', null)) },
+    { id: 'center', label: t('Align centre'), icon: 'center', checked: align === 'center', run: run((chain) => chain.setCellAttribute('align', 'center')) },
+    { id: 'right', label: t('Align right'), icon: 'end', checked: align === 'right', run: run((chain) => chain.setCellAttribute('align', 'right')) },
+    { id: 'before', label: t('Add column left'), icon: 'plus', apart: true, run: run((chain) => chain.addColumnBefore()) },
+    { id: 'after', label: t('Add column right'), icon: 'plus', run: run((chain) => chain.addColumnAfter()) },
+    { id: 'cut', label: map.width > 1 ? t('Delete column') : t('Delete table'), icon: 'trash', danger: true, apart: true, run: run((chain) => (map.width > 1 ? chain.deleteColumn() : chain.deleteTable())) },
   ] : [
-    ...(row === 0 ? [{ id: 'head', label: '标题行', icon: 'check' as const, checked: headed, run: run((chain) => chain.toggleHeaderRow()) }] : []),
-    { id: 'before', label: '上面加一行', icon: 'plus', apart: row === 0, run: run((chain) => chain.addRowBefore()) },
-    { id: 'after', label: '下面加一行', icon: 'plus', run: run((chain) => chain.addRowAfter()) },
-    { id: 'cut', label: map.height > 1 ? '删除行' : '删除表格', icon: 'trash', danger: true, apart: true, run: run((chain) => (map.height > 1 ? chain.deleteRow() : chain.deleteTable())) },
-    ...(map.height > 1 ? [{ id: 'all', label: '删除表格', icon: 'trash' as const, danger: true, run: run((chain) => chain.deleteTable()) }] : []),
+    ...(row === 0 ? [{ id: 'head', label: t('Header row'), icon: 'check' as const, checked: headed, run: run((chain) => chain.toggleHeaderRow()) }] : []),
+    { id: 'before', label: t('Add row above'), icon: 'plus', apart: row === 0, run: run((chain) => chain.addRowBefore()) },
+    { id: 'after', label: t('Add row below'), icon: 'plus', run: run((chain) => chain.addRowAfter()) },
+    { id: 'cut', label: map.height > 1 ? t('Delete row') : t('Delete table'), icon: 'trash', danger: true, apart: true, run: run((chain) => (map.height > 1 ? chain.deleteRow() : chain.deleteTable())) },
+    ...(map.height > 1 ? [{ id: 'all', label: t('Delete table'), icon: 'trash' as const, danger: true, run: run((chain) => chain.deleteTable()) }] : []),
   ];
 
   const { box, cell } = spot;
@@ -130,7 +131,7 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
       type="button"
       className={`ed-table-handle ed-table-${of}`}
       style={style}
-      aria-label={of === 'row' ? `第 ${row + 1} 行` : `第 ${col + 1} 列`}
+      aria-label={of === 'row' ? t('Row {n}', { n: row + 1 }) : t('Column {n}', { n: col + 1 })}
       aria-haspopup="menu"
       aria-expanded={menu?.of === of}
       onMouseDown={(event) => event.preventDefault()}
@@ -141,9 +142,9 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
     <div className="ed-table-tools">
       {handle('col', { left: (Math.max(cell.left, box.left) + right) / 2, top: box.top })}
       {handle('row', { left: box.left, top: cell.top + cell.height / 2 })}
-      {(spot.lastCol || menu) && <button type="button" className="ed-table-add" data-of="col" style={{ left: box.left + box.width + 4, top: box.top, height: box.height }} aria-label="加一列" onMouseDown={(event) => event.preventDefault()} onClick={() => add('col')}><Icon name="plus" size={12} /></button>}
-      {(spot.lastRow || menu) && <button type="button" className="ed-table-add" data-of="row" style={{ left: box.left, top: box.top + box.height + 4, width: box.width }} aria-label="加一行" onMouseDown={(event) => event.preventDefault()} onClick={() => add('row')}><Icon name="plus" size={12} /></button>}
-      {menu && <Hang anchor={menu.anchor} label={menu.of === 'row' ? '行' : '列'} onClose={close}><Menu items={items} onDone={() => setMenu(null)} /></Hang>}
+      {(spot.lastCol || menu) && <button type="button" className="ed-table-add" data-of="col" style={{ left: box.left + box.width + 4, top: box.top, height: box.height }} aria-label={t('Add column')} onMouseDown={(event) => event.preventDefault()} onClick={() => add('col')}><Icon name="plus" size={12} /></button>}
+      {(spot.lastRow || menu) && <button type="button" className="ed-table-add" data-of="row" style={{ left: box.left, top: box.top + box.height + 4, width: box.width }} aria-label={t('Add row')} onMouseDown={(event) => event.preventDefault()} onClick={() => add('row')}><Icon name="plus" size={12} /></button>}
+      {menu && <Hang anchor={menu.anchor} label={menu.of === 'row' ? t('Row') : t('Column')} onClose={close}><Menu items={items} onDone={() => setMenu(null)} /></Hang>}
     </div>
   );
 }

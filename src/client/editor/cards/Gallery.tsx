@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { atWidth } from '../../../shared/pictures.ts';
 import { GalleryNode, rowsOf, type Picture, type Width } from '../../../shared/text/cards.ts';
+import { t } from '../../../shared/words.ts';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
 import { api } from '../../api.ts';
@@ -43,12 +44,12 @@ function Cell({ picture, live, moving, mark, onDown, onAlt, onRemove, only }: {
           onLoad={({ currentTarget: { naturalWidth: w, naturalHeight: h } }) => { if (!picture.w && w && h) setSize(w / h); }}
           onError={() => setBad(file.url)}
         />
-      ) : <span className="ed-cell-bad" title={picture.src} onPointerDown={onDown}>{file.trouble ?? '图片打不开'}</span>}
+      ) : <span className="ed-cell-bad" title={picture.src} onPointerDown={onDown}>{file.trouble ?? t('The picture will not open')}</span>}
       <State of={file} />
       {live && (
         <span className="ed-cell-tools" onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); }}>
           <Alt value={picture.alt} onSave={onAlt} />
-          {!only && <Button icon="close" label="移除" onClick={onRemove} />}
+          {!only && <Button icon="close" label={t('Remove')} onClick={onRemove} />}
         </span>
       )}
     </div>
@@ -75,7 +76,7 @@ function GalleryView(props: NodeViewProps) {
         const { src, w, h } = await take(file);
         set(latest.current = [...latest.current, { src, alt: '', w, h }]);
       } catch {
-        onTrouble(`${file.name || '这张图'} 打不开`);
+        onTrouble(t('{name} will not open', { name: file.name || t('This picture') }));
       }
     }
   };
@@ -141,7 +142,7 @@ function GalleryView(props: NodeViewProps) {
           void add(files);
         }}
       >
-        {pictures.length === 0 && <div className="ed-broken" data-quiet=""><p>没有图片</p><Button kind="plain" icon="plus" onClick={() => setPicking(true)}>添加图片</Button></div>}
+        {pictures.length === 0 && <div className="ed-broken" data-quiet=""><p>{t('No picture')}</p><Button kind="plain" icon="plus" onClick={() => setPicking(true)}>{t('Add picture')}</Button></div>}
         {rows.map((row, line) => (
           <div key={line} className="ed-row">
             {row.map(({ picture, index }) => (
@@ -163,10 +164,10 @@ function GalleryView(props: NodeViewProps) {
         {live && pictures.length > 0 && (
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
-            <Button icon="plus" label="添加图片" onClick={() => setPicking(true)} />
+            <Button icon="plus" label={t('Add picture')} onClick={() => setPicking(true)} />
             <Button
               icon="apart"
-              label="拆成单张"
+              label={t('Split into pictures')}
               onClick={() => card.become(pictures.map(({ src, alt, w, h }, index) => ({
                 type: 'figure', attrs: { src, alt, w, h, width: 'regular' }, ...(index === pictures.length - 1 && node.content.size ? { content: node.content.toJSON() as object[] } : {}),
               })))}
@@ -177,7 +178,7 @@ function GalleryView(props: NodeViewProps) {
       <Caption node={node} live={live} />
       {picking && (
         <Pictures
-          label="添加图片"
+          label={t('Add picture')}
           many
           onClose={() => setPicking(false)}
           onFiles={(files) => void add(files)}
