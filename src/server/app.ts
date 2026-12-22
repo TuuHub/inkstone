@@ -5,11 +5,11 @@ import { createHash } from 'node:crypto';
 import * as Y from 'yjs';
 
 import { SKILL, skillFor } from '../shared/blocks/guide.ts';
-import { ID, isBody, langsOf, MAIN, NEW_SETTINGS, SETTINGS } from '../shared/model.ts';
+import { ID, isBody, langsOf, MAIN, NEW_SETTINGS, postOfBody, SETTINGS, type Post } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence } from '../shared/protocol.ts';
 import { Agents, instructions, ownBlocks } from './agents.ts';
 import { answerQuestion, designBlock } from './ask.ts';
-import { Auth, hash, OWNER, type Leave, type Permission } from './auth.ts';
+import { Auth, hash, may, OWNER, type Ability, type Leave, type Permission } from './auth.ts';
 import { Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
@@ -23,6 +23,7 @@ import { moveIn } from './home.ts';
 import { answerMcp, comesFromElsewhere } from './mcp.ts';
 import { OAuth, type AskedFor } from './oauth.ts';
 import { allModels, providerMark, searchModels } from './outside.ts';
+import { People, Sight, type Member } from './people.ts';
 import { Photos } from './photos.ts';
 import { previewPiece } from './preview.ts';
 import { FOLLOW, renderList, renderPost } from './reader.ts';
@@ -87,6 +88,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   const unread = new UnreadEdits(store);
   const guests = new Guests(db, store, texts, new URL(config.origin).protocol === 'https:');
   const auth = new Auth(db, config.origin);
+  const people = new People(store, auth);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
   const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   const lines = new Set<Line>();
@@ -109,6 +111,8 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
 
   /** A device that was signed out hears nothing more. */
   const hangUp = (session: string | null) => { for (const line of lines) if (line.session === session) line.close(4401, 'signed out'); };
+
+  const linesOf = (person: string) => [...lines].filter(({ session }) => auth.personIn(session) === person);
 
   function hear(line: Line, message: string | Uint8Array): void {
     try {
@@ -160,7 +164,23 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     }
   }
 
-  // --- The owner's requests ------------------------------------------------------------
+  // --- What the app asks for ------------------------------------------------------------
+
+  /** Whether they may ask for this at all. What it is about is looked at where it is answered. */
+  function mayAsk(me: Member, method: string, area: string | undefined): boolean {
+    if (me.id === OWNER) return true;
+    const runs = may(me, 'manage') && me.spaces === null;
+    switch (area) {
+      // Who gets in, and how, is the owner's alone.
+      case 'people': case 'agents': case 'oauth': return false;
+      case 'sites': case 'storage': return runs;
+      case 'blocks': return runs || (method === 'GET' && may(me, 'write'));
+      case 'ask': case 'media': case 'photos': case 'restate': return may(me, 'write');
+      default: return true;
+    }
+  }
+  /** What each thing that is done to a post takes. */
+  const TAKES: Record<string, Permission | Ability> = { publish: 'publish', unpublish: 'publish', adopt: 'publish', share: 'publish', draft: 'write', keep: 'write', 'take-back': 'write', dismiss: 'write', without: 'read' };
 
   async function api(request: Request, path: string[], url: URL): Promise<Response> {
     const { method } = request;
@@ -168,12 +188,16 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
     const read = async <T>() => (await request.json().catch(() => ({}))) as T;
     const [area, id, more] = path;
 
+    const who = auth.personOf(request);
+    const me = who && people.member(who);
     if (area === 'me' && method === 'GET') {
-      const owner = auth.isOwner(request);
       return json({
-        owner, passkeys: auth.passkeys(), passwords: auth.passwords(), named: store.settings.name !== NEW_SETTINGS.name, name: store.settings.name, logo: store.settings.logo, logoInk: store.settings.logoInk,
-        ...(owner ? {
-          person: auth.person(OWNER),
+        in: Boolean(me), owner: who === OWNER, passkeys: auth.passkeys(), passwords: auth.passwords(), named: store.settings.name !== NEW_SETTINGS.name, name: store.settings.name, logo: store.settings.logo, logoInk: store.settings.logoInk,
+        ...(me ? {
+          person: auth.person(me.id),
+          ways: auth.passkeys(me.id),
+          may: me.may, without: me.without, spaces: me.spaces,
+          people: people.names(),
           directives: config.directives,
           code: config.code,
           previews: Boolean(config.preview),
@@ -183,7 +207,7 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
           draft: config.draft,
           origin: config.origin,
         } : {}),
-      }, 200, owner ? { 'Set-Cookie': auth.renewed(request) } : {});
+      }, 200, me ? { 'Set-Cookie': auth.renewed(request) } : {});
     }
     if (area === 'login' && method === 'POST') {
       if (id === 'link') {
@@ -211,22 +235,25 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       return no(404);
     }
 
-    if (!auth.isOwner(request)) return no(401, 'login');
+    if (!me) return no(401, 'login');
+    if (!mayAsk(me, method, area)) return no(403, 'may');
+    const sight = new Sight(store, me.spaces);
 
     switch (area) {
-      // What the owner goes by, and at first what the site is called as well.
+      // What they go by, and from the owner at first what the site is called as well.
       case 'account': {
         if (id === 'password') {
-          if (method === 'DELETE') { auth.dropPassword(OWNER); return json({ ok: true }); }
+          if (method === 'DELETE') { auth.dropPassword(me.id); return json({ ok: true }); }
           const { password } = await read<{ password?: string }>();
-          return method !== 'POST' ? no(405) : await auth.setPassword(OWNER, String(password ?? '')) ? json({ ok: true }) : no(400, 'password');
+          return method !== 'POST' ? no(405) : await auth.setPassword(me.id, String(password ?? '')) ? json({ ok: true }) : no(400, 'password');
         }
         if (method !== 'POST') return no(405);
         const { site, name, email } = await read<{ site?: string; name?: string; email?: string }>();
-        const first = !auth.person(OWNER);
-        const wrong = auth.setPerson(OWNER, String(name ?? ''), String(email ?? ''));
+        const first = !auth.person(me.id);
+        const wrong = auth.setPerson(me.id, String(name ?? ''), String(email ?? ''));
         if (wrong) return no(400, wrong);
-        const person = auth.person(OWNER)!;
+        const person = auth.person(me.id)!;
+        if (me.id !== OWNER) return json({ person });
         const called = typeof site === 'string' ? site.trim().slice(0, 80) : '';
         // Whoever sets it up is most likely who writes.
         const authors = first && !store.settings.authors.length ? { authors: [{ id: crypto.randomUUID(), name: person.name, url: '', avatar: '', bio: '' }] } : {};
@@ -241,15 +268,40 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         return json({ ok: true }, 200, { 'Set-Cookie': cookie });
       }
       case 'devices':
-        if (method === 'GET') return json({ devices: auth.sessions(request), passkeys: auth.passkeyList() });
-        if (method === 'DELETE' && id) { auth.endSession(id); hangUp(id); return json({ ok: true }); }
-        // A way in for a phone or another browser, handed over by the owner.
-        return method === 'POST' ? json({ link: auth.makeLink() }) : no(405);
+        if (method === 'GET') return json({ devices: auth.sessions(request), passkeys: auth.passkeyList(me.id) });
+        if (method === 'DELETE' && id) { if (auth.endSession(id, me.id)) hangUp(id); return json({ ok: true }); }
+        // A way in for a phone or another browser, handed over by whoever it is for.
+        return method === 'POST' ? json({ link: auth.makeLink(undefined, me.id) }) : no(405);
       case 'passkey':
-        if (method === 'DELETE' && id) { auth.removePasskey(decodeURIComponent(id)); return json({ ok: true }); }
+        if (method === 'DELETE' && id) { auth.removePasskey(decodeURIComponent(id), me.id); return json({ ok: true }); }
         if (method !== 'POST') return no(405);
-        if (id === 'options') return json(await auth.registerOptions(store.settings.name, OWNER));
-        return (await auth.register(await read(), request, OWNER).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
+        if (id === 'options') return json(await auth.registerOptions(store.settings.name, me.id));
+        return (await auth.register(await read(), request, me.id).catch(() => false)) ? json({ ok: true }) : no(400, 'passkey');
+      case 'people': {
+        if (!id) {
+          if (method === 'GET') return json({ people: people.all() });
+          if (method !== 'POST') return no(405);
+          const { email, ...leave } = await read<{ email?: string } & Leave>();
+          const made = people.invite(String(email ?? ''), leave);
+          if ('wrong' in made) return no(400, made.wrong);
+          return json({ person: people.all().find((one) => one.id === made.id), link: people.linkFor(made.id) }, 201);
+        }
+        if (more === 'link') {
+          const link = method === 'POST' && people.linkFor(id);
+          return link ? json({ link }) : no(404);
+        }
+        const lines = linesOf(id);
+        if (method === 'DELETE') {
+          if (!people.remove(id)) return no(404);
+          for (const line of lines) line.close(4401, 'signed out');
+          return json({ ok: true });
+        }
+        if (method !== 'PATCH') return no(405);
+        if (!people.allow(id, await read<Leave>())) return no(400, 'leave');
+        // They come straight back, and are given what is theirs now.
+        for (const line of lines) line.close(4409, 'let into something else');
+        return json({ ok: true });
+      }
       case 'oauth': {
         if (method !== 'POST') return no(405);
         const { asked = {}, name, may, spaces } = await read<{ asked?: AskedFor; name?: string; may?: Permission | null; spaces?: string[] | null }>();
@@ -316,12 +368,12 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       case 'export': {
         if (method !== 'GET') return no(405);
         const post = id ? store.get('post', id) : null;
-        if (id && !post) return no(404);
+        if (id && !(post && sight.post(post.id))) return no(404);
         const file = (name: string, type: string) => ({ headers: { 'Content-Type': type, 'Content-Disposition': `attachment; filename="export.${name.split('.').at(-1)}"; filename*=UTF-8''${encodeURIComponent(name)}`, 'Cache-Control': 'no-store' } });
         // One text is one file. Anything more comes in a zip.
         if (post && langsOf(post).length === 1) return new Response(exports.markdown(post, post.lang), file(exports.name(post, post.lang), 'text/markdown; charset=utf-8'));
         const name = post ? exports.name(post, post.lang).replace(/\.md$/u, '') : `${store.settings.name.replace(/[\\/:*?"<>|]/gu, ' ').trim() || 'inkstone'} ${new Date().toISOString().slice(0, 10)}`;
-        return new Response(zip(await exports.entries(post ? [post] : store.list('post'), url.searchParams.get('media') !== '0')), file(`${name}.zip`, 'application/zip'));
+        return new Response(zip(await exports.entries(post ? [post] : store.list('post').filter(({ space }) => sight.space(space)), url.searchParams.get('media') !== '0')), file(`${name}.zip`, 'application/zip'));
       }
       case 'songs':
         if (id === 'search') return json({ songs: await songs.search(url.searchParams.get('q') ?? '').catch(() => []) });
@@ -363,21 +415,27 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       case 'restate': {
         const body = decodeURIComponent(id ?? '');
         if (method !== 'POST' || !isBody(body)) return no(400);
+        if (!sight.post(postOfBody(body))) return no(404);
         return store.restate(body, new Uint8Array(await request.arrayBuffer()), Number(url.searchParams.get('rev'))) ? json({ ok: true }) : no(409, 'moved');
       }
       case 'versions': {
         const body = decodeURIComponent(id ?? '');
-        if (method === 'POST') return json({ changed: agents.restore(Number(id), 'owner') });
-        if (/^\d+$/u.test(body)) {
-          const version = store.version(Number(body));
-          return version ? new Response(new Uint8Array(version.state), { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : no(404);
+        const version = /^\d+$/u.test(body) ? store.version(Number(body)) : null;
+        const seen = sight.post(postOfBody(version?.body ?? body));
+        if (method === 'POST') {
+          if (!version || !seen) return no(404);
+          return may(me, 'write') ? json({ changed: agents.restore(Number(id), me.id) }) : no(403, 'may');
         }
-        return isBody(body) ? json({ versions: store.versions(body) }) : no(400);
+        if (/^\d+$/u.test(body)) {
+          return version && seen ? new Response(new Uint8Array(version.state), { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : no(404);
+        }
+        return !isBody(body) ? no(400) : seen ? json({ versions: store.versions(body) }) : no(404);
       }
       case 'posts': {
-        if (method !== 'POST' || !id || !ID.test(id)) return no(404);
+        if (method !== 'POST' || !id || !ID.test(id) || !sight.post(id) || !Object.hasOwn(TAKES, more ?? '')) return no(404);
+        if (!may(me, TAKES[more!]!)) return no(403, 'may');
         if (more === 'publish') {
-          const done = await releases.publish(id, 'owner');
+          const done = await releases.publish(id, me.id);
           if (done && 'release' in done) unread.keep(id);
           return done ? json(done, 'issues' in done ? 422 : 200) : no(404);
         }
@@ -387,21 +445,22 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
         }
         if (more === 'share') {
           const { open, remarks } = await read<{ open?: boolean; remarks?: boolean }>();
-          const shared = guests.share(id, open === true, typeof remarks === 'boolean' ? remarks : undefined, 'owner');
+          const shared = guests.share(id, open === true, typeof remarks === 'boolean' ? remarks : undefined, me.id);
           return shared === undefined ? no(404) : json({ shared });
         }
         if (more === 'adopt') return json({ ok: await releases.adopt(id) });
-        if (more === 'unpublish') return json(releases.unpublish(id, 'owner') ?? {});
+        if (more === 'unpublish') return json(releases.unpublish(id, me.id) ?? {});
         if (more === 'keep') { unread.keep(id); return json({ ok: true }); }
-        if (more === 'take-back') { unread.takeBack(id); return json({ ok: true }); }
+        if (more === 'take-back') { unread.takeBack(id, me.id); return json({ ok: true }); }
         if (more === 'without') {
           const doc = unread.without(id, String((await read<{ body?: string }>()).body ?? ''));
           return json({ doc: doc && texts.read(doc).toJSON() });
         }
-        if (more === 'dismiss') { store.set('post', id, { asked: null }, 'owner'); return json({ ok: true }); }
+        if (more === 'dismiss') { store.set('post', id, { asked: null }, me.id); return json({ ok: true }); }
         return no(404);
       }
       case 'releases':
+        if (id && !(may(me, 'publish') && sight.space(store.get('release', id)?.space ?? ''))) return no(404);
         return method === 'POST' && id && more === 'retry' && releases.retry(id) ? json({ ok: true }) : no(404);
       default:
         return no(404);
@@ -409,6 +468,12 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
   }
 
   // --- A guest's requests: the one note they have a link to ------------------------------
+
+  const sees = (request: Request, note: Post) => {
+    const who = auth.personOf(request);
+    const me = who && people.member(who);
+    return Boolean(me && new Sight(store, me.spaces).space(note.space));
+  };
 
   async function guestApi(request: Request, [key = '', area, id]: string[], url: URL): Promise<Response> {
     const { method } = request;
@@ -420,8 +485,8 @@ export function createApp(config: Config, { db, ground, pages, times, reach }: {
       const answer = JSON.stringify({
         ...guests.read(note, guest),
         library: { directives: config.directives, code: config.code, blocks: store.list('block'), songSources: config.songSources.map(({ key: name, label, address }) => ({ key: name, label, address: address.source })) },
-        // The owner looking at their own link finds the way back.
-        ...(auth.isOwner(request) ? { own: note.id } : {}),
+        // Somebody who writes here finds the way back.
+        ...(sees(request, note) ? { own: note.id } : {}),
       });
       const tag = `"${hash(answer).slice(0, 24)}"`;
       const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-cache', ETag: tag, 'X-Robots-Tag': 'noindex' };

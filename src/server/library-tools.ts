@@ -34,7 +34,7 @@ export interface Desk {
 }
 
 export const nameOf = (store: Store, space: Space) => space.name || (space.id === MAIN ? store.settings.name : space.kind === 'site' ? 'Site' : 'Notes');
-export const sees = (agent: Agent, space: string) => agent.spaces === null || agent.spaces.includes(space);
+export const sees = (agent: Pick<Agent, 'spaces'>, space: string) => agent.spaces === null || agent.spaces.includes(space);
 
 /** By id or by name, among those the agent may see. */
 export function spaceOf(store: Store, name: unknown, agent: Agent): Space {

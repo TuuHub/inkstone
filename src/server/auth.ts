@@ -1,9 +1,9 @@
 // Who gets in. The first way in is a link the server prints, good once and for
 // ten minutes; after that, a passkey, or an email address with a password. No
 // mail is ever sent: an address is what somebody goes by here, and what proves
-// who they are is having been handed the link. There is one person so far, the
-// owner, but every way in already says whose it is. Agents have names, and get in with a key
-// or by asking the owner on a page (oauth.ts).
+// who they are is having been handed the link. What each may do and see is in
+// people.ts. Agents have names, and get in with a key or by asking the owner on
+// a page (oauth.ts).
 
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
@@ -12,7 +12,7 @@ import {
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 
-import { ID } from '../shared/model.ts';
+import { ID, isPerson, OWNER } from '../shared/model.ts';
 import type { Database } from './db.ts';
 import { deviceOf } from './device.ts';
 
@@ -35,7 +35,7 @@ export interface Leave { may?: Permission; without?: Ability[]; spaces?: string[
 type AgentRow = Omit<Agent, 'spaces' | 'without'> & { spaces: string | null; without: string | null };
 const COLUMNS = 'id, name, may, without, spaces, created_at AS createdAt, seen_at AS seenAt';
 const toAgent = (row: AgentRow): Agent => ({ ...row, without: row.without === null ? [] : JSON.parse(row.without) as Ability[], spaces: row.spaces === null ? null : JSON.parse(row.spaces) as string[] });
-const isLeave = ({ may, without, spaces }: Leave) => (may === undefined || LEVELS.includes(may))
+export const isLeave = ({ may, without, spaces }: Leave) => (may === undefined || LEVELS.includes(may))
   && (without === undefined || (Array.isArray(without) && without.length <= ABILITIES.length && without.every((one) => ABILITIES.includes(one))))
   && (spaces === undefined || spaces === null || (Array.isArray(spaces) && spaces.length > 0 && spaces.length <= 200 && spaces.every((id) => typeof id === 'string' && ID.test(id))));
 
@@ -48,10 +48,10 @@ export const hash = (text: string) => createHash('sha256').update(text).digest('
 /** These are how the log names other hands. */
 export const cleanName = (name: string) => {
   const clean = name.replace(/\s+/gu, ' ').trim().slice(0, 40);
-  return /^(?:owner|server|guest)$/iu.test(clean) ? '' : clean;
+  return /^(?:owner|server|guest)$/iu.test(clean) || isPerson(clean) ? '' : clean;
 };
 
-export const OWNER = 'owner';
+export { OWNER };
 export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean }
 
 /** As it is compared: nobody has two accounts that differ in capitals. */
@@ -90,7 +90,7 @@ export class Auth {
   // --- People ------------------------------------------------------------------
 
   person(id: string): Person | null {
-    const row = this.db.query<{ id: string; name: string; email: string; password: string | null }, [string]>('SELECT id, name, email, password FROM people WHERE id = ?').get(id);
+    const row = this.db.query<{ id: string; name: string; email: string; password: string | null }, [string]>('SELECT id, name, email, password FROM people WHERE id = ? AND left_at IS NULL').get(id);
     return row && { ...row, password: row.password !== null };
   }
 
@@ -202,6 +202,11 @@ export class Auth {
     return this.personOf(request) === OWNER;
   }
 
+  /** Whose browser it is, by the name `sessionOf` gave. */
+  personIn(session: string): string | null {
+    return this.db.query<{ person: string }, [string, number]>('SELECT person FROM sessions WHERE substr(hash, 1, 16) = ? AND expires_at > ?').get(session, Date.now())?.person ?? null;
+  }
+
   /** The same cookie again, so that the browser keeps it as long as the server does. */
   renewed(request: Request): string {
     return this.cookie(this.tokenOf(request)!);
@@ -209,18 +214,18 @@ export class Auth {
 
   sessions(request: Request): Session[] {
     const here = this.sessionOf(request);
-    return this.db.query<{ hash: string; device: string; created_at: string | null; seen_at: string | null }, [number]>(
-      'SELECT hash, device, created_at, seen_at FROM sessions WHERE expires_at > ? ORDER BY seen_at DESC',
-    ).all(Date.now()).map(({ hash: name, device, created_at, seen_at }) => ({ id: name.slice(0, 16), device, createdAt: created_at, seenAt: seen_at, here: name.startsWith(here ?? ' ') }));
+    return this.db.query<{ hash: string; device: string; created_at: string | null; seen_at: string | null }, [string | null, number]>(
+      'SELECT hash, device, created_at, seen_at FROM sessions WHERE person = ? AND expires_at > ? ORDER BY seen_at DESC',
+    ).all(this.personOf(request), Date.now()).map(({ hash: name, device, created_at, seen_at }) => ({ id: name.slice(0, 16), device, createdAt: created_at, seenAt: seen_at, here: name.startsWith(here ?? ' ') }));
   }
 
-  endSession(id: string): void {
-    this.db.query('DELETE FROM sessions WHERE substr(hash, 1, 16) = ?').run(id);
+  endSession(id: string, person: string): boolean {
+    return this.db.query('DELETE FROM sessions WHERE substr(hash, 1, 16) = ? AND person = ?').run(id, person).changes > 0;
   }
 
   leave(request: Request): string {
-    const session = this.sessionOf(request);
-    if (session) this.endSession(session);
+    const [session, person] = [this.sessionOf(request), this.personOf(request)];
+    if (session && person) this.endSession(session, person);
     return this.cookie('', 0);
   }
 
@@ -237,12 +242,12 @@ export class Auth {
     return this.db.query<{ n: number }, [string | null, string | null]>('SELECT COUNT(*) AS n FROM passkeys WHERE ? IS NULL OR person = ?').get(person, person)!.n;
   }
 
-  passkeyList(): PasskeyInfo[] {
-    return this.db.query<PasskeyInfo, []>('SELECT id, device, created_at AS createdAt FROM passkeys ORDER BY created_at').all();
+  passkeyList(person: string): PasskeyInfo[] {
+    return this.db.query<PasskeyInfo, [string]>('SELECT id, device, created_at AS createdAt FROM passkeys WHERE person = ? ORDER BY created_at').all(person);
   }
 
-  removePasskey(id: string): void {
-    this.db.query('DELETE FROM passkeys WHERE id = ?').run(id);
+  removePasskey(id: string, person: string): void {
+    this.db.query('DELETE FROM passkeys WHERE id = ? AND person = ?').run(id, person);
   }
 
   private keep(challenge: string): void {
@@ -361,7 +366,7 @@ export class Auth {
   }
 }
 
-const reaches = (agent: Agent, level: Permission) => LEVELS.indexOf(agent.may) >= LEVELS.indexOf(level);
+const reaches = (agent: Pick<Agent, 'may'>, level: Permission) => LEVELS.indexOf(agent.may) >= LEVELS.indexOf(level);
 /** Whether it may do what takes this level, or this one thing that comes with the highest. */
-export const may = (agent: Agent, need: Permission | Ability): boolean =>
+export const may = (agent: Pick<Agent, 'may' | 'without'>, need: Permission | Ability): boolean =>
   reaches(agent, need === 'delete' || need === 'manage' ? 'publish' : need) && (need === 'read' || !agent.without.includes(need));
