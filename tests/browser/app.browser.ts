@@ -126,6 +126,34 @@ test('a post is found by what it says, and opens there', async ({ inside: page }
   await expect(textOf(page)).toBeFocused();
 });
 
+test('texts still on their way are found as they come in', async ({ inside: page }) => {
+  // A new device, whose texts are held up until somebody has asked for them.
+  const held: (() => void)[] = [];
+  let open = false;
+  await page.routeWebSocket(/./u, (here) => {
+    const server = here.connectToServer();
+    server.onMessage((message) => {
+      if (open || typeof message === 'string') here.send(message);
+      else held.push(() => here.send(message));
+    });
+  });
+  const app = page.url();
+  await page.goto('/robots.txt');
+  await page.evaluate(async () => {
+    for (const { name } of await indexedDB.databases()) await new Promise((done) => { indexedDB.deleteDatabase(name!).onsuccess = done; });
+  });
+  await page.goto(app);
+  await expect(page.getByRole('button', { name: 'New post' }).first()).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('combobox', { name: 'Search posts and actions' }).fill('last twenty minutes');
+  const found = page.getByRole('option', { name: /Tomato Beef Stew/u });
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  await expect(found).toHaveCount(0);
+  open = true;
+  for (const send of held.splice(0)) send();
+  await expect(found).toBeVisible();
+});
+
 test('hands that know Markdown get what they mean', async ({ inside: page }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).not.toHaveURL(/demo-start/u);
