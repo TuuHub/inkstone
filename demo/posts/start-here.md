@@ -9,22 +9,18 @@ stage: ready
 
 Inkstone 是写作工具，写文章、写论文，也记笔记，断网也能写。它可以[无服务器部署在 Cloudflare，也可以装在自己的服务器上](../docs/install.md)。这篇介绍就开在它的编辑器里，**点任何一处都能修改**，仅你可见。
 
-## 和同事、和 Agent 一起写
+## 一起写
 
-Wren 是演示里的同事，由程序扮演。Drizzle 是 Agent，只提建议。下面这段可以同时修改：
+每个人的光标、每处改动都看得见，改动可以撤回。Claude 和 ChatGPT 也能加入，能做什么由你决定。
 
-昨天夜里的雨下得非常非常大。
-
-- [ ] 在上面这段里写几个字，Wren 会接着写
-- [ ] 点开 Drizzle 的建议，选择接受
-
-Claude 和 ChatGPT 都可以连接，能做什么由你决定。谁改了哪里，都有标记，可以撤回。
+- [ ] 打开[老周出轨证据汇编](../p/demo-case)，三个闺蜜正在里面写。她们由程序扮演
+- [ ] 在同一篇里点开 Agent Drizzle 的建议，选择接受
 
 ## 写文章
 
 写的时候，就是读者看到的样子。图片、代码、表格都在 `/` 里，也可以直接用 Markdown。Claude 写的代码粘贴进来，会变成能操作的小组件：
 
-:::widget {src="../widgets/rings.html" title="点一下水面"}
+:::widget {src="../widgets/portions.jsx" title="按人数换算用量"}
 :::
 
 - [ ] 在这一行末尾按回车，再输入 `/` 看看
@@ -40,17 +36,36 @@ $$
 - [ ] 点一下公式，改几个字母
 - [ ] 打开 [Attention Is All You Need](../p/demo-paper)，和 Wren 一起写第 2 节
 
+## 导出和打印
+
+作业、报告和案卷可以排成 PDF，有四种样式，自带封面、目录和页码。也能导出 Word 和 Typst。
+
+- [ ] 在[老周出轨证据汇编](../p/demo-case)里点**预览**，再选 **PDF**
+
 ## 发布
 
 文章可以发布到 Next.js、Astro、Hugo、Hexo，或者自己写的网站。还没有网站，就用 Inkstone 自带的页面。
 
 - [ ] 点右上角的**发布**，把这一篇发出去
 
+## 更多例子
+
+- [带爸妈去山里住两天](../p/demo-trip)：游记，有相册、视频和朗读
+- [番茄牛腩，冬天炖一锅](../p/demo-recipe)：菜谱，中英对照
+- [构建从九分钟降到九十秒](../p/demo-build)：技术文章，等你批准 Agent 发布
+- [今年重读的四本书](../p/demo-books)：书单，有读者批注
+- [第 50 周](../p/demo-club-50)：跑团周报，每周沿用同一个模板
+- [作业 1](../p/demo-note-homework)：题号自动编排
+- [桃子和老周，五月结婚](../p/demo-invite)：请柬，只有拿到链接的人能看
+- [全楼第三次致函](../p/demo-letter)：给房东的信，排好版可以直接打印
+- [留言簿](../p/demo-guide-guestbook)：民宿手册的一页，建议晚上看
+
 ## 全部功能
 
 :::toggle 写作
 - **[写作](../docs/write.md)**：所见即所得，斜杠菜单和 Markdown
 - **论文**：LaTeX 公式，按 DOI、arXiv 编号或 BibTeX 引用文献，自动编号，页面不需要额外的脚本
+- **模板和片段**：作业、报告、周报，标题自动编号，常用的段落存一次就够
 - **图片**：上传、粘贴，或者从 Unsplash 搜索
 - **多种语言**：两种语言并排写，一起发布
 - **历史版本**：每次动笔之前自动存一份，可以对比和恢复
@@ -86,8 +101,8 @@ $$
 :::toggle 数据
 - **[部署](../docs/install.md)**：无服务器部署在 Cloudflare，或者一个 Docker 容器
 - **[存储](../docs/storage.md)**：本机，或者 R2、S3 等存储桶
-- **[导入](../docs/transfer.md)**：WordPress、Ghost、Markdown、HTML，也可以填一个网址，把整个博客搬过来
-- **[导出](../docs/transfer.md)**：Word、PDF 或 Markdown，也可以连同图片一起全部带走
+- **[导入](../docs/transfer.md)**：WordPress、Ghost、Markdown、HTML，Typst，也可以填一个网址，把整个博客搬过来
+- **[导出](../docs/transfer.md)**：Word、PDF、Typst 或 Markdown，也可以连同图片一起全部带走
 - **[备份](../docs/backups.md)**：每天或每周一次，加密存到 Dropbox、OneDrive、Google Drive 等云盘，只传新增的部分
 :::
 

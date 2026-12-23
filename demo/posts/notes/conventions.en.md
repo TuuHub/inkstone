@@ -2,10 +2,10 @@
 title: "Conventions: posts"
 ---
 
-Write as if talking to someone under the same roof. No exclamation marks, and no telling people to bring an umbrella.
+Write as you would to a friend. No exclamation marks, and no telling people what to do.
 
-- First what was seen, then what it made you think. One thing to a paragraph.
-- A number has a source. Without one, write “about” and never make it up.
-- Two tags at most: Rain for rain, Workshop for things made by hand. Leave them out when none fits.
-- A title has at most ten words and is not a question.
-- The other language is written anew, not line by line.
+- The first two sentences give the answer: what it cost, how long it takes, whether it is any good.
+- Every number has a source. Say how you measured it, or write "about".
+- Two tags at most. None if nothing fits.
+- Titles of twelve words or fewer, and never a question.
+- The other language is written anew, not translated line by line.

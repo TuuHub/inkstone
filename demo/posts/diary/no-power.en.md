@@ -2,4 +2,4 @@
 title: Power cut
 ---
 
-Lightning struck close by, and all the lights went out. It was so quiet inside that I could hear the rain on every floor.
+The whole office building lost its power and we went home early. By the lifts a man was telling somebody on the phone that he had to work late.
