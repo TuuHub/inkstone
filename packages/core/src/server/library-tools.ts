@@ -410,7 +410,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       description: 'Keeps a picture, sound, film or paper (PDF, Office, EPUB, zip and the like) here and gives its address and the Markdown that puts it in a text.',
       needs: 'write',
       outside: true,
-      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.'), name: string('What a paper is called, such as report.pdf. Taken from the url when left out.') },
+      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.'), name: string('What a paper is called, such as report.pdf.') },
       run: async (input) => {
         if ((input.url === undefined) === (input.data === undefined)) throw new Mistake('Give either url or data.');
         let file: Response;

@@ -96,8 +96,8 @@ test('a Word document has the parts of a text as its own', async () => {
 });
 
 test('its pages are set up as somebody chose', async () => {
-  const set = (sheet: object | null) => app.store.apply({ id: crypto.randomUUID(), model: 'post', record: 'post-rain', op: 'update', at: new Date().toISOString(), set: { sheet } }, 'owner');
-  set({ paper: 'a5', margins: 'narrow', size: 12, columns: 2, numbered: true, contents: true, header: 'Lab | {title}', footer: '{page} / {pages}' });
+  const set = (sheet: object | null, numbering = '') => app.store.apply({ id: crypto.randomUUID(), model: 'post', record: 'post-rain', op: 'update', at: new Date().toISOString(), set: { sheet, numbering } }, 'owner');
+  set({ paper: 'a5', margins: 'narrow', size: 12, columns: 2, contents: true, header: 'Lab | {title}', footer: '{page} / {pages}' }, 'sections');
   const files = await opened(await get('/api/export/post-rain?as=word'));
   const all = files.get('word/document.xml')!;
   expect(all).toContain('w:w="8391" w:h="11906"');

@@ -624,8 +624,8 @@ paragraph: Second page
 
 exports[`a paper written in Typst comes along, with its pages, notes and works 1`] = `
 "
-heading level=2: Introduction
-paragraph: Rain falls on <bold>CS 101</> and it’s “wet”. See {cite}, {cite}, {cite} and <link #introduction>Introduction</>, as others say {cite} (p. 5). A <link https://typst.app>link</>, <link https://example.com/a_b>https://example.com/a_b</>. Cost $5 – or — more… <code>code</> and <italic>slant</> H2O. [^1]
+heading level=2 label=sec:intro: Introduction
+paragraph: Rain falls on <bold>CS 101</> and it’s “wet”. See {cite}, {cite}, {cite} and {cite}, as others say {cite} (p. 5). A <link https://typst.app>link</>, <link https://example.com/a_b>https://example.com/a_b</>. Cost $5 – or — more… <code>code</> and <italic>slant</> H2O. [^1]
 equation tex=E = m c^2 label=eq:eq1
 paragraph: Inline {math} here.
 heading level=3: Deeper

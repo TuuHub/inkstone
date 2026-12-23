@@ -2,7 +2,7 @@
 // all look alike, whoever they came from.
 
 import type { BlockFields } from '#core/shared/blocks/define.ts';
-import type { Author, KeptAs, PictureBy, Stage } from '#core/shared/model.ts';
+import type { Author, Fact, KeptAs, PictureBy, Stage } from '#core/shared/model.ts';
 import type { PageSetup } from '#core/shared/sheet.ts';
 
 export interface Incoming {
@@ -31,8 +31,11 @@ export interface Incoming {
   /** Where readers found it, for links to it in other texts. */
   address?: string;
   archived?: boolean;
-  /** How it lies on paper. */
+  /** How it lies on paper, how its headings count, what it says of itself under its title, and what it began as. */
   sheet?: PageSetup;
+  numbering?: string;
+  facts?: Fact[];
+  template?: string;
   /** How far along a draft was, and whether it was put off. */
   stage?: Stage;
   deferred?: string;

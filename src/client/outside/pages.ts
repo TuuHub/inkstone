@@ -2,7 +2,8 @@
 // Hexo, Jekyll, Obsidian, Notion), or pages of HTML (Medium).
 
 import { ID, isDeferral, KEPT_AS, slugify, STAGES } from '#core/shared/model.ts';
-import { isSetup, type PageSetup } from '#core/shared/sheet.ts';
+import { isSetup } from '#core/shared/sheet.ts';
+import { isNumbering } from '#core/shared/text/numbering.ts';
 import { BLANK, dateOf, type Incoming } from './shelf.ts';
 import { CODE, spelled } from './spelled.ts';
 
@@ -83,11 +84,17 @@ function withoutColumns(text: string, about: Record<string, Value>): string {
   return title + text.slice(all.length);
 }
 
-function setupIn(said: string): { sheet?: PageSetup } {
+const jsonIn = (said: string): object | null => {
   try {
-    const sheet: unknown = JSON.parse(said);
-    return sheet && isSetup(sheet) ? { sheet } : {};
-  } catch { return {}; }
+    const value: unknown = JSON.parse(said);
+    return typeof value === 'object' ? value : null;
+  } catch { return null; }
+};
+/** What it has from a template, or could have. */
+function rulesIn(say: (name: string) => string): Pick<Incoming, 'sheet' | 'numbering' | 'facts' | 'template'> {
+  const [sheet, facts, numbering, template] = [jsonIn(say('sheet')), jsonIn(say('facts')), say('numbering'), say('template')];
+  const told = Object.entries(facts ?? {}).filter((fact): fact is [string, string] => typeof fact[1] === 'string').slice(0, 20).map(([name, value]) => ({ name: name.slice(0, 80), value: value.slice(0, 500) }));
+  return { ...(sheet && isSetup(sheet) ? { sheet } : {}), ...(numbering && isNumbering(numbering) ? { numbering } : {}), ...(told.length ? { facts: told } : {}), ...(ID.test(template) ? { template } : {}) };
 }
 
 export function readMarkdown(path: string, text: string): Incoming {
@@ -137,7 +144,7 @@ export function readMarkdown(path: string, text: string): Incoming {
     ...(ID.test(say('id')) ? { id: say('id') } : {}),
     authors: several('authors', 'author'),
     archived: /^archived$/iu.test(say('status')),
-    ...setupIn(say('sheet')),
+    ...rulesIn(say),
     ...(stage ? { stage } : {}),
     ...(isDeferral(deferred) ? { deferred } : {}),
     ...(keptAs ? { keptAs } : {}),

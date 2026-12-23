@@ -116,8 +116,8 @@ test('only the letters a text has are asked for', () => {
 
 test('a page is set up as somebody chose, and only that is kept', () => {
   const html = '<h2>A</h2><p>b</p><h3>C</h3><p>d</p>';
-  const setup: PageSetup = { paper: 'b5', margins: 'narrow', size: 12, spacing: 2, indent: true, columns: 2, numbered: true, contents: true, header: '{author} | {title}', footer: '{page} / {pages}' };
-  const { main } = asTypst(sheet(html, 'zh', setup), 'serif');
+  const setup: PageSetup = { paper: 'b5', margins: 'narrow', size: 12, spacing: 2, indent: true, columns: 2, contents: true, header: '{author} | {title}', footer: '{page} / {pages}' };
+  const { main } = asTypst({ ...sheet(html, 'zh', setup), numbering: 'sections' }, 'serif');
   for (const part of ['"iso-b5"', 'x: 15mm', 'columns: 2', 'size: 12pt', 'leading: 1.9em', 'first-line-indent', '#outline()', '#set heading(numbering: "1.1")', '[Ada], [], [Rain: \\"a\\" \\#study]', '#counter(page).final().first()']) expect(main).toContain(part);
   for (const more of [setup, { cover: true, contents: true }, { cover: true, columns: 2 }, { header: '*{title}* #a | b | $c', footer: '' }] as PageSetup[]) expect(against(asTypst(sheet(html, 'en', more), 'sans').main)).toEqual([]);
 

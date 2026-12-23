@@ -90,17 +90,5 @@ export const still = (runs: boolean): Turn => (element, inside) => {
     default: return null;
   }
 };
-/** With the number of each heading before it. */
-export function counted(html: string): string {
-  const at: number[] = [];
-  return turned(html, (element, inside) => {
-    const deep = Number(element.tagName.match(/^h([2-6])$/u)?.[1]) - 1;
-    if (!deep) return null;
-    at.length = deep;
-    for (let index = 0; index < deep; index += 1) at[index] ??= 0;
-    at[deep - 1]! += 1;
-    return `${opened(element)}${at.join('.')} ${inside()}</${element.tagName}>`;
-  });
-}
 /** One after the other: what the first leaves as it is, the next may turn. */
 export const either = (...turns: Turn[]): Turn => (element, inside) => { for (const turn of turns) { const said = turn(element, inside); if (said !== null) return said; } return null; };

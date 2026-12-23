@@ -1,13 +1,15 @@
 // What a post can begin as, and what is put into one again and again. Both are
-// texts like any other, kept apart by `keptAs`: a post begun as a template has
-// a copy of all it holds, and nothing leads back from there.
+// texts like any other, kept apart by `keptAs`. A post begun as a template has a
+// copy of its words, and goes on following its rules: how its pages look, how
+// its headings count, and what it says of itself under its title. What somebody
+// set in the post itself stays, and so does all of it once readers have it.
 
 import type { JSONContent } from '@tiptap/core';
 
-import { authorsOf, BY_LANGUAGE, isField, NEW_POST, type Post, type PostFields, type SettingsFields } from './model.ts';
-import type { PageSetup } from './sheet.ts';
+import { authorsOf, BY_LANGUAGE, isField, NEW_POST, type Fact, type Post, type PostFields, type SettingsFields } from './model.ts';
+import { setUp, settled } from './sheet.ts';
 
-/** What is written in where it is used: `{date}` and `{author}`. */
+/** What is written in where it is used: `{date}` and `{author}`, and in a title `{n}`, see `counted`. */
 export interface Blanks { date: string; author: string }
 const BLANK = /\{(date|author)\}/gu;
 
@@ -27,7 +29,7 @@ export function filled(node: JSONContent, blanks: Blanks): JSONContent {
 }
 
 /** What makes one post that one and no other, or says who had a hand in it. */
-const ITS_OWN = new Set(['authors', 'credits', 'canonical', 'space', 'under', 'order', 'slug', 'status', 'stage', 'deferred', 'publishedAt', 'archivedAt', 'keptAs', 'lang', 'langs']);
+const ITS_OWN = new Set(['authors', 'credits', 'canonical', 'space', 'under', 'order', 'slug', 'status', 'stage', 'deferred', 'publishedAt', 'archivedAt', 'keptAs', 'template', 'lang', 'langs']);
 
 /**
  * What a post begun as this one has from it, besides its text: every field that
@@ -43,39 +45,102 @@ export function begunAs(template: Post, there: boolean, say: (text: string, lang
   }));
 }
 
+// --- What follows it --------------------------------------------------------------
+
+/** What a post has from its template for as long as it follows it. */
+export type Rules = Pick<PostFields, 'sheet' | 'numbering' | 'facts'>;
+export const rulesOf = ({ sheet, numbering, facts }: Partial<Rules>): Rules => ({ sheet: sheet ?? null, numbering: numbering ?? '', facts: facts ?? [] });
+
+/** What it goes by among others: `Homework {n}` is Homework. */
+export const calledIn = (title: string): string => title.replace(/[\s,:，：·–—-]*\{(?:n|date|author)\}/gu, '').trim() || title.trim();
+
+/** The next in a row: after Homework 2, `Homework {n}` is Homework 3. */
+export function counted(title: string, before: readonly string[]): string {
+  const [head, ...tail] = title.split('{n}');
+  if (!tail.length) return title;
+  const rest = tail.join('');
+  const numbers = before.map((one) => (one.startsWith(head!) && one.endsWith(rest) ? one.slice(head!.length, one.length - rest.length) : '')).filter((n) => /^\d{1,6}$/u.test(n)).map(Number);
+  return `${head}${Math.max(0, ...numbers) + 1}${rest}`;
+}
+
+/** A day is another one the next time. */
+const DAY = /\d\s*[月日]|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}|\d.*\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b.*\d/iu;
+const same = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
+
+/** What is asked for, answered as it was before: a student number is typed once. `last`: those that count most first. */
+export const answered = (asked: readonly Fact[], last: readonly Fact[], blanks: Blanks): Fact[] => asked.filter(({ name }) => name.trim()).map(({ name, value }) => ({
+  name, value: (!value.includes('{date}') && last.find((fact) => same(fact.name, name) && fact.value.trim() && !DAY.test(fact.value))?.value) || fill(value, blanks),
+}));
+
+/** Facts for others to begin with: without the days in them. */
+export const withoutDays = (facts: readonly Fact[]): Fact[] => facts.map(({ name, value }) => ({ name, value: DAY.test(value) ? '' : value }));
+
+/** Everything that was answered in other posts, the last one first, and first of all where it was asked by the same template. */
+export const answersIn = (posts: readonly Post[], template: string, not?: string): Fact[] => {
+  const all = posts.filter((post) => !post.keptAs && post.id !== not && post.facts.length).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return [...all.filter((post) => post.template === template), ...all].flatMap(({ facts }) => facts);
+};
+
+/** What of a post changes when it is to follow another template. No word of the text does, and what was answered stays so. Null for none. */
+export function turnedInto(post: Pick<Post, 'facts'>, template: (Partial<Rules> & { id: string }) | null, answers: readonly Fact[], blanks: Blanks): Rules & Pick<PostFields, 'template'> {
+  const rules = rulesOf(template ?? {});
+  return { ...rules, template: template?.id ?? '', facts: answered(rules.facts, answers, blanks).map((fact) => post.facts.find(({ name, value }) => same(name, fact.name) && value.trim()) ?? fact) };
+}
+
+/** What changes in a post that follows a template, once that changed from `was` to `now`. Whatever the post has otherwise than the template had it is its own. */
+export function followed(post: Rules, was: Rules, now: Rules, blanks: Blanks): Partial<Rules> {
+  const set: Partial<Rules> = {};
+  const [mine, before, after] = [post.sheet, was.sheet, now.sheet].map((sheet) => settled(sheet) as unknown as Record<string, unknown>) as [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>];
+  const moved = Object.keys({ ...before, ...after }).filter((key) => before[key] !== after[key] && mine[key] === before[key]);
+  if (moved.length) set.sheet = setUp(null, { ...mine, ...Object.fromEntries(moved.map((key) => [key, after[key]])) });
+  if (was.numbering !== now.numbering && post.numbering === was.numbering) set.numbering = now.numbering;
+  if (JSON.stringify(was.facts) !== JSON.stringify(now.facts)) {
+    const renamed = new Map(was.facts.length === now.facts.length ? was.facts.flatMap(({ name }, index) => (name.trim() && now.facts[index]!.name.trim() && !now.facts.some((fact) => same(fact.name, name)) ? [[name, now.facts[index]!.name] as const] : [])) : []);
+    const own = post.facts.map((fact) => ({ ...fact, name: renamed.get(fact.name) ?? fact.name }));
+    const asked = now.facts.filter(({ name }) => name.trim()).map(({ name, value }) => {
+      const had = own.find((fact) => same(fact.name, name));
+      const old = was.facts[now.facts.findIndex((fact) => fact.name === name)] ?? was.facts.find((fact) => same(fact.name, name));
+      return !had ? { name, value: fill(value, blanks) } : old && old.value !== value && (!had.value || had.value === fill(old.value, blanks)) ? { name, value: fill(value, blanks) } : { ...had, name };
+    });
+    // One that is asked for no more stays where it was answered.
+    const facts = [...asked, ...own.filter(({ name, value }) => value.trim() && !asked.some((fact) => same(fact.name, name)))];
+    if (JSON.stringify(facts) !== JSON.stringify(post.facts)) set.facts = facts;
+  }
+  return set;
+}
+
 // --- Those that are there from the start ----------------------------------------
 
-export interface BuiltIn { id: string; icon: string; title: string; content: JSONContent[]; sheet?: PageSetup }
+export interface BuiltIn extends Partial<Rules> { id: string; icon: string; title: string; content: JSONContent[] }
 
-const words = (said: string): JSONContent[] => said.split('\n').flatMap((line, at) => [...(at ? [{ type: 'hardBreak' }] : []), ...(line ? [{ type: 'text', text: line }] : [])]);
-const p = (said = ''): JSONContent => ({ type: 'paragraph', ...(said ? { content: words(said) } : {}) });
-const h = (said: string): JSONContent => ({ type: 'heading', attrs: { level: 2 }, content: words(said) });
+const words = (said: string): JSONContent[] => (said ? [{ type: 'text', text: said }] : []);
+const p = (): JSONContent => ({ type: 'paragraph' });
+const h = (said = ''): JSONContent => ({ type: 'heading', attrs: { level: 2 }, content: words(said) });
 const bullets = (): JSONContent => ({ type: 'bulletList', content: [{ type: 'listItem', content: [p()] }] });
 const tasks = (): JSONContent => ({ type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [p()] }] });
 const sections = (...named: string[]): JSONContent[] => named.flatMap((name) => [h(name), p()]);
-
-/** As work that is handed in is mostly asked for. */
-const HANDED_IN: PageSetup = { size: 12, spacing: 1.5, header: '{author} | {title}' };
+const facts = (...all: string[]): Fact[] => all.map((one) => { const [name, value = ''] = one.split('='); return { name: name!, value }; });
 
 /** Few, and each to be written over: an example of what one can hold as much as a help. */
 export function builtIns(lang: string): BuiltIn[] {
   const zh = /^zh\b/iu.test(lang);
   return [
     {
-      id: 'homework', icon: 'book', title: zh ? '作业' : 'Homework', sheet: HANDED_IN,
-      content: zh
-        ? [p('课程：\n姓名：{author}\n学号：\n日期：{date}'), ...sections('第一题', '第二题', '第三题')]
-        : [p('Course: \nName: {author}\nStudent number: \nDate: {date}'), ...sections('Question 1', 'Question 2', 'Question 3')],
+      id: 'homework', icon: 'book', title: zh ? '作业 {n}' : 'Homework {n}', sheet: { look: 'worksheet' }, numbering: 'questions',
+      facts: zh ? facts('课程', '姓名={author}', '学号', '截止') : facts('Course', 'Name={author}', 'Student number', 'Due'),
+      content: sections('', '', ''),
     },
     {
-      id: 'report', icon: 'chart', title: zh ? '实验报告' : 'Lab report', sheet: { ...HANDED_IN, numbered: true },
-      content: [p('{author}\n{date}'), ...(zh ? sections('目的', '方法', '结果', '讨论', '结论') : sections('Aim', 'Method', 'Results', 'Discussion', 'Conclusion'))],
+      id: 'report', icon: 'chart', title: zh ? '实验报告' : 'Lab report', sheet: { look: 'academic' }, numbering: 'sections',
+      facts: zh ? facts('课程', '姓名={author}', '学号', '日期={date}') : facts('Course', 'Name={author}', 'Student number', 'Date={date}'),
+      content: zh ? sections('目的', '方法', '结果', '讨论', '结论') : sections('Aim', 'Method', 'Results', 'Discussion', 'Conclusion'),
     },
     {
       id: 'meeting', icon: 'people', title: zh ? '会议记录' : 'Meeting notes',
+      facts: zh ? facts('时间={date}', '出席') : facts('Date={date}', 'Present'),
       content: zh
-        ? [p('时间：{date}\n出席：'), h('议程'), bullets(), h('决定'), bullets(), h('待办'), tasks()]
-        : [p('Date: {date}\nPresent: '), h('Agenda'), bullets(), h('Decisions'), bullets(), h('To do'), tasks()],
+        ? [h('议程'), bullets(), h('决定'), bullets(), h('待办'), tasks()]
+        : [h('Agenda'), bullets(), h('Decisions'), bullets(), h('To do'), tasks()],
     },
   ];
 }

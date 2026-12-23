@@ -60,7 +60,7 @@ test('those that are there from the start fit into a text', () => {
     schema.nodeFromJSON({ type: 'doc', content }).check();
     expect(isSetup(sheet ?? null)).toBe(true);
   }
-  expect(builtIns('zh').map(({ title }) => title)).toEqual(['作业', '实验报告', '会议记录']);
+  expect(builtIns('zh').map(({ title }) => title)).toEqual(['作业 {n}', '实验报告', '会议记录']);
 });
 
 test('an agent keeps one, finds it, and begins a post as it', async () => {

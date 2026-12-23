@@ -7,6 +7,7 @@
 import { slugify } from '#core/shared/model.ts';
 import { PAPERS, setUp, SIZES, SPACINGS, type PageSetup, type PaperSize } from '#core/shared/sheet.ts';
 import { placed, type Kind } from '#core/shared/text/maths.ts';
+import { isNumbering, wordsAround } from '#core/shared/text/numbering.ts';
 import { BLANK, type Incoming } from './shelf.ts';
 import { texOf } from './typst-maths.ts';
 
@@ -30,6 +31,8 @@ const block = (md: string): Words => ({ md: md.trim(), apart: true });
 /** Stand-ins for what is only known at the end: what a name leads to, and where the works are listed. */
 const [NAME, END] = ['\u0002', '\u0003'];
 const WORKS = '\u0004';
+/** What stands for a place because it counts, such as `Section 2.1` or `第二题（1）`. */
+const A_NUMBER = /^(?:第.{1,8}|.{0,20}\d[\d.]*(?:[(（]\w{1,2}[)）])?)$/u;
 
 const safe = (text: string) => text.replace(/[\\*_`[\]<>~$|{}]/gu, '\\$&');
 /** At the beginning of a line some signs say more. */
@@ -61,6 +64,8 @@ interface Told {
   authors: string[];
   lang: string;
   sheet: PageSetup;
+  /** How its headings count. */
+  numbering: string;
   /** The first words that were written large. */
   large: string;
   labels: Map<string, { kind: Kind | 'heading'; words: string }>;
@@ -146,7 +151,7 @@ class Reader {
         if (heading) {
           const [said, name] = this.oneLine(end);
           if (name) this.told.labels.set(name, { kind: 'heading', words: plain(said) });
-          if (said) { apart = true; put(`${'#'.repeat(Math.min(6, heading.length))} ${oneLine(said)}`, 'heading'); }
+          if (said) { apart = true; put(`${'#'.repeat(Math.min(6, heading.length))} ${oneLine(said)}${name ? `${NAME}=${name}${END}` : ''}`, 'heading'); }
           continue;
         }
         if (term) {
@@ -443,7 +448,14 @@ class Reader {
       if (lead !== null) more({ spacing: near(SPACINGS, (lead + 0.7) / (/^(?:zh|ja|ko)/u.test(told.lang) ? 1.3 : 1.2)) });
       const first = named.get('first-line-indent');
       if (first !== undefined) more({ indent: !(isRaw(first) && /^0/u.test(first.raw)) });
-    } else if (name === 'heading' && typeof named.get('numbering') === 'string') more({ numbered: true });
+    } else if (name === 'heading' && named.has('numbering')) told.numbering = typeof named.get('numbering') === 'string' ? 'sections' : this.wordsAround() ?? told.numbering;
+  }
+
+  /** How questions count in a text that this app wrote. */
+  private wordsAround(): string | null {
+    const [, said] = /^#set heading\(numbering: \(\.\.at\) => \{\n.*\n  if at\.len\(\) == 1 \{ (.+) \} else if /mu.exec(this.text) ?? [];
+    const words = said && [...said.matchAll(/"((?:[^"\\]|\\.)*)"(?!,)|(numbering)\("|(str)\(/gu)].map(([, text, han, n]) => (han ? '{一}' : n ? '{n}' : text!.replace(/\\(.)/gu, '$1'))).join('');
+    return !words || !isNumbering(words) ? null : words === wordsAround('questions', this.told.lang) ? 'questions' : words;
   }
 
   /** Functions of one's own can stand in a file beside it. What comes from elsewhere is not known here. */
@@ -822,7 +834,7 @@ function worksIn(bib: string, named: Set<string>): string {
 }
 
 function readOne(path: string, files: Map<string, string>): Incoming | null {
-  const told: Told = { title: '', about: '', abstract: '', authors: [], lang: '', sheet: {}, large: '', cover: '', labels: new Map(), bib: null, notes: [], noted: new Map() };
+  const told: Told = { title: '', about: '', abstract: '', authors: [], lang: '', sheet: {}, numbering: '', large: '', cover: '', labels: new Map(), bib: null, notes: [], noted: new Map() };
   const folder = folderOf(path);
   let { md } = new Reader(files.get(path)!, folder, new Map(), told, files).words();
   if (!md.trim() && !told.title) return null;
@@ -859,10 +871,14 @@ function readOne(path: string, files: Map<string, string>): Incoming | null {
   if (told.abstract) md = `**${/^zh/u.test(told.lang) ? '摘要' : 'Abstract'}** ${told.abstract}\n\n${md}`;
   if (shift) md = md.replace(/^#{1,5}(?= )/gmu, '$&#');
 
+  /** Headings that are referred to by their number. */
+  const counted = new Set(told.numbering ? [...[md, ...told.notes].join('\n').matchAll(/\u0002([^\u0003 =][^\u0003 ]*)(?: ([^\u0003]*))?\u0003/gu)].flatMap(([, name, more]) => (told.labels.get(name!)?.kind === 'heading' && (!more || A_NUMBER.test(more)) ? [name!] : [])) : []);
   const named = new Set<string>();
   const inBib = (name: string) => Boolean(told.bib?.includes(`{${name},`)) || Boolean(told.bib && new RegExp(`\\{\\s*${name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}\\s*,`, 'u').test(told.bib));
   const settled = (text: string) => text.replace(/\u0002([^\u0003 ]*)(?: ([^\u0003]*))?\u0003/gu, (_, name: string, more?: string) => {
+    if (name.startsWith('=')) return counted.has(name.slice(1)) ? ` {#${placed(name.slice(1), 'section')}}` : '';
     const known = told.labels.get(name);
+    if (known?.kind === 'heading' && counted.has(name) && (!more || A_NUMBER.test(more))) return `[@${placed(name, 'section')}]`;
     if (known?.kind === 'heading') return `[${safe(more || known.words)}](#${slugify(known.words)})`;
     if (known) return `[@${known.words}]`;
     if (inBib(name)) { named.add(name); return `[@${name}]${more ? ` (${more})` : ''}`; }
@@ -880,7 +896,7 @@ function readOne(path: string, files: Map<string, string>): Incoming | null {
   return {
     ...BLANK, title, slug: slugify(told.title ? title : name), markdown: [md, ...notes].join('\n\n').replace(/\u200b/gu, '').trim(), excerpt: told.about.slice(0, 1000),
     ...(over ? { cover: { src: over[2]!, alt: plain(over[1]!), caption: over[3]?.replace(/\\(?=["\\])/gu, '') ?? '', by: null } } : {}),
-    authors: [...new Set(told.authors)], folder: '', file: path.split('/').at(-1)!, ...(sheet ? { sheet } : {}), ...(told.lang ? { lang: told.lang } : {}),
+    authors: [...new Set(told.authors)], folder: '', file: path.split('/').at(-1)!, ...(sheet ? { sheet } : {}), ...(told.numbering ? { numbering: told.numbering } : {}), ...(told.lang ? { lang: told.lang } : {}),
   };
 }
 

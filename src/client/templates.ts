@@ -6,26 +6,33 @@ import type { Editor, JSONContent } from '@tiptap/core';
 import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { bodyId, inLang, langsOf, MAIN, newLangs, NEW_POST, type KeptAs, type Post, type PostFields } from '#core/shared/model.ts';
-import { begunAs, blanksFor, builtIns, fill, filled, type BuiltIn } from '#core/shared/templates.ts';
+import { answersIn, begunAs, blanksFor, builtIns, calledIn, counted, fill, filled, rulesOf, turnedInto, withoutDays, type BuiltIn } from '#core/shared/templates.ts';
+import { uncounted } from '#core/shared/text/paper.ts';
 import { t } from '#core/shared/words.ts';
 import { newPost, toName } from './actions.ts';
 import { allows, postsOf, roomOf, type World } from './library.tsx';
 import { write } from './outside/text.ts';
 import { go, to } from './route.ts';
 import { openTo } from './spaces.tsx';
-import { say } from './ui/ui.tsx';
+import { openText } from './editor/here.ts';
+import { clearNumbers } from './editor/maths.ts';
+import { undoing } from './undo.ts';
+import { say, type MenuItem } from './ui/ui.tsx';
 
 /** One of somebody's own, or one that is there from the start. */
 export type Template = Post | BuiltIn;
-const isOwn = (template: Template): template is Post => 'keptAs' in template;
+const isOwn = (template: Template): template is Post => !('content' in template);
 
 /** All there are to begin as, one's own first. Of two that go by the same name, one's own took the other's place. */
 export function templatesOf({ sync }: Pick<World, 'sync'>): Template[] {
   const own = postsOf(sync.posts, 'template').filter(({ title }) => title.trim());
-  const named = new Set(own.map(({ title }) => title.trim().toLowerCase()));
-  return [...own, ...builtIns(sync.settings.languages[0]!).filter(({ title }) => !named.has(title.toLowerCase()))];
+  const named = new Set(own.map(({ title }) => calledIn(title).toLowerCase()));
+  return [...own, ...builtIns(sync.settings.languages[0]!).filter(({ title }) => !named.has(calledIn(title).toLowerCase()))];
 }
-export const titleIn = (template: Template): string => template.title.trim() || t('Untitled');
+export const titleIn = (template: Template): string => calledIn(template.title) || t('Untitled');
+/** The one a post follows, also where another took its place in the list. */
+export const templateOf = ({ sync }: Pick<World, 'sync'>, { template }: Post): Template | null => (!template ? null
+  : postsOf(sync.posts, 'template').find(({ id }) => id === template) ?? builtIns(sync.settings.languages[0]!).find(({ id }) => id === template) ?? null);
 export const iconOf = (template: Template) => (isOwn(template) ? 'template' : template.icon as 'book');
 
 /** Where something is kept that belongs to what is in this space: there, or wherever they may write. */
@@ -51,21 +58,33 @@ async function put({ sync, schema }: World, body: string, text: JSONContent): Pr
   held.release();
 }
 
+/** Where its text is open, so that one step back takes out again what is put there. */
+const editorOf = (post: Post): Editor | null => { const open = openText(); return open?.body === bodyId(post, post.lang) ? open.editor : null; };
+/** In the language of the post, for those that are there from the start. */
+const spoken = (template: Template, lang: string): Template => (isOwn(template) ? template : builtIns(lang).find(({ id }) => id === template.id)!);
+const rulesFor = ({ sync }: World, post: Post, template: Template | null, blanks: ReturnType<typeof blanksIn>) =>
+  turnedInto(post, template && { ...rulesOf(template), id: template.id }, template ? answersIn(sync.posts, template.id, post.id) : [], blanks);
+const titleFor = ({ sync }: World, post: Post, title: string) => counted(title, postsOf(sync.posts).filter(({ id }) => id !== post.id).map((one) => one.title));
+
 /**
  * Gives a post that is still blank all a template has. What somebody has set or
- * called it already stays. `editor`: where its text is open, so that one step
- * back takes it out again.
+ * called it already stays.
  */
-export async function beginAs(world: World, post: Post, template: Template, editor?: Editor | null): Promise<void> {
+export async function beginAs(world: World, post: Post, given: Template): Promise<void> {
+  const editor = editorOf(post);
   const { sync } = world;
+  const template = spoken(given, post.lang);
   const line = (text: string, lang: string) => fill(text, blanksIn(world, post, lang));
   const same = !isOwn(template) || template.lang === post.lang;
   const fields: Partial<PostFields> = isOwn(template) ? begunAs(template, template.space === post.space, line) : {};
   if (isOwn(template) && !same) {
     for (const key of Object.keys(fields)) if (key.includes(':') && !key.startsWith('own:')) delete fields[key as 'title:en'];
     fields.title = line(inLang(template, 'title', post.lang) || template.title, post.lang);
-  } else if (!isOwn(template)) Object.assign(fields, { title: line(template.title, post.lang), sheet: template.sheet ?? null });
-  const isSet = (key: string) => { const now = post[key as 'title']; return Boolean(now) && JSON.stringify(now) !== JSON.stringify(NEW_POST[key as 'title']); };
+  } else if (!isOwn(template)) fields.title = line(template.title, post.lang);
+  if (fields.title) fields.title = titleFor(world, post, fields.title);
+  Object.assign(fields, rulesFor(world, post, template, blanksIn(world, post, post.lang)));
+  // What was answered already is in the facts by now.
+  const isSet = (key: string) => { if (key === 'facts' || key === 'template') return false; const now = post[key as 'title']; return Boolean(now) && JSON.stringify(now) !== JSON.stringify(NEW_POST[key as 'title']); };
   const set = Object.fromEntries(Object.entries(fields).filter(([key]) => !isSet(key))) as Partial<PostFields>;
   // A note comes in the one language it is written in.
   const langs = isOwn(template) && same && roomOf(world, post).kind === 'site' ? [...new Set([...post.langs, ...template.langs])] : post.langs;
@@ -78,6 +97,62 @@ export async function beginAs(world: World, post: Post, template: Template, edit
     if (main && editor) editor.commands.setContent(said, { emitUpdate: true });
     else await put(world, bodyId(post, lang), said);
   }
+}
+
+/** Whether nobody has written in it yet but for what its template put there. */
+async function isAsBegun(world: World, post: Post, was: Template | null): Promise<boolean> {
+  const { schema, sync } = world;
+  // What is not here yet may well say something.
+  if (!editorOf(post) && !sync.copies().has(bodyId(post, post.lang))) return false;
+  const now = ProseMirrorNode.fromJSON(schema, (await textIn(world, post, post.lang, true))!);
+  if (!now.textContent.trim() && now.childCount < 2 && !now.firstChild?.isAtom) return true;
+  const text = was && await textIn(world, spoken(was, post.lang), post.lang, true);
+  return Boolean(text) && now.eq(ProseMirrorNode.fromJSON(schema, filled(text!, blanksIn(world, post, post.lang))));
+}
+
+/**
+ * Another template for a post, or none. While nothing is written in it, it
+ * begins anew. Afterwards the words stay, and only what they follow changes.
+ */
+export async function follow(world: World, post: Post, template: Template | null): Promise<void> {
+  const { sync } = world;
+  const was = templateOf(world, post);
+  if (template?.id === was?.id && template) return;
+  if (template && await isAsBegun(world, post, was)) {
+    // What the last one put there goes with it.
+    const own = was && titleFor(world, post, fill(spoken(was, post.lang).title, blanksIn(world, post, post.lang)));
+    sync.update('post', post.id, { sheet: null, numbering: '', ...(post.title === own ? { title: '' } : {}) });
+    return beginAs(world, sync.posts.find(({ id }) => id === post.id)!, template);
+  }
+  const before = { template: post.template, ...rulesOf(post) };
+  const next = rulesFor(world, post, template, blanksIn(world, post, post.lang));
+  sync.update('post', post.id, next);
+  const cleared = next.numbering ? await clear(world, post, next.numbering) : null;
+  say(template ? t('Now follows {title}', { title: titleIn(template) }) : t('Follows no template'), { action: undoing(sync, () => { sync.update('post', post.id, before); cleared?.(); }) });
+}
+
+/** Takes out the numbers that were typed before its headings, now that it counts them. Gives back how to bring them back. */
+async function clear(world: World, post: Post, numbering: string): Promise<(() => void) | null> {
+  const editor = editorOf(post);
+  if (editor) return clearNumbers(editor.view, numbering, post.lang) ? () => editor.commands.undo() : null;
+  const text = (await textIn(world, post, post.lang, true))!;
+  const without = { ...text, content: uncounted(text.content ?? [], numbering, post.lang) };
+  if (JSON.stringify(without) === JSON.stringify(text)) return null;
+  await put(world, bodyId(post, post.lang), without);
+  return () => void put(world, bodyId(post, post.lang), text);
+}
+
+/** Those a post can follow, with the one it does checked. */
+export function templateItems(world: World, post: Post, onDone?: () => void): MenuItem[] {
+  const templates = templatesOf(world);
+  const own = templates.filter(isOwn).length;
+  return [
+    ...templates.map((template, index): MenuItem => ({
+      id: template.id, label: titleIn(template), icon: iconOf(template), apart: index > 0 && index === own, checked: template.id === post.template,
+      run: () => void follow(world, post, template).then(onDone),
+    })),
+    ...(post.template ? [{ id: 'none', label: t('None@sheet'), apart: true, run: () => void follow(world, post, null) }] : []),
+  ];
 }
 
 /** A new post as a template has it, with its title to be written over. */
@@ -96,7 +171,7 @@ export async function newAs(world: World, template: Template, space?: string): P
 export async function newKept(world: World, keptAs: KeptAs, like?: BuiltIn): Promise<void> {
   const space = keepsIn(world, MAIN);
   if (!space) return;
-  const id = world.sync.createPost({ keptAs, space, lang: world.sync.settings.languages[0]!, langs: [], title: like?.title ?? '', sheet: like?.sheet ?? null });
+  const id = world.sync.createPost({ keptAs, space, lang: world.sync.settings.languages[0]!, langs: [], title: like?.title ?? '', ...(like ? rulesOf(like) : {}) });
   if (like) await put(world, id, { type: 'doc', content: like.content });
   go(to.post(id));
 }
@@ -109,7 +184,9 @@ export async function keepAsTemplate(world: World, post: Post): Promise<void> {
   const texts = await Promise.all(langsOf(post).map(async (lang) => [lang, (await textIn(world, post, lang, lang === post.lang))!] as const));
   if (waits(texts.map(([, text]) => text))) return;
   const { lang, langs } = post;
-  const id = sync.createPost({ ...begunAs(post, space === post.space), keptAs: 'template', space, lang, langs });
+  // Homework 3 is one of many, and the next one is not due on the same day.
+  const title = post.template ? post.title.replace(/(?<=\D)\d+$/u, '{n}') : post.title;
+  const id = sync.createPost({ ...begunAs(post, space === post.space), title, facts: withoutDays(post.facts), keptAs: 'template', space, lang, langs });
   const kept = { id, lang };
   await Promise.all(texts.map(([code, text]) => put(world, bodyId(kept, code), text)));
   say(t('Template saved'), { action: { label: t('Open'), run: () => go(to.post(id)) } });

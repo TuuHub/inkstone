@@ -4,8 +4,9 @@ import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 import { t } from '#core/shared/words.ts';
 import { frameOf, onScroll } from '../scroll.ts';
+import { paperOf } from './maths.ts';
 
-interface Heading { pos: number; level: number; text: string }
+interface Heading { pos: number; level: number; number: string; text: string }
 
 /** Short strokes at the edge, one per heading, close together. The names lie over them once the pointer or the keyboard is there. */
 export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLElement | null }) {
@@ -13,8 +14,12 @@ export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLEl
     editor,
     selector: ({ editor: ed }): Heading[] => {
       const found: Heading[] = [];
+      const { heads } = paperOf(ed.state);
+      let index = 0;
       ed.state.doc.forEach((node, pos) => {
-        if (node.type.name === 'heading' && node.textContent.trim()) found.push({ pos, level: node.attrs.level as number, text: node.textContent });
+        if (node.type.name !== 'heading') return;
+        const { number, after } = heads[index++]!;
+        if (number || node.textContent.trim()) found.push({ pos, level: node.attrs.level as number, number: number && `${number}${node.textContent.trim() && after}`, text: node.textContent });
       });
       return found;
     },
@@ -72,7 +77,7 @@ export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLEl
                 editor.view.dom.focus({ preventScroll: true });
               }}
             >
-              <span>{heading.text}</span>
+              <span>{heading.number}{heading.text}</span>
             </button>
           </li>
         ))}

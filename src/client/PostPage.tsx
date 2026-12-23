@@ -20,6 +20,7 @@ import { AgentMark, ByMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
+import { Facts } from './Facts.tsx';
 import { FindBar } from './FindBar.tsx';
 import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
@@ -37,7 +38,7 @@ import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
-import { beginAs, iconOf, templatesOf, titleIn } from './templates.ts';
+import { iconOf, templateItems, templateOf, titleIn } from './templates.ts';
 import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
 import { useKept, useKeptAs } from './theme.ts';
@@ -136,6 +137,12 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     return onScroll(scroller, read);
   }, [scroller]);
 
+  const toText = () => {
+    if (!editor) return;
+    // At once: Tiptap's own focus waits a frame, and a fast typist does not.
+    editor.view.dispatch(editor.state.tr.setSelection(Selection.atStart(editor.state.doc)).scrollIntoView());
+    editor.view.focus();
+  };
   const openField = (field: string) => {
     if (field === 'title') {
       title.current?.focus();
@@ -239,7 +246,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const info = reading.texts[lang];
-  const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(info?.empty) && Boolean(opens);
+  const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(opens) && Boolean(info?.empty || templateOf(world, post));
   // On a phone it stands over the text, and not on it.
   const changes = { post, lang, editor, called, onLook: setLooking, seeing };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
@@ -293,12 +300,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               placeholder={main ? t('Title') : t('Title in {language}', { language: languageName(lang) })}
               value={inLang(post, 'title', lang)}
               onChange={(value) => sync.update('post', post.id, { [langField(post, 'title', lang)]: value })}
-              onDown={() => {
-                if (!editor) return;
-                // At once: Tiptap's own focus waits a frame, and a fast typist does not.
-                editor.view.dispatch(editor.state.tr.setSelection(Selection.atStart(editor.state.doc)).scrollIntoView());
-                editor.view.focus();
-              }}
+              onDown={toText}
             /></h1>
             <p className="meta">
               {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}
@@ -309,9 +311,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               {!narrow && <Saved post={post} onHistory={() => setHistory(true)} />}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
               {!note && writes && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />{t('Add cover')}</button>}
-              {begins && <Begin post={post} editor={editor} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
-              {post.keptAs && <span className="meta-for">{t('{date} and {author} are filled in when used')}</span>}
+              {begins && <Follows post={post} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
+              {post.keptAs && <span className="meta-for">{post.keptAs === 'template' ? t('{n}, {date} and {author} are filled in when used') : t('{date} and {author} are filled in when used')}</span>}
             </p>
+            <Facts post={post} fixed={!writes} onDown={toText} />
             {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
             {text && !opens && <p className="blank">{t('This text needs a newer version of the page')}</p>}
             {text && opens && (
@@ -320,6 +323,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 body={bodyId(post, lang)}
                 doc={text.doc}
                 lang={lang}
+                numbering={post.numbering}
                 space={post.space}
                 editable={writes}
                 scroller={scroller}
@@ -375,26 +379,14 @@ function Sheet({ of, label, onClose, children }: { of: string; label: string; on
   );
 }
 
-/** While nothing is written in it, it can still begin as something. */
-function Begin({ post, editor, onBegun }: { post: Post; editor: Editor | null; onBegun: () => void }) {
+/** What it begins as while nothing is written in it, and what it follows from then on. */
+function Follows({ post, onBegun }: { post: Post; onBegun: () => void }) {
   const world = useWorld();
   useKeptPosts('template');
-  const templates = templatesOf(world);
-  const own = templates.filter((template) => 'keptAs' in template).length;
+  const now = templateOf(world, post);
   return (
-    <Pop label={t('Template')} button={(props) => <button type="button" {...props}><Icon name="template" size={14} />{t('Template')}</button>}>
-      {(close) => (
-        <Menu
-          onDone={close}
-          items={[
-            ...templates.map((template, index): MenuItem => ({
-              id: template.id, label: titleIn(template), icon: iconOf(template), apart: index > 0 && index === own,
-              run: () => void beginAs(world, post, template, editor).then(onBegun),
-            })),
-            { id: 'manage', label: t('Manage'), icon: 'gear', apart: true, run: () => go(to.templates()) },
-          ]}
-        />
-      )}
+    <Pop label={t('Template')} button={(props) => <button type="button" {...props}><Icon name={now ? iconOf(now) : 'template'} size={14} />{now ? titleIn(now) : t('Template')}</button>}>
+      {(close) => <Menu onDone={close} items={[...templateItems(world, post, now ? undefined : onBegun), { id: 'manage', label: t('Manage'), icon: 'gear', apart: true, run: () => go(to.templates()) }]} />}
     </Pop>
   );
 }
@@ -547,7 +539,7 @@ function Original({ post }: { post: Post }) {
       <article className="column">
         <p className="title" lang={post.lang}>{titleOf(post)}</p>
         <p className="meta"><span>{ownName(post.lang)}</span></p>
-        {text && <Writing key={post.id} body={post.id} doc={text.doc} lang={post.lang} space={post.space} editable={false} scroller={scroller} />}
+        {text && <Writing key={post.id} body={post.id} doc={text.doc} lang={post.lang} numbering={post.numbering} space={post.space} editable={false} scroller={scroller} />}
       </article>
     </div>
   );

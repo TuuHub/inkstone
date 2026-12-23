@@ -19,7 +19,7 @@ import { paperNodes } from './paper.ts';
 import { HighlightMark, UnderlineMark } from './marks.ts';
 import { WidgetNode } from './widgets.ts';
 import { writePicture } from './containers.ts';
-import { placed } from './maths.ts';
+import { kindOf, placed } from './maths.ts';
 import { appleMusicId, parseMusicDirective, writeMusicDirective, type SongSource } from './music-input.ts';
 import { t } from '../words.ts';
 
@@ -233,9 +233,27 @@ const ParagraphNode = Paragraph.extend({
 });
 
 const HeadingNode = Heading.extend({
-  addAttributes() { return { ...this.parent?.(), ...alignAttribute }; },
-  parseMarkdown: (token, helpers) =>
-    helpers.createNode('heading', { level: Math.min(4, Math.max(2, token.depth ?? 2)) }, helpers.parseInline(token.tokens ?? [])),
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      ...alignAttribute,
+      /** What others refer to it by. */
+      label: { default: '', parseHTML: (element: HTMLElement) => { const name = element.getAttribute('data-label') ?? element.id; return kindOf(name) === 'section' ? name : ''; }, renderHTML: ({ label }: { label?: string }) => (label ? { 'data-label': label } : {}) },
+    };
+  },
+  parseMarkdown: (token, helpers) => {
+    const tokens = token.tokens ?? [];
+    const last = tokens.at(-1);
+    const [end, name] = (last?.type === 'text' && last.text?.match(/\s*\{#(sec(?:tion)?:[\p{L}\p{N}_:.-]+)\}$/u)) || [];
+    const inside = end === undefined ? tokens : last!.text === end ? tokens.slice(0, -1) : [...tokens.slice(0, -1), { ...last!, raw: last!.text!.slice(0, -end.length), text: last!.text!.slice(0, -end.length) }];
+    return helpers.createNode('heading', { level: Math.min(4, Math.max(2, token.depth ?? 2)), ...(name ? { label: placed(name) } : {}) }, helpers.parseInline(inside));
+  },
+  renderMarkdown: (...given) => {
+    const [{ attrs }] = given;
+    // One without words still counts.
+    const said = (Heading.config.renderMarkdown as (...given: unknown[]) => string)(...given).trim() || '#'.repeat(Number(attrs?.level) || 2);
+    return attrs?.label ? `${said} {#${String(attrs.label)}}` : said;
+  },
 }).configure({
   // The page's h1 is the title field.
   levels: [2, 3, 4],

@@ -200,7 +200,7 @@ test('a paper written in Typst comes along, with its pages, notes and works', as
   const files = await Promise.all(['paper.typ', 'more.typ', 'refs.bib'].map((name) => file(`typst/${name}`).then((one) => new File([one], name))));
   const shelf = await readShelf([...files, picture]);
   expect([shelf.from, shelf.posts.length]).toEqual(['Typst', 1]);
-  expect(shelf.posts[0]).toMatchObject({ title: 'On Rain', authors: ['Ada Lovelace', 'Bo'], lang: 'en', sheet: { paper: 'letter', columns: 2, size: 11, font: 'serif', indent: true, numbered: true, footer: '{page} / {pages}' } });
+  expect(shelf.posts[0]).toMatchObject({ title: 'On Rain', authors: ['Ada Lovelace', 'Bo'], lang: 'en', sheet: { paper: 'letter', columns: 2, size: 11, font: 'serif', indent: true, footer: '{page} / {pages}' }, numbering: 'sections' });
   await withServer(async () => {
     const { world, sync, space } = library({});
     await bringIn(world, shelf, '', space, { fetchFiles: true, onStep: () => undefined });
@@ -211,9 +211,9 @@ test('a paper written in Typst comes along, with its pages, notes and works', as
 
 test('what a text of this app is in Typst reads back as the same text', async () => {
   const html = '<h2>One</h2><p>A <strong>bold</strong> and <em>slanted</em> * _ # $ line, <a href="https://a.example/">a link</a>, <code>x | y</code>.</p><ul><li><p>a</p></li><li><p>b</p></li></ul><p style="text-align:center">In the middle</p><blockquote><p>Said</p></blockquote><pre><code class="language-js">let a = 1;</code></pre><table><tbody><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></tbody></table>';
-  const { main } = asTypst({ title: 'Back: "again" #1', about: 'Ada · 1843', date: '1843', authors: ['Ada'], description: 'Short.', lang: 'en', cover: null, html, setup: { size: 12, spacing: 1.5, columns: 2, numbered: true, contents: true } }, 'serif');
+  const { main } = asTypst({ title: 'Back: "again" #1', about: 'Ada · 1843', date: '1843', authors: ['Ada'], description: 'Short.', lang: 'en', cover: null, html, setup: { size: 12, spacing: 1.5, columns: 2, contents: true }, numbering: 'sections' }, 'serif');
   const [back] = (await readShelf([new File([main], 'main.typ')])).posts;
-  expect(back).toMatchObject({ title: 'Back: "again" #1', excerpt: 'Short.', authors: ['Ada'], sheet: { size: 12, spacing: 1.5, columns: 2, numbered: true, contents: true } });
+  expect(back).toMatchObject({ title: 'Back: "again" #1', excerpt: 'Short.', authors: ['Ada'], sheet: { size: 12, spacing: 1.5, columns: 2, contents: true }, numbering: 'sections' });
   expect(back!.markdown).toBe('## One\n\nA **bold** and *slanted* \\* \\_ # \\$ line, [a link](<https://a.example/>), `x | y`.\n\n- a\n- b\n\n:::center\nIn the middle\n:::\n\n> Said\n\n```js\nlet a = 1;\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |');
 });
 

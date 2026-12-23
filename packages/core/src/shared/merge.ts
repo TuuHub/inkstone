@@ -101,8 +101,8 @@ export const holds = (whole: string, part: string): boolean => whole.includes(pa
 /** What a thing in a list goes by. */
 const nameOf = (thing: unknown): string => {
   if (typeof thing !== 'object' || thing === null) return String(thing);
-  const { id, key, ai } = thing as { id?: string; key?: string; ai?: string };
-  return id ?? key ?? ai ?? JSON.stringify(thing);
+  const { id, key, ai, name } = thing as { id?: string; key?: string; ai?: string; name?: string };
+  return id ?? key ?? ai ?? name ?? JSON.stringify(thing);
 };
 /** The second of one name is not the first. */
 function named(list: readonly unknown[]): Map<string, unknown> {

@@ -9,6 +9,7 @@ import { api } from '../api.ts';
 import type { World } from '../library.tsx';
 import { asAnswer, fieldsOf, ownKey, whyNotAnswer } from '#core/shared/fields.ts';
 import { bodyId, langField, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '#core/shared/model.ts';
+import { builtIns } from '#core/shared/templates.ts';
 import { settle, teachMarkdown } from '#core/shared/text/markdown.ts';
 import { readHighlights } from '#core/shared/text/marks.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
@@ -239,6 +240,12 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   });
   const tagIds = (post: Incoming) => [...new Set(post.tags.filter((tag) => tag.name).map(tagId))].slice(0, 30);
 
+  /** One that began as a template that did not come along follows nothing. */
+  const rules = ({ sheet, numbering, facts, template }: Incoming): Partial<PostFields> => ({
+    ...(sheet ? { sheet } : {}), ...(numbering ? { numbering } : {}), ...(facts ? { facts } : {}),
+    ...(template && (builtIns('en').some(({ id }) => id === template) || sync.posts.some(({ id, keptAs }) => id === template && keptAs === 'template')) ? { template } : {}),
+  });
+
   const faces = new Map<string, string>();
   if (space.kind === 'site') for (const { name, avatar } of shelf.people ?? []) {
     const kept = avatar && !sync.settings.authors.some((author) => author.name === name) ? await place(settled(avatar)) : null;
@@ -249,7 +256,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   for (const post of shelf.posts) {
     if (!post.keptAs || post.translates) continue;
     if (sync.posts.some(({ id }) => id === post.id)) { result.skipped.push(post.title); continue; }
-    const id = sync.createPost({ keptAs: post.keptAs, space: space.id, title: post.title.slice(0, 500), excerpt: post.excerpt.slice(0, 2000), lang: post.lang ?? sync.settings.languages[0]!, langs: [], tags: tagIds(post) }, ids.get(post));
+    const id = sync.createPost({ keptAs: post.keptAs, space: space.id, title: post.title.slice(0, 500), excerpt: post.excerpt.slice(0, 2000), lang: post.lang ?? sync.settings.languages[0]!, langs: [], tags: tagIds(post), ...rules(post) }, ids.get(post));
     await put(id, post);
     result.posts += 1;
   }
@@ -272,7 +279,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       const lang = post?.lang ?? sync.settings.languages[0]!;
       const id = sync.createPost({
         space: space.id, under, order: lastIn(world, space.id, under), title: title.slice(0, 500), lang, langs: [],
-        ...(post ? { excerpt: post.excerpt.slice(0, 2000), tags: tagIds(post), ...(post.archived ? { archivedAt: new Date().toISOString() } : {}) } : {}),
+        ...(post ? { excerpt: post.excerpt.slice(0, 2000), tags: tagIds(post), ...rules(post), ...(post.archived ? { archivedAt: new Date().toISOString() } : {}) } : {}),
       }, !post || sync.posts.some((other) => other.id === ids.get(post)) ? undefined : ids.get(post));
       laidAt.set(entry, id);
       if (!post) continue;
@@ -328,7 +335,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       publishedAt: post.publishedAt,
       authors: authorIds([...new Set(post.authors ?? [])].filter(Boolean).slice(0, 20)),
       ...(post.archived ? { archivedAt: new Date().toISOString() } : {}),
-      ...(post.sheet ? { sheet: post.sheet } : {}),
+      ...rules(post),
       ...(post.stage ? { stage: post.stage } : {}), ...(post.deferred ? { deferred: post.deferred } : {}),
     }, ids.get(post));
     if (!sync.settings.languages.includes(lang)) sync.set({ languages: [...sync.settings.languages, lang] }, true);
