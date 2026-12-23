@@ -1931,14 +1931,15 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .dock .remark-change + .remark-text { margin-top: var(--space-1); color: var(--ink-2); font: var(--font-lead); }
 .dock .remark-lost { margin: 0; padding-left: calc(var(--space-8) + var(--space-3)); }
 .dock-ends { display: grid; flex: none; grid-template-columns: 1fr 1fr; gap: var(--space-2); padding: 0 var(--space-5) var(--space-3); }
-.dock-ends .button { border-radius: var(--radius-full); font-weight: 600; }
+.dock-ends .button { font-weight: 600; }
+.dock :is(.dock-ends .button, .remark-send .button) { border-radius: var(--radius-full); corner-shape: round; }
 .dock-foot { display: flex; flex: none; align-items: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-5) max(var(--space-3), var(--foot)); border-top: 1px solid var(--line); }
 .dock-way { display: flex; flex: none; align-items: center; margin-left: calc(var(--space-3) * -1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 /* Whoever answers this one is not on the way to the next. */
 .dock-foot:is(:has(textarea:focus), :has([data-full])) .dock-way { display: none; }
 .dock .remark-field { flex: 1; min-width: 0; margin: 0; padding: var(--space-2) var(--space-4); border-radius: calc(var(--size-touch) / 2); }
 .dock .remark-field textarea { padding: var(--space-half) 0; font: var(--font-touch); line-height: var(--space-6); }
-.dock .remark-send .button { height: 36px; margin-block: 0 var(--space-half); border-radius: var(--radius-full); }
+.dock .remark-send .button { height: 36px; margin-block: 0 var(--space-half); }
 .dock .remark-send [type='submit'] { margin-right: calc(var(--space-2) * -1); padding-inline: var(--space-4); }
 
 /* --- Read out ------------------------------------------------------------------------------------------- */
