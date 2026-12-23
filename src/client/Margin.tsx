@@ -15,7 +15,7 @@ import { allows, isMe, nameOf, NOBODY, useAgents, usePost, useWorld, type World 
 import { Icon } from '#ui/icons.tsx';
 import { still } from '#ui/hooks.ts';
 import { AgentMark, ByMark } from './Marks.tsx';
-import { FIELD_NAMES } from './parts.tsx';
+import { FIELD_NAMES, useGrown } from './parts.tsx';
 import { frameOf, scrollerOf } from './scroll.ts';
 import { ago, Button, composing, fadeOut, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
 import { remove, undoing } from './undo.ts';
@@ -119,15 +119,20 @@ const wordsOf = (content: object[]): string => content.map((node) => {
   return text || wordsOf(inside) || (type === 'hardBreak' ? ' ' : '');
 }).join(' ').trim();
 
+const LOOKS = { bold: 'strong', italic: 'em', underline: 'u', strike: 's', highlight: 'mark', code: 'code' } as const;
+/** With what it looks like, as that may be all that changes. */
+const looked = ({ text = '', marks = [] }: { text?: string; marks?: { type: string }[] }): React.ReactNode =>
+  marks.reduce<React.ReactNode>((inside, { type }) => { const Tag = LOOKS[type as keyof typeof LOOKS]; return Tag ? <Tag>{inside}</Tag> : inside; }, text);
+
 /** A change in words, for where the text itself cannot show it. */
 function Change({ quote, edit }: { quote: string; edit: Edit }) {
-  const come = edit.inline ? edit.content.map((node) => (node as { text?: string }).text ?? '').join('') : wordsOf(edit.content);
+  const come = edit.inline ? edit.content.map((node, index) => <React.Fragment key={index}>{looked(node)}</React.Fragment>) : wordsOf(edit.content);
   return (
     <p className="remark-change">
       {quote && <del>{quote}</del>}
-      {quote && come && ' '}
-      {come && <ins>{come}</ins>}
-      {!quote && !come && t('Another block')}
+      {quote && come.length > 0 && ' '}
+      {come.length > 0 && <ins>{come}</ins>}
+      {!quote && !come.length && t('Another block')}
     </p>
   );
 }
@@ -259,6 +264,7 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
   const [name, setName] = React.useState('');
   const field = React.useRef<HTMLTextAreaElement>(null);
   const caller = React.useRef<HTMLInputElement>(null);
+  useGrown(field, text);
   // A guest says who they are once, with the first thing they write.
   const nameless = guest !== undefined && !guest.name;
   React.useEffect(() => {
@@ -557,14 +563,33 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
   const sheet = React.useRef<HTMLElement>(null);
   React.useLayoutEffect(() => { const element = sheet.current; return () => { if (element) fadeOut(element); }; }, []);
   const shown = draft ? null : thread?.first.id;
+  // From one to the next it grows or sinks to its new height.
+  const height = React.useRef({ seen: 0, goal: 0 });
+  React.useEffect(() => {
+    const element = sheet.current;
+    if (!element) return;
+    const watch = new ResizeObserver(() => { height.current.seen = element.offsetHeight; });
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
+  React.useLayoutEffect(() => {
+    const element = sheet.current;
+    if (!element) return;
+    const { seen } = height.current;
+    for (const one of element.getAnimations()) if (one.id === 'height') one.cancel();
+    const goal = height.current.goal = element.offsetHeight;
+    if (seen && seen !== goal && !still()) element.animate({ height: [`${seen}px`, `${goal}px`] }, { id: 'height', duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+  }, [shown]);
   React.useEffect(() => {
     const place = shown && at.get(shown);
     if (!place) return;
     // The words stay to be seen between the line at the top and the sheet, which may still be on its way.
     const scroller = scrollerOf(editor!.view.dom);
-    const [from, to] = [frameOf(scroller).top, window.innerHeight - sheet.current!.offsetHeight];
+    const [from, to] = [frameOf(scroller).top, window.innerHeight - height.current.goal];
     const { top, bottom } = editor!.view.coordsAtPos(place.from);
-    if (top < from + ROOM || bottom > to - ROOM) scroller.scrollTo({ top: scroller.scrollTop + top - from - (to - from) * 0.3, behavior: still() ? 'auto' : 'smooth' });
+    // Only as far as it has to, with a line or two of what is around them.
+    const by = bottom > to - ROOM ? bottom - to + 3 * ROOM : top < from + ROOM ? top - from - 3 * ROOM : 0;
+    if (by) scroller.scrollTo({ top: scroller.scrollTop + by, behavior: still() ? 'auto' : 'smooth' });
   }, [shown]);
   if (!draft && !thread) return null;
   // A change says itself what it is about.

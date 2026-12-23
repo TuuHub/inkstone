@@ -240,7 +240,8 @@ export function watchKeyboard(): void {
   seen.addEventListener('resize', () => { soon(); rested(); });
   seen.addEventListener('scroll', () => { soon(); nudge(); });
   // A field over the page is chosen without Safari looking for it. One with words in it takes the caret to the finger, and Safari with it.
-  const plain = ({ target }: Event) => (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && takesLetters(target) && !target.value && target.closest(OVER) ? target : null;
+  // Where it is to be written on from the end, the caret is there.
+  const plain = ({ target }: Event) => (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && takesLetters(target) && (!target.value || target.closest('.dock')) && target.closest(OVER) ? target : null;
   // One of the page itself comes up to where it can be seen, as a line of a text does.
   const laid = ({ target }: Event) => (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && takesLetters(target) && !target.closest(OVER) && target.closest('.sheet') ? target : null;
   document.addEventListener('touchstart', (event) => { if (plain(event) || laid(event)) touch(event); }, { passive: true });
@@ -293,6 +294,7 @@ const choose = (event: Lifted, field: HTMLElement) => {
   event.preventDefault();
   field.style.transform = 'translateY(-8000px)';
   field.focus({ preventScroll: true });
+  if (field instanceof HTMLTextAreaElement) field.setSelectionRange(field.value.length, field.value.length);
   window.setTimeout(() => { field.style.transform = ''; });
 };
 export const calmly = {

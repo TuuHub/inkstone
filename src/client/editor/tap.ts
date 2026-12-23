@@ -5,8 +5,8 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 
 import { isPhoneSafari, rise, touch } from '../keyboard.ts';
 
-/** These do something of their own when they are tapped. */
-const OWN = '.ed-piece, a, button, input, textarea, select, label, summary, audio, video, iframe, [role="button"], [data-remark]';
+/** These do something of their own when they are tapped, and marked words only the first time. */
+const OWN = '.ed-piece, a, button, input, textarea, select, label, summary, audio, video, iframe, [role="button"], [data-remark]:not([data-active])';
 
 export function followTaps({ view }: Editor): () => void {
   const text = view.dom;
@@ -33,6 +33,8 @@ export function followTaps({ view }: Editor): () => void {
     rise(event, text, view.coordsAtPos(caret.head), () => {
       view.dispatch(view.state.tr.setSelection(caret));
       view.focus();
+      // As after any other: what was open for the words that were tapped before may go.
+      view.someProp('handleClick', (then) => then(view, at.pos, event as unknown as MouseEvent));
     });
   };
   // Whoever taps a film wants to see it. It is chosen, for what can be done with it, and nobody asked for the keyboard.
