@@ -5,7 +5,7 @@ import type * as React from 'react';
 /** Keys as they stand on the keyboard: `⌘K` on a Mac, `Ctrl K` elsewhere. */
 export const keysOn = (mac: boolean, text: string): string => (mac ? text : text.replaceAll('⌘', 'Ctrl ').replaceAll('⇧', 'Shift ').replaceAll('⌥', 'Alt '));
 
-export const isMac = /Mac|iPhone|iPad/u.test(navigator.platform);
+export const isMac = /Mac|iPhone|iPad/u.test(globalThis.navigator?.platform ?? '');
 export const keys = (text: string) => keysOn(isMac, text);
 /** Whether it is a shortcut and not signs to be typed. */
 export const isKeys = (text: string) => /[⌘⌥⇧]/u.test(text);
