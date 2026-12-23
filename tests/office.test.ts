@@ -14,7 +14,7 @@ beforeAll(() => { for (const name of globals) (globalThis as Record<string, unkn
 afterAll(() => { for (const [name, value] of before) (globalThis as Record<string, unknown>)[name] = value; });
 
 const { readHtml } = await import('../src/client/outside/text.ts');
-const { picturesOfRtf, takePasted } = await import('../src/client/outside/office.ts');
+const { picturesOfRtf, takePasted } = await import('#import/office.ts');
 const schema = getSchema(bareNodes([]));
 
 /** Lists as `*` and `3.`, a step in for each level. */

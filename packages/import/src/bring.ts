@@ -1,16 +1,21 @@
-// Markup from elsewhere, brought to the shapes the text's own blocks are read
-// from. Ghost, WordPress and hand-written pages each have a way to write a
-// gallery or a film; after this there is one. What no block can hold is marked
-// to be kept as it is.
+// Markup from elsewhere, brought to one set of shapes, which are those of
+// Ghost's cards. Ghost, WordPress and hand-written pages each have a way to
+// write a gallery or a film; after this there is one.
 
-import { nameAt, titleFrom } from '#core/shared/attachments.ts';
-import { embedOf } from '#core/shared/text/embeds.ts';
-import { markOf, type DirectiveGrammar } from '#core/shared/text/grammar.ts';
-import { settleCode } from './code.ts';
+import { settleCode, TEXT } from './code.ts';
+import { embedOf } from './embeds.ts';
+import { nameAt, titleFrom } from './names.ts';
+
+// The page may be of a parser that was only lent, so its kinds are known by their numbers.
+const [ELEMENT, COMMENT] = [1, 8];
+
+/** What a site writes in place of an address, or null. */
+export type Mark = (address: string) => string | null;
+const NO_MARK: Mark = () => null;
 
 /** Tags whose point is in the tag, not in the words between. */
 const RAW = 'script, style, form, svg, canvas, object, embed, applet, button, input, select, textarea, math, link[rel="stylesheet"]';
-/** Scripts that only draw what is a block of its own here. */
+/** Scripts that only draw what has a shape of its own. */
 const HELPERS = 'script[src*="platform.twitter.com"], script[src*="instagram.com/embed"], script[src*="player.vimeo.com"], script[src*="embed.js"], script[src*="iframeResizer"], noscript, template';
 
 type Child = globalThis.Node | string;
@@ -79,8 +84,8 @@ const button = (page: Document, link: Element, center: boolean) =>
   make(page, 'div', { class: `kg-card kg-button-card kg-align-${center ? 'center' : 'left'}` }, make(page, 'a', { href: link.getAttribute('href') ?? '' }, words(link)));
 
 /** An address on a line of its own, as something to look at. */
-export function shownAddress(page: Document, address: string, grammar: DirectiveGrammar, caption?: Element | null): HTMLElement {
-  const mark = markOf(address, grammar);
+export function shownAddress(page: Document, address: string, own: Mark, caption?: Element | null): HTMLElement {
+  const mark = own(address);
   if (mark) return make(page, 'p', {}, mark);
   const embed = embedOf(address);
   return embed
@@ -113,7 +118,7 @@ function takeApart(root: ParentNode, page: Document): void {
   }
 }
 
-function wordpress(root: ParentNode, page: Document, grammar: DirectiveGrammar): void {
+function wordpress(root: ParentNode, page: Document, own: Mark): void {
   for (const line of root.querySelectorAll('.wp-block-spacer, .screen-reader-text, .sharedaddy, .jp-relatedposts')) line.remove();
   // Outer first: a gallery holds figures of its own.
   for (const box of root.querySelectorAll<HTMLElement>('.wp-block-gallery, .blocks-gallery-grid, .gallery, .tiled-gallery')) {
@@ -128,7 +133,7 @@ function wordpress(root: ParentNode, page: Document, grammar: DirectiveGrammar):
     if (!box.isConnected) continue;
     const address = words(box.querySelector('.wp-block-embed__wrapper') ?? box);
     if (box.querySelector('iframe') || !/^https?:\/\/\S+$/u.test(address)) continue;
-    box.replaceWith(shownAddress(page, address, grammar, box.querySelector('figcaption')));
+    box.replaceWith(shownAddress(page, address, own, box.querySelector('figcaption')));
   }
   for (const box of root.querySelectorAll('.wp-block-file')) {
     const link = box.querySelector('a[href]');
@@ -177,12 +182,12 @@ function quotes(root: ParentNode, page: Document): void {
 }
 
 /**
- * A picture in a line of text is a block between two lines here. A line in
+ * A picture in a line of text becomes one between two lines. A line in
  * italics right under it was its caption.
  */
 function liftImages(root: ParentNode, page: Document): void {
-  const isGap = (node: ChildNode | undefined) => node?.nodeName === 'BR' || (node?.nodeType === Node.TEXT_NODE && !node.textContent!.trim());
-  const isPicture = (node: ChildNode) => node.nodeName === 'IMG' || (node.nodeType === Node.ELEMENT_NODE && node.nodeName !== 'FIGURE' && !words(node as Element) && (node as Element).querySelectorAll('img').length === 1);
+  const isGap = (node: ChildNode | undefined) => node?.nodeName === 'BR' || (node?.nodeType === TEXT && !node.textContent!.trim());
+  const isPicture = (node: ChildNode) => node.nodeName === 'IMG' || (node.nodeType === ELEMENT && node.nodeName !== 'FIGURE' && !words(node as Element) && (node as Element).querySelectorAll('img').length === 1);
   for (const line of root.querySelectorAll('p, h1, h2, h3, h4, h5, h6')) {
     if (!line.querySelector('img') || line.closest('figure, .kg-card')) continue;
     const nodes = [...line.childNodes];
@@ -233,8 +238,9 @@ function tasks(root: ParentNode): void {
 }
 
 export interface BringOptions {
-  grammar: DirectiveGrammar;
-  /** Also keep what no block can hold. Off for the clipboard, which carries a page's own scraps. */
+  /** An address that is something of the site's own becomes this line instead of a frame or a card. */
+  mark?: Mark;
+  /** Marks what has no shape of its own, such as a form or a script, as `<div data-raw-html="…">`. Leave it off for the clipboard, which carries a page's own scraps. */
   keep?: boolean;
 }
 
@@ -250,20 +256,20 @@ function raise(root: ParentNode): void {
 }
 
 /** Works on `root` in place. */
-export function bring(root: HTMLElement, { grammar, keep = false }: BringOptions): void {
+export function bring(root: HTMLElement, { mark: own = NO_MARK, keep = false }: BringOptions = {}): void {
   const page = root.ownerDocument;
   root.querySelectorAll(HELPERS).forEach((element) => element.remove());
   raise(root);
 
   // Ghost marks where hand-written markup begins and ends.
-  const walk = page.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  const walk = page.createTreeWalker(root, 128);
   const comments: Comment[] = [];
   while (walk.nextNode()) comments.push(walk.currentNode as Comment);
   for (const begin of comments) {
     if (!/^\s*kg-card-begin: html\s*$/u.test(begin.data)) continue;
     const parts: ChildNode[] = [];
-    for (let node = begin.nextSibling; node && !(node.nodeType === Node.COMMENT_NODE && /kg-card-end: html/u.test((node as Comment).data)); node = node.nextSibling) parts.push(node);
-    const isRaw = parts.some((part) => part instanceof Element ? part.matches(RAW) || part.querySelector(RAW) : false);
+    for (let node = begin.nextSibling; node && !(node.nodeType === COMMENT && /kg-card-end: html/u.test((node as Comment).data)); node = node.nextSibling) parts.push(node);
+    const isRaw = parts.some((part) => part.nodeType === ELEMENT && ((part as Element).matches(RAW) || (part as Element).querySelector(RAW)));
     if (!keep || !isRaw) continue;
     const box = make(page, 'div');
     begin.before(box);
@@ -276,7 +282,7 @@ export function bring(root: HTMLElement, { grammar, keep = false }: BringOptions
   root.querySelectorAll('figcaption').forEach((caption) => settleCaption(caption, page));
   root.querySelectorAll('img').forEach(settleImage);
   takeApart(root, page);
-  wordpress(root, page, grammar);
+  wordpress(root, page, own);
   quotes(root, page);
   liftImages(root, page);
   tasks(root);
@@ -285,7 +291,7 @@ export function bring(root: HTMLElement, { grammar, keep = false }: BringOptions
     const link = card.querySelector('a[href]');
     const caption = card.querySelector('.kg-file-card-caption');
     if (!link) continue;
-    // A title is all a file says here. What else was said of it stands under it.
+    // A title is all a file says. What else was said of it stands under it.
     if (words(caption)) card.after(make(page, 'p', {}, words(caption)));
     card.replaceWith(paper(page, { url: link.getAttribute('href')!, title: words(card.querySelector('.kg-file-card-title')), name: link.getAttribute('download') || words(card.querySelector('.kg-file-card-filename')), size: words(card.querySelector('.kg-file-card-filesize')) }));
   }
@@ -294,7 +300,7 @@ export function bring(root: HTMLElement, { grammar, keep = false }: BringOptions
     if (link) card.replaceWith(bookmark(page, { url: link.getAttribute('href')!, title: words(card.querySelector('.kg-nft-title')), description: words(card.querySelector('.kg-nft-description')), image: card.querySelector('img')?.getAttribute('src') ?? '' }));
   }
   for (const frame of root.querySelectorAll('iframe')) {
-    const mark = markOf(frame.getAttribute('src') ?? '', grammar);
+    const mark = own(frame.getAttribute('src') ?? '');
     if (mark) (frame.closest('figure') ?? frame).replaceWith(make(page, 'p', {}, mark));
   }
 

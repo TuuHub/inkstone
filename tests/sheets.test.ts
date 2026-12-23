@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { unzip } from '../src/client/outside/zip.ts';
+import { unzip } from '#import/zip.ts';
 import { Folder, openDatabase, readConfig, start } from '#core/server/machine.ts';
 import { measure } from '#core/server/sheets/index.ts';
 import { PRINT } from '#core/server/sheets/print.ts';
