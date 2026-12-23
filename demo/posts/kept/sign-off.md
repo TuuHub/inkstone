@@ -2,7 +2,11 @@
 id: demo-kept-sign-off
 keptAs: snippet
 lang: zh
-title: 落款
+title: 信末落款
 ---
 
-{author}，写于{date}，雨还没停。
+此致
+敬礼
+
+{author}
+{date}

@@ -68,7 +68,7 @@ test('a formula is written as in Typst where it can be, and always taken', () =>
 });
 
 test('every kind of content in the demo is taken, and comes as a folder with its pictures', async () => {
-  const words = readFileSync(join(root, 'demo/posts/one-of-everything.md'), 'utf8').replace(/^---[\s\S]*?\n---\n/u, '').replaceAll('../media/', 'http://localhost:9/media/');
+  const words = readFileSync(join(root, 'demo/bench/one-of-everything.md'), 'utf8').replace(/^---[\s\S]*?\n---\n/u, '').replaceAll('../media/', 'http://localhost:9/media/');
   const { app } = at.up!;
   app.store.apply({ id: 'change-1', model: 'post', record: 'post-all', op: 'create', at: new Date().toISOString(), set: { title: 'All', lang: 'en' } }, 'owner');
   app.store.write('post-all', app.texts.difference(app.store.doc('post-all'), app.texts.piece(words))!, 'owner');
@@ -148,5 +148,14 @@ test('a line stands where it was put', () => {
   const { main } = asTypst(sheet('<h2 style="text-align:center">A</h2><p style="text-align:right">b<br>c</p><p style="text-align:center"></p>'), 'sans');
   expect(main).toContain('#align(center)[\n  = A\n]\n\n#align(right)[\n  b \\\n  c\n]');
   expect(main.match(/#align/gu)).toHaveLength(2);
+  expect(against(main)).toEqual([]);
+});
+
+test('a widget the text names by its number has one on paper too', async () => {
+  const { app } = at.up!;
+  app.store.apply({ id: 'change-w', model: 'post', record: 'post-widget', op: 'create', at: new Date().toISOString(), set: { title: 'One', lang: 'en' } }, 'owner');
+  app.store.write('post-widget', app.texts.difference(app.store.doc('post-widget'), app.texts.piece(`See [@fig:tide].\n\n:::widget {src="${at.origin}/widget/${'a'.repeat(32)}.html" title="The tide" label="fig:tide"}\nTwice a day\n:::`))!, 'owner');
+  const { main } = await app.sheets.typst(app.store.get('post', 'post-widget')!, 'en');
+  expect(main).toContain('caption: [Twice a day], kind: image) <fig:tide>');
   expect(against(main)).toEqual([]);
 });

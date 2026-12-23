@@ -2,10 +2,10 @@
 id: demo-paper
 lang: zh
 title: Attention Is All You Need
-excerpt: 一篇论文的草稿，和同事、和 Agent 一起写。
 authors: [yan, wren]
 stage: writing
 at: 2026-07-02T10:00:00+08:00
+sheet: { look: academic }
 ---
 
 :::callout 📄

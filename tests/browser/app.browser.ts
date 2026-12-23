@@ -10,7 +10,7 @@ test('somebody comes in by the door', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Your name').fill('Ada');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Something is wrong with Neil');
 });
 
 test('a finger comes in by the door at the first tap', async ({ browser, baseURL }) => {
@@ -31,7 +31,7 @@ test('a finger comes in by the door at the first tap', async ({ browser, baseURL
   const { x, y, width, height } = (await on.boundingBox())!;
   await page.touchscreen.tap(x + width / 2, y + height / 2);
   await page.clock.resume();
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Something is wrong with Neil');
   await context.close();
 });
 
@@ -108,8 +108,8 @@ test('all of the bar over a selection is within a phone', async ({ browser, base
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
-  await page.goto('/p/demo-everything');
-  await textOf(page).getByText('A line in the middle').dblclick({ position: { x: 170, y: 12 } });
+  await page.goto('/p/demo-invite');
+  await textOf(page).getByText('Saturday, 15 May 2027').dblclick({ position: { x: 170, y: 12 } });
   const bar = page.getByRole('toolbar', { name: 'Formatting' });
   await expect(bar.getByRole('button', { name: 'Comment' })).toBeInViewport({ ratio: 1 });
   await expect(bar.getByRole('button', { name: 'Text style' })).toBeInViewport({ ratio: 1 });
@@ -118,7 +118,7 @@ test('all of the bar over a selection is within a phone', async ({ browser, base
 
 test('every kind of content opens', async ({ inside: page }) => {
   await page.goto('/published');
-  await page.getByRole('main').getByRole('link', { name: 'One of Everything' }).first().click();
+  await page.getByRole('main').getByRole('link', { name: 'Two Days in the Hills' }).first().click();
   await expect(textOf(page)).not.toBeEmpty();
   await expect(textOf(page).locator('table').first()).toBeAttached();
 });
@@ -224,14 +224,14 @@ test('a post begins as a template, and a part of it is kept and put in again', a
   await expect(textOf(page).getByRole('heading', { name: 'The second' })).toHaveCount(2);
 
   await page.goto('/templates');
-  await expect(page.getByRole('main').getByRole('link')).toHaveText(['Field note', 'Another question', 'How it was measured', 'Sign-off']);
+  await expect(page.getByRole('main').getByRole('link')).toHaveText(['Weekly report', 'Another question', 'Reprinting', 'Sign-off']);
   await page.goto('/drafts');
   await expect(page.getByRole('main').getByRole('link', { name: 'Homework 2' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Another question' })).toHaveCount(0);
 });
 
 test('a post is kept as a template to begin others as', async ({ inside: page }) => {
-  await page.goto('/p/demo-ready');
+  await page.goto('/p/demo-books');
   await page.locator('.head').getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Template', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Save as template' }).click();
@@ -302,15 +302,15 @@ test('a new block of code begins in the language chosen last', async ({ inside: 
     await page.getByRole('option', { name: 'Code block' }).click();
     await page.keyboard.type('as it is');
   };
-  await add('demo-rain');
+  await add('demo-build');
   await expect(kind).toHaveText('Plain text');
   await kind.click();
   await page.keyboard.type('pyth');
   await page.keyboard.press('Enter');
   await expect(kind).toHaveText('Python');
   // The shortcut that makes one unmakes one, whatever language that is in.
-  const other = textOf(page).locator('.ed-code', { hasNotText: 'as it is' });
-  await expect(other.locator('.ed-code-kind')).toHaveText('JavaScript');
+  const other = textOf(page).locator('.ed-code', { hasText: 'frozen-lockfile' });
+  await expect(other.locator('.ed-code-kind')).toHaveText('Dockerfile');
   // It stays where it is while a hand comes for it.
   await page.mouse.move(2, 2);
   const at = (await other.locator('.ed-code-kind').boundingBox())!.x;
@@ -321,20 +321,20 @@ test('a new block of code begins in the language chosen last', async ({ inside: 
   await page.keyboard.press('ControlOrMeta+Shift+Backslash');
   await expect(other).toHaveCount(0);
   // It is known in every text.
-  await add('demo-asked');
+  await add('demo-recipe');
   await expect(kind).toHaveText('Python');
 });
 
 test('the line under a cover is one text, whose picture it is included', async ({ inside: page }) => {
-  await page.goto('/p/demo-asked');
+  await page.goto('/p/demo-build');
   const line = page.getByRole('textbox', { name: 'Cover caption' });
-  await expect(line).toHaveText('Photo by Tobias Reich / Unsplash');
+  await expect(line).toHaveText('Photo by Surya Krishna / Unsplash');
   await line.focus();
   await page.keyboard.press('Home');
   await page.keyboard.type('A quiet street · ');
   await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   await page.reload();
-  await expect(line).toHaveText('A quiet street · Photo by Tobias Reich / Unsplash');
+  await expect(line).toHaveText('A quiet street · Photo by Surya Krishna / Unsplash');
   await expect(line.getByRole('link')).toHaveCount(2);
   await line.focus();
   await page.keyboard.press('ControlOrMeta+a');
@@ -366,7 +366,7 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await expect(page.locator('.entry-title').first()).toBeVisible();
   await expect(page.locator('.entry-opening:visible')).toHaveCount(0);
 
-  await page.goto('/p/demo-rain');
+  await page.goto('/p/demo-trip');
   await textOf(page).locator('p').nth(1).dblclick();
   const bar = page.getByRole('toolbar', { name: 'Formatting' });
   // The shortcut for a link still has its field.
@@ -381,7 +381,7 @@ test('in focus mode the line that is written stays where it is', async ({ inside
   await page.goto('/settings/write');
   await page.locator('[data-name="Focus mode"]').getByRole('button').click();
   await page.getByRole('menuitemradio', { name: 'Sentence' }).click();
-  await page.goto('/p/demo-rain');
+  await page.goto('/p/demo-trip');
   await textOf(page).focus();
   await page.keyboard.press('ControlOrMeta+End');
   // As when pictures further up are still on their way.
@@ -489,7 +489,7 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
 });
 
 test('a space is dragged to where somebody wants it', async ({ inside: page }) => {
-  await page.goto('/p/demo-asked');
+  await page.goto('/p/demo-build');
   const spaces = page.locator('.side-space > .side-row');
   const notes = page.locator('.side-space > a[href="/s/demo-notes"]');
   const order = () => spaces.evaluateAll((all) => all.map((row) => row.getAttribute('href')));
@@ -568,7 +568,7 @@ test('what was used last is near, and what was folded stays folded, in every bro
     await page.keyboard.press('Enter');
     await page.keyboard.type('/');
   };
-  await page.goto('/p/demo-rain');
+  await page.goto('/p/demo-trip');
   await textOf(page).waitFor();
   await ask();
   await expect(offered.first()).toHaveText('Picture');
@@ -593,7 +593,7 @@ test('what was used last is near, and what was folded stays folded, in every bro
   await page.waitForTimeout(600);
 
   await page.evaluate(() => localStorage.clear());
-  await page.goto('/p/demo-asked');
+  await page.goto('/p/demo-build');
   await textOf(page).waitFor();
   await expect(notes.locator('.side-space [aria-expanded]')).toHaveAttribute('aria-expanded', 'false');
   await ask();

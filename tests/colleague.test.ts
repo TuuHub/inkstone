@@ -12,9 +12,9 @@ writeFileSync(join(dist, 'parts/index.json'), JSON.stringify({ react: { gives: [
 writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: {}, nodes: {} }));
 for (const name of ['react', 'recharts']) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
-const { ASKS, Colleague } = await import('../demo/colleague.ts');
+const { ASKS, Company } = await import('../demo/colleague.ts');
 const { fill } = await import('../demo/fill.ts');
-const { AGENT, SPEECH_HERE, WREN } = await import('../demo/library.ts');
+const { AGENT, BEA, DOT, FIRST, MAGS, SPEECH_HERE, WREN } = await import('../demo/library.ts');
 const { createApp } = await import('#core/server/app.ts');
 const { OWNER } = await import('#core/server/auth.ts');
 const { configFrom } = await import('#core/server/config.ts');
@@ -33,21 +33,21 @@ const made = async (lang: 'zh' | 'en') => {
 type App = Awaited<ReturnType<typeof made>>;
 
 let app: App;
-let wren: InstanceType<typeof Colleague>;
+let company: InstanceType<typeof Company>;
 let leave: () => void;
 /** The visitor is in a text, as a browser says it. */
-const goTo = (body: string | null) => { app.hear(mine, JSON.stringify({ type: 'here', body })); wren.look(); };
+const goTo = (body: string | null) => { app.hear(mine, JSON.stringify({ type: 'here', body })); company.look(); };
 let mine: Parameters<App['hear']>[0];
 beforeEach(async () => {
   app = await made('zh');
-  wren = new Colleague(app, 0);
+  company = new Company(app, 0);
   const cookie = app.auth.startSession(new Request(config.origin), OWNER).split(';')[0]!;
   mine = { id: 'mine', session: app.auth.sessionOf(new Request(config.origin, { headers: { cookie } }))!, ready: false, here: null, send: () => undefined, close: () => undefined };
   app.lines.add(mine);
   app.hear(mine, JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS }));
-  leave = () => { app.leave(mine); wren.look(); };
+  leave = () => { app.leave(mine); company.look(); };
 });
-afterEach(() => { wren.go(); app.close(); });
+afterEach(() => { company.go(); app.close(); });
 process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
 
 const said = (body: string) => app.texts.read(app.store.doc(body)).textContent;
@@ -56,48 +56,66 @@ const until = async (what: () => boolean) => { for (let i = 0; i < 400 && !what(
 const others = () => [...app.lines].filter((line) => line !== mine);
 const thread = () => app.store.list('remark').find(({ by, parent, body, text }) => by === AGENT && !parent && body === 'demo-paper' && text.includes('512'));
 
-test('a colleague comes with the visitor, writes once, and leaves with them', async () => {
+const names = () => others().map(({ session }) => app.auth.personIn(session)!).sort();
+
+test('they come with the visitor, write once, and leave with them', async () => {
   expect(others()).toEqual([]);
-  goTo('demo-start');
-  await until(() => said('demo-start').includes('天亮以后，屋檐还在往下滴。'));
-  expect(others().map((line) => line.here?.body)).toEqual(['demo-start']);
+  goTo(FIRST);
+  await until(() => said(FIRST).includes('说：“你饿不饿？我煮碗面给你吃。”') && said(FIRST).includes('是我。桃子，我是你姐姐。'));
+  expect(names()).toEqual([BEA, DOT, MAGS].sort());
+  expect(new Set(others().map((line) => line.here?.body))).toEqual(new Set([FIRST]));
   leave();
   expect(others()).toEqual([]);
   app.lines.add(mine);
-  goTo('demo-start');
-  await until(() => others().length === 1);
+  goTo(FIRST);
+  await until(() => others().length === 3);
   await Bun.sleep(50);
-  expect(times('demo-start', '天亮以后')).toBe(1);
+  for (const words of ['说，空气。', '是我。桃子', '打印机坏了']) expect([words, times(FIRST, words)]).toEqual([words, 1]);
   // In a text of the visitor's own nobody turns up.
   goTo('demo-note-lines');
   expect(others()).toEqual([]);
 });
 
-test('the colleague goes on below once the visitor has written in the paragraph, not before', async () => {
-  const more = '猫还在窗台上，等它再下一场。';
-  goTo('demo-start');
-  await until(() => said('demo-start').includes('屋檐还在往下滴。'));
+test('one says something in the margin and the others answer, once', async () => {
+  const thread = () => app.store.list('remark').filter(({ by, text }) => by === MAGS && text.includes('23:14'));
+  const answers = () => app.store.list('remark').filter(({ parent }) => parent === thread()[0]?.id).map(({ by }) => by);
+  goTo(FIRST);
+  await until(() => answers().length === 2);
+  expect(answers().sort()).toEqual([DOT, BEA].sort());
+  goTo(null);
+  goTo(FIRST);
+  await until(() => others().length === 3);
   await Bun.sleep(50);
-  expect(said('demo-start')).not.toContain('猫还在窗台上');
-  const { find } = wren as unknown as { find: (body: string, words: string) => { line: { insert(at: number, words: string): void; doc: import('yjs').Doc }; at: number } };
-  // The visitor's own copy of the text, changed as a browser would.
-  const theirs = app.store.doc('demo-start');
-  const before = Y.encodeStateVector(theirs);
-  const line = find.call({ app, doc: () => theirs, find }, 'demo-start', '屋檐还在往下滴。').line;
-  line.insert(0, '我写的。');
-  app.store.write('demo-start', Y.encodeStateAsUpdate(theirs, before), OWNER);
-  await until(() => said('demo-start').includes(more));
-  expect(said('demo-start')).toContain(`屋檐还在往下滴。${more}`);
-  expect(said('demo-start')).toContain('我写的。昨天夜里');
+  expect(thread()).toHaveLength(1);
 });
 
-test('leaves in the middle of a word, and nothing is written after that', async () => {
-  goTo('demo-start');
-  await until(() => said('demo-start').includes('天亮'));
-  goTo(null);
-  const before = said('demo-start');
+test('one goes on below once the visitor has written there, not before', async () => {
+  const more = '等一下，我先编个号：证据九。';
+  goTo(FIRST);
+  await until(() => said(FIRST).includes('我煮碗面给你吃'));
   await Bun.sleep(50);
-  expect(said('demo-start')).toBe(before);
+  expect(said(FIRST)).not.toContain(more);
+  // The visitor's own copy of the text, changed as a browser would: a paragraph after the line that asks for one.
+  const theirs = app.store.doc(FIRST);
+  const before = Y.encodeStateVector(theirs);
+  const all = app.texts.fragment(theirs);
+  const at = all.toArray().findIndex((node) => node.toString().includes('下一集由你来写'));
+  const [mineNow, words] = [new Y.XmlElement('paragraph'), new Y.XmlText()];
+  mineNow.insert(0, [words]);
+  all.insert(at + 1, [mineNow]);
+  words.insert(0, '目击者开口了。');
+  app.store.write(FIRST, Y.encodeStateAsUpdate(theirs, before), OWNER);
+  await until(() => said(FIRST).includes(more));
+  expect(said(FIRST)).toContain(`下一集由你来写：目击者开口了。${more}`);
+});
+
+test('they leave in the middle of a word, and nothing is written after that', async () => {
+  goTo(FIRST);
+  await until(() => said(FIRST).includes('他说'));
+  goTo(null);
+  const before = said(FIRST);
+  await Bun.sleep(50);
+  expect(said(FIRST)).toBe(before);
 });
 
 test('an agent finds the mistake, and the colleague goes on once it is settled', async () => {
@@ -131,10 +149,11 @@ test('whoever reads English finds the notes, spaces and tags in English', async 
   expect(notes.length).toBeGreaterThan(9);
   const all = [...names, ...notes.flatMap(({ id, title }) => [title, other.texts.read(other.store.doc(id)).textContent])];
   expect(all.filter((words) => !words || /\p{Script=Han}/u.test(words))).toEqual([]);
-  // And beside the introduction only what an agent suggests in English.
-  expect(other.store.list('remark').filter(({ post, edit }) => post === 'demo-start' && edit).map(({ body }) => body)).toEqual(['demo-start']);
+  // And in the margin only what is said in English.
+  expect(other.store.list('remark').filter(({ post, edit }) => post === FIRST && edit)).toHaveLength(1);
   // What has both languages begins with English.
-  expect(other.store.list('post').filter(({ title }) => /^\p{Script=Han}/u.test(title)).map(({ id }) => id)).toEqual(['demo-broken']);
+  expect(other.store.list('post').filter(({ title }) => /^\p{Script=Han}/u.test(title)).map(({ id }) => id)).toEqual([]);
   expect(other.texts.read(other.store.doc('demo-start:zh')).textContent).toContain('点任何一处都能修改');
+  expect(other.store.list('remark').filter(({ body, text, edit }) => !body.endsWith(':zh') && /\p{Script=Han}/u.test(text + JSON.stringify(edit)))).toEqual([]);
   other.close();
 });

@@ -4,40 +4,56 @@
 how to sign in. What you write in `data` stays as it is. `--fresh` throws the demo
 away and makes it again; it comes out the same for everybody.
 
-- **雨季总会再来 / The Rains Come Back** is one article in two languages with a
-  bit of everything in its place: widgets, film, sound, a chat, a poem.
+Every post is an example of somebody using Inkstone for something, and together
+they show all it does:
+
+- **老周出轨证据汇编 / The Case Against Neil** is where visitors begin: a case file
+  that three friends write together, live, for a PDF with a cover, contents and
+  numbered exhibits. Comments, suggestions, references and the version history are
+  part of the plot.
+- **写在这里，发到你自己的网站 / Write here** says what Inkstone does.
+- **Attention Is All You Need** is a paper: formulas, works cited, numbers, the
+  academic look, and somebody who writes along.
+- A trip, a recipe in two languages, a technical post waiting for a yes to an agent,
+  a list of books with a reader's comments, a letter for paper, an unlisted
+  invitation. Drafts stand at every stage, one of them put off until today.
+- **周三夜跑 / Wednesday Runners** has a report each week from one template, with
+  fields of its own. **民宿入住手册 / House Guide** has pages under pages, put in
+  order by hand.
+- Notes, a diary, a template and two snippets in `posts/kept`. **作业 1 / Homework 1**
+  follows the template for homework.
+- One post was deleted by an agent, and a note with the page under it by the owner.
+  They are in the trash.
+
+Most posts are in Chinese or in English, whichever a visitor reads. `name.en.md`
+beside `name.md` is the English one.
+
+## For those who work on Inkstone
+
+`bench` is filled in with `bun run demo` only, and visitors never see it:
+
 - **One of Everything** has each kind of content in every form it can take. Look
   here after a change to how something is drawn.
 - **样样都坏了一点** is a draft in which something is wrong with every block.
-- Drafts stand at every stage. One is put off for some weeks, one without a day,
-  and one was put off until today.
-- **手记** is a template and **怎么量的** and **落款** are snippets, in `posts/kept`.
-- **作业 1** among the notes follows the template for homework: its questions count
-  themselves, one refers to another, and the next homework takes over the student number.
-- One was deleted by an agent, and a note with the page under it by the owner. They
-  are in the trash.
-- The site of **The Gauge** says itself that it wants two numbers of each week, and
-  the draft of week 25 cannot go out without one.
-- The others are long, titled at length, in many scripts, unlisted, put away,
-  changed since they went out, or waiting for a yes to an agent. Three drafts got
-  their search description from one, as a single job.
+- The others are long, titled at length, or in many scripts.
 
 **A new kind of content, or a new form of one, goes into
-`posts/one-of-everything.md`**: `tests/demo.test.ts` fails until each is there.
+`bench/one-of-everything.md`**: `tests/demo.test.ts` fails until each is there. It
+also has to be in a post for visitors.
 
 **The posts named under `READINGS` in `library.ts` are read out**, and their sound
 lies in `speech`. After a change to one of them, `bun demo/speak.ts` with the
 address of a speech server makes what is missing.
 
-Nothing here is about anybody. Pictures, film and sound are not under the licence
+Nobody in here is real, and neither is anything they did. Pictures, film and sound are not under the licence
 of Inkstone: `media/credits.ts` says whose they are and on what terms. The voices
 are those of Kokoro 1.1, a free model (Apache 2.0).
 
 ## Open to everybody
 
 `demo/compose.yaml` runs the demo as a public server. Each visitor gets a copy of
-their own, which is deleted a day after they were last there. Wren, who writes
-along in the introduction and in the paper, is played by `demo/colleague.ts`.
+their own, which is deleted a day after they were last there. The three friends in
+the case and Wren in the paper are played by `demo/colleague.ts`, and say so.
 
 ```sh
 ORIGIN=https://demo.example.com docker compose -f demo/compose.yaml up -d --build

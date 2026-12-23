@@ -5,65 +5,75 @@ import type { SettingsFields, SpaceFields, TagFields } from '#core/shared/model.
 import type { Song } from '#core/shared/outside.ts';
 import type { Says } from '#core/shared/says.ts';
 
-/** Somebody who writes along in the public demo: colleague.ts. */
+/** Those who write along in the public demo: colleague.ts. Wren in the paper, the three friends in the case. */
 export const WREN = 'p_0e4a7c52-6b1d-4f38-9c27-5a8e13d0b964';
-/** The name says it wherever it stands: at the caret, in the margin, on the face. */
-export const WREN_HERE = { zh: 'Wren（演示）', en: 'Wren (demo)', email: 'wren@example.com', avatar: '/face/7.svg' };
+export const BEA = 'p_3c1f9a40-7d25-4e8b-a6f1-92b7e04d5c18';
+export const DOT = 'p_8e62b7d1-05f4-4a39-b8c0-1d73f6a2e945';
+export const MAGS = 'p_b57d0e2c-9a83-4c16-8f4e-60c9d1b3a7f2';
+/** Their names say it wherever they stand: at the caret, in the margin, on the face. */
+export const PLAYED: Record<string, { author: string; zh: string; en: string; email: string; avatar: string }> = {
+  [WREN]: { author: 'demo-wren', zh: 'Wren', en: 'Wren', email: 'wren@example.com', avatar: '/face/7.svg' },
+  [BEA]: { author: 'demo-bea', zh: '桃子', en: 'Bea', email: 'bea@example.com', avatar: '/face/18.svg' },
+  [DOT]: { author: 'demo-dot', zh: '可乐', en: 'Dot', email: 'dot@example.com', avatar: '/face/66.svg' },
+  [MAGS]: { author: 'demo-mags', zh: '年糕', en: 'Mags', email: 'mags@example.com', avatar: '/face/72.svg' },
+};
+export const nameOf = (id: string, lang: 'zh' | 'en'): string => (lang === 'zh' ? `${PLAYED[id]!.zh}（演示）` : `${PLAYED[id]!.en} (demo)`);
 
 export const SETTINGS_HERE: Partial<SettingsFields> = {
   name: 'Rain Check', languages: ['zh', 'en'], music: true, credits: true, comments: true,
   authors: [
-    { id: 'demo-yan', name: '阿檐', url: '', avatar: '', bio: '住过几座多雨的城市。', person: 'owner' },
-    { id: 'demo-moss', name: 'Moss Keller', url: 'https://example.com/moss', avatar: '', bio: 'Keeps a bucket on the roof.' },
-    { id: 'demo-wren', name: 'Wren', url: '', avatar: '', bio: '', person: WREN },
+    { id: 'demo-yan', name: '阿檐', url: '', avatar: '', bio: '写去过的地方和做过的菜。', person: 'owner' },
+    { id: 'demo-moss', name: 'Moss Keller', url: 'https://example.com/moss', avatar: '', bio: 'Runs on Wednesdays.' },
   ],
 };
 export const OWNER_HERE = { name: '阿檐', email: 'yan@example.com', avatar: 'cat-face.jpg' };
 
 /** By the folder their posts are in. `en`: its name for whoever reads English. */
 export const SPACES: Record<string, { id: string; en?: string; set: Partial<SpaceFields> }> = {
-  notes: { id: 'demo-notes', en: 'Notes', set: { name: '笔记', icon: '🌧️', kind: 'notes', order: 1 } },
+  notes: { id: 'demo-notes', en: 'Notes', set: { name: '笔记', icon: '🗒️', kind: 'notes', order: 1 } },
   diary: { id: 'demo-diary', en: 'Diary', set: { name: '日记', kind: 'notes', sort: 'date', order: 2 } },
-  gauge: { id: 'demo-gauge', set: { name: 'The Gauge', icon: '🪣', kind: 'site', order: 3 } },
-  manual: { id: 'demo-manual', set: { name: 'Gauge Manual', kind: 'site', sort: 'hand', order: 4 } },
+  club: { id: 'demo-club', en: 'Wednesday Runners', set: { name: '周三夜跑', icon: '🏃', kind: 'site', order: 3 } },
+  guide: { id: 'demo-guide', en: 'House Guide', set: { name: '民宿入住手册', kind: 'site', sort: 'hand', order: 4 } },
 };
 
 /** Which page says how things are written in a space, by the space. */
 export const CONVENTIONS: Record<string, string> = { default: 'demo-note-conventions' };
 
-/** What the site of The Gauge says of itself: every week has two numbers it shows in a chart. */
-export const GAUGE_SAYS: Says = {
-  at: 'https://gauge.example.com/.well-known/inkstone.json',
-  fields: [
-    { key: 'rain', label: 'Rain, mm', type: 'number', min: 0, required: true },
-    { key: 'wettest', label: 'Wettest day', type: 'choice', options: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] },
-  ],
+/** What the site of the runners says of itself: every week has two answers it shows in a chart. */
+export const CLUB_SAYS: Record<'zh' | 'en', Says> = {
+  zh: { at: 'https://runners.example.com/.well-known/inkstone.json', fields: [
+    { key: 'km', label: '平均距离（公里）', type: 'number', min: 0, required: true },
+    { key: 'mood', label: '感受', type: 'choice', options: ['轻松', '刚好', '冷', '不想再跑'] },
+  ] },
+  en: { at: 'https://runners.example.com/.well-known/inkstone.json', fields: [
+    { key: 'km', label: 'Average distance, km', type: 'number', min: 0, required: true },
+    { key: 'mood', label: 'How it felt', type: 'choice', options: ['Easy', 'Just right', 'Cold', 'Never again'] },
+  ] },
 };
 
 export const TAGS: (TagFields & { slug: string })[] = [
-  { slug: 'rain', name: '雨', 'name:en': 'Rain' },
-  { slug: 'field-notes', name: '手记', 'name:en': 'Field notes' },
-  { slug: 'workshop', name: '工具间', 'name:en': 'Workshop' },
-  { slug: 'umbrellas', name: '伞', 'name:en': 'Umbrellas' },
-  { slug: 'tin-roofs', name: '铁皮屋顶', 'name:en': 'Tin roofs' },
+  { slug: 'travel', name: '旅行', 'name:en': 'Travel' },
+  { slug: 'kitchen', name: '厨房', 'name:en': 'Kitchen' },
+  { slug: 'work', name: '工作', 'name:en': 'Work' },
+  { slug: 'books', name: '读书', 'name:en': 'Books' },
+  { slug: 'home', name: '家', 'name:en': 'Home' },
 ];
 
 /** Who reads the posts out. What they said lies in `speech`: see speak.ts. */
 export const SPEECH_HERE = {
   maker: 'custom', address: 'https://speech.example.com/v1', models: { custom: 'kokoro' }, voices: { custom: 'zf_001' },
-  // A village no voice knows.
-  says: [['Mawsynram', 'Mousin ram']],
+  // What a voice would spell out.
+  says: [['CNY', 'yuan']],
 };
 /** Texts there is a reading of. `out`: made already, and heard by readers. The others have it once somebody asks for it. */
 export const READINGS: { post: string; lang: string; voice?: string; out?: true }[] = [
-  { post: 'demo-rain', lang: 'zh', out: true },
-  { post: 'demo-rain', lang: 'en', voice: 'af_maple', out: true },
-  { post: 'demo-changed', lang: 'en', voice: 'af_maple' },
-  { post: 'demo-revising', lang: 'en', voice: 'af_maple' },
-  { post: 'demo-ready', lang: 'zh' },
+  { post: 'demo-trip', lang: 'zh', out: true },
+  { post: 'demo-trip', lang: 'en', voice: 'af_maple', out: true },
+  { post: 'demo-recipe', lang: 'zh' },
+  { post: 'demo-recipe', lang: 'en', voice: 'af_maple' },
 ];
 /** What the settings offer to try a voice with, in both languages. */
-export const TRIED = ['每一滴雨，都是一百万次没有错过。', 'Every drop of rain is a million times of not having missed each other.'];
+export const TRIED = ['你饿不饿？我煮碗面给你吃。', 'Are you hungry? I will make you some noodles.'];
 /** A place that hears of each post, and a repository that is given each. Neither is there: demo/elsewhere.ts answers for both. */
 export const LISTENER = 'https://hooks.example.com/rain-check';
 export const REPOSITORY = { address: 'https://git.example.com/rain-check/site', key: 'demo' };
@@ -76,55 +86,65 @@ export const SONGS: Song[] = [{
   url: 'https://music.apple.com/us/album/24-pr%C3%A9ludes-op-28-no-15-in-d-flat-major-sostenuto-raindrop/1481992380?i=1481992568',
 }];
 
-/** The post that says what Inkstone does. Whoever comes in for the first time begins there. */
-export const FIRST = 'demo-start';
+/** Whoever comes in for the first time begins in this one, with three others writing in it. `demo-start` says what Inkstone does. */
+export const FIRST = 'demo-case';
 
 /** What an agent does once everything is there, as it would over MCP. */
 export const AGENT = 'Drizzle';
 /** Others that work on the same texts, so that there is a crowd somewhere. */
 export const MORE_AGENTS = ['Puddle', 'Barometer', 'Eaves'];
-export const AGENT_DOES: { by?: string; name: string; arguments: Record<string, unknown> }[] = [
+/** `spoken`: only where whoever comes in reads that. */
+export const AGENT_DOES: { by?: string; spoken?: 'zh' | 'en'; name: string; arguments: Record<string, unknown> }[] = [
   // Out already, and changed since by somebody else than the owner.
-  { name: 'edit_post', arguments: { post: 'demo-changed', edits: [{ find: 'On the third night I bought earplugs.', replace: 'On the third night I bought earplugs.\n\nOn the seventh I slept without them, and missed it when it stopped.' }] } },
-  { by: 'Puddle', name: 'edit_post', arguments: { post: 'demo-changed', edits: [{ find: 'to hear what everybody writes songs about', replace: 'to hear for myself what the songs are about' }] } },
-  { by: 'Puddle', name: 'set_post', arguments: { post: 'demo-changed', excerpt: 'Four stars for sound, one for sleep, none for the gutter.' } },
-  { by: 'Barometer', name: 'set_post', arguments: { post: 'demo-changed', tags: ['Tin roofs', 'Field notes'] } },
-  { name: 'set_post', arguments: { post: 'demo-forty', excerpt: 'A log of a wet spring, a heading a day.' } },
-  { by: 'Puddle', name: 'set_post', arguments: { post: 'demo-forty', seo_title: 'Forty days of rain' } },
+  { name: 'edit_post', arguments: { post: 'demo-recipe', lang: 'zh', edits: [{ find: '小火炖一个半小时。', replace: '小火炖一个半小时，中途不要开盖。' }] } },
+  { name: 'edit_post', arguments: { post: 'demo-recipe', lang: 'en', edits: [{ find: 'simmer for an hour and a half.', replace: 'simmer for an hour and a half with the lid on.' }] } },
+  { by: 'Puddle', name: 'set_post', arguments: { post: 'demo-recipe', tags: ['kitchen', 'home'] } },
   // One matter in three posts, to be looked over as one.
-  ...Object.entries({
-    'demo-ready': '四路车、面馆门口、同一个秋天：十二把伞是怎么不见的。',
-    'demo-revising': 'A tenant, a bucket that holds four hours of rain, and a roof that still leaks.',
-    'demo-someday': 'Four hundred gutters in one old town, and eleven of them walked so far.',
-  }).map(([post, seo_description]) => ({ by: 'Barometer', name: 'set_post', arguments: { post, seo_description, why: 'Search descriptions for the drafts' } })),
-  { by: 'Eaves', name: 'add_comment', arguments: { post: 'demo-changed', text: 'Is it one week or seven nights? The text says both.' } },
-  { by: 'Puddle', name: 'add_comment', arguments: { post: 'demo-changed', text: 'The search title is longer than most results show.' } },
-  { name: 'add_comment', arguments: { post: 'demo-asked', on: 'petrichor', text: 'The word is from 1964, by two Australian chemists. Worth half a sentence?' } },
-  { name: 'add_comment', arguments: { post: 'demo-asked', text: 'I like where this ends. The title could stop there too: “Before”.' } },
-  { name: 'suggest_edits', arguments: { post: 'demo-asked', edits: [
-    { find: 'his sign and and lights', replace: 'his sign and lights', why: '“and” is there twice.' },
-    { find: 'The dogs knew an hour ago.', replace: 'The dogs **knew** an hour ago.' },
+  ...([
+    ['zh', { 'demo-build': 'Docker 分层、测试分片、少传产物：三处改动，把构建从九分钟降到九十秒。', 'demo-books': '浮生六记、傲慢与偏见、瓦尔登湖、野草：四本旧书，每本一句话。', 'demo-year': '搬家、修屋顶、带爸妈出门：这一年记下来的事。' }],
+    ['en', { 'demo-build': 'Docker layers, tests in four parts, fewer uploads: a build from nine minutes to ninety seconds.', 'demo-books': 'Shen Fu, Austen, Thoreau and Eliot, a sentence on each.', 'demo-year': 'A move, a roof and a trip with my parents: one year in short.' }],
+  ] as const).flatMap(([spoken, all]) => Object.entries(all).map(([post, seo_description]) => ({ by: 'Barometer', spoken, name: 'set_post', arguments: { post, seo_description, why: { zh: '给草稿补上搜索描述', en: 'Search descriptions for the drafts' }[spoken] } }))),
+  { by: 'Eaves', spoken: 'zh', name: 'add_comment', arguments: { post: 'demo-recipe', text: '“二十五分钟”只算切和炒，擦锅的时间要不要也算进去？' } },
+  { by: 'Eaves', spoken: 'en', name: 'add_comment', arguments: { post: 'demo-recipe', text: 'Are the twenty-five minutes with or without washing the pot?' } },
+  { spoken: 'zh', name: 'add_comment', arguments: { post: 'demo-build', on: '同一个端口', text: '可以写一下端口后来怎么分的，读者多半会遇到。' } },
+  { spoken: 'en', name: 'add_comment', arguments: { post: 'demo-build', on: 'they shared a port', text: 'Say how the ports are given out now? Readers will run into the same.' } },
+  { spoken: 'zh', name: 'suggest_edits', arguments: { post: 'demo-build', edits: [
+    { find: '最慢的是装依赖。', replace: '最慢的是装依赖，占了一半的时间。', why: '图里有这个数，结论里值得说一次' },
+    { find: '同一台机器，各跑十次取中位数', replace: '同一台机器，改动前后各跑十次，取中位数' },
   ] } },
-  { name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '昨天夜里的雨下得非常非常大。', replace: '昨天夜里的雨，盖过了整条街的声音。', why: '写听见的，比写有多大更具体' }] } },
-  { name: 'suggest_edits', arguments: { post: FIRST, lang: 'en', edits: [{ find: 'Last night the rain was very, very heavy.', replace: 'Last night the rain drowned out the whole street.', why: 'What was heard says more than how heavy it was' }] } },
-  { name: 'publish_post', arguments: { post: 'demo-asked', note: 'One typo left, see the suggestion. Otherwise ready.' } },
+  { spoken: 'en', name: 'suggest_edits', arguments: { post: 'demo-build', edits: [
+    { find: 'It was the install.', replace: 'It was the install, which took half of the time.', why: 'The chart has the number, and it is worth saying once' },
+    { find: 'The same machine, median of ten runs', replace: 'The same machine, median of ten runs before and ten after' },
+  ] } },
+  { spoken: 'zh', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '老周百分之一百二十出轨了。', replace: '老周有事瞒着桃子。', why: '现有证据只能证明他说谎，还不能证明出轨' }] } },
+  { spoken: 'en', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'Neil is a hundred and twenty per cent cheating.', replace: 'Neil is hiding something from Bea.', why: 'So far the evidence shows that he lies, not that he cheats' }] } },
+  { spoken: 'zh', name: 'publish_post', arguments: { post: 'demo-build', note: '有两处小建议，看过就可以发。' } },
+  { spoken: 'en', name: 'publish_post', arguments: { post: 'demo-build', note: 'Two small suggestions. Otherwise ready.' } },
 ];
 /** What it asks the owner for: these two are done only once somebody says yes. */
 export const AGENT_ASKS = [
   { name: 'set_settings', arguments: { name: 'Rain Check Weekly' } },
   { name: 'delete', arguments: { post: 'demo-archived' } },
 ];
-export const ANSWERS = [{ post: 'demo-asked', quote: 'petrichor', text: 'Half a sentence, yes. Not more.' }];
+/** What was said in the margin before the visitor came: who, and what the others answered. */
+export const THREADS: { post: string; spoken: 'zh' | 'en'; on: string; says: [first: [by: string, text: string], ...answers: [by: string, text: string][]] }[] = [
+  { post: FIRST, spoken: 'zh', on: '只有葱油味', says: [[BEA, '他说过他对葱过敏。'], [DOT, '可能是隔壁工位的葱。'], [MAGS, '可乐，你怎么总帮他说话？']] },
+  { post: FIRST, spoken: 'zh', on: '二十六年前的事', says: [[MAGS, '老周今年二十八。二十六年前他两岁，能有什么事？'], [DOT, '早熟。']] },
+  { post: FIRST, spoken: 'zh', on: '戴的人是可乐。', says: [[MAGS, '这一行是谁划掉的？']] },
+  { post: FIRST, spoken: 'en', on: 'He smells of spring onions.', says: [[BEA, 'He told me he was allergic.'], [DOT, 'It could be the person at the next desk.'], [MAGS, 'Dot, why do you always take his side?']] },
+  { post: FIRST, spoken: 'en', on: 'What happened twenty-six years ago', says: [[MAGS, 'Neil is twenty-eight. He was two. What can have happened?'], [DOT, 'He was an early developer.']] },
+  { post: FIRST, spoken: 'en', on: 'It was Dot.', says: [[MAGS, 'Who struck this out?']] },
+];
 export const GUEST = {
   post: 'demo-note-lines',
-  zh: { name: '路过的人', on: '伞是一小块可以带走的屋檐', text: '这句可以用。' },
-  en: { name: 'Somebody passing', on: 'An umbrella is a small piece of roof', text: 'This one works.' },
+  zh: { name: '小满的妹妹', on: '桌游，选人多能玩的', text: '我带一副扑克，就不用带桌游了。' },
+  en: { name: 'Xiaoman’s sister', on: 'A board game for more than two', text: 'I have a pack of cards. That will do for all of us.' },
 };
 /** Somebody who may comment on the site's posts, and asks its owner something. */
 export const FRIEND = {
-  post: 'demo-ready',
-  zh: { name: '小满', on: '第二把其实没有丢，是借出去了。', text: '在我这儿。上周这边难得下了一场雨，我撑着它出去走了一圈。要还给你吗？' },
-  en: { name: 'Xiaoman', on: 'The second was not lost, only lent.', text: 'I have it. It rained here last week, for once, and I took it out for a walk. Do you want it back?' },
+  post: 'demo-books',
+  zh: { name: '小满', on: '谁借走的，请在旁边说一声。', text: '在我这儿，看到一半。春节带去海边还你，可以吗？' },
+  en: { name: 'Xiaoman', on: 'If that was you, say so in the margin.', text: 'It was me. I am halfway through. Can I give it back at the sea?' },
 };
 
 /** Something long, to scroll through: forty days, a heading each. */
