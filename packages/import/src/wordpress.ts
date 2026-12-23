@@ -208,7 +208,7 @@ export function readWordPress(text: string): Shelf {
   if (base) keeps.add(`${base.replace(/\/$/u, '')}/wp-content/uploads/`);
   const wrote = new Set(posts.flatMap(({ authors }) => authors));
   return {
-    from: 'WordPress', posts, home: null, files: new Map(), keeps: [...keeps],
+    from: ['WordPress'], posts, home: null, files: new Map(), keeps: [...keeps],
     people: [...new Set(people.values())].filter((name) => wrote.has(name)).map((name) => ({ name, url: '', avatar: '', bio: '' })),
     left: { pages: kept.filter((item) => isPage(item) && isEmpty(item)).length, comments: items.reduce((sum, item) => sum + item.getElementsByTagNameNS(space, 'comment').length, 0) },
   };

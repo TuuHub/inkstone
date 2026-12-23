@@ -23,7 +23,7 @@ import { Notices } from '../Notices.tsx';
 import { OutletRow } from '../Outlet.tsx';
 import { Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { go, Link, to } from '../route.ts';
-import { patternOf, readFeed } from '../outside/feed.ts';
+import { patternOf, readFeed } from '#import/feed.ts';
 import { nameTrouble, spaceName, useSpaces } from '../spaces.tsx';
 import { isPicture, keepPicture, PICTURES, whyNotSent } from '../sync/files.ts';
 import { sure } from '#ui/Over.tsx';

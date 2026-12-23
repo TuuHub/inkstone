@@ -47,6 +47,7 @@ The packages go to npm, each with a version of its own. Raise `version` in its `
 | `src/server` | What starts the server: on a machine, on Cloudflare, and for a link to sign in |
 | `src/parts` | The libraries a widget may use |
 | `packages/ui` | [What it looks like](packages/ui/README.md): every measure and colour, said once, and the parts everything is made of. It knows nothing of the app |
+| `packages/import` | [What other places give you to leave with](packages/import/README.md): Ghost, WordPress, folders of Markdown, Word |
 | `packages/merge` | [What two wrote apart](packages/merge/README.md), brought together |
 | `packages/speech` | [A long text read out](packages/speech/README.md), by whoever has a voice, as one MP3 |
 | `packages/tiptap` | [What any Tiptap editor can use](packages/tiptap/README.md) of ours |

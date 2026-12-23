@@ -7,7 +7,7 @@ import { MarkdownManager } from '@tiptap/markdown';
 import { JSDOM } from 'jsdom';
 
 import { grammarFor } from '#core/shared/text/grammar.ts';
-import { settle, teachMarkdown } from '#core/shared/text/markdown.ts';
+import { ALERTS, settle, teachMarkdown } from '#core/shared/text/markdown.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
 
 const window = new JSDOM('').window;
@@ -17,12 +17,14 @@ const before = new Map(globals.map((name) => [name, (globalThis as Record<string
 beforeAll(() => { for (const name of globals) (globalThis as Record<string, unknown>)[name] = window[name as keyof typeof window]; });
 afterAll(() => { for (const [name, value] of before) (globalThis as Record<string, unknown>)[name] = value; });
 
-const { pairedNotes, readHtml, settleMarkdown, withoutMarkup } = await import('../src/client/outside/text.ts');
-const { readWordPressText } = await import('../src/client/outside/wordpress.ts');
-const { readFront, readMarkdown } = await import('../src/client/outside/pages.ts');
+const { pairedNotes } = await import('#import/notes.ts');
+const { readMarkdown } = await import('#import/pages.ts');
+const { ALERTS: BOXES_THERE } = await import('#import/spelled.ts');
+const { readWordPressText } = await import('#import/wordpress.ts');
 const { readShelf } = await import('../src/client/outside/look.ts');
-const { catchStray } = await import('../src/client/outside/folder.ts');
-const { layOut } = await import('../src/client/outside/tree.ts');
+const { BOXES, withOwn } = await import('../src/client/outside/shelf.ts');
+const { readHtml, settleMarkdown, withoutMarkup } = await import('../src/client/outside/text.ts');
+const { catchStray } = await import('../src/client/stray.ts');
 
 const schema = getSchema(bareNodes([]));
 const grammar = grammarFor({ clip: { kind: 'block', attributes: { id: { required: true } }, from: '^https://example\\.com/clip\\?id=(?<id>\\d+)' } });
@@ -155,91 +157,32 @@ and up</div>
   ]);
 });
 
-test('a file of Markdown says what it is on top', () => {
-  expect(readFront('---\ntitle: "A: b"\ntags: [one, two]\ndraft: true\ncategories:\n  - three\n---\nText').about).toEqual({ title: 'A: b', tags: ['one', 'two'], draft: true, categories: ['three'] });
-  const post = readMarkdown('posts/2024-05-01-by-the-sea.md', '# By the sea\n\nIt was ![[shore.png|300]] late.');
-  expect(post).toMatchObject({ title: 'By the sea', slug: 'by-the-sea', publishedAt: '2024-05-01T00:00:00.000Z', folder: 'posts', markdown: 'It was ![](<shore.png>) late.' });
-});
-
-test('what is said of the writer is not said of the post, and words can go over lines', () => {
-  const { about } = readFront('---\ntitle: Boxes\ndescription: >-\n  Words over\n  two lines\nauthors:\n  - name: Joel\n    title: Boss\n    url: https://a.b\n  - Ada\ntags: [\n  one,\n  two\n]\ncategories:\n- [web, dev]\ncover:\n  image: /c.png\n  title: inner\n---\nText');
-  expect(about).toMatchObject({ title: 'Boxes', description: 'Words over two lines', authors: ['Joel', 'Ada'], tags: ['one', 'two'], categories: ['web', 'dev'], image: '/c.png' });
-  expect(readFront('+++\ntitle = "A"\n[params]\ntitle = "B"\nx = 1\n+++\n').about).toMatchObject({ title: 'A', x: '1' });
-  const id = 'a'.repeat(32);
-  expect(readMarkdown(`Rain ${id}.md`, '# Rain\n\nTags: sea, wind\nCreated: December 1, 2026 10:00 AM\n\nText')).toMatchObject({ title: 'Rain', tags: [{ name: 'sea' }, { name: 'wind' }], markdown: 'Text' });
-  expect(readMarkdown(`Rain ${id}.md`, '# Rain\n\nNote: it rains\n\nText').markdown).toBe('Note: it rains\n\nText');
-});
-
-test('what generators read beside Markdown becomes what it shows', () => {
-  const of = (text: string, path = 'a.md') => readMarkdown(path, `---\ntitle: x\n---\n${text}`).markdown;
-  for (const [before, after] of [
-    // Hugo
-    ['a\n\n<!--more-->\n\nb', 'a\n\nb'],
-    ['{{< figure src="/a.jpg" title="T" caption="Under *it*" alt="Alt" >}}', '![Alt](</a.jpg>)\n*Under it*'],
-    ['{{< youtube id="abc" autoplay="true" >}}', 'https://www.youtube.com/watch?v=abc'],
-    ['{{< highlight go "linenos=table" >}}\nx := `a`\n{{< /highlight >}}', '```go\nx := `a`\n```'],
-    ['{{% notice tip "Look" %}}\nHere\n{{% /notice %}}', '> [!tip]\n> Here'],
-    ['{{< callout type="warning" >}}\nMind **this**.\n{{< /callout >}}', '> [!warning]\n> Mind **this**.'],
-    ['{{< tweet user="ada" id="12" >}}', 'https://twitter.com/ada/status/12'],
-    // Jekyll
-    ['{% highlight ruby linenos %}\nputs 1\n{% endhighlight %}', '```ruby\nputs 1\n```'],
-    ['![a]({{ site.baseurl }}/a.png) ![b]({% link b.png %}){: width="3" }', '![a](/a.png) ![b](</b.png>)'],
-    ['{% include figure.html src="x.png" caption="y" %}', '![](<x.png>)\n*y*'],
-    ['## Title {#my-id}\n\n[TOC]\n\nb', '## Title\n\n\n\nb'],
-    // Hexo
-    ['{% asset_img left a.jpg 300 200 "说 明" %}', '![说 明](<a.jpg>)'],
-    ['{% codeblock 标题 lang:js %}\nlet a\n{% endcodeblock %}', '```js title="标题"\nlet a\n```'],
-    ['一\n{% note info %}\n提示\n{% endnote %}\n二', '一\n\n> [!info]\n> 提示\n\n二'],
-    ['{% blockquote 某人 %}\n引用\n{% endblockquote %}', '> 引用\n>\n> — 某人'],
-    // Docusaurus, VuePress, MkDocs
-    [':::tip[My tip]\nUse\n\n```js\n:::\n```\n:::', '> [!tip] My tip\n> Use\n>\n> ```js\n> :::\n> ```'],
-    ['::: details More\nIn\n:::', ':::toggle More\nIn\n:::'],
-    ['!!! warning "Watch"\n    One\n\n    Two\n\nAfter', '> [!warning] Watch\n> One\n>\n> Two\n\nAfter'],
-    // Obsidian and Notion
-    ['Seen %%not seen%% 100%% ^abc12', 'Seen  100%%'],
-    ['<aside>\n💡 Mind\n\n</aside>', ':::callout 💡\nMind\n:::'],
-    // Left as they are
-    ['`{{< youtube abc >}}` {{< unknown a >}} {% unknown %} {{ page.title }}', '`{{< youtube abc >}}` {{< unknown a >}} {% unknown %} {{ page.title }}'],
-    [':::callout 💡 {color="blue"}\nOwn\n:::', ':::callout 💡 {color="blue"}\nOwn\n:::'],
-    ['x ^2\n\n\n\ny', 'x ^2\n\n\n\ny'],
-  ] as const) expect(of(before)).toBe(after);
-  expect(of("import Tabs from '@theme/Tabs';\nexport const A = () => (\n  <b/>\n);\n\nText {/* note */}", 'a.mdx')).toBe('Text');
-});
-
-test('folders become notes that lie under one another', () => {
-  const lay = (...paths: string[]) => {
-    const name = (laid: ReturnType<typeof layOut>[number]): string => `${laid.under ? `${name(laid.under)} > ` : ''}${laid.title}${laid.post ? '' : ' (folder)'}`;
-    return layOut(paths.map((path) => readMarkdown(path, 'x'))).map(name);
-  };
-  // As Obsidian keeps them, in the folder they were packed in.
-  expect(lay('Vault/Servers/backup.md', 'Vault/Servers.md', 'Vault/Kitchen/stew.md', 'Vault/Kitchen/Kitchen.md', 'Vault/Trips/2024/Rome.md', 'Vault/Trips/2024/index.md')).toEqual([
-    'Kitchen', 'Kitchen > stew', 'Servers', 'Servers > backup', 'Trips (folder)', 'Trips (folder) > 2024', 'Trips (folder) > 2024 > Rome',
-  ]);
-  // As Notion does, with an id behind every name.
-  const id = 'f'.repeat(32);
-  expect(lay(`Export/Home ${id}.md`, `Export/Home ${id}/Plans ${id}.md`)).toEqual(['Home', 'Home > Plans']);
-  expect(lay('a/x/x/x.md', 'a/x/x.md', 'a/x.md', 'a/b.md')).toEqual(['b', 'x', 'x > x', 'x > x > x']);
-  expect(lay('one.md', 'two.md', 'Vault/README.md')).toEqual(['one', 'two', 'Vault']);
-  expect(layOut([readMarkdown('a.md', 'x'), { ...readMarkdown('b.md', 'y'), folder: undefined, file: undefined }]).length).toBe(2);
-});
-
 test('a file made here says everything it needs to come back', () => {
+  const read = (path: string, text: string) => withOwn(readMarkdown(path, text));
   const post = readMarkdown('posts/by-the-sea.en.md', '---\ntitle: "By the sea"\nslug: "by-the-sea"\ntranslates: "by-the-sea"\nlang: "en"\nauthors: ["Ada","Lin"]\nstatus: "archived"\nseo_title: "Sea"\nimage: "https://a.b/1.jpg"\nimage_by: "Ada"\nimage_by_url: "https://a.b/ada"\n---\n\nLate.');
   expect(post).toMatchObject({ translates: { lang: 'en', slug: 'by-the-sea' }, authors: ['Ada', 'Lin'], archived: true, seoTitle: 'Sea', cover: { by: { name: 'Ada', url: 'https://a.b/ada' } } });
-  expect(readMarkdown('a.md', '---\nid: "post-one-1"\n---\nx')).toMatchObject({ id: 'post-one-1', translates: null });
-  expect(readMarkdown('a.md', '---\nid: 7\n---\nx').id).toBeUndefined();
-  expect(readMarkdown('a.md', '---\nstatus: "draft"\nstage: "revising"\ndeferred: "2026-05-01"\n---\nx')).toMatchObject({ stage: 'revising', deferred: '2026-05-01' });
+  expect(read('a.md', '---\nid: "post-one-1"\n---\nx')).toMatchObject({ id: 'post-one-1', translates: null });
+  expect(read('a.md', '---\nid: 7\n---\nx').id).toBeUndefined();
+  expect(read('a.md', '---\nstatus: "draft"\nstage: "revising"\ndeferred: "2026-05-01"\n---\nx')).toMatchObject({ stage: 'revising', deferred: '2026-05-01' });
   // Others mean something of their own by these words.
-  expect(readMarkdown('a.md', '---\nstage: "beta"\ndeferred: "yes"\n---\nx')).not.toHaveProperty('stage');
+  expect(read('a.md', '---\nstage: "beta"\ndeferred: "yes"\n---\nx')).not.toHaveProperty('stage');
 });
 
 test('blocks come along with an export', async () => {
   const file = (name: string, text: string) => new File([text], name);
   const card = '---\nblock: card\nfields:\n  - { key: title }\n---\n<p>{{title}}</p>\n';
   const shelf = await readShelf([file('sea.md', '# By the sea'), file('blocks/card.html', card), file('page.html', '<title>Hello</title><p>x</p>'), file('inkstone.json', '{ "entries": [], "blocks": [] }')]);
-  expect(shelf).toMatchObject({ from: 'Markdown and HTML', posts: [{ title: 'By the sea' }, { title: 'Hello' }], blocks: [{ name: 'card', label: 'card', form: 'mark' }] });
+  expect(shelf).toMatchObject({ from: ['Markdown', 'HTML'], posts: [{ title: 'By the sea' }, { title: 'Hello' }], blocks: [{ name: 'card', label: 'card', form: 'mark' }] });
   expect((await readShelf([file('card.html', card)])).blocks).toHaveLength(1);
   await expect(readShelf([file('inkstone.json', '{}')])).rejects.toThrow();
+});
+
+test('boxes and folds are written the way of this app', () => {
+  const of = (text: string) => readMarkdown('a.md', `---\ntitle: x\n---\n${text}`, { boxes: BOXES }).markdown;
+  expect(of('::: details More\nIn\n:::')).toBe(':::toggle More\nIn\n:::');
+  expect(of('??? note\n    In')).toBe(':::toggle Note\nIn\n:::');
+  expect(of('<aside>\n💡 Mind\n\n</aside>')).toBe(':::callout 💡\nMind\n:::');
+  expect(BOXES_THERE.filter((kind) => !Object.hasOwn(ALERTS, kind))).toEqual([]);
 });
 
 test('markup and bare addresses in Markdown become what they show', () => {
@@ -299,22 +242,3 @@ test('in a gallery every picture keeps its own caption', () => {
   expect((own.attrs.pictures as { said?: string }[]).map(({ said }) => said)).toEqual(['Before', undefined]);
 });
 
-test('of the folder of a site only what somebody wrote is brought in', async () => {
-  const at = (path: string, text = 'x') => Object.defineProperty(new File([text], path.split('/').at(-1)!), 'webkitRelativePath', { value: path });
-  const names = async (...files: File[]) => (await readShelf(files)).posts.map(({ folder, file }) => `${folder}/${file}`);
-  expect(await names(...['hugo.toml', 'README.md', 'content/posts/sea.md', 'content/public/fair.md', 'themes/calm/README.md', 'archetypes/default.md', 'public/posts/sea/index.html', 'node_modules/a/README.md', '.git/x.md', 'static/sea.png'].map((path) => at(`blog/${path}`)))).toEqual(['blog/content/posts/sea', 'blog/content/public/fair']);
-  // Without a generator these are folders like any other, and what is left alone is better than nothing.
-  expect(await names(at('vault/public/a.md'), at('vault/README.md'))).toHaveLength(2);
-  expect(await names(at('blog/_config.yml'), at('blog/README.md'))).toHaveLength(1);
-});
-
-test('files of the same name from two places are both there', async () => {
-  const { posts, files } = await readShelf([new File(['One'], 'sea.md'), new File(['Two'], 'sea.md')]);
-  expect([posts.map(({ markdown }) => markdown), files.size]).toEqual([['One', 'Two'], 2]);
-});
-
-test('names in a zip from a Chinese Windows are read', async () => {
-  const packed = Uint8Array.from(atob('UEsDBBQAAAAAAAAAAACpwomlCQAAAAkAAAAMAAAAzsTVwi/T6ry+Lm1k5LiL6Zuo5LqGUEsBAhQAFAAAAAAAAAAAAKnCiaUJAAAACQAAAAwAAAAAAAAAAAAAAAAAAAAAAM7E1cIv0+q8vi5tZFBLBQYAAAAAAQABADoAAAAzAAAAAAA='), (letter) => letter.charCodeAt(0));
-  const { files, posts } = await readShelf([new File([packed], 'blog.zip')]);
-  expect([[...files.keys()], posts[0]!.markdown]).toEqual([['文章/雨季.md'], '下雨了']);
-});

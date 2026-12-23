@@ -6,9 +6,9 @@
 
 import { Node, type JSONContent, type MarkdownParseHelpers, type MarkdownRendererHelpers, type MarkdownToken } from '@tiptap/core';
 
+import { isFilm, isFrameable } from '../../../../import/src/embeds.ts';
 import { aboutFile, nameAt, sizeFrom, withName } from '../attachments.ts';
 import { containerTokenizer, readPictures, writeContainer, writePicture, type Attributes } from './containers.ts';
-import { isFilm, isFrameable } from './embeds.ts';
 import { appleMusicId } from './music-input.ts';
 
 export type Width = 'regular' | 'wide' | 'full';
