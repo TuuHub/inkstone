@@ -123,6 +123,22 @@ test('every kind of content opens', async ({ inside: page }) => {
   await expect(textOf(page).locator('table').first()).toBeAttached();
 });
 
+test('what is not filled in yet stays as it is when somebody opens the text, and a new one asks at once', async ({ inside: page }) => {
+  await page.goto('/p/demo-broken');
+  const film = page.getByRole('textbox', { name: 'Paste a video address' });
+  await expect(film).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(film).toHaveCount(1);
+  await expect(film).not.toBeFocused();
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/video');
+  await page.keyboard.press('Enter');
+  await expect(film).toHaveCount(2);
+  await expect(film.first()).toBeFocused();
+});
+
 test('every page of the settings opens', async ({ inside: page }) => {
   for (const section of SECTIONS) {
     await page.goto(`/settings/${section}`);
@@ -525,6 +541,7 @@ test('a space is dragged to where somebody wants it', async ({ inside: page }) =
 
   // Where it lies already, and in a text, nothing comes of it.
   const text = page.locator('.ed-host [contenteditable=true]').first();
+  await expect(text).toContainText('The laundry goes in first.');
   const words = await text.innerText();
   await notes.dragTo(text);
   expect(await text.innerText()).toBe(words);
