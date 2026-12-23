@@ -27,6 +27,7 @@ import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
 import { Area, Face, lengthOf } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
+import { useQuiet } from './quiet.ts';
 import { Paper } from './paper/Paper.tsx';
 import { Setup } from './paper/Setup.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
@@ -252,6 +253,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // On a phone it stands over the text, and not on it.
   const changes = { post, lang, editor, called, onLook: setLooking, seeing };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
+  useQuiet(`${sideOpen} ${side} ${view}`);
   /** Whether it stands in the line above, and not under More. */
   const over = (id: BarButton) => !narrow && !more.includes(id);
   return (
