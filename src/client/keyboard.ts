@@ -355,7 +355,8 @@ export function rise(event: Lifted, field: HTMLElement, { top, bottom }: { top: 
   let last = 0;
   try { last = Number(localStorage.getItem(LAST)); } catch { /* it is guessed */ }
   const [from, to] = [frameOf(field).top + APART_PX, window.innerHeight - (last || window.innerHeight * ABOUT) - LINE_PX];
-  if (bottom <= to) return;
+  // A field that is high enough is left to Safari. In a text it would go to where the caret was before.
+  if (bottom <= to && !field.isContentEditable) return;
   event.preventDefault();
   const box = scrollerOf(field) as HTMLElement;
   let up = 0;

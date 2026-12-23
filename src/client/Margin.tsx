@@ -30,6 +30,8 @@ const GAP = 8;
 const FACE = 32;
 /** Around the words it is about, there. */
 const ROOM = 16;
+/** By then the text has scrolled to them, or a keyboard has gone. */
+const SCROLLS_MS = 600;
 /** Under what stands at the top while there is more than one change. */
 const BAR = 48;
 
@@ -562,7 +564,8 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
     if (!draft && !thread) onClose();
   });
   const sheet = React.useRef<HTMLElement>(null);
-  React.useEffect(() => glides(sheet, { duration: 380, easing: 'cubic-bezier(0.38, 0.7, 0.125, 1)' }), []);
+  // All of Safari stands still for a moment while it brings the keyboard. What has set out by then is not seen to go.
+  React.useEffect(() => glides(sheet, { duration: 380, delay: 80, fill: 'backwards', easing: 'cubic-bezier(0.38, 0.7, 0.125, 1)' }), []);
   React.useLayoutEffect(() => { const element = sheet.current; return () => { if (element) fadeOut(element); }; }, []);
   const shown = draft ? null : thread?.first.id;
   // From one to the next it grows or sinks to its new height.
@@ -582,7 +585,8 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
     const goal = height.current.goal = element.offsetHeight;
     if (seen && seen !== goal && !still()) element.animate({ height: [`${seen}px`, `${goal}px`] }, { id: 'height', duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
   }, [shown]);
-  React.useEffect(() => {
+  const went = React.useRef({ to: 0, at: 0 });
+  const seek = useLatest(() => {
     const place = shown && at.get(shown);
     if (!place) return;
     // The words stay to be seen between the line at the top and the sheet, which may still be on its way.
@@ -591,17 +595,27 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
     const { top, bottom } = editor!.view.coordsAtPos(place.from);
     // Only as far as it has to, with a line or two of what is around them.
     const by = bottom > to - ROOM ? bottom - to + 3 * ROOM : top < from + ROOM ? top - from - 3 * ROOM : 0;
-    if (by) scroller.scrollTo({ top: scroller.scrollTop + by, behavior: still() ? 'auto' : 'smooth' });
-  }, [shown]);
+    if (!by) return;
+    went.current = { to: scroller.scrollTop + by, at: performance.now() };
+    scroller.scrollTo({ top: went.current.to, behavior: still() ? 'auto' : 'smooth' });
+  });
+  React.useEffect(() => seek(), [shown, seek]);
   if (!draft && !thread) return null;
   // A change says itself what it is about.
   const change = !draft && offers(thread!);
   const about = draft ? draft.quote : change ? '' : thread!.first.quote;
   const quit = () => { if (draft) onDraft(null); onClose(); };
-  // While the text still scrolls Safari does not know where the page is, and throws it about when a keyboard comes.
-  const halt = () => { const text = editor && scrollerOf(editor.view.dom); text?.scrollTo({ top: text.scrollTop, behavior: 'instant' }); };
+  // While the text still scrolls Safari does not know where the page is, and throws it about when a keyboard comes. It goes the rest of its way after that.
+  const cut = React.useRef(false);
+  const halt = () => {
+    const text = editor && scrollerOf(editor.view.dom);
+    if (!text) return;
+    cut.current = performance.now() - went.current.at < SCROLLS_MS && Math.abs(went.current.to - text.scrollTop) > 1;
+    text.scrollTo({ top: text.scrollTop, behavior: 'instant' });
+  };
+  const resume = () => { if (cut.current) window.setTimeout(() => { if (sheet.current?.contains(document.activeElement)) return; cut.current = false; seek(); }, SCROLLS_MS); };
   return (
-    <aside ref={sheet} className="dock" data-draft={draft ? '' : undefined} aria-label={t('Comments@margin')} onTouchStart={halt}>
+    <aside ref={sheet} className="dock" data-draft={draft ? '' : undefined} aria-label={t('Comments@margin')} onTouchStart={halt} onBlur={resume}>
       <div className="dock-top">
         {about ? <p className="remark-quote">{about}</p> : <b>{t(change ? 'Suggested change' : 'Comment@margin')}</b>}
         {ends && !ends.offer && <Button icon="check" onClick={ends.done}>{t('Resolve')}</Button>}
