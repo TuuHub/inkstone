@@ -11,7 +11,7 @@ const line = '\n\n' + '-'.repeat(72) + '\n\n';
 interface Package { name: string; version: string; license?: string; dependencies?: Record<string, string>; peerDependencies?: Record<string, string>; devDependencies?: Record<string, string> }
 
 /** Only used to build or to test, so nothing of them is passed on. */
-const TOOLS = /^(?:@types\/|@vitejs\/|vite$|typescript$|jsdom$|happy-dom$|fake-indexeddb$)/u;
+const TOOLS = /^(?:@types\/|@vitejs\/|vite$|typescript$|jsdom$|fake-indexeddb$)/u;
 
 /** Those of these libraries and of all they need, after what holds for the rest. */
 export function licencesOf(names: string[]): string {

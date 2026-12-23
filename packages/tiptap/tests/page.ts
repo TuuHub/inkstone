@@ -2,7 +2,7 @@
 
 import { afterAll, beforeAll } from 'bun:test';
 import { StarterKit, type StarterKitOptions } from '@tiptap/starter-kit';
-import { Window } from 'happy-dom';
+import { JSDOM } from 'jsdom';
 
 const globals = globalThis as unknown as Record<string, unknown>;
 const NAMES = ['window', 'document', 'navigator', 'getComputedStyle', 'MutationObserver', 'HTMLElement', 'Node', 'Element', 'DOMParser', 'requestAnimationFrame', 'cancelAnimationFrame', 'innerHeight', 'innerWidth'];
@@ -11,7 +11,7 @@ const before = new Map(NAMES.map((name) => [name, Object.getOwnPropertyDescripto
 /** For the tests of one file. The others run in the same process, and without a page. */
 export function inPage(): void {
   beforeAll(() => {
-    const window = new Window() as unknown as Record<string, unknown>;
+    const window = new JSDOM('', { pretendToBeVisual: true }).window as unknown as Record<string, unknown>;
     for (const name of NAMES) {
       const it = name === 'window' ? window : window[name];
       Object.defineProperty(globalThis, name, { value: typeof it === 'function' && /^[a-z]/u.test(name) ? (it as () => void).bind(window) : it, configurable: true, writable: true });

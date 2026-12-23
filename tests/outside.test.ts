@@ -4,17 +4,17 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { getSchema } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { MarkdownManager } from '@tiptap/markdown';
-import { Window } from 'happy-dom';
+import { JSDOM } from 'jsdom';
 
 import { grammarFor } from '#core/shared/text/grammar.ts';
 import { ALERTS, settle, teachMarkdown } from '#core/shared/text/markdown.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
 
-const window = new Window();
+const window = new JSDOM('').window;
 const globals = ['DOMParser', 'Node', 'NodeFilter', 'Element', 'document'] as const;
 const before = new Map(globals.map((name) => [name, (globalThis as Record<string, unknown>)[name]]));
-// A parser per page, as in a browser: happy-dom ties one to its window.
-beforeAll(() => { for (const name of globals) (globalThis as Record<string, unknown>)[name] = window[name as keyof Window]; });
+// A parser per page, as in a browser.
+beforeAll(() => { for (const name of globals) (globalThis as Record<string, unknown>)[name] = window[name as keyof typeof window]; });
 afterAll(() => { for (const [name, value] of before) (globalThis as Record<string, unknown>)[name] = value; });
 
 const { pairedNotes } = await import('#import/notes.ts');
