@@ -1,0 +1,51 @@
+/* Glass.tsx. */
+.glass-bar {
+  --glass-high: 58px;
+  --glass-run: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.067, 1.089 24.2%, 1.078 27.4%, 1.014 36.5%, 0.994 43.8%, 1.001 57%, 1);
+  position: fixed; z-index: 61; right: 0; bottom: 0; left: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
+  padding: 28px max(20px, env(safe-area-inset-right)) var(--glass-foot) max(20px, env(safe-area-inset-left)); pointer-events: none;
+  transition: translate 380ms var(--ease), opacity 220ms;
+}
+/* The page thins out at the very edge, and shows through the glass above it. */
+.glass-bar::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(to top, color-mix(in srgb, var(--under) 88%, transparent), color-mix(in srgb, var(--under) 50%, transparent) var(--glass-foot), transparent 78%); }
+.glass-bar[data-away] { translate: 0 100%; opacity: 0; }
+
+.glass {
+  position: relative; border-radius: 999px; pointer-events: auto;
+  background: light-dark(rgb(255 255 255 / 0.68), rgb(48 47 45 / 0.66));
+  -webkit-backdrop-filter: blur(10px) saturate(2.2); backdrop-filter: blur(10px) saturate(2.2);
+  box-shadow: 0 1px 2px light-dark(rgb(38 37 35 / 0.05), rgb(0 0 0 / 0.3)), 0 10px 30px light-dark(rgb(38 37 35 / 0.13), rgb(0 0 0 / 0.42)), inset 0 -6px 12px -8px light-dark(rgb(38 37 35 / 0.09), rgb(255 253 249 / 0.07)), inset 0 6px 12px -8px light-dark(#fff, rgb(255 253 249 / 0.13));
+}
+/* Light comes from above at the left, and leaves below at the right. */
+.glass::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(115deg, light-dark(#fff, rgb(255 253 249 / 0.42)), light-dark(rgb(38 37 35 / 0.1), rgb(255 253 249 / 0.1)) 28%, light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.06)) 72%, light-dark(rgb(255 255 255 / 0.95), rgb(255 253 249 / 0.32)));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+.glass-tabs { flex: 0 1 auto; width: min(calc(var(--n) * 88px + 8px), 100%); height: var(--glass-high); padding: 4px; transition: width 420ms var(--glass-run), scale 260ms var(--ease); }
+.glass-tabs[data-held] { scale: 1.025; }
+.glass-row { position: relative; display: flex; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.glass-tab { position: relative; display: grid; flex: 1 1 0; grid-template-rows: 24px 14px; align-content: center; justify-items: center; gap: 1px; min-width: 0; overflow: hidden; border-radius: 999px; color: var(--ink-2); transition: flex-grow 420ms var(--glass-run), opacity 200ms, color 200ms; }
+.glass-tab > .icon { align-self: center; transition: scale 200ms var(--ease); }
+.glass-tab > span { font-size: 11px; font-weight: 500; line-height: 14px; white-space: nowrap; transition: opacity 160ms; }
+.glass-tab[aria-current] { color: var(--ink); }
+.glass-tab[aria-current] > span { font-weight: 600; }
+.glass-tab:active > .icon { scale: 0.9; }
+.glass-lens { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n)); border-radius: 999px; background: light-dark(rgb(38 37 35 / 0.075), rgb(255 253 249 / 0.11)); translate: calc(var(--at) * 100%) 0; transition: translate 460ms var(--glass-run), opacity 200ms, background-color 200ms, box-shadow 200ms; }
+/* Under a finger it is lifted, and clear. */
+[data-held] > .glass-row > .glass-lens { background: light-dark(rgb(255 255 255 / 0.5), rgb(255 253 249 / 0.13)); box-shadow: 0 4px 14px light-dark(rgb(38 37 35 / 0.14), rgb(0 0 0 / 0.35)), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.9), rgb(255 253 249 / 0.2)); scale: 1.1 1.16; transition: translate 90ms linear, scale 200ms var(--ease), background-color 200ms, box-shadow 200ms; }
+
+.glass-make { position: relative; display: grid; flex: none; place-items: center; width: var(--glass-high); height: var(--glass-high); border-radius: 50%; background: var(--ink); color: var(--page); pointer-events: auto; box-shadow: 0 10px 30px light-dark(rgb(38 37 35 / 0.22), rgb(0 0 0 / 0.42)), inset 0 1px 0 light-dark(rgb(255 255 255 / 0.28), #fff), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.4)); transition: scale 260ms var(--glass-run); }
+.glass-make:active { scale: 0.92; }
+
+/* While somebody reads on, only where they are is left. */
+.glass-bar[data-small] > .glass-tabs { width: 48px; height: 48px; }
+.glass-bar[data-small] > .glass-make { scale: 0.83; transform-origin: 100% 100%; }
+.glass-bar[data-small] .glass-tab { grid-template-rows: 24px 0; gap: 0; }
+.glass-bar[data-small] .glass-tab > span { opacity: 0; }
+.glass-bar[data-small] .glass-tab:not([aria-current]) { flex-grow: 0; opacity: 0; }
+.glass-bar[data-small] .glass-lens { opacity: 0; }
+
+@media (prefers-reduced-transparency: reduce) { .glass { background: var(--raise); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { .glass-bar, .glass-bar * { transition-duration: 1ms !important; } }

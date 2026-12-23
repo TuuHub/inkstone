@@ -177,7 +177,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const writes = allows(world, 'write', at);
   const begin = () => newPost(world, { space: at });
   const narrow = useMedia(NARROW);
-  const { openCommand } = useShell();
+  const { openCommand, tabs } = useShell();
   // On a phone the name of the list stands large over it, and goes up into the line at the top.
   const [title, setTitle] = React.useState<HTMLElement | null>(null);
   const [past, setPast] = React.useState(false);
@@ -216,7 +216,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
       <>
         <Head sideOpen={false}>
           <span className="head-now" data-shown={past || undefined} aria-hidden="true"><span>{called}</span></span>
-          <Button icon="search" label={t('Search')} onClick={openCommand} />
+          {!tabs && <Button icon="search" label={t('Search')} onClick={openCommand} />}
           {items.length > 0 && <Pop label={name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
             {(close) => <Menu items={items} onDone={close} />}
           </Pop>}

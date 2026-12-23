@@ -60,6 +60,8 @@ export const zh = {
   'Dark': '深色',
   'Actions': '操作',
   'Posts': '文章',
+  'Browse': '目录',
+  'Main': '主导航',
   'Text': '正文',
   'Commands': '命令',
   'Search posts and actions': '搜索文章或操作',

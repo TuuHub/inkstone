@@ -2371,6 +2371,24 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .write-new:active { scale: .94; }
   @keyframes write-in { from { opacity: 0; scale: .8; } }
   :root:has(.write-new) .notes { bottom: calc(88px + var(--foot)); }
+
+  /* Opened from the home screen it has a bar of its own (Tabs.tsx), and the sidebar is one of its pages. */
+  :root[data-tabs] {
+    /* Beside the line at the very bottom, as the system's own. */
+    --glass-foot: max(14px, calc(var(--foot) - 10px));
+    --glass-room: calc(74px + var(--glass-foot));
+  }
+  .glass-bar { --under: var(--page); }
+  .app[data-side] ~ .glass-bar { --under: var(--ground); }
+  :root[data-tabs] :is(.write-new, .side .side-search), :root[data-tabs][data-keys] .glass-bar { display: none; }
+  :root[data-tabs] .notes { bottom: calc(var(--glass-room) + 6px); }
+  :root[data-tabs] .sheet:not(:has(> .desk, .docs)) > .scroll { padding-bottom: var(--glass-room); }
+  :root[data-tabs] .side { right: 0; width: auto; box-shadow: none; translate: none; opacity: 0; transition: opacity 180ms, visibility 0s 180ms; }
+  :root[data-tabs] .side nav { padding-bottom: var(--glass-room); overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
+  :root[data-tabs] .side-scroll { flex: none; overflow: visible; }
+  :root[data-tabs] .app[data-side] .side { opacity: 1; transition: opacity 180ms; }
+  :root[data-tabs] .app[data-side] .veil { background: var(--ground); }
+  :root[data-tabs] .veil .tint { background-color: var(--ground); }
   .dialog-pictures { width: 100vw; max-width: none; height: calc(var(--tall) - 40px); max-height: none; margin: auto 0 0; border-radius: 16px 16px 0 0; }
   .dialog-pictures[open] { animation: up 260ms var(--ease); }
   .wall { --row: 118px; gap: 6px; }

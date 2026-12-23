@@ -28,6 +28,7 @@ import { Templates } from './Templates.tsx';
 import { Trash } from './Trash.tsx';
 import { openTo, useSpaces } from './spaces.tsx';
 import { Tab } from './Tab.tsx';
+import { Tabs, useTabs } from './Tabs.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
@@ -54,6 +55,7 @@ export function App() {
   useLook(settings, usePrefs());
   const route = useRoute();
   const narrow = useMedia(NARROW);
+  const tabs = useTabs();
   const [drawer, setDrawer] = React.useState(false);
   // Safari keeps the last colour it took from the strips behind its bars. So they stay for a moment after the sidebar closes, in the colour of the page.
   const [tinted, setTinted] = React.useState(false);
@@ -147,10 +149,11 @@ export function App() {
   const sideOpen = narrow ? drawer : side;
   const shell = React.useMemo<Shell>(() => ({
     sideOpen,
+    tabs,
     openSide: () => (narrow ? setDrawer(true) : setSide(true)),
     openCommand: () => setCommand(true),
     openHelp: () => setHelp(true),
-  }), [narrow, sideOpen, setSide]);
+  }), [narrow, sideOpen, setSide, tabs]);
 
   return (
     <ShellContext.Provider value={shell}>
@@ -171,6 +174,7 @@ export function App() {
         {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
         <main ref={sheet} className="sheet" tabIndex={-1}><Alarm /><Outlet /></main>
       </div>
+      {tabs && <Tabs side={drawer} searching={command} onSide={setDrawer} onSearch={() => setCommand(true)} />}
       {command && <Command onClose={() => setCommand(false)} />}
       <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
       <Awaited />
