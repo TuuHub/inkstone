@@ -224,11 +224,12 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   /** Chosen beside the text, so the text comes to it. */
   const goTo = (id: string | null) => {
     setActive(id);
-    const at = id && editor && placesOf(editor.view).get(id);
+    // On a phone the sheet sees to it, which knows how much it covers.
+    const at = !narrow && id && editor && placesOf(editor.view).get(id);
     if (!at || !scroller) return;
     const frame = frameOf(scroller);
     const { top } = editor.view.coordsAtPos(at.from);
-    if (top < frame.top + 48 || top > frame.top + frame.height * (narrow ? 0.45 : 0.85)) scrollerOf(scroller).scrollBy({ top: top - frame.top - frame.height * (narrow ? 0.2 : 0.3), behavior: 'smooth' });
+    if (top < frame.top + 48 || top > frame.top + frame.height * 0.85) scrollerOf(scroller).scrollBy({ top: top - frame.top - frame.height * 0.3, behavior: 'smooth' });
   };
   // Somebody came here for one of them. It is there once the text is.
   const [wanted, setWanted] = React.useState<string | null>(null);

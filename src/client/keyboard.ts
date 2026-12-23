@@ -45,7 +45,7 @@ const now = () => performance.now();
 /** Safari on a phone, whatever it is called there. */
 const isPhoneSafari = () => CSS.supports('-webkit-touch-callout', 'none');
 /** What lies over the page. */
-const OVER = 'dialog, .under, .hang';
+const OVER = 'dialog, .under, .hang, .dock';
 
 /** It lies in what scrolls with the whole page. */
 const flows = (field: Element) => scrollerOf(field) === page && field.closest('.sheet, .guest') !== null && !field.closest('dialog, .under, .dock, .hang');

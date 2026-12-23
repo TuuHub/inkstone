@@ -26,7 +26,7 @@ export function fadeOut(element: HTMLElement): void {
     return;
   }
   // What came up from below goes back there.
-  const sinks = isNarrow() && shade.matches('.hang:not(.menu-beside), .under');
+  const sinks = isNarrow() && shade.matches('.hang:not(.menu-beside), .under, .dock');
   if (sinks && shade.matches('.under')) {
     shade.firstElementChild!.animate({ translate: '0 110%' }, { duration: 200, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)', fill: 'forwards' });
     void shade.animate({ backgroundColor: 'transparent' }, { duration: 200, fill: 'forwards' }).finished.finally(() => shade.remove());
