@@ -52,6 +52,8 @@ jobs:
             image=$(awk -v name="${tool%%:*}" '$1 == "FROM" && $4 == name { print $2 }' Dockerfile)
             sudo docker cp "$(docker create "$image"):${tool#*:}" /usr/local/bin/
           done
+      # Signing in to a drive needs this one, which any connection of the machine could be given.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=53682
       - run: bun test tests/drive.test.ts
 
   browser:
