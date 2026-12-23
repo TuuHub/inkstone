@@ -148,6 +148,9 @@ test('they are few, short, and speak of nothing an agent cannot see', async () =
   expect(JSON.stringify(tools).replaceAll('list_covers, list_excerpts, list_tags', '').match(named)).toBeNull();
   const { result: { instructions } } = await wren.mcp('initialize', { protocolVersion: '2025-11-25' });
   expect((instructions as string).match(named)).toBeNull();
+  // A small model does not find them by itself, and asks no one.
+  expect(instructions).toContain('A space can have conventions');
+  expect(JSON.stringify(tools.find(({ name }) => name === 'set_up'))).toContain('A block is a module');
   for (const guide of [guideFor, widgetGuide]) expect(guide('https://a.example').match(named)).toBeNull();
 });
 
@@ -222,7 +225,7 @@ test('an earlier text is only brought back where it belongs', async () => {
   const { versions } = await wren.use('find', { in: 'versions', words: 'Harbour' });
   expect(versions.length).toBeGreaterThan(0);
   const [{ version: one }] = versions;
-  for (const [verb, input] of [['undo', { post: 'Orchard', to: one }], ['read', { post: 'Orchard', version: one }]] as const) expect((await wren.use(verb, input)).no).toStartWith(`Version ${one} is of "Harbour".`);
+  for (const [verb, input] of [['undo', { post: 'Orchard', to: one }], ['read', { post: 'Orchard', version: one }]] as const) expect((await wren.use(verb, input)).no).toMatch(new RegExp(`^Version ${one} is of "Harbour"\\. .* those of "Orchard"(?:: \\d|, of which there are none)`, 'u'));
   expect((await wren.use('read', { post: 'Orchard' })).markdown).toBe('The orchard.');
   expect((await wren.use('undo', { post: 'Harbour', to: one })).no).toBeUndefined();
 });

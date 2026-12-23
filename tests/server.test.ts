@@ -200,8 +200,9 @@ test('an agent writes under its own name and asks to publish', async () => {
   expect((await tool('publish_post', { post: 'yantai', note: '改完了' })).data).toMatchObject({ published: false, asked: true });
   expect(app.store.get('post', 'post-one-1')!.asked).toMatchObject({ by: 'Quill', note: '改完了' });
 
-  const versions = (await tool('list_versions', { post: 'yantai' })).data.versions;
+  const { versions, note } = (await tool('list_versions', { post: 'yantai' })).data;
   expect(versions[0].then_changed_by).toBe('Quill');
+  expect(note).toContain(`Version ${versions[0].version} is how it was before Quill did.`);
   expect((await tool('restore_version', { version: versions[0].version })).data.changed).toBe(true);
   expect((await tool('read_post', { post: 'yantai' })).data.markdown).toBe('墨分五色。');
 });

@@ -82,7 +82,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 :::toggle Your data
 - **[Self-hosted](../docs/install.md)**: one Docker container, or Cloudflare
 - **[Storage](../docs/storage.md)**: the server itself, or a bucket on R2, S3 and others
-- **[Import](../docs/transfer.md)**: WordPress, Ghost, Markdown, HTML
+- **[Import](../docs/transfer.md)**: WordPress, Ghost, Markdown, HTML, or a whole blog by its address
 - **[Export](../docs/transfer.md)**: Word, PDF or Markdown, or everything at once with its pictures
 - **[Backups](../docs/backups.md)**: daily or weekly, encrypted, to Dropbox, OneDrive, Google Drive and others, sending only what is new
 :::

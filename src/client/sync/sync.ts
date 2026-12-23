@@ -103,6 +103,8 @@ export class Sync {
   wants: Want[] = [];
   /** Deleted posts that can be had back, the latest first. */
   trash: Thrown[] = [];
+  /** Whether the server has said what lies there. It is not kept in this browser. */
+  trashKnown = false;
   /** Who the person at this screen is, by the server's last word. */
   you: You | null = null;
 
@@ -1137,6 +1139,7 @@ export class Sync {
         break;
       case 'trash':
         this.trash = message.trash;
+        this.trashKnown = true;
         this.changed();
         break;
       case 'presence':

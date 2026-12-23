@@ -41,7 +41,7 @@ export interface Me {
   logo: string;
   logoInk: boolean;
   /** Every visitor has a library of their own here, and it goes when they have been away for so many hours. `first` is the post they begin in. */
-  demo?: { hours: number; first?: string };
+  demo?: { hours: number; first?: string; /** The only one it reaches, to try with. */ site: string };
 }
 
 export interface Library extends Me {
@@ -74,7 +74,7 @@ export interface Listener { id: string; name: string; address: string; chat: boo
 /** One that is somewhere already: what it calls itself, what it is built with, and the feed of its posts. */
 /** What is wrong with the file a site describes itself in: which part of it, or none for all. */
 export interface SaysWrong { name: string; why: string }
-export interface SiteFace { address: string; name: string; icon: string; generator: string; feed: string | null; heard: { says: Says; name: string } | { wrong: SaysWrong } | null }
+export interface SiteFace { address: string; name: string; icon: string; generator: string; feed: string | null; next: string | null; heard: { says: Says; name: string } | { wrong: SaysWrong } | null }
 /** The repository of a site that is built from files, and how a page in it is written. */
 export interface Outlet { address: string; branch: string; generator: Generator; place: string; front: string }
 export type Generator = 'hugo' | 'hexo' | 'other';
@@ -219,6 +219,8 @@ export const api = {
   sites: () => get<{ sites: SiteLinks[] }>('sites').then(({ sites }) => sites),
   /** What a site that is not here yet says of itself. Null where nobody answers. */
   lookAt: (address: string, signal?: AbortSignal) => ask<SiteFace>('POST', 'sites/look', { address }, signal).catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
+  /** The next page of its feed. */
+  feedAt: (address: string, signal?: AbortSignal) => ask<{ feed: string | null; next: string | null }>('POST', 'sites/feed', { address }, signal),
   /** Asks a site what it says of itself, by its address or where it said so before. */
   hearSite: (space: string, address?: string) => post<{ says: Says | null; wrong: SaysWrong | null }>(`sites/${space}/says`, { address }),
   forgetSite: (space: string) => ask('DELETE', `sites/${space}/says`),

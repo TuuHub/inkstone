@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Window } from 'happy-dom';
 
-import { readSite, siteAt } from '../src/server/face.ts';
+import { feedAt, nextOf, readSite, siteAt } from '../src/server/face.ts';
 import type { FromServer } from '../src/shared/protocol.ts';
 import { NEW_PREFS, prefsTrouble, readPrefs, type Prefs } from '../src/shared/prefs.ts';
 import { smart } from '../src/shared/text/quotes.ts';
@@ -174,7 +174,7 @@ test('a site says what it is called, what made it and where its posts are', asyn
   expect(await readSite(HOME, 'https://harbour.example/')).toEqual({ name: 'Harbour Notes', icon: 'https://harbour.example/mark.svg', generator: 'Hugo', feeds: ['https://harbour.example/index.xml'], file: 'https://harbour.example/.well-known/inkstone.json' });
   const { asked, get } = world({ 'https://harbour.example/': HOME, 'https://www.harbour.example/index.xml': FEED });
   // It is where it was sent on to.
-  expect(await siteAt('https://harbour.example/', ['en'], get)).toEqual({ address: 'https://www.harbour.example', name: 'Harbour Notes', icon: 'https://www.harbour.example/mark.svg', generator: 'Hugo', feed: FEED, heard: null });
+  expect(await siteAt('https://harbour.example/', ['en'], get)).toEqual({ address: 'https://www.harbour.example', name: 'Harbour Notes', icon: 'https://www.harbour.example/mark.svg', generator: 'Hugo', feed: FEED, next: null, heard: null });
   expect(asked).toEqual(['https://harbour.example/', 'https://www.harbour.example/.well-known/inkstone.json', 'https://www.harbour.example/index.xml']);
 
   // One that names no feed is asked where they usually lie. A page that says it is not there is none.
@@ -187,6 +187,45 @@ test('a site says what it is called, what made it and where its posts are', asyn
   expect((await call('POST', 'sites/look', { address: at.origin })).status).toBe(404);
   const guest = await at.invite({ may: 'write' });
   expect((await ask('POST', 'sites/look', { address: 'https://harbour.example/' }, guest.cookie)).status).toBe(403);
+});
+
+test('a feed is read on to its last page', async () => {
+  const page = (n: number, head: string) => `<?xml version="1.0"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>${head}<item><title>No. ${n}</title><link>https://harbour.example/${n}/</link><description>&lt;p&gt;It is ${n}.&lt;/p&gt;</description></item></channel></rss>`;
+  const WORDPRESS = '<generator>https://wordpress.org/?v=6.9</generator>';
+  expect([
+    nextOf(page(1, WORDPRESS), 'https://harbour.example/feed/'), nextOf(page(1, WORDPRESS), 'https://harbour.example/feed/?paged=9'), nextOf(page(1, WORDPRESS), 'https://harbour.example/?feed=rss2'),
+    nextOf(page(1, '<atom:link href="/feed?a=1&amp;page=2" rel="next" type="application/rss+xml"/>'), 'https://harbour.example/feed'),
+    nextOf('<feed xmlns="http://www.w3.org/2005/Atom"><generator uri="https://wordpress.org/" version="6.9">WordPress</generator><entry></entry></feed>', 'https://harbour.example/feed/atom/'),
+    // One that says nothing ends there, as does a page with no posts on it. The link of a post is none of the feed.
+    nextOf(page(1, '<generator>Hugo</generator>'), 'https://harbour.example/index.xml'), nextOf(`<rss><channel>${WORDPRESS}</channel></rss>`, 'https://harbour.example/feed/?paged=3'), nextOf('<feed><entry><link rel="next" href="/2"/></entry></feed>', 'https://harbour.example/feed'),
+  ]).toEqual(['https://harbour.example/feed/?paged=2', 'https://harbour.example/feed/?paged=10', 'https://harbour.example/?feed=rss2&paged=2', 'https://harbour.example/feed?a=1&page=2', 'https://harbour.example/feed/atom/?paged=2', null, null, null]);
+
+  const { get } = world({ 'https://harbour.example/feed/?paged=2': page(2, WORDPRESS), 'https://harbour.example/feed/?paged=4': '<title>Not here</title>', 'https://harbour.example/feed/?paged=5': null });
+  expect(await feedAt('https://harbour.example/feed/?paged=2', ['zh'], get)).toEqual({ feed: page(2, WORDPRESS), next: 'https://www.harbour.example/feed/?paged=3' });
+  // Not found, or something else than a feed: that was all. Nobody there: it was not.
+  for (const n of [3, 4]) expect(await feedAt(`https://harbour.example/feed/?paged=${n}`, ['zh'], get)).toEqual({ feed: null, next: null });
+  expect(await feedAt('https://harbour.example/feed/?paged=5', ['zh'], get)).toBeUndefined();
+  for (const status of [429, 503]) expect(await feedAt('https://harbour.example/', ['zh'], async (at) => ({ response: new Response('', { status }), at }))).toBeUndefined();
+  expect((await call('POST', 'sites/feed', { address: at.origin })).status).toBe(502);
+  expect((await ask('POST', 'sites/feed', { address: 'https://harbour.example/feed/' }, (await at.invite({ may: 'write' })).cookie)).status).toBe(403);
+
+  const globals = globalThis as Record<string, unknown>;
+  const before = globals.DOMParser;
+  globals.DOMParser = new Window().DOMParser;
+  try {
+    const { readFeed, readOn } = await import('../src/client/outside/feed.ts');
+    const home = 'https://harbour.example/';
+    const first = readFeed(page(1, WORDPRESS), home);
+    const read = async (pages: Record<string, { feed: string | null; next: string | null }>) => {
+      const { shelf, all } = await readOn(first, '2', home, async (address) => pages[address] ?? Promise.reject(new Error('busy')));
+      return [shelf.posts.map(({ title }) => title), all];
+    };
+    const two = { feed: page(2, ''), next: '3' };
+    expect(await read({ 2: two, 3: { feed: page(3, ''), next: '4' }, 4: { feed: null, next: null } })).toEqual([['No. 1', 'No. 2', 'No. 3'], true]);
+    // The same page over and over is one page, and one that is not given leaves the rest open.
+    expect(await read({ 2: two, 3: two })).toEqual([['No. 1', 'No. 2'], true]);
+    expect(await read({ 2: two })).toEqual([['No. 1', 'No. 2'], false]);
+  } finally { globals.DOMParser = before; }
 });
 
 test('its feed is read into posts that keep their addresses', async () => {

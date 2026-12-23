@@ -274,7 +274,7 @@ test('of several agents, one is kept or taken back and the others stay', async (
   expect(text(unread.without(id, id, Cleo)!)).toBe('First bones, roasted.\n\nThen patience.');
 
   // Nobody by that name, so nothing happens to anybody else's.
-  expect((await cleo('undo_changes', { post: id, by: 'Dan' })).error).toBe(`There is nothing of that to take back, only of ${Cleo}, ${Ben}.`);
+  expect((await cleo('undo_changes', { post: id, by: 'Dan' })).error).toBe(`There is nothing of that to take back, only of ${Cleo}, ${Ben}. Name one of them in by to leave the others alone.`);
   await cleo('undo_changes', { post: id, by: Ben });
   expect(text()).toBe('First bones.\n\nThen patience, and salt.');
   // Cleo's word came after Ben's and stands. Without it, the title is the one from before both.
@@ -315,7 +315,8 @@ test('what one did for one matter goes back in every post at once, and the rest 
   expect((await ada('list_posts', {})).posts.find(({ id }: { id: string }) => id === ids[0]).agents_changed).toEqual([{ by: Ben, why }, { by: Ben }]);
   // One at a time, it is said where else.
   await ben('set_post', { post: ids[2], title: 'Soda bread', why });
-  const { still_in: left } = await ada('undo_changes', { post: ids[2], why });
+  const { still_in: left, note } = await ada('undo_changes', { post: ids[2], why });
+  expect(note).toStartWith('Not all of it is taken back');
   expect(left.map(({ id }: { id: string }) => id).sort()).toEqual([ids[0], ids[1]].sort());
   const { taken_back: back, still_in } = await ada('undo_changes', { why });
   expect(still_in).toBeUndefined();

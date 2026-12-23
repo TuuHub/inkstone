@@ -86,7 +86,7 @@ $$
 :::toggle 数据
 - **[自托管](../docs/install.md)**：一个 Docker 容器，或者 Cloudflare
 - **[存储](../docs/storage.md)**：本机，或者 R2、S3 等存储桶
-- **[导入](../docs/transfer.md)**：WordPress、Ghost、Markdown、HTML
+- **[导入](../docs/transfer.md)**：WordPress、Ghost、Markdown、HTML，也可以填一个网址，把整个博客搬过来
 - **[导出](../docs/transfer.md)**：Word、PDF 或 Markdown，也可以连同图片一起全部带走
 - **[备份](../docs/backups.md)**：每天或每周一次，加密存到 Dropbox、OneDrive、Google Drive 等云盘，只传新增的部分
 :::

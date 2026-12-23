@@ -49,6 +49,25 @@ export function readFeed(text: string, home: string): Shelf {
   return { from: 'RSS', posts, home: null, files: new Map(), keeps: [`//${new URL(origin).host}/`] };
 }
 
+/** So many pages at most, for a site that never comes to an end. */
+const PAGES = 1000;
+
+/** The same with what its further pages hold, and whether that is all of it. */
+export async function readOn(first: Shelf, next: string | null, home: string, ask: (address: string) => Promise<{ feed: string | null; next: string | null }>): Promise<{ shelf: Shelf; all: boolean }> {
+  const posts = new Map(first.posts.map((post) => [post.address, post]));
+  let all = true;
+  for (let [at, n] = [next, 1]; at; n += 1) {
+    const page = n < PAGES ? await ask(at).catch(() => null) : null;
+    if (!page) { all = false; break; }
+    const before = posts.size;
+    for (const post of page.feed ? readFeed(page.feed, home).posts : []) if (!posts.has(post.address)) posts.set(post.address, post);
+    // One that gives the same page whatever it is asked for has no other.
+    if (posts.size === before) break;
+    at = page.next;
+  }
+  return { shelf: { ...first, posts: [...posts.values()] }, all };
+}
+
 /** Whether there is more to take over than names. */
 export const hasTexts = (shelf: Shelf): Shelf => ({ ...shelf, posts: shelf.posts.filter(({ html }) => html) });
 

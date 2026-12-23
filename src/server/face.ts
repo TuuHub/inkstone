@@ -153,8 +153,27 @@ const FEED_LIMIT = 16 * 1024 * 1024;
 /** Where one lies that no page names. */
 const USUAL_FEEDS = ['/rss.xml', '/feed.xml', '/index.xml', '/atom.xml', '/feed'];
 const isFeed = (text: string) => /<(?:rss|feed|rdf:RDF)\b/u.test(text.slice(0, 2000));
+const AS_FEED = 'application/rss+xml,application/atom+xml,application/xml,text/xml';
+type FeedPage = [feed: string | null, next: string | null];
 
-export interface SiteFace { address: string; name: string; icon: string; /** What it is built with, where it says so. */ generator: string; /** The posts it gives to readers of feeds, as it wrote them down. */ feed: string | null; /** What it says of itself for whoever writes for it. Null when it says nothing. */ heard: Heard | null }
+/** Where a feed goes on. Most end with the latest. Some name the next page, and WordPress has one without saying so. */
+export function nextOf(feed: string, at: string): string | null {
+  const start = feed.search(/<(?:item|entry)\b/u);
+  if (start < 0) return null;
+  const link = feed.slice(0, start).match(/<(?:\w+:)?link\b[^>]*\brel=["']next["'][^>]*>/iu)?.[0].match(/\bhref=["']([^"']+)["']/iu)?.[1];
+  if (link) return URL.parse(link.replace(/&amp;/gu, '&'), at)?.href ?? null;
+  if (!/<generator\b[^<]*wordpress\.(?:org|com)|\/wp-content\//iu.test(feed)) return null;
+  const url = new URL(at);
+  url.searchParams.set('paged', String(Number(url.searchParams.get('paged') ?? 1) + 1));
+  return url.href;
+}
+
+async function pageOf({ response, at }: { response: Response; at: string }): Promise<FeedPage> {
+  const text = lettersOf(await begin(response, FEED_LIMIT).catch(() => new Uint8Array()), response.headers.get('content-type') ?? '');
+  return isFeed(text) ? [text, nextOf(text, at)] : [null, null];
+}
+
+export interface SiteFace { address: string; name: string; icon: string; /** What it is built with, where it says so. */ generator: string; /** The posts it gives to readers of feeds, as it wrote them down. */ feed: string | null; /** Where older ones are. */ next: string | null; /** What it says of itself for whoever writes for it. Null when it says nothing. */ heard: Heard | null }
 
 export async function readSite(html: string, address: string): Promise<Pick<SiteFace, 'name' | 'icon' | 'generator'> & { feeds: string[]; /** Where it says something of itself. */ file: string }> {
   const feeds: string[] = [];
@@ -210,11 +229,19 @@ export async function siteAt(given: string, languages: readonly string[], get: t
   const { feeds, file, ...about } = await readSite(lettersOf(await begin(found.response), found.response.headers.get('content-type')!), found.at);
   const heard = await heardAt(file, get);
   if (heard && 'says' in heard && heard.name) about.name = heard.name;
-  let feed: string | null = null;
+  let [feed, next]: FeedPage = [null, null];
   for (const at of [...new Set([...feeds.slice(0, 2), ...feeds.length ? [] : USUAL_FEEDS.map((path) => new URL(path, found.at).href)])]) {
-    const came = await ask(at, 'application/rss+xml,application/atom+xml,application/xml,text/xml');
-    const text = came && lettersOf(await begin(came.response, FEED_LIMIT).catch(() => new Uint8Array()), came.response.headers.get('content-type') ?? '');
-    if (text && isFeed(text)) { feed = text; break; }
+    const came = await ask(at, AS_FEED);
+    if (came) [feed, next] = await pageOf(came);
+    if (feed) break;
   }
-  return { address: new URL(found.at).origin, ...about, feed, heard };
+  return { address: new URL(found.at).origin, ...about, feed, next, heard };
+}
+
+/** One further page of a feed. Undefined where nobody answers just now, which is not its end. */
+export async function feedAt(address: string, languages: readonly string[], get: typeof fetchOut = fetchOut): Promise<{ feed: string | null; next: string | null } | undefined> {
+  const came = await get(address, AbortSignal.timeout(TIMEOUT * 2), { Accept: AS_FEED, 'Accept-Language': wanted(languages) }).catch(() => null);
+  if (!came || came.response.status === 429 || came.response.status >= 500) return undefined;
+  const [feed, next] = came.response.ok ? await pageOf(came) : [null, null];
+  return { feed, next };
 }

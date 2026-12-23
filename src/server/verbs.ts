@@ -313,10 +313,10 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'set_up',
       leads: [...Object.values(SETUP).map(({ set }) => set), 'redraw_blocks'],
-      description: () => `Changes how all of this is set up, and leaves what you do not name. Only when the owner asked for it. These names can be set as they are; where one is not plain, read with setup says what it means and how it stands. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
+      description: () => `Changes how all of this is set up, and leaves what you do not name. Only when the owner asked for it. Where one of these names is not plain, read with setup says what it means and how it stands. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
       properties: {
-        what: [string('One of these.', { enum: setups })],
-        name: [string('Which space, tag or site. For a space or tag a new one is made when left out; for a site it is the first.'), 'save_space', 'save_tag', 'connect_site'],
+        what: [string('A block is a module: a thing with fields that stands in texts.', { enum: setups })],
+        name: [string('Which space, tag or site. Left out, a space or tag is made new, and a site is the first.'), 'save_space', 'save_tag', 'connect_site'],
         set: [{ type: 'object', description: 'What to change: each name with its value.' }],
       },
       required: ['what', 'set'],

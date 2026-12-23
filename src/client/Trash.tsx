@@ -32,6 +32,7 @@ const deleteForGood = async (one: Thrown) => {
 export function Trash({ sideOpen }: { sideOpen: boolean }) {
   const world = useWorld();
   const trash = useTrash();
+  const known = React.useSyncExternalStore(world.sync.subscribe, () => world.sync.trashKnown);
   const spaces = useSpaces();
   const offline = useStatus() === 'offline';
   const clears = (one: Thrown) => allows(world, 'delete', one.space);
@@ -51,7 +52,7 @@ export function Trash({ sideOpen }: { sideOpen: boolean }) {
         {trash.some(clears) && <Button kind="plain" disabled={offline} onClick={() => void empty()}>{t('Empty')}</Button>}
       </Head>
       <div className="scroll">
-        {trash.length === 0 ? <div className="blank"><p>{t('Nothing in the trash')}</p></div> : (
+        {trash.length === 0 ? <div className="blank"><p>{known ? t('Nothing in the trash') : offline ? t('Offline') : null}</p></div> : (
           <ul className="tag-list trash-list">
             {trash.map((one) => {
               const space = spaces.find(({ id }) => id === one.space);

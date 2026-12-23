@@ -4,7 +4,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
 import type { House } from '../app.ts';
 import { OWNER } from '../auth.ts';
-import { leadsOut, siteAt } from '../face.ts';
+import { feedAt, leadsOut, siteAt } from '../face.ts';
 import type { OutletInput } from '../outlets.ts';
 import type { BucketInput } from '../s3.ts';
 import { done, json, no, runs, sent, type Env } from './door.ts';
@@ -23,6 +23,11 @@ export const places = ({ sites, outlets, files, notices, store }: House) => {
       const { address } = await sent<{ address: string }>(c);
       const found = await siteAt(String(address ?? ''), store.settings.languages);
       return found ? json(found) : no(404, 'site');
+    })
+    /** The next page of its feed. */
+    .post('/sites/feed', runs, async (c) => {
+      const found = await feedAt(String((await sent<{ address: string }>(c)).address ?? ''), store.settings.languages);
+      return found ? json(found) : no(502, 'busy');
     })
     .patch('/sites/:id', runs, known, async (c) => {
       const id = c.req.param('id');

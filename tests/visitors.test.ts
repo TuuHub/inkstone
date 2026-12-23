@@ -14,6 +14,7 @@ for (const name of ['react', 'recharts']) writeFileSync(join(dist, `parts/${name
 
 const { shared } = await import('../demo/share.ts');
 const { elsewhere, onlyTo } = await import('../demo/elsewhere.ts');
+const { OLD_POSTS } = await import('../demo/old-blog.ts');
 const { Visitors } = await import('../demo/visitors.ts');
 const { configFrom } = await import('../src/server/config.ts');
 const { pagesFrom } = await import('../src/server/machine.ts');
@@ -340,6 +341,25 @@ test('posts are read out, from what was made ahead', async () => {
   expect((await one.ask('POST', '/api/speech/tries', { text: '每一滴雨，都是一百万次没有错过。' })).status).toBe(201);
   const key = await one.ask('PUT', '/api/speech/key/gemini', { key: 'secret' });
   expect([key.status, await key.json()]).toEqual([403, { error: 'demo' }]);
+});
+
+test('an old blog can be brought over, in the language of the library, and no other site is asked', async () => {
+  const { at } = await place();
+  for (const [lang, name] of [['zh', '雨量日记'], ['en', 'Rain Diary']] as const) {
+    const one = browser(at);
+    const { site } = (await one.me({ lang })).demo as { site: string };
+    const found = await (await one.ask('POST', '/api/sites/look', { address: `https://${site}/` })).json();
+    expect(found).toMatchObject({ name, generator: 'WordPress' });
+    let [posts, { next }] = [found.feed as string, found];
+    while (next) {
+      const page = await (await one.ask('POST', '/api/sites/feed', { address: next })).json();
+      posts += page.feed ?? '';
+      next = page.next;
+    }
+    expect(new Set(posts.match(/<link>[^<]+\/<\/link>/gu)).size).toBe(OLD_POSTS);
+    expect(posts.includes('量杯')).toBe(lang === 'zh');
+    expect((await one.ask('POST', '/api/sites/look', { address: 'https://www.example.org/' })).status).toBe(404);
+  }
 });
 
 test('there are copies of a library, and not many', async () => {

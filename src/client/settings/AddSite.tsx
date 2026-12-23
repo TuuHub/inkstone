@@ -1,16 +1,17 @@
 // A site somebody has already, by its address: it is asked what it calls itself
 // and which posts it has. One that is built from files goes by its repository.
 
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { isDated } from '../../shared/model.ts';
 import { freeName } from '../../shared/spaces.ts';
 import { listed, relay, sentence, t } from '../../shared/words.ts';
-import { ask, askAgain, useSettled } from '../answers.ts';
+import { answers, ask, askAgain, useSettled } from '../answers.ts';
 import { api, Refused, type SaysWrong } from '../api.ts';
 import { useWorld } from '../library.tsx';
-import { hasTexts, patternOf, readFeed } from '../outside/feed.ts';
+import { hasTexts, patternOf, readFeed, readOn } from '../outside/feed.ts';
+import type { Shelf } from '../outside/shelf.ts';
 import { Copied, Group } from '../parts.tsx';
 import { go, to } from '../route.ts';
 import { Button, say } from '../ui/ui.tsx';
@@ -29,6 +30,19 @@ function repositoryIn(url: URL): string | null {
 
 /** `drafts: has to be at this site`, of the file a site describes itself in. */
 export const saidWrong = ({ name, why }: SaysWrong): string => `inkstone.json: ${[name, relay(why)].filter(Boolean).join(': ')}`;
+
+/** The posts of its feed to the last page, one after the other. A site that is asked too often gets a moment. */
+const wholeFeed = (feed: Shelf | null, next: string | null, home: string) => queryOptions({
+  queryKey: ['feed', next], staleTime: Infinity, structuralSharing: false,
+  queryFn: ({ signal }) => readOn(feed!, next, home, async (address) => {
+    for (let n = 1; ; n += 1) {
+      try { return await api.feedAt(address, signal); } catch (error) {
+        if (n === 3 || signal.aborted) throw error;
+        await new Promise((resolve) => { setTimeout(resolve, 1000 * 2 ** n); });
+      }
+    }
+  }),
+});
 
 /** What a site needs to read its posts, this once. */
 export function SiteKey({ siteKey, instead = false, onDone }: { siteKey: string; /** Of another. */ instead?: boolean; onDone: () => void }) {
@@ -50,7 +64,7 @@ const Icon = ({ src, name }: { src: string; name: string }) => {
 
 export function AddSite() {
   const world = useWorld();
-  const { sync } = world;
+  const { sync, library: { demo } } = world;
   const [text, setText] = React.useState('');
   const [key, setKey] = React.useState('');
   const [takes, setTakes] = React.useState(true);
@@ -62,14 +76,19 @@ export function AddSite() {
   const made = React.useRef<string | null>(null);
   const typed = text.trim();
   const url = /^\S+\.[^\s.]+$/u.test(typed) ? URL.parse(/^https?:\/\//iu.test(typed) ? typed : `https://${typed}`) : null;
-  const repository = url && repositoryIn(url);
+  // A demo asks no address a visitor names, so a repository would come to nothing.
+  const repository = url && !demo ? repositoryIn(url) : null;
   const settled = useSettled(url && !repository ? url.href : '', TYPED_MS);
   const looked = useQuery({ ...ask.site(settled), enabled: settled !== '' });
   const found = settled && settled === url?.href ? looked.data : undefined;
   const looking = Boolean(url) && !repository && (settled !== url!.href || looked.isFetching);
   const feed = React.useMemo(() => (found?.feed ? readFeed(found.feed, found.address) : null), [found]);
-  const whole = React.useMemo(() => feed && hasTexts(feed), [feed]);
-  const count = whole?.posts.length ?? 0;
+  const next = (feed && found?.next) || null;
+  const rest = wholeFeed(feed, next, found?.address ?? '');
+  const read = useQuery({ ...rest, enabled: next !== null });
+  const counting = next !== null && read.isPending;
+  const all = next === null ? feed : read.data?.shelf ?? null;
+  const count = React.useMemo(() => (all ? hasTexts(all).posts.length : 0), [all]);
   const heard = found?.heard ?? null;
   const says = heard && 'says' in heard ? heard.says : null;
   const name = repository ?? (found?.name || url?.host.replace(/^www\./u, '') || '');
@@ -101,9 +120,12 @@ export function AddSite() {
           await api.hearSite(id, found!.address);
         }
         const space = sync.spaces.find((one) => one.id === id)!;
-        if (takes && whole && count) {
-          setStep(`0/${count}`);
-          const { posts, skipped, numbered, away } = await bring(world, whole, found!.address, space, { fetchFiles: true, adopt: true, onStep: (done) => setStep(`${done}/${count}`) });
+        // Whoever does not wait for the count gets all of them the same.
+        const whole = takes && feed && hasTexts(next === null ? feed : (await answers.ensureQueryData(rest)).shelf);
+        if (whole && whole.posts.length) {
+          const onStep = (done: number) => setStep(`${done}/${whole.posts.length}`);
+          onStep(0);
+          const { posts, skipped, numbered, away } = await bring(world, whole, found!.address, space, { fetchFiles: true, adopt: true, onStep });
           say(sentence([
             t('Imported {n} post|Imported {n} posts', { n: posts }),
             ...(skipped.length ? [t('Skipped: {names}', { names: listed(skipped) })] : []),
@@ -140,13 +162,18 @@ export function AddSite() {
           disabled={step !== null}
           onChange={(event) => { drop(); setText(event.target.value); setBad(null); }}
         />
-        {url && (
+        {demo && !found && !looking ? (
+          <button type="button" className="set-row set-tall" onClick={(event) => { event.currentTarget.form!.querySelector('input')!.focus(); setText(demo.site); }}>
+            <Icon src="" name={demo.site} />
+            <span className="set-who"><b>{demo.site}</b><small>{t('An old blog to try with. The demo reaches no other site')}</small></span>
+          </button>
+        ) : url && (
           <div className="set-row set-tall" role="status">
             {looking ? <span className="spinner" /> : <Icon src={found?.icon ?? ''} name={name} />}
             <span className="set-who">
               <b>{looking ? url.host : name}</b>
               <small>{repository ? t('Repository') : looking ? t('Reading') : found
-                ? sentence([...(found.generator ? [found.generator] : []), ...(feed?.posts.length ? [t('{n} post|{n} posts', { n: feed.posts.length })] : [])]) || url.host
+                ? sentence([...(found.generator ? [found.generator] : []), ...(counting ? [t('Counting posts')] : all?.posts.length ? [t('{n} post|{n} posts', { n: all.posts.length })] : [])]) || url.host
                 : t('Nothing answers at this address')}</small>
             </span>
           </div>
@@ -157,7 +184,8 @@ export function AddSite() {
             <input className="field" type="password" autoComplete="new-password" value={key} disabled={step !== null} onChange={(event) => { setKey(event.target.value); setBad(null); }} />
           </label>
         )}
-        {count > 0 && !repository && <SwitchRow name={t('Import {n} post|Import {n} posts', { n: count })} on={takes} onChange={setTakes} />}
+        {(count > 0 || counting) && !repository && <SwitchRow name={counting ? t('Import posts') : t('Import {n} post|Import {n} posts', { n: count })} on={takes} onChange={setTakes} />}
+        {read.data && !read.data.all && next !== null && <p className="set-note">{t('The site stopped answering, so older posts may be missing')}</p>}
         {heard && 'wrong' in heard && <p className="set-note set-wrong">{saidWrong(heard.wrong)}</p>}
         {bad && <p className="set-note set-wrong" role="alert">{bad}</p>}
         <div className="set-row site-end">

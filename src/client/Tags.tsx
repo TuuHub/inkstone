@@ -16,6 +16,7 @@ import { Button, Menu, Pop } from './ui/ui.tsx';
 
 export function Tags({ sideOpen }: { sideOpen: boolean }) {
   const world = useWorld();
+  const status = useStatus();
   const counts = useTagCounts();
   const tags = useTags().toSorted((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name));
   return (
@@ -26,7 +27,7 @@ export function Tags({ sideOpen }: { sideOpen: boolean }) {
         <Button icon="plus" kind="plain" onClick={() => nameTag(world.sync.createTag({ name: t('New tag'), slug: '' }))}>{t('New tag')}</Button>
       </Head>
       <div className="scroll">
-        {tags.length === 0 ? <div className="blank"><p>{t('No tags yet')}</p></div> : (
+        {tags.length === 0 ? <div className="blank"><p>{status !== 'starting' && t('No tags yet')}</p></div> : (
           <ul className="tag-list">
             {tags.map((tag) => (
               <li key={tag.id} {...rowKeys(() => tagMenu(world, tag), tag.name)} onContextMenu={(event) => openMenu(event, tagMenu(world, tag), tag.name)}>

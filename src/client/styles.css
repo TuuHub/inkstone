@@ -2237,6 +2237,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .set-row .button { height: 38px; }
   .set-row .button-icon { width: 38px; }
   .set-row .line input { height: 38px; }
+  /* English words are longer. What does not fit beside its name goes under it. */
+  .set-row .segments button { padding-inline: 5px; }
+  .set-row:has(> div > .segments) { flex-wrap: wrap; }
+  .set-row > div:has(> .segments) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
+  .wish > div { flex-wrap: wrap; row-gap: 4px; }
+  .wish > div > .button-main { margin-left: auto; }
   /* Three words side by side go under what they are about. */
   .set-fold > .set-row:has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding-block: 12px; }
   .set-fold > .set-row > div:has(> .segments) { grid-column: 1 / -1; }

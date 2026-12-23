@@ -54,9 +54,11 @@ ORIGIN=https://demo.example.com docker compose -f demo/compose.yaml up -d --buil
   nowhere else.
 - Search engines get the first page and the manual, a page for each language. What
   they are told is in `demo/share.ts`; everything else asks to be left out.
-- The server asks no address that a visitor names, so buckets, repositories and
-  hooks of their own do not connect. Two addresses that lead nowhere are connected
+- The server asks no address that a visitor names, so sites, buckets, repositories
+  and hooks of their own do not connect. Two addresses that lead nowhere are connected
   already, to see how it looks: `demo/elsewhere.ts` answers for them.
+  There is also an old blog to bring over, `example.com` in `demo/old-blog.ts`, and
+  the page for a new site offers it.
 - Nothing is asked that costs money or wants a key. Some posts have readings made
   ahead, a search for pictures finds the demo's own, and nobody can leave a key.
 - Two backups are kept of each copy that was changed, for as long as the copy is, and

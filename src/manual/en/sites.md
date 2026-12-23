@@ -13,7 +13,7 @@ Anything else made of Markdown files is connected as Hugo and Hexo are. A site o
 
 Under **Settings, Sites**, press the + and give its address. Inkstone reads its name, its icon and its feed, and can bring the posts in from there. They keep their addresses, and count as published.
 
-Many feeds only give the latest posts. To bring all of them, [import an export](transfer.md) of the old site. For a site made of files, give the address of its repository instead.
+A feed in several pages is read to the last one, which brings all the posts of a WordPress site. Many others only give the latest. To bring all of theirs, [import an export](transfer.md) of the old site. For a site made of files, give the address of its repository instead.
 
 ## A site that says it itself
 
