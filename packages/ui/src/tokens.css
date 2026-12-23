@@ -105,6 +105,8 @@
 
   /* Letters. `--type` makes all of them larger or smaller. */
   --type: 1;
+  /* By how much what can be pressed grows with them. */
+  --grow: 1;
   --sans: 'Inter Variable', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   --code: 'Geist Mono Variable', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
   --font-note: 450 calc(12px * var(--type)) / calc(20px * var(--type)) var(--sans);
@@ -148,7 +150,8 @@
    a button 36 high is 18, a card of rows 8 further out 26, and a sheet 8 around such cards 34. */
 @media (pointer: coarse) {
   :root {
-    --size-finger: calc(36px * max(1, var(--type)));
+    --grow: max(1, var(--type));
+    --size-finger: calc(36px * var(--grow));
     --radius-card: calc(var(--size-finger) / 2 + var(--space-2));
     --radius-sheet: calc(var(--radius-card) + var(--space-2));
   }
