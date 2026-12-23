@@ -494,6 +494,19 @@ test('in focus mode the line that is written stays where it is', async ({ inside
   // The others have stepped back.
   await expect(textOf(page).locator('.now').first()).toContainText('And a third.');
   await expect(textOf(page).locator('.now', { hasText: 'second' })).toHaveCount(0);
+
+  // All around the text is out of sight while somebody types, and back when they reach for it.
+  const around = page.locator('.side > nav, .head');
+  const seen = (opacity: string) => Promise.all([0, 1].map((n) => expect(around.nth(n)).toHaveCSS('opacity', opacity)));
+  await seen('0');
+  await page.mouse.move(400, 400);
+  await page.mouse.move(460, 430, { steps: 4 });
+  await seen('1');
+  await page.keyboard.type('More.');
+  await seen('0');
+  // What opens by a key is there to be seen.
+  await page.keyboard.press('ControlOrMeta+.');
+  await seen('1');
 });
 
 test('what is read out is ticked in one menu', async ({ inside: page }) => {
