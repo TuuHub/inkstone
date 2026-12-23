@@ -13,15 +13,21 @@ import { addressOf, go, openPost, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { isNote, lastIn, moveTo, notesIn, openTo, place as put, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { deferItems, stageItems } from './stage.tsx';
-import { keepAsTemplate, newAs, templateItems } from './templates.ts';
+import { beginsAs, keepAsTemplate, newAs, templateItems } from './templates.ts';
 import { sure } from '#ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
 import { canGoBack, goBackHere, remove, undoing } from './undo.ts';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
-/** `set.space`: the space it begins in, the first site when left out. `set.under`: the one it lies under there. Gives its id, or null where nobody may begin one. */
-export function newPost(world: World, set: Partial<PostFields> = {}): string | null {
+/** One begun in a space, as whatever template is set for it. `set.space`: the first site when left out. `set.under`: the one it lies under there. */
+export function newPost(world: World, set: Partial<PostFields> = {}): void {
+  const template = beginsAs(world, set.space ?? MAIN);
+  if (template) newAs(world, template, { space: MAIN, ...set }); else newBlank(world, set);
+}
+
+/** With nothing in it. Gives its id, or null where nobody may begin one. */
+export function newBlank(world: World, set: Partial<PostFields> = {}): string | null {
   const { sync } = world;
   if (!allows(world, 'write', set.space ?? MAIN)) return null;
   const { lang, langs } = newLangs(sync.settings);
@@ -191,7 +197,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
         { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(addressOf(place), '_blank') },
       ] satisfies MenuItem[]),
       { ...name, apart: !here },
-      ...(post.keptAs === 'template' && openTo(world).length ? [{ id: 'begin', label: t('New from this'), icon: 'compose', run: () => void newAs(world, post) }] satisfies MenuItem[] : []),
+      ...(post.keptAs === 'template' && openTo(world).length ? [{ id: 'begin', label: t('New from this'), icon: 'compose', run: () => newAs(world, post) }] satisfies MenuItem[] : []),
       ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
       ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
       { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removePost(world, post) },

@@ -125,6 +125,7 @@ export interface Space {
   repository?: { place: string; front: string; generator: string; address: string; branch: string } | null;
   notifies?: { id: string; name: string; address: string; trouble?: string }[];
   holds: number;
+  template: string;
 }
 
 export interface Speech {
@@ -804,6 +805,8 @@ export interface Operations {
     steps?: boolean;
     /** The page that says how things are to be written there, such as the tone and how tags are used: its title, slug or id. Every agent is given it before it writes there. Several spaces can have the same. The owner is asked first. Empty for none. */
     conventions_page?: string;
+    /** What the owner begins there starts as this one: a template's title or id, or homework, report or meeting. Empty for a blank page. What you write there does not. */
+    template?: string;
     /** For a site: where its posts end up, such as https://example.com/blog/{slug}. {year}, {month} and {day} are the day it was published. Empty for pages of this server. */
     address?: string;
     /** For a site with the day in its addresses: where that day begins and ends, such as Asia/Shanghai. Empty for UTC. */

@@ -73,7 +73,7 @@ On a new post, press **Template** under the title: homework, a lab report, meeti
 - **Details** such as the course and your student number stand under the title. What you filled in once is there the next time, but for dates. They are only for PDF and Word, and a published page leaves them out.
 - **The look on paper** comes with it. See [Set up the pages](transfer.md#set-up-the-pages).
 
-The name of the template under the title leads to the others, as does **Template** in the `⋯` menu. As long as nothing is written, the post begins anew. After that your words stay, and only the numbers, the details and the look change. **None** leaves the text to itself.
+The name of the template under the title leads to the others, as does **Template** in the `⋯` menu. As long as nothing is written, the post begins anew, and **None** makes it blank again. After that your words stay, and only the numbers, the details and the look change. A space can have a template that [all that is new there](notes.md#space-settings) starts as.
 
 ## Make a template
 

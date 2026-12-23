@@ -8,6 +8,7 @@ import { largest, pixelsOf, shapeOf } from '../shared/crop.ts';
 import { authorLook } from '../shared/face/address.ts';
 import { below, hasSteps, isByHand, MAIN, OWNER, slugify, TRASH_DAYS, type Author, type Models, type Post, type SettingsFields, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
+import { builtIns } from '../shared/templates.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import { USUAL } from '../shared/keys.ts';
 import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
@@ -144,10 +145,21 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
   };
   /** The one it goes by, or null where there is none or no saying which. */
   const pageAt = (name: unknown): string | null => { try { return post({ post: name }, agent).id; } catch { return null; } };
+  const isBuiltIn = (name: string) => builtIns(languages[0]!).some(({ id }) => id === name);
+  /** Its id, also of one that is there from the start. */
+  const templateAt = (name: string): string => {
+    if (!name || isBuiltIn(name)) return name;
+    const id = pageAt(name);
+    if (!id || store.get('post', id)?.keptAs !== 'template') throw new Mistake(`There is no template "${name}". list_posts shows them with kept_as.`);
+    return id;
+  };
+  /** By its title. Of one that is gone, or that this agent does not see, there is nothing to say. */
+  const templateIn = ({ begins = '' }: Space): string => (!begins || isBuiltIn(begins) ? begins : pageAt(begins) ? store.get('post', begins)?.title ?? '' : '');
   const describe = (space: Space) => ({
     space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' as const : 'date' as const, steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: placesOf(space).zone || 'UTC', draws: drawsWith(space), card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: fieldsWith(space), ...(space.says ? { says_itself: space.says } : {}), hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
     ...toldOf(conventionsOf(store, texts, space.id)),
+    template: templateIn(space),
   });
 
   const tools: Tool[] = [
@@ -167,6 +179,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         kind: string('site: what is in it goes out to readers once it is published. notes: it stays here. Changing it publishes nothing, and is refused while readers have something from it. The first space is always a site.', { enum: ['notes', 'site'] }),
         sort: string('date: the latest first. hand: in an order of their own, and under one another, as in a book or a manual. What lies under another is kept while it goes by date.', { enum: ['date', 'hand'] }), steps: flag('Whether what is being written there says how far along it is (stage of set_post).'),
         conventions_page: string('The page that says how things are to be written there, such as the tone and how tags are used: its title, slug or id. Every agent is given it before it writes there. Several spaces can have the same. The owner is asked first. Empty for none.'),
+        template: string('What the owner begins there starts as this one: a template\'s title or id, or homework, report or meeting. Empty for a blank page. What you write there does not.'),
         address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. {year}, {month} and {day} are the day it was published. Empty for pages of this server.'),
         time_zone: string('For a site with the day in its addresses: where that day begins and ends, such as Asia/Shanghai. Empty for UTC.'),
         translation: string('For a site: the same for a translation, with {lang} in it too.'), pages: string('For a site: where its pages are, those posts with visibility page, such as https://example.com/{slug}. Empty for among its posts.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
@@ -183,8 +196,8 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         return page !== undefined;
       },
       run: (input) => {
-        const { space: name, card_theme: cardTheme, time_zone: zone, conventions_page: page, ...rest } = input;
-        const set = { ...rest, ...(page === undefined ? {} : { conventions: page ? pageAt(page) : '' }), ...(zone === undefined ? {} : { zone }), ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
+        const { space: name, card_theme: cardTheme, time_zone: zone, conventions_page: page, template, ...rest } = input;
+        const set = { ...rest, ...(template === undefined ? {} : { begins: templateAt(String(template)) }), ...(page === undefined ? {} : { conventions: page ? pageAt(page) : '' }), ...(zone === undefined ? {} : { zone }), ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
         if (input.fields !== undefined && !BLOCK_CHECKS.fields(input.fields)) throw new Mistake(`fields: ${whyNot('fields', input.fields)}.`);
         if (name !== undefined) {
           const { id } = spaceOf(store, name, agent);

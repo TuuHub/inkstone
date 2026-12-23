@@ -58,7 +58,7 @@ export function Command({ onClose }: { onClose: () => void }) {
       ]),
     ] : []),
     ...(room ? [{ id: 'new', keys: KEYS.create, name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world, { space: room.id }) } satisfies Act] : []),
-    ...(room && words ? templatesOf(world).map((template): Act => ({ id: `as:${template.id}`, name: iconOf(template), label: t('New from {title}', { title: titled(titleIn(template)) }), words: 'new template moban muban xinjian', run: () => void newAs(world, template) })) : []),
+    ...(room && words ? templatesOf(world).map((template): Act => ({ id: `as:${template.id}`, name: iconOf(template), label: t('New from {title}', { title: titled(titleIn(template)) }), words: 'new template moban muban xinjian', run: () => newAs(world, template) })) : []),
     { id: 'templates', name: 'template', label: t('Templates and snippets'), words: 'templates snippets moban muban pianduan', run: () => go(to.templates()) },
     { id: 'tags', keys: KEYS.tags, name: 'tag', label: t('Manage tags'), words: 'tags biaoqian', run: () => go(to.tags()) },
     ...(sync.trash.length ? [{ id: 'trash', name: 'trash', label: t('Trash'), words: 'trash deleted restore huishouzhan shanchu', run: () => go(to.trash()) } satisfies Act] : []),

@@ -8,6 +8,7 @@ import { allows, type World } from './library.tsx';
 import { prefs } from './prefs.ts';
 import { go, read, router, showFirst, to } from './route.ts';
 import type { Sync } from './sync/sync.ts';
+import { beginsAs, untouched } from './templates.ts';
 
 const KEPT = 'last';
 const wayIn = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
@@ -59,7 +60,8 @@ export async function openFirst(world: World, entered: boolean): Promise<void> {
     case 'new': {
       if (!allows(world, 'write', MAIN)) return;
       // The one that was opened the last time and never written in will do.
-      const blank = sync.posts.find((post) => isBlank(world, post));
+      const begins = beginsAs(world, MAIN);
+      const blank = begins ? await untouched(world, begins) : sync.posts.find((post) => isBlank(world, post));
       if (blank) go(to.post(blank.id), 'replace'); else newPost(world);
       return;
     }

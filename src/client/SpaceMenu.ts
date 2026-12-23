@@ -12,6 +12,7 @@ import { go, to } from './route.ts';
 import { shareSpace } from './Share.tsx';
 import { KEYS } from './shortcuts.ts';
 import { arrange, nameSpace, spacesOf } from './spaces.tsx';
+import { beginItems } from './templates.ts';
 import type { MenuItem } from './ui/ui.tsx';
 import { remove } from './undo.ts';
 
@@ -36,7 +37,8 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
     space.id !== MAIN && { id: 'site', label: t('Publish to site'), checked: out, disabled: live, hint: live ? t('Unpublish first') : undefined, run: set({ kind: out ? 'notes' : 'site' }) },
     { id: 'hand', label: t('Manual order'), checked: isByHand(space), run: set({ sort: isByHand(space) ? 'date' : 'hand' }) },
     { id: 'steps', label: t('Writing status'), checked: hasSteps(space), run: set({ steps: !hasSteps(space) }) },
-    { id: 'conventions', label: t('Writing conventions'), apart: true, run: () => openConventions(world, space) },
+    { id: 'begins', label: t('Start from template'), more: beginItems(world, space), apart: true },
+    { id: 'conventions', label: t('Writing conventions'), run: () => openConventions(world, space) },
     out && { id: 'connect', label: t('Site settings'), run: () => go(to.settings('site', space.id === MAIN ? undefined : space.id)) },
   ];
   const items: (MenuItem | false)[] = [
