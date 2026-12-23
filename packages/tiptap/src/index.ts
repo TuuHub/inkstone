@@ -4,5 +4,7 @@ export { Changes, changesShown, countEdits, findChanges, findEdits, showChanges,
 export { CjkTyping } from './cjk.ts';
 export { Composing, type ComposingOptions } from './composing.ts';
 export { FocusMode, type FocusModeOptions } from './focus.ts';
+export { MarkdownHabits } from './habits.ts';
+export { LinkTyping, isAddress } from './links.ts';
 export { SmartPunctuation, smarten, type SmartPunctuationOptions } from './punctuation.ts';
 export { Typewriter, type TypewriterOptions } from './typewriter.ts';

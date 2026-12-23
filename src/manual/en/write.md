@@ -32,8 +32,8 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | --- | --- |
 | `##` and a space | A heading |
 | `-` and a space | A list |
-| `1.` and a space | A numbered list |
-| `[ ]` and a space | Something to do |
+| `1.` or `1)` and a space | A numbered list |
+| `[ ]` or `- [ ]` and a space | Something to do |
 | `>` and a space | A quote |
 | three backticks | A code block |
 | `---` | A divider |
@@ -42,6 +42,12 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | `$$` and a space | A formula on its own line |
 
 A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning, and one from the menu begins as you last chose. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
+
+`| Day | Weather |` and Enter makes a table with these two columns. Three backticks on a line of their own end the code again, and `⌘A` in it selects the code, a second time the whole text. With words selected, a backtick makes them code, `*` italic and `**` bold.
+
+A web address you type becomes a link, also before a full stop. The name of a file such as `README.md` does not.
+
+Where a post begins with code, a table or a picture, Enter in the title makes a line above it.
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 
