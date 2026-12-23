@@ -14,7 +14,7 @@ import { writeIn } from './look.ts';
 import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx';
 import { watchKeyboard } from './keyboard.ts';
 import { isNew, Login } from './Login.tsx';
-import { catchStray } from './outside/folder.ts';
+import { catchStray } from './stray.ts';
 import { forgetPrefs, hearPrefs, prefer, prefs, turn } from './prefs.ts';
 import { KIND, onChosen, remember } from './screen.ts';
 import { root, router, useRoute } from './route.ts';

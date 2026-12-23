@@ -7,7 +7,8 @@
 import { slugify } from '#core/shared/model.ts';
 import { PAPERS, setUp, SIZES, SPACINGS, type PageSetup, type PaperSize } from '#core/shared/sheet.ts';
 import { placed, type Kind } from '#core/shared/text/maths.ts';
-import { BLANK, type Incoming } from './shelf.ts';
+import { BLANK } from '#import/shelf.ts';
+import type { Incoming } from './shelf.ts';
 import { texOf } from './typst-maths.ts';
 
 /** Markdown. `apart`: it is no part of a line. */

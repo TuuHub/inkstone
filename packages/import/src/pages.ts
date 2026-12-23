@@ -1,10 +1,10 @@
 // Posts that are files: Markdown with a few lines about itself on top (Hugo,
 // Hexo, Jekyll, Obsidian, Notion), or pages of HTML (Medium).
 
-import { ID, isDeferral, KEPT_AS, slugify, STAGES } from '#core/shared/model.ts';
-import { isSetup, type PageSetup } from '#core/shared/sheet.ts';
+import { slugify } from './names.ts';
+import { besidesCode, BY_NAME } from './links.ts';
 import { BLANK, dateOf, type Incoming } from './shelf.ts';
-import { CODE, spelled } from './spelled.ts';
+import { spelled, type Boxes } from './spelled.ts';
 
 type Value = string | boolean | string[];
 const bare = (text: string) => text.trim().replace(/^(["'])([\s\S]*)\1$/u, '$2');
@@ -62,16 +62,6 @@ export function readFront(text: string): { about: Record<string, Value>; rest: s
 const nameOf = (path: string) => path.split('/').at(-1)!.replace(/\.\w+$/u, '');
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
-/** Code is what it is: `[[ -f x ]]` in it is no link. */
-export function besidesCode(text: string, change: (part: string) => string): string {
-  let last = 0;
-  let out = '';
-  for (const { 0: code, index } of text.matchAll(CODE)) { out += change(text.slice(last, index)) + code; last = index + code.length; }
-  return out + change(text.slice(last));
-}
-
-/** A link that names a file and not an address: `[[Name]]` in Obsidian, `ref` in Hugo and others of their kind. */
-export const BY_NAME = 'named:';
 const byName = (said: string, to: string) => `[${said}](<${BY_NAME}${to.trim()}>)`;
 
 /** Notion writes a table's columns under the title, a line each. */
@@ -83,14 +73,10 @@ function withoutColumns(text: string, about: Record<string, Value>): string {
   return title + text.slice(all.length);
 }
 
-function setupIn(said: string): { sheet?: PageSetup } {
-  try {
-    const sheet: unknown = JSON.parse(said);
-    return sheet && isSetup(sheet) ? { sheet } : {};
-  } catch { return {}; }
-}
+export interface MarkdownOptions { boxes?: Boxes }
 
-export function readMarkdown(path: string, text: string): Incoming {
+/** `path`: with the folder it lies in, from which its pictures and links are named. */
+export function readMarkdown(path: string, text: string, { boxes }: MarkdownOptions = {}): Incoming {
   const { about, rest: under } = readFront(text);
   const rest = /\s[0-9a-f]{32}\.\w+$/u.test(path) ? withoutColumns(under, about) : under;
   const say = (...names: string[]) => names.map((name) => about[name]).find((value): value is string => typeof value === 'string' && value !== '') ?? '';
@@ -99,21 +85,17 @@ export function readMarkdown(path: string, text: string): Incoming {
   const heading = say('title') ? null : rest.match(/^\s*#\s+([^\n]+)\n?/u);
   // `2024-05-01-name.md` is Jekyll's, `name/index.md` Hugo's, `Name 1a2b….md` Notion's.
   const named = /^(?:index|_index|readme)$/iu.test(nameOf(path)) ? nameOf(folderOf(path)) : nameOf(path);
-  // Its language can stand at the end of the name, as here and in Hugo.
   const translates = say('translates');
   const dated = named.match(/^(\d{4}-\d{2}-\d{2})[-_ ](.+)$/u);
   const plain = (dated?.[2] ?? named).replace(/\s+[0-9a-f]{32}$/u, '');
   const publishedAt = dateOf(say('date', 'published', 'publishdate', 'created', 'pubdate')) ?? dateOf(dated?.[1]);
   const draft = about.draft === true || about.published === false || /^(?:draft|private)$/iu.test(say('status'));
-  const stage = STAGES.find((known) => known === say('stage'));
-  const deferred = say('deferred');
-  const keptAs = KEPT_AS.find((known) => known === say('kept_as'));
   const [lang] = say('lang', 'language', 'locale').toLowerCase().split('-');
   return {
     ...BLANK,
     title: say('title') || heading?.[1]?.trim() || plain.replace(/[-_]+/gu, ' '),
     slug: say('slug', 'permalink', 'url').replace(/^\/|\/$/gu, '').split('/').at(-1)?.replace(/\.html?$/u, '') || slugify(plain),
-    markdown: besidesCode(spelled(heading ? rest.slice(heading[0].length) : rest, /\.mdx$/iu.test(path)), (part) => part
+    markdown: besidesCode(spelled(heading ? rest.slice(heading[0].length) : rest, { mdx: /\.mdx$/iu.test(path), boxes }), (part) => part
       .replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu, (_match, file: string, alt?: string) => `![${alt && !/^\d+(?:x\d+)?$/u.test(alt) ? alt : ''}](<${file.trim()}>)`)
       .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu, (_match, to: string, said?: string) => byName(said || to.replace(/^#/u, '').replace(/#\^?/gu, ' › '), to))
       .replace(/\]\(<?\{\{[<%]\s*(?:rel)?ref\s+"([^"\n]+)"\s*[%>]\}\}>?\)/gu, (_match, to: string) => `](<${BY_NAME}${to}>)`)
@@ -134,13 +116,9 @@ export function readMarkdown(path: string, text: string): Incoming {
     live: false,
     folder: folderOf(path),
     file: nameOf(path),
-    ...(ID.test(say('id')) ? { id: say('id') } : {}),
+    ...(say('id') ? { id: say('id') } : {}),
     authors: several('authors', 'author'),
     archived: /^archived$/iu.test(say('status')),
-    ...setupIn(say('sheet')),
-    ...(stage ? { stage } : {}),
-    ...(isDeferral(deferred) ? { deferred } : {}),
-    ...(keptAs ? { keptAs } : {}),
     ...(lang ? { lang } : {}),
     ...(translates && lang ? { translates: { lang, slug: translates } } : {}),
   };

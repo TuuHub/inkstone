@@ -3,6 +3,8 @@
 
 /** What stands in a block of code and is not part of it. */
 const BESIDE = 'button, style, script, .lineno, .linenos, .line-number, .line-numbers, .line-numbers-rows, .linenumber, .react-syntax-highlighter-line-number, .hljs-ln-numbers, [data-line-number]:empty';
+/** A piece of text among the nodes of a page, whose parser may only be lent. */
+export const TEXT = 3;
 const LANGUAGE = /(?:^|\s)(?:language-|highlight-source-|highlight-text-|brush:\s*)([\w+#-]+)/u;
 /** Around code this is as often what people speak. */
 const SHORT = /(?:^|\s)lang-([\w+#-]+)/u;
@@ -24,7 +26,7 @@ function linesOf(pre: Element): string {
   let said = '';
   let after = false;
   const read = (node: Node): void => {
-    if (node.nodeType === Node.TEXT_NODE || node.nodeName === 'BR') {
+    if (node.nodeType === TEXT || node.nodeName === 'BR') {
       const text = node.nodeName === 'BR' ? '\n' : node.textContent!;
       if (!text) return;
       said += after && !said.endsWith('\n') && !text.startsWith('\n') ? `\n${text}` : text;
