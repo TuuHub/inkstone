@@ -11,6 +11,7 @@ import type { Quoted } from '#core/shared/text/places.ts';
 import { t } from '#core/shared/words.ts';
 import { ask as answers, useAskAgain } from './answers.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
+import { glides } from './keyboard.ts';
 import { allows, isMe, nameOf, NOBODY, useAgents, usePost, useWorld, type World } from './library.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { still } from '#ui/hooks.ts';
@@ -561,6 +562,7 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
     if (!draft && !thread) onClose();
   });
   const sheet = React.useRef<HTMLElement>(null);
+  React.useEffect(() => glides(sheet, { duration: 380, easing: 'cubic-bezier(0.38, 0.7, 0.125, 1)' }), []);
   React.useLayoutEffect(() => { const element = sheet.current; return () => { if (element) fadeOut(element); }; }, []);
   const shown = draft ? null : thread?.first.id;
   // From one to the next it grows or sinks to its new height.
@@ -596,8 +598,10 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
   const change = !draft && offers(thread!);
   const about = draft ? draft.quote : change ? '' : thread!.first.quote;
   const quit = () => { if (draft) onDraft(null); onClose(); };
+  // While the text still scrolls Safari does not know where the page is, and throws it about when a keyboard comes.
+  const halt = () => { const text = editor && scrollerOf(editor.view.dom); text?.scrollTo({ top: text.scrollTop, behavior: 'instant' }); };
   return (
-    <aside ref={sheet} className="dock" data-draft={draft ? '' : undefined} aria-label={t('Comments@margin')}>
+    <aside ref={sheet} className="dock" data-draft={draft ? '' : undefined} aria-label={t('Comments@margin')} onTouchStart={halt}>
       <div className="dock-top">
         {about ? <p className="remark-quote">{about}</p> : <b>{t(change ? 'Suggested change' : 'Comment@margin')}</b>}
         {ends && !ends.offer && <Button icon="check" onClick={ends.done}>{t('Resolve')}</Button>}
