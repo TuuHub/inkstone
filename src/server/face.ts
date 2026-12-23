@@ -127,9 +127,13 @@ export async function fetchOut(address: string, signal: AbortSignal, headers: Re
   return null;
 }
 
-export async function faceOf(address: string): Promise<LinkFace | null> {
+/** Pages that come in several languages are asked for in those the site is written in, the usual one first. */
+export const wanted = (languages: readonly string[]): string => [...new Set([...languages.flatMap((lang) => (lang === 'zh' ? ['zh-CN', 'zh'] : [lang])), 'en'])]
+  .slice(0, 9).map((lang, index) => (index ? `${lang};q=${(1 - index / 10).toFixed(1)}` : lang)).join(',');
+
+export async function faceOf(address: string, languages: readonly string[]): Promise<LinkFace | null> {
   try {
-    const found = await fetchOut(address, AbortSignal.timeout(TIMEOUT), { Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8' });
+    const found = await fetchOut(address, AbortSignal.timeout(TIMEOUT), { Accept: 'text/html,application/xhtml+xml', 'Accept-Language': wanted(languages) });
     if (!found) return null;
     const { response, at } = found;
     const type = response.headers.get('content-type') ?? '';
@@ -195,10 +199,10 @@ export async function heardFrom(site: string, get: typeof fetchOut = fetchOut): 
 }
 
 /** Looks a site over that somebody has already, to take it in here. Null where nobody answers. */
-export async function siteAt(given: string, get: typeof fetchOut = fetchOut): Promise<SiteFace | null> {
+export async function siteAt(given: string, languages: readonly string[], get: typeof fetchOut = fetchOut): Promise<SiteFace | null> {
   const signal = AbortSignal.timeout(TIMEOUT * 3);
   const ask = async (at: string, accept: string) => {
-    const found = await get(at, signal, { Accept: accept, 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8' }).catch(() => null);
+    const found = await get(at, signal, { Accept: accept, 'Accept-Language': wanted(languages) }).catch(() => null);
     return found?.response.ok ? found : null;
   };
   const found = await ask(given, 'text/html,application/xhtml+xml');

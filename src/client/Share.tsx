@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { LENDS, seesPost, seesSpace, type Permission } from '../shared/may.ts';
-import { below, isByHand, isLent, OWNER, type Post, type Shared, type Space } from '../shared/model.ts';
+import { below, isByHand, isLent, OWNER, type Post, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { ask, askAgain, useAskAgain } from './answers.ts';
 import { api, Refused, type Member } from './api.ts';
@@ -126,10 +126,11 @@ function WithPeople({ place, isIn, sees }: { place: string; /** Whether they see
 }
 
 type Open = 'off' | 'read' | 'suggest';
-type How = { open: boolean; remarks?: boolean; under?: boolean };
+type How = { open: boolean } & ShareHow;
 /** Hands a post, or a whole space, to whoever has its link, until it is taken back. */
 function WithLink({ shared, onSend, under = false, onHelp }: { shared: Shared | null; onSend: (how: How) => Promise<unknown>; /** Whether there is something under it to take along. */ under?: boolean; onHelp: () => void }) {
   const { library } = useWorld();
+  const id = React.useId();
   const [busy, setBusy] = React.useState(false);
   const send = (how: How) => {
     if (busy) return;
@@ -152,7 +153,12 @@ function WithLink({ shared, onSend, under = false, onHelp }: { shared: Shared | 
       {address && (
         <>
           <div className="lend-address"><code>{address.replace(/^https?:\/\//u, '')}</code><Button onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button></div>
-          {under && <div className="lend-one lend-under"><span className="lend-name">{t('Include all pages under it')}</span><Switch label={t('Include all pages under it')} on={shared.under === true} onChange={(on) => send({ open: true, under: on })} /></div>}
+          {under && <div className="lend-one lend-under"><label className="lend-name" htmlFor={`${id}under`}>{t('Include all pages under it')}</label><Switch id={`${id}under`} label={t('Include all pages under it')} on={shared.under === true} onChange={(on) => send({ open: true, under: on })} /></div>}
+          <div className="lend-one lend-under">
+            <label className="lend-name" htmlFor={`${id}code`}>{t('Access code')}</label>
+            {shared.code && <button type="button" className="lend-code" aria-label={t('Copy {name}', { name: t('Access code') })} onClick={() => void navigator.clipboard.writeText(shared.code!).then(() => say(t('Copied')))}>{shared.code}</button>}
+            <Switch id={`${id}code`} label={t('Access code')} on={Boolean(shared.code)} onChange={(on) => send({ open: true, code: on })} />
+          </div>
         </>
       )}
     </div>

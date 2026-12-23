@@ -22,7 +22,7 @@ export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void
     <Pictures
       label={t('Choose a cover')}
       onClose={onClose}
-      onAddress={({ src }) => set({ shareImage: src })}
+      onAddress={({ src, alt = '' }) => set({ shareImage: src, shareImageAlt: alt })}
       onPhoto={(photo) => {
         set({ shareImage: photo.src, shareImageAlt: photo.alt, shareImageBy: photo.by });
         void api.usePhoto(photo.src).catch(() => undefined);

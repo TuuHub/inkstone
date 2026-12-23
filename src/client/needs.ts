@@ -1,6 +1,6 @@
 // What waits for a yes, an answer or a look, by post. How it is said is in Waiting.tsx.
 
-import { isBack, type Post, type Remark, type Unread } from '../shared/model.ts';
+import { isBack, type Job, type Post, type Remark, type Unread } from '../shared/model.ts';
 
 /** An agent, a guest who goes by any name they like, or somebody else who writes here. `by`: as the log has them. */
 export interface Caller { by: string; name: string; guest: boolean }
@@ -52,6 +52,21 @@ export function gather({ posts, remarks, notes, today, isMe, nameOf }: Among): M
     if (isBack(post, today) && !notes.has(post.space)) needs.push({ kind: 'back', by: [], at: `${post.deferred}T00:00` });
     return needs.length ? [[post.id, needs] as const] : [];
   }));
+}
+
+/** What an agent did for one matter, with all it did that in. */
+export interface Whole extends Job { key: string; posts: Post[] }
+/** Those that went through several of these posts, the last one first. Two changes nobody gave a reason for are no more than that. */
+export function wholes(posts: readonly Post[]): Whole[] {
+  const all = new Map<string, Whole>();
+  for (const post of posts) {
+    for (const { by, why, at } of post.unread?.jobs ?? []) {
+      const key = `${by}\n${why}`;
+      const known = all.get(key);
+      all.set(key, { key, by, why, at: known && known.at > at ? known.at : at, posts: [...known?.posts ?? [], post] });
+    }
+  }
+  return [...all.values()].filter(({ why, posts: { length } }) => length > (why ? 1 : 2)).sort((a, b) => b.at.localeCompare(a.at));
 }
 
 /** How many rows they make in a list. */

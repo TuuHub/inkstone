@@ -67,7 +67,7 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
       const pictures = type === 'gallery' ? child.attrs.pictures as Picture[] : type === 'figure' ? [child.attrs as Picture] : [];
       if ([child.attrs.src, child.attrs.poster, child.attrs.cover, child.attrs.image, ...pictures.map(({ src }) => src)].some((src) => /^(?:blob|data|local):/u.test(String(src ?? '')))) add('stop', lang, name(t('A file is still uploading')), { at });
       // What a caption says about one picture it says for whoever cannot see it.
-      else for (const picture of pictures) if (!picture.alt && !(type === 'figure' && child.content.size)) bare.push(at);
+      else for (const picture of pictures) if (!picture.alt && !picture.said && !(type === 'figure' && child.content.size)) bare.push(at);
       if (type === 'gallery' && !pictures.length) add('stop', lang, name(t('A gallery has no pictures')), { at });
       if (type === 'button' && !child.attrs.href) add('stop', lang, name(t('A button has no link')), { at });
       if (type === 'button' && !child.content.size) add('stop', lang, name(t('A button has no text')), { at });

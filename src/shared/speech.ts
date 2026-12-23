@@ -152,7 +152,8 @@ function saidOf(node: ProseMirrorNode, reads: Reads): string {
     case 'heading': case 'callout': return line(node);
     case 'codeBlock': return reads.code && !/\braw$/u.test(String(node.attrs.language ?? '')) ? node.textContent : '';
     case 'figure': return reads.captions ? line(node) || String(node.attrs.alt ?? '') : '';
-    case 'gallery': case 'video': case 'widget': case 'embed': return reads.captions ? line(node) : '';
+    case 'gallery': return reads.captions ? [...(node.attrs.pictures as { said?: string }[]).map(({ said }) => said), line(node)].filter(Boolean).join('\n') : '';
+    case 'video': case 'widget': case 'embed': return reads.captions ? line(node) : '';
     case 'table': {
       if (!reads.tables) return '';
       const rows: string[] = [];

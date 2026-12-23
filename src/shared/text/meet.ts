@@ -12,6 +12,7 @@
 import * as Y from 'yjs';
 
 import { holds, LETTER, stays } from '../merge.ts';
+import { namedIn } from './lost.ts';
 
 type Side = 'mine' | 'theirs';
 type Marks = Record<string, unknown>;
@@ -532,6 +533,7 @@ export function meet(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, sta
   const [knownA, knownB] = [a, b].map((doc) => Y.decodeStateVector(Y.encodeStateVector(doc))) as [Map<number, number>, Map<number, number>];
   const knows = (known: Map<number, number>, { client, clock }: Y.ID) => clock < (known.get(client) ?? 0);
   const [linesA, linesB, linesC] = [linesOf(a), linesOf(b), linesOf(c)];
+  const named = namedIn([mine, came]);
 
   const lines = new Map<string, Line>();
   for (const name of new Set([...linesC.keys(), ...linesA.keys(), ...linesB.keys(), ...goneFrom(c)])) {
@@ -548,7 +550,7 @@ export function meet(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, sta
       // Written or taken out here since: mine as well.
       const my = !atA && !atB ? now : first && !now && (second || (!atB && (linesC.has(name) || textB || !ofB))) ? null : first;
       const dead = !my && !second;
-      if (!dead || (atA && atB)) units.push({ id, index: units.length, mine: my, theirs: second, now, base: atA && atB && !dead, dead, was, seen: !atA && !now && second !== null && !(ofA && !textA) });
+      if (!dead || (atA && atB)) units.push({ id, index: units.length, mine: my, theirs: second, now, base: atA && atB && !dead, dead, was, seen: !atA && !now && second !== null && !(ofA && !textA) && named(id) });
     }
     lines.set(name, { text: linesC.get(name) ?? null, units, both: ofA! && ofB! });
   }
@@ -574,10 +576,10 @@ export function meet(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, sta
 
   const carry = (all: Map<Line, Work>): Uint8Array | null => {
     const doc = docOf([theirs, came]);
-    const before = Y.encodeStateVector(doc);
     const texts = linesOf(doc);
-    let changed = false;
-    doc.on('update', () => { changed = true; });
+    // As it is made: put together afterwards it would say of all that is gone that it was taken out here, unseen or not.
+    let change: Uint8Array | null = null;
+    doc.on('update', (made: Uint8Array) => { change = made; });
     doc.transact(() => {
       for (const [name, line] of lines) {
         const work = line.text && all.get(line);
@@ -586,9 +588,9 @@ export function meet(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, sta
         if (!line.both && work.out.size && !texts.get(name)!.length) clear(texts.get(name)!);
       }
     });
-    const update = all === wished ? Y.encodeStateAsUpdate(doc) : changed ? Y.encodeStateAsUpdate(doc, before) : null;
+    const whole = all === wished ? Y.encodeStateAsUpdate(doc) : change;
     doc.destroy();
-    return update;
+    return whole;
   };
   return done({ change: carry(right), wished: wishes ? carry(wished) : null, left });
 }

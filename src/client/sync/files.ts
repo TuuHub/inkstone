@@ -85,6 +85,16 @@ export async function keep(blob: Blob, body: string): Promise<string> {
   return `${LOCAL}${id}`;
 }
 
+/** The same for a picture that has to have its name at once. It is made smaller before it is sent. */
+export function keepNow(picture: Blob, body: string): string {
+  const id = crypto.randomUUID();
+  urls.set(id, URL.createObjectURL(picture));
+  void shrink(new File([picture], 'picture', { type: picture.type })).then(({ blob }) => blob, () => picture)
+    .then((blob) => store('readwrite', (files) => files.put({ id, body, blob, at: Date.now() } satisfies Waiting)))
+    .then(() => sendWaiting());
+  return `${LOCAL}${id}`;
+}
+
 /** Takes a picture in and gives the attributes to show it by, right away. */
 export async function takePicture(file: File, body: string): Promise<{ src: string; w: number; h: number }> {
   const { blob, w, h } = await shrink(file);

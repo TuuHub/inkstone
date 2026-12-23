@@ -16,7 +16,8 @@ export const showWhole = (element: HTMLElement | null): void => void requestAnim
 });
 
 export function SwitchRow({ name, icon, on, onChange }: { name: string; icon?: IconName; on: boolean; onChange: (on: boolean) => void }) {
-  return <SetRow name={name} icon={icon}><Switch label={name} on={on} onChange={onChange} /></SetRow>;
+  const id = React.useId();
+  return <SetRow name={name} icon={icon} of={id}><Switch id={id} label={name} on={on} onChange={onChange} /></SetRow>;
 }
 
 /** A number, by how far along the line it is. */
@@ -43,6 +44,6 @@ export function Slide({ label, value, least, most, step, onChange }: { label: st
 export function Pics({ label, inRow, tall, children }: { label: string; inRow: number; tall?: number; children: React.ReactNode }) {
   return <div className="pics" role="group" aria-label={label} data-name={label} style={{ '--in-row': inRow, ...(tall ? { '--tall': `${tall}px` } : {}) } as React.CSSProperties}>{children}</div>;
 }
-export const Pic = ({ name, on, onPick, children, ...rest }: { name: string; on?: boolean; onPick: () => void; children: React.ReactNode } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'name'>) => (
+export const Pic = ({ name, on, onPick, children, ...rest }: { name: string; on?: boolean; onPick: () => void; children: React.ReactNode } & Omit<React.ComponentProps<'button'>, 'name'>) => (
   <button type="button" className="pic" aria-pressed={on} onClick={onPick} {...rest}><span aria-hidden="true">{children}</span><em>{name}</em></button>
 );

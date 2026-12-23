@@ -22,7 +22,7 @@ import { useDraws, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
 import { usePrefs } from '../prefs.ts';
-import { hasArrived, keep, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
+import { hasArrived, keep, keepNow, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
 import { say, useLatest } from '../ui/ui.tsx';
 import { insertBlock } from './blocks.ts';
 import { Callout, Press, Toggle } from './cards/Boxes.tsx';
@@ -180,12 +180,12 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Heard,
       Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ lang, host: piecesNow }),
-      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand, leadsTo }),
+      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand, leadsTo, takePicture: (picture) => (bare ? '' : keepNow(picture, body)) }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body]),
+    ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body, bare]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
@@ -299,7 +299,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
             if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble(t('The picture will not open')));
             else void insertFiles(editor.view, picked, files).then(() => editor.view.focus());
           }}
-          onAddress={(one) => (picking === 'gallery' ? insertGallery({ ...one, alt: '' }) : insertPicture({ type: 'figure', attrs: { ...one, alt: '', width: 'regular' } }))}
+          onAddress={(one) => (picking === 'gallery' ? insertGallery({ alt: '', ...one }) : insertPicture({ type: 'figure', attrs: { alt: '', ...one, width: 'regular' } }))}
           onPhoto={(photo) => {
             if (picking === 'gallery') insertGallery({ src: photo.src, alt: photo.alt, w: photo.w, h: photo.h });
             else insertPicture(photoBlock(photo, lang));

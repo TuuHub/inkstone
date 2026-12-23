@@ -234,6 +234,11 @@ real('somebody who signed in once can try again, and hears soon when nothing ans
   const door = Bun.serve({ port: 0, fetch: () => Response.json({ access_token: 'a', refresh_token: 'r', token_type: 'bearer', expires_in: 14_400 }) });
   const { HTTPS_PROXY: _, https_proxy: __, ...env } = process.env;
   const drive = new Drive(house.live.app.store.db, house.folder, () => undefined, { ...env, RCLONE_DROPBOX_TOKEN_URL: door.url.href, HTTPS_PROXY: 'http://127.0.0.1:9' });
+  // Something else has the port just then.
+  try {
+    const other = Bun.serve({ hostname: '127.0.0.1', port: 53_682, fetch: () => new Response() });
+    setTimeout(() => void other.stop(true), 600);
+  } catch { /* Something else really has. */ }
   const address = new URL((await drive.signIn({ kind: 'dropbox' }))!);
   expect(address.origin + address.pathname).toBe('https://www.dropbox.com/oauth2/authorize');
   const came = `http://localhost:53682/?code=c&state=${address.searchParams.get('state')}`;

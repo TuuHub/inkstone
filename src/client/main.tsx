@@ -3,7 +3,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { tongue } from '../shared/words.ts';
+import { t, tongue } from '../shared/words.ts';
 import { answers } from './answers.ts';
 import { api, patiently, type Library, type Me } from './api.ts';
 import { App, keepUnsent } from './App.tsx';
@@ -18,14 +18,20 @@ import { root, router, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
 import { startFiles } from './sync/files.ts';
 import { mender } from './sync/mend.ts';
-import { whenLoaded } from './sync/renew.ts';
+import { minds, whenLoaded } from './sync/renew.ts';
 import { Sync } from './sync/sync.ts';
 import { Over } from './ui/Over.tsx';
-import { Notes } from './ui/ui.tsx';
+import { Button, focusPressed, Notes } from './ui/ui.tsx';
 
 /** Somebody was given a link to a note, and that is all they get. */
 const lent = /^\/n\/([\w-]+)/u.exec(window.location.pathname)?.[1];
 const KEPT = 'library';
+/** Which build of the app kept it. What another one kept may look otherwise than this one takes for granted. */
+const KEPT_BY = 'library-by';
+const keep = (answer: Me) => { localStorage.setItem(KEPT, JSON.stringify(answer)); localStorage.setItem(KEPT_BY, import.meta.url); };
+/** How long the first opening after an update waits for a new answer before it makes do with the one kept. */
+const RENEWS_MS = 4000;
+const whoIs = ({ person }: Me) => person?.id ?? 'owner';
 /** Opened by an app that wants in. The library stays closed behind it. */
 const asksIn = window.location.pathname === '/authorize';
 
@@ -65,12 +71,14 @@ function Root() {
     const asked = kept && window.location.pathname !== '/login' ? api.me().catch(() => null) : patiently(api.me);
     // Known here already: open from this browser's copy and ask on the way.
     if (kept && window.location.pathname !== '/login') {
-      const opened = await openWorld(JSON.parse(kept) as Library);
+      const before = JSON.parse(kept) as Library;
+      const early = localStorage.getItem(KEPT_BY) === import.meta.url ? null : await Promise.race([asked, new Promise<null>((late) => window.setTimeout(late, RENEWS_MS, null))]);
+      const opened = await openWorld(early?.in && !isNew(early) && whoIs(early) === whoIs(before) ? early as Library : before);
       setWorld(opened);
       const answer = await asked;
       if (answer?.in) {
-        localStorage.setItem(KEPT, JSON.stringify(answer));
-        if ((answer.person?.id ?? 'owner') !== ((JSON.parse(kept) as Library).person?.id ?? 'owner') && !isNew(answer)) return window.location.reload();
+        keep(answer);
+        if (whoIs(answer) !== whoIs(before) && !isNew(answer)) return window.location.reload();
       }
       if (answer && !answer.in) void keepUnsent(opened);
       if (answer && (!answer.in || isNew(answer))) stop(answer);
@@ -79,18 +87,20 @@ function Root() {
     const answer = await asked;
     if (!answer) return;
     if (!answer.in || isNew(answer)) return stop(answer);
-    localStorage.setItem(KEPT, JSON.stringify(answer));
+    keep(answer);
     setWorld(await openWorld(answer as Library, true));
     letIn();
   }, []);
-  React.useEffect(() => { void start(); }, [start]);
+  const [broken, setBroken] = React.useState<{ why: unknown } | null>(null);
+  React.useEffect(() => { start().catch((why: unknown) => setBroken({ why })); }, [start]);
+  if (broken) throw broken.why;
 
   // The session ran out while the page was open.
   React.useEffect(() => world?.sync.subscribe(() => {
     if (world.sync.status === 'signed-out') void api.me().then((answer) => {
       if (!answer.in) { void keepUnsent(world); return stop(answer); }
       // Somebody else came in through another tab. This one still has the copy of who was here before.
-      if (answer.person?.id !== world.library.person?.id) { localStorage.setItem(KEPT, JSON.stringify(answer)); window.location.reload(); }
+      if (answer.person?.id !== world.library.person?.id) { keep(answer); window.location.reload(); }
     });
   }), [world]);
 
@@ -123,8 +133,12 @@ if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
 }
 
 document.documentElement.lang = tongue;
-root.update({ component: Root });
+/** Where not even the frame of the app can be drawn. What was written is kept, and is there the next time. */
+const Broken = () => <div className="blank"><p>{t('Did not load')}</p><Button kind="plain" onClick={() => window.location.reload()}>{t('Try again')}</Button></div>;
+root.update({ component: Root, errorComponent: Broken });
 if (!lent) keepPlace();
+focusPressed();
+minds(document);
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={answers}>
     {lent ? <GuestDoor of={lent} /> : <RouterProvider router={router} />}

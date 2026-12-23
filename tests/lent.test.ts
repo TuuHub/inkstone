@@ -21,7 +21,7 @@ const apply = (op: 'create' | 'update' | 'delete', record: string, set: Record<s
   expect(app.store.apply({ id: `change-${made += 1}`, model, record, op, set, at: new Date().toISOString() }, 'owner')).not.toHaveProperty('refused');
 const say = (body: string, markdown: string) => app.store.write(body, app.texts.difference(app.store.doc(body), app.texts.piece(markdown))!, 'owner');
 const cookie = (await fetch(`${origin}/api/login/link`, { method: 'POST', headers: { origin }, body: JSON.stringify({ code: new URL(app.auth.makeLink()).hash.slice(1) }) })).headers.get('set-cookie')!.split(';')[0]!;
-const share = async (how: { open?: boolean; remarks?: boolean; under?: boolean }) =>
+const share = async (how: { open?: boolean; remarks?: boolean; under?: boolean; code?: boolean }) =>
   (await (await fetch(`${origin}/api/posts/page-book/share`, { method: 'POST', headers: { origin, cookie }, body: JSON.stringify({ open: true, ...how }) })).json() as { shared: { key: string } | null }).shared?.key as string;
 const at = (key: string, page = '', path = '', init: RequestInit = {}) => fetch(`${origin}/api/note/${key}${path}${page && `?page=${page}`}`, init);
 const read = async (key: string, page = '') => await (await at(key, page)).json() as GuestNote;
@@ -132,4 +132,49 @@ test('a whole space goes by one link, and no other space with it', async () => {
   expect((await at(key, 'page-deep')).status).toBe(200);
   await all({ open: false });
   expect((await at(key)).status).toBe(404);
+});
+
+test('a link with a code opens for whoever has both', async () => {
+  const key = await share({});
+  const code = () => app.store.get('post', 'page-book')!.shared!.code;
+  expect(code()).toBeUndefined();
+  expect(await share({ code: true })).toBe(key);
+  const first = code()!;
+  expect(first).toMatch(/^[2-9a-hjkmnp-z]{6}$/u);
+  // Whatever else is changed about it, the code stays.
+  await share({ remarks: true });
+  expect(code()).toBe(first);
+
+  // Without it there is not a word of the text, nor of what it is called.
+  const shut = await at(key);
+  expect([shut.status, await shut.json()]).toEqual([403, { error: 'code' }]);
+  expect(await (await fetch(`${origin}/n/${key}`)).text()).not.toContain('The book');
+  expect((await at(key, '', '/remarks', { method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), name: 'A', text: 'B' }) })).status).toBe(403);
+  expect((await at(key, '', '/songs/1')).status).toBe(403);
+  // Whoever writes here needs none.
+  expect((await at(key, '', '', { headers: { cookie } })).status).toBe(200);
+
+  const open = (said: unknown) => at(key, '', '/open', { method: 'POST', body: JSON.stringify({ code: said }) });
+  for (const wrong of ['', undefined, null, {}, `${first}x`]) expect([(await open(wrong)).status]).toEqual([400]);
+  const let_in = await open(` ${first.toUpperCase()} `);
+  expect(let_in.status).toBe(200);
+  const pass = let_in.headers.get('set-cookie')!.split(';')[0]!;
+  expect(pass).not.toContain(first);
+  const seen = await at(key, '', '', { headers: { cookie: `a=b; ${pass}` } });
+  expect([seen.status, (await seen.json() as GuestNote).note.title]).toEqual([200, 'The book']);
+
+  // Another code shuts out who knew the one before, and none lets everybody in.
+  await share({ code: false });
+  expect((await at(key)).status).toBe(200);
+  await share({ code: true });
+  expect(code()).not.toBe(first);
+  expect((await at(key, '', '', { headers: { cookie: pass } })).status).toBe(403);
+
+  // Nobody gets to try them all, and whoever is in stays in.
+  const now = (await open(code())).headers.get('set-cookie')!.split(';')[0]!;
+  let said = 0;
+  for (let tries = 0; tries < 25 && said !== 429; tries += 1) said = (await open('wrong')).status;
+  expect([said, (await open(code())).status]).toEqual([429, 429]);
+  expect((await at(key, '', '', { headers: { cookie: now } })).status).toBe(200);
+  await share({ open: false });
 });

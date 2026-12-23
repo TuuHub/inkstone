@@ -151,9 +151,10 @@ export function Button({ icon, label, shortcut, kind = 'quiet', children, classN
   );
 }
 
-export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
+/** `id`: for words beside it that turn it too. */
+export function Switch({ id, on, onChange, label }: { id?: string; on: boolean; onChange: (on: boolean) => void; label: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => onChange(!on)}><span /></button>
+    <button id={id} type="button" role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => onChange(!on)}><span /></button>
   );
 }
 
@@ -526,6 +527,19 @@ export function Picker({ choices, query, onQuery, onPick, placeholder, note, onB
   );
 }
 
+/**
+ * Safari gives a button no focus when it is clicked, and then whatever it opens
+ * has nothing to give it back to. Here it is given, unless somebody is writing:
+ * the buttons above a text leave the caret where it is.
+ */
+export function focusPressed(): void {
+  document.addEventListener('click', ({ target }) => {
+    const pressed = target instanceof Element ? target.closest<HTMLElement>('button, a[href], summary') : null;
+    const at = document.activeElement;
+    if (pressed && at !== pressed && (!at || at.contains(pressed)) && !at?.closest('[contenteditable="true"]')) pressed.focus({ preventScroll: true });
+  }, true);
+}
+
 /** The browser's own dialog: it holds the focus and gives it back. */
 export function Dialog({ onClose, className = '', label, children }: { onClose: () => void; className?: string; label: string; children: React.ReactNode }) {
   const dialog = React.useRef<HTMLDialogElement>(null);
@@ -613,7 +627,7 @@ const RELATIVE_FORMAT = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
 const RELATIVE = { format: (n: number, unit: Intl.RelativeTimeFormatUnit) => RELATIVE_FORMAT.format(n, unit).replace(/(\d)(?=\p{Script=Han})/gu, '$1 ') };
 export function ago(date: string, now = Date.now()): string {
   const minutes = Math.trunc((Date.parse(date) - now) / 60_000);
-  if (minutes > -1) return t('Just now');
+  if (minutes > -1) return t('just now');
   if (minutes > -60) return RELATIVE.format(minutes, 'minute');
   if (minutes > -60 * 24) return RELATIVE.format(Math.trunc(minutes / 60), 'hour');
   // By the calendar: what was written last night was written yesterday.

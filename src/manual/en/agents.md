@@ -26,13 +26,19 @@ Every agent reads your posts and what is said beside them. The rest you choose f
 
 ## When it asks
 
-What it would do stands at the top of **For you**, in plain words and with all it gave. **Allow** does it then and there, and **Refuse** ends it. The agent hears either way when it tries again. An answer is for this one request, and for exactly what you were shown.
+What it would do stands at the top of **For you**, in plain words and with all it gave. **Allow** does it then and there, and **Refuse** ends it. An agent that is waiting hears either way at once, any other when it tries again. An answer is for this one request, and for exactly what you were shown.
 
 Asking to publish a post is said at that post, where you can read it first.
 
+## When it changes many posts
+
+What an agent changes is there at once, and the post stays in **For you** until you keep or revert it. What it did for one matter in several posts is also a single row at the top, in its own words, such as “Search descriptions for the drafts”. **Keep all** and **Revert all** settle every one of them. What you wrote since then stays either way.
+
+You can also tell the agent to take it back. It finds what it did for that matter, and nothing else.
+
 ## Writing conventions
 
-A page can say how things are written in a space: the tone, how tags are used, what to avoid. Press **Add** beside the space under **Writing conventions**, on the same settings page, and write. An agent is given that page before it writes in the space, and again once you change it.
+A page can say how things are written in a space: the tone, how tags are used, what to avoid. Press **Add** at **Writing conventions**, on the same settings page, choose the space, and write. An agent is given that page before it writes in the space, and again once you change it.
 
 - It is a page like any other, with its history and its comments, and several spaces can share one. Any page you already have will do.
 - No agent changes its text. One that would have it otherwise leaves a suggestion there, for you to take or leave.
@@ -65,7 +71,7 @@ curl https://write.example.com/v1/create_post \
 
 - `GET /v1` says whose key it is and what it may do. `GET /v1/openapi.json` has every operation with all it takes, for API clients and code generators.
 - What only reads is a `GET`. Everything else is a `POST` with JSON.
-- What it may only do with your word answers `202` and waits in **For you**. The same request later says what became of it.
+- What it may only do with your word answers `202` and waits in **For you**. The same request later says what became of it, and so does `wait_for_comments`, the moment you answer.
 - What goes wrong says why: `{ "error": "missing", "message": "There is no such version." }`.
 - A request that may be sent twice, such as after a lost connection, takes an `Idempotency-Key` header with a text of your own. For a day, the same key does the same thing only once.
 
@@ -76,6 +82,6 @@ Give each script a key of its own, and only the abilities and spaces it needs.
 A comment in the margin is put to one agent, or to none. Under it you see whether the agent has it, is looking, or is not listening. To have one listen, tell it to in your own words, such as "listen for my comments in Inkstone and answer each as it comes". It then does one of these:
 
 - It subscribes to the event `comment.created` of [MCP Events](https://modelcontextprotocol.io/extensions/events/overview), and a comment starts a turn of its own. Poll, stream and webhook are all there. Which clients can do this is still changing; Claude Code from 2.1.345 wants `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1` and the server added with `claude mcp add`. A webhook needs your server to reach the open web.
-- It waits until there is one. Any client can, for as long as its turn lasts.
+- It waits until there is one. Any client can, for as long as its turn lasts. That way it also hears what you allowed or refused, and when a post it sent out or asked for has reached readers.
 
 What was said while nobody listened is kept. Tell the agent to look for comments put to it.

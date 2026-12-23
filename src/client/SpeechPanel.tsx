@@ -124,7 +124,7 @@ export function SpeechPanel({ post, lang, editor }: { post: Post; lang: string; 
     <div className="speech">
       <div className="speech-top">
         {maker === 'custom'
-          ? <Line label={t('Voice')} placeholder={voices.custom || t('Voice')} value={reading.voice} onSave={(voice) => void change({ voice })} />
+          ? <label><span>{t('Voice')}</span><Line label={t('Voice')} placeholder={voices.custom} value={reading.voice} onSave={(voice) => void change({ voice })} /></label>
           : <Choose label={t('Voice')} value={reading.voice} options={[['', t('{name} (default)', { name: voices[maker] })], ...VOICES[maker].filter(({ id }) => id !== voices[maker] || id === reading.voice).map(({ id, tone }): [string, string] => [id, t('{name}, {tone}', { name: id, tone: t(tone) })])]} onChange={(voice) => void change({ voice })} />}
         <Button icon="gear" label={t('Style of this post')} aria-expanded={styled} data-set={reading.style ? '' : undefined} onClick={() => setStyled(!styled)} />
       </div>

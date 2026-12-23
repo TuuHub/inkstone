@@ -166,3 +166,56 @@ test('too much at once is not taken in', async () => {
   expect(await rook.use('save_space', { name: 'Pool 20', kind: 'notes' })).toMatchObject({ bad: true, said: expect.stringContaining('20 things wait') });
   expect((await call('PATCH', `agents/${rook.id}`, { asks: ['write'] })).status).toBe(400);
 });
+
+test('one that waits hears the answer the moment it is given, once, and one that comes back later hears it too', async () => {
+  const swift = await agentWith('Swift', { asks: ['manage', 'delete'] });
+  const owner = await page();
+  const mine = () => owner.wants()?.find(({ agent }) => agent === 'Swift');
+  const answer = async (word: 'yes' | 'no') => { await until(mine); await call('POST', `wants/${mine()!.id}/${word}`); await until(() => !mine()); };
+  await swift.use('set_up', { what: 'settings', set: { name: 'Mist' } });
+  const waiting = swift.use('wait', { seconds: 5 });
+  await answer('yes');
+  expect((await waiting).data).toEqual({ threads: [], answers: [{ what: 'set_up for settings', given: { name: 'Mist' }, done: true, result: expect.objectContaining({ name: 'Mist' }) }] });
+  // While nobody listened. What was heard by asking again is not said once more.
+  await swift.use('set_up', { what: 'space', set: { name: 'Marsh', kind: 'notes' } });
+  await answer('no');
+  await swift.use('set_up', { what: 'settings', set: { name: 'Haze' } });
+  await answer('yes');
+  await swift.use('set_up', { what: 'settings', set: { name: 'Haze' } });
+  expect((await swift.use('wait', { seconds: 1 })).data).toEqual({ threads: [], answers: [{ what: 'set_up for space', given: { name: 'Marsh', kind: 'notes' }, done: false, message: expect.stringContaining('said no') }] });
+  expect((await swift.use('wait', { seconds: 1 })).data).toMatchObject({ threads: [], note: expect.stringContaining('Nothing yet') });
+  owner.close();
+});
+
+test('it hears how a post went out: what it sent itself, what it asked for, and that it was not wanted', async () => {
+  const [wren, tern] = [await agentWith('Plover', { may: 'publish' }), await agentWith('Tern', { asks: ['publish'] })];
+  const draft = async (of: typeof wren, title: string) => (await of.use('write', { title, slug: title.toLowerCase(), markdown: 'Rain.', excerpt: 'Rain.', seo_description: 'Rain.' })).data.id as string;
+  const own = await draft(wren, 'Sleet');
+  expect((await wren.use('publish', { post: own })).data).toMatchObject({ published: true });
+  expect((await wren.use('wait', { seconds: 20 })).data.answers).toMatchObject([{ what: 'publish', given: { post: own }, done: true, result: { published: true, readers_have_it: true, url: expect.stringContaining('sleet') } }]);
+
+  const [out, later, never] = [await draft(tern, 'Gale'), await draft(tern, 'Squall'), await draft(tern, 'Drought')];
+  for (const post of [out, later, never]) expect((await tern.use('publish', { post })).data).toMatchObject({ asked: true });
+  expect((await call('POST', `posts/${out}/publish`, {})).status).toBe(200);
+  expect((await tern.use('wait', { seconds: 20 })).data.answers).toMatchObject([{ what: 'publish', given: { post: out }, done: true, result: { published: true } }]);
+  expect((await call('POST', `posts/${later}/schedule`, { at: '2099-01-01T00:00:00Z' })).status).toBe(200);
+  await call('POST', `posts/${never}/dismiss`);
+  expect((await tern.use('wait', { seconds: 1 })).data.answers).toMatchObject([
+    { given: { post: later }, done: true, result: { published: false, scheduled: '2099-01-01T00:00:00.000Z' } }, { given: { post: never }, done: false, message: expect.stringContaining('said no') },
+  ]);
+  // How a post went is no answer to somebody who asks for the same again, another time.
+  const off = async () => (await tern.use('publish', { post: out, off: true })).data;
+  const isIn = (state: string, kind: string) => until(() => at.store.list('release').some((release: { post: string; state: string; kind: string }) => release.post === out && release.state === state && release.kind === kind));
+  const yes = async () => { const { wants } = at.up!.app.agents as unknown as { wants: { waiting(): Want[] } }; expect((await call('POST', `wants/${wants.waiting().find(({ agent }) => agent === 'Tern')!.id}/yes`)).data).toEqual({ done: true }); };
+  expect(await off()).toMatchObject({ waits_for_the_owner: true });
+  await yes();
+  await isIn('live', 'unpublish');
+  expect(await off()).toMatchObject({ unpublished: true });
+  at.store.db.query('UPDATE wants SET heard_at = 0 WHERE heard_at IS NOT NULL').run();
+  expect((await call('POST', `posts/${out}/publish`, {})).status).toBe(200);
+  expect(await off()).toMatchObject({ waits_for_the_owner: true });
+  await yes();
+  expect((await tern.use('wait', { seconds: 20 })).data.answers).toContainEqual(expect.objectContaining({ what: 'publish with off', given: { post: out }, done: true }));
+  // It is nobody else's news.
+  expect((await wren.use('wait', { seconds: 1 })).data.answers).toBeUndefined();
+});

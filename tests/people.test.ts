@@ -168,6 +168,10 @@ test('they are told of their own spaces and nothing of the others', () => {
   const heard: SyncAction[] = [];
   store.onActions((actions) => heard.push(...sight.actions(actions)));
   const last = () => heard.splice(0);
+  // What somebody sent before it was brought together with the rest is theirs.
+  expect(store.apply({ ...tx('post', 'update', 'post-shared', { title: 'Two' }), was: { title: 'Half a word' } })).toMatchObject({ made: { was: { title: 'Half a word' }, set: { title: 'Two' } } });
+  expect(last().at(-1)).toMatchObject({ record: 'post-shared', op: 'update', set: { title: 'Two' } });
+  expect(JSON.stringify(sight.actions(store.since(store.last() - 1)))).not.toContain('Half');
   store.apply(tx('post', 'update', 'post-secret', { title: '看不见' }));
   store.apply(tx('remark', 'update', 'about-post-secret', { text: '看不见' }));
   expect(last()).toEqual([]);

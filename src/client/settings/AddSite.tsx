@@ -103,10 +103,11 @@ export function AddSite() {
         const space = sync.spaces.find((one) => one.id === id)!;
         if (takes && whole && count) {
           setStep(`0/${count}`);
-          const { posts, skipped, away } = await bring(world, whole, found!.address, space, { fetchFiles: true, adopt: true, onStep: (done) => setStep(`${done}/${count}`) });
+          const { posts, skipped, numbered, away } = await bring(world, whole, found!.address, space, { fetchFiles: true, adopt: true, onStep: (done) => setStep(`${done}/${count}`) });
           say(sentence([
             t('Imported {n} post|Imported {n} posts', { n: posts }),
             ...(skipped.length ? [t('Skipped: {names}', { names: listed(skipped) })] : []),
+            ...(numbered.length ? [t('New address: {names}', { names: listed(numbered) })] : []),
             ...(away ? [t('{n} file still at the old site|{n} files still at the old site', { n: away })] : []),
           ]));
         }

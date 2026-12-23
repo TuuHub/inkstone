@@ -1,6 +1,6 @@
 # Backups
 
-Under **Settings, Data**, Inkstone copies the whole database on the server every day or every week, and keeps as many copies as you choose. **Restore** goes back to one, **Download** takes it with you. It holds your keys, so keep it to yourself.
+Under **Settings, Data**, Inkstone copies the whole database on the server every day or every week, and keeps as many copies as you choose. Press the time of one: **Restore** goes back to it, **Download** takes it with you. It holds your keys, so keep it to yourself.
 
 A copy on the same disk does not help when the disk fails. Add a cloud drive for that.
 
@@ -36,7 +36,7 @@ If you lost it while the server still runs, choose **New recovery key** in the d
 
 ## Go back
 
-Choose a time under **In the drive** and press **Restore**. Texts, settings, members and missing files come back. You stay signed in and the drive stays connected. What was there before is kept on the server as `backups/before.db`.
+Press the time beside **In the drive**, choose one and press **Restore**. Texts, settings, members and missing files come back. You stay signed in and the drive stays connected. What was there before is kept on the server as `backups/before.db`.
 
 Browsers that still hold newer texts ask whether to bring them in.
 

@@ -73,7 +73,7 @@ And one that goes on from elsewhere:
 
 ## Code
 
-```ts
+```ts title="src/rain.ts"
 interface Drop { size: number; falls: (seconds: number) => number }
 const drizzle: Drop = { size: 0.4, falls: (seconds) => seconds * 1.7 }; // a line that is long enough to need scrolling on almost any screen, or so one would hope
 ```
@@ -141,10 +141,10 @@ One picture
 :::
 
 :::gallery
-![Rain cloud over the sea](../media/cloud.jpg)
-![Rings on dark water](../media/rings.jpg)
+![Rain cloud over the sea](../media/cloud.jpg "Before")
+![Rings on dark water](../media/rings.jpg "After")
 
-2 pictures
+2 pictures, each with its own caption
 :::
 
 :::gallery

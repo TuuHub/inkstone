@@ -26,9 +26,31 @@ test('a paragraph thrown out by one who did not see what was written in it is to
   const [writer, dropper] = apart(more, drop);
   expect(takesAway(writer.update)).toBe(false);
   expect(takesAway(dropper.update)).toBe(true);
-  expect(bring(writer.doc, dropper.update)).toEqual({ gone: true, own: true, unborn: false });
-  expect(bring(dropper.doc, writer.update)).toEqual({ gone: false, own: false, unborn: true });
+  expect(bring(writer.doc, dropper.update)).toEqual({ gone: true, own: true, unborn: false, late: [] });
+  expect(bring(dropper.doc, writer.update)).toEqual({ gone: false, own: false, unborn: true, late: [] });
   expect(words(writer.doc)).toBe(words(dropper.doc));
+});
+
+test('nor is what came before the paragraph did, and was dead by the time it had', () => {
+  const [writer, dropper] = apart((doc) => write(doc, 'third'), () => undefined);
+  const parted = Y.encodeStateVector(writer.doc);
+  line(writer.doc, 2).insert(5, ' and more');
+  const more = Y.encodeStateAsUpdate(writer.doc, parted);
+  const taker = new Y.Doc();
+  for (const update of [writer.before, writer.update]) Y.applyUpdate(taker, update);
+  taker.getXmlFragment('default').delete(2, 1);
+  expect(bring(dropper.doc, more)).toEqual({ gone: false, own: false, unborn: false, late: [] });
+  const rest = Y.encodeStateAsUpdate(taker, Y.encodeStateVector(dropper.doc));
+  const { late, ...found } = bring(dropper.doc, rest);
+  expect(found).toEqual({ gone: false, own: false, unborn: false });
+  expect(lostIn([writer.before, ...late, rest]).map((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return words(doc); })).toEqual(['first|second| and more']);
+  // Taken back by whoever wrote it before it got anywhere.
+  const other = new Y.Doc();
+  Y.applyUpdate(other, writer.before);
+  const again = Y.encodeStateVector(writer.doc);
+  line(writer.doc, 2).delete(5, 9);
+  for (const update of [more, Y.encodeStateAsUpdate(writer.doc, again)]) Y.applyUpdate(other, update);
+  expect(bring(other, rest)).toEqual({ gone: false, own: false, unborn: false, late: [] });
 });
 
 test('one thrown out by somebody who had read it is not', () => {
@@ -37,12 +59,12 @@ test('one thrown out by somebody who had read it is not', () => {
   Y.applyUpdate(reader, Y.encodeStateAsUpdate(writer.doc));
   const before = Y.encodeStateVector(reader);
   drop(reader);
-  expect(bring(writer.doc, Y.encodeStateAsUpdate(reader, before))).toEqual({ gone: false, own: false, unborn: false });
+  expect(bring(writer.doc, Y.encodeStateAsUpdate(reader, before))).toEqual({ gone: false, own: false, unborn: false, late: [] });
 });
 
 test('letters put into one paragraph from both sides are nobody\'s loss', () => {
   const [one, other] = apart(more, (doc) => line(doc, 0).insert(0, 'the '));
-  expect(bring(one.doc, other.update)).toEqual({ gone: false, own: false, unborn: false });
+  expect(bring(one.doc, other.update)).toEqual({ gone: false, own: false, unborn: false, late: [] });
   expect(words(one.doc)).toBe('the first and more|second');
 });
 

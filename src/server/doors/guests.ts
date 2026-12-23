@@ -17,7 +17,7 @@ export const guests = ({ config, store, songs, guests: visitors, whoIs }: House)
     const note = visitors.lent(c.req.param('key'), c.req.query('page'));
     if (!note) return no(404, 'gone');
     c.set('note', note);
-    return next();
+    return visitors.opens(note.shared, c.req.raw) || c.req.path.endsWith(`/${note.shared.key}/open`) || writesHere(c) ? next() : no(403, 'code');
   };
   const writesHere = (c: Context<GuestEnv>) => {
     const me = whoIs(c.req.raw);
@@ -36,6 +36,10 @@ export const guests = ({ config, store, songs, guests: visitors, whoIs }: House)
       const tag = `"${hash(answer).slice(0, 24)}"`;
       const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-cache', ETag: tag, 'X-Robots-Tag': 'noindex' };
       return c.req.header('if-none-match')?.replace(/^W\//u, '') === tag ? new Response(null, { status: 304, headers }) : new Response(answer, { headers });
+    })
+    .post('/:key/open', shared, async (c) => {
+      const said = visitors.tryCode(c.get('note').shared, (await sent<{ code: unknown }>(c)).code);
+      return said === 'pace' ? no(429, said) : said === 'code' ? no(400, said) : json({}, 200, { 'Set-Cookie': said });
     })
     .get('/:key/songs/:id', shared, async (c) => {
       const id = c.req.param('id');

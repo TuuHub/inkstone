@@ -102,9 +102,12 @@ export class Events {
 
   private wake(): void {
     for (const { look } of [...this.streams]) look();
-    for (const look of [...this.waiting]) look();
+    this.nudge();
     this.hooks.wake();
   }
+
+  /** Whoever waits looks again. */
+  nudge(): void { for (const look of [...this.waiting]) look(); }
 
   // --- Who listens --------------------------------------------------------------------
 
@@ -354,21 +357,22 @@ export class Events {
     });
   }
 
-  /** Comes back with what is new to this agent, or with nothing when the time is up. */
-  wait(agent: Agent, ms: number, signal?: AbortSignal): Promise<Remark[]> {
-    const fresh = () => this.open(agent).filter(({ heard }) => !heard);
+  /** What of that it has not heard. */
+  fresh = (agent: Agent): Remark[] => this.open(agent).filter(({ heard }) => !heard);
+
+  /** Comes back once there is something, or when the time is up. */
+  wait(agent: Agent, ms: number, isThere: () => boolean, signal?: AbortSignal): Promise<void> {
     this.stays(agent, ms + STAYS);
     return new Promise((resolve) => {
-      const done = (remarks: Remark[]) => {
+      const done = () => {
         clearTimeout(timer);
         this.waiting.delete(look);
-        for (const remark of remarks) this.heard(remark, agent);
-        resolve(remarks);
+        resolve();
       };
-      const look = () => { const found = fresh(); if (found.length) done(found); };
-      const timer = setTimeout(() => done([]), ms);
+      const look = () => { if (isThere()) done(); };
+      const timer = setTimeout(done, ms);
       // Nobody is there to be given anything.
-      signal?.addEventListener('abort', () => { this.lately.delete(agent.id); done([]); this.changed(); }, { once: true });
+      signal?.addEventListener('abort', () => { this.lately.delete(agent.id); done(); this.changed(); }, { once: true });
       this.waiting.add(look);
       look();
     });

@@ -4,6 +4,7 @@
 // held open for it, since that may take days: an agent that asks for the very
 // same again hears how it stands, and what came of it.
 
+import type { Post } from '../shared/model.ts';
 import type { Want } from '../shared/protocol.ts';
 import type { Agent, Auth } from './auth.ts';
 import type { Database } from './db.ts';
@@ -12,6 +13,8 @@ import type { Input } from './tool.ts';
 
 /** What came of a call, as the agent is told. */
 export interface Said { text: string; bad: boolean; /** Of one that is put to the owner. */ state?: 'waits' | 'no' }
+/** The same for one that asked for it a while ago. */
+export interface News { what: string; given: Input; done: boolean; result?: unknown; message?: string }
 interface Row { id: string; agent: string; tool: string; input: string; post: string | null; at: number; state: 'waits' | 'doing' | 'done' | 'failed' | 'no'; said: string | null }
 
 const DAY = 24 * 60 * 60_000;
@@ -22,7 +25,9 @@ const SHOWN = 500;
 /** Not for a screen, the owner's neither. */
 const SECRET = new Set(['key', 'secret', 'repository_key', 'data']);
 
-const WAITS = 'This takes the owner\'s word. They have been asked, and it is done as soon as they say yes. Go on with something else, and ask for the very same later to hear what became of it.';
+/** A turn ends, and nobody calls the agent back: one that means to say how it went has to stay for it. */
+export const HEAR = 'Tell them so. To hear what comes of it, call wait_for_comments, now if you are to say how it went: nobody calls you back.';
+const WAITS = `This takes the owner's word. They have been asked, and it is done as soon as they say yes. ${HEAR}`;
 const NO = 'The owner said no to this. Leave it, unless they bring it up themselves.';
 
 const inOrder = (input: Input) => JSON.stringify(Object.fromEntries(Object.entries(input).sort(([a], [b]) => (a < b ? -1 : 1))));
@@ -31,8 +36,13 @@ const shorter = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(shorter);
   return value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([name, one]) => [name, shorter(one)])) : value;
 };
+const shown = (input: string): Input => Object.fromEntries(Object.entries(JSON.parse(input) as Input).filter(([one]) => !SECRET.has(one)).map(([one, value]) => [one, shorter(value)]));
+const inJson = (text: string): unknown => { try { return JSON.parse(text); } catch { return text; } };
 
 export class Wants {
+  /** There is something an agent has not heard yet. */
+  onNews: () => void = () => undefined;
+
   constructor(private db: Database, private auth: Auth, private tell: (wants: Want[]) => void) {
     // One that was cut short by a stop is put to the owner again.
     db.exec("UPDATE wants SET state = 'waits' WHERE state = 'doing'");
@@ -40,13 +50,12 @@ export class Wants {
 
   /** Puts it to the owner, or says how it stands when that was done before. `about`: the post, which may be gone by the second time. */
   put(agent: Agent, tool: string, given: Input, about: () => string | null): Said {
-    const now = Date.now();
-    this.db.query('DELETE FROM wants WHERE said_at < ? OR (heard_at < ? AND state <> ?)').run(now - DAY, now - ONCE_MORE, 'no');
+    const now = this.tidy();
     const input = inOrder(given);
     const known = this.db.query<Row, [string, string, string]>('SELECT * FROM wants WHERE agent = ? AND tool = ? AND input = ?').get(agent.id, tool, input);
+    if (known?.state === 'no' || known?.said) this.heard([known.id]);
     if (known?.state === 'no') return { text: NO, bad: true, state: 'no' };
     if (known?.said) {
-      this.db.query('UPDATE wants SET heard_at = coalesce(heard_at, ?) WHERE id = ?').run(now, known.id);
       return { text: known.said, bad: known.state === 'failed' };
     }
     if (!known) {
@@ -58,21 +67,54 @@ export class Wants {
     return { text: JSON.stringify({ done: false, waits_for_the_owner: true, message: WAITS }, null, 2), bad: false, state: 'waits' };
   }
 
+  /** What nobody needs to know any more goes. */
+  private tidy(): number {
+    const now = Date.now();
+    this.db.query('DELETE FROM wants WHERE said_at < ? OR (heard_at < ? AND state <> ?)').run(now - DAY, now - ONCE_MORE, 'no');
+    return now;
+  }
+
+  /**
+   * Something an agent asked for or did itself, by `name`, and that came to its end elsewhere: a post
+   * reached readers, or somebody saw to it on its own page. The last one of a post is what counts.
+   */
+  settled(name: string, tool: string, { id: post, title }: Pick<Post, 'id' | 'title'>, state: 'done' | 'failed' | 'no', said: string | null): void {
+    const agent = this.auth.agents().find((one) => one.name === name);
+    if (!agent) return;
+    const now = this.tidy();
+    // With its title, which none of the tools takes: whoever asks for the same again gets no old answer.
+    this.db.query("DELETE FROM wants WHERE agent = ? AND tool = ? AND post = ? AND json_extract(input, '$.title') IS NOT NULL").run(agent.id, tool, post);
+    this.db.query('INSERT INTO wants (id, agent, tool, input, post, at, state, said, said_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(crypto.randomUUID(), agent.id, tool, inOrder({ post, title }), post, now, state, said, now);
+    this.onNews();
+  }
+
+  /** What became of all this agent asked for and has not heard of, the oldest first, by id. */
+  news(agent: Agent): Map<string, News> {
+    const rows = this.db.query<Row, [string]>("SELECT * FROM wants WHERE agent = ? AND state IN ('done', 'failed', 'no') AND heard_at IS NULL ORDER BY said_at, rowid").all(agent.id);
+    return new Map(rows.map(({ id, tool, input, state, said }) => [id, {
+      what: tool, given: shown(input), done: state === 'done',
+      ...(state === 'done' ? { result: inJson(said ?? '') } : { message: state === 'no' ? NO : said ?? '' }),
+    }]));
+  }
+
+  heard(ids: Iterable<string>): void {
+    for (const id of ids) this.db.query('UPDATE wants SET heard_at = coalesce(heard_at, ?) WHERE id = ?').run(Date.now(), id);
+  }
+
   /** All that waits, the oldest first. */
   waiting(): Want[] {
     const names = new Map(this.auth.agents().map(({ id, name }) => [id, name]));
     return this.db.query<Row, []>("SELECT * FROM wants WHERE state = 'waits' ORDER BY at, rowid").all().flatMap(({ id, agent, tool, input, post, at }) => {
       const name = names.get(agent);
       if (name === undefined) return [];
-      const given = Object.entries(JSON.parse(input) as Input).filter(([one]) => !SECRET.has(one)).map(([one, value]) => [one, shorter(value)]);
-      return [{ id, agent: name, what: tool, given: Object.fromEntries(given) as Input, post, at: new Date(at).toISOString() }];
+      return [{ id, agent: name, what: tool, given: shown(input), post, at: new Date(at).toISOString() }];
     });
   }
 
   /** Whether there was still something to say no to. */
   refuse(id: string): boolean {
     const gone = this.db.query<{ id: string }, [number, string]>("UPDATE wants SET state = 'no', said_at = ? WHERE id = ? AND state = 'waits' RETURNING id").get(Date.now(), id);
-    if (gone) this.changed();
+    if (gone) { this.changed(); this.onNews(); }
     return gone !== null;
   }
 
@@ -84,6 +126,7 @@ export class Wants {
     this.changed();
     const said = await run(agent, row.tool, JSON.parse(row.input) as Input);
     this.db.query('UPDATE wants SET state = ?, said = ?, said_at = ? WHERE id = ?').run(said.bad ? 'failed' : 'done', said.text, Date.now(), id);
+    this.onNews();
     return said;
   }
 

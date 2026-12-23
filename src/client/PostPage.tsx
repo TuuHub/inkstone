@@ -428,6 +428,9 @@ function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; 
   );
 }
 
+/** On a phone the title is there to press, and the rest is one step further, in the properties. */
+const NEARER = new Set(['name', 'pin', 'hide', 'show']);
+
 /** All else that can be done here. On a phone also what the line above has no room for. */
 function More({ post, here, narrow, first }: { post: Post; here: Parameters<typeof postMenu>[2]; narrow: boolean; first: MenuItem[] }) {
   const world = useWorld();
@@ -439,7 +442,7 @@ function More({ post, here, narrow, first }: { post: Post; here: Parameters<type
   const items: MenuItem[] = !narrow ? rest : [
     ...first,
     ...(shared.may ? [{ id: 'share', label: shared.word, icon: 'people', run: () => setOpen('share') }] satisfies MenuItem[] : []),
-    ...rest.map((item, index) => (index ? item : { ...item, apart: true })),
+    ...rest.filter(({ id }) => !NEARER.has(id)).map((item, index) => (index ? item : { ...item, apart: true })),
   ];
   return (
     <>

@@ -2,7 +2,7 @@
 // and, where the owner lets them, say something in the margin under a name they
 // give. Nobody checks that name, so it is only ever shown as a guest's.
 
-import { ID, isByHand, notesIn, type Post, type Remark, type Shared, type Space } from '../shared/model.ts';
+import { ID, isByHand, notesIn, type Post, type Remark, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import type { GuestNote, GuestRemark } from '../shared/protocol.ts';
 import { findPlace, findWords, makePlace, type Quoted, type Range } from '../shared/text/places.ts';
 import { readPostLink } from '../shared/text/posts.ts';
@@ -13,18 +13,23 @@ import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
 const COOKIE = 'inkstone_guest';
+/** What says that a link's code was put in here. One for each link. */
+const opened = (key: string) => `inkstone_code_${hash(key).slice(0, 12)}`;
+/** Without the letters and figures that are taken for one another. */
+const LETTERS = '23456789abcdefghjkmnpqrstuvwxyz';
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(64))].filter((one) => one < 8 * LETTERS.length).slice(0, 6).map((one) => LETTERS[one % LETTERS.length]).join('');
 const YEAR_S = 365 * 24 * 60 * 60;
 const LONGEST = 2000;
 const LONGEST_NAME = 40;
 const MOST_ON_NOTE = 300;
 const MINUTE = 60_000;
 /** So many in so long, by one guest and on one note. */
-const PACE = { guest: [10, MINUTE], note: [120, 60 * MINUTE] } as const;
+const PACE = { guest: [10, MINUTE], note: [120, 60 * MINUTE], code: [20, MINUTE] } as const;
 
 export interface Guest { id: string; name: string }
 /** One page that a link leads to, what it was shared as, and every page the same link leads to. */
 export interface Lent { post: Post; shared: Shared; all: Post[]; space: Space | null }
-export type Trouble = 'gone' | 'closed' | 'name' | 'text' | 'place' | 'pace' | 'full' | 'theirs';
+export type Trouble = 'gone' | 'closed' | 'name' | 'text' | 'place' | 'pace' | 'full' | 'theirs' | 'code';
 type Said = { name?: unknown; id?: unknown; text?: unknown; parent?: unknown; at?: { from?: unknown; to?: unknown } | null; quote?: unknown };
 const tidy = (value: unknown) => String(value ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/gu, ' ').trim();
 
@@ -38,11 +43,12 @@ export class Guests {
   // --- The link, which is the owner's ----------------------------------------------
 
   /** Opens a note, or a whole space, to whoever has its link, or shuts it. Opened again it has another. */
-  share(model: 'post' | 'space', id: string, open: boolean, { remarks, under }: { remarks?: boolean; under?: boolean }, by: string): Shared | null | undefined {
+  share(model: 'post' | 'space', id: string, open: boolean, { remarks, under, code }: ShareHow, by: string): Shared | null | undefined {
     const place = this.store.get(model, id);
     if (!place) return undefined;
     const now = place.shared ?? null;
-    const next = open ? { key: now?.key ?? secret().slice(0, 20), at: now?.at ?? new Date().toISOString(), remarks: remarks ?? now?.remarks ?? true, under: under ?? now?.under ?? false } : null;
+    const asks = open && (code ?? Boolean(now?.code)) ? { code: now?.code ?? newCode() } : {};
+    const next = open ? { key: now?.key ?? secret().slice(0, 20), at: now?.at ?? new Date().toISOString(), remarks: remarks ?? now?.remarks ?? true, under: under ?? now?.under ?? false, ...asks } : null;
     if (JSON.stringify(next) !== JSON.stringify(now)) this.store.set(model, id, { shared: next }, by);
     return next;
   }
@@ -61,6 +67,22 @@ export class Guests {
     return post ? { post, shared, all, space } : null;
   }
 
+  /** Whether a link asks nothing, or was told its code here before. Another code since then is asked for again. */
+  opens({ key, code }: Shared, request: Request): boolean {
+    if (!code) return true;
+    return request.headers.get('cookie')?.split(/;\s*/u).includes(`${opened(key)}=${hash(`${key} ${code}`)}`) ?? false;
+  }
+
+  /** The cookie for the right code. So many wrong ones in a minute, and nobody new gets in until it is over. */
+  tryCode({ key, code = '' }: Shared, said: unknown): string | Trouble {
+    if (this.tried(`code ${key}`, PACE.code) >= PACE.code[0]) return 'pace';
+    if (hash(String(said ?? '').replace(/\s+/gu, '').toLowerCase()) !== hash(code)) {
+      this.slow(`code ${key}`, PACE.code);
+      return 'code';
+    }
+    return `${opened(key)}=${hash(`${key} ${code}`)}; Path=/api/note; HttpOnly; SameSite=Lax; Max-Age=${YEAR_S}${this.secure ? '; Secure' : ''}`;
+  }
+
   // --- Who it is --------------------------------------------------------------------
 
   guestOf(request: Request): Guest | null {
@@ -75,6 +97,7 @@ export class Guests {
     return { guest, cookie: `${COOKIE}=${token}; Path=/api/note; HttpOnly; SameSite=Lax; Max-Age=${YEAR_S}${this.secure ? '; Secure' : ''}` };
   }
 
+  private tried = (key: string, [, span]: readonly [number, number]): number => (this.paces.get(key) ?? []).filter((at) => Date.now() - at < span).length;
   private slow(key: string, [most, span]: readonly [number, number]): boolean {
     const now = Date.now();
     const recent = (this.paces.get(key) ?? []).filter((at) => now - at < span);

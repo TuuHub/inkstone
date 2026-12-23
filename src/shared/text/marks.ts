@@ -3,6 +3,9 @@
 
 import { Mark, markInputRule, type JSONContent, type MarkdownParseHelpers, type MarkdownRendererHelpers, type MarkdownToken } from '@tiptap/core';
 
+/** Underlined words are a few. One tag after the other that never closes would take long. */
+const LONGEST = 4000;
+
 interface Lexer { inlineTokens: (source: string) => MarkdownToken[] }
 
 function tagged(name: string, tag: string) {
@@ -14,7 +17,7 @@ function tagged(name: string, tag: string) {
       level: 'inline' as const,
       start: (source: string) => source.search(new RegExp(`<${tag}[\\s>]`, 'iu')),
       tokenize(source: string, _tokens: MarkdownToken[], lexer: Lexer): MarkdownToken | undefined {
-        const [raw, text] = source.match(whole) ?? [];
+        const [raw, text] = source.slice(0, LONGEST).match(whole) ?? [];
         return raw && text?.trim() ? { type: name, raw, text, tokens: lexer.inlineTokens(text) } as MarkdownToken : undefined;
       },
     },

@@ -6,6 +6,7 @@ import * as React from 'react';
 import { NEW_PREFS } from '../shared/prefs.ts';
 import { wordsIn } from '../shared/text/markdown.ts';
 import { t } from '../shared/words.ts';
+import { api, Refused } from './api.ts';
 import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { GuestRoom, NOTE } from './guest.ts';
@@ -25,7 +26,8 @@ const asked = () => /^\/n\/[\w-]+\/([\w-]+)/u.exec(window.location.pathname)?.[1
 
 export function GuestDoor({ of: key }: { of: string }) {
   const [page, setPage] = React.useState(asked);
-  const [world, setWorld] = React.useState<World | 'gone' | null>(null);
+  const [world, setWorld] = React.useState<World | 'gone' | 'code' | null>(null);
+  const [tries, setTries] = React.useState(0);
   React.useEffect(() => {
     const back = () => setPage(asked());
     window.addEventListener('popstate', back);
@@ -36,18 +38,18 @@ export function GuestDoor({ of: key }: { of: string }) {
     let here = true;
     let room: GuestRoom | null = null;
     GuestRoom.enter(key, page).then(async (found) => {
-      if (found) await writeIn(found.sync.settings.font);
-      room = found?.guest ?? null;
+      if (found && found !== 'code') { await writeIn(found.sync.settings.font); room = found.guest ?? null; }
       if (here) setWorld(found ?? 'gone'); else room?.leave();
     }, () => { if (here) setWorld('gone'); });
     return () => { here = false; room?.leave(); };
-  }, [key, page]);
+  }, [key, page, tries]);
   const turn = React.useCallback((to: string, hash = '') => {
     if (to !== asked() || hash) window.history.pushState(null, '', addressOf(key, to) + hash);
     setPage(to);
   }, [key]);
   if (!world) return null;
   if (world === 'gone') return <Gone />;
+  if (world === 'code') return <CodeDoor of={key} onIn={() => setTries(tries + 1)} />;
   return <WorldProvider key={world.guest!.page} value={world}><Note onTurn={turn} /></WorldProvider>;
 }
 
@@ -94,6 +96,32 @@ function Near({ pages, now, onTurn }: { pages: Pages; now: string; onTurn: Turn 
       {before && <PageLink page={before} first={pages[0]!.id} onTurn={onTurn} data-side="left"><Icon name="left" />{nameOf(before)}</PageLink>}
       {after && <PageLink page={after} first={pages[0]!.id} onTurn={onTurn} data-side="right">{nameOf(after)}<Icon name="right" /></PageLink>}
     </nav>
+  );
+}
+
+/** Before a link that asks for a code. */
+function CodeDoor({ of: key, onIn }: { of: string; onIn: () => void }) {
+  const [code, setCode] = React.useState('');
+  const [wrong, setWrong] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || !code.trim()) return;
+    setBusy(true);
+    api.openNote(key, code).then(onIn, (error: unknown) => {
+      const said = error instanceof Refused ? error.data.error : null;
+      setWrong(said === 'code' ? t('Wrong access code') : said === 'pace' ? t('Too fast, wait a minute') : t('That did not work, try again'));
+    }).finally(() => setBusy(false));
+  };
+  return (
+    <main className="login">
+      <h1>{t('Enter the access code')}</h1>
+      <form className="login-code" onSubmit={submit} noValidate>
+        <input className="field" value={code} aria-label={t('Access code')} aria-invalid={wrong ? true : undefined} aria-describedby="code-wrong" maxLength={24} autoFocus autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(event) => { setWrong(''); setCode(event.target.value); }} />
+        <Button kind="main" type="submit" aria-disabled={busy || undefined}>{t('Open')}</Button>
+      </form>
+      <p role="alert" id="code-wrong">{wrong}</p>
+    </main>
   );
 }
 

@@ -8,7 +8,13 @@ Press `/` on an empty line, or the + beside it: pictures, galleries, video, audi
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
+Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures.
+
 A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
+
+The panel for pictures begins with those your posts already show, the last used first. Type to find one by what it shows or by the title of its post.
+
+Pictures in a gallery can each have a caption: point at one and press the **T**. The caption under the gallery is for all of them.
 
 To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are.
 

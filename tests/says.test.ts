@@ -53,7 +53,7 @@ test('the file is where files of its kind are, or where the front page says', as
   expect(await heardFrom(RAIN, world({ [RAIN]: '<title>Rain</title>', [RAIN + SAYS_AT]: '<!doctype html><title>Rain</title>' }))).toBeNull();
   expect(await heardFrom(RAIN, world({ [RAIN]: '<title>Rain</title>' }))).toBeNull();
   expect(await heardFrom(RAIN, async () => { throw new Error('No network'); })).toBeNull();
-  expect(await siteAt(RAIN, world({ [RAIN]: '<title>Front page</title>', [RAIN + SAYS_AT]: FILE }))).toMatchObject({ name: 'Rain Check', heard: { says: { address: `${RAIN}/blog/{slug}/` } } });
+  expect(await siteAt(RAIN, ['en'], world({ [RAIN]: '<title>Front page</title>', [RAIN + SAYS_AT]: FILE }))).toMatchObject({ name: 'Rain Check', heard: { says: { address: `${RAIN}/blog/{slug}/` } } });
 });
 
 test('what is set here goes first, and what is empty is as the site says', () => {

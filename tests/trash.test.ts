@@ -106,6 +106,23 @@ test('what was done to it before its doer heard that it was deleted is done to i
   expect(store.doc('note-beans').getXmlFragment('default').toString()).toContain('And peas.');
 });
 
+test('what is written in a paragraph that another took out there is kept beside it, as neither hears of the other', () => {
+  for (const goes of ['at once', 'after what it stands on']) {
+    const { store, go } = library();
+    go('create', 'post-pond', { title: 'Pond' });
+    store.write('post-pond', letters('Reeds.', 'Frogs.'), 'owner');
+    const [one, two] = [store.doc('post-pond'), store.doc('post-pond')];
+    const said = (doc: Y.Doc, make: () => void) => { const from = Y.encodeStateVector(doc); make(); return Y.encodeStateAsUpdate(doc, from); };
+    const out = said(one, () => one.getXmlFragment('default').delete(1, 1));
+    const written = [said(two, () => line(two, 1).insert(5, ' at')), said(two, () => line(two, 1).insert(8, ' dusk'))];
+    go('delete', 'post-pond');
+    for (const data of [out, ...(goes === 'at once' ? written : written.reverse())]) store.whereItLies('post-pond', () => store.write('post-pond', data, 'owner'));
+    store.restore('post-pond', 'owner');
+    expect(words(store.doc('post-pond'))).toBe('Reeds.');
+    expect(store.versions('post-pond').map(({ id }) => words(store.docFrom(store.version(id)!.state)))).toContain('Reeds.|Frogs at dusk.');
+  }
+});
+
 test('what it had is somebody else\'s now, or not there any more', () => {
   const { store, go, text, names } = library();
   go('create', 'tag-rain', { name: 'Rain', slug: 'rain' }, 'tag');

@@ -12,7 +12,8 @@ import { isFilm, isFrameable } from './embeds.ts';
 import { appleMusicId } from './music-input.ts';
 
 export type Width = 'regular' | 'wide' | 'full';
-export interface Picture { src: string; alt: string; w: number | null; h: number | null }
+/** `said`: what stands under it in a gallery, in plain words. By itself a picture has a caption of its own. */
+export interface Picture { src: string; alt: string; w: number | null; h: number | null; said?: string }
 
 /** An attribute that only the rules below read. Left to itself, Tiptap would
  *  also take a same-named one off the element. */
@@ -79,7 +80,8 @@ export function rowsOf<T>(pictures: T[]): T[][] {
 
 const picturesIn = (element: Element): Picture[] => [...element.querySelectorAll('img')].flatMap((image) => {
   const src = image.getAttribute('src');
-  return src ? [{ src, alt: image.getAttribute('alt') ?? '', ...sizeOf(image) }] : [];
+  const said = text(image.closest('.kg-gallery-image') ?? image, '.kg-gallery-caption');
+  return src ? [{ src, alt: image.getAttribute('alt') ?? '', ...sizeOf(image), ...(said ? { said } : {}) }] : [];
 });
 
 export const GalleryNode = Node.create({
@@ -104,9 +106,9 @@ export const GalleryNode = Node.create({
 
   renderHTML({ node }) {
     const { pictures, width, label } = node.attrs as { pictures: Picture[]; width: Width; label: string };
-    const image = ({ src, alt, w, h }: Picture) =>
+    const image = ({ src, alt, w, h, said: under }: Picture) =>
       // A row is as high as its pictures are when they fill it side by side.
-      ['div', { class: 'kg-gallery-image', ...(w && h ? { style: `flex:${Math.round((w / h) * 1000) / 1000} 1 0` } : {}) }, ['img', { src, alt, loading: 'lazy', ...(w && h ? { width: w, height: h } : {}) }]];
+      ['div', { class: 'kg-gallery-image', ...(w && h ? { style: `flex:${Math.round((w / h) * 1000) / 1000} 1 0` } : {}) }, ['img', { src, alt, loading: 'lazy', ...(w && h ? { width: w, height: h } : {}) }], ...(under ? [['p', { class: 'kg-gallery-caption' }, under]] : [])];
     const rows = rowsOf(pictures).map((row) => ['div', { class: 'kg-gallery-row' }, ...row.map(image)]);
     const said = node.childCount > 0 || Boolean(label);
     const box = { ...idOf(label), class: classes('kg-card', 'kg-gallery-card', widthClass(width), said && 'kg-card-hascaption') };
@@ -121,11 +123,11 @@ export const GalleryNode = Node.create({
       return { text: rest, more: pictures };
     },
     read: (_words, { regular, full, label }, pictures) => (Array.isArray(pictures) && pictures.length
-      ? { pictures: pictures.map((picture: Pick<Picture, 'src' | 'alt'>) => ({ ...picture, w: null, h: null })), width: full ? 'full' : regular ? 'regular' : 'wide', label: string(label) } : null),
+      ? { pictures: pictures.map((picture: Pick<Picture, 'src' | 'alt' | 'said'>) => ({ ...picture, w: null, h: null })), width: full ? 'full' : regular ? 'regular' : 'wide', label: string(label) } : null),
   }),
   renderMarkdown: (json: JSONContent, helpers: MarkdownRendererHelpers) => {
     const { pictures = [], width = 'wide', label } = (json.attrs ?? {}) as { pictures?: Picture[]; width?: Width; label?: string };
-    const inside = [pictures.map(({ src, alt }) => writePicture(src, alt)).join('\n'), helpers.renderChildren(json.content ?? [])].filter(Boolean).join('\n\n');
+    const inside = [pictures.map(({ src, alt, said }) => writePicture(src, alt, said)).join('\n'), helpers.renderChildren(json.content ?? [])].filter(Boolean).join('\n\n');
     return writeContainer('gallery', '', { ...(width === 'wide' ? {} : { [width]: true }), label }, inside);
   },
 });

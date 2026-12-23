@@ -17,6 +17,8 @@ export interface Overruled {
   own: boolean;
   /** Something that came was dead on arrival: its place had been thrown out here. */
   unborn: boolean;
+  /** All that had come before and waited for what it stands on, when some of it was dead by the time that came. */
+  late: Uint8Array[];
 }
 
 /** `spans` without what `known` covers. */
@@ -58,10 +60,22 @@ function said(updates: Uint8Array[]): { named: Spans; came: Y.Item[] } {
   return { named, came };
 }
 
+/** Whether whoever made these changes says of a letter that it is gone. That something around it went is not saying so. */
+export function namedIn(updates: Uint8Array[]): (id: Y.ID) => boolean {
+  const { named } = said(updates);
+  return ({ client, clock: at }) => (named.get(client) ?? []).some(({ clock, len }) => at >= clock && at < clock + len);
+}
+
+/** What a document was given and cannot place yet, since something before it has not come. */
+const waitingIn = ({ store: { pendingStructs, pendingDs } }: Y.Doc): Uint8Array[] => [pendingStructs?.update, pendingDs].flatMap((update) => (update ? [Y.convertUpdateFormatV2ToV1(update)] : []));
+
 /** Does `work`, which brings in `updates`, and tells what was thrown out unseen. */
 export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void): Overruled {
-  const { named, came } = said(updates);
-  const found: Overruled = { gone: false, own: false, unborn: false };
+  const waited = waitingIn(doc);
+  const { came } = said(updates);
+  const { came: late } = said(waited);
+  const { named } = said([...updates, ...waited]);
+  const found: Overruled = { gone: false, own: false, unborn: false, late: [] };
   const look = (transaction: Y.Transaction) => {
     for (const [client, spans] of transaction.deleteSet.clients as Spans) {
       const before = transaction.beforeState.get(client) ?? 0;
@@ -71,14 +85,13 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
       if (client === doc.clientID) found.own = true;
     }
   };
-  const had = new Map(came.map(({ id: { client } }) => [client, Y.getState(doc.store, client)]));
+  const had = new Map([...came, ...late].map(({ id: { client } }) => [client, Y.getState(doc.store, client)]));
   doc.on('afterTransaction', look);
   try { work(); } finally { doc.off('afterTransaction', look); }
   // Where its place is long cleared away, it never became part of the text at all.
-  found.unborn = came.some((struct) => {
-    const { client, clock } = struct.id;
-    return deadIn(doc, client, without([{ clock, len: struct.length }], [...(named.get(client) ?? []), { clock: 0, len: had.get(client)! }]));
-  });
+  const dead = ({ id: { client, clock }, length }: Y.Item) => deadIn(doc, client, without([{ clock, len: length }], [...(named.get(client) ?? []), { clock: 0, len: had.get(client)! }]));
+  found.unborn = came.some(dead);
+  if (late.some(dead)) found.late = waited;
   return found;
 }
 const deadIn = (doc: Y.Doc, client: number, spans: Span[]) => spans.length > 0 && (structsOf(doc).get(client) ?? []).some((there) => there.deleted && meets(there, spans));

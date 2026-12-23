@@ -11,6 +11,7 @@ import type { Offer } from './agents.ts';
 import { TRASH_DAYS } from '../shared/model.ts';
 import { Mistake } from './mistake.ts';
 import { flag, list, string, type Input } from './tool.ts';
+import type { News } from './wants.ts';
 
 /** One operation, as it is asked for. */
 export interface Step {
@@ -81,7 +82,7 @@ const PAPER = 'Formulas are TeX: $x$, or $$ on lines of their own. [@key] cites 
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('Where the space has conventions: the conventions_version that read, or find in spaces, gave you with them. It says that you have read them.');
+const CONVENTIONS = string('Where the space has conventions: the conventions_version that read, or find in spaces, gave you with them, to say that you have read them.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -159,17 +160,19 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'write',
       leads: ['create_post', 'edit_post', 'set_post'],
-      description: () => 'Writes a new draft or note, or changes the text and the fields of the one given: at once, in the owner\'s sight, and they can take it back. For small changes give edits; each find must occur exactly once in the Markdown that read returned. Nothing goes to readers by it. To translate, give lang with title and markdown.',
+      description: () => 'Writes a new draft or note, or changes the text and the fields of the one given: at once, in the owner\'s sight, and they can take it back. Always say why. For small changes give edits; each find must occur exactly once in the Markdown that read returned. Nothing goes to readers by it. To translate, give lang with title and markdown.',
       properties: {
         post: [string('The one to change: its title, slug or id. A new one when left out, which needs a title of its own.'), 'edit_post', 'set_post'],
         lang: [...LANG],
         markdown: [string(`The whole text. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
         version: [string('With markdown for a text that is there: the version read gave you, or your last write. What others wrote since then stays.'), 'edit_post'],
+        why: [of('set_post', 'why')],
         conventions_version: [CONVENTIONS],
-        ...Object.fromEntries(Object.entries({ ...offers.get('create_post')?.schema.properties, ...offers.get('set_post')?.schema.properties }).filter(([name]) => !['post', 'lang', 'markdown'].includes(name)).map(([name, schema]) => [name, [schema] as Said])),
+        ...Object.fromEntries(Object.entries({ ...offers.get('create_post')?.schema.properties, ...offers.get('set_post')?.schema.properties }).filter(([name]) => !['post', 'lang', 'markdown', 'why'].includes(name)).map(([name, schema]) => [name, [schema] as Said])),
       },
-      steps: ({ conventions_version: _, ...input }) => {
+      steps: ({ conventions_version: _, why, ...input }) => {
+        const matter = why === undefined ? {} : { why };
         if (input.post === undefined) {
           if (input.edits !== undefined || input.version !== undefined) throw new Mistake('Say which post. Without one this writes a new one, and there is nothing in it to edit yet.');
           if (input.title === undefined) throw new Mistake('A new one needs a title. To change one that is there, say which with post.');
@@ -178,8 +181,8 @@ function plans(offers: Map<string, Offer>): Plan[] {
         const text = only(input, ...TEXT);
         const fields = without(input, 'post', 'lang', 'version', ...TEXT);
         const steps = [
-          ...(given(text) ? [{ name: 'edit_post', input: { ...only(input, 'post', 'lang', 'version'), ...text }, missing: NEW }] : []),
-          ...(given(fields) ? [{ name: 'set_post', input: { ...only(input, 'post', 'lang'), ...fields }, after: 'The text was changed, but not the fields', missing: NEW }] : []),
+          ...(given(text) ? [{ name: 'edit_post', input: { ...only(input, 'post', 'lang', 'version'), ...text, ...matter }, missing: NEW }] : []),
+          ...(given(fields) ? [{ name: 'set_post', input: { ...only(input, 'post', 'lang'), ...fields, ...matter }, after: 'The text was changed, but not the fields', missing: NEW }] : []),
         ];
         if (!steps.length) throw new Mistake('Say what to change: edits, markdown, or a field such as title or tags.');
         return steps;
@@ -238,6 +241,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         already_out: [of('publish_post', 'already_out'), 'publish_post'],
         link: [flag('For a note, which never goes out: true makes a link with which anybody can read that one note, false ends it.'), 'share_note'],
         below: [flag('With link: whether every page under it comes along, also those made later.'), 'share_note'],
+        code: [flag('With link: whether it asks for a short access code, which the answer has.'), 'share_note'],
         space: [string('With link, instead of a post: a whole space in an order of its own, by its id or name.'), 'share_note'],
         comments: [flag('With link: whether they may write in the margin. They may when left out.'), 'share_note'],
       },
@@ -249,25 +253,26 @@ function plans(offers: Map<string, Offer>): Plan[] {
         if (ways.length > 1) throw new Mistake(`One thing at a time: ${ways.join(' or ')}.`);
         if (ways[0] === 'off') return [{ name: 'unpublish_post', input: post }];
         if (ways[0] === 'again') return [{ name: 'retry_release', input: post }];
-        if (ways[0] === 'link') return [{ name: 'share_note', input: { ...post, open: input.link, ...only(input, 'comments', 'below', 'space') } }];
+        if (ways[0] === 'link') return [{ name: 'share_note', input: { ...post, open: input.link, ...only(input, 'comments', 'below', 'code', 'space') } }];
         return [{ name: 'publish_post', input: without(input, 'off', 'again') }];
       },
     },
     {
       name: 'undo',
       leads: ['undo_changes', 'restore_version', 'restore_post'],
-      description: () => 'Takes back what agents changed in a post since the owner last looked, and nothing the owner wrote. Or brings a text back to an earlier version; how it is now is kept as a version too. Or brings back what was deleted.',
+      description: () => 'Takes back what agents changed since the owner last looked, and nothing the owner wrote: in one post, or with by or why in all of them. Or brings a text back to an earlier version; how it is now is kept too. Or brings back what was deleted.',
       properties: {
         post: [POST, 'undo_changes'],
         by: [string('Only what this agent did, you or another, by name.'), 'undo_changes'],
+        why: [string('Only what was changed for this, in the words of agents_changed.'), 'undo_changes'],
         to: [{ type: 'integer', description: 'To this earlier version of the text, by its number from find in versions.' }, 'restore_version'],
-        deleted: [string('Instead: a post or note that was deleted, by its title, or its id from find in trash. It comes back where it was, with all that went with it.'), 'restore_post'],
+        deleted: [string('Instead: a deleted post or note, by its title, or its id from find in trash. All that went with it comes back too.'), 'restore_post'],
       },
       steps: (input) => {
         if (input.deleted !== undefined) return [{ name: 'restore_post', input: { post: input.deleted } }];
         if (input.to !== undefined) return [{ name: 'restore_version', input: { version: input.to, ...only(input, 'post') } }];
-        if (input.post === undefined) throw new Mistake('Say which post, or in deleted which one is to come back.');
-        return [{ name: 'undo_changes', input: only(input, 'post', 'by') }];
+        if (!given(only(input, 'post', 'by', 'why'))) throw new Mistake('Say which post, or for every post at once whose changes with by, or what they were for with why. In deleted, say which one is to come back.');
+        return [{ name: 'undo_changes', input: only(input, 'post', 'by', 'why') }];
       },
     },
     {
@@ -291,7 +296,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         code: [string('A widget: all of the code, a React component (JSX) or HTML, for one place in one text. guide of read says how. To change one, make it again and put the new address in its place.'), 'make_widget'],
         title: [string('With code: what it is, in a few words, in the language of the text.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays as it is.'), 'crop_picture'],
-        part: [{ type: 'object', description: 'With picture: a shape such as 16:9, or left, top, width and height. All but shape are shares of the picture from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name))) }, 'crop_picture'],
+        part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height. All but shape are shares of the picture from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],
       },
       steps: (input) => {
         const about = ['file', 'data', 'link', 'code', 'picture'].filter((name) => input[name] !== undefined);
@@ -352,7 +357,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'wait',
       leads: ['wait_for_comments'],
-      description: () => 'Waits until somebody puts a comment to you, and gives the thread. For clients without MCP events: call it again after each answer to go on listening.',
+      description: () => 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call it again to go on listening.',
       properties: { seconds: [of('wait_for_comments', 'seconds')] },
       steps: (input) => [{ name: 'wait_for_comments', input }],
     },
@@ -419,7 +424,10 @@ function worded(schema: unknown): object {
 /** What an operation says of itself, beside what it found: that is put in the words of the verbs, and nothing somebody wrote. */
 export function toldInVerbs(value: unknown): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
-  return Object.fromEntries(Object.entries(value).map(([key, said]) => [key, ['message', 'note', 'why_suggested', 'left_out'].includes(key) && typeof said === 'string' ? inVerbs(said) : said]));
+  return Object.fromEntries(Object.entries(value).map(([key, said]) => [key,
+    ['message', 'note', 'why_suggested', 'left_out'].includes(key) && typeof said === 'string' ? inVerbs(said)
+      : key === 'answers' && Array.isArray(said) ? (said as News[]).map((news) => ({ ...toldInVerbs(news) as News, what: inVerbs(news.what), ...('result' in news ? { result: toldInVerbs(news.result) } : {}) }))
+        : said]));
 }
 /** Of what a list gave, only the entries with all these words in them. */
 export function withWords(value: unknown, words: string): unknown {

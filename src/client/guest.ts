@@ -58,9 +58,9 @@ export class GuestRoom {
 
   private constructor(readonly key: string, /** As it was asked for. */ private asked: string, private schema: Schema) {}
 
-  static async enter(key: string, page = ''): Promise<World | null> {
+  static async enter(key: string, page = ''): Promise<World | 'code' | null> {
     const seen = await api.readNote(key, page);
-    if (!seen) return null;
+    if (!seen || seen === 'code') return seen;
     songsFrom(`note/${key}/songs`);
     const reader = makeReader({ ...seen.library, previews: false });
     const room = new GuestRoom(key, page, reader.schema);
@@ -120,7 +120,9 @@ export class GuestRoom {
 
   private async look(): Promise<void> {
     const seen = await api.readNote(this.key, this.asked).catch(() => undefined);
-    if (seen) this.take(seen);
+    // Another code by now: the door asks for it.
+    if (seen === 'code') window.location.reload();
+    else if (seen) this.take(seen);
     else if (seen === null && !this.gone) {
       this.gone = true;
       this.tell();

@@ -110,10 +110,24 @@ function put(tr: Transaction, { from, to }: Place, words: string): void {
   tr.replaceWith(from, to, tr.doc.type.schema.text(words, marks));
 }
 
+interface History { undoStack: unknown[]; stopCapturing: () => void; undo: () => void }
+const historyOf = (state: EditorState) => (yUndoPluginKey.getState(state) as { undoManager?: History } | undefined)?.undoManager;
+
+/** Takes back what was just done here, unless something else was written since. */
+export function takingBack(view: EditorView): () => boolean {
+  const step = historyOf(view.state)?.undoStack.at(-1);
+  return () => {
+    const history = view.isDestroyed ? undefined : historyOf(view.state);
+    if (!step || history?.undoStack.at(-1) !== step) return false;
+    history.undo();
+    return true;
+  };
+}
+
 /** Changes these places, all in one step for undo. */
 function change(view: EditorView, places: Place[], words: string, then?: Meta): void {
   // What was typed just before, or comes right after, is a step of its own.
-  const stop = () => (yUndoPluginKey.getState(view.state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
+  const stop = () => historyOf(view.state)?.stopCapturing();
   stop();
   const { tr } = view.state;
   // From the end, so that those before keep their place.

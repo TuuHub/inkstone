@@ -93,9 +93,11 @@ const said = (sizes: (src: string) => Picture | undefined): Turn => (element, in
   }
   if (has(element, 'kg-gallery-row')) {
     const row = pictures(element).flatMap((picture) => { const known = sizes(attr(picture, 'src')); const w = Number(attr(picture, 'width')) || known?.w || 1; const h = Number(attr(picture, 'height')) || known?.h || 1; return known ? [{ picture, ratio: w / h }] : []; });
+    // Side by side there is no room for a line under each: they stand in one, in the same order.
+    const under = element.childNodes.filter(isElement).map((cell) => wordsOf(byClass(cell, 'kg-gallery-caption') ?? cell).trim()).filter(Boolean).join(' · ');
     const gap = 6;
     const high = Math.min(320, (WIDE - gap * row.length) / row.reduce((sum, { ratio }) => sum + ratio, 0));
-    return row.length ? `<p class="picture row">${row.map(({ picture, ratio }) => `<img src="${escape(attr(picture, 'src'))}" alt="${escape(attr(picture, 'alt'))}" width="${Math.floor(high * ratio)}" height="${Math.floor(high)}">`).join(' ')}</p>` : '';
+    return row.length ? `<p class="picture row">${row.map(({ picture, ratio }) => `<img src="${escape(attr(picture, 'src'))}" alt="${escape(attr(picture, 'alt'))}" width="${Math.floor(high * ratio)}" height="${Math.floor(high)}">`).join(' ')}</p>${under ? `<p class="caption">${escape(under)}</p>` : ''}` : '';
   }
   if (tagName === 'div' && has(element, 'math')) {
     const number = byClass(element, 'math-number');

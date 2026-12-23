@@ -473,6 +473,11 @@ test('a link to one text opens it for others, and nothing else', async () => {
   const { pages } = await (await stranger.ask('GET', `/api/note/${shared.key}`)).json() as { pages: { id: string }[] };
   expect(pages.length).toBeGreaterThan(3);
   expect((await stranger.ask('GET', `/n/${shared.key}/${pages[3]!.id}`)).status).toBe(200);
+  // And with a code.
+  const locked = await (await one.ask('POST', '/api/spaces/demo-manual/share', { open: true, code: true })).json() as { shared: { code: string } };
+  expect((await stranger.ask('GET', `/api/note/${shared.key}`)).status).toBe(403);
+  const pass = (await stranger.ask('POST', `/api/note/${shared.key}/open`, { code: locked.shared.code })).headers.get('set-cookie')!.split(';')[0]!;
+  expect((await stranger.ask('GET', `/api/note/${shared.key}`, undefined, { cookie: pass })).status).toBe(200);
 });
 
 test('whoever only looked makes room before whoever wrote, and waits for nobody', async () => {

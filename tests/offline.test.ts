@@ -117,6 +117,24 @@ test('what one tab takes back of another\'s stays back, however long that other 
   expect(at.store.get('post', id).tags).toEqual([]);
 });
 
+test('what a tab just opened makes of a title comes after what another did to it, also where that one has yet to hear it is there', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const one = await mine.open();
+  const id = await begin(one, 'Rain');
+  const two = await mine.open();
+  await until(() => two.sync.status === 'synced');
+  // The server takes it, and the line goes before it can say so.
+  const inside = one.sync as unknown as { hear(message: unknown): void; connect(): void };
+  inside.hear = inside.connect = () => undefined;
+  one.sync.update('post', id, { title: 'Rain on roofs' });
+  await until(() => two.sync.posts[0]!.title === 'Rain on roofs');
+  one.cut();
+  two.sync.update('post', id, { title: 'Rain on roofs at night' });
+  await Bun.sleep(50);
+  expect(one.sync.posts[0]!.title).toBe('Rain on roofs at night');
+});
+
 test('a title changed right after another tab was heard keeps the word that one put in', async () => {
   const at = await place();
   const mine = browser(at);
@@ -142,6 +160,84 @@ test('a title changed right after another tab was heard keeps the word that one 
   mine.goOnline();
   await until(() => [one, two].every(({ sync }) => sync.status === 'synced'));
   expect(at.store.get('post', id).title).toBe('Mine One theirs');
+});
+
+test('a post that was deleted and brought back while its text is open is all there without a line', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  const id = await begin(one);
+  await until(() => two.sync.posts.length === 1);
+  await two.text(id);
+  await settled(two);
+  at.store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'delete', set: {}, at: new Date().toISOString() });
+  await until(() => [one, two].every(({ sync }) => !sync.posts.length), 'both to hear that it is gone');
+  mine.goOffline();
+  await quiet();
+  at.store.restore(id, 'owner');
+  mine.goOnline();
+  await until(() => [one, two].every(({ sync }) => sync.posts.length === 1), 'both to have it back');
+  await settled(one, two);
+  mine.goOffline();
+  write(await one.text(id), 'offline');
+  await quiet();
+  one.kill();
+  two.kill();
+  expect(words(await (await mine.open()).text(id))).toBe('first|offline');
+});
+
+test('a tab that hears late that a post was deleted and came back leaves the text to the others', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  const id = await begin(one);
+  await until(() => two.sync.posts.length === 1 && two.sync.copies().get(id) !== undefined, 'the text to be there as well');
+  // No answer to what this one asks for on its next line ever comes.
+  (two.sync as unknown as { hearBody(): void }).hearBody = () => undefined;
+  two.cut();
+  at.store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'delete', set: {}, at: new Date().toISOString() });
+  at.store.restore(id, 'owner');
+  await until(() => two.sync.status === 'offline', 'the line to be down');
+  await until(() => two.sync.status !== 'offline', 'the next line');
+  await quiet();
+  mine.goOffline();
+  write(await one.text(id), 'offline');
+  await quiet();
+  one.kill();
+  two.kill();
+  expect(words(await (await mine.open()).text(id))).toBe('first|offline');
+});
+
+test('a title that one tab goes on with stands once, though another sent the first half of it', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  const id = await begin(one, 'A');
+  await until(() => two.sync.posts.length === 1);
+  mine.goOffline();
+  await quiet();
+  const inside = ({ sync }: Tab) => sync as unknown as { recall?(): Promise<void>; connect?(now?: boolean): void; sendPending?(): void };
+  one.sync.update('post', id, { title: 'A tale' });
+  await until(() => two.sync.posts[0]!.title === 'A tale', 'the other tab to show it');
+  // One goes on with it. The other has a line first, and has not heard of that.
+  inside(two).recall = async () => undefined;
+  inside(one).connect = () => undefined;
+  one.sync.update('post', id, { title: 'A tale of rain' });
+  await quiet();
+  mine.goOnline();
+  await until(() => at.store.get('post', id).title === 'A tale', 'the first half to be there');
+  at.store.set('post', id, { title: 'Once, A tale' }, 'owner');
+  // What this one has is still on its way, and its writer goes on from what they see.
+  inside(one).sendPending = () => undefined;
+  delete inside(one).connect;
+  inside(one).connect!(true);
+  await until(() => one.sync.posts[0]!.title.startsWith('Once'), 'the first tab to hear of that');
+  expect(one.sync.posts[0]!.title).toBe('Once, A tale of rain');
+  one.sync.update('post', id, { title: 'Once, A tale of rain, twice' });
+  delete inside(one).sendPending;
+  inside(one).sendPending!();
+  await settled(one);
+  expect(at.store.get('post', id).title).toBe('Once, A tale of rain, twice');
 });
 
 test('writing offline in a post that was deleted elsewhere brings it back', async () => {
@@ -311,6 +407,43 @@ test('and the other way round: deleted offline, written in meanwhile', async () 
   await quiet();
   const kept = at.store.versions(id).map((version: { id: number }) => words(at.store.docFrom(at.store.version(version.id).state)));
   expect(kept).toContain('a line that went on');
+});
+
+test('what one tab wrote in a line that another of them had not seen yet, and that was gone by the time it had', async () => {
+  const at = await place();
+  const [mine, other] = [browser(at), browser(at)];
+  const [one, two, there] = [await mine.open(), await mine.open(), await other.open()];
+  const id = await begin(one, 'One', 'a line');
+  const [here, next, doc] = [await one.text(id), await two.text(id), await there.text(id)];
+  await until(() => [next, doc].every((each) => words(each) === 'a line'));
+  await settled(one, two);
+  interface Inside { connect(now?: boolean): void; hearBody(frame: unknown): void }
+  const [first, second] = [one.sync, two.sync] as unknown as [Inside, Inside];
+  const { connect, hearBody } = first;
+  first.connect = second.connect = () => undefined;
+  one.cut();
+  write(doc, 'another');
+  await until(() => words(next) === 'a line|another');
+  two.cut();
+  // Whoever takes it out will not have read what is about to be written in it.
+  doc.getXmlFragment('default').delete(1, 1);
+  await settled(there);
+  // The one asks what it has missed, and what the other writes is quicker than the answer.
+  const frames: unknown[] = [];
+  first.hearBody = (frame) => { frames.push(frame); };
+  first.connect = connect;
+  first.connect(true);
+  await until(() => frames.length, 'the answer');
+  line(next, 1).insert(7, ' with a long thought in it');
+  await until(() => here.store.pendingStructs, 'it to be heard of');
+  two.kill();
+  first.hearBody = hearBody;
+  for (const frame of frames) first.hearBody(frame);
+  await settled(one);
+  await quiet();
+  expect(words(here)).toBe('a line');
+  const kept = at.store.versions(id).map((version: { id: number }) => words(at.store.docFrom(at.store.version(version.id).state)));
+  expect(kept.some((said: string) => said.includes('with a long thought in it'))).toBe(true);
 });
 
 test('a browser that cannot keep things says so, and keeps them once it can', async () => {

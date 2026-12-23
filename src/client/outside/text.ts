@@ -12,12 +12,67 @@ import { markOf, type DirectiveGrammar } from '../../shared/text/grammar.ts';
 import { plainText } from '../../shared/text/markdown.ts';
 import { musicFromAddress } from '../../shared/text/music-input.ts';
 import { bring, settleHeadings } from './bring.ts';
+import { settleOffice } from './office.ts';
 
 /** Fields a text itself spoke of, in marks that have a place of their own here. */
 export interface Said { fields: Partial<PostFields>; credits: Credit[] }
 
 // A Chinese keyboard's quotes around a value. Ones inside straight quotes are text.
 const straight = (text: string) => text.replace(/=\s*[“”]([^“”]*)[“”]/gu, '="$1"').trim();
+
+/**
+ * Notes of whatever made the page: Pandoc, kramdown, GitHub, Hugo, Astro, Word.
+ * Each has its own names, but in all of them the number leads to the note and
+ * the note leads back to the number. Without the way back it is any other link.
+ * `taken`: the names of notes there are where it goes.
+ */
+export function pairedNotes(root: ParentNode, make: Document, taken: Iterable<string> = []): void {
+  const used = new Set(taken);
+  const free = () => { let at = 1; while (used.has(String(at))) at += 1; return String(at); };
+  const places = new Map([...root.querySelectorAll('[id], [name]')].map((element) => [element.id || element.getAttribute('name')!, element]));
+  const to = (link: Element) => { const said = link.getAttribute('href')!.slice(1); try { return decodeURIComponent(said); } catch { return said; } };
+  const links = [...root.querySelectorAll('a[href^="#"]')].filter((link) => to(link));
+  const notes = new Map<Element, string>();
+  for (const link of links) {
+    const place = places.get(to(link));
+    const note = place?.closest('li') ?? place?.closest('p, dd, div');
+    if (!place || !note || note.contains(link)) continue;
+    if (!notes.has(note)) {
+      const from = [link, ...link.querySelectorAll('[id], [name]'), link.closest('sup')].flatMap((element) => [element?.id, element?.getAttribute('name')]).filter(Boolean);
+      const back = [...note.querySelectorAll('a[href^="#"]')].filter((other) => from.includes(to(other)));
+      const said = link.textContent.trim();
+      // Two headings that lead to one another have more to say than a number.
+      if (!back.length || said.length > 5) continue;
+      const label = (to(link).match(/^(?:user-content-)?fn[:-]?(.+)$/u)?.[1] ?? said).replace(/[\s[\]()^]+/gu, '') || free();
+      notes.set(note, used.has(label) ? free() : label);
+      used.add(notes.get(note)!);
+    }
+    (link.closest('sup') ?? link).replaceWith(make.createTextNode(`[^${notes.get(note)}]`));
+  }
+  for (const [note, label] of notes) {
+    note.querySelectorAll('a[href^="#"]').forEach((back) => { if (places.get(to(back)) && !note.contains(places.get(to(back))!)) (back.closest('sup') ?? back).remove(); });
+    const line = make.createElement('p');
+    line.append(`[^${label}]: `);
+    const paragraphs = [...note.querySelectorAll('p')].filter((paragraph) => paragraph.textContent.trim() || paragraph.childElementCount);
+    (paragraphs.length ? paragraphs : [note]).forEach((source, index) => {
+      if (index) line.append(make.createElement('br'));
+      line.append(...source.childNodes);
+    });
+    // The way back often stood behind a space.
+    line.normalize();
+    if (line.lastChild?.nodeType === 3) line.lastChild.textContent = line.lastChild.textContent!.trimEnd();
+    const list = note.matches('li') ? note.parentElement : null;
+    const box = list?.closest('.footnotes, [data-footnotes], [role="doc-endnotes"]');
+    if (box?.previousElementSibling?.matches('hr')) box.previousElementSibling.remove();
+    (box ?? list ?? note).before(line);
+    note.remove();
+    if (list && !list.children.length) {
+      // What is left of the box is a line, or a title for those who hear the page.
+      box?.querySelectorAll('hr, .sr-only').forEach((element) => element.remove());
+      list.remove();
+    }
+  }
+}
 
 /** Rendered footnotes, back to the marks they are written with. */
 function restoreFootnotes(root: ParentNode, make: Document): void {
@@ -90,6 +145,8 @@ export function readHtml(html: string, schema: Schema, grammar: DirectiveGrammar
   const page = new DOMParser().parseFromString(`<!doctype html><body>${html}`, 'text/html');
   const { body } = page;
   const said = takeMarks(body, grammar);
+  settleOffice(body);
+  pairedNotes(body, page);
   restoreFootnotes(body, page);
   bring(body, { grammar, keep: true });
   splitParagraphs(body, page);

@@ -26,9 +26,12 @@ export const isTex = (text: string, typed = false): boolean =>
  */
 const isMeant = (text: string): boolean => /^\n[\s\S]*\n[ \t]*$/u.test(text) || /(?<!\\)\\[a-zA-Z]{2,}/u.test(text) || (!CJK.test(text) && !/^\s*\^/u.test(text) && (/[\^_=+<>|]/u.test(text) || text.trim().length <= 2) && !/[[\]\\@!]/u.test(text));
 
+/** No formula in a line is longer, and one bracket after the other that never closes would take long. */
+const LONGEST = 4000;
+
 /** `$…$` at the start of `source`. As Pandoc reads it: no space inside its ends, and no number right after. */
 export function readInline(source: string): { raw: string; tex: string } | null {
-  const [raw, tex] = source.match(/^\$(?!\$)((?:\\[\s\S]|[^$\\\n])+?)\$(?![\d$])/u) ?? source.match(/^\\\(((?:(?!\\\))[\s\S])+)\\\)/u) ?? [];
+  const [raw, tex] = source.match(/^\$(?!\$)((?:\\[\s\S]|[^$\\\n])+?)\$(?![\d$])/u) ?? source.slice(0, LONGEST).match(/^\\\(((?:(?!\\\))[\s\S])+)\\\)/u) ?? [];
   const said = raw?.startsWith('\\') ? tex!.trim() : tex;
   return raw && said && isTex(said) && (!raw.startsWith('\\') || isMeant(tex!)) ? { raw, tex: said } : null;
 }

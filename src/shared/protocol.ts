@@ -38,8 +38,17 @@ export interface Tx {
   set: Fields;
   /** What its writer had before them in those fields. Without it the change lands as it is. */
   was?: Fields;
+  /** The part of it that they knew to be there already when they went on. `was` has that in it. */
+  from?: number;
   at: string;
 }
+
+/** Which change that is, whichever part of it. */
+export const changeOf = (id: string): string => id.split('.', 1)[0]!;
+/** How often its writer had gone on with it before it was sent. */
+export const partOf = (id: string): number => Number(id.split('.')[1] ?? 0);
+/** The name of a change that its writer goes on with. */
+export const goneOn = (id: string): string => `${changeOf(id)}.${partOf(id) + 1}`;
 
 export interface SyncAction {
   sync: number;
@@ -50,6 +59,8 @@ export interface SyncAction {
   set: Fields;
   /** The id of a person (`owner` is the first), or the name an agent goes by. */
   by: string;
+  /** To its writer alone: what they sent, and what they had before them. Another of their tabs may have gone on with it. */
+  made?: { set: Fields; was: Fields };
 }
 
 export interface Snapshot {

@@ -16,7 +16,8 @@ away and makes it again; it comes out the same for everybody.
 - The site of **The Gauge** says itself that it wants two numbers of each week, and
   the draft of week 25 cannot go out without one.
 - The others are long, titled at length, in many scripts, unlisted, put away,
-  changed since they went out, or waiting for a yes to an agent.
+  changed since they went out, or waiting for a yes to an agent. Three drafts got
+  their search description from one, as a single job.
 
 **A new kind of content, or a new form of one, goes into
 `posts/one-of-everything.md`**: `tests/demo.test.ts` fails until each is there.

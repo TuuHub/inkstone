@@ -19,7 +19,7 @@ const VERSION = '/versions/:version{[0-9]+}';
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
 export const posts = (house: House) => {
-  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links } = house;
+  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links, wants } = house;
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -35,12 +35,12 @@ export const posts = (house: House) => {
   };
 
   /** Whoever may publish it has looked at what an agent did, or at what all did, so that no longer keeps it from going out at its time. */
-  const agreed = (c: Context<Env>, by?: string) => { const post = store.get('post', c.req.param('id')!); if (post && mayAt(c.get('me'), 'publish', post)) schedule.agree(post.id, by); };
+  const agreed = (c: Context<Env>, by?: string) => { const post = store.get('post', c.req.param('id')!); if (post && mayAt(c.get('me'), 'publish', post) && !unread.parts(post.id).some((part) => part.by === by)) schedule.agree(post.id, by); };
 
   const share = async (c: Context<Env, '/:id'>, model: 'post' | 'space') => {
-    const { open, remarks, under } = await sent<{ open: boolean; remarks: boolean; under: boolean }>(c);
+    const { open, remarks, under, code } = await sent<{ open: boolean; remarks: boolean; under: boolean; code: boolean }>(c);
     const flag = (value: unknown) => (typeof value === 'boolean' ? value : undefined);
-    const shared = guests.share(model, c.req.param('id'), open === true, { remarks: flag(remarks), under: flag(under) }, c.get('me').id);
+    const shared = guests.share(model, c.req.param('id'), open === true, { remarks: flag(remarks), under: flag(under), code: flag(code) }, c.get('me').id);
     return shared === undefined ? no(404) : json({ shared });
   };
   const thrown = (c: Context<Env>, need: 'write' | 'delete') => people.trash(c.get('me'), need).map(({ id }) => id);
@@ -56,8 +56,12 @@ export const posts = (house: House) => {
     .post('/posts/:id/schedule', publishes, out, async (c) => {
       const id = c.req.param('id');
       const { at } = await sent<{ at: string }>(c);
+      const post = store.get('post', id);
       const went = await schedule.set(id, String(at ?? ''), c.get('me').id);
-      if (went && 'at' in went) unread.keep(id);
+      if (went && 'at' in went) {
+        unread.keep(id);
+        if (post?.asked) wants.settled(post.asked.by, 'publish_post', post, 'done', JSON.stringify({ published: false, scheduled: went.at }));
+      }
       return went ? json(went, 'issues' in went ? 422 : 'past' in went ? 400 : 200) : no(404);
     })
     .post('/posts/:id/unschedule', publishes, out, (c) => { schedule.cancel(c.req.param('id'), c.get('me').id); return done(); })
@@ -72,9 +76,19 @@ export const posts = (house: House) => {
       const address = drafts.open(id, String(lang ?? store.get('post', id)?.lang ?? ''));
       return address ? json({ url: address }) : no(404);
     })
-    // What agents changed that nobody has looked at yet, all of it or one agent's: kept, taken back, or how the text was without it.
-    .post('/posts/:id/keep', writes, written, inside, async (c) => { const by = one((await sent<{ by: string }>(c)).by); unread.keep(c.req.param('id'), by); agreed(c, by); return done(); })
-    .post('/posts/:id/take-back', writes, written, inside, async (c) => { const by = one((await sent<{ by: string }>(c)).by); unread.takeBack(c.req.param('id'), c.get('me').id, by); agreed(c, by); return done(); })
+    // What agents changed that nobody has looked at yet, all of it, one agent's, or what that one did for one matter: kept, taken back, or how the text was without it.
+    .post('/posts/:id/keep', writes, written, inside, async (c) => {
+      const { by, why } = await sent<{ by: string; why: string }>(c);
+      unread.keep(c.req.param('id'), one(by), one(why));
+      agreed(c, one(by));
+      return done();
+    })
+    .post('/posts/:id/take-back', writes, written, inside, async (c) => {
+      const { by, why } = await sent<{ by: string; why: string }>(c);
+      unread.takeBack(c.req.param('id'), c.get('me').id, one(by), one(why));
+      agreed(c, one(by));
+      return done();
+    })
     .post('/posts/:id/without', reads, seen, inside, async (c) => {
       const { body, by } = await sent<{ body: string; by: string }>(c);
       const doc = unread.without(c.req.param('id'), String(body ?? ''), one(by));
@@ -83,7 +97,13 @@ export const posts = (house: House) => {
     .get('/posts/:id/parts', reads, seen, inside, ({ req }) => json({ parts: unread.parts(req.param('id')) }))
     /** What leads to it, of what they may see. */
     .get('/posts/:id/links', reads, seen, (c) => json({ from: links.from(c.req.param('id')).filter((post) => c.get('sight').post(post.id)).map(({ id }) => id) }))
-    .post('/posts/:id/dismiss', writes, written, inside, (c) => { store.set('post', c.req.param('id'), { asked: null }, c.get('me').id); return done(); })
+    .post('/posts/:id/dismiss', writes, written, inside, (c) => {
+      const id = c.req.param('id');
+      const post = store.get('post', id);
+      store.set('post', id, { asked: null }, c.get('me').id);
+      if (post?.asked) wants.settled(post.asked.by, 'publish_post', post, 'no', null);
+      return done();
+    })
     .post('/releases/:id/retry', publishes, (c) => {
       const id = c.req.param('id');
       return mayIn(c.get('me'), 'publish', store.get('release', id)?.space ?? '') && releases.retry(id) ? done() : no(404);

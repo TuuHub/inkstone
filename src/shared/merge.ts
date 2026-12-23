@@ -190,5 +190,12 @@ export function bring(was: Fields, mine: Fields, now: Fields, gives: (field: str
   return { set, over, kept };
 }
 
+/**
+ * What a change was made of whose writer went on with it, once an earlier part of it is there: that part as they
+ * `made` it, and what they had seen of others by then.
+ */
+export const wentOn = (made: { was: Fields; set: Fields }, was: Fields): Fields =>
+  ({ ...made.set, ...was, ...bring(made.was, Object.fromEntries(Object.entries(made.set).filter(([key]) => key in was)), was).set });
+
 /** Some of a record, by name. A translation nobody wrote yet is empty. */
 export const pick = (record: Fields, keys: string[]): Fields => Object.fromEntries(keys.map((key) => [key, record[key] ?? (key.includes(':') ? '' : null)]));

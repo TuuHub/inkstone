@@ -122,7 +122,6 @@ export function SiteFields({ space }: { space: Space }) {
   };
   return (
     <Group name={t('Fields')} tail={<Button icon="plus" onClick={() => set([...fields, { key: free('field'), label: t('New field'), type: 'text' }])}>{t('Add field')}</Button>}>
-      {!fields.length && !theirs.length && <p className="set-note">{t('None yet')}</p>}
       {theirs.map(({ key, label }) => <SetRow key={key} name={label || key}><span className="set-aside">{t('Set by the site')}</span></SetRow>)}
       {fields.map((field, index) => <Field key={index} fields={fields} field={field} keyName={t('Name for the site')} showKey onChange={set} onNamed={() => named(field)} />)}
     </Group>

@@ -7,7 +7,7 @@ import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 
 import { t } from '../shared/words.ts';
-import { foundIn, goBy, lookFor, replaceAll, replaceOne, selectedWords } from './editor/find.ts';
+import { foundIn, goBy, lookFor, replaceAll, replaceOne, selectedWords, takingBack } from './editor/find.ts';
 import { KEYS, pressed } from './shortcuts.ts';
 import { Button, composing, say } from './ui/ui.tsx';
 
@@ -22,6 +22,7 @@ export function FindBar({ editor, scroller, asked, onClose }: { editor: Editor; 
   const [more, setMore] = React.useState(false);
   const found = useEditorState({ editor, selector: ({ editor: { state } }) => { const { places, at, words: said } = foundIn(state); return { n: places.length, at, said }; } });
   const live = editor.isEditable;
+  const done = React.useRef<(() => boolean)[]>([]);
 
   /** Brings the one that is looked at into sight. */
   const show = () => requestAnimationFrame(() => {
@@ -81,19 +82,25 @@ export function FindBar({ editor, scroller, asked, onClose }: { editor: Editor; 
     if (composing(event)) return;
     // Asked for a second time, the browser's own search has its turn.
     if (pressed(KEYS.find, event.nativeEvent)) { event.stopPropagation(); return; }
+    // Until something is typed in the bar, what was last done from it is what there is to undo.
+    if (pressed('⌘Z', event.nativeEvent) && done.current.pop()?.()) { event.preventDefault(); event.stopPropagation(); show(); return; }
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); }
   };
-  const swap = () => { last.to = to; replaceOne(editor.view, to); if (!foundIn(editor.state).places.length) field.current?.focus({ preventScroll: true }); show(); };
+  const swap = () => { last.to = to; replaceOne(editor.view, to); done.current.push(takingBack(editor.view)); if (!foundIn(editor.state).places.length) field.current?.focus({ preventScroll: true }); show(); };
   const swapAll = () => {
     last.to = to;
     const n = replaceAll(editor.view, to);
-    if (n) say(t('Replaced {n} place|Replaced {n} places', { n }));
+    if (n) {
+      const undo = takingBack(editor.view);
+      done.current.push(undo);
+      say(t('Replaced {n} place|Replaced {n} places', { n }), { action: { label: t('Undo'), run: undo } });
+    }
     // The button has nothing more to do, and the keys still belong here.
     field.current?.focus({ preventScroll: true });
   };
   const none = found.n === 0;
   return (
-    <div className="find" role="search" aria-label={t('Find and replace')} onKeyDown={onKeyDown}>
+    <div className="find" role="search" aria-label={t('Find and replace')} onKeyDown={onKeyDown} onInput={() => { done.current = []; }}>
       <div className="find-in" data-more={more || undefined}>
         <div className="find-line">
           {live && <Button icon="right" className="find-more" label={more ? t('Hide replace') : t('Show replace')} aria-expanded={more} onClick={() => setMore(!more)} />}

@@ -68,6 +68,17 @@ export const Keys = Extension.create<KeysOptions>({
             }
             return false;
           },
+          // In code that is a line, as in any editor for it, and not all there is.
+          handleTripleClick(view, pos, event) {
+            const { doc, tr } = view.state;
+            const $at = doc.resolve(pos);
+            if (event.button !== 0 || $at.parent.type.name !== 'codeBlock') return false;
+            const text = $at.parent.textContent;
+            const from = $at.parentOffset ? text.lastIndexOf('\n', $at.parentOffset - 1) + 1 : 0;
+            const end = text.indexOf('\n', $at.parentOffset);
+            view.dispatch(tr.setSelection(TextSelection.create(doc, $at.start() + from, end < 0 ? $at.end() : $at.start() + end)).setMeta('pointer', true));
+            return true;
+          },
           handleClick(_view, _pos, event) {
             const link = (event.target as Element).closest?.('a[href]');
             // The post a demo begins with is there to be read as well.

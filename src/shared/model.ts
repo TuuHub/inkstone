@@ -218,6 +218,8 @@ export interface ReleaseFields {
   liveAt: string | null;
   /** Whether readers had it in their lists before this. */
   before?: boolean;
+  /** The agent that had asked for it, where somebody else sent it out. */
+  asker?: string;
 }
 
 /** What an agent would put where its remark stands. */
@@ -262,7 +264,11 @@ export interface Shared {
   remarks: boolean;
   /** Whether all the pages under it come along, also those made later. */
   under?: boolean;
+  /** Asked of whoever opens it. Made here and never somebody's own password, so it is kept as it is and can be read again. */
+  code?: string;
 }
+/** What is asked of such a link. What is left out stays as it was. */
+export interface ShareHow { remarks?: boolean; under?: boolean; code?: boolean }
 
 interface Dated { id: string; createdAt: string; updatedAt: string }
 /** An agent that may not publish asks the owner to. */
@@ -283,7 +289,11 @@ export interface Unread {
   /** The texts and the fields they touched. */
   bodies: string[];
   fields: string[];
+  /** What it was all for, each once. */
+  jobs?: Job[];
 }
+/** What an agent was at, which may go through many posts. `why`: in its own words, or empty. */
+export interface Job { by: string; why: string; at: string }
 /** What one of them did, with how each field was and what they made of it. */
 export interface Part { by: string; at: string; bodies: string[]; fields: Record<string, { from: unknown; to: unknown }> }
 export type Post = PostFields & Dated & {

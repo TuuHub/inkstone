@@ -67,11 +67,11 @@ export class OAuth {
   // --- What there is ------------------------------------------------------------------
 
   describe(path: string): Response | null {
-    if (/^\/\.well-known\/oauth-protected-resource(?:\/mcp)?$/u.test(path)) {
+    if (/^\/\.well-known\/oauth-protected-resource(?:\/mcp\/?)?$/u.test(path)) {
       return json({ resource: this.resource, resource_name: this.site(), authorization_servers: [this.origin], bearer_methods_supported: ['header'] });
     }
     // Some look for it under the path of the server they came for.
-    if (/^\/\.well-known\/(?:oauth-authorization-server|openid-configuration)(?:\/mcp)?$/u.test(path)) {
+    if (/^\/\.well-known\/(?:oauth-authorization-server|openid-configuration)(?:\/mcp\/?)?$/u.test(path)) {
       return json({
         issuer: this.origin,
         authorization_endpoint: `${this.origin}/authorize`,

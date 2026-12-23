@@ -6,7 +6,7 @@ import { CARD_SERVICE, CARD_THEMES, readCard } from '../shared/card.ts';
 import { BLOCK_CHECKS, FIELD_TYPES, whyNot } from '../shared/blocks/define.ts';
 import { largest, pixelsOf, shapeOf } from '../shared/crop.ts';
 import { authorLook } from '../shared/face/address.ts';
-import { below, hasSteps, isByHand, MAIN, OWNER, slugify, TRASH_DAYS, type Author, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
+import { below, hasSteps, isByHand, MAIN, OWNER, slugify, TRASH_DAYS, type Author, type Models, type Post, type SettingsFields, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
@@ -55,7 +55,7 @@ export interface Desk {
   /** The posts and notes this agent may know of. */
   posts: (agent: Agent) => Post[];
   /** Opens a note to whoever has its link, or shuts it. */
-  share: (model: 'post' | 'space', id: string, open: boolean, how: { remarks?: boolean; under?: boolean }, by: string) => Shared | null | undefined;
+  share: (model: 'post' | 'space', id: string, open: boolean, how: ShareHow, by: string) => Shared | null | undefined;
   own: Own;
   change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => Outcome;
 }
@@ -297,15 +297,15 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       name: 'share_note',
       description: 'Lets whoever has the link read a note, or a whole space in an order of its own, without signing in, or takes that back. Shared again it gets another link.',
       needs: 'publish',
-      properties: { post: string('The note: its id.'), space: string('Instead of a note: the space, by its id or name. All that is in it, also what comes later.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.'), below: flag('Whether every page under it comes along, also those made later. Only the note itself when left out.') },
+      properties: { post: string('The note: its id.'), space: string('Instead of a note: the space, by its id or name. All that is in it, also what comes later.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.'), below: flag('Whether every page under it comes along, also those made later. Only the note itself when left out.'), code: flag('Whether the link asks for a short access code. The answer has it: hand it over with the link.') },
       required: ['open'],
       run: (input) => {
         if ((input.post === undefined) === (input.space === undefined)) throw new Mistake('Say which: a post or a space.');
         const room = input.space === undefined ? null : spaceOf(store, input.space, agent);
         if (room && !isByHand(room) && input.open === true) throw new Mistake('Only a space in an order of its own can be shared whole. save_space with sort hand makes it one.');
-        const shared = share(room ? 'space' : 'post', room?.id ?? post(input, agent).id, input.open === true, { ...(input.comments === undefined ? {} : { remarks: input.comments === true }), ...(input.below === undefined ? {} : { under: input.below === true }) }, agent.name);
+        const shared = share(room ? 'space' : 'post', room?.id ?? post(input, agent).id, input.open === true, { ...(input.comments === undefined ? {} : { remarks: input.comments === true }), ...(input.below === undefined ? {} : { under: input.below === true }), ...(input.code === undefined ? {} : { code: input.code === true }) }, agent.name);
         if (shared === undefined) throw new Mistake('Only notes are shared by a link. A post is published, or shown early with preview_post.');
-        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks, below: shared.under === true } : { shared: false };
+        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks, below: shared.under === true, ...(shared.code ? { code: shared.code } : {}) } : { shared: false };
       },
     },
     {
@@ -463,7 +463,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       properties: { url: string('The page.') },
       required: ['url'],
       run: async (input) => {
-        const face: LinkFace | null = await faceOf(String(input.url));
+        const face: LinkFace | null = await faceOf(String(input.url), store.settings.languages);
         if (!face) throw new Mistake('That page does not say anything about itself. A plain link will do.');
         return { markdown: texts.blockMarkdown({ type: 'bookmark', attrs: { url: String(input.url), ...face } }) };
       },

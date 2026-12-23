@@ -2,6 +2,7 @@
 
 import { takeBlock } from '../../shared/blocks/file.ts';
 import { listed } from '../../shared/words.ts';
+import { ASIDE } from './folder.ts';
 import { readGhost } from './ghost.ts';
 import { readMarkdown, readPage } from './pages.ts';
 import type { Incoming, Shelf } from './shelf.ts';
@@ -11,12 +12,29 @@ import { unzip } from './zip.ts';
 const TEXTS = /\.(?:md|markdown|mdx|txt)$/iu;
 const PAGES = /\.html?$/iu;
 
+/** What a generator is told about a site, in the folder all of it is in. */
+const SETUP = /^((?:.*\/)?)(?:config\/_default\/)?(?:hugo|config|_config|mkdocs)\.(?:toml|ya?ml|json)$/u;
+/** Its templates and what it made out of the posts, which would all come twice. */
+const NO_POSTS = /^(?:(?:themes|archetypes|scaffolds|layouts|_layouts|_includes|public|_site|resources)\/|(?:readme|licen[cs]e|changelog|contributing|code_of_conduct)[^/]*$)/iu;
+
+/** The texts somebody wrote, when the whole folder of a site was given. */
+function written(paths: string[]): (path: string) => boolean {
+  const homes = paths.flatMap((path) => path.match(SETUP)?.[1] ?? []);
+  const isPost = (path: string) => !homes.some((home) => path.startsWith(home) && NO_POSTS.test(path.slice(home.length)));
+  return paths.some((path) => TEXTS.test(path) && isPost(path)) ? isPost : () => true;
+}
+
 /** Finds out what it is by looking, not by its name. */
 export async function readShelf(picked: File[]): Promise<Shelf> {
   const files = new Map<string, Blob>();
   for (const file of picked) {
-    if (/\.zip$/iu.test(file.name)) for (const [path, blob] of await unzip(file)) files.set(path, blob);
-    else files.set(file.webkitRelativePath || file.name, file);
+    const path = (file.webkitRelativePath || file.name).normalize('NFC');
+    if (ASIDE.test(path)) continue;
+    const found = /\.zip$/iu.test(file.name) ? await unzip(file) : new Map([[path, file]]);
+    // Two can hold files of the same name. Then the later ones stand in a folder of their own.
+    let apart = '';
+    for (let n = 2; [...found.keys()].some((name) => files.has(apart + name)); n += 1) apart = `${n}/`;
+    for (const [name, blob] of found) files.set(apart + name, blob);
   }
   const posts: Incoming[] = [];
   const from = new Set<string>();
@@ -36,8 +54,10 @@ export async function readShelf(picked: File[]): Promise<Shelf> {
       if (/<rss\b/u.test(text)) several.push(readWordPress(text));
     } else loose.push([path, blob]);
   }
+  const isPost = written(loose.map(([path]) => path));
   // Beside a whole export, a file of text is something it had to offer, not a post.
   for (const [path, blob] of several.length ? [] : loose) {
+    if (!isPost(path)) continue;
     if (TEXTS.test(path)) {
       posts.push(readMarkdown(path, await blob.text()));
       from.add('Markdown');

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { patiently, Refused } from '../src/client/api.ts';
-import { late, whenLoaded } from '../src/client/sync/renew.ts';
+import { halfWritten, late, minds, whenLoaded } from '../src/client/sync/renew.ts';
 
 test('the page names everything it loads later', async () => {
   const dist = mkdtempSync(join(tmpdir(), 'inkstone-late-'));
@@ -70,4 +70,27 @@ test('a question asked while the server is away is asked again, and a no is an a
   expect(waited).toEqual([]);
   await expect(patiently(answers(away), 10_000, wait)).rejects.toBe(away);
   expect(waited.reduce((sum, ms) => sum + ms, 0)).toBeLessThanOrEqual(10_000);
+});
+
+test('a line that is not sent yet holds the new page off, but not for ever', () => {
+  const page = new EventTarget();
+  minds(page);
+  const types = (value: string, within: string | null) => {
+    const field = Object.assign(new EventTarget(), { value, isConnected: true, closest: () => within });
+    page.dispatchEvent(Object.defineProperty(new Event('input'), 'target', { value: field }));
+    return field;
+  };
+  expect(halfWritten(null)).toBe(false);
+  const comment = types('Three umbr', 'form');
+  // Also while they look something up in the text beside it.
+  expect([halfWritten(comment), halfWritten(null)]).toEqual([true, true]);
+  expect(halfWritten(comment, Date.now() + 6 * 60_000)).toBe(false);
+  comment.value = '';
+  expect(halfWritten(comment)).toBe(false);
+  const words = types('A cat', 'dialog');
+  words.isConnected = false;
+  expect(halfWritten(words)).toBe(false);
+  // A field of the page itself keeps what it has when it is left.
+  const title = types('Rain', null);
+  expect([halfWritten(title), halfWritten(null)]).toEqual([true, false]);
 });

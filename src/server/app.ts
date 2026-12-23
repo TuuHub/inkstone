@@ -189,6 +189,14 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const remarks = new Remarks(store, texts, people);
   const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));
+  wants.onNews = () => events.nudge();
+  // Whoever asked for it to go out, or an agent that sent it itself, hears how it went.
+  releases.onSettled = ({ asker, by, post, kind, state, url, error }) => {
+    const [name, down, good] = [asker ?? by, kind === 'unpublish', state === 'live'];
+    if (isPerson(name)) return;
+    wants.settled(name, down ? 'unpublish_post' : 'publish_post', store.get('post', post) ?? { id: post, title: '' }, good ? 'done' : 'failed',
+      good ? JSON.stringify(down ? { unpublished: true, readers_have_it: false } : { published: true, readers_have_it: true, url }) : `${error ?? 'The site did not take it'}. retry_release sends it once more.`);
+  };
   /** What each line heard of the trash last. That something happened there which is not theirs is not theirs to know either. */
   const heard = new WeakMap<Line, string>();
   const tellTrash = (line: Line, me: Member) => {

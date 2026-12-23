@@ -166,14 +166,26 @@ export class Disk {
     return done(this.db.transaction('records').objectStore('records').getAll()) as Promise<Snapshot[]>;
   }
 
-  /** Records and the number they are true as of, together or not at all. */
-  saveRecords(sync: number, put: Snapshot[], gone: string[], all = false): Promise<void> {
-    return this.write(['records', 'meta'], (tx) => {
+  /**
+   * Records and the number they are true as of, together or not at all. `onward` fits what waits here to them, where
+   * they have an earlier part of it.
+   */
+  saveRecords(sync: number, put: Snapshot[], gone: string[], { all = false, onward }: { all?: boolean; onward?: (entry: PendingTx) => PendingTx } = {}): Promise<void> {
+    return this.write(['records', 'meta', 'pending'], (tx) => {
       const records = tx.objectStore('records');
       if (all) records.clear();
       for (const snapshot of put) records.put(snapshot, `${snapshot.model}/${snapshot.record.id}`);
       for (const key of gone) records.delete(key);
       tx.objectStore('meta').put(sync, 'sync');
+      if (!onward) return;
+      const pending = tx.objectStore('pending');
+      const waits = pending.getAll();
+      waits.onsuccess = () => {
+        for (const entry of waits.result as PendingTx[]) {
+          const next = onward(entry);
+          if (next !== entry) pending.put(next);
+        }
+      };
     });
   }
 
@@ -202,9 +214,10 @@ export class Disk {
 
   /**
    * Puts by a change to a text and what is now known of it. `open` adds to what
-   * waits for the server, `sent` strikes out what has reached it.
+   * waits for the server, `sent` strikes out what has reached it. A text may have been let go with its post, by
+   * whichever tab: what came after would be no use without the rest, so then it is the `whole` that goes in.
    */
-  saveBody(body: string, { rev = 0, open, at, before, sent, update, keep }: { rev?: number; open?: Record<string, number>; at?: string; before?: Uint8Array | null; sent?: Record<string, number>; update?: Uint8Array; keep?: Keep }): Promise<void> {
+  saveBody(body: string, { rev = 0, open, at, before, sent, update, whole, keep }: { rev?: number; open?: Record<string, number>; at?: string; before?: Uint8Array | null; sent?: Record<string, number>; update?: Uint8Array; whole?: () => Uint8Array; keep?: Keep }): Promise<void> {
     if (update) this.makeSure();
     const written = this.write(['bodies', 'updates', 'meta'], (tx) => {
       const bodies = tx.objectStore('bodies');
@@ -213,8 +226,9 @@ export class Disk {
         const { before: had, ...meta } = there.result ? readMeta(there.result as BodyMeta) : { body, rev: 0, open: {}, before: undefined };
         const stood = before === undefined ? had : before;
         bodies.put({ ...meta, rev: Math.max(meta.rev, rev), open: strike({ ...meta.open, ...open }, sent), ...(at ? { at } : {}), ...(stood ? { before: stood } : {}) });
+        const data = there.result ? update : whole?.() ?? update;
+        if (data) tx.objectStore('updates').add({ body, data });
       };
-      if (update) tx.objectStore('updates').add({ body, data: update });
       if (keep) tx.objectStore('meta').put(keep, `${KEEP}${keep.id}`);
     });
     return open ? this.counted(written) : written;

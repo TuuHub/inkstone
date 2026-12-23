@@ -47,7 +47,7 @@ export function answersIn({ more = {} }: Pick<Incoming, 'more'>, space: Pick<Spa
   }));
 }
 
-export interface Imported { /** Among them `pages`. */ posts: number; pages: number; translations: number; skipped: string[]; live: string[]; /** Files that are still where they were. */ away: number; /** Not for everybody before, so a draft here. */ closed: number }
+export interface Imported { /** Among them `pages`. */ posts: number; pages: number; translations: number; skipped: string[]; /** The addresses of those that could not keep theirs. */ numbered: string[]; live: string[]; /** Files that are still where they were. */ away: number; /** Not for everybody before, so a draft here. */ closed: number }
 
 export async function bringIn(world: World, shelf: Shelf, home: string, space: Space, { fetchFiles, onStep }: { fetchFiles: boolean; onStep: (done: number) => void }): Promise<Imported> {
   const { sync, schema } = world;
@@ -55,9 +55,25 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   // is here under the same name is somebody's work, and stays.
   for (const block of shelf.blocks ?? []) if (!sync.blocks.some(({ name }) => name === block.name)) sync.createBlock(block);
   const host = world.hostOf(sync.blocks);
-  const result: Imported = { posts: 0, pages: 0, translations: 0, skipped: [], live: [], away: 0, closed: 0 };
+  const result: Imported = { posts: 0, pages: 0, translations: 0, skipped: [], numbered: [], live: [], away: 0, closed: 0 };
   const taken = new Set(sync.posts.filter((post) => post.space === space.id).map((post) => post.slug).filter(Boolean));
   const cleanSlug = (post: Incoming) => (SLUG.test(post.slug) ? post.slug : slugify(post.slug || post.title));
+  // Pages in different folders can be called the same, and here all lie side by
+  // side. The later ones get a number, the same each time the file is brought in,
+  // so that they are known again.
+  const slugs = new Map<Incoming, string>();
+  const own = new Set(shelf.posts.map(cleanSlug));
+  const given = new Map<string, Incoming>();
+  for (const post of shelf.posts) {
+    if (post.translates) continue;
+    const slug = cleanSlug(post);
+    let free = slug;
+    const first = given.get(slug);
+    // One that also was at the same address is the same post twice.
+    if (slug && first && !(post.address && post.address === first.address)) for (let n = 2; given.has(free) || own.has(free); n += 1) free = `${slug.slice(0, 180).replace(/-+$/u, '')}-${n}`;
+    slugs.set(post, free);
+    if (free && !given.has(free)) given.set(free, post);
+  }
   const settled = (text: string) => (shelf.home ? text.replaceAll(shelf.home, home) : text);
   // Links between posts name the one they lead to, which may be here already.
   const bare = (address: string) => settled(address).replace(/^https?:/u, '').replace(/[?#].*$/u, '').replace(/\/$/u, '');
@@ -71,7 +87,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   const renamed = new Map<string, string>();
   for (const post of shelf.posts) {
     if (post.translates) continue;
-    const slug = cleanSlug(post);
+    const slug = space.kind === 'site' ? slugs.get(post)! : cleanSlug(post);
     const same = sync.posts.find((other) => other.id === post.id) ?? sync.posts.find((other) => other.space === space.id && (space.kind === 'site' ? slug && other.slug === slug : other.title === post.title));
     const id = same?.id ?? (slug && space.kind === 'site' ? bySlug.get(slug) : undefined) ?? post.id ?? crypto.randomUUID();
     ids.set(post, id);
@@ -280,7 +296,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       continue;
     }
 
-    const slug = cleanSlug(post);
+    const slug = slugs.get(post)!;
     if ((post.id && sync.posts.some((entry) => entry.id === post.id)) || (slug && taken.has(slug))) {
       result.skipped.push(post.title);
       continue;
@@ -308,6 +324,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     sync.update('post', id, { ...fields, ...(credits.length ? { credits } : {}) });
     if (credits.length) sync.set({ credits: true });
     taken.add(slug);
+    if (slug !== cleanSlug(post)) result.numbered.push(slug);
     result.posts += 1;
     if (post.page) result.pages += 1;
     if (post.live && post.publishedAt) result.live.push(id);

@@ -87,7 +87,7 @@ export function save(file: Blob, name: string): void {
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
-const download = (address: string) => { const link = document.createElement('a'); link.href = address; link.download = ''; link.click(); };
+export const download = (address: string) => { const link = document.createElement('a'); link.href = address; link.download = ''; link.click(); };
 
 /** A post whose publish panel is to be open once its page is there. */
 let publishing: string | null = null;
@@ -157,14 +157,11 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     { id: 'lower', label: t('Move down'), icon: 'lower', disabled: at === row.length - 1, run: () => void put(world, post.id, row[at + 1]!, 'after') },
   ];
   const spaces = openTo(world);
+  // Readers have what is live from where it is.
   const elsewhere: MenuItem[] = post.live || !spaces.some(({ id }) => id !== post.space) ? [] : spaces.map((space, index) => (
     { id: space.id, label: spaceName(space), icon: React.createElement(SpaceIcon, { space }), apart: index === 0 && order.length > 0, checked: space.id === post.space, run: () => void moveTo(world, post, space) }));
   const goes = [...order, ...elsewhere];
-  // Readers have it from where it is.
-  const held = !goes.length && Boolean(post.live) && spaces.length > 1;
-  const move: MenuItem[] = !goes.length && !held ? [] : [{
-    id: 'move', label: order.length ? t('Move') : t('Move to'), icon: 'folder', keys: KEYS.move, apart: true, disabled: held, hint: held ? t('Unpublish first') : undefined, more: goes.length ? goes : undefined,
-  }];
+  const move: MenuItem[] = !goes.length ? [] : [{ id: 'move', label: order.length ? t('Move') : t('Move to'), icon: 'folder', keys: KEYS.move, apart: true, more: goes }];
   const name: MenuItem = { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: here?.onName ?? (() => { naming = post.id; go(place); }) };
   if (note) {
     return [

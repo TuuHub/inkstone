@@ -94,6 +94,9 @@ test('underline and highlight reach a site that lets no tags through its Markdow
   const said = { markdown: 'A <mark>bright</mark> day', html: '<p>A <mark>bright</mark> day</p>' };
   expect(body([said], 'hugo')).toStartWith('{{< inkstone >}}\n<p>A <mark>bright</mark> day</p>');
   expect(body([said], 'hexo')).toStartWith(said.markdown);
+  // Emphasis that signs could not say stands in the Markdown as tags.
+  expect(body([{ markdown: 'A“<strong>big</strong>”day', html: '<p>A“<strong>big</strong>”day</p>' }], 'hugo')).toStartWith('{{< inkstone >}}');
+  expect(body([{ markdown: 'Write `<strong>`, **big**', html: '<p>Write <code>&lt;strong&gt;</code>, <strong>big</strong></p>' }], 'hugo')).toStartWith('Write `<strong>`, **big**');
   expect(body([{ markdown: 'Write `<mark>`', html: '<p>Write <code>&lt;mark&gt;</code></p>' }], 'hugo')).toStartWith('Write `<mark>`');
 });
 

@@ -10,7 +10,8 @@ import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { parseMusicDirective, type SongSource } from '../../shared/text/music-input.ts';
 import { kindOf, runs } from '../../shared/text/widget-code.ts';
 import { bring, settleHeadings } from '../outside/bring.ts';
-import { settleMarkdown, shownAs } from '../outside/text.ts';
+import { settleOffice, takePasted } from '../outside/office.ts';
+import { pairedNotes, settleMarkdown, shownAs } from '../outside/text.ts';
 import { insertBlock } from './blocks.ts';
 import { takeBibtex } from './cite.ts';
 import { putLink, type Target } from './posts.ts';
@@ -39,13 +40,13 @@ const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|
 export const endStep = (view: EditorView) =>
   (yUndoPluginKey.getState(view.state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
 
-export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null }>({
+export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,
 
   addOptions() {
-    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined, leadsTo: () => null };
+    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined, leadsTo: () => null, takePicture: () => '' };
   },
 
   onCreate() {
@@ -87,16 +88,24 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
   },
 
   addProseMirrorPlugins() {
-    const { editor, options: { sources, takesSongs, grammar, hand, leadsTo } } = this;
+    const { editor, options: { sources, takesSongs, grammar, hand, leadsTo, takePicture } } = this;
+    /** What came along with the words, for the pictures in it. */
+    let rtf = '';
     return [
       new Plugin({
         key: new PluginKey('markdownPaste'),
         props: {
+          handleDOMEvents: { paste: (_view, event) => { rtf = event.clipboardData?.getData('text/rtf') ?? ''; return false; } },
           // A title there is a heading here: the post's own title stands above it.
-          transformPastedHTML: (html) => {
+          transformPastedHTML: (html, view) => {
             // From this editor: it is what it is.
             if (/data-pm-slice/u.test(html)) return html;
             const page = new DOMParser().parseFromString(html, 'text/html');
+            takePasted(page.body, rtf, takePicture);
+            rtf = '';
+            settleOffice(page.body);
+            // A note that comes along does not take the name of one that is here.
+            pairedNotes(page.body, page, view.state.doc.textContent.matchAll(/\[\^([^\]]+)\]/gu).map(([, name]) => name!));
             bring(page.body, { grammar: grammar() });
             settleHeadings(page.body, page);
             return page.body.innerHTML;

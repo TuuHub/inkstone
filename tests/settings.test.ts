@@ -174,16 +174,16 @@ test('a site says what it is called, what made it and where its posts are', asyn
   expect(await readSite(HOME, 'https://harbour.example/')).toEqual({ name: 'Harbour Notes', icon: 'https://harbour.example/mark.svg', generator: 'Hugo', feeds: ['https://harbour.example/index.xml'], file: 'https://harbour.example/.well-known/inkstone.json' });
   const { asked, get } = world({ 'https://harbour.example/': HOME, 'https://www.harbour.example/index.xml': FEED });
   // It is where it was sent on to.
-  expect(await siteAt('https://harbour.example/', get)).toEqual({ address: 'https://www.harbour.example', name: 'Harbour Notes', icon: 'https://www.harbour.example/mark.svg', generator: 'Hugo', feed: FEED, heard: null });
+  expect(await siteAt('https://harbour.example/', ['en'], get)).toEqual({ address: 'https://www.harbour.example', name: 'Harbour Notes', icon: 'https://www.harbour.example/mark.svg', generator: 'Hugo', feed: FEED, heard: null });
   expect(asked).toEqual(['https://harbour.example/', 'https://www.harbour.example/.well-known/inkstone.json', 'https://www.harbour.example/index.xml']);
 
   // One that names no feed is asked where they usually lie. A page that says it is not there is none.
   const bare = world({ 'https://harbour.example/': '<title>Harbour</title>', 'https://www.harbour.example/rss.xml': '<title>Not here</title>', 'https://www.harbour.example/feed.xml': FEED });
-  expect(await siteAt('https://harbour.example/', bare.get)).toMatchObject({ name: 'Harbour', generator: '', feed: FEED });
-  expect(await siteAt('https://harbour.example/', world({ 'https://harbour.example/': '<title>Harbour</title>' }).get)).toMatchObject({ feed: null });
-  expect(await siteAt('https://harbour.example/', world({ 'https://harbour.example/': null }).get)).toBeNull();
+  expect(await siteAt('https://harbour.example/', ['en'], bare.get)).toMatchObject({ name: 'Harbour', generator: '', feed: FEED });
+  expect(await siteAt('https://harbour.example/', ['en'], world({ 'https://harbour.example/': '<title>Harbour</title>' }).get)).toMatchObject({ feed: null });
+  expect(await siteAt('https://harbour.example/', ['en'], world({ 'https://harbour.example/': null }).get)).toBeNull();
   // Nothing in here is ever asked.
-  for (const inside of ['http://localhost:4680/', 'http://127.0.0.1/', 'http://169.254.169.254/latest/meta-data/', 'http://[::1]/', 'file:///etc/passwd', 'x']) expect([inside, await siteAt(inside)]).toEqual([inside, null]);
+  for (const inside of ['http://localhost:4680/', 'http://127.0.0.1/', 'http://169.254.169.254/latest/meta-data/', 'http://[::1]/', 'file:///etc/passwd', 'x']) expect([inside, await siteAt(inside, ['en'])]).toEqual([inside, null]);
   expect((await call('POST', 'sites/look', { address: at.origin })).status).toBe(404);
   const guest = await at.invite({ may: 'write' });
   expect((await ask('POST', 'sites/look', { address: 'https://harbour.example/' }, guest.cookie)).status).toBe(403);

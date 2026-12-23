@@ -164,6 +164,8 @@ export const HtmlBlockNode = Node.create({
 const barless = (json: JSONContent): JSONContent =>
   (json.type === 'math' ? { ...json, attrs: { ...json.attrs, tex: String(json.attrs?.tex).replace(/\\\|\s*/gu, '\\Vert ') } } : { ...json, ...(json.content ? { content: json.content.map(barless) } : {}) });
 export const TableNode = Table.extend({
+  // What stands over it is read as an attribute, so it is not a row as well.
+  parseHTML: () => [{ tag: 'table' }, { tag: 'caption', ignore: true }],
   addAttributes() {
     return {
       ...this.parent?.(),

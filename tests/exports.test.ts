@@ -191,6 +191,18 @@ test('links in files that name other files lead to those posts', async () => {
   expect(links('last')).toEqual([['Rain', at('rain')]]);
 });
 
+test('pages called the same in different places all come along, once', async () => {
+  const { world, space, text, sync } = library({});
+  const posts = ['2025/thanks.md', '2026/thanks.md', 'thanks-2.md', 'late/thanks.md', 'on/last.md'].map((path) => readMarkdown(path, path === 'on/last.md' ? '[This](../2026/thanks.md)' : `---\ntitle: Thanks\nslug: ${path.split('/').at(-1)!.slice(0, -3)}\n---\nFrom ${path}`));
+  const bring = () => bringIn(world, { from: 'files', posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
+  const done = await bring();
+  expect([done.posts, done.skipped, done.numbered]).toEqual([5, [], ['thanks-3', 'thanks-4']]);
+  expect(['thanks', 'thanks-3', 'thanks-2', 'thanks-4'].map((slug) => text(slug).match(/From [^<]*/u)?.[0])).toEqual(['From 2025/thanks.md', 'From 2026/thanks.md', 'From thanks-2.md', 'From late/thanks.md']);
+  expect(text('last')).toContain(`/p/${sync.posts.find(({ slug }) => slug === 'thanks-3')!.id}`);
+  const again = await bring();
+  expect([again.posts, again.skipped.length, sync.posts.length]).toEqual([0, 5, 5]);
+});
+
 test('files stay where they are when nobody asks for them', async () => {
   await withServer(async (asked) => {
     const { world, space, text, sync } = library({});

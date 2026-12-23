@@ -17,7 +17,7 @@ const before = new Map(globals.map((name) => [name, (globalThis as Record<string
 beforeAll(() => { for (const name of globals) (globalThis as Record<string, unknown>)[name] = window[name as keyof Window]; });
 afterAll(() => { for (const [name, value] of before) (globalThis as Record<string, unknown>)[name] = value; });
 
-const { readHtml, settleMarkdown, withoutMarkup } = await import('../src/client/outside/text.ts');
+const { pairedNotes, readHtml, settleMarkdown, withoutMarkup } = await import('../src/client/outside/text.ts');
 const { readWordPressText } = await import('../src/client/outside/wordpress.ts');
 const { readFront, readMarkdown } = await import('../src/client/outside/pages.ts');
 const { readShelf } = await import('../src/client/outside/look.ts');
@@ -222,4 +222,61 @@ test('markup kept from before turns into blocks, and only what cannot stays', ()
   const turned = withoutMarkup(doc, schema, grammar)!;
   expect(outline(turned)).toEqual(['paragraph Before', 'gallery 1.jpg+2.jpg', 'htmlBlock']);
   expect(withoutMarkup(turned, schema, grammar)).toBeNull();
+});
+
+test('notes: the number and the way back make one, whoever made the page', () => {
+  // Pandoc, kramdown with a note used twice, GitHub, Word, and what inkstone gives out itself.
+  expect(outline(read('<p>x<a href="#fn1" class="footnote-ref" id="fnref1"><sup>1</sup></a>.</p><section class="footnotes"><hr><ol><li id="fn1"><p>One <a href="#fnref1" class="footnote-back">↩</a></p></li></ol></section>'))).toEqual(['paragraph x[^1].', 'paragraph [^1]: One']);
+  expect(outline(read('<p>x<sup id="fnref:a"><a href="#fn:a">1</a></sup> y<sup id="fnref:a:1"><a href="#fn:a">1</a></sup></p><div class="footnotes"><ol><li id="fn:a"><p>One&nbsp;<a href="#fnref:a">↩</a>&nbsp;<a href="#fnref:a:1">↩<sup>2</sup></a></p></li></ol></div><p>End</p>'))).toEqual(['paragraph x[^a] y[^a]', 'paragraph [^a]: One', 'paragraph End']);
+  expect(outline(read('<p>x<sup><a href="#user-content-fn-1" id="user-content-fnref-1">1</a></sup> y<sup><a href="#user-content-fn-2" id="user-content-fnref-2">2</a></sup></p><section data-footnotes class="footnotes"><h2 class="sr-only">Footnotes</h2><ol><li id="user-content-fn-1"><p>One <a href="#user-content-fnref-1">↩</a></p></li><li id="user-content-fn-2"><p>Two <a href="#user-content-fnref-2">↩</a></p></li></ol></section>'))).toEqual(['paragraph x[^1] y[^2]', 'paragraph [^1]: One', 'paragraph [^2]: Two']);
+  expect(outline(read('<p>x<a href="#_ftn1" name="_ftnref1">[1]</a></p><div id="ftn1"><p><a href="#_ftnref1" name="_ftn1">[1]</a> One</p></div>'))).toEqual(['paragraph x[^1]', 'paragraph [^1]: One']);
+  expect(outline(read('<p>x<sup><a href="#fn1" id="ref1">1</a></sup></p><ol class="notes"><li id="fn1">One <a href="#ref1">↑</a></li></ol>'))).toEqual(['paragraph x[^1]', 'paragraph [^1]: One']);
+  // Where a text has notes already, the new ones go by names that are free.
+  const page = new DOMParser().parseFromString('<p>x<a href="#fn1" id="r1">1</a> y<a href="#fn2" id="r2">2</a></p><ol><li id="fn1">One <a href="#r1">↩</a></li><li id="fn2">Two <a href="#r2">↩</a></li></ol>', 'text/html');
+  pairedNotes(page.body, page, ['1', 'a']);
+  expect(page.body.textContent).toBe('x[^2] y[^3][^2]: One[^3]: Two');
+  // A list of contents, and a heading that leads back to it, are links.
+  expect(outline(read('<ul><li><a href="#a" id="to-a">Part A</a></li></ul><h2 id="a">Part A <a href="#to-a">up</a></h2><p>Words</p>'))).toEqual(['bulletList Part A', 'heading Part A up', 'paragraph Words']);
+});
+
+test('what is said under code and tables stays with them', () => {
+  const code = read('<figure class="kg-card kg-code-card"><pre><code class="language-js">let a</code></pre><figcaption>src/a.js</figcaption></figure>').child(0);
+  expect([code.attrs.language, code.textContent]).toEqual(['js title="src/a.js"', 'let a']);
+  for (const html of [
+    '<table><caption>Rain by month</caption><tbody><tr><td>1</td></tr></tbody></table>',
+    '<figure class="wp-block-table"><table><tbody><tr><td>1</td></tr></tbody></table><figcaption>Rain by month</figcaption></figure>',
+  ]) {
+    const [table, ...rest] = read(html).children;
+    expect([table!.attrs.caption, table!.childCount, table!.textContent, rest.length]).toEqual(['Rain by month', 1, '1', 0]);
+  }
+  // A link has no place in a table's title: the line stays a line.
+  expect(outline(read('<figure><table><tbody><tr><td>1</td></tr></tbody></table><figcaption>From <a href="https://a.b/">here</a></figcaption></figure>'))).toEqual(['table 1', 'paragraph From here']);
+});
+
+test('in a gallery every picture keeps its own caption', () => {
+  const box = read('<figure class="wp-block-gallery"><figure class="wp-block-image"><img src="https://a.b/1.jpg" alt="Sea"><figcaption>Before</figcaption></figure><figure class="wp-block-image"><img src="https://a.b/2.jpg"></figure><figcaption>Both</figcaption></figure>').child(0);
+  expect([(box.attrs.pictures as { alt: string; said?: string }[]).map(({ alt, said }) => [alt, said]), box.textContent]).toEqual([[['Sea', 'Before'], ['', undefined]], 'Both']);
+  // Out and in again, as inkstone writes it.
+  const own = read('<figure class="kg-card kg-gallery-card"><div class="kg-gallery-container"><div class="kg-gallery-row"><div class="kg-gallery-image"><img src="https://a.b/1.jpg"><p class="kg-gallery-caption">Before</p></div><div class="kg-gallery-image"><img src="https://a.b/2.jpg"></div></div></div></figure>').child(0);
+  expect((own.attrs.pictures as { said?: string }[]).map(({ said }) => said)).toEqual(['Before', undefined]);
+});
+
+test('of the folder of a site only what somebody wrote is brought in', async () => {
+  const at = (path: string, text = 'x') => Object.defineProperty(new File([text], path.split('/').at(-1)!), 'webkitRelativePath', { value: path });
+  const names = async (...files: File[]) => (await readShelf(files)).posts.map(({ folder, file }) => `${folder}/${file}`);
+  expect(await names(...['hugo.toml', 'README.md', 'content/posts/sea.md', 'content/public/fair.md', 'themes/calm/README.md', 'archetypes/default.md', 'public/posts/sea/index.html', 'node_modules/a/README.md', '.git/x.md', 'static/sea.png'].map((path) => at(`blog/${path}`)))).toEqual(['blog/content/posts/sea', 'blog/content/public/fair']);
+  // Without a generator these are folders like any other, and what is left alone is better than nothing.
+  expect(await names(at('vault/public/a.md'), at('vault/README.md'))).toHaveLength(2);
+  expect(await names(at('blog/_config.yml'), at('blog/README.md'))).toHaveLength(1);
+});
+
+test('files of the same name from two places are both there', async () => {
+  const { posts, files } = await readShelf([new File(['One'], 'sea.md'), new File(['Two'], 'sea.md')]);
+  expect([posts.map(({ markdown }) => markdown), files.size]).toEqual([['One', 'Two'], 2]);
+});
+
+test('names in a zip from a Chinese Windows are read', async () => {
+  const packed = Uint8Array.from(atob('UEsDBBQAAAAAAAAAAACpwomlCQAAAAkAAAAMAAAAzsTVwi/T6ry+Lm1k5LiL6Zuo5LqGUEsBAhQAFAAAAAAAAAAAAKnCiaUJAAAACQAAAAwAAAAAAAAAAAAAAAAAAAAAAM7E1cIv0+q8vi5tZFBLBQYAAAAAAQABADoAAAAzAAAAAAA='), (letter) => letter.charCodeAt(0));
+  const { files, posts } = await readShelf([new File([packed], 'blog.zip')]);
+  expect([[...files.keys()], posts[0]!.markdown]).toEqual([['文章/雨季.md'], '下雨了']);
 });

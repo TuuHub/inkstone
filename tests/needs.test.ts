@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from 'bun:test';
 
-import { byNeed, countOf, gather, type Among } from '../src/client/needs.ts';
+import { byNeed, countOf, gather, wholes, type Among } from '../src/client/needs.ts';
 import { dayOf, hasNews, isBack, isDeferred, NEW, NEW_POST, outward, readFields, type Post, type Remark } from '../src/shared/model.ts';
 
 const post = (id: string, set: Partial<Post> = {}) => ({ ...NEW.post, id, createdAt: '2026-05-01T00:00:00Z', updatedAt: '2026-05-01T00:00:00Z', ...set }) as Post;
@@ -53,6 +53,16 @@ describe('what waits', () => {
     expect(needs[2]!.by.map(({ name }) => name)).toEqual(['Quill', 'Nib']);
     // Two threads are two rows.
     expect(countOf(needs)).toBe(5);
+  });
+  test('what one did for one matter in several posts is one thing', () => {
+    const did = (id: string, ...jobs: [string, string, number][]) => post(id, { unread: { by: [...new Set(jobs.map(([by]) => by))], at: '', bodies: [], fields: ['tags'], jobs: jobs.map(([by, why, minute]) => ({ by, why, at: `2026-05-01T00:0${minute}:00Z` })) } });
+    const all = wholes([did('a', ['Quill', 'Tags', 1], ['Nib', '', 5]), did('b', ['Quill', 'Tags', 3], ['Quill', 'Titles', 4]), did('c', ['Nib', '', 2], ['Moss', '', 6]), did('d', ['Nib', '', 1], ['Moss', '', 7]), post('e')]);
+    // Without a reason it takes a few of them. What is in one post only is said there.
+    expect(all.map(({ by, why, at, posts }) => [by, why, at, posts.map(({ id }) => id)])).toEqual([
+      ['Nib', '', '2026-05-01T00:05:00Z', ['a', 'c', 'd']], ['Quill', 'Tags', '2026-05-01T00:03:00Z', ['a', 'b']],
+    ]);
+    // As one that was noted before there were jobs has it.
+    expect(wholes([post('f', { unread: { by: ['Quill'], at: '', bodies: [], fields: [] } })])).toEqual([]);
   });
   test('a thread waits only while the last word is somebody else\'s', () => {
     const thread = [remark('one', 'a', 'Quill', 1), remark('mine', 'a', 'owner', 2, { parent: 'one' })];

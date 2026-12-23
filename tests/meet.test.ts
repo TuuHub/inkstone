@@ -4,6 +4,7 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
+import { overruledBy } from '../src/shared/text/lost.ts';
 import { meet } from '../src/shared/text/meet.ts';
 import { add, all, drop, joinUp, line, part, swap, turn, words, write, type Hand } from './fakes.ts';
 import { meeting } from './meetings.ts';
@@ -110,6 +111,36 @@ test('a line thrown out while the other writes in it is said to have no place', 
   expect(both(['One.', 'Two.'], drop(1), add('Two.', ' And a half.', 1))).toEqual({ text: 'One.', beside: null, left: true });
   expect(both(['One.', 'Two.'], add('Two.', ' And a half.', 1), drop(1))).toEqual({ text: 'One.', beside: null, left: true });
   expect(both(['One.', 'Two.'], drop(1), swap('One', '1'))).toEqual({ text: '1.', ...clean });
+});
+
+test('a line that one read and threw out, before word came of what the other had gone on with in it', () => {
+  // The state from before is noted once, when the two first hear of each other. What is written until the server has it all is sent along.
+  const start = new Y.Doc();
+  write(start, 'One.');
+  const [here, there] = [from(at(start)), from(at(start))];
+  add('One.', ' Mine.')(here);
+  write(there, 'Two.');
+  const before = at(here);
+  Y.applyUpdate(here, at(there));
+  drop(1)(here);
+  const came = at(here, Y.encodeStateVector(there));
+  // Only what was read is taken out for good.
+  expect(meet(before, at(there), came, 'mine')).toMatchObject({ left: false });
+  add('Two.', ' And a half.', 1)(there);
+  expect(meet(before, at(there), came, 'mine')).toMatchObject({ left: true });
+  expect(meet(before, at(there), came, 'theirs')).toMatchObject({ left: true });
+});
+
+test('what the two take on top names nothing but what it takes out itself', () => {
+  const start = new Y.Doc();
+  for (const said of ['One two three.', 'Four.']) write(start, said);
+  const [here, there] = [from(at(start)), from(at(start))];
+  all(swap('two', '2'), drop(1))(here);
+  all(swap('two', 'zwei'), add('Four.', ' Five.', 1))(there);
+  const { change } = meet(at(here), at(there), at(here, Y.encodeStateVector(there)), 'mine');
+  const after = from(at(there));
+  // Or whoever wrote in the line that is gone would take it for something that had been read.
+  expect(overruledBy(after, [at(here), change!], () => { Y.applyUpdate(after, Y.mergeUpdates([at(here), change!])); }).gone).toBe(true);
 });
 
 test('marks stay on the words they were on', () => {

@@ -59,7 +59,8 @@ export function doors(house: House): Hono<Env> {
   app.all('/api/*', () => no(404));
 
   // --- Agents, and the programs they come from ---
-  app.all('/mcp', async ({ req, env }) => {
+  // Some write the address with a stroke at its end.
+  for (const at of ['/mcp', '/mcp/']) app.all(at, async ({ req, env }) => {
     if (comesFromElsewhere(req.raw, config.origin)) return no(403, 'origin');
     const agent = auth.agentOf(req.raw);
     // What waits for the owner may wait long.

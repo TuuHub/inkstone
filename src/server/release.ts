@@ -92,6 +92,8 @@ export class Releases {
   private watching = new Map<string, AbortController>();
   /** Hears of each release that has reached readers. */
   onLive: (release: Release) => void = () => undefined;
+  /** Hears of each that did, or did not, or not yet though it should have. */
+  onSettled: (release: Release) => void = () => undefined;
   get busy(): boolean { return this.watching.size > 0; }
 
   constructor(
@@ -176,8 +178,9 @@ export class Releases {
     if (issues.length) return { issues };
     const before = isListed(now);
     const stood = this.addresses(id);
+    const asker = this.store.get('post', id)!.asked?.by;
     const { release, url } = this.record(post, texts, by);
-    this.begin(release, { post: id, space: post.space, kind: 'publish', by, url, before });
+    this.begin(release, { post: id, space: post.space, kind: 'publish', by, url, before, ...(asker && asker !== by ? { asker } : {}) });
     if (this.addresses(id) !== stood) this.tell(this.links.to(id));
     this.speech.followUp(post, by, () => { void this.sound(id); });
     return { release };
@@ -364,7 +367,7 @@ export class Releases {
     return true;
   }
 
-  private begin(id: string, fields: Pick<Release, 'post' | 'space' | 'kind' | 'by' | 'url' | 'before'>): void {
+  private begin(id: string, fields: Pick<Release, 'post' | 'space' | 'kind' | 'by' | 'url' | 'before' | 'asker'>): void {
     let { before } = fields;
     for (const earlier of this.store.list('release')) {
       if (earlier.post !== fields.post || earlier.state === 'live' || earlier.state === 'replaced') continue;
@@ -380,7 +383,9 @@ export class Releases {
     this.watching.get(id)?.abort();
     this.watching.delete(id);
     this.store.set('release', id, { state, error, ...(state === 'live' ? { liveAt: new Date().toISOString() } : {}) });
-    if (state === 'live') this.onLive(this.store.get('release', id)!);
+    const release = this.store.get('release', id)!;
+    if (state === 'live') this.onLive(release);
+    if (state !== 'replaced') this.onSettled(release);
   }
 
   /** The one it went to, wherever the post is by now. Releases of before there were several do not say. */

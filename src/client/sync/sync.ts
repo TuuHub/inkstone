@@ -14,11 +14,11 @@ import type { BlockFields } from '../../shared/blocks/define.ts';
 import { seesPost, seesSpace } from '../../shared/may.ts';
 import { NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '../../shared/model.ts';
 import type { Prefs } from '../../shared/prefs.ts';
-import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '../../shared/protocol.ts';
-import { bring, pick } from '../../shared/merge.ts';
+import { BLOCKS, BODY, changeOf, goneOn, partOf, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '../../shared/protocol.ts';
+import { bring, pick, wentOn } from '../../shared/merge.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
-import { renew, staysNew } from './renew.ts';
+import { renewSoon, staysNew } from './renew.ts';
 
 type Fields = Record<string, unknown>;
 type AnyRecord = Fields & { id: string };
@@ -51,6 +51,8 @@ const FOLD_AFTER = 80;
 /** How often to look for what a tab that crashed left behind, and to try again what the server would not take. */
 const SWEEP_MS = 30_000;
 const REMOTE = Symbol('remote');
+/** Of how many changes it is kept how far they are. */
+const MANY = 200;
 
 const MODELS = Object.keys(NEW) as ModelName[];
 
@@ -128,6 +130,8 @@ export class Sync {
   /** Changes made in this tab, and those that ever left it. */
   private mine = new Set<string>();
   private sentOnce = new Set<string>();
+  /** How far those changes are with the server, by its last word: one of these tabs may have gone on with one that another sent. */
+  private there = new Map<string, { part: number; made: NonNullable<SyncAction['made']> }>();
   /** The server's life this page last spoke to. */
   private run = '';
   /** Put by, and not yet among the versions. */
@@ -163,15 +167,16 @@ export class Sync {
   static async start(url: string, mend: Mend = () => ({ mended: false, lost: false }), person?: string): Promise<Sync> {
     const sync = new Sync(await Disk.open(person), url, mend, person);
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
-    const [records, pending, bodies, last, db, you] = await Promise.all([
-      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<You>('you'),
+    const [records, pending, bodies, last, db, known] = await Promise.all([
+      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'),
     ]);
     // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
     // say that it was put back.
     const run = await sync.disk.get<string>('run');
     sync.db = db ?? '';
     sync.run = run ?? '';
-    sync.you = you ?? null;
+    // As another build of the app understood it, it is of no use to this one. The server says it again in a moment.
+    sync.you = known?.by === import.meta.url ? known.you : null;
     // A copy made by an earlier version lacks the fields that came since.
     for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
     sync.pending = pending;
@@ -184,7 +189,7 @@ export class Sync {
     sync.tabs.onmessage = ({ data }) => sync.hearTab(data as FromTab);
     sync.connect();
     // The line that was there belongs to a network that may be gone.
-    window.addEventListener('online', () => { if (sync.old) void renew(); sync.drop(); sync.connect(true); });
+    window.addEventListener('online', () => { if (sync.old) void renewSoon(); sync.drop(); sync.connect(true); });
     window.addEventListener('offline', () => sync.drop());
     // A phone puts the page to sleep and the socket dies quietly.
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync.connect(true); sync.ping(); } });
@@ -409,7 +414,7 @@ export class Sync {
       this.pending = this.pending.map((other) => (other === last ? entry : other));
       this.keepPending(entry, last.tx.id);
     } else {
-      entry = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record, op, set, ...(was ? { was } : {}), at } };
+      entry = { order: this.turn(), tx: { id: crypto.randomUUID(), model, record, op, set, ...(was ? { was } : {}), at } };
       this.pending = [...this.pending, entry];
       this.keepPending(entry);
     }
@@ -418,6 +423,27 @@ export class Sync {
     this.sendTimer = window.setTimeout(() => this.sendPending(), op === 'update' ? SEND_AFTER_MS : 0);
   }
 
+  /** Notes how far a change is with the server. */
+  private gotThere({ tx, made }: SyncAction): void {
+    if (!tx || !made) return;
+    const [change, part] = [changeOf(tx), partOf(tx)];
+    if (part < (this.there.get(change)?.part ?? 0)) return;
+    this.there.delete(change);
+    this.there.set(change, { part, made });
+    if (this.there.size > MANY) this.there.delete(this.there.keys().next().value!);
+    const same = this.pending.filter((entry) => changeOf(entry.tx.id) === change);
+    // Another tab went on with it, and that got there first.
+    for (const { tx: { id } } of same) if (partOf(id) <= part) this.settle(id);
+    if (same.length) this.pending = this.pending.map(this.onward);
+  }
+  /** A change whose earlier part is with the server is made on top of that. */
+  private onward = (entry: PendingTx): PendingTx => {
+    const { tx } = entry;
+    const there = this.there.get(changeOf(tx.id));
+    if (!there || there.part <= (tx.from ?? -1) || there.part >= partOf(tx.id)) return entry;
+    return { ...entry, tx: { ...tx, from: there.part, was: wentOn(there.made, tx.was ?? {}) } };
+  };
+
   /** What stands under a change not sent yet, as far as its writer was shown it: what they go on from holds that too. */
   private under({ id, model, record, was = {}, set }: Tx, keys: string[]): Fields {
     const now = this.laidOver(model, id).find((one) => one.id === record);
@@ -425,6 +451,15 @@ export class Sync {
     // Others wrote the same words over since. This screen has theirs yet to show, so they cannot count as seen.
     const { over } = bring(was, set, now);
     return pick(now, keys.filter((key) => !(key in over)));
+  }
+
+  /**
+   * Behind all that was changed in this browser so far. The clock is the same in every tab, while a count would start
+   * anew in one just opened: what it makes of another's work would lie beneath that, and have it twice.
+   */
+  private turn(): number {
+    this.order = Math.max(this.order + 1, Date.now());
+    return this.order;
   }
 
   private keepPending(entry: PendingTx, inPlaceOf?: string): void {
@@ -516,8 +551,7 @@ export class Sync {
     doc.on('update', (update: Uint8Array, origin: unknown) => {
       if ((origin === REMOTE && !text.mended) || text.closed) return;
       text.mended = false;
-      // One that was let go with its post, and came back: the disk has nothing for this to go into.
-      this.owe(body, this.meta.has(body) ? update : Y.encodeStateAsUpdate(doc));
+      this.owe(body, update);
       this.tell({ body, data: update });
       text.waiting.push(update);
       if (!text.timer) text.timer = window.setTimeout(() => { text.timer = 0; if (!text.composing) this.sendText(body, text); }, TEXT_AFTER_MS);
@@ -542,7 +576,7 @@ export class Sync {
       const found = overruledBy(text.doc, updates, work);
       if (found.gone) keep.push(before);
       // Two tabs put it there and neither lived to see what the one did to the other.
-      settled = open && found.unborn;
+      settled = open && (found.unborn || found.late.length > 0);
       if (settled) keep.push(...lostIn(updates));
     } else work();
     if (unfit) keep.push(Y.encodeStateAsUpdate(text.doc));
@@ -566,13 +600,19 @@ export class Sync {
     this.meta.set(meta.body, { ...meta, ...(here?.before ? { before: here.before } : {}), ...(here?.at && here.at > (meta.at ?? '') ? { at: here.at } : {}), rev: here?.rev ?? 0, open: { ...others, ...(own === undefined ? {} : { [this.tab]: own }) } });
   }
 
+  /** Puts by on the disk what is new of a text. */
+  private save(body: string, news: Parameters<Disk['saveBody']>[1]): Promise<void> {
+    const text = this.texts.get(body);
+    return this.disk.saveBody(body, { ...news, ...(text ? { whole: () => Y.encodeStateAsUpdate(text.doc) } : {}) });
+  }
+
   /** Notes that the server lacks something of this text. */
   private owe(body: string, update?: Uint8Array): void {
     const meta = this.meta.get(body) ?? { body, rev: 0, open: {} };
     const open = { [this.tab]: ++this.count };
     const at = new Date().toISOString();
     this.meta.set(body, { ...meta, open: { ...meta.open, ...open }, at });
-    void this.disk.saveBody(body, { open, at, update });
+    void this.save(body, { open, at, update });
   }
 
   /** Takes in what others wrote, all in one step. True when something could not be fitted in. */
@@ -609,14 +649,14 @@ export class Sync {
       // The next comparison would name these words as if whoever threw them out had read them.
       const unborn = found.unborn && rev !== null && (owes || text.near);
       if (found.own || ((owes || text.near) && found.gone) || unborn || unfit) before = state ?? Y.encodeStateAsUpdate(text.doc);
-      // Written in another tab into what was thrown out in this one. The disk has the rest, and perhaps not this yet.
-      else if (rev === null && found.unborn) void this.disk.text(body).then(({ updates }) => { for (const lost of lostIn([...updates, update])) this.putBy(body, {}, lost, true); }, () => undefined);
+      // Written in another tab into what was thrown out in this one, or before this one had caught up with it. The disk has the rest, and perhaps not this yet.
+      if (found.late.length || (rev === null && found.unborn && !before)) void this.disk.text(body).then(({ updates }) => { for (const lost of lostIn([...updates, ...found.late, update])) this.putBy(body, {}, lost, true); }, () => undefined);
     } else work();
     // From a tab, it is on the disk already.
     const known = rev === null ? {} : { rev, update };
     if (before) this.putBy(body, known, before, whole && owes && !unfit);
     else {
-      if (rev !== null) void this.disk.saveBody(body, known);
+      if (rev !== null) void this.save(body, known);
       if (unfit) this.putBy(body, {}, Y.encodeStateAsUpdate(text.doc));
     }
   }
@@ -629,18 +669,18 @@ export class Sync {
     const hear = () => { news = true; };
     text.doc.on('update', hear);
     // First on the disk: this tab may be gone before the server has it.
-    if (before) void this.disk.saveBody(body, { before });
+    if (before) void this.save(body, { before });
     this.receive(body, text, data, rev, true);
     text.doc.off('update', hear);
     if (!before) return;
     if (news) this.meta.set(body, { ...this.meta.get(body)!, before });
-    else void this.disk.saveBody(body, { before: null });
+    else void this.save(body, { before: null });
   }
 
   /** Has the server keep this state of a text among its versions. `known`: what is put by in the same stroke. */
   private putBy(body: string, known: { rev?: number; update?: Uint8Array }, data: Uint8Array, quietly = false): void {
     const keep: Keep = { id: crypto.randomUUID(), body, data };
-    void this.disk.saveBody(body, { ...known, keep });
+    void this.save(body, { ...known, keep });
     this.kept.set(keep.id, keep);
     if (this.greeted) this.sendKeep(keep);
     if (!quietly) this.say({ what: 'both', body });
@@ -687,8 +727,8 @@ export class Sync {
     const known = new Set(this.pending.map(({ tx }) => tx.id));
     // One that is not there any more has gone out from another tab. It stays on this screen until the server
     // has told this tab too what came of it, or what is written next would take it back.
-    this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...pending.filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id))]
-      .sort(inTurn);
+    this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...pending.filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id) && partOf(tx.id) > (this.there.get(changeOf(tx.id))?.part ?? -1))]
+      .map(this.onward).sort(inTurn);
     this.order = Math.max(this.order, ...this.pending.map(({ order }) => order));
     // On the screen at once. What another tab wrote would count as seen by whoever writes next, and as taken out again.
     this.changed(...MODELS);
@@ -850,7 +890,7 @@ export class Sync {
         const open = strike(meta.open, sent);
         if (frame.rev || Object.keys(open).length) {
           this.meta.set(body, { ...rest, rev: Math.max(meta.rev, frame.rev), open, ...(before && !met ? { before } : {}) });
-          void this.disk.saveBody(body, { rev: frame.rev, sent, ...(met ? { before: null } : {}) });
+          void this.save(body, { rev: frame.rev, sent, ...(met ? { before: null } : {}) });
         } else this.dropText(body, sent);
         if (frame.by === 'left') this.say({ what: 'both', body });
         this.stuck.delete(body);
@@ -862,7 +902,7 @@ export class Sync {
 
     if (frame.kind === BODY.answer && text) {
       if (frame.data.length > 2) this.meetServer(body, text, frame);
-      else void this.disk.saveBody(body, { rev: frame.rev });
+      else void this.save(body, { rev: frame.rev });
       text.level = true;
       text.waiting = [];
       // Read again: fitting the two together may have added to it.
@@ -876,7 +916,7 @@ export class Sync {
       else this.stuck.delete(body);
       if (Object.keys(open).length && missing.length <= 2) {
         this.meta.set(body, { body, rev: frame.rev, open: {} });
-        void this.disk.saveBody(body, { sent: open, before: null });
+        void this.save(body, { sent: open, before: null });
       }
       this.behind = this.behind.filter((other) => other !== body);
       this.catchUp();
@@ -895,7 +935,7 @@ export class Sync {
       const take = () => { if (text && !text.closed) this.receive(body, text, frame.data, rev); };
       if (text && !text.ready) void text.loaded.then(take, take);
       else if (text) take();
-      else void this.disk.saveBody(body, { rev, update: frame.data });
+      else void this.save(body, { rev, update: frame.data });
       if (!isPerson(frame.by) && frame.by !== 'server') for (const listener of this.edits) listener(body, frame.by);
       this.changed();
       this.turned(body);
@@ -1039,7 +1079,7 @@ export class Sync {
         for (const model of MODELS) this.base[model].clear();
         for (const { model, record } of message.records) this.base[model].set(record.id, record);
         this.lastSync = message.sync;
-        void this.disk.saveRecords(message.sync, message.records, [], true);
+        void this.disk.saveRecords(message.sync, message.records, [], { all: true });
         this.greet(message.bodies);
         break;
       case 'since':
@@ -1079,7 +1119,7 @@ export class Sync {
         this.pinged = false;
         break;
       case 'old':
-        void renew();
+        void renewSoon();
         break;
       case 'here':
         for (const listener of this.heres) listener(message);
@@ -1134,7 +1174,7 @@ export class Sync {
     const rest = Object.fromEntries(Object.entries(set).filter(([key]) => !refused.includes(key)));
     // Two browsers brought back the same post: whatever differs is a change to it. One that says how it knew it changes nothing.
     if (op === 'create' && reason === 'exists' && model !== 'remark') { if (!was) this.update(model, record, rest); } else if (refused.some((key) => key in set) && (op === 'create' || Object.keys(rest).length)) {
-      const entry: PendingTx = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record, op, set: rest, ...(was ? { was } : {}), at } };
+      const entry: PendingTx = { order: this.turn(), tx: { id: crypto.randomUUID(), model, record, op, set: rest, ...(was ? { was } : {}), at } };
       this.pending = [...this.pending, entry];
       this.keepPending(entry);
       this.sendPending();
@@ -1155,7 +1195,7 @@ export class Sync {
     if (mine.some(({ tx }) => tx.op === 'delete') || (begun && !known)) return;
     if (!begun) {
       const set = writable(model, known ? record : mine.reduce((now, { tx }) => laid(now, tx), record));
-      const order = known ? Math.min(this.order + 1, ...this.pending.map((entry) => entry.order)) - 1 : ++this.order;
+      const order = known ? Math.min(this.order + 1, ...this.pending.map((entry) => entry.order)) - 1 : this.turn();
       const entry: PendingTx = { order, tx: { id: crypto.randomUUID(), model, record: record.id, op: 'create', set, ...(known ? { was: set } : {}), at: String(record.createdAt) } };
       this.pending = [...this.pending, entry].sort(inTurn);
       this.keepPending(entry);
@@ -1274,8 +1314,11 @@ export class Sync {
     const wasMeant = (id: string, seen = new Set<string>()): boolean => meant.has(id) || (!seen.has(id) && Boolean(under.get(id)) && wasMeant(under.get(id)!, seen.add(id)));
     const revived: string[] = [];
     const touched = new Map<string, Snapshot | null>();
+    // Deleted and brought back since the last word from there, so nothing of it has to go.
+    const back = new Map(actions.flatMap(({ model, record, op, sync }) => (model === 'post' && op === 'create' ? [[record, sync]] : [])));
     for (const action of actions) {
       const tx = action.tx ? this.settle(action.tx) : null;
+      this.gotThere(action);
       // Somebody was there first, so it has a number behind it now.
       if (tx?.model === 'post' && tx.set.slug && action.set.slug !== tx.set.slug && String(action.set.slug).startsWith(String(tx.set.slug))) this.say({ what: 'address', post: tx.record, slug: String(action.set.slug) });
       if (action.sync <= this.lastSync) continue;
@@ -1286,7 +1329,7 @@ export class Sync {
         const record = this.base[model].get(id);
         this.base[model].delete(id);
         touched.set(key, null);
-        if (model !== 'post') continue;
+        if (model !== 'post' || (back.get(id) ?? 0) > action.sync) continue;
         // Somebody threw it away without having seen what was written in it here.
         if (record && this.wroteIn(id) && !wasMeant(id)) {
           this.revive('post', record, true);
@@ -1301,7 +1344,7 @@ export class Sync {
     this.lastSync = Math.max(this.lastSync, upTo);
     const put = [...touched.values()].filter((snapshot) => snapshot !== null);
     const gone = [...touched].filter(([, snapshot]) => snapshot === null).map(([key]) => key);
-    void this.disk.saveRecords(this.lastSync, put, gone);
+    void this.disk.saveRecords(this.lastSync, put, gone, actions.some(({ made }) => made) ? { onward: this.onward } : {});
     this.changed(...MODELS);
     if (!revived.length) return;
     // Before the greeting, it sees to these itself.
@@ -1321,7 +1364,7 @@ export class Sync {
       return;
     }
     this.you = you;
-    void this.disk.set('you', you);
+    void this.disk.set('known', { by: import.meta.url, you });
     if (you.spaces) {
       const reach = { spaces: you.spaces, places: you.places ?? {} };
       this.shutPosts(this.posts.filter((post) => !seesPost(reach, post)).map(({ id }) => id));
@@ -1437,8 +1480,5 @@ function topFirst(records: AnyRecord[]): AnyRecord[] {
 /** A record with a change of this browser's on it, as the server will put it there. */
 const laid = (record: AnyRecord, { set, was, at }: Tx): AnyRecord => ({ ...record, ...bring(was ?? {}, set, record).set, ...(onlyMoves(set) ? {} : { updatedAt: at }) });
 
-const changeOf = (id: string) => id.split('.', 1)[0]!;
-/** The name of a change that its writer goes on with. */
-const goneOn = (id: string) => `${changeOf(id)}.${Number(id.split('.')[1] ?? 0) + 1}`;
 /** The part of a record that a browser may say. */
 const writable = (model: Writable, record: Fields): Fields => Object.fromEntries(Object.entries(record).filter(([key, value]) => !('bad' in readFields(model, { [key]: value }))));

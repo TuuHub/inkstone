@@ -12,7 +12,7 @@ import { done, json, no, runs, sent, type Env } from './door.ts';
 /** What only this machine can reach is the owner's to point at. */
 const reaches = async (c: Context<Env>, address: string, now?: string) => c.get('me').id === OWNER || address === now || await leadsOut(/^https?:/iu.test(address) ? address : `https://${address}`);
 
-export const places = ({ sites, outlets, files, notices }: House) => {
+export const places = ({ sites, outlets, files, notices, store }: House) => {
   const links = (id: string) => ({ ...sites.links(id), notices: notices.all(id) });
   const known: MiddlewareHandler<Env, '/:id'> = async (c, next) => (sites.get(c.req.param('id')) ? next() : no(404));
 
@@ -21,7 +21,7 @@ export const places = ({ sites, outlets, files, notices }: House) => {
     /** What is known of a site that is not here yet. */
     .post('/sites/look', runs, async (c) => {
       const { address } = await sent<{ address: string }>(c);
-      const found = await siteAt(String(address ?? ''));
+      const found = await siteAt(String(address ?? ''), store.settings.languages);
       return found ? json(found) : no(404, 'site');
     })
     .patch('/sites/:id', runs, known, async (c) => {

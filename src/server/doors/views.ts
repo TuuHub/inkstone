@@ -98,7 +98,8 @@ export const views = ({ config, store, sites, releases, drafts, sheets, guests, 
       const note = guests.lent(req.param('key') ?? '', req.param('page'));
       const { name } = store.settings;
       const quote = (text: string) => text.replace(/[&<>"]/gu, (letter) => `&#${letter.charCodeAt(0)};`);
-      const face = note && guests.face(note.post);
+      // What asks for a code says nothing of itself before it has it.
+      const face = note && !note.shared.code && guests.face(note.post);
       const head = Object.entries(face ? { title: face.title || name, site_name: name, description: face.opening } : {})
         .map(([property, content]) => (content ? `<meta property="og:${property}" content="${quote(content)}">` : '')).join('');
       const page = (await pages.index())

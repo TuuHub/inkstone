@@ -16,6 +16,14 @@ import { bareNodes } from '../shared/text/nodes.ts';
 import { keepWords } from '../shared/text/spell.ts';
 import '../shared/text/temml.ts';
 
+/** What stands around a block. Wide spaces are a paragraph set in, as Chinese is, and belong to it. */
+const strip = (text: string): string => {
+  let [from, to] = [0, text.length];
+  while (from < to && ' \t\r\n'.includes(text[from]!)) from += 1;
+  while (to > from && ' \t\r\n'.includes(text[to - 1]!)) to -= 1;
+  return text.slice(from, to);
+};
+
 /** The name Tiptap's collaboration keeps the text under. */
 const FIELD = 'default';
 const MOST_STEPS = 60;
@@ -48,7 +56,7 @@ export class Texts {
   /** Marks of our own come out as they are written, not with Markdown's backslashes. */
   private write(json: JSONContent): string {
     // A picture an item begins with goes on the item's own line.
-    const markdown = this.markdown.serialize({ type: 'doc', content: [json] }).trim().replace(/^(\s*(?:[-*+]|\d+\.)(?: \[[ x]\])?) *\n+\s+(?=!\[)/gmu, '$1 ');
+    const markdown = strip(this.markdown.serialize({ type: 'doc', content: [json] })).replace(/^(\s*(?:[-*+]|\d+\.)(?: \[[ x]\])?) *\n+\s+(?=!\[)/gmu, '$1 ');
     if (json.type === 'codeBlock' || json.type === 'htmlBlock' || !markdown.includes('\\[')) return markdown;
     const said = plainText(json);
     if (json.type === 'paragraph' && /^\[!\w[^\n]*\]$/u.test(said) && plainText({ content: this.markdown.parse(said).content }) === said) return said;
@@ -63,11 +71,11 @@ export class Texts {
   }
 
   toMarkdown(node: ProseMirrorNode): string {
-    return this.blocks(node).map((block) => block.markdown).join('\n\n').trim();
+    return strip(this.blocks(node).map((block) => block.markdown).join('\n\n'));
   }
 
   /** Each block by itself, but for those that say nothing. */
-  inBlocks = (node: ProseMirrorNode): string[] => this.blocks(node).map(({ markdown }) => markdown.trim()).filter(Boolean);
+  inBlocks = (node: ProseMirrorNode): string[] => this.blocks(node).map(({ markdown }) => (markdown.trim() ? markdown : '')).filter(Boolean);
 
   /**
    * Markdown as a document. A block that still reads as it did in `before` is

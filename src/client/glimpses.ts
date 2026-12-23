@@ -7,6 +7,8 @@ import type * as Y from 'yjs';
 
 import type { Picture } from '../shared/text/cards.ts';
 import { openingOf, wordsIn } from '../shared/text/markdown.ts';
+import { bodyId, langsOf, type Post } from '../shared/model.ts';
+import { isUnsplash } from '../shared/pictures.ts';
 import type { Sync } from './sync/sync.ts';
 
 export interface Glimpse {
@@ -14,6 +16,8 @@ export interface Glimpse {
   rev: number | null;
   opening: string;
   picture: string;
+  /** All of them, for whoever wants one again. */
+  pictures?: Picture[];
   words: number;
 }
 
@@ -33,6 +37,34 @@ export function pictureIn(node: ProseMirrorNode): string {
     return !found;
   });
   return found;
+}
+
+/** Every picture a text shows as one, in its order. */
+export function picturesIn(node: ProseMirrorNode): Picture[] {
+  const all: Picture[] = [];
+  node.descendants(({ type: { name }, attrs }) => {
+    if (name === 'figure') all.push({ src: String(attrs.src), alt: String(attrs.alt ?? ''), w: attrs.w as number | null, h: attrs.h as number | null });
+    if (name === 'gallery') all.push(...attrs.pictures as Picture[]);
+  });
+  return all.filter(({ src }) => src);
+}
+
+/** A picture that is in the library, and the last post that shows it. */
+export interface Used extends Picture { post: string; title: string }
+
+/** Each once, the last used first. Those of Unsplash are found there, with whose they are. */
+export function usedBefore(posts: Post[], seen: Record<string, Glimpse>): Used[] {
+  const all = new Map<string, Used>();
+  for (const post of [...posts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+    const cover = post.shareImage ? [{ src: post.shareImage, alt: post.shareImageAlt, w: null, h: null }] : [];
+    for (const picture of [...cover, ...langsOf(post).flatMap((lang) => seen[bodyId(post, lang)]?.pictures ?? [])]) {
+      const known = all.get(picture.src);
+      if (!known && !isUnsplash(picture.src)) all.set(picture.src, { ...picture, post: post.id, title: post.title });
+      // A cover does not know its measures, nor a second place always the words.
+      else if (known) Object.assign(known, { alt: known.alt || picture.alt, ...(known.w ? {} : { w: picture.w, h: picture.h }) });
+    }
+  }
+  return [...all.values()];
 }
 
 export class Glimpses {
@@ -75,14 +107,14 @@ export class Glimpses {
     try {
       await this.ready;
       const copies = this.sync.copies();
-      const stale = [...copies].filter(([body, rev]) => this.moved.has(body) || rev === null || this.seen[body]?.rev !== rev);
+      const stale = [...copies].filter(([body, rev]) => this.moved.has(body) || rev === null || this.seen[body]?.rev !== rev || !this.seen[body]!.pictures);
       if (!stale.length) return;
       const news: Record<string, Glimpse> = {};
       for (const [body, rev] of stale) {
         this.moved.delete(body);
         news[body] = await this.sync.glance(body, (doc) => {
           const node = this.read(doc);
-          return { rev, opening: openingOf(node, 160), picture: pictureIn(node), words: wordsIn(node) };
+          return { rev, opening: openingOf(node, 160), picture: pictureIn(node), pictures: picturesIn(node), words: wordsIn(node) };
         });
       }
       this.show(Object.fromEntries(Object.entries({ ...this.seen, ...news }).filter(([body]) => copies.has(body))));

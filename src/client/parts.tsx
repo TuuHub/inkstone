@@ -27,13 +27,15 @@ export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post, today: str
 /** When it came out, or was last touched. */
 export const dateOf = (post: Post): string => (post.live ? post.publishedAt! : post.updatedAt);
 const rankOf = (post: Post, steps: boolean) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : post.due ? -1 : steps ? 3 - STAGES.indexOf(post.stage) : 0);
+/** Two of the same moment, always the same way round: a browser and the server keep them in orders of their own. */
+const byName = (a: Post, b: Post) => (a.id < b.id ? -1 : 1);
 /** What is still being written first, the furthest along on top where there are `steps`, then what is out, and in each the latest. What was put off goes by when it is back. */
 export function inOrder(posts: readonly Post[], steps = true): Post[] {
   const rank = new Map(posts.map((post) => [post, rankOf(post, steps)]));
-  return posts.toSorted((a, b) => rank.get(a)! - rank.get(b)! || (rank.get(a) === 5 && a.deferred.localeCompare(b.deferred)) || (rank.get(a) === -1 && a.due!.at.localeCompare(b.due!.at)) || dateOf(b).localeCompare(dateOf(a)));
+  return posts.toSorted((a, b) => rank.get(a)! - rank.get(b)! || (rank.get(a) === 5 && a.deferred.localeCompare(b.deferred)) || (rank.get(a) === -1 && a.due!.at.localeCompare(b.due!.at)) || dateOf(b).localeCompare(dateOf(a)) || byName(a, b));
 }
 /** What stays in here by when it was begun: a diary is not shuffled by reading it again. */
-export const byDay = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+export const byDay = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt) || byName(a, b));
 
 /** Han text is counted by the character, the rest by the word. */
 export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
@@ -274,22 +276,23 @@ export { Segments as Tabs };
 
 export type Level = Permission;
 /** What an agent may do. */
-export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Everything@may') };
+export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Full@may') };
 /** None is lit when it is something in between. */
 export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; names?: Record<Level, string>; onChange: (level: Level) => void }) =>
   <Segments label={t('Permission')} className="levels" value={value} options={Object.entries(names) as [Level, string][]} onChange={onChange} />;
 
 // --- Rows of settings ------------------------------------------------------------
 
-/** A card of rows under its name. `tail`: what can be done with all of them. `bare`: what is in it has an edge of its own. */
+/** A card of rows under its name, and only the name while there are none. `tail`: what can be done with all of them. `bare`: what is in it has an edge of its own. */
 export const Group = ({ name, tail, bare, children }: { name?: string; tail?: React.ReactNode; bare?: boolean; children?: React.ReactNode }) => (
   <section className="set" data-name={name}>
     {(name || tail) && <div className="set-over"><h2>{name}</h2>{tail}</div>}
     {bare ? children : <div className="set-box">{children}</div>}
   </section>
 );
-export const SetRow = ({ name, icon, children }: { name: string; icon?: IconName; children?: React.ReactNode }) => (
-  <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{name}</span>{children && <div>{children}</div>}</div>
+/** `of`: the switch its name turns. */
+export const SetRow = ({ name, icon, of, children }: { name: string; icon?: IconName; of?: string; children?: React.ReactNode }) => (
+  <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{of ? <label htmlFor={of}>{name}</label> : name}</span>{children && <div>{children}</div>}</div>
 );
 
 /** One of several, behind a button that says which. */

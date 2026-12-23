@@ -6,6 +6,30 @@ import { BLOCKS } from '../../shared/protocol.ts';
 import type { Disk } from './disk.ts';
 
 const KEY = 'renewed';
+/** Nobody comes back to a half-written line after this, or not before the new page is needed. */
+const FORGOTTEN_MS = 5 * 60_000;
+
+type Field = Pick<HTMLInputElement, 'value' | 'isConnected' | 'closest'>;
+let typed: { field: Field; at: number } | null = null;
+
+/** A text keeps every letter by itself. A comment, or the words for a picture, are nowhere until they are sent, and a new page would begin without them. */
+export function minds(target: Pick<EventTarget, 'addEventListener'>): void {
+  target.addEventListener('input', ({ target: field }) => { if (field && 'value' in field) typed = { field: field as unknown as Field, at: Date.now() }; }, { capture: true });
+}
+export function halfWritten(focused: unknown, now = Date.now()): boolean {
+  if (!typed || now - typed.at > FORGOTTEN_MS || !typed.field.isConnected || !typed.field.value.trim()) return false;
+  return typed.field === focused || typed.field.closest('form, dialog, .hang') !== null;
+}
+
+let waiting: Promise<boolean> | null = null;
+/** As soon as nothing would be lost by it. What is written meanwhile is kept in this browser. */
+export function renewSoon(): Promise<boolean> {
+  return waiting ??= (async () => {
+    while (halfWritten(document.activeElement)) await new Promise((next) => setTimeout(next, 1000));
+    waiting = null;
+    return renew();
+  })();
+}
 
 /** Loads the newest page, once a minute at most, and only when there is one. Says whether it does. */
 export async function renew(): Promise<boolean> {
@@ -35,7 +59,7 @@ export async function staysNew(disk: Disk, onOld: () => void): Promise<void> {
   }
   if (known < BLOCKS) await disk.set('blocks', BLOCKS);
   const others = new BroadcastChannel('inkstone-blocks');
-  others.onmessage = ({ data }) => { if (Number(data) > BLOCKS) void renew().then(onOld); };
+  others.onmessage = ({ data }) => { if (Number(data) > BLOCKS) void renewSoon().then(onOld); };
   others.postMessage(BLOCKS);
 }
 

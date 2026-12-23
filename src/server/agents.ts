@@ -45,7 +45,7 @@ import { Seen, together } from './together.ts';
 import { flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
 import { canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
-import type { Said, Wants } from './wants.ts';
+import { HEAR, type Said, type Wants } from './wants.ts';
 import { workAt } from './works.ts';
 
 export interface Message { id?: string | number | null; method?: string; params?: Input }
@@ -55,6 +55,8 @@ export type Answer = { result: Record<string, unknown> } | { error: { code: numb
 const VERSION = '0.1.0';
 const POST = string('The post or note: its id, its slug, or its title.');
 const SEEN = string('With markdown: the version read_post gave you, or your last edit_post. What others wrote since then stays.');
+const WHY = string('What for, in a few words of the owner\'s language. The very same for all of one matter, in other posts too: they see it as one, and keep or take it back as one.');
+const matterOf = ({ why }: Input): string => String(why ?? '').replace(/\s+/gu, ' ').trim().slice(0, 120);
 
 /** What clients take in of what a server says about itself, at least Claude Code: the rest is cut off. */
 const HEARD = 4096;
@@ -79,7 +81,7 @@ Comments:
 Texts are Markdown:
 - The title is a field, not a heading. Headings are ## to ####. A footnote is [^1] and a paragraph "[^1]: note". Chinese needs no space around **bold**, links or code. <u> and <mark> work. Link to a post with its link.
 - A picture is ![what it shows](address "caption").${music ? ' A song is a line of its own: [!music id=<Apple Music song id>].' : ''}
-- Other blocks open with ::: and a name and close with a line of :::. :::gallery holds a picture per line, an empty line and the caption. :::video {src="…"}, :::embed {src="…"}, :::bookmark {url="…" title="…" description="…" image="…"} and :::widget {src="…" title="…"}, which attach gives, hold a caption, :::audio {src="…"} and :::file, which attach gives, their title. :::callout 💡 {color="blue"} holds a short note, :::toggle Title what it hides, :::button {href="…"} its words.
+- Other blocks open with ::: and a name and close with a line of :::. :::gallery holds a picture per line, an empty line and one caption for all. :::video {src="…"}, :::embed {src="…"}, :::bookmark {url="…" title="…" description="…" image="…"} and :::widget {src="…" title="…"}, which attach gives, hold a caption, :::audio {src="…"} and :::file, which attach gives, their title. :::callout 💡 {color="blue"} holds a short note, :::toggle Title what it hides, :::button {href="…"} its words.
 - Leave a fenced block marked "html raw" alone unless asked.`;
 
 interface Edit { find?: unknown; replace?: unknown; why?: unknown }
@@ -263,13 +265,13 @@ export class Agents {
    * stays: a list has what both put in, a line the words of both, and where only
    * one can stand it is theirs. Says so, if it came to that.
    */
-  private change = (tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent): Outcome => {
+  private change = (tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent, why?: string): Outcome => {
     const before = tx.op === 'update' ? this.store.get(tx.model, tx.record) as unknown as Record<string, unknown> | null : null;
     const knew = before && this.knew(tx.model, tx.record, agent);
     const { set, over, kept } = before ? bring(pick(knew!, Object.keys(tx.set).filter((key) => key in knew!)), tx.set, before, () => true) : { set: tx.set, over: {}, kept: [] };
     const done = this.store.apply({ ...tx, set, id: crypto.randomUUID(), at: new Date().toISOString() }, agent.name, agent.may === 'publish');
     if ('refused' in done) throw new Mistake(REFUSED[done.refused] ?? `The value for "${done.refused}" cannot be used.`);
-    if (before && tx.model === 'post') this.unread.noteFields(before as unknown as Post, set, agent.name);
+    if (before && tx.model === 'post') this.unread.noteFields(before as unknown as Post, set, agent.name, why);
     const beside = tx.model === 'post' && may(agent, 'suggest') ? Object.keys(over) : [];
     for (const field of beside) this.store.beside(tx.record, field, over[field]!.words, agent.name);
     if (tx.op === 'create') this.look(tx.record, agent);
@@ -418,8 +420,8 @@ export class Agents {
     return { text, wish: wish === text ? null : wish, note: 'Others wrote in it since you read it, and what they wrote is still there. Read it before you go on.' };
   }
 
-  /** `make` is given the text and says in Markdown what it is to be. */
-  private write(post: Post, lang: string, agent: Agent, make: (before: ProseMirrorNode) => string, isNew = false): boolean {
+  /** `make` is given the text and says in Markdown what it is to be. `why`: what for, or null for a text that is just begun. */
+  private write(post: Post, lang: string, agent: Agent, make: (before: ProseMirrorNode) => string, why: string | null): boolean {
     const body = bodyId(post, lang);
     const { state } = this.store.body(body);
     const doc = this.store.docFrom(state);
@@ -430,9 +432,9 @@ export class Agents {
     if (!change) return false;
     this.store.write(body, change, agent.name);
     this.photos.useNew(was, markdown);
-    if (!isNew) this.unread.noteBody(post.id, body, state, change, agent.name);
+    if (why !== null) this.unread.noteBody(post.id, body, state, change, agent.name, why);
     const set = this.withLang(post, lang);
-    if (set.langs) this.change({ model: 'post', record: post.id, op: 'update', set }, agent);
+    if (set.langs) this.change({ model: 'post', record: post.id, op: 'update', set }, agent, why ?? undefined);
     return true;
   }
 
@@ -462,13 +464,15 @@ export class Agents {
       lang: post.lang,
       updated_at: post.updatedAt,
       open_comments: this.remarks.openOn(post),
+      // Since the owner last looked, and what for: undo_changes takes the same words.
+      ...(post.unread?.jobs?.length ? { agents_changed: post.unread.jobs.map(({ by, why }) => ({ by, ...(why ? { why } : {}) })) } : {}),
     };
     const stage = this.stageOf(post);
     const own = fieldsOf(space);
     const said = stage ? { stage } : {};
     const place = space && isByHand(space) ? { under: post.under || null, order: post.order, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length } : {};
     if (space?.kind !== 'site') {
-      return { ...common, kind: 'note', ...(post.archivedAt ? { status: 'archived' } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks } };
+      return { ...common, kind: 'note', ...(post.archivedAt ? { status: 'archived' } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks, ...(post.shared.code ? { code: post.shared.code } : {}) } };
     }
     return {
       ...common,
@@ -517,7 +521,7 @@ export class Agents {
       featured: flag('Kept at the top of lists.'),
       visibility: string('page: for everybody, but no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it.', { enum: [...VISIBILITIES] }),
       stage: string('How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does.', { enum: [...STAGES] }),
-      deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back by itself, or "someday". Empty brings it back now. Its stage stays.'),
+      deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back by itself, or "someday". Empty brings it back now.'),
       share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),
       share_image_alt: string('What the cover shows.'),
       share_image_caption: string('What is written under the cover.'),
@@ -615,7 +619,7 @@ export class Agents {
           const post = this.store.get('post', id)!;
           this.present({ by: agent.name, post: id, doing: 'writing' });
           if (input.markdown) {
-            this.write(post, lang, agent, () => String(input.markdown), true);
+            this.write(post, lang, agent, () => String(input.markdown), null);
             this.saw(post, lang, agent, String(input.markdown));
           }
           return { ...this.describe(this.store.get('post', id)!), issues: this.issues(this.store.get('post', id)!) };
@@ -631,6 +635,7 @@ export class Agents {
           edits: { type: 'array', items: { type: 'object', properties: { find: string('Exact text.'), replace: string('What takes its place. Empty deletes it.') }, required: ['find', 'replace'] } },
           markdown: string('The whole text, instead of edits.'),
           version: SEEN,
+          why: WHY,
         },
         required: ['post'],
         run: (input) => {
@@ -641,7 +646,7 @@ export class Agents {
           const body = bodyId(post, lang);
           const read = this.seen.find(agent.id, body)?.join('\n\n');
           let brought: ReturnType<typeof this.bring> | null = null;
-          const changed = this.write(post, lang, agent, (before) => (brought = this.bring(input, body, before, agent)).text);
+          const changed = this.write(post, lang, agent, (before) => (brought = this.bring(input, body, before, agent)).text, matterOf(input));
           const { wish, note } = brought!;
           // What stands there stays. The owner sees the other one beside it.
           const beside = wish !== null && may(agent, 'suggest') ? this.remarks.lay(post, lang, wish, agent.name) : null;
@@ -718,12 +723,16 @@ export class Agents {
       },
       {
         name: 'wait_for_comments',
-        description: 'Waits until somebody puts a comment to you, and gives the thread. For clients without MCP events: call it again after each answer to go on listening.',
+        description: 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call it again to go on listening.',
         needs: 'suggest',
-        properties: { seconds: { type: 'integer', minimum: 1, maximum: 300, description: 'How long at most. 50 when left out.' } },
+        properties: { seconds: { type: 'integer', minimum: 1, maximum: 300, description: 'At most. 50 when left out: many clients give up at 60.' } },
         run: async (input, signal) => {
-          const found = await this.events.wait(agent, Math.min(300, Math.max(1, Number(input.seconds) || 50)) * 1000, signal);
-          return { threads: this.hear(found, agent, null), ...(found.length ? {} : { note: 'Nothing yet. Call again to go on listening.' }) };
+          await this.events.wait(agent, Math.min(300, Math.max(1, Number(input.seconds) || 50)) * 1000, () => this.events.fresh(agent).length > 0 || this.wants.news(agent).size > 0, signal);
+          // Nobody is there to hear it. It is kept for the next time.
+          if (signal?.aborted) return { threads: [] };
+          const [found, news] = [this.events.fresh(agent), this.wants.news(agent)];
+          this.wants.heard(news.keys());
+          return { threads: this.hear(found, agent, null), ...(news.size ? { answers: [...news.values()] } : {}), ...(found.length || news.size ? {} : { note: 'Nothing yet. Call again to go on listening.' }) };
         },
       },
       {
@@ -757,13 +766,13 @@ export class Agents {
         name: 'set_post',
         description: 'Changes fields of a post or note: titles, address, tags, authors, cover, search and sharing, visibility, how far along it is, where it is kept, whether it is deferred or archived.',
         needs: 'write',
-        properties: { post: POST, lang: LANG, ...FIELDS, archived: flag('Put away, or brought back.') },
+        properties: { post: POST, lang: LANG, ...FIELDS, archived: flag('Put away, or brought back.'), why: WHY },
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'writing' });
-          const said = this.change({ model: 'post', record: post.id, op: 'update', set: { ...this.withLang(post, lang), ...this.readField(input, post, lang, agent) } }, agent);
+          const said = this.change({ model: 'post', record: post.id, op: 'update', set: { ...this.withLang(post, lang), ...this.readField(input, post, lang, agent) } }, agent, matterOf(input));
           const now = this.store.get('post', post.id)!;
           return { ...this.describe(now), ...said, issues: this.issues(now) };
         },
@@ -820,7 +829,7 @@ export class Agents {
         outside: true,
         description: 'Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead.',
         needs: 'publish',
-        properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty: a time that was set no longer holds, and nothing goes out.'), already_out: flag('For a post brought here from elsewhere that readers have at its address already: counts it as published on its published_at, and calls no site.'), note: string('For the owner: what changed and why it is ready.') },
+        properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty takes back a time that was set.'), already_out: flag('For a post brought here from elsewhere that readers have at its address already: counts it as published on its published_at, and calls no site.'), note: string('For the owner: what changed and why it is ready.') },
         required: ['post'],
         // It waits with the post, where the owner looks it over and sends it out themselves.
         ask: (input) => {
@@ -829,7 +838,7 @@ export class Agents {
           const stops = this.issues(post).filter((issue) => issue.level === 'stop');
           if (stops.length) return { published: false, issues: stops };
           this.store.set('post', post.id, { asked: { by: agent.name, at: new Date().toISOString(), note: `${input.at ? `${String(input.at).slice(0, 40)}: ` : ''}${String(input.note ?? '')}`.slice(0, 500) } }, agent.name);
-          return { published: false, asked: true, message: 'The owner has been asked to publish it.' };
+          return { published: false, asked: true, message: `The owner has been asked to publish it. ${HEAR}` };
         },
         run: async (input) => {
           const post = this.outgoing(input, agent);
@@ -953,17 +962,28 @@ export class Agents {
       },
       {
         name: 'undo_changes',
-        description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote. With by, only what that one did.',
+        description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote. With by, only what that one did. With why, only what was done for that. Without post, it goes through every post, and needs by or why.',
         needs: 'write',
-        properties: { post: POST, by: { type: 'string', description: 'The name of one agent, yours or another. What the others changed stays.' } },
-        required: ['post'],
+        properties: { post: POST, by: { type: 'string', description: 'The name of one agent, yours or another. What the others changed stays.' }, why: string('Only what was changed for this, in the words of agents_changed.') },
         run: (input) => {
-          const post = this.owns(this.post(input, agent));
-          const whose = input.by === undefined || input.by === null ? undefined : String(input.by);
-          const parts = this.unread.parts(post.id).filter(({ by }) => whose === undefined || by === whose);
-          if (!parts.length) throw new Mistake(whose !== undefined && post.unread ? `There is nothing of ${whose}'s to take back, only of ${post.unread.by.join(' and ')}.` : 'There is nothing to take back.');
-          this.unread.takeBack(post.id, agent.name, whose);
-          return { taken_back: { by: parts.map(({ by }) => by), fields: [...new Set(parts.flatMap(({ fields }) => Object.keys(fields)))], texts: new Set(parts.flatMap(({ bodies }) => bodies)).size } };
+          const [whose, why] = [input.by, input.why].map((one) => (one === undefined || one === null ? undefined : String(one)));
+          if (input.post === undefined && whose === undefined && why === undefined) throw new Mistake('Say which post. For every post at once, say whose changes with by, or what they were for with why.');
+          const one = input.post === undefined ? null : this.owns(this.post(input, agent));
+          const into = (posts: Post[]) => posts.map((post) => ({ post, parts: this.unread.parts(post.id, whose, why) })).filter(({ parts: some }) => some.length);
+          const everywhere = this.posts(agent).filter((post) => !spacesUnder(this.store, post).length);
+          const parts = into(one ? [one] : everywhere);
+          if (!parts.length) {
+            const there = [...new Set((one ? [one] : this.posts(agent)).flatMap(({ unread }) => unread?.jobs ?? []).sort((a, b) => b.at.localeCompare(a.at)).map((job) => `${job.by}${job.why ? ` (${job.why})` : ''}`))];
+            throw new Mistake(there.length ? `There is nothing of that to take back, only of ${there.slice(0, 12).join(', ')}.` : 'There is nothing to take back.');
+          }
+          for (const { post } of parts) this.unread.takeBack(post.id, agent.name, whose, why);
+          const all = parts.flatMap(({ parts: some }) => some);
+          // Of one matter, whoever goes from post to post is told what is left.
+          const rest = one && why ? into(everywhere).map(({ post: { id, title } }) => ({ id, title })) : [];
+          return { ...(rest.length ? { still_in: rest } : {}), taken_back: {
+            by: [...new Set(all.map(({ by }) => by))], fields: [...new Set(all.flatMap(({ fields }) => Object.keys(fields)))], texts: new Set(all.flatMap(({ bodies }) => bodies)).size,
+            posts: parts.map(({ post: { id } }) => ({ id, title: this.store.get('post', id)!.title })),
+          } };
         },
       },
       {

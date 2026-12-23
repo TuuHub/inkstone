@@ -28,6 +28,8 @@ export const writeContainer = (name: string, words: string, attributes: Attribut
 
 export interface Container { raw: string; name: string; words: string; attributes: Record<string, string | true>; inside: string }
 
+const MOST_DEEP = 50;
+
 /** The container `source` begins with. One inside another is part of what it holds. */
 export function readContainer(source: string): Container | null {
   const open = source.match(OPEN);
@@ -46,7 +48,11 @@ export function readContainer(source: string): Container | null {
     else if (/^:::\s*$/u.test(line)) {
       depth -= 1;
       if (!depth) return { raw: source.slice(0, next), name: open[1]!, words: open[2]!, attributes: readAttributes(open[3] ?? ''), inside: source.slice(open[0].length, at).trim() };
-    } else if (OPEN.test(line)) depth += 1;
+    } else if (OPEN.test(line)) {
+      depth += 1;
+      // Nobody writes that. Each of them would be followed to the end of the text.
+      if (depth > MOST_DEEP) return null;
+    }
     at = next;
   }
   return null;
@@ -76,19 +82,19 @@ export function containerTokenizer(name: string, holds: 'line' | 'blocks', split
 /** `![alt](address)`, whatever is in either. */
 export function writePicture(src: string, alt: string, title = ''): string {
   const address = /[\s()<>]/u.test(src) ? `<${src.replace(/[<>\n]/gu, encodeURIComponent)}>` : src;
-  return `![${alt.replace(/\s*\n\s*/gu, ' ').replace(/[[\]\\]/gu, '\\$&')}](${address}${title ? ` "${title.replaceAll('"', '”')}"` : ''})`;
+  return `![${alt.replace(/\s*\n\s*/gu, ' ').replace(/[[\]\\]/gu, '\\$&')}](${address}${title ? ` "${title.replace(/\s*\n\s*/gu, ' ').replaceAll('"', '”')}"` : ''})`;
 }
 
-const PICTURE = /^!\[((?:\\.|[^\\\]])*)\]\((?:<([^>\n]*)>|([^\s)]+))(?:\s+"[^"]*")?\)$/u;
+const PICTURE = /^!\[((?:\\.|[^\\\]])*)\]\((?:<([^>\n]*)>|([^\s)]+))(?:\s+"([^"]*)")?\)$/u;
 /** The pictures `text` opens with, one to a line, and the rest of it. */
-export function readPictures(text: string): { pictures: { src: string; alt: string }[]; rest: string } {
+export function readPictures(text: string): { pictures: { src: string; alt: string; said?: string }[]; rest: string } {
   const lines = text.split('\n');
-  const pictures: { src: string; alt: string }[] = [];
+  const pictures: { src: string; alt: string; said?: string }[] = [];
   let at = 0;
   for (; at < lines.length; at += 1) {
     const line = lines[at]!.trim();
     const match = line.match(PICTURE);
-    if (match) pictures.push({ alt: match[1]!.replace(/\\([[\]\\])/gu, '$1'), src: match[2] ?? match[3]! });
+    if (match) pictures.push({ alt: match[1]!.replace(/\\([[\]\\])/gu, '$1'), src: match[2] ?? match[3]!, ...(match[4]?.trim() ? { said: match[4].trim() } : {}) });
     else if (line) break;
   }
   return { pictures, rest: lines.slice(at).join('\n').trim() };

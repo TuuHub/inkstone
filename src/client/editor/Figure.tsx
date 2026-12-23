@@ -67,7 +67,7 @@ function FigureView(props: NodeViewProps) {
           many={picking === 'more'}
           onClose={() => setPicking(null)}
           onFiles={(files) => void Promise.all(files.map(take)).then((taken) => (picking === 'more' ? join(taken.map((next) => ({ ...next, alt: '' }))) : swap(taken[0]!)), () => onTrouble(t('The picture will not open')))}
-          onAddress={(next) => (picking === 'more' ? join([{ ...next, alt: '' }]) : swap(next))}
+          onAddress={(next) => (picking === 'more' ? join([{ alt: '', ...next }]) : swap(next))}
           onPhoto={({ src: address, alt: said, w: wide, h: high }) => {
             const next = { src: address, alt: said, w: wide, h: high };
             if (picking === 'more') join([next]);

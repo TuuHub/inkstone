@@ -3,10 +3,10 @@
 import * as Y from 'yjs';
 
 import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TRASH_DAYS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
-import { bring, holds, pick } from '../shared/merge.ts';
+import { bring, holds, pick, wentOn } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
-import type { Op, Snapshot, SyncAction, Thrown, Tx } from '../shared/protocol.ts';
-import { overruledBy, takesAway } from '../shared/text/lost.ts';
+import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
+import { lostIn, overruledBy, takesAway } from '../shared/text/lost.ts';
 import type { Database } from './db.ts';
 
 type Fields = Record<string, unknown>;
@@ -30,15 +30,21 @@ const PAUSE_MS = 20_000;
 const WRITTEN = /title|excerpt|seo|Alt|Caption/iu;
 
 interface Row { model: ModelName; id: string; fields: string; created_at: string; updated_at: string }
-interface LogRow { sync: number; tx: string | null; model: ModelName; record: string; op: Op; fields: string; by: string }
+interface LogRow { sync: number; tx: string | null; model: ModelName; record: string; op: Op; fields: string; by: string; was: string | null; sent: string | null; had: string | null }
 
 const toRecord = (row: Row): Fields & { id: string } => ({
   ...NEW[row.model], ...(JSON.parse(row.fields) as Fields), id: row.id, createdAt: row.created_at, updatedAt: row.updated_at,
 });
-const LOGGED = 'sync, tx, model, record, op, fields, by';
-const toAction = ({ sync, tx, model, record, op, fields, by }: LogRow): SyncAction => ({ sync, tx, model, record, op, set: JSON.parse(fields) as Fields, by });
-/** How often its writer had gone on with a change before it was sent. */
-const partOf = (id: string) => Number(id.split('.')[1] ?? 0);
+const LOGGED = 'sync, tx, model, record, op, fields, by, was, sent, had';
+/** What a change came with: what was `sent` where it came to something else, and what its writer `had` before them. */
+interface Said { sent?: Fields; had?: Fields }
+const fieldsIn = (fields: string | null) => JSON.parse(fields ?? '{}') as Fields;
+function toAction({ sync, tx, model, record, op, by, ...row }: LogRow): SyncAction {
+  const set = fieldsIn(row.fields);
+  if (!tx || op !== 'update') return { sync, tx, model, record, op, set, by };
+  const was = { ...fieldsIn(row.was), ...fieldsIn(row.had) };
+  return { sync, tx, model, record, op, set, by, made: { was, set: { ...pick(set, Object.keys(was)), ...fieldsIn(row.sent) } } };
+}
 
 /** How a space is sorted and whether it has steps, said outright. */
 const mannerOf = (space: Space) => ({ sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space) });
@@ -157,12 +163,13 @@ export class Store {
     return this.db.query<LogRow, [number]>(`SELECT ${LOGGED} FROM log WHERE sync > ? ORDER BY sync`).all(sync).map(toAction);
   }
 
-  private log(op: Op, model: ModelName, record: string, set: Fields, by: string, tx: string | null, was: Fields = {}, sent: Fields = {}): SyncAction {
+  private log(op: Op, model: ModelName, record: string, set: Fields, by: string, tx: string | null, was: Fields = {}, { sent = {}, had = {} }: Said = {}): SyncAction {
     const kept = (fields: Fields) => (Object.keys(fields).length ? JSON.stringify(fields) : null);
-    const { sync } = this.db.query<{ sync: number }, [string | null, string, string, string, string, string, string | null, string | null]>(
-      'INSERT INTO log (tx, model, record, op, fields, by, was, sent) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING sync',
-    ).get(tx, model, record, op, JSON.stringify(set), by, kept(was), kept(sent))!;
-    return { sync, tx, model, record, op, set, by };
+    const row = { tx, model, record, op, fields: JSON.stringify(set), by, was: kept(was), sent: kept(sent), had: kept(had) };
+    const { sync } = this.db.query<{ sync: number }, [string | null, string, string, string, string, string, string | null, string | null, string | null]>(
+      'INSERT INTO log (tx, model, record, op, fields, by, was, sent, had) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING sync',
+    ).get(row.tx, row.model, row.record, row.op, row.fields, row.by, row.was, row.sent, row.had)!;
+    return toAction({ sync, ...row });
   }
 
   /** A record as it stood when the log was that long: what whoever last looked then had before them. */
@@ -220,11 +227,10 @@ export class Store {
   }
 
   /** The same change as it came in last, before its writer went on with it. */
-  private earlier(id: string): (LogRow & { sent: string | null; late: number; part: number }) | null {
-    const [change] = id.split('.');
+  private earlier(id: string): (LogRow & { late: number; part: number }) | null {
     const such = "tx = ?1 OR (tx > ?1 || '.' AND tx < ?1 || '/')";
-    return this.db.query<LogRow & { sent: string | null; late: number }, [string]>(`SELECT ${LOGGED}, sent, 0 AS late FROM log WHERE ${such}
-      UNION ALL SELECT 0, tx, 'post', post, 'update', fields, '', sent, 1 FROM late WHERE ${such}`).all(change!)
+    return this.db.query<LogRow & { late: number }, [string]>(`SELECT ${LOGGED}, 0 AS late FROM log WHERE ${such}
+      UNION ALL SELECT 0, tx, 'post', post, 'update', fields, '', was, sent, had, 1 FROM late WHERE ${such}`).all(changeOf(id))
       .map((row) => ({ ...row, part: partOf(row.tx!) })).sort((a, b) => b.part - a.part)[0] ?? null;
   }
 
@@ -242,8 +248,13 @@ export class Store {
     // It is in what was deleted, and came back with that if that came back.
     if (before?.late && before.part >= partOf(tx.id)) return { refused: 'gone' };
     // A tab that was behind sent it as it was before its writer went on.
-    if (before && before.part > partOf(tx.id)) return { ...toAction(before), tx: tx.id };
-    if (before) tx = { ...tx, was: { ...tx.was, ...JSON.parse(before.fields) as Fields, ...JSON.parse(before.sent ?? '{}') as Fields } };
+    if (before && before.part > partOf(tx.id)) {
+      const { made: _, ...later } = toAction(before);
+      return { ...later, tx: tx.id };
+    }
+    const had = tx.was ?? {};
+    const made = before && before.part > (tx.from ?? -1) ? toAction(before).made : null;
+    if (made) tx = { ...tx, was: wentOn(made, had) };
     const read = readFields(tx.model, tx.set);
     if ('bad' in read) return { refused: read.bad };
     if (tx.model === 'post' && read.fields.tags) read.fields.tags = this.oneOfEach(read.fields.tags as string[]);
@@ -315,7 +326,7 @@ export class Store {
       // Said before the change is, or whose words those were is not to be found any more.
       if (tx.model === 'post') for (const [field, { words, mine }] of Object.entries(over)) along.push(...this.layBeside(tx.record, field, words, mine ? by : this.lastWord('post', tx.record, field)?.by ?? by));
       for (const key of Object.keys(sent)) if (JSON.stringify(sent[key]) === JSON.stringify(set[key])) delete sent[key];
-      return this.change(tx.model, tx.record, set, by, tx.id, sent);
+      return this.change(tx.model, tx.record, set, by, tx.id, { sent, had: tx.op === 'update' ? had : {} });
     })();
     if ('refused' in done) return done;
     if (tx.model === 'post' && tx.op === 'update' && WRITTEN.test(Object.keys(done.set).join(' '))) this.atWork(tx.record, by);
@@ -378,7 +389,7 @@ export class Store {
         throw error;
       } finally {
         this.hush = false;
-        this.db.query('INSERT OR REPLACE INTO late (tx, post, fields, sent) SELECT tx, ?, fields, sent FROM log WHERE sync > ? AND tx IS NOT NULL').run(id, last);
+        this.db.query('INSERT OR REPLACE INTO late (tx, post, fields, was, sent, had) SELECT tx, ?, fields, was, sent, had FROM log WHERE sync > ? AND tx IS NOT NULL').run(id, last);
         this.db.query('DELETE FROM log WHERE sync > ?').run(last);
         this.lay(id, top, by, at);
         this.db.query(`DELETE FROM records WHERE ${WITH_POST}`).run(id);
@@ -566,13 +577,15 @@ export class Store {
   }
 
   /** Writes fields without asking whether a browser may: the server's own hand. */
-  private change(model: ModelName, id: string, set: Fields, by: string, tx: string | null, sent?: Fields): SyncAction {
+  private change(model: ModelName, id: string, set: Fields, by: string, tx: string | null, { sent, had = {} }: Said = {}): SyncAction {
     const row = this.db.query<Row, [string, string]>('SELECT * FROM records WHERE model = ? AND id = ?').get(model, id)!;
     // The server's own notes on a post are not a change to it.
     const at = by === 'server' || (model === 'post' && onlyMoves(set)) ? row.updated_at : this.now().toISOString();
     this.db.query('UPDATE records SET fields = ?, updated_at = ? WHERE model = ? AND id = ?')
       .run(JSON.stringify({ ...(JSON.parse(row.fields) as Fields), ...set }), at, model, id);
-    return this.log('update', model, id, { ...set, updatedAt: at }, by, tx, pick(toRecord(row), Object.keys(set).filter((key) => isField(model, key))), sent);
+    const was = pick(toRecord(row), Object.keys(set).filter((key) => isField(model, key)));
+    const other = Object.fromEntries(Object.entries(had).filter(([key, value]) => key in was && JSON.stringify(value) !== JSON.stringify(was[key])));
+    return this.log('update', model, id, { ...set, updatedAt: at }, by, tx, was, { sent, had: other });
   }
 
   /** Puts words that gave way in the margin, where a click brings them back. */
@@ -684,20 +697,25 @@ export class Store {
   /**
    * The text with a change in it, and whether that took away words its writer
    * cannot have known of, as when a paragraph is turned into a heading while
-   * somebody else goes on in it.
+   * somebody else goes on in it. `lost`: how it stood with words in it whose
+   * place was gone before they came, if nobody else is going to notice.
    */
-  private bring(body: string, data: Uint8Array): { doc: Y.Doc | null; unseen: boolean } {
+  private bring(body: string, data: Uint8Array): { doc: Y.Doc | null; unseen: boolean; lost: Uint8Array[] } {
     const rev = this.revOf(body);
     const there = this.open.get(body);
     // Taken out first: a change that then does not reach the disk was never made.
     this.open.delete(body);
-    const takes = rev > 0 && takesAway(data);
+    // Whoever writes in a text hears what others took out of it, and puts by what that cost them. Not so in the trash.
+    const takes = rev > 0 && (this.hush || takesAway(data));
     const doc = there?.rev === rev ? there.doc : takes ? this.doc(body) : null;
-    if (!doc) return { doc, unseen: false };
+    if (!doc) return { doc, unseen: false, lost: [] };
     const work = () => Y.applyUpdate(doc, data);
-    if (takes) return { doc, unseen: overruledBy(doc, [data], work).gone };
+    if (takes) {
+      const { gone, unborn, late } = overruledBy(doc, [data], work);
+      return { doc, unseen: gone, lost: this.hush && (unborn || late.length) ? lostIn([this.body(body).state, data]) : [] };
+    }
     work();
-    return { doc, unseen: false };
+    return { doc, unseen: false, lost: [] };
   }
 
   private revOf(body: string): number {
@@ -723,10 +741,11 @@ export class Store {
     // Throws on bytes that are not an update, before they reach the disk.
     Y.decodeUpdate(data);
     let moved: SyncAction | null = null;
-    const { doc, unseen } = this.bring(body, data);
+    const { doc, unseen, lost } = this.bring(body, data);
     const rev = this.db.transaction(() => {
       const now = this.now();
       if (unseen) this.addVersion(body, post, this.body(body).state, by);
+      for (const state of lost) this.addVersion(body, post, state, 'merge');
       try { this.keepVersion(body, post, by, now); } catch (error) { console.error('No version kept:', body, error); }
       const written = this.db.query<{ rev: number }, [string, Uint8Array, string | null, string | null]>(
         'INSERT INTO body_updates (body, data, by, at) VALUES (?, ?, ?, ?) RETURNING rev',

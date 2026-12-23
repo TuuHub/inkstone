@@ -13,7 +13,7 @@ import { Group } from './parts.tsx';
 import { Ask } from './Docs.tsx';
 import { go, to } from './route.ts';
 import { SpaceIcon, spaceName, spacesOf, useSpaces } from './spaces.tsx';
-import { Button, Picker, Pop, say } from './ui/ui.tsx';
+import { Button, Menu, Picker, Pop, say } from './ui/ui.tsx';
 
 const pageOf = (posts: readonly Post[], { conventions }: Space): Post | undefined => (conventions ? posts.find(({ id }) => id === conventions) : undefined);
 const set = ({ sync }: World, space: Space, conventions: string) => sync.update('space', space.id, { conventions });
@@ -70,33 +70,45 @@ function Choose({ space, onDone }: { space: Space; onDone: () => void }) {
   );
 }
 
-/** For each space the page it names. */
+/** For which space, then with which page. */
+function Add({ spaces, onDone }: { spaces: Space[]; onDone: () => void }) {
+  const [space, setSpace] = React.useState(spaces.length === 1 ? spaces[0] : undefined);
+  if (space) return <Choose space={space} onDone={onDone} />;
+  return <Menu onDone={() => {}} items={spaces.map((each) => ({ id: each.id, label: spaceName(each), icon: <SpaceIcon space={each} />, run: () => setSpace(each) }))} />;
+}
+
+/** The spaces that name a page, and which. */
 export function Conventions() {
   const world = useWorld();
   const posts = usePosts();
   const spaces = useSpaces().filter(({ id }) => !isLent(id));
+  const without = spaces.filter((space) => !pageOf(posts, space));
   const remove = (space: Space, page: string) => {
     set(world, space, '');
     say(t('Removed'), { action: { label: t('Undo'), run: () => set(world, space, page) } });
   };
   return (
-    <Group name={t('Writing conventions')} tail={<Ask of="agents" at={t('Writing conventions')} />}>
+    <Group
+      name={t('Writing conventions')}
+      tail={(
+        <div className="set-tail">
+          {without.length > 0 && (
+            <Pop label={t('Writing conventions')} className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" {...props}>{t('Add')}</Button>}>
+              {(close) => <Add spaces={without} onDone={close} />}
+            </Pop>
+          )}
+          <Ask of="agents" at={t('Writing conventions')} />
+        </div>
+      )}
+    >
       {spaces.map((space) => {
         const page = pageOf(posts, space);
-        return (
+        return page && (
           <div key={space.id} className="set-row" data-name={spaceName(space)}>
             <SpaceIcon space={space} /><span>{spaceName(space)}</span>
             <div>
-              {page ? (
-                <>
-                  <Button kind="plain" onClick={() => go(to.post(page.id))}><span className="choose">{titleOf(page)}</span></Button>
-                  <Button icon="close" label={t('Remove')} onClick={() => remove(space, page.id)} />
-                </>
-              ) : (
-                <Pop label={t('Writing conventions')} className="hang-picker" placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{t('Add')}</Button>}>
-                  {(close) => <Choose space={space} onDone={close} />}
-                </Pop>
-              )}
+              <Button kind="plain" onClick={() => go(to.post(page.id))}><span className="choose">{titleOf(page)}</span></Button>
+              <Button icon="close" label={t('Remove')} onClick={() => remove(space, page.id)} />
             </div>
           </div>
         );

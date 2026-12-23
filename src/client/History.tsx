@@ -109,7 +109,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   }, [versions, load]);
 
   const version = versions?.find(({ id }) => id === shown?.id);
-  const days = Map.groupBy((versions ?? []).map((info, index, all) => ({ ...info, by: all[index + 1]?.before })), ({ at }) => day(at));
+  const days = Map.groupBy((versions ?? []).map((info, index, all) => ({ ...info, by: all[index + 1]?.before, first: !all[index + 1] })), ({ at }) => day(at));
   const restore = (id: number) => {
     void api.restore(id).then(() => say(t('Restored')), () => say(t('That did not work, try again'), { bad: true }));
     onClose();
@@ -122,8 +122,8 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
       <header className="history-top">
         <h2>{t('Version history')}</h2>
         <div className="tabs" role="group" aria-label={t('Compare')}>
-          <button type="button" aria-pressed={against === 'earlier' || (against === 'now' && picked === NOW)} onClick={() => setAgainst('earlier')}>{t('Against the one before')}</button>
-          <button type="button" aria-pressed={against === 'now' && picked !== NOW} disabled={picked === NOW} onClick={() => setAgainst('now')}>{t('Against now')}</button>
+          <button type="button" aria-pressed={against === 'earlier' || (against === 'now' && picked === NOW)} onClick={() => setAgainst('earlier')}>{t('vs previous')}</button>
+          <button type="button" aria-pressed={against === 'now' && picked !== NOW} disabled={picked === NOW} onClick={() => setAgainst('now')}>{t('vs current')}</button>
           <button type="button" aria-pressed={against === 'none'} onClick={() => setAgainst('none')}>{t('No marks')}</button>
         </div>
         <div>
@@ -155,14 +155,15 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
           <section key={name}>
             <h3>{name}</h3>
             <ul>
-              {list.map(({ id, at, by }) => (
+              {list.map(({ id, at, by, first }) => (
                 <li key={id}>
                   <button type="button" aria-pressed={id === picked} title={ago(at)} onClick={() => setPicked(id)}>
                     <time dateTime={at}>{id === NOW ? t('Now') : clock.format(new Date(at))}</time>
-                    <span>
+                    {/* The first of them has nothing to be told apart from. */}
+                    {(by || !first) && <span>
                       {by && isMe(world, by) ? <b>{t('Me')}</b> : by === 'server' ? <b>{t('Conversion')}</b> : by === 'merge' ? <b>{t('Merged')}</b> : by && <><ByMark by={by} /><b>{nameOf(world, by)}</b></>}
                       <Counted count={counts.get(id)} />
-                    </span>
+                    </span>}
                   </button>
                   {id === picked && id !== NOW && allows(world, 'write', post) && <Button kind="plain" disabled={sync.status === 'offline'} onClick={() => restore(id)}>{t('Restore')}</Button>}
                 </li>

@@ -8,8 +8,9 @@ import { newPost, postMenu } from './actions.ts';
 import { Contents } from './Contents.tsx';
 import type { Glimpse } from './glimpses.ts';
 import { Icon } from './icons.tsx';
+import { Jobs } from './Jobs.tsx';
 import { allows, titleOf, useGlimpses, usePosts, useRoom, useTags, useToday, useWorld } from './library.tsx';
-import { byNeed, type Need } from './needs.ts';
+import { byNeed, wholes, type Need } from './needs.ts';
 import { Head } from './Head.tsx';
 import { byDay, dateOf, Dot, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, useStanding, useStandingWords, type Standing } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
@@ -71,8 +72,10 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
   React.useEffect(() => (near ? undefined : nearing(row.current!, () => setNear(true))), [near]);
   const { post, glimpse, diary } = told;
   const opening = post.excerpt || glimpse?.opening || '';
+  // Its text is still on the way here: the line is kept free for how it begins.
+  const unread = !opening && !glimpse;
   // What will be there makes its height.
-  const like = near ? undefined : [opening && 'opening', post.tags.length > 0 && 'tags', (post.shareImage || glimpse?.picture) && 'cover'].filter(Boolean).join(' ');
+  const like = near ? undefined : [(opening || unread) && 'opening', post.tags.length > 0 && 'tags', (post.shareImage || glimpse?.picture) && 'cover'].filter(Boolean).join(' ');
   return (
     <li ref={row} className="entry" data-far={like} draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
       {near && <Day date={diary ? post.createdAt : dateOf(post)} diary={diary} />}
@@ -83,7 +86,7 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
           {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" size={14} /></span>}
           {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
         </h3>
-        <p className="entry-opening" lang={post.lang}>{opening}</p>
+        <p className="entry-opening" data-unread={unread || undefined} lang={post.lang}>{opening}</p>
       </div>
       {near && <Rest {...told} />}
     </li>
@@ -162,6 +165,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const within = (id: Shelf) => (id === 'waiting' ? posts.filter((post) => needs.has(post.id)) : posts.filter((post) => inShelf(id, post, today)));
   const shown = within(shelf);
   const asked = shelf === 'waiting' ? wants : [];
+  const jobs = shelf === 'waiting' ? wholes(shown.filter((post) => allows(world, 'write', post))) : [];
   const writes = allows(world, 'write', at);
   const begin = () => newPost(world, { space: at });
   // On a phone there are more of them than fit.
@@ -193,7 +197,8 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
         {shown.length || asked.length ? (
           <div className="entries" {...howListed(prefs)}>
             <Wants wants={asked} />
-            {shelf === 'all' && isByHand(space) && tellsState(space) && !isLent(at) ? <Contents space={space} /> : <Entries posts={shown} space={space} shelf={shelf} named={asked.length > 0} />}
+            <Jobs jobs={jobs} />
+            {shelf === 'all' && isByHand(space) && tellsState(space) && !isLent(at) ? <Contents space={space} /> : <Entries posts={shown} space={space} shelf={shelf} named={asked.length + jobs.length > 0} />}
           </div>
         ) : (
           <div className="blank blank-ink">

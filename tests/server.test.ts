@@ -232,6 +232,18 @@ test('what an agent did can be taken back without touching what the owner wrote'
   expect((await post(`/api/posts/${id}/take-back`)).status).toBe(200);
   expect(app.texts.toMarkdown(app.texts.read(app.store.doc(id)))).toBe('【我】第一段。\n\n第二段。');
   expect(app.store.get('post', id)).toMatchObject({ title: '六只手', excerpt: '', unread: null });
+
+  // What waits for its time waits until all of an agent's is looked over, not only what it did for one matter.
+  app.store.set('post', id, { due: { at: '2099-01-01T00:00:00Z', by: 'owner', held: ['Quill'], trouble: null } }, 'owner');
+  await tool('read_post', { post: 'two-hands' });
+  await tool('set_post', { post: 'two-hands', excerpt: '摘要', why: '补摘要' });
+  await tool('set_post', { post: 'two-hands', title: '八只手' });
+  for (const [why, held] of [['补摘要', ['Quill']], ['', []]] as const) {
+    expect((await post(`/api/posts/${id}/keep`, { by: 'Quill', why })).status).toBe(200);
+    expect(app.store.get('post', id)!.due!.held).toEqual([...held]);
+  }
+  expect(app.store.get('post', id)).toMatchObject({ title: '八只手', excerpt: '摘要', unread: null });
+  app.store.set('post', id, { due: null, title: '六只手', excerpt: '' }, 'owner');
   watcher.socket.close();
 });
 
@@ -501,7 +513,9 @@ test('the same text in other blocks is not news to readers, unless somebody wrot
 });
 
 test('a link card reads a page, and never one inside the network', async () => {
-  const { isInside, leadsOut, readFace } = await import('../src/server/face.ts');
+  const { isInside, leadsOut, readFace, wanted } = await import('../src/server/face.ts');
+  // Asked for as the site is written.
+  expect([wanted(['en']), wanted(['zh', 'en']), wanted(['fr'])]).toEqual(['en', 'zh-CN,zh;q=0.9,en;q=0.8', 'fr,en;q=0.9']);
   expect(['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1'].filter((address) => !isInside(address))).toEqual([]);
   expect(['1.1.1.1', '172.32.0.1', '2606:4700::1111'].filter(isInside)).toEqual([]);
   const names = (async () => [{ address: '192.168.0.4', family: 4 }]) as never;
@@ -579,6 +593,7 @@ test('MCP: a client of today says everything in each request, one of before shak
 });
 
 test('an app is let in by the owner on a page, and keeps its own keys', async () => {
+  expect((await fetch(`${origin}/mcp/`, { method: 'POST', headers: { authorization: `Bearer ${agentKey}` }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) })).status).toBe(202);
   const refused = await fetch(`${origin}/mcp`, { method: 'POST', body: '{}' });
   const where = refused.headers.get('www-authenticate')!.match(/resource_metadata="([^"]+)"/u)![1]!;
   const local = (address: string) => address.replace(app.config.origin, origin);

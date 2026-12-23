@@ -9,14 +9,19 @@ import type { Photo } from '../shared/outside.ts';
 import { atWidth } from '../shared/pictures.ts';
 import { t } from '../shared/words.ts';
 import { ask, NoPhotos } from './answers.ts';
+import { usedBefore } from './glimpses.ts';
 import { Icon } from './icons.tsx';
-import { Button, composing, Dialog, useLatest } from './ui/ui.tsx';
+import { useGlimpses, useWorld } from './library.tsx';
+import { Button, composing, Dialog, say, useLatest } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
 import { Img } from './ui/Img.tsx';
 
 const TYPED_MS = 600;
 const ADDRESS = /^https?:\/\/[^\s/]+\/\S+$/iu;
 const pictures = (list: FileList | undefined | null) => [...(list ?? [])].filter((file) => file.type.startsWith('image/'));
+
+/** About two rows of those used before, until all are asked for. */
+const FEW = 8;
 
 /** Opening the panel again shows what it last showed. */
 let lastWords = '';
@@ -25,7 +30,8 @@ export interface PicturesProps {
   label: string;
   onFiles: (files: File[]) => void;
   onPhoto: (photo: Photo) => void;
-  onAddress: (picture: { src: string; w: number; h: number }) => void;
+  /** One at an address, or one that is in another post already. */
+  onAddress: (picture: { src: string; w: number; h: number; alt?: string }) => void;
   onClose: () => void;
   /** Several files at once. */
   many?: boolean;
@@ -43,6 +49,7 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
   const found = useInfiniteQuery(ask.photos(words));
   const photos = found.data ?? [];
   const trouble = !found.isError ? null : found.error instanceof NoPhotos ? found.error.reason : 'unavailable';
+  const used = useUsed(words);
   const more = () => { if (found.hasNextPage && !found.isFetching && !trouble) void found.fetchNextPage(); };
   React.useEffect(() => { lastWords = words; }, [words]);
   const address = ADDRESS.test(query.trim()) ? query.trim() : null;
@@ -57,7 +64,8 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
   // Gone first, so that the text has the focus back before anything is put in it.
   const leave = () => flushSync(onClose);
   const take = (list: File[]) => { if (list.length) { leave(); onFiles(many ? list : list.slice(0, 1)); } };
-  const hint = trouble === 'key' ? t('Paste an image address') : t('Search Unsplash, or paste an image address');
+  // What was used before can be searched without a key as well.
+  const hint = trouble === 'key' && !used.length && !words ? t('Paste an image address') : t('Search or paste a link');
   const why = trouble === 'key' ? (
     <Rich
       of="To search {unsplash}, set {key} on the server"
@@ -104,7 +112,7 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
               if (composing(event)) return;
               if (event.key === 'Enter' && address) scroller.current?.querySelector<HTMLElement>('button')?.click();
               else if (event.key === 'Enter') search(query, true);
-              else if (event.key === 'ArrowDown') scroller.current?.querySelector<HTMLElement>('button')?.focus();
+              else if (event.key === 'ArrowDown') scroller.current?.querySelector<HTMLElement>('.wall button, .pictures-address button')?.focus();
               else if (event.key === 'Escape' && query) {
                 setQuery('');
                 search('', true);
@@ -118,8 +126,10 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
         </div>
         <div ref={scroller} className="pictures-in">
           {address ? <Address src={address} onPick={(picture) => { leave(); onAddress(picture); }} />
-            : photos.length ? (
+            : photos.length || used.length ? (
               <>
+                <UsedOnes key={words} all={used} scroller={scroller} onUp={() => field.current?.focus()} onPick={(picture) => { leave(); onAddress(picture); }} />
+                {used.length > 0 && photos.length > 0 && <h3 className="pictures-kind">Unsplash</h3>}
                 <Wall photos={photos} dim={found.isPlaceholderData} scroller={scroller} onEnd={more} onUp={() => field.current?.focus()} onPick={(photo) => { leave(); onPhoto(photo); }} />
                 {why && <p className="pictures-why">{why}</p>}
               </>
@@ -143,6 +153,43 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
   );
 }
 
+/** With these words in what it shows or in the title of its post. */
+function useUsed(words: string): Photo[] {
+  const { sync } = useWorld();
+  const seen = useGlimpses();
+  const all = React.useMemo(() => usedBefore(sync.posts, seen), [sync, seen]);
+  const asked = words.toLowerCase();
+  return all.filter(({ alt, title }) => `${alt}\n${title}`.toLowerCase().includes(asked))
+    .map(({ src, w, h, alt, title, post }) => ({ src, w: w ?? 0, h: h ?? 0, alt, color: 'var(--fill)', by: { name: title || t('Untitled'), url: `/p/${post}` } }));
+}
+
+const isOwn = (src: string) => src.startsWith(`${window.location.origin}/media/`) && /\.(?:webp|png|jpg)$/u.test(src);
+const measured = (src: string) => new Promise<{ w: number; h: number }>((done, fail) => {
+  const image = new Image();
+  image.onload = () => done({ w: image.naturalWidth, h: image.naturalHeight });
+  image.onerror = fail;
+  image.src = src;
+});
+
+function UsedOnes({ all, scroller, onUp, onPick }: { all: Photo[]; scroller: React.RefObject<HTMLDivElement | null>; onUp: () => void; onPick: (picture: { src: string; w: number; h: number; alt: string }) => void }) {
+  const [open, setOpen] = React.useState(false);
+  /** Those that no longer open are of no use in a text either. */
+  const [bad, setBad] = React.useState<ReadonlySet<string>>(new Set());
+  const good = all.filter(({ src }) => !bad.has(src));
+  if (!good.length) return null;
+  const pick = async ({ src, alt, w, h }: Photo) => {
+    const size = w && h ? { w, h } : await measured(src).catch(() => null);
+    if (size) onPick({ src, alt, ...size });
+    else say(t('The picture will not open'), { bad: true });
+  };
+  return (
+    <>
+      <h3 className="pictures-kind">{t('Used before')}{good.length > FEW && !open && <button type="button" onClick={() => setOpen(true)}>{t('All {count}', { count: good.length })}</button>}</h3>
+      <Wall photos={open ? good : good.slice(0, FEW)} onBad={(src) => setBad((now) => new Set(now).add(src))} scroller={scroller} onUp={onUp} onPick={(photo) => void pick(photo)} />
+    </>
+  );
+}
+
 /** A picture at an address somebody pasted, looked at before it is taken. */
 function Address({ src, onPick }: { src: string; onPick: (picture: { src: string; w: number; h: number }) => void }) {
   const [size, setSize] = React.useState<{ src: string; w: number; h: number } | null>(null);
@@ -158,16 +205,17 @@ function Address({ src, onPick }: { src: string; onPick: (picture: { src: string
 }
 
 /** Rows as wide as the panel, every picture whole. */
-function Wall({ photos, dim, scroller, onEnd, onUp, onPick }: {
+function Wall({ photos, dim, scroller, onEnd, onUp, onPick, onBad }: {
   photos: Photo[];
-  dim: boolean;
+  dim?: boolean;
   scroller: React.RefObject<HTMLDivElement | null>;
-  onEnd: () => void;
+  onEnd?: () => void;
   onUp: () => void;
   onPick: (photo: Photo) => void;
+  onBad?: (src: string) => void;
 }) {
   const end = React.useRef<HTMLDivElement>(null);
-  const atEnd = useLatest(onEnd);
+  const atEnd = useLatest(() => onEnd?.());
   React.useEffect(() => {
     const watch = new IntersectionObserver(([entry]) => { if (entry!.isIntersecting) atEnd(); }, { root: scroller.current, rootMargin: '500px' });
     watch.observe(end.current!);
@@ -202,9 +250,9 @@ function Wall({ photos, dim, scroller, onEnd, onUp, onPick }: {
     <>
       <ul className="wall" data-dim={dim || undefined} onKeyDown={move}>
         {photos.map((photo) => (
-          <li key={photo.src} style={{ '--ratio': photo.w / photo.h } as React.CSSProperties}>
+          <li key={photo.src} style={{ '--ratio': photo.w && photo.h ? photo.w / photo.h : 1.5 } as React.CSSProperties}>
             <button type="button" aria-label={`${photo.alt || t('Picture')}，${photo.by.name}`} style={{ background: photo.color }} onClick={() => onPick(photo)}>
-              <Img src={atWidth(photo.src, 480)} alt="" loading="lazy" decoding="async" draggable={false} />
+              <Img src={isOwn(photo.src) ? `${photo.src}?w=480` : atWidth(photo.src, 480)} alt="" loading="lazy" decoding="async" draggable={false} onError={() => onBad?.(photo.src)} />
             </button>
             <a href={photo.by.url} target="_blank" rel="noreferrer" tabIndex={-1}>{photo.by.name}</a>
           </li>

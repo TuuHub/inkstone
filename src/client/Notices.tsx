@@ -27,7 +27,6 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
   const test = ({ id }: Listener) => void api.testListener(space.id, id).then(({ trouble }) => { say(trouble ? relay(trouble) : t('It got there'), { bad: Boolean(trouble) }); onLinks(); }, failed);
   return (
     <Group name={t('Notifications')} tail={<Button icon="plus" onClick={() => setAdding(true)}>{t('Add address')}</Button>}>
-      {!listeners.length && !adding && <p className="set-note">{t('None yet')}</p>}
       {listeners.map((listener) => (
         <Row key={listener.id} name={listener.name} icon={listener.chat ? 'comment' : 'globe'}>
           <span className={listener.trouble ? 'set-aside set-bad' : 'set-aside'}>{listener.trouble ? relay(listener.trouble) : ''}</span>

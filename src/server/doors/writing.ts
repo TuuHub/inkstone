@@ -51,7 +51,7 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
     })
     .get('/songs/search', reads, async ({ req }) => json({ songs: await songs.search(req.query('q') ?? '').catch(() => []) }))
     .get('/songs/:id{[0-9]{1,20}}', reads, async ({ req }) => json(await songs.find(req.param('id'), req.query('source') ?? null)))
-    .get('/face', reads, async ({ req }) => json({ face: await faceOf(req.query('url') ?? '') }))
+    .get('/face', reads, async ({ req }) => json({ face: await faceOf(req.query('url') ?? '', store.settings.languages) }))
     .get('/work', writes, async ({ req }) => json({ work: await workAt(req.query('at') ?? '') }))
     .get('/models', reads, async ({ req }) => json({ models: await searchModels(req.query('q') ?? '').catch(() => []) }))
     .get('/model', reads, async ({ req }) => json({ model: (await allModels().catch(() => [])).find(({ id }) => id === req.query('id')) ?? null }))

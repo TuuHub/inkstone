@@ -428,7 +428,7 @@ export class Sight {
    * their sight begins there, and one that is taken out of it is gone.
    */
   actions(all: SyncAction[]): SyncAction[] {
-    return this.all ? all : all.flatMap((action) => this.seen(action));
+    return (this.all ? all : all.flatMap((action) => this.seen(action))).map(({ made, ...action }) => (made && action.by === this.me.id ? { ...action, made } : action));
   }
 
   /** Between this number and the one before it, as a browser takes each number once. */

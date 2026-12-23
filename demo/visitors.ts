@@ -570,8 +570,8 @@ export class Visitors {
 /** As somebody who is not signed in there: of the cookies, only the one that says which guest it is. */
 function asGuest(request: Request): Request {
   const headers = new Headers(request.headers);
-  const guest = headers.get('cookie')?.match(/(?:^|;\s*)(inkstone_guest=[^;]*)/u)?.[1];
-  if (guest) headers.set('cookie', guest); else headers.delete('cookie');
+  const guest = headers.get('cookie')?.split(/;\s*/u).filter((one) => /^inkstone_(?:guest|code_\w+)=/u.test(one));
+  if (guest?.length) headers.set('cookie', guest.join('; ')); else headers.delete('cookie');
   headers.delete('authorization');
   return new Request(request, { headers });
 }

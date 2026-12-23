@@ -4,13 +4,14 @@ import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { t } from '../../shared/words.ts';
+import { download } from '../actions.ts';
 import { ask, heard } from '../answers.ts';
 import { api, Refused, type Backups as Plan, type Drive, type DriveField, type DriveForm, type DriveKind, type DriveTrouble } from '../api.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '../icons.tsx';
 import { Choose, Copied, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { sure } from '../ui/Over.tsx';
-import { Button, Menu, moment, Pop, say } from '../ui/ui.tsx';
+import { Button, Menu, type MenuItem, moment, Pop, say } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 
 const EVERY: [Plan['every'], string][] = [['day', t('Daily')], ['week', t('Weekly')], ['off', t('Off')]];
@@ -116,12 +117,19 @@ function RecoveryKey({ of, drive, onSafe }: { of: string; drive: NonNullable<Dri
   );
 }
 
+/** The latest one, behind which are the others and what can be done with each. */
+function Made({ label, copies, doing }: { label: string; copies: { id: string; at: string; does: MenuItem[] }[]; doing?: string }) {
+  return (
+    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{doing ?? moment(copies[0]!.at)}<Icon name="down" size={12} /></Button>}>
+      {(close) => <Menu onDone={close} items={copies.length === 1 ? copies[0]!.does : copies.map(({ id, at, does }) => ({ id, label: moment(at), more: does }))} />}
+    </Pop>
+  );
+}
+
 export function Backups() {
   const [going, setGoing] = React.useState<number | null>(null);
   const asked = useQuery({ ...ask.backups, refetchInterval: ({ state: { data } }) => (going !== null || data?.drive?.busy ? POLL_MS : false) });
   const { data } = asked;
-  const [picked, setPicked] = React.useState<string | null>(null);
-  const [away, setAway] = React.useState<string | null>(null);
   const [form, setForm] = React.useState<DriveKind | 'again' | null>(null);
   const [key, setKey] = React.useState<string | null>(null);
   const [working, setWorking] = React.useState(false);
@@ -139,13 +147,11 @@ export function Backups() {
   const { every, keep, copies, restores, drive } = data;
   const take = (next: Plan) => void heard(ask.backups, next);
   const plan = (set: Partial<Pick<Plan, 'every' | 'keep'>>) => void api.planBackups(set).then(take, failed);
-  const copy = copies.find(({ name }) => name === picked) ?? copies[0];
   const goBack = async (at: string, begin: () => Promise<unknown>) => {
     if (!await sure(t('Restore the backup of {time}?', { time: moment(at) }), t('Restore'), t('It replaces everything that is here now'))) return;
     setGoing(data.since);
     begin().then(() => asked.refetch(), () => { setGoing(null); failed(); });
   };
-  const there = drive?.copies.find(({ id }) => id === away) ?? drive?.copies[0];
   const work = (task: () => Promise<Plan>) => { setWorking(true); void task().then(take, failed).finally(() => setWorking(false)); };
   const newKey = () => { setWorking(true); void api.newDriveKey().then(({ key: made, ...next }) => { take(next); setKey(made); }, failed).finally(() => setWorking(false)); };
   const leave = async () => { if (await sure(t('Disconnect {name}?@drive', { name: DRIVES[drive!.drive!.kind] }), t('Disconnect'), t('Backups that are there stay'))) { setKey(null); work(api.leaveDrive); } };
@@ -163,14 +169,16 @@ export function Backups() {
         />
       </Row>
       <Row name={t('On this server')} icon="clock">
-        {copy ? (
-          <>
-            {copies.length > 1
-              ? <Choose label={t('On this server')} value={copy.name} options={copies.map(({ name, at }) => [name, moment(at)])} onChange={setPicked} />
-              : <span className="set-aside">{moment(copy.at)}</span>}
-            <a className="button button-plain" href={`/api/backups/${copy.name}`} download>{t('Download')}</a>
-            {restores && <Button kind="plain" disabled={still} onClick={() => void goBack(copy.at, () => api.goBackTo(copy.name))}>{t('Restore')}</Button>}
-          </>
+        {copies.length > 0 ? (
+          <Made
+            label={t('On this server')}
+            copies={copies.map(({ name, at }) => ({
+              id: name, at, does: [
+                { id: 'take', label: t('Download'), icon: 'down-tray', run: () => download(`/api/backups/${name}`) },
+                ...(restores ? [{ id: 'back', label: t('Restore'), icon: 'again', disabled: still, run: () => void goBack(at, () => api.goBackTo(name)) }] satisfies MenuItem[] : []),
+              ],
+            }))}
+          />
         ) : <span className="set-aside">{t('None yet')}</span>}
       </Row>
       {drive && !drive.drive && (
@@ -199,13 +207,12 @@ export function Backups() {
           </Row>
           <Row name={t('In the drive')} icon="cloud-check">
             {drive.trouble && !busy && <span className="set-bad" role="status">{TROUBLE[drive.trouble]}</span>}
-            {there ? (
-              <>
-                {drive.copies.length > 1
-                  ? <Choose label={t('In the drive')} value={there.id} options={drive.copies.map(({ id, at }) => [id, moment(at)])} onChange={setAway} />
-                  : <span className="set-aside">{moment(there.at)}</span>}
-                <Button kind="plain" disabled={still} onClick={() => void goBack(there.at, () => api.goBackToDrive(there.id))}>{busy?.what === 'restore' ? `${t('Restoring')}${part}` : t('Restore')}</Button>
-              </>
+            {drive.copies.length > 0 ? (
+              <Made
+                label={t('In the drive')}
+                doing={busy?.what === 'restore' ? `${t('Restoring')}${part}` : undefined}
+                copies={drive.copies.map(({ id, at }) => ({ id, at, does: [{ id: 'back', label: t('Restore'), icon: 'again', disabled: still, run: () => void goBack(at, () => api.goBackToDrive(id)) }] }))}
+              />
             ) : !drive.trouble && <span className="set-aside">{t('None yet')}</span>}
           </Row>
           {!drive.keySafe && !key && (

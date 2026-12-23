@@ -91,6 +91,12 @@ export const AGENT_DOES: { by?: string; name: string; arguments: Record<string, 
   { by: 'Barometer', name: 'set_post', arguments: { post: 'demo-changed', tags: ['Tin roofs', 'Field notes'] } },
   { name: 'set_post', arguments: { post: 'demo-forty', excerpt: 'A log of a wet spring, a heading a day.' } },
   { by: 'Puddle', name: 'set_post', arguments: { post: 'demo-forty', seo_title: 'Forty days of rain' } },
+  // One matter in three posts, to be looked over as one.
+  ...Object.entries({
+    'demo-ready': '四路车、面馆门口、同一个秋天：十二把伞是怎么不见的。',
+    'demo-revising': 'A tenant, a bucket that holds four hours of rain, and a roof that still leaks.',
+    'demo-someday': 'Four hundred gutters in one old town, and eleven of them walked so far.',
+  }).map(([post, seo_description]) => ({ by: 'Barometer', name: 'set_post', arguments: { post, seo_description, why: 'Search descriptions for the drafts' } })),
   { by: 'Eaves', name: 'add_comment', arguments: { post: 'demo-changed', text: 'Is it one week or seven nights? The text says both.' } },
   { by: 'Puddle', name: 'add_comment', arguments: { post: 'demo-changed', text: 'The search title is longer than most results show.' } },
   { name: 'add_comment', arguments: { post: 'demo-asked', on: 'petrichor', text: 'The word is from 1964, by two Australian chemists. Worth half a sentence?' } },

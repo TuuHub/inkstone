@@ -10,7 +10,7 @@ import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
 import { whyNot } from '../../sync/files.ts';
 import { api } from '../../api.ts';
-import { Alt, Caption, Numbered, State, Tools, useCard, useFile, Widths } from './parts.tsx';
+import { Alt, Ask, Caption, Numbered, State, Tools, useCard, useFile, Widths } from './parts.tsx';
 import { Img } from '../../ui/Img.tsx';
 
 export interface GalleryOptions {
@@ -23,7 +23,7 @@ export interface GalleryOptions {
 /** Where a picture on the move would land: before the one under the pointer or after it. */
 interface Move { from: number; x: number; y: number; dx: number; dy: number; at: number; side: 'before' | 'after' }
 
-function Cell({ picture, live, moving, mark, onDown, onAlt, onCrop, onRemove, only }: {
+function Cell({ picture, live, moving, mark, onDown, onAlt, onSaid, onCrop, onRemove, only }: {
   picture: Picture;
   live: boolean;
   moving: boolean;
@@ -31,6 +31,7 @@ function Cell({ picture, live, moving, mark, onDown, onAlt, onCrop, onRemove, on
   only: boolean;
   onDown: (event: React.PointerEvent<HTMLElement>) => void;
   onAlt: (alt: string) => void;
+  onSaid: (said: string) => void;
   onCrop: () => void;
   onRemove: () => void;
 }) {
@@ -39,7 +40,8 @@ function Cell({ picture, live, moving, mark, onDown, onAlt, onCrop, onRemove, on
   const [bad, setBad] = React.useState<string | null>(null);
   const ratio = picture.w && picture.h ? picture.w / picture.h : size ?? 1.5;
   return (
-    <div className="ed-cell" style={{ flex: `${ratio} 1 0`, aspectRatio: String(ratio) }} data-moving={moving || undefined} data-mark={mark ?? undefined}>
+    <div className="ed-spot" style={{ flex: `${ratio} 1 0` }}>
+    <div className="ed-cell" style={{ aspectRatio: String(ratio) }} data-moving={moving || undefined} data-mark={mark ?? undefined}>
       {file.url && bad !== file.url ? (
         <Img
           src={atWidth(file.url, 1200)}
@@ -55,10 +57,15 @@ function Cell({ picture, live, moving, mark, onDown, onAlt, onCrop, onRemove, on
       {live && (
         <span className="ed-cell-tools" onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); }}>
           <Alt value={picture.alt} onSave={onAlt} />
+          {!picture.said && <Ask label={t('Caption')} value="" onSave={onSaid} button={(props) => <Button {...props} icon="letter" label={t('Caption')} />} />}
           {canCrop(picture.src) && file.url && <Button icon="crop" label={t('Crop')} onClick={onCrop} />}
           {!only && <Button icon="close" label={t('Remove')} onClick={onRemove} />}
         </span>
       )}
+    </div>
+    {picture.said && (live
+      ? <span className="ed-said" onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); }}><Ask label={t('Caption')} value={picture.said} onSave={onSaid} button={({ ref, ...props }) => <button type="button" ref={ref} {...props}>{picture.said}</button>} /></span>
+      : <span className="ed-said">{picture.said}</span>)}
     </div>
   );
 }
@@ -163,6 +170,11 @@ function GalleryView(props: NodeViewProps) {
                 mark={move && move.at === index && move.from !== index ? move.side : null}
                 onDown={lift(index)}
                 onAlt={(alt) => set(pictures.map((other, at) => (at === index ? { ...other, alt } : other)))}
+                onSaid={(said) => {
+                  set(pictures.map((other, at) => { if (at !== index) return other; const { said: _, ...rest } = other; return said ? { ...rest, said } : rest; }));
+                  // What was pressed may be gone with the words, and an undo has to reach the text.
+                  requestAnimationFrame(card.select);
+                }}
                 onCrop={() => setCropping(picture)}
                 onRemove={() => set(pictures.filter((_, at) => at !== index))}
               />
@@ -178,9 +190,19 @@ function GalleryView(props: NodeViewProps) {
             <Button
               icon="apart"
               label={t('Split into pictures')}
-              onClick={() => card.become(pictures.map(({ src, alt, w, h }, index) => ({
-                type: 'figure', attrs: { src, alt, w, h, width: 'regular' }, ...(index === pictures.length - 1 && node.content.size ? { content: node.content.toJSON() as object[] } : {}),
-              })))}
+              onClick={() => {
+                const caption = node.content.size ? node.content.toJSON() as object[] : null;
+                const last = pictures.at(-1)!;
+                card.become([
+                  ...pictures.map((picture) => {
+                    const { src, alt, w, h, said } = picture;
+                    const content = said ? [{ type: 'text', text: said }] : picture === last ? caption : null;
+                    return { type: 'figure', attrs: { src, alt, w, h, width: 'regular' }, ...(content ? { content } : {}) };
+                  }),
+                  // What was said of them all, where the last has words of its own.
+                  ...(caption && last.said ? [{ type: 'paragraph', content: caption }] : []),
+                ]);
+              }}
             />
           </Tools>
         )}
@@ -193,7 +215,7 @@ function GalleryView(props: NodeViewProps) {
           many
           onClose={() => setPicking(false)}
           onFiles={(files) => void add(files)}
-          onAddress={({ src, w, h }) => set([...pictures, { src, alt: '', w, h }])}
+          onAddress={({ src, w, h, alt = '' }) => set([...pictures, { src, alt, w, h }])}
           onPhoto={(photo) => {
             set([...pictures, { src: photo.src, alt: photo.alt, w: photo.w, h: photo.h }]);
             void api.usePhoto(photo.src).catch(() => undefined);

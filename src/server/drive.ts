@@ -79,6 +79,7 @@ interface Kept { kind: DriveKind; folder: string; at: string; /** After `drive:`
 const LOCKED = 11;
 const DAY_MS = 24 * 60 * 60_000;
 const SIGN_IN_MS = 20 * 60_000;
+const PORT_MS = 3000;
 /** rclone listens there, and it is the only address its app may send people to. */
 const LISTENS = 'http://127.0.0.1:53682';
 const ASKED = /http:\/\/127\.0\.0\.1:53682\/auth\?state=[\w-]+/u;
@@ -221,6 +222,21 @@ export class Drive implements Away {
     if (kind === 'google' && !client && !this.env.RCLONE_DRIVE_CLIENT_ID) throw new DriveRefusal('other', 'client');
     if (kind === 'google' && client && !client[1]) throw new DriveRefusal('other', 'clientSecret');
     await this.stopAsking();
+    let { child, token, own } = await this.listen(type, kind, client);
+    // Any connection of this machine can be given that port for a moment.
+    for (const until = Date.now() + PORT_MS; !own && Date.now() < until;) {
+      await Bun.sleep(200);
+      ({ child, token, own } = await this.listen(type, kind, client));
+    }
+    const answer = own ? await fetch(own, { redirect: 'manual', proxy: '' }).catch(() => null) : null;
+    const address = URL.parse(answer?.headers.get('location') ?? '');
+    if (address?.protocol !== 'https:') { stop(child); throw new DriveRefusal(own ? 'other' : 'busy'); }
+    this.asking = { kind, child, state: new URL(own).searchParams.get('state')!, client, token };
+    return address.href;
+  }
+
+  /** Without an address of its own, somebody else has the port. */
+  private async listen(type: string, kind: DriveKind, client: [string, string] | null) {
     const child = Bun.spawn(['rclone', 'authorize', type, '--auth-no-open-browser'], {
       env: { ...this.around(this.home), RCLONE_CONFIG: '', ...appOf(kind, client) },
       stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', timeout: SIGN_IN_MS,
@@ -231,11 +247,7 @@ export class Drive implements Away {
       for await (const said of linesOf(child.stderr)) { const address = said.match(ASKED)?.[0]; if (address) found(address); }
       found('');
     })());
-    const answer = own ? await fetch(own, { redirect: 'manual', proxy: '' }).catch(() => null) : null;
-    const address = URL.parse(answer?.headers.get('location') ?? '');
-    if (address?.protocol !== 'https:') { stop(child); throw new DriveRefusal(own ? 'other' : 'busy'); }
-    this.asking = { kind, child, state: new URL(own).searchParams.get('state')!, client, token };
-    return address.href;
+    return { child, token, own };
   }
 
   private async stopAsking(): Promise<void> {

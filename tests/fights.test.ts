@@ -274,7 +274,7 @@ test('of several agents, one is kept or taken back and the others stay', async (
   expect(text(unread.without(id, id, Cleo)!)).toBe('First bones, roasted.\n\nThen patience.');
 
   // Nobody by that name, so nothing happens to anybody else's.
-  expect((await cleo('undo_changes', { post: id, by: 'Dan' })).error).toContain(`only of ${Ben} and ${Cleo}`);
+  expect((await cleo('undo_changes', { post: id, by: 'Dan' })).error).toBe(`There is nothing of that to take back, only of ${Cleo}, ${Ben}.`);
   await cleo('undo_changes', { post: id, by: Ben });
   expect(text()).toBe('First bones.\n\nThen patience, and salt.');
   // Cleo's word came after Ben's and stands. Without it, the title is the one from before both.
@@ -291,6 +291,44 @@ test('of several agents, one is kept or taken back and the others stay', async (
   expect(post(id).unread).toMatchObject({ by: [Cleo], fields: ['title'] });
   unread.takeBack(id, 'owner', Cleo);
   expect(post(id)).toMatchObject({ title: 'Broth', excerpt: 'Clear.', unread: null });
+});
+
+test('what one did for one matter goes back in every post at once, and the rest of it stays', async () => {
+  const [ada, ben] = [as('Ada'), as('Ben')];
+  const ids = [await begin(ada, { title: 'Stock', markdown: 'Bones.' }), await begin(ada, { title: 'Roast', markdown: 'Bones.' }), await begin(ada, { title: 'Bread', markdown: 'Flour.' })];
+  const why = 'Say which bones';
+  for (const id of ids) {
+    await ben('read_post', { post: id });
+    // The words come with the spaces of whoever types them.
+    if (id !== ids[2]) await ben('edit_post', { post: id, edits: [{ find: 'Bones.', replace: 'Veal bones.' }], why: `  ${why.replace(' ', '\n')} ` });
+    await ben('set_post', { post: id, excerpt: 'Slowly.' });
+  }
+  await ben('set_post', { post: ids[0], title: 'Veal stock', why });
+  const text = (id: string) => app.texts.toMarkdown(app.texts.read(store.doc(id)));
+  const Ben = post(ids[0]!).unread.by[0];
+  expect(post(ids[0]!).unread.jobs).toMatchObject([{ by: Ben, why }, { by: Ben, why: '' }]);
+  // Somebody went on in one of them since.
+  change('post', ids[0]!, { title: 'Veal stock' }, { title: 'Veal stock at night' });
+
+  expect((await ada('undo_changes', {})).error).toContain('every post at once');
+  expect((await ada('undo_changes', { why: 'Nothing of the kind' })).error).toContain(`${Ben} (${why})`);
+  expect((await ada('list_posts', {})).posts.find(({ id }: { id: string }) => id === ids[0]).agents_changed).toEqual([{ by: Ben, why }, { by: Ben }]);
+  // One at a time, it is said where else.
+  await ben('set_post', { post: ids[2], title: 'Soda bread', why });
+  const { still_in: left } = await ada('undo_changes', { post: ids[2], why });
+  expect(left.map(({ id }: { id: string }) => id).sort()).toEqual([ids[0], ids[1]].sort());
+  const { taken_back: back, still_in } = await ada('undo_changes', { why });
+  expect(still_in).toBeUndefined();
+  expect(back).toMatchObject({ by: [Ben], fields: ['title'], texts: 2 });
+  expect(back.posts.map(({ title }: { title: string }) => title).sort()).toEqual(['Roast', 'Stock at night']);
+  expect(ids.map(text)).toEqual(['Bones.', 'Bones.', 'Flour.']);
+  expect(post(ids[0]!)).toMatchObject({ title: 'Stock at night', excerpt: 'Slowly.', unread: { fields: ['excerpt'], jobs: [{ by: Ben, why: '' }] } });
+
+  // One post of it can be kept by itself, and then only the others go back.
+  unread.keep(ids[1]!, Ben, '');
+  expect((await ada('undo_changes', { by: Ben })).taken_back.posts.map(({ id }: { id: string }) => id).sort()).toEqual([ids[0], ids[2]].sort());
+  expect(ids.map((id) => post(id).excerpt)).toEqual(['About it.', 'Slowly.', 'About it.']);
+  expect(ids.map((id) => post(id).unread)).toEqual([null, null, null]);
 });
 
 test('a new key leaves the old one be until the site has it', async () => {
@@ -378,4 +416,21 @@ test('two tabs of one browser: a change that one sent while its writer went on w
   expect(post(id).title).toBe(`My good ${title} at home`);
   sent('.5', { title }, { title });
   expect(post(id).title).toBe(`${title} at home`);
+});
+
+test('two tabs of one browser: what one had seen of the other by the time it went on stands once', async () => {
+  const id = await begin(as('Ada'), { title: 'Rain today' });
+  const sent = (change: string, was: string, set: string, from?: number) => store.apply({ id: `${id}-${change}`, model: 'post', record: id, op: 'update', was: { title: was }, set: { title: set }, ...(from === undefined ? {} : { from }), at: new Date().toISOString() } as any) as any;
+  // One writes "cold" and the other "again", without a line. Then the first one sees that, and goes on.
+  sent('one', 'Rain today', 'cold Rain today');
+  sent('two', 'cold Rain today', 'cold Rain again today');
+  sent('one.1', 'Rain again today', 'grey cold Rain again today');
+  expect(post(id).title).toBe('grey cold Rain again today');
+  // It heard that its first words are there, so what it had before the rest has them.
+  sent('three', 'grey cold Rain again today', 'grey cold Rain again today and');
+  sent('three.1', 'grey cold Rain again today and', 'grey cold Rain again today and tomorrow', 0);
+  expect(post(id).title).toBe('grey cold Rain again today and tomorrow');
+  // Whoever sent it is told what they said.
+  const [last] = store.since(store.last() - 1);
+  expect(last!.made).toEqual({ was: { title: 'grey cold Rain again today and' }, set: { title: 'grey cold Rain again today and tomorrow' } });
 });

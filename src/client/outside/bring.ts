@@ -26,9 +26,11 @@ const unwrap = (element: Element) => element.replaceWith(...element.childNodes);
 /** The full picture behind a small one that links to it, and the picture itself. */
 const PICTURE = /\.(?:jpe?g|png|gif|webp|avif)(?:\?\S*)?$/iu;
 
+/** Pictures that wait to be scrolled to keep their address elsewhere. */
+export const waitsAt = (image: Element) => image.getAttribute('data-src') || image.getAttribute('data-lazy-src') || image.getAttribute('data-orig-file');
+
 function settleImage(image: HTMLImageElement): void {
-  // Pictures that wait to be scrolled to keep their address elsewhere.
-  const lazy = image.getAttribute('data-src') || image.getAttribute('data-lazy-src') || image.getAttribute('data-orig-file');
+  const lazy = waitsAt(image);
   if (lazy && (!image.getAttribute('src') || /^data:/u.test(image.getAttribute('src')!))) image.setAttribute('src', lazy);
   const link = image.closest('a');
   if (link && PICTURE.test(link.getAttribute('href') ?? '') && link.querySelectorAll('img').length === 1 && !words(link)) {
@@ -54,15 +56,12 @@ function settleCaption(caption: Element, page: Document): void {
 
 function gallery(page: Document, images: HTMLImageElement[], caption: Element | null, width: string): HTMLElement {
   const row = make(page, 'div', { class: 'kg-gallery-row' });
-  // A picture's own line has no place under a picture here: it says what the picture shows.
   const said = images.map((image) => words(image.closest('figure, li, dl, .gallery-item')?.querySelector('figcaption, .gallery-caption, .blocks-gallery-item__caption')));
   images.forEach((image, index) => {
-    if (!image.getAttribute('alt') && said[index]) image.setAttribute('alt', said[index]);
-    row.append(make(page, 'div', { class: 'kg-gallery-image' }, image));
+    row.append(make(page, 'div', { class: 'kg-gallery-image' }, image, ...(said[index] ? [make(page, 'p', { class: 'kg-gallery-caption' }, said[index])] : [])));
   });
   const box = make(page, 'figure', { class: `kg-card kg-gallery-card ${width}` }, row);
   if (caption) box.append(make(page, 'figcaption', {}, ...caption.childNodes));
-  else if (said.some(Boolean)) box.append(make(page, 'figcaption', {}, said.filter(Boolean).join(' · ')));
   return box;
 }
 
@@ -303,7 +302,12 @@ export function bring(root: HTMLElement, { grammar, keep = false }: BringOptions
     const caption = figure.querySelector(':scope > figcaption');
     const pictures = [...figure.querySelectorAll('img')];
     if (held && !figure.querySelector('video, audio, iframe')) {
-      if (caption) caption.replaceWith(make(page, 'p', {}, ...caption.childNodes));
+      // A block of code has a place for the name of its file.
+      if (figure.matches('.kg-code-card') && caption && words(caption).length <= 100 && !caption.querySelector('a')) continue;
+      if (held.matches('table') && figure.querySelectorAll('table').length === 1 && caption && words(caption).length <= 300 && !caption.querySelector('a') && !held.querySelector('caption')) {
+        held.prepend(make(page, 'caption', {}, words(caption)));
+        caption.remove();
+      } else if (caption) caption.replaceWith(make(page, 'p', {}, ...caption.childNodes));
       unwrap(figure);
     } else if (pictures.length > 1 && !figure.matches('.kg-gallery-card, .kg-bookmark-card') && !figure.querySelector('video, audio, iframe')) {
       figure.replaceWith(gallery(page, pictures, caption, widthOf(figure)));
