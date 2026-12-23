@@ -1,0 +1,24 @@
+import type { Mistakes } from '../models.ts';
+
+const SYNC = 'src/client/sync/sync.ts';
+const APP = 'packages/core/src/server/app.ts';
+const OUTBOX = 'tests/model/outbox.tla.ts';
+
+export default {
+  mistakes: [
+    // The server forgets that it had a change already.
+    { model: 'outbox.tla.ts', file: OUTBOX, right: '  if (has(log, id)) {', wrong: '  if (has(log, id) && id === 3) {', finds: 'nothingIsAppliedTwice' },
+    // The queue lets go of a change when it is sent, not when the server has it.
+    { model: 'outbox.tla.ts', file: OUTBOX, right: '  up = [...up, next[0]!];', wrong: '  up = [...up, next[0]!];\n  queue = queue.filter((id) => id !== next[0]);', finds: 'nothingIsLost' },
+    // After a cut only the latest is told.
+    { model: 'outbox.tla.ts', file: OUTBOX, right: '  for (let at = number + 1; at <= log.length; at += 1) down = [...down, at];', wrong: '  if (log.length > number) down = [...down, log.length];', finds: 'noNumberIsPassedOver' },
+    // Not a mistake: the journey with an answer that was lost, and the change sent again, is among those visited.
+    { model: 'outbox.tla.ts', file: OUTBOX, right: '// Reached:', wrong: 'export const nothingIsEverSentAgain = () => !again;', finds: 'nothingIsEverSentAgain' },
+    // What was on its way when the line was cut is taken to be on its way still.
+    { model: 'sync.tear.ts', file: SYNC, right: '    this.inFlight.clear();\n    this.behind = [];', wrong: '    this.behind = [];', finds: 'all-gets-sent' },
+    // What was written while away goes back only where the server has something new.
+    { model: 'sync.tear.ts', file: SYNC, right: 'if (missing.length > 2 && (', wrong: 'if ((frame.data.length > 2 || !frame.rev) && missing.length > 2 && (', finds: 'nothing-is-lost' },
+    // Whoever sees a post is let write in it.
+    { model: 'sync.tear.ts', file: APP, right: "if (there && kind !== BODY.ask && !writes) line.send", wrong: "if (there && kind !== BODY.ask && !takes) line.send", finds: 'a-right-taken-away-stays-taken' },
+  ],
+} satisfies Mistakes;
