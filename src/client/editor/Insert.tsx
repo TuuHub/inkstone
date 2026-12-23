@@ -12,6 +12,7 @@ import { t } from '#core/shared/words.ts';
 import { openMenu } from '#ui/Over.tsx';
 import { Button, Menu, Pop, useLatest, type MenuItem } from '../ui/ui.tsx';
 import { blockMenu, isTexty } from './menu.ts';
+import { endStep } from './paste.ts';
 import type { SlashItem } from './Slash.tsx';
 
 interface Place { pos: number; top: number }
@@ -225,6 +226,8 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
     const box = dom.getBoundingClientRect();
     event.dataTransfer.setDragImage(dom, 0, Math.min(event.clientY - box.top, 40));
     view.dragging = { slice, move: true };
+    // A move is undone by itself, and not with what was typed before it.
+    endStep(view);
     dragged.current = slice;
     dropByHeight(view, slice);
   };
