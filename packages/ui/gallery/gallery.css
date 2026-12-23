@@ -28,3 +28,4 @@
 .signs { --icon: 20px; display: grid; grid-template-columns: repeat(auto-fill, var(--size-touch)); }
 .signs > * { display: grid; place-items: center; height: var(--size-touch); }
 .beside { display: flex; align-items: center; gap: var(--space-2); }
+.beside > .button { --h: inherit; }

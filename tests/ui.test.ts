@@ -7,9 +7,9 @@ const tokens = await Bun.file('packages/ui/src/tokens.css').text();
 
 /** What says each kind of measure, and which names there are to say it with. Only ever lower a number. */
 const BY_HAND = {
-  corners: [60, '--radius-…, or .nest for what lies inside something round'],
-  letters: [116, '--font-…'],
-  room: [303, '--space-…'],
+  corners: [55, '--radius-…, or .nest for what lies inside something round'],
+  letters: [113, '--font-…'],
+  room: [295, '--space-…'],
   shadows: [37, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [17, '--z-…'],
   time: [63, '--quick, --base, --slow'],
@@ -68,6 +68,12 @@ test('no icon has a size of its own', async () => {
   const drawn = sheets.flatMap((css) => [...plain(css).matchAll(/([^{}]*\.icon[^{}]*)\{([^{}]*)\}/gu)]);
   expect(drawn.length).toBeGreaterThan(20);
   expect(drawn.filter(([, , said]) => /(?:^|[;\s])(?:width|height):\s*[1-9]/u.test(said!)).map(([, name]) => name!.trim())).toEqual([]);
+});
+
+test('a button is given its height, and the rest follows', async () => {
+  const rules = [...plain(await Bun.file('src/client/styles.css').text()).matchAll(/([^{}]*)\{([^{}]*)\}/gu)].filter(([, name]) => /\.button(?:-icon)?\)?\s*$/u.test(name!));
+  expect(rules.length).toBeGreaterThan(20);
+  expect(rules.filter(([, , said]) => /(?:^|[;\s])(?:height|font-size|font|border-radius):/u.test(said!)).map(([, name]) => name!.trim())).toEqual([]);
 });
 
 test('room and heights go in steps of 4', () => {
