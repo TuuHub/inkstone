@@ -23,6 +23,8 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 `bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
 
+`bun tests/load/fill.ts <folder> 10000` makes a library of ten thousand posts, and `bun tests/load/ask.ts <folder>` starts a server on a copy of it and says what readers, sites, browsers and agents cost it. Compare with `--cwd <another checkout>` before and after a change to what many ask for. It takes [wrk](https://github.com/wg/wrk).
+
 ## Adding a package
 
 - First look whether the browser, Bun or something already in `package.json` does it. A few lines of our own are better than a package for a few lines.
