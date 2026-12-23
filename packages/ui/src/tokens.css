@@ -64,6 +64,11 @@
 
   /* An edge, what can be moved, and what floats. */
   --shadow-edge: 0 0 0 1px var(--line);
+  --shadow-edge-2: 0 0 0 1px var(--line-2);
+  /* The line between two that stand on one card. It belongs to the lower one. */
+  --shadow-over: inset 0 1px 0 var(--line);
+  /* What is chosen among pictures and colours. */
+  --shadow-picked: 0 0 0 2px var(--page), 0 0 0 4px var(--accent);
   /* Around a field that is written in, and one that cannot stay as it is. */
   --shadow-focus: 0 0 0 1.5px color-mix(in oklab, var(--accent) 45%, transparent);
   --shadow-wrong: 0 0 0 1.5px color-mix(in oklab, var(--danger) 55%, transparent);
