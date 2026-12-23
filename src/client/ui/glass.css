@@ -8,6 +8,8 @@
     -webkit-backdrop-filter: blur(10px) saturate(2.2); backdrop-filter: blur(10px) saturate(2.2);
     box-shadow: 0 1px 2px light-dark(rgb(38 37 35 / 0.05), rgb(0 0 0 / 0.3)), var(--cast), inset 0 -6px 12px -8px light-dark(rgb(38 37 35 / 0.09), rgb(255 253 249 / 0.07)), inset 0 6px 12px -8px light-dark(#fff, rgb(255 253 249 / 0.13));
   }
+  /* A circle is a circle, whatever the corners of other buttons are like. */
+  .glass, .head .button, .side-foot .button { corner-shape: round; }
   /* Light comes from above at the left, and leaves below at the right. */
   .glass::after {
     content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
