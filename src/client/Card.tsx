@@ -7,6 +7,7 @@ import { CARD_THEMES, cardAddress, cardDay, type CardFacts } from '../shared/car
 import { authorLook } from '../shared/face/address.ts';
 import { authorsOf, inLang, type Post, type SettingsFields, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
+import { Icon } from './icons.tsx';
 import { siteName, usePosts, useSettings, useWorld } from './library.tsx';
 import { Pic, Pics } from './settings/parts.tsx';
 import { Button, Dialog } from './ui/ui.tsx';
@@ -69,7 +70,10 @@ function useLooks(space: Space): (theme: string) => string {
   const facts: CardFacts = latest ? factsOf(world, settings, latest, latest.lang, latest.excerpt) : { title: siteName(world, space.id), site: siteName(world, space.id) };
   return (theme) => cardAddress({ card: space.card, cardTheme: theme }, facts);
 }
-const Look = ({ src }: { src: string }) => <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />;
+function Look({ src }: { src: string }) {
+  const [bad, setBad] = React.useState('');
+  return src === bad ? <Icon name="image" /> : <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(src)} />;
+}
 
 /** Some of them side by side, the one in use always among them. */
 export function CardPicks({ space, onPick }: { space: Space; onPick: (theme: string) => void }) {

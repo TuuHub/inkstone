@@ -165,7 +165,7 @@ export function AddSite() {
         {demo && !found && !looking ? (
           <button type="button" className="set-row set-tall" onClick={(event) => { event.currentTarget.form!.querySelector('input')!.focus(); setText(demo.site); }}>
             <Icon src="" name={demo.site} />
-            <span className="set-who"><b>{demo.site}</b><small>{t('An old blog to try with. The demo reaches no other site')}</small></span>
+            <span className="set-who"><b>{demo.site}</b><small>{t('The demo only reaches this old blog')}</small></span>
           </button>
         ) : url && (
           <div className="set-row set-tall" role="status">

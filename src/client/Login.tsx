@@ -100,8 +100,9 @@ function Field({ label, hint, wrong, type, ...rest }: { label: string; hint?: st
         />
         {secret && <Button icon={shown ? 'hidden' : 'eye'} label={t('Show the password')} aria-pressed={shown} onClick={() => setShown(!shown)} />}
       </div>
-      <Mistake id={`${id}-wrong`}>{wrong}</Mistake>
-      {hint && <p id={`${id}-hint`}>{hint}</p>}
+      {/* What was asked for and is not so yet stands there already. */}
+      <Mistake id={`${id}-wrong`}>{wrong === hint ? null : wrong}</Mistake>
+      {hint && <p id={`${id}-hint`} data-wrong={wrong === hint || undefined} role={wrong === hint ? 'alert' : undefined}>{hint}</p>}
     </div>
   );
 }

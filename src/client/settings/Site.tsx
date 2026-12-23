@@ -303,10 +303,12 @@ export function Site({ item }: { item?: string }) {
   // The server has to have heard of a new one before it can tell.
   useAskAgain(ask.sites, sites.length, 400);
   const space = item === NEW ? null : sites.find(({ id }) => id === item) ?? sites[0];
+  const row = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { row.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [space?.id, sites.length]);
   return (
     <>
       <nav className="sites" aria-label={t('Sites')}>
-        {sites.map((site) => <Link key={site.id} to={to.settings('site', site.id === MAIN ? undefined : site.id)} aria-current={site === space ? 'page' : undefined}>{site.id === MAIN ? settings.name : spaceName(site)}</Link>)}
+        <div ref={row}>{sites.map((site) => <Link key={site.id} to={to.settings('site', site.id === MAIN ? undefined : site.id)} aria-current={site === space ? 'page' : undefined}>{site.id === MAIN ? settings.name : spaceName(site)}</Link>)}</div>
         <Link to={to.settings('site', NEW)} aria-label={t('Add site')} title={t('Add site')} aria-current={space ? undefined : 'page'}><Icon name="plus" size={14} /></Link>
       </nav>
       <NoAnswer to={links} />

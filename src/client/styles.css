@@ -359,7 +359,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 @property --after { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes past { 0% { --before: 0px; --after: 28px; } 12%, 88% { --before: 28px; --after: 28px; } 100% { --before: 28px; --after: 0px; } }
 @supports (animation-timeline: scroll(self inline)) {
-  .head .tabs, .prose table, .doc-table { mask-image: linear-gradient(to right, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self inline); }
+  .head .tabs, .sites > div, .prose table, .doc-table { mask-image: linear-gradient(to right, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self inline); }
 }
 .tab-count { margin-left: 6px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .tabs button[data-blank]:not([aria-pressed='true']) { color: var(--ink-3); }
@@ -483,8 +483,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .row[data-apart]::before { content: ''; position: absolute; left: 14px; right: 14px; margin-top: -42px; border-top: 1px solid var(--line); }
 .menu .row { position: relative; }
 /* A menu is as wide as its longest row, so a share of that would cut the hint which made it so. */
-.menu .row-label { flex: 1 0 auto; max-width: min(320px, 70vw); }
-.menu .row-hint { max-width: min(280px, 50vw); }
+.menu .row-label { flex: 1 1 auto; max-width: min(320px, 70vw); }
+.menu .row-hint { flex: none; max-width: min(280px, 50vw); }
 .menu .row[data-apart]::before { top: -5px; margin: 0; left: 10px; right: 10px; }
 .row[data-danger] { color: var(--danger); }
 .row > .icon:last-child { color: var(--ink-3); }
@@ -946,11 +946,13 @@ button.set-row:hover { background: var(--hover); }
 .slider-now { flex: none; width: 34px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: end; }
 
 /* One site at a time, and room for another. */
-.sites { display: flex; justify-self: start; max-width: 100%; gap: 2px; padding: 2px; overflow-x: auto; border-radius: 9px; background: var(--hover); scrollbar-width: none; }
+.sites { display: flex; justify-self: start; max-width: 100%; padding-right: 2px; align-items: center; border-radius: 9px; background: var(--hover); }
+/* The way to another one stays in sight, however many there are. */
+.sites > div { display: flex; min-width: 0; gap: 2px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
 .sites a { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 28px; max-width: 200px; padding: 0 12px; border-radius: 7px; color: var(--ink-2); white-space: nowrap; }
 .sites a:hover { color: var(--ink); }
 .sites a[aria-current] { background: light-dark(#fff, #3a3938); box-shadow: 0 0 0 0.5px var(--line-2), 0 1px 2px rgb(0 0 0 / 0.06); font-weight: 550; color: var(--ink); }
-.sites a:last-child { width: 32px; padding: 0; justify-content: center; }
+.sites > a { width: 32px; padding: 0; justify-content: center; }
 .site-top { gap: 16px; min-height: 84px; }
 .site-top b { font-size: 16px; font-weight: 600; line-height: 24px; }
 .site-top small { font-size: 14px; line-height: 22px; color: var(--ink-2); }
@@ -1169,6 +1171,7 @@ button.agent-top:hover { background: var(--hover); }
 .door-field { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .door-field label { justify-self: start; padding-bottom: 6px; color: var(--ink-2); font-size: 13px; }
 .door-field > p { padding-top: 6px; font-size: 13px; }
+.door-field > p[data-wrong] { color: var(--danger); }
 .door-box { position: relative; display: flex; align-items: center; }
 .door-box input {
   flex: 1; height: 40px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 10px; background: light-dark(#fff, #1c1c1b); color: var(--ink); font-size: 15px;
@@ -1939,6 +1942,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .looks > button:hover .card { box-shadow: 0 0 0 1px var(--line-2); }
 .looks > button[aria-pressed='true'] .card { box-shadow: 0 0 0 2px var(--accent); }
 .looks .card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.looks .card { display: grid; place-items: center; }
+:is(.looks .card, .pic > span) > .icon { color: var(--ink-3); }
 
 /* --- Publishing ---------------------------------------------------------------------------------------------------- */
 

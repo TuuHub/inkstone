@@ -35,15 +35,18 @@ function Step({ state, children }: { state: 'done' | 'now' | 'next' | 'bad'; chi
 
 /** From the button to the page a reader gets, said step by step. */
 function Progress({ post }: { post: Post }) {
+  const { library } = useWorld();
   const release = useLastRelease(post.id);
   if (!release) return null;
   const { state, error, createdAt, liveAt } = release;
   const down = release.kind === 'unpublish';
+  // A page of our own needs nobody to be told.
+  const elsewhere = !release.url?.startsWith(`${library.origin}/`);
   const told = state === 'live' || state === 'late' || (state === 'sent' && Date.now() - Date.parse(createdAt) > 400);
   return (
     <ol className="steps">
       <Step state="done">{down ? t('Unpublished') : t('Sent')} · {moment(createdAt)}</Step>
-      <Step state={state === 'failed' ? 'bad' : told ? 'done' : 'now'}>{state === 'failed' ? relay(error ?? '') : t('Site notified')}</Step>
+      {(elsewhere || state === 'failed') && <Step state={state === 'failed' ? 'bad' : told ? 'done' : 'now'}>{state === 'failed' ? relay(error ?? '') : t('Site notified')}</Step>}
       <Step state={state === 'live' ? 'done' : state === 'late' ? 'bad' : state === 'failed' ? 'next' : 'now'}>
         {state === 'live' ? `${down ? t('Taken down') : t('Live')}${liveAt ? ` · ${moment(liveAt)}` : ''}` : state === 'late' ? relay(error ?? '') : down ? t('Waiting to come down') : t('Waiting to go live')}
       </Step>

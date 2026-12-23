@@ -290,7 +290,7 @@ test('a text goes by the language it is written in, and says so where it was cal
   // Left out, it is the one that can be read in the letters, or else the first.
   expect([await write({ markdown: english }), await write({ markdown: chinese }), await write({ markdown: 'Rain.' })].map((post) => [post.lang, like(post)])).toEqual([['en', []], ['zh', []], ['zh', []]]);
   const wrong = await write({ markdown: english, lang: 'zh' });
-  expect(like(wrong)).toMatchObject([{ message: 'Reads like English', lang: 'zh', field: 'lang' }]);
+  expect(like(wrong)).toMatchObject([{ message: 'Reads like English, not Chinese', lang: 'zh', field: 'lang' }]);
   // What was only copied over is no translation. What is written for machines does not count.
   const both = await write({ markdown: `${chinese}\n\n\`\`\`\n${english.repeat(4)}\n\`\`\`` });
   await lark.use('write', { post: both.id, lang: 'en', title: 'Gutters', markdown: chinese });
@@ -298,7 +298,7 @@ test('a text goes by the language it is written in, and says so where it was cal
   // Where the original is the wrong one of two, its text is the place to go to.
   await lark.use('write', { post: wrong.id, lang: 'en', title: 'Gutters', markdown: english });
   const [one] = like(await lark.use('read', { post: wrong.id }) as { issues: { message: string }[] });
-  expect(one).toMatchObject({ message: 'Reads like English', lang: 'zh' });
+  expect(one).toMatchObject({ message: 'Reads like English, not Chinese', lang: 'zh' });
   expect(one).not.toHaveProperty('field');
   // With one language there is nothing else it could be called.
   at.store.set('settings', 'settings', { languages: ['zh'] });

@@ -67,7 +67,7 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
     const like = library ? readsLike([...library.languages, lang], `${inLang(post, 'title', lang)}\n${wordsOf(node)}`) : null;
     // Which language is the original is not asked any more once there is another version.
     const alone = texts.every((other) => other.lang === lang || isEmpty(other.node));
-    if (like !== null && like !== lang) add('warn', lang, name(t('Reads like {language}', { language: languageName(like) })), alone ? { field: 'lang' } : { at: { from: 0, to: 0 } });
+    if (like !== null && like !== lang) add('warn', lang, main ? t('Reads like {language}, not {other}', { language: languageName(like), other: languageName(lang) }) : name(t('Reads like {language}', { language: languageName(like) })), alone ? { field: 'lang' } : { at: { from: 0, to: 0 } });
 
     for (const { from, to, message } of findProblems(node, grammar)) add('stop', lang, name(message), { at: { from, to } });
     const bare: { from: number; to: number }[] = [];
