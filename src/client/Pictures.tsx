@@ -10,7 +10,7 @@ import { atWidth } from '#core/shared/pictures.ts';
 import { t } from '#core/shared/words.ts';
 import { ask, NoPhotos } from './answers.ts';
 import { usedBefore } from './glimpses.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { useGlimpses, useWorld } from './library.tsx';
 import { isPicture, PICTURES } from './sync/files.ts';
 import { Button, composing, Dialog, say, useLatest } from './ui/ui.tsx';

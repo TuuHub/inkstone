@@ -7,13 +7,15 @@ import { t, type Words } from '#core/shared/words.ts';
 import { api, type AnswerPart } from './api.ts';
 import { openText } from './editor/here.ts';
 import { matchItems, type SlashItem } from './editor/Slash.tsx';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { useWorld } from './library.tsx';
+import { KEYS } from './shortcuts.ts';
 import { Button, composing, Dialog, isKeys, Keys, say, useMore } from './ui/ui.tsx';
 
-interface Entry { id: string; label: string; how: string; words: string[]; icon: React.ReactNode; item?: SlashItem }
+/** `how`: what is written, or the keys for it as they are now. */
+interface Entry { id: string; label: string; how: string | (() => string); words: string[]; icon: React.ReactNode; item?: SlashItem }
 
-const typed = (id: string, label: Words, how: string, words: string, icon: IconName | string): Entry => ({
+const typed = (id: string, label: Words, how: Entry['how'], words: string, icon: IconName | string): Entry => ({
   id, label: t(label), how, words: words.split(' '), icon: icon.length < 3 ? <span className="glyph" aria-hidden="true">{icon}</span> : <Icon name={icon as IconName} />,
 });
 
@@ -21,17 +23,17 @@ const typed = (id: string, label: Words, how: string, words: string, icon: IconN
 const TYPED: Entry[] = [
   typed('bold', 'Bold', '**…**', 'bold strong jiacu cuti 粗体', 'B'),
   typed('italic', 'Italic', '*…*', 'italic emphasis xieti', 'I'),
-  typed('underline', 'Underline', '⌘U', 'underline xiahuaxian', 'U'),
+  typed('underline', 'Underline', () => KEYS.underline, 'underline xiahuaxian', 'U'),
   typed('highlight', 'Highlight', '==…==', 'highlight mark gaoliang', 'highlighter'),
   typed('strike', 'Strikethrough', '~~…~~', 'strike delete shanchuxian', 'S'),
   typed('inline', 'Inline code', '`…`', 'code daima', 'code'),
-  typed('link', 'Link', '⌘K', 'link url lianjie 网址', 'link'),
+  typed('link', 'Link', () => KEYS.link, 'link url lianjie 网址', 'link'),
   typed('lead', 'Link to a post', '@ [[', 'post link wiki lianjie wenzhang shuanglian 双链 文章', 'posts'),
   typed('cite', 'Refer to a work, figure or formula', '@', 'cite reference figure equation yinyong wenxian 引用 文献 参考', 'works'),
-  typed('comment', 'Comment@margin', '⌘⌥M', 'comment note pizhu', 'comment'),
-  typed('move', 'Move block', '⌥↑ ⌥↓', 'move block yidong 上移 下移', 'grip'),
-  typed('preview', 'Preview', '⌘⇧E', 'preview yulan', 'eye'),
-  typed('publish', 'Publish', '⌘⇧P', 'publish fabu', 'upload'),
+  typed('comment', 'Comment@margin', () => KEYS.comment, 'comment note pizhu', 'comment'),
+  typed('move', 'Move block', () => `${KEYS.raise} ${KEYS.lower}`, 'move block yidong 上移 下移', 'grip'),
+  typed('preview', 'Preview', () => KEYS.preview, 'preview yulan', 'eye'),
+  typed('publish', 'Publish', () => KEYS.publish, 'publish fabu', 'upload'),
 ];
 
 export function Help({ onClose }: { onClose: () => void }) {
@@ -121,7 +123,7 @@ export function Help({ onClose }: { onClose: () => void }) {
               <li key={entry.id} role="option" aria-selected={index === at} className="row" onPointerMove={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => pick(entry)}>
                 {entry.icon}
                 <span className="row-label">{entry.label}</span>
-                {isKeys(entry.how) ? <span className="help-keys">{entry.how.split(' ').map((how) => <Keys key={how} of={how} />)}</span> : <code>{entry.how}</code>}
+                {typeof entry.how === 'function' ? <span className="help-keys">{entry.how().split(' ').map((how) => <Keys key={how} of={how} />)}</span> : isKeys(entry.how) ? <Keys of={entry.how} /> : <code>{entry.how}</code>}
               </li>
             ))}
             {asks && (

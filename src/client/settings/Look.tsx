@@ -8,13 +8,13 @@ import type { Prefs } from '#core/shared/prefs.ts';
 import { chosenTongue, chooseTongue, t, TONGUES, type Tongue } from '#core/shared/words.ts';
 import { leftOut } from '../aside.ts';
 import { useGlimpses, usePosts, useSettings, useTags, useWorld } from '../library.tsx';
-import { Icon } from '../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { Entry, howListed } from '../Posts.tsx';
 import { prefer, usePrefs } from '../prefs.ts';
 import { told } from '../screen.ts';
 import { setScale, setTheme, useScale, useTheme, type Scale, type Theme } from '../theme.ts';
-import { Colour } from '../ui/Colour.tsx';
+import { Colour } from '#ui/Colour.tsx';
 import { Button, Menu, NARROW, Pop, useMedia } from '../ui/ui.tsx';
 import { Pic, Pics, SwitchRow } from './parts.tsx';
 

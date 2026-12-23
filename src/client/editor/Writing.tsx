@@ -12,11 +12,11 @@ import { dirOf, MAIN } from '#core/shared/model.ts';
 import { photoBlock } from '#core/shared/pictures.ts';
 import { LINED, type Picture } from '#core/shared/text/cards.ts';
 import { Code, CodeColours } from './Code.tsx';
-import { CjkTyping } from '#core/shared/text/cjk.ts';
 import { CODE, textNodes } from '#core/shared/text/nodes.ts';
 import { CiteNode } from '#core/shared/text/paper.ts';
 import { t } from '#core/shared/words.ts';
-import { isNarrow } from '../ui/sheet.ts';
+import { Changes, CjkTyping, Composing, showChanges } from '#tiptap/index.ts';
+import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
 import { useShell } from '../shell.ts';
 import { useDraws, useKeptPosts, useSettings, useWorld } from '../library.tsx';
@@ -36,14 +36,12 @@ import { Bookmark, Embed } from './cards/Pages.tsx';
 import { Tables } from './cards/Tables.tsx';
 import { hand, Widget } from './cards/Widget.tsx';
 import { Carets, type CaretHost } from './carets.ts';
-import { Composing } from './composing.ts';
-import { Changes, showChanges } from './changes.ts';
 import { CITES, citeItems, Cites, LOOKUP } from './cite.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
 import { Find } from './find.ts';
 import { Formula } from './Formula.tsx';
-import { Hand } from './hand.ts';
+import { inHand } from './hand.ts';
 import { HtmlBlock } from './HtmlBlock.tsx';
 import { useHost } from './host.ts';
 import { holdHere } from './here.ts';
@@ -61,7 +59,7 @@ import { References } from './References.tsx';
 import { Remarker } from './Remarker.tsx';
 import { Heard } from './heard.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
-import { Slash, SlashMenu, slashItems, usedFirst, type SlashItem, type SlashOptions } from './Slash.tsx';
+import { Slash, SlashMenu, slashItems, usedFirst, without, type SlashItem, type SlashOptions } from './Slash.tsx';
 import { nameFor, picked, snippetItems } from './snippets.ts';
 import { Align } from './align.ts';
 import { Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
@@ -178,11 +176,11 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Music.configure({ sources: songSources }),
       ...cards(files),
       CjkTyping,
-      ...(editable ? [Hand.configure({ lang })] : []),
+      ...(editable ? inHand(lang) : []),
       HtmlBlock,
       Maths, Equation, CiteNode, References, Numbers.configure({ lang }),
       Lint.configure({ grammar: grammarNow }),
-      Changes,
+      Changes.configure({ deletedBlock: () => t('Deleted block') }),
       Find,
       Align,
       Composing.configure({ hold: () => sync.compose(body) }),
@@ -194,7 +192,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,
-      Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
+      Keys.configure({ onRemark: remark, onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
     ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body, bare]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
@@ -285,8 +283,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   );
   // The manual is written in by whoever reads it, and nothing of theirs is kept.
   const items = React.useMemo(
-    () => (bare ? every : usedFirst(every, likes.recent).map((item) => (item.id === 'help' ? item : { ...item, run: (on: Editor) => { used(item.id); item.run(on); } }))),
-    [every, bare, likes.recent],
+    () => (bare ? every : usedFirst(without(every, likes.out), likes.recent).map((item) => (item.id === 'help' || item.out ? item : { ...item, run: (on: Editor) => { used(item.id); item.run(on); } }))),
+    [every, bare, likes.recent, likes.out],
   );
 
   React.useLayoutEffect(() => { itemsNow.current = items; });
@@ -325,7 +323,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
-      {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
+      {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} leaves={!bare} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
       {ready && editable && <Insert editor={editor} bare={!likes.tools} items={items} host={host} scroller={scroller} onKeep={keepIt && askName} />}

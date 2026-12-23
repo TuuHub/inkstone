@@ -10,7 +10,7 @@ import { MusicNode } from '#core/shared/text/nodes.ts';
 import { t } from '#core/shared/words.ts';
 import { ask, useSettled } from '../answers.ts';
 import { api } from '../api.ts';
-import { Icon } from '../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Button, composing } from '../ui/ui.tsx';
 import { Tools } from './cards/parts.tsx';
 import { insertBlock } from './blocks.ts';

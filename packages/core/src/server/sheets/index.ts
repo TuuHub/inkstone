@@ -105,7 +105,7 @@ export class Sheets {
   }
   /** One of those, and nothing that is not in the text. */
   async far(post: Post, lang: string, src: string): Promise<Uint8Array<ArrayBuffer> | null> {
-    return Object.values((await this.typst(post, lang)).pictures).includes(src) ? this.taken(src) : null;
+    return Object.values((await this.typst(post, lang)).pictures).includes(src) ? this.taken(src).catch(() => null) : null;
   }
 
   /** The source and its pictures, for a folder of its own. */

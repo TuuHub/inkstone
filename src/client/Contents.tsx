@@ -7,13 +7,13 @@ import type { CSSProperties } from 'react';
 import { tellsState, type Post, type Space } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { postMenu } from './actions.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';
 import { Dot, useStanding, useStandingWords } from './parts.tsx';
 import { Link, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { byHeight, drag, notesIn, place, useDrop } from './spaces.tsx';
-import { openMenu } from './ui/Over.tsx';
+import { openMenu } from '#ui/Over.tsx';
 import { Button, Menu, Pop } from './ui/ui.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
 

@@ -1,0 +1,23 @@
+{
+  "name": "inkstone-merge",
+  "version": "0.1.0",
+  "description": "Brings together what two people wrote apart, in records and in Yjs documents, without losing a word",
+  "license": "MIT",
+  "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/merge#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/TuuHub/inkstone.git", "directory": "packages/merge" },
+  "keywords": ["merge", "three-way-merge", "yjs", "offline", "collaboration", "cjk"],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./dist/types/src/index.d.ts", "default": "./dist/index.js" },
+    "./yjs": { "types": "./dist/types/src/yjs.d.ts", "default": "./dist/yjs.js" }
+  },
+  "files": ["dist/*.js", "dist/types/src"],
+  "scripts": {
+    "check": "tsc",
+    "build": "rm -rf dist && bun build src/index.ts src/yjs.ts --outdir=dist --packages=external --splitting && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
+    "prepublishOnly": "bun run check && bun run build"
+  },
+  "peerDependencies": { "yjs": "^13.6.0" },
+  "peerDependenciesMeta": { "yjs": { "optional": true } }
+}

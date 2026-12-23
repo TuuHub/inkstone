@@ -14,7 +14,7 @@ import { begunAs, blanksFor, fill, filled } from '../shared/templates.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import { placesOf } from '../shared/says.ts';
 import type { Presence, Thrown, Tx } from '../shared/protocol.ts';
-import { bring, pick } from '../shared/merge.ts';
+import { mergeRecord, pick } from '../shared/merge.ts';
 import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blocks/guide.ts';
 import { way, withLeave, type Way } from '../shared/may.ts';
 import { hash, may, type Ability, type Agent, type Permission } from './auth.ts';
@@ -278,7 +278,7 @@ export class Agents {
   private change = (tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent, why?: string): Outcome => {
     const before = tx.op === 'update' ? this.store.get(tx.model, tx.record) as unknown as Record<string, unknown> | null : null;
     const knew = before && this.knew(tx.model, tx.record, agent);
-    const { set, over, kept } = before ? bring(pick(knew!, Object.keys(tx.set).filter((key) => key in knew!)), tx.set, before, () => true) : { set: tx.set, over: {}, kept: [] };
+    const { set, over, kept } = before ? mergeRecord(pick(knew!, Object.keys(tx.set).filter((key) => key in knew!)), tx.set, before, () => true) : { set: tx.set, over: {}, kept: [] };
     const done = this.store.apply({ ...tx, set, id: crypto.randomUUID(), at: new Date().toISOString() }, agent.name, agent.may === 'publish');
     if ('refused' in done) throw new Mistake(REFUSED[done.refused] ?? `The value for "${done.refused}" cannot be used.`);
     if (before && tx.model === 'post') this.unread.noteFields(before as unknown as Post, set, agent.name, why);

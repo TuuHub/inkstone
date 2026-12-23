@@ -8,9 +8,9 @@ import { download } from '../actions.ts';
 import { ask, heard } from '../answers.ts';
 import { api, Refused, type Backups as Plan, type Drive, type DriveField, type DriveForm, type DriveKind, type DriveTrouble } from '../api.ts';
 import { Ask } from '../Docs.tsx';
-import { Icon } from '../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Choose, Copied, Group, SetRow as Row, Tabs } from '../parts.tsx';
-import { sure } from '../ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { Button, Menu, type MenuItem, moment, Pop, say } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 

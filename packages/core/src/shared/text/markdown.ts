@@ -5,7 +5,7 @@ import type { JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import type { CalloutColor } from './cards.ts';
-import { CJK } from './cjk.ts';
+import { CJK } from '../../../../tiptap/src/cjk.ts';
 import { placed } from './maths.ts';
 import { parseMusicDirective, type SongSource } from './music-input.ts';
 import { REFERENCES } from './paper.ts';

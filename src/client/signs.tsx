@@ -1,7 +1,7 @@
 // Marks that are not drawn for this app: Inkstone's own, and those of the tools
 // that a page of the manual is about, by the name of the page.
 
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 
 /** Inkstone's: a round stone, the ink gathered at its low end. */
 export const Ring = ({ size = 20 }: { size?: number }) => <svg className="logo" viewBox="0 0 32 32" width={size} height={size} aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M16 2a14 14 0 1 0 0 28 14 14 0 0 0 0-28Zm1.2 1.9a9.6 9.6 0 1 1 0 19.2 9.6 9.6 0 0 1 0-19.2Z" /></svg>;

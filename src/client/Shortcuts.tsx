@@ -4,8 +4,9 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { Icon } from './icons.tsx';
-import { KEYS, PARTS, useFirst, type Part } from './shortcuts.ts';
+import { Icon } from '#ui/icons.tsx';
+import { go, to } from './route.ts';
+import { KEYS, keysOf, PARTS, useFirst, type Part } from './shortcuts.ts';
 import { Button, composing, Keys, useMore } from './ui/ui.tsx';
 
 let open = false;
@@ -61,6 +62,7 @@ function Open({ of }: { of: Part['id'] }) {
       <div className="guide-top">
         <h2>{t('Shortcuts')}</h2>
         <Keys of={KEYS.guide} />
+        <Button icon="gear" label={t('Change shortcuts')} onClick={() => { close(); go(to.settings('keys')); }} />
         <Button icon="close" label={t('Close')} shortcut={KEYS.back} onClick={close} />
       </div>
       <label className="guide-find">
@@ -72,7 +74,7 @@ function Open({ of }: { of: Part['id'] }) {
           <section key={part.id}>
             <h3>{part.name}</h3>
             <dl>
-              {part.list.map(({ label, keys }) => <div key={label}><dt>{label}</dt><dd>{keys.map((of_) => <Keys key={of_} of={of_} />)}</dd></div>)}
+              {part.list.map((told) => <div key={told.label}><dt>{told.label}</dt><dd>{keysOf(told).map((of_) => <Keys key={of_} of={of_} />)}</dd></div>)}
             </dl>
           </section>
         ))}
@@ -86,6 +88,6 @@ function Open({ of }: { of: Part['id'] }) {
 export function Awaited() {
   const first = useFirst();
   if (!first) return null;
-  const next = PARTS.flatMap(({ list }) => list).flatMap(({ label, keys }) => keys.filter((of) => of.startsWith(`${first} `)).map((of) => ({ label, key: of.slice(2) })));
+  const next = PARTS.flatMap(({ list }) => list).flatMap((told) => keysOf(told).filter((of) => of.startsWith(`${first} `)).map((of) => ({ label: told.label, key: of.slice(2) })));
   return <div className="awaited" role="status"><Keys of={first} />{next.map(({ label, key }) => <span key={key}><Keys of={key} />{label}</span>)}</div>;
 }

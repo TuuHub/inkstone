@@ -5,90 +5,22 @@ import * as sqlite from 'bun:sqlite';
 import { join as path } from 'node:path';
 
 import { Backups } from '#core/server/backup.ts';
-import { kept } from '#core/server/speech/makers.ts';
-import { encode, join, readTrack, readWave, soundFrom } from '#core/server/speech/sound.ts';
 import { Texts } from '#core/server/text.ts';
-import { goesOn, LINES, newestOf, NEW_CHOICE, partsOf, priceOf, pronounced, secondsOf, withCues, type Reading, type SpeechSettings } from '#core/shared/speech.ts';
+import { NEW_CHOICE, partsOf, type Reading, type SpeechSettings } from '#core/shared/speech.ts';
+import { ADDRESS, AWAY, KEY, mood, REACH } from '../packages/speech/tests/maker.ts';
 import { Place, until } from './fakes.ts';
 
 type Any = Record<string, any>;
-const RATE = 24000;
-/** A hum of so many seconds, as bare samples. */
-const hum = (seconds: number, rate = RATE) => {
-  const samples = Int16Array.from({ length: Math.round(seconds * rate) }, (_, at) => Math.round(9000 * Math.sin(at / rate * 2 * Math.PI * 220)));
-  return new Uint8Array(samples.buffer);
-};
-const wave = (pcm: Uint8Array, rate = RATE, channels = 1) => {
-  const head = Buffer.alloc(44);
-  head.write('RIFF', 0); head.writeUInt32LE(36 + pcm.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(channels, 22);
-  head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * channels * 2, 28); head.writeUInt16LE(channels * 2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(pcm.length, 40);
-  return new Uint8Array(Buffer.concat([head, pcm]));
-};
-
-// --- Whoever reads -----------------------------------------------------------------
-
-const KEY = 'a-key-that-nobody-may-see';
-const asked: { maker: string; body: Any; key: string | null }[] = [];
-let sour: { status: number; body: object } | null = null;
-let slow = 0;
-/** What the makers offer, and which of it they do not let anybody use. */
-let offered: string[] | null = null;
-let broken = '';
-let lookups = 0;
-let heard: string | null = null;
-const maker = Bun.serve<{ key: string; model: string; style: string; format: Any }>({
-  port: 0,
-  async fetch(request, server) {
-    const url = new URL(request.url);
-    if (url.pathname === '/realtime') {
-      const [, key = ''] = (request.headers.get('sec-websocket-protocol') ?? '').split(', openai-insecure-api-key.');
-      if (key !== KEY) return new Response(null, { status: 401 });
-      return server.upgrade(request, { headers: { 'Sec-WebSocket-Protocol': 'realtime' }, data: { key, model: url.searchParams.get('model')!, style: '', format: {} } }) ? undefined : new Response(null, { status: 400 });
-    }
-    if (request.method === 'GET') {
-      lookups += 1;
-      if (!offered || ![request.headers.get('x-goog-api-key'), request.headers.get('authorization')?.slice(7)].includes(KEY)) return new Response(null, { status: 403 });
-      return Response.json(url.pathname === '/v1beta/models' ? { models: offered.map((id) => ({ name: `models/${id}` })) } : url.pathname === '/models' ? { data: offered.map((id) => ({ id })) } : {});
-    }
-    const body = await request.json() as Any;
-    if (broken && body.model === broken) return Response.json({ error: { message: 'This model does not do that' } }, { status: 400 });
-    if (slow) await Bun.sleep(slow);
-    if (sour) return Response.json(sour.body, { status: sour.status });
-    if (url.pathname === '/v1beta/interactions') {
-      const { text, annotations } = body.input[0].content[0];
-      asked.push({ maker: 'gemini', body: { text, style: annotations?.[0].style ?? '', voice: body.generation_config.speech_config[0].voice, model: body.model }, key: request.headers.get('x-goog-api-key') });
-      return Response.json({ steps: [{ type: 'thought' }, { type: 'model_output', content: [{ type: 'audio', mime_type: 'audio/wav', data: Buffer.from(wave(hum(0.5 + text.length / 100))).toString('base64') }] }] });
-    }
-    if (url.pathname === '/v1/audio/speech') {
-      asked.push({ maker: 'custom', body, key: request.headers.get('authorization') });
-      return new Response(await encode(hum(1), RATE) as Uint8Array<ArrayBuffer>, { headers: { 'Content-Type': 'audio/mpeg' } });
-    }
-    return url.pathname === '/away/audio/speech' ? Response.redirect('/v1/audio/speech', 307) : new Response(null, { status: 404 });
-  },
-  websocket: {
-    message(socket, message) {
-      const event = JSON.parse(String(message)) as Any;
-      if (event.type === 'session.update') { socket.data.style = event.session.instructions; socket.data.format = event.session.audio.output; return; }
-      const said = event.response.input[0].content[0].text.split('\n\n').slice(1).join('\n\n');
-      asked.push({ maker: 'openai', body: { text: said, style: socket.data.style, voice: socket.data.format.voice, model: socket.data.model }, key: socket.data.key });
-      const sound = Buffer.from(hum(1));
-      for (const at of [0, 1]) socket.send(JSON.stringify({ type: 'response.output_audio.delta', delta: sound.subarray(at * sound.length / 2, (at + 1) * sound.length / 2).toString('base64') }));
-      socket.send(JSON.stringify({ type: 'response.output_audio_transcript.delta', delta: heard ?? said }));
-      socket.send(JSON.stringify({ type: 'response.done', response: { status: 'completed' } }));
-    },
-  },
-});
-const there = `http://localhost:${maker.port}`;
 
 const at = new Place();
-at.env = { SPEECH_GEMINI_URL: there, SPEECH_OPENAI_URL: `${there.replace('http', 'ws')}/realtime`, SPEECH_INSIDE: `${there}/v1, ${there}/away` };
+at.env = { SPEECH_GEMINI_URL: REACH.gemini, SPEECH_OPENAI_URL: REACH.openai, SPEECH_INSIDE: `${ADDRESS}, ${AWAY}` };
 const ask = async <T = Any>(method: string, to: string, body?: unknown, cookie = at.cookie): Promise<{ status: number; data: T }> => {
   const answer = await fetch(`${at.origin}/api/${to}`, { method, headers: { origin: at.origin, cookie }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: answer.status, data: await answer.json().catch(() => ({})) as T };
 };
 beforeAll(async () => { await at.start(); });
-afterAll(() => { at.stop(); void maker.stop(true); });
-afterEach(() => { offered = null; broken = ''; sour = null; heard = null; slow = 0; asked.length = 0; });
+afterAll(() => at.stop());
+afterEach(() => mood.calm());
 
 const texts = new Texts([]);
 /** Puts a post there, or writes all of it anew. */
@@ -109,33 +41,6 @@ async function made(body: string, how: object = {}): Promise<Reading> {
   await until(() => { void look(body).then((next) => { now = next; }); return !at.up!.app.busy && !now.making && (now.trouble || !now.left.parts || 'only' in how); }, 'it to be read out');
   return look(body);
 }
-
-// --- Sound ----------------------------------------------------------------------------
-
-test('a wave becomes MP3 of the same length, whatever kind of wave', async () => {
-  const mono = (await soundFrom(wave(hum(2))))!;
-  expect(Math.abs(mono.seconds - 2)).toBeLessThan(0.1);
-  expect(mono.mp3.length).toBeLessThan(20_000);
-  const two = new Int16Array(hum(1, 44100).buffer);
-  const stereo = Int16Array.from({ length: two.length * 2 }, (_, index) => two[index >> 1]!);
-  expect(readWave(wave(new Uint8Array(stereo.buffer), 44100, 2))).toMatchObject({ rate: 44100 });
-  expect(Math.abs((await soundFrom(wave(hum(1, 8000), 8000)))!.seconds - 1)).toBeLessThan(0.1);
-  expect(await soundFrom(new TextEncoder().encode('{"error":"no"}'))).toBeNull();
-});
-
-test('pieces go behind one another, with a breath between and a table on top', async () => {
-  const [a, b] = [await encode(hum(1), RATE), await encode(hum(2), RATE)];
-  const cover = new Uint8Array([...new TextEncoder().encode('ID3'), 4, 0, 0, 0, 0, 0, 20, ...new Uint8Array(20)]);
-  const whole = await join([new Uint8Array([...cover, ...a]), b]);
-  expect(whole.times).toHaveLength(2);
-  expect(whole.times[0]![0]).toBe(0);
-  expect(whole.times[1]![0] - whole.times[0]![1]).toBeGreaterThan(0.4);
-  expect(whole.seconds).toBeCloseTo(whole.times[1]![1], 5);
-  const track = readTrack(whole.mp3)!;
-  expect(track.seconds).toBeCloseTo(whole.seconds, 5);
-  // Whole again, it has a table of its own and not the old one as sound.
-  expect(readTrack((await join([whole.mp3])).mp3)!.seconds).toBeCloseTo(whole.seconds, 5);
-});
 
 // --- Words ------------------------------------------------------------------------------
 
@@ -175,31 +80,6 @@ test('a long paragraph is read in pieces that end with a sentence', () => {
   expect(parts.every(({ source }) => source.length <= 1200 && source.endsWith('。'))).toBe(true);
 });
 
-test('words that are said otherwise, and directions in any tongue', () => {
-  expect(pronounced('Gunn and Gunnar in 重庆 at 80 后', [['Gunn', '冈恩'], ['重庆', '崇庆'], ['80 后', '八零后']])).toBe('冈恩 and Gunnar in 崇庆 at 八零后');
-  expect(pronounced('C++ (a.b)', [['C++', 'see plus plus'], ['a.b', 'x']])).toBe('see plus plus (x)');
-  expect(withCues('好。[停顿] 走 [Whisper] 吧 [1]', (cue) => `<${cue}>`)).toBe('好。<pause> 走 <whisper> 吧 [1]');
-});
-
-test('which stretch is still which after somebody has written on', () => {
-  expect(goesOn(['a one', 'b two', 'c three'], ['new here', 'a one', 'c three', 'b two'])).toEqual([null, 0, 2, 1]);
-  expect(goesOn(['The rain falls on the town', 'x'], ['The rain fell on the old town', 'x'])).toEqual([0, 1]);
-});
-
-test('a voice made for talking is held to the text', () => {
-  expect(kept('What is the capital of France?', 'What is the capital of France')).toBe(true);
-  expect(kept('What is the capital of France?', 'The capital of France is Paris, a city on the Seine that is known for its museums.')).toBe(false);
-  expect(kept('你好吗？[停顿] 今天下雨。', '你好吗？今天下雨。')).toBe(true);
-});
-
-test('what it costs, before and after the new year', () => {
-  const [before, after] = [Date.UTC(2026, 11, 31), Date.UTC(2027, 0, 1)];
-  expect(priceOf('gemini', 'gemini-3.8-flash-tts', 60, before)).toBeCloseTo(0.0135, 6);
-  expect(priceOf('gemini', 'gemini-3.8-flash-tts', 60, after)).toBeCloseTo(0.027, 6);
-  expect(priceOf('custom', 'kokoro', 60)).toBeNull();
-  expect(secondsOf('每一滴雨，都是一百万次没有错过。')).toBeGreaterThan(2);
-});
-
 // --- The whole way ------------------------------------------------------------------------
 
 test('a key goes in and never comes out', async () => {
@@ -229,9 +109,9 @@ test('a key goes in and never comes out', async () => {
 test('a line is read out to hear how it sounds, and paid for once', async () => {
   const first = await ask('POST', 'speech/tries', { text: 'Hello there', voice: 'Kore', style: 'Calm.' });
   expect(first.status).toBe(201);
-  expect(asked).toEqual([{ maker: 'gemini', body: { text: 'Hello there', style: 'Calm.', voice: 'Kore', model: 'gemini-3.8-flash-tts' }, key: KEY }]);
+  expect(mood.asked).toEqual([{ maker: 'gemini', body: { text: 'Hello there', style: 'Calm.', voice: 'Kore', model: 'gemini-3.8-flash-tts' }, key: KEY }]);
   await ask('POST', 'speech/tries', { text: 'Hello there', voice: 'Kore', style: 'Calm.' });
-  expect(asked).toHaveLength(1);
+  expect(mood.asked).toHaveLength(1);
   const { tries, spent } = (await ask<SpeechSettings>('GET', 'speech')).data;
   expect(tries).toHaveLength(1);
   expect(tries[0]).toMatchObject({ text: 'Hello there', voice: 'Kore', style: 'Calm.' });
@@ -244,62 +124,52 @@ test('only what was changed is made again', async () => {
   const id = await post('rain-one', 'One is here.\n\nTwo is here.\n\nThree is here.');
   expect(await look(id)).toMatchObject({ left: { parts: 4 }, whole: null, readers: null });
   const all = await made(id);
-  expect(asked.map(({ body }) => body.text).sort()).toEqual(['One is here.', 'The rain', 'Three is here.', 'Two is here.']);
+  expect(mood.asked.map(({ body }) => body.text).sort()).toEqual(['One is here.', 'The rain', 'Three is here.', 'Two is here.']);
   expect(all).toMatchObject({ left: { parts: 0, cost: 0 }, trouble: null });
   expect(all.whole!.seconds).toBeGreaterThan(all.parts.reduce((sum, { seconds }) => sum + seconds, 0));
 
-  asked.length = 0;
+  mood.asked.length = 0;
   await post(id, 'One is here.\n\nTwo is over there.\n\nThree is here.');
   const next = await look(id);
   expect(next.parts.map(({ stand }) => stand)).toEqual(['made', 'made', 'old', 'made']);
   expect(next.whole).toBeNull();
   await made(id);
-  expect(asked.map(({ body }) => body.text)).toEqual(['Two is over there.']);
+  expect(mood.asked.map(({ body }) => body.text)).toEqual(['Two is over there.']);
 
   // Another reading of one, though nothing about it is new.
-  asked.length = 0;
+  mood.asked.length = 0;
   await made(id, { only: [1], again: true });
-  expect(asked).toHaveLength(1);
-});
-
-test('the newest of a line, whatever else there is', () => {
-  const [flash, lite] = LINES.gemini;
-  const there = ['gemini-3.9-flash-tts', 'gemini-3.10-flash-tts', 'gemini-3.10-flash', 'gemini-4-flash-tts-preview', 'gemini-3.8-flash-lite-tts', 'gemini-2.5-pro-preview-tts'];
-  expect(newestOf(flash!, there)).toEqual(['gemini-3.10-flash-tts', 'gemini-3.9-flash-tts']);
-  expect(newestOf(lite!, there)).toEqual(['gemini-3.8-flash-lite-tts']);
-  expect(newestOf(flash!, null)).toEqual(['gemini-3.8-flash-tts']);
-  expect(newestOf(flash!, [])).toEqual(['gemini-3.8-flash-tts']);
-  expect(newestOf(LINES.openai[1]!, ['gpt-realtime', 'gpt-realtime-2.1', 'gpt-realtime-3', 'gpt-realtime-3-mini', 'gpt-realtime-translate'])).toEqual(['gpt-realtime-3', 'gpt-realtime-2.1']);
+  expect(mood.asked).toHaveLength(1);
 });
 
 test('a new model is taken by itself, and what was made stays', async () => {
   const id = await post('rain-new', 'Made before the new one.');
   await made(id);
-  expect(asked.every(({ body }) => body.model === 'gemini-3.8-flash-tts')).toBe(true);
+  expect(mood.asked.every(({ body }) => body.model === 'gemini-3.8-flash-tts')).toBe(true);
 
   // As if a day had gone by.
   const later = () => { (at.up!.db as never as sqlite.Database).query('UPDATE speech_models SET at = 0').run(); };
-  offered = ['gemini-3.8-flash-tts', 'gemini-3.9-flash-tts', 'gemini-3.8-flash-lite-tts'];
+  mood.offered = ['gemini-3.8-flash-tts', 'gemini-3.9-flash-tts', 'gemini-3.8-flash-lite-tts'];
   later();
-  lookups = 0;
+  mood.lookups = 0;
   // Reading alone asks for nothing new.
   await ask('POST', 'speech/tries', { text: 'Before anybody looked' });
-  expect([lookups, asked.at(-1)!.body.model]).toEqual([0, 'gemini-3.8-flash-tts']);
+  expect([mood.lookups, mood.asked.at(-1)!.body.model]).toEqual([0, 'gemini-3.8-flash-tts']);
   const { models, choice } = (await ask<SpeechSettings>('GET', 'speech')).data;
   expect(choice.models.gemini).toBe('flash');
   expect(models).toEqual({ lines: [{ id: 'flash', now: 'gemini-3.9-flash-tts' }, { id: 'flash-lite', now: 'gemini-3.8-flash-lite-tts' }], fixed: ['gemini-3.9-flash-tts', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] });
   expect((await look(id)).left.parts).toBe(0);
-  asked.length = 0;
+  mood.asked.length = 0;
   await post(id, 'Made before the new one.\n\nAnd after it.');
   await made(id);
-  expect(asked.map(({ body }) => [body.text, body.model])).toEqual([['And after it.', 'gemini-3.9-flash-tts']]);
+  expect(mood.asked.map(({ body }) => [body.text, body.model])).toEqual([['And after it.', 'gemini-3.9-flash-tts']]);
   // Nor does it afterwards.
-  expect(lookups).toBe(1);
+  expect(mood.lookups).toBe(1);
 
   // One that does not work leaves it to the one before, and is not asked again and again.
-  broken = 'gemini-3.9-flash-tts';
+  mood.broken = 'gemini-3.9-flash-tts';
   expect((await ask('POST', 'speech/tries', { text: 'It does not work' })).status).toBe(201);
-  expect(asked.at(-1)!.body.model).toBe('gemini-3.8-flash-tts');
+  expect(mood.asked.at(-1)!.body.model).toBe('gemini-3.8-flash-tts');
   expect((await ask<SpeechSettings>('GET', 'speech')).data.models.lines[0]!.now).toBe('gemini-3.8-flash-tts');
   // Held on to by name, it is that one or nothing.
   await ask('PATCH', 'speech', { models: { gemini: 'gemini-3.9-flash-tts' } });
@@ -307,15 +177,15 @@ test('a new model is taken by itself, and what was made stays', async () => {
   await ask('PATCH', 'speech', { models: { gemini: 'flash' } });
 
   // One that is gone is found out, though nobody opened the settings.
-  offered = ['gemini-4-flash-tts'];
-  broken = 'gemini-3.8-flash-tts';
+  mood.offered = ['gemini-4-flash-tts'];
+  mood.broken = 'gemini-3.8-flash-tts';
   later();
-  lookups = 0;
+  mood.lookups = 0;
   expect((await ask('POST', 'speech/tries', { text: 'The old one is gone' })).status).toBe(201);
-  expect([lookups, asked.at(-1)!.body.model]).toEqual([1, 'gemini-4-flash-tts']);
+  expect([mood.lookups, mood.asked.at(-1)!.body.model]).toEqual([1, 'gemini-4-flash-tts']);
 
   // A maker that does not answer changes nothing.
-  offered = null;
+  mood.offered = null;
   later();
   expect((await ask<SpeechSettings>('GET', 'speech')).data.models.lines[0]!.now).toBe('gemini-4-flash-tts');
 });
@@ -327,8 +197,8 @@ test('what is said by hand goes along with the text', async () => {
   await change({ at: 2, source: 'The end.', skip: true });
   await ask('PATCH', `speech/of/${id}`, { voice: 'Puck', style: 'Warm.' });
   await made(id);
-  expect(asked.map(({ body }) => body)).toEqual(expect.arrayContaining([expect.objectContaining({ text: 'It is <long pause> two hundredths of a millimetre wide.', style: 'Warm.\nSlowly.', voice: 'Puck' })]));
-  expect(asked).toHaveLength(2);
+  expect(mood.asked.map(({ body }) => body)).toEqual(expect.arrayContaining([expect.objectContaining({ text: 'It is <long pause> two hundredths of a millimetre wide.', style: 'Warm.\nSlowly.', voice: 'Puck' })]));
+  expect(mood.asked).toHaveLength(2);
 
   // Another end of the sentence reaches what is said too.
   await post(id, 'A new one first.\n\nIt is 0.02 mm wide and falls.\n\nThe end.');
@@ -353,14 +223,14 @@ test('the limit of the month, and what else can go wrong', async () => {
   const { spent } = (await ask<SpeechSettings>('GET', 'speech')).data;
   await ask('PATCH', 'speech', { limit: spent.cost });
   expect((await made(id)).trouble).toEqual({ kind: 'limit' });
-  expect(asked).toHaveLength(0);
+  expect(mood.asked).toHaveLength(0);
   await ask('PATCH', 'speech', { limit: 5 });
 
-  sour = { status: 400, body: { error: { message: `API key not valid: ${KEY}` } } };
+  mood.sour = { status: 400, body: { error: { message: `API key not valid: ${KEY}` } } };
   const { trouble } = await made(id);
   expect(trouble!.kind).toBe('key');
   expect(trouble!.said).not.toContain(KEY);
-  sour = null;
+  mood.sour = null;
   expect((await made(id)).trouble).toBeNull();
 });
 
@@ -370,29 +240,29 @@ test('OpenAI reads over a line, and one that talks instead is not taken', async 
   expect((await ask('POST', 'speech/tries', { text: 'Who are you?' })).data).toEqual({ trouble: { kind: 'key' } });
   await ask('PUT', 'speech/key/openai', { key: KEY });
   expect((await ask('POST', 'speech/tries', { text: 'Who are [pause] you?', style: 'Low.' })).status).toBe(201);
-  expect(asked[0]).toMatchObject({ maker: 'openai', key: KEY, body: { text: 'Who are [pause] you?', voice: 'marin', model: 'gpt-realtime-2.1-mini' } });
-  expect(asked[0]!.body.style).toEndWith('How to read: Low.');
-  offered = ['gpt-realtime-2.1', 'gpt-realtime-2.1-mini', 'gpt-realtime-2.5-mini', 'gpt-realtime-translate'];
+  expect(mood.asked[0]).toMatchObject({ maker: 'openai', key: KEY, body: { text: 'Who are [pause] you?', voice: 'marin', model: 'gpt-realtime-2.1-mini' } });
+  expect(mood.asked[0]!.body.style).toEndWith('How to read: Low.');
+  mood.offered = ['gpt-realtime-2.1', 'gpt-realtime-2.1-mini', 'gpt-realtime-2.5-mini', 'gpt-realtime-translate'];
   await ask('PUT', 'speech/key/openai', { key: KEY });
   expect((await ask('POST', 'speech/tries', { text: 'And now?' })).status).toBe(201);
-  expect(asked[1]!.body.model).toBe('gpt-realtime-2.5-mini');
+  expect(mood.asked[1]!.body.model).toBe('gpt-realtime-2.5-mini');
 }, 20_000);
 
 test('a service of one\'s own, inside only where that is allowed', async () => {
   expect((await ask('PATCH', 'speech', { address: 'http://127.0.0.1:9/v1' })).data).toEqual({ error: 'inside' });
   expect((await ask('PATCH', 'speech', { address: 'http://169.254.169.254/latest' })).data).toEqual({ error: 'inside' });
-  expect((await ask('PATCH', 'speech', { address: `${there}/v10` })).data).toEqual({ error: 'inside' });
-  await ask('PATCH', 'speech', { maker: 'custom', address: `${there}/v1/`, models: { custom: 'kokoro' }, voices: { custom: 'zf_xiaoxiao' } });
+  expect((await ask('PATCH', 'speech', { address: `${ADDRESS}0` })).data).toEqual({ error: 'inside' });
+  await ask('PATCH', 'speech', { maker: 'custom', address: `${ADDRESS}/`, models: { custom: 'kokoro' }, voices: { custom: 'zf_xiaoxiao' } });
   await ask('PUT', 'speech/key/custom', { key: KEY });
   await ask('POST', 'speech/tries', { text: 'By myself [sigh]', style: 'Calm.' });
-  expect(asked).toEqual([{ maker: 'custom', key: `Bearer ${KEY}`, body: { model: 'kokoro', voice: 'zf_xiaoxiao', input: 'By myself', instructions: 'Calm.', response_format: 'mp3' } }]);
+  expect(mood.asked).toEqual([{ maker: 'custom', key: `Bearer ${KEY}`, body: { model: 'kokoro', voice: 'zf_xiaoxiao', input: 'By myself', instructions: 'Calm.', response_format: 'mp3' } }]);
   const { spent } = (await ask<SpeechSettings>('GET', 'speech')).data;
   expect(spent.seconds).toBeGreaterThan(0);
 
   // Sent on elsewhere, the key does not follow.
-  await ask('PATCH', 'speech', { address: `${there}/away` });
+  await ask('PATCH', 'speech', { address: AWAY });
   expect((await ask('POST', 'speech/tries', { text: 'Away' })).data.trouble.kind).toBe('other');
-  expect(asked).toHaveLength(1);
+  expect(mood.asked).toHaveLength(1);
   // And at another host it is not known.
   await ask('PATCH', 'speech', { address: '' });
   expect((await ask<SpeechSettings>('GET', 'speech')).data.keys.custom).toBe(false);
@@ -453,7 +323,7 @@ test('an agent can do the same, but for the key and whom to ask', async () => {
   expect((await call('read', 'read_speech', { post: id })).left.parts).toBe(1);
   expect(await call('write', 'edit_speech', { post: id, parts: [{ part: 1, text: 'An agent reads.', spoken: 'An agent [pause] reads.' }] })).toMatchObject({ parts: [{}, { spoken: 'An agent [pause] reads.' }] });
   expect((await call('write', 'make_speech', { post: id })).error).toBeString();
-  expect(asked).toHaveLength(0);
+  expect(mood.asked).toHaveLength(0);
   expect(await call('publish', 'make_speech', { post: id })).toMatchObject({ left: { parts: 0 }, audio: expect.stringContaining('/media/') });
   expect((await call('publish', 'set_speech', { voice: 'Nobody' })).error).toContain('voice');
   expect(await call('publish', 'set_speech', { voice: 'Kore', pronunciation: [{ written: 'rain', spoken: 'rayn' }] })).toMatchObject({ voice: 'Kore', pronunciation: [{ written: 'rain', spoken: 'rayn' }] });

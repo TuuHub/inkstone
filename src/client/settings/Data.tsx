@@ -8,7 +8,7 @@ import { MAIN } from '#core/shared/model.ts';
 import { listed, sentence, t } from '#core/shared/words.ts';
 import { ask } from '../answers.ts';
 import { Ask } from '../Docs.tsx';
-import { Icon } from '../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
 import { dropped } from '../outside/folder.ts';
 import type { Imported, Shelf } from '../outside/import.ts';

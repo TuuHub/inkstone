@@ -7,7 +7,7 @@ import { AudioNode, FileNode, VideoNode, type FileFace, type Width } from '#core
 import { embedOf } from '#core/shared/text/embeds.ts';
 import { musicFromAddress } from '#core/shared/text/music-input.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from '../../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
 import { AddressField, Caption, Numbered, State, Tools, useCard, useFile, Widths } from './parts.tsx';

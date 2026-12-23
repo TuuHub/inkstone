@@ -4,10 +4,10 @@
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
+import { applyHunk, diff, splitHunk, type Hunk } from '../../../tiptap/src/diff.ts';
+import { reconcile, type Reconciled } from '../../../merge/src/yjs.ts';
 import { bodyId, NEW_REMARK, type Post, type Remark, type RemarkFields } from '../shared/model.ts';
 import type { BodyFrame } from '../shared/protocol.ts';
-import { hunks, makeHunk, steps, type Hunk } from '../shared/text/hunks.ts';
-import { meet } from '../shared/text/meet.ts';
 import { findPlace, findWords, letters, makePlace, type Range } from '../shared/text/places.ts';
 import type { People } from './people.ts';
 import { Mistake, missing } from './mistake.ts';
@@ -110,7 +110,7 @@ export class Remarks {
     const range = findPlace(this.texts.fragment(doc), node, place);
     if (!range || (place.quote && range.from === range.to)) throw new Mistake('The words it was about have changed since.');
     const content = Fragment.fromJSON(this.texts.schema, edit!.content);
-    const change = this.texts.difference(doc, steps(node, { ...range, content, inline: edit!.inline }).reduce(makeHunk, node));
+    const change = this.texts.difference(doc, splitHunk(node, { ...range, content, inline: edit!.inline }).reduce(applyHunk, node));
     if (change) this.store.write(body, change, by);
     this.store.set('remark', thread, { closed: 'taken' }, by);
     return change && { body, state, change };
@@ -141,7 +141,7 @@ export class Remarks {
     });
     const asks = this.meant(post, whom);
     const found = whole.map(({ markdown, why }, index) => {
-      const changes = hunks(node, this.texts.fromMarkdown(markdown, node));
+      const changes = diff(node, this.texts.fromMarkdown(markdown, node));
       if (!changes.length) throw new Mistake(typeof wanted === 'string' ? 'That is how the text reads already.' : `Edit ${index + 1} changes nothing.`);
       return { changes, why };
     });
@@ -176,9 +176,9 @@ export class Remarks {
     const { rev: had, state } = this.store.body(body);
     const last = this.store.lastHand(body)?.by ?? by;
     const stands = this.store.older(body, at) ? 'theirs' : 'mine';
-    let met: ReturnType<typeof meet> | null = null;
+    let met: Reconciled | null = null;
     // Letter by letter it is still all there.
-    try { if (had) met = meet(vector, state, data, stands); } catch (error) { console.error('Not brought together:', body, error); }
+    try { if (had) met = reconcile(vector, state, data, stands); } catch (error) { console.error('Not brought together:', body, error); }
     if (met?.left) this.store.keepBoth(body, vector, by);
     const rev = this.store.write(body, met?.change ? Y.mergeUpdates([data, met.change]) : data, by, from, at);
     if (rev === null || !met) return { rev };
@@ -196,7 +196,7 @@ export class Remarks {
     const post = this.store.get('post', body.split(':')[0]!)!;
     const { fragment, node } = this.open(body);
     const open = this.store.list('remark').filter((remark) => remark.body === body && remark.edit && !remark.closed);
-    for (const change of hunks(node, this.texts.read(this.store.docFrom(state)))) {
+    for (const change of diff(node, this.texts.read(this.store.docFrom(state)))) {
       const edit = { content: change.content.toJSON() as object[] ?? [], inline: change.inline };
       const quote = this.quote(node, change);
       if (!open.some((remark) => remark.quote === quote && JSON.stringify(remark.edit) === JSON.stringify(edit))) this.make({ post: post.id, body, ...makePlace(fragment, node, change), quote, edit }, by);

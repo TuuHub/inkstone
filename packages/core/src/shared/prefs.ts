@@ -1,6 +1,7 @@
 // How somebody likes it here: their own, wherever they sign in. What is a
 // matter of this one screen, such as light or dark, stays on it instead.
 
+import { ownKeysTrouble, type OwnKeys } from './keys.ts';
 import type { Font } from './model.ts';
 
 export interface Prefs {
@@ -11,6 +12,8 @@ export interface Prefs {
 
   /** What is left out of the sidebar: rows by their names, spaces by their ids. */
   hidden: string[];
+  /** Rows left out of the insert menu. They are found by their names all the same. */
+  out: string[];
 
   /** How much of each post the list of them says. */
   list: 'full' | 'compact' | 'titles';
@@ -36,6 +39,8 @@ export interface Prefs {
   tools: boolean;
   /** The question marks that open the manual. */
   asks: boolean;
+  /** Keys chosen instead of the usual ones, by what they do. */
+  keys: OwnKeys;
   /** Who a new post is by. Null for whoever comes first. */
   author: string | null;
 
@@ -59,11 +64,11 @@ export type OnScreen = (typeof ON_SCREEN)[number];
 export type Screen = Partial<Record<OnScreen, string>>;
 
 export const NEW_PREFS: Prefs = {
-  accent: null, opens: 'last', hidden: [],
+  accent: null, opens: 'last', hidden: [], out: [],
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', count: true, spell: true, quotes: true,
-  tools: true, asks: true, author: null, folds: [], recent: [], code: null, desk: {}, touch: {},
+  tools: true, asks: true, keys: {}, author: null, folds: [], recent: [], code: null, desk: {}, touch: {},
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };
@@ -76,7 +81,7 @@ export const MOST_FOLDS = 400;
 /** How many of `recent` there are: few enough to be seen at a glance. */
 export const MOST_RECENT = 3;
 
-type Check = { is: string; good: (value: unknown) => boolean };
+type Check = { is: string | ((value: unknown) => string); good: (value: unknown) => boolean };
 const yes: Check = { is: 'true or false', good: (value) => typeof value === 'boolean' };
 const one = (...of: (string | null)[]): Check => ({ is: `one of ${of.map((each) => each ?? 'null').join(', ')}`, good: (value) => of.includes(value as string) });
 const within = ({ least, most }: { least: number; most: number }): Check => ({ is: `${least} to ${most}`, good: (value) => typeof value === 'number' && value >= least && value <= most });
@@ -89,12 +94,12 @@ const screen: Check = {
 export const PREFS: Record<keyof Prefs, Check> = {
   accent: { is: '#rrggbb, empty for ink, or null for the library\'s', good: (value) => value === null || value === '' || /^#[\da-f]{6}$/u.test(String(value)) },
   opens: one('last', 'all', 'waiting', 'new'),
-  hidden: names(200),
+  hidden: names(200), out: names(200, 128),
   list: one('full', 'compact', 'titles'),
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
   focus: one('off', 'typewriter', 'sentence', 'paragraph'), count: yes, spell: yes, quotes: yes,
-  tools: yes, asks: yes, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, desk: screen, touch: screen,
+  tools: yes, asks: yes, keys: { is: (value) => ownKeysTrouble(value)!, good: (value) => !ownKeysTrouble(value) }, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };
 
@@ -109,7 +114,7 @@ export function prefsTrouble(set: Record<string, unknown>): string | null {
   for (const [name, value] of Object.entries(set)) {
     const check = Object.hasOwn(PREFS, name) ? PREFS[name as keyof Prefs] : null;
     if (!check) return `There is no "${name}"`;
-    if (!check.good(value)) return `${name} is ${check.is}`;
+    if (!check.good(value)) return `${name} is ${typeof check.is === 'string' ? check.is : check.is(value)}`;
   }
   return null;
 }

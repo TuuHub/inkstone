@@ -12,7 +12,7 @@ import { t } from '#core/shared/words.ts';
 import { ask as answers, useAskAgain } from './answers.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
 import { allows, isMe, nameOf, NOBODY, useAgents, usePost, useWorld, type World } from './library.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';
 import { ago, Button, composing, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';

@@ -9,7 +9,7 @@ import { atWidth, cutOf, cutThere } from '#core/shared/pictures.ts';
 import { t } from '#core/shared/words.ts';
 import { cutPicture, pictureUrl, sizeThere, type Cut } from './sync/files.ts';
 import { Button, Dialog, say } from './ui/ui.tsx';
-import { Segments } from './ui/Segments.tsx';
+import { Segments } from '#ui/Segments.tsx';
 
 const HOLDS: Hold[] = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw'];
 /** In pixels of the screen: what a finger can still take hold of. */

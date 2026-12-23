@@ -2,7 +2,7 @@
 // it is first needed and let go some time after the last.
 
 import type { Typst } from '#core/server/sheets/typst.ts';
-import type { Answer, Asked, Laid } from './worker.ts';
+import type { Answer, Asked, Drawing, Drawn, Laid } from './worker.ts';
 
 const IDLE_MS = 3 * 60_000;
 let worker: Worker | null = null;
@@ -17,11 +17,34 @@ function stop(why?: string): void {
   waiting.clear();
 }
 
+/** Sharp on a page that is seen large, and no larger. */
+const LONGEST = 2000;
+async function draw({ svg, number }: Drawing): Promise<Drawn> {
+  const address = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    const image = new Image();
+    image.src = address;
+    await image.decode();
+    const [w, h] = [image.naturalWidth || 300, image.naturalHeight || 150];
+    const by = LONGEST / Math.max(w, h);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * by));
+    canvas.height = Math.max(1, Math.round(h * by));
+    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return { number, bitmap: await createImageBitmap(canvas) };
+  } catch (error) {
+    console.warn('svg', error);
+    return { number, bitmap: null };
+  } finally { URL.revokeObjectURL(address); }
+}
+
 type Without<T> = T extends unknown ? Omit<T, 'id'> : never;
 function ask(what: Without<Asked>): Promise<Answer> {
   if (!worker) {
-    worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-    worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => {
+    const started = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    worker = started;
+    worker.addEventListener('message', ({ data }: MessageEvent<Answer | Drawing>) => {
+      if ('svg' in data) { void draw(data).then((drawn) => started.postMessage(drawn, drawn.bitmap ? [drawn.bitmap] : [])); return; }
       const one = waiting.get(data.id);
       waiting.delete(data.id);
       if ('failed' in data) one?.fail(new Error(data.failed)); else one?.then(data);

@@ -16,6 +16,9 @@ const PAIR = /([a-z][a-z0-9-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+))/giu;
 /** The `key=value` pairs in some text, right or not. */
 export const pairsIn = (text: string): Given => Object.fromEntries([...text.matchAll(PAIR)].map(([, key, double, single, bare]) => [key!.toLowerCase(), double ?? single ?? bare ?? '']));
 
+/** Half way through a `[!mark key="…"]`, whose quotes have to stay as they are. */
+export const inMark = (before: string): boolean => /\[!?[^\]\n]*=$|\[![^\]\n]*$/u.test(before);
+
 /** Every field a template can ask for: what was given, or what stands there otherwise. */
 export function valuesOf(fields: BlockField[], given: Given): Record<string, Value> {
   return Object.fromEntries(fields.map(({ key, type, start = '' }) => {

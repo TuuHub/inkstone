@@ -10,8 +10,8 @@ import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import type * as Y from 'yjs';
 
 import type { Edit } from '#core/shared/model.ts';
-import { pieces, steps } from '#core/shared/text/hunks.ts';
 import { findPlace, makePlace, type Quoted, type Range } from '#core/shared/text/places.ts';
+import { diffLine, splitHunk } from '#tiptap/diff.ts';
 
 /** One thread, as the text needs to know it. */
 export interface Shown extends Required<Quoted> { id: string; edit: Edit | null }
@@ -75,7 +75,7 @@ function draw(doc: ProseMirrorNode, { id, edit }: Shown, { from, to }: Range, ac
     });
     return content.childCount ? [...all, come(to, content, 0)] : all;
   }
-  return pieces(doc.slice(from, to).content, content).filter((piece) => !piece.same).flatMap((piece, index) => [
+  return diffLine(doc.slice(from, to).content, content).filter((piece) => !piece.same).flatMap((piece, index) => [
     ...(piece.to > piece.from ? cover(from + piece.from, from + piece.to, 'ed-leave') : []),
     ...(piece.newTo > piece.newFrom ? [come(from + piece.to, content.cut(piece.newFrom, piece.newTo), index)] : []),
   ]);
@@ -134,7 +134,7 @@ export function takeEdits(view: EditorView, ids: string[]): string[] {
     try {
       // One after another, each its own transaction, so that the shared text
       // changes only where the words do.
-      for (const step of steps(doc, { ...at, content: Fragment.fromJSON(schema, edit.content), inline: edit.inline })) {
+      for (const step of splitHunk(doc, { ...at, content: Fragment.fromJSON(schema, edit.content), inline: edit.inline })) {
         view.dispatch(view.state.tr.replace(step.from, step.to, new Slice(step.content, 0, 0)));
       }
       made.push(id);

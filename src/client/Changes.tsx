@@ -7,8 +7,8 @@ import * as React from 'react';
 
 import { bodyId, type Part, type Post } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
+import { countEdits, findEdits } from '#tiptap/index.ts';
 import { api } from './api.ts';
-import { countEdits, findEdits } from './editor/changes.ts';
 import { useTags } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { countOf } from './needs.ts';

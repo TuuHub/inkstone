@@ -5,7 +5,7 @@ import * as React from 'react';
 import { bodyId, inLang } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { save } from './actions.ts';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { useAlarm, useKeptAt, useOffline, useStatus, useWorld } from './library.tsx';
 import { useRoute } from './route.ts';
 import type { Kept } from './sync/sync.ts';
@@ -62,7 +62,7 @@ export function KeptAt({ onHistory }: { onHistory: () => void }) {
       {(close) => (
         <>
           <p>{toldOf(said)}</p>
-          <Menu onDone={close} items={[{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: onHistory }, { id: 'offline', label: t('Offline mode'), icon: 'cloud-off', checked: offline().on, run: () => openSetting({ section: 'write', name: t('Offline mode'), icon: 'cloud-off' }) }]} />
+          <Menu onDone={close} items={[{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: onHistory }, { id: 'offline', label: t('Offline mode'), icon: 'cloud-off', checked: offline().on, run: () => openSetting({ section: 'write', row: t('Offline mode') }) }]} />
         </>
       )}
     </Pop>

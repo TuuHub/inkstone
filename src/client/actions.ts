@@ -14,7 +14,7 @@ import { KEYS } from './shortcuts.ts';
 import { isNote, lastIn, moveTo, notesIn, openTo, place as put, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { deferItems, stageItems } from './stage.tsx';
 import { keepAsTemplate, newAs } from './templates.ts';
-import { sure } from './ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
 import { canGoBack, goBackHere, remove, undoing } from './undo.ts';
 

@@ -6,6 +6,8 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down. The three you used last come first.
 
+Right-click a row to choose **Hide from menu**. Typing its name after the slash still finds it. **Show hidden** in the same menu brings it back, and so does **Settings, Writing**.
+
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
 Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures.
@@ -111,10 +113,16 @@ Add a language to a post with `⌘K`, and write the two side by side. Which lang
 Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. Set the size on a phone and it holds there alone. There is also:
 
 - **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, everything around it steps back too.
-- **Smart punctuation**: straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
-- **Floating tools**: the bar over selected words, and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
+- **Show**: the word count, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
+- **Typing aids**: spell check, and smart punctuation. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
+
+## Shortcuts
+
+`?` outside a text shows them all, and beside the page they can be tried while you read. To give one other keys, go to **Settings, Shortcuts**, press the keys that are there and then the new ones. `Esc` leaves it as it was.
+
+Where something else has those keys, you are told what, and **Swap** lets the two change places. A few cannot be used because the browser or the text needs them, such as `⌘C`. **Restore** brings back the usual keys. What you choose goes for you alone, on every computer you sign in from, and the menus show it too.
 
 ## Pick up where you left off
 

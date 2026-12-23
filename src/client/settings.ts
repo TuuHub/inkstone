@@ -1,19 +1,24 @@
 // Where each setting is, for the list beside them and for finding one by name.
 
 import { t } from '#core/shared/words.ts';
-import type { IconName } from './icons.tsx';
+import type { IconName } from '#ui/icons.tsx';
 import { allows, type World } from './library.tsx';
 import { prefs } from './prefs.ts';
 import { go, to, type Section } from './route.ts';
+import { KIND } from './screen.ts';
+import { isOwn, PARTS } from './shortcuts.ts';
+import { isNarrow } from './ui/ui.tsx';
 
 /** Whose each setting is: this person's, or everybody's who writes here. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
-  { name: t('Personal'), sections: [['account', t('Account'), 'user'], ['look', t('Appearance'), 'brush'], ['write', t('Writing'), 'pencil']] },
+  { name: t('Personal'), sections: [['account', t('Account'), 'user'], ['look', t('Appearance'), 'brush'], ['write', t('Writing'), 'pencil'], ['keys', t('Shortcuts'), 'keyboard']] },
   { name: t('Workspace'), sections: [['site', t('Sites'), 'globe'], ['blocks', t('Blocks'), 'block'], ['speech', t('Speech'), 'wave'], ['team', t('Members and agents'), 'people'], ['data', t('Data'), 'disk']] },
 ];
 /** The pages somebody may use: their own always, the library's with what it takes, and who gets in only as its owner. */
 export function opensTo(world: World, section: Section): boolean {
   if (section === 'account' || section === 'look' || section === 'write') return true;
+  // There are none to press on a phone.
+  if (section === 'keys') return KIND === 'desk' || !isNarrow();
   if (section === 'team') return world.library.owner;
   // Which spaces there are is not known yet when a page is opened by its address.
   return section === 'data' ? allows(world, 'write', 'all') || world.sync.spaces.some(({ id }) => allows(world, 'write', id)) : allows(world, 'manage', 'all');
@@ -22,10 +27,11 @@ export const scopesFor = (world: World) => SCOPES.map((scope) => ({ ...scope, se
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;
 const ICONS = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, , icon]) => [id, icon]))) as Record<Section, IconName>;
 
-export interface Found { section: Section; name: string; icon: IconName }
+/** `row`: what it stands in, which can have another name. */
+export interface Found { section: Section; name: string; row: string; icon: IconName }
 
-/** The rows, with the other words somebody may look for them by. */
-const ROWS: [Section, string, string][] = [
+/** What can be set, with the other words somebody may look for it by, and the row it is in where that is not its own. */
+const ROWS: [Section, string, string, string?][] = [
   ['account', t('Avatar'), 'avatar face picture touxiang 头像 照片'],
   ['account', t('Name'), 'name profile mingzi 名字 昵称'],
   ['account', t('Email'), 'email name account youxiang zhanghao 邮箱 账号'],
@@ -47,14 +53,17 @@ const ROWS: [Section, string, string][] = [
   ['write', t('First-line indent'), 'indent paragraph suojin 段落'],
   ['write', t('Space between Chinese and Latin'), 'space pangu cjk latin jianju 盘古之白 空格'],
   ['write', t('Focus mode'), 'focus zhuanzhu sentence paragraph typewriter scroll center daziji gundong 句子 段落 打字机 居中'],
-  ['write', t('Floating tools'), 'formatting bar toolbar bubble plus insert handle drag fudong gongjulan 工具栏 格式 加号 拖动'],
-  ['write', t('Word count'), 'word count characters zishu 字符'],
-  ['write', t('Spell check'), 'spell check pinxie 语法'],
-  ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号'],
+  ['write', t('Floating tools'), 'formatting bar toolbar bubble plus insert handle drag fudong gongjulan 工具栏 格式 加号 拖动', t('Show@list')],
+  ['write', t('Word count'), 'word count characters zishu 字符', t('Show@list')],
+  ['write', t('Spell check'), 'spell check pinxie 语法', t('Typing aids')],
+  ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号', t('Typing aids')],
+  ['write', t('Hidden in insert menu'), 'hidden insert slash menu hide show charu caidan yincang 菜单 隐藏 恢复'],
   ['write', t('Language'), 'language writing yuyan xiezuo 语言'],
   ['write', t('Translations'), 'translation bilingual fanyi 双语 翻译'],
   ['write', t('Offline mode'), 'offline airplane network cache download lixian duanwang wuwang 离线 断网 没网 无网 飞行模式 缓存'],
   ['write', t('Author'), 'author byline default zuozhe 署名 默认'],
+  ['keys', t('Shortcuts'), 'shortcuts keyboard hotkey keys kuaijiejian jianpan anjian 键盘 热键 按键'],
+  ...PARTS.flatMap(({ list }) => list).filter(({ of }) => of.some(isOwn)).map(({ label, words = '' }): [Section, string, string] => ['keys', label, words]),
   ['site', t('Name@site'), 'site name title mingcheng 名称 名字'],
   ['site', t('Icon'), 'logo icon mark tubiao 标志'],
   ['site', t('Site colour'), 'accent color colour yanse 颜色 强调色'],
@@ -92,15 +101,18 @@ const ROWS: [Section, string, string][] = [
   ['data', t('Export'), 'export backup download markdown zip daochu 下载'],
 ];
 
+/** Rows that are only there while something is hidden. */
+const LEFT: Record<string, 'hidden' | 'out' | undefined> = { [t('Hidden in sidebar')]: 'hidden', [t('Hidden in insert menu')]: 'out' };
+
 export function findSettings(world: World, query: string): Found[] {
   const words = query.trim().toLowerCase();
   if (!words) return [];
-  return ROWS.filter(([, name]) => name !== t('Hidden in sidebar') || prefs().hidden.length > 0).filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
-    .map(([section, name]) => ({ section, name, icon: ICONS[section] }));
+  return ROWS.filter(([, name]) => !LEFT[name] || prefs()[LEFT[name]].length > 0).filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
+    .map(([section, name, , row = name]) => ({ section, name, row, icon: ICONS[section] }));
 }
 
 /** Opens the page a setting is on and points at it for a moment. */
-export function openSetting({ section, name }: Found): void {
+export function openSetting({ section, row: name }: Pick<Found, 'section' | 'row'>): void {
   go(to.settings(section));
   window.setTimeout(() => {
     const row = document.querySelector(`.sets [data-name=${CSS.escape(name)}]`);

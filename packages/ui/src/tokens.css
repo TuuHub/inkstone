@@ -29,6 +29,12 @@
   --danger: light-dark(#a8402f, #e29283);
   --danger-soft: light-dark(rgb(168 64 47 / 0.07), rgb(226 146 131 / 0.1));
   --warn: light-dark(#85641f, #cbaa66);
+  /* Words over the page say it the other way round. */
+  --tip: light-dark(#2c2b29, #e8e6e2);
+  --on-tip: light-dark(#f4f2ef, #1d1c1b);
+  /* What darkens the page behind something, and the page once it is darkened. */
+  --shade: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45));
+  --shaded: light-dark(#d8d8d7, #0e0e0d);
 
   /* Room, in steps of 4. The half step is only for inside a control. */
   --space-half: 2px;
@@ -76,7 +82,9 @@
   --font-note: 450 calc(12px * var(--type)) / calc(20px * var(--type)) var(--sans);
   --font-ui: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--sans);
   --font-row: 450 calc(14px * var(--type)) / calc(20px * var(--type)) var(--sans);
-  --font-touch: 450 calc(15px * var(--type)) / calc(24px * var(--type)) var(--sans);
+  --font-lead: 450 calc(15px * var(--type)) / calc(24px * var(--type)) var(--sans);
+  /* On a phone, as large as the phone's own words (Apple's Body). */
+  --font-touch: 450 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
   /* Not smaller, however small the rest is: Safari on a phone draws near to a field with less than 16px. */
   --font-field: 450 max(16px, calc(16px * var(--type))) / calc(24px * var(--type)) var(--sans);
   --font-head: 650 calc(20px * var(--type)) / calc(28px * var(--type)) var(--sans);
@@ -84,6 +92,9 @@
   --font-title-touch: 650 calc(28px * var(--type)) / calc(36px * var(--type)) var(--sans);
   --font-code: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--code);
   --weight-strong: 550;
+
+  /* An arrow that says there is more. */
+  --more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 8' fill='none' stroke='%23888580' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 2 4 4 4-4'/%3E%3C/svg%3E");
 
   /* What answers a hand, what opens, and what comes up from below on a phone. */
   --quick: 120ms;

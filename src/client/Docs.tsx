@@ -9,7 +9,7 @@ import type { Desk } from './Desk.tsx';
 import { placeOf, readDoc, SHELF, type Doc } from './docs.ts';
 import { DocEnd, DocFace, Shelf, type DocLink, type Entry } from './DocsParts.tsx';
 import { Head, Hide } from './Head.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { usePrefs } from './prefs.ts';
 import { go, leaveDocs, Link, to, useHash } from './route.ts';
 import { KEYS } from './shortcuts.ts';

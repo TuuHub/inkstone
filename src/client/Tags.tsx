@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { langsOf, SLUG, slugify, type Tag } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { languageName, usePosts, useSettings, useStatus, useTags, useWorld } from './library.tsx';
 import { Head } from './Head.tsx';
 import { Entries, howListed } from './Posts.tsx';
@@ -11,7 +11,7 @@ import { usePrefs } from './prefs.ts';
 import { go, Link, to } from './route.ts';
 import { rowKeys, usePageKeys } from './shortcuts.ts';
 import { nameTag, tagMenu, takeNaming, useTagCounts } from './tags.ts';
-import { openMenu } from './ui/Over.tsx';
+import { openMenu } from '#ui/Over.tsx';
 import { NARROW, useMedia, Button, Menu, Pop } from './ui/ui.tsx';
 
 export function Tags({ sideOpen }: { sideOpen: boolean }) {

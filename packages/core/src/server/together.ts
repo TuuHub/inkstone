@@ -5,7 +5,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { stays } from '../shared/merge.ts';
+import { align } from '../../../merge/src/index.ts';
 import type { Database } from './db.ts';
 
 interface Script {
@@ -18,7 +18,7 @@ interface Script {
 }
 
 function script(was: string[], now: string[]): Script {
-  const kept = stays(was, now);
+  const kept = align(was, now);
   const becomes: Script['becomes'] = was.map(() => null);
   const before: string[][] = Array.from({ length: was.length + 1 }, () => []);
   const tied = was.map(() => false);

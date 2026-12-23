@@ -10,7 +10,7 @@ import { t } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { titleOf, useWorld } from './library.tsx';
 import { FIELD_NAMES } from './names.ts';
-import { pressed } from './shortcuts.ts';
+import { pressed } from '#ui/keys.ts';
 import type { Step } from './sync/steps.ts';
 import type { Sync } from './sync/sync.ts';
 import { hushSteps, say } from './ui/ui.tsx';

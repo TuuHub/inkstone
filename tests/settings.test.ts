@@ -10,7 +10,6 @@ import { JSDOM } from 'jsdom';
 import { feedAt, nextOf, readSite, siteAt } from '#core/server/face.ts';
 import type { FromServer } from '#core/shared/protocol.ts';
 import { NEW_PREFS, prefsTrouble, readPrefs, textSize, type Prefs } from '#core/shared/prefs.ts';
-import { smart } from '#core/shared/text/quotes.ts';
 import { Place } from './fakes.ts';
 
 const at = new Place();
@@ -85,6 +84,12 @@ test('each has their own, and every page of theirs hears of it', async () => {
   // Null is a choice too: as the library has it.
   await call('PATCH', 'account/prefs', { font: null }, guest.cookie);
   await until(() => theirs.likes()!.font === null);
+  // Two cannot go by the same keys, also when the first was chosen before.
+  expect((await call('PATCH', 'account/prefs', { keys: { bold: '⌘⌥B' } })).status).toBe(200);
+  expect(await call('PATCH', 'account/prefs', { keys: { italic: '⌘⌥B' } })).toMatchObject({ status: 400, data: { error: expect.stringContaining('bold and italic') } });
+  expect((await call('PATCH', 'account/prefs', { keys: { bold: null, italic: '⌘⌥B' } })).status).toBe(200);
+  await until(() => two.likes()!.keys.italic === '⌘⌥B');
+  expect(two.likes()!.keys).toEqual({ italic: '⌘⌥B' });
   for (const each of [one, two, theirs]) each.close();
   // It is there for the next screen.
   const next = await page();
@@ -266,25 +271,4 @@ test('its feed is read into posts that keep their addresses', async () => {
   } finally {
     globals.DOMParser = before;
   }
-});
-
-// --- The marks of a book ----------------------------------------------------------------------
-
-/** All of it typed, one key after another. */
-const typed = (text: string) => [...text].reduce((line, key) => {
-  const next = line + key;
-  const made = smart(next);
-  return made ? next.slice(0, next.length - made.goes.length) + made.comes : next;
-}, '');
-
-test('quotes, dashes and ellipses come as they are printed', () => {
-  for (const [keys, book] of [
-    ['"Don\'t," she said, "it\'s wet."', '“Don’t,” she said, “it’s wet.”'],
-    ['("so")', '(“so”)'], ['the \'90s', 'the ‘90s'],
-    ['他说"好"，又说"不"。', '他说“好”，又说“不”。'], ['"好"', '“好”'], ['说\'好\'', '说‘好’'],
-    ['wait--no', 'wait—no'], ['wait -- no', 'wait — no'], ['等等--不', '等等——不'],
-    ['so...', 'so…'], ['然后...', '然后……'], ['然后。。。', '然后……'],
-    // A rule across the page, an arrow, a comment, and what a block is given.
-    ['---', '---'], ['-->', '-->'], ['<!--', '<!--'], ['[!clip id="42"]', '[!clip id="42"]'],
-  ] as const) expect(typed(keys)).toBe(book);
 });

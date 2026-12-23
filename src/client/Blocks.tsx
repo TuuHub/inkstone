@@ -20,12 +20,12 @@ import type { EditorHost } from './editor/host.ts';
 import { useHost } from './editor/host.ts';
 import { Stage } from './editor/stage.ts';
 import { Field, type Step } from './Fields.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { useBlocks, useWorld, type World } from './library.tsx';
 import { Area, Group, Line, SetRow as Row, Tabs } from './parts.tsx';
 import { go, Link, to } from './route.ts';
 import { isDark, onDark, useKept } from './theme.ts';
-import { sure } from './ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say } from './ui/ui.tsx';
 import { remove as letGo, undoing } from './undo.ts';
 

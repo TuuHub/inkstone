@@ -30,7 +30,7 @@ import { openTo, useSpaces } from './spaces.tsx';
 import { Tab } from './Tab.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
-import { openMenu, sure } from './ui/Over.tsx';
+import { openMenu, sure } from '#ui/Over.tsx';
 import { Button, NARROW, say, Tint, useMedia } from './ui/ui.tsx';
 import { useUndoKeys } from './undo.ts';
 import { lookAtNew } from './widgets.ts';

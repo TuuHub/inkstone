@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { tongue } from '#core/shared/words.ts';
 import { DocsDoor, ready } from './Docs.tsx';
 import { read, root, router, useRoute } from './route.ts';
-import { Over } from './ui/Over.tsx';
+import { Over } from '#ui/Over.tsx';
 import { Notes } from './ui/ui.tsx';
 
 function Reader() {
