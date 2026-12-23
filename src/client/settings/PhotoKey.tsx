@@ -16,6 +16,7 @@ export const UNSPLASH_KEYS = 'https://unsplash.com/oauth/applications';
 export function PhotoKey() {
   const { data } = useQuery(ask.photoKey);
   if (!data) return null;
+  const source = data.from === 'default' ? t('Shared key') : data.from === 'server' ? t('Set on the server') : null;
   const save = async (key: string) => {
     const now = await api.setPhotoKey(key);
     await heard(ask.photoKey, now);
@@ -28,15 +29,15 @@ export function PhotoKey() {
       {data.enters ? (
         <KeyRow
           name="Access Key"
-          there={data.from === 'app' ? t('Set@key') : data.from === 'server' ? t('Set on the server') : null}
-          fixed={data.from === 'server'}
+          there={data.from === 'app' ? t('Set@key') : source}
+          fixed={Boolean(source)}
           placeholder={t('Enter Access Key')}
           saidOf={{ refused: t('Unsplash rejected the Access Key') }}
           onSave={save}
         >
           <a className="button button-plain" href={UNSPLASH_KEYS} target="_blank" rel="noreferrer">{t('Get a key')}<Icon name="out" small /></a>
         </KeyRow>
-      ) : <Row icon="key" name="Access Key"><span className="set-aside">{data.from ? t('Set on the server') : t('Set {key} on the server', { key: 'UNSPLASH_ACCESS_KEY' })}</span></Row>}
+      ) : <Row icon="key" name="Access Key"><span className="set-aside">{source ?? t('Set {key} on the server', { key: 'UNSPLASH_ACCESS_KEY' })}</span></Row>}
     </Group>
   );
 }

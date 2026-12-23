@@ -8,6 +8,10 @@ import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import type { Lock } from './lock.ts';
 
+// Shared public client ID. Base64 only changes its representation.
+const DEFAULT_ACCESS_KEY_BASE64 = 'ODY3MmFmMTEzYjBhODU3M2VkYWUzYWEzNzEzODg2MjY1ZDliYjc0MWQ3MDdmNmMwMWE0ODZjZGU4YzI3ODk4MA==';
+const DEFAULT_ACCESS_KEY = atob(DEFAULT_ACCESS_KEY_BASE64);
+
 const PER_PAGE = 24;
 const TIMEOUT = 8_000;
 /** Searches are counted by the hour, and the same words find the same pictures. */
@@ -43,12 +47,18 @@ export class Photos {
     return (kept && this.lock!.open(kept.key)) ?? '';
   }
 
-  private get canAsk(): boolean { return Boolean(this.config.unsplash.ask || this.config.unsplash.key || this.entered); }
+  private get fallback(): string {
+    const { address, key, ask } = this.config.unsplash;
+    if (key) return key;
+    return !ask && !this.config.ready && address === 'https://api.unsplash.com' ? DEFAULT_ACCESS_KEY : '';
+  }
+
+  private get canAsk(): boolean { return Boolean(this.config.unsplash.ask || this.fallback || this.entered); }
 
   get ready(): boolean { return this.canAsk || Boolean(this.config.ready); }
 
   /** Where the key is from. What it is, nobody is told. */
-  get key(): PhotoKey { return { from: this.entered ? 'app' : this.config.unsplash.key ? 'server' : null, enters: Boolean(this.lock) }; }
+  get key(): PhotoKey { return { from: this.entered ? 'app' : this.config.unsplash.key ? 'server' : this.fallback ? 'default' : null, enters: Boolean(this.lock) }; }
 
   /** Takes a key, or with none lets go of the one there was. Says so when Unsplash does not know it. */
   async setKey(key: string): Promise<boolean> {
@@ -62,8 +72,8 @@ export class Photos {
   }
 
   private ask(address: string): Promise<Response> {
-    const { key, ask } = this.config.unsplash;
-    return ask ? ask(address) : this.fetch(address, this.entered || key);
+    const { ask } = this.config.unsplash;
+    return ask ? ask(address) : this.fetch(address, this.entered || this.fallback);
   }
 
   private fetch = (address: string, key: string) => fetch(address, {

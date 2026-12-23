@@ -528,6 +528,7 @@ export const zh = {
   'add@key': '添加',
   'Unsplash search needs a key from the owner': '搜索 Unsplash 需要所有者添加密钥',
   'Pictures from Unsplash': 'Unsplash 图片',
+  'Shared key': '共享密钥',
   'Set on the server': '已在服务器上设置',
   'Set {key} on the server': '在服务器上设置 {key}',
   'Enter Access Key': '输入 Access Key',

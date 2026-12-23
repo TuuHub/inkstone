@@ -67,7 +67,7 @@ A bucket connected in the app goes before one set here.
 
 ### Pictures from Unsplash
 
-If your image includes an Unsplash Access Key, search works immediately. Installations using that key share a quota. To use your own quota or enable search on an installation without a key, create a free application.
+Unsplash search works out of the box. All installations using the built-in key share a quota. To use your own quota, follow these steps. Removing your personal key restores the server key or, if none is set, the shared key.
 
 1. Make an application at [Unsplash](https://unsplash.com/oauth/applications).
 2. Copy its **Access Key**. The Secret Key is not needed.

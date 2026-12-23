@@ -27,9 +27,6 @@ FROM rclone/rclone:1.76.1 AS rclone
 
 FROM oven/bun:1.5.0-alpine
 WORKDIR /app
-# Only a public client ID approved for distribution may go into an image.
-ARG INKSTONE_UNSPLASH_DEFAULT_BASE64
-ENV INKSTONE_UNSPLASH_DEFAULT_BASE64=${INKSTONE_UNSPLASH_DEFAULT_BASE64}
 COPY --from=restic /usr/bin/restic /usr/local/bin/
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/
 COPY THIRD_PARTY.md ./
