@@ -74,7 +74,7 @@ const { visitors, at, home, stop } = await place({ each: 3, code: 1500 });
 
 test('whoever comes is in at once, in a library of their own', async () => {
   const [one, other] = [browser(at), browser(at)];
-  expect(await one.me()).toMatchObject({ in: true, demo: { hours: 24, first: 'demo-start' }, person: { password: true } });
+  expect(await one.me()).toMatchObject({ in: true, demo: { hours: 24, first: 'demo-case' }, person: { password: true } });
   expect((await other.me()).in).toBe(true);
   const { key } = await (await one.ask('POST', '/api/agents', { name: 'Writer', may: 'publish' })).json() as { key: string };
   const wrote = await one.ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_post', arguments: { title: 'Only mine', markdown: 'Words' } } }, { authorization: `Bearer ${key}`, cookie: '' });
@@ -109,8 +109,8 @@ test('what they say at the door is what it goes by', async () => {
   const other = browser(at);
   await other.me({ site: 'Leaks', name: 'Ana', avatar: '/face/5.svg', lang: 'en' });
   expect(await (await other.ask('GET', '/read/')).text()).toContain('<html lang="en"');
-  expect((await other.library()).tags).toContain('Rain');
-  expect((await one.library()).tags).toContain('雨');
+  expect((await other.library()).tags).toContain('Travel');
+  expect((await one.library()).tags).toContain('旅行');
   // Whatever else is sent does no harm.
   expect(await browser(at).me({ site: { a: 1 }, name: null, avatar: 'x', lang: 'xx' })).toMatchObject({ in: true, name: 'Rain Check' });
 });
@@ -145,7 +145,7 @@ test('a widget of their own is theirs alone, and there is an end to them', async
 test('without a copy there is the demo to read, and nothing to change', async () => {
   const before = visitors.count;
   const crawler = browser(at);
-  expect(await (await crawler.ask('GET', '/read/')).text()).toContain('雨季总会再来');
+  expect(await (await crawler.ask('GET', '/read/')).text()).toContain('带爸妈去山里住两天');
   expect((await crawler.ask('GET', '/')).status).toBe(200);
   expect(await (await crawler.ask('GET', '/api/me')).json()).toMatchObject({ in: false, demo: { hours: 24 } });
   for (const [method, path] of [['GET', '/api/agents'], ['POST', '/api/posts/x/publish'], ['POST', '/api/login/password'], ['GET', '/sync'], ['POST', '/oauth/register'], ['POST', '/mcp'], ['GET', '/v1']] as const) expect([path, (await crawler.ask(method, path)).status]).toEqual([path, path.startsWith('/oauth') ? 400 : 401]);
@@ -322,23 +322,23 @@ test('posts are read out, from what was made ahead', async () => {
   await one.me();
   const of = async (body: string) => await (await one.ask('GET', `/api/speech/of/${body}`)).json();
   expect(await (await one.ask('GET', '/api/speech')).json()).toMatchObject({ ready: true, choice: { maker: 'custom' } });
-  for (const body of ['demo-rain', 'demo-rain:en']) expect(await of(body)).toMatchObject({ left: { parts: 0 }, readers: 'same', trouble: null });
-  const { url, seconds } = (await of('demo-rain')).whole;
+  for (const body of ['demo-trip', 'demo-trip:en']) expect(await of(body)).toMatchObject({ left: { parts: 0 }, readers: 'same', trouble: null });
+  const { url, seconds } = (await of('demo-trip')).whole;
   expect(seconds).toBeGreaterThan(60);
   expect((await one.ask('GET', url)).headers.get('content-type')).toBe('audio/mpeg');
-  expect(await (await one.ask('GET', '/read/the-rains-come-back')).text()).toContain(url);
+  expect(await (await one.ask('GET', '/read/two-days-in-the-hills')).text()).toContain(url);
 
   // Not made yet, until somebody wants it.
-  expect((await of('demo-changed')).whole).toBeNull();
-  await one.ask('POST', '/api/speech/of/demo-changed', {});
-  await soon(async () => (await of('demo-changed')).whole);
-  expect((await one.ask('GET', (await of('demo-changed')).whole.url)).status).toBe(200);
+  expect((await of('demo-recipe')).whole).toBeNull();
+  await one.ask('POST', '/api/speech/of/demo-recipe', {});
+  await soon(async () => (await of('demo-recipe')).whole);
+  expect((await one.ask('GET', (await of('demo-recipe')).whole.url)).status).toBe(200);
   // Of words that are not the demo's there is none, and it says so.
-  const [, { source }] = (await of('demo-changed')).parts;
-  await one.ask('PATCH', '/api/speech/of/demo-changed', { part: { at: 1, source, own: 'Something else' } });
-  await one.ask('POST', '/api/speech/of/demo-changed', {});
-  await soon(async () => (await of('demo-changed')).trouble?.kind === 'demo');
-  expect((await one.ask('POST', '/api/speech/tries', { text: '每一滴雨，都是一百万次没有错过。' })).status).toBe(201);
+  const [, { source }] = (await of('demo-recipe')).parts;
+  await one.ask('PATCH', '/api/speech/of/demo-recipe', { part: { at: 1, source, own: 'Something else' } });
+  await one.ask('POST', '/api/speech/of/demo-recipe', {});
+  await soon(async () => (await of('demo-recipe')).trouble?.kind === 'demo');
+  expect((await one.ask('POST', '/api/speech/tries', { text: '你饿不饿？我煮碗面给你吃。' })).status).toBe(201);
   const key = await one.ask('PUT', '/api/speech/key/gemini', { key: 'secret' });
   expect([key.status, await key.json()]).toEqual([403, { error: 'demo' }]);
 });
@@ -398,7 +398,7 @@ test('a post goes out at its time, also when nobody is there', async () => {
   const { at, visitors } = await place();
   const one = browser(at);
   await one.me();
-  expect((await one.ask('POST', '/api/posts/demo-ready/schedule', { at: new Date(Date.now() + 1200).toISOString() })).status).toBe(200);
+  expect((await one.ask('POST', '/api/posts/demo-books/schedule', { at: new Date(Date.now() + 1200).toISOString() })).status).toBe(200);
   await Bun.sleep(1300);
   try {
     // Long enough for it to be closed, and not for it to be deleted.
@@ -406,7 +406,7 @@ test('a post goes out at its time, also when nobody is there', async () => {
     visitors.sweep();
     await visitors.keepTime();
   } finally { ahead = 0; }
-  expect((await one.ask('GET', '/read/twelve-umbrellas')).status).toBe(200);
+  expect((await one.ask('GET', '/read/books-this-year')).status).toBe(200);
 });
 
 test('a search for a picture finds those of the demo', async () => {
@@ -466,9 +466,9 @@ test('a post is taken away as a file, also by whoever only has the address', asy
   const { at } = await place();
   const one = browser(at);
   await one.me();
-  for (const as of ['word', 'pdf']) expect((await one.ask('GET', `/api/export/demo-rain?as=${as}`)).status).toBe(200);
+  for (const as of ['word', 'pdf']) expect((await one.ask('GET', `/api/export/demo-trip?as=${as}`)).status).toBe(200);
   const { key } = await (await one.ask('POST', '/api/agents', { name: 'Kettle', may: 'read' })).json();
-  const said = await (await browser(at).ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'read', arguments: { post: 'demo-rain', as: 'word' } } }, { authorization: `Bearer ${key}` })).json();
+  const said = await (await browser(at).ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'read', arguments: { post: 'demo-trip', as: 'word' } } }, { authorization: `Bearer ${key}` })).json();
   const { url } = JSON.parse(said.result.content[0].text) as { url: string };
   const answer = await browser(at).ask('GET', new URL(url).pathname + new URL(url).search);
   expect(answer.status).toBe(200);
@@ -500,12 +500,12 @@ test('a link to one text opens it for others, and nothing else', async () => {
   await share(false);
   expect((await stranger.ask('GET', `/api/note/${link}`)).status).toBe(404);
   // The same for a whole space, page after page.
-  const { shared } = await (await one.ask('POST', '/api/spaces/demo-manual/share', { open: true })).json() as { shared: { key: string } };
+  const { shared } = await (await one.ask('POST', '/api/spaces/demo-guide/share', { open: true })).json() as { shared: { key: string } };
   const { pages } = await (await stranger.ask('GET', `/api/note/${shared.key}`)).json() as { pages: { id: string }[] };
   expect(pages.length).toBeGreaterThan(3);
   expect((await stranger.ask('GET', `/n/${shared.key}/${pages[3]!.id}`)).status).toBe(200);
   // And with a code.
-  const locked = await (await one.ask('POST', '/api/spaces/demo-manual/share', { open: true, code: true })).json() as { shared: { code: string } };
+  const locked = await (await one.ask('POST', '/api/spaces/demo-guide/share', { open: true, code: true })).json() as { shared: { code: string } };
   expect((await stranger.ask('GET', `/api/note/${shared.key}`)).status).toBe(403);
   const pass = (await stranger.ask('POST', `/api/note/${shared.key}/open`, { code: locked.shared.code })).headers.get('set-cookie')!.split(';')[0]!;
   expect((await stranger.ask('GET', `/api/note/${shared.key}`, undefined, { cookie: pass })).status).toBe(200);

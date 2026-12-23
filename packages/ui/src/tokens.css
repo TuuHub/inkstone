@@ -52,6 +52,8 @@
   --size-s: 24px;
   --size-m: 28px;
   --size-l: 32px;
+  /* A button by finger that has room around it, and one that has none. */
+  --size-finger: 36px;
   --size-touch: 44px;
   /* In the letters of the place it stands in, so that an icon is as tall as the words beside it at any size. */
   --icon: round(1.25em, 1px);

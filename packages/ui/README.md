@@ -59,6 +59,24 @@ The classes have short names (`button`, `menu`, `row`), so a page with classes o
 5. **An icon follows the words beside it.** It takes `--icon`, a quarter larger than their letters, and an arrow or a sign after a name (`small`) takes `--icon-small`. No icon has a size of its own. Where one stands alone, its place sets `--icon`.
 6. **Look for a part before drawing one.** When none fits, add it here first.
 
+## Buttons and other controls
+
+A button, a field, a chip or a row of segments says only how high it is, `--h`. The rest follows, with an eighth of the height as the unit:
+
+| | | 24 | 28 | 32 | 36 | 40 | 44 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Letters | h/4 + 6 | 12 | 13 | 14 | 15 | 16 | 17 |
+| Corner | 2 of 8 | 6 | 7 | 8 | 9 | 10 | 11 |
+| Between icon and words | 2 of 8 | 6 | 7 | 8 | 9 | 10 | 11 |
+| Sides | 3 of 8 | 9 | 10.5 | 12 | 13.5 | 15 | 16.5 |
+
+The letters and sides are those of [Adobe Spectrum](https://github.com/adobe/spectrum-design-data) (20, 24, 32, 40 and 48 high with letters of 11, 12, 14, 16 and 18), and the last column has the 44 and 17 that Apple gives a finger. Corners differ from system to system; a quarter is what a row inside a menu has already.
+
+- What lies inside something round is less round by the room between them, whatever its height.
+- A capsule (`.pill`) has half its height at the sides, so that words begin where the curve ends.
+- On a desk a button is 28 high, and 32 beside a setting or at the end of a dialog. By finger it is 36 in a row, and 44 at the end of a sheet.
+- To change the size of a button set `--h` where it stands, and never its height, letters or padding.
+
 ## Rows
 
 The height of a row, its letters, its icon and the room at its sides belong together. A tall row with small letters looks empty.

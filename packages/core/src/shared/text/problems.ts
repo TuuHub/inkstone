@@ -1,9 +1,10 @@
+import type { JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { checkDirective, scanFootnotes } from './directives.ts';
 import type { DirectiveGrammar } from './grammar.ts';
 import { isMaths } from './maths.ts';
-import { keysOf, Paper } from './paper.ts';
+import { headsIn, keysOf, Paper } from './paper.ts';
 import { t } from '../words.ts';
 
 // Everything in a text that will not come out the way it was meant, with where.
@@ -53,6 +54,7 @@ export function findProblems(doc: ProseMirrorNode, grammar: DirectiveGrammar): F
 function findInPaper(doc: ProseMirrorNode): Finding[] {
   const found: Finding[] = [];
   const paper = new Paper();
+  paper.count(headsIn((doc.toJSON() as JSONContent).content ?? []));
   const cites: { from: number; to: number; keys: string[] }[] = [];
   doc.descendants((node, from) => {
     const at = { from, to: from + node.nodeSize, shown: true as const };

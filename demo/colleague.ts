@@ -1,5 +1,5 @@
-// Somebody else in a visitor's library. There is nobody: what Wren does is
-// written down here, and the texts say so. It goes the way of anybody who
+// Others in a visitor's library. There is nobody: what Wren and the three friends
+// do is written down here, and the texts say so. It goes the way of anybody who
 // writes along: a line to the server, a caret, and one letter after another
 // into the same shared text.
 
@@ -8,49 +8,92 @@ import * as Y from 'yjs';
 import type { App, Line } from '#core/server/app.ts';
 import { isBody, OWNER, postOfBody, type Remark } from '#core/shared/model.ts';
 import { BLOCKS } from '#core/shared/protocol.ts';
-import { AGENT, WREN } from './library.ts';
+import { AGENT, BEA, DOT, FIRST, MAGS, PLAYED, WREN } from './library.ts';
 
 type Step =
-  /** Puts the caret behind words that are there, and writes on. */
-  | { after: string; type: string }
-  /** Goes on in a line of its own below those words, once the visitor has written something in theirs and stopped. */
+  /** Puts the caret behind words that are there, and writes on. `wait`: how long before that. */
+  | { after: string; type: string; wait?: number }
+  /** Goes on in a line of its own, once the visitor has written something behind those words or in the lines below them, and stopped. */
   | { below: string; type: string }
   /** What an agent suggests about it. */
   | { find: string; replace: string; why: string }
+  /** Says something in the margin beside those words, and what others answer. */
+  | { beside: string; text: string; answers: [by: string, text: string][]; wait: number }
   /** What is said to the last suggestion, before waiting until somebody takes or leaves it. */
   | { say: string }
   | { rest: number };
 
-/** By post and language, in the order they happen. A part whose words are there already is not done again. */
-const DOES: Record<string, Step[][]> = {
-  'demo-start:zh': [[{ after: '昨天夜里的雨下得非常非常大。', type: '天亮以后，屋檐还在往下滴。' }], [{ below: '天亮以后，屋檐', type: '猫还在窗台上，等它再下一场。' }]],
-  'demo-start:en': [[{ after: 'Last night the rain was very, very heavy.', type: ' In the morning the eaves were still dripping.' }], [{ below: ' In the morning the eaves', type: 'The cat is still on the sill, waiting for more.' }]],
-  'demo-paper:zh': [
+/** By post and language: who, and what they do, in the order it happens. A part whose words are there already is not done again. */
+const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
+  [`${FIRST}:zh`]: {
+    [BEA]: [
+      [{ after: '他从来不吃葱。', type: '问他吃了什么，他说，空气。' }],
+      [{ after: '桃子看完，把手机放下，', type: '说：“你饿不饿？我煮碗面给你吃。”', wait: 16000 }],
+    ],
+    [DOT]: [
+      [{ after: '解释小票上的时间', type: '（打印机坏了，别问）', wait: 3500 }],
+      [{ after: '那天晚上，和老周吃面的人，', type: '是我。桃子，我是你姐姐。', wait: 9000 }],
+    ],
+    [MAGS]: [
+      [{ beside: '结账时间是 21:14', text: '小票上印的是 23:14，正文怎么写 21:14？历史版本里写着，是可乐改的。', answers: [[DOT, '手滑。'], [BEA, '三次都手滑？']], wait: 7000 }],
+      [{ below: '番外由你来写：', type: '等一下，我先编个号：番外一。' }],
+    ],
+  },
+  [`${FIRST}:en`]: {
+    [BEA]: [
+      [{ after: 'he has never eaten one.', type: ' She asked what he had had. Air, he said.' }],
+      [{ after: 'Bea read it, put her phone down', type: ' and said: "Are you hungry? I\'ll make you some noodles."', wait: 16000 }],
+    ],
+    [DOT]: [
+      [{ after: 'explain the time on the receipt', type: ' (the printer is broken, leave it)', wait: 3500 }],
+      [{ after: 'The person who had noodles with Neil that night', type: ' was me. Bea, I am your sister.', wait: 9000 }],
+    ],
+    [MAGS]: [
+      [{ beside: 'He paid at 21:14', text: 'The receipt says 23:14. Why does the text say 21:14? The version history says that Dot changed it.', answers: [[DOT, 'My finger slipped.'], [BEA, 'Three times?']], wait: 7000 }],
+      [{ below: 'An extra scene is yours to write:', type: 'Wait, let me number that first: Extra 1.' }],
+    ],
+  },
+  'demo-paper:zh': { [WREN]: [
     [
       { after: '一组权重只能表达一种关系。', type: '于是把 512 维分给 8 个头，每个头 512 维，各自计算，再拼接起来：' }, { rest: 1200 },
       { find: '每个头 512 维', replace: '每个头 64 维', why: '512 分给 8 个头，每个头是 64 维' }, { rest: 2600 }, { say: '是我写错了，接受吧。' },
     ],
     [{ after: '大模型在两项任务上都超过了此前的单个模型。', type: '英译德比最好的集成模型还高出 2 分。' }],
-  ],
-  'demo-paper:en': [
+  ] },
+  'demo-paper:en': { [WREN]: [
     [
       { after: 'One set of weights can only express one kind of relation.', type: ' So the 512 dimensions are split among 8 heads of 512 each, which work side by side and are joined again:' }, { rest: 1200 },
       { find: '8 heads of 512 each', replace: '8 heads of 64 each', why: '512 split among 8 heads is 64 each' }, { rest: 2600 }, { say: 'My mistake. Please accept it.' },
     ],
     [{ after: 'the big model beats every earlier single model on both tasks.', type: ' On German it is 2 points above the best ensemble, too.' }],
-  ],
+  ] },
 };
 
-/** What Wren asked in the margin, and what an answer to it leads to. */
-export const ASKS: { post: string; lang: string; on: string; text: string; adds: string; done: string; not: string }[] = [
-  { post: 'demo-paper', lang: 'zh', on: '训练也更快', text: '要不要写上具体的数字？', adds: '，只用了 3.5 天', done: '写上了。', not: '好，那就不写。' },
-  { post: 'demo-paper', lang: 'en', on: 'trains faster', text: 'Shall we give the number here?', adds: ', in 3.5 days', done: 'Done.', not: 'All right, we leave it out.' },
+/** What one of them asked in the margin, and what an answer to it leads to. */
+export const ASKS: { by: string; post: string; lang: string; on: string; text: string; adds: string; done: string; not: string }[] = [
+  { by: WREN, post: 'demo-paper', lang: 'zh', on: '训练也更快', text: '要不要写上具体的数字？', adds: '，只用了 3.5 天', done: '写上了。', not: '好，那就不写。' },
+  { by: WREN, post: 'demo-paper', lang: 'en', on: 'trains faster', text: 'Shall we give the number here?', adds: ', in 3.5 days', done: 'Done.', not: 'All right, we leave it out.' },
+  { by: BEA, post: FIRST, lang: 'zh', on: '当面问他', text: '要不要写上谁守楼梯？我怕他跑。', adds: '，年糕守着楼梯', done: '写上了，年糕去守。', not: '好，给他留条路。' },
+  { by: BEA, post: FIRST, lang: 'en', on: 'asks him to his face', text: 'Shall we put down who watches the stairs? He might run.', adds: ', with Mags at the stairs', done: 'Done. Mags has the stairs.', not: 'All right, we leave him a way out.' },
 ];
 const NO = /不(?:用|要|必|写|加|需|行|好)|别|算了|\b(?:no|not|don['’]t|leave it|skip)\b/iu;
 
-/** How long after a letter of the visitor's Wren waits, wherever it was: a line that grows would move theirs. */
+/** How long after a letter of the visitor's they wait, wherever it was: a line that grows would move theirs. */
 const GIVES_WAY = 1500;
 const COMES = 2400;
+
+/** Lines nobody sits at. */
+const played = new WeakSet<Line>();
+
+/** Everybody who is played in one library. */
+export class Company {
+  private all: Colleague[];
+  constructor(app: App, pace = 1) { this.all = Object.keys(PLAYED).map((who) => new Colleague(app, who, pace)); }
+  /** Called whenever the visitor may have gone somewhere else. */
+  look(): void { for (const one of this.all) one.look(); }
+  /** They leave, whatever was being done. */
+  go(): void { for (const one of this.all) one.go(); }
+}
 
 export class Colleague {
   private line: Line | null = null;
@@ -65,21 +108,19 @@ export class Colleague {
   private waits = new Map<ReturnType<typeof setTimeout>, () => void>();
 
   /** `pace` is for tests: 0 does everything at once. */
-  constructor(private app: App, private pace = 1) {
-    app.store.onBody(({ body, data, from }) => { const doc = this.docs.get(body); if (doc && from !== this) Y.applyUpdate(doc, data, 'others'); });
+  constructor(private app: App, private who: string, private pace = 1) {
+    app.store.onBody(({ body, data, from }) => { const doc = this.docs.get(body); if (doc && from !== this) Y.applyUpdate(doc, data, from instanceof Colleague ? 'played' : 'others'); });
     app.store.onActions((actions) => { for (const { model, op, record, by } of actions) if (model === 'remark' && op === 'create' && by === OWNER) this.hear(record); });
   }
 
-  /** Called whenever the visitor may have gone somewhere else. */
   look(): void {
-    const there = [...this.app.lines].filter((line) => line !== this.line).flatMap(({ here }) => (here?.body ? [here.body] : []));
+    const there = [...this.app.lines].filter((line) => !played.has(line)).flatMap(({ here }) => (here?.body ? [here.body] : []));
     if (this.body && there.includes(this.body)) return;
     const next = there.find((body) => this.does(body));
     if (this.body) this.go();
-    if (next && this.app.people.member(WREN)) { this.body = next; void this.work(next, this.turn); }
+    if (next && this.app.people.member(this.who)) { this.body = next; void this.work(next, this.turn); }
   }
 
-  /** Wren leaves, whatever was being done. */
   go(): void {
     this.turn += 1;
     this.body = '';
@@ -94,7 +135,7 @@ export class Colleague {
 
   /** Which language a text without a suffix is in, the post says. */
   private lang = (body: string) => body.split(':')[1] ?? this.app.store.get('post', postOfBody(body))?.lang;
-  private does = (body: string) => DOES[`${postOfBody(body)}:${this.lang(body)}`];
+  private does = (body: string) => DOES[`${postOfBody(body)}:${this.lang(body)}`]?.[this.who];
 
   // --- Being there ------------------------------------------------------------------
 
@@ -112,10 +153,11 @@ export class Colleague {
   private come(): void {
     if (this.line) return;
     const { auth, config } = this.app;
-    const cookie = auth.startSession(new Request(config.origin), WREN).split(';')[0]!;
+    const cookie = auth.startSession(new Request(config.origin), this.who).split(';')[0]!;
     const session = auth.sessionOf(new Request(config.origin, { headers: { cookie } }))!;
     const line: Line = { id: crypto.randomUUID(), session, ready: false, here: null, send: () => undefined, close: () => { if (this.line === line) this.go(); } };
     this.line = line;
+    played.add(line);
     this.app.lines.add(line);
     this.app.hear(line, JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS }));
     this.tell();
@@ -132,9 +174,9 @@ export class Colleague {
     const known = this.docs.get(body);
     if (known) return known;
     const doc = new Y.Doc();
-    Y.applyUpdate(doc, this.app.store.body(body).state, 'others');
-    this.app.texts.fragment(doc).observeDeep((events, { origin }) => { if (origin !== 'others') return; this.others.at = Date.now(); for (const { target } of events) this.others.lines.add(target); });
-    doc.on('update', (change: Uint8Array, origin: unknown) => { if (origin !== 'others') this.app.store.write(body, change, WREN, this); });
+    Y.applyUpdate(doc, this.app.store.body(body).state, 'played');
+    this.app.texts.fragment(doc).observeDeep((events, { origin }) => { if (origin !== 'others') return; this.others.at = Date.now(); for (const event of events) for (const line of [event.target, ...writtenIn(event)]) this.others.lines.add(line); });
+    doc.on('update', (change: Uint8Array, origin: unknown) => { if (origin !== 'others' && origin !== 'played') this.app.store.write(body, change, this.who, this); });
     this.docs.set(body, doc);
     return doc;
   }
@@ -157,11 +199,13 @@ export class Colleague {
     const [first] = steps;
     // It was done before, or the visitor took away what it was about.
     if (first && 'below' in first) return this.below(body, first, turn);
+    if (first && 'beside' in first) return this.beside(body, first, turn);
     if (!first || !('after' in first) || this.find(body, first.type.trim().slice(0, 12)) || !this.find(body, first.after)) return true;
     let last: string | null = null;
     for (const step of steps) {
       if (turn !== this.turn) return false;
       if ('after' in step) {
+        if (step.wait && !(await this.rest(step.wait, turn))) return false;
         if (!(await this.write(body, step.after, step.type, turn))) return false;
       } else if ('rest' in step) {
         if (!(await this.rest(step.rest, turn))) return false;
@@ -171,7 +215,7 @@ export class Colleague {
       } else if ('say' in step && last) {
         const thread = last;
         if (!this.open(thread)) continue;
-        this.app.remarks.reply(thread, step.say, WREN);
+        this.app.remarks.reply(thread, step.say, this.who);
         while (this.open(thread)) if (!(await this.rest(700, turn))) return false;
         if (!(await this.rest(1200, turn))) return false;
       }
@@ -180,21 +224,38 @@ export class Colleague {
   }
   private async below(body: string, { below, type }: { below: string; type: string }, turn: number): Promise<boolean> {
     if (this.find(body, type.slice(0, 12))) return true;
-    for (;;) {
-      const found = this.find(body, below);
-      if (!found) return true;
-      if (this.others.lines.has(found.line) && this.quiet(2)) break;
-      if (!(await this.rest(400, turn))) return false;
+    let after: Y.XmlElement | null = null;
+    while (!after) {
+      const line = this.find(body, below)?.line.parent;
+      const around = line?.parent;
+      if (!(line instanceof Y.XmlElement) || !(around instanceof Y.XmlFragment)) return true;
+      // Theirs: that line, and the paragraphs that follow it.
+      const all = around.toArray();
+      const from = all.indexOf(line);
+      const to = all.findIndex((one, at) => at > from && !(one instanceof Y.XmlElement && one.nodeName === 'paragraph'));
+      const theirs = all.slice(from, to < 0 ? undefined : to).filter((one) => one instanceof Y.XmlElement);
+      if (this.quiet(2)) after = theirs.findLast((one) => one.toArray().some((words) => this.others.lines.has(words))) ?? null;
+      if (!after && !(await this.rest(400, turn))) return false;
     }
-    const line = this.find(body, below)!.line.parent;
-    const around = line?.parent;
-    if (!(line instanceof Y.XmlElement) || !(around instanceof Y.XmlFragment)) return true;
+    const around = after.parent as Y.XmlFragment;
     const [next, words] = [new Y.XmlElement('paragraph'), new Y.XmlText()];
     next.insert(0, [words]);
-    around.insert(around.toArray().indexOf(line) + 1, [next]);
+    around.insert(around.toArray().indexOf(after) + 1, [next]);
     this.caret = Y.createRelativePositionFromTypeIndex(words, 0, -1);
     this.tell();
     return (await this.rest(700, turn)) && this.type(body, type, turn);
+  }
+  private async beside(body: string, { beside, text, answers, wait }: { beside: string; text: string; answers: [string, string][]; wait: number }, turn: number): Promise<boolean> {
+    const said = () => this.app.store.list('remark').find((remark) => remark.body === body && remark.by === this.who && remark.text === text);
+    if (said() || !(await this.rest(wait, turn))) return turn === this.turn;
+    const post = this.app.store.get('post', postOfBody(body));
+    if (!post || !this.find(body, beside)) return true;
+    const thread = this.app.remarks.add(post, this.lang(body)!, beside, text, this.who);
+    for (const [by, answer] of answers) {
+      if (!(await this.rest(2200, turn))) return false;
+      if (this.open(thread) && this.app.people.member(by)) this.app.remarks.reply(thread, answer, by);
+    }
+    return true;
   }
   private quiet = (times = 1) => Date.now() - this.others.at >= GIVES_WAY * times * this.pace;
   private open = (id: string) => { const thread = this.app.store.get('remark', id); return Boolean(thread && !thread.closed); };
@@ -244,13 +305,13 @@ export class Colleague {
     return this.app.store.list('remark').find(({ id, by }) => !before.has(id) && by === AGENT)?.id ?? null;
   }
 
-  /** The visitor said something: to Wren, or to an agent with no model behind it. */
+  /** The visitor said something: to this one, or to an agent with no model behind it. */
   private hear(id: string): void {
     const remark = this.app.store.get('remark', id);
     const { line, turn } = this;
     if (!remark?.parent || !line || !isBody(remark.body)) return;
     const first = this.app.store.get('remark', remark.parent);
-    const asked = ASKS.find(({ post, text }) => post === remark.post && first?.by === WREN && first.text === text);
+    const asked = ASKS.find(({ by, post, text }) => post === remark.post && by === this.who && first?.by === by && first.text === text);
     if (first && asked) void this.answer(first, remark.text, asked, turn);
   }
 
@@ -259,8 +320,10 @@ export class Colleague {
     const { body } = thread;
     const no = NO.test(said);
     if (!no && !this.find(body, on + adds) && !(await this.write(body, on, adds, turn))) return;
-    if (await this.rest(600, turn)) this.app.remarks.reply(thread.id, no ? not : done, WREN);
+    if (await this.rest(600, turn)) this.app.remarks.reply(thread.id, no ? not : done, this.who);
   }
 }
 
+/** Lines that came with words in them already, as when somebody pastes one. */
+const writtenIn = (event: Y.YEvent<Y.AbstractType<unknown>>): Y.XmlText[] => [...event.changes.added].flatMap((item) => item.content.getContent()).flatMap((node) => (node instanceof Y.XmlElement ? node.toArray() : [])).filter((words) => words instanceof Y.XmlText && words.length > 0) as Y.XmlText[];
 const wordsOf = (line: Y.XmlText): string => (line.toDelta() as { insert: unknown }[]).map(({ insert }) => (typeof insert === 'string' ? insert : '\uFFFC')).join('');

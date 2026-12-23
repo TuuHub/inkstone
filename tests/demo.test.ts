@@ -29,7 +29,7 @@ const asked: string[] = [];
 const real = globalThis.fetch;
 globalThis.fetch = Object.assign((async (input: Request | string | URL) => { asked.push(String(input instanceof Request ? input.url : input)); throw new Error('no network'); }) as unknown as typeof fetch, { preconnect: real.preconnect });
 const { app, server } = start(configFrom({}, { ORIGIN: 'http://localhost:4681', SPEECH_INSIDE: SPEECH_HERE.address }), { db: openDatabase(':memory:'), dist, ground: new Folder(join(folder, 'media')), port: 0 });
-await fill(app);
+await fill(app, 'zh', { bench: true });
 globalThis.fetch = real;
 afterAll(async () => { await server.stop(true); rmSync(folder, { recursive: true, force: true }); });
 
@@ -43,12 +43,12 @@ const having = (type: string, attrs: Record<string, unknown> = {}) => all.some((
 test('the demo asks nothing of the network', () => {
   // Pages of other tests in the same process ask for paths of their own, and visitors.test.ts for its own pages.
   expect(asked.filter((address) => URL.canParse(address) && !address.startsWith('http://localhost:4798/'))).toEqual([]);
-  expect(posts).toHaveLength(demoPosts().filter(({ front }) => !front.deleted).length);
-  expect(store.trash().map(({ title, by, along }) => [title, by, along]).sort()).toEqual([['共享雨伞使用体验', 'Drizzle', 0], ['去年的雨具清单', 'owner', 1]]);
+  expect(posts).toHaveLength(demoPosts(true).filter(({ front }) => !front.deleted).length);
+  expect(store.trash().map(({ title, by, along }) => [title, by, along]).sort()).toEqual([['搬家清单', 'owner', 1], ['番茄牛腩（旧版，太咸）', 'Drizzle', 0]]);
 });
 
 test('every kind of content is in it', () => {
-  // A new kind belongs in `demo/posts/one-of-everything.md`, in each of its forms.
+  // A new kind belongs in `demo/bench/one-of-everything.md`, in each of its forms.
   expect(Object.keys(texts.schema.nodes).filter((name) => name !== 'doc' && !having(name))).toEqual([]);
   const marks = new Set(all.flatMap((node) => node.marks.map((mark) => mark.type.name)));
   expect(Object.keys(texts.schema.marks).filter((name) => !marks.has(name))).toEqual([]);
@@ -67,20 +67,28 @@ test('what is out may be out, and what is broken says so', () => {
   const stops = (id: string) => releases.check(store.get('post', id)!).filter(({ level }) => level === 'stop').map(({ message }) => message);
   for (const post of posts.filter(({ live }) => live)) expect([post.slug, stops(post.id)]).toEqual([post.slug, []]);
   expect(new Set(stops('demo-broken')).size).toBeGreaterThanOrEqual(10);
-  expect(posts.filter((post) => hasNews(post, store.revisions())).map(({ id }) => id)).toEqual(['demo-changed', 'demo-forty']);
-  expect(store.get('post', 'demo-asked')!.asked?.by).toBeTruthy();
+  expect(posts.filter((post) => hasNews(post, store.revisions())).map(({ id }) => id)).toEqual(['demo-recipe']);
+  expect(store.get('post', 'demo-build')!.asked?.by).toBeTruthy();
 });
 
-test('the post that a visitor begins with has all it speaks of, in each language', () => {
-  const first = store.get('post', FIRST)!;
+test('the introduction has all it speaks of, in each language', () => {
+  const about = store.get('post', 'demo-start')!;
   for (const lang of ['zh', 'en']) {
-    const text = texts.toMarkdown(texts.read(store.doc(bodyId(first, lang))));
+    const text = texts.toMarkdown(texts.read(store.doc(bodyId(about, lang))));
     const linked = [...text.matchAll(/\/docs\/(\w+)\/([\w-]+)/gu)];
     expect(linked.length).toBeGreaterThan(5);
     for (const [, tongue, doc] of linked) expect([tongue, doc, existsSync(join(import.meta.dir, `../src/manual/${tongue}/${doc}.md`))]).toEqual([lang, doc, true]);
-    expect(store.list('remark').filter((remark) => remark.body === bodyId(first, lang) && remark.edit && !remark.closed)).toHaveLength(lang === 'zh' ? 1 : 0);
+    for (const [, id] of text.matchAll(/\/p\/([\w-]+)/gu)) expect([id, Boolean(store.get('post', id!))]).toEqual([id, true]);
   }
-  expect(releases.check(first).filter(({ level }) => level === 'stop')).toEqual([]);
+  for (const id of ['demo-start', FIRST]) expect([id, releases.check(store.get('post', id)!).filter(({ level }) => level === 'stop')]).toEqual([id, []]);
+});
+
+test('what visitors get shows every kind of content too, without the bench', () => {
+  // HTML that came along from an old blog is nobody's to write, so it stays on the bench.
+  const here = new Set(demoPosts().map(({ front }) => front.id));
+  const kinds = new Set<string>();
+  for (const { post, node } of written) if (here.has(post.id)) node.descendants((child) => { kinds.add(child.type.name); for (const { type } of child.marks) kinds.add(type.name); });
+  expect([...Object.keys(texts.schema.nodes), ...Object.keys(texts.schema.marks)].filter((name) => name !== 'doc' && !kinds.has(name))).toEqual(['htmlBlock']);
 });
 
 test('its texts survive being written out as Markdown', () => {

@@ -20,7 +20,7 @@ test('with offline mode everything is there without a network', async ({ inside:
   await context.setOffline(true);
 
   // A post nobody has opened here, with its pictures.
-  await page.goto('/p/demo-forty');
+  await page.goto('/p/demo-trip');
   await expect(textOf(page)).not.toBeEmpty();
   await expect(async () => {
     const pictures = await page.evaluate(() => [...document.images].filter(({ src }) => src.includes('/media/')).map(({ complete, naturalWidth }) => complete && naturalWidth > 0));

@@ -77,6 +77,7 @@ function Gallery() {
           <Button kind="danger">{w('Delete', '删除')}</Button><Button kind="main" disabled>{w('Publish', '发布')}</Button><Button icon="more" label={w('More', '更多')} />
         </div>
       </Part>
+      <Part name={w('One height, all the rest', '由高度决定其余')}><ul className="measures">{['size-s', 'size-m', 'size-l', 'size-finger', 'size-touch'].map((name) => <li key={name}><code>{name}</code><span className="beside" style={{ '--h': `var(--${name})` } as React.CSSProperties}><Button kind="plain" icon="eye">{w('Preview', '预览')}</Button><Button kind="main">{w('Publish', '发布')}</Button><Button icon="more" label={w('More', '更多')} /></span></li>)}</ul></Part>
       <Part name={w('Choosing', '选择')}>
         <div className="shown"><Switch on={on} onChange={setOn} label={w('Marks', '标记')} /><Segments label={w('List', '列表')} value={list} options={lists} onChange={setList} /><Choose label={w('List', '列表')} value={list} options={lists} onChange={setList} /></div>
         <div className="shown"><input className="field" aria-label={w('Name', '名称')} placeholder={w('Name', '名称')} /><Keys of="⌘K" /><Keys of="G D" /></div>

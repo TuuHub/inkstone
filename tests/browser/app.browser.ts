@@ -10,7 +10,7 @@ test('somebody comes in by the door', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Your name').fill('Ada');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Something is wrong with Neil');
 });
 
 test('a finger comes in by the door at the first tap', async ({ browser, baseURL }) => {
@@ -31,7 +31,7 @@ test('a finger comes in by the door at the first tap', async ({ browser, baseURL
   const { x, y, width, height } = (await on.boundingBox())!;
   await page.touchscreen.tap(x + width / 2, y + height / 2);
   await page.clock.resume();
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Something is wrong with Neil');
   await context.close();
 });
 
@@ -108,8 +108,8 @@ test('all of the bar over a selection is within a phone', async ({ browser, base
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
-  await page.goto('/p/demo-everything');
-  await textOf(page).getByText('A line in the middle').dblclick({ position: { x: 170, y: 12 } });
+  await page.goto('/p/demo-invite');
+  await textOf(page).getByText('Saturday, 15 May 2027').dblclick({ position: { x: 170, y: 12 } });
   const bar = page.getByRole('toolbar', { name: 'Formatting' });
   await expect(bar.getByRole('button', { name: 'Comment' })).toBeInViewport({ ratio: 1 });
   await expect(bar.getByRole('button', { name: 'Text style' })).toBeInViewport({ ratio: 1 });
@@ -118,23 +118,30 @@ test('all of the bar over a selection is within a phone', async ({ browser, base
 
 test('every kind of content opens', async ({ inside: page }) => {
   await page.goto('/published');
-  await page.getByRole('main').getByRole('link', { name: 'One of Everything' }).first().click();
+  await page.getByRole('main').getByRole('link', { name: 'Two Days in the Hills' }).first().click();
   await expect(textOf(page)).not.toBeEmpty();
   await expect(textOf(page).locator('table').first()).toBeAttached();
 });
 
 test('what is not filled in yet stays as it is when somebody opens the text, and a new one asks at once', async ({ inside: page }) => {
-  await page.goto('/p/demo-broken');
+  await page.goto('/p/demo-letter');
   const film = page.getByRole('textbox', { name: 'Paste a video address' });
+  const insert = async () => {
+    await textOf(page).locator('p').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/video');
+    await page.keyboard.press('Enter');
+  };
+  await insert();
+  await expect(film).toBeFocused();
+  await expect(page.locator('.head')).toContainText('Saved');
+  await page.reload();
   await expect(film).toBeVisible();
   await page.waitForTimeout(500);
   await expect(film).toHaveCount(1);
   await expect(film).not.toBeFocused();
-  await textOf(page).locator('p').first().click();
-  await page.keyboard.press('End');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('/video');
-  await page.keyboard.press('Enter');
+  await insert();
   await expect(film).toHaveCount(2);
   await expect(film.first()).toBeFocused();
 });
@@ -240,14 +247,14 @@ test('a post begins as a template, and a part of it is kept and put in again', a
   await expect(textOf(page).getByRole('heading', { name: 'The second' })).toHaveCount(2);
 
   await page.goto('/templates');
-  await expect(page.getByRole('main').getByRole('link')).toHaveText(['Field note', 'Another question', 'How it was measured', 'Sign-off']);
+  await expect(page.getByRole('main').getByRole('link')).toHaveText(['Weekly report', 'Another question', 'Reprinting', 'Sign-off']);
   await page.goto('/drafts');
   await expect(page.getByRole('main').getByRole('link', { name: 'Homework 2' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Another question' })).toHaveCount(0);
 });
 
 test('a post is kept as a template to begin others as', async ({ inside: page }) => {
-  await page.goto('/p/demo-ready');
+  await page.goto('/p/demo-books');
   await page.locator('.head').getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Template', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Save as template' }).click();
@@ -273,7 +280,7 @@ test.describe('on a phone', () => {
 
   test('in Safari a tap under a text goes on writing above the keyboard', async ({ inside: page }) => {
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
-    await page.goto('/p/demo-rain');
+    await page.goto('/p/demo-trip');
     // The text has come from the server, and is as long as it will be.
     await expect(textOf(page).locator(':scope > p').nth(3)).toBeVisible();
     const rest = page.locator('.ed-rest');
@@ -290,7 +297,7 @@ test.describe('on a phone', () => {
   test('in Safari a tap on a title puts the caret where the finger was', async ({ inside: page }) => {
     // Only Safari's own ways are asked for by this name.
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
-    await page.goto('/p/demo-rain');
+    await page.goto('/p/demo-trip');
     const title = page.locator('textarea.title');
     const { x, y } = (await title.boundingBox())!;
     const caret = () => title.evaluate((field: HTMLTextAreaElement) => [document.activeElement === field, field.selectionStart, field.value.length]);
@@ -302,20 +309,20 @@ test.describe('on a phone', () => {
   });
 
   test('what was said is read without writing, and answered', async ({ inside: page }) => {
-    await page.goto('/p/demo-asked');
+    await page.goto('/p/demo-build');
     const sheet = page.locator('.dock');
-    const words = textOf(page).locator('.ed-remark', { hasText: 'petrichor' });
+    const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
     await words.tap();
-    await expect(sheet.locator('.remark-quote')).toHaveText('petrichor');
+    await expect(sheet.locator('.remark-quote')).toHaveText('they shared a port');
     await expect(textOf(page)).not.toBeFocused();
     await sheet.getByRole('button', { name: 'Next' }).tap();
     await expect(sheet).toContainText('Suggested change');
     await expect(sheet.getByRole('textbox')).not.toBeFocused();
     await sheet.getByRole('button', { name: 'Previous' }).tap();
     await sheet.getByRole('textbox', { name: 'Reply' }).tap();
-    await page.keyboard.type('Half of one it is.');
+    await page.keyboard.type('One port for each part.');
     await sheet.getByRole('button', { name: 'Reply' }).tap();
-    await expect(sheet.locator('.dock-said')).toContainText('Half of one it is.');
+    await expect(sheet.locator('.dock-said')).toContainText('One port for each part.');
     await sheet.getByRole('button', { name: 'Collapse' }).tap();
     await expect(sheet).toHaveCount(0);
     // The words are still there to be written in, with a second tap.
@@ -371,15 +378,15 @@ test('a new block of code begins in the language chosen last', async ({ inside: 
     await page.getByRole('option', { name: 'Code block' }).click();
     await page.keyboard.type('as it is');
   };
-  await add('demo-rain');
+  await add('demo-build');
   await expect(kind).toHaveText('Plain text');
   await kind.click();
   await page.keyboard.type('pyth');
   await page.keyboard.press('Enter');
   await expect(kind).toHaveText('Python');
   // The shortcut that makes one unmakes one, whatever language that is in.
-  const other = textOf(page).locator('.ed-code', { hasNotText: 'as it is' });
-  await expect(other.locator('.ed-code-kind')).toHaveText('JavaScript');
+  const other = textOf(page).locator('.ed-code', { hasText: 'frozen-lockfile' });
+  await expect(other.locator('.ed-code-kind')).toHaveText('Dockerfile');
   // It stays where it is while a hand comes for it.
   await page.mouse.move(2, 2);
   const at = (await other.locator('.ed-code-kind').boundingBox())!.x;
@@ -390,20 +397,20 @@ test('a new block of code begins in the language chosen last', async ({ inside: 
   await page.keyboard.press('ControlOrMeta+Shift+Backslash');
   await expect(other).toHaveCount(0);
   // It is known in every text.
-  await add('demo-asked');
+  await add('demo-recipe');
   await expect(kind).toHaveText('Python');
 });
 
 test('the line under a cover is one text, whose picture it is included', async ({ inside: page }) => {
-  await page.goto('/p/demo-asked');
+  await page.goto('/p/demo-build');
   const line = page.getByRole('textbox', { name: 'Cover caption' });
-  await expect(line).toHaveText('Photo by Tobias Reich / Unsplash');
+  await expect(line).toHaveText('Photo by Surya Krishna / Unsplash');
   await line.focus();
   await page.keyboard.press('Home');
   await page.keyboard.type('A quiet street · ');
   await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   await page.reload();
-  await expect(line).toHaveText('A quiet street · Photo by Tobias Reich / Unsplash');
+  await expect(line).toHaveText('A quiet street · Photo by Surya Krishna / Unsplash');
   await expect(line.getByRole('link')).toHaveCount(2);
   await line.focus();
   await page.keyboard.press('ControlOrMeta+a');
@@ -435,7 +442,7 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await expect(page.locator('.entry-title').first()).toBeVisible();
   await expect(page.locator('.entry-opening:visible')).toHaveCount(0);
 
-  await page.goto('/p/demo-rain');
+  await page.goto('/p/demo-trip');
   await textOf(page).locator('p').nth(1).dblclick();
   const bar = page.getByRole('toolbar', { name: 'Formatting' });
   // The shortcut for a link still has its field.
@@ -450,7 +457,7 @@ test('in focus mode the line that is written stays where it is', async ({ inside
   await page.goto('/settings/write');
   await page.locator('[data-name="Focus mode"]').getByRole('button').click();
   await page.getByRole('menuitemradio', { name: 'Sentence' }).click();
-  await page.goto('/p/demo-rain');
+  await page.goto('/p/demo-trip');
   await textOf(page).focus();
   await page.keyboard.press('ControlOrMeta+End');
   // As when pictures further up are still on their way.
@@ -558,7 +565,7 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
 });
 
 test('a space is dragged to where somebody wants it', async ({ inside: page }) => {
-  await page.goto('/p/demo-asked');
+  await page.goto('/p/demo-build');
   const spaces = page.locator('.side-space > .side-row');
   const notes = page.locator('.side-space > a[href="/s/demo-notes"]');
   const order = () => spaces.evaluateAll((all) => all.map((row) => row.getAttribute('href')));
@@ -571,7 +578,7 @@ test('a space is dragged to where somebody wants it', async ({ inside: page }) =
 
   // Where it lies already, and in a text, nothing comes of it.
   const text = page.locator('.ed-host [contenteditable=true]').first();
-  await expect(text).toContainText('The laundry goes in first.');
+  await expect(text).toContainText('Every push took nine minutes to build.');
   const words = await text.innerText();
   await notes.dragTo(text);
   expect(await text.innerText()).toBe(words);
@@ -638,7 +645,7 @@ test('what was used last is near, and what was folded stays folded, in every bro
     await page.keyboard.press('Enter');
     await page.keyboard.type('/');
   };
-  await page.goto('/p/demo-rain');
+  await page.goto('/p/demo-trip');
   await textOf(page).waitFor();
   await ask();
   await expect(offered.first()).toHaveText('Picture');
@@ -663,7 +670,7 @@ test('what was used last is near, and what was folded stays folded, in every bro
   await page.waitForTimeout(600);
 
   await page.evaluate(() => localStorage.clear());
-  await page.goto('/p/demo-asked');
+  await page.goto('/p/demo-build');
   await textOf(page).waitFor();
   await expect(notes.locator('.side-space [aria-expanded]')).toHaveAttribute('aria-expanded', 'false');
   await ask();
