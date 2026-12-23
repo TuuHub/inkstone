@@ -278,6 +278,21 @@ test.describe('on a phone', () => {
     await expect(textOf(page)).toContainText('Hello.');
   });
 
+  test('in Safari a tap under a text goes on writing above the keyboard', async ({ inside: page }) => {
+    await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
+    await page.goto('/p/demo-rain');
+    await expect(textOf(page)).toBeVisible();
+    const rest = page.locator('.ed-rest');
+    await rest.evaluate((below) => window.scrollTo(0, window.scrollY + below.getBoundingClientRect().top - window.innerHeight + 80));
+    const { x, y } = (await rest.boundingBox())!;
+    await page.touchscreen.tap(x + 60, y + 40);
+    await expect(textOf(page)).toBeFocused();
+    const last = textOf(page).locator(':scope > :last-child');
+    await expect.poll(() => last.evaluate((line) => line.getBoundingClientRect().bottom / window.innerHeight)).toBeLessThan(0.6);
+    await page.keyboard.type('And on it goes.');
+    await expect(last).toHaveText('And on it goes.');
+  });
+
   test('in Safari a tap on a title puts the caret where the finger was', async ({ inside: page }) => {
     // Only Safari's own ways are asked for by this name.
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });

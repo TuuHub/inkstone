@@ -19,6 +19,7 @@ import { t } from '#core/shared/words.ts';
 import { Changes, CjkTyping, Composing, showChanges } from '#tiptap/index.ts';
 import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
+import { rise, touch } from '../keyboard.ts';
 import { useShell } from '../shell.ts';
 import { useDraws, useKeptPosts, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
@@ -321,18 +322,28 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   };
 
   /** The empty page under the last line is still the page: a click there writes. */
-  const goOn = (event: React.MouseEvent) => {
-    event.preventDefault();
-    const { doc: text } = editor.state;
-    const last = text.lastChild;
-    if (last && !(last.type.name === 'paragraph' && last.content.size === 0)) editor.chain().insertContentAt(text.content.size, { type: 'paragraph' }).focus('end').run();
-    else editor.commands.focus('end');
+  const goOn = (seen: boolean) => {
+    const { view } = editor;
+    const { tr, schema } = view.state;
+    const last = tr.doc.lastChild;
+    if (last && !(last.type.name === 'paragraph' && last.content.size === 0)) tr.insert(tr.doc.content.size, schema.nodes.paragraph!.create());
+    tr.setSelection(TextSelection.atEnd(tr.doc));
+    view.dispatch(seen ? tr.scrollIntoView() : tr);
+    view.focus();
   };
 
   return (
     <div ref={host} className="ed">
       <EditorContent editor={editor} className="ed-host" />
-      {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
+      {editable && (
+        <div
+          className="ed-rest"
+          aria-hidden="true"
+          onMouseDown={(event) => { event.preventDefault(); goOn(true); }}
+          onTouchStart={({ nativeEvent }) => touch(nativeEvent)}
+          onTouchEnd={({ nativeEvent }) => { const text = editor.view.dom; rise(nativeEvent, text, (text.lastElementChild ?? text).getBoundingClientRect(), () => goOn(false)); }}
+        />
+      )}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
