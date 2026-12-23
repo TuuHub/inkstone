@@ -441,6 +441,8 @@ test.describe('on a phone', () => {
     await expect(way).toHaveCount(0);
     await expect(page.locator('.shade')).toHaveCount(0);
     await more.tap();
+    // Pressed on its way up, it is scrolled by Playwright to where the row will be, and that takes it down again.
+    await way.evaluate(async (of) => { await Promise.all(of.getAnimations().map(({ finished }) => finished)); });
     await page.getByRole('menuitem', { name: 'Properties' }).tap();
     await expect(page.locator('.under .panel')).toBeVisible();
     await way.evaluate((of) => of.scrollTo({ top: 0, behavior: 'instant' }));
@@ -801,6 +803,10 @@ test('a button over a text is under More instead, once it is unticked in the set
 
   await pick(moved, 'All');
   await expect(bar.getByRole('button', { name: 'Preview' })).toBeVisible();
+  // What is in sight on the page is not in the menu a second time.
+  await more.click();
+  await expect(items.first()).toHaveText(/Copy link/u);
+  for (const name of [/^Find/u, /^Publish/u, /^Rename/u, /^Pin/u]) await expect(items.filter({ hasText: name })).toHaveCount(0);
 });
 
 test('what was used last is near, and what was folded stays folded, in every browser', async ({ inside: page }) => {
