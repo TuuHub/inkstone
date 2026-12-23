@@ -167,8 +167,9 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       const now = place.text(body);
       await isOnDisk(late[0]!, body, 'a new browser');
       for (const tab of tabs()) {
-        const there = words(await tab.text(body, false));
-        if (there !== now) throw new Error(`Seed ${seed}: a browser and the server disagree about ${body}\n${there}\n${now}`);
+        const there = await tab.text(body, false);
+        // Whoever does not look at it hears of it a moment later.
+        await until(() => words(there) === now).catch(() => { throw new Error(`Seed ${seed}: a browser and the server disagree about ${body}\n${words(there)}\n${now}`); });
       }
       const kept = place.store.versions(body).map(({ id }: { id: number }) => words(place.store.docFrom(place.store.version(id).state)));
       versions += kept.length;

@@ -148,7 +148,7 @@ export class Remarks {
     const count = found.reduce((sum, { changes }) => sum + changes.length, 0);
     if (count > MOST) throw new Mistake(`That is ${count} separate changes. Suggest at most ${MOST} at once.`);
 
-    const mine = this.store.list('remark').filter((remark) => remark.body === body && remark.edit && !remark.closed && remark.by === by)
+    const mine = this.store.by('remark', 'body', body).filter((remark) => remark.edit && !remark.closed && remark.by === by)
       .map((remark) => ({ id: remark.id, at: findPlace(fragment, node, remark) }));
     const meets = (a: Range, b: Range) => (a.from === a.to || b.from === b.to ? a.from <= b.to && b.from <= a.to : a.from < b.to && b.from < a.to);
     return found.flatMap(({ changes, why }) => changes.map((change, index) => {
@@ -195,7 +195,7 @@ export class Remarks {
   private layState(body: string, state: Uint8Array, by: string): void {
     const post = this.store.get('post', body.split(':')[0]!)!;
     const { fragment, node } = this.open(body);
-    const open = this.store.list('remark').filter((remark) => remark.body === body && remark.edit && !remark.closed);
+    const open = this.store.by('remark', 'body', body).filter((remark) => remark.edit && !remark.closed);
     for (const change of diff(node, this.texts.read(this.store.docFrom(state)))) {
       const edit = { content: change.content.toJSON() as object[] ?? [], inline: change.inline };
       const quote = this.quote(node, change);

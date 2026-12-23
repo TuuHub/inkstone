@@ -13,6 +13,7 @@ import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
 import { blanksFor, followed, rulesOf } from '../shared/templates.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
 import { watch, type Database, type Watched } from './db.ts';
+import { Heads } from './heads.ts';
 import { Kept, Records, type Row } from './held.ts';
 import { Away, type Missed } from './missed.ts';
 
@@ -76,6 +77,7 @@ export class Store {
   constructor(db: Database, private now: () => Date = () => new Date()) {
     this.db = watch(db);
     this.records = new Records(this.db);
+    this.heads = new Heads(this.db);
     this.away = new Away(this.db);
     this.began = { sync: this.last(), rev: this.lastRev() };
     if (!this.get('settings', SETTINGS)) this.add('settings', SETTINGS, { ...NEW_SETTINGS });
@@ -166,7 +168,7 @@ export class Store {
   }
 
   postsBySlug(slug: string): Post[] {
-    return this.list('post').filter((post) => post.slug === slug && this.kindOf(post) === 'site');
+    return this.by('post', 'slug', slug).filter((post) => this.kindOf(post) === 'site');
   }
 
   since(sync: number): SyncAction[] {
@@ -362,7 +364,7 @@ export class Store {
     this.records.remove(model, [id]);
     if (model === 'space') for (const table of ['sites', 'listeners']) this.db.query(`DELETE FROM ${table} WHERE space = ?`).run(id);
     if (model !== 'post' && model !== 'remark') return [];
-    const said = this.list('remark').filter((remark) => (model === 'post' ? remark.post : remark.parent) === id).map((remark) => remark.id);
+    const said = this.by('remark', model === 'post' ? 'post' : 'parent', id).map((remark) => remark.id);
     this.records.remove('remark', said);
     return said.map((remark) => this.log('delete', 'remark', remark, {}, by, null));
   }
@@ -374,7 +376,7 @@ export class Store {
     const text = (body: string) => { const doc = this.doc(body); const is = doc.getXmlFragment('default').toString(); doc.destroy(); return is; };
     return !Object.entries(this.get('post', id)!).some(([key, value]) => (WRITTEN.test(key) || key === 'cover' || key === 'shareImage') && value)
       && !this.db.query("SELECT 1 FROM versions WHERE body = ?1 OR body LIKE ?1 || ':%'").get(id)
-      && !this.list('remark').some(({ post }) => post === id)
+      && !this.by('remark', 'post', id).length
       && Object.keys(this.newest(id)).every((body) => !text(body).replace(/<\/?paragraph>/gu, ''));
   }
 
@@ -406,7 +408,7 @@ export class Store {
         this.db.query('INSERT OR REPLACE INTO late (tx, post, fields, was, sent, had) SELECT tx, ?, fields, was, sent, had FROM log WHERE sync > ? AND tx IS NOT NULL').run(id, last);
         this.db.query('DELETE FROM log WHERE sync > ?').run(last);
         this.lay(id, top, by, at);
-        this.records.remove('remark', this.list('remark').filter(({ post }) => post === id).map((remark) => remark.id));
+        this.records.remove('remark', this.by('remark', 'post', id).map((remark) => remark.id));
         this.records.remove('post', [id]);
       }
     })();
@@ -601,7 +603,7 @@ export class Store {
     if (op === 'delete') {
       if (all) return null;
       // The answers go with it, and they are somebody else's words.
-      return remark.by !== by ? 'by' : this.list('remark').some((answer) => answer.parent === remark.id && answer.by !== by) ? 'answered' : null;
+      return remark.by !== by ? 'by' : this.by('remark', 'parent', remark.id).some((answer) => answer.by !== by) ? 'answered' : null;
     }
     const strange = Object.keys(set).find((key) => key !== 'text' && key !== 'closed');
     if (strange) return strange;
@@ -626,7 +628,7 @@ export class Store {
     const [name, part] = field.split(':');
     const lang = name === 'own' ? undefined : part;
     const body = lang ? `${post}:${lang}` : post;
-    const open = this.list('remark').filter((remark) => remark.post === post && remark.by === by && remark.wish?.field === field && !remark.closed);
+    const open = this.by('remark', 'post', post).filter((remark) => remark.by === by && remark.wish?.field === field && !remark.closed);
     if (open.some(({ wish }) => contains(wish!.words, words))) return [];
     // Somebody who types on says all of it again.
     return [...open.filter(({ wish }) => contains(words, wish!.words)).map(({ id }) => this.change('remark', id, { closed: 'left' }, by, null)), this.insert('remark', crypto.randomUUID(), { ...NEW_REMARK, by, guest: null, heard: null, post, body, wish: { field, words } }, by)];
@@ -680,31 +682,23 @@ export class Store {
   // --- Texts -----------------------------------------------------------------
 
   /** The newest revision of each text there is, as they are held here. */
-  heads(): ReadonlyMap<string, number> { return this.revised(); }
+  readonly heads: Heads;
   /** The same to have, or of each text of one post. */
   newest(of?: string): Record<string, number> {
-    const all = this.revised();
-    return Object.fromEntries(of === undefined ? all : [...all].filter(([body]) => postOfBody(body) === of));
-  }
-  /** Read once, like the records, and kept up by whatever is written here. */
-  private revs = { turn: -1, all: new Map<string, number>() };
-  private revised(): Map<string, number> {
-    const turn = this.db.turn('bodies', 'body_updates');
-    if (this.revs.turn !== turn) this.revs = { turn, all: new Map(this.db.query<{ body: string; rev: number }, []>(`
-      SELECT body, MAX(rev) AS rev FROM (SELECT body, rev FROM bodies UNION ALL SELECT body, rev FROM body_updates) GROUP BY body`).all().map(({ body, rev }) => [body, rev])) };
-    return this.revs.all;
+    const { all } = this.heads;
+    return Object.fromEntries(of === undefined ? all : this.heads.of(of).map((body) => [body, all.get(body)!]));
   }
   /** The same, without a word of those in the trash. */
   revisions(): Record<string, number> { return JSON.parse(this.saidRevisions()) as Record<string, number>; }
-  /** As JSON, of those posts that `isOne` says yes to, and only the texts that `isNews` does. */
-  saidRevisions(isOne: (post: string) => boolean = () => true, isNews: (body: string, rev: number) => boolean = () => true): string {
+  /** As JSON, of those posts that `isOne` says yes to, and of all texts or only of these. */
+  saidRevisions(isOne: (post: string) => boolean = () => true, some?: ReadonlySet<string>): string {
     const thrown = new Set(this.db.query<{ id: string }, []>("SELECT id FROM trash WHERE model = 'post'").all().map(({ id }) => id));
     const theirs: string[] = [];
-    this.revised().forEach((rev, body) => {
-      if (!isNews(body, rev)) return;
+    const { all } = this.heads;
+    for (const body of some ?? all.keys()) {
       const post = postOfBody(body);
-      if (!thrown.has(post) && isOne(post)) theirs.push(`${JSON.stringify(body)}:${rev}`);
-    });
+      if (all.has(body) && !thrown.has(post) && isOne(post)) theirs.push(`${JSON.stringify(body)}:${all.get(body)}`);
+    }
     return `{${theirs.join(',')}}`;
   }
 
@@ -768,7 +762,7 @@ export class Store {
     return { doc, unseen: false, lost: [] };
   }
 
-  revOf(body: string): number { return this.revised().get(body) ?? 0; }
+  revOf(body: string): number { return this.heads.all.get(body) ?? 0; }
 
   /** Who wrote in a text latest, and when, as far as that was noted. */
   lastHand(body: string): { by: string; at: string } | null {
@@ -791,8 +785,7 @@ export class Store {
     const takesMuch = by !== 'server' && [...ds.clients.values()].flat().reduce((sum, { len }) => sum + len, 0) >= MUCH;
     let moved: SyncAction | null = null;
     const { doc, unseen, lost } = this.bring(body, data);
-    const known = this.revised();
-    const rev = this.db.transaction(() => {
+    const rev = this.heads.then(body, this.db.transaction(() => {
       const now = this.now();
       if (unseen || takesMuch) this.addVersion(body, post, this.body(body).state, by);
       for (const state of lost) this.addVersion(body, post, state, 'merge');
@@ -806,8 +799,7 @@ export class Store {
       // The log only hears that the post moved, at most once a minute.
       if (now.getTime() - Date.parse(post.updatedAt) > 60_000) moved = this.change('post', post.id, {}, by, null);
       return written;
-    })();
-    if (this.revs.all === known) { known.set(body, rev); this.revs.turn = this.db.turn('bodies', 'body_updates'); }
+    }));
     if (doc) this.open.set(body, { rev, doc });
     this.atWork(post.id, by);
     for (const old of [...this.open.keys()].slice(0, -OPEN)) this.open.delete(old);

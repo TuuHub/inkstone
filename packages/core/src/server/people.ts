@@ -447,7 +447,7 @@ export class Sight {
    */
   revisions(known?: { whole: number; lacks: ReadonlySet<string>; new: ReadonlySet<string> }): string {
     const { store, me } = this;
-    if (known) return store.saidRevisions(this.all ? undefined : (post) => this.post(post), (body, rev) => rev > known.whole || known.lacks.has(body) || (known.new.size > 0 && known.new.has(postOfBody(body))));
+    if (known) return store.saidRevisions(this.all ? undefined : (post) => this.post(post), new Set([...store.heads.since(known.whole), ...known.lacks, ...[...known.new].flatMap((post) => store.heads.of(post))]));
     const there = revisions.get(store) ?? new Kept<string>(8);
     revisions.set(store, there);
     const turn = `${store.db.turn('bodies', 'body_updates', 'trash')}.${store.changed('place')}`;
@@ -519,7 +519,7 @@ export class Sight {
     if (!post) return [];
     const shown = this.shown(post);
     const moves = op === 'update' && 'space' in set;
-    const remarks = moves ? this.store.list('remark').filter((remark) => remark.post === record) : [];
+    const remarks = moves ? this.store.by('remark', 'post', record) : [];
     if (!shown) return moves ? this.inSteps(action, [...remarks.map(({ id }): Step => ({ model: 'remark', record: id, op: 'delete', set: {} })), { model, record, op: 'delete', set: {} }]) : [];
     const steps: Step[] = [];
     if (shown !== post && (moves || op === 'create')) steps.push(this.lent(post));

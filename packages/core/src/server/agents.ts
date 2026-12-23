@@ -153,6 +153,21 @@ const LISTS: Record<string, { model: ModelName; list: string; ids: (store: Store
 };
 /** What a post says in its fields, in small letters. One that is changed is another one. */
 const saidBy = new WeakMap<Post, string>();
+/** So many of them that were changed last, the latest first, without putting all of them in order. */
+function latest(posts: Post[], most: number): Post[] {
+  const first: Post[] = [];
+  for (const post of posts) {
+    if (first.length >= most && post.updatedAt <= first.at(-1)!.updatedAt) continue;
+    let [from, to] = [0, first.length];
+    while (from < to) {
+      const middle = (from + to) >> 1;
+      if (first[middle]!.updatedAt >= post.updatedAt) from = middle + 1; else to = middle;
+    }
+    first.splice(from, 0, post);
+    if (first.length > most) first.pop();
+  }
+  return first;
+}
 const inFields = (post: Post): string => {
   const said = saidBy.get(post) ?? Object.entries(post).filter(([key]) => /^(?:title|slug|excerpt)/u.test(key)).map(([, value]) => value).join(' ').toLowerCase();
   saidBy.set(post, said);
@@ -585,7 +600,7 @@ export class Agents {
   }
 
   private lastRelease(post: Post) {
-    const release = this.store.list('release').filter((entry) => entry.post === post.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    const release = this.store.by('release', 'post', post.id).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
     return release ? { release: release.id, kind: release.kind, state: release.state, url: release.url, error: release.error, live_at: release.liveAt } : null;
   }
 
@@ -649,8 +664,7 @@ export class Agents {
             .filter((post) => (input.status ? this.statusOf(post) === input.status : !post.archivedAt))
             .filter((post) => input.stage === undefined || (this.stageOf(post) === input.stage && this.statusOf(post) !== 'deferred'))
             .filter((post) => words.every(({ word, texts }) => texts.has(post.id) || inFields(post).includes(word)))
-            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-          return { total: posts.length, posts: posts.slice(0, Math.min(200, Number(input.limit) || 50)).map((post) => this.describe(post)) };
+          return { total: posts.length, posts: latest(posts, Math.min(200, Number(input.limit) || 50)).map((post) => this.describe(post)) };
         },
       },
       {

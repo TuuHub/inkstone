@@ -3,7 +3,6 @@
 // of the server. So it is held ready, as it was a while ago: the browser then
 // hears by its line what came since, as it does whenever it was away.
 
-import { postOfBody } from '../shared/model.ts';
 import { packOf, packsFor, writePack, type Packed } from '../shared/packs.ts';
 import { Kept } from './held.ts';
 import type { Member, Sight } from './people.ts';
@@ -25,7 +24,6 @@ export class Newcomers {
   private packs = new Map<string, Pack>();
   private size = 0;
   private laid = new Kept<Map<string, string[][]>>(1);
-  private named = new Kept<Map<string, string[]>>(1);
 
   /** `room`: how many bytes of packs may be held. `zip`: packs an answer, where nobody else does. */
   constructor(private store: Store, private room: number, private zip?: Zip) {}
@@ -60,12 +58,6 @@ export class Newcomers {
     })));
   }
 
-  /** The texts of each post. One that came in place of another is not among them, and is asked for by itself. */
-  private bodies(): Map<string, string[]> {
-    const heads = this.store.heads();
-    return this.named.of('', String(heads.size), () => Map.groupBy(heads.keys(), postOfBody));
-  }
-
   /** How many packs there are of each space that they see all of. */
   counts(sight: Sight): Record<string, number> {
     return Object.fromEntries([...this.layout()].flatMap(([space, packs]) => (sight.space(space) ? [[space, packs.length]] : [])));
@@ -89,7 +81,7 @@ export class Newcomers {
 
   /** Whether it is nearly what is there. What was written in since is asked for by itself. Nothing in it may have left the space. */
   private isGood({ revs, size }: Pack, posts: string[]): boolean {
-    const [there, heads] = [new Set(posts), this.store.heads()];
+    const [there, heads] = [new Set(posts), this.store.heads.all];
     let behind = 0;
     for (const [post, bodies] of revs) {
       if (!there.has(post)) return false;
@@ -100,11 +92,10 @@ export class Newcomers {
   }
 
   private make(posts: string[], zip?: Zip): Pack {
-    const all = this.bodies();
     const texts: Packed[] = [];
-    // What has no room in it is asked for by itself.
+    // What has no room in it is asked for by itself, and so is a text that comes later.
     let left = this.room / 8;
-    const revs: Pack['revs'] = new Map(posts.map((post) => [post, (all.get(post) ?? [post]).map((body) => {
+    const revs: Pack['revs'] = new Map(posts.map((post) => [post, this.store.heads.of(post).map((body) => {
       const { rev, state } = this.store.body(body);
       left -= state.length;
       if (rev && left >= 0) texts.push({ body, rev, state });

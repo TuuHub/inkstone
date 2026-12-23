@@ -24,7 +24,7 @@ export const toRecord = (row: Row): Held => still({
 /** What says where a post lies. */
 const PLACE = ['space', 'under', 'order', 'createdAt'];
 /** Those of one kind, by their ids and in the order of these. */
-interface Kind { byId: Map<string, Held>; inOrder: Held[] }
+interface Kind { byId: Map<string, Held>; inOrder: Held[]; /** By what they have in a field, for each that was asked for. */ by: Map<string, Map<string, Held[]>> }
 
 export class Records {
   private kinds: Map<ModelName, Kind> | null = null;
@@ -49,7 +49,7 @@ export class Records {
   private of(kinds: Map<ModelName, Kind>, model: ModelName): Kind {
     const there = kinds.get(model);
     if (there) return there;
-    const kind: Kind = { byId: new Map(), inOrder: [] };
+    const kind: Kind = { byId: new Map(), inOrder: [], by: new Map() };
     kinds.set(model, kind);
     return kind;
   }
@@ -58,11 +58,11 @@ export class Records {
   has(model: ModelName, id: string): boolean { return this.kind(model).byId.has(id); }
   /** Those of a kind that have this in a field, in the same order. */
   by<M extends ModelName>(model: M, field: keyof Models[M] & string, value: string): readonly Models[M][] {
-    const turn = String(this.changed(model));
-    const all = this.sorted.of(`${model} ${field}`, turn, () => Map.groupBy(this.kind(model).inOrder, (record) => String(record[field])));
+    const { by, inOrder } = this.kind(model);
+    const all = by.get(field) ?? Map.groupBy(inOrder, (record) => String(record[field]));
+    by.set(field, all);
     return (all.get(value) ?? []) as unknown as Models[M][];
   }
-  private sorted = new Kept<Map<string, Held[]>>(8);
   list<M extends ModelName>(model: M): Models[M][] { return this.kind(model).inOrder.slice() as unknown as Models[M][]; }
   /** Of every kind, each in the order they were made. */
   all(): Snapshot[] {
@@ -91,14 +91,27 @@ export class Records {
     const was = this.kinds!.get(row.model)?.byId.get(row.id);
     this.note(row.model);
     if (row.model === 'post' && PLACE.some((key) => was?.[key] !== record[key])) this.note('place');
-    const { byId, inOrder } = this.of(this.kinds!, row.model);
+    const { byId, inOrder, by } = this.of(this.kinds!, row.model);
     inOrder.splice(placeOf(inOrder, row.id), byId.has(row.id) ? 1 : 0, record);
     byId.set(row.id, record);
+    this.move(by, was, record);
+  }
+  /** Whoever goes through one of these lists may change what is in it, so each change makes another. */
+  private move(by: Kind['by'], was: Held | undefined, is: Held | undefined): void {
+    for (const [field, all] of by) {
+      const [from, to] = [was, is].map((record) => record && String(record[field]));
+      const [there, next] = [from === undefined ? [] : all.get(from)!, to === undefined ? [] : all.get(to) ?? []];
+      if (from !== undefined && from !== to) { if (there.length > 1) all.set(from, there.toSpliced(placeOf(there, was!.id), 1)); else all.delete(from); }
+      if (to !== undefined) all.set(to, next.toSpliced(placeOf(next, is!.id), from === to ? 1 : 0, is!));
+    }
   }
   private take(model: ModelName, id: string): void {
-    const { byId, inOrder } = this.of(this.kinds!, model);
-    if (!byId.delete(id)) return;
+    const { byId, inOrder, by } = this.of(this.kinds!, model);
+    const was = byId.get(id);
+    if (!was) return;
+    byId.delete(id);
     inOrder.splice(placeOf(inOrder, id), 1);
+    this.move(by, was, undefined);
     this.note(model);
     if (model === 'post') this.note('place');
   }

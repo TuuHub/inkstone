@@ -13,11 +13,15 @@ import type { Texts } from './text.ts';
 const HOW = 1;
 /** Of more than so many that nobody read yet it is not worth waiting for. */
 const FEW = 50;
+/** So long somebody who looks for a word waits for texts that were read before and changed since. */
+const A_WHILE_MS = 100;
 
 export class Words {
   /** Which revision of each text was read. */
   private read = { turn: -1, revs: new Map<string, number>() };
   private left: string[] = [];
+  /** Those that may have been changed since they were read, of all that were written until `rev`. */
+  private behind = { heads: {}, revs: {}, rev: -1, bodies: new Set<string>() };
 
   constructor(private store: Store, private texts: Texts, private origin: string) {}
 
@@ -36,10 +40,21 @@ export class Words {
     }
     return this.read.revs;
   }
-  /** Those that were changed since, of all or of these. */
-  private old(of?: string[]): string[] {
-    const [heads, revs] = [this.store.heads(), this.revs()];
-    return (of ?? [...heads.keys()]).filter((body) => revs.get(body) !== heads.get(body) && this.store.has('post', postOfBody(body)));
+  private isRead(body: string): boolean { return this.read.revs.get(body) === this.store.heads.all.get(body); }
+  /** Those that were changed since. */
+  private old(): string[] {
+    const { store } = this;
+    const [heads, revs] = [store.heads.all, this.revs()];
+    // Either was read anew, so nothing is known of what was written meanwhile.
+    if (this.behind.heads !== heads || this.behind.revs !== revs) this.behind = { heads, revs, rev: -1, bodies: new Set() };
+    const { bodies } = this.behind;
+    for (const body of store.heads.since(this.behind.rev)) {
+      bodies.add(body);
+      this.behind.rev = heads.get(body)!;
+    }
+    // One in the trash may come back.
+    for (const body of bodies) if (this.isRead(body)) bodies.delete(body);
+    return [...bodies].filter((body) => store.has('post', postOfBody(body)));
   }
 
   /** Null for one that nobody can make out. It is not to keep anybody from finding the others. */
@@ -57,6 +72,7 @@ export class Words {
     db.transaction(() => {
       for (; at < bodies.length && performance.now() < until; at += 1) {
         const body = bodies[at]!;
+        if (this.isRead(body) || !this.store.has('post', postOfBody(body))) continue;
         const { rev, state } = this.store.body(body);
         const node = this.nodeOf(state);
         db.query('INSERT OR REPLACE INTO words (body, rev, text) VALUES (?, ?, ?)').run(body, rev, node?.textContent.toLowerCase() ?? '');
@@ -71,20 +87,23 @@ export class Words {
 
   /** Texts with this in them, which is given in small letters. */
   holding(word: string): Set<string> {
-    this.look(this.old());
+    const revs = this.revs();
+    const old = this.old();
+    this.look(old.filter((body) => !revs.has(body)));
+    // While very many write, one of these may be found by what it said a moment ago.
+    this.look(old.filter((body) => revs.has(body)), performance.now() + A_WHILE_MS);
     return new Set(this.store.db.query<{ body: string }, [string]>('SELECT body FROM words WHERE instr(text, ?) > 0').all(word).map(({ body }) => body));
   }
 
-  /** Texts that lead to this post. Null while too many were not read. */
-  leadingTo(post: string): string[] | null {
+  /** Texts that lead to this post. `unread`: any of these may as well, as too many were not read. */
+  leadingTo(post: string): { known: string[]; unread: string[] } {
     const old = this.old();
-    if (old.length > FEW) return null;
-    this.look(old);
-    return this.store.db.query<{ body: string }, [string]>('SELECT body FROM leads WHERE post = ?').all(post).map(({ body }) => body);
+    const unread = new Set(old.length > FEW ? old : this.look(old));
+    return { known: this.store.db.query<{ body: string }, [string]>('SELECT body FROM leads WHERE post = ?').all(post).flatMap(({ body }) => (unread.has(body) ? [] : [body])), unread: [...unread] };
   }
 
   /** Reads on for a moment, so that nobody has to wait for it later. */
-  readOn(ms: number): void { if (this.left.length) this.left = this.look(this.old(this.left), performance.now() + ms); }
+  readOn(ms: number): void { this.left = this.look(this.left, performance.now() + ms); }
   /** What was written since has its turn as well. */
   again(): void { if (!this.left.length) this.left = this.old(); }
 }

@@ -109,14 +109,14 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
   const songs = new Songs(db, config, sites);
   const shelf = new Shelf(store, texts, config, songs);
   const files = new Files(db, ground, config.bucket, config.origin);
-  const out = new Out(db);
+  const out = new Out(db, config.origin);
   const words = new Words(store, texts, config.origin);
   const links = new Links(store, texts, config.origin, out, words);
   /** For readers: with the addresses they can use. `lang`: of a part of a post. */
   const outside = <Of>(content: Of, lang?: string, led?: Set<string>): Of => files.outside(links.outside(content, lang, led));
   const outlets = new Outlets(store, sites, shelf, outside, cards);
   const speech = new Speech(db, store, texts, files, config);
-  const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, links, out, times);
+  const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, out, times);
   const notices = new Notices(db, store, (post) => outside(cards.give(post)), (id) => { const space = store.get('space', id); return space ? nameOf(store, space) : ''; });
   // The site has just been built anew, so what it says of itself may be new too.
   releases.onLive = (release) => { notices.reached(release); void sites.hear(release.space ?? MAIN).catch((error: unknown) => console.error('site', error)); };

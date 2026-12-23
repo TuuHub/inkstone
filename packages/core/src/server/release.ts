@@ -13,7 +13,6 @@ import type { Audio } from '../shared/speech.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Heading } from './headings.ts';
-import type { Links } from './links.ts';
 import type { Out } from './out.ts';
 import type { Outlets } from './outlets.ts';
 import { looksIn } from './people.ts';
@@ -108,7 +107,6 @@ export class Releases {
     private sites: Sites,
     private outlets: Outlets,
     private speech: Speech,
-    private links: Links,
     readonly out: Out,
     private times = { every: 4_000, late: 12 * 60_000 },
   ) {}
@@ -197,7 +195,7 @@ export class Releases {
     const asker = this.store.get('post', id)!.asked?.by;
     const { release, url } = this.record(post, texts, by);
     this.begin(release, { post: id, space: post.space, kind: 'publish', by, url, before, ...(asker && asker !== by ? { asker } : {}) });
-    if (this.addresses(id) !== stood) this.tell(this.links.to(id));
+    if (this.addresses(id) !== stood) this.tell(this.out.leadingTo(id));
     this.speech.followUp(post, by, () => { void this.sound(id); });
     return { release };
   }
@@ -359,7 +357,7 @@ export class Releases {
     this.out.drop(id);
     this.store.set('post', id, { status: 'draft', live: null, asked: null, due: null }, by);
     this.begin(release, { post: id, space: post.space, kind: 'unpublish', by, url: post.live.url, before: isListed(post) });
-    this.tell(this.links.to(id));
+    this.tell(this.out.leadingTo(id));
     return { release };
   }
 
@@ -383,8 +381,8 @@ export class Releases {
 
   private begin(id: string, fields: Pick<Release, 'post' | 'space' | 'kind' | 'by' | 'url' | 'before' | 'asker'>): void {
     let { before } = fields;
-    for (const earlier of this.store.list('release')) {
-      if (earlier.post !== fields.post || earlier.state === 'live' || earlier.state === 'replaced') continue;
+    for (const earlier of this.store.by('release', 'post', fields.post)) {
+      if (earlier.state === 'live' || earlier.state === 'replaced') continue;
       // That one never got there, so readers have what they had before it.
       if (earlier.before !== undefined) before = earlier.before;
       this.settle(earlier.id, 'replaced', null);

@@ -62,23 +62,19 @@ export class Links {
   /** Another number each time that one of these may be somewhere else. */
   changed(posts: string[]): number { return this.out.changed(...posts); }
 
-  /** The posts that are out and lead to this one. */
-  to(id: string): { post: string; space: string; slug: string }[] {
-    return this.store.db.query<{ post: string; space: string; slug: string }, [string, string]>('SELECT post, space, slug FROM published WHERE post <> ? AND instr(content, ?) > 0').all(id, this.at + id);
-  }
-
   /** Everything written here that leads to this one, out or not, the last changed first. */
   from(id: string): Post[] {
-    const read = this.words.leadingTo(id);
-    // Until all are read: the address lies in a text as it is. That finds words that were deleted too, so those few are read.
-    const near = read ?? this.store.db.query<{ body: string }, [string]>(`
+    const { known, unread } = this.words.leadingTo(id);
+    // In those that nobody read the address lies as it is. That finds words that were deleted too, so these few are read.
+    const near = !unread.length ? [] : this.store.db.query<{ body: string }, [string, string]>(`
       SELECT DISTINCT body FROM (SELECT body, state AS data FROM bodies UNION ALL SELECT body, data FROM body_updates)
-      WHERE instr(data, CAST(? AS BLOB)) > 0`).all(this.at + id).map(({ body }) => body);
+      WHERE body IN (SELECT value FROM json_each(?)) AND instr(data, CAST(? AS BLOB)) > 0`).all(JSON.stringify(unread), this.at + id).map(({ body }) => body)
+      .filter((body) => linkedIn(this.texts.read(this.store.doc(body)), this.origin).has(id));
     const found = new Map<string, Post>();
-    for (const body of near) {
+    for (const body of [...known, ...near]) {
       const post = this.store.get('post', postOfBody(body));
       if (!post || post.id === id || found.has(post.id) || !langsOf(post).some((lang) => bodyId(post, lang) === body)) continue;
-      if (read || linkedIn(this.texts.read(this.store.doc(body)), this.origin).has(id)) found.set(post.id, post);
+      found.set(post.id, post);
     }
     return [...found.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
