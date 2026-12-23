@@ -55,7 +55,7 @@
         "sucrase": "3.35.1",
         "temml": "0.14.1",
         "tex2typst": "0.6.2",
-        "unheic": "0.1.0",
+        "unheic": "0.2.0",
         "uqr": "0.1.3",
         "y-protocols": "1.0.7",
         "yaml": "2.9.1",
@@ -748,7 +748,7 @@
 
     "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
 
-    "unheic": ["unheic@0.1.0", "", {}, "sha512-UeodZFIZO8hsH5QKu9o7Y4qo7rMHCfudkBz8PWwy3dnES68yn2cT75iN46DE+r1AGSNzXe4BNW8r11dJQjlAig=="],
+    "unheic": ["unheic@0.2.0", "", {}, "sha512-zyeSK8sUvE1hnbRZWkRXgyMdTQu/CRhrRpbEc8tK9X/y4BD5UKuyF6wESvbYHPZ1n9yw+4Ye9e5TioWUMPeWGQ=="],
 
     "uqr": ["uqr@0.1.3", "", {}, "sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA=="],
 
