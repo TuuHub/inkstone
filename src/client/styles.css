@@ -1272,6 +1272,16 @@ button.agent-top:hover { background: var(--hover); }
 :root:not([data-font='sans']) .title, :root:not([data-font='sans']) .prose h2 { letter-spacing: 0; }
 textarea.title::placeholder { opacity: 0.45; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 8px 0 28px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: calc(-1 * var(--space-4)) 0 var(--space-8); font: var(--font-ui); }
+.facts li { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; max-width: 100%; }
+.facts .fact-name { flex: none; max-width: 40vw; color: var(--ink-3); }
+.facts button { display: inline-flex; align-items: center; gap: var(--space-1); margin: calc(-1 * var(--space-half)) calc(-1 * var(--space-1)); padding: var(--space-half) var(--space-1); border-radius: var(--radius-xs); transition: color var(--quick), background var(--quick); }
+.facts button:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
+.facts textarea { width: 11em; border-bottom: 1px solid transparent; }
+@supports (field-sizing: content) { .facts textarea { width: auto; min-width: 2em; } }
+/* Where something is still to be said. */
+.facts .fact-value:placeholder-shown, .facts .fact-value:empty { min-width: 4em; border-color: var(--line-2); }
+.facts textarea:focus { outline: 0; border-color: var(--ink-3); }
 .translate { margin: -8px 0 20px; color: var(--ink-3); }
 .translate button { color: var(--accent); }
 .translate button:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -1389,6 +1399,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prose hr { margin: 2em 0; border: 0; border-top: 1px solid var(--line-2); cursor: pointer; }
 .prose img, .prose video { max-width: 100%; height: auto; }
 .prose .is-empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ink-3); opacity: 0.7; pointer-events: none; }
+/* What counts by itself is no part of the text, and stands before the caret in a line without words. */
+.prose [data-count]::before { content: attr(data-count); float: none; height: auto; color: inherit; opacity: 1; pointer-events: none; }
 .prose .ProseMirror-selectednode { outline: 0; }
 /* What is picked has one line around it, on the edge of what is seen and as round as that. A field that asks has its own. */
 .prose hr.ProseMirror-selectednode,
@@ -1754,6 +1766,12 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .paper { place-items: start center; overflow-y: auto; outline: none; scrollbar-gutter: stable; }
 .paper > :is(.spinner, .preview-bad) { place-self: center; }
 .setup { width: 300px; max-height: var(--room, none); padding: 6px 0; overflow-y: auto; }
+.paper-looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-1); padding: var(--space-1) var(--space-2) var(--space-2) !important; }
+.paper-looks button { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-1) 0; border-radius: var(--radius-s); color: var(--ink-3); font: var(--font-note); }
+.paper-looks svg { width: 48px; border-radius: var(--radius-xs); outline: 1px solid var(--line-2); background: var(--page); color: var(--ink); transition: outline-color var(--quick); }
+.paper-looks button:hover svg { outline-color: var(--ink-3); }
+.paper-looks button[aria-pressed='true'] { color: var(--ink); }
+.paper-looks button[aria-pressed='true'] svg { outline: 1.5px solid var(--ink); }
 .setup > div { padding: 0 2px; }
 .setup > div + div { margin-top: 6px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--line); }
 .setup .set-row { min-height: 38px; padding: 3px 8px 3px 12px; }

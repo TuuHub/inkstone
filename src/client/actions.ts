@@ -13,7 +13,7 @@ import { addressOf, go, openPost, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { isNote, lastIn, moveTo, notesIn, openTo, place as put, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { deferItems, stageItems } from './stage.tsx';
-import { keepAsTemplate, newAs } from './templates.ts';
+import { keepAsTemplate, newAs, templateItems } from './templates.ts';
 import { sure } from '#ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
 import { canGoBack, goBackHere, remove, undoing } from './undo.ts';
@@ -197,7 +197,9 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
       { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removePost(world, post) },
     ];
   }
-  const again: MenuItem = { id: 'template', label: t('Save as template'), icon: 'template', run: () => void keepAsTemplate(world, post) };
+  const keep: MenuItem = { id: 'keep', label: t('Save as template'), icon: 'template', run: () => void keepAsTemplate(world, post) };
+  // Readers have what is live as it is, and what is put away stays so.
+  const again: MenuItem = post.live || post.archivedAt || !allows(world, 'write', post) ? keep : { id: 'template', label: t('Template'), icon: 'template', more: [...templateItems(world, post), { ...keep, apart: true }] };
   if (note) {
     return [
       ...(here ? [] : [

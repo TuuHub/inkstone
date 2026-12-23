@@ -13,6 +13,7 @@ import { photoBlock } from '#core/shared/pictures.ts';
 import { LINED, type Picture } from '#core/shared/text/cards.ts';
 import { Code, CodeColours } from './Code.tsx';
 import { CODE, textNodes } from '#core/shared/text/nodes.ts';
+import type { Numbering } from '#core/shared/text/numbering.ts';
 import { CiteNode } from '#core/shared/text/paper.ts';
 import { t } from '#core/shared/words.ts';
 import { Changes, CjkTyping, Composing, showChanges } from '#tiptap/index.ts';
@@ -48,7 +49,7 @@ import { holdHere } from './here.ts';
 import { Insert } from './Insert.tsx';
 import { Keys, Leave } from './keys.ts';
 import { Lint } from './Lint.ts';
-import { Equation, Maths, Numbers } from './maths.ts';
+import { countAgain, Equation, Maths, Numbers } from './maths.ts';
 import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
@@ -72,6 +73,8 @@ export interface WritingProps {
   body: string;
   doc: Y.Doc;
   lang: string;
+  /** How its headings count themselves. */
+  numbering?: Numbering;
   editable?: boolean;
   scroller: HTMLElement | null;
   /** Without a library behind it: nothing that has to be sent, kept or looked up for it is offered. */
@@ -113,7 +116,7 @@ const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, '
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, bare = false, space, before = null, edit, hint, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, hint, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -131,6 +134,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const top = useLatest(() => onTop?.());
   const save = useLatest(() => onSave?.());
   const blank = useLatest(() => hint ?? t('Write, or press / to insert'));
+  const countsBy = useLatest(() => numbering);
   const { openHelp } = useShell();
   const credit = useLatest(() => onCredit?.());
   const pick = useLatest((id: string | null) => remarks?.onPick(id));
@@ -178,7 +182,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       CjkTyping,
       ...(editable ? inHand(lang) : []),
       HtmlBlock,
-      Maths, Equation, CiteNode, References, Numbers.configure({ lang }),
+      Maths, Equation, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
       Lint.configure({ grammar: grammarNow }),
       Changes.configure({ deletedBlock: () => t('Deleted block') }),
       Find,
@@ -193,7 +197,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onRemark: remark, onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body, bare]),
+    ], [doc, lang, editable, countsBy, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body, bare]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
@@ -218,6 +222,13 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   // An editor that is there does not hear of this by itself. What somebody may do can change while they look at it.
   React.useEffect(() => { if (editor && ready && editor.isEditable !== editable) editor.setEditable(editable, false); }, [editor, ready, editable]);
 
+  const counted = React.useRef(numbering);
+  React.useEffect(() => {
+    if (!editor || !ready || counted.current === numbering) return;
+    counted.current = numbering;
+    countAgain(editor.view);
+  }, [editor, ready, numbering]);
+
   // Somebody defined a block, or the site took one on.
   const drawnWith = React.useRef(pieces);
   React.useEffect(() => {
@@ -227,7 +238,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   }, [editor, ready, pieces]);
 
   // Whatever wants to put something into the text finds it here.
-  React.useEffect(() => (editor && editable && ready ? holdHere({ editor, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, lang]);
+  React.useEffect(() => (editor && editable && ready ? holdHere({ editor, body, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, body, lang]);
 
   React.useEffect(() => (editor && editable && ready && !bare ? followPlace(editor, body) : undefined), [editor, editable, ready, bare, body]);
   const returned = React.useRef(false);

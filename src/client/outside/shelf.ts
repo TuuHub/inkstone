@@ -2,13 +2,17 @@
 
 import type { Incoming as Read, Shelf as Found } from '#import/shelf.ts';
 import type { BlockFields } from '#core/shared/blocks/define.ts';
-import { ID, isDeferral, KEPT_AS, STAGES, type KeptAs, type Stage } from '#core/shared/model.ts';
+import { ID, isDeferral, KEPT_AS, STAGES, type Fact, type KeptAs, type Stage } from '#core/shared/model.ts';
 import { isSetup, type PageSetup } from '#core/shared/sheet.ts';
+import { isNumbering } from '#core/shared/text/numbering.ts';
 import type { Boxes } from '#import/spelled.ts';
 
 export interface Incoming extends Read {
-  /** How it lies on paper. */
+  /** How it lies on paper, how its headings count, what it says of itself under its title, and what it began as. */
   sheet?: PageSetup;
+  numbering?: string;
+  facts?: Fact[];
+  template?: string;
   /** How far along a draft was, and whether it was put off. */
   stage?: Stage;
   deferred?: string;
@@ -27,21 +31,30 @@ export const BOXES: Boxes = {
   sign: (sign, inside) => `:::callout${sign ? ` ${sign}` : ''}\n${inside}\n:::`,
 };
 
-function setupIn(said: unknown): PageSetup | null {
+function jsonIn(said: unknown): object | null {
   try {
-    const sheet: unknown = JSON.parse(String(said));
-    return isSetup(sheet) ? sheet : null;
+    const value: unknown = JSON.parse(String(said));
+    return typeof value === 'object' ? value : null;
   } catch { return null; }
+}
+/** What it has from a template, or could have. */
+function rulesIn(more: Record<string, unknown>): Pick<Incoming, 'sheet' | 'numbering' | 'facts' | 'template'> {
+  const { numbering, template } = more;
+  const sheet = jsonIn(more.sheet);
+  const facts = Object.entries(jsonIn(more.facts) ?? {}).filter((fact): fact is [string, string] => typeof fact[1] === 'string').slice(0, 20).map(([name, value]) => ({ name: name.slice(0, 80), value: value.slice(0, 500) }));
+  return {
+    ...(sheet && isSetup(sheet) ? { sheet } : {}), ...(typeof numbering === 'string' && numbering && isNumbering(numbering) ? { numbering } : {}),
+    ...(facts.length ? { facts } : {}), ...(typeof template === 'string' && ID.test(template) ? { template } : {}),
+  };
 }
 
 /** A post that was a file, with what it says on top that only this app does. */
 export function withOwn({ id, ...post }: Read): Incoming {
-  const { sheet, stage, deferred, kept_as } = post.more ?? {};
-  const setup = setupIn(sheet);
+  const { stage, deferred, kept_as } = post.more ?? {};
   const how = STAGES.find((known) => known === stage);
   const kept = KEPT_AS.find((known) => known === kept_as);
   return {
     ...post, ...(id && ID.test(id) ? { id } : {}),
-    ...(setup ? { sheet: setup } : {}), ...(how ? { stage: how } : {}), ...(isDeferral(deferred) ? { deferred } : {}), ...(kept ? { keptAs: kept } : {}),
+    ...rulesIn(post.more ?? {}), ...(how ? { stage: how } : {}), ...(isDeferral(deferred) ? { deferred } : {}), ...(kept ? { keptAs: kept } : {}),
   };
 }

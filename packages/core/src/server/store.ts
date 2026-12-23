@@ -10,6 +10,7 @@ import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, L
 import { mergeRecord, pick, rebase } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
+import { blanksFor, followed, rulesOf } from '../shared/templates.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
 import type { Database } from './db.ts';
 
@@ -338,6 +339,7 @@ export class Store {
       // Said before the change is, or whose words those were is not to be found any more.
       if (tx.model === 'post') for (const [field, { words, mine }] of Object.entries(over)) along.push(...this.layBeside(tx.record, field, words, mine ? by : this.lastWord('post', tx.record, field)?.by ?? by));
       for (const key of Object.keys(sent)) if (JSON.stringify(sent[key]) === JSON.stringify(set[key])) delete sent[key];
+      if (tx.model === 'post' && (record as Post).keptAs === 'template') along.push(...this.follow(record as Post, { ...record, ...set } as Post));
       return this.change(tx.model, tx.record, set, by, tx.id, { sent, had: tx.op === 'update' ? had : {} });
     })();
     if ('refused' in done) return done;
@@ -571,6 +573,16 @@ export class Store {
     if (this.isByHand(space)) return { along: inside.map((one) => this.change('post', one.id, { space, ...settle(one, goesOut), ...slug(one) }, by, null)) };
     // Nothing lies under another there. What lay under it stays behind, one step higher.
     return { along: this.list('post').filter(({ under }) => under === post.id).map(({ id }) => this.change('post', id, { under: post.under }, by, null)) };
+  }
+
+  /** The drafts that were begun as this template go along with its rules. That is no work on them, so they stay where they are in a list. */
+  private follow(was: Post, now: Post): SyncAction[] {
+    const [before, after] = [rulesOf(was), rulesOf(now)];
+    if (JSON.stringify(before) === JSON.stringify(after)) return [];
+    return this.list('post').filter((post) => post.follows === was.id && !post.keptAs && !post.live && !post.archivedAt).flatMap((post) => {
+      const set = followed(rulesOf(post), before, after, blanksFor(post, this.settings, post.lang));
+      return Object.keys(set).length ? [this.change('post', post.id, set, 'server', null)] : [];
+    });
   }
 
   /** Where a remark stands and who said it are settled when it is made. */

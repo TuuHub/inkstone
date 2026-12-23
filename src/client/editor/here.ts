@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 
 import type { SlashItem } from './Slash.tsx';
 
-export interface Here { editor: Editor; lang: string; items: () => SlashItem[] }
+export interface Here { editor: Editor; body: string; lang: string; items: () => SlashItem[] }
 
 let here: Here | null = null;
 export const openText = (): Here | null => here;

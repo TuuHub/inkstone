@@ -19,6 +19,7 @@ import { markupOf } from '#core/shared/text/html.ts';
 import { openingOf, settle, teachMarkdown, wordsIn } from '#core/shared/text/markdown.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
 import { keepWords } from '#core/shared/text/spell.ts';
+import { calledIn } from '#core/shared/templates.ts';
 import { locale, t } from '#core/shared/words.ts';
 import type { Library } from './api.ts';
 import { HostProvider, type EditorHost } from './editor/host.ts';
@@ -310,7 +311,7 @@ export function useReading(post: Post): Reading {
   return reading;
 }
 
-export const titleOf = (post: Post, lang = post.lang) => inLang(post, 'title', lang).trim() || (lang === post.lang ? '' : post.title.trim()) || t('Untitled');
+export const titleOf = (post: Post, lang = post.lang) => { const title = inLang(post, 'title', lang).trim() || (lang === post.lang ? '' : post.title.trim()); return (post.keptAs ? calledIn(title) : title) || t('Untitled'); };
 /** 中文 / English: each language by its own name. */
 export const ownName = (lang: string) => {
   const name = new Intl.DisplayNames([lang], { type: 'language' }).of(lang) ?? lang;

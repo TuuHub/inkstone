@@ -8,7 +8,7 @@ import init, { TypstCompilerBuilder, type TypstCompiler } from '@myriaddreamin/t
 
 import { asTypst } from '#core/server/sheets/typst.ts';
 import { readFields } from '#core/shared/model.ts';
-import { setUp, type PageSetup } from '#core/shared/sheet.ts';
+import { LOOKS, setUp, type PageSetup } from '#core/shared/sheet.ts';
 import { drawMaths } from '#core/shared/text/maths.ts';
 import '#core/shared/text/temml.ts';
 import { sfnt, together, wanted, type Letters } from '../src/client/paper/letters.ts';
@@ -111,13 +111,15 @@ test('only the letters a text has are asked for', () => {
   expect(files('<p><strong>雨</strong></p>')).toEqual(['inter', 'sans-han', 'sans-bold-han']);
   expect(files('<p><code>a</code></p>')).toEqual(['inter', 'mono']);
   expect(files(`<p>${drawMaths('x', false)}</p>`)).toEqual(['inter', 'maths']);
+  // The letters of a formula are its own, and ask for none of the text's.
+  expect(files(`<p>a ${drawMaths('\\alpha', false)}</p>`)).toEqual(['inter', 'maths']);
   expect(wanted(letters, asTypst(sheet('<p>비</p>'), 'sans').main).lacks).toBe('비');
 });
 
 test('a page is set up as somebody chose, and only that is kept', () => {
   const html = '<h2>A</h2><p>b</p><h3>C</h3><p>d</p>';
-  const setup: PageSetup = { paper: 'b5', margins: 'narrow', size: 12, spacing: 2, indent: true, columns: 2, numbered: true, contents: true, header: '{author} | {title}', footer: '{page} / {pages}' };
-  const { main } = asTypst(sheet(html, 'zh', setup), 'serif');
+  const setup: PageSetup = { paper: 'b5', margins: 'narrow', size: 12, spacing: 2, indent: true, columns: 2, contents: true, header: '{author} | {title}', footer: '{page} / {pages}' };
+  const { main } = asTypst({ ...sheet(html, 'zh', setup), numbering: 'sections' }, 'serif');
   for (const part of ['"iso-b5"', 'x: 15mm', 'columns: 2', 'size: 12pt', 'leading: 1.9em', 'first-line-indent', '#outline()', '#set heading(numbering: "1.1")', '[Ada], [], [Rain: \\"a\\" \\#study]', '#counter(page).final().first()']) expect(main).toContain(part);
   for (const more of [setup, { cover: true, contents: true }, { cover: true, columns: 2 }, { header: '*{title}* #a | b | $c', footer: '' }] as PageSetup[]) expect(against(asTypst(sheet(html, 'en', more), 'sans').main)).toEqual([]);
 
@@ -126,6 +128,20 @@ test('a page is set up as somebody chose, and only that is kept', () => {
   expect(setUp({ size: 12 }, { size: 10.5 })).toBeNull();
   for (const good of [null, {}, setup]) expect(readFields('post', { sheet: good })).toHaveProperty('fields');
   for (const bad of [[], 'a4', { paper: 'a1' }, { size: 11.3 }, { toString: 1 }, { header: 'x'.repeat(301) }]) expect(readFields('post', { sheet: bad })).toEqual({ bad: 'sheet' });
+});
+
+test('every look is taken, with what it says of itself and its questions', () => {
+  const facts = [{ name: 'Course', value: 'Physics #1' }, { name: '学号', value: '123*' }, { name: 'Due', value: '' }];
+  const html = '<h2>One</h2><p>雨 a</p><h3>Two</h3><p>b</p><h2></h2><blockquote><p>c</p></blockquote>';
+  const mains = LOOKS.flatMap((look) => ['en', 'zh'].map((lang) => asTypst({ ...sheet(html, lang, { look }), facts, numbering: 'questions' }, 'sans').main));
+  for (const main of mains) {
+    expect(against(main)).toEqual([]);
+    expect(main).toContain('Physics \\#1');
+  }
+  expect(new Set(mains).size).toBe(mains.length);
+  // Nothing of it where nobody asked.
+  expect(asTypst(sheet(html), 'sans').main).not.toContain('Course');
+  for (const more of [{ cover: true, contents: true }, { columns: 2 }] as PageSetup[]) for (const look of LOOKS) expect(against(asTypst({ ...sheet(html, 'zh', { ...more, look }), facts, numbering: 'sections' }, 'serif').main)).toEqual([]);
 });
 
 test('a line stands where it was put', () => {

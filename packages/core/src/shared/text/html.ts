@@ -12,13 +12,14 @@ const cell = (tag: 'td' | 'th') => ({ node, children }: { node: ProseMirrorNode;
   return `<${tag}${colspan > 1 ? ` colspan="${colspan}"` : ''}${rowspan > 1 ? ` rowspan="${rowspan}"` : ''}${align ? ` style="text-align:${align}"` : ''}>${line}</${tag}>`;
 };
 
-/** `paper`: what the whole text counts, where the blocks are only a part of it. */
+import { isAlign } from './align.ts';
 import { drawMaths } from './maths.ts';
-import { citeHtml, listHtml, numbered, numberHtml, readPaper, type Paper } from './paper.ts';
+import { citeHtml, countHtml, listHtml, numbered, numberHtml, readPaper, type Paper } from './paper.ts';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
 
-export type Markup = (blocks: JSONContent[], paper?: Paper) => string;
+/** `paper`: what the whole text counts, where the blocks are only a part of it. `whole`: they are all of it, so its headings have their numbers. */
+export type Markup = (blocks: JSONContent[], paper?: Paper, whole?: boolean) => string;
 
 /** Without the empty lines a text was left with, which are not part of it. */
 export function untrailed(blocks: JSONContent[]): JSONContent[] {
@@ -30,11 +31,12 @@ export function untrailed(blocks: JSONContent[]): JSONContent[] {
 export const markupOf = (extensions: Extensions): Markup => {
   // The renderer would make one for each part of a text.
   let schema: Schema | undefined;
-  return (blocks, paper = readPaper(blocks)) => rendered(extensions, ProseMirrorNode.fromJSON(schema ??= getSchema(extensions), { type: 'doc', content: untrailed(blocks) }), paper);
+  return (blocks, paper = readPaper(blocks), whole = false) => rendered(extensions, ProseMirrorNode.fromJSON(schema ??= getSchema(extensions), { type: 'doc', content: untrailed(blocks) }), paper, whole);
 };
 
-const rendered = (extensions: Extensions, content: ProseMirrorNode, paper: Paper): string => (
-  numbered(renderToHTMLString({
+const rendered = (extensions: Extensions, content: ProseMirrorNode, paper: Paper, whole: boolean): string => {
+  const heads = new Map(whole ? content.children.filter(({ type }) => type.name === 'heading').map((node, index) => [node, paper.heads[index]!]) : []);
+  return numbered(renderToHTMLString({
     extensions,
     content,
     options: { nodeMapping: { htmlBlock: ({ node: block }) => String(block.attrs.html), tableCell: cell('td'), tableHeader: cell('th'),
@@ -44,6 +46,12 @@ const rendered = (extensions: Extensions, content: ProseMirrorNode, paper: Paper
         const said = [number && numberHtml(number), escape(caption)].filter(Boolean).join(' ');
         return `<table${number ? ` id="${escape(label)}"` : ''}>${said ? `<caption>${said}</caption>` : ''}<tbody>${[children].flat().join('')}</tbody></table>`;
       },
+      heading: ({ node, children }) => {
+        const { level, align, label } = node.attrs as { level: number; align: unknown; label: string };
+        const inside = [children].flat().join('');
+        const head = heads.get(node);
+        return `<h${level}${label ? ` id="${escape(label)}"` : ''}${isAlign(align) ? ` style="text-align:${align}"` : ''}>${head ? countHtml(head, Boolean(inside)) : ''}${inside}</h${level}>`;
+      },
       math: ({ node: { attrs } }) => `<span class="math">${drawMaths(String(attrs.tex), false)}</span>`,
       equation: ({ node: { attrs } }) => {
         const place = paper.places.get(String(attrs.label));
@@ -51,5 +59,5 @@ const rendered = (extensions: Extensions, content: ProseMirrorNode, paper: Paper
       },
       cite: ({ node: { attrs } }) => citeHtml(paper, attrs.to),
       references: () => listHtml(paper) } },
-  }), paper)
-);
+  }), paper);
+};

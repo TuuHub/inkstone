@@ -1905,6 +1905,10 @@
       "conventions_page": {
        "type": "string"
       },
+      "sheet": {
+       "type": "object",
+       "additionalProperties": {}
+      },
       "reading": {
        "type": "string"
       },
@@ -1934,6 +1938,9 @@
          "note"
         ]
        }
+      },
+      "from": {
+       "type": "string"
       },
       "words": {
        "type": "number"
@@ -2000,85 +2007,6 @@
       },
       "share_image_caption": {
        "type": "string"
-      },
-      "sheet": {
-       "type": [
-        "object",
-        "null"
-       ],
-       "properties": {
-        "paper": {
-         "type": "string",
-         "enum": [
-          "a4",
-          "a5",
-          "b5",
-          "letter"
-         ]
-        },
-        "margins": {
-         "type": "string",
-         "enum": [
-          "narrow",
-          "usual",
-          "wide"
-         ]
-        },
-        "font": {
-         "type": "string",
-         "enum": [
-          "kai",
-          "mono",
-          "sans",
-          "serif"
-         ]
-        },
-        "size": {
-         "type": "number",
-         "enum": [
-          10,
-          10.5,
-          11,
-          12,
-          14,
-          9
-         ]
-        },
-        "spacing": {
-         "type": "number",
-         "enum": [
-          1,
-          1.25,
-          1.5,
-          2
-         ]
-        },
-        "indent": {
-         "type": "boolean"
-        },
-        "columns": {
-         "type": "number",
-         "enum": [
-          1,
-          2
-         ]
-        },
-        "numbered": {
-         "type": "boolean"
-        },
-        "cover": {
-         "type": "boolean"
-        },
-        "contents": {
-         "type": "boolean"
-        },
-        "header": {
-         "type": "string"
-        },
-        "footer": {
-         "type": "string"
-        }
-       }
       }
      },
      "required": [
