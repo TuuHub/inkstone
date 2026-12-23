@@ -217,7 +217,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (step === 'you' && me.demo) return void attempt(async () => {
       setWent('making');
       try {
-        await Promise.all([patiently(() => api.makeDemo({ site, name, avatar }), MAKING_MOST_MS), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
+        await Promise.all([patiently(() => api.makeDemo({ site, name, avatar, lang: tongue }), MAKING_MOST_MS), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
       } catch (error) {
         setWent('you');
         throw error;

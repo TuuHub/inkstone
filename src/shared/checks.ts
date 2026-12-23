@@ -11,6 +11,7 @@ import type { Picture } from './text/cards.ts';
 import type { DirectiveGrammar } from './text/grammar.ts';
 import { linkedIn } from './text/posts.ts';
 import { findProblems } from './text/problems.ts';
+import { readsLike } from './text/reads.ts';
 import { locale, t } from './words.ts';
 
 export interface Issue {
@@ -32,13 +33,19 @@ export interface CheckedText {
 
 const isEmpty = (node: ProseMirrorNode) =>
   node.childCount === 0 || (node.childCount === 1 && node.firstChild!.isTextblock && node.firstChild!.content.size === 0);
+/** What is said in it, without what is written for machines. */
+export const wordsOf = (node: ProseMirrorNode): string => {
+  const words: string[] = [];
+  node.descendants((child) => { if (child.isText && !child.marks.some(({ type }) => type.name === 'code')) words.push(child.text!); return child.type.name !== 'codeBlock'; });
+  return words.join('\n');
+};
 /** Search results give a Han character the room of two letters. */
 const room = (text: string) => [...text].reduce((sum, letter) => sum + (/[\u2E80-\u9FFF\uAC00-\uD7A3\uF900-\uFAFF\uFF00-\uFFEF\u3000-\u303F]/u.test(letter) ? 2 : 1), 0);
 export const TITLE_ROOM = 60;
 export const DESCRIPTION_ROOM = 160;
 export { room };
 
-export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGrammar, fields: BlockField[] = [], library?: { origin: string; /** Undefined where nobody here can tell. */ posts: (id: string) => Pick<Post, 'live'> | null | undefined }): Issue[] {
+export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGrammar, fields: BlockField[] = [], library?: { origin: string; /** Those that posts here come in. */ languages: string[]; /** Undefined where nobody here can tell. */ posts: (id: string) => Pick<Post, 'live'> | null | undefined }): Issue[] {
   const issues: Issue[] = [];
   const add = (level: Issue['level'], lang: string, message: string, more: Partial<Issue> = {}) => issues.push({ level, lang, message, ...more });
 
@@ -57,6 +64,10 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
     const name = (message: string) => (main ? message : t('{language}: {message}', { language: languageName(lang), message }));
     if (!inLang(post, 'title', lang).trim()) add('stop', lang, name(t('No title')), { field: 'title' });
     if (empty) add('stop', lang, name(t('No text')));
+    const like = library ? readsLike([...library.languages, lang], `${inLang(post, 'title', lang)}\n${wordsOf(node)}`) : null;
+    // Which language is the original is not asked any more once there is another version.
+    const alone = texts.every((other) => other.lang === lang || isEmpty(other.node));
+    if (like !== null && like !== lang) add('warn', lang, name(t('Reads like {language}', { language: languageName(like) })), alone ? { field: 'lang' } : { at: { from: 0, to: 0 } });
 
     for (const { from, to, message } of findProblems(node, grammar)) add('stop', lang, name(message), { at: { from, to } });
     const bare: { from: number; to: number }[] = [];

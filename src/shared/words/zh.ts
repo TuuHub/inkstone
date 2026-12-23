@@ -483,6 +483,7 @@ export const zh = {
   'Add address': '添加地址',
   'The site reported a failure': '网站报告失败',
   'No title': '没有标题',
+  'Reads like {language}': '看起来是{language}',
   'No text': '没有正文',
   'A song is not chosen yet': '有音乐没选歌',
   'A file is still uploading': '文件还没传完',

@@ -269,7 +269,7 @@ export function useReading(post: Post): Reading {
         return { lang, node, opening: openingOf(node) };
       });
       setReading({
-        issues: checkPost(latest.current, texts, host.grammar, fields.current, { origin, posts: (id) => sync.posts.find((other) => other.id === id) }),
+        issues: checkPost(latest.current, texts, host.grammar, fields.current, { origin, languages: sync.settings.languages, posts: (id) => sync.posts.find((other) => other.id === id) }),
         texts: Object.fromEntries(texts.map(({ lang, node, opening }) => [lang, {
           words: wordsIn(node), opening, empty: node.textContent === '' && node.childCount <= 1 && !node.firstChild?.isAtom,
         }])),

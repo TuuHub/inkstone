@@ -141,7 +141,7 @@ export class Releases {
   }
 
   check(post: Post): Issue[] {
-    return checkPost(post, this.read(post), this.shelf.now.grammar, this.fields(post), { origin: this.config.origin, posts: (one) => this.store.get('post', one) ?? null });
+    return checkPost(post, this.read(post), this.shelf.now.grammar, this.fields(post), { origin: this.config.origin, languages: this.store.settings.languages, posts: (one) => this.store.get('post', one) ?? null });
   }
 
   private fields = (post: Post) => fieldsOf(this.store.get('space', post.space));

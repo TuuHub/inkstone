@@ -6,6 +6,7 @@
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
+import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
@@ -38,6 +39,7 @@ import type { Files } from './files.ts';
 import type { Schedule } from './schedule.ts';
 import { speechTools } from './speech-tools.ts';
 import { linkTo as linkToPost } from '../shared/text/posts.ts';
+import { readsLike } from '../shared/text/reads.ts';
 import type { Speech } from './speech/index.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -610,7 +612,7 @@ export class Agents {
         properties: { ...FIELDS, markdown: string('The text.'), lang: LANG },
         required: ['title'],
         run: (input) => {
-          const lang = input.lang === undefined ? languages[0]! : String(input.lang);
+          const lang = input.lang === undefined ? readsLike(languages, `${String(input.title)}\n${wordsOf(this.texts.piece(String(input.markdown ?? '')))}`) ?? languages[0]! : String(input.lang);
           if (!languages.includes(lang)) throw new Mistake(`Posts here come in ${languages.join(', ')}.`);
           const id = crypto.randomUUID();
           const set = this.readField(input, null, lang, agent);

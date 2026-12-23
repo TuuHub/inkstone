@@ -56,7 +56,7 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
     const frame = requestAnimationFrame(() => {
       const row = root.current?.querySelector(`[data-field="${focus}"]`);
       row?.scrollIntoView({ block: 'nearest' });
-      row?.querySelector<HTMLElement>('input, textarea, button')?.focus({ preventScroll: true });
+      row?.querySelector<HTMLElement>('input, textarea, button')?.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
       onFocused();
     });
     return () => cancelAnimationFrame(frame);

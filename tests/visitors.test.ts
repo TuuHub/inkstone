@@ -51,14 +51,18 @@ function browser(at: string, address: string = crypto.randomUUID()) {
   const cookie = () => [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
   /** Comes in through the door, unless they are in already. */
   const me = async (said: object = {}) => await (await ask('POST', '/api/demo', said)).json() as { in?: boolean; demo?: object; person?: { name: string; password: boolean }; error?: string };
-  /** What the library is, and the titles in it. */
-  const library = () => new Promise<{ db: string; titles: string[] }>((resolve, reject) => {
+  /** What the library is, the titles in it and the names of its tags. */
+  const library = () => new Promise<{ db: string; titles: string[]; tags: string[] }>((resolve, reject) => {
     const socket = new RealSocket(`${at.replace('http', 'ws')}/sync`, { headers: { cookie: cookie() } } as unknown as string[]);
     socket.onerror = () => reject(new Error('refused'));
     socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: 0, db: null, blocks: BLOCKS }));
     socket.onmessage = ({ data }) => {
       const message = typeof data === 'string' ? JSON.parse(data) : {};
-      if (message.type === 'all') { socket.close(); resolve({ db: message.db, titles: message.records.filter(({ model }: { model: string }) => model === 'post').map(({ record }: { record: { title: string } }) => record.title) }); }
+      if (message.type === 'all') {
+        socket.close();
+        const names = (of: string, field: 'title' | 'name') => (message.records as { model: string; record: Record<string, string> }[]).filter(({ model }) => model === of).map(({ record }) => record[field]!);
+        resolve({ db: message.db, titles: names('post', 'title'), tags: names('tag', 'name') });
+      }
     };
   });
   return { ask, me, library, jar };
@@ -99,8 +103,15 @@ test('what they say at the door is what it goes by', async () => {
   const list = await (await one.ask('GET', '/read/')).text();
   expect(list).toContain('漏雨的地方');
   expect(await (await browser(at).ask('GET', '/read/')).text()).not.toContain('漏雨的地方');
+  expect(list).toContain('<html lang="zh"');
+  // Whoever came in through the English door writes in English, and has the tags in it too.
+  const other = browser(at);
+  await other.me({ site: 'Leaks', name: 'Ana', avatar: '/face/5.svg', lang: 'en' });
+  expect(await (await other.ask('GET', '/read/')).text()).toContain('<html lang="en"');
+  expect((await other.library()).tags).toContain('Rain');
+  expect((await one.library()).tags).toContain('雨');
   // Whatever else is sent does no harm.
-  expect(await browser(at).me({ site: { a: 1 }, name: null, avatar: 'x' })).toMatchObject({ in: true, name: 'Rain Check' });
+  expect(await browser(at).me({ site: { a: 1 }, name: null, avatar: 'x', lang: 'xx' })).toMatchObject({ in: true, name: 'Rain Check' });
 });
 
 test('the demo has its files once for all, and takes none', async () => {
