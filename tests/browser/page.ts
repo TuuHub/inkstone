@@ -3,14 +3,19 @@
 import { expect, test as base, type Page } from '@playwright/test';
 
 export { expect };
+/** Keeps others away from a page, and puts into `wrong` whatever goes wrong in it. */
+export async function watch(page: Page, origin: string, wrong: string[]): Promise<void> {
+  // Whether others answer today says nothing about this.
+  await page.route((url) => url.origin !== origin, (route) => route.abort());
+  page.on('pageerror', (error) => wrong.push(error.message));
+  // React says here what broke a part of the page. An address that is not there is for the test to notice, and so is a network that is not.
+  page.on('console', (said) => { if (said.type() === 'error' && !/^Failed to load resource|^WebSocket connection .*ERR_INTERNET_DISCONNECTED/u.test(said.text())) wrong.push(said.text()); });
+}
+
 export const test = base.extend<{ inside: Page }>({
   page: async ({ page, baseURL }, use) => {
-    // Whether others answer today says nothing about this.
-    await page.route((url) => url.origin !== baseURL, (route) => route.abort());
     const wrong: string[] = [];
-    page.on('pageerror', (error) => wrong.push(error.message));
-    // React says here what broke a part of the page. An address that is not there is for the test to notice, and so is a network that is not.
-    page.on('console', (said) => { if (said.type() === 'error' && !/^Failed to load resource|^WebSocket connection .*ERR_INTERNET_DISCONNECTED/u.test(said.text())) wrong.push(said.text()); });
+    await watch(page, new URL(baseURL!).origin, wrong);
     await use(page);
     expect(wrong).toEqual([]);
   },
