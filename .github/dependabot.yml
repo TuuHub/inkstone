@@ -16,6 +16,9 @@ updates:
   - package-ecosystem: bun
     directories: [/packages/astro, /packages/client, /packages/site, /packages/theme]
     schedule: { interval: monthly }
+    # `astro check` takes no TypeScript 7 yet.
+    ignore:
+      - { dependency-name: typescript, update-types: ['version-update:semver-major'] }
     groups:
       packages:
         patterns: ['*']
