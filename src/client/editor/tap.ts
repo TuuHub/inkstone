@@ -3,7 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 
-import { rise, touch } from '../keyboard.ts';
+import { isPhoneSafari, rise, touch } from '../keyboard.ts';
 
 /** These do something of their own when they are tapped. */
 const OWN = '.ed-piece, a, button, input, textarea, select, label, summary, audio, video, iframe, [role="button"], [data-remark]';
@@ -35,7 +35,18 @@ export function followTaps({ view }: Editor): () => void {
       view.focus();
     });
   };
+  // Whoever taps a film wants to see it. It is chosen, for what can be done with it, and nobody asked for the keyboard.
+  const press = (event: MouseEvent) => {
+    const { target } = event;
+    if (!isPhoneSafari() || view.hasFocus() || !(target instanceof Element) || !target.closest('video, audio')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.inside ?? -1;
+    const { doc, tr } = view.state;
+    if (at >= 0 && NodeSelection.isSelectable(doc.nodeAt(at)!)) view.dispatch(tr.setSelection(NodeSelection.create(doc, at)));
+  };
   text.addEventListener('touchstart', touch, { passive: true });
   text.addEventListener('touchend', end, { passive: false });
-  return () => { text.removeEventListener('touchstart', touch); text.removeEventListener('touchend', end); };
+  text.addEventListener('mousedown', press, { capture: true });
+  return () => { text.removeEventListener('touchstart', touch); text.removeEventListener('touchend', end); text.removeEventListener('mousedown', press, { capture: true }); };
 }

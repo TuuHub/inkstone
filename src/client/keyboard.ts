@@ -43,7 +43,7 @@ const ABOUT = 0.43;
 /** Between a line and the keyboard. */
 const LINE_PX = 48;
 /** So many of the screen's pictures pass before a line sets out. */
-const FRAMES = 2;
+const FRAMES = 4;
 const NO_LETTERS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']);
 
 /** These let the caret be put somewhere. */
@@ -55,7 +55,7 @@ export const ROOM = 'room';
 const page = document.documentElement;
 const now = () => performance.now();
 /** Safari on a phone, whatever it is called there. */
-const isPhoneSafari = () => CSS.supports('-webkit-touch-callout', 'none');
+export const isPhoneSafari = () => CSS.supports('-webkit-touch-callout', 'none');
 /** What lies over the page. */
 const OVER = 'dialog, .under, .hang';
 
@@ -75,11 +75,10 @@ function scrollersOf(node: Element | null): Element[] {
 
 /** What it lies on. All of that moves with it. */
 const groundOf = (field: Element) => field.closest<HTMLElement>('.page, .scroll > *');
-/** How far that is still from where it is going, see `rise`. */
-const onItsWay = (field: Element): number => {
-  const ground = groundOf(field);
-  return ground ? parseFloat(getComputedStyle(ground).translate.split(' ')[1] ?? '') || 0 : 0;
-};
+/** What is on its way, see `rise`, and where its top is by then with nothing scrolled. */
+let going: { ground: HTMLElement; box: Element; at: number } | null = null;
+/** How far it still has to go. Not asked of its style, which in Safari may be ahead of where it is drawn. */
+const onItsWay = (field: Element): number => (going && going.ground === groundOf(field) ? going.ground.getBoundingClientRect().top + going.box.scrollTop - going.at : 0);
 /** Where the caret will be, and with it what belongs to it: the field's label over it and the form's button under it. */
 function wanted(field: HTMLElement): { top: number; bottom: number; on: number } {
   const at = seenAt(field);
@@ -176,7 +175,7 @@ export function watchKeyboard(): void {
     if (box) {
       box.style.paddingBottom = '';
       const text = groundOf(last!);
-      if (text && !still()) slide(text, box.scrollTop - was);
+      if (text && !still() && Math.abs(box.scrollTop - was) >= 1) void slide(text, box.scrollTop - was);
     }
     if (!field || !keys || flow) return;
     // The page was pushed up for the caret. It is scrolled there instead, so that what is over it stays.
@@ -333,20 +332,22 @@ export function rise(event: Lifted, field: HTMLElement, { top, bottom }: { top: 
   lift(short({ top: Math.max(top, event.changedTouches[0]!.clientY - LINE_PX), bottom }));
   // Safari looks for where the finger was, and must not find the text there.
   ground.style.transform = 'translateY(-8000px)';
+  const there = box.scrollTop;
   put();
   ground.style.transform = '';
+  // It also goes to where the caret was before, whatever it is told.
+  box.scrollTop = there;
   // A block may have opened for the caret, which then is somewhere else in it.
   const at = seenAt(field);
   lift(at.bottom < from ? Math.floor(at.top - from) : short(at));
   const moves = Math.abs(up) >= 1 && !still();
-  if (moves) ground.style.translate = `0 ${up}px`;
   if (!moves) return;
+  const one = going = { ground, box, at: ground.getBoundingClientRect().top + box.scrollTop };
+  ground.style.translate = `0 ${up}px`;
   // All of Safari stops while it brings the keyboard. What has set out by then is not seen to go, but to have gone.
-  const set = (frames: number) => void requestAnimationFrame(() => { if (frames) return set(frames - 1); ground.style.translate = ''; slide(ground, up); });
+  const set = (frames: number) => void requestAnimationFrame(() => { if (frames) return set(frames - 1); ground.style.translate = ''; void slide(ground, up).then(() => { if (going === one) going = null; }); });
   set(FRAMES);
 }
 
 /** It is somewhere else at once, and is seen to go there. */
-function slide(ground: HTMLElement, from: number): void {
-  if (Math.abs(from) >= 1) ground.animate(...sprung((left) => ({ translate: `0 ${(from * left).toFixed(2)}px` }), { response: 0.4 }));
-}
+const slide = (ground: HTMLElement, from: number): Promise<unknown> => ground.animate(...sprung((left) => ({ translate: `0 ${(from * left).toFixed(2)}px` }), { response: 0.4 })).finished.catch(() => undefined);

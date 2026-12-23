@@ -12,7 +12,7 @@ import { ask, useSettled } from '../answers.ts';
 import { api } from '../api.ts';
 import { Icon } from '#ui/icons.tsx';
 import { Button, composing } from '../ui/ui.tsx';
-import { Tools } from './cards/parts.tsx';
+import { Tools, useAtOnce } from './cards/parts.tsx';
 import { insertBlock } from './blocks.ts';
 import { useFloating } from './floating.ts';
 import { useHost } from './host.ts';
@@ -82,7 +82,7 @@ function SongField({ hasSong, onPick, onLeave }: {
   const [active, setActive] = React.useState(0);
   const input = React.useRef<HTMLInputElement>(null);
   const listId = React.useId();
-  React.useEffect(() => input.current?.focus({ preventScroll: true }), []);
+  useAtOnce(input, hasSong);
 
   const intent = readMusicInput(value, songSources);
   const query = intent.kind === 'search' ? intent.query : '';

@@ -43,7 +43,7 @@ function useReading(key: unknown): [boolean, (small: boolean) => void] {
     const touch = (event: Event) => { moved = event.type === 'touchmove'; };
     const look = (event: Event) => {
       const box = event.target instanceof Element ? event.target : document.documentElement;
-      if (box !== document.documentElement && !box.closest('.side')) return;
+      if (box !== document.documentElement && !box.closest('.side') && !box.matches('.sheet > .scroll')) return;
       // Safari lets a page be pulled past its ends.
       const at = Math.min(Math.max(0, box.scrollTop), box.scrollHeight - box.clientHeight);
       const by = moved && last?.of === box ? at - last.at : 0;
