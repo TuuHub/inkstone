@@ -4,6 +4,9 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { Auth } from '#core/server/auth.ts';
+import { openDatabase } from '#core/server/machine.ts';
+import { Wants, type Said } from '#core/server/wants.ts';
 import { ABILITIES, ASKABLE, LEVELS, may, way, withLeave } from '#core/shared/may.ts';
 import type { FromServer, Want } from '#core/shared/protocol.ts';
 import { Place } from './fakes.ts';
@@ -218,4 +221,54 @@ test('it hears how a post went out: what it sent itself, what it asked for, and 
   expect((await tern.use('wait', { seconds: 20 })).data.answers).toContainEqual(expect.objectContaining({ what: 'publish with off', given: { post: out }, done: true }));
   // It is nobody else's news.
   expect((await wren.use('wait', { seconds: 1 })).data.answers).toBeUndefined();
+});
+
+const waitingFor = (agent: string) => (at.up!.app.agents as unknown as { wants: { waiting(): Want[] } }).wants.waiting().find((want) => want.agent === agent);
+
+test('no agent says yes to its own wish, and neither does anybody who was let in', async () => {
+  const jay = await agentWith('Jay', { asks: ['manage'] });
+  const { data: { key } } = await call('POST', 'agents', { name: 'Magpie', may: 'publish' });
+  await jay.use('save_space', { name: 'Nest', kind: 'notes' });
+  const { id } = waitingFor('Jay')!;
+  const person = await at.invite({ may: 'publish' });
+  for (const headers of [{ authorization: `Bearer ${key}` }, { cookie: person.cookie }, {}] as Record<string, string>[]) {
+    for (const word of ['yes', 'no']) {
+      const answer = await fetch(`${at.origin}/api/wants/${id}/${word}`, { method: 'POST', headers: { origin: at.origin, ...headers } });
+      expect([401, 403]).toContain(answer.status);
+    }
+  }
+  expect(waitingFor('Jay')!.id).toBe(id);
+  expect(at.store.list('space').map(({ name }: { name: string }) => name)).not.toContain('Nest');
+});
+
+test('a yes does nothing for an agent that was sent away or shut out of the space since', async () => {
+  const [kite, owl] = [await agentWith('Kite', { asks: ['delete'] }), await agentWith('Owl', { asks: ['delete'] })];
+  const posts = [(await kite.use('create_post', { title: 'Stays' })).data.id as string, (await owl.use('create_post', { title: 'Stays too' })).data.id as string];
+  await kite.use('delete', { post: posts[0] });
+  await owl.use('delete', { post: posts[1] });
+  const [first, second] = [waitingFor('Kite')!.id, waitingFor('Owl')!.id];
+  await call('DELETE', `agents/${kite.id}`);
+  expect((await call('POST', `wants/${first}/yes`)).status).toBe(404);
+  at.store.add('space', 'elsewhere', { name: 'Elsewhere', kind: 'notes' });
+  expect((await call('PATCH', `agents/${owl.id}`, { spaces: ['elsewhere'] })).status).toBe(200);
+  expect((await call('POST', `wants/${second}/yes`)).data).toMatchObject({ done: false });
+  for (const post of posts) expect(at.store.get('post', post)).not.toBeNull();
+});
+
+test('one that a stop cut short is put to the owner again, and is not said to be done', async () => {
+  const db = openDatabase(':memory:');
+  const auth = new Auth(db, 'http://localhost');
+  const { agent } = auth.addAgent('Wren', 'write')!;
+  const before = new Wants(db, auth, () => undefined);
+  before.put(agent, 'save_space', { name: 'Shed' }, () => null);
+  const [{ id }] = before.waiting() as [Want];
+  // It never comes back.
+  void before.grant(id, () => new Promise<Said>(() => undefined));
+  expect(before.waiting()).toEqual([]);
+  expect(before.refuse(id)).toBe(false);
+  const after = new Wants(db, auth, () => undefined);
+  expect(after.waiting()).toMatchObject([{ id }]);
+  expect(after.put(agent, 'save_space', { name: 'Shed' }, () => null).state).toBe('waits');
+  expect(after.news(agent).size).toBe(0);
+  db.close();
 });

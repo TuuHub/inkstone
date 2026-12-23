@@ -93,6 +93,23 @@ test('it is tried again, survives a stop, and is given up in the end', async () 
   expect(heard[3]!.headers.get('webhook-id')).toBe('msg_kept');
 });
 
+test('one that is taken away while it waits to be tried again hears no more', async () => {
+  let calls = 0;
+  const deaf = Bun.serve({ port: 0, fetch: () => { calls += 1; return new Response('', { status: 500 }); } });
+  const patient = new Notices(db, store, (post) => post, () => 'Rain', [60_000]);
+  const own = patient.add(MAIN, `http://localhost:${deaf.port}/hook`, true)!.id;
+  const count = () => (db.query('SELECT count(*) AS n FROM notices WHERE listener = ?').get(own) as { n: number }).n;
+  const release = store.list('release').find(({ post, state: how, kind }) => post === 'post-fast' && how === 'live' && kind === 'publish')!;
+  patient.reached(release);
+  patient.reached(release);
+  await until(() => calls === 1);
+  expect(count()).toBeGreaterThanOrEqual(2);
+  expect(patient.remove(MAIN, own)).toBe(true);
+  await until(() => !patient.busy && !other.busy);
+  expect([calls, count()]).toEqual([1, 0]);
+  void deaf.stop(true);
+});
+
 test('a chat is given a line in its own words, and only for what is new', async () => {
   const real = globalThis.fetch;
   const sent: [string, any][] = [];
