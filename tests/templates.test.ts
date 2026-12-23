@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import { NEW_POST, type Post } from '#core/shared/model.ts';
 import { isSetup } from '#core/shared/sheet.ts';
-import { begunAs, blanksFor, builtIns, filled } from '#core/shared/templates.ts';
+import { answered, answersIn, begunAs, blanksFor, builtIns, calledIn, counted, filled, followed, rulesOf, turnedInto, withoutDays, type BuiltIn } from '#core/shared/templates.ts';
 import { Place } from './fakes.ts';
 
 type Any = Record<string, any>;
@@ -63,6 +63,98 @@ test('those that are there from the start fit into a text', () => {
   expect(builtIns('zh').map(({ title }) => title)).toEqual(['作业 {n}', '实验报告', '会议记录']);
 });
 
+const change = (record: string, op: string, set: Any) => at.store.apply({ id: crypto.randomUUID(), model: 'post', record, op, set, at: new Date().toISOString() });
+const BLANKS = { date: 'March 4, 2026', author: 'Ada' };
+
+test('the next in a row has the next number', () => {
+  expect(counted('Homework {n}', [])).toBe('Homework 1');
+  expect(counted('Homework {n}', ['Homework 2', 'Homework 10', 'Homework', 'Homework 3b', 'My Homework 40'])).toBe('Homework 11');
+  expect(counted('第{n}周', ['第3周', '第4周总结'])).toBe('第4周');
+  expect(counted('Field note', ['Field note'])).toBe('Field note');
+  expect(['Homework {n}', 'Field note, {date}', '{date}', 'Plain '].map(calledIn)).toEqual(['Homework', 'Field note', '{date}', 'Plain']);
+});
+
+test('what was answered once is not asked again, but for a day', () => {
+  const facts = (...all: [string, string][]) => all.map(([name, value]) => ({ name, value }));
+  const asked = facts(['Course', ''], ['Name', '{author}'], ['Student number', ''], ['Due', ''], ['Date', '{date}'], ['', 'x']);
+  const last = facts(['course', 'Physics'], ['Due', '14 March'], ['Date', '1 May 2025'], ['Student number', ''], ['Student number', '123']);
+  expect(answered(asked, last, BLANKS)).toEqual(facts(['Course', 'Physics'], ['Name', 'Ada'], ['Student number', '123'], ['Due', ''], ['Date', 'March 4, 2026']));
+  expect(withoutDays(last).map(({ value }) => value)).toEqual(['Physics', '', '', '', '123']);
+
+  const posts = [
+    post({ id: 'a', createdAt: '2026-01-01', follows: 'homework', facts: facts(['Course', 'Maths']) }),
+    post({ id: 'b', createdAt: '2026-02-01', follows: 'report', facts: facts(['Course', 'Physics']) }),
+    post({ id: 'c', createdAt: '2026-03-01', keptAs: 'template', facts: facts(['Course', 'none']) }),
+  ];
+  // First by those of the same kind, then by whichever is last.
+  expect(answersIn(posts, 'homework').map(({ value }) => value)).toEqual(['Maths', 'Physics', 'Maths']);
+  expect(answersIn(posts, 'meeting', 'b').map(({ value }) => value)).toEqual(['Maths']);
+
+  const [homework, report] = builtIns('en') as [BuiltIn, BuiltIn];
+  const turned = turnedInto({ facts: facts(['Course', 'Art'], ['Due', '14 March']) }, report, last, BLANKS);
+  expect(turned).toMatchObject({ follows: 'report', numbering: 'sections', sheet: report.sheet! });
+  expect(turned.facts).toContainEqual({ name: 'Course', value: 'Art' });
+  expect(turned.facts.some(({ name }) => name === 'Due')).toBe(false);
+  expect(turnedInto(turned, null, [], BLANKS)).toEqual({ follows: '', numbering: '', sheet: null, facts: [] });
+  expect(homework).toMatchObject({ numbering: 'questions', sheet: { look: 'worksheet' } });
+});
+
+test('what a post has otherwise than its template is its own', () => {
+  const was = rulesOf({ sheet: { look: 'worksheet', size: 12 }, numbering: 'questions', facts: [{ name: 'Course', value: '' }, { name: 'Name', value: '{author}' }] });
+  const mine = { ...was, sheet: { look: 'worksheet', size: 10.5 } as const, facts: [{ name: 'Course', value: 'Physics' }, { name: 'Name', value: 'Ada' }] };
+  expect(followed(mine, was, was, BLANKS)).toEqual({});
+  expect(followed(mine, was, { ...was, sheet: { look: 'book', size: 9 } }, BLANKS)).toEqual({ sheet: { look: 'book', size: 10.5 } });
+  expect(followed(mine, was, { ...was, numbering: 'sections' }, BLANKS)).toEqual({ numbering: 'sections' });
+  expect(followed({ ...mine, numbering: '' }, was, { ...was, numbering: 'sections' }, BLANKS)).toEqual({});
+  // Another name for one, one more, and one that is gone but was answered.
+  expect(followed(mine, was, { ...was, facts: [{ name: 'Class', value: '' }, was.facts[1]!] }, BLANKS)).toEqual({ facts: [{ name: 'Class', value: 'Physics' }, { name: 'Name', value: 'Ada' }] });
+  expect(followed(mine, was, { ...was, facts: [...was.facts, { name: 'Date', value: '{date}' }] }, BLANKS)).toEqual({ facts: [...mine.facts, { name: 'Date', value: 'March 4, 2026' }] });
+  expect(followed(mine, was, { ...was, facts: [was.facts[1]!] }, BLANKS)).toEqual({ facts: [{ name: 'Name', value: 'Ada' }, { name: 'Course', value: 'Physics' }] });
+});
+
+test('drafts go along with their template, and what is out does not', () => {
+  const { store } = at;
+  change('week-kept', 'create', { keptAs: 'template', title: 'Week {n}', space: 'default', numbering: 'sections', facts: [{ name: 'Place', value: '' }] });
+  for (const id of ['week-one', 'week-two']) change(id, 'create', { title: id, space: 'default', follows: 'week-kept', numbering: 'sections', facts: [{ name: 'Place', value: id }] });
+  change('week-two', 'update', { numbering: '' });
+  change('week-alone', 'create', { title: 'Alone', space: 'default', numbering: 'sections' });
+  change('week-kept', 'update', { numbering: 'questions', sheet: { look: 'book' }, facts: [{ name: 'Place', value: '' }, { name: 'By', value: '' }] });
+  expect(store.get('post', 'week-one')).toMatchObject({ numbering: 'questions', sheet: { look: 'book' }, facts: [{ name: 'Place', value: 'week-one' }, { name: 'By', value: '' }] });
+  expect(store.get('post', 'week-two')).toMatchObject({ numbering: '', sheet: { look: 'book' } });
+  expect(store.get('post', 'week-alone')).toMatchObject({ numbering: 'sections', sheet: null });
+  change('week-one', 'update', { archivedAt: new Date().toISOString() });
+  change('week-kept', 'update', { numbering: 'sections' });
+  expect(store.get('post', 'week-one')).toMatchObject({ numbering: 'questions' });
+  for (const id of ['week-kept', 'week-one', 'week-two', 'week-alone']) change(id, 'delete', {});
+});
+
+test('an agent writes homework as a person does', async () => {
+  const wren = agent();
+  const first = await ask(wren, 'create_post', { from: 'homework', sheet: { facts: { Course: 'Physics', 'Student number': '123' } }, markdown: '## Question 1. Limits {#sec:limits}\n\nOne.\n\n## Question 2. Sums\n\nSee [@sec:limits].' });
+  const { id } = at.store.list('post').find(({ title }: Any) => title === 'Homework 1');
+  // The number is in no text, or it would stand there twice.
+  expect(await ask(wren, 'read_post', { post: id })).toMatchObject({ title: 'Homework 1', from: 'homework', sheet: { look: 'worksheet', numbering: 'questions', facts: { Course: 'Physics', 'Student number': '123', Due: '' } }, markdown: '## Limits {#sec:limits}\n\nOne.\n\n## Sums\n\nSee [@sec:limits].' });
+  expect(JSON.stringify(first)).toContain('Homework 1');
+
+  await ask(wren, 'create_post', { from: 'homework', lang: 'en' });
+  const second = at.store.list('post').find(({ title }: Any) => title === 'Homework 2');
+  expect(second.facts).toContainEqual({ name: 'Student number', value: '123' });
+  // One answer changes, the others stay. Null takes one out.
+  await ask(wren, 'set_post', { post: second.id, sheet: { facts: { due: '14 March', Course: null }, look: 'book' }, why: 'w' });
+  expect((await ask(wren, 'read_post', { post: second.id })).sheet).toMatchObject({ look: 'book', numbering: 'questions', facts: { 'Student number': '123', Due: '14 March' } });
+  expect(at.store.get('post', second.id).facts.some(({ name }: Any) => name === 'Course')).toBe(false);
+
+  await ask(wren, 'set_post', { post: id, from: 'report', why: 'w' });
+  expect(at.store.get('post', id)).toMatchObject({ title: 'Homework 1', follows: 'report', numbering: 'sections', sheet: { look: 'academic' } });
+  expect(at.text(id)).toContain('Limits');
+  await ask(wren, 'set_post', { post: id, from: '', why: 'w' });
+  expect(at.store.get('post', id)).toMatchObject({ follows: '', numbering: '', sheet: null, facts: [] });
+
+  for (const [sheet, why] of [[{}, 'numbering'], [{ numbering: 'roman' }, 'numbering'], [{ look: 'loud' }, 'look'], [{ facts: ['a'] }, 'facts']] as const) expect(ask(wren, 'set_post', { post: id, sheet, why: 'w' })).rejects.toThrow(why);
+  expect(ask(wren, 'create_post', { markdown: 'A' })).rejects.toThrow('title');
+  for (const one of [id, second.id]) change(one, 'delete', {});
+});
+
 test('an agent keeps one, finds it, and begins a post as it', async () => {
   const wren = agent();
   const kept = await ask(wren, 'create_post', { title: 'Week of {date}', markdown: '## Rain\n\nBy {author}.', excerpt: 'A week', kept_as: 'template' });
@@ -89,7 +181,6 @@ test('an agent keeps one, finds it, and begins a post as it', async () => {
 
 test('what something is kept as stays, and nothing lies under it', () => {
   const { store } = at;
-  const change = (record: string, op: string, set: Any) => store.apply({ id: crypto.randomUUID(), model: 'post', record, op, set, at: new Date().toISOString() });
   expect(change('kept-one', 'create', { keptAs: 'snippet', title: 'Sign-off', space: 'default' })).not.toHaveProperty('refused');
   expect(change('plain-one', 'create', { title: 'Plain', space: 'default' })).not.toHaveProperty('refused');
   expect(change('odd-one', 'create', { keptAs: 'drawer', space: 'default' })).toHaveProperty('refused');

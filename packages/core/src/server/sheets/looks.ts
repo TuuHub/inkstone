@@ -91,7 +91,7 @@ export const LOOKED: Record<Look, (given: Given) => Looked> = {
     const beside = isAsking ? (wide ? 20 : 26) : 0;
     return {
       opening: lines(`#block(width: 100%, inset: (bottom: 10pt), stroke: (bottom: 1.2pt), outset: (left: ${beside}mm), below: 2em)[
-  #${beside ? `move(dx: -${beside}mm, block(width: 100% + ${beside}mm, ` : 'block(width: 100%, '}grid(columns: (1fr, auto), align: (left + bottom, bottom), [${head}], [#set text(9.5pt); ${who}]))${beside ? ')' : ''}
+  #${beside ? `move(dx: -${beside}mm, block(width: 100% + ${beside}mm, ` : 'block(width: 100%, '}grid(columns: (1fr, auto), align: (left + bottom, bottom), [${head}], text(9.5pt)[${who}]))${beside ? ')' : ''}
 ]`, picture),
       cover: onCover(head, given),
       beside,

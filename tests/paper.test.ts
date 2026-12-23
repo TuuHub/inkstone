@@ -67,6 +67,8 @@ describe('what LaTeX and others write', () => {
   test('sums of money are not formulas while they are typed', () => {
     expect(['5', '5 or ', '20 and more'].map((text) => isTex(text, true))).toEqual([false, false, false]);
     expect(['x', '2^n', 'd_k = 64'].map((text) => isTex(text, true))).toEqual([true, true, true]);
+    // A formula may begin with a figure.
+    expect(['2x \\sin x', '3 \\times 4', '2x + 1', '5 to go and 8', '20 apples'].map((text) => isTex(text))).toEqual([true, true, true, false, false]);
   });
 });
 
@@ -125,11 +127,29 @@ test('BibTeX as people have it', () => {
   expect(two?.fields.title ?? '').not.toContain('{');
 });
 
-test('a site that reads Markdown gets finished HTML for what its own would not know', () => {
+const shelfFor = (): Shelf => {
   const db = openDatabase(':memory:');
   const store = new Store(db);
   const config = configFrom({}, { ORIGIN: 'http://localhost:4680' });
-  const shelf = new Shelf(store, texts, config, new Songs(db, config, new Sites(store, config)));
+  return new Shelf(store, texts, config, new Songs(db, config, new Sites(store, config)));
+};
+
+test('a heading that is referred to has a name, and is shown with its number', () => {
+  const markdown = '## Limits {#sec:limits}\n\nWords.\n\n## Sums\n\nAs in [@sec:limits].';
+  const doc = read(markdown);
+  expect(texts.toMarkdown(doc)).toBe(markdown);
+  const shelf = shelfFor();
+  const page = (lang: string, numbering?: string) => shelf.finish(doc, lang, numbering).html;
+  expect(page('en', 'questions')).toContain('<span data-number>Question 1. </span>Limits</h2>');
+  expect(page('en', 'questions')).toContain('>Question 1</a>');
+  expect(page('zh', 'questions')).toContain('>第一题</a>');
+  expect(page('en')).toContain('>Limits</a>');
+  // One that comes back from a page has none in it.
+  expect(page('en')).not.toContain('data-number');
+});
+
+test('a site that reads Markdown gets finished HTML for what its own would not know', () => {
+  const shelf = shelfFor();
   const { styles, parts } = shelf.whole({ title: '', excerpt: '', seo: {}, markdown: '', ...shelf.finish(read('普通的一段。\n\n重 $m$，见 [@tbl:a]。\n\n## 复杂度 $O(n)$\n\n$$\nx\n$$\n\n| a |\n| --- |\n| 1 |\n\n: 说明 {#tbl:a}'), 'zh') } as never);
   expect(parts.map(({ markdown }) => markdown === null)).toEqual([false, true, true, true, true]);
   for (const html of ['bare', 'shortcode'] as const) {

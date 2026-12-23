@@ -103,7 +103,7 @@ test('its pages are set up as somebody chose', async () => {
   expect(all).toContain('w:w="8391" w:h="11906"');
   expect(all).toContain('<w:cols w:space="360" w:num="2"');
   expect(all).toContain('TOC \\');
-  expect(wordsOf(all)).toContain('\n1 Above');
+  expect(wordsOf(all)).toContain('\n1\u2002Above');
   const edges = [...files].filter(([path]) => /^word\/(?:header|footer)\d\.xml$/u.test(path)).map(([, xml]) => xml).join('');
   for (const said of ['Lab', 'Rain: a study', 'NUMPAGES']) expect(edges).toContain(said);
   const print = await (await get('/api/export/post-rain?as=pdf')).text();

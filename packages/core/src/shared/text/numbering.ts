@@ -94,5 +94,5 @@ function byHand(words: string, { number, at }: Numbered): number {
 export function typedIn(words: readonly string[], numbers: readonly Numbered[]): number[] {
   const typed = words.map((one, index) => byHand(one, numbers[index]!));
   const bare = words.map((one, index) => typed[index]! > 0 && /^\d{1,3}(?:\s|$)/u.test(one));
-  return bare.filter(Boolean).length > 1 ? typed : typed.map((much, index) => (bare[index] ? 0 : much));
+  return typed.filter(Boolean).length > 1 ? typed : typed.map((much, index) => (bare[index] ? 0 : much));
 }

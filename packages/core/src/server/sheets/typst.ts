@@ -345,6 +345,8 @@ export function asTypst({ title, about, date, authors, description, lang, cover,
   const opening = set.cover ? `${look.cover}\n#pagebreak()` : [set.indent && '#set par(first-line-indent: 0pt)', look.opening].filter(Boolean).join('\n\n');
   // Over both columns.
   const over = set.cover ? opening : set.columns === 1 ? (set.indent ? `#block(width: 100%)[\n${opening}\n]` : opening) : `#place(top, scope: "parent", float: true, clearance: 1.6em, block(width: 100%)[\n${opening}\n])`;
+  // For whatever reads it again: all above it is told here, and the text begins below.
+  const itself = [set.look !== 'plain' && `look: ${quoted(set.look)}`, facts?.length && `facts: (${facts.map(({ name, value }) => `(${quoted(name)}, ${quoted(value)}), `).join('').trimEnd()})`].filter(Boolean).join(', ');
   const main = `#set document(title: ${quoted(title)}${authors.length ? `, author: ${list_(authors)}` : ''}${description ? `, description: ${quoted(description)}` : ''})
 #set page(paper: ${quoted(CALLED[set.paper])}, margin: (${look.beside ? `left: ${edge + look.beside}mm, right: ${edge}mm` : `x: ${edge}mm`}, y: ${edge + 2}mm)${set.columns === 2 ? ', columns: 2' : ''}, header: ${header === 'none' ? header : header.replace('context {', 'context if counter(page).get().first() > 1 {')}, footer: ${edgeOf(set.footer)})${set.columns === 2 ? '\n#set columns(gutter: 18pt)' : ''}
 #set text(font: ${faces(LATIN[font], wide)}, size: ${set.size}pt, lang: ${quoted(code)}${region ? `, region: ${quoted(region)}` : ''})
@@ -378,7 +380,7 @@ ${look.quotes}
 #show emph: set text(font: ${faces([LATIN[font][0]!, 'LXGW WenKai', ...LATIN[font].slice(1)], wide)})${wide ? `\n#show regex("[A-Za-z]’[A-Za-z]"): set text(font: ${quoted(LATIN[font][0]!)})` : ''}
 ${[...uses].map((name) => helpers[name]).join('\n')}
 
-${[over, set.contents && `#outline()${set.cover ? '\n#pagebreak()' : '\n#v(1.5em)'}`, body].filter(Boolean).join('\n\n')}
+${[over, set.contents && `#outline()${set.cover ? '\n#pagebreak()' : '\n#v(1.5em)'}`, itself && `#metadata((${itself})) <paper>`, body].filter(Boolean).join('\n\n')}
 `;
   return { main, pictures };
 }

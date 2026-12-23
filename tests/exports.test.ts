@@ -217,6 +217,18 @@ test('what a text of this app is in Typst reads back as the same text', async ()
   expect(back!.markdown).toBe('## One\n\nA **bold** and *slanted* \\* \\_ # \\$ line, [a link](<https://a.example/>), `x | y`.\n\n- a\n- b\n\n:::center\nIn the middle\n:::\n\n> Said\n\n```js\nlet a = 1;\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |');
 });
 
+test('questions read back as questions, without the numbers in the text', async () => {
+  for (const [lang, numbering, first, look] of [['en', 'questions', 'Question 1', 'worksheet'], ['zh', 'questions', '第一题', 'book'], ['en', 'Part {n}', 'Part 1', 'academic'], ['zh', '第{一}章', '第一章', 'plain']] as const) {
+    const html = `<h2 id="sec:limits"><span data-number>${first} </span>Limits</h2><p>A</p><h2><span data-number>2 </span>Sums</h2><p>As in <span class="cite"><a href="#sec:limits">${first}</a></span>.</p>`;
+    const facts = [{ name: 'Course', value: 'Physics "1" #2' }, { name: 'Due', value: '' }];
+    const { main } = asTypst({ title: 'Homework 1', about: '', date: '', authors: ['Ada'], description: '', lang, cover: null, html, setup: { look }, numbering, facts }, 'sans');
+    const [back] = (await readShelf([new File([main], 'main.typ')])).posts;
+    expect(back).toMatchObject({ title: 'Homework 1', numbering, facts });
+    expect(back!.sheet).toEqual({ ...(look === 'plain' ? {} : { look }), font: 'sans' });
+    expect(back!.markdown).toBe('## Limits {#sec:limits}\n\nA\n\n## Sums\n\nAs in [@sec:limits].');
+  }
+});
+
 test('formulas of Typst, as LaTeX', () => {
   for (const [typst, tex] of [
     ['frac(a, b) + (a+b)/(2 c)', '\\frac{a}{b} + \\frac{a + b}{2 c}'], ['sum_(i=1)^n x_i^2', '\\sum_{i = 1}^n x_i^2'], ['a &= b \\ &<= c', '\\begin{aligned} a & = b \\\\ & \\leq c \\end{aligned}'],
@@ -232,6 +244,16 @@ test('how a text lies on paper comes along', () => {
   const sheetOf = (said: string) => readMarkdown('a.md', `---\nsheet: ${said}\n---\nA`).sheet;
   expect(sheetOf('{"size":12,"header":"{author} | {title}"}')).toEqual({ size: 12, header: '{author} | {title}' });
   for (const said of ['{"size":13}', '{', 'wide', '']) expect(sheetOf(said)).toBeUndefined();
+});
+
+test('how headings count, what a text says of itself and what it follows come along', async () => {
+  const { world, space, sync } = library({});
+  const front = (more: string) => readMarkdown('a.md', `---\ntitle: A\n${more}\n---\nA`);
+  expect(front('numbering: "questions"\nfacts: {"Course":"Physics","Due":""}\ntemplate: "homework"')).toMatchObject({ numbering: 'questions', facts: [{ name: 'Course', value: 'Physics' }, { name: 'Due', value: '' }], template: 'homework' });
+  for (const odd of ['numbering: roman', 'facts: [1]', 'facts: {"a":1}', 'template: "a b"']) expect(Object.keys(front(odd)).filter((key) => ['numbering', 'facts', 'template'].includes(key))).toEqual([]);
+  const posts = ['homework', 'one-that-is-not-here'].map((name) => front(`numbering: "第{一}题"\ntemplate: "${name}"`));
+  await bringIn(world, { from: 'files', posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
+  expect(sync.posts.map(({ numbering, follows }) => [numbering, follows ?? '']).sort()).toEqual([['第{一}题', ''], ['第{一}题', 'homework']]);
 });
 
 test('pages called the same in different places all come along, once', async () => {

@@ -107,7 +107,15 @@ export const Numbers = Extension.create<{ lang: string; numbering: () => Numberi
     return [new Plugin<Counted>({
       key,
       state: { init: (_, { doc }) => numbers(doc, lang, numbering()), apply: (tr, before) => (tr.docChanged || tr.getMeta(key) ? numbers(tr.doc, lang, numbering()) : before) },
-      props: { decorations: (state) => key.getState(state)?.set },
+      props: {
+        decorations: (state) => key.getState(state)?.set,
+        // What comes between a number and the words of a heading comes with the number.
+        handleTextInput: ({ state }, _from, _to, text) => {
+          const { $from, empty } = state.selection;
+          if (!empty || !/^[\s.:：、]$/u.test(text) || $from.parent.type.name !== 'heading' || $from.parent.content.size) return false;
+          return Boolean(paperOf(state).heads[headsIn(state.doc).indexOf($from.parent)]?.number);
+        },
+      },
     })];
   },
   addInputRules() {
