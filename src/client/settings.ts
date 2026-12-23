@@ -44,6 +44,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['look', t('Open at start'), 'start open home qidong shouye 首页 主页'],
   ['look', t('Help buttons'), 'help question mark docs manual bangzhu shuoming 问号 说明 文档 手册'],
   ['look', t('Sidebar'), 'sidebar hide hidden show customize restore cebianlan yincang huifu 侧边栏 隐藏 恢复 自定义'],
+  ['look', t('Top bar'), 'top bar buttons toolbar more hide hidden show customize dinglan anniu gengduo yincang 工具栏 按钮 更多 隐藏 自定义'],
   ['look', t('Insert menu'), 'insert slash menu hide hidden show customize charu caidan yincang 菜单 隐藏 恢复 自定义'],
   ['look', t('Post list'), 'list density compact cover excerpt tags liebiao midu jincou fengmian 密度 紧凑 封面 摘要'],
   ['write', t('Writing font'), 'font face serif kai mono ziti 宋体 楷体'],
@@ -100,10 +101,13 @@ const ROWS: [Section, string, string, string?][] = [
   ['data', t('Export'), 'export backup download markdown zip daochu 下载'],
 ];
 
+/** A phone has no room to choose what stands over a text. */
+const fits = (name: string) => name !== t('Top bar') || !isNarrow();
+
 export function findSettings(world: World, query: string): Found[] {
   const words = query.trim().toLowerCase();
   if (!words) return [];
-  return ROWS.filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
+  return ROWS.filter(([section, name, more]) => opensTo(world, section) && fits(name) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
     .map(([section, name, , row = name]) => ({ section, name, row, icon: ICONS[section] }));
 }
 

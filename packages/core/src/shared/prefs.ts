@@ -14,6 +14,8 @@ export interface Prefs {
   hidden: string[];
   /** Rows left out of the insert menu. They are found by their names all the same. */
   out: string[];
+  /** Buttons over a text that are under More instead. */
+  more: string[];
 
   /** How much of each post the list of them says. */
   list: 'full' | 'compact' | 'titles';
@@ -64,7 +66,7 @@ export type OnScreen = (typeof ON_SCREEN)[number];
 export type Screen = Partial<Record<OnScreen, string>>;
 
 export const NEW_PREFS: Prefs = {
-  accent: null, opens: 'last', hidden: [], out: [],
+  accent: null, opens: 'last', hidden: [], out: [], more: [],
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', count: true, spell: true, quotes: true,
@@ -94,7 +96,7 @@ const screen: Check = {
 export const PREFS: Record<keyof Prefs, Check> = {
   accent: { is: '#rrggbb, empty for ink, or null for the library\'s', good: (value) => value === null || value === '' || /^#[\da-f]{6}$/u.test(String(value)) },
   opens: one('last', 'all', 'waiting', 'new'),
-  hidden: names(200), out: names(200, 128),
+  hidden: names(200), out: names(200, 128), more: names(20),
   list: one('full', 'compact', 'titles'),
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,

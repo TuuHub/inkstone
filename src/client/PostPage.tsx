@@ -7,6 +7,7 @@ import { authorsOf, bodyId, inLang, isByHand, isLent, langField, langsOf, tellsS
 import type { Caret } from '#core/shared/protocol.ts';
 import { listed, t } from '#core/shared/words.ts';
 import { openAt, postMenu, takePdf, takePublishing, takeThread, takeTitling } from './actions.ts';
+import { BAR, type BarButton } from './bar.ts';
 import { Changes, type Looking } from './Changes.tsx';
 import { takeBegun, useSpeaksFor } from './conventions.tsx';
 import { Cover, CoverPicker } from './Cover.tsx';
@@ -71,7 +72,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const world = useWorld();
   const { sync } = world;
   const { name } = useSettings();
-  const { count } = usePrefs();
+  const { count, more } = usePrefs();
   const writes = useAllows('write', post);
   const speaks = useAllows('suggest', post);
   const publishes = useAllows('publish', post);
@@ -251,6 +252,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // On a phone it stands over the text, and not on it.
   const changes = { post, lang, editor, called, onLook: setLooking, seeing };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
+  /** Whether it stands in the line above, and not under More. */
+  const over = (id: BarButton) => !narrow && !more.includes(id);
   return (
     <>
       <Head
@@ -267,19 +270,19 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
           <>
             {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
             {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
-            {writes && (!narrow || view) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
-            {!narrow && here.onFind && <Button icon="search" label={t('Find and replace')} shortcut={KEYS.find} onClick={here.onFind} />}
-            {!narrow && !post.keptAs && <Share post={post} />}
+            {writes && (narrow ? view : over('preview')) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
+            {over('find') && here.onFind && <Button icon="search" label={t('Find and replace')} shortcut={KEYS.find} onClick={here.onFind} />}
+            {over('share') && !post.keptAs && <Share post={post} />}
             {!note && publishes && !(narrow && view) && <Publish post={post} reading={reading} narrow={narrow} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
             <More post={post} here={here} narrow={narrow} first={[
               { id: 'panel', label: t('Properties'), icon: 'panel', tile: true, keys: KEYS.properties, run: openPanel },
               ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
               ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), icon: 'wave', apart: true, run: openSpeech }] satisfies MenuItem[] : []),
-              ...(threads.length > 0 ? [{ id: 'comments', label: t('Comments@margin'), count: threads.length, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
+              ...(threads.length > 0 || !narrow ? [{ id: 'comments', label: t('Comments@margin'), count: threads.length || undefined, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
             ]} />
-            {!narrow && <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen} onClick={openMargin}>{threads.length || undefined}</Button>}
-            {writes && !narrow && !post.keptAs && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
-            {!narrow && <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />}
+            {over('comments') && <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen} onClick={openMargin}>{threads.length || undefined}</Button>}
+            {writes && over('speech') && !post.keptAs && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
+            {over('panel') && <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />}
           </>
         )}
       >
@@ -521,17 +524,21 @@ const GOES_ON = new Set(['status', 'defer', 'move']);
 const ENDS = new Set(['down', 'archive', 'back', 'delete']);
 const partOf = ({ id }: MenuItem) => (ENDS.has(id) ? 2 : GOES_ON.has(id) ? 1 : 0);
 
-/** All else that can be done here. On a phone also what the line above has no room for. */
+/** All else that can be done here, and first what the line above does not show: on a phone what it has no room for, elsewhere what somebody does not want there. */
 function More({ post, here, narrow, first }: { post: Post; here: Parameters<typeof postMenu>[2]; narrow: boolean; first: MenuItem[] }) {
   const world = useWorld();
   const shared = useShared(post);
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const [open, setOpen] = React.useState<'menu' | 'share' | null>(null);
   const close = () => setOpen(null);
+  const { more } = usePrefs();
   const rest = postMenu(world, post, here);
-  const items: MenuItem[] = !narrow ? rest : [
+  const share: MenuItem[] = shared.may ? [{ id: 'share', label: shared.word, icon: 'people', tile: true, run: () => setOpen('share') }] : [];
+  // To find something is among the rest already.
+  const under = BAR.flatMap(([id]) => (more.includes(id) ? [...first, ...(post.keptAs ? [] : share)].filter((item) => item.id === id) : []));
+  const items: MenuItem[] = !narrow ? [...under.map((item) => ({ ...item, apart: false })), ...rest.map((item, index) => (index || !under.length ? item : { ...item, apart: true }))] : [
     ...first,
-    ...(shared.may ? [{ id: 'share', label: shared.word, icon: 'people', tile: true, run: () => setOpen('share') }] satisfies MenuItem[] : []),
+    ...share,
     ...rest.filter(({ id }) => !NEARER.has(id)).map((item, index, all) => ({ ...item, apart: index ? partOf(item) !== partOf(all[index - 1]!) : !first.some(({ tile }) => !tile) })),
   ];
   return (

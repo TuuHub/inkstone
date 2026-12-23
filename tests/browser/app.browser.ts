@@ -657,6 +657,41 @@ test('what nobody needs is unticked in the settings: rows of the sidebar and of 
   await expect(offered.nth(1)).toHaveText('Gallery');
 });
 
+test('a button over a text is under More instead, once it is unticked in the settings', async ({ inside: page }) => {
+  const bar = page.locator('.head-end');
+  const more = bar.getByRole('button', { name: 'More' });
+  const pick = async (names: string[], says: string) => {
+    await page.goto('/settings/look');
+    const button = page.locator('[data-name="Top bar"]').getByRole('button');
+    await button.click();
+    for (const name of names) await page.getByRole('menuitemcheckbox', { name, exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveText(says);
+    await page.goto('/p/demo-start');
+    await more.waitFor();
+  };
+  const moved = ['Preview', 'Find and replace', 'Share', 'Comments', 'Speech', 'Properties'];
+  await pick(moved, '6 hidden');
+  await expect(bar.getByRole('button')).toHaveCount(2);
+  await more.click();
+  const items = page.getByRole('menuitem');
+  await expect(items.first()).toHaveText(/Preview/u);
+  for (const name of [/^Share/u, /^Comments/u, /^Speech/u, /^Properties/u, /^Find/u]) await expect(items.filter({ hasText: name })).toHaveCount(1);
+  await items.filter({ hasText: /^Properties/u }).click();
+  await expect(page.locator('.desk')).toHaveAttribute('data-side', 'panel');
+  // The way back is over the preview itself.
+  await more.click();
+  await items.first().click();
+  await page.locator('.views').getByRole('button', { name: 'Back to writing' }).click();
+  await expect(page.locator('.views')).toHaveCount(0);
+  // Its key does what it did.
+  await page.keyboard.press('ControlOrMeta+f');
+  await expect(page.locator('.find input').first()).toBeFocused();
+
+  await pick(moved, 'All');
+  await expect(bar.getByRole('button', { name: 'Preview' })).toBeVisible();
+});
+
 test('what was used last is near, and what was folded stays folded, in every browser', async ({ inside: page }) => {
   const offered = page.getByRole('listbox', { name: 'Insert' }).getByRole('option');
   const ask = async () => {
