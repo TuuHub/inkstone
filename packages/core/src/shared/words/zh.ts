@@ -564,6 +564,7 @@ export const zh = {
   'Suggest@may': '可建议',
   'Comments@margin': '批注',
   'Comment@margin': '批注',
+  'Suggested change': '修改建议',
   'Me': '我',
   'Reply': '回复',
   'Send': '发送',

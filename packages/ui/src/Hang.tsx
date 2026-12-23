@@ -29,7 +29,7 @@ export function fadeOut(element: HTMLElement): void {
     return;
   }
   // What came up from below goes back there.
-  const high = shade.matches('.hang-way') && parseFloat(shade.style.getPropertyValue('--sheet-high'));
+  const high = shade.matches('.hang-way') ? parseFloat(shade.style.getPropertyValue('--sheet-high')) : isNarrow() && shade.matches('.dock') ? shade.offsetHeight : 0;
   const [frames, how] = high ? sprung((left) => ({ translate: `0 ${high * (1 - left)}px` }), { response: 0.3 }) : [{ opacity: 0, scale: 0.98 }, { duration: 90, easing: 'ease-out' }];
   void shade.animate(frames, { ...how, fill: 'forwards' }).finished.finally(() => shade.remove());
 }

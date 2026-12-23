@@ -271,6 +271,29 @@ test.describe('on a phone', () => {
     await expect(textOf(page)).toContainText('Hello.');
   });
 
+  test('what was said is read without writing, and answered', async ({ inside: page }) => {
+    await page.goto('/p/demo-asked');
+    const sheet = page.locator('.dock');
+    const words = textOf(page).locator('.ed-remark', { hasText: 'petrichor' });
+    await words.tap();
+    await expect(sheet.locator('.remark-quote')).toHaveText('petrichor');
+    await expect(textOf(page)).not.toBeFocused();
+    await sheet.getByRole('button', { name: 'Next' }).tap();
+    await expect(sheet).toContainText('Suggested change');
+    await expect(sheet.getByRole('textbox')).not.toBeFocused();
+    await sheet.getByRole('button', { name: 'Previous' }).tap();
+    await sheet.getByRole('textbox', { name: 'Reply' }).tap();
+    await page.keyboard.type('Half of one it is.');
+    await sheet.getByRole('button', { name: 'Reply' }).tap();
+    await expect(sheet.locator('.dock-said')).toContainText('Half of one it is.');
+    await sheet.getByRole('button', { name: 'Collapse' }).tap();
+    await expect(sheet).toHaveCount(0);
+    // The words are still there to be written in, with a second tap.
+    await words.tap();
+    await words.tap();
+    await expect(textOf(page)).toBeFocused();
+  });
+
   test('the text has a size of its own there', async ({ inside: page, browser, baseURL }) => {
     const size = (of: Page) => of.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text'));
     await page.goto('/settings/write');

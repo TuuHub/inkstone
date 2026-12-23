@@ -155,11 +155,12 @@ function Note({ onTurn }: { onTurn: Turn }) {
   const begin = useLatest((place: Draft) => { setActive(null); setDraft(place); setWanted(true); });
   const goTo = (id: string | null) => {
     setActive(id);
-    const at = id && editor && placesOf(editor.view).get(id);
+    // On a phone the sheet sees to it, which knows how much it covers.
+    const at = !narrow && id && editor && placesOf(editor.view).get(id);
     if (!at || !scroller) return;
     const frame = frameOf(scroller);
     const { top } = editor.view.coordsAtPos(at.from);
-    if (top < frame.top + 48 || top > frame.top + frame.height * (narrow ? 0.45 : 0.85)) scrollOn(scroller, top - frame.top - frame.height * (narrow ? 0.2 : 0.3), 'smooth');
+    if (top < frame.top + 48 || top > frame.top + frame.height * 0.85) scrollOn(scroller, top - frame.top - frame.height * 0.3, 'smooth');
   };
   const undock = () => { setActive(null); setDraft(null); };
   const docked = narrow && (draft !== null || active !== null);
