@@ -1,25 +1,15 @@
 // The letters a text needs, as Typst reads them. They lie on the server in
-// slices of a few hundred, packed for the web; here those with a letter of the
-// text in them are unpacked and put together into one.
-
-const inflated = async (bytes: Uint8Array<ArrayBuffer>, form: CompressionFormat): Promise<Uint8Array<ArrayBuffer>> =>
-  new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(form))).bytes();
-
-/** A WOFF file as the font that is in it. */
-export async function sfnt(woff: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  const tables = await tablesOf(woff);
-  return built(new DataView(woff.buffer, woff.byteOffset).getUint32(4), tables);
-}
+// slices of a few hundred; here those with a letter of the text in them are put
+// together into one.
 
 type Tables = Map<string, Uint8Array<ArrayBuffer>>;
-async function tablesOf(woff: Uint8Array<ArrayBuffer>): Promise<Tables> {
-  const view = new DataView(woff.buffer, woff.byteOffset, woff.byteLength);
-  return new Map(await Promise.all(Array.from({ length: view.getUint16(12) }, async (_, index) => {
-    const at = 44 + index * 20;
-    const [from, packed, whole] = [view.getUint32(at + 4), view.getUint32(at + 8), view.getUint32(at + 12)];
-    const bytes = woff.slice(from, from + packed);
-    return [String.fromCharCode(...woff.subarray(at, at + 4)), packed < whole ? await inflated(bytes, 'deflate') : bytes] as const;
-  })));
+function tablesOf(font: Uint8Array<ArrayBuffer>): Tables {
+  const view = viewOf(font);
+  return new Map(Array.from({ length: view.getUint16(4) }, (_, index) => {
+    const at = 12 + index * 16;
+    const from = view.getUint32(at + 8);
+    return [String.fromCharCode(...font.subarray(at, at + 4)), font.slice(from, from + view.getUint32(at + 12))] as const;
+  }));
 }
 
 function built(flavour: number, tables: Tables): Uint8Array<ArrayBuffer> {
@@ -95,9 +85,9 @@ function moved(shape: Uint8Array<ArrayBuffer>, by: number): Uint8Array<ArrayBuff
  * Typst takes one font for each face, so slices of the same have to be one.
  * How letters move closer to each other is lost, which Chinese has no need of.
  */
-export async function together(slices: Uint8Array<ArrayBuffer>[]): Promise<Uint8Array<ArrayBuffer>> {
-  const fonts = await Promise.all(slices.map(tablesOf));
-  if (fonts.length === 1) return built(0x00010000, fonts[0]!);
+export function together(slices: Uint8Array<ArrayBuffer>[]): Uint8Array<ArrayBuffer> {
+  if (slices.length === 1) return slices[0]!;
+  const fonts = slices.map(tablesOf);
   const letters = new Map<number, number>();
   const shapes: Uint8Array<ArrayBuffer>[] = [];
   const sides: [number, number][] = [];
@@ -157,7 +147,7 @@ export async function together(slices: Uint8Array<ArrayBuffer>[]): Promise<Uint8
 /** What a file is called, and which of the `cuts` it has. */
 export type Slice = [file: string, cut: number];
 export type Cut = '400' | '700' | '400i' | '700i';
-export interface Letters { /** Letters: from, to, from, to. */ cuts: number[][]; engine: string; painter: string; faces: Record<string, Partial<Record<Cut, Slice[]>>> }
+export interface Letters { /** Letters: from, to, from, to. */ cuts: number[][]; engine: string; painter: string; unpacker: string; faces: Record<string, Partial<Record<Cut, Slice[]>>> }
 /** Slices that are to be one font. */
 export interface Font { files: string[] }
 

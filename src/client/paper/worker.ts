@@ -5,7 +5,8 @@ import startEngine, { TypstCompilerBuilder, TypstFontResolverBuilder, type Typst
 import startPainter, { RenderPageImageOptions, TypstRendererBuilder, type RenderSession, type TypstRenderer } from '@myriaddreamin/typst-ts-renderer';
 
 import type { Typst } from '#core/server/sheets/typst.ts';
-import { sfnt, together, wanted, type Letters } from './letters.ts';
+import { together, wanted, type Letters } from './letters.ts';
+import type { unpack } from './unpack.ts';
 
 export type Asked = { id: number } & ({ ask: 'lay'; text: Typst } | { ask: 'draw'; page: number; scale: number } | { ask: 'pdf'; text: Typst });
 export interface Laid { pages: { w: number; h: number }[]; /** Letters it has no shapes for. */ lacks: string }
@@ -51,7 +52,8 @@ const painter = once(async (): Promise<TypstRenderer> => {
 
 // --- Letters -----------------------------------------------------------------------------
 
-const font = kept(async (files) => { const all = files.split('|'); return all.length === 1 ? sfnt(await slice(all[0]!)) : together(await Promise.all(all.map(slice))); });
+const unpacker = once(async () => (await import(/* @vite-ignore */ `/assets/${(await letters()).unpacker}`) as { unpack: typeof unpack }).unpack);
+const font = kept(async (files) => together(await Promise.all(files.split('|').map(async (file) => (await unpacker())(await slice(file))))));
 let worn = '';
 async function dress(typst: TypstCompiler, main: string): Promise<string> {
   const { fonts, lacks } = wanted(await letters(), main);
