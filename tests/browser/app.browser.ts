@@ -255,6 +255,13 @@ test('a block that is dragged lands on the half it is let go over, also from the
   await expect.poll(kinds).toBe('Two, Three, —, One, a b');
   await drag('Two', line('b'), 0.9, -30);
   await expect.poll(kinds).toBe('Three, —, One, a b, Two');
+  // Put back where it was, it has not moved: what is undone is the move before.
+  await page.waitForTimeout(600);
+  await drag('One', line('One'), 0.8, -30);
+  await page.waitForTimeout(100);
+  await expect(page.locator('.ed-dropcursor')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(kinds).toBe('Two, Three, —, One, a b');
 });
 
 test('a whole text pasted into the title of an empty post goes where it belongs', async ({ inside: page }) => {

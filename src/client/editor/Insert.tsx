@@ -36,6 +36,15 @@ function blockAt(editor: Editor, y: number): number | null {
   return found;
 }
 
+/** Where a block stands on the page. One that is drawn has its source hidden above the drawing. */
+function spanOf(view: EditorView, pos: number): { top: number; bottom: number } | null {
+  const dom = view.nodeDOM(pos);
+  if (!(dom instanceof HTMLElement)) return null;
+  const { top, bottom } = dom.getBoundingClientRect();
+  const drawn = dom.nextElementSibling?.matches('.ed-piece') ? dom.nextElementSibling.getBoundingClientRect() : null;
+  return { top, bottom: Math.max(bottom, drawn?.bottom ?? bottom) };
+}
+
 /**
  * A block lands above or below another by which half of it the pointer is on.
  * The editor alone goes by how far along the line it is, which nobody can see.
@@ -59,19 +68,18 @@ function dropByHeight(view: EditorView, slice: Slice): void {
       let near: { pos: number; far: number } | null = null;
       $point.parent.forEach((child, offset) => {
         const pos = $point.start() + offset;
-        const dom = view.nodeDOM(pos);
-        if (!(dom instanceof HTMLElement)) return;
-        const { top, bottom } = dom.getBoundingClientRect();
+        const span = spanOf(view, pos);
+        if (!span) return;
+        const { top, bottom } = span;
         const far = Math.max(top - at.top, at.top - bottom, 0);
         if (!near || far < near.far) near = { far, pos: at.top < (top + bottom) / 2 ? pos : pos + child.nodeSize };
       });
       return near ? { ...found, pos: (near as { pos: number }).pos, inside: -1 } : found;
     }
     const beside = (depth: number) => {
-      const dom = view.nodeDOM($at.before(depth));
-      if (!(dom instanceof HTMLElement)) return null;
-      const { top, bottom } = dom.getBoundingClientRect();
-      return at.top < (top + bottom) / 2 ? { pos: $at.before(depth), above: true } : { pos: $at.after(depth), above: false };
+      const span = spanOf(view, $at.before(depth));
+      if (!span) return null;
+      return at.top < (span.top + span.bottom) / 2 ? { pos: $at.before(depth), above: true } : { pos: $at.after(depth), above: false };
     };
     let place = beside(inside);
     if (!place) return found;
@@ -111,8 +119,10 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
   React.useEffect(() => {
     const field = scroller ?? host.current!;
     const { dom } = editor.view;
+    const isOurs = () => dragged.current !== null && editor.view.dragging?.slice === dragged.current;
     const pass = (event: DragEvent) => {
-      if (!dragged.current || editor.view.dragging?.slice !== dragged.current || dom.contains(event.target as Node)) return;
+      // A drawing keeps to itself what happens on it.
+      if (!isOurs() || (dom.contains(event.target as Node) && !(event.target as Element).closest('.ed-piece'))) return;
       const { left, right, top, bottom } = dom.getBoundingClientRect();
       if (event.clientY < top - 40 || event.clientY > bottom + 40) return;
       event.preventDefault();
@@ -123,9 +133,24 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
         clientY: Math.min(Math.max(event.clientY, top + 1), bottom - 1),
       }));
     };
+    // Let go where it already stands: nothing has changed, and nothing is to be undone.
+    const stay = (event: DragEvent) => {
+      if (!isOurs()) return;
+      const { from, to } = editor.state.selection;
+      const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+      if (!at || at.pos < from || at.pos > to) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      editor.view.dragging = null;
+    };
     field.addEventListener('dragover', pass);
     field.addEventListener('drop', pass);
-    return () => { field.removeEventListener('dragover', pass); field.removeEventListener('drop', pass); };
+    dom.addEventListener('drop', stay, true);
+    return () => {
+      field.removeEventListener('dragover', pass);
+      field.removeEventListener('drop', pass);
+      dom.removeEventListener('drop', stay, true);
+    };
   }, [editor, host, scroller]);
 
   React.useEffect(() => {
@@ -227,7 +252,7 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
             label={t('Drag to move, click for more')}
             draggable
             onDragStart={drag}
-            onDragEnd={() => { editor.view.dragging = null; if (place) editor.view.focus(); }}
+            onDragEnd={() => { editor.view.dragging = null; editor.view.dom.dispatchEvent(new DragEvent('dragend')); if (place) editor.view.focus(); }}
             {...props}
           />
         )}
