@@ -23,6 +23,14 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 `bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
 
+## Adding a package
+
+- First look whether the browser, Bun or something already in `package.json` does it. A few lines of our own are better than a package for a few lines.
+- Take the newest major version. If something holds it back, say what in `.github/dependabot.yml`, beside the line that ignores it.
+- The app has exact versions, which `bun add` writes by itself. What is published from `packages` has ranges.
+- Say in the pull request what the package is for and what you looked at instead.
+- When the last use of a package goes, the package goes with it.
+
 ## A release
 
 `bun pm version 1.2.0` writes the version into `package.json`, commits it and tags it as `v1.2.0`. Such a tag on main builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `latest`. Once it is there, the release on GitHub is made with what was merged since the last one, unless you wrote one yourself. From then on every Inkstone that looks says that the version is out. One with a hyphen, such as `v1.2.0-beta.1`, stays out of `latest`. While there is no image, `compose.yaml` builds one from main. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.

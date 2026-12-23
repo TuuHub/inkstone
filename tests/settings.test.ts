@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Window } from 'happy-dom';
+import { JSDOM } from 'jsdom';
 
 import { feedAt, nextOf, readSite, siteAt } from '#core/server/face.ts';
 import type { FromServer } from '#core/shared/protocol.ts';
@@ -221,7 +221,7 @@ test('a feed is read on to its last page', async () => {
 
   const globals = globalThis as Record<string, unknown>;
   const before = globals.DOMParser;
-  globals.DOMParser = new Window().DOMParser;
+  globals.DOMParser = new JSDOM('').window.DOMParser;
   try {
     const { readFeed, readOn } = await import('../src/client/outside/feed.ts');
     const home = 'https://harbour.example/';
@@ -239,7 +239,7 @@ test('a feed is read on to its last page', async () => {
 });
 
 test('its feed is read into posts that keep their addresses', async () => {
-  const window = new Window();
+  const window = new JSDOM('').window;
   const globals = globalThis as Record<string, unknown>;
   const before = globals.DOMParser;
   globals.DOMParser = window.DOMParser;
