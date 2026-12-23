@@ -42,17 +42,35 @@ const LAST = 'keys-high';
 const ABOUT = 0.43;
 /** Between a line and the keyboard. */
 const LINE_PX = 48;
-/** So many of the screen's pictures pass before a line sets out. */
-const FRAMES = 4;
+/** All of Safari stops while it brings the keyboard. What has set out by then is not seen to go, but to have gone. */
+const STOPS_MS = 40;
+/** So many of the screen's pictures pass at most before something sets out. */
+const FRAMES = 14;
 const NO_LETTERS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']);
-
+/** What says where the letters of a field are. */
+const LIKE = ['font-family', 'font-size', 'font-weight', 'font-style', 'font-feature-settings', 'letter-spacing', 'line-height', 'text-align', 'text-indent', 'text-autospace', 'direction', 'padding', 'border'];
 /** These let the caret be put somewhere. */
 const CARET = new Set(['text', 'search', 'url', 'tel', 'password', 'textarea']);
 
 /** Told right before the room changes, for whatever moves with it. */
 const ROOM = 'room';
-/** It goes to its new place when the room changes, instead of being there. */
-export function glides(ref: React.RefObject<HTMLElement | null>, how: KeyframeAnimationOptions): () => void {
+
+/** `then`, once Safari has stopped for the keyboard and goes on. */
+function afterStop(then: () => void): void {
+  let [before, left, stopped] = [now(), FRAMES, false];
+  const next = () => requestAnimationFrame(() => {
+    const time = now();
+    left -= 1;
+    if (stopped || !left) return then();
+    stopped = time - before > STOPS_MS;
+    before = time;
+    next();
+  });
+  next();
+}
+
+/** It goes to its new place when the room changes, instead of being there. `held`: it goes up with a keyboard that is only on its way. */
+export function glides(ref: React.RefObject<HTMLElement | null>, how: KeyframeAnimationOptions, held = false): () => void {
   let glide: Animation | undefined;
   let waits = false;
   const move = () => {
@@ -63,7 +81,12 @@ export function glides(ref: React.RefObject<HTMLElement | null>, how: KeyframeAn
       waits = false;
       glide?.cancel();
       const way = from - (ref.current?.getBoundingClientRect().top ?? from);
-      if (Math.abs(way) > 1 && !still()) glide = ref.current!.animate({ translate: [`0 ${way}px`, '0 0'] }, how);
+      if (Math.abs(way) <= 1 || still()) return;
+      const one = glide = ref.current!.animate({ translate: [`0 ${way}px`, '0 0'] }, how);
+      const there = window.innerHeight - (window.visualViewport?.height ?? 0) > LEAST_PX;
+      if (!held || there || !isPhoneSafari() || !page.hasAttribute('data-keys')) return;
+      one.pause();
+      afterStop(() => { if (one === glide) one.play(); });
     });
   };
   window.addEventListener(ROOM, move);
@@ -187,11 +210,13 @@ export function watchKeyboard(): void {
     // Whoever leaves a field for a button must still find it where it was, so nothing moves before the keyboard has gone.
     const keys = there ? had.keys || field !== null || at instanceof HTMLIFrameElement : field !== null && now() < comes;
     const over = hidden > LEAST_PX || (keys && hidden > 1);
-    // With the field left, the page goes back at once, and Safari tells of the push until the keyboard has gone.
-    const old = flow && !field && Math.abs(seen.pageTop - window.scrollY) > 1;
+    // With the field left, the page is back at once, and Safari tells of the push until the keyboard has gone.
+    const old = flow && !field && !(at instanceof HTMLIFrameElement);
     const by = over && !old ? Math.max(0, seen.offsetTop) : 0;
     if (by !== pushed.by) { pushed = { by, since: now() }; if (flow) window.setTimeout(look, STEADY_MS); }
-    const high = flow && by && now() - pushed.since < STEADY_MS - 1 ? had.high : by;
+    // Where the page was scrolled by us, Safari does not scroll.
+    const sure = now() - rose < COMES_MS;
+    const high = flow && by && !sure && now() - pushed.since < STEADY_MS - 1 ? had.high : by;
     const fits = over && !flow;
     const next = { keys, high, tall: fits ? height : 0, low: over ? Math.max(0, hidden - high) : 0, seen: height };
     if (next.keys === had.keys && next.high === had.high && next.low === had.low && next.tall === had.tall && next.seen === had.seen) return;
@@ -287,7 +312,10 @@ export function watchKeyboard(): void {
     if (event.defaultPrevented) return;
     const [over, field] = [plain(event), laid(event)];
     if (over) choose(event, over);
-    else if (field) rise(event, field, field.getBoundingClientRect(), () => { field.focus({ preventScroll: true }); if (CARET.has(field.type)) field.setSelectionRange(field.value.length, field.value.length); });
+    else if (field && isPhoneSafari()) {
+      const letter = CARET.has(field.type) ? letterAt(field, event.changedTouches[0]!) : null;
+      rise(event, field, field.getBoundingClientRect(), () => { field.focus({ preventScroll: true }); if (letter !== null) field.setSelectionRange(letter, letter); });
+    }
   }, { passive: false });
   document.addEventListener('focusin', (event) => {
     if (!takesLetters(event.target)) return queueMicrotask(look);
@@ -340,6 +368,27 @@ export const calmly = {
   onTouchEnd: (event: React.TouchEvent<HTMLInputElement>) => choose(event.nativeEvent, event.currentTarget),
 };
 
+/** Which letter of a field is under a finger. No browser says that of a field, but of the same words in a box that lies over it. */
+function letterAt(field: HTMLInputElement | HTMLTextAreaElement, { clientX: x, clientY: y }: Pick<Touch, 'clientX' | 'clientY'>): number {
+  const box = document.createElement('div');
+  const like = getComputedStyle(field);
+  const { top, left, width, height } = field.getBoundingClientRect();
+  for (const name of LIKE) box.style.setProperty(name, like.getPropertyValue(name));
+  const line = field instanceof HTMLTextAreaElement;
+  Object.assign(box.style, {
+    position: 'fixed', zIndex: '9999', top: `${top}px`, left: `${left}px`, width: `${width}px`, height: `${height}px`, boxSizing: 'border-box', opacity: '0',
+    overflow: 'hidden', overflowWrap: 'break-word', whiteSpace: line ? 'pre-wrap' : 'pre', ...(line ? {} : { lineHeight: `${field.clientHeight}px`, paddingBlock: '0' }),
+  });
+  box.textContent = field.value;
+  document.body.append(box);
+  const spot = document.caretPositionFromPoint?.(x, y) ?? document.caretRangeFromPoint?.(x, y);
+  const [node, at] = !spot ? [null, 0] : spot instanceof Range ? [spot.startContainer, spot.startOffset] : [spot.offsetNode, spot.offset];
+  box.remove();
+  return node && node === box.firstChild ? at : field.value.length;
+}
+
+/** When a line rose last. */
+let rose = -Infinity;
 /**
  * The same for a line of a text, which is where the finger was and would be
  * under the keyboard. It is there at once, above where the keyboard will lie, and
@@ -355,9 +404,9 @@ export function rise(event: Lifted, field: HTMLElement, { top, bottom }: { top: 
   let last = 0;
   try { last = Number(localStorage.getItem(LAST)); } catch { /* it is guessed */ }
   const [from, to] = [frameOf(field).top + APART_PX, window.innerHeight - (last || window.innerHeight * ABOUT) - LINE_PX];
-  // A field that is high enough is left to Safari. In a text it would go to where the caret was before.
-  if (bottom <= to && !field.isContentEditable) return;
+  // Also where it is high enough: Safari pushes a little all the same, and in a text goes to where the caret was before.
   event.preventDefault();
+  rose = now();
   const box = scrollerOf(field) as HTMLElement;
   let up = 0;
   const lift = (by: number) => {
@@ -385,9 +434,7 @@ export function rise(event: Lifted, field: HTMLElement, { top, bottom }: { top: 
   if (!moves) return;
   const one = going = { ground, box, at: ground.getBoundingClientRect().top + box.scrollTop };
   ground.style.translate = `0 ${up}px`;
-  // All of Safari stops while it brings the keyboard. What has set out by then is not seen to go, but to have gone.
-  const set = (frames: number) => void requestAnimationFrame(() => { if (frames) return set(frames - 1); ground.style.translate = ''; void slide(ground, up).then(() => { if (going === one) going = null; }); });
-  set(FRAMES);
+  afterStop(() => { ground.style.translate = ''; void slide(ground, up).then(() => { if (going === one) going = null; }); });
 }
 
 /** It is somewhere else at once, and is seen to go there. */
