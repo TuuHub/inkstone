@@ -25,7 +25,9 @@ async function open(begun: boolean) {
   let wrong: string | null = null;
   const root = createRoot(main, { onUncaughtError: (error) => { wrong = String(error); } });
   root.render(createElement(Desk, { id: 'write', original, begun, scroller: null }));
-  for (let tries = 0; tries < 200 && !wrong && !main.querySelector('.ed-rest'); tries += 1) await Bun.sleep(10);
+  // Who asked to write has the caret in the text as the last of it, and from then on what is written is kept.
+  const there = () => (begun ? window.document.activeElement?.matches('.ProseMirror') : main.querySelector('.ed-rest'));
+  for (let tries = 0; tries < 1000 && !wrong && !there(); tries += 1) await Bun.sleep(10);
   // The menus come one step after the text.
   await Bun.sleep(50);
   const text = main.querySelector('.ProseMirror');
