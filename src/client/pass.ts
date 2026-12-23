@@ -31,6 +31,8 @@ export function stepped(kind: string): void {
 
 const CAN = typeof document !== 'undefined' && 'startViewTransition' in document && CSS.supports('selector(:active-view-transition-type(a))');
 if (CAN) window.addEventListener('popstate', (event) => { seen = (event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true; }, { capture: true });
+/** One takes the place of the other right now. */
+export const isPassing = (): boolean => CAN && document.documentElement.matches(':active-view-transition');
 const bare = /^\/(?:p|docs)\//u;
 const list = /^\/(?:$|s\/[^/]+|(?:all|waiting|drafts|deferred|published|pages|unlisted|archived)$)/u;
 

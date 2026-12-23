@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import { atWidth, isUnsplash } from '#core/shared/pictures.ts';
 import { api } from '../api.ts';
+import { isPassing } from '../pass.ts';
 
 const OWN = /\/media\/([a-f\d]{32}\.(?:webp|png|jpg|gif|avif))$/u;
 const POINTS = 24;
@@ -13,6 +14,8 @@ const POINTS = 24;
 /** By the picture's own name. Null: there is none yet. */
 const points = new Map<string, Promise<string | null>>();
 const known = new Map<string, string>();
+/** Seen since the app was opened. The browser still has them, though Safari needs a moment to say so. */
+const met = new Set<string>();
 
 function pointsOf(name: string, src: string): Promise<string | null> {
   let asked = points.get(name);
@@ -52,12 +55,12 @@ export function Img({ src, className = '', style, onLoad, ...rest }: React.ImgHT
   const name = OWN.exec(src)?.[1];
   /** What stands in for it: a small one, or an even ground while there is none. */
   const [small, setSmall] = React.useState<string | null>(null);
-  const [state, setState] = React.useState<'coming' | 'arriving' | null>(null);
+  const [state, setState] = React.useState<'coming' | 'arriving' | 'back' | null>(null);
   React.useLayoutEffect(() => {
     const element = image.current!;
     // What the browser still has is simply there.
     if (element.complete && element.naturalWidth) { setState(null); return; }
-    setState('coming');
+    setState(met.has(src) ? 'back' : 'coming');
     setSmall(name ? known.get(name) ?? null : isUnsplash(src) ? atWidth(src, POINTS * 2) : null);
     if (!name) return;
     let gone = false;
@@ -75,7 +78,9 @@ export function Img({ src, className = '', style, onLoad, ...rest }: React.ImgHT
       style={state && small ? { ...style, backgroundImage: `url("${small}")` } : style}
       onLoad={(event) => {
         const { currentTarget } = event;
-        setState((now) => (now === 'coming' ? 'arriving' : now));
+        met.add(src);
+        // While pages pass, Safari leaves out pictures of a page on which something gets sharp.
+        setState((now) => (now === 'coming' && !isPassing() ? 'arriving' : null));
         if (name) void pointsOf(name, src).then((url) => { if (url === null) leave(name, currentTarget); }, () => undefined);
         onLoad?.(event);
       }}
