@@ -104,6 +104,28 @@ test('lines stand in the middle, and words are found and replaced', async ({ ins
   await expect(text).toContainText('The rain came. The rain went.');
 });
 
+test('a post is found by what it says, and opens there', async ({ inside: page }) => {
+  await page.keyboard.press('ControlOrMeta+k');
+  const search = page.getByRole('combobox', { name: 'Search posts and actions' });
+  // In another order than in the title.
+  await search.fill('stew tomato');
+  await expect(page.getByRole('option').first()).toContainText('Tomato Beef Stew');
+  await search.fill('last twenty minutes');
+  await page.getByRole('option', { name: /Tomato Beef Stew/u }).click();
+  await expect(page.getByRole('search').getByRole('textbox').first()).toHaveValue('last twenty minutes');
+  await expect(textOf(page).locator('.ed-find-now')).toHaveText('last twenty minutes');
+  // Escape goes on writing there.
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe('last twenty minutes');
+  // Nothing is called that yet. With words chosen the keys would make a link.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ControlOrMeta+k');
+  await search.fill('A walk in the fog');
+  await page.getByRole('option', { name: 'New post: A walk in the fog' }).click();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('A walk in the fog');
+  await expect(textOf(page)).toBeFocused();
+});
+
 test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
