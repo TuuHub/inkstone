@@ -51,7 +51,7 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
       {children}
       <span className="row-label">{titleOf(post)}</span>
       {needs.has(post.id) && <span className="side-dot" title={needs.get(post.id)!.map(inShort).join('\n')} />}
-      {post.shared && <Icon name="link" size={12} />}
+      {post.shared && <Icon name="link" small />}
     </Link>
   );
 }
@@ -133,7 +133,7 @@ function Latest({ space, posts }: { space: Space; posts: Post[] }) {
 }
 
 const Fold = ({ open, always, onTurn }: { open: boolean; always?: boolean; onTurn: () => void }) => (
-  <button type="button" className="side-fold" data-always={always || undefined} aria-expanded={open} aria-label={open ? t('Collapse') : t('Expand')} onClick={onTurn}><Icon name="right" size={12} /></button>
+  <button type="button" className="side-fold" data-always={always || undefined} aria-expanded={open} aria-label={open ? t('Collapse') : t('Expand')} onClick={onTurn}><Icon name="right" small /></button>
 );
 
 /** A space, and what is in it: by its order, or by the states its posts can be in. */
@@ -170,7 +170,7 @@ function Group({ space }: { space: Space }) {
         {naming ? <Naming space={space} onDone={() => nameSpace(null)} /> : (
           <>
             <Link to={to.shelf('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (runs) nameSpace(space.id); }} draggable={runs} onDragStart={(event) => dragSpace(event, space)}>
-              <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>{space.shared && <Icon name="link" size={12} />}
+              <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>{space.shared && <Icon name="link" small />}
             </Link>
             <Fold open={!folded} onTurn={() => turn([space.id])} />
             {allows(world, 'write', space.id) && <Button icon="plus" label={newLabel(space)} onClick={() => newPost(world, { space: space.id })} />}
@@ -356,7 +356,7 @@ function OwnCopy({ hours }: { hours: number }) {
   };
   return (
     <div className="side-demo">
-      <Icon name="clock" size={14} />
+      <Icon name="clock" />
       <p {...props}>{t('Demo, kept {n} hour|Demo, kept {n} hours', { n: hours })}</p>{tip}
       <Button icon="again" label={t('Start over')} onClick={() => void again()} />
     </div>

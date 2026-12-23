@@ -45,7 +45,7 @@ export function Facts({ post, fixed, onDown }: { post: Post; /** Only to be read
           <Area className="fact-value" label={name} value={value} fixed={fixed} lang={post.lang} onChange={(said) => change(at, { value: said.slice(0, 500) })} onDown={() => next(at)} />
         </li>
       ))}
-      {isTemplate && !fixed && <li><button type="button" className="fact-name" onClick={add}><Icon name="plus" size={14} />{t('Details')}</button></li>}
+      {isTemplate && !fixed && <li><button type="button" className="fact-name" onClick={add}><Icon name="plus" />{t('Details')}</button></li>}
     </ul>
   );
 }

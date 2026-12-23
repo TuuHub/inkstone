@@ -51,7 +51,7 @@ function One({ section, item, sideOpen, narrow }: { section: Section; item?: str
         <Head sideOpen={sideOpen}>
           {/* The sidebar lists the others, as long as it is there. */}
           {!sideOpen && (
-            <Pop label={t('Settings')} button={(props) => <Button {...props}>{t('Settings')}<Icon name="down" size={12} /></Button>}>
+            <Pop label={t('Settings')} button={(props) => <Button {...props}>{t('Settings')}<Icon name="down" small /></Button>}>
               {(close) => (
                 <Menu
                   onDone={close}
@@ -94,7 +94,7 @@ function All() {
                 <Link to={to.settings('account')} className="set-row set-tall">
                   <span className="set-face">{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={44} /> : <Face of={first!} size={44} />}</span>
                   <span className="set-who"><b>{name}</b><small>{person?.email || SECTION_NAMES.account}</small></span>
-                  <Icon name="right" size={14} />
+                  <Icon name="right" small />
                 </Link>
               </div>
             )}
@@ -103,7 +103,7 @@ function All() {
                 <div className="set-over"><h2>{scope.name}</h2></div>
                 <div className="set-box">
                   {scope.sections.filter(([id]) => id !== 'account' || !name).map(([id, label, icon]) => (
-                    <Link key={id} to={to.settings(id)} className="set-row"><Icon name={icon} /><span>{label}</span><Icon name="right" size={14} /></Link>
+                    <Link key={id} to={to.settings(id)} className="set-row"><Icon name={icon} /><span>{label}</span><Icon name="right" small /></Link>
                   ))}
                 </div>
               </section>

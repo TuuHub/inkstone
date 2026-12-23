@@ -101,7 +101,7 @@ function Room({ of: { id, bytes, posts: uses } }: { of: Use['spaces'][number] })
         <SpaceIcon space={space} />
         <span className="set-long">{spaceName(space)}</span>
         <span className="set-aside use-size">{sizeOf(bytes)}</span>
-        <Icon name="down" size={12} />
+        <Icon name="down" small />
       </button>
       <Unfold open={open}>
         <div id={inside} className="set-fold">

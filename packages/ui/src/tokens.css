@@ -53,6 +53,10 @@
   --size-m: 28px;
   --size-l: 32px;
   --size-touch: 44px;
+  /* In the letters of the place it stands in, so that an icon is as tall as the words beside it at any size. */
+  --icon: round(1.25em, 1px);
+  --dot: round(1.077em, 1px);
+  --icon-small: round(0.92em, 1px);
 
   /* The bars of a phone, as Apple measures its own. Above a page: one button high, and room under it. */
   --head-high: 54px;
@@ -104,6 +108,8 @@
   --font-lead: 450 calc(15px * var(--type)) / calc(24px * var(--type)) var(--sans);
   /* What something is called, in a list of them. */
   --font-name: 550 calc(17px * var(--type)) / calc(28px * var(--type)) var(--sans);
+  /* On a phone, as large as the phone's own words (Apple's Body). */
+  --font-touch-row: 450 calc(16px * var(--type)) / calc(22px * var(--type)) var(--sans);
   /* Not smaller, however small the rest is: Safari on a phone draws near to a field with less than 16px. */
   --font-field: 450 max(16px, calc(16px * var(--type))) / calc(24px * var(--type)) var(--sans);
   --font-head: 650 calc(20px * var(--type)) / calc(28px * var(--type)) var(--sans);

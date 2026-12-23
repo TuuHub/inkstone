@@ -97,7 +97,7 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
           </Pop>
         )}
       >
-        {!narrow && <><Link to={to.tags()} className="head-up">{t('Tags')}</Link><Icon name="right" size={12} /><h1 className="head-title">{tag.name}</h1></>}
+        {!narrow && <><Link to={to.tags()} className="head-up">{t('Tags')}</Link><Icon name="right" small /><h1 className="head-title">{tag.name}</h1></>}
       </Head>
       <div className="scroll">
         <div className="entries tag-page" {...howListed(prefs)}>

@@ -176,14 +176,14 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
       aria-expanded={menu?.of === of}
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => { if (menu) { close(); return; } pick(of); setMenu({ of, anchor: event.currentTarget }); }}
-    ><Icon name="more" size={14} /></button>
+    ><Icon name="more" /></button>
   );
   return (
     <div className="ed-table-tools">
       {handle('col', { left: (Math.max(cell.left, box.left) + right) / 2, top: box.top })}
       {handle('row', { left: box.left, top: cell.top + cell.height / 2 })}
-      {(spot.lastCol || menu) && <button type="button" className="ed-table-add" data-of="col" style={{ left: box.left + box.width + 4, top: box.top, height: box.height }} aria-label={t('Add column')} onMouseDown={(event) => event.preventDefault()} onClick={() => add('col')}><Icon name="plus" size={12} /></button>}
-      {(spot.lastRow || menu) && <button type="button" className="ed-table-add" data-of="row" style={{ left: box.left, top: box.top + box.height + 4, width: box.width }} aria-label={t('Add row')} onMouseDown={(event) => event.preventDefault()} onClick={() => add('row')}><Icon name="plus" size={12} /></button>}
+      {(spot.lastCol || menu) && <button type="button" className="ed-table-add" data-of="col" style={{ left: box.left + box.width + 4, top: box.top, height: box.height }} aria-label={t('Add column')} onMouseDown={(event) => event.preventDefault()} onClick={() => add('col')}><Icon name="plus" small /></button>}
+      {(spot.lastRow || menu) && <button type="button" className="ed-table-add" data-of="row" style={{ left: box.left, top: box.top + box.height + 4, width: box.width }} aria-label={t('Add row')} onMouseDown={(event) => event.preventDefault()} onClick={() => add('row')}><Icon name="plus" small /></button>}
       {menu && <Hang anchor={menu.anchor} label={menu.of === 'row' ? t('Row') : t('Column')} onClose={close}><Menu items={items} onDone={() => setMenu(null)} /></Hang>}
       {asking && <Line anchor={spot.table} value={String(node.attrs.caption)} onSave={(caption) => set({ caption })} onClose={() => { setAsking(false); editor.view.focus(); }} />}
     </div>

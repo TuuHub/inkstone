@@ -33,7 +33,7 @@ export function drawDoc({ id, tongue, doc, groups, words, pathOf }: {
         </div>
         <main className="sheet">
           <header className="head">
-            <button type="button" className="button button-quiet glass"><Ring size={18} />{words.docs}<Icon name="down" size={12} /></button>
+            <button type="button" className="button button-quiet glass"><Ring size={18} />{words.docs}<Icon name="down" small /></button>
             <span className="head-space" />
             <div className="head-end glass"><button type="button" className="button button-quiet" data-early=""><Icon name="pencil" />{words.edit}</button></div>
           </header>

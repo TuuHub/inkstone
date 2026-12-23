@@ -172,8 +172,8 @@ export function FacePicker({ look, size = 46, files = true, onChange }: { look: 
               <Drawn face={offer[index]!} size={44} />
             </button>
           ))}
-          {files && <button type="button" data-at="file" aria-label={t('Your own picture')} title={t('Your own picture')} data-folded={folded || undefined} style={spotAt(FILE_ANGLE, side, ANGLES.length)} {...pointer}><Icon name="image" size={18} /></button>}
-          <button type="button" data-at="more" aria-label={t('More faces')} style={{ '--turn': turn } as React.CSSProperties} {...pointer}><Icon name="again" size={18} /></button>
+          {files && <button type="button" data-at="file" aria-label={t('Your own picture')} title={t('Your own picture')} data-folded={folded || undefined} style={spotAt(FILE_ANGLE, side, ANGLES.length)} {...pointer}><Icon name="image" /></button>}
+          <button type="button" data-at="more" aria-label={t('More faces')} style={{ '--turn': turn } as React.CSSProperties} {...pointer}><Icon name="again" /></button>
         </div>,
         own.current?.closest('dialog') ?? document.body,
       )}

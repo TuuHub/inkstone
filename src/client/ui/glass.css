@@ -33,8 +33,8 @@
 .glass-tabs { width: calc(100% - var(--beside)); height: var(--bar-high); padding: var(--bar-in); transform-origin: calc(var(--bar-high) / 2) 100%; transition: scale 380ms var(--spring), opacity 160ms 60ms, visibility 0s; }
 .glass-row { position: relative; display: flex; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* A sign in 30, a word in 12 under it, and the rest of the 54 below them. */
-.glass-tab { position: relative; display: grid; flex: 1 1 0; grid-template-rows: 30px 12px; align-content: start; justify-items: center; min-width: 0; padding-top: 5px; overflow: hidden; border-radius: var(--radius-full); color: var(--ink); }
-.glass-tab > .icon { width: 28px; height: 28px; align-self: center; stroke-width: 1.1; transition: scale 200ms var(--ease); }
+.glass-tab { --icon: 28px; position: relative; display: grid; flex: 1 1 0; grid-template-rows: 30px 12px; align-content: start; justify-items: center; min-width: 0; padding-top: 5px; overflow: hidden; border-radius: var(--radius-full); color: var(--ink); }
+.glass-tab > .icon { align-self: center; stroke-width: 1.1; transition: scale 200ms var(--ease); }
 .glass-tab[data-lit] > .icon { stroke-width: 1.3; }
 .glass-tab > span { font: var(--font-tab); white-space: nowrap; }
 .glass-tab[data-lit] > span { font-weight: 600; }
@@ -48,8 +48,8 @@
 [data-held] > .glass-row > .glass-lens { background: light-dark(rgb(255 255 255 / 0.6), rgb(255 253 249 / 0.13)); }
 [data-held] > .glass-row > .glass-lens::after { opacity: 1; }
 
-.glass-round { display: grid; flex: none; place-items: center; width: var(--bar-high); height: var(--bar-high); color: var(--ink); transform-origin: 100% 100%; transition: scale 380ms var(--spring), opacity 160ms, visibility 0s 160ms; }
-.glass-round > .icon { width: 28px; height: 28px; stroke-width: 1.2; }
+.glass-round { --icon: 28px; display: grid; flex: none; place-items: center; width: var(--bar-high); height: var(--bar-high); color: var(--ink); transform-origin: 100% 100%; transition: scale 380ms var(--spring), opacity 160ms, visibility 0s 160ms; }
+.glass-round > .icon { stroke-width: 1.2; }
 .glass-round:active { scale: 0.92; }
 .glass-mini { position: absolute; left: max(var(--bar-edge), env(safe-area-inset-left)); bottom: var(--bar-edge); transform-origin: 0 100%; scale: 1.1; opacity: 0; visibility: hidden; }
 

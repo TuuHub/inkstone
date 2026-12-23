@@ -61,7 +61,7 @@ export function StageWord({ post, fixed, className, more = false }: { post: Post
   const shown = <><Dot state={back ? 'deferred' : standing} />{words}</>;
   if (fixed) return <span className={className}>{shown}</span>;
   return (
-    <Pop label={t('Status')} button={(props) => <button type="button" className={className} {...props}>{shown}{more && <Icon name="down" size={12} />}</button>}>
+    <Pop label={t('Status')} button={(props) => <button type="button" className={className} {...props}>{shown}{more && <Icon name="down" small />}</button>}>
       {(close) => <Menu items={items(world, post)} onDone={close} />}
     </Pop>
   );
