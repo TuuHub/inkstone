@@ -8,8 +8,11 @@ import { atWidth, isUnsplash } from '#core/shared/pictures.ts';
 import { api } from '../api.ts';
 import { isPassing } from '../pass.ts';
 
-const OWN = /\/media\/([a-f\d]{32}\.(?:webp|png|jpg|gif|avif))$/u;
+const OWN = /\/media\/([a-f\d]{32}\.(?:webp|png|jpg|gif|avif))(?:\?w=\d+)?$/u;
 const POINTS = 24;
+
+/** Big enough for a list, also where a point is two dots. Our own server makes one of what lies on it, and others do where they can. */
+export const inSmall = (src: string): string => (src.startsWith(`${window.location.origin}/media/`) && /\/[a-f\d]{32}\.(?:webp|png|jpg)$/u.test(src) ? `${src}?w=480` : atWidth(src, 480));
 
 /** By the picture's own name. Null: there is none yet. */
 const points = new Map<string, Promise<string | null>>();

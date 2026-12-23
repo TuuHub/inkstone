@@ -165,14 +165,14 @@ export function Account() {
       )}
       <Group name={t('Devices')} tail={others.length > 1 && <Button onClick={() => end(others)}>{t('Sign out others')}</Button>}>
         {shown.map((device) => (
-          <div key={device.id} className="set-row">
+          <div key={device.id} className="set-row set-tall">
             <Icon name={isPhone(device) ? 'phone' : 'screen'} />
             <span className="set-who"><b>{nameOf(device) || t('Unknown device')}</b><small>{device.here ? t('This device') : device.seenAt ? t('Active {when}', { when: ago(device.seenAt) }) : ''}</small></span>
             <Button kind="plain" onClick={() => (device.here ? void leave() : end([device]))}>{t('Sign out@other')}</Button>
           </div>
         ))}
         {shown.length < sorted.length && <button type="button" className="set-row" onClick={() => setAll(true)}><Icon name="more" /><span>{t('{n} more', { n: sorted.length - shown.length })}</span></button>}
-        <Row name={t('Sign in on another device')} icon="grid"><Button kind="plain" onClick={() => setDialog('link')}>{t('Show QR code')}</Button></Row>
+        <Row name={t('New device')} icon="grid"><Button kind="plain" onClick={() => setDialog('link')}>{t('Show QR code')}</Button></Row>
       </Group>
       {dialog === 'link' && <LinkDialog onClose={close} />}
       {dialog === 'password' && person && <PasswordDialog person={person} onClose={() => setDialog(null)} onDone={() => { setDialog(null); askAgain(ask.me); }} />}

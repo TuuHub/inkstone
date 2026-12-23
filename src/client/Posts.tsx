@@ -2,7 +2,6 @@ import * as React from 'react';
 
 import { bodyId, hasSteps, isByHand, isDeferred, isLent, tellsState, type Post, type Space } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
-import { atWidth } from '#core/shared/pictures.ts';
 import { locale, t } from '#core/shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { Contents } from './Contents.tsx';
@@ -24,7 +23,7 @@ import { pictureUrl } from './sync/files.ts';
 import { openMenu } from '#ui/Over.tsx';
 import { Ink } from './ui/Ink.tsx';
 import { Button, Menu, moment, NARROW, Pop, useMedia, type MenuItem } from './ui/ui.tsx';
-import { Img } from './ui/Img.tsx';
+import { Img, inSmall } from './ui/Img.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
 import { useWants, Wants } from './Wants.tsx';
 
@@ -45,7 +44,7 @@ const groupOf = (post: Post, steps: boolean) => (post.live ? year.format(new Dat
 function Cover({ src }: { src: string }) {
   const [bad, setBad] = React.useState<string | null>(null);
   if (bad === src) return null;
-  return <Img className="entry-cover" src={atWidth(src, 480)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} />;
+  return <Img className="entry-cover" src={inSmall(src)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} />;
 }
 
 interface Told { post: Post; diary?: boolean; tags: Map<string, string>; glimpse: Glimpse | undefined; needs: Need[]; /** The heading says how far along it is. */ steps: boolean; /** On a phone the day is said in the row, and not beside it. */ narrow: boolean }

@@ -6,7 +6,6 @@ import * as React from 'react';
 import { flushSync } from 'react-dom';
 
 import type { Photo } from '#core/shared/outside.ts';
-import { atWidth } from '#core/shared/pictures.ts';
 import { t } from '#core/shared/words.ts';
 import { ask, NoPhotos } from './answers.ts';
 import { usedBefore } from './glimpses.ts';
@@ -16,7 +15,7 @@ import { openSetting } from './settings.ts';
 import { isPicture, PICTURES } from './sync/files.ts';
 import { Button, composing, Dialog, say, useLatest } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
-import { Img } from './ui/Img.tsx';
+import { Img, inSmall } from './ui/Img.tsx';
 
 const TYPED_MS = 600;
 const ADDRESS = /^https?:\/\/[^\s/]+\/\S+$/iu;
@@ -166,7 +165,6 @@ function useUsed(words: string): Photo[] {
     .map(({ src, w, h, alt, title, post }) => ({ src, w: w ?? 0, h: h ?? 0, alt, color: 'var(--fill)', by: { name: title || t('Untitled'), url: `/p/${post}` } }));
 }
 
-const isOwn = (src: string) => src.startsWith(`${window.location.origin}/media/`) && /\.(?:webp|png|jpg)$/u.test(src);
 const measured = (src: string) => new Promise<{ w: number; h: number }>((done, fail) => {
   const image = new Image();
   image.onload = () => done({ w: image.naturalWidth, h: image.naturalHeight });
@@ -255,7 +253,7 @@ function Wall({ photos, dim, scroller, onEnd, onUp, onPick, onBad }: {
         {photos.map((photo) => (
           <li key={photo.src} style={{ '--ratio': photo.w && photo.h ? photo.w / photo.h : 1.5 } as React.CSSProperties}>
             <button type="button" aria-label={`${photo.alt || t('Picture')}，${photo.by.name}`} style={{ background: photo.color }} onClick={() => onPick(photo)}>
-              <Img src={isOwn(photo.src) ? `${photo.src}?w=480` : atWidth(photo.src, 480)} alt="" loading="lazy" decoding="async" draggable={false} onError={() => onBad?.(photo.src)} />
+              <Img src={inSmall(photo.src)} alt="" loading="lazy" decoding="async" draggable={false} onError={() => onBad?.(photo.src)} />
             </button>
             <a href={photo.by.url} target="_blank" rel="noreferrer" tabIndex={-1}>{photo.by.name}</a>
           </li>

@@ -14,6 +14,7 @@ import type { Picture } from '#core/shared/text/cards.ts';
 import { findWords, makePlace } from '#core/shared/text/places.ts';
 import { linkTo } from '#core/shared/text/posts.ts';
 import { AGENT, AGENT_ASKS, AGENT_DOES, authorsHere, CLUB_SAYS, CONVENTIONS, fortyDays, FRIEND, GUEST, LISTENER, MORE_AGENTS, nameOf, OWNER_HERE, PLAYED, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, THREADS } from './library.ts';
+import { blockIn, chosenIn } from './blocks.ts';
 import { ASKS } from './colleague.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
@@ -131,7 +132,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
   for (const [space, conventions] of Object.entries(CONVENTIONS)) store.set('space', space, { conventions });
   for (const { name, 'name:en': en, ...tag } of TAGS) put('tag', `demo-tag-${tag.slug}`, { ...tag, ...(spoken === 'en' ? { name: en!, 'name:zh': name } : { name, 'name:en': en }) });
   for (const file of readdirSync(join(HERE, 'blocks'))) {
-    const block = takeBlock(readFileSync(join(HERE, 'blocks', file), 'utf8'));
+    const block = takeBlock(blockIn(spoken, file.replace('.html', ''), readFileSync(join(HERE, 'blocks', file), 'utf8')));
     if (!block) throw new Error(`blocks/${file} cannot be read`);
     put('block', `demo-block-${block.name}`, { ...block });
   }
@@ -157,7 +158,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
     const names = new Set([...text.matchAll(/(?:\.\.\/)+widgets\/([\w.-]+)/gu)].map(([, name]) => name!));
     const code = new Map<string, string>();
     for (const name of names) code.set(name, await made(name, lang));
-    return text
+    return chosenIn(spoken, lang, text)
       .replace(/(?:\.\.\/)+widgets\/([\w.-]+)/gu, (_, name: string) => code.get(name)!)
       .replace(/(?:\.\.\/)+media\/([\w.-]+)/gu, (_, name: string) => find(name))
       .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => linkTo(config.origin, posts.find((post) => post.slug === slug)!.front.id!))

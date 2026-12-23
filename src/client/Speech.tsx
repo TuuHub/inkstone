@@ -44,7 +44,7 @@ export const READ_NAMES: Record<(typeof READS)[number], [string, IconName]> = {
 const MANNERS: [string, string][] = [
   [t('Calm@style'), t('Calm in tone and unhurried, with short pauses between sentences.')],
   [t('Friendly@style'), t('Warm and natural at a moderate pace, as if talking with a friend.')],
-  [t('Storytelling@style'), t('In a low, gentle voice, the way a story is told.')],
+  [t('Story@style'), t('In a low, gentle voice, the way a story is told.')],
   [t('News@style'), t('Clearly articulated, slightly fast, neutral in tone.')],
 ];
 

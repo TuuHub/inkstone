@@ -80,9 +80,11 @@ async function keepPage(response) {
 /** For files whose name is a hash of what is in them. */
 async function kept(name, request) {
   const cache = await caches.open(name);
-  const here = await cache.match(request) ?? await caches.match(request, { cacheName: OFFLINE, ignoreVary: true });
+  // A small one of a picture that is here whole need not be asked for.
+  const whole = new URL(request.url).pathname;
+  const here = await cache.match(request) ?? await caches.match(whole, { cacheName: OFFLINE, ignoreVary: true });
   if (here) return here;
-  const response = await fetch(request);
+  const response = await fetch(request).catch(async (error) => { const seen = await cache.match(whole); if (seen) return seen; throw error; });
   // Part of a video is not the video.
   if (response.status === 200) {
     await cache.put(request, response.clone());

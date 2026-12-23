@@ -2004,8 +2004,10 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 @media (max-width: 860px) {
   .voices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .set-row:has(> div > .set-token) { flex-wrap: wrap; }
-  .set-row > div:has(> .set-token), .set-token { width: 100%; }
-  .set-token .field { flex: 1; width: 0; }
+  .set-row > div:has(> .set-token), .set-token { display: contents; }
+  .set-token > a { order: 1; margin-left: auto; }
+  .set-token > .field { order: 2; flex: 1 1 calc(100% - 7 * var(--space-4)); width: 0; }
+  .set-token > button { order: 3; }
   .under .panel[data-of='speech'] { display: flex; flex-direction: column; height: calc(0.82 * var(--tall)); overflow: hidden; }
   .under .speech { flex: 1; width: auto; min-height: 0; }
 }
@@ -2249,7 +2251,9 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sets-all .side-row { width: 100%; height: 52px; padding: 0 16px; gap: 12px; color: var(--ink); }
   .sets-all .side-row:not(:active) { background: none; }
   .sets-all .side-none { padding: 15px 16px; }
-  .sets h1 { min-height: 0; margin-bottom: calc(var(--space-1) * -1); padding-left: 0; font: var(--font-touch-title); letter-spacing: -.015em; }
+  .sets h1 { display: block; min-height: 0; text-wrap: balance; margin-bottom: calc(var(--space-1) * -1); padding-left: 0; font: var(--font-touch-title); letter-spacing: -.015em; }
+  /* After the last word, also where the name takes two lines. */
+  .sets h1 > .ask { display: inline-flex; margin: calc(var(--space-1) * -1) calc(var(--space-3) * -1) calc(var(--space-1) * -1) var(--space-1); vertical-align: middle; }
   .trash-what { display: grid; }
   .tag-page > .line { margin-block: 0 var(--space-1); }
   .tag-page > .line input, .block-page > header .line input { font: var(--font-touch-title); letter-spacing: -.015em; }
@@ -2447,7 +2451,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
 /* --- The manual ----------------------------------------------------------------------------------- */
 
-.sets h1 { display: flex; align-items: center; gap: 4px; }
 .ask { color: var(--ink-3); }
 
 .lend-what { display: flex; align-items: center; gap: 2px; }

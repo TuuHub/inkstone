@@ -241,6 +241,7 @@
 .set-box > * + * { box-shadow: var(--shadow-over); }
 .set-row > .icon { flex: none; color: var(--ink-3); }
 .set-row > :is(span:not([class]), .field) { flex: 1 0 auto; min-width: 0; }
+.set-row:has(> .switch, > div > .switch) > span:not([class]) { flex-shrink: 1; }
 .set-row > span > label { display: block; }
 form.set-row > input.field { flex: 1 1 0; }
 form.set-row > input.field + div { flex: none; }
@@ -445,6 +446,7 @@ form.set-row > input.field + div { flex: none; }
   .chip { --h: var(--size-l); }
   /* As high as with a button in it, which may come up under a finger on a slider. */
   .set-over { min-height: calc(var(--size-finger) - var(--space-2)); }
+  .set-over:has(.switch) { margin-bottom: var(--space-1); }
   /* Just what gives the letters of 16px under which iOS zooms in. */
   .field { --h: 40px; }
   /* Half as round as it is high, and its words begin where the curve ends. Of several lines, it is as round as one. */
