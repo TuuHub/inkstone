@@ -1,7 +1,7 @@
 {
   "name": "inkstone-tiptap",
   "version": "0.1.0",
-  "description": "Extensions for Tiptap: Markdown typed with a Chinese keyboard, printed quotes and dashes, focus and typewriter mode, and what changed between two texts",
+  "description": "Extensions for Tiptap: Markdown as hands type it, also with a Chinese keyboard, printed quotes and dashes, focus and typewriter mode, and what changed between two texts",
   "license": "MIT",
   "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/tiptap#readme",
   "repository": { "type": "git", "url": "git+https://github.com/TuuHub/inkstone.git", "directory": "packages/tiptap" },

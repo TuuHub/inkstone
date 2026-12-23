@@ -284,8 +284,8 @@ export const CodeNode = CodeBlock.extend({
   },
 });
 
-/** `code`: whether a block of code is among them; the editor has one of its own. */
-export function textNodes(code = true): Extensions {
+/** `code`: whether a block of code is among them; the editor has one of its own. `isAddress`: which words become a link by themselves, where somebody writes. */
+export function textNodes(code = true, isAddress?: (words: string) => boolean): Extensions {
   return [
     StarterKit.configure({
       heading: false,
@@ -296,7 +296,7 @@ export function textNodes(code = true): Extensions {
       undoRedo: false,
       // Opening a text must not change it.
       trailingNode: false,
-      link: { openOnClick: false, defaultProtocol: 'https', HTMLAttributes: { target: null, rel: null } },
+      link: { openOnClick: false, defaultProtocol: 'https', HTMLAttributes: { target: null, rel: null }, ...(isAddress && { shouldAutoLink: isAddress }) },
       codeBlock: false,
       dropcursor: { color: false, class: 'ed-dropcursor', width: 2 },
     }),

@@ -17,7 +17,7 @@ import { CODE, textNodes } from '#core/shared/text/nodes.ts';
 import type { Numbering } from '#core/shared/text/numbering.ts';
 import { CiteNode } from '#core/shared/text/paper.ts';
 import { t } from '#core/shared/words.ts';
-import { Changes, CjkTyping, Composing, PlainCopy, showChanges } from '#tiptap/index.ts';
+import { Changes, CjkTyping, Composing, LinkTyping, MarkdownHabits, PlainCopy, isAddress, showChanges } from '#tiptap/index.ts';
 import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
 import { rise, touch } from '../keyboard.ts';
@@ -170,7 +170,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const editor = useEditor({
     editable,
     extensions: React.useMemo(() => [
-      ...textNodes(false),
+      ...textNodes(false, isAddress),
       Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()), onLanguage: (code) => { if (!bare) prefer({ code }); } }),
       CodeColours,
       Collaboration.configure({ document: doc }),
@@ -184,7 +184,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       }),
       Music.configure({ sources: songSources }),
       ...cards(files),
-      CjkTyping,
+      CjkTyping, MarkdownHabits, LinkTyping,
       ...(editable ? inHand(lang) : []),
       HtmlBlock,
       Maths, Equation, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),

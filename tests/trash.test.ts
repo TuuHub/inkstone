@@ -407,6 +407,27 @@ test('somebody who wrote in it without knowing brings it back whole, with what t
   expect(at.store.trash()).toEqual([]);
 });
 
+test('a tab that let go of its text while it was deleted and brought back is told that all of it arrived', async () => {
+  const place = await new Place().start();
+  const tab = await new Browser(place).open();
+  const post = tab.sync.createPost({ title: 'Fig' });
+  const held = tab.sync.open(post);
+  await held.ready;
+  write(held.doc, 'first');
+  await settled(tab);
+  write(held.doc, 'second');
+  // Sent, and before the server says so it tells of both.
+  (tab.sync as Any).flush();
+  held.release();
+  place.store.apply(change('delete', post), 'owner');
+  place.store.restore(post, 'owner');
+  await until(() => place.store.get('post', post) && place.text(post).includes('second'), 'the words');
+  await settled(tab);
+  expect(tab.sync.posts.map(({ title }) => title)).toEqual(['Fig']);
+  tab.kill();
+  place.stop();
+});
+
 test('a tab that only looked at it does not bring it back', async () => {
   const [near, far] = [browser(), browser()];
   const [here, there] = [await near.open(), await far.open()];

@@ -104,6 +104,32 @@ test('lines stand in the middle, and words are found and replaced', async ({ ins
   await expect(text).toContainText('The rain came. The rain went.');
 });
 
+test('hands that know Markdown get what they mean', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('```js let a');
+  // Above code there is no line to click on.
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Open README.md, see https://example.com/a, and go on');
+  await expect(text.locator('p').first()).toHaveText('Open README.md, see https://example.com/a, and go on');
+  await expect(text.locator('a')).toHaveText(['https://example.com/a']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('```');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- [ ] one');
+  await expect(text.locator('pre')).toHaveText('let a');
+  await expect(text.locator('ul[data-type="taskList"] li')).toHaveCount(1);
+  // The other way round, and by one step at a time.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.locator('ul[data-type="taskList"]')).toHaveCount(0);
+});
+
 test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
@@ -441,6 +467,8 @@ test.describe('on a phone', () => {
     await expect(way).toHaveCount(0);
     await expect(page.locator('.shade')).toHaveCount(0);
     await more.tap();
+    // Pressed on its way up, it is scrolled by Playwright to where the row will be, and that takes it down again.
+    await way.evaluate(async (of) => { await Promise.all(of.getAnimations().map(({ finished }) => finished)); });
     await page.getByRole('menuitem', { name: 'Properties' }).tap();
     await expect(page.locator('.under .panel')).toBeVisible();
     await way.evaluate((of) => of.scrollTo({ top: 0, behavior: 'instant' }));
@@ -801,6 +829,10 @@ test('a button over a text is under More instead, once it is unticked in the set
 
   await pick(moved, 'All');
   await expect(bar.getByRole('button', { name: 'Preview' })).toBeVisible();
+  // What is in sight on the page is not in the menu a second time.
+  await more.click();
+  await expect(items.first()).toHaveText(/Copy link/u);
+  for (const name of [/^Find/u, /^Publish/u, /^Rename/u, /^Pin/u]) await expect(items.filter({ hasText: name })).toHaveCount(0);
 });
 
 test('what was used last is near, and what was folded stays folded, in every browser', async ({ inside: page }) => {

@@ -68,7 +68,9 @@ export const ask = {
   usage: queryOptions({ queryKey: ['usage'], queryFn: api.usage, staleTime: 0 }),
   runs: queryOptions({ queryKey: ['runs'], queryFn: api.runs, staleTime: 60 * 60_000 }),
   backups: queryOptions({ queryKey: ['backups'], queryFn: api.backups }),
-  beside: (post: string) => queryOptions({ queryKey: ['beside', post], queryFn: () => api.beside(post), staleTime: 60_000 }),
+  beside: (post: string) => queryOptions({ queryKey: ['beside', post], queryFn: () => api.beside(post), staleTime: 60_000,
+    // A post that has just been begun is on its way there.
+    retry: (times, error) => times < 4 && (!(error instanceof Refused) || error.status === 404) }),
   linked: (post: string) => queryOptions({ queryKey: ['linked', post], queryFn: () => api.linked(post) }),
   oldLooks: (block: string) => queryOptions({ queryKey: ['old looks', block], queryFn: () => api.oldLooks(block) }),
   /** As they were when they were opened, and anew each time they are. */

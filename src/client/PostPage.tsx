@@ -139,8 +139,11 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     return onScroll(scroller, read);
   }, [scroller]);
 
-  const toText = () => {
+  /** `entered`: with Enter, which asks for a line. Above code, a table or a picture there is no other way to get one. */
+  const toText = (entered = false) => {
     if (!editor) return;
+    const { doc: words, schema } = editor.state;
+    if (entered && writes && !(words.firstChild?.isTextblock && !words.firstChild.type.spec.code)) editor.view.dispatch(editor.state.tr.insert(0, schema.nodes.paragraph!.create()));
     // At once: Tiptap's own focus waits a frame, and a fast typist does not.
     editor.view.dispatch(editor.state.tr.setSelection(Selection.atStart(editor.state.doc)).scrollIntoView());
     editor.view.focus();
@@ -519,7 +522,7 @@ function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; 
   );
 }
 
-/** On a phone the title is there to press, and the rest is one step further, in the properties. */
+/** The title is there to press, publishing has a button of its own, and the rest is in the properties. In a list all of it stays. */
 const NEARER = new Set(['name', 'pin', 'hide', 'show', 'publish']);
 /** What of a post's own menu belongs together there: the text, how it goes on, and its end. */
 const GOES_ON = new Set(['status', 'defer', 'move']);
@@ -534,15 +537,13 @@ function More({ post, here, narrow, first }: { post: Post; here: Parameters<type
   const [open, setOpen] = React.useState<'menu' | 'share' | null>(null);
   const close = () => setOpen(null);
   const { more } = usePrefs();
-  const rest = postMenu(world, post, here);
+  // What is in the line above needs no second place.
+  const rest = postMenu(world, post, here).filter(({ id }) => !NEARER.has(id) && (id !== 'find' || narrow || more.includes(id)));
   const share: MenuItem[] = shared.may ? [{ id: 'share', label: shared.word, icon: 'people', tile: true, run: () => setOpen('share') }] : [];
   // To find something is among the rest already.
-  const under = BAR.flatMap(([id]) => (more.includes(id) ? [...first, ...(post.keptAs ? [] : share)].filter((item) => item.id === id) : []));
-  const items: MenuItem[] = !narrow ? [...under.map((item) => ({ ...item, apart: false })), ...rest.map((item, index) => (index || !under.length ? item : { ...item, apart: true }))] : [
-    ...first,
-    ...share,
-    ...rest.filter(({ id }) => !NEARER.has(id)).map((item, index, all) => ({ ...item, apart: index ? partOf(item) !== partOf(all[index - 1]!) : !first.some(({ tile }) => !tile) })),
-  ];
+  const under = narrow ? [...first, ...share] : BAR.flatMap(([id]) => (more.includes(id) ? [...first, ...(post.keptAs ? [] : share)].filter((item) => item.id === id) : [])).map((item) => ({ ...item, apart: false }));
+  const goesOn = narrow && first.some(({ tile }) => !tile);
+  const items: MenuItem[] = [...under, ...rest.map((item, index, all) => ({ ...item, apart: index ? partOf(item) !== partOf(all[index - 1]!) : under.length > 0 && !goesOn }))];
   return (
     <>
       <Button ref={setAnchor} icon="more" label={t('More')} aria-haspopup="dialog" aria-expanded={open !== null} onClick={() => setOpen(open ? null : 'menu')} />
