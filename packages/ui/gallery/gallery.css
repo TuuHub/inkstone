@@ -15,6 +15,9 @@
 .measures li { display: flex; align-items: center; gap: var(--space-4); }
 .measures code { flex: none; width: 144px; }
 .measures i { display: block; height: var(--space-3); background: var(--ink-3); }
+.times i { width: var(--space-16); transform-origin: left; transition-property: scale; transition-timing-function: var(--ease); }
+.times li:is(:hover, :focus-visible) i { scale: 5 1; }
+.held { padding: var(--space-2); }
 .measures span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .corners { display: flex; flex-wrap: wrap; gap: var(--space-5); }
 .corners .nest { width: 160px; background: var(--press); }

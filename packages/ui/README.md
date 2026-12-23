@@ -1,8 +1,54 @@
 # inkstone-ui
 
-What Inkstone looks like, for the app and for any page that wants to look the same. It is being taken out of the app step by step and is not on npm yet. The measures are in `src/tokens.css`, the parts beside it, for React. How the parts look is still in the app's `styles.css`, and comes over as each is drawn with the tokens.
+What [Inkstone](https://github.com/TuuHub/inkstone) looks like, for the app and for any page that wants to look the same: measures and colours as CSS custom properties, and parts for React. Calm, warm greys, light and dark, made for Chinese and Latin letters side by side. A menu that hangs on its button on a desk comes up from below on a phone.
 
-`bun run gallery` in the root of the repository shows every measure and part on one page, in light and dark and three sizes of letters.
+It is not on npm yet. `bun run gallery` in the root of the repository shows every measure and part on one page.
+
+```tsx
+import { Button, Menu, Notes, Over, Pop, say, sure } from 'inkstone-ui';
+import 'inkstone-ui/style.css';
+
+<Pop label="Menu" button={(props) => <Button icon="more" label="More" {...props} />}>
+  {(close) => <Menu onDone={close} items={[
+    { id: 'name', label: 'Rename', icon: 'pencil', keys: 'R', run: rename },
+    { id: 'remove', label: 'Delete', icon: 'trash', danger: true, apart: true, run: () => void remove() },
+  ]} />}
+</Pop>
+
+const remove = async () => {
+  if (await sure('Delete “Rain Check”?', 'Delete')) say('Deleted', { action: { label: 'Undo', run: undo } });
+};
+
+// Once, at the end of the page: what `sure`, `openMenu` and `say` open.
+<Over /><Notes />
+```
+
+React 19 or newer. The parts run in the browser, and what they draw first can be drawn on a server.
+
+## The sheets
+
+| | |
+| --- | --- |
+| `style.css` | All three below, for a page that begins with nothing |
+| `tokens.css` | Every measure and colour, and nothing that is drawn. Enough by itself for a page without React |
+| `base.css` | Takes away the look a browser gives buttons, fields and headings. The parts stand on it |
+| `parts.css` | How the parts look |
+
+The classes have short names (`button`, `menu`, `row`), so a page with classes of its own looks through `parts.css` first. What a page adds comes after these sheets. Letters are set in Inter and Geist Mono where the page has them, and in the system's own otherwise.
+
+## The parts
+
+| | |
+| --- | --- |
+| `Button`, `Switch`, `Segments`, `Choose` | Pressing, and choosing one of several: side by side while they are few, behind a button when they are not |
+| `Pop`, `Hang` | Something that hangs on a button, or on any place in the page |
+| `Menu`, `Picker` | What can be done, with its keys, and a list that is searched while somebody types |
+| `Dialog`, `sure`, `pickDay` | A window over the page, a question before what cannot be taken back, a day |
+| `say` | What just happened, with a way to undo it |
+| `openMenu` | The menu under the right button |
+| `Group`, `SetRow` | Settings: cards of rows with a name on the left |
+| `Colour`, `Emojis` | Picking a colour or an emoji |
+| `Icon`, `Keys` | Some hundred signs drawn with one line, and keys as they stand on this keyboard |
 
 ## Five rules
 
@@ -27,7 +73,7 @@ speak({ cancel: 'Annuler', none: 'Aucune' });
 The names stay, the values can be others:
 
 ```css
-@import 'inkstone-ui/tokens.css';
+@import 'inkstone-ui/style.css';
 
 :root {
   --accent: light-dark(#7a4a2b, #d9a582);
@@ -36,3 +82,9 @@ The names stay, the values can be others:
 ```
 
 `ink-3` is the palest that words may be: 4.5:1 on `ground`, `page` and `raise`.
+
+Light and dark go by the system. `data-theme="light"` or `"dark"` on `<html>` says otherwise, and `--type: 1.13` there makes all letters larger.
+
+## Licence
+
+MIT.
