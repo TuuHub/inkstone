@@ -120,7 +120,7 @@ function RecoveryKey({ of, drive, onSafe }: { of: string; drive: NonNullable<Dri
 /** The latest one, behind which are the others and what can be done with each. */
 function Made({ label, copies, doing }: { label: string; copies: { id: string; at: string; does: MenuItem[] }[]; doing?: string }) {
   return (
-    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{doing ?? moment(copies[0]!.at)}<Icon name="down" size={12} /></Button>}>
+    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{doing ?? moment(copies[0]!.at)}<Icon name="down" small /></Button>}>
       {(close) => <Menu onDone={close} items={copies.length === 1 ? copies[0]!.does : copies.map(({ id, at, does }) => ({ id, label: moment(at), more: does }))} />}
     </Pop>
   );
@@ -183,7 +183,7 @@ export function Backups() {
       </Row>
       {drive && !drive.drive && (
         <Row name={t('Cloud drive')} icon="cloud">
-          <Pop label={t('Cloud drive')} placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{t('Add a drive')}<Icon name="down" size={12} /></Button>}>
+          <Pop label={t('Cloud drive')} placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{t('Add a drive')}<Icon name="down" small /></Button>}>
             {(close) => <Menu onDone={close} items={drive.kinds.map((kind) => ({ id: kind, label: DRIVES[kind], run: () => setForm(kind) }))} />}
           </Pop>
         </Row>
@@ -191,7 +191,7 @@ export function Backups() {
       {drive?.drive && (
         <>
           <Row name={t('Cloud drive')} icon="cloud">
-            <Pop label={t('Cloud drive')} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{DRIVES[drive.drive!.kind]}{drive.drive!.at && ` · ${drive.drive!.at}`}</span><Icon name="down" size={12} /></Button>}>
+            <Pop label={t('Cloud drive')} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{DRIVES[drive.drive!.kind]}{drive.drive!.at && ` · ${drive.drive!.at}`}</span><Icon name="down" small /></Button>}>
               {(close) => (
                 <Menu
                   onDone={close}

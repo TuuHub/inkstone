@@ -211,7 +211,7 @@ function Whom({ ask: { agents, beside, asks, toPerson, pick }, open, onOpen }: {
       placement="bottom-start"
       open={open}
       onOpen={onOpen}
-      button={(props) => <Button className="remark-whom" {...props}>{asks ? <><ByMark by={asks} />{t('Ask {name}', { name: nameOf(world, asks) })}</> : t(toPerson ? 'Who to ask' : 'Ask nobody')}<Icon name="down" size={12} /></Button>}
+      button={(props) => <Button className="remark-whom" {...props}>{asks ? <><ByMark by={asks} />{t('Ask {name}', { name: nameOf(world, asks) })}</> : t(toPerson ? 'Who to ask' : 'Ask nobody')}<Icon name="down" small /></Button>}
     >
       {(shut) => (
         <Menu

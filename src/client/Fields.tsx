@@ -56,7 +56,7 @@ export function Field({ fields, field, given = [], keyName, showKey, onChange, o
       <div>
         {showKey && key !== label.toLowerCase() && <span className="set-aside">{key}</span>}
         {says && <span className="set-aside">{says}</span>}
-        <Pop label={t('Type')} placement="bottom-end" button={(props) => <Button {...props} disabled={fixed}>{TYPES[type]}<Icon name="down" size={12} /></Button>}>
+        <Pop label={t('Type')} placement="bottom-end" button={(props) => <Button {...props} disabled={fixed}>{TYPES[type]}<Icon name="down" small /></Button>}>
           {(close) => <Menu onDone={close} items={FIELD_TYPES.map((id) => ({ id, label: TYPES[id], checked: id === type, run: () => {
             swap({ key, label, type: id, ...(field.required ? { required: true } : {}), ...(id === 'choice' ? { options: field.options ?? [t('One'), t('Two')] } : {}) }, true);
             if (id === 'choice') setOpen(true);
@@ -152,7 +152,7 @@ export function Answer({ post, field, onChange }: { post: Post; field: BlockFiel
     <Row name={label} field={ownKey(key)}>
       {type === 'switch' ? <Switch label={label} on={(value || start) === 'on'} onChange={(on) => onChange(on === (start === 'on') ? '' : on ? 'on' : 'off')} />
         : type === 'choice' ? (
-          <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={label} data-blank={value || start ? undefined : ''} {...props}>{value || start || t('Add')}<Icon name="down" size={12} /></button>}>
+          <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={label} data-blank={value || start ? undefined : ''} {...props}>{value || start || t('Add')}<Icon name="down" small /></button>}>
             {(close) => <Menu onDone={close} items={[...(required || start || !value ? [] : [{ id: 'none', label: t('None@choice'), run: () => onChange('') }]), ...options.map((option) => ({ id: `is-${option}`, label: option, checked: option === (value || start), run: () => onChange(option) }))]} />}
           </Pop>
         )

@@ -85,9 +85,9 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
       <div className="entry-text">
         <h3 className="entry-title">
           <Link to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link>
-          {post.featured && <span className="entry-mark" title={t('Pinned')}><Icon name="pin" size={14} /></span>}
-          {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" size={14} /></span>}
-          {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
+          {post.featured && <span className="entry-mark" title={t('Pinned')}><Icon name="pin" small /></span>}
+          {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" small /></span>}
+          {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" small /></span>}
         </h3>
         <p className="entry-opening" data-unread={unread || undefined} lang={post.lang}>{opening}</p>
       </div>
@@ -224,13 +224,13 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
         {rows(
           <h1 ref={setTitle} className="shelf">
             {shelves.length < 2 ? called : (
-              <Pop label={called} button={(props) => <button type="button" {...props}><span>{called}</span><Icon name="down" size={18} /></button>}>
+              <Pop label={called} button={(props) => <button type="button" {...props}><span>{called}</span><Icon name="down" small /></button>}>
                 {(close) => <Menu onDone={close} items={shelves.map(({ id, name, count }, index): MenuItem => ({ id, label: name, hint: String(count), checked: shelf === id, apart: index === 1, run: () => go(to.shelf(id, at)) }))} />}
               </Pop>
             )}
           </h1>,
         )}
-        {writes && shown.length + asked.length > 0 && <button type="button" className="write-new" aria-label={newLabel(space)} onClick={begin}><Icon name="compose" size={22} /></button>}
+        {writes && shown.length + asked.length > 0 && <button type="button" className="write-new" aria-label={newLabel(space)} onClick={begin}><Icon name="compose" /></button>}
       </>
     );
   }

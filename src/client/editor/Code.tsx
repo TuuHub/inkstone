@@ -76,7 +76,6 @@ function FileName({ name, onDone, onLeave }: { name: string; onDone: (name: stri
   return (
     <input
       ref={box}
-      className="ed-code-name"
       value={draft}
       placeholder={t('File name')}
       aria-label={t('File name')}
@@ -109,12 +108,13 @@ function CodeView({ node, editor, extension, getPos, updateAttributes, selected 
   const said = language ? languageTitle(language) : t('Plain text');
   return (
     <NodeViewWrapper className="ed-code" data-selected={selected ? '' : undefined} data-lines={lines > 1 ? '' : undefined}>
-      <div className="ed-code-top" contentEditable={false}>
-        {live && !name && !naming && <Button icon="file" label={t('File name')} onMouseDown={(event) => event.preventDefault()} onClick={() => setNaming(true)} />}
-        <Button icon="copy" label={t('Copy')} onMouseDown={(event) => event.preventDefault()} onClick={() => void navigator.clipboard.writeText(code).then(() => say(t('Copied')))} />
+      <div className="ed-code-head" contentEditable={false}>
+        {live
+          ? (name || naming) && <span className="ed-code-name"><FileName name={name} onDone={(said) => { setNaming(false); if (said.trim() !== name) updateAttributes({ language: withName(node.attrs.language, said) }); }} onLeave={() => { const at = getPos(); editor.commands.focus(at === undefined ? null : at + 1); }} /></span>
+          : name && <span className="ed-code-name">{name}</span>}
         {live
           ? (
-            <Pop label={t('Language@code')} className="hang-picker" placement="bottom-end" onOpen={() => setQuery('')} button={(props) => <button type="button" className="ed-code-kind" data-none={language ? undefined : ''} onMouseDown={(event) => event.preventDefault()} {...props}>{said}</button>}>
+            <Pop label={t('Language@code')} className="hang-picker" placement="bottom-start" onOpen={() => setQuery('')} button={(props) => <button type="button" className="ed-code-kind" onMouseDown={(event) => event.preventDefault()} {...props}>{said}</button>}>
               {(close) => (
                 <Picker
                   choices={found.map(({ id, name }) => ({ id, label: name, checked: id === PLAIN ? !language : id === language || (languageOf(id) === languageOf(language) && languageTitle(language) === name) }))}
@@ -126,15 +126,10 @@ function CodeView({ node, editor, extension, getPos, updateAttributes, selected 
               )}
             </Pop>
           )
-          : language && <span className="ed-code-kind">{said}</span>}
+          : <span className="ed-code-kind">{said}</span>}
+        {live && !name && !naming && <Button className="ed-code-add" icon="file" label={t('File name')} onMouseDown={(event) => event.preventDefault()} onClick={() => setNaming(true)} />}
+        <Button icon="copy" label={t('Copy')} onMouseDown={(event) => event.preventDefault()} onClick={() => void navigator.clipboard.writeText(code).then(() => say(t('Copied')))} />
       </div>
-      {(name || naming) && (
-        <div className="ed-code-head" contentEditable={false}>
-          {live
-            ? <FileName name={name} onDone={(said) => { setNaming(false); if (said.trim() !== name) updateAttributes({ language: withName(node.attrs.language, said) }); }} onLeave={() => { const at = getPos(); editor.commands.focus(at === undefined ? null : at + 1); }} />
-            : <span className="ed-code-name">{name}</span>}
-        </div>
-      )}
       {lines > 1 && <div className="ed-code-lines" contentEditable={false} aria-hidden="true">{Array.from({ length: lines }, (_, index) => index + 1).join('\n')}</div>}
       <pre spellCheck={false}><NodeViewContent<'code'> as="code" /></pre>
     </NodeViewWrapper>

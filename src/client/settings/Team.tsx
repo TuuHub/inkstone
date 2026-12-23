@@ -63,7 +63,7 @@ function One({ agent, listens, open, onOpen, onChange, onRemove }: { agent: Agen
         <span className="set-face"><AgentMark name={agent.name} /></span>
         <span className="set-who"><b>{agent.name}</b><small>{listens ? t('Listening') : agent.seenAt ? t('Active {when}', { when: ago(agent.seenAt) }) : t('Not used yet')}</small></span>
         <span className="set-aside">{inShort(rights)}</span>
-        <Icon name="down" size={12} />
+        <Icon name="down" small />
       </button>
       <Unfold open={open}>
         <div id={inside} className="set-fold">

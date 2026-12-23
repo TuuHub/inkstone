@@ -299,7 +299,7 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
       className="ed-bar-menu"
       open={menu === name}
       onOpen={(next) => { setMenu(next ? name : null); if (!next) editor.view.focus(); }}
-      button={(props) => <button type="button" className="ed-bar-kind" aria-label={label} aria-pressed={of.flat().some(({ id }) => id === now.kind && id !== 'paragraph')} {...props}>{face}<Icon name="down" size={10} /></button>}
+      button={(props) => <button type="button" className="ed-bar-kind" aria-label={label} aria-pressed={of.flat().some(({ id }) => id === now.kind && id !== 'paragraph')} {...props}>{face}<Icon name="down" small /></button>}
     >
       {(close) => (
         <Menu
