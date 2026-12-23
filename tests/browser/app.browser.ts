@@ -318,13 +318,15 @@ test.describe('on a phone', () => {
     await page.goto('/p/demo-trip');
     // The text has come from the server, and is as long as it will be.
     await expect(textOf(page).locator(':scope > p').nth(3)).toBeVisible();
-    const rest = page.locator('.ed-rest');
-    await rest.evaluate((below) => below.scrollIntoView({ block: 'end' }));
-    const { x, y } = (await rest.boundingBox())!;
+    // Only a little of the empty page is seen, where the keyboard will be.
+    await textOf(page).evaluate((text) => { text.style.scrollMarginBottom = '100px'; text.scrollIntoView({ block: 'end' }); });
+    const { x, y } = (await page.locator('.ed-rest').boundingBox())!;
     await page.touchscreen.tap(x + 60, y + 40);
     await expect(textOf(page)).toBeFocused();
     const last = textOf(page).locator(':scope > :last-child');
     await expect.poll(() => last.evaluate((line) => line.getBoundingClientRect().bottom / window.innerHeight)).toBeLessThan(0.6);
+    // Safari loses the line at the top when a page gets longer as the keyboard comes.
+    expect(await page.evaluate(() => document.documentElement.style.paddingBottom)).toBe('');
     await page.keyboard.type('And on it goes.');
     await expect(last).toHaveText('And on it goes.');
   });
