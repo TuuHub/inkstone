@@ -1359,6 +1359,7 @@ export const zh = {
   'None yet': '暂无',
   'Not set': '未设置',
   'Off': '关闭',
+  'Typing aids': '输入辅助',
   'Oil@look': '油画',
   'Open at start': '启动时打开',
   'Other files': '其他',

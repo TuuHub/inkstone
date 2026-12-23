@@ -28,7 +28,7 @@ jobs:
       - run: bun test packages
       - name: Publish what is new
         run: |
-          for package in packages/astro packages/client packages/core packages/merge packages/site; do
+          for package in packages/astro packages/client packages/core packages/merge packages/site packages/speech packages/tiptap; do
             (
               cd "$package"
               version=$(jq -r '"\(.name)@\(.version)"' package.json)

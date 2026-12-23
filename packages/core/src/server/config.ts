@@ -5,8 +5,9 @@
 import { grammarFor, type CodeRule, type DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { Photo } from '../shared/outside.ts';
 import type { SongSource } from '../shared/text/music-input.ts';
+import type { Reach } from '../../../speech/src/makers.ts';
+import { leadsOut } from './face.ts';
 import { bucketFrom, type Bucket } from './s3.ts';
-import { REACH, type Reach } from './speech/makers.ts';
 
 export interface ConfigFile {
   /** Marks of the site's own that a text may hold. */
@@ -47,7 +48,7 @@ export interface Config {
   /** Whether it may be asked if there is a newer version. */
   updates: boolean;
   /** Who reads texts out, and what in this network may be asked to. */
-  speech: Reach;
+  speech: Reach & Required<Pick<Reach, 'mayAsk'>>;
   /** Where browsers reach this server. */
   origin: string;
   port: number;
@@ -82,8 +83,8 @@ export function configFrom(file: ConfigFile, env: Record<string, string | undefi
     bucket: env.S3_ENDPOINT ? fromEnvironment(env) : null,
     updates: !/^(?:off|no|false|0)$/iu.test(env.UPDATES?.trim() ?? ''),
     speech: {
-      gemini: bare(env.SPEECH_GEMINI_URL) || REACH.gemini, openai: bare(env.SPEECH_OPENAI_URL) || REACH.openai,
-      inside: (env.SPEECH_INSIDE ?? '').split(',').map(bare).filter(Boolean),
+      gemini: bare(env.SPEECH_GEMINI_URL) || undefined, openai: bare(env.SPEECH_OPENAI_URL) || undefined,
+      mayAsk: outOr((env.SPEECH_INSIDE ?? '').split(',').map(bare).filter(Boolean)),
     },
     origin: originFrom(env.ORIGIN, port),
     port,
@@ -102,6 +103,9 @@ function originFrom(said: string | undefined, port: number): string {
 }
 
 const bare = (address = '') => address.trim().replace(/\/+$/u, '');
+/** Out in the world, or named by whoever runs this server. */
+const outOr = (inside: string[]) => async (address: string): Promise<boolean> =>
+  inside.some((known) => address === known || address.startsWith(`${known}/`)) || (/^https:/u.test(address) && await leadsOut(address));
 
 function fromEnvironment(env: Record<string, string | undefined>): Bucket {
   const bucket = bucketFrom({ endpoint: env.S3_ENDPOINT, bucket: env.S3_BUCKET, region: env.S3_REGION, prefix: env.S3_PREFIX, key: env.S3_ACCESS_KEY_ID, secret: env.S3_SECRET_ACCESS_KEY, public: env.S3_PUBLIC_URL });

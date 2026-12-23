@@ -1,0 +1,134 @@
+# inkstone-tiptap
+
+Extensions for [Tiptap 3](https://tiptap.dev), made for
+[Inkstone](https://github.com/TuuHub/inkstone) and useful in any other editor. Take
+the ones you want.
+
+```sh
+npm install inkstone-tiptap
+```
+
+```ts
+import { Editor } from '@tiptap/core';
+import { StarterKit } from '@tiptap/starter-kit';
+import { CjkTyping, SmartPunctuation } from 'inkstone-tiptap';
+
+new Editor({ element, extensions: [StarterKit, CjkTyping, SmartPunctuation] });
+```
+
+| | |
+| --- | --- |
+| [`CjkTyping`](#cjktyping) | Markdown, typed in Chinese or Japanese |
+| [`SmartPunctuation`](#smartpunctuation) | Curly quotes, dashes and ellipses |
+| [`FocusMode`](#focusmode) | The sentence that is written in stays in front |
+| [`Typewriter`](#typewriter) | The line that is written stays at one height |
+| [`Changes`](#changes) | What changed since an earlier version, marked in the text |
+| [`Composing`](#composing) | Others' edits wait while a word is being composed |
+
+## CjkTyping
+
+Tiptap wants a space before `**bold**`, which Chinese and Japanese never have. And a
+Chinese keyboard sends 》 for `>`, · for a backtick and ＃ for `#`. With this, what such a
+keyboard sends works:
+
+| Typed | |
+| --- | --- |
+| `今天**很冷**` `*也许*` `~~三十~~` | Marks right after a character, also around full-width punctuation |
+| `》` `1、` `1。` `＃＃` `···ts` | A quote, a list, a heading, a code block |
+| `[这里](https://example.com)` | A link |
+
+It has rules only for what your editor has. A heading gets the first level that is
+switched on, so where headings begin at two, `#` makes one of those.
+
+## SmartPunctuation
+
+`"so"` becomes “so”, `--` a dash and `...` an ellipsis. Between Chinese characters they
+are the Chinese ones, two characters wide, and a quote closes by whether one is open, since
+there are no spaces to tell by. Backspace right after gives back what was typed. Code stays as it is.
+
+```ts
+SmartPunctuation.configure({
+  enabled: () => settings.quotes, // asked at each key
+  skip: (before) => before.endsWith('='), // leave the quote after this alone
+});
+```
+
+`smarten(line)` does the same for one line without an editor.
+
+## FocusMode
+
+Puts the class `now` on the sentence or block that is being written in, and `data-now` on
+the editor meanwhile. How the rest steps back is up to your styles.
+
+```ts
+FocusMode.configure({ mode: () => 'sentence', lang: 'en' }); // or 'paragraph', or null
+```
+
+```css
+.ProseMirror[data-now] { color: #aaa; }
+.ProseMirror[data-now] .now { color: #111; }
+```
+
+## Typewriter
+
+While somebody types, the text moves and the line stays, 45% down what is seen of it. It
+stays out of the way of the mouse, and jumps instead of gliding for those who asked for less
+motion.
+
+```ts
+Typewriter.configure({ enabled: () => settings.typewriter, height: 0.45 });
+```
+
+It finds what the text scrolls with by itself. Where a bar lies over the text, say so with
+`frameOf: (dom) => ({ top, height })`, and with `scrollerOf` what it scrolls with.
+
+## Changes
+
+Holds the text against an earlier version.
+
+```ts
+import { Changes, countEdits, findEdits, showChanges } from 'inkstone-tiptap';
+
+const before = editor.schema.nodeFromJSON(earlier);
+const { key, meta } = showChanges(before, 0);
+editor.view.dispatch(editor.state.tr.setMeta(key, meta));
+
+countEdits(editor.state.doc, findEdits(before, editor.state.doc)); // { added: 7, removed: 2 }
+```
+
+With a number, every edit is shown word by word, with what was taken out, and that one is
+picked. Without one, only the blocks that changed are marked. `showChanges(null)` ends it.
+
+The classes are yours to style: `ed-put`, `ed-cut` and `ed-restyled` for words, `ed-put-block`
+and `ed-cut-block` for blocks, `ed-here` for the picked one, and `ed-changed`,
+`ed-changed-text` and `ed-gone` without a number. `prefix` changes `ed-`.
+
+### On a server
+
+The comparison itself needs no editor and no page:
+
+```ts
+import { applyHunk, diff, splitHunk } from 'inkstone-tiptap/diff';
+
+const hunks = diff(before, after); // two ProseMirror documents
+```
+
+Each hunk can be taken or left by itself. `splitHunk(before, hunk)` breaks one up further,
+word by word, so that comments and carets next to it stay where they are. Apply them from last to
+first: `hunks.toReversed().reduce(applyHunk, before)`. A Chinese sentence is compared character
+by character, and two lines with little in common count as one gone and one new.
+
+## Composing
+
+For editors with several people in them. Chinese, Japanese and Korean are typed as letters that become
+a word, and when somebody else's edit arrives near it meanwhile, browsers drop the word.
+This tells you when to wait:
+
+```ts
+Composing.configure({
+  hold: () => {
+    connection.pause();
+    return () => connection.resume();
+  },
+});
+```

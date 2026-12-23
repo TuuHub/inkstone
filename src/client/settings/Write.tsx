@@ -9,7 +9,7 @@ import { sentence, t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { allows, languageName, ownName, useSettings, useWorld } from '../library.tsx';
 import { FONT_NAMES, loadFace } from '../look.ts';
-import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
+import { Choose, ChooseAny, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { prefer, setTextSize, usePrefs } from '../prefs.ts';
 import { KIND } from '../screen.ts';
 import { canKeep, clearsSoon, setOffline, useOfflineMode } from '../sync/offline.ts';
@@ -151,6 +151,8 @@ function OfflineMode() {
 
 const WIDTHS: [Prefs['width'], string][] = [['narrow', t('Narrow')], ['regular', t('Regular')], ['wide', t('Wide@width')]];
 const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['typewriter', t('Typewriter@focus')], ['sentence', t('Sentence')], ['paragraph', t('Paragraph')]];
+const SHOWN = [['tools', t('Floating tools'), 'letter'], ['count', t('Word count'), 'hash']] as const;
+const TYPED = [['spell', t('Spell check'), 'spell'], ['quotes', t('Smart punctuation'), 'marks']] as const;
 
 export function Write() {
   const prefs = usePrefs();
@@ -173,10 +175,8 @@ export function Write() {
       </Group>
       <Group name={t('Editing')}>
         <Row name={t('Focus mode')} icon="focus"><Choose label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
-        <SwitchRow name={t('Floating tools')} icon="letter" on={prefs.tools} onChange={(tools) => prefer({ tools })} />
-        <SwitchRow name={t('Word count')} icon="hash" on={prefs.count} onChange={(count) => prefer({ count })} />
-        <SwitchRow name={t('Spell check')} icon="spell" on={prefs.spell} onChange={(spell) => prefer({ spell })} />
-        <SwitchRow name={t('Smart punctuation')} icon="marks" on={prefs.quotes} onChange={(quotes) => prefer({ quotes })} />
+        <Row name={t('Show@list')} icon="eye"><ChooseAny label={t('Show@list')} on={prefs} options={SHOWN} onChange={(id, on) => prefer({ [id]: on })} /></Row>
+        <Row name={t('Typing aids')} icon="keyboard"><ChooseAny label={t('Typing aids')} on={prefs} options={TYPED} onChange={(id, on) => prefer({ [id]: on })} /></Row>
       </Group>
       <NewPosts />
       <OfflineMode />

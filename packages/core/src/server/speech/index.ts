@@ -6,11 +6,15 @@ import { createHash } from 'node:crypto';
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
-import { mergeText } from '../../../../merge/src/index.ts';
+import { follow, mergeText } from '../../../../merge/src/index.ts';
+import { offered, speak, SpeechError, type Wish as Said } from '../../../../speech/src/makers.ts';
+import { joinMp3 } from '../../../../speech/src/sound.ts';
+import { pronounced, secondsOf } from '../../../../speech/src/text.ts';
+import { lineOf, LINES, MAKERS, newestOf, priceOf, VOICES, type Maker } from '../../../../speech/src/voices.ts';
 import { bodyId, inLang, langsOf, postOfBody, type Post } from '../../shared/model.ts';
 import {
-  goesOn, lineOf, LINES, MAKERS, newestOf, NEW_CHOICE, OWNERS, partsOf, priceOf, pronounced, readChoice, secondsOf, STYLE_LIMIT, VOICES, withChoice,
-  type Audio, type Choice, type Maker, type Reading, type SpeechSettings, type Spoken, type Trouble,
+  NEW_CHOICE, OWNERS, partsOf, readChoice, STYLE_LIMIT, withChoice,
+  type Audio, type Choice, type Reading, type SpeechSettings, type Spoken, type Trouble,
 } from '../../shared/speech.ts';
 import { beginningOf } from '../../shared/speech-begins.ts';
 import type { Config } from '../config.ts';
@@ -18,8 +22,16 @@ import type { Database } from '../db.ts';
 import type { Files } from '../files.ts';
 import type { Store } from '../store.ts';
 import type { Texts } from '../text.ts';
-import { isReady, mayAsk, offered, speak, SpeechTrouble, type Wish } from './makers.ts';
-import { join } from './sound.ts';
+
+type Wish = Required<Said>;
+
+/** What stops a reading here, besides whoever reads. */
+class SpeechTrouble extends Error {
+  constructor(readonly kind: Trouble['kind'], readonly said?: string) { super(said ?? kind); }
+}
+
+/** Whether there is enough to ask with. */
+const isReady = ({ maker, models, voices, address }: Choice, keyed: boolean): boolean => (maker === 'custom' ? Boolean(address && models.custom && voices.custom) : keyed);
 
 /** What was said about one stretch, and the last it was made as. */
 interface Kept { source: string; own?: string; behind?: true; style?: string; skip?: true; last?: string }
@@ -87,7 +99,7 @@ export class Speech {
     if ('bad' in read) return read.bad;
     const { choice } = this;
     const { address } = read.set;
-    if (address && !this.config.ready && !await mayAsk(address, this.config.speech)) return 'inside';
+    if (address && !this.config.ready && !await this.config.speech.mayAsk(address)) return 'inside';
     const next = withChoice(choice, read.set);
     this.db.transaction(() => {
       this.db.query('DELETE FROM speech').run();
@@ -152,8 +164,8 @@ export class Speech {
   private async speak(wish: Wish, secret: string): ReturnType<typeof speak> {
     const { ready } = this.config;
     if (ready) {
-      const sound = ready.read(wish.said, wish.voice);
-      if (!sound) throw new SpeechTrouble({ kind: 'demo' });
+      const sound = ready.read(wish.text, wish.voice);
+      if (!sound) throw new SpeechTrouble('demo');
       return sound;
     }
     const read = (model: string) => speak({ ...wish, model }, secret, this.config.speech);
@@ -161,7 +173,7 @@ export class Speech {
     try {
       return await read(first!);
     } catch (error) {
-      if (!lineOf(wish.maker, wish.model) || !(error instanceof SpeechTrouble) || !['other', 'key'].includes(error.trouble.kind)) throw error;
+      if (!lineOf(wish.maker, wish.model) || !(error instanceof SpeechError) || !['other', 'key'].includes(error.kind)) throw error;
       await this.lookAround(wish.maker, MINUTE);
       const other = this.readersOf(wish.maker, wish.model).find((id) => id !== first);
       if (!other) throw error;
@@ -186,10 +198,10 @@ export class Speech {
     return own && (maker === 'custom' || VOICES[maker].some(({ id }) => id === own)) ? own : voices[maker];
   }
   private wish(choice: Choice, said: string, voice: string, style: string): Wish {
-    return { maker: choice.maker, model: choice.models[choice.maker], address: choice.maker === 'custom' ? choice.address : '', voice, style: style.trim(), said: pronounced(said, choice.says) };
+    return { maker: choice.maker, model: choice.models[choice.maker], address: choice.maker === 'custom' ? choice.address : '', voice, style: style.trim(), text: pronounced(said, choice.says) };
   }
   /** By the line and not by the model it had: a newer one must not make all that is there out of date, and be paid for again. */
-  private keyOf = (wish: Wish): string => createHash('sha256').update(JSON.stringify([wish.maker, wish.model, wish.address, wish.voice, wish.style, wish.said])).digest('hex').slice(0, 32);
+  private keyOf = (wish: Wish): string => createHash('sha256').update(JSON.stringify([wish.maker, wish.model, wish.address, wish.voice, wish.style, wish.text])).digest('hex').slice(0, 32);
   private take = (key: string): Take | null => this.db.query<Take, [string]>('SELECT key, name, seconds FROM speech_takes WHERE key = ?').get(key);
 
   /** No more than a few at once: makers turn away whoever asks for all of it together. */
@@ -215,10 +227,10 @@ export class Speech {
     const work = this.inTurn(async () => {
       if (stopped()) return null;
       const { limit } = this.choice;
-      const about = priceOf(wish.maker, wish.model, secondsOf(wish.said));
-      if (limit && about !== null && this.spent.cost + about > limit) throw new SpeechTrouble({ kind: 'limit' });
+      const about = priceOf(wish.maker, wish.model, secondsOf(wish.text));
+      if (limit && about !== null && this.spent.cost + about > limit) throw new SpeechTrouble('limit');
       const secret = this.key(wish.maker);
-      if (!secret && wish.maker !== 'custom') throw new SpeechTrouble({ kind: 'missing' });
+      if (!secret && wish.maker !== 'custom') throw new SpeechTrouble('missing');
       const { mp3, seconds } = await this.speak(wish, secret);
       const cost = priceOf(wish.maker, wish.model, seconds);
       const at = new Date().toISOString();
@@ -233,7 +245,7 @@ export class Speech {
   }
 
   private async keep(mp3: Uint8Array): Promise<string> {
-    const url = await this.files.keepOwn('audio/mpeg', mp3).catch(() => { throw new SpeechTrouble({ kind: 'other', said: 'The sound could not be kept' }); });
+    const url = await this.files.keepOwn('audio/mpeg', mp3).catch(() => { throw new SpeechTrouble('other', 'The sound could not be kept'); });
     return url.slice('/media/'.length);
   }
 
@@ -254,7 +266,7 @@ export class Speech {
   dropTry(id: number): void { this.db.query('DELETE FROM speech_tries WHERE id = ?').run(id); }
 
   private asTrouble(error: unknown): Trouble {
-    if (error instanceof SpeechTrouble) return error.trouble;
+    if (error instanceof SpeechTrouble || error instanceof SpeechError) return { kind: error.kind, ...(error.said ? { said: error.said } : {}) };
     console.error('speech', error);
     return { kind: 'other' };
   }
@@ -272,7 +284,7 @@ export class Speech {
   /** What was said about each stretch, brought to the text as it stands now. */
   private follow(plan: Plan, sources: string[]): Plan {
     if (sources.length === plan.parts.length && sources.every((source, at) => source === plan.parts[at]!.source)) return plan;
-    const from = goesOn(plan.parts.map(({ source }) => source), sources);
+    const from = follow(plan.parts.map(({ source }) => source), sources);
     let gone = [...plan.parts.filter((part, at) => !from.includes(at) && says(part)), ...plan.gone];
     const parts = sources.map((source, at): Kept => {
       const was = from[at] === null ? gone.find((part) => part.source === source) : plan.parts[from[at]!];
@@ -309,7 +321,7 @@ export class Speech {
       const made = this.take(key);
       const under = this.going.has(key);
       const heard = made ?? (last ? this.take(last) : null);
-      const seconds = made?.seconds ?? secondsOf(wishes[at]!.said);
+      const seconds = made?.seconds ?? secondsOf(wishes[at]!.text);
       if (under) making += 1;
       if (!made && !skip) left = { parts: left.parts + 1, seconds: left.seconds + seconds, cost: left.cost };
       return { ...part, own: own ?? null, behind: Boolean(behind), style, skip: Boolean(skip), stand: under ? 'making' : made ? 'made' : heard ? 'old' : 'none', url: heard && media(heard.name), seconds };
@@ -420,7 +432,7 @@ export class Speech {
         for (const [index, sound] of sounds.entries()) if (!sound) this.db.query('DELETE FROM speech_takes WHERE key = ?').run(known.takes[index]!.key);
         return;
       }
-      const { mp3, seconds, times } = await join(sounds as Uint8Array[]);
+      const { mp3, seconds, times } = await joinMp3(sounds as Uint8Array[]);
       this.db.query('INSERT INTO speech_wholes (key, name, seconds, parts) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO NOTHING').run(known.key, await this.keep(mp3), seconds, JSON.stringify(times));
     }).finally(() => this.going.delete(key));
     this.going.set(key, work);

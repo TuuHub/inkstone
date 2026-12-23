@@ -12,10 +12,10 @@ import { dirOf, MAIN } from '#core/shared/model.ts';
 import { photoBlock } from '#core/shared/pictures.ts';
 import { LINED, type Picture } from '#core/shared/text/cards.ts';
 import { Code, CodeColours } from './Code.tsx';
-import { CjkTyping } from '#core/shared/text/cjk.ts';
 import { CODE, textNodes } from '#core/shared/text/nodes.ts';
 import { CiteNode } from '#core/shared/text/paper.ts';
 import { t } from '#core/shared/words.ts';
+import { Changes, CjkTyping, Composing, showChanges } from '#tiptap/index.ts';
 import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
 import { useShell } from '../shell.ts';
@@ -36,14 +36,12 @@ import { Bookmark, Embed } from './cards/Pages.tsx';
 import { Tables } from './cards/Tables.tsx';
 import { hand, Widget } from './cards/Widget.tsx';
 import { Carets, type CaretHost } from './carets.ts';
-import { Composing } from './composing.ts';
-import { Changes, showChanges } from './changes.ts';
 import { CITES, citeItems, Cites, LOOKUP } from './cite.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
 import { Find } from './find.ts';
 import { Formula } from './Formula.tsx';
-import { Hand } from './hand.ts';
+import { inHand } from './hand.ts';
 import { HtmlBlock } from './HtmlBlock.tsx';
 import { useHost } from './host.ts';
 import { holdHere } from './here.ts';
@@ -178,11 +176,11 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Music.configure({ sources: songSources }),
       ...cards(files),
       CjkTyping,
-      ...(editable ? [Hand.configure({ lang })] : []),
+      ...(editable ? inHand(lang) : []),
       HtmlBlock,
       Maths, Equation, CiteNode, References, Numbers.configure({ lang }),
       Lint.configure({ grammar: grammarNow }),
-      Changes,
+      Changes.configure({ deletedBlock: () => t('Deleted block') }),
       Find,
       Align,
       Composing.configure({ hold: () => sync.compose(body) }),

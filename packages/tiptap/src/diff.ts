@@ -14,7 +14,7 @@ export interface Hunk {
 }
 
 /** The pairs both lists share, in order: a longest common subsequence. */
-function shared<T>(a: readonly T[], b: readonly T[], same: (a: T, b: T) => boolean): [number, number][] {
+export function shared<T>(a: readonly T[], b: readonly T[], same: (a: T, b: T) => boolean): [number, number][] {
   const lengths = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i -= 1) {
     for (let j = b.length - 1; j >= 0; j -= 1) {
@@ -60,7 +60,7 @@ export interface Piece { from: number; to: number; newFrom: number; newTo: numbe
 const MOST = 4_000_000;
 
 /** How `now` came out of `was`, both the content of one line. */
-export function pieces(was: Fragment, now: Fragment): Piece[] {
+export function diffLine(was: Fragment, now: Fragment): Piece[] {
   const [a, b] = [tokens(was), tokens(now)];
   const whole: Piece[] = [{ from: 0, to: was.size, newFrom: 0, newTo: now.size, same: false }];
   if (a.length * b.length > MOST) return whole;
@@ -130,7 +130,7 @@ function pairs(olds: ProseMirrorNode[], news: ProseMirrorNode[]): [number, numbe
 
 function compare(was: ProseMirrorNode, now: ProseMirrorNode, start: number, found: Hunk[]): void {
   if (was.inlineContent) {
-    const parts = pieces(was.content, now.content).filter((piece) => !piece.same);
+    const parts = diffLine(was.content, now.content).filter((piece) => !piece.same);
     if (!parts.length) return;
     const [first, last] = [parts[0]!, parts.at(-1)!];
     found.push({ from: start + first.from, to: start + last.to, content: now.content.cut(first.newFrom, last.newTo), inline: true });
@@ -162,16 +162,17 @@ function compare(was: ProseMirrorNode, now: ProseMirrorNode, start: number, foun
  * gives two. Made one after another, they leave alone what lies between them,
  * and with it whatever holds on to it.
  */
-export function steps(was: ProseMirrorNode, { from, to, content, inline }: Hunk): Hunk[] {
+export function splitHunk(was: ProseMirrorNode, { from, to, content, inline }: Hunk): Hunk[] {
   if (!inline) return [{ from, to, content, inline }];
-  return pieces(was.slice(from, to).content, content).filter((piece) => !piece.same).reverse()
+  return diffLine(was.slice(from, to).content, content).filter((piece) => !piece.same).reverse()
     .map((piece) => ({ from: from + piece.from, to: from + piece.to, content: content.cut(piece.newFrom, piece.newTo), inline }));
 }
 
-export const makeHunk = (doc: ProseMirrorNode, { from, to, content }: Hunk): ProseMirrorNode => doc.replace(from, to, new Slice(content, 0, 0));
+/** The text with that change made. */
+export const applyHunk = (doc: ProseMirrorNode, { from, to, content }: Hunk): ProseMirrorNode => doc.replace(from, to, new Slice(content, 0, 0));
 
 /** The changes that make `now` of `was`, first to last. */
-export function hunks(was: ProseMirrorNode, now: ProseMirrorNode): Hunk[] {
+export function diff(was: ProseMirrorNode, now: ProseMirrorNode): Hunk[] {
   const found: Hunk[] = [];
   compare(was, now, 0, found);
   return found;

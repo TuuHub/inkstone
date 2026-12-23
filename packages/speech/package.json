@@ -1,0 +1,19 @@
+{
+  "name": "inkstone-speech",
+  "version": "0.1.0",
+  "description": "Reads a long text out with Gemini, OpenAI or a voice of your own, as one MP3 that says when each paragraph is heard",
+  "license": "MIT",
+  "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/speech#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/TuuHub/inkstone.git", "directory": "packages/speech" },
+  "keywords": ["text-to-speech", "tts", "gemini", "openai", "kokoro", "mp3", "audio", "blog"],
+  "type": "module",
+  "sideEffects": false,
+  "exports": { ".": { "types": "./dist/types/src/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["dist/*.js", "dist/types/src"],
+  "scripts": {
+    "check": "tsc",
+    "build": "rm -rf dist && bun build src/index.ts --outdir=dist --packages=external && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
+    "prepublishOnly": "bun run check && bun run build"
+  },
+  "dependencies": { "@breezystack/lamejs": "^1.2.7" }
+}

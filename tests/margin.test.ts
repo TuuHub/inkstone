@@ -3,7 +3,7 @@ import { Fragment } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
 import { Texts } from '#core/server/text.ts';
-import { hunks, makeHunk, pieces } from '#core/shared/text/hunks.ts';
+import { applyHunk, diff, diffLine } from '#tiptap/diff.ts';
 import { findPlace, makePlace } from '#core/shared/text/places.ts';
 
 const texts = new Texts([]);
@@ -71,10 +71,10 @@ describe('a place in a text', () => {
 describe('two texts told apart', () => {
   const between = (was: string, now: string) => {
     const [before, after] = [texts.piece(was), texts.piece(now)];
-    const found = hunks(before, after);
+    const found = diff(before, after);
     // Taken one by one from the end, they add up to the other text.
     let whole = before;
-    for (const hunk of [...found].reverse()) whole = makeHunk(whole, hunk);
+    for (const hunk of [...found].reverse()) whole = applyHunk(whole, hunk);
     expect(whole.toJSON()).toEqual(after.toJSON());
     return found.map(({ from, to, content, inline }) => ({ was: before.textBetween(from, to, '|'), now: content.textBetween(0, content.size, '|'), inline }));
   };
@@ -100,8 +100,8 @@ describe('two texts told apart', () => {
   });
   test('a line written anew is shown whole, not in crumbs', () => {
     const line = (markdown: string) => texts.piece(markdown).firstChild!.content;
-    expect(pieces(line('今天下雨了所以没有出门'), line('窗外的声音很轻，像谁在翻书'))).toHaveLength(1);
-    expect(pieces(line('我觉得这个地方真的非常好看'), line('我觉得这个地方很好看')).filter((piece) => !piece.same)).toHaveLength(1);
-    expect(pieces(Fragment.empty, line('新的'))).toEqual([{ from: 0, to: 0, newFrom: 0, newTo: 2, same: false }]);
+    expect(diffLine(line('今天下雨了所以没有出门'), line('窗外的声音很轻，像谁在翻书'))).toHaveLength(1);
+    expect(diffLine(line('我觉得这个地方真的非常好看'), line('我觉得这个地方很好看')).filter((piece) => !piece.same)).toHaveLength(1);
+    expect(diffLine(Fragment.empty, line('新的'))).toEqual([{ from: 0, to: 0, newFrom: 0, newTo: 2, same: false }]);
   });
 });

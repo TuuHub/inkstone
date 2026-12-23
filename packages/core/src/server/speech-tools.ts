@@ -3,7 +3,9 @@
 // neither the key nor the address is told.
 
 import { inLang, langsOf, type Post } from '../shared/model.ts';
-import { CUES, READS, VOICES, type Choice, type Reading, type Trouble } from '../shared/speech.ts';
+import { CUES } from '../../../speech/src/text.ts';
+import { VOICES } from '../../../speech/src/voices.ts';
+import { READS, type Choice, type Reading, type Trouble } from '../shared/speech.ts';
 import { may, type Agent } from './auth.ts';
 import type { Config } from './config.ts';
 import { Mistake } from './mistake.ts';
@@ -65,7 +67,7 @@ export function speechTools({ speech, releases, config, post: postOf, lang: lang
     const { spent, tries, models } = speech.settings(false);
     return {
       ready: speech.ready, service: choice.maker, model: choice.models[choice.maker], models: [...models.lines.map(({ id, now }): Model => ({ model: id, always_the_newest: true, now })), ...models.fixed.map((id): Model => ({ model: id }))],
-      voice: choice.voices[choice.maker], voices: VOICES[choice.maker].map(({ id, tone }) => ({ voice: id, sounds: tone.split('@')[0]!.toLowerCase() })),
+      voice: choice.voices[choice.maker], voices: VOICES[choice.maker].map(({ id, tone }) => ({ voice: id, sounds: tone.toLowerCase() })),
       style: choice.style, pronunciation: choice.says.map(([written, spoken]) => ({ written, spoken })), reads: choice.reads, make_on_publish: choice.auto, player: choice.player,
       this_month: { minutes: round(spent.seconds / 60), dollars: round(spent.cost), limit: choice.limit || null },
       tries: tries.slice(0, 5).map(({ text, voice, style, url }) => ({ text, voice, style, audio: absolute(url) })),

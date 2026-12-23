@@ -6,7 +6,9 @@ import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
 import { bodyId, inLang, type Post } from '#core/shared/model.ts';
-import { CUES, partsOf, VOICES, type Choice, type Cue, type Reading, type Spoken } from '#core/shared/speech.ts';
+import { partsOf, type Choice, type Reading, type Spoken } from '#core/shared/speech.ts';
+import { CUES, type Cue } from '#speech/text.ts';
+import { VOICES } from '#speech/voices.ts';
 import { t, tongue } from '#core/shared/words.ts';
 import { ask, askAgain, heard } from './answers.ts';
 import { api } from './api.ts';
@@ -125,7 +127,7 @@ export function SpeechPanel({ post, lang, editor }: { post: Post; lang: string; 
       <div className="speech-top">
         {maker === 'custom'
           ? <label><span>{t('Voice')}</span><Line label={t('Voice')} placeholder={voices.custom} value={reading.voice} onSave={(voice) => void change({ voice })} /></label>
-          : <Choose label={t('Voice')} value={reading.voice} options={[['', t('{name} (default)', { name: voices[maker] })], ...VOICES[maker].filter(({ id }) => id !== voices[maker] || id === reading.voice).map(({ id, tone }): [string, string] => [id, t('{name}, {tone}', { name: id, tone: t(tone) })])]} onChange={(voice) => void change({ voice })} />}
+          : <Choose label={t('Voice')} value={reading.voice} options={[['', t('{name} (default)', { name: voices[maker] })], ...VOICES[maker].filter(({ id }) => id !== voices[maker] || id === reading.voice).map(({ id, tone }): [string, string] => [id, t('{name}, {tone}', { name: id, tone: t(`${tone}@voice`) })])]} onChange={(voice) => void change({ voice })} />}
         <Button icon="gear" label={t('Style of this post')} aria-expanded={styled} data-set={reading.style ? '' : undefined} onClick={() => setStyled(!styled)} />
       </div>
       {styled && <div className="speech-style"><Kept lines label={t('Style of this post')} placeholder={choice!.style || t('Style of this post')} value={reading.style} onSave={(style) => void change({ style })} /></div>}

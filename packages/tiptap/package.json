@@ -1,0 +1,22 @@
+{
+  "name": "inkstone-tiptap",
+  "version": "0.1.0",
+  "description": "Extensions for Tiptap: Markdown typed with a Chinese keyboard, printed quotes and dashes, focus and typewriter mode, and what changed between two texts",
+  "license": "MIT",
+  "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/tiptap#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/TuuHub/inkstone.git", "directory": "packages/tiptap" },
+  "keywords": ["tiptap", "tiptap-extension", "prosemirror", "cjk", "chinese", "markdown", "typewriter", "focus-mode", "smart-quotes", "diff"],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./dist/types/src/index.d.ts", "default": "./dist/index.js" },
+    "./diff": { "types": "./dist/types/src/diff.d.ts", "default": "./dist/diff.js" }
+  },
+  "files": ["dist/*.js", "dist/types/src"],
+  "scripts": {
+    "check": "tsc",
+    "build": "rm -rf dist && bun build src/index.ts src/diff.ts --outdir=dist --packages=external --splitting && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
+    "prepublishOnly": "bun run check && bun run build"
+  },
+  "peerDependencies": { "@tiptap/core": "^3.0.0", "@tiptap/pm": "^3.0.0" }
+}

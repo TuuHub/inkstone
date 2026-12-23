@@ -11,7 +11,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { blockIn, drawFound } from '#core/shared/blocks/draw.ts';
 import { pairsIn } from '#core/shared/blocks/read.ts';
 import { checkDirective } from '#core/shared/text/directives.ts';
-import { changesShown } from './changes.ts';
+import { changesShown } from '#tiptap/index.ts';
 import { cleanHtml } from './clean.ts';
 import type { EditorHost } from './host.ts';
 import { PieceView, type Drawing } from './piece.ts';

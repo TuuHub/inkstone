@@ -285,12 +285,13 @@ export function ChooseAny<Id extends string>({ label, on, options, always, onCha
   label: string;
   on: Readonly<Record<Id, boolean>>;
   options: readonly (readonly [Id, string, IconName])[];
-  always: string;
+  /** What is there whatever is ticked. */
+  always?: string;
   onChange: (id: Id, on: boolean) => void;
 }) {
-  // In the middle of a line, after the first name.
-  const chosen = options.filter(([id]) => on[id]).map(([, name]) => name.toLowerCase());
-  const said = chosen.length === options.length ? t('All@any') : chosen.length > 2 ? t('{name} and {n} more', { name: always, n: chosen.length }) : listed([always, ...chosen]);
+  // The first name begins the line, and the others are in the middle of it.
+  const [first, ...more] = [...(always ? [always] : []), ...options.filter(([id]) => on[id]).map(([, name]) => name)];
+  const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : first === undefined ? t('Off') : more.length > 2 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => name.toLowerCase())]);
   return (
     <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" size={12} /></Button>}>
       {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon]) => ({ id: `is-${id}`, label: name, icon, checked: on[id], run: () => onChange(id, !on[id]) }))} />}

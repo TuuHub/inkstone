@@ -6,6 +6,7 @@ import '@fontsource-variable/geist-mono/index.css';
 import '@fontsource-variable/inter/index.css';
 import './fonts/font-maths.css';
 import '#ui/tokens.css';
+import '#ui/parts.css';
 import './styles.css';
 import './ui/glass.css';
 
