@@ -2,14 +2,26 @@
   "name": "inkstone-ui",
   "version": "0.1.0",
   "private": true,
-  "description": "What Inkstone looks like: its measures, colours and parts, for any page that wants to look the same",
+  "description": "A calm design system for writing tools: measures and colours as CSS custom properties, and React parts that become sheets on a phone",
   "license": "MIT",
   "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/ui#readme",
   "repository": { "type": "git", "url": "git+https://github.com/TuuHub/inkstone.git", "directory": "packages/ui" },
-  "keywords": ["design-system", "design-tokens", "react"],
+  "keywords": ["design-system", "design-tokens", "react", "react-components", "css-variables", "dark-mode", "menu", "command-palette", "bottom-sheet", "cjk"],
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./tokens.css": "./src/tokens.css" },
-  "files": ["src"],
+  "sideEffects": ["**/*.css"],
+  "exports": {
+    ".": { "types": "./dist/types/src/index.d.ts", "default": "./dist/index.js" },
+    "./style.css": "./dist/style.css",
+    "./tokens.css": "./dist/tokens.css",
+    "./base.css": "./dist/base.css",
+    "./parts.css": "./dist/parts.css"
+  },
+  "files": ["dist/*.js", "dist/*.css", "dist/types/src"],
+  "scripts": {
+    "check": "tsc",
+    "build": "rm -rf dist && bun build src/index.ts --outdir=dist --packages=external --banner='\"use client\";' && cp src/*.css dist && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
+    "prepublishOnly": "bun run check && bun run build"
+  },
   "dependencies": { "@floating-ui/dom": "^1.8.1" },
   "peerDependencies": { "react": ">=19", "react-dom": ">=19" }
 }
