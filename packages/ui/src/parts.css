@@ -463,7 +463,7 @@ form.set-row > input.field + div { flex: none; }
   .set-tail .switch { --thumb: 24px; }
   .set-row { min-height: calc(var(--size-finger) + 2 * var(--space-2)); }
   /* A question ends in two of one width, 12 from its edges: 22 and 12 are 34. */
-  .dialog-sure, .dialog-set, .dialog-command { --round: var(--radius-sheet); }
+  .dialog { --round: var(--radius-sheet); }
   .dialog-command .row { min-height: var(--size-touch); padding-inline: var(--space-3); }
   /* Side by side, neither the name nor what is said of it could be read. */
   .dialog-command .row:has(> .row-hint) { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 0; padding-block: var(--space-2); }

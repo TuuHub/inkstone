@@ -43,7 +43,7 @@ function LinkDialog({ onClose }: { onClose: () => void }) {
       <h2>{t('Sign in on another device')}</h2>
       <div className="link-code">{code && <img src={code} alt={t('QR code of the sign-in link')} />}</div>
       <p>{t('Scan with the other device within 10 minutes')}</p>
-      <div>
+      <div className="dialog-foot">
         <Button onClick={onClose}>{t('Done')}</Button>
         <Button kind="plain" icon="copy" disabled={!link} onClick={() => void navigator.clipboard.writeText(link).then(() => say(t('Copied')))}>{t('Copy link')}</Button>
       </div>

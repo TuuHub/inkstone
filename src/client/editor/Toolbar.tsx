@@ -1,5 +1,5 @@
 import { posToDOMRect, type Editor } from '@tiptap/core';
-import { NodeSelection } from '@tiptap/pm/state';
+import { NodeSelection, type Transaction } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
@@ -10,7 +10,7 @@ import { Icon } from '#ui/icons.tsx';
 import { KEYS } from '../shortcuts.ts';
 import { Menu, Pop, useTip, type MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';
-import { useFloating } from './floating.ts';
+import { TO_WRITE_OVER, useFloating } from './floating.ts';
 import { find, type Targets } from './posts.ts';
 import { BOXES, Glyph, kindAt, LISTS, TEXTS, turnInto } from './menu.ts';
 
@@ -240,8 +240,16 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
     };
   }, [editor]);
 
+  /** What was chosen only so that it can be written over. There is nothing to format in it. */
+  const over = React.useRef('');
   React.useEffect(() => {
-    setDismissed(false);
+    const note = ({ transaction: tr }: { transaction: Transaction }) => { if (tr.getMeta(TO_WRITE_OVER)) over.current = `${tr.selection.from}:${tr.selection.to}`; };
+    editor.on('transaction', note);
+    return () => { editor.off('transaction', note); };
+  }, [editor]);
+  React.useLayoutEffect(() => {
+    setDismissed(over.current === `${now.from}:${now.to}`);
+    over.current = '';
   }, [now.from, now.to]);
 
   React.useImperativeHandle(handle, () => ({

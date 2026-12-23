@@ -9,7 +9,7 @@ const tokens = await Bun.file('packages/ui/src/tokens.css').text();
 const BY_HAND = {
   corners: [50, '--radius-…, or .nest for what lies inside something round'],
   letters: [102, '--font-…'],
-  room: [263, '--space-…'],
+  room: [262, '--space-…'],
   shadows: [33, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [16, '--z-…'],
   time: [61, '--quick, --base, --slow'],

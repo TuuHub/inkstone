@@ -180,6 +180,28 @@ test('hands that know Markdown get what they mean', async ({ inside: page }) => 
   await expect(text.locator('ul[data-type="taskList"]')).toHaveCount(0);
 });
 
+test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/poem');
+  await page.keyboard.press('Enter');
+  const quote = textOf(page).locator('blockquote').filter({ hasText: '[!poem]' });
+  await expect(quote).toContainText('[!poem] Quiet night');
+  await expect(page.getByRole('toolbar', { name: 'Formatting' })).toHaveCount(0);
+  await page.keyboard.type('Rain');
+  await expect(quote).toHaveText('[!poem] Rain');
+});
+
+test('what the page of a post can do is found by its name', async ({ inside: page }) => {
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('export');
+  await expect(page.getByRole('option', { name: 'Export › Word' })).toBeVisible();
+  await page.getByRole('combobox').fill('version history');
+  await page.getByRole('option', { name: 'Version history' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Version history' })).toBeVisible();
+});
+
 test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();

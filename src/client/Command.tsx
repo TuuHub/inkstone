@@ -31,6 +31,12 @@ interface Act extends Choice { words: string; name: IconName; run: () => void }
 /** What is on the panel of a space. The first site always goes out. */
 const MANNERS = [t('Publish to site'), t('Manual order'), t('Writing status'), t('Start from template'), t('Writing conventions')];
 
+/** What the page of a post can do too. It has buttons for it, so it is only there for whoever asks by name. */
+const ON_POST: [id: string, icon: IconName, words: string][] = [
+  ['publish', 'upload', 'publish fabu'], ['preview', 'eye', 'preview yulan'], ['export', 'down-tray', 'export download daochu xiazai 下载'],
+  ['history', 'clock', 'versions history banben lishi'], ['panel', 'panel', 'properties fields shuxing ziduan 字段'], ['speech', 'wave', 'speech listen langdu'],
+];
+
 export function Command({ onClose }: { onClose: () => void }) {
   const world = useWorld();
   const { sync, read } = world;
@@ -61,6 +67,11 @@ export function Command({ onClose }: { onClose: () => void }) {
           },
         })),
       ...(find ? [{ id: 'find', keys: KEYS.find, name: 'search', label: writes ? t('Find and replace') : find.label, words: 'find search replace chazhao tihuan sousuo 查找 替换', run: () => find.run?.() } satisfies Act] : []),
+      ...(!words ? [] : ON_POST.flatMap(([id, name, also]): Act[] => {
+        const item = onPage(id);
+        if (!item || item.disabled) return [];
+        return (item.more ?? [item]).map((one) => ({ id: `post-${id}-${one.id}`, name, keys: one.keys, label: one === item ? item.label : `${item.label} › ${one.label}`, words: also, run: () => one.run?.() }));
+      })),
       ...(!placed ? [] : [{ id: 'copy', keys: KEYS.copy, name: 'copy', label: t('Copy link'), words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act]),
       ...(!writes || !placed ? [] : [{ id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
       { id: 'list', keys: KEYS.unlisted, name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : here.visibility === 'page' ? t('Make a post') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,
