@@ -265,7 +265,7 @@ function Library({ onHide }: { onHide: () => void }) {
   const world = useWorld();
   const { library } = world;
   const posts = usePosts();
-  const { openCommand, openHelp } = useShell();
+  const { openCommand, openHelp, tabs } = useShell();
   const route = useRoute();
   const trash = useTrash();
   const [templates, snippets] = [useKeptPosts('template'), useKeptPosts('snippet')];
@@ -286,6 +286,8 @@ function Library({ onHide }: { onHide: () => void }) {
   const lent = posts.filter((post) => isLent(post.space) && spaces.some(({ id }) => id === post.space));
   const { person } = library;
   const me = person ?? first;
+  // Where there is a bar at the foot, they are the line at the top.
+  const glass = tabs ? 'glass' : '';
   return (
     <>
       <div className="side-top">
@@ -317,21 +319,23 @@ function Library({ onHide }: { onHide: () => void }) {
       </div>
       {library.demo && <OwnCopy hours={library.demo.hours} />}
       <div className="side-foot">
-        {me && <Link to={to.settings('account')} className="side-row side-me">{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link>}
-        {shows('github') && <Button icon="github" label="GitHub" onClick={() => void window.open(HOME, '_blank', 'noopener')} />}
-        <Pop label={t('Help')} placement="top-end" button={(props) => <Button icon="help" label={t('Help')} {...props} />}>
-          {(close) => (
-            <Menu
-              onDone={close}
-              items={[
-                { id: 'docs', label: t('Docs'), icon: 'book', run: () => go(to.doc()) },
-                { id: 'writing', label: t('Writing help'), icon: 'text', keys: KEYS.help, run: openHelp },
-                { id: 'shortcuts', label: t('Shortcuts'), icon: 'keyboard', keys: KEYS.guide, run: openShortcuts },
-              ]}
-            />
-          )}
-        </Pop>
-        <Button icon="gear" label={t('Settings')} onClick={() => go(to.settings())} />
+        {me && <Link to={to.settings('account')} className={`side-row side-me ${glass}`} aria-label={me.name}>{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link>}
+        <span className={`side-keys ${glass}`}>
+          {shows('github') && <Button icon="github" label="GitHub" onClick={() => void window.open(HOME, '_blank', 'noopener')} />}
+          <Pop label={t('Help')} placement="top-end" button={(props) => <Button icon="help" label={t('Help')} {...props} />}>
+            {(close) => (
+              <Menu
+                onDone={close}
+                items={[
+                  { id: 'docs', label: t('Docs'), icon: 'book', run: () => go(to.doc()) },
+                  { id: 'writing', label: t('Writing help'), icon: 'text', keys: KEYS.help, run: openHelp },
+                  { id: 'shortcuts', label: t('Shortcuts'), icon: 'keyboard', keys: KEYS.guide, run: openShortcuts },
+                ]}
+              />
+            )}
+          </Pop>
+          <Button icon="gear" label={t('Settings')} onClick={() => go(to.settings())} />
+        </span>
       </div>
     </>
   );

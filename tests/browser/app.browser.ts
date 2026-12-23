@@ -348,6 +348,26 @@ test.describe('on a phone', () => {
     await expect(slide).toHaveValue('18');
   });
 
+  test('what comes up from below goes down again with a finger', async ({ inside: page }) => {
+    await page.goto('/p/demo-trip');
+    const more = page.locator('.head').getByRole('button', { name: 'More' });
+    const way = page.locator('.hang-way');
+    await more.tap();
+    await expect(page.getByRole('menuitem', { name: 'Version history' })).toBeVisible();
+    // Not far enough, and it comes back.
+    await way.evaluate((of) => of.scrollTo({ top: of.scrollTop - 40, behavior: 'instant' }));
+    await page.waitForTimeout(600);
+    await expect(page.getByRole('menuitem', { name: 'Version history' })).toBeVisible();
+    await way.evaluate((of) => of.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(way).toHaveCount(0);
+    await expect(page.locator('.shade')).toHaveCount(0);
+    await more.tap();
+    await page.getByRole('menuitem', { name: 'Properties' }).tap();
+    await expect(page.locator('.under .panel')).toBeVisible();
+    await way.evaluate((of) => of.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(page.locator('.under')).toHaveCount(0);
+  });
+
   test('the settings are a list, and back leads the way one came', async ({ inside: page }) => {
     await page.goto('/drafts');
     await page.goto('/settings');

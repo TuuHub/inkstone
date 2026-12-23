@@ -44,6 +44,8 @@ const ABOUT = 0.43;
 const LINE_PX = 48;
 /** All of Safari stops while it brings the keyboard. What has set out by then is not seen to go, but to have gone. */
 const STOPS_MS = 40;
+/** So long after a field was left does the keyboard set out. */
+const GOES_MS = 80;
 /** So many of the screen's pictures pass at most before something sets out. */
 const FRAMES = 14;
 const NO_LETTERS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']);
@@ -82,9 +84,10 @@ export function glides(ref: React.RefObject<HTMLElement | null>, how: KeyframeAn
       glide?.cancel();
       const way = from - (ref.current?.getBoundingClientRect().top ?? from);
       if (Math.abs(way) <= 1 || still()) return;
-      const one = glide = ref.current!.animate({ translate: [`0 ${way}px`, '0 0'] }, how);
+      const comes = page.hasAttribute('data-keys');
+      const one = glide = ref.current!.animate({ translate: [`0 ${way}px`, '0 0'] }, held && !comes ? { ...how, delay: GOES_MS, fill: 'backwards' } : how);
       const there = window.innerHeight - (window.visualViewport?.height ?? 0) > LEAST_PX;
-      if (!held || there || !isPhoneSafari() || !page.hasAttribute('data-keys')) return;
+      if (!held || there || !comes || !isPhoneSafari()) return;
       one.pause();
       afterStop(() => { if (one === glide) one.play(); });
     });
@@ -240,6 +243,8 @@ export function watchKeyboard(): void {
       const text = groundOf(last!);
       if (text && !still() && Math.abs(box.scrollTop - was) >= 1) void slide(text, box.scrollTop - was);
     }
+    // The keyboard has gone, and so has the push. Safari still draws the line as high as it was then.
+    if (before.keys && !keys && flow && isPhoneSafari()) stir();
     if (!field || !keys || flow) return;
     // The page was pushed up for the caret. It is scrolled there instead, so that what is over it stays.
     if (high > before.high) { const [box] = scrollersOf(field); if (box) box.scrollTop += high - before.high; }
@@ -263,13 +268,13 @@ export function watchKeyboard(): void {
 
   // While there is a keyboard Safari scrolls to the caret and leaves the line at the top undrawn, though it is there.
   // It is drawn again when it moves, be it by a pixel.
+  const stir = () => {
+    page.style.setProperty('--nudge', '-1px');
+    requestAnimationFrame(() => requestAnimationFrame(() => page.style.removeProperty('--nudge')));
+  };
   const nudge = () => {
     window.clearTimeout(settled);
-    if (!had.keys || !flow || !isPhoneSafari()) return;
-    settled = window.setTimeout(() => {
-      page.style.setProperty('--nudge', '-1px');
-      requestAnimationFrame(() => requestAnimationFrame(() => page.style.removeProperty('--nudge')));
-    }, SETTLED_MS);
+    if (had.keys && flow && isPhoneSafari()) settled = window.setTimeout(stir, SETTLED_MS);
   };
   window.addEventListener('scroll', () => {
     if (stays !== null && Math.abs(window.scrollY - stays) > 1) window.scrollTo({ top: stays, behavior: 'instant' });

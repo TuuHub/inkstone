@@ -55,10 +55,20 @@
   /* A button by finger that has room around it, and one that has none. */
   --size-finger: 36px;
   --size-touch: 44px;
+  /* What ends a sheet, a dialog or the door. */
+  --size-end: var(--size-touch);
   /* In the letters of the place it stands in, so that an icon is as tall as the words beside it at any size. */
   --icon: round(1.25em, 1px);
   --dot: round(1.077em, 1px);
   --icon-small: round(0.92em, 1px);
+
+  /* The bars of a phone, as Apple measures its own. Above a page: one button high, and room under it. */
+  --head-high: 54px;
+  /* Over its foot: how high the bar is, how far from the edges, what lies between two of them, and between its end and a place in it. */
+  --bar-high: 62px;
+  --bar-edge: 21px;
+  --bar-between: 8px;
+  --bar-in: 4px;
 
   /* Corners. What lies inside something round is less round, by just the room between them: see `.nest`. */
   --radius-xs: 4px;
@@ -67,6 +77,9 @@
   --radius-l: 16px;
   --radius-xl: 20px;
   --radius-full: 999px;
+  /* What holds rows with buttons in them, and what comes up from below and holds such cards. */
+  --radius-card: var(--radius-m);
+  --radius-sheet: var(--radius-xl);
 
   /* An edge, what can be moved, and what floats. */
   --shadow-edge: 0 0 0 1px var(--line);
@@ -81,6 +94,9 @@
   --shadow-lift: 0 0 0 0.5px light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.06)), 0 1px 3px light-dark(rgb(38 37 35 / 0.12), rgb(0 0 0 / 0.35));
   --shadow: 0 0 0 1px light-dark(rgb(38 37 35 / 0.07), rgb(255 253 249 / 0.08)), 0 2px 5px light-dark(rgb(38 37 35 / 0.04), rgb(0 0 0 / 0.3)), 0 12px 32px light-dark(rgb(38 37 35 / 0.09), rgb(0 0 0 / 0.45));
 
+  /* Of a page that lies over the one it was opened from, at its left. */
+  --shadow-page: -8px 0 32px light-dark(rgb(38 37 35 / 0.1), rgb(0 0 0 / 0.5));
+
   /* What lies over what. Inside a part, 1 to 9 are its own. */
   --z-stick: 30;
   --z-side: 55;
@@ -91,24 +107,36 @@
 
   /* Letters. `--type` makes all of them larger or smaller. */
   --type: 1;
+  /* By how much what can be pressed grows with them. */
+  --grow: 1;
   --sans: 'Inter Variable', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   --code: 'Geist Mono Variable', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
-  --font-note: 450 calc(12px * var(--type)) / calc(20px * var(--type)) var(--sans);
-  --font-ui: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--sans);
+  /* Never under 11, however small the letters set on a phone are. */
+  --font-note: 450 max(11px, calc(12px * var(--type))) / calc(20px * var(--type)) var(--sans);
+  --font-ui: 450 max(11px, calc(13px * var(--type))) / calc(20px * var(--type)) var(--sans);
   --font-row: 450 calc(14px * var(--type)) / calc(20px * var(--type)) var(--sans);
   --font-lead: 450 calc(15px * var(--type)) / calc(24px * var(--type)) var(--sans);
   /* What something is called, in a list of them. */
   --font-name: 550 calc(17px * var(--type)) / calc(28px * var(--type)) var(--sans);
   /* On a phone, as large as the phone's own words (Apple's Body). */
   --font-touch-row: 450 calc(16px * var(--type)) / calc(22px * var(--type)) var(--sans);
-  --font-touch: 450 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
   /* Not smaller, however small the rest is: Safari on a phone draws near to a field with less than 16px. */
   --font-field: 450 max(16px, calc(16px * var(--type))) / calc(24px * var(--type)) var(--sans);
   --font-head: 650 calc(20px * var(--type)) / calc(28px * var(--type)) var(--sans);
   --font-title: 650 calc(24px * var(--type)) / calc(32px * var(--type)) var(--sans);
-  --font-title-touch: 650 calc(28px * var(--type)) / calc(36px * var(--type)) var(--sans);
   --font-code: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--code);
   --weight-strong: 550;
+  /* On a phone they go in the steps of Apple's text styles: Title 1, Headline, Body, Subheadline, Footnote, Caption. */
+  --font-touch-title: 700 calc(28px * var(--type)) / calc(34px * var(--type)) var(--sans);
+  --font-touch-head: 600 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
+  --font-touch: 400 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
+  --font-touch-second: 400 calc(15px * var(--type)) / calc(20px * var(--type)) var(--sans);
+  /* Never under what Apple has at its smallest. */
+  --font-touch-note: 400 max(12px, calc(13px * var(--type))) / calc(18px * var(--type)) var(--sans);
+  /* Under a sign, in a place that does not grow. */
+  --font-touch-small: 400 clamp(11px, calc(12px * var(--type)), 13px) / 16px var(--sans);
+  /* Under a sign in the bar at the foot. That bar does not grow, so they do not either. */
+  --font-tab: 500 10px / 12px var(--sans);
 
   /* An arrow that says there is more. */
   --more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 8' fill='none' stroke='%23888580' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 2 4 4 4-4'/%3E%3C/svg%3E");
@@ -119,9 +147,28 @@
   --slow: 260ms;
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.25, 0.8, 0.35, 1);
+  /* A page that is pushed over another: as near as one curve comes to a spring that does not swing. Safari moves nothing by itself that has a curve in `linear()`. */
+  --pass-time: 480ms;
+  --pass: cubic-bezier(0.28, 0.41, 0.07, 1);
+}
+/* By finger a control is a capsule, and grows with the letters in it. What lies around it is rounder by the room between the two:
+   a button 36 high is 18, a card of rows 8 further out 26, and a sheet 8 around such cards 34. */
+@media (pointer: coarse) {
+  :root {
+    --grow: max(1, var(--type));
+    --size-finger: calc(36px * var(--grow));
+    --size-end: calc(var(--size-touch) * var(--grow));
+    --radius-card: calc(var(--size-finger) / 2 + var(--space-2));
+    --radius-sheet: calc(var(--radius-card) + var(--space-2));
+  }
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
+
+/* An iPhone has letters of its own, and every other app on it is set in them. */
+@supports (-webkit-touch-callout: none) {
+  :root { --sans: -apple-system, 'PingFang SC', sans-serif; }
+}
 
 /* What holds others says how round it is and how much room it leaves them, and they work out the rest. */
 .nest { padding: var(--pad); border-radius: var(--round); }

@@ -25,6 +25,8 @@ export interface MenuItem {
   many?: boolean;
   /** One of the few that are used most: on a phone a button over the rest. */
   tile?: boolean;
+  /** How many of them there are. */
+  count?: number;
   run?: () => void;
 }
 
@@ -94,6 +96,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
     >
       {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
       <span className="row-label">{item.label}</span>
+      {item.count !== undefined && <>{' '}<span className="row-count">{item.count}</span></>}
       {item.hint && (isKeys(item.hint) ? <Keys of={item.hint} /> : <span className="row-hint">{item.hint}</span>)}
       {item.keys && !item.hint && <Keys of={item.keys} />}
       {item.checked && <Icon name="check" />}

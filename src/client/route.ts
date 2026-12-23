@@ -7,6 +7,7 @@ import * as React from 'react';
 
 import { MAIN, type Post } from '#core/shared/model.ts';
 import { spoken } from '#core/shared/words.ts';
+import { passes, passing, stepped, type Way } from './pass.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] as const;
@@ -58,12 +59,17 @@ export const pages = {
 export const router = createRouter({
   routeTree: root.addChildren(pages),
   scrollRestoration: true,
+  // Another page begins at its top, though it scrolls in the same box. A text and the manual know where they were.
+  scrollToTopSelectors: ['.sheet:not(:has(.doc-page)) > .scroll'],
+  defaultViewTransition: passes,
   // The manual looks for the place in a page itself, once the page is there.
   defaultHashScrollIntoView: false,
   // Nothing here stands behind a `?`. What an app that wants in has there is its own, to the letter.
   parseSearch: (text) => (text ? { text } : {}),
   stringifySearch: ({ text }) => text ?? '',
 });
+// Before the router itself hears of it. Outside a browser it has none.
+if (typeof document !== 'undefined') router.history.subscribe(({ action }) => stepped(action.type));
 declare module '@tanstack/react-router' { interface Register { router: typeof router } }
 // Safari on a phone shows the page before under a finger that swipes back, but a blank one where the router alone
 // says how far down it was. Both know, and say the same. The router takes it back when a page is shown again.
@@ -97,7 +103,8 @@ export const to = {
 
 /** What to put where only a whole address will do, as in a new tab. */
 export const addressOf = (place: Place): string => router.buildLocation(place).href;
-export const go = (place: Place, how: 'push' | 'replace' = 'push'): void => void router.navigate({ ...place, replace: how === 'replace' });
+/** `way`: how the page comes on a phone, where it is not one further in. */
+export const go = (place: Place, how: 'push' | 'replace' = 'push', way?: Way): void => { if (way) passing(way); void router.navigate({ ...place, replace: how === 'replace' }); };
 
 /** A link that does not reload, and still opens in a new tab when asked to. The one that leads here says so. */
 export const Link = ({ to: place, ...rest }: { to: Place } & React.AnchorHTMLAttributes<HTMLAnchorElement>) =>
@@ -154,7 +161,7 @@ function readTrail(): Record<number, string> {
   try { return JSON.parse(globalThis.sessionStorage?.getItem(TRAIL) ?? '{}') as Record<number, string>; } catch { return {}; }
 }
 /** How many steps into the app this is. A place that took the place of another is no step. */
-const stepsIn = () => router.history.location.state.__TSR_index;
+export const stepsIn = (): number => router.history.location.state.__TSR_index;
 const behind = (): string | undefined => trail[stepsIn() - 1];
 const isList = (path: string) => !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(path);
 router.subscribe('onBeforeNavigate', ({ fromLocation }) => {
@@ -171,7 +178,7 @@ router.subscribe('onBeforeNavigate', ({ fromLocation }) => {
 export const leaveTo = (place: Place): void => {
   const last = behind();
   const path = router.buildLocation(place).pathname;
-  if (last !== undefined && (last === path || (isList(path) && isList(last)))) router.history.back(); else go(place);
+  if (last !== undefined && (last === path || (isList(path) && isList(last)))) router.history.back(); else go(place, 'push', 'out');
 };
-export const leaveSettings = (): void => { if (behind()?.match(/^\/(?!settings|docs)/u)) router.history.back(); else void router.navigate({ href: before.settings }); };
-export const leaveDocs = () => void router.navigate({ href: before.docs });
+export const leaveSettings = (): void => { if (behind()?.match(/^\/(?!settings|docs)/u)) router.history.back(); else { passing('out'); void router.navigate({ href: before.settings }); } };
+export const leaveDocs = () => { passing('out'); void router.navigate({ href: before.docs }); };

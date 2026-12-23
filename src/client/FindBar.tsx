@@ -8,7 +8,7 @@ import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
 import { foundIn, goBy, lookFor, replaceAll, replaceOne, selectedWords, takingBack } from './editor/find.ts';
-import { frameOf, scrollerOf } from './scroll.ts';
+import { frameOf, scrollOn } from './scroll.ts';
 import { pressed } from '#ui/keys.ts';
 import { KEYS } from './shortcuts.ts';
 import { Button, composing, say } from './ui/ui.tsx';
@@ -42,7 +42,7 @@ export function FindBar({ editor, scroller, asked, onClose }: { editor: Editor; 
       const way = top - frame.top - frame.height * 0.35;
       // A long way is no use to watch.
       const slow = Math.abs(way) < frame.height * 1.5 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (top < frame.top + 96 || bottom > frame.bottom - 48) scrollerOf(scroller).scrollBy({ top: way, behavior: slow ? 'smooth' : 'auto' });
+      if (top < frame.top + 96 || bottom > frame.bottom - 48) scrollOn(scroller, way, slow ? 'smooth' : 'auto');
       if (seen !== at) {
         const block = seen;
         block.classList.add('ed-found');

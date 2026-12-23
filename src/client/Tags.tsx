@@ -4,7 +4,7 @@ import { langsOf, SLUG, slugify, type Tag } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { languageName, usePosts, useSettings, useStatus, useTags, useWorld } from './library.tsx';
-import { Head } from './Head.tsx';
+import { Head, useLarge } from './Head.tsx';
 import { Entries, howListed } from './Posts.tsx';
 import { Line, Row } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
@@ -19,16 +19,15 @@ export function Tags({ sideOpen }: { sideOpen: boolean }) {
   const narrow = useMedia(NARROW);
   const status = useStatus();
   const counts = useTagCounts();
+  const [middle, large] = useLarge(t('Tags'));
   const tags = useTags().toSorted((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name));
   return (
     <>
-      <Head sideOpen={sideOpen}>
+      <Head sideOpen={sideOpen} middle={middle} end={<Button icon="plus" kind="plain" label={t('New tag')} onClick={() => nameTag(world.sync.createTag({ name: t('New tag'), slug: '' }))}>{!narrow && t('New tag')}</Button>}>
         {!narrow && <h1 className="head-title">{t('Tags')}</h1>}
-        <span className="head-space" />
-        <Button icon="plus" kind="plain" onClick={() => nameTag(world.sync.createTag({ name: t('New tag'), slug: '' }))}>{t('New tag')}</Button>
       </Head>
       <div className="scroll">
-        {narrow && <h1 className="shelf">{t('Tags')}</h1>}
+        {narrow && <h1 ref={large} className="shelf">{t('Tags')}</h1>}
         {tags.length === 0 ? <div className="blank"><p>{status !== 'starting' && t('No tags yet')}</p></div> : (
           <ul className="tag-list">
             {tags.map((tag) => (
@@ -73,6 +72,9 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
   // A name per language that is in use somewhere.
   const others = [...new Set([...languages.slice(1).filter((lang) => translate || all.some((post) => langsOf(post).includes(lang))), ...Object.keys(tag).filter((key) => key.startsWith('name:') && tag[key as `name:${string}`]).map((key) => key.slice(5))])];
   const name = React.useRef<HTMLInputElement>(null);
+  const narrow = useMedia(NARROW);
+  const [middle, large] = useLarge(tag.name);
+  const hold = React.useCallback((node: HTMLInputElement | null) => { name.current = node; large(node); }, [large]);
   usePageKeys(() => tagMenu(world, tag).filter(({ id }) => id !== 'open').map((item) => (item.id === 'name' ? { ...item, run: () => { name.current?.focus(); name.current?.select(); } } : item)));
   React.useEffect(() => {
     if (!takeNaming(tag.id)) return;
@@ -85,19 +87,22 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
   };
   return (
     <>
-      <Head sideOpen={sideOpen}>
-        <Link to={to.tags()} className="head-up">{t('Tags')}</Link>
-        <Icon name="right" small />
-        <h1 className="head-title">{tag.name}</h1>
-        <span className="head-space" />
-        <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
-          {(close) => <Menu items={tagMenu(world, tag).filter((item) => item.id === 'new' || item.id === 'delete').map((item, index) => ({ ...item, apart: index > 0 }))} onDone={close} />}
-        </Pop>
+      <Head
+        sideOpen={sideOpen}
+        back={narrow ? to.tags() : undefined}
+        middle={middle}
+        end={(
+          <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+            {(close) => <Menu items={tagMenu(world, tag).filter((item) => item.id === 'new' || item.id === 'delete').map((item, index) => ({ ...item, apart: index > 0 }))} onDone={close} />}
+          </Pop>
+        )}
+      >
+        {!narrow && <><Link to={to.tags()} className="head-up">{t('Tags')}</Link><Icon name="right" small /><h1 className="head-title">{tag.name}</h1></>}
       </Head>
       <div className="scroll">
         <div className="entries tag-page" {...howListed(prefs)}>
           <Line
-            ref={name}
+            ref={hold}
             label={t('Name')}
             value={tag.name}
             check={(text) => (text ? { good: text } : { bad: t('Cannot be empty') })}

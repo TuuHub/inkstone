@@ -7,11 +7,13 @@ import { createPortal } from 'react-dom';
 import { homeOf, type Spot } from './home.ts';
 import { still, useLatest } from './hooks.ts';
 import { composing } from './keys.ts';
-import { isNarrow, swallowTap, usePulled } from './sheet.ts';
+import { isNarrow, swallowTap, useSheet } from './sheet.ts';
+import { sprung } from './spring.ts';
 
 /** What stood there fades away after it is gone, so that nothing waits for it. */
 export function fadeOut(element: HTMLElement): void {
-  if (still() || !element.isConnected) return;
+  // A finger has taken it out of sight already.
+  if (still() || !element.isConnected || element.hasAttribute('data-gone')) return;
   const shade = element.cloneNode(true) as HTMLElement;
   const scrolled = element.querySelectorAll('*');
   shade.classList.add('leaving');
@@ -20,19 +22,16 @@ export function fadeOut(element: HTMLElement): void {
   shade.querySelectorAll('[id]').forEach((inside) => inside.removeAttribute('id'));
   document.body.append(shade);
   shade.scrollTop = element.scrollTop;
-  shade.querySelectorAll('*').forEach((inside, index) => { inside.scrollTop = scrolled[index]!.scrollTop; });
+  const down = [...scrolled].flatMap(({ scrollTop }, index) => (scrollTop ? [[index, scrollTop] as const] : []));
+  if (down.length) { const inside = shade.querySelectorAll('*'); for (const [index, to] of down) inside[index]!.scrollTop = to; }
   if (shade.matches('.shade')) {
     void shade.animate({ opacity: 0 }, { duration: 200, fill: 'forwards' }).finished.finally(() => shade.remove());
     return;
   }
   // What came up from below goes back there.
-  const sinks = isNarrow() && shade.matches('.hang:not(.menu-beside), .under, .dock');
-  if (sinks && shade.matches('.under')) {
-    shade.firstElementChild!.animate({ translate: '0 110%' }, { duration: 200, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)', fill: 'forwards' });
-    void shade.animate({ backgroundColor: 'transparent' }, { duration: 200, fill: 'forwards' }).finished.finally(() => shade.remove());
-    return;
-  }
-  void shade.animate(sinks ? { translate: '0 110%' } : { opacity: 0, scale: 0.98 }, { duration: sinks ? 200 : 90, easing: sinks ? 'cubic-bezier(0.4, 0, 0.8, 0.6)' : 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
+  const high = shade.matches('.hang-way') ? parseFloat(shade.style.getPropertyValue('--sheet-high')) : isNarrow() && shade.matches('.dock') ? shade.offsetHeight : 0;
+  const [frames, how] = high ? sprung((left) => ({ translate: `0 ${high * (1 - left)}px` }), { response: 0.3 }) : [{ opacity: 0, scale: 0.98 }, { duration: 90, easing: 'ease-out' }];
+  void shade.animate(frames, { ...how, fill: 'forwards' }).finished.finally(() => shade.remove());
 }
 
 /** Whether Tab would lead out of this panel. */
@@ -52,8 +51,8 @@ const hungOn = new WeakMap<Element, HTMLElement>();
  */
 export const Tint = () => <><i className="tint" aria-hidden="true" /><i className="tint tint-low" aria-hidden="true" /></>;
 
-/** On a phone, what darkens the page under a sheet. */
-function Shade() {
+/** On a phone, what darkens the page under a sheet. It stands right before the box the sheet lies in. */
+export function Shade() {
   const shade = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => { const element = shade.current!; return () => { if (isNarrow()) fadeOut(element); }; }, []);
   return <div ref={shade} className="shade"><Tint /></div>;
@@ -71,14 +70,17 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
 }) {
   const panel = React.useRef<HTMLDivElement>(null);
   const close = useLatest(onClose);
-  usePulled(panel, close);
+  const way = React.useRef<HTMLDivElement>(null);
+  useSheet(way, close);
   React.useLayoutEffect(() => {
-    const element = panel.current!;
-    return () => fadeOut(element);
+    const [element, box] = [panel.current!, way.current!];
+    return () => fadeOut(isNarrow() ? box : element);
   }, []);
   React.useLayoutEffect(() => {
     const element = panel.current;
     if (!element || !anchor) return;
+    // There it comes from below, whatever it belongs to.
+    if (isNarrow()) { element.dataset.side = 'bottom'; element.dataset.placed = ''; return; }
     const at = anchor instanceof HTMLElement ? anchor : { getBoundingClientRect: () => new DOMRect(anchor.x, anchor.y, 0, 0) };
     return autoUpdate(at, element, () => {
       void computePosition(at, element, {
@@ -123,7 +125,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
   }, [anchor, close]);
   return createPortal(<>
     <Shade />
-    <div
+    <div ref={way} className="hang-way"><div
       ref={panel}
       className={`hang ${className}`}
       tabIndex={-1}
@@ -145,7 +147,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
       }}
     >
       {children}
-    </div></>,
+    </div></div></>,
     homeOf(anchor),
   );
 }
