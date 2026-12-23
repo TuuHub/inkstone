@@ -1,6 +1,6 @@
 import { Extension, InputRule, type JSONContent } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { DOMSerializer, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
@@ -12,6 +12,7 @@ import { bring, settleHeadings } from '#import/bring.ts';
 import { pairedNotes } from '#import/notes.ts';
 import { settleOffice, takePasted } from '#import/office.ts';
 import { kindOf, runs } from '#widgets/code.ts';
+import { plainAs } from '../outside/plain.ts';
 import { settleMarkdown, shownAs } from '../outside/text.ts';
 import { insertBlock } from './blocks.ts';
 import { takeBibtex } from './cite.ts';
@@ -31,6 +32,8 @@ const MARKDOWN_SIGNS = [
   /^\s*(?:\$\$|\\\[|\\begin\{(?:equation|align|gather|multline))/mu,
   /(?<![\\$\w])\$[^\s$\d][^$\n]*\$(?![\w$])/u,
   /\\\([^\n]+\\\)/u,
+  // The line under the names of a table's columns.
+  /^\s*\|?[^\n|]+\|[^\n]*\n\s*\|?\s*:?-+:?\s*\|[\s|:-]*$/mu,
 ];
 export const looksLikeMarkdown = (text: string) => MARKDOWN_SIGNS.some((sign) => sign.test(text));
 
@@ -161,10 +164,19 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
               return true;
             }
 
-            if (isRichHtml(data?.getData('text/html') ?? '') || !looksLikeMarkdown(text) || !editor.markdown) return false;
+            if (isRichHtml(data?.getData('text/html') ?? '') || !editor.markdown) return false;
+            const marked = looksLikeMarkdown(text);
+            const plain = plainAs(text, !marked);
+            if (!marked && !plain) return false;
+            // In a table, rows go into the cells that are there.
+            if (plain?.[0]!.type === 'table' && editor.isActive('table')) {
+              const box = document.createElement('div');
+              box.append(DOMSerializer.fromSchema(view.state.schema).serializeNode(view.state.schema.nodeFromJSON(plain[0])));
+              return view.pasteHTML(box.innerHTML);
+            }
             let content: JSONContent[];
             try {
-              content = settleMarkdown(settle(editor.markdown.parse(text).content ?? [], sources), view.state.schema, grammar(), takesSongs());
+              content = plain ?? settleMarkdown(settle(editor.markdown.parse(text).content ?? [], sources), view.state.schema, grammar(), takesSongs());
             } catch {
               return false;
             }
