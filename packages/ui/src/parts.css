@@ -96,7 +96,7 @@
 .dialog-sure h2 { font: var(--font-lead); font-weight: 650; text-wrap: balance; }
 .dialog-sure p { color: var(--ink-2); }
 .dialog-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
-.dialog-sure .button { height: var(--size-l); padding: 0 var(--space-3); border-radius: var(--radius-s); }
+.dialog-sure .button { --h: var(--size-l); }
 
 /* --- What just happened -------------------------------------------------------------------- */
 
@@ -114,24 +114,35 @@
 
 /* --- Buttons and switches ---------------------------------------------------------------- */
 
+/* A control says how high it is, `--h`, and that is all. With h/8 as the unit its corner and the room before its words are 2 and its sides 3. Letters are h/4 + 6px: 12, 13, 14, 15, 16, 17 for 24 to 44. */
+.button, .chip, .tabs button, .pill, .segments, .field {
+  --h: var(--size-m);
+  --corner: calc(var(--h) / 4);
+  --sides: calc(var(--h) * 3 / 8);
+  --letters: 450 calc((var(--h) / 4 + 6px) * var(--type)) / round(1.4em, 4px) var(--sans);
+  border-radius: var(--corner);
+  font: var(--letters);
+}
+.button, .chip, .tabs button, .pill { height: var(--h); padding: 0 var(--sides); }
+.button, .chip { gap: calc(var(--h) / 4); }
+/* Words in a capsule begin where its curve ends. */
+.pill { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); }
+.chip { --h: var(--size-s); }
+.segments, .field { --h: var(--size-l); }
+
 .button {
   position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  height: var(--size-m);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-s);
   color: var(--ink-2);
   white-space: nowrap;
   /* In at once, out softly: the pointer is never waited for. */
   transition: background-color var(--quick), color var(--quick);
 }
 .button:hover, .button:active { transition-duration: 0ms; }
-/* Alone, so it goes by the interface and not by the heading or the text it may stand beside. */
-.button-icon { width: var(--size-m); padding: 0; font: var(--font-ui); }
+.button-icon { width: var(--h); padding: 0; }
 .button[data-early][aria-busy] { opacity: 0.5; }
 .button:hover:not(:disabled), .button[aria-expanded='true'], .button[aria-pressed='true'] { background: var(--hover); color: var(--ink); }
 .button:active:not(:disabled) { background: var(--press); }
@@ -150,10 +161,10 @@
 .switch[aria-checked='true'] span { background: var(--on-accent); translate: calc(var(--thumb) - var(--pad)); }
 
 /* One of a few. The thumb is the only thing with a shape of its own, so what is chosen never competes with what is under the pointer. */
-.segments { --pad: var(--space-half); --round: var(--radius-s); position: relative; display: inline-grid; grid-auto-columns: 1fr; grid-auto-flow: column; max-width: 100%; padding: var(--pad); border-radius: var(--round); outline: 1px solid light-dark(transparent, rgb(255 253 249 / 0.05)); outline-offset: -1px; background: light-dark(rgb(38 37 35 / 0.06), rgb(0 0 0 / 0.28)); }
+.segments { --pad: var(--space-half); --round: var(--corner); position: relative; display: inline-grid; grid-auto-columns: 1fr; grid-auto-flow: column; max-width: 100%; padding: var(--pad); border-radius: var(--round); outline: 1px solid light-dark(transparent, rgb(255 253 249 / 0.05)); outline-offset: -1px; background: light-dark(rgb(38 37 35 / 0.06), rgb(0 0 0 / 0.28)); }
 .segments::before { content: ''; position: absolute; top: var(--pad); bottom: var(--pad); left: var(--pad); width: calc((100% - 2 * var(--pad)) / var(--of, 2)); border-radius: calc(var(--round) - var(--pad)); background: light-dark(#fff, #3a3937); box-shadow: var(--shadow-lift); translate: calc(100% * var(--at, 0)); transition: translate var(--base) var(--ease), opacity var(--quick); }
 .segments[data-none]::before { opacity: 0; }
-.segments button { position: relative; min-width: 0; height: var(--size-m); padding: 0 var(--space-3); border-radius: calc(var(--round) - var(--pad)); color: var(--ink-3); text-align: center; white-space: nowrap; transition: color var(--quick); }
+.segments button { position: relative; min-width: 0; height: calc(var(--h) - 2 * var(--pad)); padding: 0 var(--sides); border-radius: calc(var(--round) - var(--pad)); color: var(--ink-3); text-align: center; white-space: nowrap; transition: color var(--quick); }
 .segments button > span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .segments button:hover { color: var(--ink-2); }
 .segments button[aria-pressed='true'] { color: var(--ink); font-weight: 550; }
@@ -182,9 +193,8 @@
 .area { display: block; width: 100%; resize: none; overflow: hidden; field-sizing: content; }
 .field {
   width: 100%;
-  min-height: var(--size-l);
-  padding: calc((var(--size-l) - 1lh) / 2) var(--space-3);
-  border-radius: var(--radius-s);
+  min-height: var(--h);
+  padding: calc((var(--h) - 1lh) / 2) var(--sides);
   background: var(--hover);
   transition: background-color var(--quick), box-shadow var(--quick);
 }
@@ -211,7 +221,7 @@
 .set-over { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
 .set-over h2 { font-weight: 550; }
 .set-over .button { margin: calc(var(--space-1) * -1) 0; color: var(--ink-2); }
-.set-box { border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow-edge); }
+.set-box { border-radius: var(--radius-card); background: var(--raise); box-shadow: var(--shadow-edge); }
 .set-box:empty { display: none; }
 .set-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-2) var(--space-4); }
 .set-box > * + * { box-shadow: var(--shadow-over); }
@@ -221,16 +231,15 @@
 form.set-row > input.field { flex: 1 1 0; }
 form.set-row > input.field + div { flex: none; }
 .set-row > div { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
-.set-row .button { height: var(--size-l); }
-.set-row .button:not(.button-icon, .button-main) { padding: 0 var(--space-3); }
-.set-row .button-icon { width: var(--size-l); margin-right: calc(var(--space-1) * -1); }
+.set-row .button { --h: var(--size-l); }
+.set-row .button-icon { margin-right: calc(var(--space-1) * -1); }
 .set-row .switch { --thumb: 18px; flex: none; }
 :is(button, a).set-row { transition: background-color var(--quick); }
 @media (hover: hover) { :is(button, a).set-row:hover { background: var(--hover); } }
 :is(button, a).set-row:active { background: var(--press); }
-.set-box > :is(button, a, li):first-child, .set-box > li:first-child > button:first-child { border-radius: var(--radius-m) var(--radius-m) 0 0; }
-.set-box > :is(button, a, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 var(--radius-m) var(--radius-m); }
-.set-box > :is(button, a, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: var(--radius-m); }
+.set-box > :is(button, a, li):first-child, .set-box > li:first-child > button:first-child { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.set-box > :is(button, a, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 var(--radius-card) var(--radius-card); }
+.set-box > :is(button, a, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: var(--radius-card); }
 .choose { overflow: hidden; max-width: min(240px, 44vw); text-overflow: ellipsis; white-space: nowrap; }
 
 /* --- An emoji to mark something with -------------------------------------------------- */
@@ -257,13 +266,13 @@ form.set-row > input.field + div { flex: none; }
   @media (pointer: fine) { .hang-way { overflow: hidden; } }
 
   /* Twice its name: a panel's own width and room are for a desk. */
-  .hang.hang { --round: var(--radius-xl); --pad: var(--space-2); position: relative; top: auto !important; left: 0 !important; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall, 100dvh)); padding: var(--space-5) var(--pad) calc(var(--pad) + var(--foot, 0px)); overflow: hidden auto; border-radius: var(--round) var(--round) 0 0; box-shadow: none; animation: none; touch-action: pan-y; }
+  .hang.hang { --round: var(--radius-sheet); --pad: var(--space-2); position: relative; top: auto !important; left: 0 !important; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall, 100dvh)); padding: var(--space-5) var(--pad) calc(var(--pad) + var(--foot, 0px)); overflow: hidden auto; border-radius: var(--round) var(--round) 0 0; box-shadow: none; animation: none; touch-action: pan-y; }
   /* At its top a list lets the finger go on with the sheet. */
   .hang :is(.menu, .picker ul) { overscroll-behavior: auto; }
   /* A grip to pull it down by. */
   .hang::before { content: ''; position: absolute; z-index: 3; top: var(--space-2); left: calc(50% - 18px); width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--line-2); }
   @keyframes sheet-in { from { translate: 0 var(--sheet-high, 100%); } }
-  .hang .row { gap: var(--space-3); min-height: 48px; padding-inline: var(--space-3); font: var(--font-touch-second); }
+  .hang .row { gap: var(--space-3); min-height: calc(var(--size-finger) + 2 * var(--space-2)); padding-inline: var(--space-4); font: var(--font-touch-second); }
   .hang .picker { max-height: calc(0.72 * var(--tall, 100dvh)); }
   .hang .picker ul { max-height: none; }
   .hang .picker input { padding-inline: var(--space-4); }
@@ -277,9 +286,9 @@ form.set-row > input.field + div { flex: none; }
   .menu-part + .menu-part, .menu-tiles + .menu-part { margin-top: var(--space-2); }
   .hang .menu-part .row { margin: 0; border-radius: 0; }
   .menu .menu-part .row::before { content: none; }
-  .menu-part .row + .row::after { content: ''; position: absolute; top: 0; right: var(--space-3); left: var(--space-3); border-top: 1px solid var(--line); }
+  .menu-part .row + .row::after { content: ''; position: absolute; top: 0; right: var(--space-4); left: var(--space-4); border-top: 1px solid var(--line); }
   /* From where the names begin. */
-  .menu-part .row:has(> :is(.icon, .mark, .whose, .dot):first-child) + .row::after { left: calc(var(--space-3) * 2 + var(--icon)); }
+  .menu-part .row:has(> :is(.icon, .mark, .whose, .dot):first-child) + .row::after { left: calc(var(--space-4) + var(--icon) + var(--space-3)); }
   .menu-tiles { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-2); }
   .hang .menu-tiles .row { flex-direction: column; justify-content: center; gap: var(--space-1); min-height: 68px; padding: var(--space-2) var(--space-half); font: var(--font-touch-small); }
   .menu-tiles .row { --icon: 20px; }
@@ -297,16 +306,34 @@ form.set-row > input.field + div { flex: none; }
   .menu .row:focus:not(:focus-visible, :active) { background: none; }
   .menu .row:active { background: var(--press); }
 }
-@media (pointer: coarse) {
-  .segments button { height: 36px; }
-  .colour { width: 272px; }
-  .colour-field { height: 180px; }
-  .colour-hue { height: 20px; }
-  .row { min-height: var(--size-touch); }
-  .row .caps { display: none; }
-}
-
 /* Corners that begin softly, where the browser draws them. */
 @supports (corner-shape: superellipse(1.5)) {
   .hang, .dialog, .note, .tip, .row, .menu, .menu-part, .button, .segments, .segments::before, .field { corner-shape: superellipse(1.5); }
+}
+
+@media (pointer: coarse) {
+  .button, .tabs button, .pill, .segments, .set-row .button, .dialog-sure .button { --h: var(--size-finger); }
+  .chip { --h: var(--size-l); }
+  /* Just what gives the letters of 16px under which iOS zooms in. */
+  .field { --h: 40px; }
+  /* Half as round as it is high, and its words begin where the curve ends. Of several lines, it is as round as one. */
+  .button, .chip, .tabs button, .segments, .field { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); corner-shape: round; }
+  .segments button, .segments::before { corner-shape: round; }
+  /* What can be met by a finger is 44, whatever is seen of it. */
+  .button::before, .switch::after, .swatch::after, .pill::before { content: ''; position: absolute; inset: min(0px, calc((var(--h, 28px) - var(--size-touch)) / 2)); }
+  .switch, .set-row .switch { --thumb: 24px; position: relative; }
+  .swatch { width: 28px; height: 28px; }
+  .swatches { gap: var(--space-2); }
+  .slider { --thumb: 24px; height: var(--size-finger); }
+  .set-row { min-height: calc(var(--size-finger) + 2 * var(--space-2)); }
+  /* A question ends in two of one width, 12 from its edges: 22 and 12 are 34. */
+  .dialog-sure { --round: var(--radius-sheet); }
+  .dialog-sure .dialog-in { padding: var(--space-5) var(--space-5) var(--space-3); }
+  .dialog-foot { margin-inline: calc(var(--space-2) * -1); }
+  .dialog-foot .button { --h: var(--size-touch); flex: 1; }
+  .colour { width: auto; min-width: 272px; }
+  .colour-field { height: 180px; border-radius: var(--radius-m); }
+  .colour-hue { height: 20px; }
+  .row { min-height: var(--size-touch); }
+  .row .caps { display: none; }
 }

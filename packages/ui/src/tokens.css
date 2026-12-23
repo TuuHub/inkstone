@@ -52,6 +52,8 @@
   --size-s: 24px;
   --size-m: 28px;
   --size-l: 32px;
+  /* A button by finger that has room around it, and one that has none. */
+  --size-finger: 36px;
   --size-touch: 44px;
   /* In the letters of the place it stands in, so that an icon is as tall as the words beside it at any size. */
   --icon: round(1.25em, 1px);
@@ -73,6 +75,9 @@
   --radius-l: 16px;
   --radius-xl: 20px;
   --radius-full: 999px;
+  /* What holds rows with buttons in them, and what comes up from below and holds such cards. */
+  --radius-card: var(--radius-m);
+  --radius-sheet: var(--radius-xl);
 
   /* An edge, what can be moved, and what floats. */
   --shadow-edge: 0 0 0 1px var(--line);
@@ -138,6 +143,15 @@
   /* A page that is pushed over another: as near as one curve comes to a spring that does not swing. Safari moves nothing by itself that has a curve in `linear()`. */
   --pass-time: 480ms;
   --pass: cubic-bezier(0.28, 0.41, 0.07, 1);
+}
+/* By finger a control is a capsule, and grows with the letters in it. What lies around it is rounder by the room between the two:
+   a button 36 high is 18, a card of rows 8 further out 26, and a sheet 8 around such cards 34. */
+@media (pointer: coarse) {
+  :root {
+    --size-finger: calc(36px * max(1, var(--type)));
+    --radius-card: calc(var(--size-finger) / 2 + var(--space-2));
+    --radius-sheet: calc(var(--radius-card) + var(--space-2));
+  }
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
