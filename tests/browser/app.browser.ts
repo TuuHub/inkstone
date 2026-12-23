@@ -522,6 +522,7 @@ test('a space is dragged to where somebody wants it', async ({ inside: page }) =
 
   // Where it lies already, and in a text, nothing comes of it.
   const text = page.locator('.ed-host [contenteditable=true]').first();
+  await expect(text).toContainText('The laundry goes in first.');
   const words = await text.innerText();
   await notes.dragTo(text);
   expect(await text.innerText()).toBe(words);
