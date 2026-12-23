@@ -276,7 +276,7 @@ test.describe('on a phone', () => {
     await page.goto('/p/demo-rain');
     await expect(textOf(page)).toBeVisible();
     const rest = page.locator('.ed-rest');
-    await rest.evaluate((below) => window.scrollTo(0, window.scrollY + below.getBoundingClientRect().top - window.innerHeight + 80));
+    await rest.evaluate((below) => below.scrollIntoView({ block: 'end' }));
     const { x, y } = (await rest.boundingBox())!;
     await page.touchscreen.tap(x + 60, y + 40);
     await expect(textOf(page)).toBeFocused();
