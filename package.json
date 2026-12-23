@@ -32,7 +32,8 @@
     "operations": "bun packages/client/make.ts",
     "check": "tsc --noEmit",
     "test": "bun test",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:models": "bun tests/models.ts"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
@@ -92,6 +93,7 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.4.0",
     "@playwright/test": "1.66.1",
     "@types/bun": "1.5.0",
     "@types/jsdom": "30.0.0",
@@ -113,6 +115,7 @@
     "recharts": "3.11.3",
     "tailwind-merge": "3.7.3",
     "three": "0.188.0",
+    "tla": "0.0.24",
     "typescript": "7.1.2",
     "vite": "8.4.5",
     "wawoff2": "2.0.1"

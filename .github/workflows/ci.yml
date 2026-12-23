@@ -56,6 +56,20 @@ jobs:
       - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=53682
       - run: bun test tests/drive.test.ts
 
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version-file: package.json }
+      - run: bun install --frozen-lockfile
+      - run: |
+          tests/model/tools.sh ~/provers
+          echo ~/provers/bin >> "$GITHUB_PATH"
+      - run: bun run test:models
+
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15

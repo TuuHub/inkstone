@@ -19,9 +19,12 @@ bun run check
 bun test
 bun run build
 bun run test:browser   # the built demo in Chromium; `bunx playwright install chromium` once
+bun run test:models    # what may happen in any order, and what holds for all there is; `tests/model/tools.sh` once
 ```
 
 `bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
+
+What goes wrong only in one order out of many, or for one input out of all, has a model or a proof in `tests/model`; `tests/models.ts` says of what kinds. Each says at its top what it covers and what it does not. Each also has a mistake in a `*.mistakes.ts` that it has to find, so that nobody trusts one that cannot fail. What is wrong in the code today stands there under `known`, and in the tests as `test.failing`: whoever mends it is told to take it out.
 
 ## Adding a package
 
