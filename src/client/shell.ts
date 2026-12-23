@@ -8,6 +8,8 @@ export interface Shell {
   sideOpen: boolean;
   /** There is a bar below that leads to it, and to the search. */
   tabs: boolean;
+  /** On a phone with that bar: back to the sidebar, where this page was opened from it. */
+  back?: () => void;
   openSide: () => void;
   openCommand: () => void;
   /** How to write what: every mark a text can hold. */

@@ -27,34 +27,36 @@
 .glass-bar::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(to top, color-mix(in srgb, var(--under) 88%, transparent), color-mix(in srgb, var(--under) 50%, transparent) var(--bar-edge), transparent 78%); }
 .glass-bar[data-away] { translate: 0 100%; opacity: 0; }
 
-.glass-tabs { width: calc(100% - var(--beside)); height: var(--bar-high); padding: var(--bar-in); transition: width 420ms var(--glass-run), height 260ms var(--ease), scale 260ms var(--ease); }
 .glass-bar { --beside: 0px; }
 .glass-bar:has(> .glass-make) { --beside: calc(var(--bar-high) + var(--bar-between)); }
-.glass-tabs[data-held] { scale: 1.025; }
+.glass-tabs { width: calc(100% - var(--beside)); height: var(--bar-high); padding: var(--bar-in); transform-origin: calc(var(--bar-high) / 2) 100%; transition: scale 380ms var(--glass-run), opacity 160ms 60ms, visibility 0s; }
 .glass-row { position: relative; display: flex; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* A sign in 30, a word in 12 under it, and the rest of the 54 below them. */
-.glass-tab { position: relative; display: grid; flex: 1 1 0; grid-template-rows: 30px 12px; align-content: start; justify-items: center; min-width: 0; padding-top: 5px; overflow: hidden; border-radius: var(--radius-full); color: var(--ink); transition: flex-grow 420ms var(--glass-run), grid-template-rows 260ms var(--ease), opacity 200ms, color 200ms; }
-.glass-tab > .icon { width: 28px; height: 28px; align-self: center; stroke-width: 1.1; transition: scale 200ms var(--ease), stroke-width 200ms; }
+.glass-tab { position: relative; display: grid; flex: 1 1 0; grid-template-rows: 30px 12px; align-content: start; justify-items: center; min-width: 0; padding-top: 5px; overflow: hidden; border-radius: var(--radius-full); color: var(--ink); }
+.glass-tab > .icon { width: 28px; height: 28px; align-self: center; stroke-width: 1.1; transition: scale 200ms var(--ease); }
 .glass-tab[data-lit] > .icon { stroke-width: 1.3; }
-.glass-tab > span { font: var(--font-tab); white-space: nowrap; transition: opacity 160ms; }
+.glass-tab > span { font: var(--font-tab); white-space: nowrap; }
 .glass-tab[data-lit] > span { font-weight: 600; }
 .glass-tab:active > .icon { scale: 0.9; }
 /* The search gives the focus back to it, and Safari then rings it as if it came from a keyboard. */
 @media (pointer: coarse) { .glass-tab:focus-visible { outline: 0; } }
-.glass-lens { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n)); border-radius: var(--radius-full); background: light-dark(rgb(38 37 35 / 0.075), rgb(255 253 249 / 0.11)); translate: calc(var(--at) * 100%) 0; transition: translate 460ms var(--glass-run), opacity 200ms, background-color 200ms, box-shadow 200ms; }
+/* Where it is, and how it gets there, is in Glass.tsx. */
+.glass-lens { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n)); border-radius: var(--radius-full); background: light-dark(rgb(38 37 35 / 0.075), rgb(255 253 249 / 0.11)); translate: calc(var(--at) * 100%) 0; transition: background-color 200ms; will-change: translate, scale; }
 /* Under a finger it is lifted, and clear. */
-[data-held] > .glass-row > .glass-lens { background: light-dark(rgb(255 255 255 / 0.6), rgb(255 253 249 / 0.13)); box-shadow: 0 4px 16px light-dark(rgb(38 37 35 / 0.2), rgb(0 0 0 / 0.35)), inset 0 0 0 1px light-dark(rgb(38 37 35 / 0.12), rgb(255 253 249 / 0.2)); scale: 1.1 1.16; transition: translate 90ms linear, scale 200ms var(--ease), background-color 200ms, box-shadow 200ms; }
+.glass-lens::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 4px 16px light-dark(rgb(38 37 35 / 0.2), rgb(0 0 0 / 0.35)), inset 0 0 0 1px light-dark(rgb(38 37 35 / 0.12), rgb(255 253 249 / 0.2)); opacity: 0; transition: opacity 200ms; }
+[data-held] > .glass-row > .glass-lens { background: light-dark(rgb(255 255 255 / 0.6), rgb(255 253 249 / 0.13)); }
+[data-held] > .glass-row > .glass-lens::after { opacity: 1; }
 
-.glass-make { display: grid; flex: none; place-items: center; width: var(--bar-high); height: var(--bar-high); color: var(--ink); transition: width 260ms var(--ease), height 260ms var(--ease), scale 260ms var(--glass-run); }
-.glass-make > .icon { width: 28px; height: 28px; stroke-width: 1.2; }
-.glass-make:active { scale: 0.92; }
+.glass-round { display: grid; flex: none; place-items: center; width: var(--bar-high); height: var(--bar-high); color: var(--ink); transform-origin: 100% 100%; transition: scale 380ms var(--glass-run), opacity 160ms, visibility 0s 160ms; }
+.glass-round > .icon { width: 28px; height: 28px; stroke-width: 1.2; }
+.glass-round:active { scale: 0.92; }
+.glass-mini { position: absolute; left: max(var(--bar-edge), env(safe-area-inset-left)); bottom: var(--bar-edge); transform-origin: 0 100%; scale: 1.1; opacity: 0; visibility: hidden; }
 
-/* While somebody reads on, only where they are is left. */
-.glass-bar[data-small] > .glass { width: 48px; min-width: 48px; height: 48px; }
-.glass-bar[data-small] .glass-tab { grid-template-rows: 30px 0; }
-.glass-bar[data-small] .glass-tab > span { opacity: 0; }
-.glass-bar[data-small] .glass-tab:not([aria-current]) { flex-grow: 0; opacity: 0; }
-.glass-bar[data-small] .glass-lens { opacity: 0; }
+/* While somebody reads on, only where they are is left. None of it is made anew for that: what is blurred only grows and fades. */
+.glass-bar[data-small] > .glass-round { scale: 0.774; }
+.glass-bar[data-small] > .glass-round:active { scale: 0.72; }
+.glass-bar[data-small] > .glass-mini { opacity: 1; visibility: visible; transition-delay: 0s, 60ms, 0s; }
+.glass-bar[data-small] > .glass-tabs { scale: 0.4 0.774; opacity: 0; visibility: hidden; transition: scale 260ms var(--ease), opacity 120ms, visibility 0s 120ms; }
 
 @media (prefers-reduced-transparency: reduce) { .glass { background: var(--raise); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) { .glass-bar, .glass-bar * { transition-duration: 1ms !important; } }

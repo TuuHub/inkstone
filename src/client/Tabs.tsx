@@ -48,9 +48,9 @@ export function Tabs({ side, searching, onSide, onSearch }: { side: boolean; sea
       away={route.page === 'post' || route.page === 'docs'}
       current={searching ? 'search' : listed && !side ? 'posts' : 'side'}
       tabs={[
-        { id: 'posts', label: t('Posts'), icon: 'posts', run: () => { if (listed && !side) toTop(); onSide(false); if (!listed && first) go(to.shelf(shelf.current, first.id)); } },
+        { id: 'posts', label: t('Posts'), icon: 'posts', run: () => { if (listed) { if (side) onSide(false); else toTop(); } else if (first) go(to.shelf(shelf.current, first.id), 'push', 'over'); } },
         { id: 'side', label: t('Browse'), icon: 'folder', run: () => onSide(true) },
-        { id: 'search', label: t('Search'), icon: 'search', run: onSearch },
+        { id: 'search', label: t('Search'), icon: 'search', run: onSearch, writes: true },
       ]}
       action={room && { label: newLabel(room), icon: 'compose', run: () => newPost(world, { space: room.id }) }}
     />

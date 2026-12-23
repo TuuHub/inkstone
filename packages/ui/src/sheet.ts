@@ -1,64 +1,47 @@
 // On a phone what opens comes up from the bottom, where the thumb is, and goes
-// back down with it. How it looks is in styles.css.
+// back down with it. How it looks is in parts.css.
 
 import * as React from 'react';
 
 export const NARROW = '(max-width: 860px)';
 export const isNarrow = (): boolean => matchMedia(NARROW).matches;
 
-/** So far down, or so fast, and it goes. */
-const FAR_PX = 90;
-const FAST_PX_MS = 0.5;
-/** Less than this may still become a tap or a scroll. */
-const SLACK_PX = 8;
-
-/** Follows a finger that pulls it down from its top. */
-export function usePulled(sheet: React.RefObject<HTMLElement | null>, close: () => void): void {
+/**
+ * A finger pulls it down as it would scroll a page, and that is what it is: the
+ * sheet lies at the end of a box that scrolls and stops at two places, open and
+ * gone. So the browser moves it, as smoothly as anything else on the phone, with
+ * no word from the page. What scrolls inside the sheet goes first.
+ *
+ * `way`: that box. The sheet is the last thing in it, and what darkens the page
+ * stands right before it.
+ */
+export function useSheet(way: React.RefObject<HTMLElement | null>, close: () => void): void {
   const done = React.useRef(close);
   done.current = close;
-  React.useEffect(() => {
-    const element = sheet.current;
-    if (!element) return undefined;
-    let from: { x: number; y: number; at: number; free: boolean } | null = null;
-    let down = 0;
-    const start = (event: TouchEvent) => {
-      const { clientX: x, clientY: y } = event.touches[0]!;
-      const target = event.target as Element;
-      let free = isNarrow() && event.touches.length === 1 && !target.closest('input, textarea, [contenteditable="true"], [role="slider"], canvas');
-      // What scrolls in it goes first, until it is at its top.
-      for (let at: Element | null = target; free && at && element.contains(at); at = at.parentElement) if (at.scrollTop > 0) free = false;
-      from = { x, y, at: event.timeStamp, free };
-      down = 0;
+  React.useLayoutEffect(() => {
+    const box = way.current;
+    const sheet = box?.lastElementChild;
+    if (!box || !(sheet instanceof HTMLElement) || !isNarrow()) return undefined;
+    const shade = box.previousElementSibling;
+    let open = true;
+    const whole = () => sheet.offsetTop + sheet.offsetHeight - box.clientHeight;
+    const up = () => { box.style.setProperty('--sheet-high', `${sheet.offsetHeight}px`); box.scrollTop = whole(); };
+    const look = () => {
+      const part = Math.min(1, Math.max(0, box.scrollTop / Math.max(1, whole())));
+      open = part > 0.98;
+      if (shade instanceof HTMLElement) shade.style.opacity = open ? '' : part.toFixed(3);
+      if (part > 0.01 || box.hasAttribute('data-gone')) return;
+      box.dataset.gone = '';
+      done.current();
     };
-    const move = (event: TouchEvent) => {
-      if (!from?.free) return;
-      const { clientX: x, clientY: y } = event.touches[0]!;
-      const by = y - from.y;
-      if (!down && (Math.abs(by) < SLACK_PX || by < 0 || Math.abs(x - from.x) > by)) { if (by < -SLACK_PX || Math.abs(x - from.x) > SLACK_PX) from.free = false; return; }
-      if (event.cancelable) event.preventDefault();
-      down = Math.max(1, by);
-      element.style.transition = 'none';
-      element.style.translate = `0 ${down}px`;
-    };
-    const end = (event: TouchEvent) => {
-      if (!from || !down) return;
-      const fast = down / Math.max(1, event.timeStamp - from.at) > FAST_PX_MS;
-      from = null;
-      if (event.type === 'touchend' && (down > FAR_PX || (fast && down > SLACK_PX * 3))) { done.current(); return; }
-      element.style.transition = 'translate 220ms var(--ease)';
-      element.style.translate = '';
-    };
-    element.addEventListener('touchstart', start, { passive: true });
-    element.addEventListener('touchmove', move, { passive: false });
-    element.addEventListener('touchend', end);
-    element.addEventListener('touchcancel', end);
-    return () => {
-      element.removeEventListener('touchstart', start);
-      element.removeEventListener('touchmove', move);
-      element.removeEventListener('touchend', end);
-      element.removeEventListener('touchcancel', end);
-    };
-  }, [sheet]);
+    up();
+    // More has come into it, or the keyboard has.
+    const size = new ResizeObserver(() => { if (open) up(); });
+    size.observe(sheet);
+    size.observe(box);
+    box.addEventListener('scroll', look, { passive: true });
+    return () => { size.disconnect(); box.removeEventListener('scroll', look); };
+  }, [way]);
 }
 
 const PRESS_MS = 600;

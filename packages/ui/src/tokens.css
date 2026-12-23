@@ -75,6 +75,9 @@
   --shadow-lift: 0 0 0 0.5px light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.06)), 0 1px 3px light-dark(rgb(38 37 35 / 0.12), rgb(0 0 0 / 0.35));
   --shadow: 0 0 0 1px light-dark(rgb(38 37 35 / 0.07), rgb(255 253 249 / 0.08)), 0 2px 5px light-dark(rgb(38 37 35 / 0.04), rgb(0 0 0 / 0.3)), 0 12px 32px light-dark(rgb(38 37 35 / 0.09), rgb(0 0 0 / 0.45));
 
+  /* Of a page that lies over the one it was opened from, at its left. */
+  --shadow-page: -8px 0 32px light-dark(rgb(38 37 35 / 0.1), rgb(0 0 0 / 0.5));
+
   /* What lies over what. Inside a part, 1 to 9 are its own. */
   --z-stick: 30;
   --z-side: 55;
@@ -97,8 +100,8 @@
   --font-title: 650 calc(24px * var(--type)) / calc(32px * var(--type)) var(--sans);
   --font-code: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--code);
   --weight-strong: 550;
-  /* On a phone they go in the steps of Apple's text styles: Large Title, Headline, Body, Subheadline, Footnote, Caption. */
-  --font-touch-title: 700 calc(34px * var(--type)) / calc(41px * var(--type)) var(--sans);
+  /* On a phone they go in the steps of Apple's text styles: Title 1, Headline, Body, Subheadline, Footnote, Caption. */
+  --font-touch-title: 700 calc(28px * var(--type)) / calc(34px * var(--type)) var(--sans);
   --font-touch-head: 600 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
   --font-touch: 400 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
   --font-touch-second: 400 calc(15px * var(--type)) / calc(20px * var(--type)) var(--sans);
@@ -116,6 +119,9 @@
   --slow: 260ms;
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.25, 0.8, 0.35, 1);
+  /* A page that is pushed over another: `spring({ response: 0.36 })` of spring.ts. */
+  --pass-time: 517ms;
+  --pass: linear(0, 0.034, 0.115, 0.217, 0.324, 0.426, 0.520, 0.603, 0.675, 0.736, 0.786, 0.828, 0.863, 0.891, 0.913, 0.931, 0.946, 0.957, 0.966, 0.974, 0.979, 0.984, 0.987, 0.990, 0.992, 0.994, 0.995, 0.996, 0.997, 0.998, 0.998, 1);
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }

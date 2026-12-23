@@ -43,8 +43,8 @@ import type { Seeing } from './Waiting.tsx';
 import { useKept, useKeptAs } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { frameOf, onScroll, scrollerOf } from './scroll.ts';
-import { swallowTap, usePulled } from '#ui/sheet.ts';
-import { ago, Button, fadeOut, Menu, Hang, NARROW, Pop, say, Tint, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
+import { swallowTap, useSheet } from '#ui/sheet.ts';
+import { ago, Button, fadeOut, Menu, Hang, NARROW, Pop, say, Shade, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
 import { useTextHistory } from './undo.ts';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
@@ -369,18 +369,17 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
 /** On a phone the panel comes up from below. */
 function Sheet({ of, label, onClose, children }: { of: string; label: string; onClose: () => void; children: React.ReactNode }) {
   const under = React.useRef<HTMLDivElement>(null);
-  const panel = React.useRef<HTMLElement>(null);
-  usePulled(panel, onClose);
+  useSheet(under, onClose);
   React.useLayoutEffect(() => { const element = under.current!; return () => fadeOut(element); }, []);
-  return (
-    <div ref={under} className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) { swallowTap(); onClose(); } }}>
-      <Tint />
-      <aside ref={panel} className="panel" data-of={of} aria-label={label}>
+  return (<>
+    <Shade />
+    <div ref={under} className="hang-way under" onPointerDown={(event) => { if (event.target === event.currentTarget) { swallowTap(); onClose(); } }}>
+      <aside className="panel" data-of={of} aria-label={label}>
         <div className="under-top"><h2>{label}</h2><Button icon="close" label={t('Collapse')} onClick={onClose} /></div>
         {children}
       </aside>
     </div>
-  );
+  </>);
 }
 
 /** While nothing is written in it, it can still begin as something. */

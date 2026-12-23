@@ -9,6 +9,7 @@ import '#ui/tokens.css';
 import '#ui/parts.css';
 import './styles.css';
 import './ui/glass.css';
+import './ui/pass.css';
 
 if (/^\/docs(?:\/|$)/u.test(window.location.pathname)) void import('./reader.tsx');
 else void import('./main.tsx');

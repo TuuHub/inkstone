@@ -6,6 +6,7 @@
 /* --- What hangs on something ------------------------------------------------------------ */
 
 .hang { --round: var(--radius-m); position: fixed; z-index: var(--z-float); top: 0; left: 0; width: max-content; max-width: calc(100vw - 16px); border-radius: var(--round); outline: 0; background: var(--raise); box-shadow: var(--shadow); transform-origin: top left; animation: open var(--base) var(--ease); }
+.hang-way { display: contents; }
 .hang:focus-visible, .dialog:focus-visible, .menu:focus-visible { outline: 0; }
 .hang:not([data-placed]) { opacity: 0; }
 .hang[data-side^='top'] { --from: 6px; transform-origin: bottom left; }
@@ -116,14 +117,25 @@
   /* The page, darkened: see Tint in Hang.tsx. */
   .tint { position: fixed; top: 0; right: 0; left: 0; display: block; height: max(12px, env(safe-area-inset-top)); background-color: var(--shaded); background-clip: text; pointer-events: none; }
   .tint-low { top: auto; bottom: 0; height: 12px; }
+  .shade:has(+ .hang-way) .tint-low { background-color: var(--raise); }
+  .shade:has(+ .hang-way > .hang > .menu) .tint-low { background-color: light-dark(var(--ground), #1b1b1a); }
+
+  /* As high as what is seen, with nothing in it and then the sheet: see sheet.ts. */
+  .hang-way { position: fixed; z-index: var(--z-float); inset: var(--high, 0px) 0 var(--low, 0px); display: block; overflow: hidden scroll; overscroll-behavior: none; scroll-snap-type: y mandatory; scrollbar-width: none; animation: sheet-in var(--pass-time) var(--pass); }
+  .hang-way::before { content: ''; display: block; height: 100%; scroll-snap-align: start; }
+  .hang-way > * { scroll-snap-align: end; }
+  .hang-way::-webkit-scrollbar { display: none; }
+  /* A wheel would push it away. */
+  @media (pointer: fine) { .hang-way { overflow: hidden; } }
 
   /* Twice its name: a panel's own width and room are for a desk. */
-  .hang.hang { --round: var(--radius-xl); --pad: var(--space-2); top: auto !important; bottom: var(--low, 0px); left: 0 !important; right: 0; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall, 100dvh)); padding: var(--space-5) var(--pad) calc(var(--pad) + var(--foot, 0px)); overflow: hidden auto; overscroll-behavior: none; border-radius: var(--round) var(--round) 0 0; box-shadow: none; animation: sheet-in var(--slow) var(--ease); touch-action: pan-y; }
+  .hang.hang { --round: var(--radius-xl); --pad: var(--space-2); position: relative; top: auto !important; left: 0 !important; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall, 100dvh)); padding: var(--space-5) var(--pad) calc(var(--pad) + var(--foot, 0px)); overflow: hidden auto; border-radius: var(--round) var(--round) 0 0; box-shadow: none; animation: none; touch-action: pan-y; }
+  /* At its top a list lets the finger go on with the sheet. */
+  .hang :is(.menu, .picker ul) { overscroll-behavior: auto; }
   /* A grip to pull it down by. */
   .hang::before { content: ''; position: absolute; z-index: 3; top: var(--space-2); left: calc(50% - 18px); width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--line-2); }
-  .hang[data-side] { --from: 0px; }
-  @keyframes sheet-in { from { translate: 0 100%; } }
-  .hang .row { gap: var(--space-3); min-height: 48px; padding-inline: var(--space-3); font: var(--font-touch); }
+  @keyframes sheet-in { from { translate: 0 var(--sheet-high, 100%); } }
+  .hang .row { gap: var(--space-3); min-height: 48px; padding-inline: var(--space-3); font: var(--font-touch-second); }
   .hang .picker { max-height: calc(0.72 * var(--tall, 100dvh)); }
   .hang .picker ul { max-height: none; }
   .hang .picker input { padding-inline: var(--space-4); }
@@ -146,7 +158,7 @@
   .hang .menu-tiles .row-label { flex: none; max-width: 100%; }
 
   .hang:has(> .menu-beside) { min-height: min(320px, calc(0.6 * var(--tall, 100dvh))); }
-  .hang.menu-beside { position: absolute; z-index: 4; inset: 0 !important; width: auto; max-height: none; box-shadow: none; animation: beside-over var(--slow) var(--ease); }
+  .hang.menu-beside { position: absolute; scroll-snap-align: none; z-index: 4; inset: 0 !important; width: auto; max-height: none; box-shadow: none; animation: beside-over var(--slow) var(--ease); }
   @keyframes beside-over { from { translate: 30% 0; opacity: 0; } }
   .menu-back { display: flex; flex: none; color: var(--ink-2); }
   .tip { display: none; }

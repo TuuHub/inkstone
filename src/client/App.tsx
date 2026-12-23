@@ -15,7 +15,8 @@ import { useLook } from './look.ts';
 import { PostPage } from './PostPage.tsx';
 import { usePrefs } from './prefs.ts';
 import { Posts } from './Posts.tsx';
-import { go, leaveDocs, leaveSettings, openPost, pages, root, to, useRoute, type Shelf } from './route.ts';
+import { cameBy, pass } from './pass.ts';
+import { go, leaveDocs, leaveSettings, openPost, pages, root, router, stepsIn, to, useRoute, type Shelf } from './route.ts';
 import { Settings } from './Settings.tsx';
 import { opensTo } from './settings.ts';
 import { ShellContext, useShell, type Shell } from './shell.ts';
@@ -29,7 +30,7 @@ import { Trash } from './Trash.tsx';
 import { openTo, useSpaces } from './spaces.tsx';
 import { Tab } from './Tab.tsx';
 import { Tabs, useTabs } from './Tabs.tsx';
-import { useKept } from './theme.ts';
+import { useKept, useTheme } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { openMenu, sure } from '#ui/Over.tsx';
 import { Button, NARROW, say, Tint, useMedia } from './ui/ui.tsx';
@@ -56,14 +57,24 @@ export function App() {
   const route = useRoute();
   const narrow = useMedia(NARROW);
   const tabs = useTabs();
-  const [drawer, setDrawer] = React.useState(false);
-  // Safari keeps the last colour it took from the strips behind its bars. So they stay for a moment after the sidebar closes, in the colour of the page.
+  /** The step into the app at which the sidebar covers the page. With a bar at the foot it is a page like any other, and a way back leads to it. */
+  const [over, setOver] = React.useState<{ key: string; step: number } | null>(null);
+  const here = React.useMemo(() => ({ key: router.latestLocation.state.__TSR_key ?? '', step: stepsIn() }), [route]);
+  const drawer = over?.key === here.key;
+  const setDrawer = (open: boolean) => setOver(open ? here : null);
+  const under = tabs && over !== null && here.step > over.step;
+  // Beside it, and not further in.
+  React.useLayoutEffect(() => { if (over && !drawer && (!tabs || here.step < over.step || (cameBy() !== 'in' && cameBy() !== 'out'))) setOver(null); }, [route]);
+  // Safari keeps the last colour it took from the strips behind its bars. So they are there for a moment after the sidebar closes and when it gets dark or light, in the colour of the page.
   const [tinted, setTinted] = React.useState(false);
+  const theme = useTheme();
+  const night = useMedia('(prefers-color-scheme: dark)');
   React.useEffect(() => {
-    if (drawer) { setTinted(true); return; }
+    setTinted(true);
+    if (drawer) return;
     const gone = window.setTimeout(() => setTinted(false), 400);
     return () => window.clearTimeout(gone);
-  }, [drawer]);
+  }, [drawer, theme, night]);
   const [side, setSide] = useKept('side', true);
   const [width, setWidth] = useWidth('side', SIDE);
   const [peek, setPeek] = React.useState(false);
@@ -129,7 +140,6 @@ export function App() {
     openMenu({ clientX: box ? box.left + 40 : window.innerWidth - 260, clientY: box ? box.top + 34 : 56, preventDefault: () => undefined }, items, label || undefined);
   });
 
-  React.useEffect(() => setDrawer(false), [route]);
   // What led here is often gone with the page it was on. The next Tab is then the first thing on this one, not the top of the sidebar.
   const sheet = React.useRef<HTMLElement>(null);
   const came = React.useRef(route);
@@ -150,10 +160,11 @@ export function App() {
   const shell = React.useMemo<Shell>(() => ({
     sideOpen,
     tabs,
+    back: under ? () => router.history.back() : undefined,
     openSide: () => (narrow ? setDrawer(true) : setSide(true)),
     openCommand: () => setCommand(true),
     openHelp: () => setHelp(true),
-  }), [narrow, sideOpen, setSide, tabs]);
+  }), [narrow, sideOpen, setSide, tabs, under, here]);
 
   return (
     <ShellContext.Provider value={shell}>
@@ -165,8 +176,8 @@ export function App() {
         <div
           className="side"
           inert={!sideOpen && !peek}
-          // On a phone it covers the page: whatever leads somewhere shows it, also when that is where one was.
-          onClick={(event) => { if (narrow && (event.target as Element).closest('a')) setDrawer(false); }}
+          // On a phone it covers the page: whatever leads somewhere shows it, also when that is where one was. It is gone with the page that comes.
+          onClickCapture={({ target }) => { if (narrow && (target as Element).closest('a')?.href === window.location.href) { if (tabs) pass('in', () => setDrawer(false)); else setDrawer(false); } }}
           onPointerLeave={(event) => { if (peek && !(event.relatedTarget instanceof Element && event.relatedTarget.closest('.hang'))) setPeek(false); }}
         >
           <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
@@ -174,7 +185,7 @@ export function App() {
         {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
         <main ref={sheet} className="sheet" tabIndex={-1}><Alarm /><Outlet /></main>
       </div>
-      {tabs && <Tabs side={drawer} searching={command} onSide={setDrawer} onSearch={() => setCommand(true)} />}
+      {tabs && <Tabs side={drawer} searching={command} onSide={(open) => { if (open && under && here.step === over.step + 1) router.history.back(); else setDrawer(open); }} onSearch={() => setCommand(true)} />}
       {command && <Command onClose={() => setCommand(false)} />}
       <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
       <Awaited />

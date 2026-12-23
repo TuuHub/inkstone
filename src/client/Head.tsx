@@ -9,8 +9,8 @@ import { Button, NARROW, useMedia } from './ui/ui.tsx';
 
 /** The line above a page. `back`: on a phone, what this was opened from. `middle`: there it stands in the middle of the
     screen, under the camera, whatever is at its sides. `end`: what can be done, at the right. */
-export function Head({ sideOpen, back, middle, end, children }: { sideOpen: boolean; back?: Place | (() => void); middle?: React.ReactNode; end?: React.ReactNode; children?: React.ReactNode }) {
-  const { openSide, tabs } = useShell();
+export function Head({ sideOpen, back: before, middle, end, children }: { sideOpen: boolean; back?: Place | (() => void); middle?: React.ReactNode; end?: React.ReactNode; children?: React.ReactNode }) {
+  const { openSide, tabs, back = before } = useShell();
   const narrow = useMedia(NARROW);
   return (
     <header className="head">
