@@ -5,13 +5,12 @@ import { HOME } from '#core/shared/version.ts';
 import { t } from '#core/shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { api } from './api.ts';
-import { hideItems } from './aside.ts';
 import { useShell } from './shell.ts';
 import { DocsList } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Hide } from './Head.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
-import { allows, homeUrl, titleOf, useKeptPosts, usePosts, useSettings, useToday, useWorld, type World } from './library.tsx';
+import { allows, homeUrl, titleOf, useKeptPosts, usePosts, useSettings, useToday, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { inShort, useNeeds } from './Waiting.tsx';
 import { useWants } from './Wants.tsx';
@@ -28,9 +27,6 @@ import { useTrash } from './Trash.tsx';
 import { Emojis } from '#ui/Emojis.tsx';
 import { openMenu, sure } from '#ui/Over.tsx';
 import { Button, composing, Keys, Menu, NARROW, Pop, say, Unfold, useMedia, useTip } from './ui/ui.tsx';
-
-/** What opens on a row that is only a way to somewhere. */
-const byRow = (world: World, id: string, name: string) => ({ onContextMenu: (event: React.MouseEvent) => openMenu(event, hideItems(world, id), name) });
 
 const Row = ({ to: place, icon, name, count, current }: { to: Place; icon?: IconName; name: string; count?: number; current?: boolean }) => (
   <Link to={place} className="side-row" aria-current={current ? 'page' : undefined}>
@@ -67,7 +63,7 @@ function List({ space, shelf, posts, more = 0, current }: { space: Space; shelf:
   const open = useTurned(key) && posts.length > 0;
   return (
     <li>
-      <div className="side-list" {...byRow(world, shelf, SHELF_NAMES[shelf])}>
+      <div className="side-list">
         <Row to={to.shelf(shelf, space.id)} name={SHELF_NAMES[shelf]} count={posts.length + more} current={current} />
         {posts.length > 0 && <Fold open={open} always onTurn={() => turn([key])} />}
       </div>
@@ -313,16 +309,16 @@ function Library({ onHide }: { onHide: () => void }) {
           </li>}
         </ul>
         <ul className="side-more">
-          {whole.length > 0 && shows('tags') && <li {...byRow(world, 'tags', t('Tags'))}><Row to={to.tags()} icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>}
-          {(templates.length + snippets.length > 0 || route.page === 'templates') && shows('templates') && <li {...byRow(world, 'templates', t('Templates'))}><Row to={to.templates()} icon="template" name={t('Templates')} current={route.page === 'templates'} /></li>}
-          {(trash.length > 0 || route.page === 'trash') && shows('trash') && <li {...byRow(world, 'trash', t('Trash'))}><Row to={to.trash()} icon="trash" name={t('Trash')} current={route.page === 'trash'} /></li>}
-          {shows('site') && <li {...byRow(world, 'site', t('View site'))}><a href={homeUrl(library, spaces.find(({ id }) => id === MAIN))} target="_blank" rel="noopener" className="side-row"><Icon name="globe" /><span className="row-label">{t('View site')}</span></a></li>}
+          {whole.length > 0 && shows('tags') && <li><Row to={to.tags()} icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>}
+          {(templates.length + snippets.length > 0 || route.page === 'templates') && shows('templates') && <li><Row to={to.templates()} icon="template" name={t('Templates')} current={route.page === 'templates'} /></li>}
+          {(trash.length > 0 || route.page === 'trash') && shows('trash') && <li><Row to={to.trash()} icon="trash" name={t('Trash')} current={route.page === 'trash'} /></li>}
+          {shows('site') && <li><a href={homeUrl(library, spaces.find(({ id }) => id === MAIN))} target="_blank" rel="noopener" className="side-row"><Icon name="globe" /><span className="row-label">{t('View site')}</span></a></li>}
         </ul>
       </div>
       {library.demo && <OwnCopy hours={library.demo.hours} />}
       <div className="side-foot">
         {me && <Link to={to.settings('account')} className="side-row side-me">{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link>}
-        {shows('github') && <Button icon="github" label="GitHub" onClick={() => void window.open(HOME, '_blank', 'noopener')} {...byRow(world, 'github', 'GitHub')} />}
+        {shows('github') && <Button icon="github" label="GitHub" onClick={() => void window.open(HOME, '_blank', 'noopener')} />}
         <Pop label={t('Help')} placement="top-end" button={(props) => <Button icon="help" label={t('Help')} {...props} />}>
           {(close) => (
             <Menu
