@@ -2217,7 +2217,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
     & > .desk > .scroll { overflow: hidden auto; scroll-padding-top: calc(var(--head) + var(--space-3)); scroll-timeline: --text; }
     & > .head + .desk { margin-top: calc(var(--head) * -1); }
     & > .head + .desk > .scroll { padding-top: var(--head); }
-    & .find { top: var(--head); }
+    & .find { top: 0; }
   }
 
   /* Opened from the home screen it has a bar of its own (Tabs.tsx), and the sidebar is one of its pages. */
