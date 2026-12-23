@@ -1703,7 +1703,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .room[data-over] { color: var(--warn); }
 
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.chip { display: flex; align-items: center; background: var(--hover); }
+.chip { display: flex; align-items: center; gap: 0; background: var(--hover); }
 .chip .icon { width: 0; opacity: 0; transition: width var(--quick), opacity var(--quick); }
 .chip:is(:hover, :focus-visible) .icon { width: var(--icon-small); margin-left: var(--space-1); opacity: 1; }
 .chip-add { --h: var(--size-s); }
@@ -2188,7 +2188,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   :root[data-tabs] .side-scroll { flex: none; padding-inline: var(--space-3); overflow: visible; }
   /* What is at its foot elsewhere is the line at its top: who is here, and what can be set. Under it its name, as large as any other. */
   :root[data-tabs] .side-foot { --paper: var(--ground); position: sticky; z-index: var(--z-stick); top: 0; order: -1; justify-content: space-between; height: var(--head-high); padding: 0 var(--space-5) var(--space-half); }
-  :root[data-tabs] .side-foot .button { --icon: 24px; width: var(--size-touch); height: var(--size-touch); border-radius: var(--radius-full); color: var(--ink); }
+  :root[data-tabs] .side-foot .button { --h: var(--size-touch); --corner: calc(var(--h) / 2); --icon: 24px; color: var(--ink); }
   :root[data-tabs] .side-foot .icon { stroke-width: 1.2; }
   :root[data-tabs] .side-me { flex: none; justify-content: center; width: var(--size-touch); margin: 0; padding: 0; border-radius: var(--radius-full); }
   :root[data-tabs] .side-me > :first-child { width: 28px; height: 28px; }
@@ -2326,8 +2326,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sites { --h: var(--size-finger); --round: calc(var(--h) / 2); --sides: var(--space-4); }
   .dialog-sure :is(form, .dialog-in) input:not([type='checkbox']) { height: 40px; padding-inline: var(--space-4); border-radius: 20px; }
   .pic > span { border-radius: var(--radius-l); }
+  .set-tail .switch { --thumb: 24px; }
+  .show-text { border-radius: var(--radius-card); }
+  .prop-tall .field:is(textarea) { padding: var(--space-2) var(--space-4); }
   :is(.dialog-password > div, .invite-end) { margin-inline: calc(var(--space-2) * -1); }
   :is(.dialog-password > div, .invite-end) > .button { --h: var(--size-touch); flex: 1; }
+  :is(.dialog-password > div, .invite-end) > .button-quiet { background: var(--hover); }
   /* Nobody has these keys at hand. */
   .side-search .caps { display: none; }
   /* A box for the finger, and letters, icons and room at its sides that fill it. */
