@@ -1270,6 +1270,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-rest { min-height: max(160px, 30vh); cursor: text; }
 /* The last line has to come up to where the others stand. */
 :root[data-focus]:not([data-focus='off']) .ed-rest { min-height: 56vh; }
+/* Above the keyboard too. A page that only gets longer once that comes is drawn by Safari with the line at its top out of sight. */
+@media (pointer: coarse) { .ed-rest { min-height: 56lvh; } }
 
 .ed-lint { position: relative; }
 .ed-lint-text { text-decoration: underline wavy color-mix(in oklab, var(--danger) 70%, transparent) 1px; text-underline-offset: 0.3em; }
