@@ -7,7 +7,7 @@ import { CARD_THEMES, cardAddress, cardDay, type CardFacts } from '#core/shared/
 import { authorLook } from '#core/shared/face/address.ts';
 import { authorsOf, inLang, type Post, type SettingsFields, type Space } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { siteName, usePosts, useSettings, useWorld } from './library.tsx';
 import { Pic, Pics } from './settings/parts.tsx';
 import { Button, Dialog } from './ui/ui.tsx';

@@ -6,7 +6,7 @@ import { bareUrl, BookmarkNode, EmbedNode, frameStyle, type LinkFace, type Width
 import { embedOf, isFrameable } from '#core/shared/text/embeds.ts';
 import { t } from '#core/shared/words.ts';
 import { api } from '../../api.ts';
-import { Icon } from '../../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { AddressField, Ask, Caption, isAddress, Tools, useCard, useFile, Widths } from './parts.tsx';
 import { Img } from '../../ui/Img.tsx';

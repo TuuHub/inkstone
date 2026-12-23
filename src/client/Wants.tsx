@@ -8,7 +8,7 @@ import { MAIN } from '#core/shared/model.ts';
 import type { Want } from '#core/shared/protocol.ts';
 import { listed, locale, relay, sentence, t, titled } from '#core/shared/words.ts';
 import { api } from './api.ts';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';
 import { Link, to } from './route.ts';
 import { spaceName } from './spaces.tsx';

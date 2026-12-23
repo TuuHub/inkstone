@@ -3,9 +3,10 @@
 
 import * as React from 'react';
 
-import { readHex, toHex, toHsv, type Hsv } from '#core/shared/colour.ts';
-import { t } from '#core/shared/words.ts';
-import { Button, composing } from './ui.tsx';
+import { Button } from './Button.tsx';
+import { readHex, toHex, toHsv, type Hsv } from './hex.ts';
+import { composing } from './keys.ts';
+import { words } from './words.ts';
 
 const within = (n: number, most = 1) => Math.min(most, Math.max(0, n));
 
@@ -50,9 +51,9 @@ export function Colour({ value, onChange }: { value: string; onChange: (hex: str
         className="colour-field"
         role="slider"
         tabIndex={0}
-        aria-label={t('Shade')}
+        aria-label={words.shade}
         aria-valuenow={Math.round(now.s * 100)}
-        aria-valuetext={t('Saturation {s}, brightness {v}', { s: Math.round(now.s * 100), v: Math.round(now.v * 100) })}
+        aria-valuetext={words.strength(Math.round(now.s * 100), Math.round(now.v * 100))}
         style={{ '--pure': pure } as React.CSSProperties}
         {...dragged((x, y) => set({ s: x, v: 1 - y }))}
         onKeyDown={(event) => arrows(event, (x, y) => set({ s: within(now.s + x / 100), v: within(now.v + y / 100) }))}
@@ -63,7 +64,7 @@ export function Colour({ value, onChange }: { value: string; onChange: (hex: str
         className="colour-hue"
         role="slider"
         tabIndex={0}
-        aria-label={t('Hue')}
+        aria-label={words.hue}
         aria-valuemin={0}
         aria-valuemax={359}
         aria-valuenow={Math.round(now.h)}
@@ -75,7 +76,7 @@ export function Colour({ value, onChange }: { value: string; onChange: (hex: str
       <div className="colour-foot">
         <span className="colour-now" style={{ background: value }} />
         <input
-          aria-label={t('Hex')}
+          aria-label={words.hex}
           value={typed ?? value.toUpperCase()}
           maxLength={9}
           spellCheck={false}
@@ -90,7 +91,7 @@ export function Colour({ value, onChange }: { value: string; onChange: (hex: str
           onBlur={() => { const hex = typed && readHex(typed); setTyped(null); if (hex && hex !== value) { setOwn(toHsv(hex)); onChange(hex); } }}
           onKeyDown={(event) => { if (event.key === 'Enter' && !composing(event)) event.currentTarget.blur(); }}
         />
-        {EyeDropper && <Button icon="dropper" label={t('Pick from the screen')} onClick={() => void new EyeDropper().open().then(({ sRGBHex }) => { const hex = readHex(sRGBHex); if (hex) { setOwn(toHsv(hex)); setTyped(null); onChange(hex); } }, () => {})} />}
+        {EyeDropper && <Button icon="dropper" label={words.dropper} onClick={() => void new EyeDropper().open().then(({ sRGBHex }) => { const hex = readHex(sRGBHex); if (hex) { setOwn(toHsv(hex)); setTyped(null); onChange(hex); } }, () => {})} />}
       </div>
     </div>
   );

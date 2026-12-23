@@ -17,7 +17,7 @@ import { answers, ask } from './answers.ts';
 import { api, type VersionInfo } from './api.ts';
 import { countEdits, findEdits } from './editor/changes.ts';
 import { Writing } from './editor/Writing.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { allows, isMe, languageName, nameOf, titleOf, useWorld, type World } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';

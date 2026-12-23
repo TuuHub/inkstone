@@ -5,13 +5,13 @@ import { bodyId, MAIN, type Post } from '#core/shared/model.ts';
 import { builtIns } from '#core/shared/templates.ts';
 import { t } from '#core/shared/words.ts';
 import { postMenu } from './actions.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Head, useLarge } from './Head.tsx';
 import { titleOf, useGlimpses, useKeptPosts, useSettings, useStatus, useWorld } from './library.tsx';
 import { Link, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { keepsIn, newKept } from './templates.ts';
-import { openMenu } from './ui/Over.tsx';
+import { openMenu } from '#ui/Over.tsx';
 import { Button, Menu, NARROW, Pop, useMedia, type MenuItem } from './ui/ui.tsx';
 
 export function Templates({ sideOpen }: { sideOpen: boolean }) {

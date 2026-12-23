@@ -12,7 +12,7 @@ import { allows, nameOf, useSpaces, useStatus, useWorld } from './library.tsx';
 import { go, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { SpaceIcon } from './spaces.tsx';
-import { openMenu, sure } from './ui/Over.tsx';
+import { openMenu, sure } from '#ui/Over.tsx';
 import { NARROW, useMedia, ago, Button, moment, say, type MenuItem } from './ui/ui.tsx';
 
 const NONE: Thrown[] = [];

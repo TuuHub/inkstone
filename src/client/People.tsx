@@ -9,7 +9,7 @@ import { t } from '#core/shared/words.ts';
 import { Abilities } from './Agents.tsx';
 import { ask, askAgain, useChange } from './answers.ts';
 import { api, Refused, type Member } from './api.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { Group, Levels, NoAnswer, type Level } from './parts.tsx';
@@ -17,7 +17,7 @@ import { Reach } from './Reach.tsx';
 import { Link, to } from './route.ts';
 import { calledOf, Handed, LentLevel, PERSON_MAY, takeBack } from './Share.tsx';
 import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
-import { sure } from './ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { ago, Button, Dialog, say, Switch } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });

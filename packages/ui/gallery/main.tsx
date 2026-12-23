@@ -11,14 +11,11 @@ import '../src/tokens.css';
 import tokens from '../src/tokens.css?raw';
 import '../../../src/client/styles.css';
 import './gallery.css';
-import { Icon, ICONS } from '../../../src/client/icons.tsx';
-import { Choose, Group, SetRow } from '../../../src/client/parts.tsx';
-import { Over, openMenu, sure } from '../../../src/client/ui/Over.tsx';
-import { Segments } from '../../../src/client/ui/Segments.tsx';
-import { Button, Menu, Notes, Picker, Pop, say, Switch, type MenuItem } from '../../../src/client/ui/ui.tsx';
+import { Button, Choose, Group, Icon, ICONS, Menu, Notes, openMenu, Over, Picker, Pop, say, Segments, SetRow, speak, sure, Switch, type MenuItem } from '../src/index.ts';
 
 const zh = tongue === 'zh';
 const w = (en: string, han: string) => (zh ? han : en);
+if (zh) speak({ then: '再按', cancel: '取消', actions: '操作' });
 const NAMES = [...new Set([...tokens.matchAll(/^ {2}--([\w-]+):/gmu)].map(([, name]) => name!))];
 const called = (start: string) => NAMES.filter((name) => name.startsWith(`${start}-`));
 const COLOURS = [...tokens.matchAll(/^ {2}--([\w-]+): (?:light-dark\((?:#|rgb)|var\(--(?:ink|page)\)|color-mix)/gmu)].map(([, name]) => name!);

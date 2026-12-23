@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { KEYS, ofMenu, PARTS, pressed } from '../src/client/shortcuts.ts';
+import { ofMenu, pressed } from '#ui/keys.ts';
+import { KEYS, PARTS } from '../src/client/shortcuts.ts';
 
 const key = (name: string, more: Partial<KeyboardEvent> = {}) => ({ key: name, code: '', metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...more });
 

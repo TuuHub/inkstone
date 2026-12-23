@@ -7,7 +7,7 @@ import { authorsOf } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { Ask } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Head, useLarge } from './Head.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { Face } from './parts.tsx';

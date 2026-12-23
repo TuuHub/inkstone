@@ -7,7 +7,7 @@ import { t, titled } from '#core/shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
 import { Answer } from './Fields.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, titleOf, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
 import { Area, Dot, Face, Line, PostDot, Row, STATE_NAMES, useStanding } from './parts.tsx';

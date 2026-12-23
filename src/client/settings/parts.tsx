@@ -3,7 +3,7 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import type { IconName } from '../icons.tsx';
+import type { IconName } from '#ui/icons.tsx';
 import { SetRow } from '../parts.tsx';
 import { say, Switch } from '../ui/ui.tsx';
 

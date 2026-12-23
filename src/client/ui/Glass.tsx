@@ -6,7 +6,7 @@
 
 import * as React from 'react';
 
-import { Icon, type IconName } from '../icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 
 export interface GlassTab { id: string; label: string; icon: IconName; run: () => void }
 

@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { DocSign, isTool, Ring } from './signs.tsx';
 
 export type Entry = [id: string, name: string, icon: IconName];

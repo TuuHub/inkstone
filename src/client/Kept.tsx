@@ -5,7 +5,7 @@ import * as React from 'react';
 import { bodyId, inLang } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { save } from './actions.ts';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { useAlarm, useKeptAt, useOffline, useStatus, useWorld } from './library.tsx';
 import { useRoute } from './route.ts';
 import type { Kept } from './sync/sync.ts';

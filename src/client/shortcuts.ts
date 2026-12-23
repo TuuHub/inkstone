@@ -7,6 +7,7 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
+import { pressed } from '#ui/keys.ts';
 import type { MenuItem } from './ui/ui.tsx';
 
 export const KEYS = {
@@ -82,30 +83,6 @@ export const PARTS: Part[] = [
     { label: t('Leave the text'), keys: ['Esc'], words: 'leave blur likai' },
   ] },
 ];
-
-// --- Whether a key is the one -----------------------------------------------------------
-
-type Press = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>;
-const NAMED: Record<string, string> = { '↑': 'ArrowUp', '↓': 'ArrowDown', '↵': 'Enter', '⌫': 'Backspace', Esc: 'Escape' };
-/** With Shift or Alt these print something else, so it goes by where they are. */
-const PLACED: Record<string, string> = { ',': 'Comma', '.': 'Period', '\\': 'Backslash', '/': 'Slash' };
-
-/** Whether one step of a shortcut was pressed. */
-export function pressed(step: string, event: Press): boolean {
-  const [, signs = '', key = ''] = /^([⌘⌥⇧]*)(.+)$/u.exec(step) ?? [];
-  if ((event.metaKey || event.ctrlKey) !== signs.includes('⌘') || event.altKey !== signs.includes('⌥')) return false;
-  // It takes Shift on most keyboards, and prints wide with some.
-  if (key === '?') return event.key === '?' || event.key === '？';
-  if (event.shiftKey !== signs.includes('⇧')) return false;
-  if (NAMED[key]) return event.key === NAMED[key];
-  if (PLACED[key]) return event.key === key || event.code === PLACED[key];
-  // A keyboard without Latin letters still has the key where the letter would be.
-  return event.key.toUpperCase() === key || (!/^[a-z]$/iu.test(event.key) && event.code === `Key${key}`);
-}
-
-/** Those a menu answers to while it is open. Enter takes the row it is on. */
-export const ofMenu = (items: MenuItem[], event: Press): MenuItem | undefined =>
-  items.find((item) => item.keys && item.keys !== KEYS.open && !item.disabled && pressed(item.keys, event));
 
 /** Keys that a text needs for itself, whatever is held with them. */
 const ofText = (step: string) => /[↑↓↵⌫]|Esc/u.test(step) || !/[⌘⌥]/u.test(step);

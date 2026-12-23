@@ -16,7 +16,7 @@ import { CjkTyping } from '#core/shared/text/cjk.ts';
 import { CODE, textNodes } from '#core/shared/text/nodes.ts';
 import { CiteNode } from '#core/shared/text/paper.ts';
 import { t } from '#core/shared/words.ts';
-import { isNarrow } from '../ui/sheet.ts';
+import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
 import { useShell } from '../shell.ts';
 import { useDraws, useKeptPosts, useSettings, useWorld } from '../library.tsx';

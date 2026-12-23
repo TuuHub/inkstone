@@ -7,7 +7,7 @@ import { Plugin, type EditorState } from '@tiptap/pm/state';
 
 import { ALIGNED, isAlign, type Align as Side } from '#core/shared/text/align.ts';
 import { t } from '#core/shared/words.ts';
-import type { IconName } from '../icons.tsx';
+import type { IconName } from '#ui/icons.tsx';
 
 export const SIDES: { id: string; label: string; icon: IconName; align: Side | null; words: string[] }[] = [
   { id: 'left', label: t('Align left'), icon: 'start', align: null, words: ['left', 'align', 'kaozuo', 'juzuo', 'kz', 'jz', 'zuoduiqi', 'duiqi', '居左', '左对齐', '对齐'] },

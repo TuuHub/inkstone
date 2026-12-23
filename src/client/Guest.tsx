@@ -10,7 +10,7 @@ import { api, Refused } from './api.ts';
 import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { GuestRoom, NOTE } from './guest.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { useWorld, WorldProvider, type World } from './library.tsx';
 import { useLook, writeIn } from './look.ts';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';

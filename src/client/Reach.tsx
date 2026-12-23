@@ -1,6 +1,6 @@
 import { isLent, type Space } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Button, Menu, Pop } from './ui/ui.tsx';
 
 export type Room = Pick<Space, 'id' | 'name' | 'icon' | 'kind'>;

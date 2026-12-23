@@ -28,12 +28,12 @@ jobs:
       - run: bun test packages
       - name: Publish what is new
         run: |
-          for package in packages/astro packages/client packages/core packages/site; do
+          for package in packages/astro packages/client packages/core packages/merge packages/site; do
             (
               cd "$package"
               version=$(jq -r '"\(.name)@\(.version)"' package.json)
               if npm view "$version" version > /dev/null 2>&1; then echo "$version is there already"; exit; fi
-              # The core is made of the libraries the app has.
+              # Those without a lockfile are made of the libraries the app has.
               if [ -f bun.lock ]; then bun install --frozen-lockfile; fi
               npm publish
             )

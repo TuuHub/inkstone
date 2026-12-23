@@ -5,7 +5,7 @@ import { t, titled } from '#core/shared/words.ts';
 import { archive, copyUrl, newPost } from './actions.ts';
 import { useShell } from './shell.ts';
 import { DOCS } from './Docs.tsx';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { openTo } from './spaces.tsx';
 import { allows, languageName, titleOf, useKeptPosts, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';

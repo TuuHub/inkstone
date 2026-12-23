@@ -6,7 +6,7 @@ import * as React from 'react';
 
 import { LINED } from '#core/shared/text/cards.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from '../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Menu, Pop, useTip, type MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';
 import { useFloating } from './floating.ts';

@@ -7,7 +7,7 @@ import { t, type Words } from '#core/shared/words.ts';
 import { api, type AnswerPart } from './api.ts';
 import { openText } from './editor/here.ts';
 import { matchItems, type SlashItem } from './editor/Slash.tsx';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { useWorld } from './library.tsx';
 import { Button, composing, Dialog, isKeys, Keys, say, useMore } from './ui/ui.tsx';
 

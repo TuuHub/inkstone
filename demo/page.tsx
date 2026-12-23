@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { Doc } from '../src/client/docs.ts';
 import { DocEnd, DocFace, Shelf, type DocLink, type Group } from '../src/client/DocsParts.tsx';
-import { Icon } from '../src/client/icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Ring } from '../src/client/signs.tsx';
 
 // Which of the two there are is decided by the app once it knows the screen, and by this before.

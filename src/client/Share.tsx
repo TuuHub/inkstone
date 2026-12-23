@@ -10,12 +10,12 @@ import { t } from '#core/shared/words.ts';
 import { ask, askAgain, useAskAgain } from './answers.ts';
 import { api, Refused, type Member } from './api.ts';
 import { Ask } from './Docs.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { allows, useKind, usePosts, useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { Copied, MAY, NoAnswer, type Level } from './parts.tsx';
 import { spaceName, useSpaces } from './spaces.tsx';
-import { sure } from './ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say, Switch, type MenuItem } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });

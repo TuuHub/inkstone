@@ -9,7 +9,7 @@ import { t } from '#core/shared/words.ts';
 import { answers, ask, heard } from './answers.ts';
 import { api, Refused } from './api.ts';
 import { hear, mayHear, quiet, useHearing } from './hearing.ts';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { Area, Choose, ChooseAny, Group, Line, NoAnswer, SetRow as Row } from './parts.tsx';
 import { Pic, Pics, SwitchRow } from './settings/parts.tsx';
 import { Button, say } from './ui/ui.tsx';

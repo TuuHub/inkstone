@@ -4,17 +4,17 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { authorLook } from '#core/shared/face/address.ts';
-import { mixWords } from '#core/shared/merge.ts';
 import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '#core/shared/model.ts';
 import { listed, t } from '#core/shared/words.ts';
+import { mergeText } from '#merge/index.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.tsx';
 import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
-import { Segments } from './ui/Segments.tsx';
-import { Button, day, Menu, moment, Pop, say, type MenuItem } from './ui/ui.tsx';
+import { Segments } from '#ui/Segments.tsx';
+import { Button, day, Menu, moment, Pop, say } from './ui/ui.tsx';
 
 export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), pages: t('Pages'), unlisted: t('Unlisted'), archived: t('Archived') };
 /** What stands in a part of the list. What was put away is only among its own. */
@@ -249,7 +249,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
         composing.current = false;
         setDraft(null);
         const text = clean(event.currentTarget.value);
-        onChange(mixWords(from.current, text, value) ?? text);
+        onChange(mergeText(from.current, text, value) ?? text);
       }}
       onSelect={(event) => note(event.currentTarget)}
       onChange={(event) => { note(event.target); if (composing.current) setDraft(event.target.value); else onChange(clean(event.target.value)); }}
@@ -278,33 +278,7 @@ export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; 
 
 // --- Rows of settings ------------------------------------------------------------
 
-/** A card of rows under its name, and only the name while there are none. `tail`: what can be done with all of them. `bare`: what is in it has an edge of its own. */
-export const Group = ({ name, tail, bare, children }: { name?: string; tail?: React.ReactNode; bare?: boolean; children?: React.ReactNode }) => (
-  <section className="set" data-name={name}>
-    {(name || tail) && <div className="set-over"><h2>{name}</h2>{tail}</div>}
-    {bare ? children : <div className="set-box">{children}</div>}
-  </section>
-);
-/** `of`: the switch its name turns. */
-export const SetRow = ({ name, icon, of, children }: { name: string; icon?: IconName; of?: string; children?: React.ReactNode }) => (
-  <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{of ? <label htmlFor={of}>{name}</label> : name}</span>{children && <div>{children}</div>}</div>
-);
-
-/** One of several, behind a button that says which. */
-export function Choose<Id extends string>({ label, value, options, onChange, more = [] }: {
-  label: string;
-  value: Id;
-  options: readonly (readonly [Id, string, React.ReactElement?])[];
-  onChange: (id: Id) => void;
-  /** What can be done instead of choosing. */
-  more?: MenuItem[];
-}) {
-  return (
-    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{options.find(([id]) => id === value)?.[1] ?? value}</span><Icon name="down" size={12} /></Button>}>
-      {(close) => <Menu onDone={close} items={[...options.map(([id, name, icon]) => ({ id: `is-${id}`, label: name, icon, checked: id === value, run: () => onChange(id) })), ...more]} />}
-    </Pop>
-  );
-}
+export { Choose, Group, SetRow } from '#ui/Rows.tsx';
 
 /** Any of several, behind a button that says which. The menu stays while they are ticked. `always`: what is among them in any case. */
 export function ChooseAny<Id extends string>({ label, on, options, always, onChange }: {

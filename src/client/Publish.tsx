@@ -6,7 +6,7 @@ import { listed, relay, t } from '#core/shared/words.ts';
 import { takeDown } from './actions.ts';
 import { api, Refused } from './api.ts';
 import { Ask } from './Docs.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { languageName, nameOf, publicUrl, useLastRelease, usePosts, useStatus, useWorld, type Reading } from './library.tsx';
 import { Dot, STATE_NAMES, useStanding } from './parts.tsx';
 import { Faces, inShort, needItems, useNeeds, type Seeing } from './Waiting.tsx';

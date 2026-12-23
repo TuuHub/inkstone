@@ -10,6 +10,9 @@ import { sfnt, together, wanted, type Letters } from './letters.ts';
 export type Asked = { id: number } & ({ ask: 'lay'; text: Typst } | { ask: 'draw'; page: number; scale: number } | { ask: 'pdf'; text: Typst });
 export interface Laid { pages: { w: number; h: number }[]; /** Letters it has no shapes for. */ lacks: string }
 export type Answer = { id: number } & ({ laid: Laid } | { drawn: ImageBitmap | null } | { pdf: Uint8Array<ArrayBuffer>; lacks: string } | { failed: string });
+/** Only a page can draw an SVG, so the worker has it done there. */
+export interface Drawing { svg: Uint8Array<ArrayBuffer>; number: number }
+export interface Drawn { number: number; bitmap: ImageBitmap | null }
 
 /** Typst asks for a few small functions as text, which the page's rules forbid, and rightly. These are all of them. */
 const SAID: Record<string, (path?: string) => unknown> = { 'return this': () => globalThis, 'return path': (path) => path, 'return true': () => true };
@@ -127,6 +130,15 @@ function made(typst: TypstCompiler, form: 'vector' | 'pdf'): Uint8Array<ArrayBuf
   return result;
 }
 
+const drawings: ((bitmap: ImageBitmap | null) => void)[] = [];
+/** Typst's painter calls this by its name. One it never hears of, or that comes to nothing, would leave the whole page white. */
+Object.assign(globalThis, {
+  loadSvg: async (svg: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> => {
+    const bitmap = await new Promise<ImageBitmap | null>((then) => postMessage({ svg, number: drawings.push(then) - 1 } satisfies Drawing));
+    return bitmap ?? createImageBitmap(new ImageData(1, 1));
+  },
+});
+
 let shown: RenderSession | null = null;
 async function answer(asked: Asked): Promise<Answer> {
   const { id } = asked;
@@ -154,7 +166,8 @@ async function answer(asked: Asked): Promise<Answer> {
 
 // One after the other: what is drawn is what was laid out last.
 let last: Promise<void> = Promise.resolve();
-addEventListener('message', ({ data }: MessageEvent<Asked>) => {
+addEventListener('message', ({ data }: MessageEvent<Asked | Drawn>) => {
+  if ('bitmap' in data) { drawings[data.number]!(data.bitmap); return; }
   last = last.then(() => answer(data)).catch((error: unknown): Answer => ({ id: data.id, failed: String(error) })).then((said) => {
     postMessage(said, { transfer: 'drawn' in said && said.drawn ? [said.drawn] : 'pdf' in said ? [said.pdf.buffer] : [] });
   });

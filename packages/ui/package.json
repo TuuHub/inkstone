@@ -8,6 +8,8 @@
   "repository": { "type": "git", "url": "git+https://github.com/TuuHub/inkstone.git", "directory": "packages/ui" },
   "keywords": ["design-system", "design-tokens", "react"],
   "type": "module",
-  "exports": { "./tokens.css": "./src/tokens.css" },
-  "files": ["src"]
+  "exports": { ".": "./src/index.ts", "./tokens.css": "./src/tokens.css" },
+  "files": ["src"],
+  "dependencies": { "@floating-ui/dom": "^1.8.1" },
+  "peerDependencies": { "react": ">=19", "react-dom": ">=19" }
 }

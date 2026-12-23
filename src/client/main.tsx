@@ -24,7 +24,7 @@ import { startOffline } from './sync/offline.ts';
 import { mender } from './sync/mend.ts';
 import { minds, whenLoaded } from './sync/renew.ts';
 import { Sync } from './sync/sync.ts';
-import { Over } from './ui/Over.tsx';
+import { Over } from '#ui/Over.tsx';
 import { Button, focusPressed, Notes } from './ui/ui.tsx';
 
 /** Somebody was given a link to a note, and that is all they get. */

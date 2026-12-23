@@ -492,3 +492,28 @@ test('a text is seen on pages while it is written, and saved as a PDF', async ({
   await page.locator('.views').getByRole('button', { name: 'Download' }).click();
   expect((await saved).suggestedFilename()).toMatch(/\.pdf$/u);
 });
+
+test('a paper from Typst comes in, and an SVG in it is drawn on its page', async ({ inside: page }) => {
+  // Drawn by the page, since a worker can't draw an SVG.
+  await page.route('**/img/none.png', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"/>' }));
+  await page.route('**/api/pages/*/picture?*', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><path d="M0 0h800v600H0z"/></svg>' }));
+  await page.goto('/settings/data');
+  await page.getByRole('button', { name: 'Typst' }).waitFor();
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'paper.typ', mimeType: 'text/plain', buffer: Buffer.from('#set document(title: "Brought along")\n= One\nIt rains $x^2$.\n#figure(image("img/none.png", width: 80%), caption: [Gone])\n') });
+  await page.getByRole('button', { name: /^Import/u }).last().click();
+  await expect(page.getByText('Imported 1 post')).toBeVisible();
+  await page.goto('/drafts');
+  await page.getByRole('main').getByRole('link', { name: 'Brought along' }).click();
+  await expect(textOf(page)).toContainText('It rains');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.locator('.views').getByRole('button', { name: 'PDF' }).click();
+  // The picture is black, and as wide as most of the page.
+  const dark = () => page.getByRole('img', { name: 'Page 1 of 1' }).evaluate((canvas: HTMLCanvasElement) => {
+    const small = document.createElement('canvas');
+    small.width = 80; small.height = 113;
+    const pen = small.getContext('2d')!;
+    pen.drawImage(canvas, 0, 0, 80, 113);
+    return pen.getImageData(0, 0, 80, 113).data.reduce((sum, value, at) => sum + (at % 4 < 3 && value < 40 ? 1 : 0), 0);
+  });
+  await expect.poll(dark, { timeout: 30_000 }).toBeGreaterThan(3000);
+});

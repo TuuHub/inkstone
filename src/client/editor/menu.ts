@@ -7,7 +7,7 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { Icon, type IconName } from '../icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { asLast } from '../prefs.ts';
 import type { MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';

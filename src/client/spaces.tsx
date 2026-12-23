@@ -8,11 +8,11 @@ import { seesPost, seesSpace } from '#core/shared/may.ts';
 import { freeName, nameTaken } from '#core/shared/spaces.ts';
 import { listed, t, titled } from '#core/shared/words.ts';
 import { answers, ask } from './answers.ts';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { allows, titleOf, useSpaces as useAll, type World } from './library.tsx';
 import { roomName } from './Reach.tsx';
 import type { Shelf } from './route.ts';
-import { sure } from './ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { say } from './ui/ui.tsx';
 
 const inOrder = (spaces: readonly Space[]) => spaces.toSorted((a, b) => Number(b.id === MAIN) - Number(a.id === MAIN) || Number(isLent(a.id)) - Number(isLent(b.id)) || a.order - b.order || a.createdAt.localeCompare(b.createdAt));

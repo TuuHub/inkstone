@@ -6,7 +6,7 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { openMenu } from '../ui/Over.tsx';
+import { openMenu } from '#ui/Over.tsx';
 import { Button, Menu, Pop, useLatest, type MenuItem } from '../ui/ui.tsx';
 import { blockMenu, isTexty } from './menu.ts';
 import type { SlashItem } from './Slash.tsx';

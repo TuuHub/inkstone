@@ -1,11 +1,11 @@
 // Two that write in one text apart, at random and thousands of times over.
 // Whatever either of them wrote is in what comes of it, or beside it, unless
-// `meet` says that it found no place for something.
+// `reconcile` says that it found no place for something.
 
 import * as Y from 'yjs';
 
-import { meet } from '#core/shared/text/meet.ts';
-import { drop, joinUp, line, part, plain, swap, turn, words, write } from './fakes.ts';
+import { reconcile } from '../src/yjs.ts';
+import { drop, joinUp, line, part, plain, swap, turn, words, write } from './hands.ts';
 
 const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 const from = (...updates: Uint8Array[]) => { const doc = new Y.Doc(); for (const update of updates) Y.applyUpdate(doc, update); return doc; };
@@ -49,7 +49,7 @@ export function meeting(seed: number): string | null {
   if (roll(4) === 0) act(here, 'since ');
   const came = Y.encodeStateAsUpdate(here, Y.encodeStateVector(there));
   const stands = roll(2) ? 'mine' : 'theirs';
-  const met = meet(mine, theirs, came, stands);
+  const met = reconcile(mine, theirs, came, stands);
   const after = from(theirs, came, ...(met.change ? [met.change] : []));
   const beside = met.wished ? words(from(met.wished)) : '';
   const [old, now, laid, my, their] = [wordsIn(words(start)), wordsIn(words(after)), wordsIn(beside), wordsIn(words(from(mine))), wordsIn(words(from(theirs)))];
@@ -60,7 +60,7 @@ export function meeting(seed: number): string | null {
   // Words that nobody wrote, or half of one.
   const known = new Set([old, my, their, wordsIn(words(here))].flatMap((all) => [...all]));
   const mixed = [words(after), beside].join('|').split(/[ |]+/u).filter((token) => token && ((token.match(/w\d+/gu) ?? []).join('') !== token || token.match(/w\d+/gu)!.some((one) => !known.has(one))));
-  const again = meet(Y.encodeStateAsUpdate(after), Y.encodeStateAsUpdate(after), new Uint8Array([0, 0]), stands);
+  const again = reconcile(Y.encodeStateAsUpdate(after), Y.encodeStateAsUpdate(after), new Uint8Array([0, 0]), stands);
   if (!lost.length && !mixed.length && !again.change) return null;
   return [`${seed}: ${lost.length ? `lost ${lost.join()}` : mixed.length ? `mixed ${mixed.join()}` : 'not settled'}`, `start : ${words(start)}${forgets ? ' (forgotten)' : ''}`, ...said, `raw   : ${words(here)}`, `after : ${words(after)} (${stands})`, `beside: ${beside}`].join('\n');
 }

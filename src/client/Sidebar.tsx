@@ -10,7 +10,7 @@ import { useShell } from './shell.ts';
 import { DocsList } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Hide } from './Head.tsx';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { allows, homeUrl, titleOf, useKeptPosts, usePosts, useSettings, useToday, useWorld, type World } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { inShort, useNeeds } from './Waiting.tsx';
@@ -25,8 +25,8 @@ import { findSettings, openSetting, scopesFor, SECTION_NAMES } from './settings.
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
 import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, useDrop, useNamed, useSpaces } from './spaces.tsx';
 import { useTrash } from './Trash.tsx';
-import { Emojis } from './ui/Emojis.tsx';
-import { openMenu, sure } from './ui/Over.tsx';
+import { Emojis } from '#ui/Emojis.tsx';
+import { openMenu, sure } from '#ui/Over.tsx';
 import { Button, composing, Keys, Menu, NARROW, Pop, say, Unfold, useMedia, useTip } from './ui/ui.tsx';
 
 /** What opens on a row that is only a way to somewhere. */

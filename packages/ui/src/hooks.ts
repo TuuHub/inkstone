@@ -1,0 +1,42 @@
+// What several parts need of React and the browser.
+
+import * as React from 'react';
+
+/** A callback whose identity never changes and whose body is always the latest. */
+export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) => Result): (...args: Args) => Result {
+  const latest = React.useRef(fn);
+  React.useLayoutEffect(() => { latest.current = fn; });
+  return React.useCallback((...args: Args) => latest.current(...args), []);
+}
+
+export function useMedia(query: string): boolean {
+  return React.useSyncExternalStore(
+    (listener) => {
+      const list = window.matchMedia(query);
+      list.addEventListener('change', listener);
+      return () => list.removeEventListener('change', listener);
+    },
+    () => window.matchMedia(query).matches,
+  );
+}
+/** Says on a list that there is more of it above or below, so that it is seen to scroll. */
+export function useMore(list: React.RefObject<HTMLElement | null>, shown = true): void {
+  React.useLayoutEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    const look = () => {
+      element.toggleAttribute('data-above', element.scrollTop > 2);
+      element.toggleAttribute('data-below', element.scrollTop + element.clientHeight < element.scrollHeight - 2);
+    };
+    look();
+    const size = new ResizeObserver(look);
+    size.observe(element);
+    const rows = new MutationObserver(look);
+    rows.observe(element, { childList: true });
+    element.addEventListener('scroll', look, { passive: true });
+    return () => { size.disconnect(); rows.disconnect(); element.removeEventListener('scroll', look); };
+  }, [list, shown]);
+}
+
+/** Whoever wants nothing to move. */
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

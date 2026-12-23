@@ -1,0 +1,136 @@
+import { computePosition, flip, offset, shift } from '@floating-ui/dom';
+import * as React from 'react';
+
+import { useMore } from './hooks.ts';
+import { Icon, type IconName } from './icons.tsx';
+import { isKeys, ofMenu } from './keys.ts';
+import { isNarrow } from './sheet.ts';
+import { Keys } from './Tip.tsx';
+
+export interface MenuItem {
+  id: string;
+  label: string;
+  icon?: IconName | React.ReactElement;
+  hint?: string;
+  /** The shortcut for it, which works while the menu is open too. */
+  keys?: string;
+  checked?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+  /** A thin gap above. */
+  apart?: boolean;
+  /** Opens these beside it instead of doing something. */
+  more?: MenuItem[];
+  /** More than one of those can be checked. */
+  many?: boolean;
+  /** One of the few that are used most: on a phone a button over the rest. */
+  tile?: boolean;
+  run?: () => void;
+}
+
+/** The menu beside a row of a menu. */
+function Beside({ row, name, items, many, onDone, onBack }: { row: HTMLElement; name: string; items: MenuItem[]; many?: boolean; onDone: () => void; onBack: () => void }) {
+  const panel = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const element = panel.current!;
+    void computePosition(row, element, { placement: 'right-start', strategy: 'fixed', middleware: [offset({ mainAxis: 4, crossAxis: -4 }), flip({ padding: 8 }), shift({ padding: 8, crossAxis: true })] })
+      .then(({ x, y }) => { element.style.left = `${Math.round(x)}px`; element.style.top = `${Math.round(y)}px`; element.dataset.placed = ''; });
+  }, [row]);
+  return (
+    <div
+      ref={panel}
+      className="hang menu-beside"
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft') { row.focus(); onBack(); }
+        // The rest of the keys are this menu's own; Escape closes it all.
+        if (event.key !== 'Escape') event.stopPropagation();
+      }}
+    >
+      {/* On a phone it covers the menu it came from. */}
+      <button type="button" className="row menu-back" onClick={onBack}><Icon name="left" /><span className="row-label">{name}</span></button>
+      <Menu items={items} many={many} onDone={onDone} />
+    </div>
+  );
+}
+
+/** `many`: more than one of them can be checked. */
+export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () => void; many?: boolean }) {
+  const root = React.useRef<HTMLDivElement>(null);
+  const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
+  useMore(root);
+  // On a phone the menu itself: a row lit before anything was touched looks chosen.
+  React.useEffect(() => { (isNarrow() ? root.current : root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true }); }, []);
+  const open = beside && items.find((item) => item.id === beside.id);
+  // On a phone what is used most is a row of buttons, and the rest lies in parts that belong together.
+  const tiles = isNarrow() ? items.filter(({ tile }) => tile) : [];
+  const parts = !isNarrow() ? null : items.filter(({ tile }) => !tile).reduce<MenuItem[][]>((all, item) => { if (item.apart || !all.length) all.push([item]); else all.at(-1)!.push(item); return all; }, []);
+  const row = (item: MenuItem) => (
+    <button
+      key={item.id}
+      data-id={item.id}
+      type="button"
+      role={item.checked === undefined ? 'menuitem' : many ? 'menuitemcheckbox' : 'menuitemradio'}
+      aria-checked={item.checked}
+      aria-haspopup={item.more ? 'menu' : undefined}
+      aria-expanded={item.more ? beside?.id === item.id : undefined}
+      disabled={item.disabled}
+      className="row"
+      data-apart={item.apart || undefined}
+      data-danger={item.danger || undefined}
+      onPointerMove={(event) => {
+        // A finger on its way down the list means none of the rows it passes.
+        if (event.pointerType === 'touch') return;
+        const row = event.currentTarget;
+        if (beside?.id === item.id) return;
+        row.focus({ preventScroll: true });
+        if (item.more) setBeside({ id: item.id, row });
+        else if (beside) setBeside(null);
+      }}
+      onClick={(event) => {
+        if (item.more) { setBeside({ id: item.id, row: event.currentTarget }); return; }
+        onDone();
+        item.run?.();
+      }}
+    >
+      {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
+      <span className="row-label">{item.label}</span>
+      {item.hint && (isKeys(item.hint) ? <Keys of={item.hint} /> : <span className="row-hint">{item.hint}</span>)}
+      {item.keys && !item.hint && <Keys of={item.keys} />}
+      {item.checked && <Icon name="check" />}
+      {item.more && <Icon name="right" size={12} />}
+    </button>
+  );
+  return (
+    <>
+      <div
+        ref={root}
+        role="menu"
+        tabIndex={-1}
+        className="menu"
+        onKeyDown={(event) => {
+          const meant = ofMenu(items, event.nativeEvent);
+          if (meant) {
+            event.preventDefault();
+            event.stopPropagation();
+            // By its own row, which knows whether it opens another menu.
+            root.current!.querySelector<HTMLElement>(`[data-id=${CSS.escape(meant.id)}]`)!.click();
+            return;
+          }
+          const rows = [...root.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
+          const at = rows.indexOf(document.activeElement as HTMLElement);
+          if (event.key === 'ArrowDown') rows[(at + 1) % rows.length]?.focus();
+          else if (event.key === 'ArrowUp') rows[(at - 1 + rows.length) % rows.length]?.focus();
+          else if (event.key === 'ArrowRight' && document.activeElement?.hasAttribute('aria-haspopup')) (document.activeElement as HTMLElement).click();
+          else return;
+          event.preventDefault();
+        }}
+      >
+        {parts ? <>
+          {tiles.length > 0 && <div className="menu-tiles">{tiles.map(row)}</div>}
+          {parts.map((part) => <div key={part[0]!.id} className="menu-part">{part.map(row)}</div>)}
+        </> : items.map(row)}
+      </div>
+      {beside && open?.more && <Beside key={beside.id} row={beside.row} name={open.label} items={open.more} many={open.many} onDone={onDone} onBack={() => setBeside(null)} />}
+    </>
+  );
+}

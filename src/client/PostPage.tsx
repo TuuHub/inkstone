@@ -12,7 +12,7 @@ import { takeBegun, useSpeaksFor } from './conventions.tsx';
 import { Cover, CoverPicker } from './Cover.tsx';
 import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import {
   isMe, languageName, nameOf, ownName, titleOf, useAllows, useKeptPosts, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useWorld, type Reading,
 } from './library.tsx';
@@ -43,7 +43,7 @@ import type { Seeing } from './Waiting.tsx';
 import { useKept, useKeptAs } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { frameOf, onScroll, scrollerOf } from './scroll.ts';
-import { swallowTap, usePulled } from './ui/sheet.ts';
+import { swallowTap, usePulled } from '#ui/sheet.ts';
 import { ago, Button, fadeOut, Menu, Hang, NARROW, Pop, say, Tint, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
 import { useTextHistory } from './undo.ts';
 

@@ -6,7 +6,7 @@ import * as React from 'react';
 import type { Font } from '#core/shared/model.ts';
 import { LEADINGS, SIZES, textSize, type Prefs } from '#core/shared/prefs.ts';
 import { sentence, t } from '#core/shared/words.ts';
-import { Icon } from '../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { allows, languageName, ownName, useSettings, useWorld } from '../library.tsx';
 import { FONT_NAMES, loadFace } from '../look.ts';
 import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';

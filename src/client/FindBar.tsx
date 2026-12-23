@@ -9,7 +9,8 @@ import * as React from 'react';
 import { t } from '#core/shared/words.ts';
 import { foundIn, goBy, lookFor, replaceAll, replaceOne, selectedWords, takingBack } from './editor/find.ts';
 import { frameOf, scrollerOf } from './scroll.ts';
-import { KEYS, pressed } from './shortcuts.ts';
+import { pressed } from '#ui/keys.ts';
+import { KEYS } from './shortcuts.ts';
 import { Button, composing, say } from './ui/ui.tsx';
 
 /** What was looked for last, for the next time, and whether replacing was folded away. */

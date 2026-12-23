@@ -11,14 +11,14 @@ import { ask, askAgain, useAskAgain, useChange } from '../answers.ts';
 import { api, type Agent } from '../api.ts';
 import { Conventions } from '../conventions.tsx';
 import { Ask } from '../Docs.tsx';
-import { Icon, type IconName } from '../icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { useAgents, useWorld } from '../library.tsx';
 import { AgentMark } from '../Marks.tsx';
 import { Copied, Group, NoAnswer, SetRow as Row, Tabs } from '../parts.tsx';
 import { Members } from '../People.tsx';
 import { Reach } from '../Reach.tsx';
 import { useSpaces } from '../spaces.tsx';
-import { sure } from '../ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { ago, Button, say, Unfold } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 

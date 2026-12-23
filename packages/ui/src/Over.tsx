@@ -3,8 +3,12 @@
 
 import * as React from 'react';
 
-import { t } from '#core/shared/words.ts';
-import { Button, Dialog, Hang, Menu, type MenuItem, type Spot } from './ui.tsx';
+import { Button } from './Button.tsx';
+import { Dialog } from './Dialog.tsx';
+import { Hang } from './Hang.tsx';
+import type { Spot } from './home.ts';
+import { Menu, type MenuItem } from './Menu.tsx';
+import { words } from './words.ts';
 
 interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null }
 interface DayQuestion { title: string; action: string; from: string; day: string; answer: (day: string | null) => void }
@@ -18,14 +22,14 @@ const tell = () => { for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
 
 /** Opens a menu where the pointer is. With Shift the browser's own one opens. */
-export function openMenu(event: { clientX: number; clientY: number; shiftKey?: boolean; preventDefault: () => void }, items: MenuItem[], label = t('Actions')): void {
+export function openMenu(event: { clientX: number; clientY: number; shiftKey?: boolean; preventDefault: () => void }, items: MenuItem[], label = words.actions): void {
   if (event.shiftKey || !items.length) return;
   event.preventDefault();
   menu = { spot: { x: event.clientX, y: event.clientY }, items, label, back: document.activeElement as HTMLElement | null };
   tell();
 }
 
-export const sure = (title: string, action: string, text?: string, back: string = t('Cancel'), kind: Question['kind'] = 'danger'): Promise<boolean> => new Promise((resolve) => {
+export const sure = (title: string, action: string, text?: string, back: string = words.cancel, kind: Question['kind'] = 'danger'): Promise<boolean> => new Promise((resolve) => {
   question = { title, text, action, back, kind, answer: (yes) => { question = null; tell(); resolve(yes); } };
   tell();
 });
@@ -44,7 +48,7 @@ function PickDay({ title, action, from, day, answer }: DayQuestion) {
         <h2>{title}</h2>
         <input type="date" autoFocus aria-label={title} min={from} value={picked} onChange={(event) => setPicked(event.target.value)} />
         <div>
-          <Button kind="plain" onClick={() => answer(null)}>{t('Cancel')}</Button>
+          <Button kind="plain" onClick={() => answer(null)}>{words.cancel}</Button>
           <Button kind="main" type="submit" disabled={picked < from}>{action}</Button>
         </div>
       </form>

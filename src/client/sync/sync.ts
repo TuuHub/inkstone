@@ -15,8 +15,8 @@ import { seesPost, seesSpace } from '#core/shared/may.ts';
 import { NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
 import { BLOCKS, BODY, changeOf, goneOn, partOf, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
-import { bring, pick, wentOn } from '#core/shared/merge.ts';
-import { ahead, compact, lostIn, overruledBy, takesAway } from '#core/shared/text/lost.ts';
+import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
+import { ahead, compact, lostIn, overruledBy, takesAway } from '#merge/yjs.ts';
 import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
 import { Steps } from './steps.ts';
@@ -455,7 +455,7 @@ export class Sync {
     const { tx } = entry;
     const there = this.there.get(changeOf(tx.id));
     if (!there || there.part <= (tx.from ?? -1) || there.part >= partOf(tx.id)) return entry;
-    return { ...entry, tx: { ...tx, from: there.part, was: wentOn(there.made, tx.was ?? {}) } };
+    return { ...entry, tx: { ...tx, from: there.part, was: rebase(there.made, tx.was ?? {}) } };
   };
 
   /** What stands under a change not sent yet, as far as its writer was shown it: what they go on from holds that too. */
@@ -463,7 +463,7 @@ export class Sync {
     const now = this.laidOver(model, id).find((one) => one.id === record);
     if (!now) return {};
     // Others wrote the same words over since. This screen has theirs yet to show, so they cannot count as seen.
-    const { over } = bring(was, set, now);
+    const { over } = mergeRecord(was, set, now);
     return pick(now, keys.filter((key) => !(key in over)));
   }
 
@@ -1493,7 +1493,7 @@ function topFirst(records: AnyRecord[]): AnyRecord[] {
 }
 
 /** A record with a change of this browser's on it, as the server will put it there. */
-const laid = (record: AnyRecord, { set, was, at }: Tx): AnyRecord => ({ ...record, ...bring(was ?? {}, set, record).set, ...(onlyMoves(set) ? {} : { updatedAt: at }) });
+const laid = (record: AnyRecord, { set, was, at }: Tx): AnyRecord => ({ ...record, ...mergeRecord(was ?? {}, set, record).set, ...(onlyMoves(set) ? {} : { updatedAt: at }) });
 
 /** The part of a record that a browser may say. */
 const writable = (model: Writable, record: Fields): Fields => Object.fromEntries(Object.entries(record).filter(([key, value]) => !('bad' in readFields(model, { [key]: value }))));
