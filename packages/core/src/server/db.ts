@@ -428,6 +428,8 @@ const SINCE: Record<string, Record<string, string>> = {
   // What it was for, in the agent's words.
   agent_edits: { why: "TEXT NOT NULL DEFAULT ''" },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
+  // at: when it was last put here. lean: whether it was made smaller under the name it had. 'no': that would not have helped. 'now': it was under way.
+  files: { at: 'TEXT', lean: 'TEXT' },
   // What the change took the place of, what its writer sent where it came to something else, and what they had where that was something else.
   log: { was: 'TEXT', sent: 'TEXT', had: 'TEXT' },
   late: { was: 'TEXT', had: 'TEXT' },

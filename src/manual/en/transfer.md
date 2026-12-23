@@ -2,13 +2,14 @@
 
 ## Bring your posts
 
-Under **Settings, Data**, press where your posts come from and choose the file, or drop it on the page. A whole folder can be dropped too, or chosen under Markdown and HTML. Nothing is brought in before you confirm.
+Under **Settings, Data**, press where your posts come from and choose the file, or drop it on the page. A whole folder can be dropped too, or chosen under Markdown, Typst and HTML. Nothing is brought in before you confirm.
 
 | From | What to take |
 | --- | --- |
 | WordPress | The `.xml` from Tools, Export |
 | Ghost | The `.json` from Settings, Import/Export |
 | Markdown | Files, or a folder with its pictures, also as a zip: Hugo, Hexo, Jekyll, Docusaurus, VuePress, MkDocs, Obsidian, Notion |
+| Typst | A `.typ`, or the zip of a project with its pictures and `.bib` |
 | HTML | Pages, or a zip of them, such as Medium's |
 
 Galleries, videos, captions and the like become blocks you can edit. Dates, tags and covers come along, and pages come in as [pages](publish.md#pages). In a space that is not published, folders become pages inside pages.
@@ -16,6 +17,8 @@ Galleries, videos, captions and the like become blocks you can edit. Dates, tags
 Of the folder of a whole site, only what you wrote comes in: not its themes and templates, what it built, or hidden files.
 
 What a generator reads beside Markdown comes along too: the shortcodes for pictures, videos, code, quotes and notes in Hugo, Hexo and Jekyll, and the `:::tip` and `!!! note` boxes of the others. A shortcode of your own stays in the text as it is written.
+
+From Typst come the text, formulas, figures, tables, footnotes, references and works, and the [page setup](#set-up-the-pages). Functions of your own are followed. Drawings made in Typst are left out, and so is what a package draws; the words given to it stay.
 
 If the site has [fields of its own](sites.md#fields-of-your-own), a post's custom field in WordPress, or a line on top of its file, fills in the field of the same name. An answer that does not fit is left out.
 
@@ -44,8 +47,25 @@ A post whose address is taken is skipped, so the same file can be brought in aga
 
 A single post: `⇧E`, or **Export** in its menu.
 
-- **PDF** opens the pages in a new tab and asks to print them. Choose Save as PDF as the printer. On an iPhone or iPad, open Share in the print sheet and save it to Files.
+- **PDF** is made in your browser and saved. A text with letters the PDF would lack, such as Arabic or Korean, is offered for printing instead: choose Save as PDF as the printer. On an iPhone or iPad, open Share in the print sheet and save it to Files.
 - **Word** gives a document whose headings, footnotes, tables and formulas can be edited in Word. A film, a recording or a widget becomes a link or words.
+- **Typst** gives the source of the same pages, in a zip with its pictures if there are any. Open `main.typ` in Typst and go on from there. It can be read back in.
 - **Markdown** gives a zip with the text in every language, its fields on top and its pictures beside it. This one can be read back in.
 
-The language you are looking at is the one that is exported to PDF and Word. All three need a connection. On Cloudflare, WebP pictures are left out of Word.
+The language you are looking at is the one that is exported to PDF, Word and Typst. All of them need a connection. On Cloudflare, WebP pictures are left out of Word.
+
+## See the pages while you write
+
+Open the preview with `⌘⇧E` and choose **PDF**. The pages stand next to the text and follow what you type. A note has only this preview.
+
+The pages are laid out by [Typst](https://typst.app), in your browser. The first time it fetches about 12 MB, which are kept for the next.
+
+## Set up the pages
+
+The sliders beside **PDF** open **Page setup**. At the top are four looks: **Plain**, **Academic** for papers and reports, **Worksheet** with the questions at the side, and **Book**. Below them are paper size, margins, columns, font, font size, line spacing, a title page, contents, header and footer. What you set there stays when you choose another look. It all belongs to the text, and Word has it too. The next new post begins as you set the last one up, but for the columns, title page, contents, header and footer. One from a template is as the template has it.
+
+**Numbered headings** counts them as 1 and 1.1, as Question 1, or in words of your own such as `Part {n}`. Readers of a published page see these numbers too.
+
+A header or footer of your own can hold `{title}`, `{author}`, `{date}`, `{page}` and `{pages}`. A `|` parts what stands left and right, as in `{author} | {title}`; with two of them there is a middle. The header begins on the second page.
+
+Word fills in the page numbers of the contents when it opens the file and asks to update its fields.

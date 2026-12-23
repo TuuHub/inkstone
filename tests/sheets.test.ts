@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { unzip } from '../src/client/outside/zip.ts';
+import { unzip } from '#import/zip.ts';
 import { Folder, openDatabase, readConfig, start } from '#core/server/machine.ts';
 import { measure } from '#core/server/sheets/index.ts';
 import { PRINT } from '#core/server/sheets/print.ts';
@@ -53,6 +53,15 @@ The tide
 @article{ada, title = {On Rain}, author = {Lovelace, Ada}, journal = {Weather}, year = 1843}
 \`\`\`
 
+:::center
+## In the middle
+:::
+
+:::right
+Ada,
+in the rain
+:::
+
 [^1]: A small note.`;
 
 beforeAll(async () => {
@@ -75,6 +84,7 @@ test('a Word document has the parts of a text as its own', async () => {
   const words = wordsOf(all);
   for (const said of ['Rain: a study', '<3 & more.', 'const wet = 1 < 2;', 'At dusk', 'On Rain', '(1)', 'The tide']) expect(words).toContain(said);
   expect(all).toMatch(/<w:pStyle w:val="Heading1"\/>(?:(?!<\/w:p>).)*Above/su);
+  for (const [said, side] of [['In the middle', 'center'], ['in the rain', 'right']]) expect(all.match(/<w:p>.*?<\/w:p>/gsu)!.find((line) => line.includes(said!))).toContain(`<w:jc w:val="${side}"/>`);
   expect(all.match(/<m:oMath>/gu)!.length).toBeGreaterThanOrEqual(2);
   expect(all).toContain('<w:footnoteReference');
   expect(files.get('word/footnotes.xml')).toContain('A small note.');
@@ -83,6 +93,23 @@ test('a Word document has the parts of a text as its own', async () => {
   expect(all).toContain('<w:drawing>');
   expect([...files.keys()].some((name) => /^word\/media\/.+\.png$/u.test(name))).toBe(true);
   expect(files.get('word/_rels/document.xml.rels')).toContain('https://example.com/a.mp4');
+});
+
+test('its pages are set up as somebody chose', async () => {
+  const set = (sheet: object | null, numbering = '') => app.store.apply({ id: crypto.randomUUID(), model: 'post', record: 'post-rain', op: 'update', at: new Date().toISOString(), set: { sheet, numbering } }, 'owner');
+  set({ paper: 'a5', margins: 'narrow', size: 12, columns: 2, contents: true, header: 'Lab | {title}', footer: '{page} / {pages}' }, 'sections');
+  const files = await opened(await get('/api/export/post-rain?as=word'));
+  const all = files.get('word/document.xml')!;
+  expect(all).toContain('w:w="8391" w:h="11906"');
+  expect(all).toContain('<w:cols w:space="360" w:num="2"');
+  expect(all).toContain('TOC \\');
+  expect(wordsOf(all)).toContain('\n1\u2002Above');
+  const edges = [...files].filter(([path]) => /^word\/(?:header|footer)\d\.xml$/u.test(path)).map(([, xml]) => xml).join('');
+  for (const said of ['Lab', 'Rain: a study', 'NUMPAGES']) expect(edges).toContain(said);
+  const print = await (await get('/api/export/post-rain?as=pdf')).text();
+  expect(print).toContain('@page{size:148mm 210mm;margin:17mm 15mm}');
+  set(null);
+  expect((await opened(await get('/api/export/post-rain?as=word'))).get('word/document.xml')).toContain('w:w="11906" w:h="16838"');
 });
 
 test('it is in the language that was asked for, and the letters fit it', async () => {

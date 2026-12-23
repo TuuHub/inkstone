@@ -84,14 +84,14 @@ export class Shelf {
   }
 
   /** A text as readers get it. */
-  finish(node: ProseMirrorNode, lang = ''): { html: string; blocks: Placed[] } {
+  finish(node: ProseMirrorNode, lang = '', numbering = ''): { html: string; blocks: Placed[] } {
     const css = new Map<string, string>();
     const found: Piece[] = [];
     // The letters that mark a place below are nobody else's.
     const { content = [] } = JSON.parse(JSON.stringify(node.toJSON()).replace(/[\uE000-\uE01F]/gu, '')) as JSONContent;
-    const paper = readPaper(content, lang);
+    const paper = readPaper(untrailed(content), lang, numbering);
     const markup = (nodes: JSONContent[]) => this.texts.markup(nodes, paper);
-    const body = markup(untrailed(content).flatMap((node) => {
+    const body = this.texts.markup(untrailed(content).flatMap((node) => {
       const before = found.length;
       const [drawn] = swapped([node], (json) => {
         if (json.type === 'widget') return held(found.push(this.widget(json, markup)) - 1);
@@ -102,7 +102,7 @@ export class Shelf {
       });
       const part = { markdown: found.length > before ? null : this.plainly(node) };
       return [{ type: 'htmlBlock', attrs: { html: held(found.push({ name: '', html: '', source: '', plain: '', part }) - 1) } }, drawn!];
-    }));
+    }), paper, true);
     const cards = cardStyles(body + besides(found));
     return join([
       ...[...css].map(([name, sheet]) => styles(name, sheet)),
@@ -145,9 +145,13 @@ export class Shelf {
   /** Where nothing runs, there is a way to where it does. */
   private widget(json: JSONContent, markup: Markup): Exclude<Piece, string> {
     const html = markup([json]);
-    const { src = '', title = '' } = json.attrs as { src?: string; title?: string };
+    const { src = '', title = '', label = '' } = json.attrs as { src?: string; title?: string; label?: string };
+    const way = `<p><a href="${escapeHtml(widgetPage(src))}">${escapeHtml(title || widgetPage(src))}</a></p>`;
+    // One with a number keeps it, for the text names it.
+    const under = label && html.match(/<figcaption[\s\S]*<\/figcaption>/u)?.[0];
+    if (under) return { name: 'widget', html, source: html, plain: `<figure id="${escapeHtml(label)}">${way}${under}</figure>` };
     const caption = json.content?.length ? markup([{ type: 'paragraph', content: json.content }]) : '';
-    return { name: 'widget', html, source: html, plain: `<p><a href="${escapeHtml(widgetPage(src))}">${escapeHtml(title || widgetPage(src))}</a></p>${caption}` };
+    return { name: 'widget', html, source: html, plain: way + caption };
   }
 
   /** What a definition makes of its own example. */

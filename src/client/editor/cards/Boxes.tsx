@@ -5,9 +5,9 @@ import * as React from 'react';
 
 import { ButtonNode, CALLOUT_COLORS, CalloutNode, ToggleNode, type CalloutColor } from '#core/shared/text/cards.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from '../../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { isShownFirst, openPost } from '../../route.ts';
-import { Emojis } from '../../ui/Emojis.tsx';
+import { Emojis } from '#ui/Emojis.tsx';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { Ask, isAddress, Tools, useCard } from './parts.tsx';
 

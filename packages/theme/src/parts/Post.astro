@@ -1,0 +1,79 @@
+---
+import { blog } from '../blog.ts';
+import { all, around, dateOf, hrefOf, htmlOf, listed, monthOf, othersOf, slugOf, tagHref, type Post } from '../posts.ts';
+import { contentsOf, dressed, isShort, minutesOf, opened, paired, picturesIn, sizeOf, sizesOf, withNotes } from '../text.ts';
+import { tongue, wordsIn } from '../words.ts';
+import Page from './Page.astro';
+
+const { post } = Astro.props as { post: Post };
+const { data } = post;
+const lang = around(data.lang);
+const say = wordsIn(lang);
+const raw = htmlOf(post);
+const html = withNotes(dressed(raw), wordsIn(data.lang));
+const contents = contentsOf(raw);
+const others = othersOf(post, await all());
+const row = await listed(lang);
+const place = row.findIndex((one) => slugOf(one) === slugOf(post));
+const said = data.lang === lang ? undefined : tongue(data.lang);
+const ink = import.meta.env.INKSTONE_URL && new URL(import.meta.env.INKSTONE_URL).origin;
+const credit = data.coverBy;
+
+// Among photographs, a post with pictures and few words is a set: they come one after the other, and what is said first stands beside them.
+const seen = picturesIn(raw);
+const apart = Boolean(data.cover) && !seen.some(({ src }) => src === data.cover);
+const set = blog.kind === 'photos' && (seen.length > 0 || apart) && sizeOf(raw) <= 600;
+const { words, rest } = opened(html);
+const beside = set && isShort(words, 240) ? words : '';
+const near = place < 0 ? [] : [[set ? say.beforeSet : say.before, row[place + 1]], [set ? say.afterSet : say.after, row[place - 1]]] as const;
+---
+<Page
+  lang={lang} title={data.heading || data.title} summary={data.summary} image={data.image || data.cover} canonical={data.canonical}
+  noindex={data.noindex || data.unlisted} others={others.map((other) => ({ lang: other.data.lang, href: hrefOf(other) }))}
+  data={{
+    '@context': 'https://schema.org', '@type': 'BlogPosting', headline: data.title, description: data.summary, inLanguage: tongue(data.lang),
+    datePublished: data.date.toISOString(), dateModified: (data.updated ?? data.date).toISOString(), ...(data.image ? { image: data.image } : {}),
+    author: data.authors.map(({ name, link }) => ({ '@type': 'Person', name, ...(link ? { url: link } : {}) })),
+  }}
+>
+  {set && (
+    <div class="about" slot="side" lang={said}>
+      <h1>{data.title}</h1>
+      <p class="meta"><time datetime={data.date.toISOString()}>{monthOf(data.date, data.lang)}</time><span>{wordsIn(data.lang).pictures(seen.length + Number(apart))}</span></p>
+      {beside && <div class="prose" set:html={beside} />}
+    </div>
+  )}
+  <main class="w" id="text" lang={said}>
+    {!set && <header class="head">
+      <h1>{data.title}</h1>
+      <p class="meta">
+        <time datetime={data.date.toISOString()}>{dateOf(data.date, data.lang)}</time>
+        {data.authors.map(({ name, link }) => <span>{/^https?:/u.test(link) ? <a href={link} rel="author">{name}</a> : name}</span>)}
+        <span>{wordsIn(data.lang).minutes(minutesOf(raw))}</span>
+      </p>
+    </header>}
+    {blog.kind === 'essays' && data.summary && <p class="sum">{data.summary}</p>}
+    <div class="post">
+      {contents.length > 1 && !set && (
+        <nav class="here" aria-label={say.contents}><div>{contents.map(({ id, words }) => <a href={`#${id}`} set:html={words} />)}</div></nav>
+      )}
+      <article class={set ? 'prose strip' : 'prose'}>
+        {data.cover && (!set || apart) && (
+          <figure class="cover">
+            <img src={data.cover} srcset={sizesOf(data.cover)} width={set ? undefined : 1600} height={set ? undefined : 900} sizes={set ? '100vw' : '(max-width: 684px) 100vw, 640px'} alt={data.coverAlt} fetchpriority="high" />
+            {(data.coverLine || credit) && <figcaption>{data.coverLine}{data.coverLine && credit && ' · '}{credit && (/^https?:/u.test(credit.url) ? <a href={credit.url}>{credit.name}</a> : credit.name)}</figcaption>}
+          </figure>
+        )}
+        <Fragment set:html={set ? paired(beside ? rest : html) : html} />
+      </article>
+    </div>
+    {data.tags.length > 0 && <p class="under">{data.tags.map(({ slug, name, names }) => <a href={tagHref(slug, lang)} rel="tag">{names[lang] || name}</a>)}</p>}
+    {near.some(([, one]) => one) && (
+      <nav class="near" lang={said && tongue(lang)}>
+        {near.map(([label, one]) => (one ? <a href={hrefOf(one)}><span>{label}</span><b lang={tongue(one.data.lang)}>{one.data.title}</b></a> : <i />))}
+      </nav>
+    )}
+  </main>
+  <script>import '../scripts/post.ts';</script>
+  {ink && [['data-widget=', 'widgets'], ['data-speech=', 'speech']].filter(([sign]) => html.includes(sign!)).map(([, name]) => <script is:inline data-cfasync="false" src={`${ink}/${name}.js`} defer />)}
+</Page>

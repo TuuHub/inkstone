@@ -16,7 +16,7 @@ import { SETTINGS } from '#core/shared/model.ts';
 import { carryOver, move } from '#core/server/live.ts';
 import { BODY } from '#core/shared/protocol.ts';
 import { Folder, openDatabase, sockets, type Peer } from '#core/server/machine.ts';
-import { Colleague } from './colleague.ts';
+import { Company } from './colleague.ts';
 import { PretendDrive } from './drive.ts';
 import { fill } from './fill.ts';
 import { FIRST } from './library.ts';
@@ -100,7 +100,7 @@ class Shelf extends Folder {
   has = (name: string) => existsSync(join(this.own, name));
 }
 
-interface Visitor { id: string; app: App; wren: Colleague; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number; /** Whether they changed anything. */ wrote: boolean; /** What takes long: the last of it, and how many wait. */ last: Promise<unknown>; inLine: number; busy: { ms: number; at: number } }
+interface Visitor { id: string; app: App; played: Company; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number; /** Whether they changed anything. */ wrote: boolean; /** What takes long: the last of it, and how many wait. */ last: Promise<unknown>; inLine: number; busy: { ms: number; at: number } }
 
 export class Visitors {
   private open = new Map<string, Visitor>();
@@ -249,7 +249,7 @@ export class Visitors {
       app.drafts.file = (post, lang, as) => { const address = file(post, lang, as); this.keep(new URL(address).pathname.split('/')[2]!, id); return address; };
       app.resume();
       const wrote = Boolean(this.list.query<{ wrote: number }, [string]>('SELECT wrote FROM visitors WHERE id = ?').get(id)?.wrote);
-      this.open.set(id, visitor = { id, app, wren: new Colleague(app), backups, db, usedAt: 0, going: 0, wrote, last: Promise.resolve(), inLine: 0, busy: { ms: 0, at: 0 } });
+      this.open.set(id, visitor = { id, app, played: new Company(app), backups, db, usedAt: 0, going: 0, wrote, last: Promise.resolve(), inLine: 0, busy: { ms: 0, at: 0 } });
       if (wrote) this.backUp(visitor);
     }
     visitor.usedAt = this.now();
@@ -297,7 +297,7 @@ export class Visitors {
   private shut(visitor: Visitor): void {
     this.note(visitor);
     this.open.delete(visitor.id);
-    visitor.wren.go();
+    visitor.played.go();
     visitor.backups.close();
     visitor.app.close();
     visitor.db.close();
@@ -519,13 +519,13 @@ export class Visitors {
     const visitor = this.visitor(id);
     const { app } = visitor;
     // Writing keeps it, a page that is only left open does not.
-    const to: Peer['to'] = { lines: app.lines, leave: (line) => { app.leave(line); visitor.wren.look(); }, hear: (line, message) => {
+    const to: Peer['to'] = { lines: app.lines, leave: (line) => { app.leave(line); visitor.played.look(); }, hear: (line, message) => {
       if (message !== '{"type":"ping"}') visitor.usedAt = this.now();
       if (typeof message === 'string' ? message.startsWith('{"type":"tx"') : message[0] !== BODY.ask) this.writes(visitor);
       const { busy } = visitor;
       const began = performance.now();
       app.hear(line, message);
-      if (typeof message === 'string' && message.startsWith('{"type":"here"')) visitor.wren.look();
+      if (typeof message === 'string' && message.startsWith('{"type":"here"')) visitor.played.look();
       if (typeof message === 'string' && message.includes('"shared"')) this.learnLinks(visitor);
       const now = performance.now();
       busy.ms = Math.max(0, busy.ms - (began - busy.at) * COMES_BACK) + now - began;

@@ -63,7 +63,9 @@ export const ask = {
   /** Again and again while something is made. */
   reading: (body: string) => queryOptions({ queryKey: ['reading', body], queryFn: () => api.reading(body), refetchInterval: ({ state }) => (state.data?.making ? 1000 : false) }),
   /** Again and again while files move, to say how far along they are. */
-  storage: queryOptions({ queryKey: ['storage'], queryFn: api.storage, refetchInterval: ({ state }) => (state.data?.moving ? 1000 : false) }),
+  storage: queryOptions({ queryKey: ['storage'], queryFn: api.storage, refetchInterval: ({ state }) => (state.data?.moving || state.data?.leaning ? 1000 : false) }),
+  /** What takes the room there. Read anew each time somebody comes to look. */
+  usage: queryOptions({ queryKey: ['usage'], queryFn: api.usage, staleTime: 0 }),
   runs: queryOptions({ queryKey: ['runs'], queryFn: api.runs, staleTime: 60 * 60_000 }),
   backups: queryOptions({ queryKey: ['backups'], queryFn: api.backups }),
   beside: (post: string) => queryOptions({ queryKey: ['beside', post], queryFn: () => api.beside(post), staleTime: 60_000 }),

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { Doc } from '../src/client/docs.ts';
 import { DocEnd, DocFace, Shelf, type DocLink, type Group } from '../src/client/DocsParts.tsx';
-import { Icon } from '../src/client/icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Ring } from '../src/client/signs.tsx';
 
 // Which of the two there are is decided by the app once it knows the screen, and by this before.
@@ -33,9 +33,9 @@ export function drawDoc({ id, tongue, doc, groups, words, pathOf }: {
         </div>
         <main className="sheet">
           <header className="head">
-            <button type="button" className="button button-quiet"><Ring size={18} />{words.docs}<Icon name="down" size={12} /></button>
+            <button type="button" className="button button-quiet glass"><Ring size={18} />{words.docs}<Icon name="down" small /></button>
             <span className="head-space" />
-            <button type="button" className="button button-quiet" data-early=""><Icon name="pencil" />{words.edit}</button>
+            <div className="head-end glass"><button type="button" className="button button-quiet" data-early=""><Icon name="pencil" />{words.edit}</button></div>
           </header>
           <div className="scroll">
             <div className="doc-page">

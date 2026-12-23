@@ -6,7 +6,7 @@ import { listed, relay, t } from '#core/shared/words.ts';
 import { takeDown } from './actions.ts';
 import { api, Refused } from './api.ts';
 import { Ask } from './Docs.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { languageName, nameOf, publicUrl, useLastRelease, usePosts, useStatus, useWorld, type Reading } from './library.tsx';
 import { Dot, STATE_NAMES, useStanding } from './parts.tsx';
 import { Faces, inShort, needItems, useNeeds, type Seeing } from './Waiting.tsx';
@@ -17,7 +17,7 @@ export function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: 
     <ul className="issues">
       {issues.map((issue, index) => (
         <li key={index}>
-          <button type="button" data-level={issue.level} onClick={() => onIssue(issue)}><Icon name="warn" size={14} /><span>{issue.message}</span></button>
+          <button type="button" data-level={issue.level} onClick={() => onIssue(issue)}><Icon name="warn" /><span>{issue.message}</span></button>
         </li>
       ))}
     </ul>
@@ -27,7 +27,7 @@ export function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: 
 function Step({ state, children }: { state: 'done' | 'now' | 'next' | 'bad'; children: React.ReactNode }) {
   return (
     <li data-state={state}>
-      <span className="step-mark">{state === 'done' ? <Icon name="check" size={14} /> : state === 'bad' ? <Icon name="close" size={14} /> : <i />}</span>
+      <span className="step-mark">{state === 'done' ? <Icon name="check" /> : state === 'bad' ? <Icon name="close" /> : <i />}</span>
       <span>{children}</span>
     </li>
   );
@@ -66,15 +66,17 @@ function Still({ post, seeing, onDone }: { post: Post; seeing: Seeing; onDone: (
   return (
     <ul className="issues still scroll">
       {items.map(({ id, icon, label, hint, run }) => (
-        <li key={id}><button type="button" onClick={() => { onDone(); run?.(); }}>{typeof icon === 'string' ? <Icon name={icon} size={14} /> : icon}<span>{label}</span><small>{hint}</small></button></li>
+        <li key={id}><button type="button" onClick={() => { onDone(); run?.(); }}>{typeof icon === 'string' ? <Icon name={icon} /> : icon}<span>{label}</span><small>{hint}</small></button></li>
       ))}
     </ul>
   );
 }
 
-export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
+export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }: {
   post: Post;
   reading: Reading;
+  /** Then it is a sign, and the word is on what it opens. */
+  narrow: boolean;
   open: boolean;
   seeing: Seeing;
   onOpen: (open: boolean) => void;
@@ -149,9 +151,8 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
       open={open}
       onOpen={onOpen}
       button={(props) => (
-        <Button {...props} kind={canSend ? 'main' : 'quiet'} className="publish-button" data-standing={standing} data-asked={post.asked ? '' : undefined}>
-          {!canSend && <Dot state={standing} />}
-          {label}
+        <Button {...props} kind={canSend ? 'main' : 'quiet'} icon={narrow && canSend ? 'up' : undefined} label={narrow ? label : undefined} className={`publish-button ${narrow ? 'button-icon' : ''}`} data-standing={standing} data-asked={post.asked ? '' : undefined}>
+          {canSend ? (narrow ? undefined : label) : <><Dot state={standing} />{!narrow && label}</>}
         </Button>
       )}
     >

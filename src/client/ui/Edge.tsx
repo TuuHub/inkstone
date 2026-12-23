@@ -3,6 +3,7 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
+import { told } from '../screen.ts';
 import { useLatest } from './ui.tsx';
 
 export interface Width { start: number; least: number; most: number }
@@ -15,7 +16,9 @@ export function useWidth(name: string, { start, least, most }: Width): [number, 
   return [width, (next, done = false) => {
     const fitted = fit(next);
     setWidth(fitted);
-    if (done) localStorage.setItem(`width:${name}`, String(fitted));
+    if (!done) return;
+    localStorage.setItem(`width:${name}`, String(fitted));
+    told(`width:${name}`, String(fitted));
   }];
 }
 

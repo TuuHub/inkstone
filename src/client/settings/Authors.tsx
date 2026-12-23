@@ -12,7 +12,7 @@ import { api } from '../api.ts';
 import { FacePicker, Portrait } from '../face/FacePicker.tsx';
 import { usePosts, useSettings, useWorld } from '../library.tsx';
 import { Area, Group, Line } from '../parts.tsx';
-import { sure } from '../ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { Button, Menu, Pop, type MenuItem } from '../ui/ui.tsx';
 import { failed } from './parts.tsx';
 

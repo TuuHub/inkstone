@@ -10,7 +10,7 @@ import { api, Refused } from './api.ts';
 import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { GuestRoom, NOTE } from './guest.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { useWorld, WorldProvider, type World } from './library.tsx';
 import { useLook, writeIn } from './look.ts';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
@@ -18,7 +18,7 @@ import { Logo } from './Marks.tsx';
 import { lengthOf } from './parts.tsx';
 import type { Post } from '#core/shared/model.ts';
 import { callTab } from './tab.ts';
-import { frameOf, scrollerOf } from './scroll.ts';
+import { frameOf, scrollOn } from './scroll.ts';
 import { ago, Button, NARROW, useLatest, useMedia } from './ui/ui.tsx';
 
 const addressOf = (key: string, page = '') => `/n/${key}${page && `/${page}`}`;
@@ -155,11 +155,12 @@ function Note({ onTurn }: { onTurn: Turn }) {
   const begin = useLatest((place: Draft) => { setActive(null); setDraft(place); setWanted(true); });
   const goTo = (id: string | null) => {
     setActive(id);
-    const at = id && editor && placesOf(editor.view).get(id);
+    // On a phone the sheet sees to it, which knows how much it covers.
+    const at = !narrow && id && editor && placesOf(editor.view).get(id);
     if (!at || !scroller) return;
     const frame = frameOf(scroller);
     const { top } = editor.view.coordsAtPos(at.from);
-    if (top < frame.top + 48 || top > frame.top + frame.height * (narrow ? 0.45 : 0.85)) scrollerOf(scroller).scrollBy({ top: top - frame.top - frame.height * (narrow ? 0.2 : 0.3), behavior: 'smooth' });
+    if (top < frame.top + 48 || top > frame.top + frame.height * 0.85) scrollOn(scroller, top - frame.top - frame.height * 0.3, 'smooth');
   };
   const undock = () => { setActive(null); setDraft(null); };
   const docked = narrow && (draft !== null || active !== null);
@@ -192,13 +193,14 @@ function Note({ onTurn }: { onTurn: Turn }) {
       <div className="desk" data-side={beside ? 'margin' : 'none'}>
         <div ref={setScroller} className="scroll spread">
           <div className="page"><article className="column" onClick={follow}>
-            {narrow && pages.length > 0 && <details className="guest-fold"><summary>{room.whole || t('Contents')}<Icon name="down" size={12} /></summary><nav aria-label={t('Contents')}><PageList pages={pages} now={room.page} onTurn={onTurn} /></nav></details>}
+            {narrow && pages.length > 0 && <details className="guest-fold"><summary>{room.whole || t('Contents')}<Icon name="down" small /></summary><nav aria-label={t('Contents')}><PageList pages={pages} now={room.page} onTurn={onTurn} /></nav></details>}
             <h1 className="title" lang={note.lang}>{title}</h1>
             <p className="meta"><span>{lengthOf(words, note.lang)}</span><span>{t('Edited {when}', { when: ago(note.updatedAt) })}</span></p>
             <Writing
               body={NOTE}
               doc={room.doc}
               lang={note.lang}
+              numbering={note.numbering}
               editable={false}
               scroller={scroller}
               onEditor={setEditor}

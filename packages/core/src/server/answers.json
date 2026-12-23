@@ -169,6 +169,133 @@
     "failed": {
      "type": "number"
     },
+    "takes": {
+     "type": "object",
+     "properties": {
+      "spaces": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "space": {
+          "type": "string"
+         },
+         "files": {
+          "type": "number"
+         },
+         "bytes": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "space",
+         "files",
+         "bytes"
+        ]
+       }
+      },
+      "largest_posts": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "post": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "files": {
+          "type": "number"
+         },
+         "bytes": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "post",
+         "title",
+         "files",
+         "bytes"
+        ]
+       }
+      },
+      "trash": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      },
+      "unused": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      },
+      "can_shrink": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      }
+     },
+     "required": [
+      "spaces",
+      "largest_posts",
+      "trash",
+      "unused",
+      "can_shrink"
+     ]
+    },
+    "shrinking": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "done": {
+       "type": "number"
+      },
+      "of": {
+       "type": "number"
+      },
+      "saved": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "done",
+      "of",
+      "saved"
+     ]
+    },
     "kept": {
      "type": "string"
     },
@@ -201,6 +328,7 @@
     "elsewhere",
     "moving",
     "failed",
+    "shrinking",
     "kept"
    ]
   },
@@ -280,6 +408,15 @@
       ]
      }
     },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "note",
+      "post",
+      "snippet",
+      "template"
+     ]
+    },
     "stage": {
      "type": "string",
      "enum": [
@@ -300,13 +437,6 @@
     },
     "notes_under": {
      "type": "number"
-    },
-    "kind": {
-     "type": "string",
-     "enum": [
-      "note",
-      "post"
-     ]
     },
     "status": {
      "type": "string",
@@ -712,6 +842,9 @@
     },
     "holds": {
      "type": "number"
+    },
+    "template": {
+     "type": "string"
     }
    },
    "required": [
@@ -721,7 +854,8 @@
     "sort",
     "steps",
     "icon",
-    "holds"
+    "holds",
+    "template"
    ]
   },
   "Speech": {
@@ -1775,6 +1909,10 @@
       "conventions_page": {
        "type": "string"
       },
+      "sheet": {
+       "type": "object",
+       "additionalProperties": {}
+      },
       "reading": {
        "type": "string"
       },
@@ -1804,6 +1942,9 @@
          "note"
         ]
        }
+      },
+      "from": {
+       "type": "string"
       },
       "words": {
        "type": "number"
@@ -2556,17 +2697,34 @@
       "waiting"
      ]
     },
-    "list_is_dense": {
+    "help_buttons": {
      "type": "boolean"
     },
-    "list_covers": {
-     "type": "boolean"
+    "sidebar_hides": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     },
-    "list_excerpts": {
-     "type": "boolean"
+    "insert_menu_hides": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     },
-    "list_tags": {
-     "type": "boolean"
+    "bar_hides": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "post_list": {
+     "type": "string",
+     "enum": [
+      "compact",
+      "full",
+      "titles"
+     ]
     },
     "font": {
      "type": [
@@ -2606,11 +2764,9 @@
      "enum": [
       "off",
       "paragraph",
-      "sentence"
+      "sentence",
+      "typewriter"
      ]
-    },
-    "typewriter": {
-     "type": "boolean"
     },
     "length": {
      "type": "boolean"
@@ -2620,6 +2776,296 @@
     },
     "smart_punctuation": {
      "type": "boolean"
+    },
+    "floating_tools": {
+     "type": "boolean"
+    },
+    "shortcuts": {
+     "type": "object",
+     "properties": {
+      "all": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "archive": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "block": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "bold": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "bullets": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "commands": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "comment": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "copy": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "create": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "defer": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "drafts": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "export": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "find": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "guide": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "heading1": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "heading2": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "heading3": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "help": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "highlight": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "history": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "inline": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "italic": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "link": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "lower": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "move": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "name": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "numbers": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "page": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "pin": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "preview": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "properties": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "publish": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "published": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "quote": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "raise": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "remove": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "search": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "settings": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "side": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "status": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "strike": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "tags": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "under": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "underline": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "unlisted": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "unpublish": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "waiting": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
     },
     "author": {
      "type": [
@@ -2631,10 +3077,11 @@
    "required": [
     "accent",
     "opens",
-    "list_is_dense",
-    "list_covers",
-    "list_excerpts",
-    "list_tags",
+    "help_buttons",
+    "sidebar_hides",
+    "insert_menu_hides",
+    "bar_hides",
+    "post_list",
     "font",
     "text_size",
     "line_height",
@@ -2642,10 +3089,11 @@
     "indent",
     "space_between_scripts",
     "focus",
-    "typewriter",
     "length",
     "spelling",
     "smart_punctuation",
+    "floating_tools",
+    "shortcuts",
     "author"
    ]
   },

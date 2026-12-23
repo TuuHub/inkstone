@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 
 import type { SettingsFields } from '../../shared/model.ts';
+import { MARGINS, PAPERS, settled, type Look } from '../../shared/sheet.ts';
 import { withFootnotes } from '../body.ts';
 import { coloured } from '../coloured.ts';
 import { page, scriptsFor, AS_IT_IS } from '../reader.ts';
@@ -21,7 +22,7 @@ const STYLE = `
 :root{--page:#fff;color-scheme:light!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 html:root body{font-size:10.5pt;line-height:1.7;orphans:2;widows:2;text-autospace:normal;line-break:strict}
 :root:lang(zh) .prose>p,:root:lang(ja) .prose>p{text-align:justify}
-main{max-width:none;padding:0}h1{font-size:21pt}.meta.meta{margin:6pt 0 20pt;font-size:9pt}
+main{max-width:none;padding:0}h1{font-size:21pt}.meta.meta{margin:6pt 0 20pt;font-size:9pt}.meta strong{font-weight:450;color:var(--ink)}
 .prose h2{font-size:15pt}.prose h3{font-size:12.5pt}.prose h4{font-size:11pt}
 h1,h2,h3,h4,summary,caption{break-after:avoid;break-inside:avoid}
 figure,img,svg,table,tr,pre,.math,.kg-card:not(.kg-toggle-card),.references li,.notes li{break-inside:avoid}
@@ -53,9 +54,20 @@ const headed: Turn = (element, inside) => {
 /** A picture from another address is read once, at its whole size. */
 const large: Turn = (element) => { if (element.tagName === 'img') element.attrs = element.attrs.filter(({ name }) => name !== 'srcset' && name !== 'sizes'); return null; };
 
-export function renderPages({ title, about, lang, cover, html }: Sheet, look: Pick<SettingsFields, 'accent' | 'font'>, origin: string): string {
+/** The same looks as those for Typst, as far as a browser needs to be told. */
+const LOOKS: Record<Look, string> = {
+  plain: '',
+  academic: 'h1,.meta.meta{text-align:center;justify-content:center}h1{font-size:17pt}.prose h2{font-size:1.2em}.prose :is(h3,h4){font-size:1em}.prose h4{font-weight:400;font-style:italic}.prose blockquote{border:0;padding:0 2em}',
+  worksheet: '.meta.meta{padding-bottom:10pt;border-bottom:1.2pt solid var(--ink)}.prose h2{font-size:1.1em}.prose :is(h3,h4){font-size:1em}',
+  book: 'h1,.meta.meta,.prose h2{text-align:center;justify-content:center}h1{margin-top:12mm;font-size:23pt}h1,.prose :is(h2,h3,h4){font-weight:400}.prose h2{font-size:1.35em}.prose h3{font-size:1.12em}.prose h4{font-size:1em;font-style:italic}.prose blockquote{border:0;padding:0 2em;font-style:italic}',
+};
+
+export function renderPages({ title, about, lang, cover, html, setup, facts = [] }: Sheet, look: Pick<SettingsFields, 'accent' | 'font'>, origin: string): string {
+  const set = settled(setup);
+  const edge = MARGINS[set.margins];
+  const own = setup ? `${LOOKS[set.look]}@page{size:${PAPERS[set.paper].map((side) => `${side}mm`).join(' ')};margin:${edge + 2}mm ${edge}mm}html:root body{font-size:${set.size}pt;line-height:${1.36 * set.spacing}}${set.indent ? '.prose>p{margin-block:0;text-indent:2em}' : ''}${set.columns === 2 ? '.prose{columns:2;column-gap:18pt}' : ''}` : '';
   const body = coloured(withFootnotes(turned(html, either(large, still(true), headed))));
   const maths = body.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
   const top = cover ? `<figure class="cover"><img src="${escape(cover.src)}" alt="${escape(cover.alt)}">${cover.caption && `<figcaption>${cover.caption}</figcaption>`}</figure>` : '';
-  return page(lang, look, `<title>${escape(title)}</title><meta name="robots" content="noindex">${maths}`, `<article>${top}<h1>${escape(title)}</h1>${about && `<p class="meta">${escape(about)}</p>`}<div class="prose">${body}</div></article>${scriptsFor(body, origin)}<style>${STYLE}</style><script ${AS_IT_IS}>${PRINT}</script>`);
+  return page(lang, look, `<title>${escape(title)}</title><meta name="robots" content="noindex">${maths}`, `<article>${top}<h1>${escape(title)}</h1>${facts.length ? `<p class="meta">${facts.map(({ name, value }) => `<span>${escape(name)} <strong>${escape(value)}</strong></span>`).join('')}</p>` : about && `<p class="meta">${escape(about)}</p>`}<div class="prose">${body}</div></article>${scriptsFor(body, origin)}<style>${STYLE}${own}</style><script ${AS_IT_IS}>${PRINT}</script>`);
 }

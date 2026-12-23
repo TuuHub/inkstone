@@ -7,8 +7,8 @@ import * as React from 'react';
 
 import { bodyId, type Part, type Post } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
+import { countEdits, findEdits } from '#tiptap/index.ts';
 import { api } from './api.ts';
-import { countEdits, findEdits } from './editor/changes.ts';
 import { useTags } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { countOf } from './needs.ts';
@@ -93,7 +93,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
       <div className="agent-bar" role="region" aria-label={t('For you')}>
         <Faces of={now.by} size={34} />
         <div className="agent-said"><p>{t('{by} asks to publish', { by: asked!.by })}</p>{asked!.note && <p title={asked!.note}>{asked!.note}</p>}</div>
-        <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>
+        {narrow ? <Button icon="close" label={t('Dismiss')} disabled={busy} onClick={() => run(api.dismiss(post.id))} /> : <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>}
         <Button kind="plain" disabled={busy} onClick={seeing.publish}>{t('View')}</Button>
         {more}
       </div>

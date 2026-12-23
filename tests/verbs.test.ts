@@ -49,7 +49,7 @@ const steps = (of: Verb[], name: string, input: object) => of.find((verb) => ver
 
 /** One way to ask for each operation, with everything it takes. */
 const WAYS: Record<string, [verb: string, input: Any][]> = {
-  list_posts: [['find', { words: 'rain', space: 's', under: 'u', status: 'draft', stage: 'x', changed_since: '2026-01-01', limit: 3 }]],
+  list_posts: [['find', { words: 'rain', space: 's', under: 'u', status: 'draft', stage: 'x', changed_since: '2026-01-01', limit: 3 }], ['find', { kept_as: 'template' }]],
   list_comments: [['find', { in: 'comments', post: 'p', for_me: true, closed: true }]],
   list_versions: [['find', { in: 'versions', post: 'p', lang: 'en' }]],
   list_spaces: [['find', { in: 'spaces', words: 'notes' }], ['read', { setup: 'space' }]],
@@ -70,7 +70,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   get_settings: [['read', { setup: 'settings' }]],
   how_to_make_a_block: [['read', { guide: 'block' }]],
   how_to_make_a_widget: [['read', { guide: 'widget' }]],
-  create_post: [['write', { title: 'T', markdown: 'M', lang: 'en', space: 's' }]],
+  create_post: [['write', { title: 'T', markdown: 'M', lang: 'en', space: 's' }], ['write', { title: 'T', from: 'f', kept_as: 'snippet' }]],
   edit_post: [['write', { post: 'p', lang: 'en', edits: [], markdown: 'M', version: 'v', why: 'w' }]],
   set_post: [['write', { post: 'p', lang: 'en', title: 'T', archived: true, why: 'w' }]],
   suggest_edits: [['comment', { post: 'p', lang: 'en', notes: [{ on: 'a', instead: 'b', text: 'c' }] }]],
@@ -145,8 +145,7 @@ test('they are few, short, and speak of nothing an agent cannot see', async () =
   const tools = await wren.verbs();
   expect(tools.map(({ name }) => name)).toEqual(['find', 'read', 'write', 'comment', 'publish', 'undo', 'delete', 'attach', 'set_up', 'speak', 'wait']);
   expect(JSON.stringify(tools).length).toBeLessThan(20_000);
-  // One of these is in a list of what can be set, where it says how a list looks.
-  expect(JSON.stringify(tools).replaceAll('list_covers, list_excerpts, list_tags', '').match(named)).toBeNull();
+  expect(JSON.stringify(tools).match(named)).toBeNull();
   const { result: { instructions } } = await wren.mcp('initialize', { protocolVersion: '2025-11-25' });
   expect((instructions as string).match(named)).toBeNull();
   // A small model does not find them by itself, and asks no one.

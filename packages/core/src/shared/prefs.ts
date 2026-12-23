@@ -1,7 +1,9 @@
 // How somebody likes it here: their own, wherever they sign in. What is a
 // matter of this one screen, such as light or dark, stays on it instead.
 
+import { ownKeysTrouble, type OwnKeys } from './keys.ts';
 import type { Font } from './model.ts';
+import { isSetup, type PageSetup } from './sheet.ts';
 
 export interface Prefs {
   /** Null as the library has it, empty for ink. */
@@ -9,15 +11,19 @@ export interface Prefs {
   /** What is there when Inkstone is opened anew. */
   opens: 'last' | 'all' | 'waiting' | 'new';
 
-  // The list of posts.
-  dense: boolean;
-  covers: boolean;
-  openings: boolean;
-  tags: boolean;
+  /** What is left out of the sidebar: rows by their names, spaces by their ids. */
+  hidden: string[];
+  /** Rows left out of the insert menu. They are found by their names all the same. */
+  out: string[];
+  /** Buttons over a text that are under More instead. */
+  more: string[];
+
+  /** How much of each post the list of them says. */
+  list: 'full' | 'compact' | 'titles';
 
   // Writing. Null as the library has it.
   font: Font | null;
-  /** In px, and in lines to the em. */
+  /** In px, and in lines to the em. A phone has a size of its own once one was chosen there: `textSize`. */
   size: number;
   leading: number;
   width: 'narrow' | 'regular' | 'wide';
@@ -25,22 +31,49 @@ export interface Prefs {
   indent: boolean;
   /** A little air between Han characters and Latin letters. */
   spaced: boolean;
-  focus: 'off' | 'sentence' | 'paragraph';
-  typewriter: boolean;
+  /** The line that is written stays at one height. By a sentence or a paragraph, the rest of the text steps back too. */
+  focus: 'off' | 'typewriter' | 'sentence' | 'paragraph';
   /** How long the text is, over it. */
   count: boolean;
   spell: boolean;
   /** Curly quotes, dashes and ellipses for the straight ones typed. */
   quotes: boolean;
+  /** What comes up by itself: the bar over selected words, the + and the handle beside a line. */
+  tools: boolean;
+  /** The question marks that open the manual. */
+  asks: boolean;
+  /** Keys chosen instead of the usual ones, by what they do. */
+  keys: OwnKeys;
   /** Who a new post is by. Null for whoever comes first. */
   author: string | null;
+
+  // What is remembered by itself, and never asked about.
+  /** Parts turned from how they begin: a space is open, and a note or a list of posts closed, until somebody says so. */
+  folds: string[];
+  /** What was put into a text last, by its name in the menu. */
+  recent: string[];
+  /** The language chosen last for a block of code, which the next one begins with. */
+  code: string | null;
+  /** How pages were set up last, which a new post begins with. */
+  sheet: PageSetup | null;
+
+  // What belongs to a screen, as it was last chosen on one of that kind: it is
+  // where a new browser begins, or one that has forgotten.
+  desk: Screen;
+  touch: Screen;
 }
 
+/** By the names a browser keeps them under, but for `text`, which `textSize` reads from here. */
+export const ON_SCREEN = ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text'] as const;
+export type OnScreen = (typeof ON_SCREEN)[number];
+export type Screen = Partial<Record<OnScreen, string>>;
+
 export const NEW_PREFS: Prefs = {
-  accent: null, opens: 'last',
-  dense: false, covers: true, openings: true, tags: true,
+  accent: null, opens: 'last', hidden: [], out: [], more: [],
+  list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
-  focus: 'off', typewriter: false, count: true, spell: true, quotes: true, author: null,
+  focus: 'off', count: true, spell: true, quotes: true,
+  tools: true, asks: true, keys: {}, author: null, folds: [], recent: [], code: null, sheet: null, desk: {}, touch: {},
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };
@@ -48,32 +81,57 @@ export const LEADINGS = { least: 1.4, most: 2.2, step: 0.05 };
 /** How wide a line is, in ems. */
 export const MEASURES: Record<Prefs['width'], number> = { narrow: 36, regular: 44, wide: 56 };
 
-type Check = { is: string; good: (value: unknown) => boolean };
+/** How many of `folds` are kept: what is gone from the library is never taken out of them. */
+export const MOST_FOLDS = 400;
+/** How many of `recent` there are: few enough to be seen at a glance. */
+export const MOST_RECENT = 3;
+
+type Check = { is: string | ((value: unknown) => string); good: (value: unknown) => boolean };
 const yes: Check = { is: 'true or false', good: (value) => typeof value === 'boolean' };
 const one = (...of: (string | null)[]): Check => ({ is: `one of ${of.map((each) => each ?? 'null').join(', ')}`, good: (value) => of.includes(value as string) });
 const within = ({ least, most }: { least: number; most: number }): Check => ({ is: `${least} to ${most}`, good: (value) => typeof value === 'number' && value >= least && value <= most });
+const names = (most: number, long = 64): Check => ({ is: `a list of at most ${most} names`, good: (value) => Array.isArray(value) && value.length <= most && value.every((each) => typeof each === 'string' && each.length > 0 && each.length <= long) });
+const screen: Check = {
+  is: `any of ${ON_SCREEN.join(', ')}, each a word or a number`,
+  good: (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
+    && Object.entries(value).every(([name, kept]) => (ON_SCREEN as readonly string[]).includes(name) && typeof kept === 'string' && /^[a-z\d]{1,12}$/u.test(kept)),
+};
 export const PREFS: Record<keyof Prefs, Check> = {
   accent: { is: '#rrggbb, empty for ink, or null for the library\'s', good: (value) => value === null || value === '' || /^#[\da-f]{6}$/u.test(String(value)) },
   opens: one('last', 'all', 'waiting', 'new'),
-  dense: yes, covers: yes, openings: yes, tags: yes,
+  hidden: names(200), out: names(200, 128), more: names(20),
+  list: one('full', 'compact', 'titles'),
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
-  focus: one('off', 'sentence', 'paragraph'), typewriter: yes, count: yes, spell: yes, quotes: yes,
+  focus: one('off', 'typewriter', 'sentence', 'paragraph'), count: yes, spell: yes, quotes: yes,
+  tools: yes, asks: yes, keys: { is: (value) => ownKeysTrouble(value)!, good: (value) => !ownKeysTrouble(value) }, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, sheet: { is: 'a page setup, or null', good: isSetup }, desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };
+
+/** How large a text is on one kind of screen, in px: as on a computer, until somebody chooses otherwise on a phone. */
+export function textSize({ size, touch }: Prefs, kind: 'touch' | 'desk'): number {
+  const own = Number(kind === 'touch' ? touch.text : undefined);
+  return PREFS.size.good(own) ? own : size;
+}
 
 /** What is wrong with a change to them, or nothing. */
 export function prefsTrouble(set: Record<string, unknown>): string | null {
   for (const [name, value] of Object.entries(set)) {
     const check = Object.hasOwn(PREFS, name) ? PREFS[name as keyof Prefs] : null;
     if (!check) return `There is no "${name}"`;
-    if (!check.good(value)) return `${name} is ${check.is}`;
+    if (!check.good(value)) return `${name} is ${typeof check.is === 'string' ? check.is : check.is(value)}`;
   }
   return null;
 }
 
+/** What was several choices once, as the nearest that there is now. */
+function mended({ dense, covers, openings, typewriter, ...kept }: Record<string, unknown>): Record<string, unknown> {
+  const list = covers === false && openings === false ? 'titles' : dense === true || covers === false || openings === false ? 'compact' : 'full';
+  return { list, ...kept, ...(typewriter === true && (kept.focus ?? 'off') === 'off' ? { focus: 'typewriter' } : {}) };
+}
+
 /** As they were kept, by this version or another one: what is not known or not good is as it is for everybody. */
 export function readPrefs(kept: unknown): Prefs {
-  const good = Object.entries(typeof kept === 'object' && kept ? kept : {}).filter(([name, value]) => Object.hasOwn(PREFS, name) && PREFS[name as keyof Prefs].good(value));
+  const good = Object.entries(mended(typeof kept === 'object' && kept ? { ...kept } : {})).filter(([name, value]) => Object.hasOwn(PREFS, name) && PREFS[name as keyof Prefs].good(value));
   return { ...NEW_PREFS, ...Object.fromEntries(good) };
 }

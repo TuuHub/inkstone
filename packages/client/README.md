@@ -3,7 +3,11 @@
 Write, publish and look after what is in [Inkstone](https://github.com/TuuHub/inkstone)
 from a script: everything an agent can do there, with types for what each
 operation takes and answers. For a site that shows posts there is
-[inkstone-site](../site/README.md).
+[inkstone-site](https://github.com/TuuHub/inkstone/tree/main/packages/site).
+
+```sh
+npm install inkstone-client
+```
 
 ```ts
 import { inkstone } from 'inkstone-client';
@@ -18,17 +22,6 @@ const { published, issues } = await ink.publish_post({ post: id });
 
 The key is made under Settings, Members and agents. Give each script one of its
 own, with only the abilities and spaces it needs.
-
-It is not on npm yet, so make it from Inkstone itself. That takes [Bun](https://bun.sh),
-and `~/script` is where yours is:
-
-```sh
-git clone https://github.com/TuuHub/inkstone
-cd inkstone/packages/client
-bun install && bun run build
-bun pm pack --destination ~/script
-cd ~/script && npm install ./inkstone-client-0.1.0.tgz
-```
 
 The names are those of the [HTTP interface](https://inkstone.tuuhub.com/docs/agents#from-a-script),
 so `ink.read_post({ post })` is `POST /v1/read_post`. Your editor lists them all, each

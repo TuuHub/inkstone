@@ -1,8 +1,10 @@
 // Opens the app without a network. The writing itself lives in IndexedDB; this
-// keeps the code that shows it, and the pictures seen so far.
+// keeps the code that shows it, and the pictures seen so far. With offline mode on
+// (`src/client/sync/offline.ts`) every picture and the rest of the app are here too.
 
 const APP = 'app';
 const MEDIA = 'media';
+const OFFLINE = 'offline';
 const MOST_MEDIA = 200;
 const PATIENCE_MS = 1500;
 
@@ -12,7 +14,12 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const { origin, pathname } = new URL(request.url);
-  if (request.method !== 'GET' || origin !== self.location.origin) return;
+  // Offline mode puts by itself what it asks for.
+  if (request.method !== 'GET' || request.headers.has('x-offline')) return;
+  if (origin !== self.location.origin) {
+    if (request.destination === 'image' && origin.startsWith('https:')) event.respondWith(elsewhere(request));
+    return;
+  }
   if (/^\/(?:api|mcp|sync|read|n|draft|widget|widgets\.js|health|oauth|\.well-known)(?:\/|$)/u.test(pathname)) return;
   if (request.mode === 'navigate') event.respondWith(page(event));
   else if (pathname.startsWith('/assets/')) event.respondWith(kept(APP, request));
@@ -21,9 +28,17 @@ self.addEventListener('fetch', (event) => {
 });
 
 /** As the server has it, or as it was here: a network that takes the question and never answers must not keep the page shut. */
-async function other(request) {
+const other = async (request) => unless(request, await caches.match(request));
+
+/** A picture of another site, which is only here with offline mode. One of Unsplash is kept in one size for all, by the name `nameOf` gives it. */
+async function elsewhere(request) {
+  const { origin, pathname, hostname, searchParams } = new URL(request.url);
+  const name = !hostname.endsWith('unsplash.com') ? request.url : `${origin}${pathname}${searchParams.has('rect') ? `?rect=${searchParams.get('rect')}` : ''}`;
+  return unless(request, await caches.match(name, { cacheName: OFFLINE, ignoreVary: true }).catch(() => undefined));
+}
+
+async function unless(request, here) {
   const newest = fetch(request);
-  const here = await caches.match(request);
   if (!here) return newest;
   const good = newest.then((response) => (response.ok ? response : here), () => here);
   const slow = new Promise((resolve) => { setTimeout(() => resolve(here), PATIENCE_MS); });
@@ -33,7 +48,7 @@ async function other(request) {
 /** The newest page, or the one kept here when the network is gone or slow, or the server is not up. That one is for every address, so it is never one of the manual, which may come with its text. */
 async function page(event) {
   const newest = fetch(event.request).then(async (response) => {
-    if (response.ok && response.headers.get('content-type')?.startsWith('text/html') && !/^\/docs(?:\/|$)/u.test(new URL(event.request.url).pathname)) await keepPage(response.clone());
+    if (response.ok && response.headers.get('content-type')?.startsWith('text/html') && !/^\/docs(?:\/|$)/u.test(new URL(event.request.url).pathname)) event.waitUntil(keepPage(response.clone()).catch(() => undefined));
     return response;
   });
   event.waitUntil(newest.catch(() => undefined));
@@ -50,6 +65,10 @@ async function keepPage(response) {
   const html = await response.clone().text();
   // Somebody else's page at this address, such as a sign-in in front of it, is not the app.
   if (!html.includes('id="root"')) return;
+  // Not before all its code is here, or a line that breaks off now would leave a page that cannot run.
+  const files = new Set(html.match(/\/assets\/[\w.-]+\.(?:js|css)/gu));
+  for (const file of files) if (!await app.match(file)) await app.add(file);
+  await app.add('/theme.js');
   await app.put('/', response);
   // Yesterday's code goes. Fonts, and the sheets that name them, stay the same from one version to the next.
   for (const request of await app.keys()) {
@@ -61,7 +80,7 @@ async function keepPage(response) {
 /** For files whose name is a hash of what is in them. */
 async function kept(name, request) {
   const cache = await caches.open(name);
-  const here = await cache.match(request);
+  const here = await cache.match(request) ?? await caches.match(request, { cacheName: OFFLINE, ignoreVary: true });
   if (here) return here;
   const response = await fetch(request);
   // Part of a video is not the video.

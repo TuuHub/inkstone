@@ -1,0 +1,21 @@
+---
+import { blog } from '../blog.ts';
+import { homeOf, pageHref, pagesIn, tagHref, tagsOf, type Post } from '../posts.ts';
+import { wordsIn } from '../words.ts';
+
+interface Props { posts: Post[]; lang: string; now?: string }
+const { posts, lang, now } = Astro.props;
+const tags = tagsOf(posts, lang);
+const most = tags.length > 9 ? 8 : 9;
+const shown = tags.filter(({ slug }, index) => index < most || slug === now);
+const say = wordsIn(lang);
+const pages = await pagesIn(lang);
+---
+{tags.length + pages.length > 0 && (
+  <nav class="tags" aria-label={say.tags}>
+    <a href={homeOf(lang)} aria-current={now === undefined ? 'page' : undefined}>{say.all}</a>
+    {shown.map(({ slug, name, posts: under }) => <a href={tagHref(slug, lang)} aria-current={slug === now ? 'page' : undefined}>{name}{blog.kind === 'photos' && <span class="n">{under.length}</span>}</a>)}
+    {tags.length > shown.length && <a href={`${homeOf(lang)}tags/`}>{say.more}</a>}
+    {pages.map((page) => <a href={pageHref(page)}>{page.data.title}</a>)}
+  </nav>
+)}

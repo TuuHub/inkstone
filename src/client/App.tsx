@@ -15,21 +15,25 @@ import { useLook } from './look.ts';
 import { PostPage } from './PostPage.tsx';
 import { usePrefs } from './prefs.ts';
 import { Posts } from './Posts.tsx';
-import { go, leaveDocs, leaveSettings, openPost, pages, root, to, useRoute, type Shelf } from './route.ts';
+import { cameBy, pass } from './pass.ts';
+import { go, leaveDocs, leaveSettings, openPost, pages, root, router, stepsIn, to, useRoute, type Shelf } from './route.ts';
 import { Settings } from './Settings.tsx';
 import { opensTo } from './settings.ts';
 import { ShellContext, useShell, type Shell } from './shell.ts';
 import { KEYS, useShortcuts, type Does } from './shortcuts.ts';
 import { Sharing } from './Share.tsx';
+import { Manner } from './SpaceSettings.tsx';
 import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { TagPage, Tags } from './Tags.tsx';
+import { Templates } from './Templates.tsx';
 import { Trash } from './Trash.tsx';
 import { openTo, useSpaces } from './spaces.tsx';
 import { Tab } from './Tab.tsx';
-import { useKept } from './theme.ts';
+import { Tabs, useTabs } from './Tabs.tsx';
+import { useKept, useTheme } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
-import { openMenu, sure } from './ui/Over.tsx';
+import { openMenu, sure } from '#ui/Over.tsx';
 import { Button, NARROW, say, Tint, useMedia } from './ui/ui.tsx';
 import { useUndoKeys } from './undo.ts';
 import { lookAtNew } from './widgets.ts';
@@ -53,7 +57,25 @@ export function App() {
   useLook(settings, usePrefs());
   const route = useRoute();
   const narrow = useMedia(NARROW);
-  const [drawer, setDrawer] = React.useState(false);
+  const tabs = useTabs();
+  /** The step into the app at which the sidebar covers the page. With a bar at the foot it is a page like any other, and a way back leads to it. */
+  const [over, setOver] = React.useState<{ key: string; step: number } | null>(null);
+  const here = React.useMemo(() => ({ key: router.latestLocation.state.__TSR_key ?? '', step: stepsIn() }), [route]);
+  const drawer = over?.key === here.key;
+  const setDrawer = (open: boolean) => setOver(open ? here : null);
+  const under = tabs && over !== null && here.step > over.step;
+  // Beside it, and not further in.
+  React.useLayoutEffect(() => { if (over && !drawer && (!tabs || here.step < over.step || (cameBy() !== 'in' && cameBy() !== 'out'))) setOver(null); }, [route]);
+  // Safari keeps the last colour it took from the strips behind its bars. So they are there for a moment after the sidebar closes and when it gets dark or light, in the colour of the page.
+  const [tinted, setTinted] = React.useState(false);
+  const theme = useTheme();
+  const night = useMedia('(prefers-color-scheme: dark)');
+  React.useEffect(() => {
+    setTinted(true);
+    if (drawer) return;
+    const gone = window.setTimeout(() => setTinted(false), 400);
+    return () => window.clearTimeout(gone);
+  }, [drawer, theme, night]);
   const [side, setSide] = useKept('side', true);
   const [width, setWidth] = useWidth('side', SIDE);
   const [peek, setPeek] = React.useState(false);
@@ -93,7 +115,7 @@ export function App() {
     const [only, more] = sync.posts;
     go(only && !more && isLent(only.space) ? to.post(only.id) : to.shelf('all', spaces[0]!.id), 'replace');
   }, [lost, spaces]);
-  const shut = route.page === 'settings' && !opensTo(world, route.section);
+  const shut = route.page === 'settings' && route.section !== null && !opensTo(world, route.section);
   React.useEffect(() => { if (shut) go(to.settings(), 'replace'); }, [shut]);
 
   const at = route.page === 'posts' ? route.space : route.page === 'post' ? sync.posts.find(({ id }) => id === route.id)?.space : undefined;
@@ -119,7 +141,6 @@ export function App() {
     openMenu({ clientX: box ? box.left + 40 : window.innerWidth - 260, clientY: box ? box.top + 34 : 56, preventDefault: () => undefined }, items, label || undefined);
   });
 
-  React.useEffect(() => setDrawer(false), [route]);
   // What led here is often gone with the page it was on. The next Tab is then the first thing on this one, not the top of the sidebar.
   const sheet = React.useRef<HTMLElement>(null);
   const came = React.useRef(route);
@@ -139,21 +160,25 @@ export function App() {
   const sideOpen = narrow ? drawer : side;
   const shell = React.useMemo<Shell>(() => ({
     sideOpen,
+    tabs,
+    back: under ? () => router.history.back() : undefined,
     openSide: () => (narrow ? setDrawer(true) : setSide(true)),
     openCommand: () => setCommand(true),
     openHelp: () => setHelp(true),
-  }), [narrow, sideOpen, setSide]);
+  }), [narrow, sideOpen, setSide, tabs, under, here]);
 
   return (
     <ShellContext.Provider value={shell}>
       <Tab />
       <button type="button" className="button button-main skip" onClick={() => (sheet.current!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? sheet.current!).focus()}>{t('Skip to content')}</button>
       <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
-        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{drawer && <Tint />}</div>}
+        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{(drawer || tinted) && <Tint />}</div>}
         {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
         <div
           className="side"
           inert={!sideOpen && !peek}
+          // On a phone it covers the page: whatever leads somewhere shows it, also when that is where one was. It is gone with the page that comes.
+          onClickCapture={({ target }) => { if (narrow && (target as Element).closest('a')?.href === window.location.href) { if (tabs) pass('in', () => setDrawer(false)); else setDrawer(false); } }}
           onPointerLeave={(event) => { if (peek && !(event.relatedTarget instanceof Element && event.relatedTarget.closest('.hang'))) setPeek(false); }}
         >
           <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
@@ -161,10 +186,12 @@ export function App() {
         {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
         <main ref={sheet} className="sheet" tabIndex={-1}><Alarm /><Outlet /></main>
       </div>
+      {tabs && <Tabs side={drawer} searching={command} onSide={(open) => { if (open && under && here.step === over.step + 1) router.history.back(); else setDrawer(open); }} onSearch={() => setCommand(true)} />}
       {command && <Command onClose={() => setCommand(false)} />}
       <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
       <Awaited />
       <Sharing />
+      <Manner />
       {route.page !== 'docs' && <DocPanel />}
       {help && <Help onClose={() => setHelp(false)} />}
     </ShellContext.Provider>
@@ -192,6 +219,7 @@ pages.tag.update({
     return <TagPage key={id} id={id} sideOpen={useSide()} />;
   },
 });
+pages.templates.update({ component: () => <Templates sideOpen={useSide()} /> });
 pages.trash.update({ component: () => <Trash sideOpen={useSide()} /> });
 pages.docs.update({ component: () => <DocsPage {...pages.docs.useParams()} sideOpen={useSide()} /> });
 pages.told.update({ component: () => <DocsPage doc={pages.told.useParams().doc} sideOpen={useSide()} /> });

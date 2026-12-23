@@ -37,9 +37,26 @@ describe('Markdown through Yjs and back', () => {
     ':::callout 💡 {color="blue"}\n记得[带伞](https://example.com/)\n:::',
     ':::toggle 展开看看\n第一段\n\n- 甲\n- 乙\n\n:::callout 📌\n里面的\n:::\n:::',
     ':::button {href="https://example.com/"}\n去看看\n:::',
+    ':::center\n甲 **乙**\n:::\n\n:::right\n## 标题\n:::',
+    '> :::center\n> 引\n> :::\n>\n> 后',
+    '- 一\n\n  :::center\n  二\n  :::\n- 三',
+    ':::toggle 看\n:::center\n甲\n:::\n:::',
+    '- 一\n  :::toggle 看\n  二\n  :::\n- 三',
     '| 甲    | 乙     |\n| ---- | -----: |\n| 一\\|二 | **三** |',
   ])('keeps %p', (markdown) => {
     expect(texts.toMarkdown(through(markdown).node)).toBe(markdown);
+  });
+
+  test('where lines stand, as far as Markdown lets it', () => {
+    const { node } = through(':::center\na\n\n## b\n\n- c\n:::\n\nd');
+    expect(texts.html(node)).toBe('<p style="text-align:center">a</p><h2 style="text-align:center">b</h2><ul><li><p>c</p></li></ul><p>d</p>');
+    // One is written for each, so that a change to one leaves the others alone.
+    expect(texts.toMarkdown(node)).toBe(':::center\na\n:::\n\n:::center\n## b\n:::\n\n- c\n\nd');
+    // Beside the mark of a list and in a table there is no place to say it.
+    const middle = { type: 'paragraph', attrs: { align: 'center' }, content: [{ type: 'text', text: 'x' }] };
+    const of = (...content: object[]) => texts.toMarkdown(texts.schema.nodeFromJSON({ type: 'doc', content }));
+    expect(of({ type: 'bulletList', content: [{ type: 'listItem', content: [middle] }] })).toBe('- x');
+    expect(of({ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableHeader', content: [middle] }] }] })).not.toContain(':::');
   });
 
   test('writes HTML a reader can be given', () => {

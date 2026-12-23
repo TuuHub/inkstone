@@ -12,13 +12,14 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 
+import { alignAttribute, alignContainers, alignOf, inCell } from './align.ts';
 import { captionOf, cardNodes, idOf, labelIn, labelled, own, sizeOf, widthOf, type Width } from './cards.ts';
 import { codeInfo, withName } from './info.ts';
 import { paperNodes } from './paper.ts';
 import { HighlightMark, UnderlineMark } from './marks.ts';
 import { WidgetNode } from './widgets.ts';
 import { writePicture } from './containers.ts';
-import { placed } from './maths.ts';
+import { kindOf, placed } from './maths.ts';
 import { appleMusicId, parseMusicDirective, writeMusicDirective, type SongSource } from './music-input.ts';
 import { t } from '../words.ts';
 
@@ -150,7 +151,7 @@ export const HtmlBlockNode = Node.create({
 
   addAttributes: () => ({ html: own('') }),
 
-  // Only what an import or the clipboard marked: see outside/bring.ts.
+  // Only what an import or the clipboard marked: see packages/import/src/bring.ts.
   parseHTML: () => [{ tag: '[data-raw-html]', priority: 100, getAttrs: (element) => ({ html: element.getAttribute('data-raw-html') }) }],
 
   // For the clipboard. The server writes the source itself (see text.ts).
@@ -164,7 +165,7 @@ export const HtmlBlockNode = Node.create({
 /** No widths in the markup: a page lays its columns out by what is in them. */
 /** In a table `\|` is only a bar, so the two bars of TeX go by their other name there. */
 const barless = (json: JSONContent): JSONContent =>
-  (json.type === 'math' ? { ...json, attrs: { ...json.attrs, tex: String(json.attrs?.tex).replace(/\\\|\s*/gu, '\\Vert ') } } : { ...json, ...(json.content ? { content: json.content.map(barless) } : {}) });
+  (json.type === 'math' ? { ...json, attrs: { ...json.attrs, tex: String(json.attrs?.tex).replace(/\\\|\s*/gu, '\\Vert ') } } : { ...json, ...(json.content ? { content: json.content.map(inCell).map(barless) } : {}) });
 export const TableNode = Table.extend({
   // What stands over it is read as an attribute, so it is not a row as well.
   parseHTML: () => [{ tag: 'table' }, { tag: 'caption', ignore: true }],
@@ -193,10 +194,7 @@ const cell = {
     colwidth: own<number[] | null>(null),
     align: {
       default: null,
-      parseHTML: (element: HTMLElement) => {
-        const align = element.style.textAlign || element.getAttribute('align') || element.className.match(/has-text-align-(\w+)/u)?.[1] || '';
-        return align === 'center' || align === 'right' ? align : null;
-      },
+      parseHTML: alignOf,
       renderHTML: ({ align }: { align?: string | null }) => (align ? { style: `text-align:${align}` } : {}),
     },
   }),
@@ -226,6 +224,7 @@ const HardBreakNode = HardBreak.extend({
 });
 
 const ParagraphNode = Paragraph.extend({
+  addAttributes: () => alignAttribute,
   renderMarkdown: (...given) => {
     const said = (Paragraph.config.renderMarkdown as (...given: unknown[]) => string)(...given);
     // At the end of its line, since a list ends at a line that begins with a tag. One of breaks alone says nothing.
@@ -234,8 +233,27 @@ const ParagraphNode = Paragraph.extend({
 });
 
 const HeadingNode = Heading.extend({
-  parseMarkdown: (token, helpers) =>
-    helpers.createNode('heading', { level: Math.min(4, Math.max(2, token.depth ?? 2)) }, helpers.parseInline(token.tokens ?? [])),
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      ...alignAttribute,
+      /** What others refer to it by. */
+      label: { default: '', parseHTML: (element: HTMLElement) => { const name = element.getAttribute('data-label') ?? element.id; return kindOf(name) === 'section' ? name : ''; }, renderHTML: ({ label }: { label?: string }) => (label ? { 'data-label': label } : {}) },
+    };
+  },
+  parseMarkdown: (token, helpers) => {
+    const tokens = token.tokens ?? [];
+    const last = tokens.at(-1);
+    const [end, name] = (last?.type === 'text' && last.text?.match(/\s*\{#(sec(?:tion)?:[\p{L}\p{N}_:.-]+)\}$/u)) || [];
+    const inside = end === undefined ? tokens : last!.text === end ? tokens.slice(0, -1) : [...tokens.slice(0, -1), { ...last!, raw: last!.text!.slice(0, -end.length), text: last!.text!.slice(0, -end.length) }];
+    return helpers.createNode('heading', { level: Math.min(4, Math.max(2, token.depth ?? 2)), ...(name ? { label: placed(name) } : {}) }, helpers.parseInline(inside));
+  },
+  renderMarkdown: (...given) => {
+    const [{ attrs }] = given;
+    // One without words still counts.
+    const said = (Heading.config.renderMarkdown as (...given: unknown[]) => string)(...given).trim() || '#'.repeat(Number(attrs?.level) || 2);
+    return attrs?.label ? `${said} {#${String(attrs.label)}}` : said;
+  },
 }).configure({
   // The page's h1 is the title field.
   levels: [2, 3, 4],
@@ -289,6 +307,7 @@ export function textNodes(code = true): Extensions {
     HeadingNode,
     HardBreakNode,
     ParagraphNode,
+    ...alignContainers(),
     ...tableNodes(),
     TaskListNode,
     TaskItemNode,

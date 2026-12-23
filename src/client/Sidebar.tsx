@@ -8,8 +8,9 @@ import { api } from './api.ts';
 import { useShell } from './shell.ts';
 import { DocsList } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
-import { Icon, type IconName } from './icons.tsx';
-import { allows, homeUrl, titleOf, usePosts, useSettings, useToday, useWorld } from './library.tsx';
+import { Hide } from './Head.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
+import { allows, homeUrl, titleOf, useKeptPosts, usePosts, useSettings, useToday, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { inShort, useNeeds } from './Waiting.tsx';
 import { useWants } from './Wants.tsx';
@@ -17,15 +18,15 @@ import { byDay, Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { forgetPlaces } from './places.ts';
-import { forgetPrefs } from './prefs.ts';
+import { forgetPrefs, turn, usePrefs, useTurned } from './prefs.ts';
 import { openShortcuts } from './Shortcuts.tsx';
-import { findSettings, openSetting, scopesFor } from './settings.ts';
+import { findSettings, openSetting, scopesFor, SECTION_NAMES } from './settings.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
-import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, turn, useDrop, useFolds, useNamed, useSpaces } from './spaces.tsx';
+import { arrange, byHeight, drag, dragSpace, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, useDrop, useNamed, useSpaces } from './spaces.tsx';
 import { useTrash } from './Trash.tsx';
-import { Emojis } from './ui/Emojis.tsx';
-import { openMenu, sure } from './ui/Over.tsx';
-import { Button, composing, Keys, Menu, Pop, say, Unfold, useTip } from './ui/ui.tsx';
+import { Emojis } from '#ui/Emojis.tsx';
+import { openMenu, sure } from '#ui/Over.tsx';
+import { Button, composing, Keys, Menu, NARROW, Pop, say, Unfold, useMedia, useTip } from './ui/ui.tsx';
 
 const Row = ({ to: place, icon, name, count, current }: { to: Place; icon?: IconName; name: string; count?: number; current?: boolean }) => (
   <Link to={place} className="side-row" aria-current={current ? 'page' : undefined}>
@@ -50,7 +51,7 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
       {children}
       <span className="row-label">{titleOf(post)}</span>
       {needs.has(post.id) && <span className="side-dot" title={needs.get(post.id)!.map(inShort).join('\n')} />}
-      {post.shared && <Icon name="link" size={12} />}
+      {post.shared && <Icon name="link" small />}
     </Link>
   );
 }
@@ -59,7 +60,7 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
 function List({ space, shelf, posts, more = 0, current }: { space: Space; shelf: Shelf; posts: Post[]; /** Of what is no post. */ more?: number; current: boolean }) {
   const world = useWorld();
   const key = `${space.id}:${shelf}`;
-  const open = useFolds().has(key) && posts.length > 0;
+  const open = useTurned(key) && posts.length > 0;
   return (
     <li>
       <div className="side-list">
@@ -97,7 +98,7 @@ function Tree({ space, under = '' }: { space: Space; under?: string }) {
 function Branch({ post, space }: { post: Post; space: Space }) {
   const world = useWorld();
   const posts = usePosts();
-  const open = useFolds().has(post.id);
+  const open = useTurned(post.id);
   const inside = posts.some((other) => other.under === post.id && !other.archivedAt);
   const drop = useDrop((id, where) => { void place(world, id, post, where); if (where === 'in') turn([post.id], true); }, byHeight);
   return (
@@ -132,7 +133,7 @@ function Latest({ space, posts }: { space: Space; posts: Post[] }) {
 }
 
 const Fold = ({ open, always, onTurn }: { open: boolean; always?: boolean; onTurn: () => void }) => (
-  <button type="button" className="side-fold" data-always={always || undefined} aria-expanded={open} aria-label={open ? t('Collapse') : t('Expand')} onClick={onTurn}><Icon name="right" size={12} /></button>
+  <button type="button" className="side-fold" data-always={always || undefined} aria-expanded={open} aria-label={open ? t('Collapse') : t('Expand')} onClick={onTurn}><Icon name="right" small /></button>
 );
 
 /** A space, and what is in it: by its order, or by the states its posts can be in. */
@@ -142,24 +143,34 @@ function Group({ space }: { space: Space }) {
   const posts = usePosts();
   const needs = useNeeds();
   const wants = useWants(space.id);
-  const folded = useFolds().has(space.id);
+  const folded = useTurned(space.id);
   const naming = useNamed() === space.id;
   const mine = posts.filter((post) => post.space === space.id);
   const today = useToday();
   const at = route.page === 'posts' && route.space === space.id ? route.shelf : null;
   const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post, today)));
   // The rare ones only where there is something in them.
-  const shelves = shelvesOf(space).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length > 0 || (shelf === 'waiting' && wants.length > 0));
+  const { hidden } = usePrefs();
+  const shelves = shelvesOf(space).filter((shelf) => !hidden.includes(shelf)).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length > 0 || (shelf === 'waiting' && wants.length > 0));
   const items = spaceMenu(world, space, { left: at !== null });
   const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, () => 'in');
+  const whole = useSpaces().filter(({ id }) => !isLent(id) && !hidden.includes(id));
+  const runs = allows(world, 'manage', 'all');
+  // Over all of it, as it can be long. Where it lies already there is nothing to do.
+  const sort = useDrop((id, where) => { if (where !== 'in') arrange(world, id, space.id, where); }, (event, id) => {
+    const { top, height } = event.currentTarget.getBoundingClientRect();
+    const where = event.clientY - top < height / 2 ? 'before' : 'after';
+    const at = whole.findIndex((other) => other.id === space.id);
+    return id === space.id || whole[at + (where === 'before' ? -1 : 1)]?.id === id ? null : where;
+  }, 'space');
   const titles = isByHand(space) ? <Tree space={space} /> : space.kind === 'notes' && <Latest space={space} posts={mine} />;
   return (
-    <li className="side-group">
+    <li className="side-group" {...sort}>
       <div className="side-space" {...rowKeys(() => items, spaceName(space))} onContextMenu={(event) => openMenu(event, items, spaceName(space))} {...drop}>
         {naming ? <Naming space={space} onDone={() => nameSpace(null)} /> : (
           <>
-            <Link to={to.shelf('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (allows(world, 'manage', 'all')) nameSpace(space.id); }} draggable={false}>
-              <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>{space.shared && <Icon name="link" size={12} />}
+            <Link to={to.shelf('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (runs) nameSpace(space.id); }} draggable={runs} onDragStart={(event) => dragSpace(event, space)}>
+              <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>{space.shared && <Icon name="link" small />}
             </Link>
             <Fold open={!folded} onTurn={() => turn([space.id])} />
             {allows(world, 'write', space.id) && <Button icon="plus" label={newLabel(space)} onClick={() => newPost(world, { space: space.id })} />}
@@ -177,7 +188,7 @@ function Group({ space }: { space: Space }) {
 /** What was shared one by one, by itself: whoever sees it is not told where it is kept. */
 function Shared({ posts }: { posts: Post[] }) {
   const route = useRoute();
-  const folded = useFolds().has(LENT.notes);
+  const folded = useTurned(LENT.notes);
   const at = posts[0]!.space;
   const spaces = useSpaces();
   return (
@@ -254,9 +265,10 @@ function Library({ onHide }: { onHide: () => void }) {
   const world = useWorld();
   const { library } = world;
   const posts = usePosts();
-  const { openCommand, openHelp } = useShell();
+  const { openCommand, openHelp, tabs } = useShell();
   const route = useRoute();
   const trash = useTrash();
+  const [templates, snippets] = [useKeptPosts('template'), useKeptPosts('snippet')];
   const settings = useSettings();
   const spaces = useSpaces();
   // The way to the one that is open is open too.
@@ -268,21 +280,25 @@ function Library({ onHide }: { onHide: () => void }) {
     // Only when another is opened, or has just arrived: it can be folded again after that.
   }, [open, posts.some(({ id }) => id === open)]);
   const [first] = authorsOf({ authors: [] }, settings);
+  const { hidden } = usePrefs();
+  const shows = (id: string) => !hidden.includes(id);
   const whole = spaces.filter(({ id }) => !isLent(id));
   const lent = posts.filter((post) => isLent(post.space) && spaces.some(({ id }) => id === post.space));
   const { person } = library;
   const me = person ?? first;
+  // Where there is a bar at the foot, they are the line at the top.
+  const glass = tabs ? 'glass' : '';
   return (
     <>
       <div className="side-top">
         <Link to={to.shelf()} className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
-        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />
+        <Hide onHide={onHide} />
       </div>
       <button type="button" className="side-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of={KEYS.commands} /></button>
       <div className="side-scroll">
         <ul>
           {lent.length > 0 && <Shared posts={lent} />}
-          {whole.map((space) => <Group key={space.id} space={space} />)}
+          {whole.filter(({ id }) => shows(id)).map((space) => <Group key={space.id} space={space} />)}
           {allows(world, 'manage', 'all') && <li>
             <Pop label={t('New space')} placement="bottom-start" button={(props) => <button type="button" className="side-row side-new" {...props}><Icon name="plus" /><span className="row-label">{t('New space')}</span></button>}>
               {(close) => (
@@ -295,28 +311,31 @@ function Library({ onHide }: { onHide: () => void }) {
           </li>}
         </ul>
         <ul className="side-more">
-          {whole.length > 0 && <li><Row to={to.tags()} icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>}
-          {(trash.length > 0 || route.page === 'trash') && <li><Row to={to.trash()} icon="trash" name={t('Trash')} current={route.page === 'trash'} /></li>}
-          <li><a href={homeUrl(library, spaces.find(({ id }) => id === MAIN))} target="_blank" rel="noopener" className="side-row"><Icon name="globe" /><span className="row-label">{t('View site')}</span></a></li>
+          {whole.length > 0 && shows('tags') && <li><Row to={to.tags()} icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>}
+          {(templates.length + snippets.length > 0 || route.page === 'templates') && shows('templates') && <li><Row to={to.templates()} icon="template" name={t('Templates')} current={route.page === 'templates'} /></li>}
+          {(trash.length > 0 || route.page === 'trash') && shows('trash') && <li><Row to={to.trash()} icon="trash" name={t('Trash')} current={route.page === 'trash'} /></li>}
+          {shows('site') && <li><a href={homeUrl(library, spaces.find(({ id }) => id === MAIN))} target="_blank" rel="noopener" className="side-row"><Icon name="globe" /><span className="row-label">{t('View site')}</span></a></li>}
         </ul>
       </div>
       {library.demo && <OwnCopy hours={library.demo.hours} />}
       <div className="side-foot">
-        {me && <Link to={to.settings('account')} className="side-row side-me">{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link>}
-        <Button icon="github" label="GitHub" onClick={() => void window.open(HOME, '_blank', 'noopener')} />
-        <Pop label={t('Help')} placement="top-end" button={(props) => <Button icon="help" label={t('Help')} {...props} />}>
-          {(close) => (
-            <Menu
-              onDone={close}
-              items={[
-                { id: 'docs', label: t('Docs'), icon: 'book', run: () => go(to.doc()) },
-                { id: 'writing', label: t('Writing help'), icon: 'text', keys: KEYS.help, run: openHelp },
-                { id: 'shortcuts', label: t('Shortcuts'), icon: 'keyboard', keys: KEYS.guide, run: openShortcuts },
-              ]}
-            />
-          )}
-        </Pop>
-        <Button icon="gear" label={t('Settings')} onClick={() => go(to.settings())} />
+        {me && <Link to={to.settings('account')} className={`side-row side-me ${glass}`} aria-label={me.name}>{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link>}
+        <span className={`side-keys ${glass}`}>
+          {shows('github') && <Button icon="github" label="GitHub" onClick={() => void window.open(HOME, '_blank', 'noopener')} />}
+          <Pop label={t('Help')} placement="top-end" button={(props) => <Button icon="help" label={t('Help')} {...props} />}>
+            {(close) => (
+              <Menu
+                onDone={close}
+                items={[
+                  { id: 'docs', label: t('Docs'), icon: 'book', run: () => go(to.doc()) },
+                  { id: 'writing', label: t('Writing help'), icon: 'text', keys: KEYS.help, run: openHelp },
+                  { id: 'shortcuts', label: t('Shortcuts'), icon: 'keyboard', keys: KEYS.guide, run: openShortcuts },
+                ]}
+              />
+            )}
+          </Pop>
+          <Button icon="gear" label={t('Settings')} onClick={() => go(to.settings())} />
+        </span>
       </div>
     </>
   );
@@ -337,7 +356,7 @@ function OwnCopy({ hours }: { hours: number }) {
   };
   return (
     <div className="side-demo">
-      <Icon name="clock" size={14} />
+      <Icon name="clock" />
       <p {...props}>{t('Demo, kept {n} hour|Demo, kept {n} hours', { n: hours })}</p>{tip}
       <Button icon="again" label={t('Start over')} onClick={() => void again()} />
     </div>
@@ -345,17 +364,33 @@ function OwnCopy({ hours }: { hours: number }) {
 }
 
 function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
-  const [query, setQuery] = React.useState('');
-  const [active, setActive] = React.useState(0);
   const world = useWorld();
-  const found = findSettings(world, query);
-  const at = Math.min(active, found.length - 1);
   return (
     <>
       <div className="side-top">
         <button type="button" className="side-back" onClick={leaveSettings}><Icon name="left" /><span>{t('Settings')}</span></button>
-        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />
+        <Hide onHide={onHide} />
       </div>
+      <FindSetting shown={(list) => <div className="side-scroll">{list}</div>}>
+        {scopesFor(world).map(({ name, sections }) => (
+          <section key={name}>
+            <h2>{name}</h2>
+            <ul>{sections.map(([id, label, icon]) => <li key={id}><Row to={to.settings(id)} icon={icon} name={label} current={id === section} /></li>)}</ul>
+          </section>
+        ))}
+      </FindSetting>
+    </>
+  );
+}
+
+/** Finds a setting by name. Until something is written, what is in it is shown. */
+export function FindSetting({ shown, children }: { shown: (list: React.ReactNode) => React.ReactNode; children: React.ReactNode }) {
+  const [query, setQuery] = React.useState('');
+  const [active, setActive] = React.useState(0);
+  const found = findSettings(useWorld(), query);
+  const at = Math.min(active, found.length - 1);
+  return (
+    <>
       <label className="side-search">
         <Icon name="search" />
         <input
@@ -376,33 +411,28 @@ function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
           }}
         />
       </label>
-      <div className="side-scroll">
-        {query.trim() ? (
-          <ul>
-            {found.map((entry, index) => (
-              <li key={`${entry.section}:${entry.name}`}>
-                <button type="button" className="side-row" data-active={index === at || undefined} onPointerMove={() => setActive(index)} onClick={() => openSetting(entry)}>
-                  <Icon name={entry.icon} /><span className="row-label">{entry.name}</span>
-                </button>
-              </li>
-            ))}
-            {!found.length && <li className="side-none">{t('No results')}</li>}
-          </ul>
-        ) : scopesFor(world).map(({ name, sections }) => (
-          <section key={name}>
-            <h2>{name}</h2>
-            <ul>{sections.map(([id, label, icon]) => <li key={id}><Row to={to.settings(id)} icon={icon} name={label} current={id === section} /></li>)}</ul>
-          </section>
-        ))}
-      </div>
+      {shown(query.trim() ? (
+        <ul>
+          {found.map((entry, index) => (
+            <li key={`${entry.section}:${entry.name}`}>
+              <button type="button" className="side-row" data-active={index === at || undefined} onPointerMove={() => setActive(index)} onClick={() => openSetting(entry)}>
+                <Icon name={entry.icon} /><span className="row-label">{entry.name}</span>{entry.name !== SECTION_NAMES[entry.section] && <small>{SECTION_NAMES[entry.section]}</small>}
+              </button>
+            </li>
+          ))}
+          {!found.length && <li className="side-none">{t('No results')}</li>}
+        </ul>
+      ) : children)}
     </>
   );
 }
 
 export function Sidebar({ onHide }: { onHide: () => void }) {
   const route = useRoute();
+  const narrow = useMedia(NARROW);
   if (route.page === 'docs') return <nav aria-label={t('Docs')}><DocsList doc={route.doc} onHide={onHide} /></nav>;
-  return route.page === 'settings'
-    ? <nav aria-label={t('Settings')}><Scopes section={route.section} onHide={onHide} /></nav>
+  // On a phone the settings are a page that lists them, and this is not in the way to it.
+  return route.page === 'settings' && !narrow
+    ? <nav aria-label={t('Settings')}><Scopes section={route.section ?? 'look'} onHide={onHide} /></nav>
     : <nav aria-label={t('Posts')}><Library onHide={onHide} /></nav>;
 }

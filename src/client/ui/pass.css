@@ -1,0 +1,41 @@
+/* One page after another on a phone: see pass.ts. The buttons at the top and the bar at the foot stay where they are, and only the page moves. */
+@media (max-width: 860px) {
+  /* What is on its way by itself would be on its way twice. */
+  :root:active-view-transition :is(.side, .veil, .glass-bar) { transition: none !important; }
+  :root:active-view-transition-type(in, out) {
+    & .head, & .app[data-side] .side-foot { view-transition-name: head; }
+    & .app[data-side] > .sheet > .head { view-transition-name: none; }
+    & .glass-bar:not([data-away], [data-small]) > .glass-tabs { view-transition-name: tabs; view-transition-class: glass; }
+    & .glass-bar[data-small]:not([data-away]) > .glass-mini { view-transition-name: mini; view-transition-class: glass; }
+    & .glass-bar:not([data-away]) > .glass-make { view-transition-name: make; view-transition-class: glass; }
+  }
+
+  ::view-transition { background: var(--page); pointer-events: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; animation: none; }
+  :root:active-view-transition-type(in, out)::view-transition-group(root) { animation: none; }
+  :root:active-view-transition-type(in)::view-transition-new(root) { box-shadow: var(--shadow-page); animation: page-in var(--pass-time) var(--pass) both; }
+  :root:active-view-transition-type(in)::view-transition-old(root) { animation: page-under var(--pass-time) var(--pass) both; }
+  :root:active-view-transition-type(out)::view-transition-old(root) { z-index: 1; box-shadow: var(--shadow-page); animation: page-off var(--pass-time) var(--pass) both; }
+  :root:active-view-transition-type(out)::view-transition-new(root) { animation: page-back var(--pass-time) var(--pass) both; }
+  :root:active-view-transition-type(over)::view-transition-old(root) { animation: page-gone var(--base) ease-out both; }
+  @keyframes page-in { from { translate: 100% 0; } }
+  @keyframes page-off { to { translate: 100% 0; } }
+  @keyframes page-under { to { translate: -30% 0; opacity: 0.6; } }
+  @keyframes page-back { from { translate: -30% 0; opacity: 0.6; } }
+  @keyframes page-gone { to { opacity: 0; } }
+
+  ::view-transition-group(head) { z-index: 2; animation-duration: var(--slow); }
+  ::view-transition-old(head) { animation: page-gone var(--quick) ease-out both; }
+  ::view-transition-new(head) { animation: page-come var(--slow) ease-out both; }
+  @keyframes page-come { from { opacity: 0; } }
+
+  /* The glass goes on blurring what passes under it. Where the next page has no bar it goes down, and comes up again with one that has. */
+  ::view-transition-group(.glass) { z-index: 3; border-radius: var(--radius-full); animation: none; }
+  ::view-transition-old(.glass) { opacity: 0; animation: none; }
+  ::view-transition-new(.glass) { animation: none; }
+  :root:active-view-transition-type(bare)::view-transition-old(.glass) { opacity: 1; }
+  :root:active-view-transition-type(bare)::view-transition-group(.glass) { animation: bar-off var(--slow) var(--ease) both; }
+  :root:active-view-transition-type(bars)::view-transition-group(.glass) { animation: bar-on var(--pass-time) var(--pass) both; }
+  @keyframes bar-off { to { translate: 0 calc(var(--bar-high) * 2); } }
+  @keyframes bar-on { from { translate: 0 calc(var(--bar-high) * 2); } }
+}

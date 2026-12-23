@@ -9,8 +9,8 @@ export const test = base.extend<{ inside: Page }>({
     await page.route((url) => url.origin !== baseURL, (route) => route.abort());
     const wrong: string[] = [];
     page.on('pageerror', (error) => wrong.push(error.message));
-    // React says here what broke a part of the page. An address that is not there is for the test to notice.
-    page.on('console', (said) => { if (said.type() === 'error' && !said.text().startsWith('Failed to load resource')) wrong.push(said.text()); });
+    // React says here what broke a part of the page. An address that is not there is for the test to notice, and so is a network that is not.
+    page.on('console', (said) => { if (said.type() === 'error' && !/^Failed to load resource|^WebSocket connection .*ERR_INTERNET_DISCONNECTED/u.test(said.text())) wrong.push(said.text()); });
     await use(page);
     expect(wrong).toEqual([]);
   },

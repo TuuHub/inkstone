@@ -9,7 +9,7 @@ import * as Y from 'yjs';
 
 import type { Picture } from '../shared/text/cards.ts';
 import { markupOf, type Markup } from '../shared/text/html.ts';
-import { hunks, makeHunk, steps } from '../shared/text/hunks.ts';
+import { applyHunk, diff, splitHunk } from '../../../tiptap/src/diff.ts';
 import { openingOf, plainText, settle, teachMarkdown, wordsIn } from '../shared/text/markdown.ts';
 import type { SongSource } from '../shared/text/music-input.ts';
 import { bareNodes } from '../shared/text/nodes.ts';
@@ -108,7 +108,7 @@ export class Texts {
   private way(was: ProseMirrorNode, node: ProseMirrorNode): ProseMirrorNode[] {
     try {
       let at = was;
-      const stops = hunks(was, node).reverse().flatMap((hunk) => steps(was, hunk)).map((step) => (at = makeHunk(at, step)));
+      const stops = diff(was, node).reverse().flatMap((hunk) => splitHunk(was, hunk)).map((step) => (at = applyHunk(at, step)));
       return stops.length > MOST_STEPS ? [node] : [...stops, node];
     } catch {
       // Two blocks that only fit together.

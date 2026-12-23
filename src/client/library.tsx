@@ -12,14 +12,15 @@ import { blocksOf } from '#core/shared/blocks/draw.ts';
 import { fieldsOf } from '#core/shared/fields.ts';
 import { drawsWith, placesOf } from '#core/shared/says.ts';
 import { checkPost, languageName, type CheckedText, type Issue } from '#core/shared/checks.ts';
-import { addressOf, bodyId, dayOf, hasNews, inLang, isLent, isPerson, langsOf, MAIN, NEW_SPACE, OWNER, type Block, type Post, type Release, type SettingsFields, type Space, type SpaceFields, type Tag } from '#core/shared/model.ts';
+import { addressOf, bodyId, dayOf, hasNews, inLang, isLent, isPerson, langsOf, MAIN, NEW_SPACE, OWNER, type Block, type KeptAs, type Post, type Release, type SettingsFields, type Space, type SpaceFields, type Tag } from '#core/shared/model.ts';
 import { may, mayAt, mayIn, maySome, type Ability, type Permission } from '#core/shared/may.ts';
 import type { AgentState } from '#core/shared/protocol.ts';
 import { markupOf } from '#core/shared/text/html.ts';
 import { openingOf, settle, teachMarkdown, wordsIn } from '#core/shared/text/markdown.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
 import { keepWords } from '#core/shared/text/spell.ts';
-import { t } from '#core/shared/words.ts';
+import { calledIn } from '#core/shared/templates.ts';
+import { locale, t } from '#core/shared/words.ts';
 import type { Library } from './api.ts';
 import { HostProvider, type EditorHost } from './editor/host.ts';
 import { Glimpses, type Glimpse } from './glimpses.ts';
@@ -98,7 +99,20 @@ export function makeWorld(library: Library, sync: Sync, reader = makeReader(libr
   return { ...reader, host: reader.hostOf(sync.blocks), library, sync, glimpses: new Glimpses(sync, reader.read), others: new Others(sync) };
 }
 
-export const usePosts = (): Post[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.posts); };
+const useAllPosts = (): Post[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.posts); };
+/** Each list by itself, gathered once for all who ask. */
+const sorted = new WeakMap<Post[], Record<KeptAs | 'posts', Post[]>>();
+export function postsOf(all: Post[], as: KeptAs | 'posts' = 'posts'): Post[] {
+  let parts = sorted.get(all);
+  if (!parts) {
+    const named = (kept: KeptAs) => all.filter(({ keptAs }) => keptAs === kept).sort((a, b) => a.title.localeCompare(b.title, locale));
+    sorted.set(all, parts = { posts: all.some(({ keptAs }) => keptAs) ? all.filter(({ keptAs }) => !keptAs) : all, template: named('template'), snippet: named('snippet') });
+  }
+  return parts[as];
+}
+export const usePosts = (): Post[] => postsOf(useAllPosts());
+/** What is kept to be used again, by name. It is in no list of posts. */
+export const useKeptPosts = (as: KeptAs): Post[] => postsOf(useAllPosts(), as);
 export const useTags = (): Tag[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.tags); };
 export const useSpaces = (): Space[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.spaces); };
 export const useBlocks = (): Block[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.blocks); };
@@ -137,11 +151,13 @@ export function useKnows(doc: Y.Doc | undefined): boolean {
   const old = useTrouble() === 'old';
   return React.useMemo(() => !doc || knows(schema, doc), [doc, schema]) && !old;
 }
-export const usePost = (id: string) => usePosts().find((post) => post.id === id);
+export const usePost = (id: string) => useAllPosts().find((post) => post.id === id);
 
-export const roomOf = ({ sync }: World, post: Post): SpaceFields => sync.spaces.find((space) => space.id === post.space) ?? NEW_SPACE;
+/** What is kept to be used again goes nowhere from where it is, and nobody asks how far along it is. */
+const KEEP: SpaceFields = { ...NEW_SPACE, sort: 'date', steps: false };
+export const roomOf = ({ sync }: World, post: Post): SpaceFields => (post.keptAs ? KEEP : sync.spaces.find((space) => space.id === post.space) ?? NEW_SPACE);
 /** What a post is there for, and how it is kept. One whose space is not known here stays in. */
-export const useRoom = (post: Post | undefined): SpaceFields => useSpaces().find((space) => space.id === post?.space) ?? NEW_SPACE;
+export const useRoom = (post: Post | undefined): SpaceFields => { const room = useSpaces().find((space) => space.id === post?.space) ?? NEW_SPACE; return post?.keptAs ? KEEP : room; };
 export const useKind = (post: Post | undefined): Space['kind'] => useRoom(post).kind;
 
 /** What the site of a post asks of it besides. */
@@ -295,7 +311,7 @@ export function useReading(post: Post): Reading {
   return reading;
 }
 
-export const titleOf = (post: Post, lang = post.lang) => inLang(post, 'title', lang).trim() || (lang === post.lang ? '' : post.title.trim()) || t('Untitled');
+export const titleOf = (post: Post, lang = post.lang) => { const title = inLang(post, 'title', lang).trim() || (lang === post.lang ? '' : post.title.trim()); return (post.keptAs ? calledIn(title) : title) || t('Untitled'); };
 /** 中文 / English: each language by its own name. */
 export const ownName = (lang: string) => {
   const name = new Intl.DisplayNames([lang], { type: 'language' }).of(lang) ?? lang;

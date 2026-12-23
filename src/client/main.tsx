@@ -14,15 +14,17 @@ import { writeIn } from './look.ts';
 import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx';
 import { watchKeyboard } from './keyboard.ts';
 import { isNew, Login } from './Login.tsx';
-import { catchStray } from './outside/folder.ts';
-import { forgetPrefs, hearPrefs, prefs } from './prefs.ts';
+import { catchStray } from './stray.ts';
+import { forgetPrefs, hearPrefs, prefer, prefs, turn } from './prefs.ts';
+import { KIND, onChosen, remember } from './screen.ts';
 import { root, router, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
 import { startFiles } from './sync/files.ts';
+import { startOffline } from './sync/offline.ts';
 import { mender } from './sync/mend.ts';
 import { minds, whenLoaded } from './sync/renew.ts';
 import { Sync } from './sync/sync.ts';
-import { Over } from './ui/Over.tsx';
+import { Over } from '#ui/Over.tsx';
 import { Button, focusPressed, Notes } from './ui/ui.tsx';
 
 /** Somebody was given a link to a note, and that is all they get. */
@@ -37,11 +39,17 @@ const whoIs = ({ person }: Me) => person?.id ?? 'owner';
 /** Opened by an app that wants in. The library stays closed behind it. */
 const asksIn = window.location.pathname === '/authorize';
 
+onChosen((name, value) => prefer({ [KIND]: { ...prefs()[KIND], [name]: value } }));
+// Up to version 0.1 this lay in the browser alone.
+const folds = localStorage.getItem('folds');
+if (folds) { turn(JSON.parse(folds) as string[], true); localStorage.removeItem('folds'); }
+
 async function openWorld(library: Library, entered = false): Promise<World> {
   const reader = makeReader(library);
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`, mender(reader.schema), library.person?.id);
   sync.onPrefs(hearPrefs);
   startFiles(sync);
+  startOffline(sync);
   const world = makeWorld(library, sync, reader);
   // Markup kept from an import becomes blocks as soon as there are blocks for it.
   void import('./outside/turn.ts').then(({ keepTurning }) => keepTurning(world));
@@ -90,6 +98,12 @@ function Root() {
     if (!answer) return;
     if (!answer.in || isNew(answer)) return stop(answer);
     keep(answer);
+    // This browser knows nothing of them yet. Without an answer it begins as it does for everybody.
+    const likes = await Promise.race([api.prefs().catch(() => null), new Promise<null>((late) => window.setTimeout(late, RENEWS_MS, null))]);
+    if (likes) {
+      hearPrefs(likes);
+      if (remember(likes)) return window.location.reload();
+    }
     setWorld(await openWorld(answer as Library, true));
     letIn();
   }, []);
@@ -128,7 +142,8 @@ async function keepApp(): Promise<void> {
     .filter((url) => url.origin === window.location.origin && (/^\/(?:assets\/|theme\.js)/u).test(url.pathname));
   // And what it only loads when somebody goes there.
   const later = [...document.querySelectorAll<HTMLLinkElement>('link[rel=later]')].map((link) => new URL(link.href));
-  for (const file of new Set(['/', ...[...files, ...later].map((url) => url.pathname)])) if (!(await app.match(file))) await app.add(file);
+  // The page itself last: one without its code would not open.
+  for (const file of new Set([...[...files, ...later].map((url) => url.pathname), '/'])) if (!(await app.match(file))) await app.add(file);
 }
 if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
   whenLoaded(() => void keepApp().catch(() => undefined));

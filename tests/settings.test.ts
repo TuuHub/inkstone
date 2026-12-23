@@ -5,12 +5,11 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Window } from 'happy-dom';
 
 import { feedAt, nextOf, readSite, siteAt } from '#core/server/face.ts';
 import type { FromServer } from '#core/shared/protocol.ts';
-import { NEW_PREFS, prefsTrouble, readPrefs, type Prefs } from '#core/shared/prefs.ts';
-import { smart } from '#core/shared/text/quotes.ts';
+import { NEW_PREFS, prefsTrouble, readPrefs, textSize, type Prefs } from '#core/shared/prefs.ts';
+import { GIVEN_NAMES } from '../src/client/names.ts';
 import { Place } from './fakes.ts';
 
 const at = new Place();
@@ -52,12 +51,21 @@ async function agent(name: string, leave: object) {
 
 test('only what is known and good is taken in', () => {
   expect(prefsTrouble({ size: 18, leading: 1.4, font: null, accent: '#4c62b8', opens: 'new', author: null })).toBeNull();
-  for (const [name, value] of [['size', 40], ['size', '18'], ['size', Number.NaN], ['leading', 1], ['font', 'comic'], ['accent', 'red'], ['opens', 'settings'], ['dense', 1], ['author', ''], ['colour', 'x'], ['constructor', true]] as const) {
+  for (const [name, value] of [['size', 40], ['size', '18'], ['size', Number.NaN], ['leading', 1], ['font', 'comic'], ['accent', 'red'], ['opens', 'settings'], ['list', 1], ['dense', true], ['author', ''], ['colour', 'x'], ['constructor', true]] as const) {
     expect([name, prefsTrouble({ [name]: value })]).toEqual([name, expect.stringContaining(name)]);
   }
   // Kept by a version that knew other things, or by hand.
-  expect(readPrefs({ size: 20, focus: 'word', gone: 1, dense: true })).toEqual({ ...NEW_PREFS, size: 20, dense: true });
+  expect(readPrefs({ size: 20, focus: 'word', gone: 1 })).toEqual({ ...NEW_PREFS, size: 20 });
+  for (const [before, now] of [
+    [{ dense: true, tags: false }, { list: 'compact' }], [{ covers: false }, { list: 'compact' }], [{ covers: false, openings: false }, { list: 'titles' }], [{ dense: true, list: 'full' }, { list: 'full' }],
+    [{ typewriter: true }, { focus: 'typewriter' }], [{ typewriter: true, focus: 'off' }, { focus: 'typewriter' }], [{ typewriter: true, focus: 'sentence' }, { focus: 'sentence' }], [{ typewriter: false }, {}],
+  ] as const) expect([before, readPrefs(before)]).toEqual([before, { ...NEW_PREFS, ...now }]);
   for (const nothing of [null, undefined, 'x', 3, []]) expect(readPrefs(nothing)).toEqual(NEW_PREFS);
+  // On a phone as on a computer, until it is chosen there.
+  expect([{}, { text: '19' }, { text: '99' }].map((touch) => [textSize({ ...NEW_PREFS, size: 17, touch }, 'touch'), textSize({ ...NEW_PREFS, size: 17, touch }, 'desk')])).toEqual([[17, 17], [19, 17], [17, 17]]);
+  for (const [code, good] of [['c++', true], [null, true], ['', false], ['js title="a"', false], [3, false]] as const) expect([code, prefsTrouble({ code }) === null]).toEqual([code, good]);
+  expect(prefsTrouble({ hidden: ['drafts', 'demo-notes'], desk: { theme: 'dark', 'width:side': '264' }, touch: {} })).toBeNull();
+  for (const set of [{ hidden: 'drafts' }, { hidden: [1] }, { hidden: [''] }, { desk: [] }, { desk: { folds: 'x' } }, { desk: { theme: 1 } }, { touch: { theme: '<b>' } }]) expect(prefsTrouble(set)).not.toBeNull();
 });
 
 test('each has their own, and every page of theirs hears of it', async () => {
@@ -66,9 +74,9 @@ test('each has their own, and every page of theirs hears of it', async () => {
   expect(one.likes()).toEqual(NEW_PREFS);
   expect((await call('PATCH', 'account/prefs', { size: 19, focus: 'sentence' })).status).toBe(200);
   await until(() => one.likes()!.size === 19 && two.likes()!.size === 19);
-  expect((await call('PATCH', 'account/prefs', { font: 'kai', dense: true }, guest.cookie)).status).toBe(200);
-  await until(() => theirs.likes()!.dense);
-  expect(theirs.likes()).toEqual({ ...NEW_PREFS, font: 'kai', dense: true });
+  expect((await call('PATCH', 'account/prefs', { font: 'kai', list: 'compact' }, guest.cookie)).status).toBe(200);
+  await until(() => theirs.likes()!.list === 'compact');
+  expect(theirs.likes()).toEqual({ ...NEW_PREFS, font: 'kai', list: 'compact' });
   expect(two.likes()).toEqual({ ...NEW_PREFS, size: 19, focus: 'sentence' });
 
   // One wrong thing and none of it is done.
@@ -76,6 +84,17 @@ test('each has their own, and every page of theirs hears of it', async () => {
   // Null is a choice too: as the library has it.
   await call('PATCH', 'account/prefs', { font: null }, guest.cookie);
   await until(() => theirs.likes()!.font === null);
+  // Two cannot go by the same keys, also when the first was chosen before.
+  expect((await call('PATCH', 'account/prefs', { keys: { bold: '⌘⌥B' } })).status).toBe(200);
+  expect(await call('PATCH', 'account/prefs', { keys: { italic: '⌘⌥B' } })).toMatchObject({ status: 400, data: { error: expect.stringContaining('bold and italic') } });
+  expect((await call('PATCH', 'account/prefs', { keys: { bold: null, italic: '⌘⌥B' } })).status).toBe(200);
+  await until(() => two.likes()!.keys.italic === '⌘⌥B');
+  expect(two.likes()!.keys).toEqual({ italic: '⌘⌥B' });
+  // How pages are set up is one whole: nothing is left over from the last time.
+  for (const sheet of [{ look: 'book', paper: 'a5' }, { look: 'book' }] as const) {
+    expect((await call('PATCH', 'account/prefs', { sheet })).status).toBe(200);
+    await until(() => Bun.deepEquals(two.likes()!.sheet, sheet));
+  }
   for (const each of [one, two, theirs]) each.close();
   // It is there for the next screen.
   const next = await page();
@@ -88,12 +107,15 @@ test('an agent can set it for the owner, with leave and for the whole library', 
   const wren = await agent('Wren', { may: 'publish' });
   const { can_set: properties } = await wren('tools/call', { name: 'read', arguments: { setup: 'preferences' } });
   // Every one of them has a name there.
-  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length);
-  const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, list_covers: false } });
-  expect(now).toMatchObject({ text_size: 17, list_covers: false, focus: 'sentence' });
+  // Without what is remembered by itself: `desk`, `touch`, `folds`, `recent`, `code` and `sheet`.
+  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 6);
+  // And one for whoever is asked whether they may be changed.
+  expect(Object.keys(properties).filter((name) => !GIVEN_NAMES[name])).toEqual([]);
+  const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, post_list: 'titles' } });
+  expect(now).toMatchObject({ text_size: 17, post_list: 'titles', focus: 'sentence' });
   expect(Object.keys(now).sort()).toEqual(Object.keys(properties).sort());
   const owner = await page();
-  expect(owner.likes()).toMatchObject({ size: 17, covers: false, focus: 'sentence' } satisfies Partial<Prefs>);
+  expect(owner.likes()).toMatchObject({ size: 17, list: 'titles', focus: 'sentence' } satisfies Partial<Prefs>);
   owner.close();
   expect(await wren('tools/call', { name: 'set_preferences', arguments: { line_height: 9 } })).toContain('1.4 to 2.2');
 
@@ -208,73 +230,5 @@ test('a feed is read on to its last page', async () => {
   for (const status of [429, 503]) expect(await feedAt('https://harbour.example/', ['zh'], async (at) => ({ response: new Response('', { status }), at }))).toBeUndefined();
   expect((await call('POST', 'sites/feed', { address: at.origin })).status).toBe(502);
   expect((await ask('POST', 'sites/feed', { address: 'https://harbour.example/feed/' }, (await at.invite({ may: 'write' })).cookie)).status).toBe(403);
-
-  const globals = globalThis as Record<string, unknown>;
-  const before = globals.DOMParser;
-  globals.DOMParser = new Window().DOMParser;
-  try {
-    const { readFeed, readOn } = await import('../src/client/outside/feed.ts');
-    const home = 'https://harbour.example/';
-    const first = readFeed(page(1, WORDPRESS), home);
-    const read = async (pages: Record<string, { feed: string | null; next: string | null }>) => {
-      const { shelf, all } = await readOn(first, '2', home, async (address) => pages[address] ?? Promise.reject(new Error('busy')));
-      return [shelf.posts.map(({ title }) => title), all];
-    };
-    const two = { feed: page(2, ''), next: '3' };
-    expect(await read({ 2: two, 3: { feed: page(3, ''), next: '4' }, 4: { feed: null, next: null } })).toEqual([['No. 1', 'No. 2', 'No. 3'], true]);
-    // The same page over and over is one page, and one that is not given leaves the rest open.
-    expect(await read({ 2: two, 3: two })).toEqual([['No. 1', 'No. 2'], true]);
-    expect(await read({ 2: two })).toEqual([['No. 1', 'No. 2'], false]);
-  } finally { globals.DOMParser = before; }
 });
 
-test('its feed is read into posts that keep their addresses', async () => {
-  const window = new Window();
-  const globals = globalThis as Record<string, unknown>;
-  const before = globals.DOMParser;
-  globals.DOMParser = window.DOMParser;
-  try {
-    const { hasTexts, patternOf, readFeed } = await import('../src/client/outside/feed.ts');
-    const shelf = readFeed(FEED, 'https://harbour.example/');
-    expect(shelf.posts).toMatchObject([
-      { title: 'Spring & tide', slug: 'spring-tide', address: 'https://harbour.example/notes/spring-tide/', live: true, authors: ['Ada'], tags: [{ name: 'sea', slug: 'sea' }], excerpt: 'In short.', html: '<p>It came in.</p>' },
-      { title: 'Neap', slug: 'neap', excerpt: '' },
-    ]);
-    // What has no text of its own is not taken for a post.
-    expect(hasTexts(shelf).posts.map(({ slug }) => slug)).toEqual(['spring-tide']);
-    expect(patternOf(shelf)).toBe('https://harbour.example/notes/{slug}/');
-
-    const atom = readFeed(`<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>A</title><entry><title>One</title><link rel="edit" href="/edit/1"/><link rel="alternate" href="/one.html"/><published>2026-06-01T10:00:00Z</published><author><name>Bo</name></author><category term="x" label="X"/><content type="html">&lt;p&gt;Hi&lt;/p&gt;</content></entry></feed>`, 'https://a.example/');
-    expect(atom.posts).toMatchObject([{ title: 'One', slug: 'one', address: 'https://a.example/one.html', authors: ['Bo'], tags: [{ name: 'X' }], html: '<p>Hi</p>' }]);
-    expect(patternOf(atom)).toBe('https://a.example/{slug}.html');
-    const mixed = { ...shelf, posts: [...shelf.posts, ...atom.posts] };
-    expect(patternOf(mixed)).toBe('');
-    // The day in the address is that of the site, which may be the one after.
-    const days = { ...shelf, posts: ([['2026/06/01/one', '2026-06-01T10:00:00.000Z'], ['2026/07/01/two', '2026-06-30T20:00:00.000Z']] as const).map(([path, publishedAt]) => ({ ...shelf.posts[0]!, slug: path.split('/').at(-1)!, address: `https://a.example/${path}/`, publishedAt })) };
-    expect(patternOf(days)).toBe('https://a.example/{year}/{month}/{day}/{slug}/');
-    expect(readFeed('<html>', 'https://a.example/').posts).toEqual([]);
-  } finally {
-    globals.DOMParser = before;
-  }
-});
-
-// --- The marks of a book ----------------------------------------------------------------------
-
-/** All of it typed, one key after another. */
-const typed = (text: string) => [...text].reduce((line, key) => {
-  const next = line + key;
-  const made = smart(next);
-  return made ? next.slice(0, next.length - made.goes.length) + made.comes : next;
-}, '');
-
-test('quotes, dashes and ellipses come as they are printed', () => {
-  for (const [keys, book] of [
-    ['"Don\'t," she said, "it\'s wet."', '“Don’t,” she said, “it’s wet.”'],
-    ['("so")', '(“so”)'], ['the \'90s', 'the ‘90s'],
-    ['他说"好"，又说"不"。', '他说“好”，又说“不”。'], ['"好"', '“好”'], ['说\'好\'', '说‘好’'],
-    ['wait--no', 'wait—no'], ['wait -- no', 'wait — no'], ['等等--不', '等等——不'],
-    ['so...', 'so…'], ['然后...', '然后……'], ['然后。。。', '然后……'],
-    // A rule across the page, an arrow, a comment, and what a block is given.
-    ['---', '---'], ['-->', '-->'], ['<!--', '<!--'], ['[!clip id="42"]', '[!clip id="42"]'],
-  ] as const) expect(typed(keys)).toBe(book);
-});

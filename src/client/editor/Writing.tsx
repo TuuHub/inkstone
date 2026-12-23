@@ -8,22 +8,25 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
-import { dirOf } from '#core/shared/model.ts';
+import { dirOf, MAIN } from '#core/shared/model.ts';
 import { photoBlock } from '#core/shared/pictures.ts';
 import { LINED, type Picture } from '#core/shared/text/cards.ts';
 import { Code, CodeColours } from './Code.tsx';
-import { CjkTyping } from '#core/shared/text/cjk.ts';
 import { CODE, textNodes } from '#core/shared/text/nodes.ts';
+import type { Numbering } from '#core/shared/text/numbering.ts';
 import { CiteNode } from '#core/shared/text/paper.ts';
 import { t } from '#core/shared/words.ts';
-import { isNarrow } from '../ui/sheet.ts';
+import { Changes, CjkTyping, Composing, showChanges } from '#tiptap/index.ts';
+import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
+import { rise, touch } from '../keyboard.ts';
 import { useShell } from '../shell.ts';
-import { useDraws, useSettings, useWorld } from '../library.tsx';
+import { useDraws, useKeptPosts, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
-import { usePrefs } from '../prefs.ts';
+import { prefer, used, usePrefs } from '../prefs.ts';
 import { hasArrived, keep, keepNow, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
+import { keepSnippet, keepsIn, snippetCalled } from '../templates.ts';
 import { say, useLatest } from '../ui/ui.tsx';
 import { insertBlock } from './blocks.ts';
 import { Callout, Press, Toggle } from './cards/Boxes.tsx';
@@ -35,21 +38,19 @@ import { Bookmark, Embed } from './cards/Pages.tsx';
 import { Tables } from './cards/Tables.tsx';
 import { hand, Widget } from './cards/Widget.tsx';
 import { Carets, type CaretHost } from './carets.ts';
-import { Composing } from './composing.ts';
-import { Changes, showChanges } from './changes.ts';
 import { CITES, citeItems, Cites, LOOKUP } from './cite.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
 import { Find } from './find.ts';
 import { Formula } from './Formula.tsx';
-import { Hand } from './hand.ts';
+import { inHand } from './hand.ts';
 import { HtmlBlock } from './HtmlBlock.tsx';
 import { useHost } from './host.ts';
 import { holdHere } from './here.ts';
 import { Insert } from './Insert.tsx';
 import { Keys, Leave } from './keys.ts';
 import { Lint } from './Lint.ts';
-import { Equation, Maths, Numbers } from './maths.ts';
+import { countAgain, Equation, Maths, Numbers } from './maths.ts';
 import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
@@ -60,17 +61,22 @@ import { References } from './References.tsx';
 import { Remarker } from './Remarker.tsx';
 import { Heard } from './heard.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
-import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from './Slash.tsx';
-import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
+import { Slash, SlashMenu, slashItems, usedFirst, without, type SlashItem, type SlashOptions } from './Slash.tsx';
+import { followTaps } from './tap.ts';
+import { nameFor, picked, snippetItems } from './snippets.ts';
+import { Align } from './align.ts';
+import { Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
 
 /** What a text can hold by itself. */
-const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
+const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'left', 'center', 'right', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
 const refuse = () => Promise.reject(new Error('Nowhere to keep it'));
 
 export interface WritingProps {
   body: string;
   doc: Y.Doc;
   lang: string;
+  /** How its headings count themselves. */
+  numbering?: Numbering;
   editable?: boolean;
   scroller: HTMLElement | null;
   /** Without a library behind it: nothing that has to be sent, kept or looked up for it is offered. */
@@ -112,7 +118,7 @@ const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, '
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, bare = false, space, before = null, edit, hint, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, hint, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -130,6 +136,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const top = useLatest(() => onTop?.());
   const save = useLatest(() => onSave?.());
   const blank = useLatest(() => hint ?? t('Write, or press / to insert'));
+  const countsBy = useLatest(() => numbering);
   const { openHelp } = useShell();
   const credit = useLatest(() => onCredit?.());
   const pick = useLatest((id: string | null) => remarks?.onPick(id));
@@ -138,12 +145,14 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
     const place = editor && remarks ? placeHere(editor.view, doc.getXmlFragment('default')) : null;
     if (place) remarks!.onRemark?.(place);
   });
-  const { sync, library } = useWorld();
+  const world = useWorld();
+  const { sync, library } = world;
   const targets = React.useMemo(() => (bare ? NO_TARGETS : targetsIn({ sync, library }, body.split(':')[0]!, lang)), [sync, library, body, lang, bare]);
   const named = React.useCallback((ed: Editor) => citeItems(ed, targetItems(targets)), [targets]);
   const leadsTo = useLatest((address: string) => targets.at(address));
   const { music, credits } = useSettings();
-  const { spell } = usePrefs();
+  const likes = usePrefs();
+  const { spell } = likes;
   const takesSongs = useLatest(() => music);
   const files = React.useMemo(() => ({
     picture: bare ? refuse : (file: File) => takePicture(file, body),
@@ -159,7 +168,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
     editable,
     extensions: React.useMemo(() => [
       ...textNodes(false),
-      Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()) }),
+      Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()), onLanguage: (code) => { if (!bare) prefer({ code }); } }),
       CodeColours,
       Collaboration.configure({ document: doc }),
       Placeholder.configure({
@@ -173,12 +182,13 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Music.configure({ sources: songSources }),
       ...cards(files),
       CjkTyping,
-      ...(editable ? [Hand.configure({ lang })] : []),
+      ...(editable ? inHand(lang) : []),
       HtmlBlock,
-      Maths, Equation, CiteNode, References, Numbers.configure({ lang }),
+      Maths, Equation, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
       Lint.configure({ grammar: grammarNow }),
-      Changes,
+      Changes.configure({ deletedBlock: () => t('Deleted block') }),
       Find,
+      Align,
       Composing.configure({ hold: () => sync.compose(body) }),
       Carets.configure({ host: carets ?? null }),
       Heard,
@@ -188,8 +198,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,
-      Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body, bare]),
+      Keys.configure({ onRemark: remark, onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
+    ], [doc, lang, editable, countsBy, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body, bare]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
@@ -214,6 +224,13 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   // An editor that is there does not hear of this by itself. What somebody may do can change while they look at it.
   React.useEffect(() => { if (editor && ready && editor.isEditable !== editable) editor.setEditable(editable, false); }, [editor, ready, editable]);
 
+  const counted = React.useRef(numbering);
+  React.useEffect(() => {
+    if (!editor || !ready || counted.current === numbering) return;
+    counted.current = numbering;
+    countAgain(editor.view);
+  }, [editor, ready, numbering]);
+
   // Somebody defined a block, or the site took one on.
   const drawnWith = React.useRef(pieces);
   React.useEffect(() => {
@@ -223,9 +240,10 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   }, [editor, ready, pieces]);
 
   // Whatever wants to put something into the text finds it here.
-  React.useEffect(() => (editor && editable && ready ? holdHere({ editor, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, lang]);
+  React.useEffect(() => (editor && editable && ready ? holdHere({ editor, body, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, body, lang]);
 
   React.useEffect(() => (editor && editable && ready && !bare ? followPlace(editor, body) : undefined), [editor, editable, ready, bare, body]);
+  React.useEffect(() => (editor && editable && ready ? followTaps(editor) : undefined), [editor, editable, ready]);
   const returned = React.useRef(false);
   React.useEffect(() => {
     if (returned.current || !ready || !editable || !scroller || !goesOn) return;
@@ -257,9 +275,30 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const { shown, active = null } = remarks ?? {};
   React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);
 
+  // What was kept to be put in again, and what is to be.
+  const own = body.split(':')[0]!;
+  const snippets = useKeptPosts('snippet');
+  const mine = React.useMemo(() => (bare ? [] : snippetItems(world, snippets, own, lang)), [bare, world, snippets, own, lang]);
+  const keepsHere = !bare && editable && keepsIn(world, space ?? MAIN) !== null;
+  const keepIt = React.useMemo<Keep | undefined>(() => (keepsHere ? {
+    name: () => nameFor(editor),
+    isTaken: (name) => snippetCalled(world, name) !== undefined,
+    keep: (name) => {
+      const content = picked(editor);
+      if (content) void keepSnippet(world, name, sync.posts.find(({ id }) => id === own), content);
+      else say(t('That did not work, try again'), { bad: true });
+    },
+  } : undefined), [keepsHere, editor, world, sync, own]);
+  const askName = React.useCallback(() => toolbar.current?.keepSnippet(), []);
+
+  const every = React.useMemo(
+    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))).toSpliced(-1, 0, ...mine),
+    [credit, openHelp, blocks, music, credits, bare, mine],
+  );
+  // The manual is written in by whoever reads it, and nothing of theirs is kept.
   const items = React.useMemo(
-    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))),
-    [credit, openHelp, blocks, music, credits, bare],
+    () => (bare ? every : usedFirst(without(every, likes.out), likes.recent).map((item) => (item.id === 'help' || item.out ? item : { ...item, run: (on: Editor) => { used(item.id); item.run(on); } }))),
+    [every, bare, likes.recent, likes.out],
   );
 
   React.useLayoutEffect(() => { itemsNow.current = items; });
@@ -283,25 +322,35 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   };
 
   /** The empty page under the last line is still the page: a click there writes. */
-  const goOn = (event: React.MouseEvent) => {
-    event.preventDefault();
-    const { doc: text } = editor.state;
-    const last = text.lastChild;
-    if (last && !(last.type.name === 'paragraph' && last.content.size === 0)) editor.chain().insertContentAt(text.content.size, { type: 'paragraph' }).focus('end').run();
-    else editor.commands.focus('end');
+  const goOn = (seen: boolean) => {
+    const { view } = editor;
+    const { tr, schema } = view.state;
+    const last = tr.doc.lastChild;
+    if (last && !(last.type.name === 'paragraph' && last.content.size === 0)) tr.insert(tr.doc.content.size, schema.nodes.paragraph!.create());
+    tr.setSelection(TextSelection.atEnd(tr.doc));
+    view.dispatch(seen ? tr.scrollIntoView() : tr);
+    view.focus();
   };
 
   return (
     <div ref={host} className="ed">
       <EditorContent editor={editor} className="ed-host" />
-      {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
+      {editable && (
+        <div
+          className="ed-rest"
+          aria-hidden="true"
+          onMouseDown={(event) => { event.preventDefault(); goOn(true); }}
+          onTouchStart={({ nativeEvent }) => touch(nativeEvent)}
+          onTouchEnd={({ nativeEvent }) => { const text = editor.view.dom; rise(nativeEvent, text, (text.lastElementChild ?? text).getBoundingClientRect(), () => goOn(false)); }}
+        />
+      )}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
-      {ready && editable && <Toolbar editor={editor} handle={toolbar} targets={targets} onRemark={remarks && remark} />}
+      {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
-      {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}
+      {ready && editable && <Insert editor={editor} bare={!likes.tools} items={items} host={host} scroller={scroller} onKeep={keepIt && askName} />}
       {ready && editable && <Tables editor={editor} host={host} />}
       {ready && editable && <Fill editor={editor} blocks={blocks} />}
       {picking && (

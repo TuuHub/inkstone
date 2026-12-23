@@ -96,7 +96,7 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Kept['bucket']; onDone: 
 }
 
 /** By what they are, in colours of their own that are no more than told apart. */
-const KINDS: [keyof Kept['kinds'], string, string][] = [['image', t('Pictures'), '#7d8f9c'], ['video', t('Videos'), '#b98a5e'], ['audio', t('Audio'), '#8a9a7b'], ['other', t('Other files'), 'var(--ink-3)']];
+export const KINDS: [keyof Kept['kinds'], string, string][] = [['image', t('Pictures'), '#7d8f9c'], ['video', t('Videos'), '#b98a5e'], ['audio', t('Audio'), '#8a9a7b'], ['other', t('Other files'), 'var(--ink-3)']];
 
 function Room({ storage: { files, bytes, kinds } }: { storage: Kept }) {
   const those = KINDS.filter(([kind]) => kinds[kind] > 0);
@@ -118,7 +118,7 @@ export function Storage() {
   const storage = asked.data;
   if (!storage) return <NoAnswer to={asked} />;
   const setStorage = (next: Kept) => void heard(ask.storage, next);
-  const { bucket, buckets, elsewhere, moving: under, failed: left } = storage;
+  const { bucket, buckets, elsewhere, moving: under, failed: left, leaning } = storage;
   const here = storage.here === 'r2' ? 'Cloudflare R2' : t('Server');
   const nameOf = ({ address, prefix }: { address: string; prefix: string }) => shortly(`${address}/${prefix}`).replace(/\/$/u, '');
   const use = (id: string) => void (id === HERE ? api.leaveBucket() : api.useBucket(id)).then(setStorage, (error: unknown) => {
@@ -146,7 +146,7 @@ export function Storage() {
       {(elsewhere > 0 || under) && (
         <Row name={t('Files elsewhere')} icon="folder">
           <span className="set-aside">{under ? `${under.done}/${under.of}` : left ? t('{n} could not be moved', { n: left }) : t('{n} file|{n} files', { n: elsewhere })}</span>
-          {!under && <Button kind="plain" onClick={() => void api.moveFiles().then(setStorage, failed)}>{t('Move here')}</Button>}
+          {!under && <Button kind="plain" disabled={leaning !== null} onClick={() => void api.moveFiles().then(setStorage, failed)}>{t('Move here')}</Button>}
         </Row>
       )}
     </Group>

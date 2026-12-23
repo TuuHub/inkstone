@@ -1,0 +1,192 @@
+// Shows in the text itself what is not as it was before.
+
+import { Extension } from '@tiptap/core';
+import { DOMSerializer, type Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+
+import { diff, shared, splitHunk } from './diff.ts';
+
+export interface Change {
+  /** Positions in the text as it stands. Equal when something was only taken out. */
+  from: number;
+  to: number;
+  kind: 'added' | 'changed' | 'removed';
+  /** Inside a changed block: the part that differs. */
+  inner?: { from: number; to: number };
+  /** What was there before, for `removed`. */
+  before?: string;
+}
+
+/** Block by block: which are new, which are not as they were, and where some went. */
+export function findChanges(before: ProseMirrorNode, after: ProseMirrorNode): Change[] {
+  const [old, now] = [before.children, after.children];
+  const starts: number[] = [];
+  after.forEach((_, pos) => { starts.push(pos); });
+  const changes: Change[] = [];
+  let i = 0;
+  let j = 0;
+  for (const [nextI, nextJ] of [...shared(old, now, (a, b) => a.eq(b)), [old.length, now.length]] as [number, number][]) {
+    const gone = old.slice(i, nextI);
+    const come = now.slice(j, nextJ);
+    come.forEach((block, index) => {
+      const from = starts[j + index]!;
+      const to = from + block.nodeSize;
+      const was = gone[index];
+      if (was && was.type === block.type) {
+        const start = was.content.findDiffStart(block.content);
+        const end = was.content.findDiffEnd(block.content);
+        const inner = start === null || !end ? undefined
+          // Repeated letters make the two ends cross; the later one wins.
+          : { from: from + 1 + start, to: from + 1 + Math.max(start, end.b + Math.max(0, start - Math.min(end.a, end.b))) };
+        changes.push({ from, to, kind: 'changed', inner });
+      } else changes.push({ from, to, kind: 'added' });
+    });
+    if (gone.length > come.length) {
+      const at = nextJ < now.length ? starts[nextJ]! : after.content.size;
+      changes.push({ from: at, to: at, kind: 'removed', before: gone.slice(come.length).map((block) => block.textContent).join(' ').trim() });
+    }
+    i = nextI + 1;
+    j = nextJ + 1;
+  }
+  return changes;
+}
+
+// --- Everything that differs ------------------------------------------------------------
+
+/** One place where a text differs from what it is held against. */
+export interface Edit {
+  /** In the text as it stands. Equal when something was only taken out. */
+  from: number;
+  to: number;
+  /** What stood there. */
+  gone: Fragment;
+  /** Part of one line, rather than whole blocks. */
+  inline: boolean;
+  /** The same words, looking different. */
+  restyled: boolean;
+}
+
+export function findEdits(before: ProseMirrorNode, after: ProseMirrorNode): Edit[] {
+  // Told backwards, so that the places are those of the later text.
+  return diff(after, before).flatMap((hunk) => splitHunk(after, hunk).reverse()).map(({ from, to, content, inline }) => ({
+    from, to, gone: content, inline,
+    restyled: inline && to > from && after.textBetween(from, to, '', '\ufffc') === content.textBetween(0, content.size, '', '\ufffc'),
+  }));
+}
+
+const letters = (text: string) => text.replace(/\s+/gu, '').length;
+
+/** How many letters came and went. */
+export const countEdits = (after: ProseMirrorNode, edits: Edit[]): { added: number; removed: number } => edits.reduce((sum, { from, to, gone, restyled }) => (restyled ? sum : {
+  added: sum.added + letters(after.textBetween(from, to)),
+  removed: sum.removed + letters(gone.textBetween(0, gone.size)),
+}), { added: 0, removed: 0 });
+
+/** What is no longer there, as it looked. Only words and pictures: nothing in it may load or run. */
+function goneFrom(gone: Fragment, inline: boolean, name: string, edit: string, { deletedBlock }: ChangesOptions): HTMLElement {
+  const mark = document.createElement(inline ? 'del' : 'div');
+  mark.className = name;
+  mark.dataset.edit = edit;
+  gone.forEach((node) => {
+    if (inline || (node.textContent && !node.isAtom)) {
+      if (inline || node.isTextblock) mark.append(DOMSerializer.fromSchema(node.type.schema).serializeNode(node));
+      else node.descendants((inner) => {
+        if (!inner.isTextblock) return true;
+        mark.append(DOMSerializer.fromSchema(node.type.schema).serializeNode(inner));
+        return false;
+      });
+      return;
+    }
+    const src = typeof node.attrs.src === 'string' && node.type.name === 'image' ? node.attrs.src : '';
+    const block = document.createElement(src ? 'img' : 'p');
+    if (src) Object.assign(block, { src, alt: '' });
+    else block.textContent = node.type.name === 'paragraph' ? '\u00a0' : deletedBlock();
+    mark.append(block);
+  });
+  return mark;
+}
+
+function editsDrawn(before: ProseMirrorNode, doc: ProseMirrorNode, at: number, options: ChangesOptions): DecorationSet {
+  const { prefix } = options;
+  return DecorationSet.create(doc, findEdits(before, doc).flatMap(({ from, to, gone, inline, restyled }, index) => {
+    const edit = String(index);
+    const here = index === at ? ` ${prefix}here` : '';
+    const drawn: Decoration[] = [];
+    if (gone.size && !restyled) {
+      drawn.push(Decoration.widget(from, () => goneFrom(gone, inline, `${prefix}${inline ? 'cut' : 'cut-block'}${here}`, edit, options), { side: -1, ignoreSelection: true, key: `${edit}${here}` }));
+    }
+    if (to === from) return drawn;
+    if (inline) return [...drawn, Decoration.inline(from, to, { nodeName: 'ins', class: `${prefix}${restyled ? 'restyled' : 'put'}${here}`, 'data-edit': edit })];
+    doc.nodesBetween(from, to, (node, pos) => {
+      if (pos < from || pos + node.nodeSize > to) return true;
+      drawn.push(Decoration.node(pos, pos + node.nodeSize, { class: `${prefix}put-block${here}`, 'data-edit': edit }));
+      return false;
+    });
+    return drawn;
+  }));
+}
+
+interface Shown { before: ProseMirrorNode | null; at?: number }
+const key = new PluginKey<Shown>('changes');
+export const changesShown = (state: EditorState) => Boolean(key.getState(state)?.before);
+/**
+ * What to give a transaction: `tr.setMeta(key, meta)`. `before` is the text to compare with, or `null` for none.
+ * `at` shows every single edit, with what was taken out, and that one picked.
+ */
+export const showChanges = (before: ProseMirrorNode | null, at?: number) => ({ key, meta: { before, at } satisfies Shown });
+
+export interface ChangesOptions {
+  /** What the names of its classes begin with. */
+  prefix: string;
+  /** What stands for a block that is gone and had no words. */
+  deletedBlock: () => string;
+}
+
+export const Changes = Extension.create<ChangesOptions>({
+  name: 'changes',
+
+  addOptions: () => ({ prefix: 'ed-', deletedBlock: () => 'Deleted block' }),
+
+  addProseMirrorPlugins() {
+    const { options } = this;
+    const { prefix, deletedBlock } = options;
+    let last: { doc: ProseMirrorNode; before: ProseMirrorNode; at?: number; set: DecorationSet } | null = null;
+    return [
+      new Plugin<Shown>({
+        key,
+        state: {
+          init: () => ({ before: null }),
+          apply: (tr, state) => (tr.getMeta(key) as Shown | undefined) ?? state,
+        },
+        props: {
+          decorations(state) {
+            const { before, at } = key.getState(state) ?? {};
+            if (!before) return null;
+            if (last?.doc === state.doc && last.before === before && last.at === at) return last.set;
+            if (at !== undefined) {
+              last = { doc: state.doc, before, at, set: editsDrawn(before, state.doc, at, options) };
+              return last.set;
+            }
+            const decorations = findChanges(before, state.doc).flatMap((change) => {
+              if (change.kind === 'removed') {
+                return [Decoration.widget(change.from, () => {
+                  const mark = document.createElement('div');
+                  mark.className = `${prefix}gone`;
+                  mark.textContent = change.before || deletedBlock();
+                  return mark;
+                }, { side: -1, ignoreSelection: true })];
+              }
+              return [
+                Decoration.node(change.from, change.to, { class: `${prefix}changed` }),
+                ...(change.inner && change.inner.to > change.inner.from ? [Decoration.inline(change.inner.from, change.inner.to, { class: `${prefix}changed-text` })] : []),
+              ];
+            });
+            last = { doc: state.doc, before, at, set: DecorationSet.create(state.doc, decorations) };
+            return last.set;
+          },
+        },
+      }),
+    ];
+  },
+});

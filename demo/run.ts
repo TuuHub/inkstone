@@ -28,7 +28,7 @@ if (!existsSync(home)) {
   const db = openDatabase();
   const { app, server } = start({ ...readConfig(), ready: readyHere(() => '') }, { db, port: 0 });
   onlyTo([], elsewhere);
-  await fill(app);
+  await fill(app, 'zh', { bench: true });
   const password = randomBytes(9).toString('base64url');
   await app.auth.setPassword(OWNER, password);
   writeFileSync(join(half, PASSWORD), password);

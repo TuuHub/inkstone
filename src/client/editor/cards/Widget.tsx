@@ -6,18 +6,17 @@ import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
 import type { Width } from '#core/shared/text/cards.ts';
-import { codeIn, kindOf, said } from '#core/shared/text/widget-code.ts';
 import { widgetPrompt } from '#core/shared/text/widget-guide.ts';
-import { WIDGET_SANDBOX, widgetName, WidgetNode, widgetRoom } from '#core/shared/text/widgets.ts';
+import { said, widgetName, WidgetNode } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
+import { codeIn, hold, kindOf, roomFor, SANDBOX } from '#widgets/host.ts';
 import { api } from '../../api.ts';
 import { useWorld } from '../../library.tsx';
 import { isDark, onDark } from '../../theme.ts';
 import { Button, composing, say } from '../../ui/ui.tsx';
-import { hold } from '../../widget-host.ts';
 import { designWidget, makeWidget, useRoom, type Outcome, type Wrong } from '../../widgets.ts';
 import { endStep } from '../paste.ts';
-import { Ask, Caption, Numbered, Tools, useCard, Widths } from './parts.tsx';
+import { Ask, Caption, Numbered, Tools, useAtOnce, useCard, Widths } from './parts.tsx';
 
 const handed: string[] = [];
 /** Code that came by itself, for the empty widget that is about to be there. */
@@ -49,8 +48,7 @@ function Box({ code = '', open = false, go = false, wrong = null, title, around,
   const [working, setWorking] = React.useState(go);
   const [copied, setCopied] = React.useState(false);
   const isCode = kindOf(codeIn(text)) !== null;
-  // A frame later: the text takes the focus back while the menu closes.
-  React.useEffect(() => { const frame = requestAnimationFrame(() => field.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(frame); }, []);
+  useAtOnce(field, Boolean(code));
 
   const work = async (doing: () => Promise<Outcome>, from: string) => {
     setWorking(true);
@@ -193,11 +191,11 @@ function WidgetView(props: NodeViewProps) {
           ref={frame}
           src={`/widget/${name}#theme=${isDark() ? 'dark' : 'light'}`}
           title={title || t('Widget')}
-          sandbox={WIDGET_SANDBOX}
+          sandbox={SANDBOX}
           loading="lazy"
           data-height={height ?? undefined}
           data-fills={fills ? '' : undefined}
-          style={styleOf(widgetRoom(sizes, height))}
+          style={styleOf(roomFor(sizes, height))}
         />
         {card.live && !box && (
           <Tools>

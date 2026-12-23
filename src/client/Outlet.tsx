@@ -7,7 +7,7 @@ import { relay, t } from '#core/shared/words.ts';
 import { api, Refused, type Generator, type Outlet, type OutletForm } from './api.ts';
 import { SetRow as Row, Tabs } from './parts.tsx';
 import { showWhole } from './settings/parts.tsx';
-import { sure } from './ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { Button, say, Unfold } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });

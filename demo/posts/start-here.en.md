@@ -5,22 +5,18 @@ excerpt: What Inkstone does, as a draft that you can edit.
 
 Inkstone is a writing app for posts, papers and notes, and it works offline. It [runs serverless on Cloudflare, or on your own server](../docs/install.md). This introduction is open in its editor. **Click anywhere and change it**. Only you will see it.
 
-## Write with a colleague and an agent
+## Write together
 
-Wren is the colleague in this demo, played by a program. Drizzle is an agent that only suggests. All of you can change this paragraph at once:
+You see every cursor and who changed what, and any change can be undone. Claude and ChatGPT can join in, and you decide what they may do.
 
-Last night the rain was very, very heavy.
-
-- [ ] Add a few words to that paragraph, and Wren goes on from there
-- [ ] Open Drizzle's suggestion and accept it
-
-Connect Claude or ChatGPT and decide what they may do. Every change shows who made it, and can be undone.
+- [ ] Open [The Case Against Neil](../p/demo-case), where three friends are writing right now. A program plays them
+- [ ] In the same text, open the suggestion by Drizzle, an agent, and accept it
 
 ## Write a post
 
 What you write looks the way readers will see it. Pictures, code and tables are under `/`, and Markdown works too. Code that Claude wrote becomes a widget you can use when you paste it:
 
-:::widget {src="../widgets/rings.html" title="Click the water"}
+:::widget {src="../widgets/portions.jsx" title="Amounts by number of people"}
 :::
 
 - [ ] Press Enter at the end of this line, then type `/` to see
@@ -36,21 +32,40 @@ $$
 - [ ] Click the formula and change a few letters
 - [ ] Open [Attention Is All You Need](../p/demo-paper) and write section 2 with Wren
 
+## Print and export
+
+Homework, reports and case files become a PDF in one of four looks, with a cover, contents and page numbers. Word and Typst work too.
+
+- [ ] In [The Case Against Neil](../p/demo-case), press **Preview**, then choose **PDF**
+
 ## Publish
 
 Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a site, use the pages that come with Inkstone.
 
 - [ ] Press **Publish** at the top right to send this one out
 
+## More examples
+
+- [Two Days in the Hills with My Parents](../p/demo-trip): a travel post with a gallery, a film and a voice that reads it
+- [Tomato Beef Stew for a Cold Evening](../p/demo-recipe): a recipe in English and Chinese
+- [From Nine Minutes to Ninety Seconds](../p/demo-build): a technical post that an agent asks you to publish
+- [Four Books I Read Again This Year](../p/demo-books): a list with comments by a reader
+- [Week 50](../p/demo-club-50): a running club's report, from the same template every week
+- [Homework 1](../p/demo-note-homework): questions that number themselves
+- [Bea and Neil Are Getting Married](../p/demo-invite): an invitation, only for those with the link
+- [Third Letter about the Roof](../p/demo-letter): to the landlord, laid out and ready to print
+- [The guest book](../p/demo-guide-guestbook): a page of a guesthouse's handbook, best read at night
+
 ## Everything it does
 
 :::toggle Writing
 - **[Writing](../docs/write.md)**: what you see is what readers get, with a slash menu and Markdown
 - **Papers**: LaTeX formulas, works cited by DOI, arXiv number or BibTeX, automatic numbers, with no script on the page
+- **Templates and snippets**: homework, reports, weekly notes, headings that number themselves, and passages you use again
 - **Pictures**: upload, paste, or search Unsplash
 - **More languages**: write two side by side and publish them together
 - **Version history**: a copy is kept before each session, to compare and restore
-- **Offline**: a copy lives in the browser and syncs once you are back
+- **Offline**: a copy lives in the browser and syncs once you are back. [Offline mode](../docs/start.md) brings every picture along
 - **Focus mode**, typewriter scrolling, smart punctuation, your own font and line width
 - **[Blocks](../docs/blocks.md)**: music, books, poems, conversations, and ones you define
 :::
@@ -82,8 +97,8 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 :::toggle Your data
 - **[Where it runs](../docs/install.md)**: serverless on Cloudflare, or one Docker container
 - **[Storage](../docs/storage.md)**: the server itself, or a bucket on R2, S3 and others
-- **[Import](../docs/transfer.md)**: WordPress, Ghost, Markdown, HTML, or a whole blog by its address
-- **[Export](../docs/transfer.md)**: Word, PDF or Markdown, or everything at once with its pictures
+- **[Import](../docs/transfer.md)**: WordPress, Ghost, Markdown, HTML, Typst, or a whole blog by its address
+- **[Export](../docs/transfer.md)**: Word, PDF, Typst or Markdown, or everything at once with its pictures
 - **[Backups](../docs/backups.md)**: daily or weekly, encrypted, to Dropbox, OneDrive, Google Drive and others, sending only what is new
 :::
 

@@ -9,7 +9,9 @@ import { Sites } from '#core/server/sites.ts';
 import { Songs } from '#core/server/songs.ts';
 import { Store } from '#core/server/store.ts';
 import { Texts } from '#core/server/text.ts';
+import { grammarFor } from '#core/shared/text/grammar.ts';
 import { isTex } from '#core/shared/text/maths.ts';
+import { findProblems } from '#core/shared/text/problems.ts';
 import { lineOf, readBibtex } from '#core/shared/text/works.ts';
 
 const texts = new Texts([]);
@@ -67,6 +69,8 @@ describe('what LaTeX and others write', () => {
   test('sums of money are not formulas while they are typed', () => {
     expect(['5', '5 or ', '20 and more'].map((text) => isTex(text, true))).toEqual([false, false, false]);
     expect(['x', '2^n', 'd_k = 64'].map((text) => isTex(text, true))).toEqual([true, true, true]);
+    // A formula may begin with a figure.
+    expect(['2x \\sin x', '3 \\times 4', '2x + 1', '5 to go and 8', '20 apples'].map((text) => isTex(text))).toEqual([true, true, true, false, false]);
   });
 });
 
@@ -125,11 +129,29 @@ test('BibTeX as people have it', () => {
   expect(two?.fields.title ?? '').not.toContain('{');
 });
 
-test('a site that reads Markdown gets finished HTML for what its own would not know', () => {
+const shelfFor = (): Shelf => {
   const db = openDatabase(':memory:');
   const store = new Store(db);
   const config = configFrom({}, { ORIGIN: 'http://localhost:4680' });
-  const shelf = new Shelf(store, texts, config, new Songs(db, config, new Sites(store, config)));
+  return new Shelf(store, texts, config, new Songs(db, config, new Sites(store, config)));
+};
+
+test('a heading that is referred to has a name, and is shown with its number', () => {
+  const markdown = '## Limits {#sec:limits}\n\nWords.\n\n## Sums\n\nAs in [@sec:limits].';
+  const doc = read(markdown);
+  expect(texts.toMarkdown(doc)).toBe(markdown);
+  const shelf = shelfFor();
+  const page = (lang: string, numbering?: string) => shelf.finish(doc, lang, numbering).html;
+  expect(page('en', 'questions')).toContain('<span data-number>Question 1. </span>Limits</h2>');
+  expect(page('en', 'questions')).toContain('>Question 1</a>');
+  expect(page('zh', 'questions')).toContain('>第一题</a>');
+  expect(page('en')).toContain('>Limits</a>');
+  // One that comes back from a page has none in it.
+  expect(page('en')).not.toContain('data-number');
+});
+
+test('a site that reads Markdown gets finished HTML for what its own would not know', () => {
+  const shelf = shelfFor();
   const { styles, parts } = shelf.whole({ title: '', excerpt: '', seo: {}, markdown: '', ...shelf.finish(read('普通的一段。\n\n重 $m$，见 [@tbl:a]。\n\n## 复杂度 $O(n)$\n\n$$\nx\n$$\n\n| a |\n| --- |\n| 1 |\n\n: 说明 {#tbl:a}'), 'zh') } as never);
   expect(parts.map(({ markdown }) => markdown === null)).toEqual([false, true, true, true, true]);
   for (const html of ['bare', 'shortcode'] as const) {
@@ -139,4 +161,10 @@ test('a site that reads Markdown gets finished HTML for what its own would not k
     expect(body).toContain('表 1');
     expect(body).not.toContain('$');
   }
+});
+
+test('a heading that is referred to counts as there, and one that is not does not', () => {
+  const lost = (markdown: string) => findProblems(read(markdown), grammarFor()).map(({ message }) => message).filter((message) => message.includes('sec:'));
+  expect(lost('## Limits {#sec:limits}\n\nAs in [@sec:limits].')).toEqual([]);
+  expect(lost('## Limits {#sec:limits}\n\nAs in [@sec:sums].')).toHaveLength(1);
 });

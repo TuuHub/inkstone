@@ -4,5 +4,15 @@ import { t } from '#core/shared/words.ts';
 export const FIELD_NAMES: Record<string, string> = {
   authors: t('Author'),
   title: t('Title'), excerpt: t('Excerpt'), seoTitle: t('Search title'), seoDescription: t('Search description'), slug: t('Address'), tags: t('Tags'), featured: t('Pin'), visibility: t('Visibility'),
-  stage: t('Status'), deferred: t('Status'), credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'), own: t('Fields'),
+  stage: t('Status'), deferred: t('Status'), credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), sheet: t('Page setup'), numbering: t('Numbered headings'), facts: t('Details'), follows: t('Template'), lang: t('Language'), own: t('Fields'),
+};
+
+/** What an agent gave with something it asks leave for, by its name for it. One that has no word here goes by that. */
+export const GIVEN_NAMES: Record<string, string> = {
+  name: t('Name'), icon: t('Icon'), logo: t('Icon'), accent: t('Accent'), languages: t('Language'), translate: t('Translate new posts'), authors: t('Authors'), font: t('Writing font'),
+  music: 'Apple Music', credits: t('AI credits'), comments: t('Comments'), address: t('Post address'), translation: t('Translation address'), draft: t('Draft preview'), card: t('Share images'), card_theme: t('Share image look'),
+  hook: t('Deploy hook'), conventions_page: t('Writing conventions'), template: t('Template'), repository: t('Repository'), branch: t('Branch'), generator: t('Generator'), new_key: t('Access key@site'), drop_key: t('Revoke the access key'), notify: t('Notifications'), stop_notifying: t('Remove the notification'), try_notifying: t('Send a test'), endpoint: t('Endpoint'), bucket: t('Bucket'), region: t('Region'), folder: t('Folder'), public: t('Public address'),
+  every: t('Back up'), keep: t('Keep@copies'), with_notes_under: t('With the notes under it'), opens: t('Open at start'), post_list: t('Post list'), help_buttons: t('Help buttons'), sidebar_hides: t('Hidden in {place}', { place: t('Sidebar') }), bar_hides: t('Hidden in {place}', { place: t('Top bar') }), insert_menu_hides: t('Hidden in {place}', { place: t('Insert menu') }), text_size: t('Font size'), line_height: t('Line height'), line_width: t('Line width'),
+  indent: t('First-line indent'), space_between_scripts: t('Space between Chinese and Latin'), focus: t('Focus mode'), length: t('Word count'), spelling: t('Spell check'), smart_punctuation: t('Smart punctuation'), floating_tools: t('Floating tools'), shortcuts: t('Shortcuts'), author: t('Author'),
+  lang: t('Language'), out: t('Publish'), model: t('Model'), voice: t('Voice'), style: t('Reading style'), pronunciation: t('Pronunciation'), reads: t('What is read'), make_on_publish: t('Generate on publishing'), player: t('Player'), try: t('Preview text'),
 };

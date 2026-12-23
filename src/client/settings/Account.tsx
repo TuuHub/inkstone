@@ -8,15 +8,16 @@ import { sentence, t } from '#core/shared/words.ts';
 import { ask, askAgain, heard } from '../answers.ts';
 import { api, Refused, type Device, type Person } from '../api.ts';
 import { FacePicker } from '../face/FacePicker.tsx';
-import { Icon } from '../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { allows, useSettings, useWorld } from '../library.tsx';
 import { Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { addPasskey } from '../passkey.ts';
 import { forgetPlaces } from '../places.ts';
 import { forgetPrefs } from '../prefs.ts';
+import { forgetOffline } from '../sync/offline.ts';
 import { filesWaiting } from '../sync/files.ts';
 import { late } from '../sync/renew.ts';
-import { sure } from '../ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { ago, Button, Dialog, Menu, Pop, say } from '../ui/ui.tsx';
 import { linkCheck, newAuthor } from './Authors.tsx';
 import { failed } from './parts.tsx';
@@ -129,6 +130,8 @@ export function Account() {
       localStorage.removeItem('library');
       forgetPrefs();
       forgetPlaces();
+      return forgetOffline().catch(() => undefined);
+    }).then(() => {
       window.location.assign('/');
     });
   };
@@ -151,7 +154,7 @@ export function Account() {
             </Row>
             <Row name={t('Passkey')} icon="key">
               {passkeys.length > 0 && (
-                <Pop label={t('Passkey')} placement="bottom-end" button={(props) => <Button {...props}><span className="choose">{passkeys.length > 1 ? t('{n} passkey|{n} passkeys', { n: passkeys.length }) : nameOf(passkeys[0]!) || t('Set')}</span><Icon name="down" size={12} /></Button>}>
+                <Pop label={t('Passkey')} placement="bottom-end" button={(props) => <Button {...props}><span className="choose">{passkeys.length > 1 ? t('{n} passkey|{n} passkeys', { n: passkeys.length }) : nameOf(passkeys[0]!) || t('Set')}</span><Icon name="down" small /></Button>}>
                   {(done) => <Menu onDone={done} items={passkeys.map((key) => ({ id: key.id, label: t('Remove {name}', { name: nameOf(key) || t('Passkey') }), hint: ago(key.createdAt), icon: 'trash' as const, danger: true, run: () => dropKey(key.id) }))} />}
                 </Pop>
               )}

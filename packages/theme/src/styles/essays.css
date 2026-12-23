@@ -1,0 +1,71 @@
+/* Long texts, set like a book. The letters are still those of the system. */
+:root[data-kind=essays] {
+  --type: 'Iowan Old Style', Charter, 'Source Serif 4', Cambria, Georgia, 'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'Noto Serif SC', 'PingFang SC', 'Microsoft YaHei', serif;
+  --small: 15px;
+  body:has(.top) { --wide: 640px; }
+
+  .top { align-items: start; margin-block-start: 112px; }
+  .top .name { font-size: 22px; line-height: 34px; }
+  .top p { font-size: 16px; line-height: 28px; }
+  .top .icons { margin-block-start: -3px; }
+
+  .essays { margin-block-start: 68px; border-block-end: 1px solid var(--line); }
+  .essays a { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; align-items: baseline; padding-block: 25px 27px; border-block-start: 1px solid var(--line); }
+  .essays h2 { font-size: 23px; line-height: 36px; font-weight: 600; text-decoration: underline 1px transparent; text-underline-offset: .26em; transition: text-decoration-color .15s; }
+  .essays a:hover h2 { text-decoration-color: var(--faint); }
+  .essays time { font-size: var(--small); color: var(--soft); white-space: nowrap; }
+  .essays p { grid-column: 1; margin-block-start: 4px; font-size: 16px; line-height: 28px; color: var(--soft); }
+  .tags + .essays { margin-block-start: 26px; }
+  .end { padding-block-start: 60px; }
+
+  .head h1 { font-size: 38px; line-height: 54px; letter-spacing: 0; }
+  .meta { margin-block-start: 14px; font-size: 16px; }
+  .sum { margin-block: 48px 0; padding-block: 21px 22px; border-block: 1px solid var(--line); font-size: 17px; line-height: 31px; color: var(--soft); }
+  .post { margin-block-start: 44px; }
+  .prose { --ink-font: var(--type); --ink-serif: var(--type); font-size: 18px; line-height: 31px; }
+  .prose:lang(zh) { font-size: 18px; line-height: 34px; }
+  .prose:lang(zh) > p { text-align: justify; }
+  .prose > p + p:not(:has(> img:only-child)) { margin-block-start: 0; text-indent: 1.4em; }
+  .prose:lang(zh) > p + p { text-indent: 2em; }
+  .prose > p:has(> img:only-child), .beside { text-indent: 0; text-align: start; }
+  .prose > p:has(> img:only-child) { margin-block: 34px; }
+  .prose h2 { margin-block: 64px 16px; font-size: 22px; line-height: 36px; }
+  .prose h3 { font-size: 19px; }
+  .prose blockquote { margin: 28px 2em; padding: 0; box-shadow: none; font-size: 17px; }
+  .prose :is(figure img, .shot), .prose .kg-gallery-image img { border-radius: 0; outline: 0; }
+  .prose figcaption { font-size: 15px; line-height: 26px; }
+  .prose figcaption b { margin-inline-end: 6px; color: var(--ink); font-weight: 600; }
+  .prose .math { margin-block: 26px; }
+  .prose table { font-size: 16px; }
+  .prose .references { margin-block-start: 68px; padding-block-start: 22px; border-block-start: 1px solid var(--line); font-size: 15px; line-height: 27px; color: var(--soft); }
+  .beside { font-size: 14px; line-height: 24px; }
+  .under { margin-block-start: 60px; }
+  /* Chapters have numbers, if there is more than one. */
+  .post { counter-reset: chapter entry; }
+  .post:has(.here) .prose > h2::before { counter-increment: chapter; content: counter(chapter); margin-inline-end: 16px; font-weight: 400; color: var(--faint); }
+  .here a { display: flex; gap: 10px; }
+  .here a::before { counter-increment: entry; content: counter(entry); }
+  .ask input { font-size: 22px; }
+
+  @media (min-width: 1180px) {
+    .bar { height: 40px; margin-block-start: 32px; }
+    .bar .icons { inset-inline: auto -259px; }
+    .head { margin: 0; padding-block-start: 92px; }
+    .here { inset-block-start: -5px; line-height: 24px; }
+  }
+  @media (max-width: 600px) {
+    .top { margin-block-start: 40px; }
+    .essays { margin-block-start: 40px; }
+    .essays a { padding-block: 21px 23px; }
+    .essays h2 { font-size: 21px; line-height: 33px; }
+    .essays time { grid-row: 2; grid-column: 1; }
+    .essays p { margin-block-start: 6px; }
+    .head { padding-block-start: 44px; }
+    .head h1 { font-size: 29px; line-height: 43px; }
+    .sum { margin-block-start: 32px; font-size: 16px; line-height: 29px; }
+    .post { margin-block-start: 34px; }
+    .prose, .prose:lang(zh) { font-size: 17px; line-height: 32px; }
+    .prose h2 { margin-block-start: 52px; }
+    .prose blockquote { margin-inline: 1.4em 0; }
+  }
+}

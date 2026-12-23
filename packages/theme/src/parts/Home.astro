@@ -1,0 +1,18 @@
+---
+import { blog } from '../blog.ts';
+import { homeOf, listed } from '../posts.ts';
+import List from './List.astro';
+import Page from './Page.astro';
+import Tags from './Tags.astro';
+
+const { lang } = Astro.props as { lang: string };
+const posts = await listed(lang);
+const others = blog.languages.filter((other) => other !== lang).map((other) => ({ lang: other, href: homeOf(other) }));
+---
+<Page lang={lang} others={others} home>
+  {blog.kind === 'photos' && <Tags posts={posts} lang={lang} slot="side" />}
+  <main class="w" id="text">
+    {blog.kind === 'blog' && <Tags posts={posts} lang={lang} />}
+    <List posts={posts} lang={lang} />
+  </main>
+</Page>

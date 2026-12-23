@@ -1,0 +1,174 @@
+/* A text, with everything that Inkstone can put into one. */
+.prose {
+  --gap: 30px;
+  color: var(--text);
+  /* What blocks from Inkstone take their looks from. */
+  --ink-paper: var(--page); --ink-font: var(--type); --ink-serif: var(--type); --ink-accent: var(--ink); --ink-on-accent: var(--page);
+  --ink-fill: var(--fill); --ink-line: var(--line); --ink-soft: var(--soft); --ink-space: 34px; --ink-radius: 10px;
+}
+/* Chinese is drawn fuller than Latin letters are, and wants to be larger and further apart. */
+.prose:lang(zh) { font-size: 17px; line-height: 31px; }
+.prose > p + p { margin-block-start: 1.05em; }
+.prose a { color: var(--ink); text-decoration: underline 1px var(--faint); text-underline-offset: .24em; transition: text-decoration-color .15s; }
+.prose a:hover { text-decoration-color: currentColor; }
+.prose strong { font-weight: 600; color: var(--ink); }
+.prose em:lang(zh) { font-style: normal; text-emphasis: dot; text-emphasis-position: under right; }
+.prose mark { padding-block: .06em; border-radius: 2px; background: light-dark(#f3ebcf, #4a4227); color: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.prose u { text-decoration-thickness: 1px; text-underline-offset: .24em; }
+.prose s { text-decoration-color: var(--soft); }
+.prose sup { font-size: .68em; line-height: 0; vertical-align: .52em; }
+
+.prose h2 { margin-block: 52px 12px; font-size: 19px; line-height: 30px; font-weight: 600; color: var(--ink); scroll-margin-top: 40px; }
+.prose h3 { margin-block: 36px 8px; font-weight: 600; color: var(--ink); scroll-margin-top: 40px; }
+.prose h4 { margin-block: 34px 0; color: var(--soft); scroll-margin-top: 40px; }
+.prose :is(h2, h3) + :is(h3, h4) { margin-block-start: 0; }
+.prose > :first-child { margin-block-start: 0; }
+.prose hr { width: 3em; margin: 58px auto; border: 0; border-top: 1px solid var(--faint); }
+
+.prose :is(ul, ol) { margin-block: 17px; padding-inline-start: 2em; }
+.prose ul { list-style: '–  '; }
+.prose ol { list-style: decimal; }
+.prose li::marker { color: var(--soft); font-variant-numeric: tabular-nums; }
+.prose li > :is(ul, ol) { margin-block: 0; }
+.prose li + li { margin-block-start: 6px; }
+.prose .contains-task-list { padding: 0; list-style: none; }
+.prose .task-list-item { position: relative; display: block; padding-inline-start: 27px; }
+.prose .task-list-item > input { appearance: none; position: absolute; inset-inline-start: 0; width: 15px; height: 15px; margin: calc((1lh - 15px) / 2) 0 0; font: inherit; border: 1.5px solid var(--soft); border-radius: 3px; }
+.prose .task-list-item > input:checked { border-color: var(--ink); background: var(--ink); }
+.prose .task-list-item > input:checked::after { content: ''; display: block; height: 100%; background: var(--page); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3l2.3 2.3 4.7-5' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat; }
+.prose .task-list-item p { margin: 0; }
+.prose .task-list-item > :is(ul, div > ul) { padding: 0; margin-block-start: 6px; }
+
+.prose blockquote { margin-block: var(--gap); padding-inline-start: 20px; box-shadow: inset 2px 0 var(--line); color: var(--soft); }
+.prose blockquote > * + * { margin-block-start: .5em; }
+.prose blockquote :is(ul, ol) { margin-block-end: 0; }
+.prose blockquote blockquote { margin-block-end: 0; }
+
+/* Code in ink alone: names stand out, remarks step back. */
+.prose code { padding: .1em .32em; border-radius: 4px; background: var(--fill); font: .84em var(--code); text-autospace: no-autospace; }
+.prose pre {
+  --code-foreground: color-mix(in oklab, var(--ink) 80%, var(--page));
+  --code-token-constant: var(--code-foreground); --code-token-string: var(--code-foreground); --code-token-string-expression: var(--code-foreground);
+  --code-token-parameter: var(--code-foreground); --code-token-punctuation: color-mix(in oklab, var(--ink) 62%, var(--page)); --code-token-link: var(--code-foreground);
+  --code-token-comment: var(--soft); --code-token-keyword: var(--ink); --code-token-function: var(--ink);
+  --code-token-inserted: light-dark(#35694a, #93c3a0); --code-token-deleted: light-dark(#9c3b2c, #e29283); --code-token-changed: var(--code-foreground);
+  margin-block: var(--gap); padding: 18px 22px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); background: none !important; color: var(--code-foreground); font: 13px/1.75 var(--code); font-variant-ligatures: none; tab-size: 2; direction: ltr; text-align: start;
+  text-autospace: no-autospace; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
+.prose pre code { padding: 0; background: none; font: inherit; }
+.prose pre span[style*=token-keyword] { font-weight: 600; }
+.prose .kg-code-card { margin-block: var(--gap); }
+.prose .kg-code-card > figcaption { position: static; width: auto; margin: 0 0 6px; font: 13px/24px var(--code); }
+.prose .kg-code-card > pre { margin: 0; }
+
+.prose .table { margin-block: var(--gap); overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 26px; font-variant-numeric: tabular-nums; }
+.prose :is(th, td) { padding: 5px 0 5px 28px; border-block-end: 1px solid var(--line); font-weight: inherit; text-align: start; vertical-align: baseline; }
+.prose :is(th, td):first-child { padding-inline-start: 0; }
+.prose td:first-child { min-width: 5em; }
+.prose th { color: var(--soft); font-size: var(--small); }
+.prose caption { padding-block-end: 6px; font-size: var(--small); line-height: 24px; color: var(--soft); text-align: start; }
+
+.prose figure { position: relative; margin-block: 34px; }
+.prose :is(figure img, .shot) { border-radius: 8px; outline: 1px solid var(--line); outline-offset: -1px; }
+.prose .kg-image-card:not(.kg-width-wide, .kg-width-full) img { width: auto; margin-inline: auto; }
+.prose .narrow img { max-height: 76vh; }
+.prose .narrow figcaption { text-align: center; }
+.prose > p:has(> img:only-child) { margin-block: 34px; }
+.prose :is(.kg-video-card video, .kg-embed-card iframe, .kg-widget-card iframe) { border-radius: 8px; }
+.prose .cover { margin-block: 36px; }
+.prose .cover img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.prose figcaption { margin-block-start: 12px; font: var(--small)/22px var(--type); color: var(--soft); text-align: start; }
+.prose figcaption a { text-underline-offset: .2em; }
+.prose .kg-gallery-container, .prose .kg-gallery-row { gap: 8px; }
+.prose .kg-gallery-image img { border-radius: 8px; }
+.prose .kg-gallery-caption { text-align: start; }
+
+.prose .kg-callout-card { padding: 14px 20px; font-size: .94em; }
+.prose .kg-callout-card-blue { background: light-dark(#edf2f6, #1c2329); }
+.prose .kg-callout-card-green { background: light-dark(#eef4ee, #1d241f); }
+.prose .kg-callout-card-yellow { background: light-dark(#f7f2e2, #29251a); }
+.prose .kg-callout-card-red { background: light-dark(#f8eeeb, #2a1f1d); }
+.prose .kg-callout-card-pink { background: light-dark(#f7eff3, #281f24); }
+.prose .kg-callout-card-purple { background: light-dark(#f2f0f7, #232028); }
+.prose .kg-toggle-content > * + * { margin-block-start: .5em; }
+.prose .kg-btn { padding: 6px 20px; border-radius: 8px; background: var(--ink); color: var(--page); font: 500 15px/24px var(--type); }
+.prose :is(.kg-bookmark-container, .kg-file-card-container, .kg-btn) { text-decoration: none; }
+.prose .ink-music .music-song { text-decoration: none; }
+.prose .ink-music { font-size: 15px; }
+.prose .ink-conversation { --ink-radius: 18px; font-size: 15px; }
+.prose .ink-poem { padding-inline-start: 20px; }
+.prose .ink-poem .poem-poem { line-height: inherit; }
+.prose .ink-poem .poem-poem.poem-center { margin-inline-start: -20px; }
+.prose .math > .math-box { display: block; overflow-x: auto; overflow-y: hidden; }
+.prose .references { font-size: .9em; line-height: 1.7; }
+.prose .references em { font-style: italic; text-emphasis: none; }
+
+/* Sound, drawn as it is heard. */
+.sound { display: flex; align-items: center; gap: 16px; min-height: 54px; margin-block: 34px; padding: 5px 18px 5px 6px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); font: var(--small)/24px var(--type); }
+.bits .prose .sound { margin-block: 10px 0; }
+.sound .face { flex: none; width: 60px; height: 60px; object-fit: cover; border-radius: 8px; }
+.sound .rest { flex: 1; min-width: 0; }
+.sound .what { color: var(--ink); }
+.sound .line { display: flex; align-items: center; gap: 8px; }
+.sound button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; color: var(--ink); transition: scale .15s; }
+.sound button:active { scale: .92; }
+.sound button path { transition: opacity .15s; }
+.sound button :is(.pause), .sound[data-on] button .go-on { opacity: 0; }
+.sound[data-on] button .pause { opacity: 1; }
+.sound .bars { position: relative; flex: 1; display: flex; align-items: center; justify-content: space-between; height: 32px; touch-action: none; cursor: pointer; border-radius: 3px; }
+.sound .bars i { width: 2px; height: var(--high, 2px); border-radius: 1px; background: var(--soft); opacity: .5; }
+.sound .bars i.heard { background: var(--ink); opacity: 1; }
+.sound .n { margin-inline-start: 8px; color: var(--soft); }
+.sound .what { padding-inline-start: 12px; }
+.sound:has(.face) { padding-inline-start: 10px; }
+/* Until it is drawn, its place is kept. */
+@media (scripting: enabled) {
+  .kg-audio-card { min-height: 54px; margin-block: 34px; visibility: hidden; }
+  .kg-audio-card:has(.kg-audio-title:not(:empty)) { min-height: 78px; }
+  .bits .prose .kg-audio-card { margin-block: 10px 0; }
+  .kg-audio-card audio { display: none; }
+}
+
+/* Notes: beside the line where there is room, opened under a finger where there is not. */
+.ref a { padding: .6em .35em; margin: -.6em -.25em; text-decoration: none; color: var(--soft); transition: color .15s; }
+.ref a:hover, .ref a[aria-expanded=true] { color: var(--ink); }
+.beside { display: none; font-size: 13.5px; line-height: 22px; color: var(--soft); }
+.beside b { margin-inline-end: .5em; font-weight: inherit; }
+.beside.shown { display: block; margin-block: 8px; padding-inline-start: 1.4em; }
+.beside.shown b { margin-inline: -1.4em 0; display: inline-block; width: 1.4em; }
+.notes { margin-block-start: 56px; font-size: var(--small); line-height: 24px; color: var(--soft); }
+.prose .notes ol { margin: 0; padding-inline-start: 1.6em; }
+.prose .notes li { padding-inline-start: 0; }
+.notes .back { white-space: nowrap; }
+.notes li:target { color: var(--ink); }
+
+/* Wider than the text. */
+.prose > :is(.kg-width-wide, .kg-width-full) { clear: both; }
+.prose > .kg-width-wide { margin-inline: calc((min(900px, 100vw - 48px) - 100%) / -2); }
+.prose > .kg-width-full { margin-inline: calc(50% - 50vw); }
+.prose > .kg-width-full :is(img, video, iframe) { border-radius: 0; }
+.prose > .kg-width-full figcaption { width: min(640px, 100vw - 44px); margin-inline: auto; }
+
+@media (min-width: 1180px) {
+  .beside, .beside.shown { display: block; float: inline-end; clear: inline-end; width: 200px; margin: 5px -248px 12px 0; padding: 0; }
+  .beside.shown b { display: inline; margin-inline: 0 .5em; }
+  .notes:not([data-alone]) { display: none; }
+  .ref:hover + .beside { color: var(--ink); }
+  .here { display: block; position: absolute; inset-block: -24px 0; inset-inline-end: calc(100% + 72px); width: 168px; font-size: var(--small); line-height: 22px; }
+  .here div { position: sticky; top: 48px; max-height: calc(100dvh - 96px); overflow-y: auto; scrollbar-width: none; transition: opacity .2s; }
+  /* Makes way for a picture that comes past. */
+  .here[data-away] div { opacity: 0; pointer-events: none; }
+  .here a { display: block; padding-block: 5px; color: var(--soft); transition: color .15s; }
+  .here a:is(:hover, [aria-current]) { color: var(--ink); }
+}
+@media (max-width: 600px) {
+  .prose:lang(zh) { font-size: 16.5px; line-height: 30px; }
+  .prose h2 { margin-block-start: 44px; }
+  .prose pre { margin-inline: -22px; padding-inline: 22px; border-radius: 0; box-shadow: inset 0 1px var(--line), inset 0 -1px var(--line); }
+  .prose :is(th, td) { padding-inline-start: 20px; }
+  .prose > .kg-width-wide { margin-inline: 0; }
+}
+
+/* The one that reads aloud stays in sight while it does, and not before. */
+.prose:not(:has([data-being-read])) .ink-speech[data-upgraded] { position: static; }

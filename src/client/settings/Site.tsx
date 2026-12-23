@@ -15,7 +15,7 @@ import { api, Refused, type SiteLinks } from '../api.ts';
 import { CardLooks, CardPicks } from '../Card.tsx';
 import { useHost } from '../editor/host.ts';
 import { SiteFields } from '../Fields.tsx';
-import { Icon, type IconName } from '../icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { homeUrl, usePosts, useSettings, useWorld } from '../library.tsx';
 import { isInk } from '../look.ts';
 import { Logo } from '../Marks.tsx';
@@ -23,16 +23,16 @@ import { Notices } from '../Notices.tsx';
 import { OutletRow } from '../Outlet.tsx';
 import { Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { go, Link, to } from '../route.ts';
-import { patternOf, readFeed } from '../outside/feed.ts';
+import { patternOf, readFeed } from '#import/feed.ts';
 import { nameTrouble, spaceName, useSpaces } from '../spaces.tsx';
 import { isPicture, keepPicture, PICTURES, whyNotSent } from '../sync/files.ts';
-import { sure } from '../ui/Over.tsx';
-import { Button, Menu, Pop, say, Switch, Unfold } from '../ui/ui.tsx';
+import { sure } from '#ui/Over.tsx';
+import { Button, Menu, Pop, say, Switch, SwitchRow, Unfold } from '../ui/ui.tsx';
 import { remove } from '../undo.ts';
 import { AddSite, saidWrong, SiteKey } from './AddSite.tsx';
 import { Authors } from './Authors.tsx';
 import { Accents } from './Look.tsx';
-import { failed, SwitchRow, zoneHere } from './parts.tsx';
+import { failed, zoneHere } from './parts.tsx';
 
 /** Where one is added has an address like the others. No space goes by this name. */
 const NEW = 'new';
@@ -100,7 +100,7 @@ function About({ space, links }: { space: Space; links: SiteLinks | undefined })
         <span className="set-who"><b>{name}</b><small>{new URL(home).host}</small></span>
         <div>
           {links && (links.key || links.hook || links.outlet) && <span className="site-on">{t('Connected@site')}</span>}
-          <Button kind="plain" onClick={() => void window.open(home, '_blank', 'noopener')}>{t('Open')}<Icon name="out" size={14} /></Button>
+          <Button kind="plain" onClick={() => void window.open(home, '_blank', 'noopener')}>{t('Open')}<Icon name="out" /></Button>
         </div>
       </div>
       <Row name={t('Name@site')} icon="text">
@@ -109,7 +109,7 @@ function About({ space, links }: { space: Space; links: SiteLinks | undefined })
           : <Line label={t('Name@site')} value={space.name} check={(text) => { const bad = text ? nameTrouble(world, space, text) : t('Cannot be empty'); return bad ? { bad } : { good: text.slice(0, 80) }; }} onSave={(text) => set({ name: text })} />}
       </Row>
       {main ? <LogoRow /> : <Row name={t('Icon')} icon="image"><Line label={t('Icon')} placeholder="Emoji" value={space.icon} check={(text) => (!text || /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(text) ? { good: [...new Intl.Segmenter().segment(text)][0]?.segment ?? '' } : { bad: t('Give one emoji') })} onSave={(icon) => set({ icon })} /></Row>}
-      {main && <Row name={t('Site colour')} icon="brush"><Accents label={t('Site colour')} value={settings.accent} onChange={(accent) => sync.set({ accent })} /></Row>}
+      {main && <Row name={t('Colour')} icon="brush"><Accents label={t('Colour')} value={settings.accent} onChange={(accent) => sync.set({ accent })} /></Row>}
     </Group>
   );
 }
@@ -241,7 +241,7 @@ function Draws({ space, onChange }: { space: Space; onChange: (draws: string[]) 
     <span className="chips">
       {fixed.map((name) => <span key={name} className="chip">{nameOf(name)}</span>)}
       {draws.filter((name) => !fixed.includes(name)).map((name) => (
-        <button key={name} type="button" className="chip" title={t('Remove {name}', { name: nameOf(name) })} onClick={() => onChange(draws.filter((other) => other !== name))}>{nameOf(name)}<Icon name="close" size={10} /></button>
+        <button key={name} type="button" className="chip" title={t('Remove {name}', { name: nameOf(name) })} onClick={() => onChange(draws.filter((other) => other !== name))}>{nameOf(name)}<Icon name="close" small /></button>
       ))}
       <Pop label={t('Drawn by the site')} placement="bottom-end" button={(props) => <Button icon="plus" label={t('Add')} {...props} />}>
         {(close) => <Menu many onDone={close} items={others.map((name) => ({ id: name, label: nameOf(name), checked: draws.includes(name), run: () => onChange(draws.includes(name) ? draws.filter((other) => other !== name) : [...draws, name]) }))} />}
@@ -309,7 +309,7 @@ export function Site({ item }: { item?: string }) {
     <>
       <nav className="sites" aria-label={t('Sites')}>
         <div ref={row}>{sites.map((site) => <Link key={site.id} to={to.settings('site', site.id === MAIN ? undefined : site.id)} aria-current={site === space ? 'page' : undefined}>{site.id === MAIN ? settings.name : spaceName(site)}</Link>)}</div>
-        <Link to={to.settings('site', NEW)} aria-label={t('Add site')} title={t('Add site')} aria-current={space ? undefined : 'page'}><Icon name="plus" size={14} /></Link>
+        <Link to={to.settings('site', NEW)} aria-label={t('Add site')} title={t('Add site')} aria-current={space ? undefined : 'page'}><Icon name="plus" /></Link>
       </nav>
       <NoAnswer to={links} />
       {space ? <One key={space.id} space={space} links={links.data?.find((link) => link.space === space.id)} /> : <AddSite />}

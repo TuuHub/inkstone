@@ -1,7 +1,7 @@
 // Marks that are not drawn for this app: Inkstone's own, and those of the tools
 // that a page of the manual is about, by the name of the page.
 
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 
 /** Inkstone's: a round stone, the ink gathered at its low end. */
 export const Ring = ({ size = 20 }: { size?: number }) => <svg className="logo" viewBox="0 0 32 32" width={size} height={size} aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M16 2a14 14 0 1 0 0 28 14 14 0 0 0 0-28Zm1.2 1.9a9.6 9.6 0 1 1 0 19.2 9.6 9.6 0 0 1 0-19.2Z" /></svg>;
@@ -17,6 +17,6 @@ const TOOLS: Partial<Record<string, string>> = {
 export const isTool = (doc: string): boolean => doc in TOOLS;
 
 /** What stands before the name of a page: the mark of the tool it is about, or an icon. */
-export const DocSign = ({ doc, icon, size = 16 }: { doc: string; icon: IconName; size?: number }) => (TOOLS[doc]
-  ? <svg className="icon sign" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><path d={TOOLS[doc]} /></svg>
-  : <Icon name={icon} size={size} />);
+export const DocSign = ({ doc, icon }: { doc: string; icon: IconName }) => (TOOLS[doc]
+  ? <svg className="icon sign" viewBox="0 0 24 24" aria-hidden="true"><path d={TOOLS[doc]} /></svg>
+  : <Icon name={icon} />);

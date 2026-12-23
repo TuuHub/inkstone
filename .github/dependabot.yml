@@ -12,6 +12,9 @@ updates:
         patterns: ['react', 'react-dom', 'react-is', '@types/react', '@types/react-dom']
       small:
         update-types: [minor, patch]
+    ignore:
+      # @tiptap/markdown reads with marked 17, and there should be one of it.
+      - { dependency-name: marked, versions: ['>=18'] }
 
   - package-ecosystem: bun
     directories: [/packages/astro, /packages/client, /packages/site]
@@ -19,6 +22,16 @@ updates:
     groups:
       packages:
         patterns: ['*']
+
+  - package-ecosystem: bun
+    directory: /packages/theme
+    schedule: { interval: monthly }
+    groups:
+      packages:
+        patterns: ['*']
+    ignore:
+      # `astro check` does not run with TypeScript 7.
+      - { dependency-name: typescript, versions: ['>=7'] }
 
   - package-ecosystem: docker
     directory: /

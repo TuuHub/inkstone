@@ -1,0 +1,56 @@
+// How one page takes the place of another on a phone: from the right where it
+// leads on, back to the right where it leads back, as everywhere on a phone. The
+// browser draws it from pictures of the two (View Transitions), so neither of
+// them has to be there twice. How it looks is in ui/pass.css. On a desk a page
+// is simply there.
+
+import { flushSync } from 'react-dom';
+
+import { still } from '#ui/hooks.ts';
+import { isNarrow } from '#ui/sheet.ts';
+
+/** `over`: beside the one before, as with the places in the bar at the foot. */
+export type Way = 'in' | 'out' | 'over';
+
+/** Said by whoever leads there, for the next page alone. */
+let said: Way | undefined;
+let way: Way | null = null;
+/** Safari shows the page before under a finger that swipes back. It has been seen by then, and does not come twice. */
+let seen = false;
+
+export const passing = (next: Way): void => { said = next; };
+/** How the page that is there now has come. */
+export const cameBy = (): Way | null => way;
+
+const STEPS: Record<string, Way | null> = { PUSH: 'in', FORWARD: 'in', BACK: 'out', GO: 'out', REPLACE: null };
+export function stepped(kind: string): void {
+  way = said ?? STEPS[kind] ?? null;
+  if (kind === 'PUSH' || kind === 'REPLACE') seen = false;
+  said = undefined;
+}
+
+const CAN = typeof document !== 'undefined' && 'startViewTransition' in document && CSS.supports('selector(:active-view-transition-type(a))');
+if (CAN) window.addEventListener('popstate', (event) => { seen = (event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true; }, { capture: true });
+/** One takes the place of the other right now. */
+export const isPassing = (): boolean => CAN && document.documentElement.matches(':active-view-transition');
+const bare = /^\/(?:p|docs)\//u;
+const list = /^\/(?:$|s\/[^/]+|(?:all|waiting|drafts|deferred|published|pages|unlisted|archived)$)/u;
+
+/** What the router asks before it shows another page. */
+export const passes = CAN && {
+  types: ({ fromLocation, toLocation, pathChanged }: { fromLocation?: { pathname: string }; toLocation: { pathname: string }; pathChanged: boolean }): string[] | false => {
+    if (!fromLocation || !pathChanged || !way || seen || !isNarrow() || still()) return false;
+    const [from, to] = [fromLocation.pathname, toLocation.pathname];
+    // The same text in another language, and another part of the same list.
+    if (from.startsWith('/p/') && from.split('/')[2] === to.split('/')[2]) return ['over'];
+    if (way === 'in' && list.test(from) && list.test(to) && !document.querySelector('.app[data-side]')) return ['over'];
+    // The bar at the foot is not there where somebody writes or reads.
+    return bare.test(from) === bare.test(to) ? [way] : [way, bare.test(to) ? 'bare' : 'bars'];
+  },
+};
+
+/** The same for what is no page of its own, as the sidebar where it covers the whole screen. */
+export function pass(how: Way, change: () => void): void {
+  if (!passes || !isNarrow() || still()) return change();
+  document.startViewTransition({ update: () => flushSync(change), types: [how] });
+}

@@ -8,12 +8,12 @@ import { OWNER } from '../auth.ts';
 import { feedAt, leadsOut, siteAt } from '../face.ts';
 import type { OutletInput } from '../outlets.ts';
 import type { BucketInput } from '../s3.ts';
-import { done, json, no, runs, sent, type Env } from './door.ts';
+import { done, json, no, owner, runs, sent, type Env } from './door.ts';
 
 /** What only this machine can reach is the owner's to point at. */
 const reaches = async (c: Context<Env>, address: string, now?: string) => c.get('me').id === OWNER || address === now || await leadsOut(/^https?:/iu.test(address) ? address : `https://${address}`);
 
-export const places = ({ sites, outlets, files, notices, store, updates }: House) => {
+export const places = ({ sites, outlets, files, usage, notices, store, updates }: House) => {
   const links = (id: string) => ({ ...sites.links(id), notices: notices.all(id) });
   const known: MiddlewareHandler<Env, '/:id'> = async (c, next) => (sites.get(c.req.param('id')) ? next() : no(404));
 
@@ -96,5 +96,9 @@ export const places = ({ sites, outlets, files, notices, store, updates }: House
       const refused = await files.use(req.param('id'));
       return refused === undefined ? no(404) : refused ? json(refused, 400) : json(files.storage());
     })
-    .post('/storage/move', runs, () => { files.move(); return json(files.storage()); });
+    .post('/storage/move', runs, () => { files.move(); return json(files.storage()); })
+    .post('/storage/lean', runs, () => { files.lighten(); return json(files.storage()); })
+    .get('/storage/usage', runs, async () => json(await usage.look()))
+    // What no text, no version and no page names. Nothing brings it back.
+    .delete('/storage/unused', owner, async () => (files.busy ? no(409, 'busy') : json(await usage.clear())));
 };

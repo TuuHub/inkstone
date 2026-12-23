@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { Pages } from '#core/server/app.ts';
 import { readDoc, SHELF, type Doc } from '../src/client/docs.ts';
 import { AS_IT_IS } from '#core/server/reader.ts';
-import { keysOn } from '#core/shared/keys.ts';
+import { keysOn } from '#ui/keys.ts';
 import { zh } from '#core/shared/words/zh.ts';
 import { drawDoc } from './page.tsx';
 

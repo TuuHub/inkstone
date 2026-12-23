@@ -7,12 +7,12 @@ import { TRASH_DAYS } from '#core/shared/model.ts';
 import type { Thrown } from '#core/shared/protocol.ts';
 import { sentence, t, titled } from '#core/shared/words.ts';
 import { api } from './api.ts';
-import { Head } from './Head.tsx';
+import { Head, useLarge } from './Head.tsx';
 import { allows, nameOf, useSpaces, useStatus, useWorld } from './library.tsx';
 import { go, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { SpaceIcon } from './spaces.tsx';
-import { openMenu, sure } from './ui/Over.tsx';
+import { openMenu, sure } from '#ui/Over.tsx';
 import { NARROW, useMedia, ago, Button, moment, say, type MenuItem } from './ui/ui.tsx';
 
 const NONE: Thrown[] = [];
@@ -41,19 +41,18 @@ export function Trash({ sideOpen }: { sideOpen: boolean }) {
     { id: 'back', label: t('Restore'), icon: 'undo', disabled: offline, run: () => void restore(one) },
     ...(clears(one) ? [{ id: 'delete', label: t('Delete for good'), icon: 'trash', danger: true, apart: true, disabled: offline, run: () => void deleteForGood(one) }] satisfies MenuItem[] : []),
   ];
+  const [middle, large] = useLarge(t('Trash'));
   const empty = async () => {
     const all = trash.filter(clears);
     if (await sure(t('Empty the trash?'), t('Empty'), t('{n} is deleted for good|{n} are deleted for good', { n: all.reduce((sum, { along }) => sum + along + 1, 0) }))) await api.emptyTrash().catch(failed);
   };
   return (
     <>
-      <Head sideOpen={sideOpen}>
+      <Head sideOpen={sideOpen} middle={middle} end={trash.some(clears) && <Button kind="plain" disabled={offline} onClick={() => void empty()}>{t('Empty')}</Button>}>
         {!narrow && <h1 className="head-title">{t('Trash')}</h1>}
-        <span className="head-space" />
-        {trash.some(clears) && <Button kind="plain" disabled={offline} onClick={() => void empty()}>{t('Empty')}</Button>}
       </Head>
       <div className="scroll">
-        {narrow && <h1 className="shelf">{t('Trash')}</h1>}
+        {narrow && <h1 ref={large} className="shelf">{t('Trash')}</h1>}
         {trash.length === 0 ? <div className="blank"><p>{known ? t('Nothing in the trash') : offline ? t('Offline') : null}</p></div> : (
           <ul className="tag-list trash-list">
             {trash.map((one) => {

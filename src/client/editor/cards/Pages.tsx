@@ -3,10 +3,10 @@ import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
 import { bareUrl, BookmarkNode, EmbedNode, frameStyle, type LinkFace, type Width } from '#core/shared/text/cards.ts';
-import { embedOf, isFrameable } from '#core/shared/text/embeds.ts';
+import { embedOf, isFrameable } from '#import/embeds.ts';
 import { t } from '#core/shared/words.ts';
 import { api } from '../../api.ts';
-import { Icon } from '../../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { AddressField, Ask, Caption, isAddress, Tools, useCard, useFile, Widths } from './parts.tsx';
 import { Img } from '../../ui/Img.tsx';
@@ -55,7 +55,7 @@ function BookmarkView(props: NodeViewProps) {
             <b>{face.title || bareUrl(url)}</b>
             {face.description && <span>{face.description}</span>}
             <small>
-              {face.icon && face.icon !== noIcon ? <img src={face.icon} alt="" width="16" height="16" referrerPolicy="no-referrer" onError={() => setNoIcon(face.icon)} /> : <Icon name="globe" size={14} />}
+              {face.icon && face.icon !== noIcon ? <img src={face.icon} alt="" width="16" height="16" referrerPolicy="no-referrer" onError={() => setNoIcon(face.icon)} /> : <Icon name="globe" />}
               <span>{[face.site || (face.title || face.description || image.url ? hostOf(url) : ''), face.author].filter(Boolean).join(' · ')}</span>
             </small>
           </span>

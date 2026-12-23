@@ -1,0 +1,29 @@
+---
+// Everything with a text of its own: posts, pages such as an About, and the addresses they had before.
+import type { GetStaticPaths } from 'astro';
+import { getCollection } from 'astro:content';
+
+import About from '../parts/About.astro';
+import PostPage from '../parts/Post.astro';
+import { all, hrefOf, pageHref, slugOf, type Page, type Post } from '../posts.ts';
+
+export const getStaticPaths = (async () => {
+  const base = import.meta.env.BASE_URL.replace(/\/$/u, '');
+  const paramOf = (href: string) => href.slice(base.length).replace(/^\/|\/$/gu, '');
+  const posts = await all();
+  const pages = await getCollection('pages');
+  const paths = [
+    ...posts.map((post) => ({ params: { at: paramOf(hrefOf(post)) }, props: { post } as { post?: Post; page?: Page; to?: string } })),
+    ...pages.map((page) => ({ params: { at: paramOf(pageHref(page)) }, props: { page } })),
+  ];
+  const taken = new Set(paths.map(({ params }) => params.at));
+  const moved = [...posts.map((post) => ({ entry: post, href: hrefOf(post) })), ...pages.map((page) => ({ entry: page, href: pageHref(page) }))]
+    .flatMap(({ entry, href }) => entry.data.former.map((slug) => ({ params: { at: paramOf(href.replace(`/${slugOf(entry)}/`, `/${slug}/`)) }, props: { to: href } })))
+    .filter(({ params }) => !taken.has(params.at) && Boolean(taken.add(params.at)));
+  return [...paths, ...moved];
+}) satisfies GetStaticPaths;
+
+const { post, page, to } = Astro.props as { post?: Post; page?: Page; to?: string };
+if (to) return Astro.redirect(to, 301);
+---
+{post ? <PostPage post={post} /> : page && <About page={page} />}

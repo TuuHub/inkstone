@@ -8,14 +8,32 @@ import { t } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { useWorld } from './library.tsx';
 import { isDark, onDark } from './theme.ts';
-import { Button } from './ui/ui.tsx';
+import { Button, useLatest } from './ui/ui.tsx';
 
-export type View = 'page' | 'phone' | 'beside';
+export type View = 'page' | 'phone' | 'beside' | 'paper';
 const QUIET_MS = 700;
 const wear = () => (isDark() ? 'inkstone:dark' : 'inkstone:light');
 
-export function Preview({ post, lang, view }: { post: Post; lang: string; view: View }) {
+/** A moment after what was written has come to the server: only that is what a page of it will get. */
+export function useWritten(post: Post, quiet: number, then: () => void): void {
   const { sync } = useWorld();
+  const latest = useLatest(then);
+  const bodies = langsOf(post).map((code) => bodyId(post, code)).join();
+  React.useEffect(() => {
+    const now = () => `${sync.posts.find(({ id }) => id === post.id)?.updatedAt}:${bodies.split(',').map((body) => sync.revisions[body]).join()}:${JSON.stringify(sync.settings.authors)}:${sync.settings.font}`;
+    let seen = now();
+    let timer = 0;
+    const look = () => {
+      if (sync.status !== 'synced' || now() === seen) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { seen = now(); latest(); }, quiet);
+    };
+    const stop = sync.subscribe(look);
+    return () => { stop(); window.clearTimeout(timer); };
+  }, [sync, post.id, bodies, quiet, latest]);
+}
+
+export function Preview({ post, lang, view }: { post: Post; lang: string; view: View }) {
   const frame = React.useRef<HTMLIFrameElement>(null);
   const [url, setUrl] = React.useState<string | null>(null);
   const [state, setState] = React.useState<'waiting' | 'shown' | 'bad'>('waiting');
@@ -46,27 +64,12 @@ export function Preview({ post, lang, view }: { post: Post; lang: string; view: 
     return () => window.removeEventListener('message', hear);
   }, [url]);
 
-  React.useEffect(() => {
-    if (!url) return;
-    const bodies = langsOf(post).map((code) => bodyId(post, code)).join();
-    const now = () => `${sync.posts.find(({ id }) => id === post.id)?.updatedAt}:${bodies.split(',').map((body) => sync.revisions[body]).join()}:${JSON.stringify(sync.settings.authors)}`;
-    let seen = now();
-    let timer = 0;
-    const look = () => {
-      // Only what the server has is what the page will get.
-      if (sync.status !== 'synced' || now() === seen) return;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        seen = now();
-        const { current } = frame;
-        if (!current) return;
-        if (follows.current) current.contentWindow?.postMessage('inkstone:changed', whom.current);
-        else current.src = url;
-      }, QUIET_MS);
-    };
-    const stop = sync.subscribe(look);
-    return () => { stop(); window.clearTimeout(timer); };
-  }, [url, sync, post.id, post.lang, post.langs]);
+  useWritten(post, QUIET_MS, () => {
+    const { current } = frame;
+    if (!url || !current) return;
+    if (follows.current) current.contentWindow?.postMessage('inkstone:changed', whom.current);
+    else current.src = url;
+  });
 
   React.useEffect(() => {
     if (url && follows.current) frame.current?.contentWindow?.postMessage(theme, whom.current);

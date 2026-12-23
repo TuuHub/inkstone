@@ -337,7 +337,7 @@ test('all of it leaves as a zip any other program opens', async () => {
   const file = join(folder, 'export.zip');
   writeFileSync(file, new Uint8Array(await response.arrayBuffer()));
   expect(Bun.spawnSync(['python3', '-m', 'zipfile', '-t', file]).stdout.toString()).toContain('Done testing');
-  const { unzip } = await import('../src/client/outside/zip.ts');
+  const { unzip } = await import('#import/zip.ts');
   const files = await unzip(new Blob([readFileSync(file)]) as File);
   expect([...files.keys()]).toContain('posts/yantai.md');
   expect(await files.get('posts/yantai.md')!.text()).toContain('id: "post-one-1"');
@@ -428,7 +428,7 @@ test('the site shows a block the way it would go out, or says what is wrong', as
   expect((await fetch(`${origin}/api/piece`, { method: 'POST', body: '{}' })).status).toBe(401);
   const policy = (await fetch(`${origin}/`)).headers.get('content-security-policy')!;
   expect(policy).toContain(`style-src 'self' 'unsafe-inline' http://localhost:${site.port};`);
-  expect(policy).not.toContain('script-src');
+  expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval';");
 });
 
 test('an agent is told of the blocks only this site has', () => {
@@ -793,6 +793,14 @@ test('an agent can do whatever the owner does here, except to let others in', as
   expect((await tool('set_post', { post: note.id, stage: 'revising', deferred: '2999-01-01' })).data).toMatchObject({ status: 'deferred', stage: 'revising', deferred: '2999-01-01' });
   expect([await inShelf('deferred'), await inShelf('draft'), await inShelf('draft', { stage: 'revising' })]).toEqual([true, false, false]);
   expect((await tool('export_post', { post: note.id })).data.markdown).toContain('stage: "revising"\ndeferred: "2999-01-01"');
+  // Its pages: what is left out stays.
+  for (const sheet of [{}, { paper: 'a0' }, { size: 'big' }]) expect((await tool('set_post', { post: note.id, sheet })).error).toContain('paper: a4, a5');
+  await tool('set_post', { post: note.id, sheet: { size: 12, header: '{author}' } });
+  await tool('set_post', { post: note.id, sheet: { header: null, columns: 2 } });
+  expect((await tool('read_post', { post: note.id })).data.sheet).toEqual({ size: 12, columns: 2 });
+  expect((await tool('export_post', { post: note.id })).data.markdown).toContain('sheet: {"size":12,"columns":2}');
+  await tool('set_post', { post: note.id, sheet: null });
+  expect((await tool('read_post', { post: note.id })).data).not.toHaveProperty('sheet');
   const { data: back } = await tool('set_post', { post: note.id, deferred: '' });
   expect(back).toMatchObject({ status: 'draft', stage: 'revising' });
   expect(back).not.toHaveProperty('deferred');

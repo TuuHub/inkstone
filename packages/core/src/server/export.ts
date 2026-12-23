@@ -53,9 +53,10 @@ export class Exports {
       ...line('lang', lang),
       ...line('date', post.publishedAt),
       ...line('updated', post.updatedAt),
-      ...line('status', post.archivedAt ? 'archived' : post.live ? 'published' : 'draft'),
-      ...line('stage', post.live || post.archivedAt || post.stage === NEW_POST.stage || !hasSteps(this.store.get('space', post.space) ?? NEW_SPACE) ? '' : post.stage),
+      ...line('status', post.keptAs ? '' : post.archivedAt ? 'archived' : post.live ? 'published' : 'draft'),
+      ...line('stage', post.live || post.archivedAt || post.stage === NEW_POST.stage || post.keptAs || !hasSteps(this.store.get('space', post.space) ?? NEW_SPACE) ? '' : post.stage),
       ...line('deferred', post.live || this.store.kindOf(post) !== 'site' ? '' : post.deferred),
+      ...line('kept_as', post.keptAs ?? ''),
       ...line('page', post.visibility === 'page'),
       ...line('unlisted', post.visibility === 'unlisted'),
       ...line('featured', post.featured),
@@ -71,6 +72,10 @@ export class Exports {
       ...line('image_by_url', post.shareImageBy?.url),
       ...line('canonical', post.canonical),
       ...line('fields', main ? told(fieldsFor(post, fieldsOf(this.store.get('space', post.space)))) : ''),
+      ...line('numbering', main ? post.numbering : ''),
+      ...line('facts', main ? told(Object.fromEntries(post.facts.map(({ name, value }) => [name, value]))) : ''),
+      ...line('sheet', main ? post.sheet : ''),
+      ...line('template', main ? post.follows : ''),
       ...line('credits', post.credits.map(({ ai, note }) => (note ? `${ai}: ${note}` : ai))),
     ];
     return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(this.texts.read(this.store.doc(bodyId(post, lang))))}\n`;
@@ -78,6 +83,7 @@ export class Exports {
 
   /** What is put in order lies in folders the way it lies there. */
   private folder(post: Post): string {
+    if (post.keptAs) return `${post.keptAs}s`;
     const space = this.store.get('space', post.space);
     const home = this.store.kindOf(post) === 'site' ? ['posts', ...(post.space === MAIN ? [] : [plain(space?.name ?? '')])] : ['notes', plain(space?.name ?? '')];
     if (!isByHand(space ?? NEW_SPACE)) return home.join('/');
@@ -104,8 +110,11 @@ export class Exports {
     const media = new Set<string>();
     const local = (text: string, up: string) => {
       if (!withMedia) return text;
-      for (const name of this.media(text)) media.add(name);
-      return text.replaceAll(`${this.config.origin}/media/`, `${up}media/`);
+      for (const name of this.media(text)) {
+        media.add(name);
+        text = text.replaceAll(`${this.config.origin}/media/${name}`, `${up}media/${this.files.called(name)}`);
+      }
+      return text;
     };
     const texts = posts.flatMap((post) => langsOf(post).map((lang): Entry => {
       const folder = this.folder(post);
@@ -124,7 +133,7 @@ export class Exports {
     };
     const files = await Promise.all([...media].map(async (name): Promise<Entry[]> => {
       const file = await this.files.open(name);
-      return file ? [{ path: `media/${name}`, bytes: file }] : [];
+      return file ? [{ path: `media/${this.files.called(name)}`, bytes: file }] : [];
     }));
     const blocks = this.store.list('block').map((block): Entry => ({ path: `blocks/${block.name}.html`, bytes: writeBlock(block), at: block.updatedAt }));
     return [...texts, ...blocks, { path: 'inkstone.json', bytes: local(JSON.stringify(whole, null, 1), '') }, ...files.flat()];

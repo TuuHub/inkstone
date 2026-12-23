@@ -8,6 +8,8 @@ import { createHash } from 'node:crypto';
 import { clean } from 'unheic/clean';
 
 import { PAPERS } from '../shared/attachments.ts';
+import { TRASH_DAYS } from '../shared/model.ts';
+import type { Kind } from '../shared/usage.ts';
 import type { Part } from '../shared/crop.ts';
 import type { Database } from './db.ts';
 import { bucketFrom, BucketTrouble, hosted, S3, type Bucket, type BucketField, type BucketInput } from './s3.ts';
@@ -32,6 +34,12 @@ export const WIDTHS = [480, 800, 1320];
 const BEGINS = { 'image/webp': /^RIFF.{4}WEBP/su, 'image/png': /^\x89PNG\r\n/u, 'image/jpeg': /^\xff\xd8\xff/u };
 export const MEDIA_NAME = /^[a-f0-9]{32}\.(\w+)$/u;
 const IN_SIZES = /\.(?:webp|png|jpg)$/u;
+/** From how many bytes on a picture is worth another look: a JPEG as large as this was made by a camera, not for a page. */
+const HEAVY: Record<string, number> = { jpg: 800_000, png: 300_000, webp: 1_500_000 };
+/** What has to be gained by it. */
+const GAIN = 0.2;
+/** A file nobody names may still be on its way into a text: a browser that was offline remembers it for so long. */
+const REST_MS = TRASH_DAYS * 24 * 60 * 60_000;
 export const HERE = 'here';
 
 export const typeOf = (name: string): string | null => {
@@ -66,6 +74,10 @@ export interface Ground {
   read(name: string, part?: [number, number]): Promise<BodyInit | null>;
   size(name: string): Promise<number | null>;
   remove(name: string): Promise<void>;
+  /** The same picture as a WebP no larger than a page needs. Null for one that has to stay as it is. */
+  lean?(picture: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer> | null>;
+  /** Lets go of what `small` made of it. */
+  forget?(name: string): Promise<void>;
   /** Cuts a picture down, where there is something that can open one. Null for a kind it cannot. `choose` is told the measures and gives the part in pixels. */
   /** The same picture no wider than this, made the first time it is asked for. Null for one that has to stay as it is. */
   small?(name: string, width: number, whole: () => Promise<Uint8Array<ArrayBuffer>>): Promise<Blob | null>;
@@ -86,12 +98,10 @@ async function upTo(body: ReadableStream<Uint8Array>, limit: number): Promise<Ui
   return new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer());
 }
 
-interface FileRow { name: string; size: number; place: string }
+export interface FileRow { name: string; size: number; place: string; at: string | null; lean: 'yes' | 'no' | 'now' | null }
 interface BucketRow extends Bucket { id: string; used: number }
 
-/** What there is of each, for whoever wants to know what takes the room. */
-export type Kind = 'image' | 'video' | 'audio' | 'other';
-const kindOf = (name: string): Kind => (typeOf(name)?.match(/^(image|video|audio)\//u)?.[1] as Kind | undefined) ?? 'other';
+export const kindOf = (name: string): Kind => (typeOf(name)?.match(/^(image|video|audio)\//u)?.[1] as Kind | undefined) ?? 'other';
 
 /** What the owner sees of it. The secret stays here. */
 export interface Storage {
@@ -109,6 +119,10 @@ export interface Storage {
   moving: { done: number; of: number } | null;
   /** How many the last move left behind. */
   failed: number;
+  /** Pictures that are being made smaller, and how many bytes that gave so far. */
+  leaning: { done: number; of: number; saved: number } | null;
+  /** What it gave the last time. */
+  saved: number;
 }
 
 /** Why a bucket will not do: a field, or what went wrong on trying it. */
@@ -154,6 +168,10 @@ export class Files {
   private clients = new Map<string, S3>();
   private moving: { done: number; of: number } | null = null;
   private failed = 0;
+  private leaning: { done: number; of: number; saved: number } | null = null;
+  private saved = 0;
+  /** Files on their way out. The same one can come in again only once it is gone. */
+  private dropping: Promise<unknown> = Promise.resolve();
 
   constructor(private db: Database, private ground: Ground, private fixed: Bucket | null, private origin: string) {}
 
@@ -180,16 +198,41 @@ export class Files {
   }
 
   private note(name: string, size: number, place: string): void {
-    this.db.query('INSERT INTO files (name, size, place) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET size = excluded.size, place = excluded.place').run(name, size, place);
+    this.db.query('INSERT INTO files (name, size, place, at) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET size = excluded.size, place = excluded.place').run(name, size, place, new Date().toISOString());
   }
 
-  /** Those that were on the ground before there was a list of them. */
-  learn(found: { name: string; size: number }[]): void {
+  /** What lies on the ground, as it is: the list may be missing, or be from before a picture was made smaller. */
+  learn(found: { name: string; size: number; at: string }[]): void {
     this.db.transaction(() => {
-      const add = this.db.query('INSERT INTO files (name, size, place) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING');
-      for (const { name, size } of found) if (typeOf(name)) add.run(name, size, HERE);
+      const known = new Map(this.all().map((file) => [file.name, file]));
+      const add = this.db.query('INSERT INTO files (name, size, place, at) VALUES (?, ?, ?, ?)');
+      const when = this.db.query('UPDATE files SET at = ? WHERE name = ?');
+      for (const { name, size, at } of found) {
+        const file = known.get(name);
+        if (!typeOf(name) || (file && file.place !== HERE)) continue;
+        if (!file) { add.run(name, size, HERE, at); continue; }
+        if (!file.at) when.run(at, name);
+        if (file.size !== size || file.lean === 'now') this.found(file, size);
+      }
     })();
   }
+
+  /** A picture that is smaller than was written down is one that was made so. */
+  private found({ name, size: before }: FileRow, size: number): void {
+    this.db.query('UPDATE files SET size = ?, lean = ? WHERE name = ?').run(size, size !== before && IN_SIZES.test(name) ? 'yes' : null, name);
+  }
+
+  /** Looks again at pictures in a bucket that were being made smaller when the server stopped. `all`: at every one that may have been, as the list came out of a backup. */
+  async mend(all = false): Promise<void> {
+    const unsure = this.all().filter(({ name, size, place, lean }) => place !== HERE && (lean === 'now' || (all && !lean && this.isHeavy(name, size))));
+    for (const file of unsure) {
+      const size = await this.at(file.place)?.size(file.name);
+      if (typeof size === 'number') this.found(file, size);
+    }
+  }
+
+  all(): FileRow[] { return this.db.query<FileRow, []>('SELECT name, size, place, at, lean FROM files').all(); }
+  private isHeavy = (name: string, size: number) => IN_SIZES.test(name) && size >= HEAVY[name.split('.')[1]!]! && size <= PICTURE_LIMIT;
 
   private async find(name: string): Promise<FileRow | null> {
     if (!typeOf(name)) return null;
@@ -198,7 +241,7 @@ export class Files {
     // The list can be older than the files, when the database came out of a backup.
     for (const place of [HERE, this.used?.id]) {
       const size = place ? await this.at(place)!.size(name) : null;
-      if (place && size !== null) { this.note(name, size, place); return { name, size, place }; }
+      if (place && size !== null) { this.note(name, size, place); return this.db.query<FileRow, [string]>('SELECT * FROM files WHERE name = ?').get(name); }
     }
     return null;
   }
@@ -231,15 +274,17 @@ export class Files {
     if (!coming) return { error: 'size', status: 413 };
     try {
       const name = `${coming.hash.slice(0, 32)}.${ending}`;
+      await this.dropping;
       if (!await this.find(name)) await this.place(name, coming, this.used?.id ?? HERE);
+      // Whoever sends it once more means to use it.
+      else this.db.query('UPDATE files SET at = ? WHERE name = ?').run(new Date().toISOString(), name);
       return { url: `/media/${name}`, type, size: coming.size };
     } finally {
       await coming.drop();
     }
   }
 
-  private async place(name: string, coming: Coming, place: string): Promise<void> {
-    const type = typeOf(name)!;
+  private async place(name: string, coming: Coming, place: string, type = typeOf(name)!): Promise<void> {
     if (place === HERE) await this.ground.put(name, coming, type);
     else await (this.at(place) as S3).put(name, await coming.open(), { ...coming, type });
     this.note(name, coming.size, place);
@@ -254,7 +299,9 @@ export class Files {
         const small = await this.ground.small(name, width, async () => new Uint8Array(await new Response(await place.read(name)).arrayBuffer()));
         if (small) return await answerWith(request, 'image/webp', small.size, (part) => Promise.resolve(part ? small.slice(part[0], part[1] + 1) : small));
       }
-      return place ? await answerWith(request, typeOf(name)!, file.size, (part) => place.read(name, part)) : new Response(null, { status: 404 });
+      // While it is being made smaller, what was written down of it may be a moment old.
+      const size = place && (file.lean === 'now' ? await place.size(name) : file.size);
+      return place && size !== null ? await answerWith(request, typeIn(file), size, (part) => place.read(name, part)) : new Response(null, { status: 404 });
     } catch (error) {
       if (!(error instanceof BucketTrouble)) throw error;
       console.error('bucket', name, error.message);
@@ -351,6 +398,8 @@ export class Files {
       elsewhere: this.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM files WHERE place <> ?').get(used?.id ?? HERE)!.n,
       moving: this.moving && { ...this.moving },
       failed: this.failed,
+      leaning: this.leaning && { ...this.leaning },
+      saved: this.saved,
     };
   }
 
@@ -408,11 +457,12 @@ export class Files {
     this.db.query('DELETE FROM buckets WHERE used = 0 AND id NOT IN (SELECT place FROM files)').run();
   }
 
-  get busy(): boolean { return this.moving !== null; }
+  get busy(): boolean { return this.moving !== null || this.leaning !== null; }
 
   /** Brings every file to where new ones go. Says at once whether there is anything to do. */
   move(done: () => void = () => undefined): boolean {
     if (this.moving) return true;
+    if (this.leaning) return false;
     const waiting = this.db.query<FileRow, [string]>('SELECT * FROM files WHERE place <> ? ORDER BY name').all(this.used?.id ?? HERE);
     if (!waiting.length) return false;
     this.moving = { done: 0, of: waiting.length };
@@ -429,7 +479,8 @@ export class Files {
     return true;
   }
 
-  private async bring({ name, place }: FileRow): Promise<void> {
+  private async bring(file: FileRow): Promise<void> {
+    const { name, place } = file;
     const to = this.used?.id ?? HERE;
     if (place === to) return;
     const from = this.at(place);
@@ -437,8 +488,9 @@ export class Files {
     const coming = body && await this.ground.take(new Response(body).body!, Infinity, await from!.size(name));
     if (!coming) throw new Error('is not where it was');
     try {
-      if (coming.hash.slice(0, 32) !== name.slice(0, 32)) throw new Error('is not what it was');
-      await this.place(name, coming, to);
+      // One that was made smaller is no longer what its name was made of.
+      if (file.lean === 'yes' ? coming.size !== file.size : coming.hash.slice(0, 32) !== name.slice(0, 32)) throw new Error('is not what it was');
+      await this.place(name, coming, to, typeIn(file));
     } finally {
       await coming.drop();
     }
@@ -446,7 +498,85 @@ export class Files {
     // and goes once the bucket says that it has all of it.
     if (place === HERE && await this.at(to)!.size(name) === coming.size) await this.ground.remove(name);
   }
+
+  // --- Room ---------------------------------------------------------------------------
+
+  /** Pictures that are larger than a page can show, where something here can make them smaller. */
+  heavy(): FileRow[] {
+    return this.ground.lean ? this.all().filter(({ name, size, lean }) => !lean && this.isHeavy(name, size)) : [];
+  }
+
+  /**
+   * Makes them smaller, one after another. Each keeps its name and place, so no
+   * text, no page out there and no version has to change. Says whether there is
+   * anything to do.
+   */
+  lighten(): boolean {
+    if (this.leaning) return true;
+    const waiting = this.moving ? [] : this.heavy();
+    if (!waiting.length) return false;
+    this.leaning = { done: 0, of: waiting.length, saved: 0 };
+    void (async () => {
+      for (const file of waiting) {
+        this.leaning!.saved += await this.lean(file).catch((error: unknown) => { console.error('smaller', file.name, error instanceof Error ? error.message : error); return 0; });
+        this.leaning!.done += 1;
+      }
+      this.saved = this.leaning!.saved;
+      this.leaning = null;
+    })().catch((error: unknown) => console.error('smaller', error));
+    return true;
+  }
+
+  /** How many bytes it gave. */
+  private async lean({ name, place }: FileRow): Promise<number> {
+    const from = this.at(place);
+    const body = await from?.read(name);
+    if (!body) return 0;
+    const picture = new Uint8Array(await new Response(body).arrayBuffer());
+    const less = await this.ground.lean!(picture);
+    const note = this.db.query('UPDATE files SET lean = ? WHERE name = ?');
+    const coming = less && less.length <= picture.length * (1 - GAIN) && await this.ground.take(new Response(less).body!, Infinity, less.length);
+    if (!coming) { note.run('no', name); return 0; }
+    try {
+      // Taken away in the meantime, it must not come back.
+      if (!note.run('now', name).changes) return 0;
+      await this.place(name, coming, place, 'image/webp');
+      note.run('yes', name);
+      return picture.length - coming.size;
+    } finally {
+      await coming.drop();
+    }
+  }
+
+  /** Whether a file that nobody names has been here long enough for that to mean something. */
+  rests = ({ at }: Pick<FileRow, 'at'>, now = Date.now()): boolean => at !== null && now - Date.parse(at) > REST_MS;
+  /** Nobody knows since when these are here, so it counts from now on. */
+  date(): void { this.db.query('UPDATE files SET at = ? WHERE at IS NULL').run(new Date().toISOString()); }
+
+  /** Takes files away for good. */
+  async drop(names: string[]): Promise<void> {
+    const gone = this.db.transaction(() => names.flatMap((name) => {
+      const file = this.db.query<FileRow, [string]>('SELECT * FROM files WHERE name = ?').get(name);
+      for (const table of ['files', 'previews']) this.db.query(`DELETE FROM ${table} WHERE name = ?`).run(name);
+      return file ?? [];
+    }))();
+    this.dropping = (async () => {
+      for (const { name, place } of gone) {
+        await Promise.all([(this.at(place) as Ground | S3 | null)?.remove(name), this.ground.forget?.(name)]).catch((error: unknown) => console.error('drop', name, error instanceof Error ? error.message : error));
+      }
+    })();
+    await this.dropping;
+    this.forget();
+  }
+
+  /** What to call a copy of it, by what it is now. */
+  called(name: string): string {
+    const lean = this.db.query<{ lean: string | null }, [string]>('SELECT lean FROM files WHERE name = ?').get(name)?.lean;
+    return lean === 'yes' ? name.replace(/\w+$/u, 'webp') : name;
+  }
 }
+
+const typeIn = ({ name, lean }: Pick<FileRow, 'name' | 'lean'>): string => (lean === 'yes' ? 'image/webp' : typeOf(name)!);
 
 async function attempt(bucket: Bucket): Promise<BucketTrouble | null> {
   try {

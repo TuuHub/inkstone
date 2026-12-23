@@ -8,7 +8,7 @@ These parts are not under the TuuHub License. Each keeps its own.
 | --- | --- | --- |
 | Shapes of drawn faces, `packages/core/src/shared/face/draw.ts` | [boring-avatars](https://github.com/boringdesigners/boring-avatars), copyright (c) 2021 boringdesigners | MIT |
 | Their colours, `packages/core/src/shared/face/palettes.ts` | [Nice Color Palettes](https://github.com/Jam3/nice-color-palettes), copyright (c) 2016 Jam3 | MIT |
-| Names and shapes of controls for widgets, `src/parts/ui.tsx` | [shadcn/ui](https://github.com/shadcn-ui/ui), copyright (c) 2023 shadcn | MIT |
+| Names and shapes of controls for widgets, `packages/widgets/parts/ui.tsx` | [shadcn/ui](https://github.com/shadcn-ui/ui), copyright (c) 2023 shadcn | MIT |
 | Marks of Next.js, Astro, Hugo, Hexo and MCP, `src/client/signs.tsx` | [Simple Icons](https://github.com/simple-icons/simple-icons). The marks belong to their projects | CC0 |
 | Styles for formulas, `packages/core/src/shared/text/maths-style.ts` | [Temml](https://github.com/ronkok/Temml), copyright (c) 2020 Ron Kok | MIT |
 | Pictures, film and sound of the demo, `demo/media`, and where they appear in `.github/images` | Named one by one in [`demo/media/credits.ts`](demo/media/credits.ts) | [Unsplash](https://unsplash.com/license), [Pexels](https://www.pexels.com/license/), CC0 |
@@ -23,7 +23,9 @@ The MIT licence:
 
 ## In what is built from it
 
-`bun run build` puts the libraries named in `package.json` into the app, and their licences, word for word, into `dist/licences.txt`. A running Inkstone shows that file at `/licences.txt`. The typefaces Inter, Noto Serif SC, Source Serif 4, STIX Two Math and LXGW WenKai stay under the SIL Open Font License 1.1.
+`bun run build` puts the libraries named in `package.json` into the app, and their licences, word for word, into `dist/licences.txt`. A running Inkstone shows that file at `/licences.txt`. The typefaces Inter, Geist Mono, Noto Sans SC, Noto Serif SC, Source Serif 4, STIX Two Math and LXGW WenKai stay under the SIL Open Font License 1.1.
+
+Pages are laid out by [Typst](https://github.com/typst/typst), copyright (c) The Typst Project Developers, under the Apache License 2.0, as built for browsers by [typst.ts](https://github.com/Myriad-Dreamin/typst.ts).
 
 The sound of speech is written as MP3 by [lamejs](https://github.com/shijinyu/lamejs), a port of [LAME](https://lame.sourceforge.io), under the GNU Lesser General Public License 3.0. It is used unchanged from the package `@breezystack/lamejs`. To run Inkstone with another version of it, change that line in `package.json` and build again. The texts of the LGPL and the GPL are in `src/parts/licences`.
 

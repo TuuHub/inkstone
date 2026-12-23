@@ -38,9 +38,16 @@ export async function renew(): Promise<boolean> {
   if (!page?.ok || !(await page.clone().text()).includes('id="root"')) return false;
   sessionStorage.setItem(KEY, String(Date.now()));
   // The one kept for a slow network is as old as this.
-  if ('caches' in window) await (await caches.open('app')).put('/', page).catch(() => undefined);
+  if ('caches' in window) await holdPage(page).catch(() => undefined);
   window.location.reload();
   return true;
+}
+
+/** Only with its code: a page that opens and finds nothing to run is worse than the one before it. */
+async function holdPage(page: Response): Promise<void> {
+  const app = await caches.open('app');
+  for (const file of new Set((await page.clone().text()).match(/\/assets\/[\w.-]+\.(?:js|css)/gu))) if (!(await app.match(file))) await app.add(file);
+  await app.put('/', page);
 }
 
 /** A part of the app that is loaded when it is needed. After an update the server no longer has the one this page asks for, so the page is loaded anew. */

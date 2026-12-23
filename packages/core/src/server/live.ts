@@ -80,6 +80,8 @@ export class Live {
     move(path, this.file);
     try {
       this.open();
+      // A picture in a bucket may have been made smaller since.
+      void this.app.files.mend(true).catch((error: unknown) => console.error('files', error));
     } catch (error) {
       console.error('Went back to a copy that does not run:', error);
       move(this.file, path);

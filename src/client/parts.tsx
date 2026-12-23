@@ -4,16 +4,16 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { authorLook } from '#core/shared/face/address.ts';
-import { mixWords } from '#core/shared/merge.ts';
 import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '#core/shared/model.ts';
-import { t } from '#core/shared/words.ts';
+import { listed, t } from '#core/shared/words.ts';
+import { mergeText } from '#merge/index.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.tsx';
 import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
-import { Segments } from './ui/Segments.tsx';
+import { Segments } from '#ui/Segments.tsx';
 import { Button, day, Menu, moment, Pop, say, type MenuItem } from './ui/ui.tsx';
 
 export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), pages: t('Pages'), unlisted: t('Unlisted'), archived: t('Archived') };
@@ -84,7 +84,7 @@ const FULL: Partial<Record<Standing, number>> = { writing: 2, revising: 3, ready
 
 export function Dot({ state }: { state: Standing }) {
   return (
-    <svg className="dot" data-state={state} viewBox="0 0 14 14" width="14" height="14" role="img" aria-label={STATE_NAMES[state]}>
+    <svg className="dot" data-state={state} viewBox="0 0 14 14" role="img" aria-label={STATE_NAMES[state]}>
       <circle cx="7" cy="7" r="5.25" />
       {FULL[state] && <circle cx="7" cy="7" r="1.5" pathLength="4" strokeDasharray={`${FULL[state]} 4`} className="dot-pie" />}
       {state === 'deferred' && <path d="M7 4.2V7l1.900 1.300" />}
@@ -183,6 +183,22 @@ function follow(was: string, now: string, at: number): number {
   return Math.max(start, at >= was.length - end ? at + now.length - was.length : now.length - end);
 }
 
+/** As high as its lines, where a browser does not do that by itself. */
+export function useGrown(field: React.RefObject<HTMLTextAreaElement | null>, shown: string): void {
+  React.useLayoutEffect(() => {
+    const element = field.current;
+    if (!element || CSS.supports('field-sizing', 'content')) return;
+    const fit = () => {
+      element.style.height = 'auto';
+      element.style.height = `${element.scrollHeight}px`;
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(element.parentElement!);
+    return () => watch.disconnect();
+  }, [shown, field]);
+}
+
 /** Text that grows with what is in it and is saved as it is typed. */
 export function Area({ value, onChange, label, placeholder, lang, className = '', lines, fixed, onDown, onBlur, ref }: {
   value: string;
@@ -216,18 +232,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
     if (document.activeElement === element) element.setSelectionRange(follow(text, shown, start), follow(text, shown, end));
     note(element);
   }, [shown, field]);
-  React.useLayoutEffect(() => {
-    const element = field.current;
-    if (!element || CSS.supports('field-sizing', 'content')) return;
-    const fit = () => {
-      element.style.height = 'auto';
-      element.style.height = `${element.scrollHeight}px`;
-    };
-    fit();
-    const watch = new ResizeObserver(fit);
-    watch.observe(element.parentElement!);
-    return () => watch.disconnect();
-  }, [shown, field]);
+  useGrown(field, shown);
   const clean = (text: string) => (lines ? text : text.replace(/\s*\n\s*/gu, ' '));
   return (
     <textarea
@@ -249,7 +254,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
         composing.current = false;
         setDraft(null);
         const text = clean(event.currentTarget.value);
-        onChange(mixWords(from.current, text, value) ?? text);
+        onChange(mergeText(from.current, text, value) ?? text);
       }}
       onSelect={(event) => note(event.currentTarget)}
       onChange={(event) => { note(event.target); if (composing.current) setDraft(event.target.value); else onChange(clean(event.target.value)); }}
@@ -278,30 +283,26 @@ export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; 
 
 // --- Rows of settings ------------------------------------------------------------
 
-/** A card of rows under its name, and only the name while there are none. `tail`: what can be done with all of them. `bare`: what is in it has an edge of its own. */
-export const Group = ({ name, tail, bare, children }: { name?: string; tail?: React.ReactNode; bare?: boolean; children?: React.ReactNode }) => (
-  <section className="set" data-name={name}>
-    {(name || tail) && <div className="set-over"><h2>{name}</h2>{tail}</div>}
-    {bare ? children : <div className="set-box">{children}</div>}
-  </section>
-);
-/** `of`: the switch its name turns. */
-export const SetRow = ({ name, icon, of, children }: { name: string; icon?: IconName; of?: string; children?: React.ReactNode }) => (
-  <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{of ? <label htmlFor={of}>{name}</label> : name}</span>{children && <div>{children}</div>}</div>
-);
+export { Choose, Group, SetRow } from '#ui/Rows.tsx';
 
-/** One of several, behind a button that says which. */
-export function Choose<Id extends string>({ label, value, options, onChange, more = [] }: {
+/** One of several: its id, its name, what is drawn before it, and whether it begins a new part of them. */
+export type Any<Id extends string = string> = readonly [Id, string, MenuItem['icon'], boolean?];
+/** Any of several, behind a button that says which. The menu stays while they are ticked. `always`: what is among them in any case. `long`: so many that it says how many are not ticked. */
+export function ChooseAny<Id extends string>({ label, on, options, always, long, onChange }: {
   label: string;
-  value: Id;
-  options: readonly (readonly [Id, string, React.ReactElement?])[];
-  onChange: (id: Id) => void;
-  /** What can be done instead of choosing. */
-  more?: MenuItem[];
+  on: Readonly<Record<Id, boolean>>;
+  options: readonly Any<Id>[];
+  /** What is there whatever is ticked. */
+  always?: string;
+  long?: boolean;
+  onChange: (id: Id, on: boolean) => void;
 }) {
+  // The first name begins the line, and the others are in the middle of it.
+  const [first, ...more] = [...(always ? [always] : []), ...options.filter(([id]) => on[id]).map(([, name]) => name)];
+  const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : long ? t('{n} hidden', { n: options.filter(([id]) => !on[id]).length }) : first === undefined ? t('Off') : more.length > 2 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => name.toLowerCase())]);
   return (
-    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{options.find(([id]) => id === value)?.[1] ?? value}</span><Icon name="down" size={12} /></Button>}>
-      {(close) => <Menu onDone={close} items={[...options.map(([id, name, icon]) => ({ id: `is-${id}`, label: name, icon, checked: id === value, run: () => onChange(id) })), ...more]} />}
+    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" small /></Button>}>
+      {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon, apart]) => ({ id: `is-${id}`, label: name, icon, apart, checked: on[id], run: () => onChange(id, !on[id]) }))} />}
     </Pop>
   );
 }

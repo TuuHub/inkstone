@@ -57,7 +57,7 @@ export function Tab() {
     : route.page === 'tags' ? [t('Tags')]
     : route.page === 'tag' ? [tags.find(({ id }) => id === route.id)?.name, t('Tags')]
     : route.page === 'trash' ? [t('Trash')]
-    : route.page === 'settings' ? [SECTION_NAMES[route.section], t('Settings')]
+    : route.page === 'settings' ? [...(route.section ? [SECTION_NAMES[route.section]] : []), t('Settings')]
     // A post and a page of the manual know their own names.
     : null;
   const title = parts?.filter(Boolean).join('\n') ?? null;

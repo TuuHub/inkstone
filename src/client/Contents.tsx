@@ -7,13 +7,13 @@ import type { CSSProperties } from 'react';
 import { tellsState, type Post, type Space } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { postMenu } from './actions.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';
 import { Dot, useStanding, useStandingWords } from './parts.tsx';
 import { Link, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { byHeight, drag, notesIn, place, useDrop } from './spaces.tsx';
-import { openMenu } from './ui/Over.tsx';
+import { openMenu } from '#ui/Over.tsx';
 import { Button, Menu, Pop } from './ui/ui.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
 
@@ -47,9 +47,9 @@ function Chapter({ post, space, number, depth }: { post: Post; space: Space; num
       <span className="chapter-number">{number}</span>
       <h3 className="entry-title">
         <Link to={to.post(post.id)} lang={post.lang} onDragStart={(event) => drag(event, post)}>{titleOf(post)}</Link>
-        {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" size={14} /></span>}
-        {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
-        {post.shared && <span className="entry-mark" title={t('Shared')}><Icon name="link" size={14} /></span>}
+        {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" small /></span>}
+        {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" small /></span>}
+        {post.shared && <span className="entry-mark" title={t('Shared')}><Icon name="link" small /></span>}
       </h3>
       <div className="entry-foot">
         <Waiting post={post} needs={needs} known={standing === 'news'} />

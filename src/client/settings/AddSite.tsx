@@ -10,13 +10,13 @@ import { listed, relay, sentence, t } from '#core/shared/words.ts';
 import { answers, ask, askAgain, useSettled } from '../answers.ts';
 import { api, Refused, type SaysWrong } from '../api.ts';
 import { useWorld } from '../library.tsx';
-import { hasTexts, patternOf, readFeed, readOn } from '../outside/feed.ts';
-import type { Shelf } from '../outside/shelf.ts';
+import { hasTexts, patternOf, readFeed, readOn } from '#import/feed.ts';
+import type { Shelf } from '#import/shelf.ts';
 import { Copied, Group } from '../parts.tsx';
 import { go, to } from '../route.ts';
-import { Button, say } from '../ui/ui.tsx';
+import { Button, say, SwitchRow } from '../ui/ui.tsx';
 import { bring, untilSynced } from './bring.ts';
-import { failed, showWhole, SwitchRow, zoneHere } from './parts.tsx';
+import { failed, showWhole, zoneHere } from './parts.tsx';
 
 const TYPED_MS = 500;
 const PATIENCE_MS = 20_000;

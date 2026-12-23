@@ -7,21 +7,21 @@ import { locale, t } from '#core/shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { Contents } from './Contents.tsx';
 import type { Glimpse } from './glimpses.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Jobs } from './Jobs.tsx';
 import { allows, titleOf, useGlimpses, usePosts, useRoom, useTags, useToday, useWorld } from './library.tsx';
 import { byNeed, wholes, type Need } from './needs.ts';
-import { Head } from './Head.tsx';
+import { Head, useLarge } from './Head.tsx';
 import { byDay, dateOf, Dot, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, useStanding, useStandingWords, type Standing } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
 import { go, Link, to, type Shelf } from './route.ts';
-import { onScroll, scrollerOf } from './scroll.ts';
+import { scrollerOf } from './scroll.ts';
 import { useShell } from './shell.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
 import { drag, shelvesOf, spaceName, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
-import { openMenu } from './ui/Over.tsx';
+import { openMenu } from '#ui/Over.tsx';
 import { Ink } from './ui/Ink.tsx';
 import { Button, Menu, moment, NARROW, Pop, useMedia, type MenuItem } from './ui/ui.tsx';
 import { Img } from './ui/Img.tsx';
@@ -85,9 +85,9 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
       <div className="entry-text">
         <h3 className="entry-title">
           <Link to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link>
-          {post.featured && <span className="entry-mark" title={t('Pinned')}><Icon name="pin" size={14} /></span>}
-          {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" size={14} /></span>}
-          {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
+          {post.featured && <span className="entry-mark" title={t('Pinned')}><Icon name="pin" small /></span>}
+          {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" small /></span>}
+          {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" small /></span>}
         </h3>
         <p className="entry-opening" data-unread={unread || undefined} lang={post.lang}>{opening}</p>
       </div>
@@ -130,7 +130,7 @@ function Rest({ post, tags, glimpse, steps, needs, narrow, diary }: Told) {
 }
 
 /** What of each post is in the list, as whoever is here likes it: styles.css leaves the rest out. */
-export const howListed = ({ dense, covers, openings, tags }: Prefs) => ({ 'data-dense': dense || undefined, 'data-no-covers': !covers || undefined, 'data-no-openings': !openings || undefined, 'data-no-tags': !tags || undefined });
+export const howListed = ({ list }: Prefs) => ({ 'data-list': list });
 
 /** Posts one under the other, by year once they are out. `space` and `shelf`: which part of it this is, when it is one. */
 export function Entries({ posts, space, shelf, named = false }: { posts: Post[]; space?: Space; shelf?: Shelf; /** There is more than posts in it. */ named?: boolean }) {
@@ -177,16 +177,9 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const writes = allows(world, 'write', at);
   const begin = () => newPost(world, { space: at });
   const narrow = useMedia(NARROW);
-  const { openCommand } = useShell();
-  // On a phone the name of the list stands large over it, and goes up into the line at the top.
-  const [title, setTitle] = React.useState<HTMLElement | null>(null);
-  const [past, setPast] = React.useState(false);
-  React.useEffect(() => {
-    if (!title) { setPast(false); return undefined; }
-    const look = () => setPast(title.getBoundingClientRect().bottom < 52);
-    look();
-    return onScroll(title, look);
-  }, [title]);
+  const { openCommand, tabs } = useShell();
+  const called = shelf !== 'all' ? SHELF_NAMES[shelf] : space ? spaceName(space) : '';
+  const [middle, large] = useLarge(called);
   if (!space) return <><Head sideOpen={sideOpen}>{null}</Head>{world.sync.status !== 'starting' && <div className="blank"><p>{t('Nothing here yet')}</p></div>}</>;
   const name = spaceName(space);
   const items = spaceMenu(world, space, { named: sideOpen, left: true });
@@ -210,44 +203,37 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
     </div>
   );
   const shelves = (['all', ...shelvesOf(space)] as Shelf[]).map((id) => ({ id, name: id === 'all' ? name : SHELF_NAMES[id], count: within(id).length + (id === 'waiting' ? wants.length : 0) })).filter(({ id, count }) => count || id === 'all' || id === shelf);
-  const called = shelf === 'all' ? name : SHELF_NAMES[shelf];
+  const more = items.length > 0 && (
+    <Pop label={name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+      {(close) => <Menu items={items} onDone={close} />}
+    </Pop>
+  );
   if (narrow) {
     return (
       <>
-        <Head sideOpen={false}>
-          <span className="head-now" data-shown={past || undefined} aria-hidden="true"><span>{called}</span></span>
-          <Button icon="search" label={t('Search')} onClick={openCommand} />
-          {items.length > 0 && <Pop label={name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
-            {(close) => <Menu items={items} onDone={close} />}
-          </Pop>}
-        </Head>
+        <Head sideOpen={false} middle={middle} end={(!tabs || items.length > 0) && <>{!tabs && <Button icon="search" label={t('Search')} onClick={openCommand} />}{more}</>} />
         {rows(
-          <h1 ref={setTitle} className="shelf">
+          <h1 ref={large} className="shelf">
             {shelves.length < 2 ? called : (
-              <Pop label={called} button={(props) => <button type="button" {...props}><span>{called}</span><Icon name="down" size={18} /></button>}>
+              <Pop label={called} button={(props) => <button type="button" {...props}><span>{called}</span><Icon name="down" small /></button>}>
                 {(close) => <Menu onDone={close} items={shelves.map(({ id, name, count }, index): MenuItem => ({ id, label: name, hint: String(count), checked: shelf === id, apart: index === 1, run: () => go(to.shelf(id, at)) }))} />}
               </Pop>
             )}
           </h1>,
         )}
-        {writes && shown.length + asked.length > 0 && <button type="button" className="write-new" aria-label={newLabel(space)} onClick={begin}><Icon name="compose" size={22} /></button>}
+        {writes && shown.length + asked.length > 0 && <button type="button" className="write-new" aria-label={newLabel(space)} onClick={begin}><Icon name="compose" /></button>}
       </>
     );
   }
   return (
     <>
-      <Head sideOpen={sideOpen}>
+      <Head sideOpen={sideOpen} end={<>{more}{!sideOpen && writes && <Button icon="compose" kind="plain" shortcut={KEYS.create} className="head-new" onClick={begin}>{newLabel(space)}</Button>}</>}>
         {/* The sidebar has these, as long as it is there. */}
         {sideOpen ? <h1 className="head-title">{called}</h1> : (
           <div className="tabs" role="group" aria-label={spaceName(space)}>
             {shelves.map(({ id, name, count }) => <button key={id} type="button" aria-pressed={shelf === id} onClick={() => go(to.shelf(id, at))}>{name}<span className="tab-count">{count}</span></button>)}
           </div>
         )}
-        <span className="head-space" />
-        {items.length > 0 && <Pop label={name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
-          {(close) => <Menu items={items} onDone={close} />}
-        </Pop>}
-        {!sideOpen && writes && <Button icon="compose" kind="plain" shortcut={KEYS.create} className="head-new" onClick={begin}>{newLabel(space)}</Button>}
       </Head>
       {rows(null)}
     </>

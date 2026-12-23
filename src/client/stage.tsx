@@ -3,10 +3,10 @@
 
 import { dayOf, hasSteps, isBack, isDeferred, isLent, STAGES, type Post, type Stage } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { roomOf, useToday, useWorld, type World } from './library.tsx';
 import { Dot, stageName, untilWords, useStanding, useStandingWords } from './parts.tsx';
-import { pickDay } from './ui/Over.tsx';
+import { pickDay } from '#ui/Over.tsx';
 import { Button, day, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
 import { undoing } from './undo.ts';
 
@@ -61,7 +61,7 @@ export function StageWord({ post, fixed, className, more = false }: { post: Post
   const shown = <><Dot state={back ? 'deferred' : standing} />{words}</>;
   if (fixed) return <span className={className}>{shown}</span>;
   return (
-    <Pop label={t('Status')} button={(props) => <button type="button" className={className} {...props}>{shown}{more && <Icon name="down" size={12} />}</button>}>
+    <Pop label={t('Status')} button={(props) => <button type="button" className={className} {...props}>{shown}{more && <Icon name="down" small />}</button>}>
       {(close) => <Menu items={items(world, post)} onDone={close} />}
     </Pop>
   );

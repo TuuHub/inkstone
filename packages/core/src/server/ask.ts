@@ -1,9 +1,9 @@
 // A question about how to write something, for a model to answer. Any server
 // that speaks the chat completions protocol will do.
 
+import { codeIn, kindOf } from '../../../widgets/src/code.ts';
 import { readBlock, writeBlock } from '../shared/blocks/file.ts';
 import { promptFor } from '../shared/blocks/guide.ts';
-import { codeIn, kindOf } from '../shared/text/widget-code.ts';
 import { widgetPrompt, type WidgetWish } from '../shared/text/widget-guide.ts';
 import type { Config } from './config.ts';
 import type { Texts } from './text.ts';

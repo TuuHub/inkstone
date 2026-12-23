@@ -7,8 +7,11 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { Icon, type IconName } from '../icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
+import { asLast } from '../prefs.ts';
+import { KEYS } from '../shortcuts.ts';
 import type { MenuItem } from '../ui/ui.tsx';
+import { alignAt, setAlign, SIDES } from './align.ts';
 import { moveBlock } from './blocks.ts';
 
 export const Glyph = ({ children }: { children: string }) => React.createElement('span', { className: 'glyph', 'aria-hidden': true }, children);
@@ -32,7 +35,7 @@ export const LISTS: Turn[] = [
 ];
 export const BOXES: Turn[] = [
   { id: 'quote', label: t('Quote'), icon: icon('quote'), hint: '>', run: (editor) => editor.chain().toggleBlockquote().run() },
-  { id: 'code', label: t('Code block'), icon: icon('code'), hint: '```', run: (editor) => editor.chain().clearNodes().setCodeBlock().run() },
+  { id: 'code', label: t('Code block'), icon: icon('code'), hint: '```', run: (editor) => editor.chain().clearNodes().setCodeBlock(asLast()).run() },
 ];
 
 export function kindAt(editor: Editor): Kind {
@@ -46,8 +49,11 @@ export function kindAt(editor: Editor): Kind {
 
 /** Turned into itself, a block becomes plain text again. */
 export const turnInto = (editor: Editor, turn: Turn, now: Kind): void => {
+  const align = alignAt(editor.state);
   if (turn.id === now && (turn.id === 'code' || turn.id.startsWith('h'))) editor.chain().clearNodes().run();
   else turn.run(editor);
+  // A line that becomes a heading stays where it stood.
+  if (align && alignAt(editor.state) === null) setAlign(editor, align);
   editor.view.focus();
 };
 
@@ -63,7 +69,8 @@ export function pickBlock(editor: Editor, pos: number): void {
   editor.view.dispatch(tr.setSelection(selection));
 }
 
-export function blockMenu(editor: Editor, pos: number): MenuItem[] {
+/** `onKeep`: keeps the block to be put in again. Left out where nothing can be kept. */
+export function blockMenu(editor: Editor, pos: number, onKeep?: () => void): MenuItem[] {
   const { doc } = editor.state;
   const node = doc.nodeAt(pos);
   if (!node) return [];
@@ -79,9 +86,14 @@ export function blockMenu(editor: Editor, pos: number): MenuItem[] {
         run: () => { if (turn.id !== kind) turnInto(editor, turn, kind); else editor.view.focus(); },
       }))),
     }] : []),
+    ...(alignAt(editor.state) !== undefined && isTexty(node) ? [{
+      id: 'align', label: t('Align'), icon: SIDES.find(({ align }) => align === alignAt(editor.state))!.icon,
+      more: SIDES.map(({ id, label, icon: name, align }): MenuItem => ({ id, label, icon: name, checked: align === alignAt(editor.state), run: act(() => setAlign(editor, align)) })),
+    }] : []),
     { id: 'twice', label: t('Duplicate'), icon: 'copy', run: act(() => editor.view.dispatch(editor.state.tr.insert(pos + node.nodeSize, node))) },
-    { id: 'up', label: t('Move up'), icon: 'up', hint: '⌥↑', apart: true, disabled: index === 0, run: act(() => editor.commands.command(moveBlock(-1))) },
-    { id: 'down', label: t('Move down'), icon: 'lower', hint: '⌥↓', disabled: last, run: act(() => editor.commands.command(moveBlock(1))) },
+    ...(onKeep ? [{ id: 'keep', label: t('Save as snippet'), icon: 'snippet' as const, run: () => { pickBlock(editor, pos); onKeep(); } }] : []),
+    { id: 'up', label: t('Move up'), icon: 'up', hint: KEYS.raise, apart: true, disabled: index === 0, run: act(() => editor.commands.command(moveBlock(-1))) },
+    { id: 'down', label: t('Move down'), icon: 'lower', hint: KEYS.lower, disabled: last, run: act(() => editor.commands.command(moveBlock(1))) },
     { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, apart: true, run: act(() => editor.view.dispatch(editor.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView())) },
   ];
 }

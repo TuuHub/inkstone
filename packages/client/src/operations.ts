@@ -25,6 +25,14 @@ export interface Files {
   elsewhere: number;
   moving: { done: number; of: number } | null;
   failed: number;
+  takes?: {
+    spaces: { space: string; files: number; bytes: number }[];
+    largest_posts: { post: string; title: string; files: number; bytes: number }[];
+    trash: { files: number; bytes: number };
+    unused: { files: number; bytes: number };
+    can_shrink: { files: number; bytes: number };
+  };
+  shrinking: { done: number; of: number; saved: number } | null;
   kept: string;
   bucket?: { address: string; folder: string; public: string };
 }
@@ -41,11 +49,11 @@ export interface Post {
   updated_at: string;
   open_comments: number;
   agents_changed?: { by: string; why?: string }[];
+  kind: 'note' | 'post' | 'snippet' | 'template';
   stage?: 'idea' | 'ready' | 'revising' | 'writing';
   under?: string | null;
   order?: number;
   notes_under?: number;
-  kind: 'note' | 'post';
   status?: 'archived' | 'deferred' | 'draft' | 'published';
   shared?: { url: string; comments: boolean; code?: string } | null;
   slug?: string;
@@ -117,6 +125,7 @@ export interface Space {
   repository?: { place: string; front: string; generator: string; address: string; branch: string } | null;
   notifies?: { id: string; name: string; address: string; trouble?: string }[];
   holds: number;
+  template: string;
 }
 
 export interface Speech {
@@ -199,7 +208,7 @@ export interface Operations {
     type?: string;
     /** What a picture shows, for whoever cannot see it. */
     shows?: string;
-    /** What a paper is called, such as report.pdf. Taken from the url when left out. */
+    /** What a paper is called, such as report.pdf. */
     name?: string;
   }, how?: How): Promise<{ address: string; markdown: string }>;
 
@@ -251,7 +260,7 @@ export interface Operations {
     drop_key?: boolean;
   }, how?: How): Promise<Space & { new_key?: string; reads_from: string; notify?: { id: string; secret?: string }; sent?: number }>;
 
-  /** Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. Says how it stands when nothing is given. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen. */
+  /** Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. When nothing is given, says how it stands and what takes the room. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen. */
   connect_storage(input?: {
     /** Address of the S3 API, such as https://<account>.r2.cloudflarestorage.com. */
     endpoint?: string;
@@ -273,33 +282,35 @@ export interface Operations {
     again?: string;
     /** Brings the files that lie elsewhere to where new ones go. Goes on by itself; ask again to see how far it is. */
     move?: boolean;
+    /** Makes pictures that are larger than a page can show smaller. Their addresses stay. Goes on by itself. */
+    shrink?: boolean;
   }, how?: How): Promise<Files>;
 
   /** A new draft, which nobody but the owner sees until it is published; or a new note, when space is one for notes. */
-  create_post(input: {
+  create_post(input?: {
     /** In the given language. */
-    title: string;
+    title?: string;
     /** One or two sentences for lists and search results. */
     excerpt?: string;
-    /** Only when search results should say something else than the title. */
+    /** Only when search results should not say the title. */
     seo_title?: string;
-    /** Only when search results should say something else than the excerpt. */
+    /** Only when search results should not say the excerpt. */
     seo_description?: string;
     /** The last part of the address, one for all languages. Words joined by hyphens. */
     slug?: string;
-    /** Tag names, the main one first. New names become new tags; look at list_tags before making one. */
+    /** Tag names, the main one first. New names become new tags; look at list_tags first. */
     tags?: string[];
-    /** Kept at the top of lists. */
+    /** At the top of lists. */
     featured?: boolean;
-    /** page: for everybody, but no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it. */
+    /** page: no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it. */
     visibility?: 'public' | 'page' | 'unlisted';
     /** How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does. */
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
-    /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back by itself, or "someday". Empty brings it back now. */
+    /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now. */
     deferred?: string;
     /** The cover: address of the picture for lists, link previews and the top of the page. */
     share_image?: string;
-    /** What the cover shows. */
+    /** What it shows. */
     share_image_alt?: string;
     /** The line under it. May hold [links](https://…). */
     share_image_caption?: string;
@@ -310,22 +321,26 @@ export interface Operations {
       /** Where they are found. */
       url?: string;
     } | null;
-    /** Names of authors from get_settings, in the order they are named. */
+    /** Names from get_settings, in their order. */
     authors?: string[];
     /** The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone. */
     published_at?: string;
-    /** Where it is kept: id or name. Moved into a site's space a note becomes a draft. What lies under it comes along to a space sorted by hand, and stays behind for one sorted by date. */
+    /** Where it is kept: id or name. Moved into a site's space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date. */
     space?: string;
-    /** In a space sorted by hand: the id of the one it lies under. Empty for the top. */
+    /** In a space sorted by hand: the id of its parent. Empty for the top. */
     under?: string;
-    /** In a space sorted by hand: among those beside it, the lowest first. */
+    /** In a space sorted by hand: the lowest first. */
     order?: number;
-    /** Where this text first appeared, when that is elsewhere. */
+    /** Where it first appeared, if elsewhere. */
     canonical?: string;
     /** Ask search engines to leave it out. */
     noindex?: boolean;
-    /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text but is not published. */
+    /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished. */
     translations?: string[];
+    /** Its look on paper, facts under the title such as the course, how headings are numbered. {} tells all it takes. */
+    sheet?: Record<string, unknown> | null;
+    /** The template a draft follows: its id, or homework, report, meeting. Empty for none. */
+    from?: string;
     /** What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. */
     fields?: Record<string, unknown>;
     /** Who may comment. */
@@ -341,6 +356,8 @@ export interface Operations {
     markdown?: string;
     /** Which language of it. The post's own when left out. */
     lang?: string;
+    /** Makes a new template or snippet. {date}, {author} and, in the title, {n} are filled in when used. */
+    kept_as?: 'template' | 'snippet';
   }, how?: How): Promise<Post & { issues: Issue[] }>;
 
   /** Cuts a picture down to a part of it. The whole one stays as it is, so put the new address in the text in place of the old one. Say what is wanted with `shape`, or name the part itself with `left`, `top`, `width` and `height`. All of these are shares of the picture from 0 to 1, counted from its top left. */
@@ -397,7 +414,7 @@ export interface Operations {
     markdown?: string;
     /** With markdown: the version read_post gave you, or your last edit_post. What others wrote since then stays. */
     version?: string;
-    /** What for, in a few words of the owner's language. The very same for all of one matter, in other posts too: they see it as one, and keep or take it back as one. */
+    /** What for, in a few words of the owner's language. The very same for all of one matter: they see it, keep it or take it back as one. */
     why?: string;
   }, how?: How): Promise<{
     changed: boolean;
@@ -438,14 +455,14 @@ export interface Operations {
   /** Everything you may read here as one zip: a Markdown file for each text, the pictures and sound beside them, and what Markdown cannot say as JSON. Gives an address to fetch it from. Whoever has that can, for an hour. */
   export_all(input?: Record<string, never>, how?: How): Promise<{ url: string; note: string }>;
 
-  /** The post or note as a file, as the owner gets it from Export: a Markdown file with its fields on top, or an address for a Word document or for pages that print themselves, to be kept as a PDF. */
+  /** The post or note as a file, as the owner gets it from Export: a Markdown file with its fields on top, or an address for a Word document, for Typst source, or for pages that print themselves, to be kept as a PDF. */
   export_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
     /** Which language of it. The post's own when left out. */
     lang?: string;
     /** markdown when left out. */
-    as?: 'markdown' | 'word' | 'pdf';
+    as?: 'markdown' | 'word' | 'pdf' | 'typst';
   }, how?: How): Promise<{ name?: string; markdown?: string; url?: string; note?: string }>;
 
   /** The AI models by the names that credits use. */
@@ -518,10 +535,12 @@ export interface Operations {
     space?: string;
     /** Only those right under this one. Empty for those at the top. */
     under?: string;
-    /** Only posts that are this. deferred: drafts the owner put off for now. archived: also notes. */
+    /** deferred: drafts the owner put off. archived: also notes. */
     status?: 'draft' | 'deferred' | 'published' | 'archived';
     /** Only drafts this far along. */
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
+    /** Templates to begin a post from, or snippets to put into one. */
+    kept_as?: 'template' | 'snippet';
     /** Only what changed after this time, such as 2026-05-01T09:00:00Z. */
     changed_since?: string;
     /** Words in the title, slug or text. */
@@ -606,9 +625,9 @@ export interface Operations {
   publish_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty takes back a time that was set. */
+    /** Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty takes that back. */
     at?: string;
-    /** For a post brought here that readers have at its address already: counts it as published on its published_at, and calls no site. */
+    /** For a post readers have at its address already: counts it as published on its published_at, and calls no site. */
     already_out?: boolean;
     /** For the owner: what changed and why it is ready. */
     note?: string;
@@ -632,11 +651,13 @@ export interface Operations {
     conventions?: string;
     conventions_version?: string;
     conventions_page?: string;
+    sheet?: Record<string, unknown>;
     reading: string;
     excerpt: string;
     seo_title: string;
     seo_description: string;
     credits: { model: string; note: string }[];
+    from?: string;
     words: number;
     version: string;
     markdown: string;
@@ -784,6 +805,8 @@ export interface Operations {
     steps?: boolean;
     /** The page that says how things are to be written there, such as the tone and how tags are used: its title, slug or id. Every agent is given it before it writes there. Several spaces can have the same. The owner is asked first. Empty for none. */
     conventions_page?: string;
+    /** What the owner begins there starts as this one: a template's title or id, or homework, report or meeting. Empty for a blank page. What you write there does not. */
+    template?: string;
     /** For a site: where its posts end up, such as https://example.com/blog/{slug}. {year}, {month} and {day} are the day it was published. Empty for pages of this server. */
     address?: string;
     /** For a site with the day in its addresses: where that day begins and ends, such as Asia/Shanghai. Empty for UTC. */
@@ -869,25 +892,25 @@ export interface Operations {
     title?: string;
     /** One or two sentences for lists and search results. */
     excerpt?: string;
-    /** Only when search results should say something else than the title. */
+    /** Only when search results should not say the title. */
     seo_title?: string;
-    /** Only when search results should say something else than the excerpt. */
+    /** Only when search results should not say the excerpt. */
     seo_description?: string;
     /** The last part of the address, one for all languages. Words joined by hyphens. */
     slug?: string;
-    /** Tag names, the main one first. New names become new tags; look at list_tags before making one. */
+    /** Tag names, the main one first. New names become new tags; look at list_tags first. */
     tags?: string[];
-    /** Kept at the top of lists. */
+    /** At the top of lists. */
     featured?: boolean;
-    /** page: for everybody, but no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it. */
+    /** page: no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it. */
     visibility?: 'public' | 'page' | 'unlisted';
     /** How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does. */
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
-    /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back by itself, or "someday". Empty brings it back now. */
+    /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now. */
     deferred?: string;
     /** The cover: address of the picture for lists, link previews and the top of the page. */
     share_image?: string;
-    /** What the cover shows. */
+    /** What it shows. */
     share_image_alt?: string;
     /** The line under it. May hold [links](https://…). */
     share_image_caption?: string;
@@ -898,22 +921,26 @@ export interface Operations {
       /** Where they are found. */
       url?: string;
     } | null;
-    /** Names of authors from get_settings, in the order they are named. */
+    /** Names from get_settings, in their order. */
     authors?: string[];
     /** The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone. */
     published_at?: string;
-    /** Where it is kept: id or name. Moved into a site's space a note becomes a draft. What lies under it comes along to a space sorted by hand, and stays behind for one sorted by date. */
+    /** Where it is kept: id or name. Moved into a site's space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date. */
     space?: string;
-    /** In a space sorted by hand: the id of the one it lies under. Empty for the top. */
+    /** In a space sorted by hand: the id of its parent. Empty for the top. */
     under?: string;
-    /** In a space sorted by hand: among those beside it, the lowest first. */
+    /** In a space sorted by hand: the lowest first. */
     order?: number;
-    /** Where this text first appeared, when that is elsewhere. */
+    /** Where it first appeared, if elsewhere. */
     canonical?: string;
     /** Ask search engines to leave it out. */
     noindex?: boolean;
-    /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text but is not published. */
+    /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished. */
     translations?: string[];
+    /** Its look on paper, facts under the title such as the course, how headings are numbered. {} tells all it takes. */
+    sheet?: Record<string, unknown> | null;
+    /** The template a draft follows: its id, or homework, report, meeting. Empty for none. */
+    from?: string;
     /** What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. */
     fields?: Record<string, unknown>;
     /** Who may comment. */
@@ -927,7 +954,7 @@ export interface Operations {
     }[];
     /** Put away, or brought back. */
     archived?: boolean;
-    /** What for, in a few words of the owner's language. The very same for all of one matter, in other posts too: they see it as one, and keep or take it back as one. */
+    /** What for, in a few words of the owner's language. The very same for all of one matter: they see it, keep it or take it back as one. */
     why?: string;
   }, how?: How): Promise<Post & { stands_now?: Record<string, unknown>; note?: string; issues: Issue[] }>;
 
@@ -937,17 +964,19 @@ export interface Operations {
     accent?: string | null;
     /** What is there when Inkstone is opened. */
     opens?: 'last' | 'all' | 'waiting' | 'new';
-    /** Posts lie closer together in the list. */
-    list_is_dense?: boolean;
-    /** Their covers. */
-    list_covers?: boolean;
-    /** How each begins. */
-    list_excerpts?: boolean;
-    /** Their tags. */
-    list_tags?: boolean;
+    /** The question marks that open the manual. */
+    help_buttons?: boolean;
+    /** What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space. */
+    sidebar_hides?: string[];
+    /** What is left out of the insert menu, all of it, such as gallery, video, h4, table, html, mark- and the name of a block, or code- and a language. Typing the name after / still finds it. */
+    insert_menu_hides?: string[];
+    /** Buttons over a text that are under More instead: preview, find, share, comments, speech, panel. */
+    bar_hides?: string[];
+    /** How much of each post the list says. */
+    post_list?: 'full' | 'compact' | 'titles';
     /** What the owner writes in, or null for the one of the library. */
     font?: 'sans' | 'serif' | 'kai' | 'mono' | null;
-    /** In px, 14 to 22. */
+    /** In px, 14 to 22. A phone may have its own. */
     text_size?: number;
     /** 1.4 to 2.2. */
     line_height?: number;
@@ -957,36 +986,88 @@ export interface Operations {
     indent?: boolean;
     /** A little air between Han characters and Latin letters. Nothing is put into the text. */
     space_between_scripts?: boolean;
-    /** What stays dark while the rest of the text steps back. */
-    focus?: 'off' | 'sentence' | 'paragraph';
-    /** The line that is written stays at the same height. */
-    typewriter?: boolean;
+    /** Keeps the line that is written at one height. With sentence or paragraph, all but that steps back. */
+    focus?: 'off' | 'typewriter' | 'sentence' | 'paragraph';
     /** How long the text is, over it. */
     length?: boolean;
     /** Marks words the browser does not know. */
     spelling?: boolean;
     /** Straight quotes, -- and ... become what they stand for as they are typed. */
     smart_punctuation?: boolean;
+    /** The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them. */
+    floating_tools?: boolean;
+    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, create C, side ⌘\, all G A, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓. */
+    shortcuts?: Record<string, string | null>;
     /** The id of who a new post is by, or null for the first of them. */
     author?: string | null;
   }, how?: How): Promise<{
     accent: string | null;
     opens: 'all' | 'last' | 'new' | 'waiting';
-    list_is_dense: boolean;
-    list_covers: boolean;
-    list_excerpts: boolean;
-    list_tags: boolean;
+    help_buttons: boolean;
+    sidebar_hides: string[];
+    insert_menu_hides: string[];
+    bar_hides: string[];
+    post_list: 'compact' | 'full' | 'titles';
     font: 'kai' | 'mono' | 'sans' | 'serif' | null;
     text_size: number;
     line_height: number;
     line_width: 'narrow' | 'regular' | 'wide';
     indent: boolean;
     space_between_scripts: boolean;
-    focus: 'off' | 'paragraph' | 'sentence';
-    typewriter: boolean;
+    focus: 'off' | 'paragraph' | 'sentence' | 'typewriter';
     length: boolean;
     spelling: boolean;
     smart_punctuation: boolean;
+    floating_tools: boolean;
+    shortcuts: {
+      all?: string | null;
+      archive?: string | null;
+      block?: string | null;
+      bold?: string | null;
+      bullets?: string | null;
+      commands?: string | null;
+      comment?: string | null;
+      copy?: string | null;
+      create?: string | null;
+      defer?: string | null;
+      drafts?: string | null;
+      export?: string | null;
+      find?: string | null;
+      guide?: string | null;
+      heading1?: string | null;
+      heading2?: string | null;
+      heading3?: string | null;
+      help?: string | null;
+      highlight?: string | null;
+      history?: string | null;
+      inline?: string | null;
+      italic?: string | null;
+      link?: string | null;
+      lower?: string | null;
+      move?: string | null;
+      name?: string | null;
+      numbers?: string | null;
+      page?: string | null;
+      pin?: string | null;
+      preview?: string | null;
+      properties?: string | null;
+      publish?: string | null;
+      published?: string | null;
+      quote?: string | null;
+      raise?: string | null;
+      remove?: string | null;
+      search?: string | null;
+      settings?: string | null;
+      side?: string | null;
+      status?: string | null;
+      strike?: string | null;
+      tags?: string | null;
+      under?: string | null;
+      underline?: string | null;
+      unlisted?: string | null;
+      unpublish?: string | null;
+      waiting?: string | null;
+    };
     author: string | null;
   }>;
 

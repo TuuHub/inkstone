@@ -1,0 +1,18 @@
+---
+import { homeOf } from '../posts.ts';
+import { wordsIn } from '../words.ts';
+import Icon from './Icon.astro';
+
+const { lang } = Astro.props as { lang: string };
+const say = wordsIn(lang);
+---
+<dialog class="search" aria-label={say.search} data-from={`${homeOf(lang)}search.json`}>
+  <div class="w">
+    <div class="ask">
+      <input type="search" placeholder={say.find} aria-label={say.find} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-controls="found" aria-expanded="true" aria-autocomplete="list" />
+      <button type="button" data-close aria-label={say.close} title={say.close}><Icon name="close" /></button>
+    </div>
+    <ol id="found" role="listbox" aria-label={say.search}></ol>
+    <p class="none" role="status" data-none={say.none}></p>
+  </div>
+</dialog>

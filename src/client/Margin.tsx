@@ -11,11 +11,14 @@ import type { Quoted } from '#core/shared/text/places.ts';
 import { t } from '#core/shared/words.ts';
 import { ask as answers, useAskAgain } from './answers.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
+import { glides } from './keyboard.ts';
 import { allows, isMe, nameOf, NOBODY, useAgents, usePost, useWorld, type World } from './library.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
+import { still } from '#ui/hooks.ts';
 import { AgentMark, ByMark } from './Marks.tsx';
-import { FIELD_NAMES } from './parts.tsx';
-import { ago, Button, composing, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
+import { FIELD_NAMES, useGrown } from './parts.tsx';
+import { frameOf, scrollerOf } from './scroll.ts';
+import { ago, Button, composing, fadeOut, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
 import { remove, undoing } from './undo.ts';
 
 export interface Thread { first: Remark; answers: Remark[] }
@@ -23,6 +26,12 @@ export interface Thread { first: Remark; answers: Remark[] }
 export type Draft = Required<Quoted>;
 export const DRAFT = 'draft';
 const GAP = 8;
+/** Of whoever speaks, on a phone. */
+const FACE = 32;
+/** Around the words it is about, there. */
+const ROOM = 16;
+/** By then the text has scrolled to them, or a keyboard has gone. */
+const SCROLLS_MS = 600;
 /** Under what stands at the top while there is more than one change. */
 const BAR = 48;
 
@@ -95,12 +104,12 @@ function Said({ text }: { text: string }) {
 /** Whether whoever is at this screen said it. */
 const isMine = (world: World, remark: Remark) => (world.guest ? remark.guest?.id === 'me' : isMe(world, remark.by));
 
-function Who({ remark }: { remark: Remark }) {
+function Who({ remark, face }: { remark: Remark; face?: number }) {
   const world = useWorld();
   const { by, guest, createdAt } = remark;
   return (
     <span className="remark-who">
-      <ByMark by={by} guest={guest?.name} />
+      <ByMark by={by} guest={guest?.name} size={face} />
       <b>{isMine(world, remark) ? t('Me') : guest?.name ?? nameOf(world, by)}</b>
       {guest && !world.guest && <span className="remark-guest">{t('Guest')}</span>}
       <time dateTime={createdAt}>{ago(createdAt)}</time>
@@ -113,15 +122,20 @@ const wordsOf = (content: object[]): string => content.map((node) => {
   return text || wordsOf(inside) || (type === 'hardBreak' ? ' ' : '');
 }).join(' ').trim();
 
+const LOOKS = { bold: 'strong', italic: 'em', underline: 'u', strike: 's', highlight: 'mark', code: 'code' } as const;
+/** With what it looks like, as that may be all that changes. */
+const looked = ({ text = '', marks = [] }: { text?: string; marks?: { type: string }[] }): React.ReactNode =>
+  marks.reduce<React.ReactNode>((inside, { type }) => { const Tag = LOOKS[type as keyof typeof LOOKS]; return Tag ? <Tag>{inside}</Tag> : inside; }, text);
+
 /** A change in words, for where the text itself cannot show it. */
 function Change({ quote, edit }: { quote: string; edit: Edit }) {
-  const come = edit.inline ? edit.content.map((node) => (node as { text?: string }).text ?? '').join('') : wordsOf(edit.content);
+  const come = edit.inline ? edit.content.map((node, index) => <React.Fragment key={index}>{looked(node)}</React.Fragment>) : wordsOf(edit.content);
   return (
     <p className="remark-change">
       {quote && <del>{quote}</del>}
-      {quote && come && ' '}
-      {come && <ins>{come}</ins>}
-      {!quote && !come && t('Another block')}
+      {quote && come.length > 0 && ' '}
+      {come.length > 0 && <ins>{come}</ins>}
+      {!quote && !come.length && t('Another block')}
     </p>
   );
 }
@@ -197,7 +211,7 @@ function Whom({ ask: { agents, beside, asks, toPerson, pick }, open, onOpen }: {
       placement="bottom-start"
       open={open}
       onOpen={onOpen}
-      button={(props) => <Button className="remark-whom" {...props}>{asks ? <><ByMark by={asks} />{t('Ask {name}', { name: nameOf(world, asks) })}</> : t(toPerson ? 'Who to ask' : 'Ask nobody')}<Icon name="down" size={12} /></Button>}
+      button={(props) => <Button className="remark-whom" {...props}>{asks ? <><ByMark by={asks} />{t('Ask {name}', { name: nameOf(world, asks) })}</> : t(toPerson ? 'Who to ask' : 'Ask nobody')}<Icon name="down" small /></Button>}
     >
       {(shut) => (
         <Menu
@@ -253,6 +267,7 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
   const [name, setName] = React.useState('');
   const field = React.useRef<HTMLTextAreaElement>(null);
   const caller = React.useRef<HTMLInputElement>(null);
+  useGrown(field, text);
   // A guest says who they are once, with the first thing they write.
   const nameless = guest !== undefined && !guest.name;
   React.useEffect(() => {
@@ -299,7 +314,8 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
   );
 }
 
-function Entry({ remark, active, tools, waits = false }: { remark: Remark; active: boolean; tools?: React.ReactNode; /** An agent has not answered it yet. */ waits?: boolean }) {
+interface Seen { active: boolean; /** How large whoever speaks is shown. */ face?: number }
+function Entry({ remark, active, face, tools, waits = false, children }: Seen & { remark: Remark; tools?: React.ReactNode; /** An agent has not answered it yet. */ waits?: boolean; /** What it is about, where it has no words for that. */ children?: React.ReactNode }) {
   const world = useWorld();
   const { sync } = world;
   const [editing, setEditing] = React.useState(false);
@@ -315,7 +331,7 @@ function Entry({ remark, active, tools, waits = false }: { remark: Remark; activ
   return (
     <div className="remark-entry">
       <div className="remark-top">
-        <Who remark={remark} />
+        <Who remark={remark} face={face} />
         {active && !remark.edit && !remark.wish && items.length > 0 && (
           <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
             {(shut) => <Menu items={items} onDone={shut} />}
@@ -323,6 +339,7 @@ function Entry({ remark, active, tools, waits = false }: { remark: Remark; activ
         )}
         {tools}
       </div>
+      {children}
       {editing
         ? <Field label={t('Comment@margin')} start={remark.text} send={t('Save')} focus onSend={(text) => { sync.update('remark', remark.id, { text }); setEditing(false); }} onQuit={() => setEditing(false)} />
         : remark.text && <Said text={remark.text} />}
@@ -331,48 +348,64 @@ function Entry({ remark, active, tools, waits = false }: { remark: Remark; activ
   );
 }
 
-function Card({ thread, editor, active, lost, plain = false }: { thread: Thread; editor: Editor | null; active: boolean; lost: boolean; plain?: boolean }) {
+/** What was said, and what became of it. `whole`: a change is told in words too, where the text beside it is not seen. */
+function Talk({ thread, active, lost, whole = false, face, tools }: Seen & { thread: Thread; lost: boolean; whole?: boolean; tools?: React.ReactNode }) {
   const world = useWorld();
   const { first, answers } = thread;
-  const ask = useAsk(first.post, thread);
-  const may = useMay(first.post);
   // Only the last word to an agent is still waiting for one.
   const asked = answers.findLast((remark) => remark.asks) ?? (first.asks ? first : null);
   const waits = !world.guest && asked && !answers.some(({ by, createdAt }) => by === asked.asks && createdAt > asked.createdAt) ? asked.id : null;
-  const change = first.edit;
-  const offer = offers(thread);
-  const stuck = change !== null && (!editor || lost);
-  const drop = () => close(world, thread, 'left');
-  const accept = () => take(world, editor, [thread]);
-  const done = () => close(world, thread, 'done');
-  const speaks = world.guest !== undefined || may('suggest');
-  // A change is made by whoever may write.
-  const settles = offer ? may('write') : may('suggest');
-  const tools = plain || !settles ? null : offer ? (
-    <>
-      <Button icon="close" label={t('Reject')} onClick={(event) => { event.stopPropagation(); drop(); }} />
-      <Button icon="check" label={t('Accept')} disabled={stuck} onClick={(event) => { event.stopPropagation(); accept(); }} />
-    </>
-  ) : <Button icon="check" label={t('Resolve')} onClick={(event) => { event.stopPropagation(); done(); }} />;
   return (
     <>
-      <Entry remark={first} active={active} tools={tools} waits={waits === first.id} />
-      {change && (plain || lost || !first.text) && <Change quote={first.quote} edit={change} />}
-      {first.wish && <Other post={first.post} wish={first.wish} />}
-      {!change && (plain || lost) && first.quote && <p className="remark-quote">{first.quote}</p>}
+      <Entry remark={first} active={active} face={face} tools={tools} waits={waits === first.id}>
+        {first.edit && (whole || lost || !first.text) && <Change quote={first.quote} edit={first.edit} />}
+        {first.wish && <Other post={first.post} wish={first.wish} />}
+        {!first.edit && !whole && lost && first.quote && <p className="remark-quote">{first.quote}</p>}
+      </Entry>
       {lost && <p className="remark-lost">{t('The words here have changed')}</p>}
-      {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} waits={waits === remark.id} />)}
-      {active && speaks && <Field label={first.guest && !world.guest ? t('Reply to {name}', { name: first.guest.name }) : t('Reply')} send={t('Reply')} ask={ask} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text, asks: ask.asks }); }} />}
-      {plain && settles && (
-        <div className="remark-do">
-          {offer ? (
-            <>
-              <Button onClick={drop}>{t('Reject')}</Button>
-              <Button kind="plain" disabled={stuck} onClick={accept}>{t('Accept')}</Button>
-            </>
-          ) : <Button onClick={done}>{t('Resolve')}</Button>}
-        </div>
-      )}
+      {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} face={face} waits={waits === remark.id} />)}
+    </>
+  );
+}
+
+function Reply({ thread: { first, answers } }: { thread: Thread }) {
+  const world = useWorld();
+  const ask = useAsk(first.post, { first, answers });
+  const may = useMay(first.post);
+  if (world.guest === undefined && !may('suggest')) return null;
+  return <Field label={first.guest && !world.guest ? t('Reply to {name}', { name: first.guest.name }) : t('Reply')} send={t('Reply')} ask={ask} onSend={(text) => { world.sync.createRemark({ post: first.post, body: first.body, parent: first.id, text, asks: ask.asks }); }} />;
+}
+
+/** How it can end. */
+function useEnds(thread: Thread | undefined, editor: Editor | null, lost: boolean) {
+  const world = useWorld();
+  const may = useMay(thread?.first.post ?? '');
+  if (!thread) return null;
+  const offer = offers(thread);
+  // A change is made by whoever may write.
+  if (!may(offer ? 'write' : 'suggest')) return null;
+  const end = (then: () => void) => (event: React.MouseEvent) => { event.stopPropagation(); then(); };
+  return {
+    offer,
+    stuck: Boolean(thread.first.edit) && (!editor || lost),
+    drop: end(() => close(world, thread, 'left')),
+    accept: end(() => take(world, editor, [thread])),
+    done: end(() => close(world, thread, 'done')),
+  };
+}
+
+function Card({ thread, editor, active, lost }: { thread: Thread; editor: Editor | null; active: boolean; lost: boolean }) {
+  const ends = useEnds(thread, editor, lost);
+  const tools = ends && (ends.offer ? (
+    <>
+      <Button icon="close" label={t('Reject')} onClick={ends.drop} />
+      <Button icon="check" label={t('Accept')} disabled={ends.stuck} onClick={ends.accept} />
+    </>
+  ) : <Button icon="check" label={t('Resolve')} onClick={ends.done} />);
+  return (
+    <>
+      <Talk thread={thread} active={active} lost={lost} tools={tools} />
+      {active && <Reply thread={thread} />}
     </>
   );
 }
@@ -513,7 +546,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
   );
 }
 
-/** On a phone: one at a time under the text, with a way to the next. */
+/** On a phone: one at a time under the text. At its top is what it is about, and under the thumb the answer and the way to the others. */
 export function Dock(props: MarginProps & { onClose: () => void }) {
   const { editor, threads, active, onActive, draft, onDraft, onClose } = props;
   const { ask, send } = useSend(props);
@@ -521,6 +554,8 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
   const order = [...threads].sort((a, b) => (at.get(a.first.id)?.from ?? 0) - (at.get(b.first.id)?.from ?? 0));
   const index = Math.max(0, order.findIndex(({ first }) => first.id === active));
   const thread = order[index];
+  const lost = Boolean(thread?.first.start) && !at.has(thread!.first.id);
+  const ends = useEnds(draft ? undefined : thread, editor, lost);
   const last = React.useRef(0);
   React.useEffect(() => {
     // Done with one: on to what came after it.
@@ -528,27 +563,81 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
     else last.current = index;
     if (!draft && !thread) onClose();
   });
+  const sheet = React.useRef<HTMLElement>(null);
+  // All of Safari stands still for a moment while it brings the keyboard. What has set out by then is not seen to go.
+  React.useEffect(() => glides(sheet, { duration: 380, easing: 'cubic-bezier(0.38, 0.7, 0.125, 1)' }, true), []);
+  React.useLayoutEffect(() => { const element = sheet.current; return () => { if (element) fadeOut(element); }; }, []);
+  const shown = draft ? null : thread?.first.id;
+  // From one to the next it grows or sinks to its new height.
+  const height = React.useRef({ seen: 0, goal: 0 });
+  React.useEffect(() => {
+    const element = sheet.current;
+    if (!element) return;
+    const watch = new ResizeObserver(() => { height.current.seen = element.offsetHeight; });
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
+  React.useLayoutEffect(() => {
+    const element = sheet.current;
+    if (!element) return;
+    const { seen } = height.current;
+    for (const one of element.getAnimations()) if (one.id === 'height') one.cancel();
+    const goal = height.current.goal = element.offsetHeight;
+    if (seen && seen !== goal && !still()) element.animate({ height: [`${seen}px`, `${goal}px`] }, { id: 'height', duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+  }, [shown]);
+  const went = React.useRef({ to: 0, at: 0 });
+  const seek = useLatest(() => {
+    const place = shown && at.get(shown);
+    if (!place) return;
+    // The words stay to be seen between the line at the top and the sheet, which may still be on its way.
+    const scroller = scrollerOf(editor!.view.dom);
+    const [from, to] = [frameOf(scroller).top, window.innerHeight - height.current.goal];
+    const { top, bottom } = editor!.view.coordsAtPos(place.from);
+    // Only as far as it has to, with a line or two of what is around them.
+    const by = bottom > to - ROOM ? bottom - to + 3 * ROOM : top < from + ROOM ? top - from - 3 * ROOM : 0;
+    if (!by) return;
+    went.current = { to: scroller.scrollTop + by, at: performance.now() };
+    scroller.scrollTo({ top: went.current.to, behavior: still() ? 'auto' : 'smooth' });
+  });
+  React.useEffect(() => seek(), [shown, seek]);
   if (!draft && !thread) return null;
+  // A change says itself what it is about.
+  const change = !draft && offers(thread!);
+  const about = draft ? draft.quote : change ? '' : thread!.first.quote;
+  const quit = () => { if (draft) onDraft(null); onClose(); };
+  // While the text still scrolls Safari does not know where the page is, and throws it about when a keyboard comes. It goes the rest of its way after that.
+  const cut = React.useRef(false);
+  const halt = () => {
+    const text = editor && scrollerOf(editor.view.dom);
+    if (!text) return;
+    cut.current = performance.now() - went.current.at < SCROLLS_MS && Math.abs(went.current.to - text.scrollTop) > 1;
+    text.scrollTo({ top: text.scrollTop, behavior: 'instant' });
+  };
+  const resume = () => { if (cut.current) window.setTimeout(() => { if (sheet.current?.contains(document.activeElement)) return; cut.current = false; seek(); }, SCROLLS_MS); };
   return (
-    <aside className="dock" aria-label={t('Comments@margin')}>
-      {draft ? (
-        <section className="remark" data-active="">
-          <p className="remark-quote">{draft.quote}</p>
-          <Field label={t('Comment@margin')} send={t('Send')} focus ask={ask} onSend={send} onQuit={() => { onDraft(null); onClose(); }} />
-        </section>
-      ) : (
-        <>
-          <div className="dock-top">
+    <aside ref={sheet} className="dock" data-draft={draft ? '' : undefined} aria-label={t('Comments@margin')} onTouchStart={halt} onBlur={resume}>
+      <div className="dock-top">
+        {about ? <p className="remark-quote">{about}</p> : <b>{t(change ? 'Suggested change' : 'Comment@margin')}</b>}
+        {ends && !ends.offer && <Button icon="check" onClick={ends.done}>{t('Resolve')}</Button>}
+        <Button icon="close" label={t('Collapse')} onClick={quit} />
+      </div>
+      {!draft && <div key={thread!.first.id} className="dock-said"><Talk thread={thread!} active lost={lost} whole face={FACE} /></div>}
+      {ends?.offer && (
+        <div className="dock-ends">
+          <Button kind="plain" onClick={ends.drop}>{t('Reject')}</Button>
+          <Button kind="main" disabled={ends.stuck} onClick={ends.accept}>{t('Accept')}</Button>
+        </div>
+      )}
+      <div className="dock-foot">
+        {!draft && order.length > 1 && (
+          <div className="dock-way">
             <Button icon="left" label={t('Previous')} disabled={index === 0} onClick={() => onActive(order[index - 1]!.first.id)} />
             <span>{index + 1} / {order.length}</span>
             <Button icon="right" label={t('Next')} disabled={index === order.length - 1} onClick={() => onActive(order[index + 1]!.first.id)} />
-            <Button icon="close" label={t('Collapse')} onClick={onClose} />
           </div>
-          <section className="remark" data-active="">
-            <Card key={thread!.first.id} thread={thread!} editor={editor} active lost={Boolean(thread!.first.start) && !at.has(thread!.first.id)} plain />
-          </section>
-        </>
-      )}
+        )}
+        {draft ? <Field label={t('Comment@margin')} send={t('Send')} focus ask={ask} onSend={send} onQuit={quit} /> : <Reply key={thread!.first.id} thread={thread!} />}
+      </div>
     </aside>
   );
 }

@@ -9,7 +9,7 @@ import { done, json, no, reads, sent, type Env } from './door.ts';
 
 const PICTURE_LIMIT = 10 * 1024 * 1024;
 
-export const account = ({ store, auth, files, introduce, hangUp, prefer }: House) => new Hono<Env>()
+export const account = ({ store, auth, files, introduce, hangUp, prefs, prefer }: House) => new Hono<Env>()
   // From the owner at first what the site is called as well.
   .post('/account', reads, async (c) => {
     const me = c.get('me');
@@ -39,6 +39,7 @@ export const account = ({ store, auth, files, introduce, hangUp, prefer }: House
   .delete('/account/password', reads, (c) => { auth.dropPassword(c.get('me').id); return done(); })
 
   // How they like it here. Every page of theirs hears of it by its socket.
+  .get('/account/prefs', reads, (c) => json({ prefs: prefs.of(c.get('me').id) }))
   .patch('/account/prefs', reads, async (c) => {
     const wrong = prefer(c.get('me').id, await sent(c));
     return wrong ? no(400, wrong) : done();

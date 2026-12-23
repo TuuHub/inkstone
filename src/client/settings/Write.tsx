@@ -4,15 +4,17 @@
 import * as React from 'react';
 
 import type { Font } from '#core/shared/model.ts';
-import { LEADINGS, SIZES, type Prefs } from '#core/shared/prefs.ts';
-import { t } from '#core/shared/words.ts';
-import { Icon } from '../icons.tsx';
+import { LEADINGS, SIZES, textSize, type Prefs } from '#core/shared/prefs.ts';
+import { sentence, t } from '#core/shared/words.ts';
+import { Icon } from '#ui/icons.tsx';
 import { allows, languageName, ownName, useSettings, useWorld } from '../library.tsx';
 import { FONT_NAMES, loadFace } from '../look.ts';
-import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
-import { prefer, usePrefs } from '../prefs.ts';
-import { Button, Picker, Pop } from '../ui/ui.tsx';
-import { Pic, Pics, Slide, SwitchRow } from './parts.tsx';
+import { Choose, ChooseAny, Group, SetRow as Row, Tabs } from '../parts.tsx';
+import { prefer, setTextSize, usePrefs } from '../prefs.ts';
+import { KIND } from '../screen.ts';
+import { canKeep, clearsSoon, setOffline, useOfflineMode } from '../sync/offline.ts';
+import { Button, Pic, Picker, Pics, Pop, Slide, SwitchRow } from '../ui/ui.tsx';
+import { RestorePrefs } from './parts.tsx';
 
 // --- The text above --------------------------------------------------------------------
 
@@ -39,7 +41,7 @@ const SAMPLES: Record<'zh' | 'en', { title: string; text: string[][] }> = {
 function Sample({ focus }: { focus: Prefs['focus'] }) {
   const [main = ''] = useSettings().languages;
   const { title, text } = SAMPLES[main.startsWith('zh') ? 'zh' : 'en'];
-  const on = focus === 'off' ? undefined : '';
+  const on = focus === 'off' || focus === 'typewriter' ? undefined : '';
   return (
     <div className="show-text" lang={main.startsWith('zh') ? main : 'en'} aria-hidden="true">
       <div className="column">
@@ -87,14 +89,14 @@ function Languages() {
   return (
     <>
       <Row name={t('Language')} icon="tongue">
-        <Pop label={t('Language')} className="hang-picker" placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{ownName(main)}<Icon name="down" size={12} /></Button>}>
+        <Pop label={t('Language')} className="hang-picker" placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{ownName(main)}<Icon name="down" small /></Button>}>
           {(close) => <PickLanguage without={[main]} onPick={(code) => { sync.set({ languages: [code, ...others.filter((other) => other !== code)] }); close(); }} />}
         </Pop>
       </Row>
       <Row name={t('Translations')} icon="swap">
         <span className="chips">
           {others.map((code) => (
-            <button key={code} type="button" className="chip" title={t('Remove {name}', { name: languageName(code) })} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" size={10} /></button>
+            <button key={code} type="button" className="chip" title={t('Remove {name}', { name: languageName(code) })} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" small /></button>
           ))}
           <Pop label={t('Add translation')} className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" label={t('Add translation')} {...props} />}>
             {(close) => <PickLanguage without={languages} onPick={(code) => { sync.set({ languages: [...languages, code] }); close(); }} />}
@@ -121,10 +123,40 @@ function NewPosts() {
   );
 }
 
+// --- Without a network ----------------------------------------------------------------------
+
+const inMegabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6)).toLocaleString()} MB`;
+
+/** For this device alone, so no other one is told, nor an agent. */
+function OfflineMode() {
+  const { on, state, done, of, bytes, lost } = useOfflineMode();
+  if (!canKeep()) return <Group name={t('This device')}><Row name={t('Offline mode')} icon="cloud-off"><span className="set-aside">{t('Needs HTTPS')}</span></Row></Group>;
+  const words = { keeping: t('Downloading'), ready: t('Ready to use offline'), waits: t('Continues once connected'), full: t('Not enough space') }[state];
+  return (
+    <Group name={t('This device')}>
+      <SwitchRow name={t('Offline mode')} icon="cloud-off" on={on} onChange={setOffline} />
+      {on && (
+        <div className="set-row" role="status">
+          <Icon name={state === 'ready' ? 'check' : state === 'full' ? 'warn' : 'cloud'} />
+          <span>{words}</span>
+          <div><span className="set-aside">{state === 'ready' ? sentence([...(lost ? [t('{n} picture unavailable|{n} pictures unavailable', { n: lost })] : []), ...(bytes ? [inMegabytes(bytes)] : [])]) : of ? `${done}/${of}` : ''}</span></div>
+        </div>
+      )}
+      {on && clearsSoon() && <Row name={t('Add to the home screen, or Safari may clear it')} icon="phone" />}
+    </Group>
+  );
+}
+
 // --- The page ------------------------------------------------------------------------------
 
 const WIDTHS: [Prefs['width'], string][] = [['narrow', t('Narrow')], ['regular', t('Regular')], ['wide', t('Wide@width')]];
-const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['sentence', t('Sentence')], ['paragraph', t('Paragraph')]];
+const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['typewriter', t('Typewriter@focus')], ['sentence', t('Sentence')], ['paragraph', t('Paragraph')]];
+const SHOWN = [['tools', t('Floating tools'), 'letter'], ['count', t('Word count'), 'hash']] as const;
+const TYPED = [['spell', t('Spell check'), 'spell'], ['quotes', t('Smart punctuation'), 'marks']] as const;
+
+const LAID = ['size', 'leading', 'width', 'indent', 'spaced'] as const;
+/** A phone has a text size of its own. */
+const lay = ({ size, ...rest }: Partial<Prefs>) => { if (size !== undefined) setTextSize(size); prefer(rest); };
 
 export function Write() {
   const prefs = usePrefs();
@@ -138,21 +170,20 @@ export function Write() {
       <Pics label={t('Writing font')} inRow={4} tall={70}>
         {FONT_NAMES.map(([id, name]) => <Pic key={id} name={name} on={font === id} onPick={() => prefer({ font: id })}><b className="pic-face" data-id={id}>{t('Aa')}</b></Pic>)}
       </Pics>
-      <Group name={t('Typesetting')}>
-        <Row name={t('Font size')} icon="text"><Slide label={t('Font size')} value={prefs.size} {...SIZES} onChange={(size) => prefer({ size })} /></Row>
+      <Group name={t('Typesetting')} tail={<RestorePrefs of={LAID} now={{ ...prefs, size: textSize(prefs, KIND) }} set={lay} />}>
+        <Row name={t('Font size')} icon="text"><Slide label={t('Font size')} value={textSize(prefs, KIND)} {...SIZES} onChange={setTextSize} /></Row>
         <Row name={t('Line height')} icon="leading"><Slide label={t('Line height')} value={prefs.leading} {...LEADINGS} onChange={(leading) => prefer({ leading })} /></Row>
         <Row name={t('Line width')} icon="measure"><Tabs label={t('Line width')} value={prefs.width} options={WIDTHS} onChange={(width) => prefer({ width })} /></Row>
         <SwitchRow name={t('First-line indent')} icon="indent" on={prefs.indent} onChange={(indent) => prefer({ indent })} />
         <SwitchRow name={t('Space between Chinese and Latin')} icon="between" on={prefs.spaced} onChange={(spaced) => prefer({ spaced })} />
       </Group>
       <Group name={t('Editing')}>
-        <Row name={t('Focus mode')} icon="focus"><Tabs label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
-        <SwitchRow name={t('Typewriter scrolling')} icon="keyboard" on={prefs.typewriter} onChange={(typewriter) => prefer({ typewriter })} />
-        <SwitchRow name={t('Word count')} icon="hash" on={prefs.count} onChange={(count) => prefer({ count })} />
-        <SwitchRow name={t('Spell check')} icon="spell" on={prefs.spell} onChange={(spell) => prefer({ spell })} />
-        <SwitchRow name={t('Smart punctuation')} icon="marks" on={prefs.quotes} onChange={(quotes) => prefer({ quotes })} />
+        <Row name={t('Focus mode')} icon="focus"><Choose label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
+        <Row name={t('Show@list')} icon="eye"><ChooseAny label={t('Show@list')} on={prefs} options={SHOWN} onChange={(id, on) => prefer({ [id]: on })} /></Row>
+        <Row name={t('Typing aids')} icon="keyboard"><ChooseAny label={t('Typing aids')} on={prefs} options={TYPED} onChange={(id, on) => prefer({ [id]: on })} /></Row>
       </Group>
       <NewPosts />
+      <OfflineMode />
     </>
   );
 }

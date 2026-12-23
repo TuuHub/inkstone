@@ -7,7 +7,10 @@ import * as React from 'react';
 import type { Blocks } from '#core/shared/blocks/draw.ts';
 import { LINED } from '#core/shared/text/cards.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon, type IconName } from '../icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
+import { asLast } from '../prefs.ts';
+import { KEYS } from '../shortcuts.ts';
+import { setAlign, SIDES } from './align.ts';
 import { insertBlock } from './blocks.ts';
 import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
@@ -32,6 +35,10 @@ export interface SlashItem {
   own?: boolean;
   /** One of so many that it is only there for whoever asks for it. */
   rest?: boolean;
+  /** Somebody left it out. */
+  out?: boolean;
+  /** The first after those used last. */
+  apart?: boolean;
 }
 
 export const icon = (name: IconName) => <Icon name={name} />;
@@ -112,11 +119,12 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'bullet', turns: true, label: t('Bulleted list'), hint: '-', words: ['list', 'bullet', 'ul', 'liebiao', 'lb', 'wuxu'], icon: icon('bullet'), run: (editor) => editor.commands.toggleBulletList() },
     { id: 'ordered', turns: true, label: t('Numbered list'), hint: '1.', words: ['ordered', 'number', 'ol', 'list', 'bianhao', 'bhlb', 'youxu', '有序'], icon: icon('ordered'), run: (editor) => editor.commands.toggleOrderedList() },
     { id: 'task', turns: true, label: t('To-do'), hint: '[ ]', words: ['task', 'todo', 'check', 'checklist', 'list', 'daiban', 'db', 'renwu', '任务', '清单'], icon: icon('task'), run: (editor) => editor.commands.toggleTaskList() },
+    ...SIDES.map(({ id, label, icon: name, words, align }): SlashItem => ({ id, turns: true, rest: true, label, words, icon: icon(name), run: (editor) => { setAlign(editor, align); } })),
     { id: 'callout', label: t('Callout'), words: ['callout', 'note', 'tip', 'info', 'tishi', 'tsk', 'ts', '提示'], icon: icon('bulb'), run: block('callout') },
     { id: 'toggle', label: t('Toggle'), words: ['toggle', 'details', 'collapse', 'accordion', 'zhedie', 'zd'], icon: icon('toggle'), run: block('toggle') },
     { id: 'table', label: t('Table'), words: ['table', 'grid', 'biaoge', 'bg'], icon: icon('table'), run: table },
     { id: 'button', label: t('Button'), words: ['button', 'cta', 'anniu', 'an'], icon: icon('press'), run: block('button') },
-    { id: 'code', turns: true, label: t('Code block'), hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock() },
+    { id: 'code', turns: true, label: t('Code block'), hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock(asLast()) },
     { id: 'note', label: t('Footnote'), hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },
     { id: 'math', label: t('Formula'), hint: '$$', words: ['formula', 'equation', 'math', 'latex', 'tex', 'gongshi', 'gs', 'shuxue', '数学', '方程'], icon: icon('sum'), run: block('equation') },
     { id: 'inline-math', label: t('Inline formula'), hint: '$x$', words: ['formula', 'math', 'latex', 'tex', 'inline', 'gongshi', 'hngs', 'hangneigongshi', '数学'], icon: icon('sum'), run: (editor) => editor.commands.command(({ tr, dispatch }) => {
@@ -129,7 +137,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'credit', label: t('AI credits'), words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: glyph('AI'), run: () => actions.credit() },
     { id: 'html', label: 'HTML', words: ['html', 'code', 'script', 'svg', 'daima'], icon: icon('code'), run: block('htmlBlock') },
     ...ownItems(blocks),
-    { id: 'help', label: t('Writing help'), hint: '⌘/', words: ['help', 'syntax', 'ask', 'bangzhu', 'yufa', 'wen', '怎么写', '语法', '问'], icon: icon('help'), run: () => actions.help() },
+    { id: 'help', label: t('Writing help'), hint: KEYS.help, words: ['help', 'syntax', 'ask', 'bangzhu', 'yufa', 'wen', '怎么写', '语法', '问'], icon: icon('help'), run: () => actions.help() },
   ];
 }
 
@@ -174,6 +182,19 @@ export function matchItems(items: SlashItem[], raw: string): SlashItem[] {
     .map((entry) => entry.item);
 }
 
+/** Those used last come first, in the order they always have: they would change places with every use otherwise. */
+export function usedFirst(items: SlashItem[], recent: readonly string[]): SlashItem[] {
+  const near = items.filter(({ id, out }) => recent.includes(id) && !out).map((item) => ({ ...item, rest: false }));
+  if (!near.length) return items;
+  const others = items.filter((item) => !near.some(({ id }) => id === item.id));
+  const first = others.find(({ rest }) => !rest);
+  return [...near, ...others.map((item) => (item === first ? { ...item, apart: true } : item))];
+}
+
+// --- Leaving some out ----------------------------------------------------------------
+
+/** Without those somebody has no use for, except for whoever asks for them by name. The help always stays. */
+export const without = (items: SlashItem[], out: readonly string[]): SlashItem[] => (out.length ? items.map((item) => (out.includes(item.id) && item.id !== 'help' ? { ...item, rest: true, out: true } : item)) : items);
 type KeyHandler = (event: KeyboardEvent) => boolean;
 
 export interface SlashOptions {
@@ -335,6 +356,7 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH, ask }:
           role="option"
           aria-selected={index === active}
           className="row"
+          data-apart={(item.apart && !state.query) || undefined}
           // pointermove, not enter: a menu that opens under a resting mouse
           // must not take its highlight from it.
           onPointerMove={() => setActive(index)}

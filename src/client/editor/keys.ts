@@ -1,10 +1,16 @@
-import { Extension } from '@tiptap/core';
+import { Extension, type Editor } from '@tiptap/core';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 
+import type { TextKeyName } from '#core/shared/keys.ts';
+import { asLast } from '../prefs.ts';
 import { isShownFirst, openPost, router } from '../route.ts';
+import { handOn, meantInText } from '../shortcuts.ts';
+import { alignAt, setAlign } from './align.ts';
 import { moveBlock } from './blocks.ts';
 
 export interface KeysOptions {
+  /** What is said of the words that are chosen, beside them. */
+  onRemark: () => void;
   /** ⌘K. False hands the key back to the page, for its command menu. */
   onLink: () => boolean;
   /** The caret left through the top of the text. */
@@ -13,12 +19,31 @@ export interface KeysOptions {
   onSave: () => void;
 }
 
+const heading = (level: 2 | 3 | 4) => (editor: Editor) => editor.commands.toggleHeading({ level });
+const makesCode = (editor: Editor) => editor.commands.toggleCodeBlock(editor.isActive('codeBlock') ? undefined : asLast());
+/** What each of them does here. By the usual keys the parts of the text do it themselves. */
+const DOES: Record<Exclude<TextKeyName, 'link' | 'comment'>, (editor: Editor) => boolean> = {
+  bold: (editor) => editor.commands.toggleBold(),
+  italic: (editor) => editor.commands.toggleItalic(),
+  underline: (editor) => editor.commands.toggleMark('underline'),
+  highlight: (editor) => editor.commands.toggleMark('highlight'),
+  strike: (editor) => editor.commands.toggleStrike(),
+  inline: (editor) => editor.commands.toggleCode(),
+  heading1: heading(2), heading2: heading(3), heading3: heading(4),
+  bullets: (editor) => editor.commands.toggleBulletList(),
+  numbers: (editor) => editor.commands.toggleOrderedList(),
+  quote: (editor) => editor.commands.toggleBlockquote(),
+  block: makesCode,
+  raise: (editor) => editor.commands.command(moveBlock(-1)),
+  lower: (editor) => editor.commands.command(moveBlock(1)),
+};
+
 export const Keys = Extension.create<KeysOptions>({
   name: 'keys',
   priority: 900,
 
   addOptions() {
-    return { onLink: () => false, onTop: () => undefined, onSave: () => undefined };
+    return { onRemark: () => undefined, onLink: () => false, onTop: () => undefined, onSave: () => undefined };
   },
 
   addKeyboardShortcuts() {
@@ -27,13 +52,14 @@ export const Keys = Extension.create<KeysOptions>({
       'Alt-ArrowDown': () => this.editor.commands.command(moveBlock(1)) || true,
       'Mod-Shift-9': () => this.editor.commands.toggleOrderedList(),
       'Mod-Shift-x': () => this.editor.commands.toggleStrike(),
-      'Mod-Shift-\\': () => this.editor.commands.toggleCodeBlock(),
+      'Mod-Shift-\\': () => makesCode(this.editor),
       // Everything is saved as it is typed; the key must not open the browser's dialog.
       'Mod-s': () => { this.options.onSave(); return true; },
       Backspace: () => {
         const { $from, empty } = this.editor.state.selection;
         if (!empty || $from.parentOffset > 0) return false;
-        // One step at a time: a heading becomes text, a quoted line leaves the quote.
+        // One step at a time: a line goes back to the usual side, a heading becomes text, a quoted line leaves the quote.
+        if (alignAt(this.editor.state) && !this.editor.isActive('table')) return setAlign(this.editor, null);
         if ($from.parent.type.name === 'heading') return this.editor.commands.setParagraph();
         if ($from.depth > 1 && $from.node(-1).type.name === 'blockquote' && $from.index(-1) === 0) {
           return this.editor.commands.lift('blockquote');
@@ -48,10 +74,23 @@ export const Keys = Extension.create<KeysOptions>({
   },
 
   addProseMirrorPlugins() {
-    const { onLink, onTop } = this.options;
+    const { onLink, onRemark, onTop } = this.options;
+    const { editor } = this;
     return [
       new Plugin({
         props: {
+          handleDOMEvents: {
+            // Keys that were chosen anew, before any part of the text sees them.
+            keydown(view, event) {
+              const meant = view.editable && !view.composing ? meantInText(event) : null;
+              if (!meant) return false;
+              if (meant === 'comment') onRemark();
+              else if (meant === 'page' || (meant === 'link' && !onLink())) { handOn(event); return true; }
+              else if (meant !== 'link') DOES[meant](editor);
+              event.preventDefault();
+              return true;
+            },
+          },
           handleKeyDown(view, event) {
             if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
               if (!onLink()) return false;

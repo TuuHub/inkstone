@@ -1,0 +1,17 @@
+---
+// Like the contents of a book: a title, a sentence, a month.
+import { hrefOf, monthOf, type Post } from '../posts.ts';
+import { tongue } from '../words.ts';
+
+interface Props { posts: Post[]; lang: string }
+const { posts, lang } = Astro.props;
+---
+<ol class="essays">
+  {posts.map((post) => (
+    <li><a href={hrefOf(post)}>
+      <h2 lang={post.data.lang === lang ? undefined : tongue(post.data.lang)}>{post.data.title}</h2>
+      <time datetime={post.data.date.toISOString()}>{monthOf(post.data.date, lang)}</time>
+      {post.data.summary && <p lang={post.data.lang === lang ? undefined : tongue(post.data.lang)}>{post.data.summary}</p>}
+    </a></li>
+  ))}
+</ol>

@@ -1,0 +1,62 @@
+---
+// A long post is a line, by year. What is short stands below them and is read there.
+import { blog } from '../blog.ts';
+import { byYear, dayOf, hrefOf, htmlOf, yearOf, type Post } from '../posts.ts';
+import { bodyOf, isShort, plainOf, sizesOf } from '../text.ts';
+import { tongue, wordsIn } from '../words.ts';
+
+interface Props { posts: Post[]; lang: string }
+const { posts, lang } = Astro.props;
+const say = wordsIn(lang);
+const escaped = (words: string) => words.replace(/&/gu, '&amp;').replace(/</gu, '&lt;');
+
+const short = posts.filter((post) => {
+  const html = bodyOf(htmlOf(post));
+  return isShort(html, blog.short) && (plainOf(html) || post.data.cover || /<(?:img|audio)\b/u.test(html));
+}).slice(0, blog.whole);
+const bits = short.map((post) => {
+  const { title, cover, date } = post.data;
+  const html = bodyOf(htmlOf(post));
+  const link = (stop = '') => `<a class="t" href="${hrefOf(post)}">${escaped(title)}${stop}</a>`;
+  // The title leads into the text. A picture goes above it, a sound below.
+  const stop = /[\p{P}]$/u.test(title) ? '' : /\p{Script=Han}/u.test(title) ? '。' : '.';
+  const led = /^<p>(?!<img)/u.test(html) ? html.replace('<p>', `<p>${link(stop)}${/[\p{Script=Han}。]$/u.test(title + stop) ? '' : ' '}`) : null;
+  const shot = cover && !html.includes('<img') ? cover : null;
+  return { post, shot, year: yearOf(date) === yearOf(posts[0]!.data.date) ? '' : yearOf(date), html: led ?? (html.includes('<audio') ? `<p>${link()}</p>${html}` : `${html}<p>${link()}</p>`) };
+});
+const years = byYear(posts.filter((post) => !short.includes(post)));
+const saidIn = (post: Post) => (post.data.lang === lang ? undefined : tongue(post.data.lang));
+---
+{years.length > 0 && (
+  <div class="years">
+    {years.map(([year, list]) => (
+      <section class="year" aria-label={year}>
+        <h2 class="n" aria-hidden="true">{year}</h2>
+        <ol>
+          {list.map((post) => (
+            <li><a href={hrefOf(post)}>
+              <span class="t" lang={saidIn(post)}><b>{post.data.title}</b>{post.data.summary && <i>{post.data.summary.replace(/[。.]$/u, '')}</i>}</span>
+              <time datetime={post.data.date.toISOString()}>{dayOf(post.data.date, lang)}</time>
+            </a></li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </div>
+)}
+{bits.length > 0 && (
+  <section class="bits">
+    <h2>{say.bits}</h2>
+    <ol>
+      {bits.map(({ post, shot, year, html }) => (
+        <li>
+          <time datetime={post.data.date.toISOString()}>{year && <span>{lang === 'zh' ? `${year}年` : year}</span>}{' '}<span>{dayOf(post.data.date, lang)}</span></time>
+          <div class="prose" lang={saidIn(post)}>
+            {shot && <img class="shot" src={shot} srcset={sizesOf(shot)} sizes="(max-width: 600px) 100vw, 320px" alt={post.data.coverAlt} loading="lazy" />}
+            <Fragment set:html={html} />
+          </div>
+        </li>
+      ))}
+    </ol>
+  </section>
+)}

@@ -36,7 +36,7 @@
 
 - **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, or anything that can read JSON. It watches the page until the post is really live. No site yet? Use the pages that come with it.
 - **Shows what readers get.** Pictures, galleries, tables, footnotes and blocks of your own look on the page as they will on your site.
-- **Works offline.** Your whole library is in the browser too. Without a network you can open any post and keep writing, and it syncs once you are back.
+- **Works offline.** Your whole library is in the browser too. Without a network you can open any post and keep writing, and it syncs once you are back. [Offline mode](https://inkstone.tuuhub.com/docs/start) brings every picture along too.
 - **Works with others.** Write in the same text with people, or let Claude and ChatGPT in over MCP. What an agent changes is marked, and can be taken back.
 - **Keeps your notes.** Notes live beside your posts and never go out by accident.
 - **Needs no server.** It runs serverless on Cloudflare Workers, in your own account. Or take one Docker container on a machine of yours.
@@ -73,4 +73,4 @@ The last line prints a link that signs you in. [Installing Inkstone](https://ink
 
 Inkstone is open source under the [TuuHub License](LICENSE). Use it, change it and share it freely, also for your own site or that of your company. What it does not allow without permission is commercial use: selling it, hosting it for a fee, or putting it into a commercial product.
 
-What goes into other people's sites and scripts is [MIT](packages/site/LICENSE): the packages for [sites](packages/site), for [Astro](packages/astro) and the [client](packages/client). Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+What goes into other people's sites and scripts is [MIT](packages/site/LICENSE): the packages for [sites](packages/site), for [Astro](packages/astro) and the [client](packages/client). So is what is useful without Inkstone: [reading](packages/import) what other places let you take away, [merging](packages/merge) what two people wrote apart, [reading a text out](packages/speech), [running](packages/widgets) what a model wrote, [extensions for Tiptap](packages/tiptap), and [what Inkstone looks like](packages/ui). Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).

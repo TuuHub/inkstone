@@ -21,7 +21,7 @@ import type { Prefs } from './prefs.ts';
  * takes what it does not know for damage and deletes it, so a page from before
  * then is sent for the new one instead of being given a text.
  */
-export const BLOCKS = 10;
+export const BLOCKS = 11;
 
 type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';
@@ -226,7 +226,7 @@ export interface GuestRemark extends Pick<Remark, 'id' | 'parent' | 'quote' | 't
 }
 export interface GuestNote {
   of: Pick<SettingsFields, 'name' | 'logo' | 'logoInk' | 'accent' | 'font'>;
-  note: { title: string; lang: string; updatedAt: string };
+  note: { title: string; lang: string; numbering: string; updatedAt: string };
   text: object;
   /** The space, where all of one was shared. */
   space: string;

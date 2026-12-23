@@ -1,14 +1,14 @@
 ---
 id: demo-about
-lang: en
-title: About These Notes
-excerpt: Who writes here, and about what.
+lang: zh
+title: 关于这里
+excerpt: 谁在写，写些什么。
 publishedAt: 2026-01-01T09:00:00+08:00
 visibility: page
 comments: closed
-authors: [moss]
+authors: [yan, moss]
 ---
 
-Two people keep count of the rain here. One has a tin roof and the other a rain gauge, and they do not always agree.
+阿檐和 Moss 轮流写，写去过的地方、做过的菜和修好的东西。大约两周一篇。
 
-It all began with a leak. What is written down stays written down, also when it turns out to have been fog.
+有事请写信到 [hello@example.com](mailto:hello@example.com)。转载请注明出处。

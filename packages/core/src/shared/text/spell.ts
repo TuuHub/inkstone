@@ -3,7 +3,8 @@
 
 import type { JSONContent } from '@tiptap/core';
 
-import { CJK } from './cjk.ts';
+import { besideMark, writeAlign } from './align.ts';
+import { CJK } from '../../../../tiptap/src/cjk.ts';
 import { keepDollars } from './paper.ts';
 
 const WIDE = new RegExp(`[${CJK}]`, 'u');
@@ -122,8 +123,8 @@ export function keepWords(manager: unknown): void {
     return encodeTextForMarkdown.call(writer, text, node, parent);
   };
   writer.renderNodeToMarkdown = (node, ...more) => {
-    const markdown = renderNodeToMarkdown.call(writer, node, ...more);
-    return AFTER[node.type ?? '']?.(markdown) ?? markdown;
+    const markdown = renderNodeToMarkdown.call(writer, besideMark(node), ...more);
+    return writeAlign(node, AFTER[node.type ?? '']?.(markdown) ?? markdown);
   };
   writer.renderNodesWithMarkBoundaries = (nodes, ...more) => renderNodesWithMarkBoundaries.call(writer, tagged(nodes), ...more);
   writer.getMarkOpening = (type, mark, ...more) => (mark?.attrs?.tag && TAGS[type] ? `<${TAGS[type]}>` : getMarkOpening.call(writer, type, mark, ...more));

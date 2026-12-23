@@ -22,13 +22,17 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 
 The arrow in front of a name shows the titles in it, right in the sidebar. What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**.
 
+Drag a space to where you want it, for everybody who writes here.
+
+What you never use can go: untick it in **Settings, Appearance, Sidebar and menus**. It is only gone from your sidebar, and search and shortcuts still lead there. What `/` offers is picked in the same place, and so are the buttons at the top right of a text: those you untick are under **More**.
+
 ## Finding your way
 
 - `⌘K` finds any post, by its title or its text, and every command. On Windows and Linux it is `Ctrl` instead of `⌘`.
 - `?` shows all shortcuts.
 - Writing and publishing need no mouse. The first `Tab` on a page offers **Skip to content**, and `Esc` closes a panel and goes back to its button.
 - A right click on a post, a space or a tag shows what can be done with it.
-- The question mark beside a page's title opens the help for that page.
+- The question mark beside a page's title opens the help for that page. **Settings, Appearance, Help buttons** takes these marks away, and the manual stays in the menu at the foot of the sidebar.
 - Any page here can be changed: press **Edit**, or a word in it. What you write stays in this browser.
 - The mark in the browser's tab tells how it goes: ink in the stone while a post is going live, a yellow dot when something came up while you were elsewhere, grey without a network, a red dot when saving fails.
 
@@ -37,5 +41,7 @@ The arrow in front of a name shows the titles in it, right in the sidebar. What 
 The library is kept in your browser too. Inkstone opens and takes what you write without a network, and sends it when there is one again. The top of the page you write in says where your writing is: **Saving**, **Saved**, **Offline**, or **Offline, saved here** while it waits. If something could not be saved, a red line across the top says so. Publishing has to wait.
 
 Until then what you wrote is in this browser alone, so do not clear its data or use a private window. Safari clears sites that you do not open for seven days.
+
+To take everything along, turn on **Offline mode** under **Settings › Writing**. This device then downloads the whole app with its fonts, and every picture, also those you have not looked at here. It says when it is ready, and keeps up with what is added. Film, sound and widgets still need a network, as do pictures from other sites that do not let themselves be copied. On an iPhone or in Safari, add Inkstone to the home screen or the Dock and turn it on there, since that copy is kept apart and is not cleared after seven days. Turning it off deletes the downloads and nothing you wrote.
 
 Signing out clears the browser's copy. If something has not been sent yet, you are asked first.

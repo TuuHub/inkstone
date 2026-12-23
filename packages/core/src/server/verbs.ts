@@ -43,7 +43,7 @@ type Plan = Pick<Verb, 'name' | 'leads' | 'steps'> & { description: () => string
 
 /** By what an agent looks for something in: the operation, and what that takes, each by the name it has here. */
 const PLACES: Record<string, { name: string; takes: Record<string, string>; /** It is given whole, and the words are looked for here. */ whole?: true }> = {
-  posts: { name: 'list_posts', takes: { words: 'query', space: 'space', under: 'under', status: 'status', stage: 'stage', changed_since: 'changed_since', limit: 'limit' } },
+  posts: { name: 'list_posts', takes: { words: 'query', space: 'space', under: 'under', status: 'status', stage: 'stage', kept_as: 'kept_as', changed_since: 'changed_since', limit: 'limit' } },
   comments: { name: 'list_comments', takes: { post: 'post', for_me: 'for_me', closed: 'closed' } },
   versions: { name: 'list_versions', takes: { post: 'post', lang: 'lang' } },
   spaces: { name: 'list_spaces', takes: {}, whole: true },
@@ -78,11 +78,11 @@ const object = (value: unknown, name: string): Input => {
 };
 /** What of `write` is the text itself. */
 /** Said here and not in what every agent hears, since few texts have them. */
-const PAPER = 'Formulas are TeX: $x$, or $$ on lines of their own. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';
+const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('Where the space has conventions: the one that read, or find in spaces, gave you with them, to say that you have read them.');
+const CONVENTIONS = string('If a space has conventions: the one read, or find in spaces, gave you, to say you have read them.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -97,11 +97,11 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'find',
       leads: Object.values(PLACES).map(({ name }) => name),
-      description: () => 'Lists or searches one kind of thing. Posts and notes come the last changed first, with their fields. Comments are what is said in the margin, with suggestions still waiting, not what readers write.',
+      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are those in the margin, waiting suggestions too, not those of readers.',
       properties: {
         in: [string('What to look through. posts, notes among them, when left out.', { enum: places })],
-        words: [string('What to look for. In posts: words in the title, slug or text. In photos: what one should show, best in English. In songs: title or artist. In works, to cite one: its DOI, arXiv number or address.')],
-        ...Object.fromEntries(['space', 'under', 'status', 'stage', 'changed_since'].map((name) => [name, [of('list_posts', name), 'list_posts']])),
+        words: [string('In posts: words in the title, slug or text. In photos: what one should show, best in English. In songs: title or artist. In works, to cite one: its DOI, arXiv number or address.')],
+        ...Object.fromEntries(['space', 'under', 'status', 'stage', 'kept_as', 'changed_since'].map((name) => [name, [of('list_posts', name), 'list_posts']])),
         limit: [of('list_posts', 'limit'), 'list_posts'],
         post: [string('In comments or versions: only of this post or note, by its title, slug or id.'), 'list_comments', 'list_versions'],
         for_me: [flag('In comments: only what was put to you and you have not answered.'), 'list_comments'],
@@ -130,7 +130,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         lang: [...LANG],
         version: [{ type: 'integer', description: 'With post: an earlier text of it, by its number from find in versions.' }, 'read_version'],
         as: [string('preview: an address that shows the post as readers will see it, good for twelve hours. file: a Markdown file with the fields on top, or without a post everything here as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
-        setup: [string('Instead of a post: how one of these is set up, and with can_set what set_up takes for it.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
+        setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes for it.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
         widget: [string('Instead: the code of a widget, by the address the text has for it.'), 'read_widget'],
         guide: [string('Instead: how to write a block, for set_up, or a widget, for attach. Read it before the first one.', { enum: ['block', 'widget'] }), 'how_to_make_a_block', 'how_to_make_a_widget'],
@@ -151,7 +151,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
           case 'text': if (!input.post) throw new Mistake('Say what: post, setup, version, widget or guide. find shows the posts.'); return [{ name: 'read_post', input: post }];
           case 'preview': return [{ name: 'preview_post', input: post }];
           case 'file': return [input.post === undefined ? { name: 'export_all', input: {} } : { name: 'export_post', input: post }];
-          case 'word': case 'pdf': if (!input.post) throw new Mistake('Say which post.'); return [{ name: 'export_post', input: { ...post, as: input.as } }];
+          case 'word': case 'pdf': case 'typst': if (!input.post) throw new Mistake('Say which post.'); return [{ name: 'export_post', input: { ...post, as: input.as } }];
           case 'speech': return [{ name: 'read_speech', input: post }];
           default: throw new Mistake('as is text, preview, file, word, pdf or speech.');
         }
@@ -160,13 +160,13 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'write',
       leads: ['create_post', 'edit_post', 'set_post'],
-      description: () => 'Writes a new draft or note, or changes the text and the fields of the one given: at once, in the owner\'s sight, and they can take it back. Always say why. For small changes give edits; each find must occur exactly once in the Markdown that read returned. Readers see nothing of it. To translate, give lang with title and markdown.',
+      description: () => 'Writes a new draft or note, or changes the text and the fields of the one given: at once, in the owner\'s sight, and they can take it back. Always say why. For small changes give edits; each find must occur exactly once in the Markdown from read. Readers see nothing of it. To translate, give lang with title and markdown.',
       properties: {
-        post: [string('The one to change: its title, slug or id. A new one when left out, which needs a title of its own.'), 'edit_post', 'set_post'],
+        post: [string('The one to change: its title, slug or id. A new one when left out, which needs a title.'), 'edit_post', 'set_post'],
         lang: [...LANG],
-        markdown: [string(`The whole text. ${PAPER}`)],
+        markdown: [string(`The whole text. Align lines in :::center or :::right. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
-        version: [string('With markdown for a text that is there: the version read gave you, or your last write. What others wrote since then stays.'), 'edit_post'],
+        version: [string('With markdown for a text that is there: the version read or your last write gave you. What others wrote since stays.'), 'edit_post'],
         why: [of('set_post', 'why')],
         conventions_version: [CONVENTIONS],
         ...Object.fromEntries(Object.entries({ ...offers.get('create_post')?.schema.properties, ...offers.get('set_post')?.schema.properties }).filter(([name]) => !['post', 'lang', 'markdown', 'why'].includes(name)).map(([name, schema]) => [name, [schema] as Said])),
@@ -175,7 +175,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         const matter = why === undefined ? {} : { why };
         if (input.post === undefined) {
           if (input.edits !== undefined || input.version !== undefined) throw new Mistake('Say which post. Without one this writes a new one, and there is nothing in it to edit yet.');
-          if (input.title === undefined) throw new Mistake('A new one needs a title. To change one that is there, say which with post.');
+          if (input.title === undefined && !input.from) throw new Mistake('A new one needs a title. To change one that is there, say which with post.');
           return [{ name: 'create_post', input }];
         }
         const text = only(input, ...TEXT);
@@ -191,7 +191,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'comment',
       leads: ['add_comment', 'suggest_edits', 'resolve_comment', 'answer_suggestion'],
-      description: () => 'Says something in the margin and changes nothing: for a review, a proofread, an opinion. With instead, a note becomes a suggestion, to be taken or left. Also answers a comment and closes it. Readers never see any of it.',
+      description: () => 'Says something in the margin and changes nothing, for a review. With instead, a note becomes a suggestion, to be taken or left. Also answers a comment and closes it. Readers never see any of it.',
       properties: {
         post: [POST],
         lang: [...LANG],
@@ -205,7 +205,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         text: [string('With to: the answer.')],
         for: [string('A person it is for, by name. Everybody when left out.'), 'add_comment'],
         done: [flag('With to: closes it when nothing is left to decide, or takes back a suggestion of yours.'), 'resolve_comment'],
-        take: [flag('With to: takes a suggestion for the owner, or turns it down. Only when they asked you to go through them.'), 'answer_suggestion'],
+        take: [flag('With to: takes a suggestion for the owner, or turns it down. Only when they asked for it.'), 'answer_suggestion'],
       },
       steps: (input) => {
         if (input.to !== undefined) {
@@ -232,7 +232,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'publish',
       leads: ['publish_post', 'retry_release', 'unpublish_post', 'share_note'],
-      description: () => 'Puts a post before readers, or the changes made since it went out, now or at a time. Also takes it back from them. Only when the owner asked for it. Without the permission this asks them.',
+      description: () => 'Puts a post, or its changes since it went out, before readers, now or at a time. Also takes it back. Only when the owner asked for it. Without the permission this asks them.',
       properties: {
         post: [POST],
         at: [of('publish_post', 'at'), 'publish_post'],
@@ -261,7 +261,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'undo',
       leads: ['undo_changes', 'restore_version', 'name_version', 'restore_post'],
-      description: () => 'Takes back what agents changed since the owner last looked, and nothing the owner wrote: in one post, or with by or why in all of them. Or brings a text back to an earlier version, and keeps how it is now too. Or brings back what was deleted.',
+      description: () => 'Takes back what agents changed since the owner last looked, and nothing the owner wrote: in one post, or with by or why in all. Or brings a text back to an earlier version, and keeps how it is now. Or brings back what was deleted.',
       properties: {
         post: [POST, 'undo_changes'],
         by: [string('Only what this agent did, by name.'), 'undo_changes'],
@@ -289,15 +289,15 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'attach',
       leads: ['add_file', 'make_link_card', 'make_widget', 'crop_picture'],
-      description: () => 'Gives the Markdown for something to stand in a text, which write puts in: a file kept here, a card for a link, a widget, or part of a picture.',
+      description: () => 'Gives the Markdown for something write can put in: a file kept here, a card for a link, a widget, or part of a picture.',
       properties: {
         file: [string('Address of a picture, sound, film or paper to fetch and keep here.'), 'add_file'],
         data: [string('Or the file itself in base64, with type.'), 'add_file'],
         type: [of('add_file', 'type'), 'add_file'],
         name: [of('add_file', 'name'), 'add_file'],
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],
-        link: [string('A page to make a card of, with its title, a line about it and its picture.'), 'make_link_card'],
-        code: [string('A widget: all of the code, a React component (JSX) or HTML, for one place in one text. guide of read says how. To change one, make it again and put in the new address.'), 'make_widget'],
+        link: [string('A page to make a card of.'), 'make_link_card'],
+        code: [string('A widget: all of its code, React (JSX) or HTML. guide of read says how. To change one, make it again and put in the new address.'), 'make_widget'],
         title: [string('With code: what it is, in a few words, in the language of the text.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],
         part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height as shares of it from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],
@@ -316,7 +316,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'set_up',
       leads: [...Object.values(SETUP).map(({ set }) => set), 'redraw_blocks'],
-      description: () => `Changes how all of this is set up, and leaves what you do not name. Only when the owner asked for it. Where one of these names is not plain, read with setup says what it means and how it stands. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
+      description: () => `Changes how all of this is set up, and leaves what you do not name. Only when the owner asked for it. What each means and how it stands: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
       properties: {
         what: [string('A block is a module: a thing with fields that stands in texts.', { enum: setups })],
         name: [string('Which space, tag or site. Left out, a space or tag is made new, and a site is the first.'), 'save_space', 'save_tag', 'connect_site'],
@@ -418,8 +418,8 @@ const CALLED: Record<string, string> = {
   edit_speech: 'speak', make_speech: 'speak',
 };
 const NAMES = new RegExp(`\\b(?:${Object.keys(CALLED).join('|')})\\b`, 'gu');
-/** Something this server says about its operations, in the words of the verbs. What one takes is not among it: list_tags is also how a list looks. */
-export const inVerbs = (text: string): string => { const [said, ...takes] = text.split(/(?=It takes: )/u); return said!.replace(NAMES, (name) => CALLED[name]!) + takes.join(''); };
+/** Something this server says about its operations, in the words of the verbs. */
+export const inVerbs = (text: string): string => text.replace(NAMES, (name) => CALLED[name]!);
 /** The same for all the descriptions in a schema. */
 function worded(schema: unknown): object {
   if (Array.isArray(schema)) return schema.map((one) => (typeof one === 'object' && one ? worded(one) : one));

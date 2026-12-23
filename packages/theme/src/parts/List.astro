@@ -1,0 +1,17 @@
+---
+// The posts, as each kind of blog lists them.
+import { blog } from '../blog.ts';
+import { htmlOf, type Post } from '../posts.ts';
+import { picturesIn } from '../text.ts';
+import Essays from './Essays.astro';
+import Posts from './Posts.astro';
+import Wall from './Wall.astro';
+
+interface Props { posts: Post[]; lang: string }
+const { posts, lang } = Astro.props;
+const seen = (post: Post) => Boolean(post.data.cover) || picturesIn(htmlOf(post)).length > 0;
+const words = posts.filter((post) => !seen(post));
+---
+{blog.kind === 'essays' ? <Essays posts={posts} lang={lang} />
+  : blog.kind === 'photos' ? <><Wall posts={posts.filter(seen)} lang={lang} />{words.length > 0 && <Posts posts={words} lang={lang} />}</>
+  : <Posts posts={posts} lang={lang} />}

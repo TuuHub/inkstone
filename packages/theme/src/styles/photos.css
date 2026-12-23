@@ -1,0 +1,85 @@
+/* The pictures first: words stand in a narrow column at the left, and stay there. */
+:root[data-kind=photos] {
+  body { font-size: 15px; line-height: 26px; }
+  .top .name, .about h1 { font-weight: 600; }
+  .top, .bar { flex-wrap: wrap; font-size: 15px; height: auto; }
+  .top .who { flex: 1; line-height: 26px; }
+  .top > .tags, .about { flex-basis: 100%; }
+  .tags { margin-block-start: 12px; }
+  .tags .n { margin-inline-start: 10px; font-size: 13px; color: var(--faint); }
+  .about h1 { font-size: 20px; line-height: 30px; text-wrap: balance; }
+  .about .meta { margin: 0; }
+  .about .prose { margin-block-start: 20px; font-size: 14.5px; line-height: 26px; }
+  .about .prose > p + p { margin-block-start: .9em; }
+
+  .wall { display: grid; gap: 28px; }
+  .wall .row { display: flex; gap: 10px; align-items: start; }
+  .wall .row > * { min-width: 0; }
+  .wall img { width: 100%; object-fit: cover; }
+  .wall .under-it { display: flex; justify-content: space-between; gap: 16px; margin-block-start: 8px; font-size: var(--small); line-height: 22px; }
+  .wall b { font-weight: 400; }
+  .wall time { color: var(--soft); }
+  .wall ~ :is(.years, .bits).bits, .wall ~ .years.years { margin-block-start: 60px; }
+
+  .strip { --step: 10px; }
+  .strip > figure, .strip > .two { margin-block: 0 var(--step); margin-inline: 0; }
+  .strip > figure:has(figcaption) { margin-block-end: calc(var(--step) + 14px); }
+  .strip .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--step); }
+  .strip .two figure { margin: 0; }
+  .strip :is(figure img, video, iframe) { border-radius: 0; outline: 0; }
+  .strip .kg-image-card.kg-image-card img { width: 100%; max-height: none; }
+  /* One that stands alone and upright is seen whole. */
+  .strip > .narrow.narrow img { width: auto; max-width: 100%; max-height: calc(100dvh - 80px); margin: 0; }
+  .strip .cover img { aspect-ratio: auto; }
+  .strip figcaption, .strip .narrow figcaption { margin-block-start: 10px; text-align: start; }
+  .strip > :not(.kg-image-card, .kg-gallery-card, .kg-video-card, .kg-embed-card, .cover, .two, p:has(> img:only-child)) { max-width: 640px; }
+  .strip > p { margin-block: 20px; }
+  .strip > p > img:only-child { width: 100%; }
+  .strip :is(.kg-gallery-container, .kg-gallery-row) { gap: var(--step); }
+  .strip .kg-gallery-image img { border-radius: 0; }
+
+  .here, .beside { display: none; }
+  .beside.shown { display: block; float: none; width: auto; margin: 8px 0; padding-inline-start: 1.4em; }
+  .notes.notes { display: block; }
+
+  @media (min-width: 900px) {
+    --step: 24px;
+    body { display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: auto auto 1fr; padding-inline: 40px; }
+    body > .w { width: auto; margin: 0; }
+    body > header:is(.top, .bar) { grid-area: 1 / 1 / span 3; position: sticky; inset-block-start: 0; flex-flow: column; align-items: start; gap: 0; height: 100dvh; padding-block: 40px 30px; overflow-y: auto; scrollbar-width: none; }
+    body > header > * { flex: none; max-width: 212px; }
+    body > header > .icons { order: 1; margin: auto 0 0 -11px; padding-block-start: 24px; }
+    body > main { grid-column: 2; padding-block-start: 40px; }
+    body > footer { grid-column: 2; }
+    .top .who, .top > .tags, .about { flex: none; }
+    .top > .tags { flex-flow: column; margin-block-start: 34px; }
+    .tags a { padding-block: 2px; }
+    .bar .back { position: static; width: auto; padding: 0; }
+    .bar .icons { position: static; }
+    .about { margin-block-start: 34px; }
+    .about .prose { margin-block-start: 22px; }
+    .wall { gap: 44px; }
+    .wall .row { gap: 24px; }
+    .strip { --step: 24px; }
+    .post { margin: 0; }
+    .head { margin: 0 0 32px; padding: 0; }
+    .head, .prose:not(.strip, .about *), .years, .bits, .every { max-width: 640px; }
+    .years, .bits, .every { margin-block-start: 0; }
+    .near { padding-block-start: 40px; }
+    .prose:not(.strip) > :is(.kg-width-wide, .kg-width-full) { margin-inline: 0; }
+  }
+  @media (max-width: 899px) {
+    --wide: 900px;
+    body:has(.top) { --wide: 900px; }
+    .top { margin-block-start: 28px; }
+    .icons { align-self: start; }
+    .top .icons { margin-block-start: -7px; }
+    main { padding-block-start: 24px; }
+    .bar { margin-block-start: 12px; }
+    .about { margin-block-start: 20px; }
+    .post { margin-block-start: 0; }
+  }
+  @media (max-width: 600px) {
+    .wall time { display: none; }
+  }
+}

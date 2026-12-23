@@ -6,10 +6,12 @@ import type { Past } from '#core/shared/past.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
 import type { GuestNote } from '#core/shared/protocol.ts';
 import type { Says } from '#core/shared/says.ts';
-import type { Maker, Reading as Spoken, SpeechSettings } from '#core/shared/speech.ts';
+import type { Reading as Spoken, SpeechSettings } from '#core/shared/speech.ts';
+import type { Maker } from '#speech/voices.ts';
 import type { LinkFace } from '#core/shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '#core/shared/text/grammar.ts';
 import type { WidgetWish } from '#core/shared/text/widget-guide.ts';
+import type { Sum, Use } from '#core/shared/usage.ts';
 import type { Version } from '#core/shared/version.ts';
 import type { Room } from './Reach.tsx';
 import type { Made } from './widgets.ts';
@@ -93,6 +95,9 @@ export interface Storage {
   elsewhere: number;
   moving: { done: number; of: number } | null;
   failed: number;
+  /** Pictures that are being made smaller. */
+  leaning: { done: number; of: number; saved: number } | null;
+  saved: number;
 }
 /** Copies of the database, and how often another one is made. */
 export interface Backups {
@@ -183,6 +188,7 @@ export const api = {
     if (!response.ok) throw new Refused(response.status, data);
     return data.url;
   },
+  prefs: () => ask<{ prefs: Prefs }>('GET', 'account/prefs').then(({ prefs }) => prefs),
   savePrefs: (set: Partial<Prefs>) => ask('PATCH', 'account/prefs', set),
   setPassword: (password: string) => post('account/password', { password }),
   dropPassword: () => ask('DELETE', 'account/password'),
@@ -268,6 +274,9 @@ export const api = {
   /** New files go to one that was connected before. */
   useBucket: (id: string) => post<Storage>(`storage/buckets/${id}`),
   moveFiles: () => post<Storage>('storage/move'),
+  usage: () => get<Use>('storage/usage'),
+  shrinkPictures: () => post<Storage>('storage/lean'),
+  clearUnused: () => ask<Sum>('DELETE', 'storage/unused'),
 
   /** Null where the server has nowhere to put any. */
   backups: () => get<Backups>('backups').catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),

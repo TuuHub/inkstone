@@ -1,0 +1,1 @@
+{ "posts": "/posts/{slug}/", "translations": "/{lang}/posts/{slug}/", "pages": "/{slug}/" }

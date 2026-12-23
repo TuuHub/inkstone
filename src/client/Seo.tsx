@@ -6,7 +6,7 @@ import { atWidth } from '#core/shared/pictures.ts';
 import { t } from '#core/shared/words.ts';
 import { Card, cardOf } from './Card.tsx';
 import { CoverPicker, removeCover } from './Cover.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { publicUrl, siteName, useSettings, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { Area, Line } from './parts.tsx';

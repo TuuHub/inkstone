@@ -26,7 +26,7 @@ export function targetsIn({ sync, library: { origin } }: Pick<World, 'sync' | 'l
     };
   };
   return {
-    all: () => sync.posts.filter((post) => post.id !== own && !post.archivedAt && (post.title || post.slug)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(target),
+    all: () => sync.posts.filter((post) => post.id !== own && !post.keptAs && !post.archivedAt && (post.title || post.slug)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(target),
     at: (address) => {
       const link = readPostLink(origin, address);
       const post = link && sync.posts.find(({ id }) => id === link.id);

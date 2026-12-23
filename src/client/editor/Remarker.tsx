@@ -6,7 +6,7 @@ import * as React from 'react';
 
 import type { Range } from '#core/shared/text/places.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from '../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import type { Draft } from '../Margin.tsx';
 import { useFloating } from './floating.ts';
 import { placeHere } from './remarks.ts';

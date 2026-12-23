@@ -1,0 +1,20 @@
+---
+import { getCollection } from 'astro:content';
+
+import { around, htmlOf, othersOf, pageHref, type Page as Entry } from '../posts.ts';
+import { dressed, withNotes } from '../text.ts';
+import { tongue, wordsIn } from '../words.ts';
+import Page from './Page.astro';
+
+const { page } = Astro.props as { page: Entry };
+const { data } = page;
+const lang = around(data.lang);
+const others = othersOf(page, await getCollection('pages'));
+---
+<Page lang={lang} title={data.title} summary={data.summary} image={data.image} noindex={data.noindex} others={others.map((other) => ({ lang: other.data.lang, href: pageHref(other) }))}>
+  <main class="w" id="text" lang={data.lang === lang ? undefined : tongue(data.lang)}>
+    <header class="head"><h1>{data.title}</h1></header>
+    <article class="prose post" set:html={withNotes(dressed(htmlOf(page)), wordsIn(data.lang))} />
+  </main>
+  <script>import '../scripts/post.ts';</script>
+</Page>

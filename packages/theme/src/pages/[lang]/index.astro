@@ -1,0 +1,7 @@
+---
+import { blog } from '../../blog.ts';
+import Home from '../../parts/Home.astro';
+
+export const getStaticPaths = () => blog.languages.slice(1).map((lang) => ({ params: { lang } }));
+---
+<Home lang={Astro.params.lang!} />

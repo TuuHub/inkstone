@@ -4,8 +4,9 @@
 
 import * as React from 'react';
 
-import { NEW_PREFS, readPrefs, type Prefs } from '#core/shared/prefs.ts';
+import { MOST_FOLDS, MOST_RECENT, NEW_PREFS, readPrefs, type Prefs } from '#core/shared/prefs.ts';
 import { api, Refused } from './api.ts';
+import { KIND, told } from './screen.ts';
 
 const KEPT = 'prefs';
 const UNSENT = 'prefs-unsent';
@@ -70,3 +71,26 @@ export function forgetPrefs(): void {
 
 export const prefs = (): Prefs => now;
 export const usePrefs = (): Prefs => React.useSyncExternalStore(subscribe, prefs);
+
+// --- What is folded ---
+
+/** Whether it was turned from how it begins. Each row asks for itself, so that only what changes is drawn again. */
+export const useTurned = (id: string): boolean => React.useSyncExternalStore(subscribe, () => now.folds.includes(id));
+export function turn(ids: string[], on?: boolean): void {
+  const { folds } = now;
+  const other = ids.filter((id) => on !== folds.includes(id));
+  if (other.length) prefer({ folds: [...folds.filter((id) => !other.includes(id)), ...other.filter((id) => !folds.includes(id))].slice(-MOST_FOLDS) });
+}
+
+// --- What was put into a text last ---
+
+export function used(id: string): void {
+  if (now.recent[0] !== id) prefer({ recent: [id, ...now.recent.filter((other) => other !== id)].slice(0, MOST_RECENT) });
+}
+
+/** What a new block of code begins as: in the language that was chosen last. */
+export const asLast = (): { language: string } | undefined => (now.code ? { language: now.code } : undefined);
+
+// --- How large the text is on this kind of screen ---
+
+export const setTextSize = (size: number): void => { if (KIND === 'touch') told('text', String(size)); else prefer({ size }); };

@@ -163,6 +163,17 @@ export const posts = (house: House) => {
     })
     .delete('/trash', deletes, (c) => { for (const id of thrown(c, 'delete')) store.forget(id); return done(); })
 
+    // What the page lays out by itself.
+    .get('/pages/:id', reads, seen, async (c) => {
+      const post = c.get('sight').shown(store.get('post', c.req.param('id'))!)!;
+      return Response.json(await sheets.near(post, c.req.query('lang') ?? post.lang), { headers: { 'Cache-Control': 'no-store' } });
+    })
+    .get('/pages/:id/picture', reads, seen, async (c) => {
+      const post = c.get('sight').shown(store.get('post', c.req.param('id'))!)!;
+      const bytes = await sheets.far(post, c.req.query('lang') ?? post.lang, c.req.query('of') ?? '');
+      return bytes ? new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' } }) : no(404);
+    })
+
     // One text is one file. Anything more comes in a zip.
     .get('/export', reads, (c) => asZip(house, c.get('sight'), c.req.query('media') !== '0'))
     .get('/export/:id', reads, seen, async (c) => {
@@ -176,9 +187,14 @@ export const posts = (house: House) => {
     });
 };
 
-/** One post for Word, or on pages to be printed. */
+/** One post for Word or Typst, or on pages to be printed. */
 export async function asSheet(sheets: House['sheets'], post: Post, lang: string, as: Kind, origin: string): Promise<Response> {
   if (as === 'word') return new Response(await sheets.word(post, lang) as Uint8Array<ArrayBuffer>, asFile(sheets.name(post, lang, 'docx'), DOCX));
+  if (as === 'typst') {
+    const files = await sheets.folder(post, lang);
+    if (files.length === 1) return new Response(files[0]!.bytes as string, asFile(sheets.name(post, lang, 'typ'), 'text/plain; charset=utf-8'));
+    return new Response(zip(files), asFile(sheets.name(post, lang, 'zip'), 'application/zip'));
+  }
   return new Response(await sheets.pages(post, lang), { headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': PRINT_POLICY(origin), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
   } });

@@ -3,7 +3,8 @@
 import { Hono } from 'hono';
 
 import { SKILL, skillFor } from '../../shared/blocks/guide.ts';
-import { said } from '../../shared/text/widget-code.ts';
+import { WidgetError } from '../../../../widgets/src/notes.ts';
+import { said } from '../../shared/text/widgets.ts';
 import { instructions } from '../agents.ts';
 import { ownBlocks } from '../block-tools.ts';
 import type { House } from '../app.ts';
@@ -14,7 +15,6 @@ import { workAt } from '../works.ts';
 import { asNamed, PREVIEW_LIMIT } from '../files.ts';
 import { allModels, providerMark, searchModels } from '../outside.ts';
 import { previewPiece } from '../preview.ts';
-import { WidgetTrouble } from '../widgets/index.ts';
 import { done, json, no, owner, reads, runs, sent, writes, type Env } from './door.ts';
 
 const KEY_LIMIT = 1000;
@@ -23,7 +23,7 @@ const KEY_LIMIT = 1000;
 const failed = (what: string) => (error: unknown) => { console.error(what, error); return null; };
 /** What is wrong with the code of a widget. Anything else is not theirs to mend. */
 const wrongWith = (error: unknown) => {
-  if (!(error instanceof WidgetTrouble)) throw error;
+  if (!(error instanceof WidgetError)) throw error;
   return { note: error.note, line: error.line };
 };
 

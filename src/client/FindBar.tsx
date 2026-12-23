@@ -8,19 +8,23 @@ import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
 import { foundIn, goBy, lookFor, replaceAll, replaceOne, selectedWords, takingBack } from './editor/find.ts';
-import { frameOf, scrollerOf } from './scroll.ts';
-import { KEYS, pressed } from './shortcuts.ts';
+import { turn, useTurned } from './prefs.ts';
+import { frameOf, scrollOn } from './scroll.ts';
+import { pressed } from '#ui/keys.ts';
+import { KEYS } from './shortcuts.ts';
 import { Button, composing, say } from './ui/ui.tsx';
 
 /** What was looked for last, for the next time. */
 let last = { words: '', to: '' };
+/** Whether replacing was folded away. */
+const FOLD = 'find';
 
 /** `asked`: goes up each time it is asked for. */
 export function FindBar({ editor, scroller, asked, onClose }: { editor: Editor; scroller: HTMLElement; asked: number; onClose: () => void }) {
   const field = React.useRef<HTMLInputElement>(null);
   const [words, setWords] = React.useState(last.words);
   const [to, setTo] = React.useState(last.to);
-  const [more, setMore] = React.useState(false);
+  const more = !useTurned(FOLD);
   const found = useEditorState({ editor, selector: ({ editor: { state } }) => { const { places, at, words: said } = foundIn(state); return { n: places.length, at, said }; } });
   const live = editor.isEditable;
   const done = React.useRef<(() => boolean)[]>([]);
@@ -41,7 +45,7 @@ export function FindBar({ editor, scroller, asked, onClose }: { editor: Editor; 
       const way = top - frame.top - frame.height * 0.35;
       // A long way is no use to watch.
       const slow = Math.abs(way) < frame.height * 1.5 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (top < frame.top + 96 || bottom > frame.bottom - 48) scrollerOf(scroller).scrollBy({ top: way, behavior: slow ? 'smooth' : 'auto' });
+      if (top < frame.top + 96 || bottom > frame.bottom - 48) scrollOn(scroller, way, slow ? 'smooth' : 'auto');
       if (seen !== at) {
         const block = seen;
         block.classList.add('ed-found');
@@ -104,7 +108,7 @@ export function FindBar({ editor, scroller, asked, onClose }: { editor: Editor; 
     <div className="find" role="search" aria-label={t('Find and replace')} onKeyDown={onKeyDown} onInput={() => { done.current = []; }}>
       <div className="find-in" data-more={more || undefined}>
         <div className="find-line">
-          {live && <Button icon="right" className="find-more" label={more ? t('Hide replace') : t('Show replace')} aria-expanded={more} onClick={() => setMore(!more)} />}
+          {live && <Button icon="right" className="find-more" label={more ? t('Hide replace') : t('Show replace')} aria-expanded={more} onClick={() => turn([FOLD])} />}
           <Words ref={field} label={t('Find')} value={words} onWords={look} onEnter={(back) => go(back ? -1 : 1)} />
           <span className="find-count" role="status">{!found.said ? '' : none ? t('No match') : t('{at} of {n}', { at: found.at + 1, n: found.n })}</span>
           <Button icon="up" label={t('Previous match')} shortcut="⇧↵" disabled={none} onClick={() => go(-1)} />

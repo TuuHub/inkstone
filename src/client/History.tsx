@@ -13,11 +13,11 @@ import type { Past } from '#core/shared/past.ts';
 import { atWidth } from '#core/shared/pictures.ts';
 import { spellsOf, timesOf } from '#core/shared/spells.ts';
 import { listed, locale, t } from '#core/shared/words.ts';
+import { countEdits, findEdits } from '#tiptap/index.ts';
 import { answers, ask } from './answers.ts';
 import { api, type VersionInfo } from './api.ts';
-import { countEdits, findEdits } from './editor/changes.ts';
 import { Writing } from './editor/Writing.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { allows, isMe, languageName, nameOf, titleOf, useWorld, type World } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';
@@ -211,7 +211,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
                 {shown.beforeTitle && <><del className="ed-cut">{shown.beforeTitle}</del> </>}
                 {shown.beforeTitle === null ? version.title || titleOf(post, lang) : <ins className="ed-put">{version.title}</ins>}
               </p>
-              <Writing key={shown.id} body={`version:${shown.id}`} doc={shown.doc} lang={lang} space={post.space} editable={false} scroller={scroller} before={shown.before} edit={edit} />
+              <Writing key={shown.id} body={`version:${shown.id}`} doc={shown.doc} lang={lang} numbering={post.numbering} space={post.space} editable={false} scroller={scroller} before={shown.before} edit={edit} />
             </article>
           )}
         </div>

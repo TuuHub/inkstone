@@ -5,6 +5,7 @@
 import { Node, type JSONContent, type MarkdownToken } from '@tiptap/core';
 
 import { kindOf, placed, plainTex, readDisplay, readInline, type Kind } from './maths.ts';
+import { numbersOf, typedIn, type Numbered, type Numbering } from './numbering.ts';
 import { lineOf, readBibtex, shortly, yearOf, type Work } from './works.ts';
 
 /** An attribute that only the rules below read. */
@@ -16,16 +17,20 @@ export type Style = 'numbers' | 'authors';
 
 // --- Counting ----------------------------------------------------------------------
 
-const KINDS: Record<string, Kind> = { figure: 'figure', gallery: 'figure', widget: 'figure', video: 'figure', table: 'table', equation: 'equation' };
-const NAMES: Record<string, Record<Kind, string>> = {
+/** What counts by itself, beside the headings. */
+type Counted = Exclude<Kind, 'section'>;
+const KINDS: Record<string, Counted> = { figure: 'figure', gallery: 'figure', widget: 'figure', video: 'figure', table: 'table', equation: 'equation' };
+const NAMES: Record<string, Record<Counted, string>> = {
   zh: { figure: '图 {n}', table: '表 {n}', equation: '式 ({n})' }, ja: { figure: '図 {n}', table: '表 {n}', equation: '式 ({n})' }, ko: { figure: '그림 {n}', table: '표 {n}', equation: '식 ({n})' },
   de: { figure: 'Abbildung {n}', table: 'Tabelle {n}', equation: 'Gleichung ({n})' }, fr: { figure: 'Figure {n}', table: 'Tableau {n}', equation: 'Équation ({n})' }, es: { figure: 'Figura {n}', table: 'Tabla {n}', equation: 'Ecuación ({n})' },
   en: { figure: 'Figure {n}', table: 'Table {n}', equation: 'Equation ({n})' },
 };
 /** By the language of the text, not of the app. */
-export const nameOf = (kind: Kind, n: number, lang = ''): string => (NAMES[lang.split('-')[0]!] ?? NAMES.en!)[kind].replace('{n}', String(n));
+export const nameOf = (kind: Counted, n: number, lang = ''): string => (NAMES[lang.split('-')[0]!] ?? NAMES.en!)[kind].replace('{n}', String(n));
 
-export interface Place { kind: Kind; n: number; caption: string }
+export interface Place { kind: Counted; n: number; caption: string }
+/** A heading of the text itself, and not in a box or a quote within it. */
+export interface Head extends Numbered { label: string; words: string }
 export interface Reference { key: string; said: string; about: string; isLost: boolean }
 
 let last: { source: string; works: Work[] } | null = null;
@@ -42,9 +47,17 @@ export class Paper {
   style: Style = 'numbers';
   /** Whether there is a list for what is referred to. */
   listed = false;
-  private counts: Record<Kind, number> = { figure: 0, table: 0, equation: 0 };
+  /** In their order. */
+  heads: Head[] = [];
+  private counts: Record<Counted, number> = { figure: 0, table: 0, equation: 0 };
 
-  constructor(readonly lang = '') {}
+  constructor(readonly lang = '', readonly numbering: Numbering = '') {}
+
+  /** All its headings at once: the highest among them is where counting begins. */
+  count(heads: { level: number; label: string; words: string }[]): void {
+    const numbers = numbersOf(heads.map(({ level }) => level), this.numbering, this.lang);
+    this.heads = heads.map(({ label, words }, index) => ({ label, words, ...numbers[index]! }));
+  }
 
   see(type: string, attrs: Record<string, unknown>, caption = ''): void {
     if (type === 'cite') {
@@ -75,6 +88,8 @@ export class Paper {
   refer(key: string): Reference {
     const place = this.places.get(key);
     if (place) return { key, said: nameOf(place.kind, place.n, this.lang), about: place.caption, isLost: false };
+    const head = kindOf(key) === 'section' && this.heads.find(({ label }) => label === key);
+    if (head) return { key, said: head.said || head.words.trim() || '?', about: head.words, isLost: false };
     const work = this.works.get(key);
     if (!work) return { key, said: '?', about: '', isLost: true };
     const { before, title, venue, after } = lineOf(work);
@@ -98,11 +113,34 @@ export class Paper {
 
 export const keysOf = (to: unknown): string[] => string(to).split(',').map((key) => key.trim()).filter(Boolean);
 
-export function readPaper(content: JSONContent[], lang = ''): Paper {
-  const paper = new Paper(lang);
-  const words = (node: JSONContent): string => node.text ?? (node.content ?? []).map(words).join('');
+const wordsIn = (node: JSONContent): string => node.text ?? (node.content ?? []).map(wordsIn).join('');
+/** The headings of the text itself. */
+export const headsIn = (content: JSONContent[]) => content.filter(({ type }) => type === 'heading').map((node) => ({ level: Number(node.attrs?.level) || 2, label: string(node.attrs?.label), words: wordsIn(node) }));
+
+/** A text whose headings count themselves, without the numbers somebody wrote before them. */
+export function uncounted(content: JSONContent[], numbering: Numbering, lang: string): JSONContent[] {
+  if (!numbering) return content;
+  const heads = headsIn(content);
+  const typed = typedIn(heads.map(({ words }) => words), numbersOf(heads.map(({ level }) => level), numbering, lang));
+  let index = 0;
+  return content.map((node) => {
+    if (node.type !== 'heading') return node;
+    let left = typed[index++]!;
+    if (!left) return node;
+    return { ...node, content: (node.content ?? []).flatMap((one) => {
+      const text = one.text ?? '';
+      const cut = Math.min(left, text.length);
+      left -= cut;
+      return cut === 0 ? [one] : cut < text.length ? [{ ...one, text: text.slice(cut) }] : [];
+    }) };
+  });
+}
+
+export function readPaper(content: JSONContent[], lang = '', numbering: Numbering = ''): Paper {
+  const paper = new Paper(lang, numbering);
+  paper.count(headsIn(content));
   const walk = (node: JSONContent) => {
-    paper.see(node.type ?? '', node.attrs ?? {}, node.type === 'table' ? '' : KINDS[node.type ?? ''] ? words(node) : '');
+    paper.see(node.type ?? '', node.attrs ?? {}, node.type === 'table' ? '' : KINDS[node.type ?? ''] ? wordsIn(node) : '');
     node.content?.forEach(walk);
   };
   content.forEach(walk);
@@ -126,6 +164,8 @@ export const listHtml = (paper: Paper): string => {
 };
 /** Told apart from the words after it, for when it comes back from a page. */
 export const numberHtml = (said: string): string => `<strong data-number>${said}</strong>`;
+/** Before a heading, with what stands between them. A browser that takes the text back in leaves it out, since it counts by itself. */
+export const countHtml = ({ number, after }: Numbered, more: boolean): string => (number ? `<span data-number>${escape(number)}${more ? after : ''}</span>` : '');
 /** The number before what a figure says. */
 export const numbered = (html: string, paper: Paper): string =>
   html.replace(/(<figure [^>]*?\bid="(fig:[^"]+)"(?:(?!<\/figure>)[\s\S])*?<figcaption>)/gu, (whole, _, label: string) => { const said = paper.numberOf(label); return said ? `${whole}${numberHtml(said)} ` : whole; });
@@ -210,7 +250,7 @@ export const CiteNode = Node.create({
   selectable: true,
 
   addAttributes: () => ({ /** Keys of works, or names of figures, tables and formulas, with commas between them. */ to: own('') }),
-  parseHTML: () => [{ tag: 'strong[data-number]', priority: 200, ignore: true }, { tag: 'span[data-cite]', priority: 90, getAttrs: (element) => ({ to: element.getAttribute('data-cite') }) }],
+  parseHTML: () => [{ tag: ':is(strong, span)[data-number]', priority: 200, ignore: true }, { tag: 'span[data-cite]', priority: 90, getAttrs: (element) => ({ to: element.getAttribute('data-cite') }) }],
   renderHTML: ({ node }) => ['span', { class: 'cite', 'data-cite': String(node.attrs.to) }],
   renderText: ({ node }) => `[${keysOf(node.attrs.to).map((key) => `@${key}`).join('; ')}]`,
 

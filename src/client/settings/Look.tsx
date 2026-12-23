@@ -10,10 +10,11 @@ import { useGlimpses, usePosts, useSettings, useTags } from '../library.tsx';
 import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { Entry, howListed } from '../Posts.tsx';
 import { prefer, usePrefs } from '../prefs.ts';
+import { told } from '../screen.ts';
 import { setScale, setTheme, useScale, useTheme, type Scale, type Theme } from '../theme.ts';
-import { Colour } from '../ui/Colour.tsx';
-import { NARROW, Pop, useMedia } from '../ui/ui.tsx';
-import { Pic, Pics, SwitchRow } from './parts.tsx';
+import { Colour } from '#ui/Colour.tsx';
+import { NARROW, Pic, Pics, Pop, SwitchRow, useMedia } from '../ui/ui.tsx';
+import { Shown } from './Shown.tsx';
 
 const ACCENTS: [string, string][] = [['', t('Ink')], ['#4c62b8', t('Indigo')], ['#3f7d5e', t('Pine')], ['#a65a2e', t('Ochre')], ['#a3456b', t('Plum')]];
 
@@ -38,6 +39,8 @@ const Small = ({ light }: { light: 'light' | 'dark' }) => (
 const THEMES: [Theme, string, ('light' | 'dark')[]][] = [['system', t('System'), ['light', 'dark']], ['light', t('Light'), ['light']], ['dark', t('Dark'), ['dark']]];
 const SCALES: [Scale, string][] = [['small', t('Small')], ['regular', t('Regular')], ['large', t('Large')]];
 const OPENS: [Prefs['opens'], string][] = [['last', t('Where I left off')], ['all', t('All posts')], ['waiting', t('For you')], ['new', t('New post')]];
+
+const LISTS: [Prefs['list'], string][] = [['full', t('Full')], ['compact', t('Compact')], ['titles', t('Titles only')]];
 
 /** The latest post as the list has it: one with a picture and all, if there is any. */
 function Listed({ prefs }: { prefs: Prefs }) {
@@ -67,16 +70,15 @@ export function Look() {
         <Row name={t('Accent')} icon="brush"><Accents label={t('Accent')} value={prefs.accent ?? accent} onChange={(colour) => prefer({ accent: colour })} /></Row>
         <Row name={t('Interface size')} icon="text"><Tabs label={t('Interface size')} value={scale} options={SCALES} onChange={setScale} /></Row>
         <Row name={t('Interface language')} icon="tongue">
-          <Choose<Tongue | 'system'> label={t('Interface language')} value={chosenTongue() ?? 'system'} options={[['system', t('System')], ...TONGUES]} onChange={(next) => chooseTongue(next === 'system' ? null : next)} />
+          <Choose<Tongue | 'system'> label={t('Interface language')} value={chosenTongue() ?? 'system'} options={[['system', t('System')], ...TONGUES]} onChange={(next) => { told('tongue', next); chooseTongue(next === 'system' ? null : next); }} />
         </Row>
         <Row name={t('Open at start')} icon="home"><Choose label={t('Open at start')} value={prefs.opens} options={OPENS} onChange={(opens) => prefer({ opens })} /></Row>
+        <SwitchRow name={t('Help buttons')} icon="help" on={prefs.asks} onChange={(asks) => prefer({ asks })} />
       </Group>
+      <Shown />
       <Group name={t('Post list')}>
         <Listed prefs={prefs} />
-        <Row name={t('Spacing')} icon="tall"><Tabs label={t('Spacing')} value={prefs.dense ? 'dense' : 'open'} options={[['open', t('Relaxed')], ['dense', t('Compact')]]} onChange={(next) => prefer({ dense: next === 'dense' })} /></Row>
-        <SwitchRow name={t('Cover')} icon="image" on={prefs.covers} onChange={(covers) => prefer({ covers })} />
-        <SwitchRow name={t('Excerpt')} icon="start" on={prefs.openings} onChange={(openings) => prefer({ openings })} />
-        <SwitchRow name={t('Tags')} icon="tag" on={prefs.tags} onChange={(tags) => prefer({ tags })} />
+        <Row name={t('Show@list')} icon="tall"><Tabs label={t('Show@list')} value={prefs.list} options={LISTS} onChange={(list) => prefer({ list })} /></Row>
       </Group>
     </>
   );

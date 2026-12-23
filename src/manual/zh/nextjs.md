@@ -18,17 +18,9 @@ cd blog
 
 ## 装上这个包
 
-它还没发布到 npm，要从 Inkstone 的代码里打包。需要先装 [Bun](https://bun.sh)，下面的 `~/blog` 换成你网站的位置：
-
 ```sh
-git clone https://github.com/TuuHub/inkstone
-cd inkstone/packages/site
-bun install && bun run build
-mkdir -p ~/blog/vendor && bun pm pack --destination ~/blog/vendor
-cd ~/blog && npm install ./vendor/inkstone-site-0.1.0.tgz
+npm install inkstone-site
 ```
-
-`vendor` 文件夹也要提交，托管平台构建时才找得到。
 
 ## 告诉它 Inkstone 在哪
 

@@ -8,9 +8,11 @@ import { copyOf, swapCopy, useHasCopy, useTurn } from './copies.ts';
 import type { Desk } from './Desk.tsx';
 import { placeOf, readDoc, SHELF, type Doc } from './docs.ts';
 import { DocEnd, DocFace, Shelf, type DocLink, type Entry } from './DocsParts.tsx';
-import { Head } from './Head.tsx';
-import { Icon } from './icons.tsx';
+import { Head, Hide } from './Head.tsx';
+import { Icon } from '#ui/icons.tsx';
+import { usePrefs } from './prefs.ts';
 import { go, leaveDocs, Link, to, useHash } from './route.ts';
+import { useShell } from './shell.ts';
 import { KEYS } from './shortcuts.ts';
 import { closeShortcuts, useEscape, useShortcutsOpen } from './Shortcuts.tsx';
 import { DocSign, Ring } from './signs.tsx';
@@ -129,10 +131,11 @@ export function openDoc(id: string, at = ''): void {
   set({ id, at: placeOf(at) });
 }
 
-/** The question mark. Nothing where there is no page to open. */
+/** The question mark. Nothing where there is no page to open, or for somebody who wants none. */
 export function Ask({ of, at, onOpen }: { of: string; at?: string; onOpen?: () => void }) {
   const shown = React.useSyncExternalStore(subscribe, () => open?.id === of);
-  if (!docTitle(of)) return null;
+  const { asks } = usePrefs();
+  if (!asks || !docTitle(of)) return null;
   return <Button icon="help" className="ask" label={t('Help')} aria-pressed={shown} onClick={() => { if (shown) set(null); else openDoc(of, at); onOpen?.(); }} />;
 }
 
@@ -199,7 +202,7 @@ export function DocsList({ doc, alone, onHide }: { doc: string; alone?: boolean;
         {alone
           ? <a href="/" className="side-back"><Ring /><span>{t('Inkstone docs')}</span></a>
           : <button type="button" className="side-back" onClick={leaveDocs}><Icon name="left" /><span>{t('Docs')}</span></button>}
-        {onHide && <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />}
+        {onHide && <Hide onHide={onHide} />}
       </div>
       <label className="side-search">
         <Icon name="search" />
@@ -268,16 +271,23 @@ export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: bool
 
   return (
     <>
-      <Head sideOpen={sideOpen || Boolean(alone)}>
+      <Head
+        sideOpen={sideOpen || Boolean(alone)}
+        back={useShell().tabs ? leaveDocs : undefined}
+        end={(changed || !writes || waits) && (
+          <>
+            {changed && <Button icon="again" onClick={restore}>{t('Restore original')}</Button>}
+            {(!writes || waits) && <Button icon="pencil" disabled={!title} aria-busy={waits || undefined} onPointerEnter={() => void bringDesk().catch(() => undefined)} onClick={() => setBegun({ doc })}>{t('Edit@text')}</Button>}
+          </>
+        )}
+      >
         {!sideOpen && (
-          <Pop label={t('Docs')} button={(props) => <Button {...props}>{alone && <Ring size={18} />}{t('Docs')}<Icon name="down" size={12} /></Button>}>
+          <Pop label={t('Docs')} button={(props) => <Button className="glass" {...props}>{alone && <Ring size={18} />}{t('Docs')}<Icon name="down" small /></Button>}>
             {(close) => <Menu onDone={close} items={GROUPS.flatMap(({ docs }, group) => docs.map(([id, label, icon], index) => ({ id, label, icon: <DocSign doc={id} icon={icon} />, checked: id === doc, apart: group > 0 && index === 0, run: () => go(to.doc(id)) })))} />}
           </Pop>
         )}
         <span className="head-space" />
         {writes && !waits && <span className="doc-mine">{t('Only in this browser')}</span>}
-        {changed && <Button icon="again" onClick={restore}>{t('Restore original')}</Button>}
-        {(!writes || waits) && <Button icon="pencil" disabled={!title} aria-busy={waits || undefined} onPointerEnter={() => void bringDesk().catch(() => undefined)} onClick={() => setBegun({ doc })}>{t('Edit@text')}</Button>}
       </Head>
       <div ref={setScroller} className="scroll">
         <div className="doc-page">

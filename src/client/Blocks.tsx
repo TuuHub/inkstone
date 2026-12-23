@@ -20,12 +20,12 @@ import type { EditorHost } from './editor/host.ts';
 import { useHost } from './editor/host.ts';
 import { Stage } from './editor/stage.ts';
 import { Field, type Step } from './Fields.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { useBlocks, useWorld, type World } from './library.tsx';
 import { Area, Group, Line, SetRow as Row, Tabs } from './parts.tsx';
 import { go, Link, to } from './route.ts';
-import { isDark, onDark } from './theme.ts';
-import { sure } from './ui/Over.tsx';
+import { isDark, onDark, useKept } from './theme.ts';
+import { sure } from '#ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say } from './ui/ui.tsx';
 import { remove as letGo, undoing } from './undo.ts';
 
@@ -336,7 +336,7 @@ function One({ name }: { name: string }) {
   const [dark, setDark] = React.useState(isDark);
   const { data: waiting = 0 } = useQuery(ask.oldLooks(name));
   useAskAgain(ask.oldLooks(name), record, 900);
-  const [asCode, setAsCode] = React.useState(() => localStorage.getItem(VIEW) === 'on');
+  const [asCode, setAsCode] = useKept(VIEW, false);
   const [taking, setTaking] = React.useState<BlockFields | null>(null);
   const drawn = useDrawn(block ?? NEW_BLOCK);
   if (!block) return <p className="set-note">{t('There is no such block')}</p>;
@@ -389,7 +389,7 @@ function One({ name }: { name: string }) {
       <header>
         <Line label={t('Name')} value={block.label} placeholder={name} onSave={(label) => set({ label: label.slice(0, 80) })} />
         {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw(name).then((n) => { void heard(ask.oldLooks(name), 0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} published post|Update {n} published posts', { n: waiting })}</Button>}
-        <Tabs label={t('View@block')} value={asCode ? 'code' : 'form'} options={[['form', t('Form@block')], ['code', t('Code')]]} onChange={(view) => { setAsCode(view === 'code'); localStorage.setItem(VIEW, view === 'code' ? 'on' : ''); }} />
+        <Tabs label={t('View@block')} value={asCode ? 'code' : 'form'} options={[['form', t('Form@block')], ['code', t('Code')]]} onChange={(view) => setAsCode(view === 'code')} />
         <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
           {(close) => (
             <Menu
@@ -473,7 +473,7 @@ function One({ name }: { name: string }) {
           <Row name={t('Other names')}><Line label={t('Other names')} placeholder={t('Separate with commas')} value={block.words.join(', ')} onSave={(text) => set({ words: text.split(/[,，、]/u).map((word) => word.trim().slice(0, 40)).filter(Boolean).slice(0, 40) })} /></Row>
           <Row name={t('For agents')}><Area className="field" lines label={t('For agents')} value={block.about} onChange={(about) => set({ about: about.slice(0, 2000) })} /></Row>
           <details className="block-plain" open={Boolean(block.plain) && !fixed}>
-            <summary>{t('Its own look in feeds and mail')}<Icon name="down" size={12} /></summary>
+            <summary>{t('Its own look in feeds and mail')}<Icon name="down" small /></summary>
             <Code label={t('In feeds and mail')} value={block.plain} onChange={(plain) => set({ plain })} trouble={of('plain')} blanks={blanks} />
           </details>
         </Group>

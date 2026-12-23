@@ -60,6 +60,10 @@ export function readContainer(source: string): Container | null {
 
 export interface Lexer { inlineTokens: (source: string) => MarkdownToken[]; blockTokens: (source: string) => MarkdownToken[] }
 
+/** Within a list the reader leaves lines without a paragraph around them. What a container holds stands by itself wherever that is. */
+const blocksOf = (lexer: Lexer, text: string): MarkdownToken[] =>
+  lexer.blockTokens(text).map((token) => (token.type === 'text' ? { ...token, type: 'paragraph' } : token));
+
 /** Teaches the Markdown reader one container. `split` takes apart what it holds. */
 export function containerTokenizer(name: string, holds: 'line' | 'blocks', split: (inside: string) => { text: string; more?: object } = (text) => ({ text })) {
   return {
@@ -73,7 +77,7 @@ export function containerTokenizer(name: string, holds: 'line' | 'blocks', split
       const { text, more } = split(found.inside);
       return {
         type: `container-${name}`, raw: found.raw, words: found.words, attributes: found.attributes, more,
-        tokens: holds === 'line' ? lexer.inlineTokens(text) : lexer.blockTokens(text),
+        tokens: holds === 'line' ? lexer.inlineTokens(text) : blocksOf(lexer, text),
       } as MarkdownToken;
     },
   };

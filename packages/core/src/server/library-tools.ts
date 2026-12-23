@@ -8,7 +8,9 @@ import { largest, pixelsOf, shapeOf } from '../shared/crop.ts';
 import { authorLook } from '../shared/face/address.ts';
 import { below, hasSteps, isByHand, MAIN, OWNER, slugify, TRASH_DAYS, type Author, type Models, type Post, type SettingsFields, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
+import { builtIns } from '../shared/templates.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
+import { USUAL } from '../shared/keys.ts';
 import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
 import { drawsWith, fieldsWith, placesOf, SAID, SAYS_AT } from '../shared/says.ts';
 import type { Version } from '../shared/version.ts';
@@ -28,6 +30,7 @@ import type { Sites } from './sites.ts';
 import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
+import type { Usage } from './usage.ts';
 import { flag, list, number, string, type Input, type Outcome, type Tool } from './tool.ts';
 
 const FILE_LIMIT = 50 * 1024 * 1024;
@@ -42,6 +45,7 @@ export interface Own {
   prefer: (set: Record<string, unknown>) => string | null;
   version: () => Promise<Version | null>;
   backups?: Backups;
+  usage: Usage;
 }
 
 export interface Desk {
@@ -94,21 +98,23 @@ const orNone = (description: string, more: object = {}) => ({ type: ['string', '
 const LIKES = {
   accent: ['accent', orNone('#rrggbb, empty for plain ink, or null for the one of the library.')],
   opens: ['opens', string('What is there when Inkstone is opened.', { enum: ['last', 'all', 'waiting', 'new'] })],
-  list_is_dense: ['dense', flag('Posts lie closer together in the list.')],
-  list_covers: ['covers', flag('Their covers.')],
-  list_excerpts: ['openings', flag('How each begins.')],
-  list_tags: ['tags', flag('Their tags.')],
+  help_buttons: ['asks', flag('The question marks that open the manual.')],
+  sidebar_hides: ['hidden', { type: 'array', items: { type: 'string' }, description: 'What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space.' }],
+  insert_menu_hides: ['out', { type: 'array', items: { type: 'string' }, description: 'What is left out of the insert menu, all of it, such as gallery, video, h4, table, html, mark- and the name of a block, or code- and a language. Typing the name after / still finds it.' }],
+  bar_hides: ['more', { type: 'array', items: { type: 'string' }, description: 'Buttons over a text that are under More instead: preview, find, share, comments, speech, panel.' }],
+  post_list: ['list', string('How much of each post the list says.', { enum: ['full', 'compact', 'titles'] })],
   font: ['font', orNone('What the owner writes in, or null for the one of the library.', { enum: ['sans', 'serif', 'kai', 'mono', null] })],
-  text_size: ['size', { type: 'number', description: `In px, ${SIZES.least} to ${SIZES.most}.` }],
+  text_size: ['size', { type: 'number', description: `In px, ${SIZES.least} to ${SIZES.most}. A phone may have its own.` }],
   line_height: ['leading', { type: 'number', description: `${LEADINGS.least} to ${LEADINGS.most}.` }],
   line_width: ['width', string('How long a line is.', { enum: ['narrow', 'regular', 'wide'] })],
   indent: ['indent', flag('Paragraphs begin two characters in.')],
   space_between_scripts: ['spaced', flag('A little air between Han characters and Latin letters. Nothing is put into the text.')],
-  focus: ['focus', string('What stays dark while the rest of the text steps back.', { enum: ['off', 'sentence', 'paragraph'] })],
-  typewriter: ['typewriter', flag('The line that is written stays at the same height.')],
+  focus: ['focus', string('Keeps the line that is written at one height. With sentence or paragraph, all but that steps back.', { enum: ['off', 'typewriter', 'sentence', 'paragraph'] })],
   length: ['count', flag('How long the text is, over it.')],
   spelling: ['spell', flag('Marks words the browser does not know.')],
   smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],
+  floating_tools: ['tools', flag('The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them.')],
+  shortcuts: ['keys', { type: 'object', additionalProperties: { type: ['string', 'null'] }, description: `Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: ${Object.entries(USUAL).map(([name, keys]) => `${name} ${keys}`).join(', ')}.` }],
   author: ['author', orNone('The id of who a new post is by, or null for the first of them.')],
 } satisfies Named<Prefs>;
 /** Fields by the names an agent knows them by. */
@@ -123,7 +129,7 @@ const readSettings = ({ settings, db }: Store) => {
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, sites, outlets, notices, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, version, backups }, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, outlets, notices, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, version, backups, usage }, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -139,10 +145,21 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
   };
   /** The one it goes by, or null where there is none or no saying which. */
   const pageAt = (name: unknown): string | null => { try { return post({ post: name }, agent).id; } catch { return null; } };
+  const isBuiltIn = (name: string) => builtIns(languages[0]!).some(({ id }) => id === name);
+  /** Its id, also of one that is there from the start. */
+  const templateAt = (name: string): string => {
+    if (!name || isBuiltIn(name)) return name;
+    const id = pageAt(name);
+    if (!id || store.get('post', id)?.keptAs !== 'template') throw new Mistake(`There is no template "${name}". list_posts shows them with kept_as.`);
+    return id;
+  };
+  /** By its title. Of one that is gone, or that this agent does not see, there is nothing to say. */
+  const templateIn = ({ begins = '' }: Space): string => (!begins || isBuiltIn(begins) ? begins : pageAt(begins) ? store.get('post', begins)?.title ?? '' : '');
   const describe = (space: Space) => ({
     space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' as const : 'date' as const, steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: placesOf(space).zone || 'UTC', draws: drawsWith(space), card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: fieldsWith(space), ...(space.says ? { says_itself: space.says } : {}), hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
     ...toldOf(conventionsOf(store, texts, space.id)),
+    template: templateIn(space),
   });
 
   const tools: Tool[] = [
@@ -162,6 +179,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         kind: string('site: what is in it goes out to readers once it is published. notes: it stays here. Changing it publishes nothing, and is refused while readers have something from it. The first space is always a site.', { enum: ['notes', 'site'] }),
         sort: string('date: the latest first. hand: in an order of their own, and under one another, as in a book or a manual. What lies under another is kept while it goes by date.', { enum: ['date', 'hand'] }), steps: flag('Whether what is being written there says how far along it is (stage of set_post).'),
         conventions_page: string('The page that says how things are to be written there, such as the tone and how tags are used: its title, slug or id. Every agent is given it before it writes there. Several spaces can have the same. The owner is asked first. Empty for none.'),
+        template: string('What the owner begins there starts as this one: a template\'s title or id, or homework, report or meeting. Empty for a blank page. What you write there does not.'),
         address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. {year}, {month} and {day} are the day it was published. Empty for pages of this server.'),
         time_zone: string('For a site with the day in its addresses: where that day begins and ends, such as Asia/Shanghai. Empty for UTC.'),
         translation: string('For a site: the same for a translation, with {lang} in it too.'), pages: string('For a site: where its pages are, those posts with visibility page, such as https://example.com/{slug}. Empty for among its posts.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
@@ -178,8 +196,8 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         return page !== undefined;
       },
       run: (input) => {
-        const { space: name, card_theme: cardTheme, time_zone: zone, conventions_page: page, ...rest } = input;
-        const set = { ...rest, ...(page === undefined ? {} : { conventions: page ? pageAt(page) : '' }), ...(zone === undefined ? {} : { zone }), ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
+        const { space: name, card_theme: cardTheme, time_zone: zone, conventions_page: page, template, ...rest } = input;
+        const set = { ...rest, ...(template === undefined ? {} : { begins: templateAt(String(template)) }), ...(page === undefined ? {} : { conventions: page ? pageAt(page) : '' }), ...(zone === undefined ? {} : { zone }), ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
         if (input.fields !== undefined && !BLOCK_CHECKS.fields(input.fields)) throw new Mistake(`fields: ${whyNot('fields', input.fields)}.`);
         if (name !== undefined) {
           const { id } = spaceOf(store, name, agent);
@@ -260,7 +278,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     },
     {
       name: 'connect_storage',
-      description: 'Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. Says how it stands when nothing is given. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen.',
+      description: 'Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. When nothing is given, says how it stands and what takes the room. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen.',
       needs: 'manage',
       outside: true,
       properties: {
@@ -274,6 +292,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         here: flag('Keeps new files on this server again.'),
         again: string('The id of a bucket that was connected before, to put new files there again.'),
         move: flag('Brings the files that lie elsewhere to where new ones go. Goes on by itself; ask again to see how far it is.'),
+        shrink: flag('Makes pictures that are larger than a page can show smaller. Their addresses stay. Goes on by itself.'),
       },
       run: async (input) => {
         if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
@@ -295,8 +314,17 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
           if (refused) throw say(refused);
         }
         if (input.move === true) files.move();
-        const { bucket, ...rest } = files.storage();
-        return { kept: bucket ? 'in a bucket' : 'here', ...(bucket ? { bucket: { address: bucket.address, folder: bucket.prefix, public: bucket.public } } : {}), ...rest };
+        if (input.shrink === true) files.lighten();
+        const { bucket, leaning, saved, ...rest } = files.storage();
+        const room = Object.keys(input).length ? null : await usage.look();
+        const spaceName = (id: string) => { const space = store.get('space', id); return space ? nameOf(store, space) : id; };
+        const titleOf = (id: string) => store.get('post', id)?.title ?? '';
+        const takes = room && {
+          spaces: room.spaces.map(({ id, files: count, bytes }) => ({ space: spaceName(id), files: count, bytes })),
+          largest_posts: room.spaces.flatMap(({ posts: all }) => all).sort((a, b) => b.bytes - a.bytes).slice(0, 20).map(({ id, files: count, bytes }) => ({ post: id, title: titleOf(id), files: count, bytes })),
+          trash: room.trash, unused: room.unused, can_shrink: room.advice.pictures,
+        };
+        return { ...(takes ? { takes } : {}), shrinking: leaning, kept: bucket ? 'in a bucket' : 'here', ...(bucket ? { bucket: { address: bucket.address, folder: bucket.prefix, public: bucket.public } } : {}), ...rest };
       },
     },
     {
@@ -399,7 +427,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       description: 'Keeps a picture, sound, film or paper (PDF, Office, EPUB, zip and the like) here and gives its address and the Markdown that puts it in a text.',
       needs: 'write',
       outside: true,
-      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.'), name: string('What a paper is called, such as report.pdf. Taken from the url when left out.') },
+      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.'), name: string('What a paper is called, such as report.pdf.') },
       run: async (input) => {
         if ((input.url === undefined) === (input.data === undefined)) throw new Mistake('Give either url or data.');
         let file: Response;

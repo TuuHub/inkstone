@@ -1,0 +1,30 @@
+---
+import { blog } from '../blog.ts';
+import { homeOf, listed, tagHref, tagsOf } from '../posts.ts';
+import { wordsIn } from '../words.ts';
+import List from './List.astro';
+import Page from './Page.astro';
+import Tags from './Tags.astro';
+
+const { lang, tag } = Astro.props as { lang: string; tag?: string };
+const say = wordsIn(lang);
+const posts = await listed(lang);
+const tags = tagsOf(posts, lang);
+const one = tags.find(({ slug }) => slug === tag);
+const others: { lang: string; href: string }[] = [];
+for (const other of blog.languages) {
+  if (other === lang) continue;
+  if (!tag) others.push({ lang: other, href: `${homeOf(other)}tags/` });
+  else if (tagsOf(await listed(other)).some(({ slug }) => slug === tag)) others.push({ lang: other, href: tagHref(tag, other) });
+}
+---
+<Page lang={lang} title={one?.name ?? say.tags} others={others} home>
+  {blog.kind === 'photos' && <Tags posts={posts} lang={lang} now={one?.slug ?? ''} slot="side" />}
+  <main class="w" id="text">
+    <h2 class="unseen">{one?.name ?? say.tags}</h2>
+    {blog.kind !== 'photos' && <Tags posts={posts} lang={lang} now={one?.slug ?? ''} />}
+    {one ? <List posts={one.posts} lang={lang} /> : (
+      <ol class="every">{tags.map(({ slug, name, posts: under }) => <li><a href={tagHref(slug, lang)}><span>{name}</span><span class="n">{under.length}</span></a></li>)}</ol>
+    )}
+  </main>
+</Page>

@@ -6,7 +6,7 @@
 
 import * as Y from 'yjs';
 
-import { bring } from '../shared/merge.ts';
+import { mergeRecord } from '../shared/merge.ts';
 import type { Job, Part, Post, Unread } from '../shared/model.ts';
 import type { Store } from './store.ts';
 
@@ -17,7 +17,7 @@ const AGENT = 'agent';
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** What a field is without this one change to it. A tag or a word that came since stays. */
-const less = (key: string, value: unknown, { from, to }: { from: unknown; to: unknown }): unknown => bring({ [key]: to }, { [key]: from }, { [key]: value }, () => true).set[key];
+const less = (key: string, value: unknown, { from, to }: { from: unknown; to: unknown }): unknown => mergeRecord({ [key]: to }, { [key]: from }, { [key]: value }, () => true).set[key];
 
 export class UnreadEdits {
   constructor(private store: Store) {}

@@ -23,9 +23,19 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 `bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
 
+## Adding a package
+
+- First look whether the browser, Bun or something already in `package.json` does it. A few lines of our own are better than a package for a few lines.
+- Take the newest major version. If something holds it back, say what in `.github/dependabot.yml`, beside the line that ignores it.
+- The app has exact versions, which `bun add` writes by itself. What is published from `packages` has ranges.
+- Say in the pull request what the package is for and what you looked at instead.
+- When the last use of a package goes, the package goes with it.
+
 ## A release
 
 `bun pm version 1.2.0` writes the version into `package.json`, commits it and tags it as `v1.2.0`. Such a tag on main builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `latest`. Once it is there, the release on GitHub is made with what was merged since the last one, unless you wrote one yourself. From then on every Inkstone that looks says that the version is out. One with a hyphen, such as `v1.2.0-beta.1`, stays out of `latest`. While there is no image, `compose.yaml` builds one from main. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.
+
+The packages go to npm, each with a version of its own. Raise `version` in its `package.json`, and once that is on main start **Packages** under Actions: it puts up every version that is not there yet.
 
 ## Where things are
 
@@ -35,12 +45,20 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 | `packages/core/src/server` | The server. `machine.ts` is what is only true with Bun and a disk, `edge.ts` what is only true on Cloudflare |
 | `src/client` | The app |
 | `src/server` | What starts the server: on a machine, on Cloudflare, and for a link to sign in |
-| `src/parts` | The libraries a widget may use |
+| `src/parts` | What lies beside the built app: letters for PDF, scripts for other sites, licences |
+| `packages/ui` | [What it looks like](packages/ui/README.md): every measure and colour, said once, and the parts everything is made of, with how they look. It knows nothing of the app |
+| `packages/import` | [What other places give you to leave with](packages/import/README.md): Ghost, WordPress, folders of Markdown, Word |
+| `packages/merge` | [What two wrote apart](packages/merge/README.md), brought together |
+| `packages/speech` | [A long text read out](packages/speech/README.md), by whoever has a voice, as one MP3 |
+| `packages/tiptap` | [What any Tiptap editor can use](packages/tiptap/README.md) of ours |
+| `packages/widgets` | [What a model wrote](packages/widgets/README.md), as a page that runs in a frame, with the libraries it may use |
 | `packages` | [The core](packages/core/README.md), which is Inkstone without the app, what a site installs to read the posts, and what a script does everything else with |
 | `src/manual` | The manual in English and Chinese, shown in the app and on [the website](https://inkstone.tuuhub.com/docs) |
 | `demo` | [The demo](demo/README.md) |
 
-The app and the tests say `#core/…` for `packages/core/src/…`. The core knows nothing of the app.
+The app and the tests say `#core/…` for `packages/core/src/…`, and so for every other package they take something from. The core knows nothing of the app. The packages people can use by themselves know nothing of Inkstone: what is only true here, such as the names of its fields, is handed to them.
+
+Styles take room, corners, letters, shadows, layers and time from `packages/ui/src/tokens.css` by name. `tests/ui.test.ts` counts what is still written by hand in `styles.css`, and there may only be less of it: after taking some out, lower its numbers. `bun run gallery` shows every measure and part on one page.
 
 Posts, tags and settings travel as small changes with a number each. Texts are [Yjs](https://yjs.dev) documents.
 
@@ -52,9 +70,9 @@ What can be done here by an agent or a script is said once, in the operations of
 
 - Server code outside `machine.ts` runs in both places, so it uses neither `Bun` nor `node:fs`, and starts nothing when a module loads.
 - A change to what somebody sees or does comes with the change to its page in the manual, in both languages. A new page is named in `SHELF` in `src/client/docs.ts`; one called like a page of settings gives that page its question mark.
-- A new kind of content goes into `demo/posts/one-of-everything.md`. A test asks for it.
+- A new kind of content goes into `demo/bench/one-of-everything.md`. A test asks for it.
 - A new setting gets a type, a default and a check in `packages/core/src/shared/model.ts`. Storing and syncing come with that.
-- Colours, faces and spacing are custom properties at the top of `src/client/styles.css`.
+- Colours, corners, spacing and letters are custom properties in `packages/ui/src/tokens.css`. What only the app has is at the top of `src/client/styles.css`.
 - Demo and test content is made up. Nothing in it is about a real person or site.
 
 ## Licence of what you send

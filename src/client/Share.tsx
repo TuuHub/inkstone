@@ -10,12 +10,12 @@ import { t } from '#core/shared/words.ts';
 import { ask, askAgain, useAskAgain } from './answers.ts';
 import { api, Refused, type Member } from './api.ts';
 import { Ask } from './Docs.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { allows, useKind, usePosts, useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { Copied, MAY, NoAnswer, type Level } from './parts.tsx';
-import { spaceName, useSpaces } from './spaces.tsx';
-import { sure } from './ui/Over.tsx';
+import { overSpace, spaceName } from './spaces.tsx';
+import { sure } from '#ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say, Switch, type MenuItem } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
@@ -36,7 +36,7 @@ export function Handed({ link }: { link: string }) {
 /** How far somebody may go in one place, and the way to take it back. */
 export function LentLevel({ value, label, more = [], onChange }: { value: Permission; label: string; more?: MenuItem[]; onChange: (value: Permission) => void }) {
   return (
-    <Pop label={label} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${label} ${PERSON_MAY[value]}`} {...props}>{PERSON_MAY[value]}<Icon name="down" size={12} /></Button>}>
+    <Pop label={label} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${label} ${PERSON_MAY[value]}`} {...props}>{PERSON_MAY[value]}<Icon name="down" small /></Button>}>
       {(close) => <Menu onDone={close} items={[...LENDS.map((level) => ({ id: level, label: PERSON_MAY[level], checked: level === value, run: () => onChange(level) })), ...more]} />}
     </Pop>
   );
@@ -144,9 +144,9 @@ function WithLink({ shared, onSend, under = false, onHelp }: { shared: Shared | 
   return (
     <div className="lend-link">
       <div className="lend-one">
-        <span className="lend-mark"><Icon name="link" size={14} /></span>
+        <span className="lend-mark"><Icon name="link" /></span>
         <span className="lend-name lend-what">{t('Anyone with the link@who')}<Ask of="notes" at={t('Share by link')} onOpen={onHelp} /></span>
-        <Pop label={t('Anyone with the link@who')} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${t('Anyone with the link@who')} ${names[now]}`} disabled={busy} {...props}>{names[now]}<Icon name="down" size={12} /></Button>}>
+        <Pop label={t('Anyone with the link@who')} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${t('Anyone with the link@who')} ${names[now]}`} disabled={busy} {...props}>{names[now]}<Icon name="down" small /></Button>}>
           {(close) => <Menu onDone={close} items={(['off', 'read', 'suggest'] as const).map((id) => ({ id, label: names[id], checked: id === now, run: () => set(id) }))} />}
         </Pop>
       </div>
@@ -198,16 +198,9 @@ export function Sharers({ post, onHelp }: { post: Post; onHelp: () => void }) {
   );
 }
 
-/** The space that is being shared. Its menu opens this from more than one place. */
-let sharing: string | null = null;
-const sharers = new Set<() => void>();
-export function shareSpace(id: string | null): void {
-  sharing = id;
-  for (const listener of sharers) listener();
-}
+export const [shareSpace, useSharing] = overSpace();
 export function Sharing() {
-  const id = React.useSyncExternalStore((listener) => { sharers.add(listener); return () => sharers.delete(listener); }, () => sharing);
-  const space = useSpaces().find((one) => one.id === id);
+  const space = useSharing();
   return space ? <ShareSpace space={space} onClose={() => shareSpace(null)} /> : null;
 }
 

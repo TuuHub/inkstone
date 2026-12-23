@@ -1,0 +1,38 @@
+---
+// One picture of each set, uncut, in rows of one height.
+import { inferRemoteSize } from 'astro/assets/utils';
+
+import { hrefOf, htmlOf, yearOf, type Post } from '../posts.ts';
+import { picturesIn, rowsOf, sizesOf } from '../text.ts';
+import { tongue } from '../words.ts';
+
+interface Props { posts: Post[]; lang: string }
+const { posts, lang } = Astro.props;
+
+const shown = await Promise.all(posts.map(async (post) => {
+  const pictures = picturesIn(htmlOf(post));
+  const { cover, coverAlt } = post.data;
+  const known = cover ? pictures.find(({ src }) => src === cover) : pictures[0];
+  const src = cover || known!.src;
+  let [width, height] = [known?.width ?? 0, known?.height ?? 0];
+  // A cover does not say how large it is, so it is asked.
+  if (!(width && height) && /^https?:/u.test(src)) ({ width, height } = await inferRemoteSize(src).catch(() => ({ width: 0, height: 0 })));
+  if (!(width && height)) [width, height] = [1500, 1000];
+  // Of what is very long or very high, the middle is shown.
+  return { post, src, alt: coverAlt || known?.alt || '', width, height, ratio: Math.min(2.4, Math.max(.6, width / height)) };
+}));
+const rows = rowsOf(shown);
+---
+<div class="wall">
+  {rows.map(({ list, left }, row) => (
+    <div class="row">
+      {list.map(({ post, src, alt, width, height, ratio }) => (
+        <a href={hrefOf(post)} style={`flex: ${ratio.toFixed(3)} 1 0`}>
+          <img src={src} srcset={sizesOf(src)} sizes={`(max-width: 900px) ${Math.round(ratio / 2.1 * 100)}vw, ${Math.round(ratio / 2.1 * 76)}vw`} alt={alt} width={width} height={height} style={`aspect-ratio: ${ratio.toFixed(3)}`} loading={row > 1 ? 'lazy' : undefined} />
+          <span class="under-it"><b lang={post.data.lang === lang ? undefined : tongue(post.data.lang)}>{post.data.title}</b><time datetime={post.data.date.toISOString()}>{yearOf(post.data.date)}</time></span>
+        </a>
+      ))}
+      {left > .3 && <i style={`flex: ${left.toFixed(3)} 1 0`} />}
+    </div>
+  ))}
+</div>

@@ -4,7 +4,9 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 ## Put something in
 
-Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down.
+Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down. The three you used last come first.
+
+What you never use can be left out in **Settings, Appearance, Sidebar and menus**. Typing its name after the slash still finds it.
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
@@ -39,7 +41,7 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | `$x^2$` | A formula |
 | `$$` and a space | A formula on its own line |
 
-A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
+A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning, and one from the menu begins as you last chose. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 
@@ -63,13 +65,47 @@ Formulas are written in LaTeX and drawn as you type. Click one to change it. An 
 
 Browsers draw the formulas themselves, so a page needs no script for them.
 
+## Begin with a template
+
+On a new post, press **Template** under the title: homework, a lab report, meeting notes, or one of your own. It is more than a text to fill in, and goes on working while you write:
+
+- **Headings count themselves**, as *Question 1* or as 1 and 1.1. Move or delete one, and the others follow. Press `@` to refer to one by its number.
+- **Details** such as the course and your student number stand under the title. What you filled in once is there the next time, but for dates. They are only for PDF and Word, and a published page leaves them out.
+- **The look on paper** comes with it. See [Set up the pages](transfer.md#set-up-the-pages).
+
+The name of the template under the title leads to the others, as does **Template** in the `⋯` menu. As long as nothing is written, the post begins anew, and **None** makes it blank again. After that your words stay, and only the numbers, the details and the look change. A space can have a template that [all that is new there](notes.md#space-settings) starts as.
+
+## Make a template
+
+Write a post the way you want the next ones to begin and choose **Template › Save as template** in its `⋯` menu. It keeps the text, the tags and the rest, and the post itself stays what it is. Or press **New** under **Templates**, from where the ones that come along can be changed too.
+
+In a template, **Details** adds one more to ask for. Click its name to rename or remove it. How headings count and what the pages look like is set beside the PDF, as in any post.
+
+When you change a template, the drafts that began with it go along, but for what you set otherwise in them. What is published stays as it is.
+
+`{date}` and `{author}` are replaced by the day and the name when it is used. `{n}` in the title counts: after *Homework 2* comes *Homework 3*.
+
+## Snippets
+
+Something you put in again and again, such as a sign-off or a notice, can be kept as a snippet. Select it, press the bookmark at the end of the toolbar and give it a name. For a whole block, click its handle.
+
+To put it in, press `/` and type its name. What was put in is a copy: changing it changes nothing else, and changing the snippet leaves the posts as they are. Saved under a name that is taken, it replaces the one that was there.
+
+Templates and snippets are never published and are in no list of posts. An agent can use and make them too.
+
 ## Move things around
 
 Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on the handle turns it into something else, copies it or deletes it.
 
+## In the middle or at the right
+
+Select some text and press **Aa** in the bar that comes up, then **Align**: paragraphs and headings can stand at the left, in the middle or at the right. The handle beside a block has it too, and so has `/center` on an empty line. Backspace at the start of a line brings it back to the left. In a table it is the cell that is aligned, and lists cannot be.
+
+Markdown has no way to write this, so an export says `:::center` and `:::right`. Published pages show it as you do.
+
 ## Find and replace
 
-`⌘F` looks for words in the text: `Enter` goes to the next place, `⇧Enter` back. The arrow at the left opens the line to replace them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. Press `⌘F` again for the browser's own search.
+`⌘F`, or the magnifier at the top right, looks for words in the text. On a phone it is in the `⋯` menu. `Enter` goes to the next place, `⇧Enter` back. The second line replaces them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. The arrow at the left folds the second line away. Press `⌘F` again for the browser's own search.
 
 ## Something to play with
 
@@ -86,13 +122,19 @@ Add a language to a post with `⌘K`, and write the two side by side. Which lang
 
 ## The way you like it
 
-Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. There is also:
+Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. Set the size on a phone and it holds there alone. **Restore defaults** comes up beside what you have changed, and can be undone. There is also:
 
-- **Focus mode**: all but the sentence or the paragraph you are in steps back.
-- **Typewriter scrolling**: the line you write stays at the same height.
-- **Smart punctuation**: straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
+- **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, the rest of the text steps back. On a computer, all around the text goes out of sight while you type, and is back when you move the mouse or press `Esc`.
+- **Show**: the word count, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
+- **Typing aids**: spell check, and smart punctuation. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
+
+## Shortcuts
+
+`?` outside a text shows them all, and beside the page they can be tried while you read. To give one other keys, go to **Settings, Shortcuts**, press the keys that are there and then the new ones. `Esc` leaves it as it was.
+
+Where something else has those keys, you are told what, and **Swap** lets the two change places. A few cannot be used because the browser or the text needs them, such as `⌘C`. **Restore** brings back the usual keys. What you choose goes for you alone, on every computer you sign in from, and the menus show it too.
 
 ## Pick up where you left off
 

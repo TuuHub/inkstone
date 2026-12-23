@@ -1,0 +1,89 @@
+---
+import '../styles/page.css';
+import '../styles/prose.css';
+import '../styles/photos.css';
+import '../styles/essays.css';
+
+import { blog } from '../blog.ts';
+import { at, homeOf, pageHref, pagesIn } from '../posts.ts';
+import { tongue, wordsIn } from '../words.ts';
+import Icon from './Icon.astro';
+import Search from './Search.astro';
+
+interface Props {
+  /** What stands around the text is in this one. */
+  lang: string;
+  title?: string;
+  summary?: string;
+  image?: string | undefined;
+  canonical?: string | undefined;
+  noindex?: boolean;
+  /** The same in other languages. */
+  others?: { lang: string; href: string }[];
+  /** For search engines. */
+  data?: Record<string, unknown>;
+  /** Begins with who writes here, not with a way back. */
+  home?: boolean;
+}
+const { lang, title, summary = blog.line[lang] ?? '', image, canonical, noindex = false, others = [], data, home = false } = Astro.props;
+const say = wordsIn(lang);
+const address = canonical || new URL(Astro.url.pathname, Astro.site).href;
+const feed = `${homeOf(lang)}rss.xml`;
+const pages = blog.kind === 'essays' ? await pagesIn(lang) : [];
+---
+<!doctype html>
+<html lang={tongue(lang)} data-kind={blog.kind}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${title} – ${blog.name}` : blog.name}</title>
+    {summary && <meta name="description" content={summary} />}
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={address} />
+    {others.length > 0 && [{ lang, href: Astro.url.pathname }, ...others].map((one) => <link rel="alternate" hreflang={tongue(one.lang)} href={new URL(one.href, Astro.site).href} />)}
+    <link rel="alternate" type="application/rss+xml" title={blog.name} href={feed} />
+    <link rel="icon" type="image/svg+xml" href={at('/favicon.svg')} />
+    <meta name="theme-color" content="#fcfcfc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)" />
+    <meta property="og:site_name" content={blog.name} />
+    <meta property="og:title" content={title ?? blog.name} />
+    <meta property="og:type" content={data ? 'article' : 'website'} />
+    <meta property="og:url" content={address} />
+    {summary && <meta property="og:description" content={summary} />}
+    {image && <><meta property="og:image" content={image} /><meta name="twitter:card" content="summary_large_image" /></>}
+    {data && <script is:inline type="application/ld+json" set:html={JSON.stringify(data).replace(/</gu, '\\u003c')} />}
+    <script is:inline data-cfasync="false" set:html={"try{const look=localStorage.getItem('look');if(look)document.documentElement.dataset.look=look}catch{}"} />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#text">{say.skip}</a>
+    <header class={home ? 'top w' : 'bar w'}>
+      {home ? (
+        <>
+          {blog.kind === 'blog' && blog.picture && <img src={/^https?:/u.test(blog.picture) ? blog.picture : at(blog.picture)} alt="" width="44" height="44" />}
+          <div class="who">
+            <h1 class="name">{blog.name}</h1>
+            {blog.line[lang] && <p>{blog.line[lang]}</p>}
+          </div>
+        </>
+      ) : <a class="back" href={homeOf(lang)}><Icon name="back" />{blog.name}</a>}
+      <div class="icons">
+        <button type="button" data-search aria-label={say.search} title={say.search}><Icon name="search" /></button>
+        <button type="button" data-look aria-label={say.look} title={say.look}><Icon name="look" /></button>
+        <a class="feed" href={feed} aria-label={say.feed} title={say.feed}><Icon name="feed" /></a>
+      </div>
+      <slot name="side" />
+    </header>
+    <slot />
+    <footer class="end w">
+      <span>{blog.name}</span>
+      <div>
+        {pages.map((page) => <a href={pageHref(page)}>{page.data.title}</a>)}
+        {others.map((one) => <a href={one.href} hreflang={tongue(one.lang)} lang={tongue(one.lang)}>{new Intl.DisplayNames([one.lang], { type: 'language' }).of(one.lang)}</a>)}
+        <a href={feed}>{say.feed}</a>
+      </div>
+    </footer>
+    <Search lang={lang} />
+    <script>import '../scripts/page.ts';</script>
+  </body>
+</html>

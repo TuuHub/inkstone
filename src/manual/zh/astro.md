@@ -4,6 +4,16 @@
 
 需要一个托管平台访问得到的 Inkstone，所以要[放在服务器上](install.md)，不能只在自己电脑上；还要 Astro 6 或更新的版本。已经有网站的，直接从[装上这个包](#装上这个包)开始。
 
+## 用现成的主题
+
+Inkstone 自带[一个主题](https://github.com/TuuHub/inkstone/tree/main/packages/theme)，已经接好了。还没有网站的话，从它开始最省事：
+
+```sh
+npm create astro@latest blog -- --template TuuHub/inkstone/packages/theme
+```
+
+它有三种样式：`blog` 是博客，`photos` 以照片为主，`essays` 适合长文章。样式、名字、头像和语言都在 `src/blog.ts` 里改。把 `.env.example` 复制成 `.env`，按[开始之前](#开始之前)拿到密钥，填好那两行，就可以直接[放到网上](#放到网上)。其余部分写给用别的主题的人。
+
 ## 开始之前
 
 1. 先在 Inkstone 里发布一篇文章，它会暂时出现在 `/read`。
@@ -18,17 +28,9 @@ cd blog
 
 ## 装上这个包
 
-它还没发布到 npm，要从 Inkstone 的代码里打包。需要先装 [Bun](https://bun.sh)，下面的 `~/blog` 换成你网站的位置：
-
 ```sh
-git clone https://github.com/TuuHub/inkstone
-cd inkstone/packages/astro
-bun install && bun run build
-mkdir -p ~/blog/vendor && bun pm pack --destination ~/blog/vendor
-cd ~/blog && npm install ./vendor/inkstone-astro-0.1.0.tgz
+npm install inkstone-astro
 ```
-
-`vendor` 文件夹也要提交，托管平台构建时才找得到。
 
 ## 告诉它 Inkstone 在哪
 

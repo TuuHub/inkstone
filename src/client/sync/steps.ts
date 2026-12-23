@@ -27,6 +27,9 @@ const MOST = 100;
 /** Letters this close together are one step. */
 const PAUSE_MS = 1000;
 
+/** Letters in a field, or in one of several with a name each. */
+const isTyped = (was: unknown, set: unknown) => (typeof was === 'string' && typeof set === 'string')
+  || (Array.isArray(was) && Array.isArray(set) && was.length === set.length && set.every((one: unknown) => typeof one === 'object' && one !== null && 'value' in one));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What a field that was never filled in stands for. */
 const blankLike = (value: unknown) => (typeof value === 'string' ? '' : typeof value === 'boolean' ? false : Array.isArray(value) ? [] : null);
@@ -48,7 +51,7 @@ export class Steps {
     this.undone = [];
     const last = this.done.at(-1);
     const keys = Object.keys(set);
-    const typed = keys.length === 1 && typeof set[keys[0]!] === 'string' && typeof change.was[keys[0]!] === 'string';
+    const typed = keys.length === 1 && isTyped(change.was[keys[0]!], set[keys[0]!]);
     const [before] = last?.changes ?? [];
     const goesOn = typed && last?.typed && this.now() - last.at < PAUSE_MS && last.changes.length === 1 && before!.model === model && before!.id === id && Object.keys(before!.set!)[0] === keys[0];
     if (goesOn) before!.set = set;

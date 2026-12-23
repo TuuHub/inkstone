@@ -1,6 +1,6 @@
 import { isLent, type Space } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Button, Menu, Pop } from './ui/ui.tsx';
 
 export type Room = Pick<Space, 'id' | 'name' | 'icon' | 'kind'>;
@@ -18,7 +18,7 @@ export function Reach({ rooms, value, none = false, kind, onChange }: { rooms: R
     <Pop
       label={t('Spaces')}
       placement="bottom-end"
-      button={(props) => <Button kind={kind} {...props}><span className="reach">{!open ? t('All spaces') : !open.length ? t('No spaces') : open.length === 1 ? roomName(open[0]!) : t('{n} space|{n} spaces', { n: open.length })}</span><Icon name="down" size={12} /></Button>}
+      button={(props) => <Button kind={kind} {...props}><span className="reach">{!open ? t('All spaces') : !open.length ? t('No spaces') : open.length === 1 ? roomName(open[0]!) : t('{n} space|{n} spaces', { n: open.length })}</span><Icon name="down" small /></Button>}
     >
       {() => (
         <Menu

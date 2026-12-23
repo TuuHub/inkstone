@@ -4,10 +4,10 @@ import * as React from 'react';
 
 import { aboutFile, nameAt, PAPER_ENDINGS, titleFrom, withName } from '#core/shared/attachments.ts';
 import { AudioNode, FileNode, VideoNode, type FileFace, type Width } from '#core/shared/text/cards.ts';
-import { embedOf } from '#core/shared/text/embeds.ts';
+import { embedOf } from '#import/embeds.ts';
 import { musicFromAddress } from '#core/shared/text/music-input.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from '../../icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
 import { AddressField, Caption, Numbered, State, Tools, useCard, useFile, Widths } from './parts.tsx';
@@ -152,7 +152,7 @@ function AudioView(props: NodeViewProps) {
         onClick={() => { if (now.on) player.current!.pause(); else void player.current!.play().catch(() => setBad(true)); }}
       >
         {art.url && <img src={art.url} alt="" referrerPolicy="no-referrer" />}
-        <span className="song-play"><Icon name={now.on ? 'pause' : 'play'} size={18} /></span>
+        <span className="song-play"><Icon name={now.on ? 'pause' : 'play'} /></span>
       </button>
       <div className="ed-audio-text">
         <NodeViewContent className="ed-audio-title" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={card.live ? t('Title') : ''} />
@@ -219,7 +219,7 @@ function PaperView(props: NodeViewProps) {
   }
   return (
     <NodeViewWrapper className="ed-block ed-card ed-paper" data-selected={selected ? '' : undefined}>
-      <span className="ed-paper-sign" contentEditable={false} onMouseDown={(event) => { event.preventDefault(); card.select(); }}><Icon name="file" size={18} /></span>
+      <span className="ed-paper-sign" contentEditable={false} onMouseDown={(event) => { event.preventDefault(); card.select(); }}><Icon name="file" /></span>
       <div className="ed-paper-text">
         <NodeViewContent className="ed-paper-title" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={card.live ? t('Title') : ''} />
         <span className="ed-paper-about" contentEditable={false} data-bad={file.trouble ? '' : undefined}>{file.trouble ?? file.waiting ?? aboutFile(face)}</span>

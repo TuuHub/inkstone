@@ -42,8 +42,9 @@ import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
 import { Updates } from './updates.ts';
+import { Usage } from './usage.ts';
 import { Wants } from './wants.ts';
-import { Widgets } from './widgets/index.ts';
+import { Widgets } from './widgets.ts';
 
 /** One browser that is connected. */
 export interface Line {
@@ -76,7 +77,8 @@ export type App = ReturnType<typeof createApp>;
 
 /** `site`: where the styles and letters of previews come from. They run no scripts. */
 const appPolicy = (site: string, cards: string) => [
-  "default-src 'self'", `img-src 'self' https: data: blob: ${cards}`, "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
+  // Typst, which lays out pages, is WebAssembly.
+  "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", `img-src 'self' https: data: blob: ${cards}`, "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
   `style-src 'self' 'unsafe-inline' ${site}`, `font-src 'self' data: ${site}`, `frame-src 'self' https: blob: data: ${site}`,
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
@@ -121,6 +123,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
   const unread = new UnreadEdits(store);
   const widgets = new Widgets(db, files, pages, config.origin);
   shelf.heights = (name) => widgets.known(name);
+  const usage = new Usage(store, files);
   const guests = new Guests(db, store, texts, links, config.origin);
   const updates = new Updates(db, config);
   const auth = new Auth(db, config.origin);
@@ -221,6 +224,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
     prefer: (set) => prefer(OWNER, set),
     version: () => updates.look(),
     backups,
+    usage,
   });
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
@@ -347,14 +351,14 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
   };
 
   return {
-    config, pages, store, texts, links, sites, cards, songs, shelf, files, outside, outlets, releases, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks, updates,
+    config, pages, store, texts, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks, updates,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, events, speech, notices, oauth, backups, remarks, updates, lines, leave, hear, whoIs } = house;
+  const { store, texts, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, oauth, backups, remarks, updates, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -365,9 +369,9 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, links, releases, auth, people, agents, files, drafts, exports, speech, notices, outlets, oauth, backups, remarks, updates, lines, leave, hear, fetch, routes,
+    config, store, texts, links, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, outlets, oauth, backups, remarks, updates, lines, leave, hear, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
-    resume: () => { moveIn(store, config.origin); store.sweep(); releases.resume(); notices.resume(); events.resume(); },
+    resume: () => { moveIn(store, config.origin); store.sweep(); void files.mend().catch((error: unknown) => console.error('files', error)); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } releases.stop(); events.stop(); },
     /** When a post is to go out, and sending it once that is come. */

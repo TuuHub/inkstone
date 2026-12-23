@@ -6,7 +6,7 @@ Press your face for five others, and the arrow in the middle for five more. The 
 
 You have one face everywhere: at sign-in, beside comments, on your caret, and as the author of posts. An author who has no account here gets one the same way under **Settings, Sites, Authors**.
 
-Choose the language at the top right of the sign-in page, or later under **Settings, Appearance**. The language, the theme and the size of the interface are a matter of the screen in front of you, so each device keeps its own. All your other choices under **Appearance** and **Writing** go with you to every device, and nobody else sees them.
+Choose the language at the top right of the sign-in page, or later under **Settings, Appearance**. The language, the theme and the size of the interface are a matter of the screen in front of you, so each device keeps its own. A new browser begins as you last had it on a device of that kind, and so does one whose data was cleared. All your other choices under **Appearance** and **Writing** go with you to every device, and so does what you folded in the sidebar. Nobody else sees them.
 
 ## Passkeys
 

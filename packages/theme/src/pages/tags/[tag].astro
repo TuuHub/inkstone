@@ -1,0 +1,8 @@
+---
+import { blog } from '../../blog.ts';
+import Tag from '../../parts/Tag.astro';
+import { listed, tagsOf } from '../../posts.ts';
+
+export const getStaticPaths = async () => tagsOf(await listed(blog.languages[0]!)).map(({ slug }) => ({ params: { tag: slug } }));
+---
+<Tag lang={blog.languages[0]!} tag={Astro.params.tag} />

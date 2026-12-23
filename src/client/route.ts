@@ -7,11 +7,12 @@ import * as React from 'react';
 
 import { MAIN, type Post } from '#core/shared/model.ts';
 import { spoken } from '#core/shared/words.ts';
+import { passes, passing, stepped, type Way } from './pass.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] as const;
 export type Shelf = (typeof SHELVES)[number];
-export const SECTIONS = ['account', 'look', 'write', 'site', 'blocks', 'speech', 'team', 'data'] as const;
+export const SECTIONS = ['account', 'look', 'write', 'keys', 'site', 'blocks', 'speech', 'team', 'data'] as const;
 export type Section = (typeof SECTIONS)[number];
 /** Pages that went into another one: their addresses still work. */
 const MOVED: Partial<Record<string, Section>> = {
@@ -37,6 +38,7 @@ export const pages = {
   post: createRoute({ getParentRoute, path: '/p/$id/{-$lang}' }),
   tags: createRoute({ getParentRoute, path: '/tags' }),
   tag: createRoute({ getParentRoute, path: '/tags/$id' }),
+  templates: createRoute({ getParentRoute, path: '/templates' }),
   trash: createRoute({ getParentRoute, path: '/trash' }),
   docs: createRoute({ getParentRoute, path: '/docs/{-$doc}', params: { parse: ({ doc }) => ({ doc: doc ?? 'start' }), stringify: ({ doc }) => ({ doc }) } }),
   /** The same in one language, whatever the browser's is. */
@@ -44,8 +46,8 @@ export const pages = {
   settings: createRoute({
     getParentRoute, path: '/settings/{-$section}/{-$item}',
     params: {
-      parse: ({ section, item }) => ({ section: SECTIONS.find((known) => known === section) ?? MOVED[section ?? ''] ?? 'look' as const, item }),
-      stringify: ({ section, item }) => ({ section, item }),
+      parse: ({ section, item }): { section: Section | null; item?: string } => ({ section: section === undefined ? null : SECTIONS.find((known) => known === section) ?? MOVED[section] ?? 'look', item }),
+      stringify: ({ section, item }) => ({ section: section ?? undefined, item }),
     },
   }),
   /** Where a link to sign in leads, with the code behind the `#`. */
@@ -57,12 +59,17 @@ export const pages = {
 export const router = createRouter({
   routeTree: root.addChildren(pages),
   scrollRestoration: true,
+  // Another page begins at its top, though it scrolls in the same box. A text and the manual know where they were.
+  scrollToTopSelectors: ['.sheet:not(:has(.doc-page)) > .scroll'],
+  defaultViewTransition: passes,
   // The manual looks for the place in a page itself, once the page is there.
   defaultHashScrollIntoView: false,
   // Nothing here stands behind a `?`. What an app that wants in has there is its own, to the letter.
   parseSearch: (text) => (text ? { text } : {}),
   stringifySearch: ({ text }) => text ?? '',
 });
+// Before the router itself hears of it. Outside a browser it has none.
+if (typeof document !== 'undefined') router.history.subscribe(({ action }) => stepped(action.type));
 declare module '@tanstack/react-router' { interface Register { router: typeof router } }
 // Safari on a phone shows the page before under a finger that swipes back, but a blank one where the router alone
 // says how far down it was. Both know, and say the same. The router takes it back when a page is shown again.
@@ -83,18 +90,21 @@ export const to = {
   text: ({ id, lang: own }: Pick<Post, 'id' | 'lang'>, lang: string): Place => linkOptions({ to: '/p/$id/{-$lang}', params: { id, lang: lang === own ? undefined : lang } }),
   tags: (): Place => linkOptions({ to: '/tags' }),
   tag: (id: string): Place => linkOptions({ to: '/tags/$id', params: { id } }),
+  /** What is kept to be used again: templates, and snippets among them. */
+  templates: (): Place => linkOptions({ to: '/templates' }),
   trash: (): Place => linkOptions({ to: '/trash' }),
   /** `part`: a heading there. */
   doc: (doc = 'start', part = ''): Place => (spoken
     ? linkOptions({ to: '/docs/$tongue/$doc', params: { tongue: spoken, doc }, hash: part })
     : linkOptions({ to: '/docs/{-$doc}', params: { doc }, hash: part })),
-  /** `item`: one of what is listed there. */
-  settings: (section: Section = 'look', item?: string): Place => linkOptions({ to: '/settings/{-$section}/{-$item}', params: { section, item } }),
+  /** Without a section all of them, which on a phone is a page of its own. `item`: one of what is listed there. */
+  settings: (section: Section | null = null, item?: string): Place => linkOptions({ to: '/settings/{-$section}/{-$item}', params: { section, item } }),
 };
 
 /** What to put where only a whole address will do, as in a new tab. */
 export const addressOf = (place: Place): string => router.buildLocation(place).href;
-export const go = (place: Place, how: 'push' | 'replace' = 'push'): void => void router.navigate({ ...place, replace: how === 'replace' });
+/** `way`: how the page comes on a phone, where it is not one further in. */
+export const go = (place: Place, how: 'push' | 'replace' = 'push', way?: Way): void => { if (way) passing(way); void router.navigate({ ...place, replace: how === 'replace' }); };
 
 /** A link that does not reload, and still opens in a new tab when asked to. The one that leads here says so. */
 export const Link = ({ to: place, ...rest }: { to: Place } & React.AnchorHTMLAttributes<HTMLAnchorElement>) =>
@@ -107,9 +117,10 @@ export type Route =
   | { page: 'post'; id: string; lang: string | null }
   | { page: 'tags' }
   | { page: 'tag'; id: string }
+  | { page: 'templates' }
   | { page: 'trash' }
   | { page: 'docs'; doc: string }
-  | { page: 'settings'; section: Section; item?: string };
+  | { page: 'settings'; section: Section | null; item?: string };
 
 type Match = ReturnType<typeof router.matchRoutes>[number];
 /** Somewhere is always open: the list, where nothing else is. */
@@ -119,6 +130,7 @@ export function read(match: Match | undefined): Route {
     case '/p/$id/{-$lang}': return { page: 'post', id: match.params.id, lang: match.params.lang ?? null };
     case '/tags': return { page: 'tags' };
     case '/tags/$id': return { page: 'tag', ...match.params };
+    case '/templates': return { page: 'templates' };
     case '/trash': return { page: 'trash' };
     case '/docs/{-$doc}': return { page: 'docs', ...match.params };
     case '/docs/$tongue/$doc': return { page: 'docs', doc: match.params.doc };
@@ -142,23 +154,31 @@ export const useHash = (): string => useLocation({ select: ({ hash }) => hash })
 
 /** Where the settings and the manual were opened from. */
 const before = { settings: '/', docs: '/' };
-/** The post that is open was opened from a list, which is one step back, as far down as it was. */
-const LISTED = 'listed';
-/** Kept for the tab, so that a reload in between changes nothing. */
-let listed = Number(globalThis.sessionStorage?.getItem(LISTED) ?? -1);
+/** The address that was at each step into the app, so that a way back is a step back where it can be, as far down as it was. Kept for the tab, over a reload. */
+const TRAIL = 'trail';
+const trail: Record<number, string> = readTrail();
+function readTrail(): Record<number, string> {
+  try { return JSON.parse(globalThis.sessionStorage?.getItem(TRAIL) ?? '{}') as Record<number, string>; } catch { return {}; }
+}
 /** How many steps into the app this is. A place that took the place of another is no step. */
-const stepsIn = () => router.history.location.state.__TSR_index;
-router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
+export const stepsIn = (): number => router.history.location.state.__TSR_index;
+const behind = (): string | undefined => trail[stepsIn() - 1];
+const isList = (path: string) => !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(path);
+router.subscribe('onBeforeNavigate', ({ fromLocation }) => {
   // The first one is told too, with nothing before it.
   if (!fromLocation) return;
   const from = fromLocation.pathname;
-  const isList = toLocation.pathname.startsWith('/p/') && !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(from);
-  listed = isList ? fromLocation.state.__TSR_index : -1;
-  sessionStorage.setItem(LISTED, String(listed));
+  trail[fromLocation.state.__TSR_index] = from;
+  sessionStorage.setItem(TRAIL, JSON.stringify(trail));
   if (from.startsWith('/docs')) return;
   before.docs = from;
   if (!from.startsWith('/settings')) before.settings = from;
 });
-export const leaveSettings = () => void router.navigate({ href: before.settings });
-export const leavePost = (list: Place) => { if (listed >= 0 && stepsIn() === listed + 1) router.history.back(); else go(list); };
-export const leaveDocs = () => void router.navigate({ href: before.docs });
+/** Back to where this was opened from. For a post that is any list, not only the one it is in. */
+export const leaveTo = (place: Place): void => {
+  const last = behind();
+  const path = router.buildLocation(place).pathname;
+  if (last !== undefined && (last === path || (isList(path) && isList(last)))) router.history.back(); else go(place, 'push', 'out');
+};
+export const leaveSettings = (): void => { if (behind()?.match(/^\/(?!settings|docs)/u)) router.history.back(); else { passing('out'); void router.navigate({ href: before.settings }); } };
+export const leaveDocs = () => { passing('out'); void router.navigate({ href: before.docs }); };

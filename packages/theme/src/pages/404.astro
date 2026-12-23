@@ -1,0 +1,15 @@
+---
+import { blog } from '../blog.ts';
+import Page from '../parts/Page.astro';
+import { homeOf } from '../posts.ts';
+import { wordsIn } from '../words.ts';
+
+const lang = blog.languages[0]!;
+const say = wordsIn(lang);
+---
+<Page lang={lang} title="404" noindex>
+  <main class="w blank" id="text">
+    <h1>{say.blank}</h1>
+    <p><a href={homeOf(lang)}>{say.home}</a></p>
+  </main>
+</Page>

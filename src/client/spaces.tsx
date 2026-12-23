@@ -8,14 +8,15 @@ import { seesPost, seesSpace } from '#core/shared/may.ts';
 import { freeName, nameTaken } from '#core/shared/spaces.ts';
 import { listed, t, titled } from '#core/shared/words.ts';
 import { answers, ask } from './answers.ts';
-import { Icon, type IconName } from './icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { allows, titleOf, useSpaces as useAll, type World } from './library.tsx';
 import { roomName } from './Reach.tsx';
 import type { Shelf } from './route.ts';
-import { sure } from './ui/Over.tsx';
+import { sure } from '#ui/Over.tsx';
 import { say } from './ui/ui.tsx';
 
-const inOrder = (spaces: readonly Space[]) => spaces.toSorted((a, b) => Number(b.id === MAIN) - Number(a.id === MAIN) || Number(isLent(a.id)) - Number(isLent(b.id)) || a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+/** The first site is ahead of the others until somebody puts it elsewhere. */
+const inOrder = (spaces: readonly Space[]) => spaces.toSorted((a, b) => Number(isLent(a.id)) - Number(isLent(b.id)) || a.order - b.order || Number(b.id === MAIN) - Number(a.id === MAIN) || a.createdAt.localeCompare(b.createdAt));
 export const useSpaces = (): Space[] => { const spaces = useAll(); return React.useMemo(() => inOrder(spaces), [spaces]); };
 export const spacesOf = ({ sync }: World): Space[] => inOrder(sync.spaces);
 /** Those something can be put into. */
@@ -38,7 +39,7 @@ export const STARTS: { id: string; name: string; icon: IconName; set: Manner }[]
   ['diary', t('Diary'), { kind: 'notes', sort: 'date', steps: false }],
 ] satisfies [string, string, Manner][]).map(([id, name, set]) => ({ id, name, icon: markOf(set), set }));
 
-export const isNote = ({ sync }: World, post: Post): boolean => sync.spaces.find((space) => space.id === post.space)?.kind === 'notes';
+export const isNote = ({ sync }: World, post: Post): boolean => Boolean(post.keptAs) || sync.spaces.find((space) => space.id === post.space)?.kind === 'notes';
 
 /** What stands under a space's name, in this order. Where the titles stand there themselves, only what is not among them. */
 export const shelvesOf = (space: Manner): Exclude<Shelf, 'all'>[] => (space.kind === 'site' ? isByHand(space) ? ['waiting', 'archived'] : ['waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] : ['archived']);
@@ -58,6 +59,17 @@ export function readName(text: string): { name: string; icon: string } {
 /** A new one, last of all, by a name that is still free. */
 export function openSpace({ sync }: World, name: string, set: Manner): string {
   return sync.createSpace({ ...set, name: freeName(name, sync.spaces), order: Math.max(0, ...sync.spaces.map(({ order }) => order)) + 1 });
+}
+
+/** Something that opens over the page for one space. Its menu does that from more than one place. */
+export function overSpace(): [open: (id: string | null) => void, useIt: () => Space | undefined] {
+  let now: string | null = null;
+  const listeners = new Set<() => void>();
+  const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+  return [
+    (id) => { now = id; for (const listener of listeners) listener(); },
+    () => { const id = React.useSyncExternalStore(subscribe, () => now); return useSpaces().find((space) => space.id === id); },
+  ];
 }
 
 /** The one whose name is being changed, in the sidebar. */
@@ -88,6 +100,16 @@ export async function place(world: World, id: string, target: Post, where: Where
     else if (other.order !== index + 1) sync.update('post', other.id, { order: index + 1 });
   });
   if (inside.length) sync.steps.along(inside.map(standing));
+}
+
+/** Puts a space before or after another. */
+export function arrange(world: World, id: string, target: string, where: 'before' | 'after'): void {
+  const row = spacesOf(world).filter((space) => !isLent(space.id));
+  const space = row.find((other) => other.id === id);
+  if (!space || id === target) return;
+  const next = row.filter((other) => other !== space);
+  next.splice(next.findIndex((other) => other.id === target) + (where === 'after' ? 1 : 0), 0, space);
+  next.forEach((other, order) => { if (other.order !== order) world.sync.update('space', other.id, { order }); });
 }
 
 /** Where one lies that goes along with another. */
@@ -130,47 +152,61 @@ export async function moveTo(world: World, post: Post, space: Space): Promise<vo
   say(t('Moved to {name}', { name: roomName(space) }), alone ? { action: { label: t('Undo'), run: () => sync.update('post', post.id, { space: from, under, order }) } } : {});
 }
 
-// --- What is folded ---------------------------------------------------------------
-
-const KEY = 'folds';
-let folds = new Set<string>(JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]);
-const listeners = new Set<() => void>();
-/** Those turned from how they begin: a space is open, and a note or a list of posts closed, until somebody says so. */
-export const useFolds = () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => folds);
-export function turn(ids: string[], on?: boolean): void {
-  if (!ids.length || (on !== undefined && ids.every((id) => folds.has(id) === on))) return;
-  folds = new Set(folds);
-  for (const id of ids) if (on ?? !folds.has(id)) folds.add(id); else folds.delete(id);
-  localStorage.setItem(KEY, JSON.stringify([...folds]));
-  for (const listener of listeners) listener();
-}
-
 // --- Dragging ----------------------------------------------------------------------
 
 /** The browser hides what is dragged until it is dropped, so it is kept here. */
-let dragged: string | null = null;
-export const drag = (event: React.DragEvent, post: Post) => { dragged = post.id; event.dataTransfer.effectAllowed = 'copyMove'; };
-const dragging = () => dragged;
+let dragged: { what: 'post' | 'space'; id: string } | null = null;
+export const drag = (event: React.DragEvent, post: Post) => { dragged = { what: 'post', id: post.id }; event.dataTransfer.effectAllowed = 'copyMove'; };
+export const dragSpace = (event: React.DragEvent, { id }: Space) => {
+  dragged = { what: 'space', id };
+  event.dataTransfer.effectAllowed = 'move';
+};
+const dragging = (what: 'post' | 'space') => (dragged?.what === what ? dragged.id : null);
 window.addEventListener('dragend', () => { dragged = null; });
+// It is a link, and would be one in a text it is dropped on.
+const keepOut = (event: DragEvent) => {
+  if (dragged?.what !== 'space' || event.composedPath().some((over) => over instanceof Element && over.matches('.side-group'))) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.dataTransfer!.dropEffect = 'none';
+};
+for (const name of ['dragenter', 'dragover', 'drop'] as const) window.addEventListener(name, keepOut, true);
 window.addEventListener('drop', () => { dragged = null; });
 
 /** What is being dragged can go here: `whereAt` says how, if it may. */
-export function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (event: React.DragEvent) => Where) {
+export function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (event: React.DragEvent, id: string) => Where | null, what: 'post' | 'space' = 'post') {
   const [where, setWhere] = React.useState<Where | null>(null);
+  React.useEffect(() => {
+    if (!where) return undefined;
+    // Given up over it, too.
+    const over = () => setWhere(null);
+    window.addEventListener('dragend', over);
+    return () => window.removeEventListener('dragend', over);
+  }, [where]);
+  const look = (event: React.DragEvent) => {
+    const id = dragging(what);
+    if (!id) return;
+    const at = whereAt(event, id);
+    if (at) event.preventDefault();
+    setWhere(at);
+  };
   return {
     'data-drop': where ?? undefined,
-    onDragOver: (event: React.DragEvent) => {
-      if (!dragging()) return;
-      event.preventDefault();
-      setWhere(whereAt(event));
+    // Safari lets go of what is dropped on something it has only just come to, unless that has said yes.
+    onDragEnter: look,
+    onDragOver: look,
+    onDragLeave: ({ currentTarget, clientX, clientY }: React.DragEvent) => {
+      const { top, right, bottom, left } = currentTarget.getBoundingClientRect();
+      // From one part of it to another it is still here.
+      if (clientX < left || clientX >= right || clientY < top || clientY >= bottom) setWhere(null);
     },
-    onDragLeave: () => setWhere(null),
     onDrop: (event: React.DragEvent) => {
-      const id = dragging();
+      const id = dragging(what);
+      const at = id && whereAt(event, id);
       setWhere(null);
-      if (!id) return;
+      if (!at) return;
       event.preventDefault();
-      onDrop(id, whereAt(event));
+      onDrop(id, at);
     },
   };
 }

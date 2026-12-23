@@ -4,6 +4,19 @@
 
 Pictures, sound, video and other files lie with Inkstone itself until you connect a bucket. Any service that speaks S3 will do. Your texts name files the same way in both cases, so you can change your mind later.
 
+## What takes the room
+
+**Space used** lists your spaces, the largest first. Open one to see its posts and what their files are. A file that two posts share counts in both. **Version history** is what only earlier versions of a post use.
+
+## Free up space
+
+This shows only what there is to do.
+
+- **Large pictures**: **Compress** makes pictures a page has no use for in that size into WebP, 2400 pixels at most on the long side. Their addresses stay the same, so published posts go on showing them. The larger originals are not kept. Pictures you add in Inkstone are made smaller on their way in, so these mostly come from an import or an agent. This needs your own server: on Cloudflare it is not offered.
+- **Unused files**: files that no post, comment, version, setting or widget uses, and nothing in the trash either. Only those that have been here for 30 days are offered, and only the owner can delete them. An older backup may still name them.
+- **Large videos and audio**: posts with a file of 50 MB or more. Inkstone does not compress these. Compress them yourself, or put them on a video site and embed them.
+- **Trash**: empty it, and after 30 days its files count as unused.
+
 ## Connect a bucket
 
 1. Make a bucket at your provider.
