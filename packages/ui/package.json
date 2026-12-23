@@ -1,6 +1,6 @@
 {
   "name": "inkstone-ui",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A calm design system for writing tools: measures and colours as CSS custom properties, and React parts that become sheets on a phone",
   "license": "MIT",
   "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/ui#readme",

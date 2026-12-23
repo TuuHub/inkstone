@@ -19,7 +19,10 @@ new Editor({ element, extensions: [StarterKit, CjkTyping, SmartPunctuation] });
 | | |
 | --- | --- |
 | [`CjkTyping`](#cjktyping) | Markdown, typed in Chinese or Japanese |
+| [`MarkdownHabits`](#markdownhabits) | What hands do that know Markdown from plain files |
+| [`LinkTyping`](#linktyping) | An address becomes a link, also before a full stop |
 | [`SmartPunctuation`](#smartpunctuation) | Curly quotes, dashes and ellipses |
+| [`PlainCopy`](#plaincopy) | What is copied reads well where only words go |
 | [`FocusMode`](#focusmode) | The sentence that is written in stays in front |
 | [`Typewriter`](#typewriter) | The line that is written stays at one height |
 | [`Changes`](#changes) | What changed since an earlier version, marked in the text |
@@ -40,6 +43,33 @@ keyboard sends works:
 It has rules only for what your editor has. A heading gets the first level that is
 switched on, so where headings begin at two, `#` makes one of those.
 
+## MarkdownHabits
+
+What Tiptap leaves out of Markdown as it is typed. Like `CjkTyping`, it has rules only for
+what your editor has.
+
+| Typed | |
+| --- | --- |
+| `- [ ]` `【】` | Something to do, also in a list that has begun with bullets |
+| `1)` | A numbered list, which begins where you say |
+| `#####` | The deepest heading that is switched on, where there is none that deep |
+| `| a | b |` and Enter | A table with these names over its columns |
+| three backticks on the last line of code, and Enter | The end of the code |
+| a backtick or `*` with words chosen | Code, italic or bold, where the words would have been replaced |
+| `Mod-a` in code | The code, and at the second time everything |
+
+## LinkTyping
+
+Tiptap makes a link when a space follows the address. This does so at a full stop, a comma
+or a bracket too, and in Chinese and Japanese, where no space comes: `见https://example.com。`
+
+`isAddress` is for the option `shouldAutoLink` of Tiptap's own link. With it `README.md` and
+`main.rs` are names of files, and not places in Moldova and Serbia.
+
+```ts
+StarterKit.configure({ link: { shouldAutoLink: isAddress } });
+```
+
 ## SmartPunctuation
 
 `"so"` becomes “so”, `--` a dash and `...` an ellipsis. Between Chinese characters they
@@ -54,6 +84,17 @@ SmartPunctuation.configure({
 ```
 
 `smarten(line)` does the same for one line without an editor.
+
+## PlainCopy
+
+For a chat, a mail or a terminal, which take words without formatting. Tiptap leaves out the
+signs of a list there and puts an empty line before every item and every cell. With this, lists
+have `- `, `1. ` and `- [ ] ` and stay together, and the rows of a table have tabs between
+their cells, as a spreadsheet wants them. What takes formatting gets it as before.
+
+```ts
+PlainCopy.configure({ about: (node) => node.attrs.url ?? '' }); // what a block says beside its text
+```
 
 ## FocusMode
 

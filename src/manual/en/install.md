@@ -94,7 +94,7 @@ bun run deploy
 curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>'
 ```
 
-The last line answers with the link that signs you in. Put `?minutes=` behind the address for one that is good for longer, up to a day.
+The last line answers with the link that signs you in. Right after the first deploy the address may answer with an error for a minute; then run that line again. Put `?minutes=` behind the address for one that is good for longer, up to a day.
 
 One upload can be 100 MB at most, or 200 MB on a Business plan. That is Cloudflare's limit.
 

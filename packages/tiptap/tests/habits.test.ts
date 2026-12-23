@@ -1,0 +1,112 @@
+// What somebody types who knows Markdown from plain files.
+
+import { expect, test } from 'bun:test';
+import { Editor, type Extensions } from '@tiptap/core';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+
+import { CjkTyping, LinkTyping, MarkdownHabits, isAddress } from '../src/index.ts';
+import { inPage, kit } from './page.ts';
+
+inPage();
+
+const all = (): Extensions => [
+  kit({ link: { defaultProtocol: 'https', shouldAutoLink: isAddress, HTMLAttributes: { target: null, rel: null } } }), TaskList, TaskItem.configure({ nested: true }),
+  Table.configure({ View: null }), TableRow, TableHeader, TableCell, CjkTyping, MarkdownHabits, LinkTyping,
+];
+
+/** `\n` is Enter, `⇥` Tab, `⇤` chooses the line so far, `Ⓐ` is ⌘A. */
+function type(editor: Editor, keys: string): void {
+  const { view } = editor;
+  for (const key of keys) {
+    const { from, to, $from } = view.state.selection;
+    const name = { '\n': 'Enter', '⇥': 'Tab', 'Ⓐ': 'a' }[key];
+    if (name) { view.someProp('handleKeyDown', (take) => take(view, new window.KeyboardEvent('keydown', { key: name, ctrlKey: key === 'Ⓐ' }))); continue; }
+    if (key === '⇤') { editor.commands.setTextSelection({ from: $from.start(), to: from }); continue; }
+    if (!view.someProp('handleTextInput', (take) => take(view, from, to, key, () => view.state.tr.insertText(key, from, to)))) view.dispatch(view.state.tr.insertText(key, from, to));
+  }
+}
+
+function typed(...parts: string[]): string {
+  const editor = new Editor({ element: document.createElement('div'), extensions: all() });
+  for (const keys of parts) type(editor, keys);
+  const html = editor.getHTML().replace(/ (?:colspan|rowspan|class|style)="[^"]*"/gu, '').replace(/<colgroup>.*?<\/colgroup>/gu, '').replace(/<label>.*?<\/label>/gu, '');
+  editor.destroy();
+  return html;
+}
+const task = (words: string, done = false) => `<li data-checked="${done}" data-type="taskItem"><div><p>${words}</p></div></li>`;
+const tasks = (...items: string[]) => `<ul data-type="taskList">${items.join('')}</ul>`;
+
+test('a task begins the way it is written in a file', () => {
+  expect(typed('- [ ] a\nb')).toBe(tasks(task('a'), task('b')));
+  expect(typed('- [x] a')).toBe(tasks(task('a', true)));
+  expect(typed('- a\n[ ] b\nc')).toBe(`<ul><li><p>a</p></li></ul>${tasks(task('b'), task('c'))}`);
+  expect(typed('- a\n⇥[ ] b')).toBe(`<ul><li><p>a</p>${tasks(task('b'))}</li></ul>`);
+  expect(typed('【】 a')).toBe(tasks(task('a')));
+  // In the middle of a line it is what it says.
+  expect(typed('- a [ ] b')).toBe('<ul><li><p>a [ ] b</p></li></ul>');
+  expect(typed('1. [ ] a')).toBe('<ol><li><p>[ ] a</p></li></ol>');
+});
+
+test('a list may count with brackets, and a heading may be deeper than there are', () => {
+  expect(typed('1) a\nb')).toBe('<ol><li><p>a</p></li><li><p>b</p></li></ol>');
+  expect(typed('3) a')).toBe('<ol start="3"><li><p>a</p></li></ol>');
+  expect(typed('see 1) a')).toBe('<p>see 1) a</p>');
+  const editor = new Editor({ element: document.createElement('div'), extensions: [kit({ heading: { levels: [2, 3] } }), MarkdownHabits] });
+  type(editor, '##### a');
+  expect(editor.getHTML()).toBe('<h3>a</h3>');
+  editor.destroy();
+});
+
+test('three backticks end the code they began', () => {
+  expect(typed('```js\nlet a\n```\nb')).toBe('<pre><code>let a</code></pre><p>b</p>');
+  // Markdown is full of such lines.
+  expect(typed('```md\na\n```\nb')).toBe('<pre><code>a\n```\nb</code></pre>');
+  expect(typed('```js\nlet a = ```\nb')).toBe('<pre><code>let a = ```\nb</code></pre>');
+});
+
+test('the names of columns begin a table', () => {
+  const cell = (tag: string, words = '') => `<${tag}><p>${words}</p></${tag}>`;
+  expect(typed('| a | **b** c |\nd')).toBe(`<table><tbody><tr>${cell('th', 'a')}${cell('th', '<strong>b</strong> c')}</tr><tr>${cell('td', 'd')}${cell('td')}</tr></tbody></table><p></p>`);
+  expect(typed('| a |\nb')).toBe('<p>| a |</p><p>b</p>');
+  expect(typed('a | b\nc')).toBe('<p>a | b</p><p>c</p>');
+});
+
+test('chosen words are marked and not replaced', () => {
+  expect(typed('word⇤`')).toBe('<p><code>word</code></p>');
+  expect(typed('word⇤*')).toBe('<p><em>word</em></p>');
+  expect(typed('word⇤**')).toBe('<p><strong>word</strong></p>');
+  expect(typed('word⇤***')).toBe('<p><strong><em>word</em></strong></p>');
+  expect(typed('word⇤****')).toBe('<p>word</p>');
+  // A sign alone is meant to be replaced.
+  expect(typed('-⇤*')).toBe('<p>*</p>');
+  expect(typed('word⇤x')).toBe('<p>x</p>');
+});
+
+test('everything in code is the code', () => {
+  expect(typed('one\n``` two', 'Ⓐx')).toBe('<p>one</p><pre><code>x</code></pre>');
+  expect(typed('one\n``` two', 'ⒶⒶx')).toBe('<p>x</p>');
+});
+
+test('an address is a link before what ends the sentence', () => {
+  const link = (address: string) => `<a href="${address}">${address}</a>`;
+  const at = 'https://example.com/a';
+  expect(typed(`see ${at}, then`)).toBe(`<p>see ${link(at)}, then</p>`);
+  expect(typed(`see ${at}.\nb`)).toBe(`<p>see ${link(at)}.</p><p>b</p>`);
+  expect(typed(`- ${at}!\nb`)).toBe(`<ul><li><p>${link(at)}!</p></li><li><p>b</p></li></ul>`);
+  expect(typed(`见${at}。好`)).toBe(`<p>见${link(at)}。好</p>`);
+  expect(typed(`见（${at}）`)).toBe(`<p>见（${link(at)}）</p>`);
+  expect(typed(`(see ${at}_(b)) c`)).toBe(`<p>(see ${link(`${at}_(b)`)}) c</p>`);
+  expect(typed('见www.example.com，')).toBe('<p>见<a href="https://www.example.com">www.example.com</a>，</p>');
+  expect(typed(`see ${at} b`)).toBe(`<p>see ${link(at)} b</p>`);
+  // Not in code, and nothing that is only half there.
+  expect(typed(`\`${at}\`. b`)).toBe(`<p><code>${at}</code>. b</p>`);
+  expect(typed('https://. b')).toBe('<p>https://. b</p>');
+});
+
+test('the name of a file is not an address', () => {
+  expect(typed('open README.md and main.rs now')).toBe('<p>open README.md and main.rs now</p>');
+  expect(typed('see example.com now')).toBe('<p>see <a href="https://example.com">example.com</a> now</p>');
+  expect(['https://a.md', 'www.a.md', 'a.md/b', 'a@b.com', 'mailto:a@b.md'].map(isAddress)).toEqual([true, true, true, true, true]);
+  expect(['a.md', 'build.sh', '1.2.3.4', 'localhost'].map(isAddress)).toEqual([false, false, false, false]);
+});

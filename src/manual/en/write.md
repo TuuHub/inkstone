@@ -10,7 +10,7 @@ What you never use can be left out in **Settings, Appearance, Sidebar and menus*
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
-Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures.
+Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures. Text without any formatting is looked at as well: rows with tabs between them become a table, lines with bullets such as • a list, and JSON or the tree of a folder a code block. `⇧⌘V` pastes it as it is.
 
 A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
 
@@ -32,8 +32,8 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | --- | --- |
 | `##` and a space | A heading |
 | `-` and a space | A list |
-| `1.` and a space | A numbered list |
-| `[ ]` and a space | Something to do |
+| `1.` or `1)` and a space | A numbered list |
+| `[ ]` or `- [ ]` and a space | Something to do |
 | `>` and a space | A quote |
 | three backticks | A code block |
 | `---` | A divider |
@@ -43,7 +43,15 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 
 A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning, and one from the menu begins as you last chose. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
 
+`| Day | Weather |` and Enter makes a table with these two columns. Three backticks on a line of their own end the code again, and `⌘A` in it selects the code, a second time the whole text. With words selected, a backtick makes them code, `*` italic and `**` bold.
+
+A web address you type becomes a link, also before a full stop. The name of a file such as `README.md` does not.
+
+Where a post begins with code, a table or a picture, Enter in the title makes a line above it.
+
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
+
+What you copy keeps its look where that is possible. A chat or a terminal takes words alone: there, lists come with `-` and `1.`, and tables with tabs between their cells.
 
 ## Lead to another post
 
