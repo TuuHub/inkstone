@@ -334,7 +334,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
-      {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} leaves={!bare} />}
+      {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
       {ready && editable && <Insert editor={editor} bare={!likes.tools} items={items} host={host} scroller={scroller} onKeep={keepIt && askName} />}

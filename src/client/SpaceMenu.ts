@@ -6,7 +6,6 @@ import { hasSteps, isByHand, isLent, MAIN, type Space } from '#core/shared/model
 import { t } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
 import { openConventions } from './conventions.tsx';
-import { hideItems } from './aside.ts';
 import { allows, homeUrl, type World } from './library.tsx';
 import { prefs } from './prefs.ts';
 import { go, to } from './route.ts';
@@ -48,7 +47,6 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
     out && { id: 'see', label: t('View site'), icon: 'globe', keys: KEYS.page, apart: true, run: () => void window.open(homeUrl(world.library, space), '_blank', 'noopener') },
     index > 0 && { id: 'up', label: t('Move up'), icon: 'up', apart: true, run: () => arrange(world, space.id, row[index - 1]!.id, 'before') },
     index < row.length - 1 && { id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => arrange(world, space.id, row[index + 1]!.id, 'after') },
-    ...hideItems(world, space.id).map((item, at) => ({ ...item, apart: at === 0 && row.length < 2 })),
     space.id !== MAIN && {
       id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
       run: () => {
@@ -59,5 +57,5 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
     },
   ];
   const runs = allows(world, 'manage', 'all');
-  return items.filter((item) => item !== false).filter(({ id }) => id === 'see' || id === 'hide' || id === 'show' || id === 'left-out' || (id === 'new' ? allows(world, 'write', space.id) : id === 'share' ? world.library.owner : runs));
+  return items.filter((item) => item !== false).filter(({ id }) => id === 'see' || (id === 'new' ? allows(world, 'write', space.id) : id === 'share' ? world.library.owner : runs));
 }

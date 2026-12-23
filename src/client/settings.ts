@@ -3,7 +3,6 @@
 import { t } from '#core/shared/words.ts';
 import type { IconName } from '#ui/icons.tsx';
 import { allows, type World } from './library.tsx';
-import { prefs } from './prefs.ts';
 import { go, to, type Section } from './route.ts';
 import { KIND } from './screen.ts';
 import { isOwn, PARTS } from './shortcuts.ts';
@@ -43,8 +42,9 @@ const ROWS: [Section, string, string, string?][] = [
   ['look', t('Interface size'), 'size scale zoom zihao daxiao 大小 缩放'],
   ['look', t('Interface language'), 'language interface english chinese yuyan 英文 中文 双语'],
   ['look', t('Open at start'), 'start open home qidong shouye 首页 主页'],
-  ['look', t('Hidden in sidebar'), 'sidebar hide show customize restore cebianlan yincang huifu 侧边栏 恢复 自定义'],
   ['look', t('Help buttons'), 'help question mark docs manual bangzhu shuoming 问号 说明 文档 手册'],
+  ['look', t('Sidebar'), 'sidebar hide hidden show customize restore cebianlan yincang huifu 侧边栏 隐藏 恢复 自定义'],
+  ['look', t('Insert menu'), 'insert slash menu hide hidden show customize charu caidan yincang 菜单 隐藏 恢复 自定义'],
   ['look', t('Post list'), 'list density compact cover excerpt tags liebiao midu jincou fengmian 密度 紧凑 封面 摘要'],
   ['write', t('Writing font'), 'font face serif kai mono ziti 宋体 楷体'],
   ['write', t('Font size'), 'font size text zihao 大小'],
@@ -57,7 +57,6 @@ const ROWS: [Section, string, string, string?][] = [
   ['write', t('Word count'), 'word count characters zishu 字符', t('Show@list')],
   ['write', t('Spell check'), 'spell check pinxie 语法', t('Typing aids')],
   ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号', t('Typing aids')],
-  ['write', t('Hidden in insert menu'), 'hidden insert slash menu hide show charu caidan yincang 菜单 隐藏 恢复'],
   ['write', t('Language'), 'language writing yuyan xiezuo 语言'],
   ['write', t('Translations'), 'translation bilingual fanyi 双语 翻译'],
   ['write', t('Offline mode'), 'offline airplane network cache download lixian duanwang wuwang 离线 断网 没网 无网 飞行模式 缓存'],
@@ -101,13 +100,10 @@ const ROWS: [Section, string, string, string?][] = [
   ['data', t('Export'), 'export backup download markdown zip daochu 下载'],
 ];
 
-/** Rows that are only there while something is hidden. */
-const LEFT: Record<string, 'hidden' | 'out' | undefined> = { [t('Hidden in sidebar')]: 'hidden', [t('Hidden in insert menu')]: 'out' };
-
 export function findSettings(world: World, query: string): Found[] {
   const words = query.trim().toLowerCase();
   if (!words) return [];
-  return ROWS.filter(([, name]) => !LEFT[name] || prefs()[LEFT[name]].length > 0).filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
+  return ROWS.filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
     .map(([section, name, , row = name]) => ({ section, name, row, icon: ICONS[section] }));
 }
 

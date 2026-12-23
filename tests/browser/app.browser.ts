@@ -516,68 +516,46 @@ test('a space is dragged to where somebody wants it', async ({ inside: page }) =
   await expect.poll(order).toEqual(before);
 });
 
-test('a row is left out of the sidebar and brought back', async ({ inside: page }) => {
-  await page.goto('/');
+test('what nobody needs is unticked in the settings: rows of the sidebar and of the insert menu', async ({ inside: page }) => {
   const side = page.locator('.side');
   const drafts = side.getByRole('link', { name: 'Drafts' });
   const notes = side.locator('a[href="/s/demo-notes"]');
-  const hide = page.getByRole('menuitem', { name: 'Hide from sidebar' });
-  await drafts.first().click({ button: 'right' });
-  await hide.click();
-  await expect(drafts).toHaveCount(0);
-  await notes.click({ button: 'right' });
-  await hide.click();
-  await expect(notes).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo' }).last().click();
-  await expect(notes).toBeVisible();
-
-  await page.reload();
-  await notes.waitFor();
-  await expect(drafts).toHaveCount(0);
-  await page.goto('/settings/look');
-  const out = page.locator('[data-name="Hidden in sidebar"]');
-  await out.getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'Drafts' }).click();
-  // Nothing is hidden any more, so there is nothing to set.
-  await expect(out).toHaveCount(0);
-  await page.goto('/');
-  await expect(drafts.first()).toBeVisible();
-});
-
-test('what nobody needs is left out of the insert menu, and found by its name', async ({ inside: page }) => {
   const offered = page.getByRole('listbox', { name: 'Insert' }).getByRole('option');
   const row = (name: string) => offered.filter({ has: page.getByText(name, { exact: true }) });
+  const pick = async (of: string, names: string[], says: string) => {
+    const button = page.locator(`[data-name="${of}"]`).getByRole('button');
+    await button.click();
+    // The menu stays for the next one.
+    for (const name of names) await page.getByRole('menuitemcheckbox', { name, exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveText(says);
+  };
   const ask = async () => {
     await textOf(page).focus();
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('/');
   };
+  await page.goto('/settings/look');
+  await pick('Sidebar', ['Drafts', 'Tags'], '2 hidden');
+  await pick('Insert menu', ['Gallery', 'Video'], '2 hidden');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('prefs-unsent'))).toBeNull();
+
+  await page.goto('/p/demo-start');
+  await notes.waitFor();
+  await expect(drafts).toHaveCount(0);
+  await expect(side.getByRole('link', { name: 'Tags' })).toHaveCount(0);
   await ask();
-  // The menu stays for the next one.
-  for (const name of ['Gallery', 'Video']) {
-    await row(name).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Hide from menu' }).click();
-    await expect(row(name)).toHaveCount(0);
-  }
   await expect(offered.nth(1)).toHaveText('Music');
   await page.keyboard.type('gallery');
   await expect(row('Gallery')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('prefs-unsent'))).toBeNull();
-  await page.reload();
-  await ask();
-  await expect(offered.nth(1)).toHaveText('Music');
-  await row('Music').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Show hidden' }).click();
-  await page.getByRole('menuitem', { name: 'Video' }).click();
-  await expect(offered.nth(1)).toHaveText('Video');
 
-  await page.goto('/settings/write');
-  const left = page.locator('[data-name="Hidden in insert menu"]');
-  await left.getByRole('button', { name: 'Show hidden' }).click();
-  await expect(left).toHaveCount(0);
+  await page.goto('/settings/look');
+  await pick('Sidebar', ['Drafts', 'Tags'], 'All');
+  await pick('Insert menu', ['Gallery', 'Video'], 'All');
   await page.goto('/p/demo-start');
+  await expect(drafts.first()).toBeVisible();
   await ask();
   await expect(offered.nth(1)).toHaveText('Gallery');
 });
