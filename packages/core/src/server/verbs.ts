@@ -175,7 +175,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         const matter = why === undefined ? {} : { why };
         if (input.post === undefined) {
           if (input.edits !== undefined || input.version !== undefined) throw new Mistake('Say which post. Without one this writes a new one, and there is nothing in it to edit yet.');
-          if (input.title === undefined) throw new Mistake('A new one needs a title. To change one that is there, say which with post.');
+          if (input.title === undefined && !input.from) throw new Mistake('A new one needs a title. To change one that is there, say which with post.');
           return [{ name: 'create_post', input }];
         }
         const text = only(input, ...TEXT);
@@ -296,8 +296,8 @@ function plans(offers: Map<string, Offer>): Plan[] {
         type: [of('add_file', 'type'), 'add_file'],
         name: [of('add_file', 'name'), 'add_file'],
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],
-        link: [string('A page to make a card of, with its title, a line about it and its picture.'), 'make_link_card'],
-        code: [string('A widget: all of the code, a React component (JSX) or HTML. guide of read says how. To change one, make it again and put in the new address.'), 'make_widget'],
+        link: [string('A page to make a card of.'), 'make_link_card'],
+        code: [string('A widget: all of its code, React (JSX) or HTML. guide of read says how. To change one, make it again and put in the new address.'), 'make_widget'],
         title: [string('With code: what it is, in a few words, in the language of the text.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],
         part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height as shares of it from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],

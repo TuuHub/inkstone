@@ -12,6 +12,8 @@ away and makes it again; it comes out the same for everybody.
 - Drafts stand at every stage. One is put off for some weeks, one without a day,
   and one was put off until today.
 - **手记** is a template and **怎么量的** and **落款** are snippets, in `posts/kept`.
+- **作业 1** among the notes follows the template for homework: its questions count
+  themselves, one refers to another, and the next homework takes over the student number.
 - One was deleted by an agent, and a note with the page under it by the owner. They
   are in the trash.
 - The site of **The Gauge** says itself that it wants two numbers of each week, and

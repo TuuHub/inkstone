@@ -226,7 +226,7 @@ export interface GuestRemark extends Pick<Remark, 'id' | 'parent' | 'quote' | 't
 }
 export interface GuestNote {
   of: Pick<SettingsFields, 'name' | 'logo' | 'logoInk' | 'accent' | 'font'>;
-  note: { title: string; lang: string; updatedAt: string };
+  note: { title: string; lang: string; numbering: string; updatedAt: string };
   text: object;
   /** The space, where all of one was shared. */
   space: string;

@@ -10,7 +10,7 @@ import { ask } from '../answers.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
-import { dropped } from '../outside/folder.ts';
+import { dropped } from '#import/drop.ts';
 import type { Imported, Shelf } from '../outside/import.ts';
 import { Group, SetRow as Row } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
@@ -64,7 +64,7 @@ function Found({ shelf, onDone, onLeave }: { shelf: Shelf; onDone: (done: Import
   };
   return (
     <div className="set-box">
-      <div className="set-row set-tall"><span className="set-who"><b>{shelf.from}</b><small>{sentence([t('{n} post|{n} posts', { n: count - pages }), ...(pages ? [t('{n} page|{n} pages', { n: pages })] : []), ...(live && goesOut ? [t('{n} published', { n: live })] : [])])}</small></span></div>
+      <div className="set-row set-tall"><span className="set-who"><b>{listed(shelf.from)}</b><small>{sentence([t('{n} post|{n} posts', { n: count - pages }), ...(pages ? [t('{n} page|{n} pages', { n: pages })] : []), ...(live && goesOut ? [t('{n} published', { n: live })] : [])])}</small></span></div>
       {shelf.home && <label className="set-row"><span>{t('Old site')}</span><input className="field" type="url" placeholder="https://" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
       {spaces.length > 1 && space && (
         <Row name={t('Into')}>

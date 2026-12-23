@@ -16,9 +16,11 @@ export const drawMaths = (tex: string, display: boolean): string => draw?.(tex, 
 export const isMaths = (tex: string): boolean => !draw || draw(tex, false) !== null;
 
 const CJK = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/u;
+/** What a number begins that is no price: `2x + 1`, `2x \sin x`, `3 \times 4`. */
+const COUNTED = /^\d[\d.,]*(?:[a-z]?\s*[+*/=<>^_-]|[a-z]*\s*\\[a-z]{2,})/iu;
 /** Whether what stands between two dollar signs is a formula and not a sum of money. `typed`: nobody knows yet what comes after it. */
 export const isTex = (text: string, typed = false): boolean =>
-  (/\\/u.test(text) || !CJK.test(text)) && !/^\s|\s$/u.test(text) && !/^\d[^\\^_=+*/<>]*\s/u.test(text) && (!typed || !/^\d/u.test(text) || /[\\^_=+*/<>]/u.test(text));
+  (/\\/u.test(text) || !CJK.test(text)) && !/^\s|\s$/u.test(text) && (!/^\d[^\\^_=+*/<>]*\s/u.test(text) || COUNTED.test(text)) && (!typed || !/^\d/u.test(text) || /[\\^_=+*/<>]/u.test(text));
 
 /**
  * Whether what stands between escaped brackets is TeX: `\[` is also how
@@ -66,9 +68,9 @@ export function plainTex(given: string): { tex: string; label: string } {
 }
 
 /** The name of a place in a text, which begins with what kind of thing is there. */
-export type Kind = 'figure' | 'table' | 'equation';
-export const SIGNS: Record<Kind, string> = { figure: 'fig', table: 'tbl', equation: 'eq' };
-const KINDS: Record<string, Kind> = { fig: 'figure', figure: 'figure', tbl: 'table', tab: 'table', table: 'table', eq: 'equation', eqn: 'equation', equation: 'equation' };
+export type Kind = 'figure' | 'table' | 'equation' | 'section';
+export const SIGNS: Record<Kind, string> = { figure: 'fig', table: 'tbl', equation: 'eq', section: 'sec' };
+const KINDS: Record<string, Kind> = { fig: 'figure', figure: 'figure', tbl: 'table', tab: 'table', table: 'table', eq: 'equation', eqn: 'equation', equation: 'equation', sec: 'section', section: 'section' };
 export function placed(name: string, usual?: Kind): string {
   const [, sign, rest] = name.trim().match(/^([a-z]+):(.+)$/iu) ?? [];
   const kind = (sign && KINDS[sign.toLowerCase()]) || usual;

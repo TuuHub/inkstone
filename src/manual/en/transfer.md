@@ -62,7 +62,9 @@ The pages are laid out by [Typst](https://typst.app), in your browser. The first
 
 ## Set up the pages
 
-The sliders beside **PDF** open **Page setup**: paper size, margins, columns, font, font size, line spacing, numbered headings, a title page, contents, header and footer. It belongs to the text, and Word has it too.
+The sliders beside **PDF** open **Page setup**. At the top are four looks: **Plain**, **Academic** for papers and reports, **Worksheet** with the questions at the side, and **Book**. Below them are paper size, margins, columns, font, font size, line spacing, a title page, contents, header and footer. What you set there stays when you choose another look. It all belongs to the text, and Word has it too.
+
+**Numbered headings** counts them as 1 and 1.1, as Question 1, or in words of your own such as `Part {n}`. Readers of a published page see these numbers too.
 
 A header or footer of your own can hold `{title}`, `{author}`, `{date}`, `{page}` and `{pages}`. A `|` parts what stands left and right, as in `{author} | {title}`; with two of them there is a middle. The header begins on the second page.
 

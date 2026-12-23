@@ -4,24 +4,22 @@
 // from it is kept beside it and answers at `/widget/….jsx`, for frames only.
 // Nothing in it can reach the site it stands on: the frame has no origin.
 
-import { codeIn, kindOf, titleOf, WIDGET_TYPES, type Note } from '../../shared/text/widget-code.ts';
-import { NO_PAGES, type Pages } from '../app.ts';
-import type { Database } from '../db.ts';
-import type { Files } from '../files.ts';
-import { LIBRARIES } from './bring.ts';
-import { withPrelude } from './frame.ts';
-import { pageOf, WidgetTrouble, type Parts } from './page.ts';
+import type { Ask } from '../../../widgets/src/bring.ts';
+import type { Kind } from '../../../widgets/src/code.ts';
+import { renew } from '../../../widgets/src/frame.ts';
+import { policyFor, widgetMaker, type Maker } from '../../../widgets/src/make.ts';
+import type { Note } from '../../../widgets/src/notes.ts';
+import { NO_PAGES, type Pages } from './app.ts';
+import type { Database } from './db.ts';
+import { fetchOut } from './face.ts';
+import type { Files } from './files.ts';
 
-export { WidgetTrouble } from './page.ts';
-
-/** Its height at each of these widths, or none when it fills whatever it is given. */
-export const LARGEST = 1024 * 1024;
 export interface Widget {
   src: string;
   title: string;
   /** What it does without. */
   notes: Note[];
-  /** Null until a browser has looked. */
+  /** Its height at each of `WIDTHS`, or none when it fills whatever it is given. Null until a browser has looked. */
   sizes: number[] | null;
 }
 interface Row { page: string; title: string; notes: string; sizes: string | null }
@@ -30,29 +28,33 @@ const NAME = /^[a-f0-9]{32}\.(?:jsx|html)$/u;
 const SCRIPT = /^[a-f0-9]{32}\.js$/u;
 const text = async (stream: ReadableStream<Uint8Array>) => new Response(stream).text();
 
-export class Widgets {
-  private parts: Promise<Parts> | null = null;
+/** What it is kept as. */
+const TYPES: Record<Kind, string> = { jsx: 'text/jsx', page: 'text/html', piece: 'text/html' };
+/** Never for anything in here, wherever it is sent on to. */
+const ask: Ask = async (address, { headers, signal }) => {
+  const found = await fetchOut(address, signal, headers).catch((error: unknown) => { console.error('widget', address, error instanceof Error ? error.message : error); return null; });
+  if (found && !found.response.ok) console.error('widget', address, 'answered', found.response.status);
+  return found?.response ?? Response.error();
+};
 
-  constructor(private db: Database, private files: Files, private pages: Pages, private origin: string) {}
+export class Widgets {
+  private write: Maker;
+
+  constructor(private db: Database, private files: Files, private pages: Pages, private origin: string) {
+    this.write = widgetMaker({
+      keep: (script) => this.script(script),
+      fetch: ask,
+      // What the build brings.
+      read: async (name) => {
+        const response = await pages.file(`/parts/${name}`, new Request(`${origin}/parts/${name}`), {});
+        if (!response.ok) throw new Error(`parts/${name} is missing: bun run build makes it`);
+        return new Uint8Array(await response.arrayBuffer());
+      },
+    });
+  }
 
   /** Whether the libraries they are made of are here. They come with the app's pages. */
   get able(): boolean { return this.pages !== NO_PAGES; }
-
-  /** What the build brings. */
-  private load(): Promise<Parts> {
-    const file = async (name: string) => {
-      const response = await this.pages.file(`/parts/${name}`, new Request(`${this.origin}/parts/${name}`), {});
-      if (!response.ok) throw new Error(`parts/${name} is missing: bun run build makes it`);
-      return response;
-    };
-    const kept = new Map<string, Promise<string>>();
-    let icons: ReturnType<Parts['icons']> | null = null;
-    return this.parts ??= (async () => ({
-      index: await (await file('index.json')).json() as Parts['index'],
-      icons: () => icons ??= file('icons.json').then((response) => response.json()) as ReturnType<Parts['icons']>,
-      place: (name: string) => { if (!kept.has(name)) kept.set(name, file(`${name}.js`).then(async (response) => this.script(new Uint8Array(await response.arrayBuffer())))); return kept.get(name)!; },
-    }))().catch((error: unknown) => { this.parts = null; throw error; });
-  }
 
   private async script(bytes: Uint8Array): Promise<string> {
     const kept = await this.files.keepOwn('text/javascript', bytes);
@@ -64,13 +66,8 @@ export class Widgets {
 
   /** Takes in what somebody wrote, or an answer it stands in. Throws what is wrong with it. */
   async make(said: string, title = ''): Promise<Widget> {
-    const code = codeIn(said).replace(/\r\n?/gu, '\n').trim();
-    if (code.length > LARGEST) throw new WidgetTrouble({ say: 'It is larger than 1 MB' });
-    const kind = kindOf(code);
-    if (!kind) throw new WidgetTrouble({ say: 'This is neither a component nor HTML' });
-    const called = title || titleOf(code);
-    const { page, notes } = await pageOf(code, kind, called, await this.load(), (script) => this.script(script));
-    const name = (await this.files.keepOwn(WIDGET_TYPES[kind], new TextEncoder().encode(code))).replace('/media/', '');
+    const { page, code, kind, title: called, notes } = await this.write(said, title);
+    const name = (await this.files.keepOwn(TYPES[kind], new TextEncoder().encode(code))).replace('/media/', '');
     this.db.query(`INSERT INTO widgets (name, page, title, notes) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET page = excluded.page, notes = excluded.notes`).run(name, page, called, JSON.stringify(notes));
     return this.describe(name, this.row(name)!);
   }
@@ -129,8 +126,7 @@ export class Widgets {
     if (!row) return nothing();
     // For whoever puts the frame there and wants to know how much room it takes.
     if (new URL(request.url).searchParams.has('room')) return Response.json({ sizes: row.sizes === null ? null : JSON.parse(row.sizes) as number[] }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
-    const libraries = LIBRARIES.map((host) => `https://${host}`).join(' ');
-    return new Response(withPrelude(row.page), {
+    return new Response(renew(row.page), {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         // What it is in is looked after here, and may be mended.
@@ -139,11 +135,7 @@ export class Widgets {
         'X-Robots-Tag': 'noindex',
         'Referrer-Policy': 'no-referrer',
         // Opened by itself it is as shut in as in a frame.
-        'Content-Security-Policy': [
-          'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox', "default-src 'none'",
-          `script-src 'unsafe-inline' 'unsafe-eval' 'self' ${this.origin}/widget/ ${libraries}`, `style-src 'unsafe-inline' ${libraries}`,
-          `font-src data: ${libraries}`, 'img-src data: blob: https:', 'media-src data: blob: https:', 'worker-src blob:', "base-uri 'none'", "form-action 'none'",
-        ].join('; '),
+        'Content-Security-Policy': policyFor("'self'", `${this.origin}/widget/`),
       },
     });
   }

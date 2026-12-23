@@ -1,8 +1,7 @@
 // A Ghost export (Settings → Export). Ids and addresses stay, so comments and
-// links that point at a post go on pointing at it.
+// links that point at a post can go on pointing at it.
 
-import type { PictureBy } from '#core/shared/model.ts';
-import type { Incoming, Shelf } from './shelf.ts';
+import type { Incoming, PictureBy, Shelf } from './shelf.ts';
 
 interface GhostPost {
   id: string;
@@ -39,8 +38,7 @@ export function readCaption(html: string | null | undefined): { caption: string;
 
 /**
  * Ghost has no languages. A post tagged `#en:original-slug` (an internal tag) is
- * the English of that one, and becomes its second language here. `#unlisted`
- * keeps a post out of lists.
+ * the English of that one. `#unlisted` keeps a post out of lists.
  */
 export function readGhost(text: string): Shelf {
   const file = JSON.parse(text) as { db?: { data?: GhostData }[]; data?: GhostData };
@@ -92,7 +90,7 @@ export function readGhost(text: string): Shelf {
   });
   const wrote = new Set(posts.flatMap(({ authors }) => authors));
   return {
-    from: 'Ghost', posts, home: text.includes(HOME) ? HOME : null, files: new Map(),
+    from: ['Ghost'], posts, home: text.includes(HOME) ? HOME : null, files: new Map(),
     people: [...people.values()].filter(({ name }) => wrote.has(name)).map(({ name, website, profile_image: avatar, bio }) => ({ name, url: website ?? '', avatar: avatar ?? '', bio: bio ?? '' })),
     keeps: ['images', 'media', 'files'].map((kind) => `${HOME}/content/${kind}/`),
     left: { pages: data.posts.filter(({ type, html }) => type === 'page' && !html).length, comments: 0 },

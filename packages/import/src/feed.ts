@@ -1,8 +1,8 @@
 // The feed of a site: RSS or Atom. It says where readers find each post, and
 // most give the whole text, though often only of the latest.
 
+import { slugify } from './names.ts';
 import { BLANK, dateOf, type Incoming, type Shelf } from './shelf.ts';
-import { slugify } from '#core/shared/model.ts';
 
 const CONTENT = 'http://purl.org/rss/1.0/modules/content/';
 const DC = 'http://purl.org/dc/elements/1.1/';
@@ -46,7 +46,7 @@ export function readFeed(text: string, home: string): Shelf {
     }];
   });
   const { origin } = new URL(home);
-  return { from: 'RSS', posts, home: null, files: new Map(), keeps: [`//${new URL(origin).host}/`] };
+  return { from: ['RSS'], posts, home: null, files: new Map(), keeps: [`//${new URL(origin).host}/`] };
 }
 
 /** So many pages at most, for a site that never comes to an end. */

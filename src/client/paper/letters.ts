@@ -171,13 +171,18 @@ export function wanted({ faces, cuts }: Letters, main: string): { fonts: Font[];
   const fonts: Font[] = [];
   const holds = ([, cut]: Slice, letter: number) => { const letters = cuts[cut]!; for (let at = 0; at < letters.length; at += 2) if (letter >= letters[at]! && letter <= letters[at + 1]!) return true; return false; };
   const has = (name: string, letter: number) => faces[name]?.['400']?.some((slice) => holds(slice, letter));
-  const all = lettersOf(main);
+  // Formulas have letters of their own.
+  const text = main.replace(/(?<!\\)\$[^$]*\$/gu, '');
+  const all = lettersOf(text);
   // What Latin letters have is left to them, but for the marks both have.
   const others = (text: string) => [...lettersOf(text)].filter((letter) => letter > 0x7F && (letter >= 0x2000 || !has(latin, letter)));
-  // Latin slices keep how their letters go together, so each stays as it is.
+  // One Latin slice alone keeps how its letters go together. Of several that are the same face Typst would take one, and that need not be the one with a to z.
   const apart = (name: string, styles: Cut[], letters: Iterable<number>) => {
     const list = [...letters];
-    for (const style of styles) for (const slice of faces[name]?.[style] ?? []) if (list.some((letter) => holds(slice, letter))) fonts.push({ files: [slice[0]] });
+    for (const style of styles) {
+      const files = (faces[name]?.[style] ?? []).filter((slice) => list.some((letter) => holds(slice, letter))).map(([file]) => file);
+      if (files.length) fonts.push({ files });
+    }
   };
   const joined = (name: string, cut: Cut, letters: number[]) => {
     const files = (faces[name]?.[cut] ?? []).filter((slice) => letters.some((letter) => holds(slice, letter))).map(([file]) => file);

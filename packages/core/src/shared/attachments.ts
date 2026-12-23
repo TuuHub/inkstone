@@ -1,6 +1,10 @@
 // Files a reader takes away rather than looks at: papers, sheets, books. Told
 // by how their names end, since every system has its own idea of their types.
 
+import { endingOf, nameAt } from '../../../import/src/names.ts';
+
+export { endingOf, nameAt, titleFrom } from '../../../import/src/names.ts';
+
 export const PAPERS: Record<string, string> = {
   pdf: 'application/pdf',
   doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -10,18 +14,6 @@ export const PAPERS: Record<string, string> = {
   rtf: 'application/rtf', txt: 'text/plain', csv: 'text/csv', epub: 'application/epub+zip', zip: 'application/zip',
 };
 export const PAPER_ENDINGS = Object.keys(PAPERS).map((ending) => `.${ending}`).join(',');
-
-export const endingOf = (name: string): string => name.match(/\.(\w+)$/u)?.[1]?.toLowerCase() ?? '';
-
-/** The name a file has at an address: the one said there, or the last step of the way to it. */
-export function nameAt(address: string): string {
-  const url = URL.parse(address, 'https://nowhere.invalid');
-  const last = url?.searchParams.get('name') || url?.pathname.split('/').at(-1) || '';
-  try { return decodeURIComponent(last); } catch { return last; }
-}
-
-/** What a file is called by people: without its ending, and with spaces. */
-export const titleFrom = (name: string): string => name.replace(/\.\w+$/u, '').replace(/[_-]+/gu, ' ').trim();
 
 /** Kept here a file is named after its content. Its own name goes along, for whoever takes it. */
 export const withName = (src: string, name: string): string => (name && /\/media\/[a-f0-9]{32}\.\w+$/u.test(src) ? `${src}?name=${encodeURIComponent(name.toWellFormed())}` : src);

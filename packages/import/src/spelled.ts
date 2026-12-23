@@ -1,10 +1,23 @@
 // What a site's generator, or an app for notes, reads in Markdown beside
 // Markdown: the shortcodes of Hugo, the tags of Hexo and Jekyll, the boxes of
-// Docusaurus, VuePress and MkDocs, the comments of Obsidian. Each becomes what
-// a text here is written with. One that is not known stays as it stands.
+// Docusaurus, VuePress and MkDocs, the comments of Obsidian. Each becomes plain
+// Markdown as GitHub reads it. One that is not known stays as it stands.
 
-import { withName } from '#core/shared/text/info.ts';
-import { ALERTS } from '#core/shared/text/markdown.ts';
+/** The kinds of box there are in `> [!note]`, as GitHub and Obsidian write it. */
+export const ALERTS = ['note', 'info', 'abstract', 'summary', 'tldr', 'todo', 'tip', 'hint', 'success', 'check', 'done', 'important', 'example', 'question', 'help', 'faq', 'warning', 'attention', 'caution', 'danger', 'error', 'failure', 'bug'] as const;
+const isAlert = (word: string) => (ALERTS as readonly string[]).includes(word);
+
+/** How two things are written that Markdown has no sign for. */
+export interface Boxes {
+  /** What is folded away under a title. Else it is a `<details>`. */
+  fold: (title: string, inside: string) => string;
+  /** Words with a sign beside them, as Notion has it. Else it is a quote that begins with the sign. */
+  sign: (sign: string, inside: string) => string;
+}
+const PLAIN: Boxes = {
+  fold: (title, inside) => `<details>\n<summary>${title.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</summary>\n\n${inside}\n\n</details>`,
+  sign: (sign, inside) => lined(`${sign} ${inside}`),
+};
 
 /** Code is what it is, with whatever signs are in it. */
 export const CODE = /^([^\S\n]*)(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?\n)??[^\S\n]*\2[^\n]*$|(?<!`)(`+)(?!`)[^\n]*?(?<!`)\3(?!`)/gmu;
@@ -30,6 +43,12 @@ function said(text: string): { named: Record<string, string>; rest: string[] } {
 
 /** Hexo has the name of a file first, then the rest. */
 const titled = (given: string): string => ` ${given}`.split(/\s(?:\w+:|https?:)/u)[0]!.trim();
+/** A language, and the name of the file as most read it there. */
+const withTitle = (lang = '', name = ''): string => {
+  // A tick would end the line for whoever reads it.
+  const clean = name.replace(/[`\s]+/gu, ' ').replaceAll('"', "'").trim();
+  return clean ? `${lang || 'text'} title="${clean}"` : lang;
+};
 
 const picture = (src: string, alt = '', under = '') => `${GAP}![${bare(alt).replace(/[[\]]/gu, '')}](<${src}>)${under.trim() ? `\n*${under.trim().replace(/\*/gu, '')}*` : ''}${GAP}`;
 const alone = (address: string) => `${GAP}${address}${GAP}`;
@@ -37,7 +56,7 @@ const lined = (text: string) => text.trim().split('\n').map((line) => `> ${line}
 
 /** What colours and other names for a box come to. */
 const KINDS: Record<string, string> = { primary: 'info', secondary: 'note', default: 'note', light: 'note', simple: 'note', details: 'note', quote: 'note', seealso: 'info', green: 'success', blue: 'info', orange: 'warning', yellow: 'warning', red: 'danger', modern: 'note', flat: 'note' };
-const kindOf = (...words: (string | undefined)[]): string | undefined => words.map((word) => word?.toLowerCase() ?? '').map((word) => (Object.hasOwn(ALERTS, word) ? word : KINDS[word])).find(Boolean);
+const kindOf = (...words: (string | undefined)[]): string | undefined => words.map((word) => word?.toLowerCase() ?? '').map((word) => (isAlert(word) ? word : Object.hasOwn(KINDS, word) ? KINDS[word] : undefined)).find(Boolean);
 const box = (kind: string | undefined, title: string | undefined, inside: string) => `${GAP}> [!${kind ?? 'note'}]${title?.trim() ? ` ${bare(title)}` : ''}\n${lined(inside)}${GAP}`;
 
 /** Names for a box in the themes that are used most. */
@@ -51,7 +70,7 @@ const FILMS: Record<string, (of: string, more?: string) => string> = {
 };
 
 /** `mdx`: with what is brought in and handed out on top, and notes in braces. */
-export function spelled(text: string, mdx = false): string {
+export function spelled(text: string, { mdx = false, boxes = PLAIN }: { mdx?: boolean; boxes?: Boxes } = {}): string {
   const codes: string[] = [];
   const hide = (code: string) => `\u0000${codes.push(code) - 1}\u0000`;
   const show = (part: string): string => settled(part).replace(/\u0000(\d+)\u0000/gu, (_match, index: string) => show(codes[Number(index)]!));
@@ -64,7 +83,7 @@ export function spelled(text: string, mdx = false): string {
   let out = text.replace(CODE, hide)
     .replace(/\{\{([<%])\s*highlight\s+([^\n]*?)\s*[%>]\}\}([\s\S]*?)\{\{\1\s*\/\s*highlight\s*[%>]\}\}/giu, (_match, _kind, given: string, inside: string) => code(said(given).rest[0], inside))
     .replace(/\{%-?\s*highlight\b([^\n]*?)-?%\}([\s\S]*?)\{%-?\s*endhighlight\s*-?%\}/giu, (_match, given: string, inside: string) => code(said(given).rest[0], inside))
-    .replace(/\{%\s*(code|codeblock)\b([^\n]*?)%\}([\s\S]*?)\{%\s*end\1\s*%\}/giu, (_match, _name, given: string, inside: string) => code(withName(said(given).named.lang, titled(given)) ?? undefined, inside));
+    .replace(/\{%\s*(code|codeblock)\b([^\n]*?)%\}([\s\S]*?)\{%\s*end\1\s*%\}/giu, (_match, _name, given: string, inside: string) => code(withTitle(said(given).named.lang, titled(given)), inside));
 
   if (mdx) out = out.replace(/^(?:import\s[^\n]*?['"][^'"\n]+['"];?|export\s+(?:const|let|function|default)\b(?:[^\n]*[({[]\n[\s\S]*?^[)}\]]+;?|[^\n]*))$/gmu, GAP);
   out = out
@@ -72,7 +91,7 @@ export function spelled(text: string, mdx = false): string {
     .replace(/<!--\s*(?:more|truncate|excerpt|toc)\s*-->/giu, '')
     .replace(/\{\/\*[\s\S]*?\*\/\}/gu, (all) => (mdx ? '' : all))
     .replace(/\{%-?\s*(?:end)?raw\s*-?%\}/giu, '')
-    // A place in the page has the name of its title here.
+    // A place in the page goes by its title.
     .replace(/^(#{1,6}\s[^\n]*?)[ \t]*\{:?\s*#[\w:.-]+[^}\n]*\}[ \t]*$/gmu, '$1')
     .replace(/^(?:[*-]\s*TOC\s*\n)?\{:\s*toc\s*\}[ \t]*$|^\[TOC\][ \t]*$|^\{\{[<%]\s*toc\s*[%>]\}\}[ \t]*$/gimu, '')
     .replace(/\{:[^}\n]*\}/gu, '')
@@ -128,18 +147,18 @@ export function spelled(text: string, mdx = false): string {
       return box(kind ?? kindOf(name), named.title ?? rest.find((word) => !kindOf(word) && / /u.test(word)), show(inside));
     })
     .replace(/^(:{3,})[ \t]*([a-z]+)(?:\[([^\]\n]*)\]|[ \t]+([^\n{]*?))?[ \t]*(?:\{[^}\n]*\})?[ \t]*\n([\s\S]*?)\n?^\1[ \t]*$/gmu, (all, _signs, name: string, title: string | undefined, words: string | undefined, inside: string) => {
-      if (name === 'details') return `${GAP}:::toggle ${title ?? words ?? ''}\n${show(inside).trim()}\n:::${GAP}`;
-      return Object.hasOwn(ALERTS, name) ? box(name, title ?? words, show(inside)) : all;
+      if (name === 'details') return GAP + boxes.fold(title ?? words ?? '', show(inside).trim()) + GAP;
+      return isAlert(name) ? box(name, title ?? words, show(inside)) : all;
     })
     // MkDocs: what is set in belongs to it.
     .replace(/^(!!!|\?\?\?\+?)[ \t]+([a-z]+)[^\n"]*(?:"([^"\n]*)")?[^\n]*\n((?:(?:[ ]{4}|\t)[^\n]*(?:\n|$)|[ \t]*\n(?=[ ]{4}|\t))+)/gmu, (_match, signs: string, name: string, title: string | undefined, inside: string) => {
       const plain = show(inside).replace(/^(?: {4}|\t)/gmu, '').trim();
-      return signs === '!!!' ? box(kindOf(name), title, plain) : `${GAP}:::toggle ${title || name.charAt(0).toUpperCase() + name.slice(1)}\n${plain}\n:::${GAP}`;
+      return signs === '!!!' ? box(kindOf(name), title, plain) : GAP + boxes.fold(title || name.charAt(0).toUpperCase() + name.slice(1), plain) + GAP;
     })
     // Notion: a sign, and what it is about.
     .replace(/^<aside>\s*\n([\s\S]*?)\n\s*<\/aside>[ \t]*$/gmu, (_match, inside: string) => {
       const [, sign = '', words = ''] = show(inside).trim().match(/^((?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F|\u200D)*)\s*([\s\S]*)$/u) ?? [];
-      return `${GAP}:::callout${sign ? ` ${sign}` : ''}\n${words.trim()}\n:::${GAP}`;
+      return GAP + boxes.sign(sign, words.trim()) + GAP;
     });
   return show(out).replace(/^(?:[^\S\n]*\n)+/u, '').trimEnd();
 }

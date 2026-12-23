@@ -2,22 +2,29 @@
 // fetched once, when it comes in, and kept with it: readers ask nobody else for
 // anything, and the page still works when that place is gone.
 
-import type { Note } from '../../shared/text/widget-code.ts';
-import { fetchOut } from '../face.ts';
+import type { Note } from './notes.ts';
 
-/** Where libraries lie. Nothing else is fetched, or let into the frame. */
-export const LIBRARIES = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'esm.sh', 'cdn.plot.ly', 'd3js.org', 'code.jquery.com'];
-const isLibrary = (address: string) => LIBRARIES.includes(URL.parse(address)?.hostname ?? '');
+/** Where libraries lie. Nothing else is fetched but Google's fonts, or let into the frame. */
+export const HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'esm.sh', 'cdn.plot.ly', 'd3js.org', 'code.jquery.com'];
+const isLibrary = (address: string) => HOSTS.includes(URL.parse(address)?.hostname ?? '');
 const TIMEOUT = 15_000;
 const LARGEST = 8 * 1024 * 1024;
 
 const unescape = (text: string) => text.replaceAll('&amp;', '&');
 const attribute = (tag: string, name: string) => { const [, a, b, c] = tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'iu')) ?? []; return unescape(a ?? b ?? c ?? '').trim().replace(/^\/\//u, 'https://'); };
-type Out = typeof fetchOut;
-async function take(out: Out, address: string, headers: Record<string, string> = {}): Promise<Response> {
-  const found = await out(address, AbortSignal.timeout(TIMEOUT), headers);
-  if (!found?.response.ok) throw new Error(`${address} answered ${found?.response.status ?? 'nothing'}`);
-  return found.response;
+/** Asks for what lies at an address. */
+export type Ask = (address: string, how: { headers: Record<string, string>; signal: AbortSignal }) => Promise<Response>;
+async function take(ask: Ask, address: string, headers: Record<string, string> = {}): Promise<Response> {
+  const response = await ask(address, { headers, signal: AbortSignal.timeout(TIMEOUT) });
+  if (!response.ok) throw new Error(`${address} answered ${response.status}`);
+  return response;
+}
+
+/** For an address that holds what it leads to. */
+export function base64(bytes: Uint8Array): string {
+  let text = '';
+  for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return btoa(text);
 }
 
 // --- Letters -----------------------------------------------------------------------------------
@@ -29,12 +36,12 @@ const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537
 const HEAVIEST = 400 * 1024;
 
 /** A sheet of Google Fonts with its files inside it, and only the letters `source` could show. */
-async function letters(out: Out, address: string, source: string): Promise<string> {
+async function letters(ask: Ask, address: string, source: string): Promise<string> {
   const others = [...new Set(source.match(/[^\p{ASCII}\p{Cc}\p{Zs}]/gu) ?? [])].sort();
   const wanted = new URL(address);
   wanted.searchParams.set('text', LATIN + (others.length > MOST_LETTERS ? '' : others.join('')));
   const faces = new Map<string, { css: string; weights: number[] }>();
-  for (const [css] of (await (await take(out, wanted.href, { 'User-Agent': BROWSER })).text()).matchAll(/@font-face\s*\{[^}]*\}/gu)) {
+  for (const [css] of (await (await take(ask, wanted.href, { 'User-Agent': BROWSER })).text()).matchAll(/@font-face\s*\{[^}]*\}/gu)) {
     const url = css.match(/url\(\s*["']?(https:\/\/fonts\.gstatic\.com\/[^"')\s]+)/u)?.[1];
     if (!url) continue;
     // Every weight of a font that has them all comes from one file.
@@ -44,9 +51,9 @@ async function letters(out: Out, address: string, source: string): Promise<strin
   }
   let weight = 0;
   const parts = await Promise.all([...faces].map(async ([url, { css, weights }]) => {
-    const bytes = Buffer.from(await (await take(out, url)).arrayBuffer());
+    const bytes = new Uint8Array(await (await take(ask, url)).arrayBuffer());
     weight += bytes.length;
-    return css.replace(url, `data:font/woff2;base64,${bytes.toString('base64')}`).replace(/font-weight:[^;]+;/u, `font-weight:${[...new Set([Math.min(...weights), Math.max(...weights)])].join(' ')};`);
+    return css.replace(url, `data:font/woff2;base64,${base64(bytes)}`).replace(/font-weight:[^;]+;/u, `font-weight:${[...new Set([Math.min(...weights), Math.max(...weights)])].join(' ')};`);
   }));
   if (weight > HEAVIEST) throw new Error('is too heavy');
   return parts.join('');
@@ -55,7 +62,7 @@ async function letters(out: Out, address: string, source: string): Promise<strin
 // --- All of it ---------------------------------------------------------------------------------
 
 /** `keep` takes a script in and gives its address here. `notes`: what the piece will do without. */
-export async function bring(html: string, keep: (script: Uint8Array) => Promise<string>, out: Out = fetchOut): Promise<{ html: string; notes: Note[] }> {
+export async function bring(html: string, keep: (script: Uint8Array) => Promise<string>, ask: Ask): Promise<{ html: string; notes: Note[] }> {
   const notes: Note[] = [];
   const places = new Map<string, Promise<string>>();
   const once = (tag: string, work: () => Promise<string>) => { if (!places.has(tag)) places.set(tag, work()); };
@@ -71,17 +78,16 @@ export async function bring(html: string, keep: (script: Uint8Array) => Promise<
       // A module asks for others by their address, from where it lies.
       if (/\btype\s*=\s*["']?module/iu.test(tag)) return tag;
       try {
-        const bytes = new Uint8Array(await (await take(out, address)).arrayBuffer());
+        const bytes = new Uint8Array(await (await take(ask, address)).arrayBuffer());
         if (bytes.length > LARGEST) return tag;
         return tag.replace(/\s(?:integrity|crossorigin)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)|\scrossorigin(?=[\s>])/giu, '').replace(/\bsrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/iu, `src="${await keep(bytes)}"`);
-      } catch (error) {
-        console.error('widget', error instanceof Error ? error.message : error);
+      } catch {
         // The frame may still get it from there.
         return tag;
       }
     });
   }
-  const sheet = (address: string) => letters(out, address, html).catch(() => without(new URL(address).searchParams.getAll('family').map((name) => name.split(':')[0]).join(', ') || 'Google Fonts'));
+  const sheet = (address: string) => letters(ask, address, html).catch(() => without(new URL(address).searchParams.getAll('family').map((name) => name.split(':')[0]).join(', ') || 'Google Fonts'));
   for (const [tag] of html.matchAll(/<link\b[^>]*>/giu)) {
     const address = attribute(tag, 'href');
     const host = URL.parse(address)?.hostname;

@@ -337,7 +337,7 @@ test('all of it leaves as a zip any other program opens', async () => {
   const file = join(folder, 'export.zip');
   writeFileSync(file, new Uint8Array(await response.arrayBuffer()));
   expect(Bun.spawnSync(['python3', '-m', 'zipfile', '-t', file]).stdout.toString()).toContain('Done testing');
-  const { unzip } = await import('../src/client/outside/zip.ts');
+  const { unzip } = await import('#import/zip.ts');
   const files = await unzip(new Blob([readFileSync(file)]) as File);
   expect([...files.keys()]).toContain('posts/yantai.md');
   expect(await files.get('posts/yantai.md')!.text()).toContain('id: "post-one-1"');

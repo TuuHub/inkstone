@@ -11,7 +11,12 @@ export const MARGINS = { narrow: 15, usual: 22, wide: 32 } as const;
 export const SIZES = [9, 10, 10.5, 11, 12, 14] as const;
 export const SPACINGS = [1, 1.25, 1.5, 2] as const;
 
+/** A whole design each, from the title down to the page number. */
+export const LOOKS = ['plain', 'academic', 'worksheet', 'book'] as const;
+export type Look = (typeof LOOKS)[number];
+
 export interface PageSetup {
+  look?: Look;
   paper?: PaperSize;
   margins?: keyof typeof MARGINS;
   /** The site's own when it is left out. */
@@ -22,8 +27,6 @@ export interface PageSetup {
   /** The first line of a paragraph begins further in, and there is no gap between paragraphs. */
   indent?: boolean;
   columns?: 1 | 2;
-  /** Headings are 1, 1.1, 1.2. */
-  numbered?: boolean;
   /** The title has a page of its own. */
   cover?: boolean;
   contents?: boolean;
@@ -31,7 +34,18 @@ export interface PageSetup {
   header?: string;
   footer?: string;
 }
-export const USUAL: Required<Omit<PageSetup, 'font'>> = { paper: 'a4', margins: 'usual', size: 10.5, spacing: 1.25, indent: false, columns: 1, numbered: false, cover: false, contents: false, header: '', footer: '{page}' };
+type Usual = Required<Omit<PageSetup, 'font'>> & Pick<PageSetup, 'font'>;
+export const USUAL: Usual = { look: 'plain', paper: 'a4', margins: 'usual', size: 10.5, spacing: 1.25, indent: false, columns: 1, cover: false, contents: false, header: '', footer: '{page}' };
+/** What is usual in a look, where that is something else. */
+const IN: Record<Look, PageSetup> = {
+  plain: {},
+  academic: { font: 'serif', indent: true, header: '{title}' },
+  worksheet: { size: 11, spacing: 1.5, footer: '{page} / {pages}' },
+  book: { font: 'serif', margins: 'wide', size: 11, spacing: 1.5, indent: true },
+};
+/** All of it, as it is where nothing else was said. */
+export const usualIn = (look: Look = 'plain'): Usual => ({ ...USUAL, ...IN[look], look });
+export const settled = (setup: PageSetup | null): Usual => ({ ...usualIn(setup?.look), ...setup });
 export const BLANKS = ['title', 'author', 'date', 'page', 'pages'] as const;
 export type Blank = (typeof BLANKS)[number];
 
@@ -39,15 +53,18 @@ const flag = (value: unknown) => typeof value === 'boolean';
 const words = (value: unknown) => typeof value === 'string' && value.length <= 300;
 const one = (all: readonly unknown[]) => (value: unknown) => all.includes(value);
 const CHECKS: Record<keyof PageSetup, (value: unknown) => boolean> = {
-  paper: one(Object.keys(PAPERS)), margins: one(Object.keys(MARGINS)), font: one(['sans', 'serif', 'kai', 'mono']), size: one(SIZES), spacing: one(SPACINGS),
-  indent: flag, columns: one([1, 2]), numbered: flag, cover: flag, contents: flag, header: words, footer: words,
+  look: one(LOOKS), paper: one(Object.keys(PAPERS)), margins: one(Object.keys(MARGINS)), font: one(['sans', 'serif', 'kai', 'mono']), size: one(SIZES), spacing: one(SPACINGS),
+  indent: flag, columns: one([1, 2]), cover: flag, contents: flag, header: words, footer: words,
 };
 export const isSetup = (value: unknown): value is PageSetup | null => value === null
   || (typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([key, one]) => Object.hasOwn(CHECKS, key) && CHECKS[key as keyof PageSetup](one)));
 
 /** With `more`, and without what is as usual anyway. */
 export function setUp(now: PageSetup | null, more: PageSetup): PageSetup | null {
-  const left = Object.entries({ ...now, ...more }).filter(([key, value]) => value !== undefined && value !== USUAL[key as keyof typeof USUAL]);
+  const all = { ...now, ...more };
+  const usual: PageSetup = { ...usualIn(all.look), look: 'plain' };
+  // One that is no more goes with the next change.
+  const left = Object.entries(all).filter(([key, value]) => Object.hasOwn(CHECKS, key) && value !== undefined && value !== usual[key as keyof PageSetup]);
   return left.length ? Object.fromEntries(left) : null;
 }
 

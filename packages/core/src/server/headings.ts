@@ -40,8 +40,9 @@ export class Headings {
       .map((part, index) => (index % 3 === 2 ? '' : index % 3 ? part : part.replace(/<h([2-4])((?:\s[^>]*)?)>([\s\S]*?)<\/h\1>/giu, (whole, level: string, more: string, inside: string) => {
         const text = wordsOf(inside);
         if (!text) return whole;
+        // A link to it goes on leading there when something is put before it.
         const own = more.match(/\sid="([^"]+)"/u)?.[1];
-        const id = own ?? this.idFor(text);
+        const id = own ?? this.idFor(wordsOf(inside.replace(/^<span data-number>[^<]*<\/span>/u, '')) || text);
         this.found.push({ id, level: Number(level), text });
         return own ? whole : `<h${level} id="${id}"${more}>${inside}</h${level}>`;
       }))).join('');

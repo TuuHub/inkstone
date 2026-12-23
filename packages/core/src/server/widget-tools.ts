@@ -1,14 +1,14 @@
 // Widgets, for agents: made, read and made again. One is put into a text and
 // taken out of it like anything else in there, with edit_post.
 
-import { said } from '../shared/text/widget-code.ts';
+import { WidgetError } from '../../../widgets/src/notes.ts';
 import { widgetGuide } from '../shared/text/widget-guide.ts';
-import { widgetPage } from '../shared/text/widgets.ts';
+import { said, widgetPage } from '../shared/text/widgets.ts';
 import type { Config } from './config.ts';
 import { Mistake, missing } from './mistake.ts';
 import type { Texts } from './text.ts';
 import { string, type Tool } from './tool.ts';
-import { WidgetTrouble, type Widgets } from './widgets/index.ts';
+import type { Widgets } from './widgets.ts';
 
 export function widgetTools(widgets: Widgets, texts: Texts, config: Config): Tool[] {
   return [
@@ -30,7 +30,7 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config): Too
           const { src, notes } = await widgets.make(String(code), String(title).trim());
           return { address: src, page: widgetPage(src), markdown: texts.blockMarkdown({ type: 'widget', attrs: { src, title: String(title).trim() } }), ...(notes.length ? { notes: notes.map(said) } : {}) };
         } catch (error) {
-          if (error instanceof WidgetTrouble) throw new Mistake(`${error.line ? `Line ${error.line}: ` : ''}${error.message}.`);
+          if (error instanceof WidgetError) throw new Mistake(`${error.line ? `Line ${error.line}: ` : ''}${error.message}.`);
           throw error;
         }
       },

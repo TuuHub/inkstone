@@ -3,18 +3,18 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { getSchema } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Window } from 'happy-dom';
+import { JSDOM } from 'jsdom';
 
 import { bareNodes } from '#core/shared/text/nodes.ts';
 
-const window = new Window();
+const window = new JSDOM('').window;
 const globals = ['DOMParser', 'Node', 'NodeFilter', 'Element', 'document'] as const;
 const before = new Map(globals.map((name) => [name, (globalThis as Record<string, unknown>)[name]]));
-beforeAll(() => { for (const name of globals) (globalThis as Record<string, unknown>)[name] = window[name as keyof Window]; });
+beforeAll(() => { for (const name of globals) (globalThis as Record<string, unknown>)[name] = window[name as keyof typeof window]; });
 afterAll(() => { for (const [name, value] of before) (globalThis as Record<string, unknown>)[name] = value; });
 
 const { readHtml } = await import('../src/client/outside/text.ts');
-const { picturesOfRtf, takePasted } = await import('../src/client/outside/office.ts');
+const { picturesOfRtf, takePasted } = await import('#import/office.ts');
 const schema = getSchema(bareNodes([]));
 
 /** Lists as `*` and `3.`, a step in for each level. */

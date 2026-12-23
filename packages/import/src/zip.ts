@@ -1,11 +1,11 @@
-// Reads a zip in the browser. It has the tools for it but no door.
+// Reads a zip. Browsers, Node and Bun have the tools for it but no door.
 
-import { ASIDE } from './folder.ts';
+import { ASIDE } from './drop.ts';
 
 /** Windows writes names in the letters of its own country, and does not say which. */
 const LETTERS: [RegExp, string][] = [[/^zh-(?:tw|hk|mo|hant)/iu, 'big5'], [/^ja/iu, 'shift_jis'], [/^ko/iu, 'euc-kr'], [/^ru|^uk|^bg/iu, 'ibm866']];
 function nameOf(bytes: Uint8Array): string {
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder(LETTERS.find(([lang]) => lang.test(navigator.language))?.[1] ?? 'gb18030').decode(bytes); }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder(LETTERS.find(([lang]) => lang.test(globalThis.navigator?.language ?? ''))?.[1] ?? 'gb18030').decode(bytes); }
 }
 
 export async function unzip(blob: Blob): Promise<Map<string, Blob>> {

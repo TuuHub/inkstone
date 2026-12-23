@@ -5,7 +5,7 @@ import { createMerge, type Fields } from '../../../merge/src/index.ts';
 
 const KINDS = {
   /** Put in and taken out thing by thing. */
-  list: new Set(['tags', 'authors', 'langs', 'languages', 'credits', 'draws', 'fields', 'words', 'from', 'options']),
+  list: new Set(['tags', 'authors', 'langs', 'languages', 'credits', 'draws', 'facts', 'fields', 'words', 'from', 'options']),
   /** Written word by word. */
   text: new Set(['title', 'excerpt', 'seoTitle', 'seoDescription', 'shareImageAlt', 'shareImageCaption', 'name', 'bio', 'label', 'about', 'note']),
   /** Written line by line. */
@@ -19,8 +19,8 @@ export const { mergeRecord, rebase } = createMerge({
     const field = key.split(':', 1)[0]!;
     return (['list', 'text', 'lines'] as const).find((kind) => KINDS[kind].has(field));
   },
-  // What an agent did is known by its model.
-  nameOf: ({ id, key, ai }) => (id ?? key ?? ai) as string | undefined,
+  // What an agent did is known by its model, and a fact by its name.
+  nameOf: ({ id, key, ai, name }) => (id ?? key ?? ai ?? name) as string | undefined,
 });
 
 /** Some of a record, by name. A translation nobody wrote yet is empty. */

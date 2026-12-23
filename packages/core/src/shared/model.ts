@@ -5,10 +5,15 @@
 // time; see merge.ts for two that change the same one. What differs by language
 // is a field per language: `title` in the post's own, `title:en` in English.
 
+import { slugify } from '../../../import/src/names.ts';
 import { CARD_SERVICE, readCard } from './card.ts';
 import { BLOCK_CHECKS, FIELD_KEY, NEW_BLOCK, type BlockField, type BlockFields } from './blocks/define.ts';
 import { placesOf, type Says } from './says.ts';
 import { isSetup, type PageSetup } from './sheet.ts';
+import { isNumbering, type Numbering } from './text/numbering.ts';
+
+/** Something a text says of itself under its title, such as a course or a student number. */
+export interface Fact { name: string; value: string }
 
 export interface Credit {
   /** `provider/model`. */
@@ -153,6 +158,12 @@ export interface PostFields {
   archivedAt: string | null;
   /** How it lies on paper, where that is not as usual. */
   sheet: PageSetup | null;
+  /** How its headings count themselves, see text/numbering.ts. Empty where they do not. */
+  numbering: Numbering;
+  /** On paper alone: a student number is nothing for a site. */
+  facts: Fact[];
+  /** The template it follows while it is a draft: a post's id, or that of one that is there from the start. Empty for none. */
+  follows: string;
   title: string;
   excerpt: string;
   seoTitle: string;
@@ -335,7 +346,7 @@ export const isWritable = (model: string): model is Writable => Object.hasOwn(CH
 export const NEW_POST: PostFields = {
   space: MAIN, under: '', order: 0,
   slug: '', status: 'draft', stage: 'writing', deferred: '', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], credits: [],
-  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null, sheet: null,
+  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null, sheet: null, numbering: '', facts: [], follows: '',
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
 
@@ -491,6 +502,9 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     publishedAt: date,
     archivedAt: date,
     sheet: isSetup,
+    numbering: isNumbering,
+    facts: (value) => Array.isArray(value) && value.length <= 20 && value.every((fact) => typeof fact === 'object' && fact !== null && Object.keys(fact).length === 2 && text(80)((fact as Fact).name) && text(500)((fact as Fact).value)),
+    follows: (value) => value === '' || id(value),
     title: text(500),
     excerpt: text(2000),
     seoTitle: text(500),
@@ -545,11 +559,7 @@ export function readFields(model: Writable, input: unknown): { fields: Record<st
   return { fields };
 }
 
-/** An address made from a title: the words that can stand in one, joined. */
-export const slugify = (title: string) =>
-  // An apostrophe is no gap between words, and the dot a Turkish İ leaves behind
-  // no part of one. Thai and Lao write their am as one sign.
-  (title.toLowerCase().normalize('NFKC').replace(/(?<=\p{L})['’](?=\p{L})|\u0307/gu, '').replaceAll('\u0e4d\u0e32', '\u0e33').replaceAll('\u0ecd\u0eb2', '\u0eb3').match(/(?:[\p{Ll}\p{Lo}\p{N}]\p{M}*)+/gu) ?? []).join('-').slice(0, 120).replace(/-+$/u, '');
+export { slugify };
 
 /** The address a post without one is offered: from its title, and one that no other post has. */
 export function slugFor(post: Post, posts: readonly Post[], now = new Date()): string {
@@ -573,7 +583,7 @@ export function said(post: Post, lang: string, opening = '') {
 
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
-  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, sheet: _t, keptAs: _k, ...fields } = post;
+  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, sheet: _t, facts: _f, follows: _e, keptAs: _k, ...fields } = post;
   return fields;
 }
 

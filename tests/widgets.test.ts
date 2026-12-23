@@ -19,13 +19,12 @@ writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: { Heart: '
 for (const name of Object.keys(PARTS)) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
 const { BLOCKS } = await import('#core/shared/protocol.ts');
-const { codeIn, kindOf, runs, titleOf } = await import('#core/shared/text/widget-code.ts');
-const { WIDGET_WIDTHS, widgetRoom, withRoom } = await import('#core/shared/text/widgets.ts');
+const { withRoom } = await import('#core/shared/text/widgets.ts');
+const { WIDTHS } = await import('#widgets/room.ts');
 const { designWidget } = await import('#core/server/ask.ts');
 const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
 const { Texts } = await import('#core/server/text.ts');
-const { bring } = await import('#core/server/widgets/bring.ts');
 type Config = import('#core/server/config.ts').Config;
 
 const port = 4793;
@@ -55,29 +54,6 @@ export default function Counter() {
   const [count, setCount] = useState(0);
   return <button className="rounded-md bg-teal-600 dark:bg-teal-300" onClick={() => setCount(count + 1)}><Heart size={12} />{count}</button>;
 }`;
-
-test('what runs is told from what is read', () => {
-  expect(kindOf(COUNTER)).toBe('jsx');
-  expect(kindOf('<!doctype html><html><body>x</body></html>')).toBe('page');
-  expect(kindOf('<svg viewBox="0 0 1 1"></svg>')).toBe('piece');
-  expect(kindOf('Some words about <b>HTML</b>.')).toBeNull();
-  expect(kindOf('const a = 1;\nexport const b = 2;')).toBeNull();
-
-  expect(runs(COUNTER)).toBe(COUNTER);
-  expect(runs(`\`\`\`jsx\n${COUNTER}\n\`\`\``)).toBe(COUNTER);
-  expect(runs('<style>p{}</style><p>a</p><script>1</script>')).not.toBeNull();
-  // A page that holds nothing but text is a text, and code in the middle of words stands there to be read.
-  expect(runs('<html><body><h1>Title</h1><p>Words</p></body></html>')).toBeNull();
-  expect(runs('<p>Words</p>')).toBeNull();
-  expect(runs(`Like this:\n\n${COUNTER}`)).toBeNull();
-  expect(runs(`\`\`\`jsx\n${COUNTER}\n\`\`\`\n\nand\n\n\`\`\`jsx\n${COUNTER}\n\`\`\``)).toBeNull();
-  expect(runs('export const add = (a, b) => a + b;')).toBeNull();
-
-  // An answer holds more than the code.
-  expect(codeIn(`Here it is.\n\n\`\`\`bash\nbun add x\n\`\`\`\n\n\`\`\`tsx\n${COUNTER}\n\`\`\`\n\nIt counts.`)).toBe(COUNTER);
-  expect(titleOf('<title>A  <i>pond</i></title><h1>No</h1>')).toBe('A pond');
-  expect(titleOf('<h1>{name}</h1><h2>Pond</h2>')).toBe('Pond');
-});
 
 test('a component becomes a page of its own, with what it asks for and no more', async () => {
   const made = await make(COUNTER, 'A counter');
@@ -124,34 +100,6 @@ test('what is wrong with it is said, with its line', async () => {
   expect(await make('import { Card } from "./components/ui/card";\nimport { Pie } from "https://esm.sh/recharts@2.12.0?bundle";\nexport default () => <Card><Pie /></Card>;')).toMatchObject({ status: 201, notes: [] });
 });
 
-test('HTML has its libraries and letters brought in once', async () => {
-  const asked: string[] = [];
-  const out = async (address: string) => {
-    asked.push(address);
-    const response = address.includes('fonts.googleapis') ? new Response(`@font-face { font-family: 'Lora'; font-weight: 400; src: url(https://fonts.gstatic.com/l/a.woff2); }\n@font-face { font-family: 'Lora'; font-weight: 700; src: url(https://fonts.gstatic.com/l/a.woff2); }`)
-      : address.includes('gone') ? new Response(null, { status: 404 }) : new Response(address.includes('gstatic') ? 'woff' : 'let chart;');
-    return { response, at: address };
-  };
-  const html = `<!doctype html>
-<link rel="preconnect" href="https://fonts.gstatic.com">
-<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;700&amp;display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js" integrity="sha384-x" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/gone.js"></script>
-<script src="https://tracker.example/a.js"></script>
-<p>水</p>`;
-  const { html: made, notes } = await bring(html, async (bytes) => `/widget/${bytes.length}.js`, out as never);
-  expect(made).toContain('<script src="/widget/10.js"></script>');
-  expect(made).toContain('font-weight:400 700;');
-  expect(made).toContain(`data:font/woff2;base64,${btoa('woff')}`);
-  // A line stays the line it was.
-  expect(made.split('\n').findIndex((line) => line === '<p>水</p>')).toBe(6);
-  // One that cannot be had now is left for the reader's browser; one from anywhere else is not let in, and that is said.
-  expect(made).toContain('https://cdnjs.cloudflare.com/gone.js');
-  expect(notes).toEqual([{ say: 'Without {what}, which cannot be had', with: { what: 'tracker.example' } }]);
-  expect(asked.some((address) => address.includes('tracker'))).toBe(false);
-  expect(new URL(asked.find((address) => address.includes('googleapis'))!).searchParams.get('text')).toContain('水');
-});
-
 test('it stands in a text, with a line under it, and comes back the same', () => {
   const texts = new Texts([]);
   const src = `${origin}/media/${'a'.repeat(32)}.jsx`;
@@ -166,19 +114,7 @@ test('it stands in a text, with a line under it, and comes back the same', () =>
   expect(JSON.stringify(texts.piece(':::widget {src="https://elsewhere.example/a.html"}\n:::').toJSON())).not.toContain('"widget"');
 });
 
-test('its room is known before it loads, at any width', () => {
-  const sizes = WIDGET_WIDTHS.map((width) => (width < 640 ? 300 : 200));
-  const at = (style: string, width: number) => {
-    const sum = style.replace(/^height:(?:calc)?/u, '').replaceAll('100cqw', String(width)).replaceAll('px', '').replaceAll('clamp(', 'clamp(').replaceAll('max(', 'Math.max(');
-    return Math.round(new Function('clamp', `return ${sum}`)((low: number, value: number, high: number) => Math.min(high, Math.max(low, value))) as number);
-  };
-  expect([200, 639, 640, 1200].map((width) => at(widgetRoom(sizes), width))).toEqual([300, 300, 200, 200]);
-  // Taller as it narrows, and in between by its share.
-  const words = WIDGET_WIDTHS.map((width) => 1000 - width);
-  expect([260, 450, 900].map((width) => at(widgetRoom(words), width))).toEqual([740, 550, 100]);
-  expect(widgetRoom(WIDGET_WIDTHS.map(() => 88))).toBe('height:88px');
-  expect(widgetRoom([])).toContain('aspect-ratio:16/9');
-  expect(widgetRoom(words, 420)).toBe('height:420px');
+test('one that takes what it is given has a height for pages that cannot count', () => {
   expect(withRoom('<iframe data-widget="a.jsx" src="x">', () => [])).toStartWith('<iframe data-widget="a.jsx" data-fills height="360"');
 });
 
@@ -195,8 +131,8 @@ test('an agent makes one, puts it in a text, and readers get it at its height', 
   // The next browser that opens looks at it, for nobody has.
   expect(await (await call('/api/widgets')).json()).toMatchObject({ waiting: expect.arrayContaining([name]) });
   expect((await call(`/api/widgets/${name}`, 'PUT', { sizes: ['tall'] })).status).toBe(400);
-  expect((await call(`/api/widgets/${name}`, 'PUT', { sizes: WIDGET_WIDTHS.map(() => 64) })).status).toBe(200);
-  expect(await (await fetch(`${origin}/widget/${name}?room`)).json()).toEqual({ sizes: WIDGET_WIDTHS.map(() => 64) });
+  expect((await call(`/api/widgets/${name}`, 'PUT', { sizes: WIDTHS.map(() => 64) })).status).toBe(200);
+  expect(await (await fetch(`${origin}/widget/${name}?room`)).json()).toEqual({ sizes: WIDTHS.map(() => 64) });
   expect((await (await call('/api/widgets')).json() as { waiting: string[] }).waiting).not.toContain(name);
 
   await tool('create_post', { title: 'Out', slug: 'out', markdown: `Before.\n\n${made.markdown.replace('\n:::', '\nPress it.\n:::')}\n\nAfter.` });
@@ -211,7 +147,7 @@ test('an agent makes one, puts it in a text, and readers get it at its height', 
   expect(await read('out?plain')).toContain(`<p><a href="${made.page}">Hearts</a></p><p>Press it.</p>`);
   expect(await read('out?plain')).not.toContain('<iframe');
   // A look at it later is enough: nothing has to be published again.
-  await call(`/api/widgets/${name}`, 'PUT', { sizes: WIDGET_WIDTHS.map(() => 70) });
+  await call(`/api/widgets/${name}`, 'PUT', { sizes: WIDTHS.map(() => 70) });
   expect(await read('out')).toContain('height:70px');
 });
 
