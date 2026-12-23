@@ -253,6 +253,41 @@ test('a post begins as a template, and a part of it is kept and put in again', a
   await expect(page.getByRole('main').getByRole('link', { name: 'Another question' })).toHaveCount(0);
 });
 
+test('what is new in a space starts as the template chosen for it', async ({ inside: page }) => {
+  await page.goto('/s/demo-notes');
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  const heads = textOf(page).getByRole('heading');
+  const choose = async (name: string) => {
+    await page.locator('.side-space', { hasText: 'Notes' }).first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await page.getByRole('menuitem', { name: 'Start from template' }).click();
+    await page.getByRole('menuitemradio', { name }).click();
+  };
+  await choose('Meeting notes');
+  await page.getByRole('main').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('c');
+  await expect(title).toHaveValue('Meeting notes');
+  await expect(heads).toHaveText(['Agenda', 'Decisions', 'To do']);
+  // Nothing is written yet, so without a template it is blank, and one step back has it all again.
+  await page.getByRole('button', { name: 'Meeting notes', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'None', exact: true }).click();
+  await expect(title).toHaveValue('');
+  await expect(heads).toHaveCount(0);
+  await page.locator('.notes').getByRole('button', { name: 'Undo' }).click();
+  await expect(title).toHaveValue('Meeting notes');
+  await expect(heads).toHaveCount(3);
+  // What was written stays.
+  await heads.first().click();
+  await page.keyboard.type('Rain');
+  await page.getByRole('button', { name: 'Meeting notes', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'None', exact: true }).click();
+  await expect(heads).toHaveCount(3);
+
+  await choose('None');
+  await page.getByRole('button', { name: 'New page', exact: true }).first().click();
+  await expect(title).toHaveValue('');
+});
+
 test('a post is kept as a template to begin others as', async ({ inside: page }) => {
   await page.goto('/p/demo-books');
   await page.locator('.head').getByRole('button', { name: 'More' }).click();

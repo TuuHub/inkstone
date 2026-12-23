@@ -6,7 +6,7 @@ import * as React from 'react';
 
 import { isByHand, isLent, type Post, type Space } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { newPost } from './actions.ts';
+import { newBlank } from './actions.ts';
 import { Icon } from '#ui/icons.tsx';
 import { allows, titleOf, usePosts, useWorld, type World } from './library.tsx';
 import { Group } from './parts.tsx';
@@ -31,7 +31,7 @@ export const takeBegun = (post: string): boolean => {
 function begin(world: World, space: Space): void {
   const keeps = (room: Space) => room.kind === 'notes' && isByHand(room) && allows(world, 'write', room.id);
   const room = keeps(space) ? space : spacesOf(world).find(keeps) ?? space;
-  const post = newPost(world, { space: room.id, title: t('Conventions for {name}', { name: spaceName(space) }) });
+  const post = newBlank(world, { space: room.id, title: t('Conventions for {name}', { name: spaceName(space) }) });
   if (!post) return;
   begun = post;
   set(world, space, post);

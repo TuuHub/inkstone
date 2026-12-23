@@ -842,6 +842,9 @@
     },
     "holds": {
      "type": "number"
+    },
+    "template": {
+     "type": "string"
     }
    },
    "required": [
@@ -851,7 +854,8 @@
     "sort",
     "steps",
     "icon",
-    "holds"
+    "holds",
+    "template"
    ]
   },
   "Speech": {

@@ -175,6 +175,13 @@ test('an agent keeps one, finds it, and begins a post as it', async () => {
   expect(at.text(first.id)).toContain('Rain|By ');
   expect(at.text(first.id)).not.toContain('{author}');
   expect(at.text(id)).toContain('{author}');
+  // What the owner begins in a space can start as one of them.
+  const space = (set: object) => ask(wren, 'save_space', { space: 'default', ...set });
+  expect(await space({ template: 'Week of {date}' })).toMatchObject({ template: 'Week of {date}' });
+  expect(at.store.get('space', 'default').begins).toBe(id);
+  expect(await space({ template: 'meeting' })).toMatchObject({ template: 'meeting' });
+  expect(space({ template: 'The first week' })).rejects.toThrow('no template');
+  expect(await space({ template: '' })).toMatchObject({ template: '' });
   // Begun only as what is a template.
   expect(ask(wren, 'create_post', { title: 'T', from: first.id })).rejects.toThrow('is no template');
 });

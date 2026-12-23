@@ -1472,6 +1472,7 @@ export const zh = {
   'A formula is empty': '公式未填写',
   'A formula cannot be drawn': '公式有误',
   '“{key}” is not in this text': '文中没有“{key}”',
+  'Start from template': '新建时套用模板',
   'Writing conventions': '写作约定',
   'Conventions for {name}': '写作约定：{name}',
   'Search pages': '搜索页面',
