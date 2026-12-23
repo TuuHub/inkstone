@@ -3,6 +3,7 @@
 
 import { ownKeysTrouble, type OwnKeys } from './keys.ts';
 import type { Font } from './model.ts';
+import { isSetup, type PageSetup } from './sheet.ts';
 
 export interface Prefs {
   /** Null as the library has it, empty for ink. */
@@ -53,6 +54,8 @@ export interface Prefs {
   recent: string[];
   /** The language chosen last for a block of code, which the next one begins with. */
   code: string | null;
+  /** How pages were set up last, which a new post begins with. */
+  sheet: PageSetup | null;
 
   // What belongs to a screen, as it was last chosen on one of that kind: it is
   // where a new browser begins, or one that has forgotten.
@@ -70,7 +73,7 @@ export const NEW_PREFS: Prefs = {
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', count: true, spell: true, quotes: true,
-  tools: true, asks: true, keys: {}, author: null, folds: [], recent: [], code: null, desk: {}, touch: {},
+  tools: true, asks: true, keys: {}, author: null, folds: [], recent: [], code: null, sheet: null, desk: {}, touch: {},
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };
@@ -101,7 +104,7 @@ export const PREFS: Record<keyof Prefs, Check> = {
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
   focus: one('off', 'typewriter', 'sentence', 'paragraph'), count: yes, spell: yes, quotes: yes,
-  tools: yes, asks: yes, keys: { is: (value) => ownKeysTrouble(value)!, good: (value) => !ownKeysTrouble(value) }, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, desk: screen, touch: screen,
+  tools: yes, asks: yes, keys: { is: (value) => ownKeysTrouble(value)!, good: (value) => !ownKeysTrouble(value) }, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, sheet: { is: 'a page setup, or null', good: isSetup }, desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };
 

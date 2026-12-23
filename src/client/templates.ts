@@ -160,7 +160,7 @@ export async function newAs(world: World, template: Template, space?: string): P
   const where = keepsIn(world, space ?? (isOwn(template) ? template.space : MAIN));
   const { sync } = world;
   const site = sync.spaces.find(({ id }) => id === where)?.kind === 'site';
-  const id = where && newPost(world, { space: where, ...(isOwn(template) ? { ...newLangs(sync.settings, template.lang), ...(site ? {} : { langs: [] }) } : {}) });
+  const id = where && newPost(world, { space: where, sheet: null, ...(isOwn(template) ? { ...newLangs(sync.settings, template.lang), ...(site ? {} : { langs: [] }) } : {}) });
   if (!id) return;
   toName(id);
   const post = sync.posts.find((one) => one.id === id)!;
