@@ -441,6 +441,8 @@ test.describe('on a phone', () => {
     await expect(way).toHaveCount(0);
     await expect(page.locator('.shade')).toHaveCount(0);
     await more.tap();
+    // Pressed on its way up, it is scrolled by Playwright to where the row will be, and that takes it down again.
+    await way.evaluate(async (of) => { await Promise.all(of.getAnimations().map(({ finished }) => finished)); });
     await page.getByRole('menuitem', { name: 'Properties' }).tap();
     await expect(page.locator('.under .panel')).toBeVisible();
     await way.evaluate((of) => of.scrollTo({ top: 0, behavior: 'instant' }));
