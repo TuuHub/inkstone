@@ -183,6 +183,22 @@ function follow(was: string, now: string, at: number): number {
   return Math.max(start, at >= was.length - end ? at + now.length - was.length : now.length - end);
 }
 
+/** As high as its lines, where a browser does not do that by itself. */
+export function useGrown(field: React.RefObject<HTMLTextAreaElement | null>, shown: string): void {
+  React.useLayoutEffect(() => {
+    const element = field.current;
+    if (!element || CSS.supports('field-sizing', 'content')) return;
+    const fit = () => {
+      element.style.height = 'auto';
+      element.style.height = `${element.scrollHeight}px`;
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(element.parentElement!);
+    return () => watch.disconnect();
+  }, [shown, field]);
+}
+
 /** Text that grows with what is in it and is saved as it is typed. */
 export function Area({ value, onChange, label, placeholder, lang, className = '', lines, fixed, onDown, onBlur, ref }: {
   value: string;
@@ -216,18 +232,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
     if (document.activeElement === element) element.setSelectionRange(follow(text, shown, start), follow(text, shown, end));
     note(element);
   }, [shown, field]);
-  React.useLayoutEffect(() => {
-    const element = field.current;
-    if (!element || CSS.supports('field-sizing', 'content')) return;
-    const fit = () => {
-      element.style.height = 'auto';
-      element.style.height = `${element.scrollHeight}px`;
-    };
-    fit();
-    const watch = new ResizeObserver(fit);
-    watch.observe(element.parentElement!);
-    return () => watch.disconnect();
-  }, [shown, field]);
+  useGrown(field, shown);
   const clean = (text: string) => (lines ? text : text.replace(/\s*\n\s*/gu, ' '));
   return (
     <textarea
