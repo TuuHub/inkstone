@@ -17,12 +17,24 @@ const later: Plugin = {
 /**
  * Every size of letters in the interface goes by `--type`, which is larger or smaller where somebody
  * wants it so. Said in one place, so that the styles can say what they mean. Texts have sizes of their own.
+ * However small somebody wants them, letters stay as large as Apple's smallest.
  */
+const LEAST = 11;
+const typed = (name: string, value: string): string => {
+  // In a `font` the letters come first, and what is after them is the height of a line.
+  let letters = name !== 'line-height';
+  return value.replaceAll(/([\d.]+)px/gu, (_, px: string) => {
+    const size = `calc(${px}px * var(--type))`;
+    const held = letters && Number(px) >= LEAST;
+    letters = false;
+    return held ? `max(${LEAST}px, ${size})` : size;
+  });
+};
 export const scaled: Plugin = {
   name: 'scaled',
   enforce: 'pre',
   transform: (code, id) => (id.split('?')[0]!.endsWith('/client/styles.css')
-    ? code.replaceAll(/(?<=[\s{;])(font|font-size|line-height):([^;{}]*\dpx[^;{}]*);/gu, (all, name: string, value: string) => (/calc|!important/u.test(value) ? all : `${name}:${value.replaceAll(/([\d.]+)px/gu, 'calc($1px * var(--type))')};`))
+    ? code.replaceAll(/(?<=[\s{;])(font|font-size|line-height):([^;{}]*\dpx[^;{}]*);/gu, (all, name: string, value: string) => (/calc|!important/u.test(value) ? all : `${name}:${typed(name, value)};`))
     : undefined),
 };
 

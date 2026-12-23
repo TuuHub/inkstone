@@ -111,8 +111,9 @@
   --grow: 1;
   --sans: 'Inter Variable', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   --code: 'Geist Mono Variable', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
-  --font-note: 450 calc(12px * var(--type)) / calc(20px * var(--type)) var(--sans);
-  --font-ui: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--sans);
+  /* Never under 11, however small the letters set on a phone are. */
+  --font-note: 450 max(11px, calc(12px * var(--type))) / calc(20px * var(--type)) var(--sans);
+  --font-ui: 450 max(11px, calc(13px * var(--type))) / calc(20px * var(--type)) var(--sans);
   --font-row: 450 calc(14px * var(--type)) / calc(20px * var(--type)) var(--sans);
   --font-lead: 450 calc(15px * var(--type)) / calc(24px * var(--type)) var(--sans);
   /* What something is called, in a list of them. */

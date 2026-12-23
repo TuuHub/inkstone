@@ -2311,7 +2311,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-bar:not(.agent-open) .whose > .mark-letter { font-size: 11px; }
   .agent-bar .whose > :nth-child(n + 3) { display: none; }
   .agent-bar:not(.agent-open) .agent-said { margin: 0 4px 0 6px; }
-  .agent-bar:not(.agent-open) .agent-said p { display: block; text-overflow: ellipsis; white-space: nowrap; }
+  .agent-bar:not(.agent-open) .agent-said p { -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; }
   .agent-bar:not(.agent-open) :is(.agent-said p + p, .agent-decide) { display: none; }
   .agent-bar .button:not(.button-icon) { --sides: var(--space-3); flex: none; }
   .agent-bar .button-plain:not(.button-icon) { --sides: calc(var(--h) / 2); }
