@@ -473,7 +473,7 @@ function One({ name }: { name: string }) {
           <Row name={t('Other names')}><Line label={t('Other names')} placeholder={t('Separate with commas')} value={block.words.join(', ')} onSave={(text) => set({ words: text.split(/[,，、]/u).map((word) => word.trim().slice(0, 40)).filter(Boolean).slice(0, 40) })} /></Row>
           <Row name={t('For agents')}><Area className="field" lines label={t('For agents')} value={block.about} onChange={(about) => set({ about: about.slice(0, 2000) })} /></Row>
           <details className="block-plain" open={Boolean(block.plain) && !fixed}>
-            <summary>{t('Its own look in feeds and mail')}<Icon name="down" size={12} /></summary>
+            <summary>{t('Its own look in feeds and mail')}<Icon name="down" small /></summary>
             <Code label={t('In feeds and mail')} value={block.plain} onChange={(plain) => set({ plain })} trouble={of('plain')} blanks={blanks} />
           </details>
         </Group>

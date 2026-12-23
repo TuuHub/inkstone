@@ -5,6 +5,7 @@ import { Selection, type Transaction } from '@tiptap/pm/state';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 
 import { keepLast, lastIn, type Last } from '../places.ts';
+import { frameOf } from '../scroll.ts';
 import { fromPlace, toPlace } from './carets.ts';
 
 const WAIT_MS = 400;
@@ -66,7 +67,8 @@ export function returnTo(editor: Editor, body: string, scroller: HTMLElement): (
   const there = Selection.findFrom($pos, -1, true) ?? Selection.findFrom($pos, 1, true);
   if (!there) return undefined;
   view.dispatch(tr.setSelection(there).setMeta('addToHistory', false));
-  view.focus();
+  // With a finger nobody writes before the keyboard is there, and that comes with a tap.
+  if (!matchMedia('(pointer: coarse)').matches) view.focus();
   return bringIn(editor, scroller);
 }
 
@@ -74,7 +76,7 @@ export function returnTo(editor: Editor, body: string, scroller: HTMLElement): (
 function bringIn({ view }: Editor, scroller: HTMLElement): (() => void) | undefined {
   // The page itself scrolls where the column does not.
   const moves = getComputedStyle(scroller).overflowY === 'visible' ? document.scrollingElement ?? scroller : scroller;
-  const frame = moves === scroller ? scroller.getBoundingClientRect() : { top: 0, height: window.visualViewport?.height ?? window.innerHeight };
+  const frame = moves === scroller ? frameOf(scroller) : { top: 0, height: window.visualViewport?.height ?? window.innerHeight };
   const height = () => {
     const { head } = view.state.selection;
     const { node } = view.domAtPos(head);

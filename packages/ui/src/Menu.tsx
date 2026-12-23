@@ -97,7 +97,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
       {item.hint && (isKeys(item.hint) ? <Keys of={item.hint} /> : <span className="row-hint">{item.hint}</span>)}
       {item.keys && !item.hint && <Keys of={item.keys} />}
       {item.checked && <Icon name="check" />}
-      {item.more && <Icon name="right" size={12} />}
+      {item.more && <Icon name="right" small />}
     </button>
   );
   return (

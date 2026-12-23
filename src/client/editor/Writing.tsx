@@ -61,6 +61,7 @@ import { Remarker } from './Remarker.tsx';
 import { Heard } from './heard.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
 import { Slash, SlashMenu, slashItems, usedFirst, without, type SlashItem, type SlashOptions } from './Slash.tsx';
+import { followTaps } from './tap.ts';
 import { nameFor, picked, snippetItems } from './snippets.ts';
 import { Align } from './align.ts';
 import { Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
@@ -241,6 +242,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   React.useEffect(() => (editor && editable && ready ? holdHere({ editor, body, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, body, lang]);
 
   React.useEffect(() => (editor && editable && ready && !bare ? followPlace(editor, body) : undefined), [editor, editable, ready, bare, body]);
+  React.useEffect(() => (editor && editable && ready ? followTaps(editor) : undefined), [editor, editable, ready]);
   const returned = React.useRef(false);
   React.useEffect(() => {
     if (returned.current || !ready || !editable || !scroller || !goesOn) return;

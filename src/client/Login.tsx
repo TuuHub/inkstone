@@ -5,7 +5,7 @@ import { newLook } from '#core/shared/face/address.ts';
 import { chooseTongue, t, tongue, TONGUES } from '#core/shared/words.ts';
 import { api, patiently, Refused, type Me } from './api.ts';
 import { FacePicker, Portrait } from './face/FacePicker.tsx';
-import { calmly, ROOM } from './keyboard.ts';
+import { calmly, glides } from './keyboard.ts';
 import { Maker } from './Maker.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
@@ -154,23 +154,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   React.useEffect(() => { if (open) return; markTab(me); if (me.demo) callTab(LANDED_IN_DOCS ? 'Inkstone' : ''); else callTab(me.in ? '' : t('Sign in'), me.name); }, [me, open]);
 
   // A keyboard comes or goes: what is asked glides to its new place.
-  React.useEffect(() => {
-    let glide: Animation | undefined;
-    let waits = false;
-    const move = () => {
-      if (waits) return;
-      waits = true;
-      const from = form.current?.getBoundingClientRect().top ?? 0;
-      requestAnimationFrame(() => {
-        waits = false;
-        glide?.cancel();
-        const way = from - (form.current?.getBoundingClientRect().top ?? from);
-        if (Math.abs(way) > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) glide = form.current!.animate({ translate: [`0 ${way}px`, '0 0'] }, GLIDES);
-      });
-    };
-    window.addEventListener(ROOM, move);
-    return () => window.removeEventListener(ROOM, move);
-  }, []);
+  React.useEffect(() => glides(form, GLIDES), []);
 
   // Where to go on: the first thing to fill in. On a phone the keyboard would
   // cover half of it before anything was read, so there it is the question,

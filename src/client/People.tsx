@@ -104,7 +104,7 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
         <ByMark by={person.id} size={34} />
         <span className="set-who"><b>{calledOf(person)}</b><small>{!person.seenAt ? (person.waits ? t('Invited') : t('Link expired')) : (person.name && person.email) || active}</small></span>
         <span className="agent-may">{!whole ? t('{n} shared', { n: lent }) : level ? PERSON_MAY[level] : t('Custom@may')}</span>
-        <Icon name="down" size={12} />
+        <Icon name="down" small />
       </button>
       {open && (
         <div id={inside} className="agent-in">

@@ -84,7 +84,7 @@ const FULL: Partial<Record<Standing, number>> = { writing: 2, revising: 3, ready
 
 export function Dot({ state }: { state: Standing }) {
   return (
-    <svg className="dot" data-state={state} viewBox="0 0 14 14" width="14" height="14" role="img" aria-label={STATE_NAMES[state]}>
+    <svg className="dot" data-state={state} viewBox="0 0 14 14" role="img" aria-label={STATE_NAMES[state]}>
       <circle cx="7" cy="7" r="5.25" />
       {FULL[state] && <circle cx="7" cy="7" r="1.5" pathLength="4" strokeDasharray={`${FULL[state]} 4`} className="dot-pie" />}
       {state === 'deferred' && <path d="M7 4.2V7l1.900 1.300" />}
@@ -183,6 +183,22 @@ function follow(was: string, now: string, at: number): number {
   return Math.max(start, at >= was.length - end ? at + now.length - was.length : now.length - end);
 }
 
+/** As high as its lines, where a browser does not do that by itself. */
+export function useGrown(field: React.RefObject<HTMLTextAreaElement | null>, shown: string): void {
+  React.useLayoutEffect(() => {
+    const element = field.current;
+    if (!element || CSS.supports('field-sizing', 'content')) return;
+    const fit = () => {
+      element.style.height = 'auto';
+      element.style.height = `${element.scrollHeight}px`;
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(element.parentElement!);
+    return () => watch.disconnect();
+  }, [shown, field]);
+}
+
 /** Text that grows with what is in it and is saved as it is typed. */
 export function Area({ value, onChange, label, placeholder, lang, className = '', lines, fixed, onDown, onBlur, ref }: {
   value: string;
@@ -216,18 +232,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
     if (document.activeElement === element) element.setSelectionRange(follow(text, shown, start), follow(text, shown, end));
     note(element);
   }, [shown, field]);
-  React.useLayoutEffect(() => {
-    const element = field.current;
-    if (!element || CSS.supports('field-sizing', 'content')) return;
-    const fit = () => {
-      element.style.height = 'auto';
-      element.style.height = `${element.scrollHeight}px`;
-    };
-    fit();
-    const watch = new ResizeObserver(fit);
-    watch.observe(element.parentElement!);
-    return () => watch.disconnect();
-  }, [shown, field]);
+  useGrown(field, shown);
   const clean = (text: string) => (lines ? text : text.replace(/\s*\n\s*/gu, ' '));
   return (
     <textarea
@@ -296,7 +301,7 @@ export function ChooseAny<Id extends string>({ label, on, options, always, long,
   const [first, ...more] = [...(always ? [always] : []), ...options.filter(([id]) => on[id]).map(([, name]) => name)];
   const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : long ? t('{n} hidden', { n: options.filter(([id]) => !on[id]).length }) : first === undefined ? t('Off') : more.length > 2 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => name.toLowerCase())]);
   return (
-    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" size={12} /></Button>}>
+    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" small /></Button>}>
       {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon, apart]) => ({ id: `is-${id}`, label: name, icon, apart, checked: on[id], run: () => onChange(id, !on[id]) }))} />}
     </Pop>
   );

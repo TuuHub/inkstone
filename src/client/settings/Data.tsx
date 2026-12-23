@@ -68,7 +68,7 @@ function Found({ shelf, onDone, onLeave }: { shelf: Shelf; onDone: (done: Import
       {shelf.home && <label className="set-row"><span>{t('Old site')}</span><input className="field" type="url" placeholder="https://" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
       {spaces.length > 1 && space && (
         <Row name={t('Into')}>
-          <Pop label={t('Into')} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><SpaceIcon space={space} />{spaceName(space)}<Icon name="down" size={12} /></Button>}>
+          <Pop label={t('Into')} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><SpaceIcon space={space} />{spaceName(space)}<Icon name="down" small /></Button>}>
             {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === space.id, run: () => setInto(other.id) }))} />}
           </Pop>
         </Row>
@@ -172,7 +172,7 @@ function Runs() {
     <Group name={t('Version')} tail={<Ask of="server" at={t('Update')} />}>
       <Row name={data.now} icon="tag">
         {data.newer
-          ? <Button kind="plain" onClick={() => void window.open(data.newer!.url, '_blank', 'noopener')}>{t('{version} is out', { version: data.newer.version })}<Icon name="out" size={14} /></Button>
+          ? <Button kind="plain" onClick={() => void window.open(data.newer!.url, '_blank', 'noopener')}>{t('{version} is out', { version: data.newer.version })}<Icon name="out" /></Button>
           : data.asked && <span className="set-aside">{t('Up to date')}</span>}
       </Row>
     </Group>

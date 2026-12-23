@@ -89,14 +89,14 @@ function Languages() {
   return (
     <>
       <Row name={t('Language')} icon="tongue">
-        <Pop label={t('Language')} className="hang-picker" placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{ownName(main)}<Icon name="down" size={12} /></Button>}>
+        <Pop label={t('Language')} className="hang-picker" placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{ownName(main)}<Icon name="down" small /></Button>}>
           {(close) => <PickLanguage without={[main]} onPick={(code) => { sync.set({ languages: [code, ...others.filter((other) => other !== code)] }); close(); }} />}
         </Pop>
       </Row>
       <Row name={t('Translations')} icon="swap">
         <span className="chips">
           {others.map((code) => (
-            <button key={code} type="button" className="chip" title={t('Remove {name}', { name: languageName(code) })} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" size={10} /></button>
+            <button key={code} type="button" className="chip" title={t('Remove {name}', { name: languageName(code) })} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" small /></button>
           ))}
           <Pop label={t('Add translation')} className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" label={t('Add translation')} {...props} />}>
             {(close) => <PickLanguage without={languages} onPick={(code) => { sync.set({ languages: [...languages, code] }); close(); }} />}

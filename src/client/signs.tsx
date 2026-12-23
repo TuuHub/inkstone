@@ -17,6 +17,6 @@ const TOOLS: Partial<Record<string, string>> = {
 export const isTool = (doc: string): boolean => doc in TOOLS;
 
 /** What stands before the name of a page: the mark of the tool it is about, or an icon. */
-export const DocSign = ({ doc, icon, size = 16 }: { doc: string; icon: IconName; size?: number }) => (TOOLS[doc]
-  ? <svg className="icon sign" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><path d={TOOLS[doc]} /></svg>
-  : <Icon name={icon} size={size} />);
+export const DocSign = ({ doc, icon }: { doc: string; icon: IconName }) => (TOOLS[doc]
+  ? <svg className="icon sign" viewBox="0 0 24 24" aria-hidden="true"><path d={TOOLS[doc]} /></svg>
+  : <Icon name={icon} />);

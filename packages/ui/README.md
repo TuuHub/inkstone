@@ -50,13 +50,25 @@ The classes have short names (`button`, `menu`, `row`), so a page with classes o
 | `Colour`, `Emojis` | Picking a colour or an emoji |
 | `Icon`, `Keys` | Some hundred signs drawn with one line, and keys as they stand on this keyboard |
 
-## Five rules
+## Six rules
 
 1. **Say a value once.** Colours, room, corners, letters, shadows, layers and time are in `tokens.css`. A part takes them by name.
 2. **Room goes in steps of 4.** 2px is only for inside a control.
 3. **Corners inside corners.** What lies inside is less round, by just the room between them. Put `.nest` on what holds the others, set `--round` and `--pad`, and the rest is worked out.
 4. **One part for every screen.** A menu hangs on its button on a desk and comes up from below on a phone. What can be pressed on a phone is at least `--size-touch` high.
-5. **Look for a part before drawing one.** When none fits, add it here first.
+5. **An icon follows the words beside it.** It takes `--icon`, a quarter larger than their letters, and an arrow or a sign after a name (`small`) takes `--icon-small`. No icon has a size of its own. Where one stands alone, its place sets `--icon`.
+6. **Look for a part before drawing one.** When none fits, add it here first.
+
+## Rows
+
+The height of a row, its letters, its icon and the room at its sides belong together. A tall row with small letters looks empty.
+
+| Row | Height | Letters | Icon | Between | At the sides |
+| --- | --- | --- | --- | --- | --- |
+| Menu, sidebar | 32 | 13 `--font-ui` | 16 | 8 | 8 |
+| Settings | 52 | 14 `--font-row` | 18 | 12 | 16 |
+| Sidebar, by finger | 44 | 16 `--font-touch-row` | 20 | 12 | 8 |
+| Menu, by finger | 48 | 17 `--font-touch` | 21 | 12 | 12 |
 
 ## Words
 

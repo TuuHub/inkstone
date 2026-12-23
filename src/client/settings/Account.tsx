@@ -154,7 +154,7 @@ export function Account() {
             </Row>
             <Row name={t('Passkey')} icon="key">
               {passkeys.length > 0 && (
-                <Pop label={t('Passkey')} placement="bottom-end" button={(props) => <Button {...props}><span className="choose">{passkeys.length > 1 ? t('{n} passkey|{n} passkeys', { n: passkeys.length }) : nameOf(passkeys[0]!) || t('Set')}</span><Icon name="down" size={12} /></Button>}>
+                <Pop label={t('Passkey')} placement="bottom-end" button={(props) => <Button {...props}><span className="choose">{passkeys.length > 1 ? t('{n} passkey|{n} passkeys', { n: passkeys.length }) : nameOf(passkeys[0]!) || t('Set')}</span><Icon name="down" small /></Button>}>
                   {(done) => <Menu onDone={done} items={passkeys.map((key) => ({ id: key.id, label: t('Remove {name}', { name: nameOf(key) || t('Passkey') }), hint: ago(key.createdAt), icon: 'trash' as const, danger: true, run: () => dropKey(key.id) }))} />}
                 </Pop>
               )}

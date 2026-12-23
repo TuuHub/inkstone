@@ -26,6 +26,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 :is(input, textarea, [contenteditable]):focus-visible { outline: 0; }
 ::selection { background: color-mix(in oklab, var(--accent) 18%, transparent); }
 
-.icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Never a size of its own here: beside words it follows them, alone it takes the `--icon` its place gives it. */
+.icon { flex: none; width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.icon[data-small] { width: var(--icon-small); height: var(--icon-small); }
 /* Three dots as thin as a line are hardly there. */
 .icon[data-of='more'] { stroke-width: 1.9; }

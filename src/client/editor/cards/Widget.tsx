@@ -16,7 +16,7 @@ import { isDark, onDark } from '../../theme.ts';
 import { Button, composing, say } from '../../ui/ui.tsx';
 import { designWidget, makeWidget, useRoom, type Outcome, type Wrong } from '../../widgets.ts';
 import { endStep } from '../paste.ts';
-import { Ask, Caption, Numbered, Tools, useCard, Widths } from './parts.tsx';
+import { Ask, Caption, Numbered, Tools, useAtOnce, useCard, Widths } from './parts.tsx';
 
 const handed: string[] = [];
 /** Code that came by itself, for the empty widget that is about to be there. */
@@ -48,8 +48,7 @@ function Box({ code = '', open = false, go = false, wrong = null, title, around,
   const [working, setWorking] = React.useState(go);
   const [copied, setCopied] = React.useState(false);
   const isCode = kindOf(codeIn(text)) !== null;
-  // A frame later: the text takes the focus back while the menu closes.
-  React.useEffect(() => { const frame = requestAnimationFrame(() => field.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(frame); }, []);
+  useAtOnce(field, Boolean(code));
 
   const work = async (doing: () => Promise<Outcome>, from: string) => {
     setWorking(true);
