@@ -5,7 +5,7 @@ import * as Y from 'yjs';
 
 import { mayIn } from '../shared/may.ts';
 import { MAIN, isBody, isByHand, isPerson, postOfBody } from '../shared/model.ts';
-import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
+import { BLOCKS, BODY, inPieces, partOfMany, readBody, writeBody, writeMany, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
 import { Auth, OWNER } from './auth.ts';
 import type { Backups } from './backup.ts';
@@ -22,7 +22,7 @@ import { Sheets } from './sheets/index.ts';
 import { Files, type Ground } from './files.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
-import { Letters, Lines, type Line } from './lines.ts';
+import { Letters, Lines, type Letter, type Line } from './lines.ts';
 import { Links } from './links.ts';
 import { OAuth } from './oauth.ts';
 import { Once } from './once.ts';
@@ -232,7 +232,32 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
     const by = ends.get(line)?.me.id ?? auth.personIn(line.session);
     if (by) tellHere(line, by, null, line.here);
   }
-  const letters = new Letters(lines, (post, frame, but, to) => tell(({ sight }) => (sight.post(post) ? frame : null), { to, but }));
+  /** What was written in texts, in one piece where a page can take that apart: with many who write and many more who watch, telling each of each would be all there is time for. */
+  const letters = new Letters(lines, (all, to = lines) => {
+    if (!all.length) return;
+    const apart = new Map<Line, Set<Letter>>();
+    for (const letter of all) for (const line of letter.but) { const some = apart.get(line); if (some) some.add(letter); else apart.set(line, new Set([letter])); }
+    interface Piece { of: Set<Letter>; whole?: Uint8Array }
+    const said = new Map<string, { theirs: Letter[]; pieces?: Piece[] }>();
+    const parts = new Map<Letter, Uint8Array>();
+    const partOf = (letter: Letter) => { const part = parts.get(letter) ?? partOfMany(letter.frame); parts.set(letter, part); return part; };
+    for (const line of to) {
+      const end = line.ready ? endOf(line) : null;
+      if (!end) continue;
+      const { me: { id, spaces }, sight } = end;
+      const who = spaces === null ? '' : id;
+      const same = said.get(who) ?? { theirs: all.filter(({ post }) => sight.post(post)) };
+      said.set(who, same);
+      const but = apart.get(line);
+      if (!line.many || same.theirs.length < 2) { for (const letter of same.theirs) if (!but?.has(letter)) line.send(letter.frame); continue; }
+      // Most who are told have written something of it themselves, and that is in one of the pieces only.
+      for (const piece of same.pieces ??= inPieces(same.theirs, partOf).map((some): Piece => ({ of: new Set(some) }))) {
+        const theirs = but && [...but].some((letter) => piece.of.has(letter)) ? [...piece.of].filter((letter) => !but.has(letter)) : null;
+        if (!theirs) line.send(piece.whole ??= writeMany([...piece.of].map(partOf)));
+        else if (theirs.length) line.send(writeMany(theirs.map(partOf)));
+      }
+    }
+  });
 
   // First, so that a page has heard of a comment before it hears that an agent has.
   store.onActions((actions) => {
@@ -338,6 +363,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
         return;
       }
       line.ready = true;
+      line.many = message.many === true;
       // Before anything is said of what there is.
       const { run } = store;
       const last = store.last();

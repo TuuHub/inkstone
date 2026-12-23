@@ -128,9 +128,9 @@ export type FromClient =
   /**
    * `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. `reach`: what
    * it was told with the library, if it was new and has just been given that. `whole`: it has every text as it was at
-   * this revision or is now, but for those that it `lacks`, and need not hear of them.
+   * this revision or is now, but for those that it `lacks`, and need not hear of them. `many`: it knows BODY.many.
    */
-  | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number; reach?: string; whole?: number; lacks?: string[] }
+  | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number; reach?: string; whole?: number; lacks?: string[]; many?: boolean }
   | { type: 'ping' }
   | ({ type: 'here' } & Whereabouts)
   | { type: 'tx'; tx: Tx };
@@ -180,6 +180,8 @@ export const BODY = {
   ack: 3,
   /** Browser: put this among the versions, `by` being its name. Server: done. */
   keep: 4,
+  /** Server: several of these, one after the other, as written by `writeMany`. */
+  many: 5,
 } as const;
 
 export interface BodyFrame {
@@ -222,6 +224,39 @@ export function readBody(bytes: Uint8Array): BodyFrame {
     data: decoding.readVarUint8Array(input).slice(),
     vector: decoding.readVarUint8Array(input).slice(),
   };
+}
+
+/** A piece is no longer than this where more than one frame is in it. */
+const PIECE = 32 * 1024;
+/** A frame as it lies in a piece, with its length before it. Made once for all the pieces that it goes into. */
+export const partOfMany = (frame: Uint8Array): Uint8Array => encoding.encode((out) => encoding.writeVarUint8Array(out, frame));
+/** What goes to a browser at one moment, cut so that each of these makes one piece. */
+export function inPieces<One>(all: One[], partOf: (one: One) => Uint8Array): One[][] {
+  const pieces: One[][] = [];
+  let size = Infinity;
+  for (const one of all) {
+    const { length } = partOf(one);
+    if (size + length > PIECE) { pieces.push([]); size = 1; }
+    pieces.at(-1)!.push(one);
+    size += length;
+  }
+  return pieces;
+}
+export function writeMany(parts: Uint8Array[]): Uint8Array {
+  const piece = new Uint8Array(parts.reduce((size, { length }) => size + length, 1));
+  piece[0] = BODY.many;
+  let at = 1;
+  for (const part of parts) { piece.set(part, at); at += part.length; }
+  return piece;
+}
+/** Each frame that is in a piece. */
+export function readBodies(bytes: Uint8Array): BodyFrame[] {
+  if (bytes[0] !== BODY.many) return [readBody(bytes)];
+  const input = decoding.createDecoder(bytes);
+  decoding.readVarUint(input);
+  const frames: BodyFrame[] = [];
+  while (decoding.hasContent(input)) frames.push(readBody(decoding.readVarUint8Array(input)));
+  return frames;
 }
 
 // --- Guests ------------------------------------------------------------------------

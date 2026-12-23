@@ -42,7 +42,7 @@ beforeEach(async () => {
   app = await made('zh');
   company = new Company(app, 0);
   const cookie = app.auth.startSession(new Request(config.origin), OWNER).split(';')[0]!;
-  mine = { id: 'mine', session: app.auth.sessionOf(new Request(config.origin, { headers: { cookie } }))!, ready: false, here: null, send: () => undefined, close: () => undefined };
+  mine = { id: 'mine', session: app.auth.sessionOf(new Request(config.origin, { headers: { cookie } }))!, ready: false, many: false, here: null, send: () => undefined, close: () => undefined };
   app.lines.add(mine);
   app.hear(mine, JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS }));
   leave = () => { app.leave(mine); company.look(); };

@@ -5,7 +5,7 @@ import { afterEach, expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
 import { inFewer, Letters, Lines, type Line } from '#core/server/lines.ts';
-import { BLOCKS, BODY, readBody } from '#core/shared/protocol.ts';
+import { BLOCKS, BODY, inPieces, partOfMany, readBodies, readBody, writeBody, writeMany } from '#core/shared/protocol.ts';
 import { Browser, line, Place, settled, until, words, write } from './fakes.ts';
 
 const stops: (() => void)[] = [];
@@ -21,14 +21,14 @@ test('changes that follow one another are said in one breath, and nothing passes
 /** Lines that keep what they are told, and a text that somebody writes in. */
 function crowd() {
   const lines = new Lines();
-  const letters = new Letters(lines, (_, frame, but, to = lines) => { for (const one of to) if (!but(one)) one.send(frame); });
+  const letters = new Letters(lines, (all, to = lines) => { for (const one of to) for (const { frame, but } of all) if (![...but].includes(one)) one.send(frame); });
   stops.push(() => letters.stop());
   const text = new Y.Doc();
   let rev = 0;
   const join = () => {
     const [copy, revs] = [new Y.Doc(), [] as number[]];
     const made: Line = {
-      id: crypto.randomUUID(), session: '', ready: true, here: null, close: () => undefined,
+      id: crypto.randomUUID(), session: '', ready: true, many: false, here: null, close: () => undefined,
       send: (frame) => { const { kind, rev, data } = readBody(frame as Uint8Array); expect(kind).toBe(BODY.update); revs.push(rev); Y.applyUpdate(copy, data); },
     };
     lines.add(made);
@@ -44,32 +44,38 @@ function crowd() {
   return { letters, join, say };
 }
 
-test('whoever looks hears every letter, the others the first at once and the rest in one', async () => {
+test('whoever looks hears every letter, the others what came in a moment and then what came in a second', async () => {
   const { join, say } = crowd();
   const [writer, near, far] = [join(), join(), join()];
   writer.look();
   near.look();
   for (const word of ['a', 'b', 'c', 'd']) say(word, writer);
-  expect([writer.revs, near.revs, far.revs]).toEqual([[], [1, 2, 3, 4], [1]]);
-  await until(() => far.revs.length > 1);
-  expect(far.revs).toEqual([1, 4]);
+  expect([writer.revs, near.revs, far.revs]).toEqual([[], [1, 2, 3, 4], []]);
+  await until(() => far.revs.length > 0, 'the first', 300);
+  expect(far.revs).toEqual([4]);
   expect([near.said(), far.said(), writer.said()]).toEqual(['abcd', 'abcd', 'abcd']);
+  for (const word of ['e', 'f']) say(word, writer);
+  await Bun.sleep(300);
+  expect(far.revs).toEqual([4]);
   // Nobody waits for what an agent did, nor for what came before it.
-  say('e', writer);
-  say('f', null, true);
-  expect(far.revs).toEqual([1, 4, 5, 6]);
-  expect(far.said()).toBe('abcdef');
+  say('g', null, true);
+  await until(() => far.revs.length > 1, 'the agent', 300);
+  expect(far.revs).toEqual([4, 7]);
+  say('h', writer);
+  await until(() => far.revs.length > 2);
+  expect(far.revs).toEqual([4, 7, 8]);
+  expect([near.said(), far.said(), writer.said()]).toEqual(['abcdefgh', 'abcdefgh', 'abcdefgh']);
 });
 
 test('whoever opens a post has all of it before the next letter', () => {
   const { join, say } = crowd();
   const far = join();
   for (const word of ['a', 'b', 'c']) say(word);
-  expect(far.said()).toBe('a');
+  expect(far.said()).toBe('');
   far.look();
   expect(far.said()).toBe('abc');
   say('d');
-  expect(far.revs).toEqual([1, 3, 4]);
+  expect(far.revs).toEqual([3, 4]);
 });
 
 test('a line that joins later is not given what it was told that it lacks', async () => {
@@ -89,9 +95,64 @@ test('what was undone is not told', async () => {
   const far = join();
   for (const word of ['a', 'b', 'c']) say(word);
   letters.undo(() => 2);
-  await until(() => far.revs.length > 1);
-  expect(far.revs).toEqual([1, 2]);
+  await until(() => far.revs.length > 0);
+  expect(far.revs).toEqual([2]);
   expect(far.said()).toBe('ab');
+});
+
+test('of very many texts not all is told at once, but all of it is told', async () => {
+  const lines = new Lines();
+  const told: number[] = [];
+  const letters = new Letters(lines, (all) => { if (all.length) told.push(all.length); });
+  stops.push(() => letters.stop());
+  const data = Y.encodeStateAsUpdate(new Y.Doc());
+  for (let n = 0; n < 250; n += 1) letters.add({ body: `post-${n}`, rev: n, by: 'owner', data, from: null }, false);
+  const of = () => told.slice(250);
+  await until(() => of().reduce((sum, some) => sum + some, 0) === 250, 'all of them', 1500);
+  expect(of()).toEqual([100, 100, 50]);
+});
+
+test('frames go in few pieces and come out as they went in', () => {
+  const frame = (n: number, size = 10) => writeBody({ kind: BODY.update, body: `post-${n}`, rev: n, by: 'owner', data: new Uint8Array(size).fill(n) });
+  const some = Array.from({ length: 300 }, (_, n) => frame(n));
+  const many = (frames: Uint8Array[]) => inPieces(frames, partOfMany).map((piece) => writeMany(piece.map(partOfMany)));
+  expect(many(some)).toHaveLength(1);
+  expect(many(some).flatMap(readBodies)).toEqual(some.map(readBody));
+  // A long one goes by itself.
+  const long = [frame(1), frame(2, 100_000), frame(3), frame(4)];
+  expect(many(long).map((piece) => readBodies(piece).map(({ rev }) => rev))).toEqual([[1], [2], [3, 4]]);
+  expect(many([])).toEqual([]);
+});
+
+test('what came into many texts is told in one piece, but for who wrote it, and for a page that does not know how', async () => {
+  const at = await new Place().start();
+  stops.push(() => at.stop());
+  const make = (model: string, record: string, set: object) => at.store.apply({ id: crypto.randomUUID(), model, record, op: 'create', set, at: new Date().toISOString() }, 'owner');
+  make('space', 'space-open', { kind: 'notes', name: 'Open' });
+  const texts = Array.from({ length: 10 }, (_, n) => `post-${n}`);
+  for (const id of texts) make('post', id, { title: id, space: id < 'post-3' ? 'space-open' : 'default' });
+  const line = async (cookie: string, hello: object) => {
+    const socket = new WebSocket(`${at.origin.replace('http', 'ws')}/sync`, { headers: { cookie, origin: at.origin } } as never);
+    socket.binaryType = 'arraybuffer';
+    const told: string[][] = [];
+    let isIn = false;
+    socket.onmessage = ({ data }) => { if (typeof data === 'string') isIn ||= data.includes('"trash"'); else if (new Uint8Array(data)[0] !== BODY.ack) told.push(readBodies(new Uint8Array(data)).map(({ body }) => body)); };
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS, ...hello }));
+    stops.push(() => socket.close());
+    await until(() => isIn, 'the line');
+    return { told, write: (body: string) => { const doc = new Y.Doc(); write(doc, body); socket.send(writeBody({ kind: BODY.update, body, number: 1, data: Y.encodeStateAsUpdate(doc) })); } };
+  };
+  const one = await at.invite({ may: 'write', spaces: ['space-open'] });
+  const [writer, far, old, near] = [await line(at.cookie, { many: true }), await line(at.cookie, { many: true }), await line(at.cookie, {}), await line(one.cookie, { many: true })];
+  for (const id of texts) writer.write(id);
+  await until(() => far.told.flat().length === 10 && old.told.length === 10 && near.told.flat().length === 3, 'the first');
+  for (const all of [far, old, near]) all.told.length = 0;
+  for (const id of texts) for (let twice = 0; twice < 2; twice += 1) writer.write(id);
+  await until(() => old.told.length === 10 && far.told.length > 0 && near.told.length > 0, 'the rest');
+  expect(far.told.map((piece) => piece.toSorted())).toEqual([texts]);
+  expect(near.told.map((piece) => piece.toSorted())).toEqual([texts.slice(0, 3)]);
+  expect(old.told.flat().sort()).toEqual(texts);
+  expect(writer.told).toEqual([]);
 });
 
 /** Two devices with one post, and the server they are on. */

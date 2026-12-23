@@ -14,7 +14,7 @@ import type { BlockFields } from '#core/shared/blocks/define.ts';
 import { seesPost, seesSpace } from '#core/shared/may.ts';
 import { bodyId, langsOf, NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
-import { BLOCKS, BODY, changeOf, goneOn, partOf, readBody, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
+import { BLOCKS, BODY, changeOf, goneOn, partOf, readBodies, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '#merge/yjs.ts';
@@ -1097,13 +1097,13 @@ export class Sync {
     socket.onopen = () => void begun.then(() => this.recall()).then(() => {
       if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) return;
       const rev = [...this.meta.values()].reduce((last, meta) => Math.max(last, meta.rev), 0);
-      socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db, blocks: BLOCKS, run: this.run, rev, reach: this.reach, ...this.known() }));
+      socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db, blocks: BLOCKS, run: this.run, rev, reach: this.reach, many: true, ...this.known() }));
     });
     socket.onmessage = ({ data }) => {
       if (this.socket !== socket) return;
       this.heardAt = Date.now();
       if (typeof data === 'string') this.hear(JSON.parse(data) as FromServer);
-      else this.hearBody(readBody(new Uint8Array(data as ArrayBuffer)));
+      else for (const frame of readBodies(new Uint8Array(data as ArrayBuffer))) this.hearBody(frame);
     };
     socket.onclose = () => this.lost(socket);
     this.expect();

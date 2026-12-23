@@ -104,7 +104,7 @@ function connect(cookie: string, hello: object = {}, lists = false): Promise<Lin
   const line: Line = { socket, bodies: {}, heard: 0, frames: 0, bytes: 0, acks: new Map(), pong: null, answers: new Map(), first: null };
   return new Promise((resolve, reject) => {
     socket.onerror = () => reject(new Error('no line'));
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS, ...hello }));
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS, many: true, ...hello }));
     socket.onmessage = ({ data }: MessageEvent<string | ArrayBuffer>) => {
       if (typeof data !== 'string') {
         line.frames += 1;
@@ -211,17 +211,25 @@ if (['write', 'crowd', 'back'].some(part)) {
   const others = part('crowd') || part('back') ? await crowd(1000) : [];
   const crew = others.filter((_, index) => index % 5 === 0).slice(0, 200);
   /** Each of them does it over and over, all at the same time. */
-  const atOnce = async (what: string, writers: Line[], make: (line: Line, index: number) => Promise<void>) => {
+  const atOnce = async (what: string, writers: Line[], make: (line: Line, index: number) => Promise<void>, rest = 0) => {
+    // Not all of them in the same moment.
+    if (rest) await Bun.sleep(rest);
     const [before, start] = [cpu(), performance.now()];
     const waits: number[] = [];
-    await Promise.all(writers.map(async (line, index) => { while (performance.now() < start + LONG) { const at = performance.now(); await make(line, index); waits.push(performance.now() - at); } }));
-    say(what, { 'per s': waits.length / (performance.now() - start) * 1000, p50: middle(waits), p99: middle(waits, 0.99), 'cpu ms each': (cpu() - before) / waits.length });
+    await Promise.all(writers.map(async (line, index) => {
+      await Bun.sleep(rest * index / writers.length);
+      while (performance.now() < start + LONG) { const at = performance.now(); await make(line, index); waits.push(performance.now() - at); if (rest) await Bun.sleep(Math.max(0, at + rest - performance.now())); }
+    }));
+    say(what, { 'per s': waits.length / (performance.now() - start) * 1000, p50: middle(waits), p99: middle(waits, 0.99), 'cpu ms each': (cpu() - before) / waits.length, 'cpu %': (cpu() - before) / (performance.now() - start) * 100 });
     // Whatever is still on its way.
     await Bun.sleep(1500);
   };
   if (part('crowd')) {
     await measure('letters, 1000 watch', 100, () => type(owner, post(1)), others);
     await measure('a title, 1000 watch', 40, (n) => title(owner, post(n)), others);
+    // As fast as people type, and then as fast as it goes.
+    await atOnce('200 type, 1000 watch', crew, (line, index) => type(line, post(100 + index)), 200);
+    await atOnce('1000 type', others, (line, index) => type(line, post(400 + index)), 200);
     await atOnce('200 write, 1000 watch', crew, (line, index) => type(line, post(100 + index)));
     await atOnce('200 retitle, 1000 watch', crew, (line, index) => title(line, post(100 + index)));
     for (const line of crew.slice(0, 50)) line.socket.send(JSON.stringify({ type: 'here', body: post(400) }));

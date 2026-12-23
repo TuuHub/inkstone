@@ -362,7 +362,7 @@ export const sockets: Bun.WebSocketHandler<Peer> = {
       out.now ||= !canWait;
       see();
     };
-    data.line = { session: data.session, id: crypto.randomUUID(), ready: false, here: null, send: say, close: (code, reason) => { say({ code, reason }); out.over = true; } };
+    data.line = { session: data.session, id: crypto.randomUUID(), ready: false, many: false, here: null, send: say, close: (code, reason) => { say({ code, reason }); out.over = true; } };
     data.to.lines.add(data.line);
   },
   close({ data }) {

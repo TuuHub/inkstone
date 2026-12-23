@@ -15,6 +15,8 @@ export interface Line {
   readonly session: string;
   /** It said what it has, and hears of everything from then on. */
   ready: boolean;
+  /** Its page can take letters apart that come in one piece. */
+  many: boolean;
   /** Which text is open there. */
   here: Whereabouts | null;
   /** `later`: it may wait a moment for more to go with it. Nothing that is sent after it comes before it. */
@@ -73,42 +75,50 @@ export class Lines extends Set<Line> {
 
 /** So long the others wait for what comes into a text after the first change to it. */
 const LATER_MS = 1000;
+/** And so long for the first, as others may begin at the same moment. */
+const SOON_MS = 10;
+/** Whose time comes within this goes along: one message of many texts costs little more than one of one text. */
+const ALONG_MS = 250;
+/** Of no more texts than this at once, and after it for so many times as long as it took something else gets done. Who writes comes before who is told. */
+const TEXTS = 100;
+const RESTS = 8;
 
 const inOne = (body: string, { parts, by }: Wait, from = 0): Uint8Array => {
   const all = parts.slice(from).map(({ data }) => data);
   return writeBody({ kind: BODY.update, body, rev: parts.at(-1)!.rev, by, data: all.length > 1 ? Y.mergeUpdates(all) : all[0]! });
 };
 
+/** What is told of one text, to all `but` some. */
+export interface Letter { post: string; frame: Uint8Array; but: Iterable<Line> }
 export interface Change { body: string; rev: number; by: string; data: Uint8Array; from: unknown }
 /** What the others have not been told of yet. `had`: how many of these a line has already. */
-interface Wait { parts: { rev: number; data: Uint8Array }[]; by: string; had: Map<unknown, number> }
-const nothing = (by: string): Wait => ({ parts: [], by, had: new Map() });
+interface Wait { parts: { rev: number; data: Uint8Array }[]; by: string; had: Map<unknown, number>; due: number }
+const nothing = (by: string): Wait => ({ parts: [], by, had: new Map(), due: performance.now() + LATER_MS });
 
 /** Every line hears of the changes to a text in their order and of all of them, or it would take what it has for the whole. */
 export class Letters {
-  /** Texts that were changed a moment ago. */
+  /** Texts that were changed a moment ago, the one first whose time comes first. */
   private waits = new Map<string, Wait>();
+  /** Those of them that were quiet until now, or that an agent wrote in. */
+  private fresh = new Set<string>();
   private clock: ReturnType<typeof setTimeout> | undefined;
+  private rests = 0;
 
-  /** `tell`: to whoever may see the post. */
-  constructor(private lines: Lines, private tell: (post: string, frame: Uint8Array, but: (line: Line) => boolean, to?: Iterable<Line>) => void) {}
+  /** `tell`: to whoever may see the post, or to those of these. */
+  constructor(private lines: Lines, private tell: (all: Letter[], to?: Iterable<Line>) => void) {}
 
-  /** `now`: nobody waits for this one, as for what an agent did. */
+  /** `now`: nobody waits long for this one, as for what an agent did. */
   add({ body, rev, by, data, from }: Change, now: boolean): void {
     const post = postOfBody(body);
-    const near = this.lines.at(post);
-    const frame = writeBody({ kind: BODY.update, body, rev, by, data });
-    const wait = this.waits.get(body);
-    if (wait && !now) {
-      this.tell(post, frame, (line) => line === from, near);
-      const all = wait.parts.push({ rev, data });
-      wait.by = by;
-      if ((wait.had.get(from) ?? 0) === all - 1) wait.had.set(from, all);
-      return;
-    }
-    if (wait) this.pass(body, wait); else this.waits.set(body, nothing(by));
-    this.tell(post, frame, (line) => line === from);
-    this.clock ??= setTimeout(() => this.turn(), LATER_MS);
+    this.tell([{ post, frame: writeBody({ kind: BODY.update, body, rev, by, data }), but: from ? [from as Line] : [] }], this.lines.at(post));
+    const wait = this.waits.get(body) ?? nothing(by);
+    const isFirst = !this.fresh.size;
+    if (now || !this.waits.has(body)) this.fresh.add(body);
+    this.waits.set(body, wait);
+    if (isFirst && this.fresh.size) this.wind(SOON_MS);
+    const all = wait.parts.push({ rev, data });
+    wait.by = by;
+    if ((wait.had.get(from) ?? 0) === all - 1) wait.had.set(from, all);
   }
 
   /**
@@ -122,23 +132,41 @@ export class Letters {
     const wait = this.waits.get(body);
     const had = wait?.had.get(line) ?? 0;
     if (!wait || had === wait.parts.length || this.lines.at(postOfBody(body)).has(line)) return;
-    this.tell(postOfBody(body), inOne(body, wait, had), () => false, [line]);
+    this.tell([{ post: postOfBody(body), frame: inOne(body, wait, had), but: [] }], [line]);
     wait.had.set(line, wait.parts.length);
   }
   /** The same with all of a post, before it is looked at. */
   open(line: Line, post: string): void { for (const body of this.waits.keys()) if (postOfBody(body) === post) this.catchUp(line, body); }
 
-  private pass(body: string, wait: Wait): void {
-    if (!wait.parts.length) return;
-    const near = this.lines.at(postOfBody(body));
-    for (const line of wait.had.keys()) if (this.lines.has(line as Line)) this.catchUp(line as Line, body);
-    this.tell(postOfBody(body), inOne(body, wait), (line) => near.has(line) || wait.had.has(line));
+  /** What the others are to be told of a text now. Those who had some of it are told the rest at once. */
+  private pass(body: string): Letter[] {
+    this.fresh.delete(body);
+    const wait = this.waits.get(body);
+    if (!wait?.parts.length) { this.waits.delete(body); return []; }
+    const post = postOfBody(body);
+    const had = [...wait.had.keys()] as Line[];
+    for (const line of had) if (this.lines.has(line)) this.catchUp(line, body);
+    this.waits.delete(body);
     this.waits.set(body, nothing(wait.by));
+    return [{ post, frame: inOne(body, wait), but: [...this.lines.at(post), ...had] }];
   }
   /** A text that nothing came into meanwhile is quiet again. */
   private turn(): void {
-    for (const [body, wait] of [...this.waits]) if (wait.parts.length) this.pass(body, wait); else this.waits.delete(body);
-    this.clock = this.waits.size ? setTimeout(() => this.turn(), LATER_MS) : undefined;
+    const start = performance.now();
+    const some = [...this.fresh].slice(0, TEXTS);
+    for (const [body, { due }] of this.waits) {
+      if (some.length >= TEXTS || due > start + ALONG_MS) break;
+      if (!this.fresh.has(body)) some.push(body);
+    }
+    this.tell(some.flatMap((body) => this.pass(body)));
+    const end = performance.now();
+    this.rests = end + (end - start) * RESTS;
+    const [next] = this.waits.values();
+    if (next) this.wind(this.fresh.size ? 0 : next.due - end);
+  }
+  private wind(ms: number): void {
+    clearTimeout(this.clock);
+    this.clock = setTimeout(() => this.turn(), Math.max(ms, this.rests - performance.now()));
   }
 
   /** What was undone is not told. `upTo`: how far a text is now. */
@@ -149,5 +177,5 @@ export class Letters {
     }
   }
 
-  stop(): void { clearTimeout(this.clock); this.waits.clear(); }
+  stop(): void { clearTimeout(this.clock); this.waits.clear(); this.fresh.clear(); }
 }
