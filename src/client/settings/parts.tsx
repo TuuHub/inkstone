@@ -3,9 +3,11 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
+import { NEW_PREFS, type Prefs } from '#core/shared/prefs.ts';
 import type { IconName } from '#ui/icons.tsx';
 import { SetRow } from '../parts.tsx';
-import { say, Switch } from '../ui/ui.tsx';
+import { prefer, usePrefs } from '../prefs.ts';
+import { Button, say, Switch } from '../ui/ui.tsx';
 
 export const failed = (): void => void say(t('That did not work, try again'), { bad: true });
 export const zoneHere = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -18,6 +20,19 @@ export const showWhole = (element: HTMLElement | null): void => void requestAnim
 export function SwitchRow({ name, icon, on, onChange }: { name: string; icon?: IconName; on: boolean; onChange: (on: boolean) => void }) {
   const id = React.useId();
   return <SetRow name={name} icon={icon} of={id}><Switch id={id} label={name} on={on} onChange={onChange} /></SetRow>;
+}
+
+/** Beside the name of what somebody has set otherwise. `run` brings back how it is for everybody, and hands back how to undo that. */
+export const Restore = ({ run }: { run: () => () => void }) => (
+  <Button kind="plain" icon="undo" onClick={() => { const undo = run(); say(t('Restored'), { action: { label: t('Undo'), run: undo } }); }}>{t('Restore defaults')}</Button>
+);
+/** For some of what they prefer. It is not there while all of that is as for everybody. */
+export function RestorePrefs({ of, now, set = prefer }: { of: readonly (keyof Prefs)[]; now?: Prefs; set?: (some: Partial<Prefs>) => void }) {
+  const prefs = usePrefs();
+  const theirs = now ?? prefs;
+  const own = of.filter((name) => JSON.stringify(theirs[name]) !== JSON.stringify(NEW_PREFS[name]));
+  const from = (some: Prefs) => Object.fromEntries(own.map((name) => [name, some[name]])) as Partial<Prefs>;
+  return own.length > 0 && <Restore run={() => { set(from(NEW_PREFS)); return () => set(from(theirs)); }} />;
 }
 
 /** A number, by how far along the line it is. */

@@ -5,9 +5,10 @@ import * as React from 'react';
 import { isInTwo, type KeyName, USUAL } from '#core/shared/keys.ts';
 import { t } from '#core/shared/words.ts';
 import { heldIn, keys, stepOf } from '#ui/keys.ts';
-import { usePrefs } from '../prefs.ts';
+import { prefer, prefs, usePrefs } from '../prefs.ts';
 import { changedKeys, isOwn, KEYS, PARTS, takeKeys, usualKeys, type Told } from '../shortcuts.ts';
 import { Button, Group, Keys, SetRow } from '../ui/ui.tsx';
+import { Restore } from './parts.tsx';
 
 /** How long the second of two is waited for. */
 const SECOND_MS = 1200;
@@ -73,7 +74,7 @@ export function Shortcuts() {
   usePrefs();
   const [on, setOn] = React.useState<KeyName | null>(null);
   return PARTS.map((part, index) => (
-    <Group key={part.id} name={part.name} tail={!index && changedKeys().length > 0 && <Button kind="plain" icon="undo" onClick={() => usualKeys()}>{t('Restore all')}</Button>}>
+    <Group key={part.id} name={part.name} tail={!index && changedKeys().length > 0 && <Restore run={() => { const own = { keys: prefs().keys }; usualKeys(); return () => prefer(own); }} />}>
       {part.list.filter(({ of }) => of.some(isOwn)).map((told) => <Row key={told.label} told={told} on={on} onTurn={setOn} />)}
     </Group>
   ));

@@ -13,6 +13,7 @@ import { prefer, usePrefs } from '../prefs.ts';
 import type { Shelf } from '../route.ts';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { NARROW, useMedia } from '../ui/ui.tsx';
+import { RestorePrefs } from './parts.tsx';
 
 const SHELVES: [Exclude<Shelf, 'all'>, Any[2]][] = [['waiting', 'comment'], ['drafts', 'draft'], ['deferred', 'clock'], ['published', 'check'], ['pages', 'file'], ['unlisted', 'hidden'], ['archived', 'archive']];
 const nothing = () => {};
@@ -38,7 +39,7 @@ export function Shown() {
     .filter(({ id, rest }) => !rest && id !== 'help' && (id !== 'music' || music) && (id !== 'credit' || credits))
     .map(({ id, label, icon }): Any => [id, label, icon]), [host.blocks, music, credits]);
   return (
-    <Group name={t('Sidebar and menus')}>
+    <Group name={t('Sidebar and menus')} tail={<RestorePrefs of={narrow ? ['hidden', 'out'] : ['hidden', 'more', 'out']} />}>
       <Row name={t('Sidebar')} icon="sidebar"><Pick name={t('Sidebar')} options={side} left={hidden} onChange={(left) => prefer({ hidden: left })} /></Row>
       {!narrow && <Row name={t('Top bar')} icon="more"><Pick name={t('Top bar')} options={BAR} left={more} onChange={(left) => prefer({ more: left })} /></Row>}
       <Row name={t('Insert menu')} icon="plus"><Pick name={t('Insert menu')} options={menu} left={out} onChange={(left) => prefer({ out: left })} /></Row>
