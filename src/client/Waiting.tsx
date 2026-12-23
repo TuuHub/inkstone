@@ -51,7 +51,7 @@ const inFull = (need: Need): string => (need.kind === 'changes' ? t('{by} change
 const AT_MOST = 3;
 /** The marks of everybody who is meant, one overlapping the other. How many more there are stands in the last of them. */
 export function Faces({ of, size = 18 }: { of: Caller[]; size?: number }) {
-  if (!of.length) return <Dot state="deferred" />;
+  if (!of.length) return <Dot state="back" />;
   return (
     <span className="whose">
       {of.slice(0, AT_MOST).map((one) => (one.guest ? <AgentMark key={`${one.by}:${one.name}`} name={one.name} guest /> : <ByMark key={one.by} by={one.by} size={size} />))}

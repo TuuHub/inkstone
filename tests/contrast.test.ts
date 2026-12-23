@@ -18,3 +18,11 @@ test('the palest words are dark enough on every ground', async () => {
     }
   }
 });
+
+test('a sign that says how something stands is seen on every ground', async () => {
+  const css = await Bun.file('packages/ui/src/tokens.css').text();
+  for (const sign of ['yellow', 'orange', 'green', 'blue', 'red']) for (const ground of ['ground', 'page', 'raise']) for (const at of [0, 1]) {
+    const ratio = between(pair(css, sign)[at]!, pair(css, ground)[at]!);
+    expect([sign, ground, at, ratio >= 3]).toEqual([sign, ground, at, true]);
+  }
+});

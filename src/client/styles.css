@@ -150,7 +150,6 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-more { margin-top: var(--space-4); }
 .side-new, .side-others { color: var(--ink-3); }
 :is(.side-space, .side-note, .side-list) { position: relative; }
-.side-note > .side-row > .dot { margin-inline: calc((var(--icon) - var(--dot)) / 2); }
 :is(.side-space, .side-note) > .button { position: absolute; top: 2px; right: 2px; color: var(--ink-3); }
 .side-note > .button { opacity: 0; }
 .side-note:is(:hover, :focus-within) > .button { opacity: 1; }
@@ -225,21 +224,18 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .face-fan :is([data-at='more'], [data-at='file']) { display: grid; place-items: center; background: var(--raise); box-shadow: var(--shadow); color: var(--ink); }
 .face-fan [data-at='more'] .icon { rotate: calc(var(--turn) * 360deg); transition: rotate 460ms var(--ease); }
 
-.dot { flex: none; width: var(--dot); height: var(--dot); fill: none; stroke: var(--ink-3); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.dot[data-state='idea'] { stroke-dasharray: 2.1 2.02; }
-.dot[data-state='ready'] { stroke: var(--ink-2); }
-/* A ring as wide as its radius is a disc, and a part of it a slice. */
-.dot .dot-pie { stroke: var(--ink-3); stroke-width: 3; stroke-linecap: butt; rotate: -90deg; transform-origin: center; }
-.dot[data-state='ready'] .dot-pie { stroke: var(--ink-2); }
+.dot { flex: none; width: var(--icon); height: var(--icon); fill: none; stroke: var(--sign, var(--ink-3)); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.dot[data-state='writing'] { --sign: var(--yellow); }
+.dot:is([data-state='revising'], [data-state='back']) { --sign: var(--orange); }
+.dot:is([data-state='ready'], [data-state='live']) { --sign: var(--green); }
+.dot:is([data-state='due'], [data-state='going'], [data-state='news']) { --sign: var(--blue); }
+.dot[data-state='trouble'] { --sign: var(--red); }
 .dot[data-state='archived'] { opacity: 0.6; }
-/* Most posts are out and settled; only what is on its way or waiting has colour. */
-.dot[data-state='live'] { opacity: 0.75; }
-.dot[data-state='due'] { stroke: var(--accent); }
-.dot[data-state='news'] { stroke: var(--accent); }
-.dot[data-state='news'] .dot-in { fill: var(--accent); stroke: none; }
-.dot[data-state='trouble'] { stroke: var(--danger); }
-.dot[data-state='trouble'] .dot-in { fill: var(--danger); stroke: none; }
-.dot[data-state='going'] { stroke: var(--accent); stroke-dasharray: 20 13; animation: turn 900ms linear infinite; }
+.dot[data-state='idea'] { stroke-dasharray: 2.5 2.41; }
+.dot[data-state='going'] { stroke-dasharray: 24 15.3; animation: turn 900ms linear infinite; }
+.dot :is(.dot-in, .dot-whole) { fill: var(--sign); }
+.dot .dot-in { stroke: none; }
+.dot .dot-on { stroke: var(--page); stroke-width: 1.7; }
 @keyframes turn { to { rotate: 1turn; } }
 
 /* --- Head of a page ------------------------------------------------------------------ */
@@ -537,7 +533,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-title > a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry-title > a:focus-visible { outline: 0; }
 .entry-title > a::after { content: ''; position: absolute; inset: 0; }
-.entry-mark { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); font: var(--font-note); color: var(--ink-3); white-space: nowrap; }
+.entry-mark { --icon: round(calc(18px * var(--type)), 1px); display: inline-flex; flex: none; align-items: center; gap: var(--space-1); font: var(--font-note); color: var(--ink-3); white-space: nowrap; }
 .entry-mark[data-state='trouble'] { color: var(--danger); }
 .entry-date { color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .entry-opening { overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
@@ -575,6 +571,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 /* As in a diary: the day in the margin, what was written beside it. */
 .entries section + section { margin-top: var(--space-8); }
 .entries h2 { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-6) 0 var(--space-1); font: var(--font-ui); font-weight: var(--weight-strong); color: var(--ink-3); }
+.entries h2 > .dot { margin-inline-end: calc(var(--space-2) - var(--space-5)); }
 .entries h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .entry { display: grid; grid-template: 'date text cover' auto 'date tags cover' 1fr / 76px minmax(0, 1fr) auto; row-gap: var(--space-2); padding: var(--space-4) 0; }
 /* Not looked at yet, and about as high as it will be. */
@@ -714,6 +711,7 @@ form.set-row { scroll-margin: 24px; }
 .entries:is([data-list='compact'], [data-list='titles']) .entry[data-far] { contain-intrinsic-height: auto max(calc(24px + var(--one) + var(--two) * 0.875), var(--three) * 0.667); }
 .entries[data-list='titles'] .entry[data-far] { --one: 0px; --two: 0px; --three: 0px; }
 .entries:is([data-list='compact'], [data-list='titles']) .entry:not(.chapter) .entry-title { font: var(--font-lead); font-weight: var(--weight-strong); }
+.entries:is([data-list='compact'], [data-list='titles']) .entry-mark { --icon: round(calc(16px * var(--type)), 1px); }
 .entries:is([data-list='compact'], [data-list='titles']) .entry-date b { font: var(--font-head); font-weight: 350; line-height: 24px; }
 .entries:is([data-list='compact'], [data-list='titles']) .entry-cover { width: 84px; height: 56px; }
 .entries:is([data-list='compact'], [data-list='titles']) .chapter { min-height: 34px; }
@@ -2064,7 +2062,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .head .button, .side-foot .button { corner-shape: round; }
   .head .icon { stroke-width: 1.2; }
   .head .icon[data-of='more'] { stroke-width: 1.7; }
-  .head .publish-button { --dot: 20px; }
+  .head .publish-button > .dot { --icon: 20px; }
   .head-end { gap: 0; }
   .head .publish-button { margin: 0; }
   .head .publish-button[data-asked]::after { top: var(--space-2); right: var(--space-2); width: 6px; height: 6px; border: 0; }

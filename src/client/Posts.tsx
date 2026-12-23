@@ -12,7 +12,7 @@ import { Jobs } from './Jobs.tsx';
 import { allows, titleOf, useGlimpses, usePosts, useTags, useToday, useWorld } from './library.tsx';
 import { byNeed, wholes, type Need } from './needs.ts';
 import { Head, useLarge } from './Head.tsx';
-import { byDay, dateOf, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, StandingMark, useStanding } from './parts.tsx';
+import { byDay, dateOf, Dot, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, StandingMark, useStanding } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
 import { go, Link, to, type Shelf } from './route.ts';
 import { scrollerOf } from './scroll.ts';
@@ -89,7 +89,7 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
           {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" /></span>}
           {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" /></span>}
           {/* Out and settled says nothing, and what is put off stands under a heading of its own. */}
-          <StandingMark post={post} known={steps || standing === 'writing' || standing === 'live' || standing === 'deferred'} />
+          <StandingMark post={post} known={steps || standing === 'live' || standing === 'deferred'} />
         </h3>
         <p className="entry-opening" data-unread={unread || undefined} lang={post.lang}>{opening}</p>
       </div>
@@ -149,7 +149,7 @@ export function Entries({ posts, space, shelf, tag, named = false }: { posts: Po
     <>
       {[...groups].map(([name, list]) => (
         <section key={name}>
-          {name && (urgent || groups.size > 1 || diary || list[0]!.live) && <h2>{name}</h2>}
+          {name && (urgent || groups.size > 1 || diary || list[0]!.live) && <h2>{steps && <Dot state={list[0]!.due ? 'due' : list[0]!.stage} />}{name}</h2>}
           <ul>{list.map((post) => <Entry key={post.id} post={post} diary={diary} tags={names} glimpse={glimpses[bodyId(post, post.lang)]} steps={steps} needs={needs.get(post.id) ?? NONE} narrow={narrow} far={(nth += 1) > AT_ONCE} />)}</ul>
         </section>
       ))}

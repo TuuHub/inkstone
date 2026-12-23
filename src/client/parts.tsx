@@ -85,36 +85,44 @@ export function useStanding(post: Post): Standing {
   return news ? 'news' : 'live';
 }
 
-/** How much of its ring is filled, in quarters. */
-const FULL: Partial<Record<Standing, number>> = { writing: 2, revising: 3, ready: 4 };
+/** How much of its ring is filled: half, three quarters, all of it. */
+const FULL: Partial<Record<string, string>> = { writing: 'M8 8V4.2a3.8 3.8 0 0 1 0 7.6z', revising: 'M8 8V4.2A3.8 3.8 0 1 1 4.2 8z', ready: 'M8 4.2a3.8 3.8 0 0 1 0 7.6 3.8 3.8 0 0 1 0-7.6z' };
+/** What is over and done with is a whole disc, and so is what went wrong. */
+const WHOLE: ReadonlySet<string> = new Set(['live', 'trouble']);
 
-export function Dot({ state }: { state: Standing }) {
+/** How a post stands, by shape and by colour: from grey over yellow and orange to green, blue for what is on its way out, red for what went wrong. */
+export function Dot({ state }: { state: Standing | /** Put off, and its day has come. */ 'back' }) {
   return (
-    <svg className="dot" data-state={state} viewBox="0 0 14 14" role="img" aria-label={STATE_NAMES[state]}>
-      <circle cx="7" cy="7" r="5.25" />
-      {FULL[state] && <circle cx="7" cy="7" r="1.5" pathLength="4" strokeDasharray={`${FULL[state]} 4`} className="dot-pie" />}
-      {state === 'deferred' && <path d="M7 4.2V7l1.900 1.300" />}
-      {state === 'due' && <path d="M7 9.700V4.500M4.800 6.600 7 4.400l2.200 2.200" />}
-      {state === 'archived' && <path d="M4.800 7h4.400" />}
-      {state === 'live' && <path d="m4.6 7.2 1.7 1.7 3.2-3.6" />}
-      {(state === 'news' || state === 'trouble') && <circle cx="7" cy="7" r="2" className="dot-in" />}
+    <svg className="dot" data-state={state} viewBox="0 0 16 16" role="img" aria-label={STATE_NAMES[state === 'back' ? 'deferred' : state]}>
+      <circle cx="8" cy="8" r="6.25" className={WHOLE.has(state) ? 'dot-whole' : undefined} />
+      {FULL[state] && <path d={FULL[state]} className="dot-in" />}
+      {(state === 'deferred' || state === 'back') && <path d="M8 4.9V8l2.1 1.4" />}
+      {state === 'due' && <path d="M8 11V5.2M5.5 7.5 8 5l2.5 2.5" />}
+      {state === 'archived' && <path d="M5.5 8h5" />}
+      {state === 'live' && <path d="m5.2 8.2 2 2 3.7-4.2" className="dot-on" />}
+      {state === 'trouble' && <path d="M8 4.7v3.9M8 11.2v.1" className="dot-on" />}
+      {state === 'news' && <circle cx="8" cy="8" r="2.2" className="dot-in" />}
     </svg>
   );
 }
 
-export function PostDot({ post }: { post: Post }) {
+/** Which of the signs a post has: how it stands, and for one that was put off, whether its day has come. */
+export function useSign(post: Post): Standing | 'back' {
   const standing = useStanding(post);
   const room = useRoom(post);
-  return tellsState(room) ? <Dot state={standing} /> : <Icon name="posts" />;
+  return isBack(post, useToday()) && !post.due && room.kind === 'site' ? 'back' : standing;
+}
+export function PostDot({ post }: { post: Post }) {
+  const sign = useSign(post);
+  return tellsState(useRoom(post)) ? <Dot state={sign} /> : <Icon name="posts" />;
 }
 
 /** The same in a word. Only a draft whose day has come says so. */
 export function useStandingWords(post: Post): string {
-  const standing = useStanding(post);
+  const standing = useSign(post);
   const room = useRoom(post);
-  const back = isBack(post, useToday()) && room.kind === 'site';
   if (post.due) return post.due.trouble ? t('Did not go out on time') : t('Goes out {when}', { when: moment(post.due.at) });
-  if (back || standing === 'deferred') return untilWords(post.deferred);
+  if (standing === 'back' || standing === 'deferred') return untilWords(post.deferred);
   if (standing === 'writing' && !hasSteps(room)) return t('Draft');
   return STAGES.includes(standing as Stage) ? stageName(standing as Stage, room) : STATE_NAMES[standing];
 }
@@ -124,15 +132,13 @@ export function useStandingWords(post: Post): string {
  * `known`: what the heading over it says already.
  */
 export function StandingMark({ post, known = false }: { post: Post; known?: boolean }) {
-  const standing = useStanding(post);
+  const sign = useSign(post);
   const words = useStandingWords(post);
-  const site = useRoom(post).kind === 'site';
-  const today = useToday();
-  const late = isBack(post, today) && site;
-  const until = (late || standing === 'deferred') && post.deferred !== 'someday' ? post.deferred : '';
-  const said = standing === 'trouble' ? words : post.due ? moment(post.due.at) : until && (until === dayOf() ? t('Today') : day(`${until}T00:00`));
-  if (!said && (known || standing === 'archived')) return null;
-  return <span className="entry-mark" data-state={standing} title={words}><Dot state={late ? 'deferred' : standing} />{said && <span aria-hidden="true">{said}</span>}<span className="unseen">{words}</span></span>;
+  const room = useRoom(post);
+  const until = (sign === 'back' || sign === 'deferred') && post.deferred !== 'someday' ? post.deferred : '';
+  const said = sign === 'trouble' ? words : post.due ? moment(post.due.at) : until && (until === dayOf() ? t('Today') : day(`${until}T00:00`));
+  if (!said && (known || sign === 'archived' || (sign === 'writing' && !hasSteps(room)))) return null;
+  return <span className="entry-mark" data-state={sign} title={words}><Dot state={sign} />{said && <span aria-hidden="true">{said}</span>}<span className="unseen">{words}</span></span>;
 }
 
 /** A one-line field that keeps what is typed to itself until it is done. */

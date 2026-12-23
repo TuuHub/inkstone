@@ -30,7 +30,6 @@
 .row:disabled { background: none; }
 .row[data-danger], .row[data-danger] > .icon { color: var(--danger); }
 /* As wide as an icon, so that the names beside them stand in one line. */
-.row > .dot:first-child { margin-inline: calc((var(--icon) - var(--dot)) / 2); }
 .glyph { flex: none; width: round(1.354em, 1px); font-size: 0.923em; font-weight: 650; color: var(--ink-2); text-align: center; }
 
 .menu .row { position: relative; }

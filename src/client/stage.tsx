@@ -1,11 +1,11 @@
 // How far along a draft is, and putting one off. One word on the page, one row
 // in the properties and two menus everywhere else say the same thing.
 
-import { dayOf, hasSteps, isBack, isDeferred, isLent, STAGES, type Post, type Stage } from '#core/shared/model.ts';
+import { dayOf, hasSteps, isDeferred, isLent, STAGES, type Post, type Stage } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
-import { roomOf, useToday, useWorld, type World } from './library.tsx';
-import { Dot, stageName, untilWords, useStanding, useStandingWords } from './parts.tsx';
+import { roomOf, useWorld, type World } from './library.tsx';
+import { Dot, stageName, untilWords, useSign, useStandingWords } from './parts.tsx';
 import { pickDay } from '#ui/Over.tsx';
 import { Button, day, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
 import { undoing } from './undo.ts';
@@ -55,10 +55,9 @@ function items(world: World, post: Post): MenuItem[] {
 /** The word for how a draft stands, and behind it the others it could be. */
 export function StageWord({ post, fixed, className, more = false }: { post: Post; /** Only to be read here. */ fixed?: boolean; className?: string; /** Says that it opens. */ more?: boolean }) {
   const world = useWorld();
-  const standing = useStanding(post);
+  const sign = useSign(post);
   const words = useStandingWords(post);
-  const back = isBack(post, useToday()) && roomOf(world, post).kind === 'site';
-  const shown = <><Dot state={back ? 'deferred' : standing} />{words}</>;
+  const shown = <><Dot state={sign} />{words}</>;
   if (fixed) return <span className={className}>{shown}</span>;
   return (
     <Pop label={t('Status')} button={(props) => <button type="button" className={className} {...props}>{shown}{more && <Icon name="down" small />}</button>}>
@@ -72,7 +71,7 @@ export function BackBar({ post }: { post: Post }) {
   const world = useWorld();
   return (
     <div className="agent-bar" role="region" aria-label={t('Status')}>
-      <Dot state="deferred" />
+      <Dot state="back" />
       <div className="agent-said"><p>{untilWords(post.deferred)}</p></div>
       <Pop label={t('Defer again')} placement="top-end" button={(props) => <Button {...props}>{t('Defer again')}</Button>}>
         {(close) => <Menu items={deferItems(world, post).filter(({ id }) => id !== 'resume')} onDone={close} />}

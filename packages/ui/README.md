@@ -70,7 +70,8 @@ Safari bends no light behind an element, so the glass is blur, colour and a lit 
 4. **One part for every screen.** A menu hangs on its button on a desk and comes up from below on a phone. What can be pressed on a phone is at least `--size-touch` high.
 5. **An icon follows the words beside it.** It takes `--icon`, a quarter larger than their letters, and an arrow after a name (`small`) takes `--icon-small`. No icon has a size of its own. Where one stands alone, its place sets `--icon`.
 6. **Say it once, and with a sign where a sign is enough.** A word takes several times the room of an icon. In a row of a list a face stands for a name, a sign for a state, and what the heading over it says is left out. The words are in the `title` and for whoever listens (`.unseen`).
-7. **Look for a part before drawing one.** When none fits, add it here first.
+7. **Colour is for how something stands.** `--yellow` and `--orange` are under way, `--green` is ready or done, `--blue` is on its way out, `--red` went wrong, and grey asks for nothing. They are for signs, not for words, and never the only difference: each sign has a shape of its own.
+8. **Look for a part before drawing one.** When none fits, add it here first.
 
 ## Buttons and other controls
 
