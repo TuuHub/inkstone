@@ -13,8 +13,7 @@ import { prefer, usePrefs } from '../prefs.ts';
 import { told } from '../screen.ts';
 import { setScale, setTheme, useScale, useTheme, type Scale, type Theme } from '../theme.ts';
 import { Colour } from '#ui/Colour.tsx';
-import { NARROW, Pop, useMedia } from '../ui/ui.tsx';
-import { Pic, Pics, SwitchRow } from './parts.tsx';
+import { NARROW, Pic, Pics, Pop, SwitchRow, useMedia } from '../ui/ui.tsx';
 import { Shown } from './Shown.tsx';
 
 const ACCENTS: [string, string][] = [['', t('Ink')], ['#4c62b8', t('Indigo')], ['#3f7d5e', t('Pine')], ['#a65a2e', t('Ochre')], ['#a3456b', t('Plum')]];

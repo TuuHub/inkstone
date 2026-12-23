@@ -13,8 +13,8 @@ import { Choose, ChooseAny, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { prefer, setTextSize, usePrefs } from '../prefs.ts';
 import { KIND } from '../screen.ts';
 import { canKeep, clearsSoon, setOffline, useOfflineMode } from '../sync/offline.ts';
-import { Button, Picker, Pop } from '../ui/ui.tsx';
-import { Pic, Pics, RestorePrefs, Slide, SwitchRow } from './parts.tsx';
+import { Button, Pic, Picker, Pics, Pop, Slide, SwitchRow } from '../ui/ui.tsx';
+import { RestorePrefs } from './parts.tsx';
 
 // --- The text above --------------------------------------------------------------------
 

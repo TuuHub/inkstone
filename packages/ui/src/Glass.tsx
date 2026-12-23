@@ -8,9 +8,9 @@
 
 import * as React from 'react';
 
-import { still, useLatest } from '#ui/hooks.ts';
-import { Icon, type IconName } from '#ui/icons.tsx';
-import { Pace, sprung, strained, thrown } from '#ui/spring.ts';
+import { still, useLatest } from './hooks.ts';
+import { Icon, type IconName } from './icons.tsx';
+import { Pace, sprung, strained, thrown } from './spring.ts';
 
 export interface GlassTab {
   id: string;
@@ -31,8 +31,8 @@ const CATCH_MS = 60;
 const DOWN_PX = 28;
 const UP_PX = 14;
 
-/** Whether whoever reads goes on down. */
-function useReading(key: unknown): [boolean, (small: boolean) => void] {
+/** Whether whoever reads goes on down, in the page or in one of the `boxes` in it that scroll. */
+function useReading(key: unknown, boxes?: string): [boolean, (small: boolean) => void] {
   const [small, setSmall] = React.useState(false);
   React.useEffect(() => {
     setSmall(false);
@@ -43,7 +43,7 @@ function useReading(key: unknown): [boolean, (small: boolean) => void] {
     const touch = (event: Event) => { moved = event.type === 'touchmove'; };
     const look = (event: Event) => {
       const box = event.target instanceof Element ? event.target : document.documentElement;
-      if (box !== document.documentElement && !box.closest('.side') && !box.matches('.sheet > .scroll')) return;
+      if (box !== document.documentElement && !(boxes && box.matches(boxes))) return;
       // Safari lets a page be pulled past its ends.
       const at = Math.min(Math.max(0, box.scrollTop), box.scrollHeight - box.clientHeight);
       const by = moved && last?.of === box ? at - last.at : 0;
@@ -60,7 +60,7 @@ function useReading(key: unknown): [boolean, (small: boolean) => void] {
       document.removeEventListener('touchstart', touch);
       document.removeEventListener('touchmove', touch);
     };
-  }, [key]);
+  }, [key, boxes]);
   return [small, setSmall];
 }
 
@@ -184,16 +184,19 @@ class Lens {
 /** The lens is already on its way when the page that was asked for is drawn, which may take a moment. */
 const afterPaint = (then: () => void) => requestAnimationFrame(() => window.setTimeout(then));
 
-export function GlassBar({ label, tabs, current, page, away, action }: {
+/** `label`: what the bar is called. It is drawn wherever it stands, so that is for the page to say: only on a phone. */
+export function GlassBar({ label, tabs, current, page, boxes, away, action }: {
   label: string;
   tabs: GlassTab[];
   current: string;
   /** It is whole again on another one. */
   page: unknown;
+  /** What else scrolls than the page itself, as a selector. */
+  boxes?: string;
   away?: boolean;
   action?: { label: string; icon: IconName; run: () => void };
 }) {
-  const [small, setSmall] = useReading(page);
+  const [small, setSmall] = useReading(page, boxes);
   const row = React.useRef<HTMLDivElement>(null);
   const lens = React.useRef<Lens>(null);
   const at = Math.max(0, tabs.findIndex(({ id }) => id === current));

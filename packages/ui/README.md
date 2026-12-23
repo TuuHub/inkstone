@@ -46,9 +46,17 @@ The classes have short names (`button`, `menu`, `row`), so a page with classes o
 | `Dialog`, `sure`, `pickDay` | A window over the page, a question before what cannot be taken back, a day |
 | `say` | What just happened, with a way to undo it |
 | `openMenu` | The menu under the right button |
-| `Group`, `SetRow` | Settings: cards of rows with a name on the left |
+| `Group`, `SetRow`, `SwitchRow` | Settings: cards of rows with a name on the left. On a phone what does not fit beside its name goes under it |
+| `Pics`, `Pic`, `Slide` | Choosing by how something looks, and a number along a line |
+| `GlassBar` | A phone's bar at the foot of the page: a few places, and the one thing that is made most. It draws back while somebody reads on. Its lens can be dragged |
 | `Colour`, `Emojis` | Picking a colour or an emoji |
 | `Icon`, `Keys` | Some hundred signs drawn with one line, and keys as they stand on this keyboard |
+
+### On a phone
+
+A page asks `useMedia(NARROW)` whether to put `GlassBar` there, and leaves room under what scrolls: `--bar-edge` + `--bar-high` + `--space-3`. `boxes` is a selector for what else scrolls than the page itself. A button that floats over the top of a page takes the class `glass`. Both take effect up to 860px wide.
+
+Safari bends no light behind an element, so the glass is blur, colour and a lit rim. Whoever asks for less transparency gets a plain ground.
 
 ## Six rules
 

@@ -242,6 +242,34 @@ form.set-row > input.field + div { flex: none; }
 .set-box > :is(button, a, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 var(--radius-card) var(--radius-card); }
 .set-box > :is(button, a, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: var(--radius-card); }
 .choose { overflow: hidden; max-width: min(240px, 44vw); text-overflow: ellipsis; white-space: nowrap; }
+.set-row .line { flex: 0 1 300px; width: 300px; }
+.set-row .line input { --out: var(--space-2); width: calc(100% + var(--out)); height: 32px; margin-right: calc(var(--out) * -1); padding: 0 var(--out); border-radius: var(--radius-s); flex: none; text-align: end; }
+.set-row .line input:is(:hover, :focus) { background: var(--hover); }
+.set-row .chip { --h: var(--size-m); }
+.set-tail .switch { --thumb: 18px; flex: none; }
+.set-aside { min-width: 0; overflow: hidden; color: var(--ink-3); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+/* Somebody or something with a face and two lines. */
+.set-row.set-tall { min-height: var(--space-16); }
+.set-row > .set-who { display: grid; flex: 1; min-width: 0; }
+.set-who b { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.set-who small { overflow: hidden; font: var(--font-ui); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
+.set-face { display: grid; flex: none; place-items: center; width: 34px; height: 34px; }
+.set-note { padding: var(--space-4); color: var(--ink-3); }
+.set-tail { display: flex; align-items: center; gap: var(--space-2); }
+
+/* A few to choose from by how they look. */
+.pics { display: grid; grid-template-columns: repeat(var(--in-row, 3), minmax(0, 1fr)); gap: var(--space-3); }
+.pic { display: grid; min-width: 0; }
+.pic > span { position: relative; display: grid; place-items: center; height: var(--pic, 104px); overflow: hidden; border-radius: var(--radius-m); background: var(--ground); box-shadow: var(--shadow-edge); color: var(--ink-2); transition: box-shadow var(--quick); }
+.pic:hover > span { box-shadow: var(--shadow-edge-2); }
+.pic:hover > em { color: var(--ink); }
+.pic:disabled { opacity: 0.5; }
+.pic > em { overflow: hidden; padding-top: var(--space-2); font-style: normal; text-align: center; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.pic[aria-pressed='true'] > span { box-shadow: var(--shadow-picked); }
+.pic[aria-pressed='true'] > em { font-weight: 550; color: var(--ink); }
+.pic:focus-visible { outline: 0; }
+.pic:focus-visible > span { box-shadow: var(--shadow-keys); }
+.pic[data-over] > span { box-shadow: var(--shadow-target); }
 
 /* --- An emoji to mark something with -------------------------------------------------- */
 
@@ -302,6 +330,26 @@ form.set-row > input.field + div { flex: none; }
   @keyframes beside-over { from { translate: 30% 0; opacity: 0; } }
   .menu-back { display: flex; flex: none; color: var(--ink-2); }
   .tip { display: none; }
+
+  .segments button { padding-inline: var(--space-2); }
+  /* An address is too long to stand beside its name: it gets a line of its own. */
+  .set-row:has(.line input[placeholder*='/']) { flex-wrap: wrap; row-gap: 0; padding-block: calc(var(--space-2) + var(--space-half)) calc(var(--space-1) + var(--space-half)); }
+  .set-row:has(.line input[placeholder*='/']) > div { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
+  .set-row:has(> div > .line input[placeholder*='/']) .line { flex: 1 1 auto; width: 100%; }
+  .set-row:has(> div > .line input[placeholder*='/']) .line input { margin: 0 calc(var(--out) * -1); width: calc(100% + 2 * var(--out)); text-align: start; text-overflow: ellipsis; }
+  .set-row .line input { --out: var(--space-3); height: var(--size-finger); border-radius: calc(var(--size-finger) / 2); }
+  /* English words are longer. What does not fit beside its name goes under it. */
+  .set-row .segments:lang(zh) button { padding-inline: var(--space-3); }
+  .set-row:has(> div > :is(.segments, .swatches, .button:not(.button-icon))) { flex-wrap: wrap; }
+  .set-row > div:has(> :is(.segments, .swatches, .button:not(.button-icon))) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
+  /* A name stays whole, what it may do takes a second line. */
+  button.set-tall > .set-who { flex: 1 0 auto; max-width: calc(100% - 150px); }
+  button.set-tall > .set-aside { flex: 1 1 auto; white-space: normal; text-align: end; text-wrap: balance; }
+  @media (max-width: 420px) {
+    .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-3); }
+    .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; margin: 0; }
+    .set-row:not(:lang(zh)) .segments { width: 100%; }
+  }
 }
 
 @media (hover: none) {
@@ -309,6 +357,70 @@ form.set-row > input.field + div { flex: none; }
   .menu .row:focus:not(:focus-visible, :active) { background: none; }
   .menu .row:active { background: var(--press); }
 }
+
+/* --- Glass, for what floats over a page of a phone ---------------------------------------
+
+   The buttons above it, and the bar at its foot (Glass.tsx). How large it all is, is in tokens.css. */
+
+@media (max-width: 860px) {
+  .glass {
+    position: relative; border-radius: var(--radius-full); pointer-events: auto; corner-shape: round;
+    background: light-dark(rgb(255 255 255 / 0.68), rgb(48 47 45 / 0.66));
+    -webkit-backdrop-filter: blur(10px) saturate(2.2); backdrop-filter: blur(10px) saturate(2.2);
+    box-shadow: var(--shadow-glass);
+  }
+  /* Light comes from above at the left, and leaves below at the right. */
+  .glass::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: linear-gradient(115deg, light-dark(#fff, rgb(255 253 249 / 0.42)), light-dark(rgb(38 37 35 / 0.1), rgb(255 253 249 / 0.1)) 28%, light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.06)) 72%, light-dark(rgb(255 255 255 / 0.95), rgb(255 253 249 / 0.32)));
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+}
+
+.glass-bar {
+  position: fixed; z-index: var(--z-bar); right: 0; bottom: 0; left: 0; display: flex; align-items: flex-end; justify-content: space-between;
+  padding: calc(var(--space-6) + var(--space-1)) max(var(--bar-edge), env(safe-area-inset-right)) var(--bar-edge) max(var(--bar-edge), env(safe-area-inset-left)); pointer-events: none;
+  transition: translate var(--glide) var(--ease), opacity var(--base);
+}
+.glass-bar > .glass { box-shadow: var(--shadow-glass-bar); }
+/* The page thins out at the very edge, and shows through the glass above it. */
+.glass-bar::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(to top, color-mix(in srgb, var(--under, var(--page)) 88%, transparent), color-mix(in srgb, var(--under, var(--page)) 50%, transparent) var(--bar-edge), transparent 78%); }
+.glass-bar[data-away] { translate: 0 100%; opacity: 0; }
+
+.glass-bar { --beside: 0px; --glide: 380ms; }
+.glass-bar:has(> .glass-make) { --beside: calc(var(--bar-high) + var(--bar-between)); }
+.glass-tabs { width: calc(100% - var(--beside)); height: var(--bar-high); padding: var(--bar-in); transform-origin: calc(var(--bar-high) / 2) 100%; transition: scale var(--glide) var(--spring), opacity var(--base) calc(var(--quick) / 2), visibility 0s; }
+.glass-row { position: relative; display: flex; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* A sign in 30, a word in 12 under it, and the rest of the 54 below them. */
+.glass-tab { --icon: 28px; position: relative; display: grid; flex: 1 1 0; grid-template-rows: 30px 12px; align-content: start; justify-items: center; min-width: 0; padding-top: calc(var(--bar-in) + 1px); overflow: hidden; border-radius: var(--radius-full); color: var(--ink); }
+.glass-tab > .icon { align-self: center; stroke-width: 1.1; transition: scale var(--base) var(--ease); }
+.glass-tab[data-lit] > .icon { stroke-width: 1.3; }
+.glass-tab > span { font: var(--font-tab); white-space: nowrap; }
+.glass-tab[data-lit] > span { font-weight: 600; }
+.glass-tab:active > .icon { scale: 0.9; }
+/* The search gives the focus back to it, and Safari then rings it as if it came from a keyboard. */
+@media (pointer: coarse) { .glass-tab:focus-visible { outline: 0; } }
+/* Where it is, and how it gets there, is in Glass.tsx. */
+.glass-lens { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n, 3)); border-radius: var(--radius-full); background: light-dark(rgb(38 37 35 / 0.075), rgb(255 253 249 / 0.11)); translate: calc(var(--at, 0) * 100%) 0; transition: background-color var(--base); will-change: translate, scale; }
+/* Under a finger it is lifted, and clear. */
+.glass-lens::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--shadow-glass-held); opacity: 0; transition: opacity var(--base); }
+[data-held] > .glass-row > .glass-lens { background: light-dark(rgb(255 255 255 / 0.6), rgb(255 253 249 / 0.13)); }
+[data-held] > .glass-row > .glass-lens::after { opacity: 1; }
+
+.glass-round { --icon: 28px; display: grid; flex: none; place-items: center; width: var(--bar-high); height: var(--bar-high); color: var(--ink); transform-origin: 100% 100%; transition: scale var(--glide) var(--spring), opacity var(--base), visibility 0s var(--base); }
+.glass-round > .icon { stroke-width: 1.2; }
+.glass-round:active { scale: 0.92; }
+.glass-mini { position: absolute; left: max(var(--bar-edge), env(safe-area-inset-left)); bottom: var(--bar-edge); transform-origin: 0 100%; scale: 1.1; opacity: 0; visibility: hidden; }
+
+/* While somebody reads on, only where they are is left. None of it is made anew for that: what is blurred only grows and fades. */
+.glass-bar[data-small] > .glass-round { scale: 0.774; }
+.glass-bar[data-small] > .glass-round:active { scale: 0.72; }
+.glass-bar[data-small] > .glass-mini { opacity: 1; visibility: visible; transition-delay: 0s, calc(var(--quick) / 2), 0s; }
+.glass-bar[data-small] > .glass-tabs { scale: 0.4 0.774; opacity: 0; visibility: hidden; transition: scale var(--slow) var(--ease), opacity var(--quick), visibility 0s var(--quick); }
+
+@media (prefers-reduced-transparency: reduce) { .glass { background: var(--raise); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { .glass-bar, .glass-bar * { transition-duration: 1ms !important; } }
+
 /* Corners that begin softly, where the browser draws them. */
 @supports (corner-shape: superellipse(1.5)) {
   .hang, .dialog, .note, .tip, .row, .menu, .menu-part, .button, .segments, .segments::before, .field { corner-shape: superellipse(1.5); }
@@ -331,6 +443,8 @@ form.set-row > input.field + div { flex: none; }
   .swatch { width: 28px; height: 28px; }
   .swatches { gap: var(--space-2); }
   .slider { --thumb: 24px; height: var(--size-finger); }
+  .pic > span { border-radius: var(--radius-l); }
+  .set-tail .switch { --thumb: 24px; }
   .set-row { min-height: calc(var(--size-finger) + 2 * var(--space-2)); }
   /* A question ends in two of one width, 12 from its edges: 22 and 12 are 34. */
   .dialog-sure, .dialog-command { --round: var(--radius-sheet); }

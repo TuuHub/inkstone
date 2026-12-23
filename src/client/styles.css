@@ -663,10 +663,6 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .set-fold > .set-row + .set-row { box-shadow: var(--shadow-over); }
 form.set-row { scroll-margin: 24px; }
 .set-row > .set-long { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.set-row .line { flex: 0 1 300px; width: 300px; }
-.set-row .line input { --out: var(--space-2); width: calc(100% + var(--out)); height: 32px; margin-right: calc(var(--out) * -1); padding: 0 var(--out); border-radius: var(--radius-s); flex: none; text-align: end; }
-.set-row .line input:is(:hover, :focus) { background: var(--hover); }
-.set-row .chip { --h: var(--size-m); }
 /* Keys that can be pressed to take others. */
 .key-own { display: inline-flex; align-items: center; justify-content: center; min-width: var(--size-l); min-height: var(--size-l); margin-right: calc(-1 * var(--space-2)); padding: 0 var(--space-2); border-radius: var(--radius-s); font: var(--font-ui); color: var(--ink-2); }
 .key-own + .key-own { margin-left: var(--space-1); }
@@ -674,21 +670,11 @@ form.set-row { scroll-margin: 24px; }
 .key-own[aria-pressed='true'] { background: var(--page); outline: 1.5px solid var(--accent); outline-offset: -1.5px; color: var(--ink-3); }
 .key-own .caps kbd { min-width: 22px; height: 22px; font: var(--font-note); font-weight: var(--weight-strong); }
 .key-own .caps svg { width: 11px; height: 11px; }
-.set-tail .switch { --thumb: 18px; flex: none; }
-.set-aside { min-width: 0; overflow: hidden; color: var(--ink-3); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-/* Somebody or something with a face and two lines. */
-.set-tall { min-height: 64px; }
-.set-row > .set-who { display: grid; flex: 1; min-width: 0; }
-.set-who b { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
-.set-who small { overflow: hidden; font: var(--font-ui); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
-.set-face { display: grid; flex: none; place-items: center; width: 34px; height: 34px; }
 .set-face > .mark { width: 34px; height: 34px; font-size: 14px; }
 :is(.set-row, .agent-top) > .icon:last-child { transition: rotate var(--base) var(--ease); }
 :is(.set-row, .agent-top)[aria-expanded='true'] > .icon:last-child { rotate: 180deg; }
-.set-note { padding: var(--space-4); color: var(--ink-3); }
 .set-wrong { color: var(--danger); }
 .set-said { padding-left: var(--space-4); color: var(--ink-2); }
-.set-tail { display: flex; align-items: center; gap: var(--space-2); }
 .set-none { display: flex; align-items: center; gap: var(--space-2); }
 .set-end { padding-left: var(--space-1); }
 .set-fold > .set-end { padding-left: var(--space-2); }
@@ -696,20 +682,7 @@ form.set-row { scroll-margin: 24px; }
 .set-off:hover { background: var(--danger-soft); color: var(--danger); }
 .set-stack { display: grid; gap: var(--space-2); }
 
-/* A few to choose from by how they look. */
-.pics { display: grid; grid-template-columns: repeat(var(--in-row, 3), minmax(0, 1fr)); gap: var(--space-3); }
 .pics + .set-box { margin-top: var(--space-4); }
-.pic { display: grid; min-width: 0; }
-.pic > span { position: relative; display: grid; place-items: center; height: var(--pic, 104px); overflow: hidden; border-radius: var(--radius-m); background: var(--ground); box-shadow: var(--shadow-edge); color: var(--ink-2); transition: box-shadow var(--quick); }
-.pic:hover > span { box-shadow: var(--shadow-edge-2); }
-.pic:hover > em { color: var(--ink); }
-.pic:disabled { opacity: 0.5; }
-.pic > em { overflow: hidden; padding-top: var(--space-2); font-style: normal; text-align: center; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
-.pic[aria-pressed='true'] > span { box-shadow: var(--shadow-picked); }
-.pic[aria-pressed='true'] > em { font-weight: 550; color: var(--ink); }
-.pic:focus-visible { outline: 0; }
-.pic:focus-visible > span { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink-3); }
-.pic[data-over] > span { box-shadow: 0 0 0 2px var(--accent); }
 .pic-face { font-size: 28px; font-weight: 450; line-height: 1; color: var(--ink); }
 .pic-face[data-id='serif'] { font-family: var(--serif); }
 .pic-face[data-id='kai'] { font-family: var(--kai); }
@@ -1783,7 +1756,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .looks > button[aria-pressed='true'] { font-weight: 550; color: var(--ink); }
 .looks .card { aspect-ratio: 1200 / 630; border-radius: var(--radius-s); background: var(--hover); box-shadow: var(--shadow-edge); overflow: hidden; }
 .looks > button:hover .card { box-shadow: var(--shadow-edge-2); }
-.looks > button[aria-pressed='true'] .card { box-shadow: 0 0 0 2px var(--accent); }
+.looks > button[aria-pressed='true'] .card { box-shadow: var(--shadow-target); }
 .looks .card img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .looks .card { display: grid; place-items: center; }
 :is(.looks .card, .pic > span) > .icon { color: var(--ink-3); }
@@ -1969,7 +1942,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .set-token .field { width: 240px; }
 .voice { display: flex; align-items: center; min-width: 0; padding-left: 10px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow-edge); transition: box-shadow 150ms; }
 .voice:hover { box-shadow: var(--shadow-edge-2); }
-.voice[data-on] { box-shadow: 0 0 0 2px var(--accent); }
+.voice[data-on] { box-shadow: var(--shadow-target); }
 .voice > button:last-child { flex: 1; display: grid; min-width: 0; padding: 9px 10px; border-radius: 12px; }
 .voice b { overflow: hidden; font-weight: 550; text-overflow: ellipsis; }
 .voice small, .tries small { font-size: 12px; line-height: 18px; color: var(--ink-3); }
@@ -2081,6 +2054,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
     @keyframes under-head { to { opacity: 1; } }
   }
   .head .button { --h: var(--size-touch); --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); --icon: 24px; color: var(--ink); }
+  /* A circle is a circle, whatever the corners of other buttons are like. */
+  .head .button, .side-foot .button { corner-shape: round; }
   .head .icon { stroke-width: 1.2; }
   .head .icon[data-of='more'] { stroke-width: 1.7; }
   .head .publish-button { --dot: 20px; }
@@ -2190,7 +2165,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   :root[data-tabs] {
     --glass-room: calc(var(--bar-edge) + var(--bar-high) + var(--space-3));
   }
-  .glass-bar { --under: var(--page); }
   .app[data-side] ~ .glass-bar { --under: var(--ground); }
   :root[data-tabs] :is(.write-new, .side .side-search), :root[data-tabs][data-keys] .glass-bar { display: none; }
   :root[data-tabs] .notes { bottom: calc(var(--glass-room) + 6px); }
@@ -2252,12 +2226,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .publish-time input { height: var(--size-end); padding-inline: var(--space-4); border-radius: calc(var(--size-end) / 2); }
   .under .panel { position: relative; }
   .under .panel::before { content: ''; position: absolute; z-index: 3; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); }
-  .segments button { padding-inline: var(--space-2); }
-  /* An address is too long to stand beside its name: it gets a line of its own. */
-  .set-row:has(.line input[placeholder*='/']) { flex-wrap: wrap; row-gap: 0; padding-block: 10px 6px; }
-  .set-row:has(.line input[placeholder*='/']) > div { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
-  .set-row:has(> div > .line input[placeholder*='/']) .line { flex: 1 1 auto; width: 100%; }
-  .set-row:has(> div > .line input[placeholder*='/']) .line input { margin: 0 calc(var(--out) * -1); width: calc(100% + 2 * var(--out)); text-align: start; text-overflow: ellipsis; }
 
   .hang-way.under { z-index: calc(var(--z-side) + 5); }
   .shade:has(+ .under) { z-index: calc(var(--z-side) + 4); }
@@ -2285,25 +2253,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .tag-list li > a, .trash-what > b { font: var(--font-touch-second); }
   .kept-list { padding: 0 20px calc(72px + var(--foot)); }
   .blocks .pics { --in-row: 2; }
-  .set-row .line input { --out: var(--space-3); height: var(--size-finger); border-radius: calc(var(--size-finger) / 2); }
-  /* English words are longer. What does not fit beside its name goes under it. */
-  .set-row .segments:lang(zh) button { padding-inline: var(--space-3); }
-  .set-row:has(> div > :is(.segments, .swatches, .button:not(.button-icon))) { flex-wrap: wrap; }
-  .set-row > div:has(> :is(.segments, .swatches, .button:not(.button-icon))) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
-  /* A name stays whole, what it may do takes a second line. */
-  button.set-tall > .set-who { flex: 1 0 auto; max-width: calc(100% - 150px); }
-  button.set-tall > .set-aside { flex: 0 1 auto; white-space: normal; text-align: end; text-wrap: balance; }
   .wish > div { flex-wrap: wrap; row-gap: 4px; }
   .wish > div > .button-main { margin-left: auto; }
   /* Three words side by side go under what they are about. */
   .set-fold > .set-row:has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding-block: 12px; }
   .set-fold > .set-row > div:has(> .segments) { grid-column: 1 / -1; }
   .set-fold > .set-row .segments { width: 100%; }
-  @media (max-width: 420px) {
-    .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-3); }
-    .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; margin: 0; }
-    .set-row:not(:lang(zh)) .segments { width: 100%; }
-  }
   /* Between the line at the top and the text, where it lies over nothing. Only while the changes are gone through does it stay at hand. */
   .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) var(--space-5) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); translate: none; }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
@@ -2348,8 +2303,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* Five of them, and of a sixth so much that it is seen to scroll. */
   .still { max-height: calc(5.5 * var(--size-touch)); }
   .dialog-sure :is(form, .dialog-in) input:not([type='checkbox']) { height: 40px; padding-inline: var(--space-4); border-radius: 20px; }
-  .pic > span { border-radius: var(--radius-l); }
-  .set-tail .switch { --thumb: 24px; }
   .show-text { border-radius: var(--radius-card); }
   .prop-tall .field:is(textarea) { padding: var(--space-2) var(--space-4); }
   :is(.dialog-password > div, .invite-end) { margin-inline: calc(var(--space-2) * -1); }

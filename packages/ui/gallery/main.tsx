@@ -10,7 +10,7 @@ import { tongue } from '../../core/src/shared/words.ts';
 import '../src/style.css';
 import tokens from '../src/tokens.css?raw';
 import './gallery.css';
-import { Button, Choose, Colour, Emojis, Group, Icon, ICONS, Keys, Menu, Notes, openMenu, Over, pickDay, Picker, Pop, say, Segments, SetRow, speak, sure, Switch, type MenuItem } from '../src/index.ts';
+import { Button, Choose, Colour, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SetRow, Slide, speak, sure, Switch, SwitchRow, useMedia, type MenuItem } from '../src/index.ts';
 
 const zh = tongue === 'zh';
 const w = (en: string, han: string) => (zh ? han : en);
@@ -33,7 +33,7 @@ const FOUND = [
   { id: 'storm', label: 'Before the Storm', icon: <Icon name="posts" />, group: w('Posts', '文章') },
 ];
 
-const Part = ({ name, children }: { name: string; children: React.ReactNode }) => <section><h2>{name}</h2>{children}</section>;
+const Part = ({ name, id, children }: { name: string; id?: string; children: React.ReactNode }) => <section id={id}><h2>{name}</h2>{children}</section>;
 function Gallery() {
   const [theme, setTheme] = React.useState('');
   const [scale, setScale] = React.useState('1');
@@ -42,6 +42,10 @@ function Gallery() {
   const [on, setOn] = React.useState(true);
   const [list, setList] = React.useState('full');
   const [query, setQuery] = React.useState('');
+  const [wide, setWide] = React.useState(36);
+  const [at, setAt] = React.useState('measures');
+  const narrow = useMedia(NARROW);
+  const show = (id: string) => { setAt(id); document.getElementById(id)!.scrollIntoView(); };
   React.useLayoutEffect(() => {
     const root = document.documentElement;
     if (theme) root.dataset.theme = theme; else delete root.dataset.theme;
@@ -59,7 +63,7 @@ function Gallery() {
         {accent && <Button onClick={() => setAccent('')}>{w('Ink', '墨色')}</Button>}
       </header>
 
-      <Part name={w('Colours', '颜色')}><div className="swatches">{COLOURS.map((name) => <div key={name}><i style={{ background: `var(--${name})` }} /><code>{name}</code></div>)}</div></Part>
+      <Part id="measures" name={w('Colours', '颜色')}><div className="swatches">{COLOURS.map((name) => <div key={name}><i style={{ background: `var(--${name})` }} /><code>{name}</code></div>)}</div></Part>
       <Part name={w('Spacing', '间距')}><ul className="measures">{[...called('space'), ...called('size')].map((name) => <li key={name}><code>{name}</code><i style={{ width: `var(--${name})` }} /></li>)}</ul></Part>
       <Part name={w('Corners', '圆角')}>
         <div className="corners">{([['s', 'half'], ['m', '1'], ['l', '2'], ['xl', '2']] as const).map(([round, pad]) => (
@@ -71,7 +75,7 @@ function Gallery() {
 
       <Part name={w('Time', '时间')}><ul className="measures times">{['quick', 'base', 'slow'].map((name) => <li key={name} tabIndex={0}><code>{name}</code><i style={{ transitionDuration: `var(--${name})` }} /></li>)}</ul></Part>
 
-      <Part name={w('Buttons', '按钮')}>
+      <Part id="parts" name={w('Buttons', '按钮')}>
         <div className="shown">
           <Button>{w('Share', '分享')}</Button><Button kind="plain" icon="eye">{w('Preview', '预览')}</Button><Button kind="main">{w('Publish', '发布')}</Button>
           <Button kind="danger">{w('Delete', '删除')}</Button><Button kind="main" disabled>{w('Publish', '发布')}</Button><Button icon="more" label={w('More', '更多')} />
@@ -85,9 +89,12 @@ function Gallery() {
       <Part name={w('Settings', '设置')}>
         <Group name={w('Writing', '写作')}>
           <SetRow icon="text" name={w('Post list', '文章列表')}><Segments label={w('List', '列表')} value={list} options={lists} onChange={setList} /></SetRow>
-          <SetRow icon="focus" name={w('Focus', '专注')}><Switch on={on} onChange={setOn} label={w('Focus', '专注')} /></SetRow>
+          <SwitchRow icon="focus" name={w('Focus', '专注')} on={on} onChange={setOn} />
+          <SetRow icon="text" name={w('Width', '宽度')}><Slide label={w('Width', '宽度')} value={wide} least={28} most={48} step={1} onChange={setWide} /></SetRow>
+          <button type="button" className="set-row set-tall"><span className="set-who"><b>Moss Keller</b><small>{w('Writes and publishes', '可以写和发布')}</small></span><span className="set-aside">{w('Yesterday', '昨天')}</span><Icon name="right" small /></button>
           <SetRow icon="key" name={w('Key', '密钥')}><Button kind="plain">{w('Add', '添加')}</Button></SetRow>
         </Group>
+        <Pics label={w('List', '列表')} inRow={3} tall={72}>{lists.map(([id, name]) => <Pic key={id} name={name} on={list === id} onPick={() => setList(id)}><Icon name={id === 'full' ? 'posts' : 'text'} /></Pic>)}</Pics>
       </Part>
       <Part name={w('What opens', '浮层')}>
         <div className="shown" onContextMenu={(event) => openMenu(event, ITEMS)}>
@@ -103,7 +110,13 @@ function Gallery() {
         </div>
       </Part>
       <Part name={w('Icons beside words', '图标和文字')}><ul className="measures">{['font-note', 'font-ui', 'font-row', 'font-touch-row', 'font-touch'].map((name) => <li key={name}><code>{name}</code><span className="beside" style={{ font: `var(--${name})` }}><Icon name="folder" />{w('Notes', '雨的笔记 Notes')}<Icon name="right" small /></span></li>)}</ul></Part>
-      <Part name={w('Icons', '图标')}><div className="signs">{ICONS.map((name) => <span key={name} title={name}><Icon name={name} /></span>)}</div></Part>
+      <Part id="icons" name={w('Icons', '图标')}><div className="signs">{ICONS.map((name) => <span key={name} title={name}><Icon name={name} /></span>)}</div></Part>
+      {/* Only where there is a thumb to reach it. */}
+      {narrow && <GlassBar label={w('Parts', '目录')} current={at} page={at} action={{ label: w('To the top', '回到顶部'), icon: 'up', run: () => window.scrollTo(0, 0) }} tabs={[
+        { id: 'measures', label: w('Measures', '尺寸'), icon: 'text', run: () => show('measures') },
+        { id: 'parts', label: w('Parts', '零件'), icon: 'gear', run: () => show('parts') },
+        { id: 'icons', label: w('Icons', '图标'), icon: 'image', run: () => show('icons') },
+      ]} />}
       <Over />
       <Notes />
     </main>

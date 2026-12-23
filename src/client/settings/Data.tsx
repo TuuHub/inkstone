@@ -15,10 +15,9 @@ import type { Imported, Shelf } from '../outside/import.ts';
 import { Group, SetRow as Row } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { late } from '../sync/renew.ts';
-import { Button, Menu, Pop, say } from '../ui/ui.tsx';
+import { Button, Menu, Pic, Pics, Pop, say, SwitchRow } from '../ui/ui.tsx';
 import { bring } from './bring.ts';
 import { Backups } from './Copies.tsx';
-import { Pic, Pics, SwitchRow } from './parts.tsx';
 import { Storage } from './Storage.tsx';
 import { Usage } from './Usage.tsx';
 

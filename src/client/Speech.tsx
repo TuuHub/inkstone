@@ -12,8 +12,7 @@ import { api, Refused } from './api.ts';
 import { hear, mayHear, quiet, useHearing } from './hearing.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { Area, Choose, ChooseAny, Group, Line, NoAnswer, SetRow as Row } from './parts.tsx';
-import { Pic, Pics, SwitchRow } from './settings/parts.tsx';
-import { Button, say } from './ui/ui.tsx';
+import { Button, Pic, Pics, say, SwitchRow } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 const FEW = 6;
