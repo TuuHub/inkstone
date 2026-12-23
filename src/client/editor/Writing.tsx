@@ -242,10 +242,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   React.useEffect(() => (editor && editable && ready ? holdHere({ editor, body, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, body, lang]);
 
   React.useEffect(() => (editor && editable && ready && !bare ? followPlace(editor, body) : undefined), [editor, editable, ready, bare, body]);
-  React.useEffect(() => {
-    const page = scroller?.querySelector<HTMLElement>('.page');
-    return editor && editable && ready && page ? followTaps(editor, page) : undefined;
-  }, [editor, editable, ready, scroller]);
+  React.useEffect(() => (editor && editable && ready ? followTaps(editor) : undefined), [editor, editable, ready]);
   const returned = React.useRef(false);
   React.useEffect(() => {
     if (returned.current || !ready || !editable || !scroller || !goesOn) return;

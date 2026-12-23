@@ -10,6 +10,7 @@
   --leading: 1.75;
   --measure: 44;
   --between: normal;
+  --words: calc(var(--text) * var(--system));
   /* The column on the right. */
   --aside: 312px;
   /* The one on the left. How wide its signs are, and the middle of them. */
@@ -1173,7 +1174,7 @@ button.agent-top:hover { background: var(--hover); }
 
 .column { position: relative; max-width: calc(var(--text) * var(--measure) + 112px); min-height: 100%; margin: 0 auto; padding: 44px 56px 0; }
 .title, .prose { font-family: var(--writing); text-autospace: var(--between); }
-.title { font-size: calc(var(--text) * 1.75); font-weight: 600; line-height: 1.36; letter-spacing: -0.012em; }
+.title { font-size: calc(var(--words) * 1.75); font-weight: 600; line-height: 1.36; letter-spacing: -0.012em; }
 :root:not([data-font='sans']) .title, :root:not([data-font='sans']) .prose h2 { letter-spacing: 0; }
 textarea.title::placeholder { opacity: 0.45; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); margin: var(--space-2) 0 var(--space-6); font: var(--font-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -1210,8 +1211,8 @@ textarea.title::placeholder { opacity: 0.45; }
 :is(.meta-by, .meta-for, .meta-state) { display: inline-flex; align-items: center; gap: var(--space-1); }
 .meta-by { gap: var(--space-2) !important; color: var(--ink) !important; }
 .meta button:hover { background: var(--hover); color: var(--ink); }
-.prose { outline: 0; font-size: var(--text); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
-:root[data-font='mono'] .prose { font-size: calc(var(--text) - 1px); }
+.prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
+:root[data-font='mono'] .prose { font-size: calc(var(--words) - 1px); }
 .prose > * { margin: 0 0 0.9em; }
 /* As in a book: the first line steps in, and nothing else has to tell two paragraphs apart. */
 :root[data-indent] .prose > p:not([style*='text-align']) { text-indent: 2em; }
@@ -1224,9 +1225,9 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose[data-now] .now, .prose[data-now] .now * { color: var(--ink); }
 .prose[data-now].ProseMirror-focused > :not(p, h2, h3, h4, ul, ol, blockquote, .now, :has(.now)) { opacity: 0.4; }
 .prose :is(h2, h3, h4) { scroll-margin-top: 24px; font-weight: 600; line-height: 1.45; }
-.prose h2 { margin: 1.75em 0 0.5em; font-size: calc(var(--text) * 1.375); letter-spacing: -0.008em; }
-.prose h3 { margin: 1.6em 0 0.5em; font-size: calc(var(--text) * 1.125); }
-.prose h4 { margin: 1.4em 0 0.4em; font-size: var(--text); }
+.prose h2 { margin: 1.75em 0 0.5em; font-size: calc(var(--words) * 1.375); letter-spacing: -0.008em; }
+.prose h3 { margin: 1.6em 0 0.5em; font-size: calc(var(--words) * 1.125); }
+.prose h4 { margin: 1.4em 0 0.4em; font-size: 1em; }
 .prose > :first-child { margin-top: 0; }
 /* Every paragraph runs the way its own words do, so one in Arabic may stand in an English text. */
 .prose :is(p, h2, h3, h4) { unicode-bidi: plaintext; }
@@ -2163,8 +2164,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* Not even the caret pulls it aside. */
   .page { overflow-x: clip; }
   .column { padding: 20px 20px 0; }
-  .title { font-size: calc(var(--text) * 1.5625 * var(--system)); }
-  .prose { font-size: calc((var(--text) + 1px) * var(--system)); }
+  .title { font-size: calc(var(--words) * 1.5625); }
+  .prose { font-size: calc(var(--words) + 1px); }
   .ed-changed::before { left: -11px; }
   .shelf { padding: var(--space-1) var(--space-5) var(--space-2); font: var(--font-touch-title); letter-spacing: -.015em; }
   .shelf button { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; margin: -4px 0; font-weight: inherit; }
@@ -2208,15 +2209,16 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   @keyframes write-in { from { opacity: 0; scale: .8; } }
   :root:has(.write-new) .notes { bottom: calc(88px + var(--foot)); }
 
-  /* Opened from the home screen there are no bars of the browser's to draw back. A text then scrolls in a box of its own, and nothing beside it moves when
-     a keyboard comes: Safari pushes a whole page up for the caret, and with it the line at its top. */
-  :root[data-tabs] .sheet:has(> .desk:not([data-view])) {
+  /* Opened from the home screen there are no bars of the browser's to draw back. What is read then scrolls in a box of its own, and nothing beside it moves:
+     Safari pushes a whole page up for the caret, and with it the line at its top. And while one page passes into another it leaves the whole of it where it was scrolled to. */
+  :root[data-tabs] { overscroll-behavior: none; }
+  :root[data-tabs] .sheet {
     height: var(--tall); min-height: 0; margin-top: var(--high); overflow: hidden; timeline-scope: --text;
     & > .head { position: relative; top: 0; }
     & > .head::before { animation-timeline: --text; }
-    & > .desk > .scroll { overflow: hidden auto; scroll-padding-top: calc(var(--head) + var(--space-3)); scroll-timeline: --text; }
-    & > .head + .desk { margin-top: calc(var(--head) * -1); }
-    & > .head + .desk > .scroll { padding-top: var(--head); }
+    & > .scroll, & > .desk:not([data-view]) > .scroll { flex: 1 1 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scroll-padding-top: calc(var(--head) + var(--space-3)); scroll-timeline: --text; }
+    & > .head + :is(.scroll, .desk:not([data-view])) { margin-top: calc(var(--head) * -1); }
+    & > .head + .scroll, & > .head + .desk:not([data-view]) > .scroll { padding-top: var(--head); }
     & .find { top: 0; }
   }
 

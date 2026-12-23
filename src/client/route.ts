@@ -59,6 +59,8 @@ export const pages = {
 export const router = createRouter({
   routeTree: root.addChildren(pages),
   scrollRestoration: true,
+  // Another page begins at its top, though it scrolls in the same box. A text and the manual know where they were.
+  scrollToTopSelectors: ['.sheet:not(:has(.doc-page)) > .scroll'],
   defaultViewTransition: passes,
   // The manual looks for the place in a page itself, once the page is there.
   defaultHashScrollIntoView: false,

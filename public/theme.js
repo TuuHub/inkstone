@@ -20,8 +20,9 @@ if (CSS.supports('font', '-apple-system-body') && CSS.supports('-webkit-touch-ca
   addEventListener('focus', follow);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) follow(); });
 }
-// A keyboard makes the page smaller. Safari on a phone does more than that when it is asked to, see keyboard.ts.
-if (!CSS.supports('-webkit-touch-callout', 'none')) document.querySelector('meta[name=viewport]').content += ', interactive-widget=resizes-content';
+// A keyboard makes the page smaller. Safari on a phone does more than that when it is asked to, see keyboard.ts. And it draws
+// near to whatever has small letters and is written in, unless it is told that this is as large as it gets. Two fingers still do.
+document.querySelector('meta[name=viewport]').content += CSS.supports('-webkit-touch-callout', 'none') ? ', maximum-scale=1' : ', interactive-widget=resizes-content';
 
 // A page of the manual comes with its text before its code. Who presses Edit in between is not made to press again: `ready` in Docs.tsx looks for it.
 document.addEventListener('click', ({ target }) => {

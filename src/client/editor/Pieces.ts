@@ -12,6 +12,7 @@ import { blockIn, drawFound } from '#core/shared/blocks/draw.ts';
 import { pairsIn } from '#core/shared/blocks/read.ts';
 import { checkDirective } from '#core/shared/text/directives.ts';
 import { changesShown } from '#tiptap/index.ts';
+import { rise } from '../keyboard.ts';
 import { cleanHtml } from './clean.ts';
 import type { EditorHost } from './host.ts';
 import { PieceView, type Drawing } from './piece.ts';
@@ -155,24 +156,30 @@ export const Pieces = Extension.create<PieceOptions>({
       if (known) return known.dom;
       const made = new PieceView(lang);
       mine.set(id, made);
+      const now = () => key.getState(view.state)?.pieces.find((one) => one.id === id);
+      // Its words are for reading, not for picking apart: what it says is in its form.
+      const hasForm = ({ name }: Piece) => { const block = host()?.blocks.all.get(name); return block?.form === 'mark' && block.fields.length > 0; };
+      /** Its source, with the caret where the pointer is. */
+      const open = ({ node, from, to }: Piece, pointer: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
+        const at = node.type.spec.code ? from + 1 + (made.find(pointer, node.textContent) ?? 0) : to - 1;
+        return () => {
+          const { doc, tr } = view.state;
+          view.dispatch(tr.setSelection(node.isAtom ? NodeSelection.create(doc, from) : Selection.near(doc.resolve(at), node.type.spec.code ? 1 : -1)));
+          view.focus();
+        };
+      };
       made.dom.addEventListener('mousedown', (event) => {
         event.preventDefault();
-        const now = key.getState(view.state);
-        const piece = now?.pieces.find((one) => one.id === id);
+        const piece = now();
         if (!piece || !editor.isEditable) return;
-        const { doc, tr } = view.state;
-        // Its words are for reading, not for picking apart: what it says is in its form.
-        const block = host()?.blocks.all.get(piece.name);
-        if (block?.form === 'mark' && block.fields.length) {
-          view.dispatch(tr.setMeta(key, asking(now!.asking === piece.from ? null : piece.from)).setMeta('addToHistory', false));
-          return;
-        }
-        const code = Boolean(piece.node.type.spec.code);
-        const at = code ? made.find(event, piece.node.textContent) : null;
-        view.dispatch(tr.setSelection(piece.node.isAtom ? NodeSelection.create(doc, piece.from)
-          : Selection.near(doc.resolve(code ? piece.from + 1 + (at ?? 0) : piece.to - 1), code ? 1 : -1)));
-        view.focus();
+        if (!hasForm(piece)) return open(piece, event)();
+        const { asking: at } = key.getState(view.state)!;
+        view.dispatch(view.state.tr.setMeta(key, asking(at === piece.from ? null : piece.from)).setMeta('addToHistory', false));
       });
+      made.dom.addEventListener('touchend', (event) => {
+        const piece = now();
+        if (piece && editor.isEditable && !hasForm(piece)) rise(event, view.dom, made.dom.getBoundingClientRect(), open(piece, event.changedTouches[0]!));
+      }, { passive: false });
       return made.dom;
     };
 

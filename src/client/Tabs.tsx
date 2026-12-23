@@ -8,6 +8,7 @@ import { t } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
 import { useWorld } from './library.tsx';
 import { go, to, useRoute, type Shelf } from './route.ts';
+import { scrollerOf } from './scroll.ts';
 import { newLabel } from './SpaceMenu.ts';
 import { openTo, useSpaces } from './spaces.tsx';
 import { GlassBar } from './ui/Glass.tsx';
@@ -21,7 +22,7 @@ export const useTabs = (): boolean => {
 };
 
 /** One page that is no longer read goes to its top. */
-const toTop = () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+const toTop = () => scrollerOf(document.querySelector('.sheet > .scroll') ?? document.body).scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
 export function Tabs({ side, searching, onSide, onSearch }: { side: boolean; searching: boolean; onSide: (open: boolean) => void; onSearch: () => void }) {
   const world = useWorld();
@@ -35,7 +36,8 @@ export function Tabs({ side, searching, onSide, onSearch }: { side: boolean; sea
   const rooms: Space[] = openTo(world);
   const room = rooms.find(({ id }) => route.page === 'posts' && id === route.space) ?? rooms.find(({ id }) => id === first?.id) ?? rooms[0];
 
-  React.useEffect(() => {
+  // Before anything asks what scrolls.
+  React.useLayoutEffect(() => {
     document.documentElement.dataset.tabs = '';
     return () => { delete document.documentElement.dataset.tabs; };
   }, []);
