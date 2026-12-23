@@ -24,7 +24,7 @@ The arrow in front of a name shows the titles in it, right in the sidebar. What 
 
 Drag a space to where you want it, for everybody who writes here.
 
-What you never use can go: untick it in **Settings, Appearance, Sidebar and menus**. It is only gone from your sidebar, and search and shortcuts still lead there. What `/` offers is picked in the same place.
+What you never use can go: untick it in **Settings, Appearance, Sidebar and menus**. It is only gone from your sidebar, and search and shortcuts still lead there. What `/` offers is picked in the same place, and so are the buttons at the top right of a text: those you untick are under **More**.
 
 ## Finding your way
 
