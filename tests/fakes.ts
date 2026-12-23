@@ -130,8 +130,11 @@ export class Browser {
     const sync = await Sync.start(`ws://tab/${me}`, undefined, this.person?.id);
     if (this.packs) (sync as Any).packs = { from: 1, each: 1 };
     const others = new Others(sync);
+    const told: Tab['told'] = [];
+    const { hear } = sync as Any;
+    (sync as Any).hear = (message: Tab['told'][number]) => { told.push(message); hear.call(sync, message); };
     const tab: Tab = {
-      sync,
+      sync, told,
       cut: () => { for (const socket of sockets) (socket as Any).terminate(); },
       kill: () => {
         dead = true;
@@ -157,6 +160,8 @@ export class Browser {
 
 export interface Tab {
   sync: Sync;
+  /** What the server said to it by its line, but for the texts. */
+  told: { type: string; whole?: number; bodies?: Record<string, number> }[];
   cut(): void;
   kill(): void;
   /** `looks`: as on a page that shows it. Without, only the copy of it is kept up. */

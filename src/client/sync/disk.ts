@@ -19,6 +19,8 @@ export const inTurn = (a: PendingTx, b: PendingTx): number => a.order - b.order 
 export interface BodyMeta { body: string; rev: number; open: Record<string, number>; at?: string; before?: Uint8Array }
 /** A text as it stood before two sides were brought together, until the server has it. */
 export interface Keep { id: string; body: string; data: Uint8Array }
+/** Every text is here as it was at this revision of a life of the server, or newer. `at`: when all of them were last looked at one by one. */
+export interface Whole { run: string; rev: number; at: number }
 /** What this browser held of another library, put by when this one took its place. */
 export interface Aside { db: string; at: string; records: Snapshot[]; pending: PendingTx[]; texts: { body: string; data: Uint8Array }[] }
 
@@ -118,7 +120,14 @@ export class Disk {
     void navigator.storage?.persist?.().catch(() => undefined);
   }
 
-  private async write(stores: StoreName[], work: (tx: IDBTransaction) => void, durability: IDBTransactionDurability = 'default'): Promise<void> {
+  /** All that is not sure to be on the disk. */
+  private going = new Set<Promise<void>>();
+  private write(stores: StoreName[], work: (tx: IDBTransaction) => void, durability: IDBTransactionDurability = 'default'): Promise<void> {
+    const it = this.put(stores, work, durability).finally(() => this.going.delete(it));
+    this.going.add(it);
+    return it;
+  }
+  private async put(stores: StoreName[], work: (tx: IDBTransaction) => void, durability: IDBTransactionDurability): Promise<void> {
     const go = async () => {
       const tx = this.db.transaction(stores, 'readwrite', { durability });
       try {
@@ -170,6 +179,12 @@ export class Disk {
 
   set(key: string, value: unknown): Promise<void> {
     return this.write(['meta'], (tx) => { tx.objectStore('meta').put(value, key); });
+  }
+
+  /** Only said once all of it is there, if it `holds` then. */
+  async saveWhole(whole: Whole, holds: () => boolean): Promise<void> {
+    await Promise.all(this.going);
+    if (holds()) await this.set('whole', whole);
   }
 
   records(): Promise<Snapshot[]> {

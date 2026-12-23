@@ -696,11 +696,16 @@ export class Store {
   }
   /** The same, without a word of those in the trash. */
   revisions(): Record<string, number> { return JSON.parse(this.saidRevisions()) as Record<string, number>; }
-  /** As JSON, of those posts that `isOne` says yes to. */
-  saidRevisions(isOne: (post: string) => boolean = () => true): string {
+  /** As JSON, of those posts that `isOne` says yes to, and only the texts that `isNews` does. */
+  saidRevisions(isOne: (post: string) => boolean = () => true, isNews: (body: string, rev: number) => boolean = () => true): string {
     const thrown = new Set(this.db.query<{ id: string }, []>("SELECT id FROM trash WHERE model = 'post'").all().map(({ id }) => id));
-    const isTheirs = ([body]: [string, number]) => { const post = postOfBody(body); return !thrown.has(post) && isOne(post); };
-    return `{${[...this.revised()].filter(isTheirs).map(([body, rev]) => `${JSON.stringify(body)}:${rev}`).join(',')}}`;
+    const theirs: string[] = [];
+    this.revised().forEach((rev, body) => {
+      if (!isNews(body, rev)) return;
+      const post = postOfBody(body);
+      if (!thrown.has(post) && isOne(post)) theirs.push(`${JSON.stringify(body)}:${rev}`);
+    });
+    return `{${theirs.join(',')}}`;
   }
 
   /** One text, whole. */

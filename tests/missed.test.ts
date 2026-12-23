@@ -71,7 +71,7 @@ for (const seed of [1, 2, 3, 4, 5, 6]) {
       if (n % 10) continue;
       for (const { at, has } of left) {
         for (const [index, sight] of sights.entries()) {
-          const missed = JSON.parse(sight.missed(at)) as SyncAction[];
+          const missed = JSON.parse(sight.missed(at).said) as SyncAction[];
           const every = sight.actions(store.since(at));
           expect(take(has[index]!, at, missed)).toEqual(take(has[index]!, at, every));
           const news = missed.filter(({ sync }) => sync > at);

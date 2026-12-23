@@ -12,13 +12,13 @@ import * as Y from 'yjs';
 
 import type { BlockFields } from '#core/shared/blocks/define.ts';
 import { seesPost, seesSpace } from '#core/shared/may.ts';
-import { NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '#core/shared/model.ts';
+import { bodyId, langsOf, NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
 import { BLOCKS, BODY, changeOf, goneOn, partOf, readBody, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '#merge/yjs.ts';
-import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
+import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type Whole } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
 import { Steps } from './steps.ts';
 
@@ -54,6 +54,10 @@ const FOLD_AFTER = 80;
 const SWEEP_MS = 30_000;
 /** Of how many texts the server is asked at a time for what is new in them. */
 const ASKS = 4;
+/** So often all texts are compared with the server's. */
+const DAY_MS = 24 * 3_600_000;
+/** With more texts than that missing, the server may as well say which there are. */
+const LACKS = 100;
 /** How long a new browser waits for the library as one piece. */
 const LIBRARY_MS = 60_000;
 const REMOTE = Symbol('remote');
@@ -146,6 +150,9 @@ export class Sync {
   private beginning: Promise<void> | null = null;
   /** From so many texts on that were never here they are fetched in packs, and a pack only for so many of them. */
   private packs = { from: 50, each: 12 };
+  /** What the server need not tell of again, and the revision up to which it may be said of once nothing is behind any more. */
+  private whole: Whole | null = null;
+  private upTo = 0;
   /** What was said with that, for the line to say again. */
   private reach: string | undefined;
 
@@ -192,6 +199,8 @@ export class Sync {
   static async start(url: string, mend: Mend = () => ({ mended: false, lost: false }), person?: string): Promise<Sync> {
     const sync = new Sync(await Disk.open(person), url, mend, person);
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
+    // Before the texts that it speaks of, as those may only become more.
+    const whole = await sync.disk.get<Whole | null>('whole');
     const [records, pending, bodies, last, db, known] = await Promise.all([
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'),
     ]);
@@ -200,6 +209,7 @@ export class Sync {
     const run = await sync.disk.get<string>('run');
     sync.db = db ?? '';
     sync.run = run ?? '';
+    sync.whole = whole ?? null;
     // As another build of the app understood it, it is of no use to this one. The server says it again in a moment.
     sync.you = known?.by === import.meta.url ? known.you : null;
     // A copy made by an earlier version lacks the fields that came since.
@@ -961,6 +971,8 @@ export class Sync {
     }
 
     if (frame.kind === BODY.update) {
+      // A post that was brought back or shared a moment ago is there without its text.
+      if (!text && !this.meta.has(body) && !isAlone(frame.data)) this.want(body);
       // Not a claim to have what came before it, while that is still on its way.
       const whole = !this.behind.has(body) && (!text || text.level);
       const rev = whole ? frame.rev : meta.rev;
@@ -979,6 +991,7 @@ export class Sync {
   /** Brings the texts nobody has open up to date, a few at a time, so that what is written meanwhile does not wait behind them all. */
   private catchUp(): void {
     if (!this.greeted) return;
+    if (!this.behind.size) this.closeUp();
     for (const body of this.behind) {
       if (this.asked.size >= ASKS) return;
       if (this.asked.has(body) || (this.unpacking && this.isNew(body))) continue;
@@ -992,6 +1005,21 @@ export class Sync {
     this.behind.delete(body);
     this.asked.delete(body);
     this.catchUp();
+  }
+
+  /** Once every text is here as the server had it when it said what there is, only those that change need to be told of. */
+  private closeUp(): void {
+    if (!this.upTo || this.stuck.size || Object.entries(this.revisions).some(([body, rev]) => (this.meta.get(body)?.rev ?? 0) < rev)) return;
+    const whole = this.whole = { run: this.run, rev: this.upTo, at: this.whole?.at ?? Date.now() };
+    this.upTo = 0;
+    void this.disk.saveWhole(whole, () => this.whole === whole);
+  }
+  /** What the server is told of that. Now and then it has to say all, whatever is thought to be here. */
+  private known(): { whole: number; lacks: string[] } | null {
+    const { whole } = this;
+    if (whole?.run !== this.run || !(Math.abs(Date.now() - whole.at) < DAY_MS)) return null;
+    const lacks = [...this.base.post.values()].flatMap((post) => langsOf(post as unknown as Post).map((lang) => bodyId(post as unknown as Post, lang))).filter((body) => !this.meta.get(body)?.rev);
+    return lacks.length > LACKS ? null : { whole: whole.rev, lacks };
   }
 
   // --- A new browser --------------------------------------------------------------------
@@ -1069,7 +1097,7 @@ export class Sync {
     socket.onopen = () => void begun.then(() => this.recall()).then(() => {
       if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) return;
       const rev = [...this.meta.values()].reduce((last, meta) => Math.max(last, meta.rev), 0);
-      socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db, blocks: BLOCKS, run: this.run, rev, reach: this.reach }));
+      socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db, blocks: BLOCKS, run: this.run, rev, reach: this.reach, ...this.known() }));
     });
     socket.onmessage = ({ data }) => {
       if (this.socket !== socket) return;
@@ -1170,6 +1198,8 @@ export class Sync {
         this.catchUp();
         break;
       case 'all':
+        this.whole = null;
+        void this.disk.set('whole', null);
         if (this.db && this.db !== message.db) this.makeRoom();
         else if (message.gone) this.recover(message.records, new Set(message.gone), message.bodies);
         else this.missed(new Set(message.records.map(({ record }) => record.id)));
@@ -1177,10 +1207,11 @@ export class Sync {
         this.greet(message.bodies);
         break;
       case 'since':
+        this.whole &&= message.whole ? { ...this.whole, run: message.run } : null;
         this.run = message.run;
         void this.disk.set('run', message.run);
         this.take(message.actions, message.sync);
-        this.greet(message.bodies);
+        this.greet(message.bodies, message.whole);
         break;
       case 'sync':
         this.take(message.actions);
@@ -1253,8 +1284,10 @@ export class Sync {
     void this.disk.saveRecords(sync, records, [], { all: true });
   }
 
-  private greet(bodies: Record<string, number>): void {
-    this.revisions = bodies;
+  /** `whole`: these are only what is new since. The others are as they are here. */
+  private greet(bodies: Record<string, number>, whole = 0): void {
+    this.revisions = whole ? { ...Object.fromEntries([...this.meta.values()].flatMap(({ body, rev }) => (rev ? [[body, rev]] : []))), ...bodies } : bodies;
+    this.upTo = Object.values(bodies).reduce((last, rev) => Math.max(last, rev), whole);
     this.greeted = true;
     // What they may see may change from now on, and the server knows what this page was told of that.
     this.reach = undefined;
@@ -1574,6 +1607,15 @@ export class Sync {
     this.socket?.close();
     await this.disk.clear();
   }
+}
+
+/** Whether a change says all there is to a text, and is not one to something that came before it. */
+function isAlone(update: Uint8Array): boolean {
+  const doc = new Y.Doc();
+  take(doc, update);
+  const { pendingStructs, pendingDs } = doc.store;
+  doc.destroy();
+  return !pendingStructs && !pendingDs;
 }
 
 /** One damaged change among many must not keep a text from opening. */

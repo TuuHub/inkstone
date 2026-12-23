@@ -127,9 +127,10 @@ export interface Thrown { id: string; title: string; space: string; by: string; 
 export type FromClient =
   /**
    * `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. `reach`: what
-   * it was told with the library, if it was new and has just been given that.
+   * it was told with the library, if it was new and has just been given that. `whole`: it has every text as it was at
+   * this revision or is now, but for those that it `lacks`, and need not hear of them.
    */
-  | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number; reach?: string }
+  | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number; reach?: string; whole?: number; lacks?: string[] }
   | { type: 'ping' }
   | ({ type: 'here' } & Whereabouts)
   | { type: 'tx'; tx: Tx };
@@ -144,7 +145,8 @@ export type FromServer =
   /** They may not write in this text, or not any more. What they wrote in it has not been taken. */
   | { type: 'barred'; body: string }
   | All
-  | { type: 'since'; run: string; sync: number; actions: SyncAction[]; bodies: Record<string, number> }
+  /** `whole`: as the page said, and `bodies` are only those that it cannot know of. */
+  | { type: 'since'; run: string; sync: number; actions: SyncAction[]; bodies: Record<string, number>; whole?: number }
   | { type: 'sync'; actions: SyncAction[] }
   | { type: 'refused'; tx: string; reason: string }
   /** The server could not put a change by, though nothing is wrong with it. `of` is a tx or a text. */

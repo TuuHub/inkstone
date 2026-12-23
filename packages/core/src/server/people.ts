@@ -441,9 +441,13 @@ export class Sight {
     ];
   }
 
-  /** The newest revision of each text of theirs, as JSON. */
-  revisions(): string {
+  /**
+   * The newest revision of each text of theirs, as JSON. `known`: only those that somebody cannot know of who has all others
+   * as they were at that revision, as they were written in since, or came to them with the posts that are `new`.
+   */
+  revisions(known?: { whole: number; lacks: ReadonlySet<string>; new: ReadonlySet<string> }): string {
     const { store, me } = this;
+    if (known) return store.saidRevisions(this.all ? undefined : (post) => this.post(post), (body, rev) => rev > known.whole || known.lacks.has(body) || (known.new.size > 0 && known.new.has(postOfBody(body))));
     const there = revisions.get(store) ?? new Kept<string>(8);
     revisions.set(store, there);
     const turn = `${store.db.turn('bodies', 'body_updates', 'trash')}.${store.changed('place')}`;
@@ -453,7 +457,7 @@ export class Sight {
   /** Those they may put a word to, and no more of where these are let in than they know of. */
   agents(all: AgentState[]): AgentState[] {
     if (this.all) return all;
-    const alone = this.store.list('post').filter((post) => seesPost(this.me, post) && !this.space(post.space));
+    const alone = Object.keys(this.me.places).flatMap((id) => this.store.get('post', id) ?? []).filter((post) => !this.space(post.space));
     return all.filter((agent) => hearsOf(this.me, agent)).map((agent) => ({
       ...agent,
       spaces: agent.spaces && [...new Set(agent.spaces.flatMap((space) => (this.space(space) ? [space] : alone.filter((post) => post.space === space).map((post) => LENT[this.store.kindOf(post)]))))],
@@ -472,15 +476,19 @@ export class Sight {
 
   /**
    * What somebody who was away since then has to hear, as JSON. Their own changes come first, for a page that does not know
-   * yet that they got here. What came of them is in the rest, so they have the number of something that it has.
+   * yet that they got here. What came of them is in the rest, so they have the number of something that it has. `begun`: the
+   * posts that were not there before.
    */
-  missed(since: number): string {
+  missed(since: number): { said: string; begun: Set<string> } {
     const missed = this.store.missed(since);
     const own = this.actions(this.store.acted(missed.sentBy(this.me.id))).flatMap((action) => (action.tx ? [{ ...action, sync: since }] : []));
     const all = missed.actions;
     const theirs = this.actions(all);
     const said = theirs === all ? missed.said : JSON.stringify(theirs);
-    return own.length ? `${JSON.stringify(own).slice(0, -1)}${theirs.length ? ',' : ''}${said.slice(1)}` : said;
+    return {
+      said: own.length ? `${JSON.stringify(own).slice(0, -1)}${theirs.length ? ',' : ''}${said.slice(1)}` : said,
+      begun: new Set(theirs.flatMap(({ model, op, record }) => (model === 'post' && op === 'create' ? [record] : []))),
+    };
   }
 
   /** Between this number and the one before it, as a browser takes each number once. */

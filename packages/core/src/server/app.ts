@@ -341,15 +341,17 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
       // Before anything is said of what there is.
       const { run } = store;
       const last = store.last();
-      const bodies = sight.revisions();
       const has = Number(message.sync) || 0;
       const ours = message.db === store.id && has > 0;
       const strayed = ours && store.strayed({ run: message.run, sync: has, rev: Number(message.rev) || 0 });
       answer(youAre(me));
       answer(likes(me.id));
-      const all = ours && !strayed && people.current(me, has, message.reach) ? `{"type":"since","run":${JSON.stringify(run)},"sync":${last},"actions":${sight.missed(has)}`
-        : JSON.stringify({ type: 'all', db: store.id, run, sync: last, records: sight.records(), ...(strayed ? { gone: sight.gone() } : {}) }).slice(0, -1);
-      line.send(`${all},"bodies":${bodies}}`);
+      if (ours && !strayed && people.current(me, has, message.reach)) {
+        const { said, begun } = sight.missed(has);
+        const whole = Number(message.whole) || 0;
+        const bodies = sight.revisions(whole > 0 ? { whole, lacks: new Set(message.lacks), new: begun } : undefined);
+        line.send(`{"type":"since","run":${JSON.stringify(run)},"sync":${last},"actions":${said},"bodies":${bodies}${whole > 0 ? `,"whole":${whole}` : ''}}`);
+      } else line.send(`${JSON.stringify({ type: 'all', db: store.id, run, sync: last, records: sight.records(), ...(strayed ? { gone: sight.gone() } : {}) }).slice(0, -1)},"bodies":${sight.revisions()}}`);
       letters.join(line);
       answer({ type: 'agents', agents: sight.agents(events.states()) });
       if (me.id === OWNER) answer({ type: 'wants', wants: wants.waiting() });
