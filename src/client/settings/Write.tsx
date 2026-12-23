@@ -14,7 +14,7 @@ import { prefer, setTextSize, usePrefs } from '../prefs.ts';
 import { KIND } from '../screen.ts';
 import { canKeep, clearsSoon, setOffline, useOfflineMode } from '../sync/offline.ts';
 import { Button, Picker, Pop } from '../ui/ui.tsx';
-import { Pic, Pics, Slide, SwitchRow } from './parts.tsx';
+import { Pic, Pics, RestorePrefs, Slide, SwitchRow } from './parts.tsx';
 
 // --- The text above --------------------------------------------------------------------
 
@@ -154,6 +154,10 @@ const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['typewriter', t('
 const SHOWN = [['tools', t('Floating tools'), 'letter'], ['count', t('Word count'), 'hash']] as const;
 const TYPED = [['spell', t('Spell check'), 'spell'], ['quotes', t('Smart punctuation'), 'marks']] as const;
 
+const LAID = ['size', 'leading', 'width', 'indent', 'spaced'] as const;
+/** A phone has a text size of its own. */
+const lay = ({ size, ...rest }: Partial<Prefs>) => { if (size !== undefined) setTextSize(size); prefer(rest); };
+
 export function Write() {
   const prefs = usePrefs();
   const settings = useSettings();
@@ -166,7 +170,7 @@ export function Write() {
       <Pics label={t('Writing font')} inRow={4} tall={70}>
         {FONT_NAMES.map(([id, name]) => <Pic key={id} name={name} on={font === id} onPick={() => prefer({ font: id })}><b className="pic-face" data-id={id}>{t('Aa')}</b></Pic>)}
       </Pics>
-      <Group name={t('Typesetting')}>
+      <Group name={t('Typesetting')} tail={<RestorePrefs of={LAID} now={{ ...prefs, size: textSize(prefs, KIND) }} set={lay} />}>
         <Row name={t('Font size')} icon="text"><Slide label={t('Font size')} value={textSize(prefs, KIND)} {...SIZES} onChange={setTextSize} /></Row>
         <Row name={t('Line height')} icon="leading"><Slide label={t('Line height')} value={prefs.leading} {...LEADINGS} onChange={(leading) => prefer({ leading })} /></Row>
         <Row name={t('Line width')} icon="measure"><Tabs label={t('Line width')} value={prefs.width} options={WIDTHS} onChange={(width) => prefer({ width })} /></Row>
