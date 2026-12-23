@@ -26,7 +26,8 @@ beforeAll(enter);
 afterAll(leave);
 
 enter();
-const { readMarkdown } = await import('../src/client/outside/pages.ts');
+const { readMarkdown } = await import('#import/pages.ts');
+const { withOwn } = await import('../src/client/outside/shelf.ts');
 const { readHtml } = await import('../src/client/outside/text.ts');
 const { answers, bringIn, readShelf } = await import('../src/client/outside/import.ts');
 const { readTypst } = await import('../src/client/outside/typst.ts');
@@ -36,7 +37,7 @@ leave();
 
 const schema = getSchema(bareNodes([]));
 const grammar = grammarFor({});
-const file = async (name: string) => new File([await Bun.file(new URL(`exports/${name}`, import.meta.url)).arrayBuffer()], name);
+const file = async (name: string) => new File([await Bun.file(new URL(`${name.startsWith('typst/') ? '' : '../packages/import/tests/'}exports/${name}`, import.meta.url)).arrayBuffer()], name);
 const shelfOf = async (name: string) => readShelf([await file(name)]);
 
 /** A line for each block, those inside others set in. */
@@ -178,7 +179,7 @@ test('links in files that name other files lead to those posts', async () => {
     'notes/2024-01-02-harbour.md': ['Harbour', '[Sea](http://old.example:3000/p/post-one-1#end)'],
   };
   const posts = Object.entries(files).map(([path, [title, markdown]]) => readMarkdown(path, `---\ntitle: ${title}\n${title === 'By the sea' ? 'id: post-one-1\n' : ''}---\n${markdown}`));
-  await bringIn(world, { from: 'files', posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
+  await bringIn(world, { from: ['files'], posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
   const at = (slug: string) => `https://ink.example/p/${sync.posts.find((post) => post.slug === slug)!.id}`;
   const links = (slug: string) => [...text(slug).matchAll(/<link [^>]*?href="([^"]+)"[^>]*>([^<]*)</gu)].map(([, to, said]) => [said, to]);
   expect(links('sea')).toEqual([['Rain', at('rain')], ['the rain', at('rain')], ['Rain › Second half', `${at('rain')}#second-half`], ['this', at('harbour')], ['ref', at('rain')], ['a file', 'other.md']]);
@@ -191,7 +192,7 @@ test('links in files that name other files lead to those posts', async () => {
   expect(links('harbour')).toEqual([['Sea', `${at('sea')}#end`]]);
   // Once more: what is skipped is still what the others lead to.
   posts.push(readMarkdown('posts/last.md', 'To [[Rain]].'));
-  await bringIn(world, { from: 'files', posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
+  await bringIn(world, { from: ['files'], posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
   expect(links('last')).toEqual([['Rain', at('rain')]]);
 });
 
@@ -199,7 +200,7 @@ test('a paper written in Typst comes along, with its pages, notes and works', as
   const picture = new File(['x'], 'cup.png');
   const files = await Promise.all(['paper.typ', 'more.typ', 'refs.bib'].map((name) => file(`typst/${name}`).then((one) => new File([one], name))));
   const shelf = await readShelf([...files, picture]);
-  expect([shelf.from, shelf.posts.length]).toEqual(['Typst', 1]);
+  expect([shelf.from, shelf.posts.length]).toEqual([['Typst'], 1]);
   expect(shelf.posts[0]).toMatchObject({ title: 'On Rain', authors: ['Ada Lovelace', 'Bo'], lang: 'en', sheet: { paper: 'letter', columns: 2, size: 11, font: 'serif', indent: true, footer: '{page} / {pages}' }, numbering: 'sections' });
   await withServer(async () => {
     const { world, sync, space } = library({});
@@ -241,25 +242,25 @@ test('formulas of Typst, as LaTeX', () => {
 });
 
 test('how a text lies on paper comes along', () => {
-  const sheetOf = (said: string) => readMarkdown('a.md', `---\nsheet: ${said}\n---\nA`).sheet;
+  const sheetOf = (said: string) => withOwn(readMarkdown('a.md', `---\nsheet: ${said}\n---\nA`)).sheet;
   expect(sheetOf('{"size":12,"header":"{author} | {title}"}')).toEqual({ size: 12, header: '{author} | {title}' });
   for (const said of ['{"size":13}', '{', 'wide', '']) expect(sheetOf(said)).toBeUndefined();
 });
 
 test('how headings count, what a text says of itself and what it follows come along', async () => {
   const { world, space, sync } = library({});
-  const front = (more: string) => readMarkdown('a.md', `---\ntitle: A\n${more}\n---\nA`);
+  const front = (more: string) => withOwn(readMarkdown('a.md', `---\ntitle: A\n${more}\n---\nA`));
   expect(front('numbering: "questions"\nfacts: {"Course":"Physics","Due":""}\ntemplate: "homework"')).toMatchObject({ numbering: 'questions', facts: [{ name: 'Course', value: 'Physics' }, { name: 'Due', value: '' }], template: 'homework' });
   for (const odd of ['numbering: roman', 'facts: [1]', 'facts: {"a":1}', 'template: "a b"']) expect(Object.keys(front(odd)).filter((key) => ['numbering', 'facts', 'template'].includes(key))).toEqual([]);
   const posts = ['homework', 'one-that-is-not-here'].map((name) => front(`numbering: "第{一}题"\ntemplate: "${name}"`));
-  await bringIn(world, { from: 'files', posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
+  await bringIn(world, { from: ['files'], posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
   expect(sync.posts.map(({ numbering, follows }) => [numbering, follows ?? '']).sort()).toEqual([['第{一}题', ''], ['第{一}题', 'homework']]);
 });
 
 test('pages called the same in different places all come along, once', async () => {
   const { world, space, text, sync } = library({});
   const posts = ['2025/thanks.md', '2026/thanks.md', 'thanks-2.md', 'late/thanks.md', 'on/last.md'].map((path) => readMarkdown(path, path === 'on/last.md' ? '[This](../2026/thanks.md)' : `---\ntitle: Thanks\nslug: ${path.split('/').at(-1)!.slice(0, -3)}\n---\nFrom ${path}`));
-  const bring = () => bringIn(world, { from: 'files', posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
+  const bring = () => bringIn(world, { from: ['files'], posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
   const done = await bring();
   expect([done.posts, done.skipped, done.numbered]).toEqual([5, [], ['thanks-3', 'thanks-4']]);
   expect(['thanks', 'thanks-3', 'thanks-2', 'thanks-4'].map((slug) => text(slug).match(/From [^<]*/u)?.[0])).toEqual(['From 2025/thanks.md', 'From 2026/thanks.md', 'From thanks-2.md', 'From late/thanks.md']);

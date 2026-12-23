@@ -151,7 +151,7 @@ export const HtmlBlockNode = Node.create({
 
   addAttributes: () => ({ html: own('') }),
 
-  // Only what an import or the clipboard marked: see outside/bring.ts.
+  // Only what an import or the clipboard marked: see packages/import/src/bring.ts.
   parseHTML: () => [{ tag: '[data-raw-html]', priority: 100, getAttrs: (element) => ({ html: element.getAttribute('data-raw-html') }) }],
 
   // For the clipboard. The server writes the source itself (see text.ts).

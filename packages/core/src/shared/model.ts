@@ -5,6 +5,7 @@
 // time; see merge.ts for two that change the same one. What differs by language
 // is a field per language: `title` in the post's own, `title:en` in English.
 
+import { slugify } from '../../../import/src/names.ts';
 import { CARD_SERVICE, readCard } from './card.ts';
 import { BLOCK_CHECKS, FIELD_KEY, NEW_BLOCK, type BlockField, type BlockFields } from './blocks/define.ts';
 import { placesOf, type Says } from './says.ts';
@@ -558,11 +559,7 @@ export function readFields(model: Writable, input: unknown): { fields: Record<st
   return { fields };
 }
 
-/** An address made from a title: the words that can stand in one, joined. */
-export const slugify = (title: string) =>
-  // An apostrophe is no gap between words, and the dot a Turkish İ leaves behind
-  // no part of one. Thai and Lao write their am as one sign.
-  (title.toLowerCase().normalize('NFKC').replace(/(?<=\p{L})['’](?=\p{L})|\u0307/gu, '').replaceAll('\u0e4d\u0e32', '\u0e33').replaceAll('\u0ecd\u0eb2', '\u0eb3').match(/(?:[\p{Ll}\p{Lo}\p{N}]\p{M}*)+/gu) ?? []).join('-').slice(0, 120).replace(/-+$/u, '');
+export { slugify };
 
 /** The address a post without one is offered: from its title, and one that no other post has. */
 export function slugFor(post: Post, posts: readonly Post[], now = new Date()): string {

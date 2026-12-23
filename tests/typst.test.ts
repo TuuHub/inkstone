@@ -12,7 +12,7 @@ import { LOOKS, setUp, type PageSetup } from '#core/shared/sheet.ts';
 import { drawMaths } from '#core/shared/text/maths.ts';
 import '#core/shared/text/temml.ts';
 import { sfnt, together, wanted, type Letters } from '../src/client/paper/letters.ts';
-import { unzip } from '../src/client/outside/zip.ts';
+import { unzip } from '#import/zip.ts';
 import { Place } from './fakes.ts';
 
 const root = join(import.meta.dir, '..');

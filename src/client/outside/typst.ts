@@ -8,7 +8,8 @@ import { slugify, type Fact } from '#core/shared/model.ts';
 import { LOOKS, PAPERS, setUp, SIZES, SPACINGS, type Look, type PageSetup, type PaperSize } from '#core/shared/sheet.ts';
 import { placed, type Kind } from '#core/shared/text/maths.ts';
 import { isNumbering, wordsAround } from '#core/shared/text/numbering.ts';
-import { BLANK, type Incoming } from './shelf.ts';
+import { BLANK } from '#import/shelf.ts';
+import type { Incoming } from './shelf.ts';
 import { texOf } from './typst-maths.ts';
 
 /** Markdown. `apart`: it is no part of a line. */

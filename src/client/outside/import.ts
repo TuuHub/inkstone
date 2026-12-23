@@ -14,12 +14,12 @@ import { settle, teachMarkdown } from '#core/shared/text/markdown.ts';
 import { readHighlights } from '#core/shared/text/marks.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
 import { linkTo } from '#core/shared/text/posts.ts';
+import { fileFor, finderIn, relink } from '#import/links.ts';
+import { layOut, type Laid } from '#import/tree.ts';
 import { keepPicture, plain } from '../sync/files.ts';
 import { lastIn, notesIn } from '../spaces.tsx';
-import { besidesCode, BY_NAME } from './pages.ts';
 import type { Incoming, Shelf } from './shelf.ts';
 import { readHtml, settleMarkdown, write, type Said } from './text.ts';
-import { layOut, type Laid } from './tree.ts';
 
 export { readShelf } from './look.ts';
 export type { Shelf } from './shelf.ts';
@@ -84,8 +84,6 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   const moved = new Map<string, string>();
   const ids = new Map<Incoming, string>();
   const bySlug = new Map<string, string>();
-  const named = new Map<string, string>();
-  const files: { path: string; id: string }[] = [];
   /** By the id it had where it was. */
   const renamed = new Map<string, string>();
   for (const post of shelf.posts) {
@@ -95,38 +93,15 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     const id = same?.id ?? (slug && space.kind === 'site' ? bySlug.get(slug) : undefined) ?? post.id ?? crypto.randomUUID();
     ids.set(post, id);
     if (slug && !bySlug.has(slug)) bySlug.set(slug, id);
-    if (post.file) files.push({ path: [post.folder, post.file].filter(Boolean).join('/').toLowerCase(), id });
-    if (post.title && !named.has(post.title.toLowerCase())) named.set(post.title.toLowerCase(), id);
     if (post.id) renamed.set(post.id, id);
     if (post.address && !post.address.includes('?')) moved.set(bare(post.address), linkTo(origin, id));
   }
-  /** The post in a file that a link in another file names. */
-  const inFile = (name: string, folder = ''): string | undefined => {
-    const [to = '', part = ''] = name.split(/#(.*)/su);
-    let path = to;
-    try { path = decodeURIComponent(to); } catch { /* As it is then. */ }
-    const steps: string[] = [];
-    for (const step of (path.startsWith('/') ? path : `${folder}/${path}`).split('/')) {
-      if (step === '..') steps.pop();
-      else if (step && step !== '.') steps.push(step);
-    }
-    const plain = (text: string) => text.toLowerCase().replace(/\/$/u, '').replace(/\.(?:mdx?|markdown|html?)$/u, '');
-    const near = plain(steps.join('/'));
-    const far = plain(path).replace(/^(?:\.*\/)+/u, '');
-    const last = far.split('/').at(-1)!;
-    const ends = (whole: string, end: string) => whole === end || whole.endsWith(`/${end}`);
-    const id = far && (files.find((file) => file.path === near || file.path === `${near}/index`)
-      ?? files.find((file) => ends(file.path, far) || ends(file.path, `${far}/index`)) ?? files.find((file) => ends(file.path, last)))?.id;
-    const found = id || named.get(far) || bySlug.get(last);
-    return found && linkTo(origin, found) + (part && !part.startsWith('^') ? `#${slugify(part)}` : '');
-  };
-  const byName = (text: string, folder?: string) => besidesCode(text, (part) => part.replace(/(?<!!)\[((?:[^\[\]\\\n]|\\.)*)\]\((?:<([^>\n]+)>|([^\s)<]+))\)/gu, (all, said: string, held?: string, plain?: string) => {
-    const to = (held ?? plain)!;
-    if (to.startsWith(BY_NAME)) { const found = inFile(to.slice(BY_NAME.length), folder); return found ? `[${said}](${found})` : said; }
-    if (/^[a-z][\w+.-]*:|^[/#]/iu.test(to) || !/\.(?:mdx?|markdown)(?:#|$)/iu.test(to)) return all;
-    const found = inFile(to, folder);
-    return found ? `[${said}](${found})` : all;
-  }));
+  const find = finderIn(shelf.posts.filter((post) => !post.translates));
+  const byName = (text: string, folder?: string) => relink(text, (name) => {
+    const found = find(name, folder);
+    const id = found && ids.get(found.post as Incoming);
+    return id ? linkTo(origin, id) + (found.part ? `#${slugify(found.part)}` : '') : null;
+  });
   const whole = (text: string) => settled(text)
     .replace(/https?:\/\/[^\s/"'<>()]+\/p\/([\w-]{6,64})/gu, (all, id: string) => (renamed.has(id) ? linkTo(origin, renamed.get(id)!) : all))
     .replace(/(\shref=")([^"]+)"/gu, (all, before: string, address: string) => {
@@ -157,18 +132,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   const place = (address: string, folder = ''): Promise<string | null> => {
     const own = ownPath(address);
     if (own === null && (!shelf.files.size || /^(?:[a-z][\w+.-]*:|\/\/)/iu.test(address))) return Promise.resolve(null);
-    let path = own ?? address.split(/[?#]/u)[0]!;
-    try { path = decodeURIComponent(path); } catch { /* As it is then. */ }
-    path = path.normalize('NFC');
-    const steps: string[] = [];
-    for (const step of (path.startsWith('/') ? path : `${folder}/${path}`).split('/')) {
-      if (step === '..') steps.pop();
-      else if (step && step !== '.') steps.push(step);
-    }
-    // Named from the post, from a public folder, or by its name alone.
-    const near = steps.join('/');
-    const name = near.split('/').at(-1)!;
-    const found = own !== null ? [...shelf.files.keys()].find((key) => near === key || near.endsWith(`/${key}`) || key.endsWith(`/${near}`)) : [near, ...[...shelf.files.keys()].filter((key) => key.endsWith(`/${near}`)), ...[...shelf.files.keys()].filter((key) => key.split('/').at(-1) === name)].find((key) => shelf.files.has(key));
+    const found = fileFor(shelf.files, own ?? address, own === null ? folder : null);
     const type = TYPES[found?.split('.').at(-1)?.toLowerCase() ?? ''];
     if (own !== null && (!found || !type)) return fetchFiles ? bringOver(address) : Promise.resolve(null);
     if (!found || !type) return Promise.resolve(null);
