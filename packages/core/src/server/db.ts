@@ -210,6 +210,12 @@ CREATE TABLE IF NOT EXISTS speech_keys (
   key TEXT NOT NULL
 ) STRICT;
 
+/* Other keys that were entered in the app, each locked with what is not in here. Left out of every copy as well. */
+CREATE TABLE IF NOT EXISTS locked_keys (
+  name TEXT PRIMARY KEY,
+  key TEXT NOT NULL
+) STRICT;
+
 /* Which models each maker offers, as it said last. */
 CREATE TABLE IF NOT EXISTS speech_models (
   maker TEXT PRIMARY KEY,
