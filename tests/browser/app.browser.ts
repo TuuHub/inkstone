@@ -280,7 +280,7 @@ test.describe('on a phone', () => {
 
   test('in Safari a tap under a text goes on writing above the keyboard', async ({ inside: page }) => {
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
-    await page.goto('/p/demo-rain');
+    await page.goto('/p/demo-trip');
     await expect(textOf(page)).toBeVisible();
     const rest = page.locator('.ed-rest');
     await rest.evaluate((below) => window.scrollTo(0, window.scrollY + below.getBoundingClientRect().top - window.innerHeight + 80));
