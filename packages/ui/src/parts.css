@@ -120,7 +120,7 @@
   --h: var(--size-m);
   --corner: calc(var(--h) / 4);
   --sides: calc(var(--h) * 3 / 8);
-  --letters: 450 calc((var(--h) / var(--grow) / 4 + 6px) * var(--type)) / round(1.4em, 4px) var(--sans);
+  --letters: 450 max(11px, calc((var(--h) / var(--grow) / 4 + 6px) * var(--type))) / round(1.4em, 4px) var(--sans);
   border-radius: var(--corner);
   font: var(--letters);
 }
