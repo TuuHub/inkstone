@@ -5,11 +5,11 @@
 import { createHash } from 'node:crypto';
 
 import type { SettingsFields } from '../../shared/model.ts';
-import { MARGINS, PAPERS, settled, type Look } from '../../shared/sheet.ts';
 import { withFootnotes } from '../../../../text/src/footnotes.ts';
+import { attr, either, escape, now, opened, still, turned, type Turn } from '../../../../typst/src/html.ts';
+import { MARGINS, PAPERS, settled, type Look } from '../../../../typst/src/setup.ts';
 import { coloured } from '../coloured.ts';
 import { page, scriptsFor, AS_IT_IS } from '../reader.ts';
-import { either, escape, still, turned, type Turn } from './plain.ts';
 import type { Sheet } from './word.ts';
 
 /** Once everything is there: prints, and goes when that is over. A phone says so at once, so there the page stays. */
@@ -51,6 +51,8 @@ const headed: Turn = (element, inside) => {
   const [first] = rows.match(/^<tr>(?:<th\b[^>]*>(?:(?!<\/th>)[\s\S])*<\/th>)+<\/tr>/u) ?? [];
   return first && first.length < rows.length ? `<thead>${first}</thead><tbody>${rows.slice(first.length)}</tbody>` : null;
 };
+/** A widget stays: the browser draws it before it prints. */
+const drawn: Turn = (element) => (element.tagName === 'iframe' && attr(element, 'data-widget') ? `${opened(now(element))}</iframe>` : null);
 /** A picture from another address is read once, at its whole size. */
 const large: Turn = (element) => { if (element.tagName === 'img') element.attrs = element.attrs.filter(({ name }) => name !== 'srcset' && name !== 'sizes'); return null; };
 
@@ -66,7 +68,7 @@ export function renderPages({ title, about, lang, cover, html, setup, facts = []
   const set = settled(setup);
   const edge = MARGINS[set.margins];
   const own = setup ? `${LOOKS[set.look]}@page{size:${PAPERS[set.paper].map((side) => `${side}mm`).join(' ')};margin:${edge + 2}mm ${edge}mm}html:root body{font-size:${set.size}pt;line-height:${1.36 * set.spacing}}${set.indent ? '.prose>p{margin-block:0;text-indent:2em}' : ''}${set.columns === 2 ? '.prose{columns:2;column-gap:18pt}' : ''}` : '';
-  const body = coloured(withFootnotes(turned(html, either(large, still(true), headed))));
+  const body = coloured(withFootnotes(turned(html, either(large, drawn, still, headed))));
   const maths = body.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
   const top = cover ? `<figure class="cover"><img src="${escape(cover.src)}" alt="${escape(cover.alt)}">${cover.caption && `<figcaption>${cover.caption}</figcaption>`}</figure>` : '';
   return page(lang, look, `<title>${escape(title)}</title><meta name="robots" content="noindex">${maths}`, `<article>${top}<h1>${escape(title)}</h1>${facts.length ? `<p class="meta">${facts.map(({ name, value }) => `<span>${escape(name)} <strong>${escape(value)}</strong></span>`).join('')}</p>` : about && `<p class="meta">${escape(about)}</p>`}<div class="prose">${body}</div></article>${scriptsFor(body, origin)}<style>${STYLE}${own}</style><script ${AS_IT_IS}>${PRINT}</script>`);

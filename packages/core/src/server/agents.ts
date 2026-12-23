@@ -41,7 +41,7 @@ import type { Sites } from './sites.ts';
 import type { Files } from './files.ts';
 import type { Schedule } from './schedule.ts';
 import { speechTools } from './speech-tools.ts';
-import { BLANKS, isSetup, LOOKS, MARGINS, PAPERS, setUp, SIZES, SPACINGS, type PageSetup } from '../shared/sheet.ts';
+import { BLANKS, isSetup, LOOKS, MARGINS, PAPERS, setUp, SIZES, SPACINGS, type PageSetup } from '../../../typst/src/setup.ts';
 import { isNumbering } from '../../../text/src/numbering.ts';
 import { uncounted } from '../../../text/src/paper.ts';
 import { linkTo as linkToPost } from '../shared/text/posts.ts';

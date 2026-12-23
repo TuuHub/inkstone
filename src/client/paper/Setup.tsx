@@ -3,7 +3,7 @@
 import * as React from 'react';
 
 import type { Font, Post } from '#core/shared/model.ts';
-import { habitIn, PAPERS, setUp, settled, SIZES, SPACINGS, usualIn, type PageSetup, type PaperSize } from '#core/shared/sheet.ts';
+import { PAPERS, setUp, settled, SIZES, SPACINGS, usualIn, type PageSetup, type PaperSize } from '#typst/setup.ts';
 import { isNumbering, numbersOf, NUMBERINGS, type Numbering } from '#text/numbering.ts';
 import { t } from '#core/shared/words.ts';
 import { FONT_NAMES } from '../look.ts';
@@ -12,6 +12,7 @@ import { clearNumbers } from '../editor/maths.ts';
 import { openText } from '../editor/here.ts';
 import { useWorld } from '../library.tsx';
 import { prefer } from '../prefs.ts';
+import { habitIn } from './habit.ts';
 import { Looks } from './Looks.tsx';
 import { Button, Pop, Switch } from '../ui/ui.tsx';
 

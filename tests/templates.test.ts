@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { NEW_POST, type Post } from '#core/shared/model.ts';
-import { isSetup } from '#core/shared/sheet.ts';
+import { isSetup } from '#typst/setup.ts';
 import { answered, answersIn, begunAs, blanksFor, builtIns, calledIn, counted, filled, followed, rulesOf, turnedInto, withoutDays, type BuiltIn } from '#core/shared/templates.ts';
 import { Place } from './fakes.ts';
 

@@ -9,7 +9,7 @@ import { slugify } from '../../../import/src/names.ts';
 import { CARD_SERVICE, readCard } from './card.ts';
 import { BLOCK_CHECKS, FIELD_KEY, NEW_BLOCK, type BlockField, type BlockFields } from './blocks/define.ts';
 import { placesOf, type Says } from './says.ts';
-import { isSetup, type PageSetup } from './sheet.ts';
+import { isSetup, type PageSetup } from '../../../typst/src/setup.ts';
 import { isNumbering, type Numbering } from '../../../text/src/numbering.ts';
 
 /** Something a text says of itself under its title, such as a course or a student number. */

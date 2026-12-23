@@ -1,4 +1,4 @@
-// The letters a text needs, as Typst reads them. They lie on the server in
+// The letters a text needs, as Typst reads them. They lie on a server in
 // slices of a few hundred, packed for the web; here those with a letter of the
 // text in them are unpacked and put together into one.
 
@@ -157,15 +157,32 @@ export async function together(slices: Uint8Array<ArrayBuffer>[]): Promise<Uint8
 /** What a file is called, and which of the `cuts` it has. */
 export type Slice = [file: string, cut: number];
 export type Cut = '400' | '700' | '400i' | '700i';
-export interface Letters { /** Letters: from, to, from, to. */ cuts: number[][]; engine: string; painter: string; faces: Record<string, Partial<Record<Cut, Slice[]>>> }
+/** What lies where. `at`: where its files are, from the list itself. */
+export interface Letters { at: string; /** Letters: from, to, from, to. */ cuts: number[][]; engine: string; painter: string; faces: Record<string, Partial<Record<Cut, Slice[]>>> }
 /** Slices that are to be one font. */
 export interface Font { files: string[] }
 
 const lettersOf = (text: string) => new Set([...text].map((letter) => letter.codePointAt(0)!).filter((letter) => letter > 32));
 const parts = (text: string, ...what: RegExp[]) => what.flatMap((one) => [...text.matchAll(one)].map(([found]) => found)).join('');
 
+/** Which can stand for which, the best first. */
+const ALIKE = [['Inter', 'Source Serif 4', 'Geist Mono'], ['Noto Sans SC', 'Noto Serif SC', 'LXGW WenKai']];
+/** The source with faces that are there, where it names one that is not. */
+export const dressed = ({ faces }: Pick<Letters, 'faces'>, main: string): string => main.replace(/^#(?:set|show)\b.*$/gmu, (line) => line.replace(/"([^"]+)"/gu, (said, name: string) => {
+  const other = faces[name] ? undefined : ALIKE.find((all) => all.includes(name))?.find((one) => faces[one]);
+  return other ? `"${other}"` : said;
+}));
+
+/** Words Typst writes by itself, which are nowhere in the source: over a list of contents, before a number, and the numbers. */
+const BY_ITSELF: Record<string, [contents: string, places: string]> = { zh: ['目录目錄', '图圖表式小节節代码程式'], ja: ['目次', '図表式節リスト'] };
+function byItself(main: string): { plain: string; bold: string } {
+  const [contents, places] = BY_ITSELF[main.match(/^#set text\(.*\blang: "(\w+)"/mu)?.[1] ?? ''] ?? ['', ''];
+  const numbers = main.includes('numbering("一"') ? '一二三四五六七八九十' : '';
+  return { plain: (/#(?:figure|ref)\(/u.test(main) ? places : '') + numbers, bold: (/^#outline\(/mu.test(main) ? contents : '') + numbers };
+}
+
 /** The faces that are named in the source, as far as it needs them. `lacks`: letters that none has. */
-export function wanted({ faces, cuts }: Letters, main: string): { fonts: Font[]; lacks: string } {
+export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: string): { fonts: Font[]; lacks: string } {
   const named = main.match(/#set text\(font: \((?:\(name: )?"([^"]+)"(?:, covers: "[^"]+"\))?, "([^"]+)"/u);
   const [latin, far] = [named?.[1] ?? 'Inter', named?.[2] ?? 'Noto Sans SC'];
   const fonts: Font[] = [];
@@ -188,16 +205,16 @@ export function wanted({ faces, cuts }: Letters, main: string): { fonts: Font[];
     const files = (faces[name]?.[cut] ?? []).filter((slice) => letters.some((letter) => holds(slice, letter))).map(([file]) => file);
     if (files.length) fonts.push({ files });
   };
-  const heavy = parts(main, /^=+ .*$/gmu, /\*(?:\\.|[^*\\\n])+\*/gu, /#strong\[(?:\\.|[^\]\\])*\]/gu, /table\.header\(.*$/gmu, /weight: "bold"\)\[.*$/gmu);
+  const heavy = parts(main, /^=+ .*$/gmu, /\*(?:\\.|[^*\\\n])+\*/gu, /#strong\[(?:\\.|[^\]\\])*\]/gu, /table\.header\(.*$/gmu, /weight: "bold"\)\[.*$/gmu, /^#set heading\(numbering: \(\.\.at\)[\s\S]*?^\}\)/gmu);
   apart(latin, latin === 'Geist Mono' ? ['400', '700'] : ['400', '700', '400i', '700i'], all);
-  joined(far, '400', others(main));
-  joined(far, '700', others(heavy));
+  const more = byItself(main);
+  joined(far, '400', others(main + more.plain));
+  joined(far, '700', others(heavy + more.bold));
   if (far !== 'LXGW WenKai') joined('LXGW WenKai', '400', others(parts(main, /_(?:\\.|[^_\\\n])+_/gu, /#emph\[(?:\\.|[^\]\\])*\]/gu)));
   const code = parts(main, /(`+)[\s\S]+?\1/gu, /#?raw\(.*$/gmu);
-  if (code) {
-    if (latin !== 'Geist Mono') apart('Geist Mono', ['400', '700'], lettersOf(code));
-    if (far !== 'Noto Sans SC') joined('Noto Sans SC', '400', others(code));
-  }
+  if (code && latin !== 'Geist Mono') apart('Geist Mono', ['400', '700'], lettersOf(code));
+  // It has the letters of code, and what the others have not.
+  if (far !== 'Noto Sans SC') joined('Noto Sans SC', '400', [...others(code), ...others(main).filter((letter) => !has(latin, letter) && !has(far, letter))]);
   if (/(?<!\\)\$/u.test(main)) apart('STIX Two Math', ['400'], [0x61]);
   const lacks = [...all].filter((letter) => ![latin, far, 'Noto Sans SC'].some((name) => has(name, letter))).map((letter) => String.fromCodePoint(letter)).filter((letter) => /\p{L}/u.test(letter)).join('');
   return { fonts, lacks };

@@ -15,6 +15,7 @@
     "#speech/*": "./packages/speech/src/*",
     "#text/*": "./packages/text/src/*",
     "#tiptap/*": "./packages/tiptap/src/*",
+    "#typst/*": "./packages/typst/src/*",
     "#ui/*": "./packages/ui/src/*",
     "#widgets/*": "./packages/widgets/src/*"
   },
