@@ -565,7 +565,7 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
   });
   const sheet = React.useRef<HTMLElement>(null);
   // All of Safari stands still for a moment while it brings the keyboard. What has set out by then is not seen to go.
-  React.useEffect(() => glides(sheet, { duration: 380, delay: 80, fill: 'backwards', easing: 'cubic-bezier(0.38, 0.7, 0.125, 1)' }), []);
+  React.useEffect(() => glides(sheet, { duration: 380, easing: 'cubic-bezier(0.38, 0.7, 0.125, 1)' }, true), []);
   React.useLayoutEffect(() => { const element = sheet.current; return () => { if (element) fadeOut(element); }; }, []);
   const shown = draft ? null : thread?.first.id;
   // From one to the next it grows or sinks to its new height.

@@ -271,6 +271,20 @@ test.describe('on a phone', () => {
     await expect(textOf(page)).toContainText('Hello.');
   });
 
+  test('in Safari a tap on a title puts the caret where the finger was', async ({ inside: page }) => {
+    // Only Safari's own ways are asked for by this name.
+    await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
+    await page.goto('/p/demo-rain');
+    const title = page.locator('textarea.title');
+    const { x, y } = (await title.boundingBox())!;
+    const caret = () => title.evaluate((field: HTMLTextAreaElement) => [document.activeElement === field, field.selectionStart, field.value.length]);
+    await page.touchscreen.tap(x + 1, y + 10);
+    await expect.poll(caret).toEqual([true, 0, expect.any(Number)]);
+    await title.evaluate((field) => field.blur());
+    await page.touchscreen.tap(x + 60, y + 10);
+    await expect.poll(async () => { const [on, at, length] = await caret(); return on && Number(at) > 0 && Number(at) < Number(length); }).toBe(true);
+  });
+
   test('what was said is read without writing, and answered', async ({ inside: page }) => {
     await page.goto('/p/demo-asked');
     const sheet = page.locator('.dock');
