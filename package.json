@@ -1,6 +1,6 @@
 {
   "name": "inkstone",
-  "version": "0.0.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "An open source app for writing with people and agents, also offline, serverless or on your own server, that publishes to the site you already have",
   "license": "SEE LICENSE IN LICENSE",
@@ -8,7 +8,15 @@
   "repository": "github:TuuHub/inkstone",
   "packageManager": "bun@1.5.0",
   "type": "module",
-  "imports": { "#core/*": "./packages/core/src/*", "#import/*": "./packages/import/src/*", "#merge/*": "./packages/merge/src/*", "#speech/*": "./packages/speech/src/*", "#tiptap/*": "./packages/tiptap/src/*", "#ui/*": "./packages/ui/src/*", "#widgets/*": "./packages/widgets/src/*" },
+  "imports": {
+    "#core/*": "./packages/core/src/*",
+    "#import/*": "./packages/import/src/*",
+    "#merge/*": "./packages/merge/src/*",
+    "#speech/*": "./packages/speech/src/*",
+    "#tiptap/*": "./packages/tiptap/src/*",
+    "#ui/*": "./packages/ui/src/*",
+    "#widgets/*": "./packages/widgets/src/*"
+  },
   "scripts": {
     "dev": "bun run --parallel --no-orphans 'dev:*'",
     "dev:client": "vite",
