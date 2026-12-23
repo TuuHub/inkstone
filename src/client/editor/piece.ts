@@ -266,7 +266,7 @@ export class PieceView {
   }
 
   /** Where in `source` the words under the pointer are written, if they are. */
-  find(event: MouseEvent, source: string): number | null {
+  find(event: Pick<MouseEvent, 'clientX' | 'clientY'>, source: string): number | null {
     const root = this.own?.root;
     const page = this.frame?.dataset.kind === 'html' ? this.frame.contentDocument : null;
     let spot: { node: Node; offset: number } | null = null;

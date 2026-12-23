@@ -15,7 +15,8 @@
  */
 
 import { still } from '#ui/hooks.ts';
-import { scrollerOf } from './scroll.ts';
+import { sprung } from '#ui/spring.ts';
+import { frameOf, scrollerOf } from './scroll.ts';
 
 /** Lower than any keyboard. The row of keys that a real one brings along is not one. */
 const LEAST_PX = 100;
@@ -36,9 +37,17 @@ const STEADY_MS = 700;
 const SETTLED_MS = 100;
 /** A tap is told as a press and a click only once the finger has been lifted, by some browsers a while after. */
 const CLICK_MS = 300;
-/** How high the last one was, to know where the next will lie. */
+/** How high the last one was, to know where the next will lie. Until there was one, about as high as they are. */
 const LAST = 'keys-high';
+const ABOUT = 0.43;
+/** Between a line and the keyboard. */
+const LINE_PX = 48;
+/** So many of the screen's pictures pass before a line sets out. */
+const FRAMES = 4;
 const NO_LETTERS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']);
+
+/** These let the caret be put somewhere. */
+const CARET = new Set(['text', 'search', 'url', 'tel', 'password', 'textarea']);
 
 /** Told right before the room changes, for whatever moves with it. */
 const ROOM = 'room';
@@ -64,7 +73,7 @@ export function glides(ref: React.RefObject<HTMLElement | null>, how: KeyframeAn
 const page = document.documentElement;
 const now = () => performance.now();
 /** Safari on a phone, whatever it is called there. */
-const isPhoneSafari = () => CSS.supports('-webkit-touch-callout', 'none');
+export const isPhoneSafari = () => CSS.supports('-webkit-touch-callout', 'none');
 /** What lies over the page. */
 const OVER = 'dialog, .under, .hang, .dock';
 
@@ -74,15 +83,27 @@ const flows = (field: Element) => scrollerOf(field) === page && field.closest('.
 export const takesLetters = (node: EventTarget | null): node is HTMLElement =>
   node instanceof HTMLInputElement ? !NO_LETTERS.has(node.type) && !node.readOnly : node instanceof HTMLTextAreaElement || (node instanceof HTMLElement && node.isContentEditable);
 
-const scrolls = (node: Element) => node.scrollHeight > node.clientHeight + 1 && /auto|scroll/u.test(getComputedStyle(node).overflowY);
+/** The way of a sheet is not for what is written in it to be brought to sight. */
+const scrolls = (node: Element) => !node.matches('.hang-way') && node.scrollHeight > node.clientHeight + 1 && /auto|scroll/u.test(getComputedStyle(node).overflowY);
 function scrollersOf(node: Element | null): Element[] {
   const all = [];
   for (let at = node; at && at !== document.body; at = at.parentElement) if (scrolls(at)) all.push(at);
   return all;
 }
 
-/** Where the caret is, and with it what belongs to it: the field's label over it and the form's button under it. */
+/** What it lies on. All of that moves with it. */
+const groundOf = (field: Element) => field.closest<HTMLElement>('.page, .scroll > *');
+/** What is on its way, see `rise`, and where its top is by then with nothing scrolled. */
+let going: { ground: HTMLElement; box: Element; at: number } | null = null;
+/** How far it still has to go. Not asked of its style, which in Safari may be ahead of where it is drawn. */
+const onItsWay = (field: Element): number => (going && going.ground === groundOf(field) ? going.ground.getBoundingClientRect().top + going.box.scrollTop - going.at : 0);
+/** Where the caret will be, and with it what belongs to it: the field's label over it and the form's button under it. */
 function wanted(field: HTMLElement): { top: number; bottom: number; on: number } {
+  const at = seenAt(field);
+  const way = onItsWay(field);
+  return { top: at.top - way, bottom: at.bottom - way, on: at.on - way };
+}
+function seenAt(field: HTMLElement): { top: number; bottom: number; on: number } {
   if (field.isContentEditable) {
     const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
     const around = range && (range.startContainer instanceof Element ? range.startContainer.childNodes[range.startOffset] ?? range.startContainer : range.startContainer);
@@ -98,12 +119,15 @@ function wanted(field: HTMLElement): { top: number; bottom: number; on: number }
 function bring(field: HTMLElement, from: number, to: number): void {
   const [box] = scrollersOf(field);
   if (!box) return;
-  const seen = box.getBoundingClientRect();
+  // Not what lies under the line at the top.
+  const seen = box === scrollerOf(field) ? frameOf(field) : box.getBoundingClientRect();
   const { top, bottom, on } = wanted(field);
   const spare = Math.min(seen.bottom, to) - Math.max(seen.top, from) - (Math.max(bottom, on) - top);
   const apart = spare < 0 ? APART_PX : Math.min(APART_PX, spare / 2);
   const [first, last] = [Math.max(seen.top, from) + apart, Math.min(seen.bottom, to) - apart];
   const end = spare < 0 ? Math.min(bottom, top + last - first) : Math.max(bottom, on);
+  // One that is higher than the room stays where most of the room shows it.
+  if (spare < 0 && top < first && bottom > (first + last) / 2) return;
   if (end > last) box.scrollTop += end - last;
   else if (top < first) box.scrollTop -= first - top;
 }
@@ -124,6 +148,8 @@ export function watchKeyboard(): void {
   /** A button is being pressed. Leaving the field for it may mean that no keyboard is awaited any more. */
   let pressed = false;
   let letting = 0;
+  /** What was written in last, and what it scrolls in. */
+  let last: HTMLElement | null = null;
   /** Where the page stays while a field over it is written in. */
   let stays: number | null = null;
   /** Written in now or last: a field of the comments' sheet, which sets out with the keyboard. */
@@ -153,7 +179,7 @@ export function watchKeyboard(): void {
     if (pressed) return;
     const at = document.activeElement;
     const field = takesLetters(at) ? at : null;
-    if (field) flow = flows(field);
+    if (field) { flow = flows(field); last = field; }
     if (window.innerWidth !== wide) { wide = window.innerWidth; rest = had.keys ? Infinity : seen.height; }
     const hidden = covers(field);
     const height = window.innerHeight - hidden;
@@ -171,8 +197,10 @@ export function watchKeyboard(): void {
     if (next.keys === had.keys && next.high === had.high && next.low === had.low && next.tall === had.tall && next.seen === had.seen) return;
     const [before, room] = [had, next.keys !== had.keys || (keys && next.seen !== had.seen)];
     had = next;
-    if (keys && hidden > LEAST_PX) try { localStorage.setItem(LAST, String(Math.round(hidden))); } catch { /* the next one is not known then */ }
+    if (keys && hidden > LEAST_PX) try { localStorage.setItem(LAST, String(Math.round(hidden))); } catch { /* then it is guessed again */ }
     if (room) window.dispatchEvent(new Event(ROOM));
+    const box = before.keys && !keys && last?.isConnected ? scrollerOf(last) as HTMLElement : null;
+    const was = box?.scrollTop ?? 0;
     page.toggleAttribute('data-keys', keys);
     for (const [name, value] of [['--high', high], ['--low', next.low]] as const) {
       if (over) page.style.setProperty(name, `${value}px`); else page.style.removeProperty(name);
@@ -181,9 +209,15 @@ export function watchKeyboard(): void {
     if (fits !== (before.tall > 0)) for (const kind of ['touchstart', 'touchmove'] as const) {
       if (fits) document.addEventListener(kind, hold, { passive: kind === 'touchstart', capture: true }); else document.removeEventListener(kind, hold, { capture: true });
     }
+    // The end of a text comes down with the keyboard that it stood on.
+    if (box) {
+      box.style.paddingBottom = '';
+      const text = groundOf(last!);
+      if (text && !still() && Math.abs(box.scrollTop - was) >= 1) void slide(text, box.scrollTop - was);
+    }
     if (!field || !keys || flow) return;
     // The page was pushed up for the caret. It is scrolled there instead, so that what is over it stays.
-    if (high > before.high) scrollersOf(field)[0]?.scrollBy({ top: high - before.high, behavior: 'instant' });
+    if (high > before.high) { const [box] = scrollersOf(field); if (box) box.scrollTop += high - before.high; }
     // In a text the caret is only put where the finger was once the field is chosen.
     if (room && (there || !field.isContentEditable)) show(field);
   };
@@ -224,7 +258,7 @@ export function watchKeyboard(): void {
     const { clientX: x, clientY: y } = event.touches[0]!;
     if (event.type === 'touchstart') { from = { x, y, may: scrollersOf(event.target instanceof Element ? event.target : null) }; return; }
     const down = y - from.y;
-    if (!event.cancelable || event.touches.length > 1 || seen.scale > 1.01 || Math.abs(x - from.x) > Math.abs(down) || window.getSelection()?.isCollapsed === false) return;
+    if (!event.cancelable || event.touches.length > 1 || seen.scale > 1.01 || Math.abs(x - from.x) > Math.abs(down) || window.getSelection()?.isCollapsed === false || (down > 0 && event.target instanceof Element && event.target.closest('.hang-way'))) return;
     if (!from.may.some((box) => (down > 0 ? box.scrollTop > 0 : box.scrollTop + box.clientHeight < box.scrollHeight - 1))) event.preventDefault();
   };
 
@@ -246,8 +280,15 @@ export function watchKeyboard(): void {
   // A field over the page is chosen without Safari looking for it. One with words in it takes the caret to the finger, and Safari with it.
   // Where it is to be written on from the end, the caret is there.
   const plain = ({ target }: Event) => (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && takesLetters(target) && (!target.value || target.closest('.dock')) && target.closest(OVER) ? target : null;
-  document.addEventListener('touchstart', (event) => { if (plain(event)) touch(event); }, { passive: true });
-  document.addEventListener('touchend', (event) => { const field = plain(event); if (field && !event.defaultPrevented) choose(event, field); }, { passive: false });
+  // One of the page itself comes up to where it can be seen, as a line of a text does.
+  const laid = ({ target }: Event) => (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && takesLetters(target) && !target.closest(OVER) && target.closest('.sheet') ? target : null;
+  document.addEventListener('touchstart', (event) => { if (plain(event) || laid(event)) touch(event); }, { passive: true });
+  document.addEventListener('touchend', (event) => {
+    if (event.defaultPrevented) return;
+    const [over, field] = [plain(event), laid(event)];
+    if (over) choose(event, over);
+    else if (field) rise(event, field, field.getBoundingClientRect(), () => { field.focus({ preventScroll: true }); if (CARET.has(field.type)) field.setSelectionRange(field.value.length, field.value.length); });
+  }, { passive: false });
   document.addEventListener('focusin', (event) => {
     if (!takesLetters(event.target)) return queueMicrotask(look);
     const field = event.target;
@@ -278,11 +319,16 @@ let touched = { x: 0, y: 0, at: 0 };
  * for a field it is about to cover, and does not take that back when the field
  * has moved. Out of sight for the moment it is chosen, there is nothing to push for.
  */
-const touch = (event: Pick<TouchEvent, 'touches'>) => { const { clientX: x, clientY: y } = event.touches[0]!; touched = { x, y, at: now() }; };
-const choose = (event: Pick<TouchEvent, 'touches' | 'changedTouches' | 'preventDefault'>, field: HTMLElement) => {
+export const touch = (event: Pick<TouchEvent, 'touches'>) => { const { clientX: x, clientY: y } = event.touches[0]!; touched = { x, y, at: now() }; };
+type Lifted = Pick<TouchEvent, 'touches' | 'changedTouches' | 'preventDefault'>;
+/** Whether this chooses a field that nobody was in, in the browser this is all for. */
+const chooses = (event: Lifted, field: HTMLElement): boolean => {
   const finger = event.changedTouches[0]!;
-  if (field === document.activeElement || !isPhoneSafari() || (window.visualViewport?.scale ?? 1) > 1.01) return;
-  if (event.touches.length || now() - touched.at > TAP_MOST_MS || Math.hypot(finger.clientX - touched.x, finger.clientY - touched.y) > TAP_MOST_PX) return;
+  return field !== document.activeElement && isPhoneSafari() && (window.visualViewport?.scale ?? 1) <= 1.01
+    && !event.touches.length && now() - touched.at <= TAP_MOST_MS && Math.hypot(finger.clientX - touched.x, finger.clientY - touched.y) <= TAP_MOST_PX;
+};
+const choose = (event: Lifted, field: HTMLElement) => {
+  if (!chooses(event, field)) return;
   event.preventDefault();
   field.style.transform = 'translateY(-8000px)';
   field.focus({ preventScroll: true });
@@ -293,3 +339,56 @@ export const calmly = {
   onTouchStart: (event: React.TouchEvent) => touch(event.nativeEvent),
   onTouchEnd: (event: React.TouchEvent<HTMLInputElement>) => choose(event.nativeEvent, event.currentTarget),
 };
+
+/**
+ * The same for a line of a text, which is where the finger was and would be
+ * under the keyboard. It is there at once, above where the keyboard will lie, and
+ * is seen to go there while that comes up. So there is nothing to push for, and
+ * the line at the top of the page stays where it is.
+ *
+ * `top` and `bottom`: of that line, or of whatever is chosen, on the screen.
+ * `put`: chooses the field, with the caret in it.
+ */
+export function rise(event: Lifted, field: HTMLElement, { top, bottom }: { top: number; bottom: number }, put: () => void): void {
+  const ground = groundOf(field);
+  if (!ground || !chooses(event, field)) return;
+  let last = 0;
+  try { last = Number(localStorage.getItem(LAST)); } catch { /* it is guessed */ }
+  const [from, to] = [frameOf(field).top + APART_PX, window.innerHeight - (last || window.innerHeight * ABOUT) - LINE_PX];
+  // A field that is high enough is left to Safari. In a text it would go to where the caret was before.
+  if (bottom <= to && !field.isContentEditable) return;
+  event.preventDefault();
+  const box = scrollerOf(field) as HTMLElement;
+  let up = 0;
+  const lift = (by: number) => {
+    const more = by - (box.scrollHeight - box.clientHeight - box.scrollTop);
+    // At its end a text has nothing left to scroll. There will be, once the keyboard has made the box smaller.
+    if (more > 0) box.style.paddingBottom = `${more}px`;
+    // Not `scrollBy`, see `scrollOn`.
+    box.scrollTop += by;
+    up += by;
+  };
+  // What is higher than all the room there is, is seen where the finger was.
+  const short = (at: { top: number; bottom: number }) => Math.max(0, Math.min(Math.ceil(at.bottom - to), Math.floor(at.top - from)));
+  lift(short({ top: Math.max(top, event.changedTouches[0]!.clientY - LINE_PX), bottom }));
+  // Safari looks for where the finger was, and must not find the text there.
+  ground.style.transform = 'translateY(-8000px)';
+  const there = box.scrollTop;
+  put();
+  ground.style.transform = '';
+  // It also goes to where the caret was before, whatever it is told.
+  box.scrollTop = there;
+  // A block may have opened for the caret, which then is somewhere else in it.
+  const at = seenAt(field);
+  lift(at.bottom < from ? Math.floor(at.top - from) : short(at));
+  const moves = Math.abs(up) >= 1 && !still();
+  if (!moves) return;
+  const one = going = { ground, box, at: ground.getBoundingClientRect().top + box.scrollTop };
+  ground.style.translate = `0 ${up}px`;
+  // All of Safari stops while it brings the keyboard. What has set out by then is not seen to go, but to have gone.
+  const set = (frames: number) => void requestAnimationFrame(() => { if (frames) return set(frames - 1); ground.style.translate = ''; void slide(ground, up).then(() => { if (going === one) going = null; }); });
+  set(FRAMES);
+}
+
+/** It is somewhere else at once, and is seen to go there. */
+const slide = (ground: HTMLElement, from: number): Promise<unknown> => ground.animate(...sprung((left) => ({ translate: `0 ${(from * left).toFixed(2)}px` }), { response: 0.4 })).finished.catch(() => undefined);

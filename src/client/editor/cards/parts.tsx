@@ -144,6 +144,24 @@ export function useCard({ node, editor, getPos }: Pick<NodeViewProps, 'node' | '
   };
 }
 
+/** Whether this was just put into the text by whoever writes there: the caret is in it, or next to it. */
+function isNew(field: HTMLElement): boolean {
+  const text = field.closest('.ProseMirror');
+  if (!text || document.activeElement !== text) return !text;
+  const { anchorNode, anchorOffset = 0 } = window.getSelection() ?? {};
+  const blocks = [...text.children];
+  const caret = anchorNode === text ? anchorOffset : blocks.findIndex((block) => block.contains(anchorNode ?? null));
+  return Math.abs(caret - blocks.findIndex((block) => block.contains(field))) <= 1;
+}
+/** What is new asks to be filled in at once. What was there before must not lead whoever opens the text into it, or go away when they leave it. */
+export function useAtOnce(field: React.RefObject<HTMLElement | null>, always = false): void {
+  React.useEffect(() => {
+    // A frame later: the text takes the focus back while the menu closes.
+    const frame = requestAnimationFrame(() => { if (field.current && (always || isNew(field.current))) field.current.focus({ preventScroll: true }); });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+}
+
 /** Asks for an address before there is anything to show. */
 export function AddressField({ icon, placeholder, onDone, onCancel, busy, upload }: {
   icon: React.ReactNode;
@@ -159,8 +177,7 @@ export function AddressField({ icon, placeholder, onDone, onCancel, busy, upload
   const files = React.useRef<HTMLInputElement>(null);
   const [bad, setBad] = React.useState<string | null>(null);
   const input = React.useRef<HTMLInputElement>(null);
-  // A frame later: the text takes the focus back while the menu closes.
-  React.useEffect(() => { const frame = requestAnimationFrame(() => input.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(frame); }, []);
+  useAtOnce(input);
   const done = (text: string) => {
     const address = text.trim();
     if (!address) return;
