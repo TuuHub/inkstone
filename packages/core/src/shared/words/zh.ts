@@ -1330,6 +1330,7 @@ export const zh = {
   'Help buttons': '帮助按钮',
   'Sidebar and menus': '侧栏和菜单',
   'Insert menu': '插入菜单',
+  'Top bar': '顶栏',
   '{n} hidden': '隐藏 {n} 项',
   'Keep@copies': '保留',
   'Large': '大',

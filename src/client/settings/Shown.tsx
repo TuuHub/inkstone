@@ -1,27 +1,30 @@
 // What is there to begin with, all in one place: what somebody has no use for
-// is unticked. It is still found by its name, and by its key.
+// is unticked. It is still found by its name, by its key, and a button under More.
 
 import * as React from 'react';
 
 import { isLent } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
+import { BAR } from '../bar.ts';
 import { slashItems } from '../editor/Slash.tsx';
 import { useSettings, useWorld } from '../library.tsx';
 import { ChooseAny, Group, SetRow as Row, SHELF_NAMES, type Any } from '../parts.tsx';
 import { prefer, usePrefs } from '../prefs.ts';
 import type { Shelf } from '../route.ts';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
+import { NARROW, useMedia } from '../ui/ui.tsx';
 
 const SHELVES: [Exclude<Shelf, 'all'>, Any[2]][] = [['waiting', 'comment'], ['drafts', 'draft'], ['deferred', 'clock'], ['published', 'check'], ['pages', 'file'], ['unlisted', 'hidden'], ['archived', 'archive']];
 const nothing = () => {};
 
 /** `left`: what is not there. */
-function Pick({ name, options, left, onChange }: { name: string; options: Any[]; left: string[]; onChange: (left: string[]) => void }) {
+function Pick({ name, options, left, onChange }: { name: string; options: readonly Any[]; left: string[]; onChange: (left: string[]) => void }) {
   return <ChooseAny label={name} long on={Object.fromEntries(options.map(([id]) => [id, !left.includes(id)]))} options={options} onChange={(id, on) => onChange(on ? left.filter((other) => other !== id) : [...left, id])} />;
 }
 
 export function Shown() {
-  const { hidden, out } = usePrefs();
+  const { hidden, out, more } = usePrefs();
+  const narrow = useMedia(NARROW);
   const { host } = useWorld();
   const { music, credits } = useSettings();
   const spaces = useSpaces();
@@ -37,6 +40,7 @@ export function Shown() {
   return (
     <Group name={t('Sidebar and menus')}>
       <Row name={t('Sidebar')} icon="sidebar"><Pick name={t('Sidebar')} options={side} left={hidden} onChange={(left) => prefer({ hidden: left })} /></Row>
+      {!narrow && <Row name={t('Top bar')} icon="more"><Pick name={t('Top bar')} options={BAR} left={more} onChange={(left) => prefer({ more: left })} /></Row>}
       <Row name={t('Insert menu')} icon="plus"><Pick name={t('Insert menu')} options={menu} left={out} onChange={(left) => prefer({ out: left })} /></Row>
     </Group>
   );

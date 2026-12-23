@@ -967,6 +967,8 @@ export interface Operations {
     sidebar_hides?: string[];
     /** What is left out of the insert menu, all of it, such as gallery, video, h4, table, html, mark- and the name of a block, or code- and a language. Typing the name after / still finds it. */
     insert_menu_hides?: string[];
+    /** Buttons over a text that are under More instead: preview, find, share, comments, speech, panel. */
+    bar_hides?: string[];
     /** How much of each post the list says. */
     post_list?: 'full' | 'compact' | 'titles';
     /** What the owner writes in, or null for the one of the library. */
@@ -1001,6 +1003,7 @@ export interface Operations {
     help_buttons: boolean;
     sidebar_hides: string[];
     insert_menu_hides: string[];
+    bar_hides: string[];
     post_list: 'compact' | 'full' | 'titles';
     font: 'kai' | 'mono' | 'sans' | 'serif' | null;
     text_size: number;
