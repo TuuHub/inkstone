@@ -63,7 +63,8 @@ const ROWS: [Section, string, string, string?][] = [
   ['write', t('Offline mode'), 'offline airplane network cache download lixian duanwang wuwang 离线 断网 没网 无网 飞行模式 缓存'],
   ['write', t('Author'), 'author byline default zuozhe 署名 默认'],
   ['keys', t('Shortcuts'), 'shortcuts keyboard hotkey keys kuaijiejian jianpan anjian 键盘 热键 按键'],
-  ...PARTS.flatMap(({ list }) => list).filter(({ of }) => of.some(isOwn)).map(({ label, words = '' }): [Section, string, string] => ['keys', label, words]),
+  // The one that opens their list is called as all of them are.
+  ...PARTS.flatMap(({ list }) => list).filter(({ label, of }) => of.some(isOwn) && label !== t('Shortcuts')).map(({ label, words = '' }): [Section, string, string] => ['keys', label, words]),
   ['site', t('Name@site'), 'site name title mingcheng 名称 名字'],
   ['site', t('Icon'), 'logo icon mark tubiao 标志'],
   ['site', t('Colour'), 'accent color colour yanse 颜色 强调色'],

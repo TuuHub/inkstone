@@ -1150,6 +1150,9 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose[data-now]:is(.ProseMirror-focused, .show-text *) :is(strong, em, a, blockquote, li):not(.now, .now *) { color: inherit; }
 .prose[data-now] .now, .prose[data-now] .now * { color: var(--ink); }
 .prose[data-now].ProseMirror-focused > :not(p, h2, h3, h4, ul, ol, blockquote, .now, :has(.now)) { opacity: 0.4; }
+/* What is around the text is not to be seen while somebody types, see quiet.ts. What is not saved is told all the same. */
+:root:not([data-focus='off']) :is(.side > nav, .head, .panel, .outline) { transition: opacity var(--quick) var(--ease); }
+:root[data-quiet] :is(.side > nav, .head:not(:has([data-at='stuck'], [data-at='unkept'])), .panel, .agent-bar, .outline, .ed-insert, .ed-tools) { opacity: 0; pointer-events: none; animation: none; transition: opacity calc(var(--slow) * 3) var(--ease) var(--base); }
 .prose :is(h2, h3, h4) { scroll-margin-top: 24px; font-weight: 600; line-height: 1.45; }
 .prose h2 { margin: 1.75em 0 0.5em; font-size: calc(var(--words) * 1.375); letter-spacing: -0.008em; }
 .prose h3 { margin: 1.6em 0 0.5em; font-size: calc(var(--words) * 1.125); }
@@ -2295,6 +2298,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sites a { position: relative; }
   .sites a::before { content: ''; position: absolute; inset: min(0px, calc((100% - var(--size-touch)) / 2)) 0; }
   .issues button { align-items: center; min-height: var(--size-touch); }
+  /* Five of them, and of a sixth so much that it is seen to scroll. */
+  .still { max-height: calc(5.5 * var(--size-touch)); }
   .dialog-sure :is(form, .dialog-in) input:not([type='checkbox']) { height: 40px; padding-inline: var(--space-4); border-radius: 20px; }
   .show-text { border-radius: var(--radius-card); }
   .prop-tall .field:is(textarea) { padding: var(--space-2) var(--space-4); }

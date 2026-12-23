@@ -29,7 +29,7 @@ export function newPost(world: World, set: Partial<PostFields> = {}): string | n
   const note = space?.kind === 'notes';
   const author = note ? undefined : sync.settings.authors.find(({ id }) => id === prefs().author);
   // A note comes in the one language it is written in.
-  const post = sync.createPost({ lang, langs: note ? [] : langs, ...(author ? { authors: [author.id] } : {}), ...(space && isByHand(space) ? { order: lastIn(world, space.id, set.under) } : {}), ...set });
+  const post = sync.createPost({ lang, langs: note ? [] : langs, ...(author ? { authors: [author.id] } : {}), sheet: prefs().sheet, ...(space && isByHand(space) ? { order: lastIn(world, space.id, set.under) } : {}), ...set });
   go(to.post(post));
   return post;
 }

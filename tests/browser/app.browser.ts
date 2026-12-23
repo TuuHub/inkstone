@@ -494,6 +494,19 @@ test('in focus mode the line that is written stays where it is', async ({ inside
   // The others have stepped back.
   await expect(textOf(page).locator('.now').first()).toContainText('And a third.');
   await expect(textOf(page).locator('.now', { hasText: 'second' })).toHaveCount(0);
+
+  // All around the text is out of sight while somebody types, and back when they reach for it.
+  const around = page.locator('.side > nav, .head, .outline');
+  const seen = (opacity: string) => Promise.all([0, 1, 2].map((n) => expect(around.nth(n)).toHaveCSS('opacity', opacity)));
+  await seen('0');
+  await page.mouse.move(400, 400);
+  await page.mouse.move(460, 430, { steps: 4 });
+  await seen('1');
+  await page.keyboard.type('More.');
+  await seen('0');
+  // What opens by a key is there to be seen.
+  await page.keyboard.press('ControlOrMeta+.');
+  await seen('1');
 });
 
 test('what is read out is ticked in one menu', async ({ inside: page }) => {
@@ -524,7 +537,7 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
   await page.keyboard.press('?');
   await page.getByRole('button', { name: 'Change shortcuts' }).click();
   await expect(page).toHaveURL(/\/settings\/keys$/u);
-  await expect(page.getByRole('button', { name: 'Restore all' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Restore defaults' })).toHaveCount(0);
 
   await give('Bold', 'Control+Alt+b');
   await has('Bold', 'Ctrl Alt B');
@@ -578,10 +591,29 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
   await page.locator('.set-row[data-name="Bold"]').getByRole('button', { name: 'Restore' }).click();
   await has('Bold', 'Ctrl B');
   await has('Italic', 'Ctrl Shift H');
-  await page.getByRole('button', { name: 'Restore all' }).click();
+  await page.getByRole('button', { name: 'Restore defaults' }).click();
   await has('Italic', 'Ctrl I');
   await has('All posts', 'G A');
-  await expect(page.getByRole('button', { name: 'Restore all' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Restore defaults' })).toHaveCount(0);
+});
+
+test('what was changed goes back to how it was for everybody, and that can be undone', async ({ inside: page }) => {
+  await page.goto('/settings/write');
+  const leading = page.getByRole('slider', { name: 'Line height' });
+  const back = page.getByRole('button', { name: 'Restore defaults' });
+  await expect(leading).toHaveValue('1.75');
+  await expect(back).toHaveCount(0);
+  await leading.press('ArrowRight');
+  await page.getByRole('switch', { name: 'First-line indent' }).click();
+  await back.click();
+  await expect(leading).toHaveValue('1.75');
+  await expect(page.getByRole('switch', { name: 'First-line indent' })).not.toBeChecked();
+  await expect(back).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(leading).toHaveValue('1.8');
+  await expect(page.getByRole('switch', { name: 'First-line indent' })).toBeChecked();
+  await back.click();
+  await expect(leading).toHaveValue('1.75');
 });
 
 test('a space is dragged to where somebody wants it', async ({ inside: page }) => {
@@ -791,6 +823,18 @@ test('a text is seen on pages while it is written, and saved as a PDF', async ({
   const saved = page.waitForEvent('download');
   await page.locator('.views').getByRole('button', { name: 'Download' }).click();
   expect((await saved).suggestedFilename()).toMatch(/\.pdf$/u);
+
+  // The next one begins as this one was set up, but for what was only about this text.
+  const there = page.url();
+  await page.locator('.side').getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(there);
+  await textOf(page).fill('Another text.');
+  await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
+  await page.locator('.views').getByRole('button', { name: 'PDF' }).click();
+  await page.getByRole('button', { name: 'Page setup' }).click();
+  await expect(page.getByRole('button', { name: 'Letter' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Book', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('switch', { name: 'Two columns' })).not.toBeChecked();
 });
 
 test('a paper from Typst comes in, and an SVG in it is drawn on its page', async ({ inside: page }) => {

@@ -858,7 +858,7 @@ export const zh = {
   // Shortcuts
   'Shortcuts': '快捷键',
   'Press keys': '按下新的键',
-  'Restore all': '全部恢复',
+  'Restore defaults': '恢复默认',
   'Swap': '对调',
   'Hold {a} or {b} with it': '要和 {a} 或 {b} 一起按',
   '{keys} cannot be used': '{keys} 不能用',
@@ -1329,6 +1329,7 @@ export const zh = {
   'Floating tools': '浮动工具',
   'Help buttons': '帮助按钮',
   'Sidebar and menus': '侧栏和菜单',
+  'Hidden in {place}': '{place}里隐藏',
   'Insert menu': '插入菜单',
   'Top bar': '顶栏',
   '{n} hidden': '隐藏 {n} 项',
