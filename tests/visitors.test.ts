@@ -341,6 +341,8 @@ test('posts are read out, from what was made ahead', async () => {
   expect((await one.ask('POST', '/api/speech/tries', { text: '你饿不饿？我煮碗面给你吃。' })).status).toBe(201);
   const key = await one.ask('PUT', '/api/speech/key/gemini', { key: 'secret' });
   expect([key.status, await key.json()]).toEqual([403, { error: 'demo' }]);
+  const photos = await one.ask('PUT', '/api/photos/key', { key: 'secret' });
+  expect([photos.status, await photos.json()]).toEqual([403, { error: 'demo' }]);
 });
 
 test('an old blog can be brought over, in the language of the library, and no other site is asked', async () => {

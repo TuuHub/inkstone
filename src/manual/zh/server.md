@@ -55,7 +55,7 @@ docker compose up -d
 
 | 变量 | 用途 |
 | --- | --- |
-| `UNSPLASH_ACCESS_KEY` | 搜索 Unsplash 的图片 |
+| `UNSPLASH_ACCESS_KEY` | 搜索 [Unsplash 的图片](#unsplash-图片) |
 | `ASK_URL`、`ASK_KEY`、`ASK_MODEL` | 在写作帮助里回答问题的模型，兼容 OpenAI 聊天接口的服务都行 |
 | `SPEECH_INSIDE` | 允许[朗读](speech.md)访问的内网地址，用逗号分隔，比如 `http://kokoro:8880/v1` |
 | `UPDATES` | 设为 `off`，不再查看有没有[新版本](#更新) |
@@ -64,3 +64,17 @@ docker compose up -d
 用 Docker 时，`compose.yaml` 里还没有的变量，要自己加到 `environment` 下面；已经有的，把值写进 `.env` 就行。
 
 如果应用里也连接了存储桶，以应用里的为准。
+
+### Unsplash 图片
+
+安装后就能搜索 Unsplash 图片。所有使用内置密钥的实例共享额度。想要独立额度，可以申请自己的密钥。删除应用里填写的密钥后，会优先使用服务器配置的密钥，未配置时恢复共享密钥。
+
+申请免费的 Access Key 只需三步。
+
+1. 在 [Unsplash](https://unsplash.com/oauth/applications) 新建一个应用。
+2. 复制它的 **Access Key**，用不到 Secret Key。
+3. 粘贴到**设置 › 数据**的 **Access Key**，只有所有者可以操作。
+
+新密钥每小时能搜 50 次，在 Unsplash 申请 **Apply for Production** 之后是 1000 次。
+
+密钥加密后才保存，不再显示，也不会写进备份。打开它要用数据文件夹里的 `lock.key`，不要把这个文件给别人。也可以设置服务器变量 `UNSPLASH_ACCESS_KEY`。在 Cloudflare 上请使用 Worker Secret。应用里填了密钥，就以应用里的为准。如果托管平台提供的是 Base64 编码的密钥，可以改用 `UNSPLASH_ACCESS_KEY_BASE64`。只有 `UNSPLASH_ACCESS_KEY` 为空时才会读取它。两种格式的密钥都要保密。

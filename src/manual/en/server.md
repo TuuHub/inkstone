@@ -55,7 +55,7 @@ All of these are optional. On Cloudflare they are vars and secrets.
 
 | Variable | What it is for |
 | --- | --- |
-| `UNSPLASH_ACCESS_KEY` | Search for pictures on Unsplash |
+| `UNSPLASH_ACCESS_KEY` | Search for [pictures on Unsplash](#pictures-from-unsplash) |
 | `ASK_URL`, `ASK_KEY`, `ASK_MODEL` | A model that answers in the writing help. Any service with an OpenAI-style chat address. |
 | `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `UPDATES` | `off`: never look for a [newer version](#update) |
@@ -64,3 +64,15 @@ All of these are optional. On Cloudflare they are vars and secrets.
 With Docker, a variable that is not in `compose.yaml` yet has to be added there under `environment`. The values of those that are go into `.env`.
 
 A bucket connected in the app goes before one set here.
+
+### Pictures from Unsplash
+
+Unsplash search works out of the box. All installations using the built-in key share a quota. To use your own quota, follow these steps. Removing your personal key restores the server key or, if none is set, the shared key.
+
+1. Make an application at [Unsplash](https://unsplash.com/oauth/applications).
+2. Copy its **Access Key**. The Secret Key is not needed.
+3. Paste it under **Settings, Data**, beside **Access Key**. Only the owner can.
+
+A new key is good for 50 searches an hour. After **Apply for Production** at Unsplash it is 1000.
+
+The key is locked before it is stored, is never shown again, and is in no backup. `lock.key` in the data folder opens it, so keep that file to yourself. You can also configure a server key. On Cloudflare, use a Worker secret. A key entered in the app goes before it. If your host supplies the key as Base64, use `UNSPLASH_ACCESS_KEY_BASE64` instead. Inkstone reads it only when `UNSPLASH_ACCESS_KEY` is empty. Keep both values private.

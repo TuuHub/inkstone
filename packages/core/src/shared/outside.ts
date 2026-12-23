@@ -48,6 +48,9 @@ export type PhotosAnswer =
   /** `key`: this server has none. `limit`: its searches for this hour are used up. */
   | { ok: false; reason: 'key' | 'limit' | 'unavailable' };
 
+/** Where the key for the search is from, and whether one can be entered in the app. */
+export interface PhotoKey { from: 'app' | 'server' | 'default' | null; enters: boolean }
+
 /** How the site shows one piece of a text. */
 export type PieceAnswer =
   /** Markup, with the styles it needs. Shown without its scripts. */

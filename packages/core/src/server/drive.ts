@@ -533,5 +533,5 @@ export function copyDatabase(db: Database, to: string): void {
   if (whole) copyFileSync(from, to, constants.COPYFILE_FICLONE);
   else db.query('VACUUM INTO ?').run(to);
   const copy = new sqlite.Database(to);
-  try { copy.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON; DELETE FROM speech_keys;'); } finally { copy.close(); }
+  try { copy.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON; DELETE FROM speech_keys; DELETE FROM locked_keys;'); } finally { copy.close(); }
 }

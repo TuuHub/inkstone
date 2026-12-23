@@ -60,7 +60,7 @@ const PEOPLE: [RegExp, string][] = [
   [/^DELETE \/api\/(?:trash|storage\/unused)/u, 'after which nothing brings it back'],
   [/^(?:PUT|DELETE) \/api\/drive$|^POST \/api\/drive\/(?:sign-in|key|key\/safe)$/u, 'where everything is copied to, and the key that opens it'],
   [/\/restore$/u, 'takes back all that anybody did since, and who may do what'],
-  [/ \/api\/(?:backups\/:name|speech\/key\/:maker)$/u, 'the keys to everything, and to what costs money'],
+  [/ \/api\/(?:backups\/:name|speech\/key\/:maker|photos\/key)$/u, 'the keys to everything, and to what costs money'],
   [/ \/api\/(?:restate\/:body|media\/:name\/preview|photos|mark\/:name|piece|speech\/tries\/:id|widgets\/:name)$/u, 'what an open page needs to draw, or says of what it drew'],
   [/ \/api\/(?:ask|blocks\/design|widgets\/design)$/u, 'asking a model, which an agent is'],
 ];
@@ -72,8 +72,8 @@ test('what a person can do here an agent can too, but for what is theirs alone',
   const all = [...new Set((routes as { method: string; path: string }[]).filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/') && !OPEN.test(path)).map(({ method, path }) => `${method} ${path}`))];
   expect(all.filter((what) => !(what in SAME) && !PEOPLE.some(([which]) => which.test(what)))).toEqual([]);
   expect(Object.keys(SAME).filter((what) => !all.includes(what))).toEqual([]);
-  // Two are only on offer where they are set up from outside.
-  expect([...new Set(Object.values(SAME))].filter((name) => !names.has(name)).sort()).toEqual(['find_photos', 'set_backups']);
+  // Only backups still require external configuration.
+  expect([...new Set(Object.values(SAME))].filter((name) => !names.has(name)).sort()).toEqual(['set_backups']);
 });
 
 test('an address that is not there, and one that is asked in a way it does not know', async () => {

@@ -80,7 +80,7 @@ export class Backups {
     this.db.query('VACUUM INTO ?').run(path);
     // Copies go to other places, and a key that costs money does not go along. What was there is written over.
     const copy = new sqlite.Database(path);
-    try { copy.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON; DELETE FROM speech_keys;'); } finally { copy.close(); }
+    try { copy.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON; DELETE FROM speech_keys; DELETE FROM locked_keys;'); } finally { copy.close(); }
     const stay = Math.min(keep ?? Infinity, this.most);
     if (stay !== Infinity) for (const old of this.names().slice(0, -stay)) rmSync(join(this.folder, old));
     return path;

@@ -25,8 +25,9 @@ services:
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
       # Optional: "off" never looks for a newer version.
       UPDATES: ${UPDATES:-}
-      # Optional: search Unsplash for pictures.
+      # Optional: search Unsplash. A key entered under Settings, Data goes before it.
       UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
+      UNSPLASH_ACCESS_KEY_BASE64: ${UNSPLASH_ACCESS_KEY_BASE64:-}
 
 volumes:
   data:

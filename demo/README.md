@@ -79,8 +79,11 @@ ORIGIN=https://demo.example.com docker compose -f demo/compose.yaml up -d --buil
   already, to see how it looks: `demo/elsewhere.ts` answers for them.
   There is also an old blog to bring over, `example.com` in `demo/old-blog.ts`, and
   the page for a new site offers it.
-- Nothing is asked that costs money or wants a key. Some posts have readings made
-  ahead, a search for pictures finds the demo's own, and nobody can leave a key.
+- Nothing is asked that costs money. Some posts have readings made ahead, and nobody
+  can leave a key.
+- With `UNSPLASH_ACCESS_KEY` or its Base64 equivalent `UNSPLASH_ACCESS_KEY_BASE64`, a search for pictures asks Unsplash: `demo/relay.ts`.
+  Answers are kept for an hour, and a copy gets 20 new ones in that time. Without the
+  key, or once Unsplash has had enough, a search finds the demo's own pictures.
 - Two backups are kept of each copy that was changed, for as long as the copy is, and
   two more in a drive that is only played: `demo/drive.ts` signs in nowhere and sends
   nothing.
