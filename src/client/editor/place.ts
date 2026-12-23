@@ -14,15 +14,15 @@ const SETTLE_MS = 3000;
 
 // --- While it is written ----------------------------------------------------------
 
-/** Written here, or taken back here. What others write comes in as a change from outside. */
-function isOwn(tr: Transaction): boolean {
+/** What others write comes in as a change from outside, and so does what is taken back here. */
+export function isFromOthers(tr: Transaction): boolean {
   const from = tr.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined;
-  return tr.docChanged && (!from?.isChangeOrigin || Boolean(from.isUndoRedoOperation));
+  return tr.docChanged && Boolean(from?.isChangeOrigin) && !from?.isUndoRedoOperation;
 }
 
-/** Texts whose caret was put back, with nothing written in them since. */
-const returned = new WeakSet<Element>();
-export const isReturned = (text: Element): boolean => returned.has(text);
+/** Texts in which the last thing was not written here: the caret was put back, or somebody else wrote. */
+const untouched = new WeakSet<Element>();
+export const isUntouched = (text: Element | null): boolean => text !== null && untouched.has(text);
 
 export function followPlace(editor: Editor, body: string): () => void {
   let last: Last | null = null;
@@ -33,8 +33,9 @@ export function followPlace(editor: Editor, body: string): () => void {
     last = null;
   };
   const hear = ({ transaction }: { transaction: Transaction }) => {
-    if (!isOwn(transaction)) return;
-    returned.delete(editor.view.dom);
+    if (isFromOthers(transaction)) untouched.add(editor.view.dom);
+    if (!transaction.docChanged || isFromOthers(transaction)) return;
+    untouched.delete(editor.view.dom);
     // The shared text is brought up to this change right after it.
     queueMicrotask(() => {
       if (editor.isDestroyed) return;
@@ -72,7 +73,7 @@ export function returnTo(editor: Editor, body: string, scroller: HTMLElement): (
   const there = Selection.findFrom($pos, -1, true) ?? Selection.findFrom($pos, 1, true);
   if (!there) return undefined;
   view.dispatch(tr.setSelection(there).setMeta('addToHistory', false));
-  returned.add(view.dom);
+  untouched.add(view.dom);
   // With a finger nobody writes before the keyboard is there, and that comes with a tap.
   if (!matchMedia('(pointer: coarse)').matches) view.focus();
   return bringIn(editor, scroller);

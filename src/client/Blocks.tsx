@@ -31,7 +31,6 @@ import { remove as letGo, undoing } from './undo.ts';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 const pageOf = (name: string) => to.settings('blocks', name);
-const FORMS = { mark: t('On one line'), lines: t('Line by line'), quote: t('Around text') };
 
 export const BlockIcon = ({ of: { icon } }: { of: Pick<BlockFields, 'icon'> }) => (icon ? <span className="emoji" aria-hidden="true">{icon}</span> : <Icon name="block" />);
 
@@ -157,7 +156,7 @@ function List() {
     <div className="blocks" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void take(event.dataTransfer.files[0]); }}>
       <Wish placeholder={t('Describe a block, such as a book with its cover and a short review')} onMade={setTaking}>
         <Pop label={t('New block')} button={(props) => <Button {...props}>{t('Blank@block')}</Button>}>
-          {(close) => <Menu onDone={close} items={STARTS.map(({ id, label, block }) => ({ id, label, hint: FORMS[block.form], run: () => make(world, block) }))} />}
+          {(close) => <Menu onDone={close} items={STARTS.map(({ id, label, block }) => ({ id, label, run: () => make(world, block) }))} />}
         </Pop>
         <Button onClick={() => files.current?.click()}>{t('Import')}</Button>
         <input ref={files} type="file" accept=".html,.md,.txt,text/html" hidden onChange={(event) => { void take(event.target.files?.[0]); event.target.value = ''; }} />

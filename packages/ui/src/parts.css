@@ -243,8 +243,10 @@
 .set-row > :is(span:not([class]), .field) { flex: 1 0 auto; min-width: 0; }
 .set-row:has(> .switch, > div > .switch) > span:not([class]) { flex-shrink: 1; }
 .set-row > span > label { display: block; }
-form.set-row > input.field { flex: 1 1 0; }
-form.set-row > input.field + div { flex: none; }
+/* Where that leaves no room for a name, the buttons go under it. */
+form.set-row:has(> div) { flex-wrap: wrap; }
+form.set-row > input.field { flex: 1 1 calc(10 * var(--space-4)); }
+form.set-row > input.field + div { flex: none; margin-left: auto; }
 .set-row > div { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
 .set-row .button { --h: var(--size-l); }
 .set-row .button-icon { margin-right: calc(var(--space-1) * -1); }
@@ -308,15 +310,45 @@ form.set-row > input.field + div { flex: none; }
   /* A wheel would push it away. */
   @media (pointer: fine) { .hang-way { overflow: hidden; } }
 
+  @keyframes sheet-in { from { translate: 0 var(--sheet-high, 100%); } }
+  .tip { display: none; }
+
+  .segments button { padding-inline: var(--space-2); }
+  /* An address is too long to stand beside its name: it gets a line of its own. */
+  .set-row:has(.line input[placeholder*='/']) { flex-wrap: wrap; row-gap: 0; padding-block: calc(var(--space-2) + var(--space-half)) calc(var(--space-1) + var(--space-half)); }
+  .set-row:has(.line input[placeholder*='/']) > div { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
+  .set-row:has(> div > .line input[placeholder*='/']) .line { flex: 1 1 auto; width: 100%; }
+  .set-row:has(> div > .line input[placeholder*='/']) .line input { margin: 0 calc(var(--out) * -1); width: calc(100% + 2 * var(--out)); text-align: start; text-overflow: ellipsis; }
+  .set-row .line input { --out: var(--space-3); height: var(--size-finger); border-radius: calc(var(--size-finger) / 2); }
+  /* English words are longer. What does not fit beside its name goes under it. */
+  .set-row .segments:lang(zh) button { padding-inline: var(--space-3); }
+  .set-row:has(> div > :is(.segments, .swatches, .button:not(.button-icon))) { flex-wrap: wrap; }
+  .set-row > div:has(> :is(.segments, .swatches, .button:not(.button-icon))) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
+  /* A name stays whole, what it may do takes a second line. */
+  button.set-tall > .set-who { flex: 1 0 auto; max-width: calc(100% - 150px); }
+  button.set-tall > .set-aside { flex: 1 1 auto; white-space: normal; text-align: end; text-wrap: balance; }
+  @media (max-width: 420px) {
+    .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-3); }
+    .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; margin: 0; }
+    .set-row:not(:lang(zh)) .segments { width: 100%; }
+  }
+}
+
+/* A menu is a sheet only where that is as wide as a hand. On anything wider it hangs on what opened it. */
+@media (min-width: 641px) {
+  .hang-way:has(> .hang) { display: contents; }
+  .hang-way:has(> .hang)::before { content: none; }
+  .shade:has(+ .hang-way > .hang) { display: none; }
+}
+@media (max-width: 640px) {
   /* Twice its name: a panel's own width and room are for a desk. */
   .hang.hang { --round: var(--radius-sheet); --pad: var(--space-2); position: relative; top: auto !important; left: 0 !important; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall, 100dvh)); padding: var(--space-5) var(--pad) calc(var(--pad) + var(--foot, 0px)); overflow: hidden auto; border-radius: var(--round) var(--round) 0 0; box-shadow: none; animation: none; touch-action: pan-y; }
   /* At its top a list lets the finger go on with the sheet. */
   .hang :is(.menu, .picker ul) { overscroll-behavior: auto; }
   /* A grip to pull it down by. */
   .hang::before { content: ''; position: absolute; z-index: 3; top: var(--space-2); left: calc(50% - 18px); width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--line-2); }
-  @keyframes sheet-in { from { translate: 0 var(--sheet-high, 100%); } }
   .hang .row { gap: var(--space-3); min-height: calc(var(--size-finger) + 2 * var(--space-2)); padding-inline: var(--space-4); font: var(--font-touch-second); }
-  .hang .picker { --lead: var(--space-4); max-height: calc(0.72 * var(--tall, 100dvh)); }
+  .hang .picker { --lead: calc(var(--space-4) + var(--space-1)); max-height: calc(0.72 * var(--tall, 100dvh)); }
   .hang .picker ul { max-height: none; }
 
   .hang.hang:has(> .menu) { --sheet: light-dark(var(--ground), #1b1b1a); display: flex; flex-direction: column; overflow: hidden; background: var(--sheet); }
@@ -344,27 +376,6 @@ form.set-row > input.field + div { flex: none; }
   .hang.menu-beside { scroll-snap-align: none; z-index: 4; width: auto; max-height: none; margin: calc(var(--space-5) * -1) calc(var(--pad) * -1) calc((var(--pad) + var(--foot, 0px)) * -1); box-shadow: none; animation: beside-over var(--slow) var(--ease); }
   @keyframes beside-over { from { translate: 30% 0; opacity: 0; } }
   .menu-back { display: flex; flex: none; color: var(--ink-2); }
-  .tip { display: none; }
-
-  .segments button { padding-inline: var(--space-2); }
-  /* An address is too long to stand beside its name: it gets a line of its own. */
-  .set-row:has(.line input[placeholder*='/']) { flex-wrap: wrap; row-gap: 0; padding-block: calc(var(--space-2) + var(--space-half)) calc(var(--space-1) + var(--space-half)); }
-  .set-row:has(.line input[placeholder*='/']) > div { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
-  .set-row:has(> div > .line input[placeholder*='/']) .line { flex: 1 1 auto; width: 100%; }
-  .set-row:has(> div > .line input[placeholder*='/']) .line input { margin: 0 calc(var(--out) * -1); width: calc(100% + 2 * var(--out)); text-align: start; text-overflow: ellipsis; }
-  .set-row .line input { --out: var(--space-3); height: var(--size-finger); border-radius: calc(var(--size-finger) / 2); }
-  /* English words are longer. What does not fit beside its name goes under it. */
-  .set-row .segments:lang(zh) button { padding-inline: var(--space-3); }
-  .set-row:has(> div > :is(.segments, .swatches, .button:not(.button-icon))) { flex-wrap: wrap; }
-  .set-row > div:has(> :is(.segments, .swatches, .button:not(.button-icon))) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
-  /* A name stays whole, what it may do takes a second line. */
-  button.set-tall > .set-who { flex: 1 0 auto; max-width: calc(100% - 150px); }
-  button.set-tall > .set-aside { flex: 1 1 auto; white-space: normal; text-align: end; text-wrap: balance; }
-  @media (max-width: 420px) {
-    .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-3); }
-    .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; margin: 0; }
-    .set-row:not(:lang(zh)) .segments { width: 100%; }
-  }
 }
 
 @media (hover: none) {

@@ -1060,7 +1060,7 @@ a.use:hover { background: var(--hover); }
 .login-code { display: flex; gap: 8px; width: min(280px, 100%); }
 .login-code .field { flex: 1; min-width: 0; text-align: center; letter-spacing: .1em; }
 .login [role='alert'] { min-height: 1.5em; color: var(--danger); }
-.dialog-link .dialog-in { align-items: center; gap: 14px; width: min(320px, calc(100vw - 32px)); padding: 24px; text-align: center; color: var(--ink-2); }
+.dialog-link .dialog-in { align-items: center; gap: 14px; width: min(320px, calc(100vw - 32px)); padding: 24px; text-align: center; text-wrap: balance; color: var(--ink-2); }
 .dialog-link h2 { font-size: 15px; font-weight: 600; color: var(--ink); }
 .dialog-link .dialog-foot { justify-content: center; margin-top: 0; }
 /* Dark on light in both themes: not every camera reads the other way round. */
@@ -1329,7 +1329,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .song-ghost i { width: 148px; height: 11px; border-radius: var(--radius-xs); background: var(--press); }
 .song-ghost i + i { width: 92px; }
 .song-field { position: relative; }
-.song-ask { display: flex; align-items: center; gap: var(--space-3); height: 52px; padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-m); background: var(--hover); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent); }
+.song-ask { display: flex; align-items: center; gap: var(--space-3); height: 52px; padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-m); background: var(--hover); }
+.song-ask:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent); }
 .song-ask[data-bad] { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--danger) 55%, transparent); }
 .song-ask > .icon { color: var(--ink-3); }
 .song-ask input { flex: 1; font: var(--font-lead); }
@@ -2030,7 +2031,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sheet:has(> .desk[data-view]) { height: var(--tall); min-height: 0; overflow: hidden; }
   .sheet > .desk[data-view] .scroll { overflow: hidden auto; }
   /* What is under something open stays where it is. */
-  :root:has(:is(.app[data-side] > .veil, .under, .hang, dialog[open])) { overflow: hidden; }
+  :root:has(:is(.app[data-side] > .veil, .under, dialog[open])) { overflow: hidden; }
   /* It would lie over the line that is being written. A button pressed in the sheet takes the caret from its field, and must still be there for the click.
      What an agent says in one line stands in the text's way instead, and stays: without it the text would move under the finger. */
   :root[data-keys] .agent-open, :root[data-keys]:has(.page :focus) .dock:not([data-draft]) { display: none; }
@@ -2201,10 +2202,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* The panel lies there. It is not fixed by itself, so Safari takes its colour from here. */
   .shade:has(+ .under) .tint-low { background-color: var(--page); }
   .dialog-history .tint { background-color: var(--page); }
-  :root[data-keys] .hang { box-shadow: 0 160px 0 var(--sheet, var(--raise)); }
-  /* One that asks something keeps more from its edges than a list of rows. */
-  .hang.hang:is(.publish, .lend, .kept-told, .block-more) { width: 100%; max-height: calc(0.82 * var(--tall)); padding: 26px 20px calc(16px + var(--foot)); }
-  .hang.kept-told p { padding: 0 0 var(--space-3); }
   .publish-top > .ask { margin-block: calc(var(--space-2) * -1); }
   .publish-foot > .button.button { --h: var(--size-end); flex: 1; margin: 0; }
   .publish-foot > .button-quiet { background: var(--hover); }
@@ -2280,6 +2277,15 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-bar:not(.agent-open) .agent-said p { font-size: 13px; }
   .part-foot { gap: 0; }
   .part-foot .button-icon { width: 30px; }
+}
+
+/* A menu that came up from below. */
+@media (max-width: 640px) {
+  :root:has(.hang) { overflow: hidden; }
+  :root[data-keys] .hang { box-shadow: 0 160px 0 var(--sheet, var(--raise)); }
+  /* One that asks something keeps more from its edges than a list of rows. */
+  .hang.hang:is(.publish, .lend, .kept-told, .block-more) { width: 100%; max-height: calc(0.82 * var(--tall)); padding: 26px 20px calc(16px + var(--foot)); }
+  .hang.kept-told p { padding: 0 0 var(--space-3); }
 }
 
 /* The narrowest phones: four words in a row, or a name and three. */
