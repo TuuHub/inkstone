@@ -212,9 +212,11 @@ test('what is not filled in yet stays as it is when somebody opens the text, and
   await insert();
   await expect(film).toBeFocused();
   await expect(page.locator('.head')).toContainText('Saved');
+  // As on a slow machine: the caret is back beside it before it has looked where the caret is.
+  await page.addInitScript(() => { const real = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (run) => window.setTimeout(() => real(run), 150); });
   await page.reload();
   await expect(film).toBeVisible();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(800);
   await expect(film).toHaveCount(1);
   await expect(film).not.toBeFocused();
   await insert();

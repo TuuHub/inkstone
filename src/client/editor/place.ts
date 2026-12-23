@@ -20,6 +20,10 @@ function isOwn(tr: Transaction): boolean {
   return tr.docChanged && (!from?.isChangeOrigin || Boolean(from.isUndoRedoOperation));
 }
 
+/** Texts whose caret was put back, with nothing written in them since. */
+const returned = new WeakSet<Element>();
+export const isReturned = (text: Element): boolean => returned.has(text);
+
 export function followPlace(editor: Editor, body: string): () => void {
   let last: Last | null = null;
   let timer = 0;
@@ -30,6 +34,7 @@ export function followPlace(editor: Editor, body: string): () => void {
   };
   const hear = ({ transaction }: { transaction: Transaction }) => {
     if (!isOwn(transaction)) return;
+    returned.delete(editor.view.dom);
     // The shared text is brought up to this change right after it.
     queueMicrotask(() => {
       if (editor.isDestroyed) return;
@@ -67,6 +72,7 @@ export function returnTo(editor: Editor, body: string, scroller: HTMLElement): (
   const there = Selection.findFrom($pos, -1, true) ?? Selection.findFrom($pos, 1, true);
   if (!there) return undefined;
   view.dispatch(tr.setSelection(there).setMeta('addToHistory', false));
+  returned.add(view.dom);
   // With a finger nobody writes before the keyboard is there, and that comes with a tap.
   if (!matchMedia('(pointer: coarse)').matches) view.focus();
   return bringIn(editor, scroller);

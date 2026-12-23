@@ -11,6 +11,7 @@ import { t } from '#core/shared/words.ts';
 import { isLocal, picturePart, pictureTrouble, pictureUrl, subscribeFiles } from '../../sync/files.ts';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { nameFor, paperOf } from '../maths.ts';
+import { isReturned } from '../place.ts';
 
 /** Where to show a file from, and what is the matter with it. */
 export function useFile(src: string): { url: string | null; waiting: string | null; trouble: string | null } {
@@ -148,6 +149,8 @@ export function useCard({ node, editor, getPos }: Pick<NodeViewProps, 'node' | '
 function isNew(field: HTMLElement): boolean {
   const text = field.closest('.ProseMirror');
   if (!text || document.activeElement !== text) return !text;
+  // The caret was only put back where it was, which may well be here.
+  if (isReturned(text)) return false;
   const { anchorNode, anchorOffset = 0 } = window.getSelection() ?? {};
   const blocks = [...text.children];
   const caret = anchorNode === text ? anchorOffset : blocks.findIndex((block) => block.contains(anchorNode ?? null));
