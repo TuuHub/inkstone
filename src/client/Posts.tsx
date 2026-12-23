@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { bodyId, hasSteps, isBack, isByHand, isDeferred, isLent, tellsState, type Post, type Space } from '#core/shared/model.ts';
+import { bodyId, hasSteps, isByHand, isDeferred, isLent, tellsState, type Post, type Space } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
 import { atWidth } from '#core/shared/pictures.ts';
 import { locale, t } from '#core/shared/words.ts';
@@ -9,10 +9,10 @@ import { Contents } from './Contents.tsx';
 import type { Glimpse } from './glimpses.ts';
 import { Icon } from '#ui/icons.tsx';
 import { Jobs } from './Jobs.tsx';
-import { allows, titleOf, useGlimpses, usePosts, useRoom, useTags, useToday, useWorld } from './library.tsx';
+import { allows, titleOf, useGlimpses, usePosts, useTags, useToday, useWorld } from './library.tsx';
 import { byNeed, wholes, type Need } from './needs.ts';
 import { Head, useLarge } from './Head.tsx';
-import { byDay, dateOf, Dot, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, useStanding, useStandingWords, type Standing } from './parts.tsx';
+import { byDay, dateOf, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, StandingMark, useStanding } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
 import { go, Link, to, type Shelf } from './route.ts';
 import { scrollerOf } from './scroll.ts';
@@ -47,8 +47,7 @@ function Cover({ src }: { src: string }) {
   return <Img className="entry-cover" src={atWidth(src, 480)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} />;
 }
 
-const STILL: ReadonlySet<Standing> = new Set(['writing', 'live', 'archived']);
-interface Told { post: Post; diary?: boolean; tags: Map<string, string>; glimpse: Glimpse | undefined; needs: Need[]; steps: boolean; /** On a phone the day is said in the row, and not beside it. */ narrow: boolean }
+interface Told { post: Post; diary?: boolean; tags: Map<string, string>; glimpse: Glimpse | undefined; needs: Need[]; /** The heading says how far along it is. */ steps: boolean; /** On a phone the day is said in the row, and not beside it. */ narrow: boolean }
 
 // A library can hold thousands. Each is there with its title and its opening,
 // so that the browser finds it, and gets the rest once it is about to be seen.
@@ -73,21 +72,24 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
   const row = React.useRef<HTMLLIElement>(null);
   const [near, setNear] = React.useState(!far);
   React.useEffect(() => (near ? undefined : nearing(row.current!, () => setNear(true))), [near]);
-  const { post, glimpse, diary, narrow } = told;
+  const { post, glimpse, diary, narrow, steps } = told;
+  const standing = useStanding(post);
   const opening = post.excerpt || glimpse?.opening || '';
   // Its text is still on the way here: the line is kept free for how it begins.
   const unread = !opening && !glimpse;
   // What will be there makes its height.
-  const like = near ? undefined : [(opening || unread) && 'opening', post.tags.length > 0 && 'tags', (post.shareImage || glimpse?.picture) && 'cover'].filter(Boolean).join(' ');
+  const like = near ? undefined : [(opening || unread) && 'opening', post.tags.some((id) => told.tags.has(id)) && 'tags', (post.shareImage || glimpse?.picture) && 'cover'].filter(Boolean).join(' ');
   return (
     <li ref={row} className="entry" data-far={like} draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
       {near && !narrow && <Day date={diary ? post.createdAt : dateOf(post)} diary={diary} />}
       <div className="entry-text">
         <h3 className="entry-title">
           <Link to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link>
-          {post.featured && <span className="entry-mark" title={t('Pinned')}><Icon name="pin" small /></span>}
-          {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" small /></span>}
-          {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" small /></span>}
+          {post.featured && <span className="entry-mark" title={t('Pinned')}><Icon name="pin" /></span>}
+          {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" /></span>}
+          {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" /></span>}
+          {/* Out and settled says nothing, and what is put off stands under a heading of its own. */}
+          <StandingMark post={post} known={steps || standing === 'writing' || standing === 'live' || standing === 'deferred'} />
         </h3>
         <p className="entry-opening" data-unread={unread || undefined} lang={post.lang}>{opening}</p>
       </div>
@@ -100,21 +102,16 @@ const Day = ({ date, diary }: { date: string; diary?: boolean }) => <time classN
 
 const When = ({ date, diary }: { date: string; diary?: boolean }) => <time className="entry-when" dateTime={date} title={moment(date)}>{inDay.format(new Date(date))}{diary && ` ${inWeek.format(new Date(date))}`}</time>;
 
-/** How it stands, its picture, and what can be done with it. */
-function Rest({ post, tags, glimpse, steps, needs, narrow, diary }: Told) {
+/** Who waits, its tags, its picture, and what can be done with it. */
+function Rest({ post, tags, glimpse, needs, narrow, diary }: Told) {
   const world = useWorld();
   const standing = useStanding(post);
-  const words = useStandingWords(post);
-  const today = useToday();
-  const back = useRoom(post).kind === 'site' && isBack(post, today);
   const cover = pictureUrl(post.shareImage || glimpse?.picture || '');
   // On a phone there is one line, and what waits is more than what it is about.
   const mine = narrow && needs.length ? [] : post.tags.filter((id) => tags.has(id));
   return (
     <>
       <div className="entry-foot">
-        {/* Most are being written, or out and settled, and those say nothing. */}
-        {(back || standing === 'deferred' || post.due || !(steps || STILL.has(standing))) && <span className="entry-state" data-state={standing}><Dot state={back ? 'deferred' : standing} /><span>{words}</span></span>}
         <Waiting post={post} needs={needs} known={standing === 'news'} />
         {narrow && <When date={diary ? post.createdAt : dateOf(post)} diary={diary} />}
         {mine.length > 0 && <span className="entry-tags">{narrow ? mine.map((id) => <span key={id}>{tags.get(id)}</span>) : mine.map((id) => <Link key={id} to={to.tag(id)}>{tags.get(id)}</Link>)}</span>}
@@ -133,10 +130,10 @@ function Rest({ post, tags, glimpse, steps, needs, narrow, diary }: Told) {
 export const howListed = ({ list }: Prefs) => ({ 'data-list': list });
 
 /** Posts one under the other, by year once they are out. `space` and `shelf`: which part of it this is, when it is one. */
-export function Entries({ posts, space, shelf, named = false }: { posts: Post[]; space?: Space; shelf?: Shelf; /** There is more than posts in it. */ named?: boolean }) {
+export function Entries({ posts, space, shelf, tag, named = false }: { posts: Post[]; space?: Space; shelf?: Shelf; /** They are here for this tag, so that no row has to say it. */ tag?: string; /** There is more than posts in it. */ named?: boolean }) {
   const tags = useTags();
   const glimpses = useGlimpses();
-  const names = React.useMemo(() => new Map(tags.map((tag) => [tag.id, tag.name])), [tags]);
+  const names = React.useMemo(() => new Map(tags.filter(({ id }) => id !== tag).map(({ id, name }) => [id, name])), [tags, tag]);
   const needs = useNeeds();
   const narrow = useMedia(NARROW);
   const staged = !space || hasSteps(space);

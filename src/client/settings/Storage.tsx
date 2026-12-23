@@ -126,7 +126,7 @@ export function Storage() {
     if (known) say(known.said, { bad: true }); else failed();
   });
   return (
-    <Group name={t('Storage')} tail={<Ask of="storage" />}>
+    <Group name={t('Storage')} about={<Ask of="storage" />}>
       <Room storage={storage} />
       <Row name={t('Store files in')} icon="disk">
         {bucket?.fixed ? <><span className="set-aside">{nameOf(bucket)}</span><span className="set-aside">{t('Set by the server')}</span></> : (

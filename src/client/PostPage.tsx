@@ -25,7 +25,7 @@ import { Facts } from './Facts.tsx';
 import { FindBar, isSought, useSought } from './FindBar.tsx';
 import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
-import { Area, Face, lengthOf } from './parts.tsx';
+import { Area, lengthOf, Names } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
 import { useQuiet } from './quiet.ts';
 import { Paper } from './paper/Paper.tsx';
@@ -429,8 +429,8 @@ function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixe
   const { sync } = useWorld();
   const settings = useSettings();
   const authors = authorsOf(post, settings);
-  const names = authors.map((author) => <span key={author.id}><Face of={author} size={18} />{author.name || t('Untitled')}</span>);
-  if (fixed) return names.length ? <span className="meta-by">{names}</span> : null;
+  const names = <Names of={authors} />;
+  if (fixed) return authors.length ? <span className="meta-by">{names}</span> : null;
   if (!authors.length) return <button type="button" onClick={() => go(to.settings('site'))}><Icon name="user" />{t('Add author')}</button>;
   return (
     <AuthorPick post={post} onChange={(ids) => sync.update('post', post.id, { authors: ids })} className="meta-by">

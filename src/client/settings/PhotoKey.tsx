@@ -25,7 +25,7 @@ export function PhotoKey() {
     if (key) say(t('Saved'));
   };
   return (
-    <Group name="Unsplash" tail={<Ask of="server" at={t('Pictures from Unsplash')} />}>
+    <Group name="Unsplash" about={<Ask of="server" at={t('Pictures from Unsplash')} />}>
       {data.enters ? (
         <KeyRow
           name="Access Key"
@@ -35,7 +35,7 @@ export function PhotoKey() {
           saidOf={{ refused: t('Unsplash rejected the Access Key') }}
           onSave={save}
         >
-          <a className="button button-plain" href={UNSPLASH_KEYS} target="_blank" rel="noreferrer">{t('Get a key')}<Icon name="out" small /></a>
+          <a className="button button-plain" href={UNSPLASH_KEYS} target="_blank" rel="noreferrer">{t('Get a key')}<Icon name="out" /></a>
         </KeyRow>
       ) : <Row icon="key" name="Access Key"><span className="set-aside">{source ?? t('Set {key} on the server', { key: 'UNSPLASH_ACCESS_KEY' })}</span></Row>}
     </Group>

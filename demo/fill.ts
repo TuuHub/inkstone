@@ -124,6 +124,8 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
   put('settings', SETTINGS, { ...SETTINGS_HERE, languages: spoken === 'en' ? ['en', 'zh'] : ['zh', 'en'], authors: [...SETTINGS_HERE.authors!, ...Object.entries(PLAYED).map(([person, one]) => ({ id: one.author, name: one[spoken], url: '', avatar: '', bio: '', person }))] }, 'update');
   auth.setPerson(OWNER, OWNER_HERE.name, OWNER_HERE.email, find(OWNER_HERE.avatar));
   for (const [person, { email, avatar }] of Object.entries(PLAYED)) store.db.query("INSERT INTO people (id, name, email, created_at, may, let_in, avatar) VALUES (?, ?, ?, ?, 'write', ?, ?)").run(person, nameOf(person, spoken), email, '2026-06-01T09:00:00+08:00', store.last(), avatar);
+  // They have been here: nobody signs in with this, it only says when.
+  for (const person of Object.keys(PLAYED)) store.db.query("INSERT INTO sessions (hash, expires_at, device, created_at, seen_at, person) VALUES (?1, ?2, '', ?3, ?3, ?4)").run(crypto.randomUUID(), Date.now() + 366 * 86_400_000, new Date().toISOString(), person);
   for (const { id, en, set } of Object.values(SPACES)) put('space', id, { ...set, ...(en && spoken === 'en' ? { name: en } : {}) });
   store.set('space', SPACES.club!.id, { says: CLUB_SAYS[spoken] });
   for (const [space, conventions] of Object.entries(CONVENTIONS)) store.set('space', space, { conventions });
@@ -219,6 +221,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
   for (const one of AGENT_DOES) if (!one.spoken || one.spoken === spoken) await ask(one.name, one.arguments, one.by);
   auth.allowAgent(helpers.get(AGENT)!.id, { asks: ['publish', 'delete', 'manage'] });
   helpers.set(AGENT, auth.agent(helpers.get(AGENT)!.id)!);
+  store.db.query('UPDATE agents SET seen_at = ?').run(new Date().toISOString());
   for (const { name, arguments: given } of AGENT_ASKS) await ask(name, given);
   const inBoth = (post: string, lang: string) => store.get('post', post)!.lang === lang || store.get('post', post)!.langs.includes(lang);
   for (const { by, post, lang, on, text } of ASKS) if (inBoth(post, lang)) app.remarks.add(store.get('post', post)!, lang, on, text, by);

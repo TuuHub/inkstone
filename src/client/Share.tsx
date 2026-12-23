@@ -108,10 +108,10 @@ function WithPeople({ place, isIn, sees }: { place: string; /** Whether they see
             ...(person.seenAt ? [] : [{ id: 'link', label: t('New link'), icon: 'link' as const, apart: true, run: () => again(person) }]),
             { id: 'off', label: t('Remove'), icon: 'close', danger: true, apart: Boolean(person.seenAt), run: () => void takeBack(person, place) },
           ];
-          const note = person.seenAt ? (isIn(person) ? t('Sees the whole space') : '') : person.waits ? t('Not here yet') : t('Link expired');
+          const note = person.seenAt ? '' : person.waits ? t('Not here yet') : t('Link expired');
           return (
             <li key={person.id}>
-              <div className="lend-one">
+              <div className="lend-one" title={isIn(person) ? t('Sees the whole space') : undefined}>
                 <ByMark by={person.id} size={24} />
                 <span className="lend-name">{calledOf(person)}{note && <span>{note}</span>}</span>
                 {lent ? <LentLevel value={lent.may} label={calledOf(person)} more={more} onChange={(may) => change(person, may)} /> : <span className="lend-fixed">{person.without.length ? t('Custom@may') : PERSON_MAY[person.may]}</span>}

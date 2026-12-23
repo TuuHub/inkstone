@@ -449,6 +449,25 @@ test.describe('on a phone', () => {
     await expect(textOf(page)).toContainText('Hello.');
   });
 
+  test('a row of the list says who waits with a face, and how far along a post is with a sign behind its title', async ({ inside: page }) => {
+    await page.goto('/all');
+    const row = page.locator('.entry').filter({ hasText: 'Four Books I Read Again This Year' });
+    await expect(row.locator('.entry-need .entry-words')).toHaveText('Waiting for you');
+    await expect(row.locator('.entry-need .whose > *')).toHaveCount(1);
+    // Who it is, and all that waits, is there for whoever asks or listens.
+    await expect(row.locator('.entry-need')).toHaveAccessibleName(/ waits for an answer/u);
+    await expect(row.locator('.entry-mark')).toHaveAttribute('title', 'Ready');
+    // The title takes two lines here, and the sign is on the second.
+    const [behind, lines] = await row.locator('.entry-title').evaluate((title) => {
+      const words = [...title.querySelector('a')!.getClientRects()];
+      const sign = title.querySelector('.entry-mark')!.getBoundingClientRect();
+      return [sign.left - words.at(-1)!.right, words.length] as const;
+    });
+    expect(lines).toBe(2);
+    expect(behind).toBeGreaterThan(0);
+    expect(behind).toBeLessThan(16);
+  });
+
   test('in Safari a tap under a text goes on writing above the keyboard', async ({ inside: page }) => {
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
     await page.goto('/p/demo-trip');

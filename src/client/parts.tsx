@@ -45,6 +45,12 @@ export function Face({ of, size = 20 }: { of: Pick<Author, 'id' | 'person' | 'av
   return <Portrait look={authorLook(of, useWorld().library.faces ?? {})} size={size} />;
 }
 
+/** One or several authors: their faces, one before the other, and then their names. */
+export function Names({ of }: { of: Author[] }) {
+  const names = listed(of.map(({ name }) => name || t('Untitled')));
+  return <><span className="whose">{of.map((author) => <Face key={author.id} of={author} size={18} />)}</span><span title={of.length > 1 ? names : undefined}>{names}</span></>;
+}
+
 /** A name on the left, what can be set on the right. */
 export function Row({ icon, name, field, children }: { icon?: IconName; name: string; field?: string; children: React.ReactNode }) {
   return <div className="prop" data-field={field}><span className="prop-name">{icon && <Icon name={icon} />}<span>{name}</span></span><div className="prop-value">{children}</div></div>;
@@ -111,6 +117,22 @@ export function useStandingWords(post: Post): string {
   if (back || standing === 'deferred') return untilWords(post.deferred);
   if (standing === 'writing' && !hasSteps(room)) return t('Draft');
   return STAGES.includes(standing as Stage) ? stageName(standing as Stage, room) : STATE_NAMES[standing];
+}
+
+/**
+ * The same in a list, where a sign takes the place of the word: only a day, and what went wrong, are written out.
+ * `known`: what the heading over it says already.
+ */
+export function StandingMark({ post, known = false }: { post: Post; known?: boolean }) {
+  const standing = useStanding(post);
+  const words = useStandingWords(post);
+  const site = useRoom(post).kind === 'site';
+  const today = useToday();
+  const late = isBack(post, today) && site;
+  const until = (late || standing === 'deferred') && post.deferred !== 'someday' ? post.deferred : '';
+  const said = standing === 'trouble' ? words : post.due ? moment(post.due.at) : until && (until === dayOf() ? t('Today') : day(`${until}T00:00`));
+  if (!said && (known || standing === 'archived')) return null;
+  return <span className="entry-mark" data-state={standing} title={words}><Dot state={late ? 'deferred' : standing} />{said && <span aria-hidden="true">{said}</span>}<span className="unseen">{words}</span></span>;
 }
 
 /** A one-line field that keeps what is typed to itself until it is done. */

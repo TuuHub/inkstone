@@ -32,10 +32,8 @@ export function Tags({ sideOpen }: { sideOpen: boolean }) {
           <ul className="tag-list">
             {tags.map((tag) => (
               <li key={tag.id} {...rowKeys(() => tagMenu(world, tag), tag.name)} onContextMenu={(event) => openMenu(event, tagMenu(world, tag), tag.name)}>
-                <Icon name="tag" />
                 <Link to={to.tag(tag.id)}>{tag.name}</Link>
-                {tag.slug !== tag.name && <span className="tag-slug">{tag.slug}</span>}
-                <span className="tag-count">{t('{n} post|{n} posts', { n: counts.get(tag.id) ?? 0 })}</span>
+                <span className="tag-count" title={t('{n} post|{n} posts', { n: counts.get(tag.id) ?? 0 })}>{counts.get(tag.id) ?? 0}</span>
                 <Pop label={tag.name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
                   {(close) => <Menu items={tagMenu(world, tag)} onDone={close} />}
                 </Pop>
@@ -116,7 +114,7 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
               </Row>
             ))}
           </div>
-          {posts.length ? <Entries posts={posts} /> : <p className="tag-none">{t('Nothing here yet')}</p>}
+          {posts.length ? <Entries posts={posts} tag={tag.id} /> : <p className="tag-none">{t('Nothing here yet')}</p>}
         </div>
       </div>
     </>
