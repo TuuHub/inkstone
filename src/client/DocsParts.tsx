@@ -22,7 +22,7 @@ export const Shelf = ({ groups, doc, A }: { groups: Group[]; doc: string; A: Doc
 /** The mark over a page's title: the tool it is about, or what it is about. The first page has Inkstone's. */
 export const DocFace = ({ groups, doc }: { groups: Group[]; doc: string }) => {
   const icon = groups.flatMap(({ docs }) => docs).find(([id]) => id === doc)?.[2];
-  return icon && <div className="doc-face" data-tool={isTool(doc) || undefined}>{doc === 'start' ? <Ring size={26} /> : <DocSign doc={doc} icon={icon} size={isTool(doc) ? 24 : 22} />}</div>;
+  return icon && <div className="doc-face" data-tool={isTool(doc) || undefined}>{doc === 'start' ? <Ring size={26} /> : <DocSign doc={doc} icon={icon} />}</div>;
 };
 
 /** What comes after the text: on the first page the tools it works with, on each the pages before and after. */
@@ -35,7 +35,7 @@ export const DocEnd = ({ groups, doc, label, A }: { groups: Group[]; doc: string
     <>
       {tools && (
         <nav className="doc-tools" aria-label={tools.name}>
-          {tools.docs.map(([id, name, icon]) => <A key={id} doc={id}><DocSign doc={id} icon={icon} size={22} />{name}</A>)}
+          {tools.docs.map(([id, name, icon]) => <A key={id} doc={id}><DocSign doc={id} icon={icon} />{name}</A>)}
         </nav>
       )}
       <nav className="doc-near" aria-label={label}>

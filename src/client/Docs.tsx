@@ -272,7 +272,7 @@ export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: bool
     <>
       <Head sideOpen={sideOpen || Boolean(alone)}>
         {!sideOpen && (
-          <Pop label={t('Docs')} button={(props) => <Button {...props}>{alone && <Ring size={18} />}{t('Docs')}<Icon name="down" size={12} /></Button>}>
+          <Pop label={t('Docs')} button={(props) => <Button {...props}>{alone && <Ring size={18} />}{t('Docs')}<Icon name="down" small /></Button>}>
             {(close) => <Menu onDone={close} items={GROUPS.flatMap(({ docs }, group) => docs.map(([id, label, icon], index) => ({ id, label, icon: <DocSign doc={id} icon={icon} />, checked: id === doc, apart: group > 0 && index === 0, run: () => go(to.doc(id)) })))} />}
           </Pop>
         )}

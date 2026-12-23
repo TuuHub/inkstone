@@ -25,5 +25,6 @@
 .corners code, .shadows code { display: block; margin-top: var(--space-2); }
 .shadows { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .shadows i { display: block; width: 120px; height: 72px; border-radius: var(--radius-m); background: var(--raise); }
-.signs { display: grid; grid-template-columns: repeat(auto-fill, var(--size-touch)); }
+.signs { --icon: 20px; display: grid; grid-template-columns: repeat(auto-fill, var(--size-touch)); }
 .signs > * { display: grid; place-items: center; height: var(--size-touch); }
+.beside { display: flex; align-items: center; gap: var(--space-2); }

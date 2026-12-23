@@ -152,7 +152,7 @@ function AudioView(props: NodeViewProps) {
         onClick={() => { if (now.on) player.current!.pause(); else void player.current!.play().catch(() => setBad(true)); }}
       >
         {art.url && <img src={art.url} alt="" referrerPolicy="no-referrer" />}
-        <span className="song-play"><Icon name={now.on ? 'pause' : 'play'} size={18} /></span>
+        <span className="song-play"><Icon name={now.on ? 'pause' : 'play'} /></span>
       </button>
       <div className="ed-audio-text">
         <NodeViewContent className="ed-audio-title" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={card.live ? t('Title') : ''} />
@@ -219,7 +219,7 @@ function PaperView(props: NodeViewProps) {
   }
   return (
     <NodeViewWrapper className="ed-block ed-card ed-paper" data-selected={selected ? '' : undefined}>
-      <span className="ed-paper-sign" contentEditable={false} onMouseDown={(event) => { event.preventDefault(); card.select(); }}><Icon name="file" size={18} /></span>
+      <span className="ed-paper-sign" contentEditable={false} onMouseDown={(event) => { event.preventDefault(); card.select(); }}><Icon name="file" /></span>
       <div className="ed-paper-text">
         <NodeViewContent className="ed-paper-title" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={card.live ? t('Title') : ''} />
         <span className="ed-paper-about" contentEditable={false} data-bad={file.trouble ? '' : undefined}>{file.trouble ?? file.waiting ?? aboutFile(face)}</span>
