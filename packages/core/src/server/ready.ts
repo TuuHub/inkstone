@@ -10,13 +10,15 @@ export interface Made {
   headers: Record<string, string>;
   /** The posts it was made of, where that is not all of them. */
   of?: string[];
+  /** For one person alone: only its mark is held. */
+  isTheirs?: boolean;
 }
-interface Kept extends Omit<Made, 'body'> {
+interface Kept extends Omit<Made, 'body' | 'isTheirs'> {
   turn: string;
   now: () => string;
   /** Tells whoever asks again that nothing is new. */
   mark: string;
-  /** Null when it is too large to be held. */
+  /** Null when it is too large to be held, or for one person alone. */
   body: Bytes | null;
   zipped: Bytes | null;
   size: number;
@@ -76,9 +78,9 @@ export class Ready {
       if (there.body) return this.answer(there, there.body, request.headers);
     }
     if (there) this.size -= there.size;
-    const { body, headers, of } = make();
+    const { body, headers, of, isTheirs } = make();
     const whole = new TextEncoder().encode(body);
-    const isHeld = whole.length <= this.room / 4;
+    const isHeld = !isTheirs && whole.length <= this.room / 4;
     const it: Kept = { turn: turn(of), now: () => turn(of), of, headers, mark: markOf(whole), body: isHeld ? whole : null, zipped: null, size: isHeld ? whole.length : 0 };
     this.kept.set(key, it);
     this.size += it.size;

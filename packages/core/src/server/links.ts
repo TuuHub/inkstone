@@ -59,6 +59,9 @@ export class Links {
     return walk(content, lang) as Of;
   }
 
+  /** Another number each time that one of these may be somewhere else. */
+  changed(posts: string[]): number { return this.out.changed(...posts); }
+
   /** The posts that are out and lead to this one. */
   to(id: string): { post: string; space: string; slug: string }[] {
     return this.store.db.query<{ post: string; space: string; slug: string }, [string, string]>('SELECT post, space, slug FROM published WHERE post <> ? AND instr(content, ?) > 0').all(id, this.at + id);

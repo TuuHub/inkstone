@@ -3,7 +3,7 @@
 //   bun tests/load/ask.ts <folder> [--of '<command that starts the server>'] [--only read,type] [--json <file>]
 // Takes wrk for what comes over plain requests. Never point it at somebody else's server.
 
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -12,11 +12,15 @@ import * as Y from 'yjs';
 import { readPack } from '#core/shared/packs.ts';
 import { BLOCKS, BODY, readBody, writeBody } from '#core/shared/protocol.ts';
 
-const { values, positionals: [from] } = parseArgs({ allowPositionals: true, options: { of: { type: 'string', default: 'bun build/server/main.js' }, only: { type: 'string' }, json: { type: 'string' }, seconds: { type: 'string', default: '3' }, cwd: { type: 'string', default: '.' } } });
+const { values, positionals: [from] } = parseArgs({ allowPositionals: true, options: { of: { type: 'string', default: 'bun build/server/main.js' }, only: { type: 'string' }, json: { type: 'string' }, seconds: { type: 'string', default: '3' }, cwd: { type: 'string', default: '.' }, picture: { type: 'string', default: 'demo/media/cabin.jpg' } } });
 const { origin, cookies, key, posts } = JSON.parse(readFileSync(join(from!, 'load.json'), 'utf8')) as { origin: string; cookies: string[]; key: string; posts: number };
 const wanted = values.only?.split(',');
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-load-'));
 cpSync(from!, folder, { recursive: true });
+// A picture as a phone takes them, by the name it would have.
+const PICTURE = `${'0'.repeat(32)}.jpg`;
+mkdirSync(join(folder, 'media'), { recursive: true });
+cpSync(values.picture, join(folder, 'media', PICTURE));
 
 // --- The server, and what it uses ---------------------------------------------------
 
@@ -65,6 +69,23 @@ if (part('site')) {
   await ask('a site: all, brief', '/api/site/posts?brief', site);
   const mark = (await fetch(`${origin}/api/site/posts?brief`, { headers: site })).headers.get('etag') ?? '';
   await ask('a site: all, nothing new', '/api/site/posts?brief', { ...site, 'If-None-Match': mark });
+}
+if (part('media')) {
+  await ask('a picture', `/media/${PICTURE}`);
+  await ask('a picture, made smaller', `/media/${PICTURE}?w=800`);
+}
+if (part('share')) {
+  // Anybody who has the link, to one note and to a space of thousands.
+  const share = async (what: string) => {
+    const answer = await fetch(`${origin}/api/${what}/share`, { method: 'POST', headers: { cookie: cookies[0]!, origin, 'content-type': 'application/json' }, body: JSON.stringify({ open: true, under: false }) });
+    if (!answer.ok) throw new Error(`${what}: ${answer.status} ${await answer.text()}`);
+    return (await answer.json() as { shared: { key: string } }).shared.key;
+  };
+  const [note, space] = [await share('posts/post-000007'), await share('spaces/load-notes')];
+  await ask('a shared note', `/api/note/${note}`);
+  await ask('a shared space', `/api/note/${space}`);
+  await ask('its page', `/n/${space}`);
+  await ask('a song in it', `/api/note/${space}/songs/1440833098`);
 }
 if (part('app')) {
   await ask('the app', '/');

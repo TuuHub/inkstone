@@ -2,13 +2,15 @@
 // and, where the owner lets them, say something in the margin under a name they
 // give. Nobody checks that name, so it is only ever shown as a guest's.
 
-import { ID, isByHand, notesIn, type Post, type Remark, type Shared, type ShareHow, type Space } from '../shared/model.ts';
+import { ID, byPlace, isByHand, type Post, type Remark, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import type { GuestNote, GuestRemark } from '../shared/protocol.ts';
 import { findPlace, findWords, makePlace, type Quoted, type Range } from '../shared/text/places.ts';
 import { readPostLink } from '../shared/text/posts.ts';
 import { hash, secret } from './auth.ts';
 import type { Database } from './db.ts';
+import { Kept } from './held.ts';
 import type { Links } from './links.ts';
+import { markOf } from './ready.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
@@ -27,8 +29,10 @@ const MINUTE = 60_000;
 const PACE = { guest: [10, MINUTE], note: [120, 60 * MINUTE], code: [20, MINUTE] } as const;
 
 export interface Guest { id: string; name: string }
-/** One page that a link leads to, what it was shared as, and every page the same link leads to. */
-export interface Lent { post: Post; shared: Shared; all: Post[]; space: Space | null }
+/** What a link leads to: every page, the first one first. `turn`: another word when it is not what it was. */
+interface Lot { shared: Shared; all: Map<string, Post>; space: Space | null; pages: GuestNote['pages']; turn: string }
+/** One of them. */
+export interface Lent extends Lot { post: Post }
 export type Trouble = 'gone' | 'closed' | 'name' | 'text' | 'place' | 'pace' | 'full' | 'theirs' | 'code';
 type Said = { name?: unknown; id?: unknown; text?: unknown; parent?: unknown; at?: { from?: unknown; to?: unknown } | null; quote?: unknown };
 const tidy = (value: unknown) => String(value ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/gu, ' ').trim();
@@ -53,21 +57,36 @@ export class Guests {
     return next;
   }
 
-  /** `page`: one under it, where those come along. Asked anew each time, so one that is moved away is out of reach at once. */
+  /** `page`: one under it, where those come along. One that is moved away is out of reach at once. */
   lent(key: string, page = ''): Lent | null {
-    const posts = this.store.list('post');
-    const first = posts.find((post) => post.shared?.key === key && !post.archivedAt);
-    // How to write in a space is said to agents, and whoever shares a book or a space does not think of it. Its own link leads there.
-    const toAgents = new Set(this.store.list('space').map(({ conventions }) => conventions));
-    const near = (space: string, under = '') => notesIn(posts, space, under).filter(({ id }) => !toAgents.has(id));
+    const lot = this.lot(key);
+    const post = page ? lot?.all.get(page) : lot?.all.values().next().value;
+    return lot && post ? { ...lot, post } : null;
+  }
+
+  private keys = new Kept<Map<string, Post | Space>>(1);
+  private near = new Kept<Map<string, Post[]>>(1);
+  private lots = new Kept<Lot>(64);
+  private lot(key: string): Lot | null {
+    const turn = String(this.store.changed('post', 'space'));
+    const first = this.keys.of('', turn, () => {
+      const [posts, spaces] = [this.store.list('post').filter(({ archivedAt }) => !archivedAt), this.store.list('space').filter(isByHand)];
+      // What goes by date has nothing under it, and no first page.
+      return new Map([...posts, ...spaces].toReversed().flatMap((one) => (one.shared ? [[one.shared.key, one] as const] : [])));
+    }).get(key);
+    return first?.shared ? this.lots.of(key, turn, () => this.gather(first, first.shared!)) : null;
+  }
+  private gather(first: Post | Space, shared: Shared): Lot {
+    const near = (space: string, under = '') => (this.near.of('', String(this.store.changed('post', 'space')), () => {
+      // How to write in a space is said to agents, and whoever shares a book or a space does not think of it. Its own link leads there.
+      const toAgents = new Set(this.store.list('space').map(({ conventions }) => conventions));
+      return Map.groupBy(this.store.list('post').filter(({ id, archivedAt, keptAs }) => !archivedAt && !keptAs && !toAgents.has(id)), ({ space: at, under: over }) => `${at} ${over}`);
+    }).get(`${space} ${under}`) ?? []).toSorted(byPlace);
     const down = (post: Post): Post[] => [post, ...near(post.space, post.id).flatMap(down)];
-    // What goes by date has nothing under it, and no first page.
-    const space = first ? null : this.store.list('space').find((one) => one.shared?.key === key && isByHand(one)) ?? null;
-    const shared = (first ?? space)?.shared;
-    if (!shared) return null;
-    const all = space ? near(space.id).flatMap(down) : shared.under ? down(first!) : [first!];
-    const post = page ? all.find(({ id }) => id === page) : all[0];
-    return post ? { post, shared, all, space } : null;
+    const space = 'slug' in first ? null : first;
+    const all = new Map(('slug' in first ? shared.under ? down(first) : [first] : near(first.id).flatMap(down)).map((post) => [post.id, post]));
+    const pages = all.size > 1 ? Array.from(all.values(), ({ id, title, lang, under }) => ({ id, title, lang, under: all.has(under) ? under : '' })) : [];
+    return { shared, all, space, pages, turn: markOf(JSON.stringify([shared, space?.name, pages])) };
   }
 
   /** Whether a link asks nothing, or was told its code here before. Another code since then is asked for again. */
@@ -113,29 +132,36 @@ export class Guests {
 
   /** Only what guests began: what the owner and agents say to each other stays theirs. */
   private threads(post: Post): Remark[] {
-    const here = this.store.list('remark').filter((remark) => remark.body === post.id);
+    const here = this.store.by('remark', 'body', post.id);
     const open = new Set(here.filter((remark) => !remark.parent && remark.by === 'guest' && !remark.closed).map(({ id }) => id));
     return here.filter((remark) => open.has(remark.parent ?? remark.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   /** A link to a page they have too stays with them. Any other goes where all readers go, or is words only. */
-  private linked(node: unknown, { shared, all }: Lent): unknown {
-    if (Array.isArray(node)) return node.map((one) => this.linked(one, { shared, all } as Lent));
+  private linked(node: unknown, lent: Lent, led: Set<string>): unknown {
+    if (Array.isArray(node)) return node.map((one) => this.linked(one, lent, led));
     if (typeof node !== 'object' || node === null) return node;
     const to = (href: string) => {
       const link = readPostLink(this.origin, href);
-      return !link ? href : all.some(({ id }) => id === link.id) ? `${this.origin}/n/${shared.key}/${link.id}${link.hash}` : this.links.outside(href);
+      return !link ? href : lent.all.has(link.id) ? `${this.origin}/n/${lent.shared.key}/${link.id}${link.hash}` : this.links.outside(href, '', led);
     };
     return Object.fromEntries(Object.entries(node).map(([key, value]) => [key,
       key === 'marks' && Array.isArray(value) ? value.flatMap((mark: { type: string; attrs?: { href?: unknown } }) => {
         if (mark.type !== 'link' || typeof mark.attrs?.href !== 'string') return [mark];
         const href = to(mark.attrs.href);
         return href ? [{ ...mark, attrs: { ...mark.attrs, href } }] : [];
-      }) : typeof value === 'string' && key !== 'text' && key !== 'type' ? to(value) : this.linked(value, { shared, all } as Lent)]));
+      }) : typeof value === 'string' && key !== 'text' && key !== 'type' ? to(value) : this.linked(value, lent, led)]));
   }
 
-  read(lent: Lent, guest: Guest | null): GuestNote {
-    const { post, shared, all, space } = lent;
+  /** Another word whenever a page is not what it was. `led`: the posts that it leads to. */
+  turn({ post, turn }: Lent, led: string[] = []): string {
+    const { title, lang, numbering, updatedAt } = post;
+    return JSON.stringify([turn, title, lang, numbering, updatedAt, this.store.revOf(post.id), this.store.changed('settings', 'block', 'remark'), led.length && this.links.changed(led)]);
+  }
+
+  /** `led`: takes the ids of the posts that its text leads to, but for those that they were given. */
+  read(lent: Lent, guest: Guest | null, led = new Set<string>()): GuestNote {
+    const { post, shared, space, pages } = lent;
     const doc = this.store.doc(post.id);
     const node = this.texts.read(doc);
     const place = (remark: Remark): GuestRemark['at'] => {
@@ -151,9 +177,9 @@ export class Guests {
       of: { name, logo, logoInk, accent, font },
       note: { title: post.title, lang: post.lang, numbering: post.numbering, updatedAt: post.updatedAt },
       // As it reads now, with nothing in it of how it was written or what was taken out.
-      text: this.linked(node.toJSON(), lent) as object,
+      text: this.linked(node.toJSON(), lent, led) as object,
       space: space?.name ?? '',
-      pages: all.length > 1 ? all.map(({ id, title, lang, under }) => ({ id, title, lang, under: all.some((other) => other.id === under) ? under : '' })) : [],
+      pages,
       page: post.id,
       me: guest?.name ?? null,
       remarks: shared.remarks ? this.threads(post).map((remark): GuestRemark => ({
@@ -164,17 +190,25 @@ export class Guests {
   }
 
   /** Whether a song is in what they were given, as only those are looked up for a guest. */
-  hasSong({ all }: Lent, id: string, source: string | null): boolean {
-    return all.some((post) => {
-      let found = false;
-      this.texts.read(this.store.doc(post.id)).descendants(({ type, attrs }) => { found ||= type.name === 'music' && String(attrs.id) === id && ((attrs.source as string | null) ?? null) === source; });
-      return found;
+  hasSong({ all, turn }: Lent, id: string, source: string | null): boolean {
+    return this.played.of(JSON.stringify([turn, id, source]), String(this.store.db.turn('bodies', 'body_updates')), () => {
+      // It lies in a text as it is, so only those few are read that have it somewhere.
+      const near = this.db.query<{ body: string }, [string, string]>(`
+        SELECT DISTINCT body FROM (SELECT body, state AS data FROM bodies UNION ALL SELECT body, data FROM body_updates)
+        WHERE body IN (SELECT value FROM json_each(?)) AND instr(data, CAST(? AS BLOB)) > 0`).all(JSON.stringify([...all.keys()]), id);
+      return near.some(({ body }) => {
+        let found = false;
+        this.texts.read(this.store.doc(body)).descendants(({ type, attrs }) => { found ||= type.name === 'music' && String(attrs.id) === id && ((attrs.source as string | null) ?? null) === source; });
+        return found;
+      });
     });
   }
+  private played = new Kept<boolean>(256);
 
+  private faces = new Kept<string>(256);
   /** What a link to it shows of it. */
-  face(post: Post): { title: string; opening: string } {
-    return { title: post.title, opening: this.texts.opening(this.texts.read(this.store.doc(post.id))).slice(0, 160) };
+  face({ id, title }: Post): { title: string; opening: string } {
+    return { title, opening: this.faces.of(id, String(this.store.revOf(id)), () => this.texts.opening(this.texts.read(this.store.doc(id))).slice(0, 160)) };
   }
 
   // --- What they say -------------------------------------------------------------------
