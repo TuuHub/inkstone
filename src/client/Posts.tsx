@@ -31,6 +31,7 @@ import { useWants, Wants } from './Wants.tsx';
 const inMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
 const inDay = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
 const inWeek = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+const inDiary = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', weekday: 'short' });
 const EMPTY: Partial<Record<Shelf, string>> = { all: t('Blank paper'), drafts: t('No drafts'), published: t('Nothing published yet') };
 const year = new Intl.DateTimeFormat(locale, { year: 'numeric' });
 const longMonth = new Intl.DateTimeFormat(locale, { month: 'long' });
@@ -100,7 +101,7 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
 
 const Day = ({ date, diary }: { date: string; diary?: boolean }) => <time className="entry-date" dateTime={date} title={moment(date)}><b>{new Date(date).getDate()}</b><span>{(diary ? inWeek : inMonth).format(new Date(date))}</span></time>;
 
-const When = ({ date, diary }: { date: string; diary?: boolean }) => <time className="entry-when" dateTime={date} title={moment(date)}>{inDay.format(new Date(date))}{diary && ` ${inWeek.format(new Date(date))}`}</time>;
+const When = ({ date, diary }: { date: string; diary?: boolean }) => <time className="entry-when" dateTime={date} title={moment(date)}>{(diary ? inDiary : inDay).format(new Date(date))}</time>;
 
 /** Who waits, its tags, its picture, and what can be done with it. */
 function Rest({ post, tags, glimpse, needs, narrow, diary }: Told) {

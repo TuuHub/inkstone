@@ -41,7 +41,7 @@ function leaveOf({ write, ...rest }: Rights): Leave {
 
 /** The one thing worth knowing of all of it. */
 function inShort({ write, publish, delete: removes, manage }: Rights): string {
-  if (publish === 'ask') return t('Asks before publishing');
+  if (publish === 'ask') return t('Asks first');
   if (removes === 'ask') return t('Asks before deleting');
   if (manage === 'ask') return t('Asks before changing settings');
   if (publish === 'do') return t('Can publish');

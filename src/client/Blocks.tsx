@@ -156,10 +156,10 @@ function List() {
   return (
     <div className="blocks" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void take(event.dataTransfer.files[0]); }}>
       <Wish placeholder={t('Describe a block, such as a book with its cover and a short review')} onMade={setTaking}>
-        <Pop label={t('New block')} button={(props) => <Button {...props}>{t('By hand')}</Button>}>
+        <Pop label={t('New block')} button={(props) => <Button {...props}>{t('Blank@block')}</Button>}>
           {(close) => <Menu onDone={close} items={STARTS.map(({ id, label, block }) => ({ id, label, hint: FORMS[block.form], run: () => make(world, block) }))} />}
         </Pop>
-        <Button onClick={() => files.current?.click()}>{t('Import from a file')}</Button>
+        <Button onClick={() => files.current?.click()}>{t('Import')}</Button>
         <input ref={files} type="file" accept=".html,.md,.txt,text/html" hidden onChange={(event) => { void take(event.target.files?.[0]); event.target.value = ''; }} />
       </Wish>
       {own.length > 0 && <Group name={t('Yours@blocks')} bare><div className="pics">{own.map((block) => <Tile key={block.name} block={block} />)}</div></Group>}
@@ -388,7 +388,7 @@ function One({ name }: { name: string }) {
     <div className="block-page">
       <header>
         <Line label={t('Name')} value={block.label} placeholder={name} onSave={(label) => set({ label: label.slice(0, 80) })} />
-        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw(name).then((n) => { void heard(ask.oldLooks(name), 0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} published post|Update {n} published posts', { n: waiting })}</Button>}
+        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw(name).then((n) => { void heard(ask.oldLooks(name), 0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} post|Update {n} posts', { n: waiting })}</Button>}
         <Tabs label={t('View@block')} value={asCode ? 'code' : 'form'} options={[['form', t('Form@block')], ['code', t('Code')]]} onChange={(view) => setAsCode(view === 'code')} />
         <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
           {(close) => (

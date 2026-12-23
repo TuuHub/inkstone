@@ -328,8 +328,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               {speaksFor.length > 0 && <span className="meta-for"><Icon name="bot" />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
               {!narrow && <Saved post={post} onHistory={() => setHistory(true)} />}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
-              {!note && writes && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" />{t('Add cover')}</button>}
-              {begins && <Follows post={post} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
+              {!note && writes && !post.shareImage && <button type="button" aria-label={t('Add cover')} onClick={() => setPicking(true)}><Icon name="image" />{!narrow && t('Add cover')}</button>}
+              {begins && <Follows post={post} bare={narrow} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
               {post.keptAs && <span className="meta-for">{post.keptAs === 'template' ? t('{n}, {date} and {author} are filled in when used') : t('{date} and {author} are filled in when used')}</span>}
             </p>
             <Facts post={post} fixed={!writes} onDown={toText} />
@@ -397,12 +397,12 @@ function Sheet({ of, label, onClose, children }: { of: string; label: string; on
 }
 
 /** What it begins as while nothing is written in it, and what it follows from then on. */
-function Follows({ post, onBegun }: { post: Post; onBegun: () => void }) {
+function Follows({ post, bare, onBegun }: { post: Post; /** Only its sign, where there is little room. */ bare: boolean; onBegun: () => void }) {
   const world = useWorld();
   useKeptPosts('template');
   const now = templateOf(world, post);
   return (
-    <Pop label={t('Template')} button={(props) => <button type="button" {...props}><Icon name={now ? iconOf(now) : 'template'} />{now ? titleIn(now) : t('Template')}</button>}>
+    <Pop label={t('Template')} button={(props) => <button type="button" aria-label={now ? undefined : t('Template')} {...props}><Icon name={now ? iconOf(now) : 'template'} />{now ? titleIn(now) : !bare && t('Template')}</button>}>
       {(close) => <Menu onDone={close} items={[...templateItems(world, post, now ? undefined : onBegun), { id: 'manage', label: t('Manage'), icon: 'gear', apart: true, run: () => go(to.templates()) }]} />}
     </Pop>
   );

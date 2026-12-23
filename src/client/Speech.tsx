@@ -116,7 +116,7 @@ function Service({ settings: { choice, keys, owner, models: { lines, fixed } } }
 }
 
 const Key = ({ maker, there }: { maker: Maker; there: boolean }) => (
-  <KeyRow name="API Token" there={there ? t('Set@key') : null} placeholder={maker === 'custom' ? t('Optional@key') : t('Enter API token')} onSave={(key) => api.setSpeechKey(maker, key).then((now) => heard(ask.speech, now))} />
+  <KeyRow name="API Token" there={there ? t('Set@key') : null} placeholder={maker === 'custom' ? t('Optional@key') : t('Paste here')} onSave={(key) => api.setSpeechKey(maker, key).then((now) => heard(ask.speech, now))} />
 );
 
 // --- How it sounds -----------------------------------------------------------------------

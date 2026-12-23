@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { isLent, MAIN, langsOf, postOfBody, type Post } from '#core/shared/model.ts';
+import { saidMaths } from '#core/shared/text/maths.ts';
 import { t, titled } from '#core/shared/words.ts';
 import { seek } from './FindBar.tsx';
 import { newTitled } from './conventions.tsx';
@@ -100,7 +101,7 @@ export function Command({ onClose }: { onClose: () => void }) {
         // Only what is new: with a thousand of them, reading all for each that comes in would never end.
         if (rev !== null && seen.current.get(body)?.rev === rev) continue;
         // A space where a block ends, or two words would be one.
-        const text = await sync.glance(body, (doc) => { const node = read(doc); return node.textBetween(0, node.content.size, ' ', ' '); });
+        const text = await sync.glance(body, (doc) => { const node = read(doc); return node.textBetween(0, node.content.size, ' ', (leaf) => (leaf.type.name === 'math' ? saidMaths(String(leaf.attrs.tex)) : ' ')); });
         seen.current.set(body, { rev, text });
         if (!current) return;
       }

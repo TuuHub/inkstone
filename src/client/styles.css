@@ -124,7 +124,7 @@
 .logo { flex: none; border-radius: 22%; object-fit: cover; }
 svg.logo { border-radius: 0; color: var(--ink); }
 .logo-ink { border-radius: 0; background: var(--ink); mask: center / contain no-repeat; }
-.side-scroll { flex: 1; min-height: 0; padding: var(--space-half) var(--space-3) var(--space-4); overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
+.side-scroll { flex: 1; min-height: 0; padding: var(--space-half) var(--space-3) var(--space-4); scroll-padding-block: var(--space-8); overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
 .side-scroll section + section { margin-top: var(--space-4); }
 .side-scroll h2 { padding: 0 var(--space-2) var(--space-1); font: var(--font-note); color: var(--ink-3); }
 
@@ -652,8 +652,9 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 [data-found] { animation: named 1.8s var(--ease); }
 @keyframes named { from, 60% { background-color: var(--accent-soft); } }
 
-.kept-list { max-width: 960px; margin: 0 auto; padding: 0 32px 96px; }
-.kept-list h2 { padding: 20px 0 6px; font-size: 13px; font-weight: 550; line-height: 20px; color: var(--ink-3); }
+.kept-list { max-width: 960px; margin: 0 auto; padding: var(--space-3) var(--space-8) calc(var(--space-12) * 2); }
+.kept-list h2 { padding: var(--space-5) 0 var(--space-1); font: var(--font-ui); font-weight: var(--weight-strong); color: var(--ink-3); }
+.kept-list section:first-child > h2 { padding-top: var(--space-3); }
 .kept-list .tag-list { max-width: none; padding: 0; }
 
 /* What was deleted: only names, so nothing in a row leads anywhere. */
@@ -932,12 +933,12 @@ button.agent-top:hover { background: var(--hover); }
   .block-out { position: static; grid-area: auto; }
   .block-in { grid-area: auto; }
 }
-.set-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; scroll-margin: 24px; }
+.set-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4); scroll-margin: 24px; }
 .set-key > div { display: flex; gap: 6px; }
 .set-key > div:last-child { justify-content: flex-end; }
 .set-key > div:not(:last-child) > .button { margin-left: -10px; }
-.set-more { display: grid; gap: 12px; }
-.set-key label { display: grid; gap: 6px; }
+.set-more { display: grid; gap: var(--space-4); }
+.set-key label { display: grid; gap: var(--space-1); }
 .set-key textarea.set-code { height: auto; padding-block: 8px; font: 13px/1.6 var(--code); resize: vertical; white-space: pre; }
 .set-bad { margin-left: 10px; color: var(--danger); }
 .set-key .set-into { align-items: center; gap: 12px; }
@@ -2250,11 +2251,15 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sets h1 { min-height: 0; margin-bottom: calc(var(--space-1) * -1); padding-left: 0; font: var(--font-touch-title); letter-spacing: -.015em; }
   .trash-what { display: grid; }
   .tag-page > .line { margin-block: 0 var(--space-1); }
-  .tag-page > .line input { font: var(--font-touch-title); letter-spacing: -.015em; }
+  .tag-page > .line input, .block-page > header .line input { font: var(--font-touch-title); letter-spacing: -.015em; }
   .tag-list { padding: 6px 20px calc(72px + var(--foot)); }
   .tag-list li > a, .trash-what > b { font: var(--font-touch-second); }
-  .kept-list { padding: 0 20px calc(72px + var(--foot)); }
+  .kept-list { padding: 6px 20px calc(72px + var(--foot)); }
+  .kept-list h2 { font: var(--font-touch-note); font-weight: 600; }
   /* Has a line of its own, over what can be done. */
+  .space-used > p:last-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); font: var(--font-touch-note); }
+  /* What is typed has the letters of a field on a phone, and its name goes with it. */
+  .facts { font: var(--font-touch-second); }
   .agent-in footer { flex-wrap: wrap; gap: 0; justify-content: space-between; }
   .agent-in footer > span:not(:empty) { flex: 1 0 100%; order: -1; padding-top: var(--space-3); }
   .agent-in ul { column-gap: var(--space-4); }
@@ -2264,10 +2269,11 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .blocks .pics { --in-row: 2; }
   .wish > div { flex-wrap: wrap; row-gap: 4px; }
   .wish > div > .button-main { margin-left: auto; }
-  /* Three words side by side go under what they are about. */
-  .set-fold > .set-row:has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding-block: 12px; }
-  .set-fold > .set-row > div:has(> .segments) { grid-column: 1 / -1; }
-  .set-fold > .set-row .segments { width: 100%; }
+  /* Three words side by side go under what they are about, unless they are as short as in Chinese. */
+  .set-fold > .set-row .segments:lang(zh) button { padding-inline: var(--space-2); }
+  .set-fold > .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding-block: 12px; }
+  .set-fold > .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; }
+  .set-fold > .set-row:not(:lang(zh)) .segments { width: 100%; }
   /* Between the line at the top and the text, where it lies over nothing. Only while the changes are gone through does it stay at hand. */
   .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) var(--space-5) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); translate: none; }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
@@ -2301,7 +2307,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
 @media (pointer: coarse) {
   /* Under 16px, iOS zooms the page into a field when it takes focus. */
-  :is(input, textarea):not(.title, .tag-page > .line > *) { font-size: max(16px, calc(15px * var(--type))) !important; }
+  :is(input, textarea):not(.title, .tag-page > .line > *, .block-page > header .line > *) { font-size: max(16px, calc(15px * var(--type))) !important; }
   :is(.dialog-block .button, .want > .button, .fill-picture .button) { --h: var(--size-finger); }
   .sites { --h: var(--size-finger); --round: calc(var(--h) / 2); --sides: var(--space-4); }
   /* What scrolls is as high as a finger needs, over the edges of what is seen of it. */
@@ -2338,6 +2344,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .ed-bar form button { padding: 0 10px; }
   .ed-bar-kind .icon:last-child { display: none; }
   .ed-bar-line { margin: 0 2px; }
+  /* Of three and more the faces are enough, or they take the whole line. */
+  .meta-by > .whose:has(> :nth-child(3)) + span { position: absolute; clip-path: inset(50%); }
   .meta button { position: relative; }
   .meta button::before { content: ''; position: absolute; inset: -6px 0; }
   /* Nothing hovers here, so what waits for a pointer cannot. */

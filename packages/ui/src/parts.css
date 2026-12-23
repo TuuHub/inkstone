@@ -50,10 +50,11 @@
 :is(.menu, .picker ul)::after { bottom: calc(var(--pad) * -1); margin-top: calc(var(--fade) * -1); background: var(--more) center bottom 5px / 14px no-repeat, linear-gradient(transparent, var(--raise) 62%); }
 :is(.menu, .picker ul)[data-above]::before, :is(.menu, .picker ul)[data-below]::after { opacity: 1; }
 
-.picker { display: flex; flex-direction: column; min-height: 0; }
-/* The words in the field stand over those in the rows. */
-.picker input { flex: none; height: var(--size-touch); padding: 0 var(--space-3); border-bottom: 1px solid var(--line); }
-.picker-note { padding: var(--space-3); color: var(--ink-3); }
+.picker { --lead: var(--space-3); display: flex; flex-direction: column; min-height: 0; }
+/* The words in the field stand over those in the rows, and over those that say there are none. */
+.picker input { flex: none; height: var(--size-touch); padding: 0 var(--lead); border-bottom: 1px solid var(--line); }
+.picker-note { padding: var(--space-3) var(--lead); color: var(--ink-3); }
+.picker ul > .picker-note { padding-inline: calc(var(--lead) - var(--pad)); }
 .picker-group { padding: var(--space-3) var(--space-2) var(--space-1); font: var(--font-note); color: var(--ink-3); }
 .picker-group:first-child { padding-top: var(--space-1); }
 .hang-picker { width: 280px; }
@@ -86,10 +87,12 @@
 .dialog-in { display: flex; flex-direction: column; min-height: 0; max-height: inherit; }
 
 .dialog-command { width: min(600px, calc(100vw - 24px)); margin-top: min(0.16 * var(--tall, 100dvh), calc(var(--space-16) * 2)); }
-.dialog-command .picker { max-height: min(440px, 0.7 * var(--tall, 100dvh)); }
-.dialog-command .picker input { height: 52px; padding: 0 var(--space-4); font: var(--font-lead); }
+.dialog-command .picker { --lead: var(--space-4); max-height: min(440px, 0.7 * var(--tall, 100dvh)); }
+.dialog-command .picker input { height: 52px; font: var(--font-lead); }
 .dialog-command .picker ul { --pad: var(--space-2); padding-top: var(--space-1); }
 .dialog-command .row { min-height: 36px; }
+/* What is said of them begins at one place in all of them. */
+.dialog-command .row-hint { flex: 0 0 55%; max-width: none; }
 
 .dialog-sure { width: min(380px, calc(100vw - 32px)); }
 .dialog-sure .dialog-in { gap: var(--space-1); padding: var(--space-6); }
@@ -173,6 +176,8 @@
 .segments[data-none]::before { opacity: 0; }
 .segments button { position: relative; min-width: 0; height: calc(var(--h) - 2 * var(--pad)); padding: 0 var(--sides); border-radius: calc(var(--round) - var(--pad)); color: var(--ink-3); text-align: center; white-space: nowrap; transition: color var(--quick); }
 .segments button > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+/* As wide as the window it is in: its words have what is left of their share. */
+.dialog .segments button { padding-inline: var(--space-half); }
 .segments button:hover { color: var(--ink-2); }
 .segments button[aria-pressed='true'] { color: var(--ink); font-weight: 550; }
 
@@ -308,9 +313,8 @@ form.set-row > input.field + div { flex: none; }
   .hang::before { content: ''; position: absolute; z-index: 3; top: var(--space-2); left: calc(50% - 18px); width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--line-2); }
   @keyframes sheet-in { from { translate: 0 var(--sheet-high, 100%); } }
   .hang .row { gap: var(--space-3); min-height: calc(var(--size-finger) + 2 * var(--space-2)); padding-inline: var(--space-4); font: var(--font-touch-second); }
-  .hang .picker { max-height: calc(0.72 * var(--tall, 100dvh)); }
+  .hang .picker { --lead: var(--space-4); max-height: calc(0.72 * var(--tall, 100dvh)); }
   .hang .picker ul { max-height: none; }
-  .hang .picker input { padding-inline: var(--space-4); }
 
   .hang.hang:has(> .menu) { --sheet: light-dark(var(--ground), #1b1b1a); display: flex; flex-direction: column; overflow: hidden; background: var(--sheet); }
   .hang > .menu { --inside: calc(var(--round) - var(--space-2)); min-height: 0; max-width: none; max-height: none; padding: 0; border-radius: var(--inside); outline: none; }
@@ -331,8 +335,10 @@ form.set-row > input.field + div { flex: none; }
   .hang .menu-tiles .row-label { flex: none; max-width: 100%; }
   .menu-tiles .row-count { position: absolute; top: var(--space-2); left: calc(50% + var(--icon) / 2 + var(--space-half)); color: var(--ink-3); }
 
-  .hang:has(> .menu-beside) { min-height: min(320px, calc(0.6 * var(--tall, 100dvh))); }
-  .hang.menu-beside { position: absolute; scroll-snap-align: none; z-index: 4; inset: 0 !important; width: auto; max-height: none; box-shadow: none; animation: beside-over var(--slow) var(--ease); }
+  /* One over the other: the sheet is as high as the longer of the two. */
+  .hang.hang:has(> .menu-beside) { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: min(320px, calc(0.6 * var(--tall, 100dvh))); }
+  .hang:has(> .menu-beside) > * { grid-area: 1 / 1; }
+  .hang.menu-beside { scroll-snap-align: none; z-index: 4; width: auto; max-height: none; margin: calc(var(--space-5) * -1) calc(var(--pad) * -1) calc((var(--pad) + var(--foot, 0px)) * -1); box-shadow: none; animation: beside-over var(--slow) var(--ease); }
   @keyframes beside-over { from { translate: 30% 0; opacity: 0; } }
   .menu-back { display: flex; flex: none; color: var(--ink-2); }
   .tip { display: none; }
@@ -455,7 +461,10 @@ form.set-row > input.field + div { flex: none; }
   /* A question ends in two of one width, 12 from its edges: 22 and 12 are 34. */
   .dialog-sure, .dialog-set, .dialog-command { --round: var(--radius-sheet); }
   .dialog-command .row { min-height: var(--size-touch); padding-inline: var(--space-3); }
-  .dialog-command .picker input { padding-inline: var(--space-5); }
+  /* Side by side, neither the name nor what is said of it could be read. */
+  .dialog-command .row:has(> .row-hint) { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 0; padding-block: var(--space-2); }
+  .dialog-command .row:has(> .row-hint) > :is(.row-label, .row-hint) { grid-column: 2; max-width: none; }
+  .dialog-command .picker { --lead: var(--space-5); }
   .dialog-command .picker-group { padding-inline: var(--space-3); }
   .dialog-sure .dialog-in { padding: var(--space-5) var(--space-5) var(--space-3); }
   .dialog-foot { margin-inline: calc(var(--space-2) * -1); }

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ABILITIES, ASKABLE, LEVELS, may, way, withLeave } from '#core/shared/may.ts';
+import { ABILITIES, ASKABLE, LEVELS, levelIn, may, way, withLeave } from '#core/shared/may.ts';
 import type { FromServer, Want } from '#core/shared/protocol.ts';
 import { Place } from './fakes.ts';
 
@@ -48,6 +48,14 @@ async function until(is: () => unknown): Promise<void> {
   for (let tries = 0; tries < 200; tries += 1) { if (is()) return; await Bun.sleep(10); }
   throw new Error('It never came to that.');
 }
+
+test('how far somebody goes in a space is the most that lets them', () => {
+  const since = '2026-01-01T00:00:00Z';
+  const reach = { may: 'read', without: [], spaces: [], places: { 'space-club': { may: 'suggest', since } } } as const;
+  expect(levelIn(reach, 'space-club')).toBe('suggest');
+  expect(levelIn(reach, 'space-other')).toBe('read');
+  expect(levelIn({ ...reach, may: 'write', spaces: null }, 'space-club')).toBe('write');
+});
 
 test('what is asked for is what may not be done, and leave is for that one thing', () => {
   for (const level of LEVELS) for (const without of [[], ['publish'], ['delete', 'manage']] as const) {

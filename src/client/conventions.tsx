@@ -94,15 +94,11 @@ export function Conventions() {
   return (
     <Group
       name={t('Writing conventions')}
-      tail={(
-        <div className="set-tail">
-          {without.length > 0 && (
-            <Pop label={t('Writing conventions')} className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" {...props}>{t('Add')}</Button>}>
-              {(close) => <Add spaces={without} onDone={close} />}
-            </Pop>
-          )}
-          <Ask of="agents" at={t('Writing conventions')} />
-        </div>
+      about={<Ask of="agents" at={t('Writing conventions')} />}
+      tail={without.length > 0 && (
+        <Pop label={t('Writing conventions')} className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" {...props}>{t('Add')}</Button>}>
+          {(close) => <Add spaces={without} onDone={close} />}
+        </Pop>
       )}
     >
       {spaces.map((space) => {

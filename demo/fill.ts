@@ -13,7 +13,7 @@ import { bodyId, dayOf, MAIN, NEW_REMARK, SETTINGS, type Post, type Writable } f
 import type { Picture } from '#core/shared/text/cards.ts';
 import { findWords, makePlace } from '#core/shared/text/places.ts';
 import { linkTo } from '#core/shared/text/posts.ts';
-import { AGENT, AGENT_ASKS, AGENT_DOES, CLUB_SAYS, CONVENTIONS, fortyDays, FRIEND, GUEST, LISTENER, MORE_AGENTS, nameOf, OWNER_HERE, PLAYED, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, THREADS } from './library.ts';
+import { AGENT, AGENT_ASKS, AGENT_DOES, authorsHere, CLUB_SAYS, CONVENTIONS, fortyDays, FRIEND, GUEST, LISTENER, MORE_AGENTS, nameOf, OWNER_HERE, PLAYED, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, THREADS } from './library.ts';
 import { ASKS } from './colleague.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
@@ -121,8 +121,8 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
   // --- What stands around ------------------------------------------------------------
 
   for (const song of SONGS) store.db.query('INSERT INTO songs (key, song, at) VALUES (?, ?, ?)').run(`:${song.id}`, JSON.stringify(song), Date.now());
-  put('settings', SETTINGS, { ...SETTINGS_HERE, languages: spoken === 'en' ? ['en', 'zh'] : ['zh', 'en'], authors: [...SETTINGS_HERE.authors!, ...Object.entries(PLAYED).map(([person, one]) => ({ id: one.author, name: one[spoken], url: '', avatar: '', bio: '', person }))] }, 'update');
-  auth.setPerson(OWNER, OWNER_HERE.name, OWNER_HERE.email, find(OWNER_HERE.avatar));
+  put('settings', SETTINGS, { ...SETTINGS_HERE, languages: spoken === 'en' ? ['en', 'zh'] : ['zh', 'en'], authors: [...authorsHere(spoken), ...Object.entries(PLAYED).map(([person, one]) => ({ id: one.author, name: one[spoken], url: '', avatar: '', bio: '', person }))] }, 'update');
+  auth.setPerson(OWNER, OWNER_HERE[spoken], OWNER_HERE.email, find(OWNER_HERE.avatar));
   for (const [person, { email, avatar }] of Object.entries(PLAYED)) store.db.query("INSERT INTO people (id, name, email, created_at, may, let_in, avatar) VALUES (?, ?, ?, ?, 'write', ?, ?)").run(person, nameOf(person, spoken), email, '2026-06-01T09:00:00+08:00', store.last(), avatar);
   // They have been here: nobody signs in with this, it only says when.
   for (const person of Object.keys(PLAYED)) store.db.query("INSERT INTO sessions (hash, expires_at, device, created_at, seen_at, person) VALUES (?1, ?2, '', ?3, ?3, ?4)").run(crypto.randomUUID(), Date.now() + 366 * 86_400_000, new Date().toISOString(), person);
@@ -238,6 +238,8 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
   const { name } = FRIEND[spoken];
   const friend = people.share(MAIN, name, 'suggest');
   if ('wrong' in friend) throw new Error(`${name}: ${friend.wrong}`);
+  // The link was opened, so it is not one that ran out.
+  store.db.query("INSERT INTO sessions (hash, expires_at, device, created_at, seen_at, person) VALUES (?1, ?2, '', ?3, ?3, ?4)").run(crypto.randomUUID(), Date.now() + 366 * 86_400_000, new Date().toISOString(), friend.id);
   store.add('remark', 'demo-friend-remark', { ...beside(FRIEND.post, FRIEND[spoken]), asks: OWNER, by: friend.id }, friend.id);
   for (const { front: { id, under, deleted } } of posts) if (deleted && !posts.some(({ front }) => front.deleted && front.id === under)) {
     const done = store.apply({ id: crypto.randomUUID(), model: 'post', record: id!, op: 'delete', set: {}, at: new Date().toISOString() }, deleted);

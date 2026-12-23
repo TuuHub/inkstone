@@ -45,7 +45,8 @@ test('readers get the words until the other post is out, and then its address, w
   say('post-first:zh', `看[第二篇](${link})，或[英文](${link}/en)。`);
   await rounds();
   const waits = () => app.releases.check(app.store.get('post', 'post-first')!).filter(({ message }) => message.includes('linked post')).map(({ level, lang }) => [level, lang]);
-  expect(waits()).toEqual([['warn', 'en'], ['warn', 'zh']]);
+  // Said once, though both languages link to it.
+  expect(waits()).toEqual([['warn', 'en']]);
   await out('post-first');
   expect(await rounds()).toEqual([]);
   for (const query of ['', '?plain', '?parts', '?draws=*']) {
