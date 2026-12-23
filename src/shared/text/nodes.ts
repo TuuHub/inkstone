@@ -4,8 +4,10 @@
 
 import { Node, mergeAttributes, type Extensions, type JSONContent } from '@tiptap/core';
 import CodeBlock from '@tiptap/extension-code-block';
+import { HardBreak } from '@tiptap/extension-hard-break';
 import { Heading } from '@tiptap/extension-heading';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Paragraph } from '@tiptap/extension-paragraph';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
@@ -218,6 +220,19 @@ export const TaskItemNode = TaskItem.extend({
 }).configure({ nested: true, a11y: { checkboxLabel: (node) => node.firstChild?.textContent || t('To-do') } });
 
 /** `#` and `######` have no level of their own here; the nearest one keeps them headings. */
+/** Two in a row would be an empty line, and that is the end of a paragraph. */
+const HardBreakNode = HardBreak.extend({
+  renderMarkdown: (_json, _helpers, context) => (context.previousNode?.type === 'hardBreak' ? '<br>' : '  \n'),
+});
+
+const ParagraphNode = Paragraph.extend({
+  renderMarkdown: (...given) => {
+    const said = (Paragraph.config.renderMarkdown as (...given: unknown[]) => string)(...given);
+    // At the end of its line, since a list ends at a line that begins with a tag. One of breaks alone says nothing.
+    return /^(?:\s|<br>)+$/u.test(said) ? '' : said.replace(/(\S) {2}\n((?:<br>)+)/gu, '$1$2  \n');
+  },
+});
+
 const HeadingNode = Heading.extend({
   parseMarkdown: (token, helpers) =>
     helpers.createNode('heading', { level: Math.min(4, Math.max(2, token.depth ?? 2)) }, helpers.parseInline(token.tokens ?? [])),
@@ -256,6 +271,8 @@ export function textNodes(code = true): Extensions {
   return [
     StarterKit.configure({
       heading: false,
+      hardBreak: false,
+      paragraph: false,
       underline: false,
       // Yjs keeps the history, one per person.
       undoRedo: false,
@@ -270,6 +287,8 @@ export function textNodes(code = true): Extensions {
     UnderlineMark,
     HighlightMark,
     HeadingNode,
+    HardBreakNode,
+    ParagraphNode,
     ...tableNodes(),
     TaskListNode,
     TaskItemNode,

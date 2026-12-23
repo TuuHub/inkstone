@@ -43,6 +43,7 @@ A page can say how things are written in a space: the tone, how tags are used, w
 - It is a page like any other, with its history and its comments, and several spaces can share one. Any page you already have will do.
 - No agent changes its text. One that would have it otherwise leaves a suggestion there, for you to take or leave.
 - An agent can choose the page for a space, or take it away, only with your yes.
+- Whoever has the link to a space, or to the pages above this one, does not see it. To show it to somebody, share the page itself.
 - With the page deleted there are no conventions, and restoring it brings them back.
 - They are about writing. What an agent may do is still what you allowed above.
 

@@ -9,6 +9,7 @@ import type { Maker, Reading as Spoken, SpeechSettings } from '../shared/speech.
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { WidgetWish } from '../shared/text/widget-guide.ts';
+import type { Version } from '../shared/version.ts';
 import type { Room } from './Reach.tsx';
 import type { Made } from './widgets.ts';
 
@@ -259,6 +260,7 @@ export const api = {
   read: (body: string, how: { only?: number[]; again?: boolean }) => post<Spoken>(`speech/of/${encodeURIComponent(body)}`, how),
   readOut: (body: string) => post<{ ok: boolean }>(`speech/out/${encodeURIComponent(body)}`),
 
+  runs: () => get<Version | null>('version'),
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),
   leaveBucket: () => ask<Storage>('DELETE', 'storage'),

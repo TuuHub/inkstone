@@ -634,3 +634,16 @@ test('how a text is read out is for whoever may write in that one, not in anothe
   expect((await owner('GET', 'speech')).data.tries).toHaveLength(1);
   expect((await them('GET', 'speech')).data).toMatchObject({ tries: [], spent: { seconds: 0, cost: 0 }, owner: false });
 });
+
+test('what others said under a comment is not deleted along with it by who wrote that', () => {
+  const says = (record: string, by: string, parent: string | null = null) => app.store.apply({ id: `tx-${record}`, model: 'remark', record, op: 'create', set: { post: 'post-shared', body: 'post-shared', text: 'Rain', parent }, at: new Date().toISOString() }, by, false);
+  const goes = (record: string, by: string, all = false) => app.store.apply({ id: `tx-${record}-${by}-${all}`, model: 'remark', record, op: 'delete', set: {}, at: new Date().toISOString() }, by, all);
+  says('remark-first', 'p_mei');
+  says('remark-under', 'p_mei', 'remark-first');
+  says('remark-other', 'p_lin', 'remark-first');
+  expect(goes('remark-first', 'p_lin')).toEqual({ refused: 'by' });
+  expect(goes('remark-first', 'p_mei')).toEqual({ refused: 'answered' });
+  expect(goes('remark-other', 'p_lin')).toMatchObject({ op: 'delete' });
+  expect(goes('remark-first', 'p_mei')).toMatchObject({ op: 'delete' });
+  expect(app.store.get('remark', 'remark-under')).toBeNull();
+});

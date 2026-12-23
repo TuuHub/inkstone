@@ -59,6 +59,7 @@ export class Disk {
   /** What it would not take, tried again until it does. */
   private waiting: (() => Promise<void>)[] = [];
   private again: ReturnType<typeof setTimeout> | undefined;
+  private stays = false;
   private sure: ReturnType<typeof setTimeout> | undefined;
 
   private constructor(private db: IDBDatabase, private factory: IDBFactory, readonly name: string) { this.mind(); }
@@ -67,10 +68,7 @@ export class Disk {
   static async open(person = 'owner'): Promise<Disk> {
     const factory = indexedDB;
     const name = person === 'owner' ? NAME : `${NAME}-${person}`;
-    const disk = new Disk(await Disk.reach(factory, name), factory, name);
-    // Ask not to be cleared when space runs short: a draft may exist only here.
-    void navigator.storage?.persist?.().catch(() => undefined);
-    return disk;
+    return new Disk(await Disk.reach(factory, name), factory, name);
   }
 
   private static reach(factory: IDBFactory, name: string): Promise<IDBDatabase> {
@@ -104,8 +102,19 @@ export class Disk {
   /** Whether something written here has yet to reach the disk. */
   get writing(): boolean { return this.onWay > 0; }
   private counted(work: Promise<void>): Promise<void> {
+    this.stay();
     if (++this.onWay === 1) this.onWriting();
     return work.finally(() => { if (--this.onWay === 0) this.onWriting(); });
+  }
+
+  /**
+   * Asks not to be cleared when space runs short: what was just written may exist only here. Firefox puts the question
+   * to the person, who should have done something by then that it can be about.
+   */
+  private stay(): void {
+    if (this.stays) return;
+    this.stays = true;
+    void navigator.storage?.persist?.().catch(() => undefined);
   }
 
   private async write(stores: StoreName[], work: (tx: IDBTransaction) => void, durability: IDBTransactionDurability = 'default'): Promise<void> {

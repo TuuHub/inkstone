@@ -134,6 +134,39 @@ test('a whole space goes by one link, and no other space with it', async () => {
   expect((await at(key)).status).toBe(404);
 });
 
+test('what is written for agents comes along with nothing, and goes by a link of its own', async () => {
+  page('page-tone', 'House tone', 'page-one', 9);
+  page('page-tone-more', 'More on tone', 'page-tone', 1);
+  say('page-tone', 'Never name the landlord.');
+  say('page-one', `As [we write](${origin}/p/page-tone).`);
+  const book = await share({ under: true });
+  const shelf = async (open: boolean) => (await (await fetch(`${origin}/api/spaces/space-shelf/share`, { method: 'POST', headers: { origin, cookie }, body: JSON.stringify({ open }) })).json() as { shared: { key: string } | null }).shared?.key ?? '';
+  const space = await shelf(true);
+  // A page like any other, until a space goes by it. That may be another space.
+  for (const key of [book, space]) expect(await names(key)).toEqual(expect.arrayContaining(['House tone', 'More on tone']));
+  apply('update', 'space-other', { conventions: 'page-tone' }, 'space');
+  for (const key of [book, space]) {
+    expect((await names(key)).filter((name) => /tone/u.test(name))).toEqual([]);
+    for (const hidden of ['page-tone', 'page-tone-more']) {
+      expect((await at(key, hidden)).status).toBe(404);
+      const seen = await fetch(`${origin}/n/${key}/${hidden}`);
+      expect([seen.status, /House|landlord/u.test(await seen.text())]).toEqual([404, false]);
+    }
+    const one = JSON.stringify(await read(key, 'page-one'));
+    expect([one.includes('we write'), one.includes('page-tone')]).toEqual([true, false]);
+  }
+  // Where it stood first, the link opens the next.
+  page('page-second', 'Second', '', 2);
+  apply('update', 'space-other', { conventions: 'page-above' }, 'space');
+  expect((await read(space)).note.title).toBe('Second');
+  // The owner may well want one read, and shares it.
+  apply('update', 'space-other', { conventions: 'page-book' }, 'space');
+  expect(await names(book)).toContain('One');
+  apply('update', 'space-other', { conventions: '' }, 'space');
+  await shelf(false);
+  await share({ open: false });
+});
+
 test('a link with a code opens for whoever has both', async () => {
   const key = await share({});
   const code = () => app.store.get('post', 'page-book')!.shared!.code;

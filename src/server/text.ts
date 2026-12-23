@@ -59,7 +59,7 @@ export class Texts {
     const markdown = strip(this.markdown.serialize({ type: 'doc', content: [json] })).replace(/^(\s*(?:[-*+]|\d+\.)(?: \[[ x]\])?) *\n+\s+(?=!\[)/gmu, '$1 ');
     if (json.type === 'codeBlock' || json.type === 'htmlBlock' || !markdown.includes('\\[')) return markdown;
     const said = plainText(json);
-    if (json.type === 'paragraph' && /^\[!\w[^\n]*\]$/u.test(said) && plainText({ content: this.markdown.parse(said).content }) === said) return said;
+    if (json.type === 'paragraph' && /^\[!\w[^]*\]$/u.test(said) && plainText({ content: this.markdown.parse(said).content }) === said) return said;
     return markdown.replace(/\\\[\^([^\]\\\n]+)\\\](?!\()/gu, '[^$1]');
   }
 

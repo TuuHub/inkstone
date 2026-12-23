@@ -6,7 +6,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { join } from 'node:path';
 
 import type { Database } from '../src/server/db.ts';
-import { copyDatabase, DriveRefusal, makeKey, type Away, type DriveInput, type DriveKind, type DriveState } from '../src/server/drive.ts';
+import { copyDatabase, makeKey, type Away, type DriveInput, type DriveKind, type DriveState } from '../src/server/drive.ts';
+import { DriveRefusal } from '../src/server/refusal.ts';
 
 const MOST = 2;
 /** Long enough to be seen. */

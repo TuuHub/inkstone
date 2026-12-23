@@ -1,10 +1,12 @@
 // All that is kept: files and where they lie, copies of the library, and the
 // ways in from another place and out again.
 
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { MAIN } from '../../shared/model.ts';
 import { listed, sentence, t } from '../../shared/words.ts';
+import { ask } from '../answers.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '../icons.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
@@ -161,6 +163,20 @@ function Export() {
   );
 }
 
+/** Which version this is. That there is a newer one is said here and nowhere else. */
+function Runs() {
+  const { data } = useQuery(ask.runs);
+  return data && (
+    <Group name={t('Version')} tail={<Ask of="server" at={t('Update')} />}>
+      <Row name={data.now} icon="tag">
+        {data.newer
+          ? <Button kind="plain" onClick={() => void window.open(data.newer!.url, '_blank', 'noopener')}>{t('{version} is out', { version: data.newer.version })}<Icon name="out" size={14} /></Button>
+          : data.asked && <span className="set-aside">{t('Up to date')}</span>}
+      </Row>
+    </Group>
+  );
+}
+
 export function Data() {
   const world = useWorld();
   return (
@@ -169,6 +185,7 @@ export function Data() {
       {world.library.owner && <Backups />}
       <Import />
       <Export />
+      {allows(world, 'manage', 'all') && <Runs />}
     </>
   );
 }

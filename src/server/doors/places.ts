@@ -1,4 +1,5 @@
 // Where things go: the sites that are written for, and the place the files are kept.
+// And which version it is that puts them there.
 
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
@@ -12,11 +13,12 @@ import { done, json, no, runs, sent, type Env } from './door.ts';
 /** What only this machine can reach is the owner's to point at. */
 const reaches = async (c: Context<Env>, address: string, now?: string) => c.get('me').id === OWNER || address === now || await leadsOut(/^https?:/iu.test(address) ? address : `https://${address}`);
 
-export const places = ({ sites, outlets, files, notices, store }: House) => {
+export const places = ({ sites, outlets, files, notices, store, updates }: House) => {
   const links = (id: string) => ({ ...sites.links(id), notices: notices.all(id) });
   const known: MiddlewareHandler<Env, '/:id'> = async (c, next) => (sites.get(c.req.param('id')) ? next() : no(404));
 
   return new Hono<Env>()
+    .get('/version', runs, async () => json(await updates.look()))
     .get('/sites', runs, () => json({ sites: sites.all().map(({ space }) => links(space)) }))
     /** What is known of a site that is not here yet. */
     .post('/sites/look', runs, async (c) => {

@@ -27,8 +27,27 @@ jobs:
           names=(--tag "$image:$version")
           # A trial version is only for those who ask for it by name.
           [[ $version == *-* ]] || names+=(--tag "$image:latest")
+          # What it says of itself in the settings.
+          jq --arg version "$version" '.version = $version' package.json > versioned.json && mv versioned.json package.json
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use
           docker buildx build . --push --platform linux/amd64,linux/arm64 "${names[@]}" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=$version"
+
+  # Running ones look for this to say that a newer version is out, so it comes after the image.
+  notes:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Make the release, unless somebody wrote one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          how=(--generate-notes --verify-tag)
+          [[ $GITHUB_REF_NAME != *-* ]] || how+=(--prerelease)
+          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" "${how[@]}"

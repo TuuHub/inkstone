@@ -1393,4 +1393,7 @@ export const zh = {
   'Tone, how tags are used, what to avoid': '语气、标签的用法、要避免的写法',
   'Use {title} as the writing conventions of {name}': '将{title}用作“{name}”的写作约定',
   'Remove the writing conventions of {name}': '移除“{name}”的写作约定',
+  'Version': '版本',
+  'Up to date': '已是最新',
+  '{version} is out': '{version} 已发布',
 };

@@ -52,6 +52,17 @@ describe('Markdown through Yjs and back', () => {
   });
 });
 
+test('an empty line inside a paragraph does not end it', () => {
+  const says = (text: string) => ({ type: 'paragraph', content: text.split('\n').flatMap((line, index) => [...(index ? [{ type: 'hardBreak' }] : []), ...(line ? [{ type: 'text', text: line }] : [])]) });
+  const item = (text: string) => ({ type: 'bulletList', content: [{ type: 'listItem', content: [says(text)] }] });
+  // As the form writes a field of several lines, too.
+  for (const block of [says('雨\n\n停了'), says('a\n\n\nb'), item('a\nb'), item('a\n\nb'), says('[!book title=Rain note="One.\n\n- Two."]'), says('[!book note="C:\\new\nand more"]')]) {
+    const node = texts.schema.nodeFromJSON({ type: 'doc', content: [block] });
+    expect(through(texts.toMarkdown(node)).node.toJSON()).toEqual(node.toJSON());
+  }
+  expect(texts.toMarkdown(texts.schema.nodeFromJSON({ type: 'doc', content: [says('[!book note="One.\nTwo."]')] }))).toBe('[!book note="One.\nTwo."]');
+});
+
 test('blocks of more than text go out as markup that needs no script', () => {
   const { node } = through(':::gallery\n![a](https://example.com/1.jpg)\n![b](https://example.com/2.jpg)\n![c](https://example.com/3.jpg)\n![d](https://example.com/4.jpg)\n\n图注\n:::\n\n:::video {src="https://example.com/a.mp4" loop}\n:::\n\n:::toggle 标题\n里面\n:::\n\n| 甲 | 乙 |\n| --- | ---: |\n| 一 | 二 |');
   const html = texts.html(node);

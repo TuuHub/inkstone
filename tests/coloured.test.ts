@@ -13,6 +13,13 @@ test('code has its colours, and the number of each line', () => {
   expect(coloured(drawn)).toBe(drawn);
 });
 
+test('code that may be wider than the page is reached by keyboard', () => {
+  const long = `let a = ${'1 + '.repeat(20)}1;`;
+  expect(coloured(`<pre><code>${long}</code></pre>`)).toBe(`<pre tabindex="0"><code>${long}</code></pre>`);
+  // The numbers stay where they are, and only the code beside them moves.
+  expect(coloured(`<pre><code>${long}\nb</code></pre>`)).toBe(`<pre><span class="lines" aria-hidden="true">1\n2</span><code tabindex="0">${long}\nb</code></pre>`);
+});
+
 test('a draft on a page of the site has its code as code is there', () => {
   const was: Said = { title: 'Before', html: '<p>The first line of it.</p><pre><code class="language-js">let a</code></pre><p>And the last.</p>', description: '', publishedAt: '2026-01-02T03:04:05Z', shareImage: '', lang: 'en' };
   const now = { ...was, title: 'After', html: '<pre><code class="language-js">let b\nlet c</code></pre><div class="kg-card"><pre><code class="language-js">let d</code></pre></div>' };

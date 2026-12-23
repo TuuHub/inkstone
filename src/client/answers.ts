@@ -64,6 +64,7 @@ export const ask = {
   reading: (body: string) => queryOptions({ queryKey: ['reading', body], queryFn: () => api.reading(body), refetchInterval: ({ state }) => (state.data?.making ? 1000 : false) }),
   /** Again and again while files move, to say how far along they are. */
   storage: queryOptions({ queryKey: ['storage'], queryFn: api.storage, refetchInterval: ({ state }) => (state.data?.moving ? 1000 : false) }),
+  runs: queryOptions({ queryKey: ['runs'], queryFn: api.runs, staleTime: 60 * 60_000 }),
   backups: queryOptions({ queryKey: ['backups'], queryFn: api.backups }),
   beside: (post: string) => queryOptions({ queryKey: ['beside', post], queryFn: () => api.beside(post), staleTime: 60_000 }),
   linked: (post: string) => queryOptions({ queryKey: ['linked', post], queryFn: () => api.linked(post) }),

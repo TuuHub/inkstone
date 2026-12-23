@@ -391,7 +391,8 @@ me: https://example.com/ and **not bold**
 
 [!book title="With a title only"]
 
-[!book title="With everything" by="Moss Keller" year=2025 score=5 status="Reading" tags="rain, tin roofs, tea" link="https://example.com/books/1" note="Two lines of what it is about.\nOr more."]
+[!book title="With everything" by="Moss Keller" year=2025 score=5 status="Reading" tags="rain, tin roofs, tea" link="https://example.com/books/1" note="Two lines of what it is about.
+Or more."]
 
 ```hours
 now One line

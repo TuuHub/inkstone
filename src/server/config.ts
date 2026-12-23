@@ -44,6 +44,8 @@ export interface Config {
   siteToken: string | null;
   /** Where files go, unless another is chosen in the app. */
   bucket: Bucket | null;
+  /** Whether it may be asked if there is a newer version. */
+  updates: boolean;
   /** Who reads texts out, and what in this network may be asked to. */
   speech: Reach;
   /** Where browsers reach this server. */
@@ -78,6 +80,7 @@ export function configFrom(file: ConfigFile, env: Record<string, string | undefi
     hook: env.SITE_HOOK || null,
     siteToken: env.SITE_TOKEN || null,
     bucket: env.S3_ENDPOINT ? fromEnvironment(env) : null,
+    updates: !/^(?:off|no|false|0)$/iu.test(env.UPDATES?.trim() ?? ''),
     speech: {
       gemini: bare(env.SPEECH_GEMINI_URL) || REACH.gemini, openai: bare(env.SPEECH_OPENAI_URL) || REACH.openai,
       inside: (env.SPEECH_INSIDE ?? '').split(',').map(bare).filter(Boolean),

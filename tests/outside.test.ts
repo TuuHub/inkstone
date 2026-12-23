@@ -21,6 +21,7 @@ const { pairedNotes, readHtml, settleMarkdown, withoutMarkup } = await import('.
 const { readWordPressText } = await import('../src/client/outside/wordpress.ts');
 const { readFront, readMarkdown } = await import('../src/client/outside/pages.ts');
 const { readShelf } = await import('../src/client/outside/look.ts');
+const { catchStray } = await import('../src/client/outside/folder.ts');
 const { layOut } = await import('../src/client/outside/tree.ts');
 
 const schema = getSchema(bareNodes([]));
@@ -37,6 +38,22 @@ const outline = (node: ProseMirrorNode) => {
   return lines;
 };
 
+test('a file let go beside the place for it does not take the place of the app', () => {
+  const page = new EventTarget();
+  catchStray(page);
+  const drags = (kind: string, types: string[], taken = false) => {
+    const event = Object.assign(new Event(kind, { cancelable: true }), { dataTransfer: { types, dropEffect: 'copy' } });
+    if (taken) event.preventDefault();
+    page.dispatchEvent(event);
+    return [event.defaultPrevented, event.dataTransfer.dropEffect];
+  };
+  expect(drags('dragover', ['Files'])).toEqual([true, 'none']);
+  expect(drags('drop', ['Files'])).toEqual([true, 'none']);
+  // Where there is a place for it, and words on their way into a field.
+  expect(drags('dragover', ['Files'], true)).toEqual([true, 'copy']);
+  expect(drags('dragover', ['text/plain'])).toEqual([false, 'copy']);
+});
+
 test('Ghost: every card it has becomes a block', () => {
   expect(outline(read(`
     <figure class="kg-card kg-gallery-card kg-width-wide kg-card-hascaption"><div class="kg-gallery-container"><div class="kg-gallery-row"><div class="kg-gallery-image"><img src="https://a.b/1.jpg" width="10" height="20"></div><div class="kg-gallery-image"><img src="https://a.b/2.jpg"></div></div></div><figcaption><p><span style="white-space: pre-wrap;">Two of them</span></p></figcaption></figure>
@@ -49,6 +66,27 @@ test('Ghost: every card it has becomes a block', () => {
     'gallery 1.jpg+2.jpg (wide) Two of them', 'video https://a.b/f.mp4 The sea', 'figure https://a.b/3.jpg', 'callout Mind this',
     'embed https://www.youtube.com/embed/abcdefghijk?feature=oembed', 'paragraph [!clip id=42]',
   ]);
+});
+
+test('code is its lines and its language, however a page shows it', () => {
+  const codes = (html: string) => {
+    const said: string[] = [];
+    read(html).forEach(({ type, attrs, textContent }) => said.push(`${type.name} ${attrs.language ?? '-'} ${JSON.stringify(textContent)}`));
+    return said;
+  };
+  // Docusaurus and others with a box for each line, an empty one among them.
+  expect(codes('<div class="language-js codeBlockContainer"><pre class="prism-code"><code><div class="token-line"><span>let</span> a;</div><div class="token-line">\n</div><div class="token-line">  b();</div></code><button>Copy</button></pre></div>')).toEqual(['codeBlock js "let a;\\n\\n  b();"']);
+  expect(codes('<pre><code class="language-ts"><span class="token-line" style="display:block">a<br></span><span class="token-line" style="display:block">b<br></span></code></pre>')).toEqual(['codeBlock ts "a\\nb"']);
+  expect(codes('<pre><code><div>a</div><div></div><div>b</div>\nc</code></pre>')).toEqual(['codeBlock - "a\\n\\nb\\nc"']);
+  // Hexo, and Jekyll with its numbers.
+  expect(codes('<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">a = 1</span><br><span class="line">b</span><br></pre></td></tr></table></figure>')).toEqual(['codeBlock python "a = 1\\nb"']);
+  expect(codes('<figure class="highlight json"><table><tr><td class="code"><pre>{}</pre></td></tr></table></figure>')).toEqual(['codeBlock json "{}"']);
+  expect(codes('<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><table class="rouge-table"><tbody><tr><td class="gutter gl"><pre class="lineno">1\n2\n</pre></td><td class="code"><pre>puts 1\nputs 2\n</pre></td></tr></tbody></table></code></pre></div></div>')).toEqual(['codeBlock ruby "puts 1\\nputs 2"']);
+  expect(codes('<div class="highlight highlight-source-shell"><pre><span class="lineno">1 </span>ls</pre></div>')).toEqual(['codeBlock shell "ls"']);
+  // As it always was, and a table of numbers that is one.
+  expect(codes('<pre><code class="language-js">a\n  b</code></pre><pre>c<br>d</pre>')).toEqual(['codeBlock js "a\\n  b"', 'codeBlock - "c\\nd"']);
+  expect(codes('<div class="lang-zh"><pre>e</pre></div>')).toEqual(['codeBlock - "e"']);
+  expect(codes('<table><tr><td>1</td><td>two</td></tr></table>')).toEqual(['table - "1two"']);
 });
 
 test('WordPress: blocks, and the shortcodes of older posts', () => {

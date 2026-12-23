@@ -569,7 +569,11 @@ export class Store {
       return above?.post === post && above.parent === null ? null : 'parent';
     }
     if (!remark) return null;
-    if (op === 'delete') return all || remark.by === by ? null : 'by';
+    if (op === 'delete') {
+      if (all) return null;
+      // The answers go with it, and they are somebody else's words.
+      return remark.by !== by ? 'by' : this.list('remark').some((answer) => answer.parent === remark.id && answer.by !== by) ? 'answered' : null;
+    }
     const strange = Object.keys(set).find((key) => key !== 'text' && key !== 'closed');
     if (strange) return strange;
     if ('text' in set && remark.by !== by) return 'by';

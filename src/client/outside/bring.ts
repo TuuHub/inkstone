@@ -6,6 +6,7 @@
 import { nameAt, titleFrom } from '../../shared/attachments.ts';
 import { embedOf } from '../../shared/text/embeds.ts';
 import { markOf, type DirectiveGrammar } from '../../shared/text/grammar.ts';
+import { settleCode } from './code.ts';
 
 /** Tags whose point is in the tag, not in the words between. */
 const RAW = 'script, style, form, svg, canvas, object, embed, applet, button, input, select, textarea, math, link[rel="stylesheet"]';
@@ -270,6 +271,7 @@ export function bring(root: HTMLElement, { grammar, keep = false }: BringOptions
     box.replaceWith(make(page, 'div', { 'data-raw-html': box.innerHTML.trim() }));
   }
   comments.forEach((comment) => comment.remove());
+  settleCode(root, page);
 
   root.querySelectorAll('figcaption').forEach((caption) => settleCaption(caption, page));
   root.querySelectorAll('img').forEach(settleImage);

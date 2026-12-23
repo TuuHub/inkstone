@@ -40,6 +40,7 @@ import { Speech } from './speech/index.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
+import { Updates } from './updates.ts';
 import { Wants } from './wants.ts';
 import { Widgets } from './widgets/index.ts';
 
@@ -113,6 +114,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const widgets = new Widgets(db, files, pages, config.origin);
   shelf.heights = (name) => widgets.known(name);
   const guests = new Guests(db, store, texts, links, config.origin);
+  const updates = new Updates(db, config);
   const auth = new Auth(db, config.origin);
   const people = new People(store, auth);
   const prefs = new Preferences(db);
@@ -209,6 +211,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
     wear: (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; },
     likes: () => prefs.of(OWNER),
     prefer: (set) => prefer(OWNER, set),
+    version: () => updates.look(),
     backups,
   });
   store.onBody(({ from, ...change }) => {
@@ -336,14 +339,14 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   };
 
   return {
-    config, pages, store, texts, links, sites, cards, songs, shelf, files, outside, outlets, releases, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks,
+    config, pages, store, texts, links, sites, cards, songs, shelf, files, outside, outlets, releases, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks, updates,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, links, releases, schedule, outlets, auth, agents, files, drafts, exports, events, speech, notices, people, remarks, oauth, backups, lines, leave, hear, whoIs } = house;
+  const { store, texts, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, events, speech, notices, oauth, backups, remarks, updates, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -354,7 +357,7 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, links, releases, auth, people, agents, remarks, files, drafts, exports, speech, notices, outlets, oauth, backups, lines, leave, hear, fetch, routes,
+    config, store, texts, links, releases, auth, people, agents, files, drafts, exports, speech, notices, outlets, oauth, backups, remarks, updates, lines, leave, hear, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */

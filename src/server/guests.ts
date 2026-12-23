@@ -57,12 +57,15 @@ export class Guests {
   lent(key: string, page = ''): Lent | null {
     const posts = this.store.list('post');
     const first = posts.find((post) => post.shared?.key === key && !post.archivedAt);
-    const down = (post: Post): Post[] => [post, ...notesIn(posts, post.space, post.id).flatMap(down)];
+    // How to write in a space is said to agents, and whoever shares a book or a space does not think of it. Its own link leads there.
+    const toAgents = new Set(this.store.list('space').map(({ conventions }) => conventions));
+    const near = (space: string, under = '') => notesIn(posts, space, under).filter(({ id }) => !toAgents.has(id));
+    const down = (post: Post): Post[] => [post, ...near(post.space, post.id).flatMap(down)];
     // What goes by date has nothing under it, and no first page.
     const space = first ? null : this.store.list('space').find((one) => one.shared?.key === key && isByHand(one)) ?? null;
     const shared = (first ?? space)?.shared;
     if (!shared) return null;
-    const all = space ? notesIn(posts, space.id).flatMap(down) : shared.under ? down(first!) : [first!];
+    const all = space ? near(space.id).flatMap(down) : shared.under ? down(first!) : [first!];
     const post = page ? all.find(({ id }) => id === page) : all[0];
     return post ? { post, shared, all, space } : null;
   }

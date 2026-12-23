@@ -305,9 +305,12 @@ function Entry({ remark, active, tools, waits = false }: { remark: Remark; activ
   const [editing, setEditing] = React.useState(false);
   const mine = isMine(world, remark);
   const may = useMay(remark.post);
+  const answers = sync.remarks.filter(({ parent }) => parent === remark.id);
+  // The answers go with it, and those of others are not theirs to delete.
+  const goes = may('delete') || (mine && answers.every((answer) => isMine(world, answer)));
   const items: MenuItem[] = [
     ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),
-    ...(mine || may('delete') ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => remove(sync, 'remark', remark.id, { along: sync.remarks.filter(({ parent }) => parent === remark.id).map(({ id }) => id) }) }] : []),
+    ...(goes ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => remove(sync, 'remark', remark.id, { along: answers.map(({ id }) => id) }) }] : []),
   ];
   return (
     <div className="remark-entry">

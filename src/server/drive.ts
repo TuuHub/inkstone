@@ -9,6 +9,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSyn
 import { join, resolve } from 'node:path';
 
 import type { Database } from './db.ts';
+import { DriveRefusal } from './refusal.ts';
 import { bucketFrom } from './s3.ts';
 
 export const KINDS = ['dropbox', 'onedrive', 'google', 'webdav', 's3'] as const;
@@ -67,10 +68,6 @@ export interface Away {
   /** Makes a copy when it is time for one. */
   keepTime(now: Date, every: 'day' | 'week' | 'off', keep: number | null): void;
   close(): void;
-}
-
-export class DriveRefusal extends Error {
-  constructor(readonly trouble: DriveTrouble, readonly field?: keyof DriveInput) { super(`The drive will not do: ${field ?? trouble}`); }
 }
 
 interface Kept { kind: DriveKind; folder: string; at: string; /** After `drive:`. */ path: string; last: string | null; tidied: string | null; trouble: DriveTrouble | null; copies: DriveCopy[]; keySafe: boolean }

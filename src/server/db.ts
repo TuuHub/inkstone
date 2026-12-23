@@ -217,6 +217,13 @@ CREATE TABLE IF NOT EXISTS speech_models (
   at INTEGER NOT NULL
 ) STRICT;
 
+/* The latest release of Inkstone, as it was found last. One at most. */
+CREATE TABLE IF NOT EXISTS newest (
+  version TEXT NOT NULL,
+  url TEXT NOT NULL,
+  at INTEGER NOT NULL
+) STRICT;
+
 /* One stretch of a text as it was read out, under all that it was made of. */
 CREATE TABLE IF NOT EXISTS speech_takes (
   key TEXT PRIMARY KEY,

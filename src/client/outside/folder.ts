@@ -29,3 +29,13 @@ export function dropped({ items, files }: DataTransfer): Promise<File[]> {
   const entries = [...items].map((item) => item.webkitGetAsEntry()).filter((entry) => entry !== null);
   return entries.some((entry) => entry.isDirectory) ? Promise.all(entries.map(filesOf)).then((some) => some.flat()) : Promise.resolve(all);
 }
+
+/** A file let go beside the place for it would be opened by the browser, in the place of the app. */
+export function catchStray(target: Pick<EventTarget, 'addEventListener'>): void {
+  for (const kind of ['dragover', 'drop']) target.addEventListener(kind, (event) => {
+    const { dataTransfer } = event as DragEvent;
+    if (event.defaultPrevented || !dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    dataTransfer.dropEffect = 'none';
+  });
+}

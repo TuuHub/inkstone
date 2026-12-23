@@ -13,6 +13,7 @@ import { DocsDoor } from './Docs.tsx';
 import { writeIn } from './look.ts';
 import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx';
 import { isNew, Login } from './Login.tsx';
+import { catchStray } from './outside/folder.ts';
 import { forgetPrefs, hearPrefs, prefs } from './prefs.ts';
 import { root, router, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
@@ -139,6 +140,7 @@ root.update({ component: Root, errorComponent: Broken });
 if (!lent) keepPlace();
 focusPressed();
 minds(document);
+catchStray(window);
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={answers}>
     {lent ? <GuestDoor of={lent} /> : <RouterProvider router={router} />}

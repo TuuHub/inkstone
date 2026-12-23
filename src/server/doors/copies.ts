@@ -5,7 +5,8 @@ import { Hono, type MiddlewareHandler } from 'hono';
 
 import type { House } from '../app.ts';
 import type { Plan } from '../backup.ts';
-import { DriveRefusal, type DriveInput } from '../drive.ts';
+import type { DriveInput } from '../drive.ts';
+import { DriveRefusal } from '../refusal.ts';
 import { done, json, no, owner, sent, type Env } from './door.ts';
 
 export const copies = ({ backups }: House) => {

@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { authorsOf, hasSteps, isByHand, isLent, LENT, MAIN, type Post, type Space } from '../shared/model.ts';
+import { HOME } from '../shared/version.ts';
 import { t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { api } from './api.ts';
@@ -319,9 +320,6 @@ function Library({ onHide }: { onHide: () => void }) {
     </>
   );
 }
-
-/** Where the code of this is. */
-const HOME = 'https://github.com/TuuHub/inkstone';
 
 /** Of a demo, which every visitor has to themselves. */
 function OwnCopy({ hours }: { hours: number }) {
