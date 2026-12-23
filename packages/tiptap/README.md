@@ -22,6 +22,7 @@ new Editor({ element, extensions: [StarterKit, CjkTyping, SmartPunctuation] });
 | [`MarkdownHabits`](#markdownhabits) | What hands do that know Markdown from plain files |
 | [`LinkTyping`](#linktyping) | An address becomes a link, also before a full stop |
 | [`SmartPunctuation`](#smartpunctuation) | Curly quotes, dashes and ellipses |
+| [`PlainCopy`](#plaincopy) | What is copied reads well where only words go |
 | [`FocusMode`](#focusmode) | The sentence that is written in stays in front |
 | [`Typewriter`](#typewriter) | The line that is written stays at one height |
 | [`Changes`](#changes) | What changed since an earlier version, marked in the text |
@@ -83,6 +84,17 @@ SmartPunctuation.configure({
 ```
 
 `smarten(line)` does the same for one line without an editor.
+
+## PlainCopy
+
+For a chat, a mail or a terminal, which take words without formatting. Tiptap leaves out the
+signs of a list there and puts an empty line before every item and every cell. With this, lists
+have `- `, `1. ` and `- [ ] ` and stay together, and the rows of a table have tabs between
+their cells, as a spreadsheet wants them. What takes formatting gets it as before.
+
+```ts
+PlainCopy.configure({ about: (node) => node.attrs.url ?? '' }); // what a block says beside its text
+```
 
 ## FocusMode
 
