@@ -15,7 +15,8 @@ import type { Shelf } from './route.ts';
 import { sure } from '#ui/Over.tsx';
 import { say } from './ui/ui.tsx';
 
-const inOrder = (spaces: readonly Space[]) => spaces.toSorted((a, b) => Number(b.id === MAIN) - Number(a.id === MAIN) || Number(isLent(a.id)) - Number(isLent(b.id)) || a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+/** The first site is ahead of the others until somebody puts it elsewhere. */
+const inOrder = (spaces: readonly Space[]) => spaces.toSorted((a, b) => Number(isLent(a.id)) - Number(isLent(b.id)) || a.order - b.order || Number(b.id === MAIN) - Number(a.id === MAIN) || a.createdAt.localeCompare(b.createdAt));
 export const useSpaces = (): Space[] => { const spaces = useAll(); return React.useMemo(() => inOrder(spaces), [spaces]); };
 export const spacesOf = ({ sync }: World): Space[] => inOrder(sync.spaces);
 /** Those something can be put into. */
@@ -90,6 +91,16 @@ export async function place(world: World, id: string, target: Post, where: Where
   if (inside.length) sync.steps.along(inside.map(standing));
 }
 
+/** Puts a space before or after another. */
+export function arrange(world: World, id: string, target: string, where: 'before' | 'after'): void {
+  const row = spacesOf(world).filter((space) => !isLent(space.id));
+  const space = row.find((other) => other.id === id);
+  if (!space || id === target) return;
+  const next = row.filter((other) => other !== space);
+  next.splice(next.findIndex((other) => other.id === target) + (where === 'after' ? 1 : 0), 0, space);
+  next.forEach((other, order) => { if (other.order !== order) world.sync.update('space', other.id, { order }); });
+}
+
 /** Where one lies that goes along with another. */
 const standing = ({ id, space, under, order }: Post) => ({ model: 'post', id, was: { space, under, order } });
 
@@ -133,29 +144,58 @@ export async function moveTo(world: World, post: Post, space: Space): Promise<vo
 // --- Dragging ----------------------------------------------------------------------
 
 /** The browser hides what is dragged until it is dropped, so it is kept here. */
-let dragged: string | null = null;
-export const drag = (event: React.DragEvent, post: Post) => { dragged = post.id; event.dataTransfer.effectAllowed = 'copyMove'; };
-const dragging = () => dragged;
+let dragged: { what: 'post' | 'space'; id: string } | null = null;
+export const drag = (event: React.DragEvent, post: Post) => { dragged = { what: 'post', id: post.id }; event.dataTransfer.effectAllowed = 'copyMove'; };
+export const dragSpace = (event: React.DragEvent, { id }: Space) => {
+  dragged = { what: 'space', id };
+  event.dataTransfer.effectAllowed = 'move';
+};
+const dragging = (what: 'post' | 'space') => (dragged?.what === what ? dragged.id : null);
 window.addEventListener('dragend', () => { dragged = null; });
+// It is a link, and would be one in a text it is dropped on.
+const keepOut = (event: DragEvent) => {
+  if (dragged?.what !== 'space' || event.composedPath().some((over) => over instanceof Element && over.matches('.side-group'))) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.dataTransfer!.dropEffect = 'none';
+};
+for (const name of ['dragenter', 'dragover', 'drop'] as const) window.addEventListener(name, keepOut, true);
 window.addEventListener('drop', () => { dragged = null; });
 
 /** What is being dragged can go here: `whereAt` says how, if it may. */
-export function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (event: React.DragEvent) => Where) {
+export function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (event: React.DragEvent, id: string) => Where | null, what: 'post' | 'space' = 'post') {
   const [where, setWhere] = React.useState<Where | null>(null);
+  React.useEffect(() => {
+    if (!where) return undefined;
+    // Given up over it, too.
+    const over = () => setWhere(null);
+    window.addEventListener('dragend', over);
+    return () => window.removeEventListener('dragend', over);
+  }, [where]);
+  const look = (event: React.DragEvent) => {
+    const id = dragging(what);
+    if (!id) return;
+    const at = whereAt(event, id);
+    if (at) event.preventDefault();
+    setWhere(at);
+  };
   return {
     'data-drop': where ?? undefined,
-    onDragOver: (event: React.DragEvent) => {
-      if (!dragging()) return;
-      event.preventDefault();
-      setWhere(whereAt(event));
+    // Safari lets go of what is dropped on something it has only just come to, unless that has said yes.
+    onDragEnter: look,
+    onDragOver: look,
+    onDragLeave: ({ currentTarget, clientX, clientY }: React.DragEvent) => {
+      const { top, right, bottom, left } = currentTarget.getBoundingClientRect();
+      // From one part of it to another it is still here.
+      if (clientX < left || clientX >= right || clientY < top || clientY >= bottom) setWhere(null);
     },
-    onDragLeave: () => setWhere(null),
     onDrop: (event: React.DragEvent) => {
-      const id = dragging();
+      const id = dragging(what);
+      const at = id && whereAt(event, id);
       setWhere(null);
-      if (!id) return;
+      if (!at) return;
       event.preventDefault();
-      onDrop(id, whereAt(event));
+      onDrop(id, at);
     },
   };
 }

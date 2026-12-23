@@ -23,7 +23,7 @@ import { forgetPrefs, turn, usePrefs, useTurned } from './prefs.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor, SECTION_NAMES } from './settings.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
-import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, useDrop, useNamed, useSpaces } from './spaces.tsx';
+import { arrange, byHeight, drag, dragSpace, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, useDrop, useNamed, useSpaces } from './spaces.tsx';
 import { useTrash } from './Trash.tsx';
 import { Emojis } from '#ui/Emojis.tsx';
 import { openMenu, sure } from '#ui/Over.tsx';
@@ -158,13 +158,22 @@ function Group({ space }: { space: Space }) {
   const shelves = shelvesOf(space).filter((shelf) => !hidden.includes(shelf)).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length > 0 || (shelf === 'waiting' && wants.length > 0));
   const items = spaceMenu(world, space, { left: at !== null });
   const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, () => 'in');
+  const whole = useSpaces().filter(({ id }) => !isLent(id) && !hidden.includes(id));
+  const runs = allows(world, 'manage', 'all');
+  // Over all of it, as it can be long. Where it lies already there is nothing to do.
+  const sort = useDrop((id, where) => { if (where !== 'in') arrange(world, id, space.id, where); }, (event, id) => {
+    const { top, height } = event.currentTarget.getBoundingClientRect();
+    const where = event.clientY - top < height / 2 ? 'before' : 'after';
+    const at = whole.findIndex((other) => other.id === space.id);
+    return id === space.id || whole[at + (where === 'before' ? -1 : 1)]?.id === id ? null : where;
+  }, 'space');
   const titles = isByHand(space) ? <Tree space={space} /> : space.kind === 'notes' && <Latest space={space} posts={mine} />;
   return (
-    <li className="side-group">
+    <li className="side-group" {...sort}>
       <div className="side-space" {...rowKeys(() => items, spaceName(space))} onContextMenu={(event) => openMenu(event, items, spaceName(space))} {...drop}>
         {naming ? <Naming space={space} onDone={() => nameSpace(null)} /> : (
           <>
-            <Link to={to.shelf('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (allows(world, 'manage', 'all')) nameSpace(space.id); }} draggable={false}>
+            <Link to={to.shelf('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (runs) nameSpace(space.id); }} draggable={runs} onDragStart={(event) => dragSpace(event, space)}>
               <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>{space.shared && <Icon name="link" size={12} />}
             </Link>
             <Fold open={!folded} onTurn={() => turn([space.id])} />

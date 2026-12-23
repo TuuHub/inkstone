@@ -163,7 +163,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-count { flex: none; color: var(--ink-3); font-weight: 450; font-variant-numeric: tabular-nums; }
 .side-none { padding: var(--space-1) var(--space-2); color: var(--ink-3); }
 .side-row > small { flex: none; font: var(--font-note); color: var(--ink-3); }
-.side-group { margin-bottom: var(--space-1); }
+.side-group { position: relative; margin-bottom: var(--space-1); }
 .side-more { margin-top: var(--space-4); }
 .side-new, .side-others { color: var(--ink-3); }
 :is(.side-space, .side-note, .side-list) { position: relative; }

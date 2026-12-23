@@ -488,6 +488,34 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
   await expect(page.getByRole('button', { name: 'Restore all' })).toHaveCount(0);
 });
 
+test('a space is dragged to where somebody wants it', async ({ inside: page }) => {
+  await page.goto('/p/demo-asked');
+  const spaces = page.locator('.side-space > .side-row');
+  const notes = page.locator('.side-space > a[href="/s/demo-notes"]');
+  const order = () => spaces.evaluateAll((all) => all.map((row) => row.getAttribute('href')));
+  await notes.waitFor();
+  const before = await order();
+  expect(before[0]).toBe('/');
+  await notes.dragTo(spaces.first(), { targetPosition: { x: 60, y: 4 } });
+  const after = ['/s/demo-notes', ...before.filter((href) => href !== '/s/demo-notes')];
+  await expect.poll(order).toEqual(after);
+
+  // Where it lies already, and in a text, nothing comes of it.
+  const text = page.locator('.ed-host [contenteditable=true]').first();
+  const words = await text.innerText();
+  await notes.dragTo(text);
+  expect(await text.innerText()).toBe(words);
+  expect(await order()).toEqual(after);
+
+  await page.reload();
+  await notes.waitFor();
+  await expect.poll(order).toEqual(after);
+  // The first site goes both ways like any other.
+  await spaces.nth(1).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move up' }).click();
+  await expect.poll(order).toEqual(before);
+});
+
 test('a row is left out of the sidebar and brought back', async ({ inside: page }) => {
   await page.goto('/');
   const side = page.locator('.side');
