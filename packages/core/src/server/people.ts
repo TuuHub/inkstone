@@ -2,6 +2,8 @@
 // may do, and what of the library reaches them. Levels, abilities and spaces
 // are the ones agents have, so that both are given the same way.
 
+import { createHash } from 'node:crypto';
+
 import { authorsOf, ID, isPerson, LENT, MAIN, NEW_SPACE, OWNER, SETTINGS, newPerson, postOfBody, type Author, type Post, type Remark, type Settings, type Tag, type Writable } from '../shared/model.ts';
 import type { AgentState, Snapshot, SyncAction, Thrown, Tx } from '../shared/protocol.ts';
 import { drawnAt, newLook } from '../shared/face/address.ts';
@@ -293,9 +295,12 @@ export class People {
     }
   }
 
-  /** Whether what they have, as far as the log was then, is still what they may see. */
-  current(member: Member, sync: number): boolean {
-    return member.spaces === null && member.id === OWNER || sync > (this.row(member.id)?.let_in ?? Infinity);
+  /** What of the library is theirs, as a word that a new browser is given with it and says again on its line. */
+  reach({ spaces, places }: Member): string { return spaces === null ? 'all' : createHash('sha256').update(JSON.stringify([spaces, places])).digest('base64url').slice(0, 16); }
+
+  /** Whether what they have, as far as the log was then, is still what they may see. `reach`: what it was made for, where the page knows. */
+  current(member: Member, sync: number, reach?: string): boolean {
+    return member.spaces === null && member.id === OWNER || reach === this.reach(member) || sync > (this.row(member.id)?.let_in ?? Infinity);
   }
 
   /** Whether they may write in this text, or might where it was before it was deleted. */
@@ -393,13 +398,15 @@ export class Sight {
   private posts = (): Post[] => this.store.list('post').flatMap((post) => this.shown(post) ?? []);
 
   /** Whether they know a tag: it is on something of theirs, or they made it. */
-  tag(id: string, posts = this.all ? [] : this.posts()): boolean {
-    return this.all || posts.some(({ tags }) => tags.includes(id)) || this.store.db.query("SELECT 1 FROM log WHERE model = 'tag' AND record = ? AND op = 'create' AND by = ?").get(id, this.me.id) !== null;
+  tag(id: string, used = this.used()): boolean {
+    return this.all || used.has(id) || this.store.db.query("SELECT 1 FROM log WHERE model = 'tag' AND record = ? AND op = 'create' AND by = ?").get(id, this.me.id) !== null;
   }
   tags(): Tag[] {
-    const posts = this.posts();
-    return this.store.list('tag').filter(({ id }) => this.tag(id, posts));
+    const used = this.used();
+    return this.store.list('tag').filter(({ id }) => this.tag(id, used));
   }
+  /** The tags that are on something of theirs. */
+  private used = (): Set<string> => new Set(this.all ? [] : this.posts().flatMap(({ tags }) => tags));
 
   /** Whether there is a space they see all of. */
   private get inside(): boolean { return this.all || this.store.list('space').some(({ id }) => this.space(id)); }
@@ -461,6 +468,19 @@ export class Sight {
     const seen = this.all ? all : all.flatMap((action) => this.seen(action));
     if (seen.some(({ made, by }) => made && by !== this.me.id)) return seen.map(({ made, ...action }) => (made && action.by === this.me.id ? { ...action, made } : action));
     return seen.length === all.length && seen.every((action, index) => action === all[index]) ? all : seen;
+  }
+
+  /**
+   * What somebody who was away since then has to hear, as JSON. Their own changes come first, for a page that does not know
+   * yet that they got here. What came of them is in the rest, so they have the number of something that it has.
+   */
+  missed(since: number): string {
+    const missed = this.store.missed(since);
+    const own = this.actions(this.store.acted(missed.sentBy(this.me.id))).flatMap((action) => (action.tx ? [{ ...action, sync: since }] : []));
+    const all = missed.actions;
+    const theirs = this.actions(all);
+    const said = theirs === all ? missed.said : JSON.stringify(theirs);
+    return own.length ? `${JSON.stringify(own).slice(0, -1)}${theirs.length ? ',' : ''}${said.slice(1)}` : said;
   }
 
   /** Between this number and the one before it, as a browser takes each number once. */

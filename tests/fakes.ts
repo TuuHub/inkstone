@@ -97,7 +97,8 @@ export class Browser {
   readonly database = new IDBFactory();
   tabs = new Set<Tab>();
   online = true;
-  constructor(readonly place: Place, readonly person?: { id: string; cookie: string }) {}
+  /** `packs`: a new one gets its texts in packs, however few there are. */
+  constructor(readonly place: Place, readonly person?: { id: string; cookie: string }, readonly packs = false) {}
 
   async open(): Promise<Tab> {
     const browser = this;
@@ -117,10 +118,17 @@ export class Browser {
     g.window = Object.assign(target, { setTimeout, clearTimeout, setInterval, clearInterval, location: { reload: () => undefined, pathname: '/' } });
     g.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
     g.sessionStorage = { getItem: () => null, setItem: () => undefined };
-    g.fetch = (input: string, init?: RequestInit) => (typeof input === 'string' && input.startsWith('/') ? Promise.reject(new TypeError('nobody asks for this here')) : RealFetch(input, init));
+    // What a tab asks for besides its line says which tab it is too, as all of them have this one between them.
+    g.fetch = (input: string, init?: RequestInit) => {
+      const [, name, path] = /^http:\/\/tab\/(\d+)(\/.*)$/u.exec(String(input)) ?? [];
+      const line = lines.get(name!);
+      if (line) return RealFetch(line.reach().replace('ws', 'http').replace('/sync', '') + path, { ...init, headers: { cookie: line.cookie() } });
+      return typeof input === 'string' && input.startsWith('/') ? Promise.reject(new TypeError('nobody asks for this here')) : RealFetch(input, init);
+    };
     const { Sync } = await import('../src/client/sync/sync.ts');
     const { Others } = await import('../src/client/others.ts');
     const sync = await Sync.start(`ws://tab/${me}`, undefined, this.person?.id);
+    if (this.packs) (sync as Any).packs = { from: 1, each: 1 };
     const others = new Others(sync);
     const tab: Tab = {
       sync,

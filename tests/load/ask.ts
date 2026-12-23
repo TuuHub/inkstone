@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import * as Y from 'yjs';
 
+import { readPack } from '#core/shared/packs.ts';
 import { BLOCKS, BODY, readBody, writeBody } from '#core/shared/protocol.ts';
 
 const { values, positionals: [from] } = parseArgs({ allowPositionals: true, options: { of: { type: 'string', default: 'bun build/server/main.js' }, only: { type: 'string' }, json: { type: 'string' }, seconds: { type: 'string', default: '3' }, cwd: { type: 'string', default: '.' } } });
@@ -74,11 +75,12 @@ if (part('app')) {
 
 // --- Lines -----------------------------------------------------------------------------------
 
-interface Line { socket: WebSocket; heard: number; frames: number; bytes: number; acks: Map<number, () => void>; answers: Map<string, () => void>; first: { type: string; bytes: number; sync: number; db?: string; run?: string } | null }
-function connect(cookie: string, hello: object = {}): Promise<Line> {
+interface Line { socket: WebSocket; bodies: string[]; onBody?: (frame: Uint8Array) => void; heard: number; frames: number; bytes: number; acks: Map<number, () => void>; pong: (() => void) | null; answers: Map<string, () => void>; first: { type: string; bytes: number; sync: number; db?: string; run?: string } | null }
+/** `lists`: with which texts there are. */
+function connect(cookie: string, hello: object = {}, lists = false): Promise<Line> {
   const socket = new WebSocket(`${origin.replace('http', 'ws')}/sync`, { headers: { cookie, origin } } as never);
   socket.binaryType = 'arraybuffer';
-  const line: Line = { socket, heard: 0, frames: 0, bytes: 0, acks: new Map(), answers: new Map(), first: null };
+  const line: Line = { socket, bodies: [], heard: 0, frames: 0, bytes: 0, acks: new Map(), pong: null, answers: new Map(), first: null };
   return new Promise((resolve, reject) => {
     socket.onerror = () => reject(new Error('no line'));
     socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS, ...hello }));
@@ -86,15 +88,18 @@ function connect(cookie: string, hello: object = {}): Promise<Line> {
       if (typeof data !== 'string') {
         line.frames += 1;
         const frame = new Uint8Array(data);
+        line.onBody?.(frame);
         if (line.acks.size && frame[0] === BODY.ack) { const { number } = readBody(frame); line.acks.get(number)?.(); line.acks.delete(number); }
         return;
       }
       line.heard += 1;
       line.bytes += data.length;
+      if (data === '{"type":"pong"}') { line.pong?.(); return; }
       if (!line.first && /^\{"type":"(?:all|since)"/u.test(data)) {
         const [, type] = data.match(/^\{"type":"(\w+)"/u)!;
         line.first = { type: type!, bytes: data.length, sync: Number(data.match(/"sync":(\d+)/u)![1]), db: data.match(/"db":"(\w+)"/u)?.[1], run: data.match(/"run":"([\w-]+)"/u)?.[1] };
       }
+      if (lists && line.first && !line.bodies.length) line.bodies = Object.keys((JSON.parse(data.slice(data.lastIndexOf('"bodies":') + 9, -1)) as object));
       if (line.answers.size && data.startsWith('{"type":"sync"')) for (const [id, done] of line.answers) if (data.includes(id)) { done(); line.answers.delete(id); }
       // The last of what is said at the start.
       if (data.startsWith('{"type":"trash"')) resolve(line);
@@ -113,11 +118,45 @@ async function come(what: string, cookie: string, times: number, hello: object =
   say(what, { type: first!.type, MB: first!.bytes / 1e6, p50: middle(took), 'cpu ms each': (cpu() - before) / times });
   return first;
 }
-if (part('come')) {
-  const all = (await come('a browser comes, new', cookies[0]!, 8))!;
-  await come('a browser comes back', cookies[0]!, 20, { sync: all.sync, db: all.db, run: all.run });
-  await come('somebody who sees one space', cookies[1]!, 5);
+/** All that a page gets that has nothing yet, the way it asks for it: first what the server holds ready for such, where it does. */
+async function arrive(cookie: string): Promise<{ first: number; whole: number; bytes: number; asked: number }> {
+  const start = performance.now();
+  const get = (path: string) => fetch(`${origin}/api/${path}`, { headers: { cookie } });
+  const { person } = await (await get('me')).json() as { person?: { id: string } };
+  const library = await get(`library?for=${person?.id ?? 'owner'}`);
+  const said = library.ok ? await library.text() : '';
+  const { sync = 0, db = '', run, reach } = library.ok ? JSON.parse(said) as Record<string, never> : {};
+  const line = await connect(cookie, { sync, db, run, reach }, true);
+  const first = performance.now() - start;
+  let bytes = said.length + line.bytes;
+  const lacks = new Set(line.bodies);
+  const packs = library.ok ? Object.entries(await (await get('texts')).json() as Record<string, number>).flatMap(([space, of]) => Array.from({ length: of }, (_, n) => `texts/${space}/${of}/${n}`)) : [];
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let pack = packs.shift(); pack; pack = packs.shift()) {
+      const given = new Uint8Array(await (await get(pack)).arrayBuffer());
+      bytes += given.length;
+      for (const { body } of readPack(given)) lacks.delete(body);
+    }
+  }));
+  const asked = lacks.size;
+  for (const body of lacks) await new Promise<void>((resolve) => { line.onBody = (frame) => { bytes += frame.length; resolve(); }; line.socket.send(writeBody({ kind: BODY.ask, body, data: Y.encodeStateVector(new Y.Doc()) })); });
+  line.socket.close();
+  return { first, whole: performance.now() - start, bytes, asked };
 }
+async function arriving(what: string, all: string[], together = false): Promise<void> {
+  const before = cpu();
+  const each = [];
+  if (together) each.push(...await Promise.all(all.map(arrive))); else for (const cookie of all) each.push(await arrive(cookie));
+  say(what, { MB: each[0]!.bytes / 1e6, asked: each[0]!.asked, 'p50 first': middle(each.map(({ first }) => first)), 'p50 all': middle(each.map(({ whole }) => whole)), 'cpu ms each': (cpu() - before) / each.length });
+}
+if (part('come')) {
+  await arriving('a new browser, the first', [cookies[0]!]);
+  await arriving('a new browser', [cookies[0]!, cookies[0]!, cookies[0]!]);
+  await arriving('one who sees one space', cookies.slice(1, 4));
+  const all = (await connect(cookies[0]!)).first!;
+  await come('a browser comes back', cookies[0]!, 20, { sync: all.sync, db: all.db, run: all.run });
+}
+if (part('new')) await arriving('50 new browsers at once', Array.from({ length: 50 }, (_, n) => cookies[n % 2 ? 0 : 1 + n]!), true);
 
 const saying = (text: string) => { const doc = new Y.Doc(); const paragraph = new Y.XmlElement('paragraph'); paragraph.insert(0, [new Y.XmlText(text)]); doc.getXmlFragment('default').insert(0, [paragraph]); return Y.encodeStateAsUpdate(doc); };
 async function crowd(count: number): Promise<Line[]> {
@@ -126,7 +165,7 @@ async function crowd(count: number): Promise<Line[]> {
   return lines;
 }
 let latest: object = {};
-if (part('write') || part('crowd')) {
+if (['write', 'crowd', 'back'].some(part)) {
   const owner = await connect(cookies[0]!);
   latest = { sync: owner.first!.sync, db: owner.first!.db, run: owner.first!.run };
   let count = 0;
@@ -147,26 +186,43 @@ if (part('write') || part('crowd')) {
     await measure('letters in many texts', 200, (n) => type(owner, post(2 + (n % 50))));
     await measure('a title', 100, (n) => title(owner, post(n)));
   }
-  const others: Line[] = [];
+  const others = part('crowd') || part('back') ? await crowd(1000) : [];
+  const crew = others.filter((_, index) => index % 5 === 0).slice(0, 200);
+  /** Each of them does it over and over, all at the same time. */
+  const atOnce = async (what: string, writers: Line[], make: (line: Line, index: number) => Promise<void>) => {
+    const [before, start] = [cpu(), performance.now()];
+    const waits: number[] = [];
+    await Promise.all(writers.map(async (line, index) => { while (performance.now() < start + LONG) { const at = performance.now(); await make(line, index); waits.push(performance.now() - at); } }));
+    say(what, { 'per s': waits.length / (performance.now() - start) * 1000, p50: middle(waits), p99: middle(waits, 0.99), 'cpu ms each': (cpu() - before) / waits.length });
+    // Whatever is still on its way.
+    await Bun.sleep(1500);
+  };
   if (part('crowd')) {
-    others.push(...await crowd(1000));
     await measure('letters, 1000 watch', 100, () => type(owner, post(1)), others);
     await measure('a title, 1000 watch', 40, (n) => title(owner, post(n)), others);
-    /** Each of them does it over and over, all at the same time. */
-    const atOnce = async (what: string, writers: Line[], make: (line: Line, index: number) => Promise<void>) => {
-      const [before, start] = [cpu(), performance.now()];
-      const waits: number[] = [];
-      await Promise.all(writers.map(async (line, index) => { while (performance.now() < start + LONG) { const at = performance.now(); await make(line, index); waits.push(performance.now() - at); } }));
-      say(what, { 'per s': waits.length / (performance.now() - start) * 1000, p50: middle(waits), p99: middle(waits, 0.99), 'cpu ms each': (cpu() - before) / waits.length });
-      // Whatever is still on its way.
-      await Bun.sleep(1500);
-    };
-    const crew = others.filter((_, index) => index % 5 === 0).slice(0, 200);
     await atOnce('200 write, 1000 watch', crew, (line, index) => type(line, post(100 + index)));
     await atOnce('200 retitle, 1000 watch', crew, (line, index) => title(line, post(100 + index)));
     for (const line of crew.slice(0, 50)) line.socket.send(JSON.stringify({ type: 'here', body: post(400) }));
     await Bun.sleep(300);
     await atOnce('50 in one text, 1000 watch', crew.slice(0, 50), (line) => type(line, post(400)));
+  }
+  if (part('back')) {
+    const look = (line: Line, body: string) => new Promise<void>((resolve) => { line.pong = resolve; line.socket.send(JSON.stringify({ type: 'here', body })); line.socket.send('{"type":"ping"}'); });
+    // As people do: a moment in each.
+    await atOnce('200 look around, 1000 watch', crew, async (line, index) => { await look(line, post(100 + (count += 1) * 7 + index)); await Bun.sleep(100); });
+    // The server was gone for a moment, and everybody is back at the same time.
+    for (const line of others) line.socket.close();
+    await Bun.sleep(1500);
+    const [before, start] = [cpu(), performance.now()];
+    const waits: number[] = [];
+    others.splice(0, Infinity, ...await Promise.all(Array.from({ length: 1000 }, async (_, n) => {
+      const line = await connect(cookies[1 + (n % (cookies.length - 1))]!, { ...latest });
+      await look(line, post(n));
+      waits.push(performance.now() - start);
+      return line;
+    })));
+    say('1000 come back at once', { p50: middle(waits), p99: middle(waits, 0.99), 'cpu ms each': (cpu() - before) / 1000 });
+    await Bun.sleep(1000);
   }
   for (const line of [owner, ...others]) line.socket.close();
 }

@@ -34,6 +34,7 @@ import { People, Sight, type Member } from './people.ts';
 import type { Lock } from './lock.ts';
 import { Photos } from './photos.ts';
 import { Preferences } from './prefs.ts';
+import { Newcomers } from './newcomers.ts';
 import { Ready } from './ready.ts';
 import { Releases } from './release.ts';
 import { Remarks } from './remarks.ts';
@@ -120,6 +121,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
   // The site has just been built anew, so what it says of itself may be new too.
   releases.onLive = (release) => { notices.reached(release); void sites.hear(release.space ?? MAIN).catch((error: unknown) => console.error('site', error)); };
   const ready = new Ready(room, () => out.moved(), zip);
+  const newcomers = new Newcomers(store, room, zip);
   /** Another word whenever these posts of a space, or without any its lists, are not given to readers and sites as they were. */
   const given = (space: string, posts?: string[]): string => {
     const kept = posts ? null : store.get('space', space);
@@ -160,9 +162,10 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
   type Said = string | Uint8Array | null;
   /**
    * To every page that is connected, whatever of it is for the person there. Whoever sees everything is told the same,
-   * which is made once, but for those who are `apart`.
+   * which is made once, but for those who are `apart`. `now`: who does not wait for it, where not everybody is to hear it
+   * at once.
    */
-  function tell(make: (end: End) => FromServer | Said, { to = lines, but, apart }: { to?: Iterable<Line>; but?: (line: Line) => boolean; apart?: 'all' | ReadonlySet<string> } = {}): void {
+  function tell(make: (end: End) => FromServer | Said, { to = lines, but, apart, now }: { to?: Iterable<Line>; but?: (line: Line) => boolean; apart?: 'all' | ReadonlySet<string>; now?: (line: Line) => boolean } = {}): void {
     const said = new Map<string, Said>();
     for (const line of to) {
       const end = line.ready && !but?.(line) ? endOf(line) : null;
@@ -175,7 +178,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
         message = made === null || typeof made === 'string' || made instanceof Uint8Array ? made : JSON.stringify(made);
         said.set(who, message);
       }
-      if (message) line.send(message);
+      if (message) line.send(message, now && !now(line));
     }
   }
   const introduce = () => tell(({ me }) => youAre(me), { apart: 'all' });
@@ -190,19 +193,12 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
     return trouble;
   };
 
-  /**
-   * To the others who may see the post it is in. Whoever may see only the one before hears that they left. Where in the
-   * text they are is for those who have it open too.
-   */
+  /** To the others who have the same post open. Nobody else has a use for it: whoever opens one is told who is there. */
   function tellHere(line: Line, by: string, now: Whereabouts | null, was: Whereabouts | null): void {
     const [post, before] = [now, was].map((there) => (there?.body ? postOfBody(there.body) : null));
-    const near = post ? lines.at(post) : null;
-    const told = { type: 'here', line: line.id, by } as const;
-    const apart = new Set([by]);
-    if (near) tell(({ me }) => (me.id === by ? null : { ...told, ...now! }), { to: near, but: (other) => other === line, apart });
-    if (now?.body !== was?.body) tell(({ me, sight }) => (me.id === by ? null
-      : post && sight.post(post) ? { ...told, body: now!.body }
-      : before && sight.post(before) ? { ...told, body: null } : null), { but: (other) => other === line || Boolean(near?.has(other)), apart });
+    const tellAt = (where: string, what: Whereabouts) => tell(({ me, sight }) => (me.id === by || !sight.post(where) ? null : { type: 'here', line: line.id, by, ...what }), { to: lines.at(where), but: (other) => other === line, apart: new Set([by]) });
+    if (post) tellAt(post, now!);
+    if (before && before !== post) tellAt(before, { body: null });
   }
   /** Those that have a post open which is not there for them, as one that they have just made and that comes after. */
   const early = new Map<Line, Whereabouts>();
@@ -216,15 +212,17 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
     // From now on it hears of every letter there, so it has to have those before.
     if (post && !lines.at(post).has(line)) {
       letters.open(line, post);
-      for (const other of lines.at(post)) tellWhere(line, other, me);
+      for (const other of lines.at(post)) tellWhere(line, other, me, other.here!);
     }
+    const before = was?.body ? postOfBody(was.body) : null;
+    if (before && before !== post) for (const other of lines.at(before)) tellWhere(line, other, me, { body: null });
     lines.move(line, post ? { body, ...(Array.isArray(caret) && caret.length === 2 && caret.every(place) ? { caret: [caret[0], caret[1]] } : {}) } : null);
     if (line.here || was) tellHere(line, me.id, line.here, was);
   }
   /** Where another one is. */
-  function tellWhere(line: Line, other: Line, me: Member): void {
+  function tellWhere(line: Line, other: Line, me: Member, where: Whereabouts): void {
     const by = other === line ? null : endOf(other)?.me.id;
-    if (by && by !== me.id) line.send(JSON.stringify({ type: 'here', line: other.id, by, ...other.here! } satisfies FromServer));
+    if (by && by !== me.id) line.send(JSON.stringify({ type: 'here', line: other.id, by, ...where } satisfies FromServer));
   }
   /** The browser at the other end is gone. */
   function leave(line: Line): void {
@@ -241,11 +239,13 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
     // What it was made of is for whoever made it.
     const bare = actions.map(({ made: _, ...action }) => action);
     let whole: string | undefined;
+    // Whoever has a post open sees what changes about it. In all other lists it may be there a moment later.
+    const near = actions.map(({ model, record, set }) => lines.at(model === 'post' ? record : model === 'remark' ? store.get('remark', record)?.post ?? String(set.post) : ''));
     tell(({ me, sight }) => {
       const theirs = sight.actions(actions.some(({ by }) => by === me.id) ? actions : bare);
       if (theirs === bare) return whole ??= JSON.stringify({ type: 'sync', actions: bare } satisfies FromServer);
       return theirs.length ? { type: 'sync', actions: theirs } : null;
-    }, { apart: new Set(actions.map(({ by }) => by)) });
+    }, { apart: new Set(actions.map(({ by }) => by)), now: (line) => near.some((there) => there.has(line)) });
     for (const [line, here] of [...early]) {
       const end = actions.some(({ record }) => record === postOfBody(here.body!)) && endOf(line);
       if (end) hearHere(line, here, end);
@@ -347,14 +347,13 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
       const strayed = ours && store.strayed({ run: message.run, sync: has, rev: Number(message.rev) || 0 });
       answer(youAre(me));
       answer(likes(me.id));
-      const all = ours && !strayed && people.current(me, has) ? { type: 'since', run, sync: last, actions: sight.actions(store.since(has)) }
-        : { type: 'all', db: store.id, run, sync: last, records: sight.records(), ...(strayed ? { gone: sight.gone() } : {}) };
-      line.send(`${JSON.stringify(all).slice(0, -1)},"bodies":${bodies}}`);
+      const all = ours && !strayed && people.current(me, has, message.reach) ? `{"type":"since","run":${JSON.stringify(run)},"sync":${last},"actions":${sight.missed(has)}`
+        : JSON.stringify({ type: 'all', db: store.id, run, sync: last, records: sight.records(), ...(strayed ? { gone: sight.gone() } : {}) }).slice(0, -1);
+      line.send(`${all},"bodies":${bodies}}`);
       letters.join(line);
       answer({ type: 'agents', agents: sight.agents(events.states()) });
       if (me.id === OWNER) answer({ type: 'wants', wants: wants.waiting() });
       tellTrash(line, trashOf(me));
-      for (const [post, there] of lines.looking) if (sight.post(post)) for (const other of there) tellWhere(line, other, me);
     } else if (message.type === 'ping') {
       answer({ type: 'pong' });
     } else if (message.type === 'here') {
@@ -426,7 +425,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
   };
 
   return {
-    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks, updates,
+    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks, updates,
     lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }

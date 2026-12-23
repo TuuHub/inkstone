@@ -287,22 +287,27 @@ test('who has a post open is told to those who may see it, and to nobody else', 
   const here = (who: typeof one) => who.heard.filter((message) => message.type === 'here');
   const say = (who: typeof one, what: object) => who.socket.send(JSON.stringify({ type: 'here', ...what }));
   say(one, { body: 'post-shared', caret: ['a', 'b'] });
-  const heard = await until(() => here(two)[0]);
-  expect(heard).toEqual({ type: 'here', line: expect.any(String) as never, by: one.id, body: 'post-shared' });
   // A post they may not see is not a place to be, and a caret is two short strings.
   say(far, { body: 'post-shared' });
   say(two, { body: 'post-shared', caret: ['x'.repeat(500), 'y'] });
   expect(await until(() => here(one)[0])).toEqual({ type: 'here', line: expect.any(String) as never, by: two.id, body: 'post-shared' });
-  // Where in it somebody is, is for those who have it open too.
-  expect(await until(() => here(two)[1])).toEqual({ ...heard!, caret: ['a', 'b'] } as never);
+  // Whoever comes later is told of those who are there, and from then on where in it they are.
+  const heard = await until(() => here(two)[0]) as FromServer & { line: string };
+  expect(heard).toEqual({ type: 'here', line: expect.any(String) as never, by: one.id, body: 'post-shared', caret: ['a', 'b'] });
   say(one, { body: 'post-shared', caret: ['b', 'c'] });
-  expect(await until(() => here(two)[2])).toEqual({ ...heard!, caret: ['b', 'c'] } as never);
-  // Whoever comes later is told of those who are there.
+  expect(await until(() => here(two)[1]) as object).toEqual({ ...heard, caret: ['b', 'c'] });
+  // Somebody who goes elsewhere hears no more of it, and neither side thinks the other is still there.
   const late = await come('late@example.com', ['space-shared']);
+  say(late, { body: 'post-shared' });
   await until(() => here(late).length === 2);
+  await until(() => here(two).length === 3);
+  say(late, { body: null });
+  const gone = await until(() => here(late).length === 4 && here(late).slice(2)) as unknown as { body: string | null }[];
+  expect(gone.map(({ body }) => body)).toEqual([null, null]);
+  expect(await until(() => here(two)[3])).toMatchObject({ by: late.id, body: null });
   one.socket.close();
-  expect(await until(() => here(two)[3])).toEqual({ type: 'here', line: (heard as { line: string }).line, by: one.id, body: null });
-  expect(here(far)).toEqual([]);
+  expect(await until(() => here(two)[4])).toEqual({ type: 'here', line: heard.line, by: one.id, body: null });
+  expect([here(far).length, here(late).length]).toEqual([0, 4]);
   for (const { socket } of [two, far, late]) socket.close();
 });
 

@@ -143,6 +143,10 @@ export class Kept<Of> {
   private all = new Map<string, { turn: string; value: Of }>();
   constructor(private most = 16) {}
 
+  get(key: string, turn: string): Of | undefined {
+    const there = this.all.get(key);
+    return there?.turn === turn ? there.value : undefined;
+  }
   of(key: string, turn: string, make: () => Of): Of {
     const there = this.all.get(key);
     const value = there?.turn === turn ? there.value : make();

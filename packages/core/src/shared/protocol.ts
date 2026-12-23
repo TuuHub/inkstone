@@ -125,18 +125,25 @@ export interface You {
 export interface Thrown { id: string; title: string; space: string; by: string; at: string; along: number }
 
 export type FromClient =
-  /** `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. */
-  | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number }
+  /**
+   * `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. `reach`: what
+   * it was told with the library, if it was new and has just been given that.
+   */
+  | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number; reach?: string }
   | { type: 'ping' }
   | ({ type: 'here' } & Whereabouts)
   | { type: 'tx'; tx: Tx };
+
+/** All there is at once. `gone` is there when this library was put back to an older copy of itself: what was deleted on purpose. */
+interface All { type: 'all'; db: string; run: string; sync: number; records: Snapshot[]; bodies: Record<string, number>; gone?: string[] }
+/** The same without the texts, for a browser that is new and fetches it before its line is there. */
+export type Beginning = Omit<All, 'bodies' | 'gone'> & { reach: string };
 
 export type FromServer =
   | { type: 'you'; you: You }
   /** They may not write in this text, or not any more. What they wrote in it has not been taken. */
   | { type: 'barred'; body: string }
-  /** `gone` is there when this library was put back to an older copy of itself: what was deleted on purpose. */
-  | { type: 'all'; db: string; run: string; sync: number; records: Snapshot[]; bodies: Record<string, number>; gone?: string[] }
+  | All
   | { type: 'since'; run: string; sync: number; actions: SyncAction[]; bodies: Record<string, number> }
   | { type: 'sync'; actions: SyncAction[] }
   | { type: 'refused'; tx: string; reason: string }

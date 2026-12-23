@@ -1,6 +1,7 @@
 // The copy of everything that lives in this browser, so the app opens from it
 // and writing never waits for a network.
 
+import type { Packed } from '#core/shared/packs.ts';
 import type { Snapshot, Tx } from '#core/shared/protocol.ts';
 
 /** `begun`: when it was first written. Its writer may have gone on with it since, which does not put it behind what came after it. */
@@ -241,6 +242,22 @@ export class Disk {
       if (keep) tx.objectStore('meta').put(keep, `${KEEP}${keep.id}`);
     });
     return open ? this.counted(written) : written;
+  }
+
+  /** Many texts at once that were not here before. Where another tab has put one by meanwhile, this is one more change to it. */
+  saveTexts(texts: Packed[]): Promise<void> {
+    this.makeSure();
+    return this.write(['bodies', 'updates'], (tx) => {
+      const [bodies, updates] = [tx.objectStore('bodies'), tx.objectStore('updates')];
+      for (const { body, rev, state } of texts) {
+        const there = bodies.get(body);
+        there.onsuccess = () => {
+          const meta = there.result ? readMeta(there.result as BodyMeta) : { body, rev: 0, open: {} };
+          bodies.put({ ...meta, rev: Math.max(meta.rev, rev) });
+          updates.add({ body, data: state });
+        };
+      }
+    });
   }
 
   /** The revisions known here are of a past the server does not share. */

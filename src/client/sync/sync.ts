@@ -14,8 +14,9 @@ import type { BlockFields } from '#core/shared/blocks/define.ts';
 import { seesPost, seesSpace } from '#core/shared/may.ts';
 import { NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
-import { BLOCKS, BODY, changeOf, goneOn, partOf, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
+import { BLOCKS, BODY, changeOf, goneOn, partOf, readBody, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
+import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '#merge/yjs.ts';
 import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
@@ -51,6 +52,10 @@ const TEXT_AFTER_MS = 120;
 const FOLD_AFTER = 80;
 /** How often to look for what a tab that crashed left behind, and to try again what the server would not take. */
 const SWEEP_MS = 30_000;
+/** Of how many texts the server is asked at a time for what is new in them. */
+const ASKS = 4;
+/** How long a new browser waits for the library as one piece. */
+const LIBRARY_MS = 60_000;
 const REMOTE = Symbol('remote');
 /** Of how many changes it is kept how far they are. */
 const MANY = 200;
@@ -130,7 +135,19 @@ export class Sync {
 
   private texts = new Map<string, Text>();
   private meta = new Map<string, BodyMeta>();
-  private behind: string[] = [];
+  private behind = new Set<string>();
+  /** Of these, those that the server was asked for. */
+  private asked = new Set<string>();
+  /** While texts come in packs, those that may be in one are not asked for. */
+  private unpacking: object | null = null;
+  /** Where the server answers what does not go by the line. */
+  private get origin(): string { return this.url.replace(/^ws/u, 'http').replace(/\/sync$/u, ''); }
+  /** The library as a new browser first gets it, on its way. */
+  private beginning: Promise<void> | null = null;
+  /** From so many texts on that were never here they are fetched in packs, and a pack only for so many of them. */
+  private packs = { from: 50, each: 12 };
+  /** What was said with that, for the line to say again. */
+  private reach: string | undefined;
 
   /** This page, among the tabs of this browser. */
   private readonly tab = crypto.randomUUID().slice(0, 8);
@@ -212,7 +229,7 @@ export class Sync {
   }
 
   /** How many texts the server has newer than this browser; null while there is no line to know it by. */
-  get lacks(): number | null { return this.greeted ? this.behind.length : null; }
+  get lacks(): number | null { return this.greeted ? this.behind.size : null; }
 
   get safety(): Kept {
     const { trouble } = this;
@@ -824,7 +841,7 @@ export class Sync {
     const text = this.texts.get(body);
     if (!text || text.held > 0 || text.composing || text.late.length || text.waiting.length || text.acked < text.sent) return;
     if (this.greeted && !text.level) return;
-    if (this.behind.includes(body) && this.greeted) return;
+    if (this.behind.has(body) && this.greeted) return;
     this.texts.delete(body);
     text.doc.destroy();
   }
@@ -871,9 +888,8 @@ export class Sync {
       this.ask(body, text);
       return;
     }
-    if (this.behind.includes(body)) return;
-    this.behind.push(body);
-    if (this.behind.length === 1) this.catchUp();
+    this.behind.add(body);
+    this.catchUp();
   }
 
   private hearBody(frame: BodyFrame): void {
@@ -916,6 +932,9 @@ export class Sync {
       return;
     }
 
+    // Let go with its post while the question was on its way.
+    if (frame.kind === BODY.answer && !text) this.caughtUp(body);
+
     if (frame.kind === BODY.answer && text) {
       if (frame.data.length > 2) this.meetServer(body, text, frame);
       else void this.save(body, { rev: frame.rev });
@@ -934,8 +953,7 @@ export class Sync {
         this.meta.set(body, { body, rev: frame.rev, open: {} });
         void this.save(body, { sent: open, before: null });
       }
-      this.behind = this.behind.filter((other) => other !== body);
-      this.catchUp();
+      this.caughtUp(body);
       this.changed();
       this.turned(body);
       this.letGo(body);
@@ -944,7 +962,7 @@ export class Sync {
 
     if (frame.kind === BODY.update) {
       // Not a claim to have what came before it, while that is still on its way.
-      const whole = !this.behind.includes(body) && (!text || text.level);
+      const whole = !this.behind.has(body) && (!text || text.level);
       const rev = whole ? frame.rev : meta.rev;
       this.meta.set(body, { ...meta, rev });
       // Before the text is read from the disk nobody could tell what the change does to it.
@@ -958,18 +976,81 @@ export class Sync {
     }
   }
 
-  /** Brings the texts nobody has open up to date, one at a time. */
+  /** Brings the texts nobody has open up to date, a few at a time, so that what is written meanwhile does not wait behind them all. */
   private catchUp(): void {
-    const body = this.behind[0];
-    if (!body || !this.greeted) return;
-    let text = this.texts.get(body);
-    if (!text) text = this.load(body);
-    else if (text.level) {
-      this.behind.shift();
-      this.catchUp();
-      return;
+    if (!this.greeted) return;
+    for (const body of this.behind) {
+      if (this.asked.size >= ASKS) return;
+      if (this.asked.has(body) || (this.unpacking && this.isNew(body))) continue;
+      const text = this.texts.get(body);
+      if (text?.level) { this.behind.delete(body); continue; }
+      this.asked.add(body);
+      this.ask(body, text ?? this.load(body));
     }
-    this.ask(body, text);
+  }
+  private caughtUp(body: string): void {
+    this.behind.delete(body);
+    this.asked.delete(body);
+    this.catchUp();
+  }
+
+  // --- A new browser --------------------------------------------------------------------
+
+  /**
+   * With nothing here yet, all there is comes in one piece that the server has ready. The line then says what came since. Without an
+   * answer the line gives all of it, as it would whoever has another library.
+   */
+  private begin(): Promise<void> {
+    if (this.db || this.lastSync) return Promise.resolve();
+    return this.beginning ??= fetch(`${this.origin}/api/library?for=${this.person ?? 'owner'}`, { cache: 'no-store', signal: AbortSignal.timeout(LIBRARY_MS) })
+      .then((answer) => (answer.ok ? answer.json() as Promise<Beginning> : null)).then((library) => {
+        if (!library || this.db || this.lastSync || this.old || this.shut) return;
+        this.reach = library.reach;
+        this.takeAll(library);
+        this.changed(...MODELS);
+      }).catch(() => undefined).finally(() => { this.beginning = null; });
+  }
+
+  /** Nothing of it was ever here. */
+  private isNew = (body: string): boolean => !this.meta.has(body) && !this.texts.has(body);
+
+  /** Asking for each text by itself takes a browser that has none of them as many rounds as there are texts. So they come in packs. */
+  private async unpack(): Promise<void> {
+    const { socket } = this;
+    const lacks = [...this.behind].filter(this.isNew);
+    if (lacks.length < this.packs.from) return;
+    const answer = await fetch(`${this.origin}/api/texts`, { cache: 'no-store' });
+    if (!answer.ok) return;
+    const packs = await answer.json() as Record<string, number>;
+    const wanted = Map.groupBy(lacks, (body) => {
+      const id = postOfBody(body);
+      const space = String(this.base.post.get(id)?.space);
+      return Object.hasOwn(packs, space) ? `${space}/${packs[space]}/${packOf(id, packs[space]!)}` : '';
+    });
+    const all = [...wanted].flatMap(([pack, bodies]) => (pack && bodies.length >= this.packs.each ? [pack] : []));
+    const some = async () => {
+      for (let pack = all.shift(); pack && this.socket === socket; pack = all.shift()) {
+        const given = await fetch(`${this.origin}/api/texts/${pack}`, { cache: 'no-store' });
+        if (!given.ok) continue;
+        const texts = readPack(new Uint8Array(await given.arrayBuffer()));
+        if (this.socket === socket) this.takePack(texts);
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, some));
+  }
+
+  /** A text goes to the disk as it is. One that somebody wrote in since the pack was made is asked for after that. */
+  private takePack(texts: Packed[]): void {
+    const news = texts.filter(({ body }) => this.behind.has(body) && this.isNew(body));
+    if (!news.length) return;
+    for (const { body, rev } of news) {
+      this.meta.set(body, { body, rev, open: {} });
+      if (rev >= (this.revisions[body] ?? 0)) this.behind.delete(body);
+    }
+    void this.disk.saveTexts(news);
+    for (const { body } of news) this.turned(body);
+    this.changed();
+    this.catchUp();
   }
 
   // --- The socket ------------------------------------------------------------------
@@ -984,10 +1065,11 @@ export class Sync {
     const socket = new WebSocket(this.url);
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
-    socket.onopen = () => void this.recall().then(() => {
+    const begun = this.begin();
+    socket.onopen = () => void begun.then(() => this.recall()).then(() => {
       if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) return;
-      const rev = Math.max(0, ...[...this.meta.values()].map((meta) => meta.rev));
-      socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db, blocks: BLOCKS, run: this.run, rev }));
+      const rev = [...this.meta.values()].reduce((last, meta) => Math.max(last, meta.rev), 0);
+      socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db, blocks: BLOCKS, run: this.run, rev, reach: this.reach }));
     });
     socket.onmessage = ({ data }) => {
       if (this.socket !== socket) return;
@@ -1042,7 +1124,9 @@ export class Sync {
     this.pinged = false;
     this.greeted = false;
     this.inFlight.clear();
-    this.behind = [];
+    this.behind.clear();
+    this.asked.clear();
+    this.unpacking = null;
     for (const text of this.texts.values()) {
       text.level = false;
       text.sent = text.acked = 0;
@@ -1078,7 +1162,8 @@ export class Sync {
         this.meet(message.you);
         break;
       case 'barred':
-        this.behind = this.behind.filter((other) => other !== message.body);
+        this.behind.delete(message.body);
+        this.asked.delete(message.body);
         this.shutOut([message.body]);
         // As the server has it, if anybody is looking.
         if (this.texts.has(message.body)) this.want(message.body);
@@ -1088,14 +1173,7 @@ export class Sync {
         if (this.db && this.db !== message.db) this.makeRoom();
         else if (message.gone) this.recover(message.records, new Set(message.gone), message.bodies);
         else this.missed(new Set(message.records.map(({ record }) => record.id)));
-        this.db = message.db;
-        this.run = message.run;
-        void this.disk.set('db', message.db);
-        void this.disk.set('run', message.run);
-        for (const model of MODELS) this.base[model].clear();
-        for (const { model, record } of message.records) this.base[model].set(record.id, record);
-        this.lastSync = message.sync;
-        void this.disk.saveRecords(message.sync, message.records, [], { all: true });
+        this.takeAll(message);
         this.greet(message.bodies);
         break;
       case 'since':
@@ -1127,8 +1205,7 @@ export class Sync {
         // It stays here and is tried again. The rest goes on.
         this.stuck.add(message.of);
         this.inFlight.delete(message.of);
-        this.behind = this.behind.filter((other) => other !== message.of);
-        this.catchUp();
+        this.caughtUp(message.of);
         this.changed();
         break;
       case 'pong':
@@ -1164,9 +1241,23 @@ export class Sync {
     }
   }
 
+  /** All there is, in place of whatever was here. */
+  private takeAll({ db, run, sync, records }: Pick<Beginning, 'db' | 'run' | 'sync' | 'records'>): void {
+    this.db = db;
+    this.run = run;
+    void this.disk.set('db', db);
+    void this.disk.set('run', run);
+    for (const model of MODELS) this.base[model].clear();
+    for (const { model, record } of records) this.base[model].set(record.id, record);
+    this.lastSync = sync;
+    void this.disk.saveRecords(sync, records, [], { all: true });
+  }
+
   private greet(bodies: Record<string, number>): void {
     this.revisions = bodies;
     this.greeted = true;
+    // What they may see may change from now on, and the server knows what this page was told of that.
+    this.reach = undefined;
     this.tries = 0;
     if (this.status === 'starting') this.status = 'synced';
     this.sendPending();
@@ -1180,7 +1271,14 @@ export class Sync {
     for (const [body, text] of this.texts) this.ask(body, text);
     const stale = new Set(Object.entries(bodies).filter(([body, rev]) => (this.meta.get(body)?.rev ?? 0) < rev).map(([body]) => body));
     for (const meta of this.meta.values()) if (isDirty(meta)) stale.add(meta.body);
-    this.behind = [...stale].filter((body) => !this.texts.has(body));
+    this.behind = new Set([...stale].filter((body) => !this.texts.has(body)));
+    this.asked.clear();
+    const unpacking = this.unpacking = {};
+    void this.unpack().catch(() => undefined).finally(() => {
+      if (this.unpacking !== unpacking) return;
+      this.unpacking = null;
+      this.catchUp();
+    });
     this.catchUp();
     this.changed(...MODELS);
   }

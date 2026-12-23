@@ -16,7 +16,8 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
   const random = dice(seed);
   const pick = <T>(from: T[]): T => from[Math.floor(random() * from.length)]!;
   const place = await new Place().start();
-  const browsers = [new Browser(place), new Browser(place), new Browser(place)];
+  const device = () => new Browser(place, undefined, true);
+  const browsers = [device(), device(), device()];
   for (const browser of browsers) await browser.open();
   const first = [...browsers[0]!.tabs][0]!;
   const posts = [first.sync.createPost({ title: 'A' })];
@@ -31,10 +32,13 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
   let count = 0;
   let restarts = 0;
   let thrown = 0;
+  const late: Tab[] = [];
   /** Its own, so that all else is as it was before anything was thrown out. */
   const fate = dice(seed + 7777);
   /** Whether a text is written in where somebody looks at it, or by a tab that shows another. */
   const eyes = dice(seed + 4242);
+  /** When somebody comes with a new device. */
+  const comers = dice(seed + 1313);
   try {
     for (let step = 0; step < steps; step += 1) {
       const browser = pick(browsers);
@@ -121,6 +125,11 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
         const there = sync.posts.filter(({ id }) => homes.has(id));
         if (there.length) { sync.remove('post', there[Math.floor(fate() * there.length)]!.id); thrown += 1; }
       } else if (end < 0.06 && place.up) for (const { id } of place.store.trash()) place.store.restore(id, 'owner');
+      if (comers() < 0.02 && browsers.length < 6) {
+        const next = device();
+        browsers.push(next);
+        await next.open();
+      }
       if (random() < 0.5) await Bun.sleep(random() * 40);
     }
     if (!place.up) await place.start();
@@ -142,11 +151,18 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
     } catch (error) {
       throw new Error(`Seed ${seed}: ${String(error)}\n${state(...tabs())}`);
     } finally { clearInterval(nudge); }
+    // One that comes last has all of it on its disk without opening anything.
+    late.push(await device().open());
+    const { sync: last } = late[0]!;
+    await until(() => last.status === 'synced' && last.lacks === 0, 'the last to have it all', 15_000);
     let versions = 0;
     let aside = 0;
     const missing: string[] = [];
     for (const body of bodies) {
       const now = place.text(body);
+      const doc = new Y.Doc();
+      for (const update of (await (last as unknown as { disk: { text(body: string): Promise<{ updates: Uint8Array[] }> } }).disk.text(body)).updates) Y.applyUpdate(doc, update);
+      if (words(doc) !== now) throw new Error(`Seed ${seed}: a new browser and the server disagree about ${body}\n${words(doc)}\n${now}`);
       for (const tab of tabs()) {
         const there = words(await tab.text(body, false));
         if (there !== now) throw new Error(`Seed ${seed}: a browser and the server disagree about ${body}\n${there}\n${now}`);
@@ -169,7 +185,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
     if (missing.length) throw new Error(`Seed ${seed}: lost ${missing.join(', ')}\n${record.title}\n${margin.join('\n')}`);
     return { words: written.size, deleted: deleted.size, versions, restarts, beside: margin.length, aside, thrown };
   } finally {
-    for (const browser of browsers) for (const tab of [...browser.tabs]) tab.kill();
+    for (const tab of [...browsers.flatMap(({ tabs }) => [...tabs]), ...late]) tab.kill();
     place.stop();
   }
 }

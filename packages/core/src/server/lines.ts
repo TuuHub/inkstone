@@ -17,7 +17,8 @@ export interface Line {
   ready: boolean;
   /** Which text is open there. */
   here: Whereabouts | null;
-  send(message: string | Uint8Array): void;
+  /** `later`: it may wait a moment for more to go with it. Nothing that is sent after it comes before it. */
+  send(message: string | Uint8Array, later?: boolean): void;
   close(code: number, reason?: string): void;
 }
 
@@ -40,8 +41,6 @@ export class Lines extends Set<Line> {
   /** Those that have something open, by its post. */
   private open = new Map<string, Set<Line>>();
 
-  /** The posts somebody has open, and at which lines. */
-  get looking(): ReadonlyMap<string, ReadonlySet<Line>> { return this.open; }
   at(post: string): ReadonlySet<Line> { return this.open.get(post) ?? NOBODY; }
 
   /** One that was there before the server was may have something open already. */

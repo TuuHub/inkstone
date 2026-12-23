@@ -5,7 +5,7 @@ import { afterEach, expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
 import { inFewer, Letters, Lines, type Line } from '#core/server/lines.ts';
-import { BODY, readBody } from '#core/shared/protocol.ts';
+import { BLOCKS, BODY, readBody } from '#core/shared/protocol.ts';
 import { Browser, line, Place, settled, until, words, write } from './fakes.ts';
 
 const stops: (() => void)[] = [];
@@ -139,4 +139,65 @@ test('when a step cannot be put by, all that it was made of is done again, one a
   expect(at.text(id)).toBe('cbafirst');
   expect(at.store.get('post', id).title).toBe('Two');
   await until(() => words(theirs) === 'cbafirst' && there.sync.posts[0]!.title === 'Two', 'the other to hear of it');
+});
+
+/** A line of its own, which says what it was told, a list for each message. */
+async function listen(at: Place) {
+  const socket = new WebSocket(`${at.origin.replace('http', 'ws')}/sync`, { headers: { cookie: at.cookie, origin: at.origin } } as never);
+  const heard: string[][] = [];
+  socket.onmessage = ({ data }: MessageEvent<string | ArrayBuffer>) => {
+    if (typeof data !== 'string') return;
+    const { type, actions = [] } = JSON.parse(data) as { type: string; actions?: { set: { title?: string } }[] };
+    if (type === 'sync') heard.push(actions.map(({ set }) => set.title!)); else if (type === 'pong' || type === 'trash') heard.push([type]);
+  };
+  await new Promise((resolve) => { socket.onopen = resolve; });
+  stops.push(() => socket.close());
+  const say = (message: object) => socket.send(JSON.stringify(message));
+  say({ type: 'hello', sync: 0, db: '', blocks: BLOCKS });
+  // The last of what is said at the start.
+  await until(() => heard.length > 0);
+  heard.length = 0;
+  return { heard, say, all: () => heard.flat() };
+}
+
+test('whoever has a post open hears at once what changes about it, the others a moment later and in one', async () => {
+  const at = await new Place().start();
+  stops.push(() => at.stop());
+  const title = (words: string) => at.store.apply({ id: crypto.randomUUID(), model: 'post', record: 'post-a', op: at.store.has('post', 'post-a') ? 'update' : 'create', set: { title: words }, at: new Date().toISOString() }, 'owner');
+  title('0');
+  const [near, far] = [await listen(at), await listen(at)];
+  near.say({ type: 'here', body: 'post-a' });
+  await until(() => at.up!.app.lines.at('post-a').size === 1);
+  // After a pause nobody waits.
+  title('1');
+  await until(() => near.all().includes('1') && far.all().includes('1'));
+  for (const words of ['2', '3', '4']) { title(words); await until(() => near.all().includes(words)); }
+  expect(far.heard).toEqual([['1']]);
+  await until(() => far.all().includes('4'));
+  expect(far.heard).toEqual([['1'], ['2', '3', '4']]);
+  expect(near.heard).toEqual([['1'], ['2'], ['3'], ['4']]);
+
+  // What it asked for does not wait, and does not go past what does.
+  title('5');
+  await Bun.sleep(20);
+  expect(far.all()).not.toContain('5');
+  far.say({ type: 'ping' });
+  await until(() => far.all().includes('pong'));
+  expect(far.heard.slice(2)).toEqual([['5'], ['pong']]);
+
+  // It is still told when something after it could not be put by.
+  await Bun.sleep(250);
+  title('6');
+  await until(() => far.all().includes('6'));
+  title('7');
+  await Bun.sleep(20);
+  const { db } = at.store;
+  const real = db.transaction;
+  let fails = 0;
+  db.transaction = (work: () => unknown) => real(!String(work).includes('done < all.length') || fails++ ? work : () => { work(); throw new Error('disk full'); });
+  far.say({ type: 'ping' });
+  await until(() => far.all().filter((word) => word === 'pong').length === 2);
+  db.transaction = real;
+  expect(fails).toBeGreaterThan(0);
+  expect(far.heard.slice(4)).toEqual([['6'], ['7'], ['pong']]);
 });

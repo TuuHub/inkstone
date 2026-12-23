@@ -14,6 +14,7 @@ import { blanksFor, followed, rulesOf } from '../shared/templates.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
 import { watch, type Database, type Watched } from './db.ts';
 import { Kept, Records, type Row } from './held.ts';
+import { Away, type Missed } from './missed.ts';
 
 type Fields = Record<string, unknown>;
 
@@ -70,10 +71,12 @@ export class Store {
 
   readonly db: Watched;
   private records: Records;
+  private away: Away;
 
   constructor(db: Database, private now: () => Date = () => new Date()) {
     this.db = watch(db);
     this.records = new Records(this.db);
+    this.away = new Away(this.db);
     this.began = { sync: this.last(), rev: this.lastRev() };
     if (!this.get('settings', SETTINGS)) this.add('settings', SETTINGS, { ...NEW_SETTINGS });
     if (!this.get('space', MAIN)) this.add('space', MAIN, { ...NEW_SPACE, kind: 'site' });
@@ -168,6 +171,13 @@ export class Store {
 
   since(sync: number): SyncAction[] {
     return this.db.query<LogRow, [number]>(`SELECT ${LOGGED} FROM log WHERE sync > ? ORDER BY sync`).all(sync).map(toAction);
+  }
+  /** What came of all that happened since, for whoever was away. */
+  missed(sync: number): Missed { return this.away.since(sync); }
+  /** Some of what happened, by its numbers. */
+  acted(numbers: readonly number[]): SyncAction[] {
+    if (!numbers.length) return [];
+    return this.db.query<LogRow, [string]>(`SELECT ${LOGGED} FROM log WHERE sync IN (SELECT value FROM json_each(?)) ORDER BY sync`).all(JSON.stringify(numbers)).map(toAction);
   }
 
   private log(op: Op, model: ModelName, record: string, set: Fields, by: string, tx: string | null, was: Fields = {}, { sent = {}, had = {} }: Said = {}): SyncAction {

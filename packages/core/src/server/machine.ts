@@ -239,8 +239,20 @@ const listsIn = (folder: string) => ({
 });
 
 type Word = string | Uint8Array | { code: number; reason?: string };
-/** Whoever is at the other end of a socket, and the library they are in. `said`: what is to go out to them. `over`: the last of it is that they are to go. */
-export interface Peer { to: Pick<App, 'lines' | 'leave' | 'hear' | 'together'>; session: string; line?: Line; said?: Word[]; over?: boolean }
+/** Whoever is at the other end of a socket, and the library they are in. */
+export interface Peer { to: Pick<App, 'lines' | 'leave' | 'hear' | 'together'>; session: string; line?: Line; out?: Outgoing }
+interface Outgoing {
+  /** What was said in this step, and nobody knows yet whether it holds. */
+  said: Word[];
+  /** Whether something in it cannot wait. */
+  now: boolean;
+  /** What holds, and waits for more to go with it. */
+  held: Word[];
+  /** When something that can wait last went out. */
+  at: number;
+  /** The last of it is that they are to go. */
+  over: boolean;
+}
 
 // What comes in at one moment, from however many, goes to the disk in one step.
 // What there is to say to anybody goes out after that, so nobody hears that
@@ -249,7 +261,13 @@ export interface Peer { to: Pick<App, 'lines' | 'leave' | 'hear' | 'together'>; 
 interface Heard { peer: Peer; message: string | Uint8Array }
 /** What came in and was not looked at yet, by the library it is for. */
 const heard = new Map<App['lines'], Heard[]>();
-const waiting = new Set<Bun.ServerWebSocket<Peer>>();
+type Socket = Bun.ServerWebSocket<Peer>;
+const waiting = new Set<Socket>();
+/** Those for whom there is something that can wait. */
+const later = new Set<Socket>();
+/** So long it does. With a thousand who watch, each time that all of them are told takes as long as a hundred changes. */
+const LATER_MS = 200;
+let laterOn: ReturnType<typeof setTimeout> | undefined;
 let soon = false;
 const see = () => { if (!soon) { soon = true; setImmediate(go); } };
 /** So long one step may take before others have their turn. */
@@ -257,25 +275,49 @@ const STEP_MS = 25;
 /** What is longer than this is packed on its way. That is done for each line by itself, so not for what many are told. */
 const PACKED = 64 * 1024;
 
-function tellAll(): void {
-  // Most of them are told the same.
-  let last: { all: Word[]; fewer: Word[] } = { all: [], fewer: [] };
-  for (const socket of waiting) {
-    waiting.delete(socket);
-    const { said: all = [] } = socket.data;
-    socket.data.said = [];
-    if (socket.readyState !== WebSocket.OPEN) continue;
-    if (all.length !== last.all.length || all.some((word, index) => word !== last.all[index])) last = { all, fewer: inFewer(all) };
-    const said = last.fewer;
-    const isLeftOut = socket.cork(() => said.some((word) => (typeof word === 'string' || word instanceof Uint8Array) && socket.send(word as string, word.length > PACKED) === 0));
-    const end = said.at(-1);
-    // Too much was waiting. The page has to start over, or it would never know.
-    if (isLeftOut) socket.terminate();
-    else if (typeof end === 'object' && 'code' in end) socket.close(end.code, end.reason);
-  }
+/** What was said before, and the same in fewer messages. Most are told what the one before them was. */
+let last: { all: Word[]; fewer: Word[] } = { all: [], fewer: [] };
+function put(socket: Socket, all: Word[]): void {
+  if (socket.readyState !== WebSocket.OPEN) return;
+  if (all.length !== last.all.length || all.some((word, index) => word !== last.all[index])) last = { all, fewer: inFewer(all) };
+  const said = last.fewer;
+  const isLeftOut = socket.cork(() => said.some((word) => (typeof word === 'string' || word instanceof Uint8Array) && socket.send(word as string, word.length > PACKED) === 0));
+  const end = said.at(-1);
+  // Too much was waiting. The page has to start over, or it would never know.
+  if (isLeftOut) socket.terminate();
+  else if (typeof end === 'object' && 'code' in end) socket.close(end.code, end.reason);
 }
+/** What was said holds. It goes out, but for what can wait where something of the kind went out just before. */
+function tellAll(): void {
+  const time = performance.now();
+  for (const socket of waiting) {
+    const out = socket.data.out!;
+    const all = out.held.length ? out.held.concat(out.said) : out.said;
+    const waits = !out.now && time < out.at + LATER_MS;
+    if (!out.now) out.at = waits ? out.at : time;
+    Object.assign(out, { said: [], now: false, held: waits ? all : [] });
+    if (waits) later.add(socket); else { later.delete(socket); put(socket, all); }
+  }
+  waiting.clear();
+  if (later.size) laterOn ??= setTimeout(tellLater, LATER_MS);
+  last = { all: [], fewer: [] };
+}
+function tellLater(): void {
+  clearTimeout(laterOn);
+  laterOn = undefined;
+  const time = performance.now();
+  for (const socket of later) {
+    const out = socket.data.out!;
+    const all = out.held;
+    Object.assign(out, { held: [], at: time });
+    put(socket, all);
+  }
+  later.clear();
+  last = { all: [], fewer: [] };
+}
+/** What was said does not hold. */
 function takeBack(): void {
-  for (const { data } of waiting) Object.assign(data, { said: [], over: false });
+  for (const { data } of waiting) Object.assign(data.out!, { said: [], now: false, over: false });
   waiting.clear();
 }
 
@@ -284,7 +326,7 @@ function hearSome(all: Heard[]): void {
   // What was said before does not hang on what is done now.
   tellAll();
   const { to } = all[0]!.peer;
-  const hear = ({ peer, message }: Heard) => { if (!peer.over) peer.to.hear(peer.line!, message); };
+  const hear = ({ peer, message }: Heard) => { if (!peer.out!.over) peer.to.hear(peer.line!, message); };
   const until = performance.now() + STEP_MS;
   let done = 0;
   const isDone = to.together(() => { while (done < all.length && (!done || performance.now() < until)) hear(all[done++]!); });
@@ -312,13 +354,15 @@ export const sockets: Bun.WebSocketHandler<Peer> = {
   perMessageDeflate: true,
   open(socket) {
     const { data } = socket;
-    Object.assign(data, { said: [], over: false });
-    const say = (word: Word) => {
-      if (data.over) return;
-      if (data.said!.push(word) === 1) waiting.add(socket);
+    const out: Outgoing = { said: [], now: false, held: [], at: 0, over: false };
+    data.out = out;
+    const say = (word: Word, canWait = false) => {
+      if (out.over) return;
+      if (out.said.push(word) === 1) waiting.add(socket);
+      out.now ||= !canWait;
       see();
     };
-    data.line = { session: data.session, id: crypto.randomUUID(), ready: false, here: null, send: say, close: (code, reason) => { say({ code, reason }); data.over = true; } };
+    data.line = { session: data.session, id: crypto.randomUUID(), ready: false, here: null, send: say, close: (code, reason) => { say({ code, reason }); out.over = true; } };
     data.to.lines.add(data.line);
   },
   close({ data }) {
@@ -357,6 +401,6 @@ export function start(config: Config, { folder = DATA, db = openDatabase(join(fo
   app.words.again();
   for (const timer of [clock, reader, again]) timer.unref();
   const stop = server.stop.bind(server);
-  server.stop = (now) => { for (const timer of [clock, reader, again]) clearInterval(timer); tellAll(); return stop(now); };
+  server.stop = (now) => { for (const timer of [clock, reader, again]) clearInterval(timer); tellAll(); tellLater(); return stop(now); };
   return { app, server };
 }
