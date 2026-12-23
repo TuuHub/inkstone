@@ -36,7 +36,7 @@ const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
     ],
     [MAGS]: [
       [{ beside: '结账时间是 21:14', text: '小票上印的是 23:14，正文怎么写 21:14？历史版本里写着，是可乐改的。', answers: [[DOT, '手滑。'], [BEA, '三次都手滑？']], wait: 7000 }],
-      [{ below: '下一集由你来写：', type: '等一下，我先编个号：证据九。' }],
+      [{ below: '番外由你来写：', type: '等一下，我先编个号：番外一。' }],
     ],
   },
   [`${FIRST}:en`]: {
@@ -50,7 +50,7 @@ const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
     ],
     [MAGS]: [
       [{ beside: 'He paid at 21:14', text: 'The receipt says 23:14. Why does the text say 21:14? The version history says that Dot changed it.', answers: [[DOT, 'My finger slipped.'], [BEA, 'Three times?']], wait: 7000 }],
-      [{ below: 'The next episode is yours to write:', type: 'Wait, let me number that first: Exhibit 9.' }],
+      [{ below: 'An extra scene is yours to write:', type: 'Wait, let me number that first: Extra 1.' }],
     ],
   },
   'demo-paper:zh': { [WREN]: [

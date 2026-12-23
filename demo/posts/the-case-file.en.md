@@ -1,6 +1,6 @@
 ---
 title: The Case Against Neil
-excerpt: Three friends, eight exhibits and a piece of jade that does not fit. Everybody in it is made up.
+excerpt: Three friends, nine exhibits and a piece of jade that does not fit. Everybody in it is made up.
 instead: true
 coverAlt: A bowl of wonton noodles with a lot of spring onion on top
 numbering: Exhibit {n}
@@ -130,14 +130,48 @@ Unknown: It's me, brother
 Neil: Wrong number
 Unknown: You have a mole on your left shoulder. So do I
 Unknown: And I've got a piece of the jade
+Neil: Where are you?
+Unknown: Turn round
 ```
 
 A pendant in two halves has two pieces. **Where does the third come from?**
 
-The next episode is yours to write:
+## The second bowl {#sec:second}
+
+The door to the roof opened. A man came in with five bowls of wonton noodles, took off his mask, and had Neil's face.
+
+He runs the Late Bowl. Neil had eaten there for two months and never noticed, <u>because of the mask</u>.
+
+Twenty-six years ago, when the hospital burned, the Late Bowl stood across the street. The owner of the time ran in and came out with a child on each arm. One was Dot. The other was Neil's twin brother. Dot was adopted. The boy stayed at the shop and learned to make noodles.
+
+He had been holding something all along: a small round piece of jade. The hole in the middle of [@fig:jade] was never decoration.
+
+![Three pieces of jade that make one whole disc, with a Chinese character on each](../media/jade-whole.jpg "The halves say safe and well. The middle says whole {#fig:whole}")
+
+| Question | Answer |
+| --- | --- |
+| The spring onions | Dot always asks for extra. Neil sat across from her |
+| Candles in a power cut | True. He was on the roof, practising his proposal with twenty-six of them |
+| The earrings in the car | Dot's. Mags remembered right |
+| How Neil found out | In June Dot had her hair dyed, and asked him to hold her half of the jade |
+| Why Dot changed the evidence | She wanted to tell Bea herself, and never dared |
+
+: What it all was {#tbl:closed}
+
+Final finding, by Mags: Neil did not cheat. The witness read it through and agreed to put a paw to it.
+
+![A paper that says case closed, with a red stamp and the print of a cat's paw](../media/closed-en.jpg "The end of the case {#fig:closed}")
+
+One thing is not in evidence. Every year on Bea's birthday her mother makes two bowls of noodles. One is for Bea. The other stands beside it until it is cold, and then it is cleared away. Asked who it was for, her mother always said that she had made too much.
+
+This year **somebody ate the second bowl**.
+
+(The end. The wedding is in May, and [here is the invitation](../p/demo-invite).)
+
+An extra scene is yours to write:
 
 ---
 
 :::callout 🎬
-The people, the plot and the evidence are all made up, and the receipt and the report are drawn. Bea, Dot and Mags are played by a program: you write, and they go on from there. This was made in Inkstone. [See what else it does](../p/demo-start).
+The people, the plot and the evidence are all made up, and the receipt, the reports and the jade are drawn. Bea, Dot and Mags are played by a program: you write, and they go on from there. This was made in Inkstone. [See what else it does](../p/demo-start).
 :::

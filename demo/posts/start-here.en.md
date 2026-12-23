@@ -52,7 +52,9 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 - [Four Books I Read Again This Year](../p/demo-books): a list with comments by a reader
 - [Week 50](../p/demo-club-50): a running club's report, from the same template every week
 - [Homework 1](../p/demo-note-homework): questions that number themselves
-- [Robin and Yan Are Getting Married](../p/demo-invite): an invitation, only for those with the link
+- [Bea and Neil Are Getting Married](../p/demo-invite): an invitation, only for those with the link
+- [Third Letter about the Roof](../p/demo-letter): to the landlord, laid out and ready to print
+- [The guest book](../p/demo-guide-guestbook): a page of a guesthouse's handbook, best read at night
 
 ## Everything it does
 

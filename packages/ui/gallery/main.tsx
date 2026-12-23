@@ -7,16 +7,14 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { tongue } from '../../core/src/shared/words.ts';
-import '../src/tokens.css';
-import '../src/parts.css';
+import '../src/style.css';
 import tokens from '../src/tokens.css?raw';
-import '../../../src/client/styles.css';
 import './gallery.css';
-import { Button, Choose, Group, Icon, ICONS, Menu, Notes, openMenu, Over, Picker, Pop, say, Segments, SetRow, speak, sure, Switch, type MenuItem } from '../src/index.ts';
+import { Button, Choose, Colour, Emojis, Group, Icon, ICONS, Keys, Menu, Notes, openMenu, Over, pickDay, Picker, Pop, say, Segments, SetRow, speak, sure, Switch, type MenuItem } from '../src/index.ts';
 
 const zh = tongue === 'zh';
 const w = (en: string, han: string) => (zh ? han : en);
-if (zh) speak({ then: '再按', cancel: '取消', actions: '操作' });
+if (zh) speak({ then: '再按', cancel: '取消', actions: '操作', icon: '图标', emoji: '其他表情', none: '无', shade: '深浅', hue: '色相', hex: '色值', dropper: '从屏幕取色' });
 const NAMES = [...new Set([...tokens.matchAll(/^ {2}--([\w-]+):/gmu)].map(([, name]) => name!))];
 const called = (start: string) => NAMES.filter((name) => name.startsWith(`${start}-`));
 const COLOURS = [...tokens.matchAll(/^ {2}--([\w-]+): (?:light-dark\((?:#|rgb)|var\(--(?:ink|page)\)|color-mix)/gmu)].map(([, name]) => name!);
@@ -36,25 +34,29 @@ const FOUND = [
 ];
 
 const Part = ({ name, children }: { name: string; children: React.ReactNode }) => <section><h2>{name}</h2>{children}</section>;
-const setOrDrop = (name: 'theme' | 'scale', value: string) => {
-  if (value) document.documentElement.dataset[name] = value; else delete document.documentElement.dataset[name];
-};
-
 function Gallery() {
   const [theme, setTheme] = React.useState('');
-  const [scale, setScale] = React.useState('');
+  const [scale, setScale] = React.useState('1');
+  const [accent, setAccent] = React.useState('');
+  const [mark, setMark] = React.useState('🌧️');
   const [on, setOn] = React.useState(true);
   const [list, setList] = React.useState('full');
   const [query, setQuery] = React.useState('');
-  React.useLayoutEffect(() => setOrDrop('theme', theme), [theme]);
-  React.useLayoutEffect(() => setOrDrop('scale', scale), [scale]);
+  React.useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (theme) root.dataset.theme = theme; else delete root.dataset.theme;
+    root.style.setProperty('--type', scale);
+    for (const [name, value] of [['--accent', accent], ['--on-accent', accent && '#fff']] as const) if (value) root.style.setProperty(name, value); else root.style.removeProperty(name);
+  }, [theme, scale, accent]);
   const lists = [['full', w('Full', '完整')], ['compact', w('Compact', '紧凑')], ['titles', w('Titles only', '仅标题')]] as const;
   return (
     <main className="gallery">
       <header>
         <h1>Inkstone UI</h1>
         <Segments label={w('Theme', '主题')} value={theme} onChange={setTheme} options={[['', w('System', '跟随系统')], ['light', w('Light', '浅色')], ['dark', w('Dark', '深色')]]} />
-        <Segments label={w('Size', '字号')} value={scale} onChange={setScale} options={[['small', w('Small', '小')], ['', w('Standard', '标准')], ['large', w('Large', '大')]]} />
+        <Segments label={w('Size', '字号')} value={scale} onChange={setScale} options={[['0.93', w('Small', '小')], ['1', w('Standard', '标准')], ['1.13', w('Large', '大')]]} />
+        <Pop label={w('Accent', '强调色')} button={(props) => <Button kind="plain" {...props}>{w('Accent', '强调色')}</Button>}>{() => <Colour value={accent || '#7a4a2b'} onChange={setAccent} />}</Pop>
+        {accent && <Button onClick={() => setAccent('')}>{w('Ink', '墨色')}</Button>}
       </header>
 
       <Part name={w('Colours', '颜色')}><div className="swatches">{COLOURS.map((name) => <div key={name}><i style={{ background: `var(--${name})` }} /><code>{name}</code></div>)}</div></Part>
@@ -64,8 +66,10 @@ function Gallery() {
           <div key={round}><div className="nest" style={{ '--round': `var(--radius-${round})`, '--pad': `var(--space-${pad})` } as React.CSSProperties}><i /></div><code>radius-{round}, space-{pad}</code></div>
         ))}</div>
       </Part>
-      <Part name={w('Shadows', '阴影')}><div className="shadows">{['shadow-edge', 'shadow-lift', 'shadow'].map((name) => <div key={name}><i style={{ boxShadow: `var(--${name})` }} /><code>{name}</code></div>)}</div></Part>
+      <Part name={w('Shadows', '阴影')}><div className="shadows">{[...called('shadow'), 'shadow'].map((name) => <div key={name}><i style={{ boxShadow: `var(--${name})` }} /><code>{name}</code></div>)}</div></Part>
       <Part name={w('Letters', '文字')}><ul className="measures">{called('font').map((name) => <li key={name}><code>{name}</code><span style={{ font: `var(--${name})` }}>{w('Rain on the window all night', '雨下了一整夜 Rain Check')}</span></li>)}</ul></Part>
+
+      <Part name={w('Time', '时间')}><ul className="measures times">{['quick', 'base', 'slow'].map((name) => <li key={name} tabIndex={0}><code>{name}</code><i style={{ transitionDuration: `var(--${name})` }} /></li>)}</ul></Part>
 
       <Part name={w('Buttons', '按钮')}>
         <div className="shown">
@@ -75,7 +79,7 @@ function Gallery() {
       </Part>
       <Part name={w('Choosing', '选择')}>
         <div className="shown"><Switch on={on} onChange={setOn} label={w('Marks', '标记')} /><Segments label={w('List', '列表')} value={list} options={lists} onChange={setList} /><Choose label={w('List', '列表')} value={list} options={lists} onChange={setList} /></div>
-        <div className="shown"><input className="field" aria-label={w('Name', '名称')} placeholder={w('Name', '名称')} /></div>
+        <div className="shown"><input className="field" aria-label={w('Name', '名称')} placeholder={w('Name', '名称')} /><Keys of="⌘K" /><Keys of="G D" /></div>
       </Part>
       <Part name={w('Settings', '设置')}>
         <Group name={w('Writing', '写作')}>
@@ -90,6 +94,8 @@ function Gallery() {
           <Pop label={w('Search', '搜索')} button={(props) => <Button kind="plain" {...props}>{w('Search', '搜索')}</Button>}>
             {(close) => <Picker choices={FOUND.filter(({ label }) => label.toLowerCase().includes(query.toLowerCase()))} query={query} onQuery={setQuery} onPick={close} placeholder={w('Search', '搜索')} />}
           </Pop>
+          <Pop label={w('Emoji', '表情')} button={(props) => <Button kind="plain" {...props}>{mark || w('Emoji', '表情')}</Button>}>{(close) => <div className="held"><Emojis of={['🌧️', '☂️', '🪣', '🌿', '📄', '✍️', '📚', '🗓️']} value={mark} onPick={setMark} onDone={close} /></div>}</Pop>
+          <Button kind="plain" onClick={() => void pickDay(w('Publish on', '发布日期'), w('Schedule', '定时'), new Date().toISOString().slice(0, 10))}>{w('Day', '日期')}</Button>
           <Button kind="plain" onClick={() => void sure(w('Delete “Rain Check”?', '删除“听雨”？'), w('Delete', '删除'), w('It stays in the trash for 30 days', '三十天内可以在回收站找回'))}>{w('Question', '确认')}</Button>
           <Button kind="plain" onClick={() => void say(w('Deleted', '已删除'), { icon: 'trash', action: { label: w('Undo', '撤销'), run: () => {} } })}>{w('Notice', '通知')}</Button>
           <Button kind="plain" onClick={() => void say(w('Offline, kept on this device', '没有连上，已保存在本机'), { bad: true })}>{w('Trouble', '出错')}</Button>

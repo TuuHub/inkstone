@@ -23,7 +23,7 @@ const dragged = (move: (x: number, y: number) => void) => {
 };
 
 interface Dropper { open: () => Promise<{ sRGBHex: string }> }
-const EyeDropper = (window as { EyeDropper?: new () => Dropper }).EyeDropper;
+const EyeDropper = (globalThis as { EyeDropper?: new () => Dropper }).EyeDropper;
 
 /** `value` and what comes out are `#rrggbb`. */
 export function Colour({ value, onChange }: { value: string; onChange: (hex: string) => void }) {

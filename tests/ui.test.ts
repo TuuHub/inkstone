@@ -8,7 +8,7 @@ const tokens = await Bun.file('packages/ui/src/tokens.css').text();
 /** What says each kind of measure, and which names there are to say it with. Only ever lower a number. */
 const BY_HAND = {
   corners: [60, '--radius-…, or .nest for what lies inside something round'],
-  letters: [122, '--font-…'],
+  letters: [120, '--font-…'],
   room: [304, '--space-…'],
   shadows: [37, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [17, '--z-…'],
@@ -79,5 +79,13 @@ test('the parts know nothing of the app', async () => {
   for (const file of new Bun.Glob('packages/ui/src/**/*.{ts,tsx}').scanSync()) {
     const asked = [...(await Bun.file(file).text()).matchAll(/from '([^']+)'/gu)].map(([, from]) => from!);
     expect([file, asked.filter((from) => !/^(?:\.\/[\w.]+|react|react-dom|@floating-ui\/dom)$/u.test(from))]).toEqual([file, []]);
+  }
+});
+
+test('what the parts are called is drawn in their own sheets', async () => {
+  const drawn = (await Promise.all(['base', 'parts'].map((name) => Bun.file(`packages/ui/src/${name}.css`).text()))).join('');
+  for (const file of new Bun.Glob('packages/ui/src/*.tsx').scanSync()) {
+    const names = [...(await Bun.file(file).text()).matchAll(/className="([^"]+)"/gu)].flatMap(([, all]) => all!.split(' '));
+    expect([file, names.filter((name) => !new RegExp(`\\.${name}(?![\\w-])`, 'u').test(drawn))]).toEqual([file, []]);
   }
 });

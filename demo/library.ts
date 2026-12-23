@@ -134,6 +134,16 @@ export const THREADS: { post: string; spoken: 'zh' | 'en'; on: string; says: [fi
   { post: FIRST, spoken: 'en', on: 'He smells of spring onions.', says: [[BEA, 'He told me he was allergic.'], [DOT, 'It could be the person at the next desk.'], [MAGS, 'Dot, why do you always take his side?']] },
   { post: FIRST, spoken: 'en', on: 'What happened twenty-six years ago', says: [[MAGS, 'Neil is twenty-eight. He was two. What can have happened?'], [DOT, 'He was an early developer.']] },
   { post: FIRST, spoken: 'en', on: 'It was Dot.', says: [[MAGS, 'Who struck this out?']] },
+  { post: FIRST, spoken: 'zh', on: '因为他平时戴口罩', says: [[MAGS, '两个月，没认出自己的脸？'], [DOT, '面太好吃，他没抬过头。']] },
+  { post: FIRST, spoken: 'en', on: 'because of the mask', says: [[MAGS, 'Two months, and he did not know his own face?'], [DOT, 'The noodles are that good. He never looked up.']] },
+  { post: 'demo-letter', spoken: 'zh', on: '不开门，也不肯签名', says: [[MAGS, '302 很可疑。我申请立案。'], [BEA, '你先把上一个案子的面吃完。']] },
+  { post: 'demo-letter', spoken: 'zh', on: '字迹比较用力', says: [[BEA, '八次。他说他在加班。']] },
+  { post: 'demo-letter', spoken: 'en', on: "Won't open the door, won't sign", says: [[MAGS, '302 looks suspicious. I want to open a case.'], [BEA, 'Finish the noodles from the last one first.']] },
+  { post: 'demo-letter', spoken: 'en', on: 'She pressed rather hard.', says: [[BEA, 'Eight times. He told me he was working late.']] },
+  { post: 'demo-invite', spoken: 'zh', on: '负责哭，纸巾自备', says: [[MAGS, '为什么我坐过道，猫坐桌子底下？它离鱼更近。'], [BEA, '它按过爪印，你没有。']] },
+  { post: 'demo-invite', spoken: 'zh', on: '空了二十六年，谁也不许坐', says: [[DOT, '我先去煮碗面。'], [MAGS, '她又哭了。']] },
+  { post: 'demo-invite', spoken: 'en', on: 'Does the crying. Brings her own tissues', says: [[MAGS, 'Why am I on the aisle and the cat under the table? It is closer to the fish.'], [BEA, 'The cat signed. You did not.']] },
+  { post: 'demo-invite', spoken: 'en', on: 'Kept free for twenty-six years. Nobody else sits here', says: [[DOT, 'I have to go and make some noodles.'], [MAGS, 'She is crying again.']] },
 ];
 export const GUEST = {
   post: 'demo-note-lines',

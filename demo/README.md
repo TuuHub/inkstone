@@ -15,8 +15,9 @@ they show all it does:
 - **Attention Is All You Need** is a paper: formulas, works cited, numbers, the
   academic look, and somebody who writes along.
 - A trip, a recipe in two languages, a technical post waiting for a yes to an agent,
-  a list of books with a reader's comments, a letter for paper, an unlisted
-  invitation. Drafts stand at every stage, one of them put off until today.
+  a list of books with a reader's comments. The letter from the tenants, the
+  unlisted invitation and the guest book go on with the story of the case, and
+  tell each other's secrets: change one and look at the others. Drafts stand at every stage, one of them put off until today.
 - **周三夜跑 / Wednesday Runners** has a report each week from one template, with
   fields of its own. **民宿入住手册 / House Guide** has pages under pages, put in
   order by hand.

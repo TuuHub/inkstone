@@ -90,7 +90,7 @@ test('one says something in the margin and the others answer, once', async () =>
 });
 
 test('one goes on below once the visitor has written there, not before', async () => {
-  const more = '等一下，我先编个号：证据九。';
+  const more = '等一下，我先编个号：番外一。';
   goTo(FIRST);
   await until(() => said(FIRST).includes('我煮碗面给你吃'));
   await Bun.sleep(50);
@@ -99,14 +99,14 @@ test('one goes on below once the visitor has written there, not before', async (
   const theirs = app.store.doc(FIRST);
   const before = Y.encodeStateVector(theirs);
   const all = app.texts.fragment(theirs);
-  const at = all.toArray().findIndex((node) => node.toString().includes('下一集由你来写'));
+  const at = all.toArray().findIndex((node) => node.toString().includes('番外由你来写'));
   const [mineNow, words] = [new Y.XmlElement('paragraph'), new Y.XmlText()];
   mineNow.insert(0, [words]);
   all.insert(at + 1, [mineNow]);
   words.insert(0, '目击者开口了。');
   app.store.write(FIRST, Y.encodeStateAsUpdate(theirs, before), OWNER);
   await until(() => said(FIRST).includes(more));
-  expect(said(FIRST)).toContain(`下一集由你来写：目击者开口了。${more}`);
+  expect(said(FIRST)).toContain(`番外由你来写：目击者开口了。${more}`);
 });
 
 test('they leave in the middle of a word, and nothing is written after that', async () => {

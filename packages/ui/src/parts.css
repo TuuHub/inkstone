@@ -203,6 +203,41 @@
 .slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); }
 .slider-now { flex: none; width: 34px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: end; }
 
+/* --- Cards of rows: a name, and what can be set --------------------------------------- */
+
+.set { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.set-over { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+.set-over h2 { font-weight: 550; }
+.set-over .button { margin: calc(var(--space-1) * -1) 0; color: var(--ink-2); }
+.set-box { border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow-edge); }
+.set-box:empty { display: none; }
+.set-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-2) var(--space-4); }
+.set-box > * + * { box-shadow: var(--shadow-over); }
+.set-row > .icon { flex: none; color: var(--ink-3); }
+.set-row > :is(span:not([class]), .field) { flex: 1 0 auto; min-width: 0; }
+.set-row > span > label { display: block; }
+form.set-row > input.field { flex: 1 1 0; }
+form.set-row > input.field + div { flex: none; }
+.set-row > div { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
+.set-row .button { height: var(--size-l); }
+.set-row .button:not(.button-icon, .button-main) { padding: 0 var(--space-3); }
+.set-row .button-icon { width: var(--size-l); margin-right: calc(var(--space-1) * -1); }
+.set-row .switch { --thumb: 18px; flex: none; }
+:is(button, a).set-row { transition: background-color var(--quick); }
+@media (hover: hover) { :is(button, a).set-row:hover { background: var(--hover); } }
+:is(button, a).set-row:active { background: var(--press); }
+.set-box > :is(button, a, li):first-child, .set-box > li:first-child > button:first-child { border-radius: var(--radius-m) var(--radius-m) 0 0; }
+.set-box > :is(button, a, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 var(--radius-m) var(--radius-m); }
+.set-box > :is(button, a, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: var(--radius-m); }
+.choose { overflow: hidden; max-width: min(240px, 44vw); text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- An emoji to mark something with -------------------------------------------------- */
+
+.emojis { display: grid; grid-template-columns: repeat(8, 1fr); }
+.emojis button { display: grid; place-items: center; height: var(--size-l); border-radius: var(--radius-s); font: var(--font-touch); }
+.emojis button:is(:hover, [aria-pressed='true']) { background: var(--hover); }
+.emoji-own { display: flex; align-items: center; gap: var(--space-2); padding-top: var(--space-2); }
+
 @media (max-width: 860px) {
   .shade { position: fixed; z-index: var(--z-shade); inset: 0; background: var(--shade); animation: appear var(--base); }
   /* The page, darkened: see Tint in Hang.tsx. */

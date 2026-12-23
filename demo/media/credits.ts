@@ -1,6 +1,6 @@
 // What the demo shows and lets hear, and whose it is. Everything here may be
 // passed on: see each licence before adding to it.
-// The receipts, the report and the jade are drawn, and show nothing that exists.
+// The receipts, the reports and the jade are drawn, and show nothing that exists.
 
 export interface Credit { by: string; url: string; licence: 'Unsplash' | 'Pexels' | 'CC0'; size?: [width: number, height: number] }
 
@@ -41,6 +41,9 @@ export const CREDITS: Record<string, Credit> = {
   'tomatoes.jpg': pexels('Kate Amos', 'tomatoes-on-chopping-board-2718416', 1100, 1650),
   'witness.jpg': pexels('Orhan Pergel', 'cat-on-ground-19382223', 1100, 1955),
   'jade.jpg': drawn(1200, 900),
+  'jade-whole.jpg': drawn(1200, 900),
+  'closed.jpg': drawn(1200, 900),
+  'closed-en.jpg': drawn(1200, 900),
   'receipt.jpg': drawn(900, 1125),
   'receipt-en.jpg': drawn(900, 1125),
   'report.jpg': drawn(1200, 900),
