@@ -274,9 +274,10 @@ test.describe('on a phone', () => {
   test('in Safari a tap under a text goes on writing above the keyboard', async ({ inside: page }) => {
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
     await page.goto('/p/demo-rain');
-    await expect(textOf(page)).toBeVisible();
+    // The text has come from the server, and is as long as it will be.
+    await expect(textOf(page).locator(':scope > p').nth(3)).toBeVisible();
     const rest = page.locator('.ed-rest');
-    await rest.evaluate((below) => window.scrollTo(0, window.scrollY + below.getBoundingClientRect().top - window.innerHeight + 80));
+    await rest.evaluate((below) => below.scrollIntoView({ block: 'end' }));
     const { x, y } = (await rest.boundingBox())!;
     await page.touchscreen.tap(x + 60, y + 40);
     await expect(textOf(page)).toBeFocused();
