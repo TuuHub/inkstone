@@ -15,7 +15,10 @@ export const composing = (event: React.KeyboardEvent) => event.nativeEvent.isCom
 export type Press = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>;
 const NAMED: Record<string, string> = { '↑': 'ArrowUp', '↓': 'ArrowDown', '↵': 'Enter', '⌫': 'Backspace', Esc: 'Escape' };
 /** With Shift or Alt these print something else, so it goes by where they are. */
-const PLACED: Record<string, string> = { ',': 'Comma', '.': 'Period', '\\': 'Backslash', '/': 'Slash' };
+const PLACED: Record<string, string> = {
+  ',': 'Comma', '.': 'Period', '\\': 'Backslash', '/': 'Slash', ';': 'Semicolon', "'": 'Quote', '[': 'BracketLeft', ']': 'BracketRight', '-': 'Minus', '=': 'Equal', '`': 'Backquote',
+  ...Object.fromEntries(Array.from('0123456789', (digit) => [digit, `Digit${digit}`])),
+};
 
 /** Whether one step of a shortcut was pressed. */
 export function pressed(step: string, event: Press): boolean {
@@ -28,6 +31,19 @@ export function pressed(step: string, event: Press): boolean {
   if (PLACED[key]) return event.key === key || event.code === PLACED[key];
   // A keyboard without Latin letters still has the key where the letter would be.
   return event.key.toUpperCase() === key || (!/^[a-z]$/iu.test(event.key) && event.code === `Key${key}`);
+}
+
+/** Which of them are held, as they are written before a key. */
+export const heldIn = (event: Press): string => `${event.metaKey || event.ctrlKey ? '⌘' : ''}${event.shiftKey ? '⇧' : ''}${event.altKey ? '⌥' : ''}`;
+
+/** What was pressed, the way a shortcut is written down. Null for a key that is none of these, and while nothing is down but what is held with one. */
+export function stepOf(event: Press): string | null {
+  const held = heldIn(event);
+  if ((event.key === '?' || event.key === '？') && !/[⌘⌥]/u.test(held)) return '?';
+  const named = Object.keys(NAMED).find((sign) => sign !== 'Esc' && NAMED[sign] === event.key);
+  const sign = named ?? (Object.hasOwn(PLACED, event.key) ? event.key : /^[a-z]$/iu.test(event.key) ? event.key.toUpperCase()
+    : /^Key([A-Z])$/u.exec(event.code)?.[1] ?? Object.keys(PLACED).find((one) => PLACED[one] === event.code));
+  return sign === undefined ? null : held + sign;
 }
 
 /** The row of a menu that a key stands for while it is open. Enter takes the row it is on. */

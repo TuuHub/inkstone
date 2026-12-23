@@ -31,8 +31,8 @@ export function templatesOf({ sync }: Pick<World, 'sync'>): Template[] {
 }
 export const titleIn = (template: Template): string => calledIn(template.title) || t('Untitled');
 /** The one a post follows, also where another took its place in the list. */
-export const templateOf = ({ sync }: Pick<World, 'sync'>, { template }: Post): Template | null => (!template ? null
-  : postsOf(sync.posts, 'template').find(({ id }) => id === template) ?? builtIns(sync.settings.languages[0]!).find(({ id }) => id === template) ?? null);
+export const templateOf = ({ sync }: Pick<World, 'sync'>, { follows }: Post): Template | null => (!follows ? null
+  : postsOf(sync.posts, 'template').find(({ id }) => id === follows) ?? builtIns(sync.settings.languages[0]!).find(({ id }) => id === follows) ?? null);
 export const iconOf = (template: Template) => (isOwn(template) ? 'template' : template.icon as 'book');
 
 /** Where something is kept that belongs to what is in this space: there, or wherever they may write. */
@@ -84,7 +84,7 @@ export async function beginAs(world: World, post: Post, given: Template): Promis
   if (fields.title) fields.title = titleFor(world, post, fields.title);
   Object.assign(fields, rulesFor(world, post, template, blanksIn(world, post, post.lang)));
   // What was answered already is in the facts by now.
-  const isSet = (key: string) => { if (key === 'facts' || key === 'template') return false; const now = post[key as 'title']; return Boolean(now) && JSON.stringify(now) !== JSON.stringify(NEW_POST[key as 'title']); };
+  const isSet = (key: string) => { if (key === 'facts' || key === 'follows') return false; const now = post[key as 'title']; return Boolean(now) && JSON.stringify(now) !== JSON.stringify(NEW_POST[key as 'title']); };
   const set = Object.fromEntries(Object.entries(fields).filter(([key]) => !isSet(key))) as Partial<PostFields>;
   // A note comes in the one language it is written in.
   const langs = isOwn(template) && same && roomOf(world, post).kind === 'site' ? [...new Set([...post.langs, ...template.langs])] : post.langs;
@@ -124,7 +124,7 @@ export async function follow(world: World, post: Post, template: Template | null
     sync.update('post', post.id, { sheet: null, numbering: '', ...(post.title === own ? { title: '' } : {}) });
     return beginAs(world, sync.posts.find(({ id }) => id === post.id)!, template);
   }
-  const before = { template: post.template, ...rulesOf(post) };
+  const before = { follows: post.follows, ...rulesOf(post) };
   const next = rulesFor(world, post, template, blanksIn(world, post, post.lang));
   sync.update('post', post.id, next);
   const cleared = next.numbering ? await clear(world, post, next.numbering) : null;
@@ -148,10 +148,10 @@ export function templateItems(world: World, post: Post, onDone?: () => void): Me
   const own = templates.filter(isOwn).length;
   return [
     ...templates.map((template, index): MenuItem => ({
-      id: template.id, label: titleIn(template), icon: iconOf(template), apart: index > 0 && index === own, checked: template.id === post.template,
+      id: template.id, label: titleIn(template), icon: iconOf(template), apart: index > 0 && index === own, checked: template.id === post.follows,
       run: () => void follow(world, post, template).then(onDone),
     })),
-    ...(post.template ? [{ id: 'none', label: t('None@sheet'), apart: true, run: () => void follow(world, post, null) }] : []),
+    ...(post.follows ? [{ id: 'none', label: t('None@sheet'), apart: true, run: () => void follow(world, post, null) }] : []),
   ];
 }
 
@@ -185,7 +185,7 @@ export async function keepAsTemplate(world: World, post: Post): Promise<void> {
   if (waits(texts.map(([, text]) => text))) return;
   const { lang, langs } = post;
   // Homework 3 is one of many, and the next one is not due on the same day.
-  const title = post.template ? post.title.replace(/(?<=\D)\d+$/u, '{n}') : post.title;
+  const title = post.follows ? post.title.replace(/(?<=\D)\d+$/u, '{n}') : post.title;
   const id = sync.createPost({ ...begunAs(post, space === post.space), title, facts: withoutDays(post.facts), keptAs: 'template', space, lang, langs });
   const kept = { id, lang };
   await Promise.all(texts.map(([code, text]) => put(world, bodyId(kept, code), text)));

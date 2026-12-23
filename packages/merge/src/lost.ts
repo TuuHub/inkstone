@@ -128,7 +128,7 @@ function written(update: Uint8Array): Uint8Array {
 }
 
 /** Puts all that was written before all that was thrown out, for how the text stood before each change that threw out something unseen. What has no place left at all goes to the end. */
-export function lostIn(updates: Uint8Array[]): Uint8Array[] {
+export function lostIn(updates: Uint8Array[], { field = 'default' }: { field?: string } = {}): Uint8Array[] {
   const doc = new Y.Doc();
   const states: Uint8Array[] = [];
   // One change can do both, as when Enter moves half a paragraph into a new one.
@@ -144,7 +144,7 @@ export function lostIn(updates: Uint8Array[]): Uint8Array[] {
   if (words.trim()) {
     const paragraph = new Y.XmlElement('paragraph');
     paragraph.insert(0, [new Y.XmlText(words)]);
-    doc.getXmlFragment('default').push([paragraph]);
+    doc.getXmlFragment(field).push([paragraph]);
     states.push(Y.encodeStateAsUpdate(doc));
   }
   doc.destroy();

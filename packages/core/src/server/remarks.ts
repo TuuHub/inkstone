@@ -4,10 +4,10 @@
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
+import { reconcile, type Reconciled } from '../../../merge/src/yjs.ts';
 import { bodyId, NEW_REMARK, type Post, type Remark, type RemarkFields } from '../shared/model.ts';
 import type { BodyFrame } from '../shared/protocol.ts';
 import { hunks, makeHunk, steps, type Hunk } from '../shared/text/hunks.ts';
-import { meet } from '../shared/text/meet.ts';
 import { findPlace, findWords, letters, makePlace, type Range } from '../shared/text/places.ts';
 import type { People } from './people.ts';
 import { Mistake, missing } from './mistake.ts';
@@ -176,9 +176,9 @@ export class Remarks {
     const { rev: had, state } = this.store.body(body);
     const last = this.store.lastHand(body)?.by ?? by;
     const stands = this.store.older(body, at) ? 'theirs' : 'mine';
-    let met: ReturnType<typeof meet> | null = null;
+    let met: Reconciled | null = null;
     // Letter by letter it is still all there.
-    try { if (had) met = meet(vector, state, data, stands); } catch (error) { console.error('Not brought together:', body, error); }
+    try { if (had) met = reconcile(vector, state, data, stands); } catch (error) { console.error('Not brought together:', body, error); }
     if (met?.left) this.store.keepBoth(body, vector, by);
     const rev = this.store.write(body, met?.change ? Y.mergeUpdates([data, met.change]) : data, by, from, at);
     if (rev === null || !met) return { rev };

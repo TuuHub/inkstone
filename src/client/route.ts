@@ -11,7 +11,7 @@ import { spoken } from '#core/shared/words.ts';
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] as const;
 export type Shelf = (typeof SHELVES)[number];
-export const SECTIONS = ['account', 'look', 'write', 'site', 'blocks', 'speech', 'team', 'data'] as const;
+export const SECTIONS = ['account', 'look', 'write', 'keys', 'site', 'blocks', 'speech', 'team', 'data'] as const;
 export type Section = (typeof SECTIONS)[number];
 /** Pages that went into another one: their addresses still work. */
 const MOVED: Partial<Record<string, Section>> = {

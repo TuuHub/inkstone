@@ -3,7 +3,7 @@
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
-import { stays } from './merge.ts';
+import { align } from '../../../merge/src/index.ts';
 
 export type Maker = 'gemini' | 'openai' | 'custom';
 export const MAKERS: readonly Maker[] = ['gemini', 'openai', 'custom'];
@@ -204,7 +204,7 @@ function alike(a: string, b: string): number {
 /** For each of `now` which of `was` it goes on from, after somebody has written on. */
 export function goesOn(was: readonly string[], now: readonly string[]): (number | null)[] {
   const from = new Array<number | null>(now.length).fill(null);
-  stays(was, now).forEach((at, index) => { if (at !== null) from[at] = index; });
+  align(was, now).forEach((at, index) => { if (at !== null) from[at] = index; });
   // One that moved is still itself, and one that was changed is most like what it was.
   const free = new Set(was.keys().filter((index) => !from.includes(index)));
   for (const least of [1, 0.3]) {

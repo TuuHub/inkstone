@@ -9,6 +9,7 @@ import { LINED } from '#core/shared/text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { asLast } from '../prefs.ts';
+import { KEYS } from '../shortcuts.ts';
 import { setAlign, SIDES } from './align.ts';
 import { insertBlock } from './blocks.ts';
 import { addReferences } from './cite.ts';
@@ -134,7 +135,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'credit', label: t('AI credits'), words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: glyph('AI'), run: () => actions.credit() },
     { id: 'html', label: 'HTML', words: ['html', 'code', 'script', 'svg', 'daima'], icon: icon('code'), run: block('htmlBlock') },
     ...ownItems(blocks),
-    { id: 'help', label: t('Writing help'), hint: '⌘/', words: ['help', 'syntax', 'ask', 'bangzhu', 'yufa', 'wen', '怎么写', '语法', '问'], icon: icon('help'), run: () => actions.help() },
+    { id: 'help', label: t('Writing help'), hint: KEYS.help, words: ['help', 'syntax', 'ask', 'bangzhu', 'yufa', 'wen', '怎么写', '语法', '问'], icon: icon('help'), run: () => actions.help() },
   ];
 }
 

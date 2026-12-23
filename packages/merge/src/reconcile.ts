@@ -11,8 +11,9 @@
 
 import * as Y from 'yjs';
 
-import { holds, LETTER, stays } from '../merge.ts';
+import { align } from './align.ts';
 import { namedIn } from './lost.ts';
+import { contains, LETTER } from './words.ts';
 
 type Side = 'mine' | 'theirs';
 type Marks = Record<string, unknown>;
@@ -47,7 +48,7 @@ interface Spot { from: number; to: number; put: Fresh[]; side: Side }
 /** What to do at each place of a line, before it is done. */
 interface Work { out: Set<number>; put: Map<number, Letter[]>; mark: Map<number, Marks> }
 
-export interface Met {
+export interface Reconciled {
   /** Goes on top of what came. */
   change: Uint8Array | null;
   /** The text with what gave way in place of what stands, when that says something else. */
@@ -56,7 +57,6 @@ export interface Met {
   left: boolean;
 }
 
-const FIELD = 'default';
 const SIDES = ['mine', 'theirs'] as const;
 const sameMarks = (a: Marks = {}, b: Marks = {}) => JSON.stringify(a) === JSON.stringify(b);
 const other = (side: Side): Side => (side === 'mine' ? 'theirs' : 'mine');
@@ -71,7 +71,7 @@ function docOf(updates: Uint8Array[], gc = true): Y.Doc {
 }
 
 /** Every line there is, by its name. */
-function linesOf(doc: Y.Doc): Map<string, Y.XmlText> {
+function linesOf(doc: Y.Doc, field: string): Map<string, Y.XmlText> {
   const all = new Map<string, Y.XmlText>();
   const walk = (box: Y.XmlFragment) => {
     for (const child of box.toArray()) {
@@ -79,7 +79,7 @@ function linesOf(doc: Y.Doc): Map<string, Y.XmlText> {
       else if (child instanceof Y.XmlElement) walk(child);
     }
   };
-  walk(doc.getXmlFragment(FIELD));
+  walk(doc.getXmlFragment(field));
   return all;
 }
 
@@ -140,7 +140,7 @@ const weight = (chars: string[]) => chars.reduce((sum, char) => sum + (SIGN.test
  */
 function sameStretch(chars: string[], there: string[], spare: number[], tail: boolean): (number | null)[] | null {
   if (!there.length || there.length * chars.length > MOST) return null;
-  const kept = stays(chars, there);
+  const kept = align(chars, there);
   // A few that would do as well right before the next ones belong there.
   for (let to = kept.length - 1; to > 0;) {
     let from = to - 1;
@@ -281,10 +281,13 @@ function remember(line: Line, olds: Map<Unit, Old>, side: Side): void {
     // Behind the last one it may as well have been written on with.
     if (!after) { if (!gap.some((unit) => unit[other(side)])) return; while (last + 1 < units.length && next(units[last]!, units[last + 1]!)) last += 1; }
     const put = units.slice(first, last + 1);
-    const row = [...(before ? [before.unit] : []), ...put, ...(after ? [after.unit] : [])];
-    if (!put.length || row.some((unit, index) => index > 0 && !next(row[index - 1]!, unit)) || put.some((unit) => !unit[side] || unit.base)) return;
-    const which = stays(put.map((unit) => unit[side]!.char), dead.map(({ was }) => was!));
-    if (which.includes(null)) return;
+    const stroke = [...(before ? [before.unit] : []), ...put, ...(after ? [after.unit] : [])];
+    if (!put.length || stroke.some((unit, index) => index > 0 && !next(stroke[index - 1]!, unit)) || put.some((unit) => !unit[side] || unit.base)) return;
+    const [chars, there] = [put.map((unit) => unit[side]!.char), dead.map(({ was }) => was!)];
+    const row = there.findIndex((_, from) => chars.every((char, index) => there[from + index] === char));
+    const which = row < 0 ? align(chars, there) : chars.map((_, index) => row + index);
+    // A word made of bits of others is a new one.
+    if (which.some((at, index) => at === null || (index > 0 && wordy(chars[index - 1]) && wordy(chars[index]) && at !== which[index - 1]! + 1))) return;
     for (const [index, unit] of put.entries()) {
       const lost = dead[which[index]!]!;
       olds.set(lost, { unit: lost, char: lost.was!, at: { mine: null, theirs: null, [side]: { line: home, unit } } });
@@ -509,7 +512,8 @@ function carryOut(text: Y.XmlText, units: Unit[], { out, put, mark }: Work): voi
   if (steps.length) text.applyDelta(steps);
 }
 
-const LISTS = /^(?:bulletList|orderedList|taskList|listItem|taskItem|blockquote)$/u;
+/** As Tiptap calls them, or ProseMirror. */
+const LISTS = /^(?:bullet_?list|ordered_?list|task_?list|list_?item|task_?item|blockquote)$/iu;
 /** Takes out a block that nothing is left of, and the list it was all of. */
 function clear(text: Y.XmlText): void {
   let block = text.parent;
@@ -520,19 +524,22 @@ function clear(text: Y.XmlText): void {
 }
 
 /**
- * Brings together what `mine` and `theirs` made of one text apart. `came` is
- * all that theirs lacks, as it is sent, and may hold what was written since.
+ * Brings together what two made of one text apart.
+ * `mine`, `theirs`: the text as each side had it, whole, before they heard of each other.
+ * `came`: all that theirs lacks, as it is sent. It may hold what was written since.
+ * `stands`: whose words stand where both rewrote the same ones.
+ * `field`: the name of the fragment the text is in.
  */
-export function meet(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, stands: Side): Met {
+export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, stands: Side, { field = 'default' }: { field?: string } = {}): Reconciled {
   // Mine as well, since what came has forgotten what was written in a line that is gone.
   const docs = [docOf([mine]), docOf([theirs]), docOf([theirs, mine, came], false)] as const;
   const [a, b, c] = docs;
-  const done = (met: Met) => { for (const doc of docs) doc.destroy(); return met; };
+  const done = (found: Reconciled) => { for (const doc of docs) doc.destroy(); return found; };
   // Something before it has not come yet.
   if (c.store.pendingStructs) return done({ change: null, wished: null, left: false });
   const [knownA, knownB] = [a, b].map((doc) => Y.decodeStateVector(Y.encodeStateVector(doc))) as [Map<number, number>, Map<number, number>];
   const knows = (known: Map<number, number>, { client, clock }: Y.ID) => clock < (known.get(client) ?? 0);
-  const [linesA, linesB, linesC] = [linesOf(a), linesOf(b), linesOf(c)];
+  const [linesA, linesB, linesC] = [linesOf(a, field), linesOf(b, field), linesOf(c, field)];
   const named = namedIn([mine, came]);
 
   const lines = new Map<string, Line>();
@@ -566,7 +573,7 @@ export function meet(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, sta
       const [says, gives] = [stands, other(stands)].map((side) => reads(strand, { ...all, side }, side)) as [string, string];
       const whole = { ...all, put: new Set(all.put) };
       won!.push({ ...whole, side: stands });
-      lost!.push({ ...whole, side: holds(says, gives) ? stands : other(stands) });
+      lost!.push({ ...whole, side: contains(says, gives) ? stands : other(stands) });
     }
     const fits = layOut(strand, won!, stands, workOn(right));
     const fitsToo = layOut(strand, lost!, stands, workOn(wished));
@@ -576,7 +583,7 @@ export function meet(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, sta
 
   const carry = (all: Map<Line, Work>): Uint8Array | null => {
     const doc = docOf([theirs, came]);
-    const texts = linesOf(doc);
+    const texts = linesOf(doc, field);
     // As it is made: put together afterwards it would say of all that is gone that it was taken out here, unseen or not.
     let change: Uint8Array | null = null;
     doc.on('update', (made: Uint8Array) => { change = made; });

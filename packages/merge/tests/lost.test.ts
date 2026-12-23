@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { compact, lostIn, overruledBy, takesAway } from '#core/shared/text/lost.ts';
-import { line, words, write } from './fakes.ts';
+import { compact, lostIn, overruledBy, takesAway } from '../src/yjs.ts';
+import { line, words, write } from './hands.ts';
 
 interface Side { doc: Y.Doc; before: Uint8Array; update: Uint8Array }
 /** Two copies of one text, and what each did since. */

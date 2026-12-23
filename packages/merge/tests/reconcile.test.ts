@@ -4,9 +4,8 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { overruledBy } from '#core/shared/text/lost.ts';
-import { meet } from '#core/shared/text/meet.ts';
-import { add, all, drop, joinUp, line, part, swap, turn, words, write, type Hand } from './fakes.ts';
+import { overruledBy, reconcile } from '../src/yjs.ts';
+import { add, all, drop, joinUp, line, part, swap, turn, words, write, type Hand } from './hands.ts';
 import { meeting } from './meetings.ts';
 
 const at = (doc: Y.Doc, vector?: Uint8Array) => Y.encodeStateAsUpdate(doc, vector);
@@ -23,7 +22,7 @@ function both(lines: string[], mine: Hand, theirs: Hand, stands: 'mine' | 'their
   // As the browser does it: what the server has comes in first, and what it lacks goes out.
   Y.applyUpdate(here, server);
   const came = at(here, Y.encodeStateVector(there));
-  const met = meet(before, server, came, stands);
+  const met = reconcile(before, server, came, stands);
   const after = from(server, came, ...(met.change ? [met.change] : []));
   // Whoever wrote it takes the change too, and has the same.
   if (met.change) Y.applyUpdate(here, met.change);
@@ -107,6 +106,10 @@ test('a letter taken out of a line that is parted or turned meanwhile stays out'
   expect(both(['先烧一锅水'], all(typo, swap('先', '先去')), all(typo, turn('heading'), add('水', '吧')))).toEqual({ text: '先去烧一锅水吧', ...clean });
 });
 
+test('a new word that happens to be made of letters the other took out is still new', () => {
+  expect(both(['It is in the pot.'], swap('It is in', 'Leave it in'), all(swap('It is in', 'Itn'), turn('heading')), 'theirs')).toEqual({ text: 'Itn the pot.', beside: 'Leave it in the pot.', left: false });
+});
+
 test('a line thrown out while the other writes in it is said to have no place', () => {
   expect(both(['One.', 'Two.'], drop(1), add('Two.', ' And a half.', 1))).toEqual({ text: 'One.', beside: null, left: true });
   expect(both(['One.', 'Two.'], add('Two.', ' And a half.', 1), drop(1))).toEqual({ text: 'One.', beside: null, left: true });
@@ -125,10 +128,10 @@ test('a line that one read and threw out, before word came of what the other had
   drop(1)(here);
   const came = at(here, Y.encodeStateVector(there));
   // Only what was read is taken out for good.
-  expect(meet(before, at(there), came, 'mine')).toMatchObject({ left: false });
+  expect(reconcile(before, at(there), came, 'mine')).toMatchObject({ left: false });
   add('Two.', ' And a half.', 1)(there);
-  expect(meet(before, at(there), came, 'mine')).toMatchObject({ left: true });
-  expect(meet(before, at(there), came, 'theirs')).toMatchObject({ left: true });
+  expect(reconcile(before, at(there), came, 'mine')).toMatchObject({ left: true });
+  expect(reconcile(before, at(there), came, 'theirs')).toMatchObject({ left: true });
 });
 
 test('what the two take on top names nothing but what it takes out itself', () => {
@@ -137,7 +140,7 @@ test('what the two take on top names nothing but what it takes out itself', () =
   const [here, there] = [from(at(start)), from(at(start))];
   all(swap('two', '2'), drop(1))(here);
   all(swap('two', 'zwei'), add('Four.', ' Five.', 1))(there);
-  const { change } = meet(at(here), at(there), at(here, Y.encodeStateVector(there)), 'mine');
+  const { change } = reconcile(at(here), at(there), at(here, Y.encodeStateVector(there)), 'mine');
   const after = from(at(there));
   // Or whoever wrote in the line that is gone would take it for something that had been read.
   expect(overruledBy(after, [at(here), change!], () => { Y.applyUpdate(after, Y.mergeUpdates([at(here), change!])); }).gone).toBe(true);
@@ -152,7 +155,7 @@ test('marks stay on the words they were on', () => {
   const [here, there] = [from(at(doc)), from(at(doc))];
   swap('noodles', 'rice')(here);
   add('nood', '-', 0)(there);
-  const met = meet(at(here), at(there), at(here, Y.encodeStateVector(there)), 'theirs');
+  const met = reconcile(at(here), at(there), at(here, Y.encodeStateVector(there)), 'theirs');
   const after = from(at(there), at(here), met.change!);
   const letters = (doc: Y.Doc) => (line(doc, 0).toDelta() as { insert: string; attributes?: object }[]).flatMap(({ insert, attributes }) => [...insert].map((letter) => [letter, Object.keys(attributes ?? {}).join()]));
   expect(letters(after)).toEqual(letters(there));
@@ -165,12 +168,27 @@ test('said twice, it is done once', () => {
   swap('先烧一锅水', '第一件事是烧水')(here);
   swap('先烧一锅水', '把最大的锅放上去')(there);
   const [mine, server] = [at(here), at(there)];
-  const first = meet(mine, server, mine, 'mine');
+  const first = reconcile(mine, server, mine, 'mine');
   const now = at(from(server, mine, first.change!));
   // The answer never came: it is sent again, by the same tab or by the one next to it.
-  expect(meet(mine, now, mine, 'mine')).toEqual({ change: null, wished: null, left: false });
+  expect(reconcile(mine, now, mine, 'mine')).toEqual({ change: null, wished: null, left: false });
   Y.applyUpdate(here, server);
-  expect(meet(at(here), now, at(here), 'mine')).toEqual({ change: null, wished: null, left: false });
+  expect(reconcile(at(here), now, at(here), 'mine')).toEqual({ change: null, wished: null, left: false });
+});
+
+test('the text may be under another name', () => {
+  const start = new Y.Doc();
+  const text = new Y.XmlText('Boil the water.');
+  const paragraph = new Y.XmlElement('paragraph');
+  paragraph.insert(0, [text]);
+  start.getXmlFragment('prosemirror').push([paragraph]);
+  const [here, there] = [from(at(start)), from(at(start))];
+  const first = (doc: Y.Doc) => (doc.getXmlFragment('prosemirror').get(0) as Y.XmlElement).get(0) as Y.XmlText;
+  first(here).applyDelta([{ delete: 4 }, { insert: 'Heat' }]);
+  first(there).applyDelta([{ delete: 4 }, { insert: 'Cook' }]);
+  const { change } = reconcile(at(here), at(there), at(here), 'theirs', { field: 'prosemirror' });
+  expect(first(from(at(there), at(here), change!)).toString()).toBe('Cook the water.');
+  expect(reconcile(at(here), at(there), at(here), 'theirs').change).toBeNull();
 });
 
 // More of them: `bun tests/meetings.ts <from> <to>`.

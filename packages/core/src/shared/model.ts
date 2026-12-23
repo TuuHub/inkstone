@@ -162,7 +162,7 @@ export interface PostFields {
   /** On paper alone: a student number is nothing for a site. */
   facts: Fact[];
   /** The template it follows while it is a draft: a post's id, or that of one that is there from the start. Empty for none. */
-  template: string;
+  follows: string;
   title: string;
   excerpt: string;
   seoTitle: string;
@@ -345,7 +345,7 @@ export const isWritable = (model: string): model is Writable => Object.hasOwn(CH
 export const NEW_POST: PostFields = {
   space: MAIN, under: '', order: 0,
   slug: '', status: 'draft', stage: 'writing', deferred: '', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], credits: [],
-  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null, sheet: null, numbering: '', facts: [], template: '',
+  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null, sheet: null, numbering: '', facts: [], follows: '',
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
 
@@ -503,7 +503,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     sheet: isSetup,
     numbering: isNumbering,
     facts: (value) => Array.isArray(value) && value.length <= 20 && value.every((fact) => typeof fact === 'object' && fact !== null && Object.keys(fact).length === 2 && text(80)((fact as Fact).name) && text(500)((fact as Fact).value)),
-    template: (value) => value === '' || id(value),
+    follows: (value) => value === '' || id(value),
     title: text(500),
     excerpt: text(2000),
     seoTitle: text(500),
@@ -586,7 +586,7 @@ export function said(post: Post, lang: string, opening = '') {
 
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
-  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, sheet: _t, facts: _f, template: _e, keptAs: _k, ...fields } = post;
+  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, sheet: _t, facts: _f, follows: _e, keptAs: _k, ...fields } = post;
   return fields;
 }
 

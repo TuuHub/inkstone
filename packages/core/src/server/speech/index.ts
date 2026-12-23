@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
-import { mixWords } from '../../shared/merge.ts';
+import { mergeText } from '../../../../merge/src/index.ts';
 import { bodyId, inLang, langsOf, postOfBody, type Post } from '../../shared/model.ts';
 import {
   goesOn, lineOf, LINES, MAKERS, newestOf, NEW_CHOICE, OWNERS, partsOf, priceOf, pronounced, readChoice, secondsOf, STYLE_LIMIT, VOICES, withChoice,
@@ -280,7 +280,7 @@ export class Speech {
       gone = gone.filter((part) => part !== was);
       if (was.own === undefined || was.source === source) return { ...was, source };
       // Written for words that are others now: with what became of them, where that can be told.
-      const own = mixWords(was.source, was.own, source);
+      const own = mergeText(was.source, was.own, source);
       return own === null ? { ...was, source, behind: true } : own === source ? { ...was, source, own: undefined } : { ...was, source, own };
     });
     return { ...plan, parts, gone: gone.slice(0, MOST_GONE) };

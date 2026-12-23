@@ -75,7 +75,7 @@ export class Exports {
       ...line('numbering', main ? post.numbering : ''),
       ...line('facts', main ? told(Object.fromEntries(post.facts.map(({ name, value }) => [name, value]))) : ''),
       ...line('sheet', main ? post.sheet : ''),
-      ...line('template', main ? post.template : ''),
+      ...line('template', main ? post.follows : ''),
       ...line('credits', post.credits.map(({ ai, note }) => (note ? `${ai}: ${note}` : ai))),
     ];
     return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(this.texts.read(this.store.doc(bodyId(post, lang))))}\n`;

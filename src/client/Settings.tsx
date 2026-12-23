@@ -16,6 +16,7 @@ import { scopesFor, SECTION_NAMES } from './settings.ts';
 import { Account } from './settings/Account.tsx';
 import { Data } from './settings/Data.tsx';
 import { Look } from './settings/Look.tsx';
+import { Shortcuts } from './settings/Shortcuts.tsx';
 import { Site } from './settings/Site.tsx';
 import { Team } from './settings/Team.tsx';
 import { Write } from './settings/Write.tsx';
@@ -27,9 +28,9 @@ import { Button, Menu, NARROW, Pop, useMedia } from './ui/ui.tsx';
 /** With the reader of block files, which nothing else needs. */
 const Blocks = React.lazy(() => late(() => import('./Blocks.tsx')).then((page) => ({ default: page.Blocks })));
 
-const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { account: Account, look: Look, write: Write, site: Site, blocks: Blocks, speech: SpeechPage, team: Team, data: Data };
+const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { account: Account, look: Look, write: Write, keys: Shortcuts, site: Site, blocks: Blocks, speech: SpeechPage, team: Team, data: Data };
 /** The page of the manual that tells of it, and the part of that page where there is more on it. One with several has them at its groups. */
-const TOLD: Partial<Record<Section, { of: string; at?: string }>> = { account: { of: 'account' }, write: { of: 'write', at: t('The way you like it') }, site: { of: 'sites' }, blocks: { of: 'blocks' }, speech: { of: 'speech' }, team: { of: 'people' } };
+const TOLD: Partial<Record<Section, { of: string; at?: string }>> = { account: { of: 'account' }, write: { of: 'write', at: t('The way you like it') }, keys: { of: 'write', at: t('Shortcuts') }, site: { of: 'sites' }, blocks: { of: 'blocks' }, speech: { of: 'speech' }, team: { of: 'people' } };
 
 export function Settings({ section, item, sideOpen }: { section: Section | null; item?: string; sideOpen: boolean }) {
   const narrow = useMedia(NARROW);

@@ -32,7 +32,9 @@ jobs:
             (cd "$package" && bun install --frozen-lockfile && bun run check && bun run build)
           done
           # Made of the libraries the app has.
-          cd packages/core && bun run check && bun run build
+          for package in packages/core packages/merge; do
+            (cd "$package" && bun run check && bun run build)
+          done
 
   drive:
     runs-on: ubuntu-latest

@@ -7,6 +7,7 @@ import * as React from 'react';
 import { LINED } from '#core/shared/text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
+import { KEYS } from '../shortcuts.ts';
 import { Menu, Pop, useTip, type MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';
 import { useFloating } from './floating.ts';
@@ -334,15 +335,15 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
               <i className="ed-bar-line" />
             </>
           )}
-          {mark('bold', t('Bold'), '⌘B', <b>B</b>)}
-          {mark('italic', t('Italic'), '⌘I', <i>I</i>)}
-          {mark('underline', t('Underline'), '⌘U', <u>U</u>)}
-          {mark('highlight', t('Highlight'), '⌘⇧H', <Icon name="highlighter" />)}
-          {mark('strike', t('Strikethrough'), '⌘⇧X', <s>S</s>)}
-          {mark('code', t('Inline code'), '⌘E', <Icon name="code" />)}
+          {mark('bold', t('Bold'), KEYS.bold, <b>B</b>)}
+          {mark('italic', t('Italic'), KEYS.italic, <i>I</i>)}
+          {mark('underline', t('Underline'), KEYS.underline, <u>U</u>)}
+          {mark('highlight', t('Highlight'), KEYS.highlight, <Icon name="highlighter" />)}
+          {mark('strike', t('Strikethrough'), KEYS.strike, <s>S</s>)}
+          {mark('code', t('Inline code'), KEYS.inline, <Icon name="code" />)}
           <i className="ed-bar-line" />
-          <BarButton label={t('Link')} shortcut="⌘K" on={now.link} onClick={() => setMode('link')}><Icon name="link" /></BarButton>
-          {onRemark && <BarButton label={t('Comment@margin')} shortcut="⌘⌥M" on={false} onClick={onRemark}><Icon name="comment" /></BarButton>}
+          <BarButton label={t('Link')} shortcut={KEYS.link} on={now.link} onClick={() => setMode('link')}><Icon name="link" /></BarButton>
+          {onRemark && <BarButton label={t('Comment@margin')} shortcut={KEYS.comment} on={false} onClick={onRemark}><Icon name="comment" /></BarButton>}
           {keep && !now.caption && <BarButton label={t('Save as snippet')} on={false} onClick={() => setMode('name')}><Icon name="snippet" /></BarButton>}
         </>
       )}

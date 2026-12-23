@@ -14,7 +14,7 @@ import { answersIn, begunAs, blanksFor, builtIns, counted, fill, filled, rulesOf
 import { photoBlock } from '../shared/pictures.ts';
 import { placesOf } from '../shared/says.ts';
 import type { Presence, Thrown, Tx } from '../shared/protocol.ts';
-import { bring, pick } from '../shared/merge.ts';
+import { mergeRecord, pick } from '../shared/merge.ts';
 import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blocks/guide.ts';
 import { way, withLeave, type Way } from '../shared/may.ts';
 import { hash, may, type Ability, type Agent, type Permission } from './auth.ts';
@@ -283,7 +283,7 @@ export class Agents {
   private change = (tx: Pick<Tx, 'model' | 'record' | 'op' | 'set'>, agent: Agent, why?: string): Outcome => {
     const before = tx.op === 'update' ? this.store.get(tx.model, tx.record) as unknown as Record<string, unknown> | null : null;
     const knew = before && this.knew(tx.model, tx.record, agent);
-    const { set, over, kept } = before ? bring(pick(knew!, Object.keys(tx.set).filter((key) => key in knew!)), tx.set, before, () => true) : { set: tx.set, over: {}, kept: [] };
+    const { set, over, kept } = before ? mergeRecord(pick(knew!, Object.keys(tx.set).filter((key) => key in knew!)), tx.set, before, () => true) : { set: tx.set, over: {}, kept: [] };
     const done = this.store.apply({ ...tx, set, id: crypto.randomUUID(), at: new Date().toISOString() }, agent.name, agent.may === 'publish');
     if ('refused' in done) throw new Mistake(REFUSED[done.refused] ?? `The value for "${done.refused}" cannot be used.`);
     if (before && tx.model === 'post') this.unread.noteFields(before as unknown as Post, set, agent.name, why);
@@ -371,7 +371,7 @@ export class Agents {
       else if (name === 'tags') said.tags = this.store.list('tag').filter(({ id }) => (value as string[]).includes(id)).map((tag) => tag.name);
       else if (name === 'authors') said.authors = this.store.settings.authors.filter(({ id }) => (value as string[]).includes(id)).map((author) => author.name);
       else if (name === 'sheet' || name === 'numbering' || name === 'facts') said.sheet = onPaper(set as Partial<Rules>).sheet ?? null;
-      else if (name === 'template') said.from = value;
+      else if (name === 'follows') said.from = value;
       else if (name === 'credits') said.credits = (value as Credit[]).map(({ ai, note }) => ({ model: ai, note }));
       else said[names[name] ?? name] = value;
     }
@@ -660,7 +660,7 @@ export class Agents {
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           const node = this.texts.read(this.store.doc(bodyId(post, lang)));
           const rules = conventionsOf(this.store, this.texts, post.space);
-          this.look(post.id, agent, [...SHOWN.post!, ...this.ownIn(post.id), ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy', 'sheet', 'numbering', 'facts', 'template']);
+          this.look(post.id, agent, [...SHOWN.post!, ...this.ownIn(post.id), ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy', 'sheet', 'numbering', 'facts', 'follows']);
           return {
             ...this.describe(post),
             reading: lang,
@@ -671,7 +671,7 @@ export class Agents {
             credits: creditsOf(post),
             ...Object.fromEntries(MORE.filter(([, field]) => post[field] !== NEW_POST[field]).map(([name, field]) => [name, post[field]])) as { [One in typeof MORE[number] as One[0]]?: Post[One[1]] },
             ...onPaper(post),
-            ...(post.template ? { from: post.template } : {}),
+            ...(post.follows ? { from: post.follows } : {}),
             ...(may(agent, 'suggest') && rules?.page !== post.id ? toldOf(rules) : {}),
             words: this.texts.words(node),
             version: withRules(this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)), rules),

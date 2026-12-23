@@ -808,9 +808,9 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 [data-found] { animation: named 1.8s var(--ease); }
 @keyframes named { from, 60% { background-color: var(--accent-soft); } }
 
-.kept { max-width: 960px; margin: 0 auto; padding: 0 32px 96px; }
-.kept h2 { padding: 20px 0 6px; font-size: 13px; font-weight: 550; line-height: 20px; color: var(--ink-3); }
-.kept .tag-list { max-width: none; padding: 0; }
+.kept-list { max-width: 960px; margin: 0 auto; padding: 0 32px 96px; }
+.kept-list h2 { padding: 20px 0 6px; font-size: 13px; font-weight: 550; line-height: 20px; color: var(--ink-3); }
+.kept-list .tag-list { max-width: none; padding: 0; }
 
 /* What was deleted: only names, so nothing in a row leads anywhere. */
 .trash-list li { height: auto; min-height: 48px; }
@@ -845,6 +845,13 @@ form.set-row > input.field + div { flex: none; }
 .set-row .button:not(.button-icon, .button-main) { padding: 0 12px; }
 .set-row .button-icon { width: 32px; margin-right: -4px; }
 .set-row .chip { height: 28px; border-radius: 8px; }
+/* Keys that can be pressed to take others. */
+.key-own { display: inline-flex; align-items: center; justify-content: center; min-width: var(--size-l); min-height: var(--size-l); margin-right: calc(-1 * var(--space-2)); padding: 0 var(--space-2); border-radius: var(--radius-s); font: var(--font-ui); color: var(--ink-2); }
+.key-own + .key-own { margin-left: var(--space-1); }
+.key-own:hover { background: var(--hover); }
+.key-own[aria-pressed='true'] { background: var(--page); outline: 1.5px solid var(--accent); outline-offset: -1.5px; color: var(--ink-3); }
+.key-own .caps kbd { min-width: 22px; height: 22px; font: var(--font-note); font-weight: var(--weight-strong); }
+.key-own .caps svg { width: 11px; height: 11px; }
 .set-row .switch { flex: none; width: 36px; height: 22px; border-radius: 11px; }
 .set-row .switch span { width: 18px; height: 18px; }
 .set-row .switch[aria-checked='true'] span { translate: 14px; }
@@ -2451,7 +2458,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sets h1 { min-height: 44px; margin-bottom: -4px; padding-left: 0; font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.015em; }
   .trash-what { display: grid; }
   .tag-list { padding: 6px 20px calc(72px + var(--foot)); }
-  .kept { padding: 0 20px calc(72px + var(--foot)); }
+  .kept-list { padding: 0 20px calc(72px + var(--foot)); }
   .set-row:not(.set-tall, .site-top) { min-height: 56px; }
   .blocks .pics { --in-row: 2; }
   .set-row .button { height: 38px; }

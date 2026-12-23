@@ -4,9 +4,9 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { authorLook } from '#core/shared/face/address.ts';
-import { mixWords } from '#core/shared/merge.ts';
 import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '#core/shared/model.ts';
 import { listed, t } from '#core/shared/words.ts';
+import { mergeText } from '#merge/index.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
@@ -249,7 +249,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
         composing.current = false;
         setDraft(null);
         const text = clean(event.currentTarget.value);
-        onChange(mixWords(from.current, text, value) ?? text);
+        onChange(mergeText(from.current, text, value) ?? text);
       }}
       onSelect={(event) => note(event.currentTarget)}
       onChange={(event) => { note(event.target); if (composing.current) setDraft(event.target.value); else onChange(clean(event.target.value)); }}

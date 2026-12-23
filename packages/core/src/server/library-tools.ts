@@ -9,6 +9,7 @@ import { authorLook } from '../shared/face/address.ts';
 import { below, hasSteps, isByHand, MAIN, OWNER, slugify, TRASH_DAYS, type Author, type Models, type Post, type SettingsFields, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
+import { USUAL } from '../shared/keys.ts';
 import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
 import { drawsWith, fieldsWith, placesOf, SAID, SAYS_AT } from '../shared/says.ts';
 import type { Version } from '../shared/version.ts';
@@ -110,6 +111,7 @@ const LIKES = {
   spelling: ['spell', flag('Marks words the browser does not know.')],
   smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],
   floating_tools: ['tools', flag('The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them.')],
+  shortcuts: ['keys', { type: 'object', additionalProperties: { type: ['string', 'null'] }, description: `Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: ${Object.entries(USUAL).map(([name, keys]) => `${name} ${keys}`).join(', ')}.` }],
   author: ['author', orNone('The id of who a new post is by, or null for the first of them.')],
 } satisfies Named<Prefs>;
 /** Fields by the names an agent knows them by. */

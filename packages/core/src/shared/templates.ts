@@ -78,13 +78,13 @@ export const withoutDays = (facts: readonly Fact[]): Fact[] => facts.map(({ name
 /** Everything that was answered in other posts, the last one first, and first of all where it was asked by the same template. */
 export const answersIn = (posts: readonly Post[], template: string, not?: string): Fact[] => {
   const all = posts.filter((post) => !post.keptAs && post.id !== not && post.facts.length).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return [...all.filter((post) => post.template === template), ...all].flatMap(({ facts }) => facts);
+  return [...all.filter((post) => post.follows === template), ...all].flatMap(({ facts }) => facts);
 };
 
 /** What of a post changes when it is to follow another template. No word of the text does, and what was answered stays so. Null for none. */
-export function turnedInto(post: Pick<Post, 'facts'>, template: (Partial<Rules> & { id: string }) | null, answers: readonly Fact[], blanks: Blanks): Rules & Pick<PostFields, 'template'> {
+export function turnedInto(post: Pick<Post, 'facts'>, template: (Partial<Rules> & { id: string }) | null, answers: readonly Fact[], blanks: Blanks): Rules & Pick<PostFields, 'follows'> {
   const rules = rulesOf(template ?? {});
-  return { ...rules, template: template?.id ?? '', facts: answered(rules.facts, answers, blanks).map((fact) => post.facts.find(({ name, value }) => same(name, fact.name) && value.trim()) ?? fact) };
+  return { ...rules, follows: template?.id ?? '', facts: answered(rules.facts, answers, blanks).map((fact) => post.facts.find(({ name, value }) => same(name, fact.name) && value.trim()) ?? fact) };
 }
 
 /** What changes in a post that follows a template, once that changed from `was` to `now`. Whatever the post has otherwise than the template had it is its own. */

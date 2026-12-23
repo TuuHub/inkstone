@@ -854,6 +854,13 @@ export const zh = {
 
   // Shortcuts
   'Shortcuts': '快捷键',
+  'Press keys': '按下新的键',
+  'Restore all': '全部恢复',
+  'Swap': '对调',
+  'Hold {a} or {b} with it': '要和 {a} 或 {b} 一起按',
+  '{keys} cannot be used': '{keys} 不能用',
+  '{keys} is for “{name}”': '{keys} 已用于“{name}”',
+  'Change shortcuts': '更改快捷键',
   'then': '再按',
   'Everywhere': '随处可用',
   'Go to': '前往',

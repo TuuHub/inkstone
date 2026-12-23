@@ -40,7 +40,7 @@ export function Templates({ sideOpen }: { sideOpen: boolean }) {
       <div className="scroll">
         {narrow && <h1 className="shelf">{t('Templates')}</h1>}
         {none ? <div className="blank"><p>{status !== 'starting' && t('No templates yet')}</p></div> : (
-          <div className="kept">
+          <div className="kept-list">
             <Part posts={templates} />
             <Part name={t('Snippets')} posts={snippets} />
           </div>

@@ -39,11 +39,12 @@ The packages go to npm, each with a version of its own. Raise `version` in its `
 | `src/server` | What starts the server: on a machine, on Cloudflare, and for a link to sign in |
 | `src/parts` | The libraries a widget may use |
 | `packages/ui` | [What it looks like](packages/ui/README.md): every measure and colour, said once, and the parts everything is made of. It knows nothing of the app |
+| `packages/merge` | [What two wrote apart](packages/merge/README.md), brought together |
 | `packages` | [The core](packages/core/README.md), which is Inkstone without the app, what a site installs to read the posts, and what a script does everything else with |
 | `src/manual` | The manual in English and Chinese, shown in the app and on [the website](https://inkstone.tuuhub.com/docs) |
 | `demo` | [The demo](demo/README.md) |
 
-The app and the tests say `#core/…` for `packages/core/src/…` and `#ui/…` for `packages/ui/src/…`. The core knows nothing of the app.
+The app and the tests say `#core/…` for `packages/core/src/…`, `#ui/…` for `packages/ui/src/…` and `#merge/…` for `packages/merge/src/…`. The core knows nothing of the app. The packages people can use by themselves know nothing of Inkstone: what is only true here, such as the names of its fields, is handed to them.
 
 Styles take room, corners, letters, shadows, layers and time from `packages/ui/src/tokens.css` by name. `tests/ui.test.ts` counts what is still written by hand in `styles.css`, and there may only be less of it: after taking some out, lower its numbers. `bun run gallery` shows every measure and part on one page.
 

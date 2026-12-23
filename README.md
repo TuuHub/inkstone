@@ -73,4 +73,4 @@ The last line prints a link that signs you in. [Installing Inkstone](https://ink
 
 Inkstone is open source under the [TuuHub License](LICENSE). Use it, change it and share it freely, also for your own site or that of your company. What it does not allow without permission is commercial use: selling it, hosting it for a fee, or putting it into a commercial product.
 
-What goes into other people's sites and scripts is [MIT](packages/site/LICENSE): the packages for [sites](packages/site), for [Astro](packages/astro) and the [client](packages/client). Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+What goes into other people's sites and scripts is [MIT](packages/site/LICENSE): the packages for [sites](packages/site), for [Astro](packages/astro) and the [client](packages/client). So is what is useful without Inkstone: [merging](packages/merge) what two people wrote apart. Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).

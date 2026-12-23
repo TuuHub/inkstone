@@ -1905,6 +1905,10 @@
       "conventions_page": {
        "type": "string"
       },
+      "sheet": {
+       "type": "object",
+       "additionalProperties": {}
+      },
       "reading": {
        "type": "string"
       },
@@ -1934,6 +1938,9 @@
          "note"
         ]
        }
+      },
+      "from": {
+       "type": "string"
       },
       "words": {
        "type": "number"
@@ -2000,85 +2007,6 @@
       },
       "share_image_caption": {
        "type": "string"
-      },
-      "sheet": {
-       "type": [
-        "object",
-        "null"
-       ],
-       "properties": {
-        "paper": {
-         "type": "string",
-         "enum": [
-          "a4",
-          "a5",
-          "b5",
-          "letter"
-         ]
-        },
-        "margins": {
-         "type": "string",
-         "enum": [
-          "narrow",
-          "usual",
-          "wide"
-         ]
-        },
-        "font": {
-         "type": "string",
-         "enum": [
-          "kai",
-          "mono",
-          "sans",
-          "serif"
-         ]
-        },
-        "size": {
-         "type": "number",
-         "enum": [
-          10,
-          10.5,
-          11,
-          12,
-          14,
-          9
-         ]
-        },
-        "spacing": {
-         "type": "number",
-         "enum": [
-          1,
-          1.25,
-          1.5,
-          2
-         ]
-        },
-        "indent": {
-         "type": "boolean"
-        },
-        "columns": {
-         "type": "number",
-         "enum": [
-          1,
-          2
-         ]
-        },
-        "numbered": {
-         "type": "boolean"
-        },
-        "cover": {
-         "type": "boolean"
-        },
-        "contents": {
-         "type": "boolean"
-        },
-        "header": {
-         "type": "string"
-        },
-        "footer": {
-         "type": "string"
-        }
-       }
       }
      },
      "required": [
@@ -2836,6 +2764,293 @@
     "floating_tools": {
      "type": "boolean"
     },
+    "shortcuts": {
+     "type": "object",
+     "properties": {
+      "all": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "archive": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "block": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "bold": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "bullets": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "commands": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "comment": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "copy": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "create": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "defer": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "drafts": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "export": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "find": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "guide": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "heading1": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "heading2": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "heading3": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "help": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "highlight": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "history": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "inline": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "italic": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "link": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "lower": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "move": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "name": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "numbers": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "page": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "pin": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "preview": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "properties": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "publish": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "published": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "quote": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "raise": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "remove": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "search": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "settings": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "side": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "status": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "strike": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "tags": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "under": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "underline": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "unlisted": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "unpublish": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "waiting": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    },
     "author": {
      "type": [
       "string",
@@ -2860,6 +3075,7 @@
     "spelling",
     "smart_punctuation",
     "floating_tools",
+    "shortcuts",
     "author"
    ]
   },
