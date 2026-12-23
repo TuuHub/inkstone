@@ -57,6 +57,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['write', t('Word count'), 'word count characters zishu 字符', t('Show@list')],
   ['write', t('Spell check'), 'spell check pinxie 语法', t('Typing aids')],
   ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号', t('Typing aids')],
+  ['write', t('Hidden in insert menu'), 'hidden insert slash menu hide show charu caidan yincang 菜单 隐藏 恢复'],
   ['write', t('Language'), 'language writing yuyan xiezuo 语言'],
   ['write', t('Translations'), 'translation bilingual fanyi 双语 翻译'],
   ['write', t('Offline mode'), 'offline airplane network cache download lixian duanwang wuwang 离线 断网 没网 无网 飞行模式 缓存'],
@@ -100,10 +101,13 @@ const ROWS: [Section, string, string, string?][] = [
   ['data', t('Export'), 'export backup download markdown zip daochu 下载'],
 ];
 
+/** Rows that are only there while something is hidden. */
+const LEFT: Record<string, 'hidden' | 'out' | undefined> = { [t('Hidden in sidebar')]: 'hidden', [t('Hidden in insert menu')]: 'out' };
+
 export function findSettings(world: World, query: string): Found[] {
   const words = query.trim().toLowerCase();
   if (!words) return [];
-  return ROWS.filter(([, name]) => name !== t('Hidden in sidebar') || prefs().hidden.length > 0).filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
+  return ROWS.filter(([, name]) => !LEFT[name] || prefs()[LEFT[name]].length > 0).filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
     .map(([section, name, , row = name]) => ({ section, name, row, icon: ICONS[section] }));
 }
 

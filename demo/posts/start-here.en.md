@@ -50,7 +50,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 - **Pictures**: upload, paste, or search Unsplash
 - **More languages**: write two side by side and publish them together
 - **Version history**: a copy is kept before each session, to compare and restore
-- **Offline**: a copy lives in the browser and syncs once you are back
+- **Offline**: a copy lives in the browser and syncs once you are back. [Offline mode](../docs/start.md) brings every picture along
 - **Focus mode**, typewriter scrolling, smart punctuation, your own font and line width
 - **[Blocks](../docs/blocks.md)**: music, books, poems, conversations, and ones you define
 :::

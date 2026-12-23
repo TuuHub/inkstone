@@ -99,6 +99,7 @@ const LIKES = {
   opens: ['opens', string('What is there when Inkstone is opened.', { enum: ['last', 'all', 'waiting', 'new'] })],
   help_buttons: ['asks', flag('The question marks that open the manual.')],
   sidebar_hides: ['hidden', { type: 'array', items: { type: 'string' }, description: 'What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space.' }],
+  insert_menu_hides: ['out', { type: 'array', items: { type: 'string' }, description: 'What is left out of the insert menu, all of it, such as gallery, video, h4, table, html, mark- and the name of a block, or code- and a language. Typing the name after / still finds it.' }],
   post_list: ['list', string('How much of each post the list says.', { enum: ['full', 'compact', 'titles'] })],
   font: ['font', orNone('What the owner writes in, or null for the one of the library.', { enum: ['sans', 'serif', 'kai', 'mono', null] })],
   text_size: ['size', { type: 'number', description: `In px, ${SIZES.least} to ${SIZES.most}. A phone may have its own.` }],

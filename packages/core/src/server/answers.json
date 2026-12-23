@@ -2702,6 +2702,12 @@
       "type": "string"
      }
     },
+    "insert_menu_hides": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
     "post_list": {
      "type": "string",
      "enum": [
@@ -3063,6 +3069,7 @@
     "opens",
     "help_buttons",
     "sidebar_hides",
+    "insert_menu_hides",
     "post_list",
     "font",
     "text_size",

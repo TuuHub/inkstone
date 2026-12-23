@@ -6,6 +6,8 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down. The three you used last come first.
 
+Right-click a row to choose **Hide from menu**. Typing its name after the slash still finds it. **Show hidden** in the same menu brings it back, and so does **Settings, Writing**.
+
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
 Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures.

@@ -177,6 +177,8 @@ export function Write() {
         <Row name={t('Focus mode')} icon="focus"><Choose label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
         <Row name={t('Show@list')} icon="eye"><ChooseAny label={t('Show@list')} on={prefs} options={SHOWN} onChange={(id, on) => prefer({ [id]: on })} /></Row>
         <Row name={t('Typing aids')} icon="keyboard"><ChooseAny label={t('Typing aids')} on={prefs} options={TYPED} onChange={(id, on) => prefer({ [id]: on })} /></Row>
+        {/* Rows go from the menu by a right click there. */}
+        {prefs.out.length > 0 && <Row name={t('Hidden in insert menu')} icon="plus"><Button kind="plain" onClick={() => prefer({ out: [] })}>{t('Show hidden')}</Button></Row>}
       </Group>
       <NewPosts />
       <OfflineMode />
