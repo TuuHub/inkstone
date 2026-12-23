@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import init, { TypstCompilerBuilder, type TypstCompiler } from '@myriaddreamin/typst-ts-web-compiler';
 
-import { sfnt } from '../src/letters.ts';
+import { unpack } from '../src/unpack.ts';
 
 export const modules = join(import.meta.dir, '../../../node_modules');
 export const bytesOf = (path: string) => new Uint8Array(readFileSync(join(modules, path)));
@@ -15,7 +15,7 @@ export async function start(): Promise<void> {
   await init({ module_or_path: bytesOf('@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm') });
   const builder = new TypstCompilerBuilder();
   builder.set_dummy_access_model();
-  for (const file of ['stix-two-math/files/stix-two-math-latin-400-normal.woff', 'inter/files/inter-latin-400-normal.woff']) await builder.add_raw_font(await sfnt(bytesOf(`@fontsource/${file}`)));
+  for (const file of ['stix-two-math/files/stix-two-math-latin-400-normal.woff2', 'inter/files/inter-latin-400-normal.woff2']) await builder.add_raw_font(await unpack(bytesOf(`@fontsource/${file}`)));
   typst = await builder.build();
 }
 

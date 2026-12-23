@@ -6,7 +6,8 @@
 import { join } from 'node:path';
 
 import { gather } from '#typst/gather.ts';
+import { unpacker } from '../../packages/typst/unpacker.ts';
 
 const root = join(import.meta.dir, '../..');
-const { lacks } = await gather({ from: root, files: join(root, 'dist/assets'), list: join(root, 'dist/parts/letters.json') });
+const { lacks } = gather({ from: root, files: join(root, 'dist/assets'), unpacker: await unpacker(), list: join(root, 'dist/parts/letters.json') });
 if (lacks.length) throw new Error(`Not installed: ${lacks.join(', ')}`);

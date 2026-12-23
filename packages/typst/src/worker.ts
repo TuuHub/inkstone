@@ -4,7 +4,8 @@
 import startEngine, { TypstCompilerBuilder, TypstFontResolverBuilder, type TypstCompiler } from '@myriaddreamin/typst-ts-web-compiler';
 import startPainter, { RenderPageImageOptions, TypstRendererBuilder, type RenderSession, type TypstRenderer } from '@myriaddreamin/typst-ts-renderer';
 
-import { dressed, sfnt, together, wanted, type Letters } from './letters.ts';
+import { dressed, together, wanted, type Letters } from './letters.ts';
+import type { unpack } from './unpack.ts';
 import type { Source } from './write.ts';
 
 /** The first it is told: where its list of letters is. */
@@ -40,7 +41,8 @@ const got = async (address: string): Promise<Response> => { const answer = await
 const once = <T>(make: () => Promise<T>) => { const all = kept(make); return () => all(''); };
 let list = '';
 const letters = once(async () => (await got(list)).json() as Promise<Letters>);
-const file = async (name: string) => got(new URL(`${(await letters()).at}${name}`, list).href);
+const placed = async (name: string) => new URL(`${(await letters()).at}${name}`, list).href;
+const file = async (name: string) => got(await placed(name));
 const slice = kept(async (name) => (await file(name)).bytes());
 /** Some servers say of a packed file that it is packed, and then the browser has unpacked it already. */
 const unpacked = async (name: string): Promise<Response> => {
@@ -61,7 +63,9 @@ const painter = once(async (): Promise<TypstRenderer> => {
 
 // --- Letters -----------------------------------------------------------------------------
 
-const font = kept(async (files) => { const all = files.split('|'); return all.length === 1 ? sfnt(await slice(all[0]!)) : together(await Promise.all(all.map(slice))); });
+/** Bundlers are to leave it where it lies. */
+const unpacker = once(async () => (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ await placed((await letters()).unpacker)) as { unpack: typeof unpack }).unpack);
+const font = kept(async (files) => together(await Promise.all(files.split('|').map(async (name) => { const [open, packed] = await Promise.all([unpacker(), slice(name)]); return open(packed); }))));
 let worn = '';
 async function dress(typst: TypstCompiler, main: string): Promise<string> {
   const { fonts, lacks } = wanted(await letters(), main);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // npx inkstone-typst public/typst
 
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,7 +13,7 @@ if (!folder || folder.startsWith('-')) {
   process.exit(1);
 }
 try {
-  const { has, lacks } = await gather({ files: folder });
+  const { has, lacks } = gather({ files: folder, unpacker: readFileSync(fileURLToPath(new URL('./unpack.js', import.meta.url))) });
   copyFileSync(fileURLToPath(new URL('./worker.js', import.meta.url)), join(folder, 'worker.js'));
   console.log(`${folder} has Typst, with ${has.join(', ') || 'no fonts'}.`);
   if (lacks.length) console.log(`Not installed, so not there: ${lacks.join(', ')}.`);

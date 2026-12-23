@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": { "types": ["bun"], "declaration": true, "rootDir": "../.." },
-  "include": ["src", "tests"]
+  "include": ["src", "tests", "unpacker.ts"]
 }
