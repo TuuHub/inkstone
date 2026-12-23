@@ -48,6 +48,14 @@
   --size-l: 32px;
   --size-touch: 44px;
 
+  /* The bars of a phone, as Apple measures its own. Above a page: one button high, and room under it. */
+  --head-high: 54px;
+  /* Over its foot: how high the bar is, how far from the edges, what lies between two of them, and between its end and a place in it. */
+  --bar-high: 62px;
+  --bar-edge: 21px;
+  --bar-between: 8px;
+  --bar-in: 4px;
+
   /* Corners. What lies inside something round is less round, by just the room between them: see `.nest`. */
   --radius-xs: 4px;
   --radius-s: 8px;
@@ -76,14 +84,21 @@
   --font-note: 450 calc(12px * var(--type)) / calc(20px * var(--type)) var(--sans);
   --font-ui: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--sans);
   --font-row: 450 calc(14px * var(--type)) / calc(20px * var(--type)) var(--sans);
-  --font-touch: 450 calc(15px * var(--type)) / calc(24px * var(--type)) var(--sans);
   /* Not smaller, however small the rest is: Safari on a phone draws near to a field with less than 16px. */
   --font-field: 450 max(16px, calc(16px * var(--type))) / calc(24px * var(--type)) var(--sans);
   --font-head: 650 calc(20px * var(--type)) / calc(28px * var(--type)) var(--sans);
   --font-title: 650 calc(24px * var(--type)) / calc(32px * var(--type)) var(--sans);
-  --font-title-touch: 650 calc(28px * var(--type)) / calc(36px * var(--type)) var(--sans);
   --font-code: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--code);
   --weight-strong: 550;
+  /* On a phone they go in the steps of Apple's text styles: Large Title, Headline, Body, Subheadline, Footnote, Caption. */
+  --font-touch-title: 700 calc(34px * var(--type)) / calc(41px * var(--type)) var(--sans);
+  --font-touch-head: 600 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
+  --font-touch: 400 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
+  --font-touch-second: 400 calc(15px * var(--type)) / calc(20px * var(--type)) var(--sans);
+  --font-touch-note: 400 calc(13px * var(--type)) / calc(18px * var(--type)) var(--sans);
+  --font-touch-small: 400 calc(12px * var(--type)) / calc(16px * var(--type)) var(--sans);
+  /* Under a sign in the bar at the foot. That bar does not grow, so they do not either. */
+  --font-tab: 500 10px / 12px var(--sans);
 
   /* What answers a hand, what opens, and what comes up from below on a phone. */
   --quick: 120ms;
@@ -94,6 +109,11 @@
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
+
+/* An iPhone has letters of its own, and every other app on it is set in them. */
+@supports (-webkit-touch-callout: none) {
+  :root { --sans: -apple-system, 'PingFang SC', sans-serif; }
+}
 
 /* What holds others says how round it is and how much room it leaves them, and they work out the rest. */
 .nest { padding: var(--pad); border-radius: var(--round); }

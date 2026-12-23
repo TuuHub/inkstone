@@ -7,7 +7,6 @@
 import * as React from 'react';
 
 import { Icon, type IconName } from '../icons.tsx';
-import './glass.css';
 
 export interface GlassTab { id: string; label: string; icon: IconName; run: () => void }
 
@@ -24,19 +23,28 @@ function useReading(key: unknown): [boolean, (small: boolean) => void] {
     setSmall(false);
     let last: { of: EventTarget; at: number } | null = null;
     let way = 0;
+    // The page also moves by itself: back to where it was, and out of the way of the keyboard.
+    let moved = false;
+    const touch = (event: Event) => { moved = event.type === 'touchmove'; };
     const look = (event: Event) => {
       const box = event.target instanceof Element ? event.target : document.documentElement;
       if (box !== document.documentElement && !box.closest('.side')) return;
       // Safari lets a page be pulled past its ends.
       const at = Math.min(Math.max(0, box.scrollTop), box.scrollHeight - box.clientHeight);
-      const by = last?.of === box ? at - last.at : 0;
+      const by = moved && last?.of === box ? at - last.at : 0;
       last = { of: box, at };
       way = Math.sign(by) === Math.sign(way) ? way + by : by;
       if (at < DOWN_PX || way < -UP_PX) setSmall(false);
       else if (way > DOWN_PX) setSmall(true);
     };
     document.addEventListener('scroll', look, { capture: true, passive: true });
-    return () => document.removeEventListener('scroll', look, { capture: true });
+    document.addEventListener('touchstart', touch, { passive: true });
+    document.addEventListener('touchmove', touch, { passive: true });
+    return () => {
+      document.removeEventListener('scroll', look, { capture: true });
+      document.removeEventListener('touchstart', touch);
+      document.removeEventListener('touchmove', touch);
+    };
   }, [key]);
   return [small, setSmall];
 }
@@ -94,15 +102,15 @@ export function GlassBar({ label, tabs, current, page, away, action }: {
           onPointerCancel={(event) => end(event, false)}
         >
           <i ref={lens} className="glass-lens" aria-hidden="true" />
-          {tabs.map(({ id, label: name, icon, run }) => (
-            <button key={id} type="button" className="glass-tab" aria-current={id === current ? 'page' : undefined} tabIndex={small && id !== current ? -1 : undefined} onClick={() => { if (small) setSmall(false); else run(); }}>
-              <Icon name={icon} size={22} />
+          {tabs.map(({ id, label: name, icon, run }, place) => (
+            <button key={id} type="button" className="glass-tab" aria-current={id === current ? 'page' : undefined} data-lit={place === Math.round(held ?? at) || undefined} tabIndex={small && id !== current ? -1 : undefined} onClick={() => { if (small) setSmall(false); else run(); }}>
+              <Icon name={icon} />
               <span>{name}</span>
             </button>
           ))}
         </div>
       </nav>
-      {action && <button type="button" className="glass-make" aria-label={action.label} onClick={action.run}><Icon name={action.icon} size={22} /></button>}
+      {action && <button type="button" className="glass glass-make" aria-label={action.label} onClick={action.run}><Icon name={action.icon} /></button>}
     </div>
   );
 }

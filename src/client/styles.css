@@ -214,8 +214,9 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-demo .button { color: var(--ink-3); }
 .side-demo .button:hover { color: var(--ink); }
 .side-foot { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 2px; padding: 8px 10px 12px; }
-.side-foot > .button { color: var(--ink-3); }
-.side-foot > .button:is(:hover, [aria-expanded='true']) { color: var(--ink); }
+.side-keys { display: flex; gap: 2px; }
+.side-keys > .button { color: var(--ink-3); }
+.side-keys > .button:is(:hover, [aria-expanded='true']) { color: var(--ink); }
 .side-me { flex: 1; min-width: 0; height: 32px; margin-right: 4px; padding-left: 5px; gap: 7px; color: var(--ink); }
 .face { flex: none; border-radius: 50%; background: var(--press); object-fit: cover; }
 /* A drawn one: face/draw.ts makes hard shapes, and a wash is softened here, by the same part of its size everywhere. */
@@ -289,8 +290,9 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* Over the middle of the text, however much stands on either side of it. */
 @container head (min-width: 860px) {
   .head:not(:has(.tabs > :nth-child(4))) > .head-now { position: absolute; left: 50%; max-width: calc(100% - 660px); transform: translateX(-50%); }
-  .head:not(:has(.tabs > :nth-child(4))) > .head-now + * { margin-left: auto; }
 }
+.head-end { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; }
+.head-end:empty { display: none; }
 /* Quiet while all is well, and plain when it is not. */
 .kept { gap: 6px; padding: 0 8px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .kept > span { display: inline-flex; align-items: center; gap: 6px; animation: kept-in 220ms var(--ease); }
@@ -808,9 +810,9 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 [data-found] { animation: named 1.8s var(--ease); }
 @keyframes named { from, 60% { background-color: var(--accent-soft); } }
 
-.kept { max-width: 960px; margin: 0 auto; padding: 0 32px 96px; }
-.kept h2 { padding: 20px 0 6px; font-size: 13px; font-weight: 550; line-height: 20px; color: var(--ink-3); }
-.kept .tag-list { max-width: none; padding: 0; }
+.kept-list { max-width: 960px; margin: 0 auto; padding: 0 32px 96px; }
+.kept-list h2 { padding: 20px 0 6px; font-size: 13px; font-weight: 550; line-height: 20px; color: var(--ink-3); }
+.kept-list .tag-list { max-width: none; padding: 0; }
 
 /* What was deleted: only names, so nothing in a row leads anywhere. */
 .trash-list li { height: auto; min-height: 48px; }
@@ -2235,18 +2237,21 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
     .app[data-side] .side { box-shadow: none; }
     .app[data-side] .veil { background: var(--ground); }
     .veil .tint { background-color: var(--ground); }
+    /* Opened from the home screen, the line with the time takes its colour from here. */
+    html:has(.app[data-side]), html:has(.app[data-side]) body { background: var(--ground); }
   }
   .app:not([data-side]) .veil .tint { background-color: var(--page); }
   /* One sheet of paper from edge to edge, behind the browser's bars too. It scrolls as a whole, so that they draw back. */
+  :root { --head: var(--head-high); }
   html { background: var(--page); scroll-padding-top: calc(var(--head) + 12px); }
-  body { background: var(--page); }
+  body { background: var(--page); font: var(--font-touch-second); }
   html:has(.door), body:has(.door) { background: var(--ground); }
   .app { height: auto; margin-top: 0; }
   .sheet, .app:not([data-side]) .sheet { min-height: 100svh; margin: 0; border: 0; border-radius: 0; overflow: clip visible; }
   .guest { height: auto; min-height: 100svh; margin-top: 0; }
   :is(.sheet, .guest) .scroll:not(.parts) { flex: 1 0 auto; overflow: visible; }
   .desk { min-height: 0; }
-  :is(.sheet, .guest) > .head { position: sticky; z-index: 25; top: calc(var(--high) + var(--nudge, 0px)); background: var(--page); }
+  :is(.sheet, .guest) > .head { position: sticky; z-index: 25; top: calc(var(--high) + var(--nudge, 0px)); }
   .find { top: calc(var(--high) + var(--head)); }
   /* How it looks to its readers is a page of its own, as high as the screen. */
   .sheet:has(> .desk[data-view]) { height: var(--tall); min-height: 0; overflow: hidden; }
@@ -2256,26 +2261,41 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* It would lie over the line that is being written. */
   :root[data-keys] :is(.agent-bar, .dock:not(:focus-within)) { display: none; }
 
-  .head { gap: 2px; height: var(--head); padding: 0 8px; }
-  .head > .button-icon { width: 44px; height: 44px; }
-  .head-now { font-size: 15px; }
-  /* A title cut after two letters says nothing. */
-  .head-now[data-shown] { container-type: inline-size; }
-  .head-now > span { display: block; overflow: hidden; text-overflow: ellipsis; }
-  @container (max-width: 90px) { .head-now > span { visibility: hidden; } }
-  .head-post { display: grid; flex: 1; grid-template-rows: 0fr auto; align-content: center; min-width: 0; transition: grid-template-rows 220ms var(--ease); }
-  .head-post[data-named] { grid-template-rows: 20px auto; }
-  .head-post > span { min-height: 0; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transition: opacity 180ms; }
+  .head { gap: var(--space-2); height: var(--head); padding: 0 var(--space-5) var(--space-half); container-type: normal; }
+  /* The page goes under it, and thins out on the way. Nothing does before it is moved. */
+  .head::before, :root[data-tabs] .side-foot::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(var(--paper, var(--page)) 68%, color-mix(in srgb, var(--paper, var(--page)) 72%, transparent) 82%, transparent); pointer-events: none; }
+  @supports (animation-timeline: scroll(root)) {
+    .head::before { bottom: calc(var(--space-5) * -1); opacity: 0; animation: under-head linear both; animation-timeline: scroll(root); animation-range: 0 32px; }
+    @keyframes under-head { to { opacity: 1; } }
+  }
+  .head .button { height: var(--size-touch); padding: 0 var(--space-4); border-radius: var(--radius-full); color: var(--ink); font: var(--font-touch); }
+  .head .button-icon { width: var(--size-touch); padding: 0; }
+  .head .icon { width: 24px; height: 24px; stroke-width: 1.2; }
+  .head .icon[data-of='more'] { stroke-width: 1.7; }
+  .head .dot { width: 20px; height: 20px; }
+  .head-end { gap: 0; }
+  .head .publish-button { margin: 0; }
+  .head-end.head-end.head-end .button:not(:active) { background: none; }
+  /* The camera is in the middle of the screen, and so is a name under it. So both sides leave as much as the fuller one takes. */
+  .head { --taken: 0px; }
+  .head:has(> .head-end:not(:empty), > .button) { --taken: var(--size-touch); }
+  .head:has(> .head-end > .button:nth-of-type(2)) { --taken: calc(2 * var(--size-touch)); }
+  .head-middle { position: absolute; inset: 0 calc(var(--space-5) + var(--taken) + var(--space-2)) var(--space-half); display: grid; align-items: center; text-align: center; }
+  .head-middle > * { min-width: 0; }
+  .head-now, .head-post > span { overflow: hidden; font: var(--font-touch-head); text-overflow: ellipsis; white-space: nowrap; }
+  .head-post { display: grid; grid-template-rows: 0fr auto; grid-template-columns: minmax(0, 1fr); transition: grid-template-rows var(--base) var(--ease); }
+  .head-post[data-named] { grid-template-rows: 1fr auto; }
+  .head-post > span { min-height: 0; opacity: 0; transition: opacity var(--base); }
   .head-post[data-named] > span { opacity: 1; }
-  .head-post > div { display: flex; align-items: center; gap: 0; min-width: 0; height: 18px; color: var(--ink-3); font-size: 12px; line-height: 18px; white-space: nowrap; }
-  .head-post .kept { position: relative; flex: 0 1 auto; gap: 4px; width: auto; min-width: 0; height: 18px; padding: 0; border-radius: 4px; font-weight: 450; }
+  .head-post > div { display: flex; align-items: center; justify-content: center; min-width: 0; color: var(--ink-3); font: var(--font-touch-small); white-space: nowrap; }
+  .head-post > div { gap: var(--space-2); }
+  .head-post .kept { position: relative; flex: 0 1 auto; width: auto; min-width: 0; height: 1lh; padding: 0; border-radius: var(--radius-xs); color: inherit; font: inherit; }
   .head-post .kept:hover { background: none; }
   /* As large as a finger. */
-  .head-post .kept::before { content: ''; position: absolute; inset: -16px -8px; }
-  .head-post .kept > span { gap: 4px; }
-  .head-post .kept .icon { width: 13px; height: 13px; }
-  .around { gap: 5px; min-width: 0; margin: 0; overflow: hidden; font-size: 12px; }
-  .kept + .around::before { content: '·'; margin: 0 1px 0 6px; }
+  .head-post .kept::before { content: ''; position: absolute; inset: calc(var(--space-4) * -1) calc(var(--space-2) * -1); }
+  .head-post .kept > span { gap: var(--space-1); }
+  .head-post .kept .icon { width: 14px; height: 14px; stroke-width: 1.4; }
+  .around { gap: var(--space-1); min-width: 0; margin: 0; overflow: hidden; }
   .around > span:last-child { overflow: hidden; text-overflow: ellipsis; }
   .around-one { box-shadow: 0 0 0 1px var(--one); margin: 1px; }
   .around .mark { width: 14px; height: 14px; }
@@ -2299,34 +2319,34 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .title { font-size: calc(var(--text) * 1.5625); }
   .prose { font-size: calc(var(--text) + 1px); }
   .ed-changed::before { left: -11px; }
-  .shelf { padding: 8px 20px 4px; font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.015em; }
+  .shelf { padding: var(--space-1) var(--space-5) var(--space-2); font: var(--font-touch-title); letter-spacing: -.015em; }
   .shelf button { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; margin: -4px 0; font-weight: inherit; }
   .shelf button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .shelf .icon { margin-top: 5px; color: var(--ink-3); transition: rotate 220ms var(--ease); }
   .shelf [aria-expanded='true'] .icon { rotate: 180deg; }
   .entries { padding: 0 20px calc(108px + var(--foot)); }
   .entries section + section { margin-top: 12px; }
-  .entries h2 { padding: 12px 0 0; }
+  .entries h2 { padding: var(--space-3) 0 0; font: var(--font-touch-note); font-weight: 600; }
   .entries h2::after { display: none; }
   .entry { grid-template: 'text cover' auto 'tags cover' 1fr / minmax(0, 1fr) auto; row-gap: 6px; padding: 14px 0; }
   .entry + .entry { border-top: 1px solid var(--line); }
-  .entry-title { align-items: flex-start; line-height: 24px; }
+  .entry-title { align-items: flex-start; font: var(--font-touch-head); }
   .entry-title > a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: pretty; }
-  .entry-title > .entry-mark { height: 24px; align-items: center; }
-  .entry-opening { display: -webkit-box; margin-top: 2px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 14px; }
+  .entry-title > .entry-mark { height: 1lh; align-items: center; }
+  .entry-opening { display: -webkit-box; margin-top: 2px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font: var(--font-touch-second); }
   .entry-opening:empty { display: none; }
   .entry-opening[data-unread] { display: block; }
   .entry-cover { align-self: start; width: 76px; height: 76px; margin: 2px 0 0 16px; }
-  .entry[data-far~='opening'] { --one: 44px; }
+  .entry[data-far~='opening'] { --one: 42px; }
   .entry[data-far~='tags'] { --two: 0px; }
-  .entry[data-far] { --three: 78px; contain-intrinsic-height: auto max(calc(51px + var(--one)), var(--three)); }
+  .entry[data-far] { --three: 78px; contain-intrinsic-height: auto max(calc(46px + var(--one)), var(--three)); }
   .entry[data-far]:not([data-far~='cover']) { --three: 0px; }
   /* One quiet line: what waits, the day, what it is about. */
-  .entry-foot { gap: 0; height: 20px; color: var(--ink-3); font-size: 12.5px; line-height: 20px; white-space: nowrap; }
+  .entry-foot { gap: 0; height: 1lh; color: var(--ink-3); font: var(--font-touch-note); white-space: nowrap; }
   .entry-foot > * + *::before { content: '·'; flex: none; width: auto; height: auto; margin: 0 6px; color: var(--ink-3); }
   .entry-foot > .entry-state + .entry-need::before { content: ''; margin: 0; }
   .entry-when { flex: none; font-variant-numeric: tabular-nums; }
-  .entry-state, .entry-need { height: 20px; font-size: inherit; }
+  .entry-state, .entry-need { height: 1lh; font-size: inherit; }
   .entry-foot > .entry-state + .entry-need { margin-left: 6px; }
   .entry-foot > .entry-state + button.entry-need { margin-left: 0; }
   .entry-foot > .entry-need { margin-right: 0; padding-right: 0; }
@@ -2343,9 +2363,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
   /* Opened from the home screen it has a bar of its own (Tabs.tsx), and the sidebar is one of its pages. */
   :root[data-tabs] {
-    /* Beside the line at the very bottom, as the system's own. */
-    --glass-foot: max(14px, calc(var(--foot) - 10px));
-    --glass-room: calc(74px + var(--glass-foot));
+    --glass-room: calc(var(--bar-edge) + var(--bar-high) + var(--space-3));
   }
   .glass-bar { --under: var(--page); }
   .app[data-side] ~ .glass-bar { --under: var(--ground); }
@@ -2354,9 +2372,24 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   :root[data-tabs] .sheet:not(:has(> .desk, .docs)) > .scroll { padding-bottom: var(--glass-room); }
   :root[data-tabs] .side { right: 0; width: auto; box-shadow: none; translate: none; opacity: 0; transition: opacity 180ms, visibility 0s 180ms; }
   :root[data-tabs] .side nav { padding-bottom: var(--glass-room); overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
-  :root[data-tabs] .side-scroll { flex: none; overflow: visible; }
+  :root[data-tabs] .side-scroll { flex: none; padding-inline: var(--space-3); overflow: visible; }
+  /* What is at its foot elsewhere is the line at its top: who is here, and what can be set. Under it its name, as large as any other. */
+  :root[data-tabs] .side-foot { --paper: var(--ground); position: sticky; z-index: var(--z-stick); top: 0; order: -1; justify-content: space-between; height: var(--head-high); padding: 0 var(--space-5) var(--space-half); }
+  :root[data-tabs] .side-foot .button { width: var(--size-touch); height: var(--size-touch); border-radius: var(--radius-full); color: var(--ink); }
+  :root[data-tabs] .side-foot .icon { width: 24px; height: 24px; stroke-width: 1.2; }
+  :root[data-tabs] .side-me { flex: none; justify-content: center; width: var(--size-touch); margin: 0; padding: 0; border-radius: var(--radius-full); }
+  :root[data-tabs] .side-me > :first-child { width: 28px; height: 28px; }
+  :root[data-tabs] .side-me > .row-label { display: none; }
+  :root[data-tabs] .side-keys { gap: 0; margin-left: auto; }
+  :root[data-tabs] .side-top { height: auto; padding: var(--space-1) var(--space-5) var(--space-2); }
+  :root[data-tabs] .side-name { gap: var(--space-3); font: var(--font-touch-title); letter-spacing: -.015em; }
+  :root[data-tabs] .side-name > .logo { width: 30px; height: 30px; }
   :root[data-tabs] .app[data-side] .side { opacity: 1; transition: opacity 180ms; }
-  :root[data-tabs] .app[data-side] .veil { background: var(--ground); }
+  /* The line with the time has the colour of the topmost thing that is fixed under it. So the strips lie over the sidebar, which has no page beside it to be closed from. */
+  :root[data-tabs] .app[data-side] .veil { z-index: calc(var(--z-side) + 6); background: none; pointer-events: none; }
+  /* It ends over the keyboard, which lets through what is behind. */
+  :root[data-tabs] .app[data-side] { background: var(--ground); }
+  :root[data-tabs] .app[data-side] > .sheet { visibility: hidden; }
   :root[data-tabs] .veil .tint { background-color: var(--ground); }
   .dialog-pictures { width: 100vw; max-width: none; height: calc(var(--tall) - 40px); max-height: none; margin: auto 0 0; border-radius: 16px 16px 0 0; }
   .dialog-pictures[open] { animation: up 260ms var(--ease); }
@@ -2378,6 +2411,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .under .speech-parts { padding-inline: 12px; }
   .under .speech-foot { padding-inline: 20px; }
   .doc-page.doc-page { padding-inline: 20px; }
+  .doc.doc { font: var(--font-touch); line-height: 1.6; }
   .ed-put-block::before, .ed-cut-block::before { left: -11px; }
 
   /* What opens comes up from below, over the whole width, with a grip to pull it down by. */
@@ -2393,7 +2427,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .hang { z-index: 70; top: auto !important; bottom: var(--low); left: 0 !important; right: 0; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall)); padding: 18px 8px calc(8px + var(--foot)); overflow: hidden auto; overscroll-behavior: none; border-radius: 18px 18px 0 0; box-shadow: none; animation: sheet-in 280ms var(--ease); touch-action: pan-y; }
   /* One that asks something keeps more from its edges than a list of rows. */
   .hang.hang:is(.publish, .lend, .kept-told, .block-more) { width: 100%; max-height: calc(0.82 * var(--tall)); padding: 26px 20px calc(16px + var(--foot)); }
-  .hang.kept-told p { padding: 0 0 10px; font-size: 15px; }
+  .hang.kept-told p { padding: 0 0 var(--space-3); }
   .publish-foot > .button { height: 42px; padding-inline: 18px; font-size: 15px; }
   .under .panel { position: relative; }
   .hang::before, .under .panel::before { content: ''; position: absolute; z-index: 3; top: 7px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); }
@@ -2413,7 +2447,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .set-row:has(> div > .line input[placeholder*='/']) .line { flex: 1 1 auto; width: 100%; }
   .set-row:has(> div > .line input[placeholder*='/']) .line input { margin: 0 -6px; width: calc(100% + 12px); text-align: start; text-overflow: ellipsis; }
   .menu-tiles { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
-  .hang .menu-tiles .row { flex-direction: column; justify-content: center; gap: 6px; min-height: 66px; padding: 8px 4px; font-size: 13px; }
+  .hang .menu-tiles .row { flex-direction: column; justify-content: center; gap: 6px; min-height: 66px; padding: var(--space-2) 0; font: var(--font-touch-small); }
   .menu-tiles .row .icon { width: 20px; height: 20px; }
   .hang .menu-tiles .row-label { flex: none; max-width: 100%; }
   .hang .menu-part .row { min-height: 46px; margin: 0; padding-inline: 14px; border-radius: 0; }
@@ -2421,7 +2455,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .menu-part .row + .row::after { content: ''; position: absolute; top: 0; right: 14px; left: 14px; border-top: 1px solid var(--line); }
   .menu-part .row:has(> :is(.icon, .mark, .whose, .dot):first-child) + .row::after { left: 42px; }
   .hang .menu .row-label { max-width: none; }
-  .hang .row { gap: 12px; min-height: 48px; padding-inline: 12px; border-radius: 10px; font-size: 15px; }
+  .hang .row { gap: 12px; min-height: 48px; padding-inline: 12px; border-radius: 10px; font: var(--font-touch); }
   .hang:has(> .menu-beside) { min-height: min(320px, calc(0.6 * var(--tall))); }
   .menu-beside { position: absolute; z-index: 4; inset: 0 !important; width: auto; max-height: none; box-shadow: none; animation: beside-over 240ms var(--ease); }
   @keyframes beside-over { from { translate: 30% 0; opacity: 0; } }
@@ -2433,26 +2467,30 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .under { position: fixed; z-index: 60; inset: 0; display: flex; align-items: flex-end; padding-block: var(--high) var(--low); background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); animation: appear 160ms; }
   .under .panel { width: 100%; max-height: calc(0.82 * var(--tall)); border-radius: 18px 18px 0 0; background: var(--page); animation: up 260ms var(--ease); overflow-y: auto; overscroll-behavior: none; }
   @keyframes up { from { translate: 0 40%; } }
-  .under-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 18px 12px 4px 20px; background: var(--page); font-weight: 600; }
+  .under-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 18px 12px 4px 20px; background: var(--page); font: var(--font-touch-head); }
   .under .panel-in { width: auto; height: auto; padding-top: 0; padding-bottom: calc(32px + var(--foot)); }
   /* There is room for one step up. */
   .path > :not(:last-child) { display: none; }
-  .sets { gap: 28px; padding: 6px 20px calc(72px + var(--foot)); }
+  .sets { gap: 28px; padding: var(--space-1) var(--space-5) calc(72px + var(--foot)); font: var(--font-touch); }
+  .sets :is(small, .set-over, .set-note) { font: var(--font-touch-note); }
+  .side-row { font: var(--font-touch); }
+  .side-row > :is(.icon, .emoji, .side-mark) { width: 20px; height: 20px; stroke-width: 1.3; }
+  .side-row > .emoji { font-size: 17px; line-height: 20px; }
   /* All of them, on a page of their own. */
   .sets-all .side-search { height: 42px; margin: -8px 0 -4px; padding: 0 12px; border-radius: 11px; }
   .sets-all .set-face { width: 44px; height: 44px; }
   .sets-all .set-tall { min-height: 72px; }
-  .sets-all .set-row { font-size: 15px; }
   .sets-all > ul { border-radius: 12px; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
   .sets-all > ul > li + li { box-shadow: inset 0 1px 0 var(--line); }
   .sets-all .side-row { width: 100%; height: 52px; padding: 0 16px; gap: 12px; font-size: 15px; color: var(--ink); }
   .sets-all .side-row:not(:active) { background: none; }
   .sets-all .side-none { padding: 15px 16px; }
-  .sets h1 { min-height: 44px; margin-bottom: -4px; padding-left: 0; font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.015em; }
+  .sets h1 { min-height: 0; margin-bottom: calc(var(--space-1) * -1); padding-left: 0; font: var(--font-touch-title); letter-spacing: -.015em; }
   .trash-what { display: grid; }
   .tag-list { padding: 6px 20px calc(72px + var(--foot)); }
-  .kept { padding: 0 20px calc(72px + var(--foot)); }
-  .set-row:not(.set-tall, .site-top) { min-height: 56px; }
+  .tag-list li > a, .trash-what > b { font: var(--font-touch); }
+  .kept-list { padding: 0 20px calc(72px + var(--foot)); }
+  .set-row:not(.set-tall, .site-top) { min-height: 52px; }
   .blocks .pics { --in-row: 2; }
   .set-row .button { height: 38px; }
   .set-row .button-icon { width: 38px; }
@@ -2460,8 +2498,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* English words are longer. What does not fit beside its name goes under it. */
   .set-row .segments button { padding-inline: 5px; }
   .set-row .segments:lang(zh) button { padding-inline: 11px; }
-  .set-row:has(> div > :is(.segments, .swatches, .button + .button)) { flex-wrap: wrap; }
-  .set-row > div:has(> :is(.segments, .swatches, .button + .button)) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
+  .set-row:has(> div > :is(.segments, .swatches, .button:not(.button-icon))) { flex-wrap: wrap; }
+  .set-row > div:has(> :is(.segments, .swatches, .button:not(.button-icon))) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
   /* A name stays whole, what it may do takes a second line. */
   button.set-tall > .set-who { flex: 1 0 auto; max-width: calc(100% - 150px); }
   button.set-tall > .set-aside { flex: 0 1 auto; white-space: normal; text-align: end; text-wrap: balance; }
@@ -2506,12 +2544,10 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .button-icon { width: 36px; }
   /* Nobody has these keys at hand. */
   :is(.row, .side-search) .caps { display: none; }
-  .head .publish-button { height: 30px; padding: 0 11px; }
-  .head .publish-button::before { content: ''; position: absolute; inset: -7px -4px; }
   .tabs button { height: 34px; }
   .row, .side-row { min-height: 44px; }
   .prop-value, .prop-button, .prop-value > .line, .prop-links a { min-height: 38px; }
-  .prop-name { min-height: 38px; }
+  .prop-name { width: 104px; min-height: 38px; }
   .prop-tall .prop-name { min-height: 26px; }
   .chip { height: 32px; }
   /* All of them in one row on the narrowest phone: each is a little narrower, and what opens a menu goes without its arrow. */

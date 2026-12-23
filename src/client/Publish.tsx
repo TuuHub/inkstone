@@ -72,9 +72,11 @@ function Still({ post, seeing, onDone }: { post: Post; seeing: Seeing; onDone: (
   );
 }
 
-export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
+export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }: {
   post: Post;
   reading: Reading;
+  /** Then it is a sign, and the word is on what it opens. */
+  narrow: boolean;
   open: boolean;
   seeing: Seeing;
   onOpen: (open: boolean) => void;
@@ -149,9 +151,8 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
       open={open}
       onOpen={onOpen}
       button={(props) => (
-        <Button {...props} kind={canSend ? 'main' : 'quiet'} className="publish-button" data-standing={standing} data-asked={post.asked ? '' : undefined}>
-          {!canSend && <Dot state={standing} />}
-          {label}
+        <Button {...props} kind={canSend ? 'main' : 'quiet'} icon={narrow && canSend ? 'up' : undefined} label={narrow ? label : undefined} className={`publish-button ${narrow ? 'button-icon' : ''}`} data-standing={standing} data-asked={post.asked ? '' : undefined}>
+          {canSend ? (narrow ? undefined : label) : <><Dot state={standing} />{!narrow && label}</>}
         </Button>
       )}
     >

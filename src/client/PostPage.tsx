@@ -245,37 +245,45 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
   return (
     <>
-      <Head sideOpen={sideOpen} back={narrow ? list : undefined}>
-        {/* There is room for its name, and small under it how it is kept and who else is here. */}
-        {narrow ? (
+      <Head
+        sideOpen={sideOpen}
+        back={narrow ? list : undefined}
+        // There is room for its name, and small under it how it is kept and who else is here.
+        middle={(
           <div className="head-post" data-named={scrolled || undefined}>
             <span aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
             <div>{writes && <KeptAt onHistory={() => setHistory(true)} />}<Around post={post} narrow /></div>
           </div>
-        ) : (
+        )}
+        end={(
+          <>
+            {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
+            {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
+            {writes && (!narrow || view) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
+            {!narrow && here.onFind && <Button icon="search" label={t('Find and replace')} shortcut={KEYS.find} onClick={here.onFind} />}
+            {!narrow && !post.keptAs && <Share post={post} />}
+            {!note && publishes && !(narrow && view) && <Publish post={post} reading={reading} narrow={narrow} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
+            <More post={post} here={here} narrow={narrow} first={[
+              { id: 'panel', label: t('Properties'), icon: 'panel', tile: true, keys: KEYS.properties, run: openPanel },
+              ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
+              ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), icon: 'wave', apart: true, run: openSpeech }] satisfies MenuItem[] : []),
+              ...(threads.length > 0 ? [{ id: 'comments', label: `${t('Comments@margin')} ${threads.length}`, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
+            ]} />
+            {!narrow && <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen} onClick={openMargin}>{threads.length || undefined}</Button>}
+            {writes && !narrow && !post.keptAs && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
+            {!narrow && <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />}
+          </>
+        )}
+      >
+        {!narrow && (
           <>
             {(note || (post.under && isByHand(room))) && <Path post={post} />}
             {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} narrow={false} />}
             {writes && <KeptAt onHistory={() => setHistory(true)} />}
-            <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}><span>{titleOf(post, lang)}</span></span>
+            <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
             <Around post={post} narrow={false} />
           </>
         )}
-        {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
-        {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
-        {writes && (!narrow || view) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
-        {!narrow && here.onFind && <Button icon="search" label={t('Find and replace')} shortcut={KEYS.find} onClick={here.onFind} />}
-        {!narrow && !post.keptAs && <Share post={post} />}
-        {!note && publishes && <Publish post={post} reading={reading} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
-        <More post={post} here={here} narrow={narrow} first={[
-          { id: 'panel', label: t('Properties'), icon: 'panel', tile: true, keys: KEYS.properties, run: openPanel },
-          ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
-          ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), icon: 'wave', apart: true, run: openSpeech }] satisfies MenuItem[] : []),
-          ...(threads.length > 0 ? [{ id: 'comments', label: `${t('Comments@margin')} ${threads.length}`, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
-        ]} />
-        {!narrow && <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen} onClick={openMargin}>{threads.length || undefined}</Button>}
-        {writes && !narrow && !post.keptAs && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
-        {!narrow && <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />}
       </Head>
       {writes && narrow && <Changes {...changes} />}
       {view && !narrow && <Views post={post} view={view} wide={wide} note={note} onView={(next) => { if (next && !note) setLast(next); setView(next); }} onOpen={() => openPreview(post, lang)} onTake={() => void takePdf(post, lang)} />}
@@ -460,11 +468,16 @@ function Around({ post, narrow }: { post: Post; narrow: boolean }) {
   const agent = usePresence(post.id);
   const others = useOthers(post.id);
   if (narrow) {
-    const [first] = others;
-    if (!first && !agent) return null;
-    // Whoever writes with you is said by name, and how many more there are.
-    const more = others.length + Number(Boolean(agent)) - 1;
-    return <span className="around" role="status" aria-label={t('{by} is here', { by: first?.name ?? agent! })}>{first ? <span className="around-one" style={{ '--hue': first.hue } as React.CSSProperties}><ByMark by={first.by} size={14} /></span> : <AgentMark name={agent!} />}<span>{first?.name ?? agent}{more > 0 && ` +${more}`}</span></span>;
+    const names = [...others.map(({ name }) => name), ...(agent ? [agent] : [])];
+    if (!names.length) return null;
+    // Their faces, and how many more there are.
+    const most = 2;
+    return (
+      <span className="around" role="status" aria-label={t('{by} is here', { by: listed(names) })}>
+        {others.slice(0, most).map((one) => <span key={one.by} className="around-one" style={{ '--hue': one.hue } as React.CSSProperties}><ByMark by={one.by} size={14} /></span>)}
+        {others.length > most ? <span>+{names.length - most}</span> : agent && <AgentMark name={agent} />}
+      </span>
+    );
   }
   const most = 4;
   return (

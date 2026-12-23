@@ -8,7 +8,7 @@ import { t } from '#core/shared/words.ts';
 import { Ask } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon } from './icons.tsx';
-import { Head } from './Head.tsx';
+import { Head, useLarge } from './Head.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { Face } from './parts.tsx';
 import { go, leaveSettings, Link, to, type Section } from './route.ts';
@@ -43,9 +43,10 @@ function One({ section, item, sideOpen, narrow }: { section: Section; item?: str
   const told = TOLD[section];
   // The sites lie side by side on one page. Anywhere else, one of what is listed has a page to itself.
   const inside = item && section !== 'site';
+  const [middle, large] = useLarge(SECTION_NAMES[section]);
   return (
     <>
-      {narrow ? <Head sideOpen back={to.settings(inside ? section : null)} backName={inside ? SECTION_NAMES[section] : t('Settings')} /> : (
+      {narrow ? <Head sideOpen back={to.settings(inside ? section : null)} middle={middle} /> : (
         <Head sideOpen={sideOpen}>
           {/* The sidebar lists the others, as long as it is there. */}
           {!sideOpen && (
@@ -63,7 +64,7 @@ function One({ section, item, sideOpen, narrow }: { section: Section; item?: str
       )}
       <div className="scroll">
         <div className="sets">
-          {!inside && <h1>{SECTION_NAMES[section]}{told && <Ask {...told} />}</h1>}
+          {!inside && <h1 ref={large}>{SECTION_NAMES[section]}{told && <Ask {...told} />}</h1>}
           <React.Suspense><Page key={section} item={item} /></React.Suspense>
         </div>
       </div>
@@ -79,12 +80,13 @@ function All() {
   const { person } = library;
   const [first] = authorsOf({ authors: [] }, settings);
   const name = person?.name ?? first?.name;
+  const [middle, large] = useLarge(t('Settings'));
   return (
     <>
-      <Head sideOpen back={leaveSettings} />
+      <Head sideOpen back={leaveSettings} middle={middle} />
       <div className="scroll">
         <div className="sets sets-all">
-          <h1>{t('Settings')}</h1>
+          <h1 ref={large}>{t('Settings')}</h1>
           <FindSetting shown={(list) => list}>
             {name && (
               <div className="set-box">

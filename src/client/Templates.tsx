@@ -6,7 +6,7 @@ import { builtIns } from '#core/shared/templates.ts';
 import { t } from '#core/shared/words.ts';
 import { postMenu } from './actions.ts';
 import { Icon } from './icons.tsx';
-import { Head } from './Head.tsx';
+import { Head, useLarge } from './Head.tsx';
 import { titleOf, useGlimpses, useKeptPosts, useSettings, useStatus, useWorld } from './library.tsx';
 import { Link, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
@@ -25,22 +25,25 @@ export function Templates({ sideOpen }: { sideOpen: boolean }) {
     ...builtIns(languages[0]!).map((like): MenuItem => ({ id: like.id, label: like.title, icon: like.icon as 'book', run: () => void newKept(world, 'template', like) })),
     { id: 'snippet', label: t('Snippet'), icon: 'snippet', apart: true, run: () => void newKept(world, 'snippet') },
   ];
+  const [middle, large] = useLarge(t('Templates'));
   const none = templates.length + snippets.length === 0;
   return (
     <>
-      <Head sideOpen={sideOpen}>
-        {!narrow && <h1 className="head-title">{t('Templates')}</h1>}
-        <span className="head-space" />
-        {keepsIn(world, MAIN) && (
-          <Pop label={t('New')} placement="bottom-end" button={(props) => <Button icon="plus" kind="plain" {...props}>{t('New')}</Button>}>
+      <Head
+        sideOpen={sideOpen}
+        middle={middle}
+        end={keepsIn(world, MAIN) && (
+          <Pop label={t('New')} placement="bottom-end" button={(props) => <Button icon="plus" kind="plain" label={t('New')} {...props}>{!narrow && t('New')}</Button>}>
             {(close) => <Menu items={items()} onDone={close} />}
           </Pop>
         )}
+      >
+        {!narrow && <h1 className="head-title">{t('Templates')}</h1>}
       </Head>
       <div className="scroll">
-        {narrow && <h1 className="shelf">{t('Templates')}</h1>}
+        {narrow && <h1 ref={large} className="shelf">{t('Templates')}</h1>}
         {none ? <div className="blank"><p>{status !== 'starting' && t('No templates yet')}</p></div> : (
-          <div className="kept">
+          <div className="kept-list">
             <Part posts={templates} />
             <Part name={t('Snippets')} posts={snippets} />
           </div>
