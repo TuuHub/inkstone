@@ -286,8 +286,10 @@ test('what is new in a space starts as the template chosen for it', async ({ ins
   const choose = async (name: string) => {
     await page.locator('.side-space', { hasText: 'Notes' }).first().click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Settings' }).click();
-    await page.getByRole('menuitem', { name: 'Start from template' }).click();
+    await page.locator('.dialog-set [data-name="Start from template"]').getByRole('button').click();
     await page.getByRole('menuitemradio', { name }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.dialog-set')).toHaveCount(0);
   };
   await choose('Meeting notes');
   await page.getByRole('main').click({ position: { x: 5, y: 5 } });
@@ -312,6 +314,46 @@ test('what is new in a space starts as the template chosen for it', async ({ ins
   await choose('None');
   await page.getByRole('button', { name: 'New page', exact: true }).first().click();
   await expect(title).toHaveValue('');
+});
+
+test('all that a space is like is in one place', async ({ inside: page }) => {
+  await page.goto('/s/demo-notes');
+  const panel = page.locator('.dialog-set');
+  const open = async (name: string) => {
+    await page.locator('.side-space', { hasText: name }).first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+  };
+  await open('Notes');
+  // It stays open for the next one, and nothing in it moves.
+  const status = panel.getByRole('switch', { name: 'Writing status' });
+  const at = await status.boundingBox();
+  await expect(panel.getByRole('button', { name: 'Site settings' })).toHaveCount(0);
+  await panel.getByText('Publish to site').click();
+  await expect(panel.getByRole('button', { name: 'Site settings' })).toBeVisible();
+  await status.click();
+  await expect(status).toBeChecked();
+  expect(await status.boundingBox()).toEqual(at);
+  // Escape closes the list that is open in it, and then the panel.
+  await panel.getByRole('button', { name: 'None' }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'Homework' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await page.reload();
+  await open('Notes');
+  await expect(panel.getByRole('switch', { name: 'Publish to site' })).toBeChecked();
+  await expect(status).toBeChecked();
+  await page.keyboard.press('Escape');
+  // Whoever looks for one of them by name gets there too.
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('manual or');
+  await page.getByRole('option', { name: 'Notes › Manual order' }).click();
+  await expect(panel.getByRole('heading', { name: 'Notes' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Writing conventions' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Conventions for Notes');
 });
 
 test('a post is kept as a template to begin others as', async ({ inside: page }) => {
