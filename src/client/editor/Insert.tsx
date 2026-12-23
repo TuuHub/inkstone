@@ -2,7 +2,10 @@
 // not know about `/`, and the handle that drags the block or opens its menu.
 
 import type { Editor } from '@tiptap/core';
+import type { Slice } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { dropPoint } from '@tiptap/pm/transform';
+import type { EditorView } from '@tiptap/pm/view';
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
@@ -33,12 +36,64 @@ function blockAt(editor: Editor, y: number): number | null {
   return found;
 }
 
+/**
+ * A block lands above or below another by which half of it the pointer is on.
+ * The editor alone goes by how far along the line it is, which nobody can see.
+ */
+function dropByHeight(view: EditorView, slice: Slice): void {
+  // What the drag before this one left.
+  delete (view as Partial<EditorView>).posAtCoords;
+  const usual = view.posAtCoords.bind(view);
+  view.posAtCoords = (at) => {
+    // Another drag, or none any more.
+    if (view.dragging?.slice !== slice) { delete (view as Partial<EditorView>).posAtCoords; return usual(at); }
+    const found = usual(at);
+    const { doc } = view.state;
+    const point = found && dropPoint(doc, found.pos, slice);
+    if (!found || point === null) return found;
+    const $at = doc.resolve(found.pos);
+    const $point = doc.resolve(point!);
+    const inside = $point.depth + 1;
+    if ($at.depth < inside) {
+      // Between two blocks, or on one without text inside, such as a picture: the nearest counts.
+      let near: { pos: number; far: number } | null = null;
+      $point.parent.forEach((child, offset) => {
+        const pos = $point.start() + offset;
+        const dom = view.nodeDOM(pos);
+        if (!(dom instanceof HTMLElement)) return;
+        const { top, bottom } = dom.getBoundingClientRect();
+        const far = Math.max(top - at.top, at.top - bottom, 0);
+        if (!near || far < near.far) near = { far, pos: at.top < (top + bottom) / 2 ? pos : pos + child.nodeSize };
+      });
+      return near ? { ...found, pos: (near as { pos: number }).pos, inside: -1 } : found;
+    }
+    const beside = (depth: number) => {
+      const dom = view.nodeDOM($at.before(depth));
+      if (!(dom instanceof HTMLElement)) return null;
+      const { top, bottom } = dom.getBoundingClientRect();
+      return at.top < (top + bottom) / 2 ? { pos: $at.before(depth), above: true } : { pos: $at.after(depth), above: false };
+    };
+    let place = beside(inside);
+    if (!place) return found;
+    // At the upper or lower edge of a list it goes beside the list, and not into its item.
+    let list = inside;
+    while (list > 1 && /item$/iu.test($at.node(list - 1).type.name) && (place.above ? $at.index(list - 1) === 0 && $at.index(list - 2) === 0 : $at.indexAfter(list - 1) === $at.node(list - 1).childCount && $at.index(list - 2) === $at.node(list - 2).childCount - 1)) {
+      list -= 2;
+      place = { ...place, pos: place.above ? $at.before(list) : $at.after(list) };
+    }
+    // An item begins with a line of text, so what is none goes under it.
+    if (dropPoint(doc, place.pos, slice) !== place.pos) place = { above: false, pos: $at.after(inside) };
+    return { ...found, pos: place.pos, inside: -1 };
+  };
+}
+
 /** `bare`: without the buttons. The menu of a block is still there. */
 export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor: Editor; bare?: boolean; onKeep?: () => void; items: SlashItem[]; host: React.RefObject<HTMLElement | null>; scroller: HTMLElement | null }) {
   const [place, setPlace] = React.useState<Place | null>(null);
   const [open, setOpen] = React.useState(false);
   const [held, setHeld] = React.useState<MenuItem[] | null>(null);
   const pointed = React.useRef<number | null>(null);
+  const dragged = React.useRef<Slice | null>(null);
 
   const look = useLatest(() => {
     if (open || held || !host.current) return;
@@ -51,6 +106,27 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
       return before?.pos === next?.pos && before?.top === next?.top ? before : next;
     });
   });
+
+  // The handle is dragged straight up or down, beside the text: there the line at that height is meant.
+  React.useEffect(() => {
+    const field = scroller ?? host.current!;
+    const { dom } = editor.view;
+    const pass = (event: DragEvent) => {
+      if (!dragged.current || editor.view.dragging?.slice !== dragged.current || dom.contains(event.target as Node)) return;
+      const { left, right, top, bottom } = dom.getBoundingClientRect();
+      if (event.clientY < top - 40 || event.clientY > bottom + 40) return;
+      event.preventDefault();
+      dom.dispatchEvent(new DragEvent(event.type, {
+        cancelable: true,
+        dataTransfer: event.dataTransfer,
+        clientX: Math.min(Math.max(event.clientX, left + 2), right - 2),
+        clientY: Math.min(Math.max(event.clientY, top + 1), bottom - 1),
+      }));
+    };
+    field.addEventListener('dragover', pass);
+    field.addEventListener('drop', pass);
+    return () => { field.removeEventListener('dragover', pass); field.removeEventListener('drop', pass); };
+  }, [editor, host, scroller]);
 
   React.useEffect(() => {
     const element = host.current!;
@@ -124,6 +200,8 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
     const box = dom.getBoundingClientRect();
     event.dataTransfer.setDragImage(dom, 0, Math.min(event.clientY - box.top, 40));
     view.dragging = { slice, move: true };
+    dragged.current = slice;
+    dropByHeight(view, slice);
   };
 
   if (bare || (!place && !open && !held)) return null;

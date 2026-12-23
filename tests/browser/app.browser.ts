@@ -223,6 +223,40 @@ test('a footnote stands right behind its word, and Enter leads back to it', asyn
   await expect(text.locator('p').last()).toHaveText('More');
 });
 
+test('a block that is dragged lands on the half it is let go over, also from the margin', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['One', 'Two', 'Three', '---', '- a']) {
+    await page.keyboard.type(line);
+    if (line !== '---') await page.keyboard.press('Enter');
+  }
+  await page.keyboard.type('b');
+  const line = (words: string) => text.locator('p', { hasText: new RegExp(`^${words}$`, 'u') });
+  const kinds = () => text.evaluate((element) => [...element.children].map((block) => (block as HTMLElement).innerText.trim().replace(/\s+/gu, ' ') || '—').join(', '));
+  await expect.poll(kinds).toBe('One, Two, Three, —, a b');
+  const drag = async (words: string, onto: import('@playwright/test').Locator, part: number, beside: number) => {
+    const from = (await line(words).boundingBox())!;
+    await page.mouse.move(from.x + 10, from.y + from.height / 2);
+    const grip = page.locator('.ed-grip');
+    await expect.poll(async () => { const box = await grip.boundingBox(); return box && box.y < from.y + from.height && box.y + box.height > from.y; }).toBe(true);
+    await grip.hover();
+    await page.mouse.down();
+    const to = (await onto.boundingBox())!;
+    await page.mouse.move(to.x + beside, to.y + to.height * part, { steps: 8 });
+    await page.mouse.up();
+  };
+  // Straight up from the handle, which stands in the margin.
+  await drag('Three', line('One'), 0.2, -30);
+  await expect.poll(kinds).toBe('Three, One, Two, —, a b');
+  await drag('Three', line('Two'), 0.8, 2);
+  await expect.poll(kinds).toBe('One, Two, Three, —, a b');
+  await drag('One', text.locator('hr'), 6, 200);
+  await expect.poll(kinds).toBe('Two, Three, —, One, a b');
+  await drag('Two', line('b'), 0.9, -30);
+  await expect.poll(kinds).toBe('Three, —, One, a b, Two');
+});
+
 test('a whole text pasted into the title of an empty post goes where it belongs', async ({ inside: page }) => {
   const title = page.getByRole('textbox', { name: 'Title', exact: true });
   const paste = async (words: string, html = '') => {
