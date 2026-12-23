@@ -68,7 +68,7 @@ export const NEW_BLOCK: BlockFields = {
 export const BLOCK_NAME = /^[a-z][a-z0-9-]{0,30}$/u;
 export const FIELD_KEY = /^[a-z][a-z0-9-]{0,30}$/u;
 /** What the template finds there besides the fields. */
-export const GIVEN: Record<BlockForm, string[]> = { mark: [], lines: ['lines'], quote: ['title', 'content', 'by'] };
+export const GIVEN: Record<BlockForm, string[]> = { mark: [], lines: ['lines', 'chat'], quote: ['title', 'content', 'by'] };
 export const FRAME = /^https:\/\/[^\s{}/?#]+(?:[/?#]\S*)?$/u;
 
 const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max;

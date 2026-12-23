@@ -64,7 +64,7 @@ In a field, quote a value that holds a comma, \`: \`, \`#\` or a bracket.
 ## The three forms
 
 - \`mark\`: a few facts. Stands alone on a line: \`[!eatery name="Ah Po" score=4]\`.
-- \`lines\`: one thing a line, such as steps, dates, a chat. Stands as a fenced block marked with its name. \`line\` says how each reads, and the template goes through them: \`<ol>{{#each lines}}<li><time>{{when}}</time> {{what}}</li>{{/each}}</ol>\`. The example is the lines without the fence. A line of \`---\` comes as one where \`{{#if rule}}\` holds.
+- \`lines\`: one thing a line, such as steps, dates, a chat. Stands as a fenced block marked with its name. \`line\` says how each reads, and the template goes through them: \`<ol>{{#each lines}}<li><time>{{when}}</time> {{what}}</li>{{/each}}</ol>\`. With a \`line\` of \`{who}: {text}\`, \`{{chat}}\` alone draws them all as a conversation in bubbles; its classes begin with \`conv\`. The example is the lines without the fence. A line of \`---\` comes as one where \`{{#if rule}}\` holds.
 - \`quote\`: around any text, with pictures, lists and all. Stands as a quote that begins with its name and its fields, then a title: \`[!box kind=Warning] Title\`. The template has \`{{title}}\`, \`{{content}}\` (HTML, put it in a div) and \`{{by}}\` (a last line \`— name\`). These three are there besides the fields. The example is written without the \`>\`, with empty lines between paragraphs.
 
 Fields work in all three. Take \`mark\` unless there are several of something or free text inside.

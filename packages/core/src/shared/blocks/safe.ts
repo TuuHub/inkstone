@@ -16,7 +16,7 @@ const SILENT = 'script style template textarea title noscript iframe object embe
 
 const ANYWHERE = new Set('class dir hidden lang role style title'.split(' '));
 const ON: Record<string, string> = {
-  a: 'href target rel', img: 'src alt width height loading decoding srcset sizes', source: 'src srcset sizes type media width height',
+  a: 'href target rel', img: 'src alt width height loading decoding srcset sizes referrerpolicy', source: 'src srcset sizes type media width height',
   video: 'src poster controls loop muted playsinline preload width height', audio: 'src controls loop preload', time: 'datetime', data: 'value', q: 'cite', blockquote: 'cite',
   ol: 'start type reversed', li: 'value', td: 'colspan rowspan', th: 'colspan rowspan scope', col: 'span', colgroup: 'span', details: 'open name', meter: 'value min max low high optimum', progress: 'value max',
 };
