@@ -8,7 +8,7 @@ import init, { TypstCompilerBuilder, type TypstCompiler } from '@myriaddreamin/t
 
 import { asTypst } from '#core/server/sheets/typst.ts';
 import { readFields } from '#core/shared/model.ts';
-import { LOOKS, setUp, type PageSetup } from '#core/shared/sheet.ts';
+import { habitIn, LOOKS, setUp, type PageSetup } from '#core/shared/sheet.ts';
 import { drawMaths } from '#core/shared/text/maths.ts';
 import '#core/shared/text/temml.ts';
 import { sfnt, together, wanted, type Letters } from '../src/client/paper/letters.ts';
@@ -126,6 +126,9 @@ test('a page is set up as somebody chose, and only that is kept', () => {
   expect(setUp(null, { size: 12 })).toEqual({ size: 12 });
   expect(setUp({ size: 12, indent: true }, { size: 10.5 })).toEqual({ indent: true });
   expect(setUp({ size: 12 }, { size: 10.5 })).toBeNull();
+  // What the next text begins with leaves out what was about this one.
+  expect(habitIn({ look: 'book', paper: 'a5', columns: 2, cover: true, header: 'Week 3' })).toEqual({ look: 'book', paper: 'a5' });
+  expect([habitIn({ contents: true }), habitIn(null)]).toEqual([null, null]);
   for (const good of [null, {}, setup]) expect(readFields('post', { sheet: good })).toHaveProperty('fields');
   for (const bad of [[], 'a4', { paper: 'a1' }, { size: 11.3 }, { toString: 1 }, { header: 'x'.repeat(301) }]) expect(readFields('post', { sheet: bad })).toEqual({ bad: 'sheet' });
 });

@@ -68,6 +68,11 @@ export function setUp(now: PageSetup | null, more: PageSetup): PageSetup | null 
   return left.length ? Object.fromEntries(left) : null;
 }
 
+/** What is about one text alone: how long it is, and what is to be said on each of its pages. */
+const ITS_OWN = ['columns', 'cover', 'contents', 'header', 'footer'] as const satisfies (keyof PageSetup)[];
+/** What of it is somebody's habit, which the next text begins with. */
+export const habitIn = (setup: PageSetup | null): PageSetup | null => setUp(setup, Object.fromEntries(ITS_OWN.map((key) => [key, undefined])));
+
 /** What stands at the left, in the middle and at the right, each in the pieces it is made of. */
 export function placesOf(line: string): (string | { blank: Blank })[][] {
   const parts = line.split('|').map((part) => part.trim());
