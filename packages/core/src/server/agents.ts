@@ -21,7 +21,7 @@ import { hash, may, type Ability, type Agent, type Permission } from './auth.ts'
 import type { Shelf } from './blocks.ts';
 import { blockTools, namedBlocks, ownBlocks } from './block-tools.ts';
 import { widgetTools } from './widget-tools.ts';
-import type { Widgets } from './widgets/index.ts';
+import type { Widgets } from './widgets.ts';
 import type { Config } from './config.ts';
 import { conventionsOf, rulesIn, spacesUnder, textIn, toldOf, withRules } from './conventions.ts';
 import type { Drafts } from './drafts.ts';

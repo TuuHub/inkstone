@@ -1,15 +1,7 @@
-// Whether a text is something that runs, and what kind. Used where it is pasted
-// and where it is made into a page.
+// Whether a text is something that runs, and what kind.
 
-import { t, type Words } from '../words.ts';
-
-/** Said by the server and read by a person, each in their own language. */
-export interface Note { say: Words; with?: Record<string, string> }
-export const said = (note: Note) => t(note.say, note.with);
-
-export type WidgetKind = 'jsx' | 'page' | 'piece';
-/** What it is kept as. */
-export const WIDGET_TYPES: Record<WidgetKind, string> = { jsx: 'text/jsx', page: 'text/html', piece: 'text/html' };
+/** A component, a whole page of HTML, or a part of one. */
+export type Kind = 'jsx' | 'page' | 'piece';
 
 const PAGE = /^\s*(?:<!--[\s\S]*?-->\s*)*<(?:!doctype\s+html|html|head|body)\b/iu;
 const MODULE = /^\s*(?:import\b[\s\S]*?\bfrom\s*['"]|import\s*['"]|export\s+(?:default|const|function)\b)/mu;
@@ -23,7 +15,7 @@ export function codeIn(text: string): string {
 }
 
 /** Null when it is nothing that would run or draw. */
-export function kindOf(code: string): WidgetKind | null {
+export function kindOf(code: string): Kind | null {
   if (PAGE.test(code)) return 'page';
   if (/^\s*(?:<!--[\s\S]*?-->\s*)*<(?:svg|style|script|div|section|main|article|canvas|figure|h[1-6]|p|button|link|table|ul)\b/iu.test(code)) return 'piece';
   if ((MODULE.test(code) || COMPONENT.test(code)) && DRAWS.test(code)) return 'jsx';
@@ -43,7 +35,7 @@ export function runs(text: string): string | null {
 }
 
 const words = (text: string) => text.replace(/<[^>]+>/gu, '').replace(/\s+/gu, ' ').trim();
-/** What it calls itself. */
+/** What it calls itself, or nothing. */
 export function titleOf(code: string): string {
   const [, title] = code.match(/<title\b[^>]*>([\s\S]*?)<\/title>/iu) ?? code.match(/<h1\b[^>]*>([^{}]*?)<\/h1>/iu) ?? code.match(/<h2\b[^>]*>([^{}]*?)<\/h2>/iu) ?? [];
   return title ? words(title).slice(0, 80) : '';

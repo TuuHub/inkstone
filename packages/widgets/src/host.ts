@@ -1,24 +1,28 @@
 // The page's half of the talk with a widget in its frame; the other half is
-// server/widgets/frame.ts. A widget stands and has its room without any of
-// this. With it, it goes with the light of the page and grows when something in
-// it opens.
+// frame.ts. A widget stands and has its room without any of this. With it, it
+// goes with the light of the page and grows when something in it opens.
+
+import { MOST, WIDTHS } from './room.ts';
+
+export { codeIn, kindOf, runs, titleOf, type Kind } from './code.ts';
+export { roomFor, SANDBOX, WIDTHS } from './room.ts';
 
 export type Light = 'light' | 'dark';
 type Said = { type?: string; is?: 'here' | 'size' | 'error'; height?: number; fills?: boolean; active?: boolean; message?: string; line?: number };
 
 const TALK = 'inkstone-widget';
-const MOST = 8000;
 const RUNAWAY = { gap: 150, ms: 2500 };
 
 export interface Held { light(now: Light): void; stop(): void }
 
 /**
  * Listens to one that is in the page. How tall it is comes from the style it was
- * given (shared/text/widgets.ts); it goes beyond that when it grows by itself,
- * and back when the reader closed something.
+ * given (`roomFor`); it goes beyond that when it grows by itself, and back when
+ * the reader closed something. One with `data-height` or `data-fills` keeps the
+ * height it has.
  */
-export function hold(frame: HTMLIFrameElement, { light, onTrouble }: { light: Light; onTrouble?: (message: string, line?: number) => void }): Held {
-  let now = light;
+export function hold(frame: HTMLIFrameElement, { light, onTrouble }: { light?: Light; onTrouble?: (message: string, line?: number) => void } = {}): Held {
+  let now = light ?? lightBehind(frame);
   let growth = { since: 0, last: 0 };
   let width = frame.clientWidth;
   const given = frame.style.height;
@@ -65,6 +69,57 @@ export function hold(frame: HTMLIFrameElement, { light, onTrouble }: { light: Li
   };
 }
 
+/** What is behind it: said by its colour, whatever way the page has of being dark. */
+export function lightBehind(element: Element): Light {
+  const dot = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  for (let at: Element | null = element.parentElement; at; at = at.parentElement) {
+    dot.clearRect(0, 0, 1, 1);
+    dot.fillStyle = getComputedStyle(at).backgroundColor;
+    dot.fillRect(0, 0, 1, 1);
+    const [red = 0, green = 0, blue = 0, there = 0] = dot.getImageData(0, 0, 1, 1).data;
+    if (there > 127) return red * 0.3 + green * 0.59 + blue * 0.11 < 128 ? 'dark' : 'light';
+  }
+  return getComputedStyle(document.documentElement).colorScheme.includes('dark') && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/** Holds every widget in the page, those that come later too, and each goes with what is behind it. */
+export function holdAll(selector: string): { stop(): void } {
+  const held = new Map<HTMLIFrameElement, Held>();
+  const look = () => {
+    for (const [frame, one] of held) if (!frame.isConnected) { one.stop(); held.delete(frame); }
+    for (const frame of document.querySelectorAll<HTMLIFrameElement>(selector)) {
+      const light = lightBehind(frame);
+      const one = held.get(frame);
+      if (one) one.light(light);
+      else held.set(frame, hold(frame, { light }));
+    }
+  };
+  let timer = 0;
+  const soon = () => { clearTimeout(timer); timer = window.setTimeout(look, 60); };
+  // The page turns dark, or shows another post without being loaded again. One observer sees each element in one way only, so there are two.
+  const [dress, watch] = [new MutationObserver(soon), new MutationObserver(soon)];
+  const device = matchMedia('(prefers-color-scheme: dark)');
+  const begin = () => {
+    look();
+    for (const element of [document.documentElement, document.body]) dress.observe(element, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-mode'] });
+    watch.observe(document.body, { childList: true, subtree: true });
+    device.addEventListener('change', soon);
+  };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', begin, { once: true });
+  else begin();
+  return {
+    stop: () => {
+      removeEventListener('DOMContentLoaded', begin);
+      dress.disconnect();
+      watch.disconnect();
+      device.removeEventListener('change', soon);
+      clearTimeout(timer);
+      for (const one of held.values()) one.stop();
+      held.clear();
+    },
+  };
+}
+
 // --- How tall it is -------------------------------------------------------------------------------
 
 const PATIENCE = 8000;
@@ -93,8 +148,11 @@ async function heightAt(room: number, ask: (height: number) => Promise<Size>, st
   return { height: inRoom ? null : first.height };
 }
 
-/** Looks at a widget where nobody sees it. How tall it is at each width, or nothing when it takes what it is given. */
-export async function measure(page: string, widths: readonly number[]): Promise<number[]> {
+/**
+ * Looks at a widget where nobody sees it. `page`: its address. How tall it is at
+ * each width, or nothing when it takes what it is given.
+ */
+export async function measure(page: string, widths: readonly number[] = WIDTHS): Promise<number[]> {
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.setAttribute('aria-hidden', 'true');
