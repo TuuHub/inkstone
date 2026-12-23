@@ -6,7 +6,7 @@ import * as React from 'react';
 import type { Post, Unread } from '../shared/model.ts';
 import { listed, t } from '../shared/words.ts';
 import { openAt, openPublishing } from './actions.ts';
-import { isMe, nameOf, usePosts, useToday, useWorld } from './library.tsx';
+import { allows, isMe, nameOf, usePosts, useToday, useWorld } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { countOf, gather, type Caller, type Need } from './needs.ts';
 import { Dot, FIELD_NAMES, untilWords } from './parts.tsx';
@@ -22,7 +22,7 @@ export function useNeeds(): ReadonlyMap<string, Need[]> {
   return React.useMemo(() => gather({
     posts, remarks, today,
     notes: new Set(sync.spaces.filter(({ kind }) => kind === 'notes').map(({ id }) => id)),
-    isMe: (by) => isMe(world, by), nameOf: (by) => nameOf(world, by),
+    isMe: (by) => isMe(world, by), nameOf: (by) => nameOf(world, by), may: (need, post) => allows(world, need, post),
   }), [remarks, posts, today, world, sync]);
 }
 

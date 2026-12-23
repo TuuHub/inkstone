@@ -566,6 +566,8 @@ export const zh = {
   'Listening': '在听',
   '{name} got it': '{name} 收到了',
   'Waiting for {name}': '等 {name} 来看',
+  'Waiting for {name}@person': '等 {name} 回复',
+  'Waiting for you': '等你回复',
   '{name} is not listening': '{name} 没在听',
   'Call it over': '叫它来听',
   'Copied, now send it to {name}': '已复制，发给 {name}',

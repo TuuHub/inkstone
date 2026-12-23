@@ -8,6 +8,7 @@ import { drawnAt, newLook } from '../shared/face/address.ts';
 import { isFace } from '../shared/face/number.ts';
 import { ABILITIES, LENDS, mayAt, mayIn, maySome, seesPost, seesSpace, type Lent, type Reach, type There } from '../shared/may.ts';
 import { cleanEmail, isLeave, may, type Ability, type Agent, type Auth, type Leave, type Permission } from './auth.ts';
+import { Mistake } from './mistake.ts';
 import type { Store } from './store.ts';
 
 /** Long enough to be read on Monday. */
@@ -123,8 +124,22 @@ export class People {
   voice(by: string, post?: Post): Voice {
     if (by === OWNER || !isPerson(by)) return { by };
     const member = this.member(by);
-    const name = this.store.db.query<{ name: string }, [string]>('SELECT name FROM people WHERE id = ?').get(by)?.name ?? '';
-    return { by: 'person', name, may: member && post ? ABILITIES.filter((ability) => mayAt(member, ability, post)) : [] };
+    return { by: 'person', name: this.called(by), may: member && post ? ABILITIES.filter((ability) => mayAt(member, ability, post)) : [] };
+  }
+
+  /** By whichever name an agent knows them: another agent, or a person. */
+  called = (id: string): string => (id === OWNER || !isPerson(id) ? id : this.store.db.query<{ name: string }, [string]>('SELECT name FROM people WHERE id = ?').get(id)?.name ?? '');
+
+  /** Who can say something beside a post, and so can be asked something there, as far as they have a name. The owner comes first. */
+  beside = (post: Post): string[] => [OWNER, ...this.all().filter((member) => member.name && mayAt(member, 'suggest', post)).map(({ id }) => id)];
+
+  /** The one of them that an agent means. */
+  meant(name: string, post: Post): string {
+    const [all, clean] = [this.beside(post), name.trim().toLowerCase()];
+    const found = all.filter((id) => this.called(id).toLowerCase() === clean);
+    if (found.length === 1) return found[0]!;
+    if (found.length) throw new Mistake(`${found.length} people here go by "${name.trim()}". Say in the comment which of them you mean.`);
+    throw new Mistake(`Nobody who works on this post goes by "${name.trim()}". There is ${all.map((id) => this.called(id)).join(', ')}.`);
   }
 
   /** Whether an agent does what this one puts to it: the owner, and whoever may write in that place themselves. */
@@ -255,6 +270,8 @@ export class People {
         const post = place(String(op === 'create' ? set.post : remark?.post ?? this.store.lies(tx)));
         if (!reach(post) || !reach(remark && this.store.get('post', remark.post))) return 'gone';
         if (op !== 'create' || !set.asks) return at('suggest', post);
+        // To a person it is only something said to them.
+        if (isPerson(String(set.asks))) return at('suggest', post);
         // An agent does what it is asked with its own hands, so asking one takes as much as writing does.
         const agent = this.auth.agents().find(({ name }) => name === set.asks);
         return agent && !hearsOf(member, agent) ? 'may' : at('write', post);

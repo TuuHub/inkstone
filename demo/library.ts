@@ -120,6 +120,12 @@ export const GUEST = {
   zh: { name: '路过的人', on: '伞是一小块可以带走的屋檐', text: '这句可以用。' },
   en: { name: 'Somebody passing', on: 'An umbrella is a small piece of roof', text: 'This one works.' },
 };
+/** Somebody who may comment on the site's posts, and asks its owner something. */
+export const FRIEND = {
+  post: 'demo-ready',
+  zh: { name: '小满', on: '第二把其实没有丢，是借出去了。', text: '在我这儿。上周这边难得下了一场雨，我撑着它出去走了一圈。要还给你吗？' },
+  en: { name: 'Xiaoman', on: 'The second was not lost, only lent.', text: 'I have it. It rained here last week, for once, and I took it out for a walk. Do you want it back?' },
+};
 
 /** Something long, to scroll through: forty days, a heading each. */
 export function fortyDays(): string {

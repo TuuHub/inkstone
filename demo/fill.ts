@@ -9,11 +9,11 @@ import { parse } from 'yaml';
 import type { App } from '../src/server/app.ts';
 import { OWNER } from '../src/server/auth.ts';
 import { takeBlock } from '../src/shared/blocks/file.ts';
-import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
+import { bodyId, dayOf, MAIN, NEW_REMARK, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
 import { linkTo } from '../src/shared/text/posts.ts';
-import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, CONVENTIONS, FIRST, fortyDays, GAUGE_SAYS, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, WREN, WREN_HERE } from './library.ts';
+import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, CONVENTIONS, FIRST, fortyDays, FRIEND, GAUGE_SAYS, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, WREN, WREN_HERE } from './library.ts';
 import { ASKS } from './colleague.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
@@ -67,11 +67,10 @@ export function demoPosts(): DemoPost[] {
 
 /**
  * Gives where each file from `media` is found in it. `spoken`: what whoever comes in reads.
- * It comes first in posts, and notes have
- * only that one.
+ * It comes first in posts, and notes have only that one.
  */
 export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<string, string>> {
-  const { store, texts, files, releases, auth, agents, speech, notices, config } = app;
+  const { store, texts, files, releases, auth, people, agents, speech, notices, config } = app;
   if (store.list('post').length) throw new Error('There are posts in it already');
 
   const put = (model: Writable, record: string, set: Record<string, unknown>, op: 'create' | 'update' = 'create', at = new Date().toISOString()) => {
@@ -222,13 +221,16 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
     put('remark', `${first.id}-answer`, { post, body: first.body, parent: first.id, text });
   }
   for (const { post, lang, on, text } of ASKS) app.remarks.add(store.get('post', post)!, lang, on, text, WREN);
-  const { on, name, text } = GUEST[spoken];
-  const doc = store.doc(GUEST.post);
-  const node = texts.read(doc);
-  store.add('remark', 'demo-guest-remark', {
-    post: GUEST.post, body: GUEST.post, parent: null, ...makePlace(texts.fragment(doc), node, findWords(node, on)!), quote: on,
-    text, edit: null, closed: null, by: 'guest', guest: { id: 'demo-guest', name },
-  }, 'guest');
+  const beside = (post: string, { on, text }: { on: string; text: string }) => {
+    const doc = store.doc(post);
+    const node = texts.read(doc);
+    return { ...NEW_REMARK, post, body: post, ...makePlace(texts.fragment(doc), node, findWords(node, on)!), quote: on, text };
+  };
+  store.add('remark', 'demo-guest-remark', { ...beside(GUEST.post, GUEST[spoken]), by: 'guest', guest: { id: 'demo-guest', name: GUEST[spoken].name } }, 'guest');
+  const { name } = FRIEND[spoken];
+  const friend = people.share(MAIN, name, 'suggest');
+  if ('wrong' in friend) throw new Error(`${name}: ${friend.wrong}`);
+  store.add('remark', 'demo-friend-remark', { ...beside(FRIEND.post, FRIEND[spoken]), asks: OWNER, by: friend.id }, friend.id);
   for (const { front: { id, under, deleted } } of posts) if (deleted && !posts.some(({ front }) => front.deleted && front.id === under)) {
     const done = store.apply({ id: crypto.randomUUID(), model: 'post', record: id!, op: 'delete', set: {}, at: new Date().toISOString() }, deleted);
     if ('refused' in done) throw new Error(`Deleting ${id}: ${done.refused}`);

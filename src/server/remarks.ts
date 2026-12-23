@@ -65,18 +65,22 @@ export class Remarks {
     return said;
   }
 
-  add(post: Post, lang: string, on: string | null, text: string, by: string): string {
+  /** `whom`: the person it is put to, by name. */
+  add(post: Post, lang: string, on: string | null, text: string, by: string, whom?: string): string {
     const body = bodyId(post, lang);
     const said = this.said(text);
-    if (on === null) return this.make({ post: post.id, body, text: said }, by);
+    const asks = this.meant(post, whom);
+    if (on === null) return this.make({ post: post.id, body, text: said, asks }, by);
     const { fragment, node } = this.open(body);
     const range = this.find(node, on);
-    return this.make({ post: post.id, body, ...makePlace(fragment, node, range), quote: this.quote(node, range), text: said }, by);
+    return this.make({ post: post.id, body, ...makePlace(fragment, node, range), quote: this.quote(node, range), text: said, asks }, by);
   }
 
-  reply(to: string, text: string, by: string): string {
+  private meant = (post: Post, whom: string | undefined) => (whom === undefined ? null : this.people.meant(whom, post));
+
+  reply(to: string, text: string, by: string, whom?: string): string {
     const { id, post, body } = this.get(to);
-    return this.make({ post, body, parent: id, text: this.said(text) }, by);
+    return this.make({ post, body, parent: id, text: this.said(text), asks: this.meant(this.store.get('post', post)!, whom) }, by);
   }
 
   close(id: string, text: string | null, by: string): void {
@@ -124,7 +128,7 @@ export class Remarks {
   private quote = (node: ProseMirrorNode, { from, to }: Range) => node.textBetween(from, to, LINE).slice(0, 2000);
 
   /** One suggestion for each spot that would differ. All of them, or a mistake and none. */
-  suggest(post: Post, lang: string, wanted: string | { find?: unknown; replace?: unknown; why?: unknown; markdown?: string }[], by: string): { comment: string; was: string; becomes: string }[] {
+  suggest(post: Post, lang: string, wanted: string | { find?: unknown; replace?: unknown; why?: unknown; markdown?: string }[], by: string, whom?: string): { comment: string; was: string; becomes: string }[] {
     const body = bodyId(post, lang);
     const { fragment, node } = this.open(body);
     const before = this.texts.toMarkdown(node);
@@ -135,6 +139,7 @@ export class Remarks {
       if (times !== 1) throw new Mistake(`Edit ${index + 1}: its find text occurs ${times} times, so nothing was suggested. ${times ? 'Add words around it.' : 'Read the post again; it may have changed.'}`);
       return { markdown: before.replace(find, () => String(edit.replace ?? '')), why: this.why(edit.why) };
     });
+    const asks = this.meant(post, whom);
     const found = whole.map(({ markdown, why }, index) => {
       const changes = hunks(node, this.texts.fromMarkdown(markdown, node));
       if (!changes.length) throw new Mistake(typeof wanted === 'string' ? 'That is how the text reads already.' : `Edit ${index + 1} changes nothing.`);
@@ -151,7 +156,7 @@ export class Remarks {
       mine.splice(0, mine.length, ...mine.filter(({ id }) => !this.store.get('remark', id)!.closed));
       const id = this.make({
         post: post.id, body, ...makePlace(fragment, node, change), quote: this.quote(node, change),
-        text: index === 0 ? why : '', edit: { content: change.content.toJSON() as object[] ?? [], inline: change.inline },
+        text: index === 0 ? why : '', asks, edit: { content: change.content.toJSON() as object[] ?? [], inline: change.inline },
       }, by);
       return { comment: id, was: this.quote(node, change), becomes: this.becomes(change) };
     }));
@@ -224,14 +229,14 @@ export class Remarks {
         ...this.people.voice(remark.by, about),
         // Whoever has the link reads along.
         ...(remark.guest ? { guest: remark.guest.name } : {}),
-        ...(remark.asks ? { for: remark.asks } : {}),
+        ...(remark.asks ? { for: this.people.called(remark.asks) } : {}),
         at: remark.createdAt,
         on: remark.quote || null,
         ...(remark.quote && now !== remark.quote ? { reads_now: now || null } : {}),
         ...(remark.text ? { text: remark.text } : {}),
         ...(remark.edit ? { suggests: this.becomes({ inline: remark.edit.inline, content: Fragment.fromJSON(this.texts.schema, remark.edit.content) }) } : {}),
         ...(remark.wish ? { field: argumentFor(remark.wish.field), reads_now: about[remark.wish.field as 'title'] ?? '', suggests: remark.wish.words } : {}),
-        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ ...this.people.voice(by, about), ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: asks } : {}), at: createdAt, text })),
+        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ ...this.people.voice(by, about), ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: this.people.called(asks) } : {}), at: createdAt, text })),
         ...(remark.closed ? { closed: { done: 'resolved', taken: 'taken', left: 'left' }[remark.closed] } : {}),
       };
     });

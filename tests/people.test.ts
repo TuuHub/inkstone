@@ -339,6 +339,33 @@ test('an agent hears a person by name, with how far their word goes', async () =
   expect(people.trouble(now, tx('remark', 'create', 'just-said', { ...said, asks: null }) as Tx)).toBeNull();
 });
 
+test('something is put to one person by name, by a person or an agent', async () => {
+  const call = await agent('Asker');
+  store.apply(tx('post', 'create', 'post-named', { space: 'space-secret', title: '点名' }));
+  const come = async (name: string, may: string) => { const { data } = await owner('POST', 'places/post-named/people', { who: name, may }); return { id: data.person.id as string, cookie: (await enter(data.link))! }; };
+  const [mei, lan, reader] = [await come('阿梅', 'suggest'), await come('阿兰', 'write'), await come('只读的', 'read')];
+  // Those who only read could not answer.
+  const { data: { people: beside } } = await as(mei.cookie)('GET', 'posts/post-named/beside');
+  expect(beside[0]).toBe(OWNER);
+  expect([mei, lan, reader].map(({ id }) => beside.includes(id))).toEqual([true, true, false]);
+  expect((await as(reader.cookie)('GET', 'posts/post-secret/beside')).status).toBe(404);
+  // It takes no more than a comment does, while an agent is asked by whoever may write.
+  const said = { post: 'post-named', body: 'post-named', text: '你看呢' };
+  expect(people.trouble(people.member(mei.id)!, tx('remark', 'create', 'to-lan', { ...said, asks: lan.id }) as Tx)).toBeNull();
+  expect(people.trouble(people.member(mei.id)!, tx('remark', 'create', 'to-agent', { ...said, asks: 'Asker' }) as Tx)).toBe('may');
+  expect(people.trouble(people.member(reader.id)!, tx('remark', 'create', 'to-mei', { ...said, asks: mei.id }) as Tx)).toBe('may');
+
+  const { comment } = await call('add_comment', { post: 'post-named', text: '这个词是你们那边的说法吗？', for: ' 阿梅 ' });
+  expect(store.get('remark', comment)).toMatchObject({ by: 'Asker', asks: mei.id });
+  store.add('remark', 'mei-answers', { ...NEW_REMARK, ...said, parent: comment, text: '是的', asks: OWNER, by: mei.id }, mei.id);
+  const { threads } = await call('list_comments', { post: 'post-named' });
+  expect(threads).toMatchObject([{ comment, for: '阿梅', replies: [{ by: 'person', name: '阿梅', for: 'owner', text: '是的' }] }]);
+  expect(JSON.stringify(threads)).not.toContain(mei.id);
+  // With the verbs, on an answer and with a suggestion too.
+  expect(store.get('remark', (await call('comment', { to: comment, text: '谢谢', for: 'owner' })).comment)).toMatchObject({ parent: comment, asks: OWNER });
+  for (const name of ['只读的', '阿檐']) expect(await call('comment', { post: 'post-named', text: '在吗', for: name })).toMatch(new RegExp(`"${name}"\\. There is owner, .*阿梅, 阿兰\\.`, 'u'));
+});
+
 test('two who write at once are one version each, an agent in between makes more', () => {
   store.apply(tx('post', 'create', 'post-turns', { space: 'space-shared' }));
   const other = 'p_00000000-0000-4000-8000-000000000001';

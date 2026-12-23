@@ -102,7 +102,7 @@ Did somebody go on writing in it without knowing? Then it comes back by itself, 
 
 ## Comment in the margin
 
-Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. Readers see none of this.
+Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. You can also put it to somebody who writes with you, and it stands under **For you** for them. Readers see none of this.
 
 ## Look over what agents changed
 

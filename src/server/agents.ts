@@ -54,6 +54,8 @@ export interface Offer { name: string; description: string; needs: Permission | 
 export type Answer = { result: Record<string, unknown> } | { error: { code: number; message: string; data?: object } };
 const VERSION = '0.1.0';
 const POST = string('The post or note: its id, its slug, or its title.');
+const FOR = string('The person it is for, by name. Everybody who works on it when left out.');
+const whom = ({ for: name }: Input): string | undefined => (typeof name === 'string' && name.trim() ? name : undefined);
 const SEEN = string('With markdown: the version read_post gave you, or your last edit_post. What others wrote since then stays.');
 const WHY = string('What for, in a few words of the owner\'s language. The very same for all of one matter, in other posts too: they see it as one, and keep or take it back as one.');
 const matterOf = ({ why }: Input): string => String(why ?? '').replace(/\s+/gu, ' ').trim().slice(0, 120);
@@ -674,6 +676,7 @@ export class Agents {
           edits: { type: 'array', items: { type: 'object', properties: { find: string('Exact text. Occurs exactly once in the Markdown read_post returned.'), replace: string('What should stand there. Empty takes it out.'), why: string('The reason, in a few words. Leave it out for a plain slip.') }, required: ['find', 'replace'] } },
           markdown: string('The whole text, instead of edits.'),
           version: SEEN,
+          for: FOR,
         },
         required: ['post'],
         run: (input) => {
@@ -687,27 +690,27 @@ export class Agents {
           const wished = (one: Input) => { const { text, wish } = this.bring({ ...one, version: input.version }, body, before, agent); return wish ?? text; };
           const wanted = input.edits === undefined ? wished(input)
             : (input.edits as Edit[]).map((edit) => (editsTrouble(now, [edit]) && !editsTrouble(this.seen.find(agent.id, body, input.version === undefined ? undefined : textIn(String(input.version)))?.join('\n\n') ?? '', [edit]) ? { markdown: wished({ edits: [edit] }), why: edit.why } : edit));
-          return { suggested: this.remarks.suggest(post, lang, wanted, agent.name) };
+          return { suggested: this.remarks.suggest(post, lang, wanted, agent.name, whom(input)) };
         },
       },
       {
         name: 'add_comment',
-        description: 'Says something in the margin, to the owner alone. Readers never see it. Either on words of the text, on the post as a whole, or in answer to a comment.',
+        description: 'Says something in the margin, to those who work on the post. Readers never see it. Either on words of the text, on the post as a whole, or in answer to a comment.',
         needs: 'suggest',
-        properties: { post: POST, lang: LANG, on: string('The words it is about, exactly as they stand and only once in the text. The whole post when left out.'), reply_to: string('Instead of post: the comment this answers.'), text: string('A sentence or two.') },
+        properties: { post: POST, lang: LANG, on: string('The words it is about, exactly as they stand and only once in the text. The whole post when left out.'), reply_to: string('Instead of post: the comment this answers.'), text: string('A sentence or two.'), for: FOR },
         required: ['text'],
         run: (input) => {
           if (input.reply_to !== undefined) {
             const thread = this.thread(input.reply_to, agent);
             // Outside this house everybody with the link reads it.
             if (thread.guest && !may(agent, 'publish')) throw new Mistake('A guest began that thread and would read the answer. Leave it to the owner.');
-            return { comment: this.remarks.reply(thread.id, String(input.text), agent.name) };
+            return { comment: this.remarks.reply(thread.id, String(input.text), agent.name, whom(input)) };
           }
           if (input.post === undefined) throw new Mistake('Give post, or reply_to.');
           const post = this.post(input, agent);
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
-          return { comment: this.remarks.add(post, lang, input.on === undefined ? null : String(input.on), String(input.text), agent.name) };
+          return { comment: this.remarks.add(post, lang, input.on === undefined ? null : String(input.on), String(input.text), agent.name, whom(input)) };
         },
       },
       {
@@ -723,7 +726,7 @@ export class Agents {
       },
       {
         name: 'wait_for_comments',
-        description: 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call it again to go on listening.',
+        description: 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call again to go on listening.',
         needs: 'suggest',
         properties: { seconds: { type: 'integer', minimum: 1, maximum: 300, description: 'At most. 50 when left out: many clients give up at 60.' } },
         run: async (input, signal) => {

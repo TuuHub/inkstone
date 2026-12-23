@@ -111,3 +111,23 @@ test('links go along when Inkstone gets another address', () => {
   expect(text).toContain('(https://new.example/p/post-second#later-on)');
   expect(text).not.toContain(`(${origin}/p/`);
 });
+
+test('and so does everything else that has an address here', () => {
+  const [old, now] = ['https://new.example', 'https://newer.example'];
+  const picture = `/media/${'b'.repeat(32)}.jpg`;
+  app.auth.setPerson('owner', 'Ana', 'ana@example.com', `${old}${picture}`);
+  apply('create', 'post-cat', { title: 'Cat', slug: 'cat' });
+  // The words around it stay as they are, and so does what is somebody else's.
+  const lines = (at: string) => `See [it](${at}/read/rain) and **${at}${picture}**, not https://else.example/read/rain.\n\n\`\`\`conversation\n@cat [Cat] avatar=${at}${picture}\nHi, and ${at}/read/rain\n\`\`\``;
+  say('post-cat', lines(old));
+  const before = app.texts.html(app.texts.read(app.store.doc('post-cat')));
+  expect(before).toContain(old);
+  app.store.db.query('INSERT INTO versions (body, title, at, state, before) VALUES (?, ?, ?, ?, ?)').run('post-cat', 'Cat', new Date().toISOString(), app.store.body('post-cat').state, 'owner');
+  app.store.db.query('INSERT INTO published (post, release, slug, content, at) VALUES (?, ?, ?, ?, ?)').run('post-cat', 'release-cat', 'cat', JSON.stringify({ url: `${old}/read/cat`, authors: [{ avatar: `${old}/face/12.svg` }] }), new Date().toISOString());
+  moveIn(app.store, now);
+  expect(app.auth.looks()).toContain(`${now}${picture}`);
+  expect(app.texts.html(app.texts.read(app.store.doc('post-cat')))).toBe(before.replaceAll(old, now));
+  const { state } = app.store.db.query<{ state: Uint8Array }, []>("SELECT state FROM versions WHERE body = 'post-cat'").get()!;
+  expect(app.texts.html(app.texts.read(app.store.docFrom(state)))).toBe(before.replaceAll(old, now));
+  expect(app.store.db.query<{ content: string }, []>("SELECT content FROM published WHERE post = 'post-cat'").get()!.content).not.toContain(old);
+});

@@ -48,6 +48,8 @@ Browsers that still hold newer texts ask whether to bring them in.
 
 Keys for speech are in no backup. Enter them again.
 
+Without a drive, [take the data folder along](server.md#move-to-another-server).
+
 ## What is not in it
 
 Files in a [bucket](storage.md) stay there and are not copied. The key to that bucket is in the backup, so they are found again.

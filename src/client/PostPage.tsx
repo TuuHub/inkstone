@@ -273,7 +273,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             /></h1>
             <p className="meta">
               {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
-              {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} />}
+              {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} className="meta-state" />}
               {count && <span>{lengthOf(info?.words ?? 0, lang)}</span>}
               {speaksFor.length > 0 && <span className="meta-for"><Icon name="bot" size={14} />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
               <Saved post={post} onHistory={() => setHistory(true)} />

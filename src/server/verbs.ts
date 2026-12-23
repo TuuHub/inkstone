@@ -160,7 +160,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'write',
       leads: ['create_post', 'edit_post', 'set_post'],
-      description: () => 'Writes a new draft or note, or changes the text and the fields of the one given: at once, in the owner\'s sight, and they can take it back. Always say why. For small changes give edits; each find must occur exactly once in the Markdown that read returned. Nothing goes to readers by it. To translate, give lang with title and markdown.',
+      description: () => 'Writes a new draft or note, or changes the text and the fields of the one given: at once, in the owner\'s sight, and they can take it back. Always say why. For small changes give edits; each find must occur exactly once in the Markdown that read returned. Readers see nothing of it. To translate, give lang with title and markdown.',
       properties: {
         post: [string('The one to change: its title, slug or id. A new one when left out, which needs a title of its own.'), 'edit_post', 'set_post'],
         lang: [...LANG],
@@ -191,19 +191,20 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'comment',
       leads: ['add_comment', 'suggest_edits', 'resolve_comment', 'answer_suggestion'],
-      description: () => 'Says something in the margin and changes nothing: for a review, a proofread, an opinion. With instead, a note becomes a suggestion, which the owner sees in its place and takes or leaves. Also answers a comment and closes it. Readers never see any of it.',
+      description: () => 'Says something in the margin and changes nothing: for a review, a proofread, an opinion. With instead, a note becomes a suggestion, to be taken or left. Also answers a comment and closes it. Readers never see any of it.',
       properties: {
         post: [POST],
         lang: [...LANG],
         notes: [list('On a post: one for each matter.', { type: 'object', properties: {
-          on: string('The words it is about, exactly as they stand, and only once in the text. The whole post when left out.'),
+          on: string('The words it is about, as they stand and only once in the text. The whole post when left out.'),
           instead: string('What should stand there. Empty takes the words out.'),
-          text: string('A sentence or two. With instead: why, in a few words, or nothing for a plain slip.'),
+          text: string('A sentence or two. With instead: why in a few words, or nothing for a slip.'),
         } })],
         conventions_version: [CONVENTIONS, 'suggest_edits'],
         to: [string('Instead of post: the id of the comment you answer.')],
         text: [string('With to: the answer.')],
-        done: [flag('With to: closes it, or takes back a suggestion of yours. For when nothing is left to decide.'), 'resolve_comment'],
+        for: [string('A person it is for, by name. Everybody when left out.'), 'add_comment'],
+        done: [flag('With to: closes it when nothing is left to decide, or takes back a suggestion of yours.'), 'resolve_comment'],
         take: [flag('With to: takes a suggestion for the owner, or turns it down. Only when they asked you to go through them.'), 'answer_suggestion'],
       },
       steps: (input) => {
@@ -212,12 +213,12 @@ function plans(offers: Map<string, Offer>): Plan[] {
           if (input.take !== undefined) return [{ name: 'answer_suggestion', input: { comment: input.to, take: input.take } }];
           if (input.done === true) return [{ name: 'resolve_comment', input: { comment: input.to, ...only(input, 'text') } }];
           if (!input.text) throw new Mistake('Say something in text, or close it with done.');
-          return [{ name: 'add_comment', input: { reply_to: input.to, text: input.text } }];
+          return [{ name: 'add_comment', input: { reply_to: input.to, ...only(input, 'text', 'for') } }];
         }
         if (input.post === undefined) throw new Mistake('Give post with notes, or to for an answer.');
         const notes = (Array.isArray(input.notes) ? input.notes : input.text ? [{ text: input.text }] : []).map((note) => object(note, 'Each note'));
         if (!notes.length) throw new Mistake('Give notes: a list, each with text, and on and instead where it is about some words.');
-        const place = only(input, 'post', 'lang');
+        const place = only(input, 'post', 'lang', 'for');
         const edits = notes.filter(({ instead }) => instead !== undefined);
         if (edits.some(({ on }) => !on)) throw new Mistake('A note with instead needs on: the words it would take the place of.');
         const said = notes.filter(({ instead }) => instead === undefined);
@@ -278,14 +279,14 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'delete',
       leads: ['delete'],
-      description: () => `Removes one thing, only when the owner asked for that very thing to be deleted. A post or note can be had back for ${TRASH_DAYS} days with undo. All else is gone for good. What readers have has to be unpublished first, and a space has to be empty.`,
+      description: () => `Removes one thing, only when the owner asked for that very thing. A post or note can be had back for ${TRASH_DAYS} days with undo. All else is gone for good. What readers have has to be unpublished first, and a space has to be empty.`,
       properties: Object.fromEntries(Object.entries(offers.get('delete')?.schema.properties ?? {}).map(([name, schema]) => [name, [schema] as Said])),
       steps: (input) => [{ name: 'delete', input }],
     },
     {
       name: 'attach',
       leads: ['add_file', 'make_link_card', 'make_widget', 'crop_picture'],
-      description: () => 'Gets something ready to stand in a text and gives the Markdown for it, which write puts in: a file that is kept here, a card for a link, a widget, or a part of a picture.',
+      description: () => 'Gives the Markdown for something that is to stand in a text, which write puts in: a file kept here, a card for a link, a widget, or part of a picture.',
       properties: {
         file: [string('Address of a picture, sound, film or paper to fetch and keep here.'), 'add_file'],
         data: [string('Or the file itself in base64, with type.'), 'add_file'],
@@ -357,7 +358,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'wait',
       leads: ['wait_for_comments'],
-      description: () => 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call it again to go on listening.',
+      description: () => 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call again to go on listening.',
       properties: { seconds: [of('wait_for_comments', 'seconds')] },
       steps: (input) => [{ name: 'wait_for_comments', input }],
     },

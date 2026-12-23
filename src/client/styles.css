@@ -1330,7 +1330,7 @@ textarea.title::placeholder { opacity: 0.45; }
 
 .meta button { display: inline-flex; align-items: center; gap: 5px; margin: -4px -8px; padding: 4px 8px; border-radius: 6px; color: var(--ink-2); }
 .meta-by > span { display: inline-flex; align-items: center; gap: 6px; }
-.meta-for { display: inline-flex; align-items: center; gap: 5px; }
+:is(.meta-by, .meta-for, .meta-state) { display: inline-flex; align-items: center; gap: 5px; }
 .meta-by { gap: 10px !important; color: var(--ink) !important; }
 .meta button:hover { background: var(--hover); color: var(--ink); }
 .prose { outline: 0; font-size: var(--text); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }

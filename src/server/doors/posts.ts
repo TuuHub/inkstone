@@ -97,6 +97,8 @@ export const posts = (house: House) => {
     .get('/posts/:id/parts', reads, seen, inside, ({ req }) => json({ parts: unread.parts(req.param('id')) }))
     /** What leads to it, of what they may see. */
     .get('/posts/:id/links', reads, seen, (c) => json({ from: links.from(c.req.param('id')).filter((post) => c.get('sight').post(post.id)).map(({ id }) => id) }))
+    /** Who can be asked something beside it. */
+    .get('/posts/:id/beside', reads, seen, (c) => json({ people: people.beside(store.get('post', c.req.param('id'))!) }))
     .post('/posts/:id/dismiss', writes, written, inside, (c) => {
       const id = c.req.param('id');
       const post = store.get('post', id);

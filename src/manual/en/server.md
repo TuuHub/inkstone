@@ -25,7 +25,27 @@ On Cloudflare it is `git pull`, `bun install` and `bun run deploy`. Make a backu
 
 ## Move to another address
 
-Change `ORIGIN` in `.env` and run `docker compose up -d`, or in `wrangler.jsonc` and deploy. Pictures in your texts get the new address by themselves. Passkeys belong to the old one: [sign in with a link](account.md#locked-out) and add a new one.
+Change `ORIGIN` in `.env` and run `docker compose up -d`, or in `wrangler.jsonc` and deploy. Pictures, faces and links between posts get the new address by themselves. Passkeys belong to the old one: [sign in with a link](account.md#locked-out) and add a new one.
+
+## Move to another server
+
+With a cloud drive, [start again from there](backups.md#start-again-on-another-server). Without one, take the whole folder along. On the old server:
+
+```sh
+docker compose stop
+docker compose cp inkstone:/data inkstone-data
+```
+
+Bring `inkstone-data`, `compose.yaml` and `.env` to the new one, and run this beside them:
+
+```sh
+docker compose create
+docker compose cp inkstone-data/. inkstone:/data
+docker compose run --rm --user root inkstone chown -R bun:bun /data
+docker compose up -d
+```
+
+The third line lets Inkstone write to what was copied. Everybody signs in as before. Leave the old one off, and delete `inkstone-data` once the new one runs.
 
 ## Settings from outside
 

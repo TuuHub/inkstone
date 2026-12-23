@@ -34,6 +34,8 @@ Somebody who does not see everything cannot ask an agent that sees more than the
 
 Two people can write in one text at the same time. You see each other's face and caret, and changes arrive as they are made. The history says who wrote each version.
 
+A comment put to one person waits under **For you** for them alone. One put to nobody waits for everybody, until somebody answers. From then on it is between those who talk in it.
+
 ## Remove somebody
 
 They are signed out at once, and what they wrote stays. Words that had not been sent yet are offered to them as a file.

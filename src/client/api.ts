@@ -301,9 +301,11 @@ export const api = {
   draft: (id: string, lang: string) => post<{ url: string }>(`posts/${id}/draft`, { lang }).then(({ url }) => url),
   adopt: (id: string) => post<{ ok: boolean }>(`posts/${id}/adopt`),
   dismiss: (id: string) => post(`posts/${id}/dismiss`),
-  /** What each agent did that nobody has looked at yet. `by`: only what this one did. */
   /** The posts that lead to it. */
   linked: (id: string) => get<{ from: string[] }>(`posts/${id}/links`).then(({ from }) => from),
+  /** Who can say something beside it, and so can be asked there. */
+  beside: (id: string) => get<{ people: string[] }>(`posts/${id}/beside`).then(({ people }) => people),
+  /** What each agent did that nobody has looked at yet. `by`: only what this one did. */
   parts: (id: string) => get<{ parts: Part[] }>(`posts/${id}/parts`).then(({ parts }) => parts),
   keep: (id: string, by?: string, why?: string) => post(`posts/${id}/keep`, { by, why }),
   /** `last`: the page is about to close. */

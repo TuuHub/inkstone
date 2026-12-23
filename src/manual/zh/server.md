@@ -25,7 +25,27 @@ Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。更新前先�
 
 ## 换网址
 
-改掉 `.env` 里的 `ORIGIN`，运行 `docker compose up -d`；Cloudflare 上改 `wrangler.jsonc`，再部署一次。文章里的图片会自动换成新地址。通行密钥只对旧网址有效，要[用链接登录](account.md#登录不了)，再加一个新的。
+改掉 `.env` 里的 `ORIGIN`，运行 `docker compose up -d`；Cloudflare 上改 `wrangler.jsonc`，再部署一次。图片、头像和文章之间的链接会自动换成新地址。通行密钥只对旧网址有效，要[用链接登录](account.md#登录不了)，再加一个新的。
+
+## 换服务器
+
+有云盘的话，[从云盘恢复](backups.md#换一台服务器)。没有的话，把整个文件夹带过去。在旧服务器上：
+
+```sh
+docker compose stop
+docker compose cp inkstone:/data inkstone-data
+```
+
+把 `inkstone-data`、`compose.yaml` 和 `.env` 放到新服务器的同一个文件夹里，在那里运行：
+
+```sh
+docker compose create
+docker compose cp inkstone-data/. inkstone:/data
+docker compose run --rm --user root inkstone chown -R bun:bun /data
+docker compose up -d
+```
+
+第三行让 Inkstone 能写入复制过来的文件。大家照原来的方式登录。旧服务器不要再开，新服务器正常后删掉 `inkstone-data`。
 
 ## 在外面设置
 

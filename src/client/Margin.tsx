@@ -2,12 +2,14 @@
 // changes agents propose, each level with the words it is about.
 
 import type { Editor } from '@tiptap/core';
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import type { Ability, Permission } from '../shared/may.ts';
-import type { Edit, Post, Remark, Wish } from '../shared/model.ts';
+import { isPerson, type Edit, type Post, type Remark, type Wish } from '../shared/model.ts';
 import type { Quoted } from '../shared/text/places.ts';
 import { t } from '../shared/words.ts';
+import { ask as answers, useAskAgain } from './answers.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
 import { allows, isMe, nameOf, NOBODY, useAgents, usePost, useWorld, type World } from './library.tsx';
 import { Icon } from './icons.tsx';
@@ -141,10 +143,6 @@ function Other({ post, wish }: { post: string; wish: Wish }) {
 const ASKED = 'asks';
 const CALL = t('Listen for the comments I put to you in Inkstone, and answer each as it comes.');
 
-/**
- * Who it would be put to: whoever is in this thread, or was asked last, or
- * listens. Null for nobody. With no agent around there is nothing to choose.
- */
 /** What they may do with the post that this is about. */
 function useMay(id: string): (need: Permission | Ability) => boolean {
   const world = useWorld();
@@ -152,38 +150,61 @@ function useMay(id: string): (need: Permission | Ability) => boolean {
   return (need) => post !== undefined && allows(world, need, post);
 }
 
+/** The other people who can say something beside a post, by id. */
+function useBeside(post: string): string[] {
+  const world = useWorld();
+  const { guest, library } = world;
+  const isOther = (id: string) => !isMe(world, id);
+  // Whoever writes alone has nobody to ask for.
+  const { data = [] } = useQuery({ ...answers.beside(post), enabled: !guest && Object.keys(library.people ?? {}).some(isOther) });
+  useAskAgain(answers.beside(post), library.people);
+  return data.filter(isOther);
+}
+
+/**
+ * Who it would be put to: the agent that is in this thread, or was asked last,
+ * or listens. Between people it is nobody, as they hear of it anyway, and a person
+ * is only asked by choosing them. Null for nobody.
+ */
 function useAsk(post: string, thread?: Thread) {
+  const world = useWorld();
   const all = useAgents(usePost(post));
+  const beside = useBeside(post);
   // It writes for whoever asks, so only somebody who may write asks one.
   const writes = useMay(post)('write');
   const agents = writes ? all : NOBODY;
   const [picked, setPicked] = React.useState<string | null>();
   const here = (name: string | null | undefined) => agents.some((agent) => agent.name === name);
-  const inside = thread && [thread.first, ...thread.answers].reverse().flatMap(({ by, asks }) => [by, asks]).find(here);
+  /** The others in it, whoever came last first. */
+  const others = (thread ? [thread.first, ...thread.answers].reverse() : []).flatMap(({ by, asks }) => [by, ...(asks === null ? [] : [asks])]).filter((who) => !isMe(world, who));
+  const inside = others.find(here);
+  const toPerson = others[0] !== undefined && isPerson(others[0]);
   const last = localStorage.getItem(ASKED);
-  const usual = inside ?? (last === '' ? null : here(last) ? last : (agents.find(({ listens }) => listens) ?? agents[0])?.name ?? null);
-  const asks = picked === undefined || (picked && !here(picked)) ? usual : picked;
-  const pick = (name: string | null) => { setPicked(name); localStorage.setItem(ASKED, name ?? ''); };
+  const usual = toPerson ? null : inside ?? (last === '' ? null : here(last) ? last : (agents.find(({ listens }) => listens) ?? agents[0])?.name ?? null);
+  const asks = picked === undefined || (picked && !here(picked) && !beside.includes(picked)) ? usual : picked;
+  const pick = (whom: string | null) => { setPicked(whom); if (whom === null || !isPerson(whom)) localStorage.setItem(ASKED, whom ?? ''); };
   // A guest would read an agent's answer in their own thread.
-  return { agents: thread?.first.guest ? [] : agents, asks: thread?.first.guest ? null : asks ?? null, pick };
+  return thread?.first.guest ? { agents: [], beside: [], asks: null, toPerson, pick } : { agents, beside, asks: asks ?? null, toPerson, pick };
 }
 type Ask = ReturnType<typeof useAsk>;
 
-function Whom({ ask: { agents, asks, pick }, open, onOpen }: { ask: Ask; open: boolean; onOpen: (open: boolean) => void }) {
-  if (!agents.length) return null;
+function Whom({ ask: { agents, beside, asks, toPerson, pick }, open, onOpen }: { ask: Ask; open: boolean; onOpen: (open: boolean) => void }) {
+  const world = useWorld();
+  if (!agents.length && !beside.length) return null;
   return (
     <Pop
       label={t('Who to ask')}
       placement="bottom-start"
       open={open}
       onOpen={onOpen}
-      button={(props) => <Button className="remark-whom" {...props}>{asks ? <><AgentMark name={asks} />{t('Ask {name}', { name: asks })}</> : t('Ask nobody')}<Icon name="down" size={12} /></Button>}
+      button={(props) => <Button className="remark-whom" {...props}>{asks ? <><ByMark by={asks} />{t('Ask {name}', { name: nameOf(world, asks) })}</> : t(toPerson ? 'Who to ask' : 'Ask nobody')}<Icon name="down" size={12} /></Button>}
     >
       {(shut) => (
         <Menu
           onDone={shut}
           items={[
             ...agents.map(({ name, listens }) => ({ id: name, label: name, icon: <AgentMark name={name} />, hint: listens ? t('Listening') : undefined, checked: name === asks, run: () => pick(name) })),
+            ...beside.map((id, index) => ({ id, label: nameOf(world, id), icon: <ByMark by={id} />, checked: id === asks, apart: index === 0 && agents.length > 0, run: () => pick(id) })),
             { id: '', label: t('Ask nobody'), icon: 'comment' as const, checked: asks === null, apart: true, run: () => pick(null) },
           ]}
         />
@@ -197,7 +218,8 @@ const AT_WORK = 60_000;
 
 /** What became of it, until the answer is there. */
 function Asked({ remark }: { remark: Remark }) {
-  const { sync } = useWorld();
+  const world = useWorld();
+  const { sync } = world;
   const name = remark.asks!;
   const listens = useAgents().find((agent) => agent.name === name)?.listens;
   const looked = React.useSyncExternalStore(sync.subscribe, () => { const here = sync.presence.get(name); return here?.post === remark.post ? here.at : 0; });
@@ -207,6 +229,8 @@ function Asked({ remark }: { remark: Remark }) {
     const timer = window.setTimeout(() => setNow(Date.now()), AT_WORK + 100);
     return () => clearTimeout(timer);
   }, [looked, remark.heard]);
+  // A person comes by in their own time.
+  if (isPerson(name)) return <p className="remark-asked" data-state="soon"><ByMark by={name} /><span>{isMe(world, name) ? t('Waiting for you') : t('Waiting for {name}@person', { name: nameOf(world, name) })}</span></p>;
   const state = remark.heard ? (now - looked < AT_WORK ? 'busy' : 'heard') : listens ? 'soon' : 'away';
   return (
     <p className="remark-asked" data-state={state} role="status">

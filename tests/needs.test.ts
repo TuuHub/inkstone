@@ -9,7 +9,7 @@ const post = (id: string, set: Partial<Post> = {}) => ({ ...NEW.post, id, create
 const remark = (id: string, of: string, by: string, minute: number, set: Partial<Remark> = {}) =>
   ({ ...NEW.remark, id, post: of, body: of, by, text: id, createdAt: `2026-05-01T00:${String(minute).padStart(2, '0')}:00Z`, ...set }) as Remark;
 const among = (posts: Post[], remarks: Remark[] = [], more: Partial<Among> = {}) =>
-  gather({ posts, remarks, notes: new Set(['notes']), today: '2026-05-10', isMe: (by) => by === 'owner', nameOf: (by) => by, ...more });
+  gather({ posts, remarks, notes: new Set(['notes']), today: '2026-05-10', isMe: (by) => by === 'owner', nameOf: (by) => by, may: () => true, ...more });
 
 describe('putting a draft off', () => {
   const today = '2026-05-10';
@@ -68,6 +68,35 @@ describe('what waits', () => {
     const thread = [remark('one', 'a', 'Quill', 1), remark('mine', 'a', 'owner', 2, { parent: 'one' })];
     expect(among([post('a')], thread).size).toBe(0);
     expect(among([post('a')], [...thread, remark('again', 'a', 'Quill', 3, { parent: 'one' })]).get('a')![0]).toMatchObject({ kind: 'answer', threads: [{ remark: 'one', text: 'again' }] });
+  });
+  test('a thread is for whoever it was put to, and otherwise for those who talk in it', () => {
+    const [mei, lan] = ['p_00000000-0000-4000-8000-000000000001', 'p_00000000-0000-4000-8000-000000000002'];
+    /** Whom it waits for, after each more that is said: who, and whom they ask. */
+    const after = (...said: [by: string, asks?: string][]) => ['owner', mei, lan].filter((id) =>
+      among([post('a')], said.map(([by, asks = null], index) => remark(String(index), 'a', by, index, { asks, parent: index ? '0' : null })), { isMe: (by) => by === id }).size);
+    // For everybody, until one of them says something. Then it is between the two.
+    expect(after([mei])).toEqual(['owner', lan]);
+    expect(after([mei], ['owner'])).toEqual([mei]);
+    expect(after([mei], ['owner'], [mei])).toEqual(['owner']);
+    // Put to one of them, it waits for that one, also when somebody else says something meanwhile.
+    expect(after(['owner', mei])).toEqual([mei]);
+    expect(after(['owner', mei], [lan])).toEqual(['owner', mei]);
+    expect(after(['owner', mei], [mei])).toEqual(['owner']);
+    // What an agent is asked is its own to answer, and the answer is for whoever asked.
+    expect(after([mei, 'Quill'])).toEqual([]);
+    expect(after([mei, 'Quill'], ['Quill'])).toEqual([mei]);
+    expect(after([mei, 'Quill'], ['Quill', 'owner'])).toEqual(['owner']);
+    // What it says of its own accord, and what a guest says, is for everybody.
+    for (const by of ['Quill', 'guest']) expect(after([by])).toEqual(['owner', mei, lan]);
+    expect(after(['Quill'], ['Nib'])).toEqual(['owner', mei, lan]);
+    for (const by of ['Quill', 'guest']) expect([after([by], [lan]), after([by], [lan], [by])]).toEqual([[], [lan]]);
+  });
+  test('what somebody cannot see to is not for them', () => {
+    const all = post('a', { asked: { by: 'Quill', at: '', note: '' }, unread: { by: ['Quill'], at: '', bodies: ['a'], fields: [], jobs: [] }, deferred: '2026-05-09', due: { at: '', by: 'owner', held: [], trouble: 'issues' } });
+    const said = [remark('said', 'a', 'Quill', 1), remark('change', 'a', 'Quill', 2, { edit: { content: [], inline: true } })];
+    const levels = ['read', 'suggest', 'write', 'publish'] as const;
+    const kinds = (level: typeof levels[number]) => (among([all], said, { may: (need) => levels.indexOf(need) <= levels.indexOf(level) }).get('a') ?? []).map((need) => (need.kind === 'answer' ? need.threads.map(({ remark: id }) => id).join() : need.kind));
+    expect(levels.map(kinds)).toEqual([[], ['said'], ['said,change', 'changes', 'back'], ['late', 'publish', 'said,change', 'changes', 'back']]);
   });
   test('two guests by one name are not taken for one agent', () => {
     const needs = among([post('a')], [remark('one', 'a', 'guest', 1, { guest: { id: 'g1', name: 'Quill' } }), remark('two', 'a', 'Quill', 2)]).get('a')!;

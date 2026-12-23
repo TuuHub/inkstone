@@ -1,6 +1,7 @@
 // What waits for a yes, an answer or a look, by post. How it is said is in Waiting.tsx.
 
-import { isBack, type Job, type Post, type Remark, type Unread } from '../shared/model.ts';
+import type { Permission } from '../shared/may.ts';
+import { isBack, isPerson, type Job, type Post, type Remark, type Unread } from '../shared/model.ts';
 
 /** An agent, a guest who goes by any name they like, or somebody else who writes here. `by`: as the log has them. */
 export interface Caller { by: string; name: string; guest: boolean }
@@ -11,7 +12,7 @@ export type Need =
   | { kind: 'publish'; by: Caller[]; at: string }
   /** Its time came and it stayed in. */
   | { kind: 'late'; by: Caller[]; at: string }
-  /** Threads in the margin where the last word is not this person's, the one that has waited longest first. */
+  /** Threads in the margin where this person is to say something, the one that has waited longest first. */
   | { kind: 'answer'; by: Caller[]; at: string; threads: Asking[] }
   /** What agents did, until it is kept or taken back. */
   | { kind: 'changes'; by: Caller[]; at: string; unread: Unread }
@@ -30,26 +31,45 @@ export interface Among {
   today: string;
   isMe: (by: string) => boolean;
   nameOf: (by: string) => string;
+  /** What nobody but somebody else can see to is not for this person. */
+  may: (need: Permission, post: Post) => boolean;
 }
+/**
+ * Whether a thread waits for one person. It does for whoever something in it was
+ * put to, and otherwise for the people who talk in it: once somebody has answered
+ * it is between them, and nobody else's to see to. Before that it is for
+ * everybody. `said`: all of it, the oldest first.
+ */
+export function isFor(said: readonly Pick<Remark, 'by' | 'asks'>[], isMe: (by: string) => boolean): boolean {
+  const last = said.at(-1)!;
+  if (isMe(last.by)) return false;
+  if (said.slice(said.findLastIndex(({ by }) => isMe(by)) + 1).some(({ asks }) => asks !== null && isMe(asks))) return true;
+  if (last.asks !== null) return false;
+  return said.some(({ by }) => isMe(by)) || !said.some(({ by }) => by !== last.by && (isPerson(by) || isPerson(last.by)));
+}
+
 /** By post, the most pressing first. A post nobody wants anything for is not in it. */
-export function gather({ posts, remarks, notes, today, isMe, nameOf }: Among): Map<string, Need[]> {
-  const last = new Map<string, Remark>();
-  for (const remark of remarks) if (remark.parent && remark.createdAt > (last.get(remark.parent)?.createdAt ?? '')) last.set(remark.parent, remark);
-  const waiting = new Map<string, Asking[]>();
+export function gather({ posts, remarks, notes, today, isMe, nameOf, may }: Among): Map<string, Need[]> {
+  const answers = new Map<string, Remark[]>();
+  for (const remark of remarks) if (remark.parent) answers.set(remark.parent, [...answers.get(remark.parent) ?? [], remark]);
+  const waiting = new Map<string, (Asking & { need: Permission })[]>();
   for (const first of remarks) {
     if (first.parent || first.closed) continue;
-    const { by, guest, createdAt: at, text } = last.get(first.id) ?? first;
-    if (isMe(by)) continue;
-    waiting.set(first.post, [...waiting.get(first.post) ?? [], { caller: { by, name: guest?.name ?? nameOf(by), guest: guest !== null }, at, text, remark: first.id, body: first.body }]);
+    const said = [first, ...(answers.get(first.id) ?? []).sort((a, b) => a.createdAt.localeCompare(b.createdAt))];
+    if (!isFor(said, isMe)) continue;
+    const { by, guest, createdAt: at, text } = said.at(-1)!;
+    waiting.set(first.post, [...waiting.get(first.post) ?? [], { caller: { by, name: guest?.name ?? nameOf(by), guest: guest !== null }, at, text, remark: first.id, body: first.body,
+      // A change nobody has said anything to is taken or left, and that takes as much as writing.
+      need: said.length === 1 && (first.edit ?? first.wish) && first.asks === null ? 'write' : 'suggest' }]);
   }
   return new Map(posts.filter((post) => !post.archivedAt).flatMap((post) => {
-    const threads = (waiting.get(post.id) ?? []).sort((a, b) => a.at.localeCompare(b.at));
+    const threads = (waiting.get(post.id) ?? []).filter(({ need }) => may(need, post)).map(({ need: _, ...thread }) => thread).sort((a, b) => a.at.localeCompare(b.at));
     const needs: Need[] = [];
-    if (post.due?.trouble) needs.push({ kind: 'late', by: [], at: post.due.at });
-    if (post.asked) needs.push({ kind: 'publish', by: [agent(post.asked.by)], at: post.asked.at });
+    if (post.due?.trouble && may('publish', post)) needs.push({ kind: 'late', by: [], at: post.due.at });
+    if (post.asked && may('publish', post)) needs.push({ kind: 'publish', by: [agent(post.asked.by)], at: post.asked.at });
     if (threads.length) needs.push({ kind: 'answer', by: each(threads.map(({ caller }) => caller)), at: threads.at(-1)!.at, threads });
-    if (post.unread) needs.push({ kind: 'changes', by: post.unread.by.map(agent), at: post.unread.at, unread: post.unread });
-    if (isBack(post, today) && !notes.has(post.space)) needs.push({ kind: 'back', by: [], at: `${post.deferred}T00:00` });
+    if (post.unread && may('write', post)) needs.push({ kind: 'changes', by: post.unread.by.map(agent), at: post.unread.at, unread: post.unread });
+    if (isBack(post, today) && !notes.has(post.space) && may('write', post)) needs.push({ kind: 'back', by: [], at: `${post.deferred}T00:00` });
     return needs.length ? [[post.id, needs] as const] : [];
   }));
 }
