@@ -8,10 +8,11 @@ import { newPost } from './actions.ts';
 import { openConventions } from './conventions.tsx';
 import { hideItems } from './aside.ts';
 import { allows, homeUrl, type World } from './library.tsx';
+import { prefs } from './prefs.ts';
 import { go, to } from './route.ts';
 import { shareSpace } from './Share.tsx';
 import { KEYS } from './shortcuts.ts';
-import { nameSpace, spacesOf } from './spaces.tsx';
+import { arrange, nameSpace, spacesOf } from './spaces.tsx';
 import type { MenuItem } from './ui/ui.tsx';
 import { remove } from './undo.ts';
 
@@ -29,12 +30,9 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
   const out = space.kind === 'site';
   const live = mine.some((post) => post.live);
   const set = (change: Partial<Space>) => () => sync.update('space', space.id, change);
-  const others = spacesOf(world).filter(({ id }) => id !== MAIN && !isLent(id));
-  const index = others.findIndex(({ id }) => id === space.id);
-  const swap = (by: number) => () => {
-    const next = others.toSpliced(index, 1).toSpliced(index + by, 0, space);
-    next.forEach((other, order) => { if (other.order !== order + 1) sync.update('space', other.id, { order: order + 1 }); });
-  };
+  // Past one that is not in sight it would seem to go nowhere.
+  const row = spacesOf(world).filter(({ id }) => !isLent(id) && (id === space.id || !prefs().hidden.includes(id)));
+  const index = row.findIndex(({ id }) => id === space.id);
   const manner: (MenuItem | false)[] = [
     space.id !== MAIN && { id: 'site', label: t('Publish to site'), checked: out, disabled: live, hint: live ? t('Unpublish first') : undefined, run: set({ kind: out ? 'notes' : 'site' }) },
     { id: 'hand', label: t('Manual order'), checked: isByHand(space), run: set({ sort: isByHand(space) ? 'date' : 'hand' }) },
@@ -48,9 +46,9 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
     { id: 'share', label: t('Share'), icon: 'people', run: () => shareSpace(space.id) },
     { id: 'manner', label: t('Settings'), icon: 'gear', many: true, more: manner.filter((item) => item !== false) },
     out && { id: 'see', label: t('View site'), icon: 'globe', keys: KEYS.page, apart: true, run: () => void window.open(homeUrl(world.library, space), '_blank', 'noopener') },
-    index > 0 && { id: 'up', label: t('Move up'), icon: 'up', apart: true, run: swap(-1) },
-    index >= 0 && index < others.length - 1 && { id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: swap(1) },
-    ...hideItems(world, space.id).map((item, at) => ({ ...item, apart: at === 0 && index < 0 })),
+    index > 0 && { id: 'up', label: t('Move up'), icon: 'up', apart: true, run: () => arrange(world, space.id, row[index - 1]!.id, 'before') },
+    index < row.length - 1 && { id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => arrange(world, space.id, row[index + 1]!.id, 'after') },
+    ...hideItems(world, space.id).map((item, at) => ({ ...item, apart: at === 0 && row.length < 2 })),
     space.id !== MAIN && {
       id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
       run: () => {
