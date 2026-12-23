@@ -22,6 +22,7 @@ import { fill } from './fill.ts';
 import { FIRST } from './library.ts';
 import { OLD_BLOG } from './old-blog.ts';
 import { readyHere } from './ready.ts';
+import type { Relay } from './relay.ts';
 
 const MB = 1024 * 1024;
 const HOUR = 60 * 60_000;
@@ -110,7 +111,7 @@ export class Visitors {
   private shared: Folder;
   private limits: Limits;
 
-  private constructor(private folder: string, private config: Config, private pages: Pages, limits: Partial<Limits>, private now: () => number) {
+  private constructor(private folder: string, private config: Config, private pages: Pages, limits: Partial<Limits>, private now: () => number, private relay: Relay | null) {
     this.limits = { ...LIMITS, ...limits };
     this.config = { ...config, demo: { hours: this.limits.hours, first: FIRST, site: OLD_BLOG } };
     this.shared = new Folder(join(folder, 'media'));
@@ -125,10 +126,10 @@ export class Visitors {
   }
 
   /** Makes the demo anew each time, so that it is always the one this code comes with. */
-  static async start(folder: string, config: Config, pages: Pages, limits: Partial<Limits> = {}, now = Date.now): Promise<Visitors> {
+  static async start(folder: string, config: Config, pages: Pages, limits: Partial<Limits> = {}, now = Date.now, relay: Relay | null = null): Promise<Visitors> {
     mkdirSync(join(folder, 'visitors'), { recursive: true });
     const media = new Map<string, string>();
-    const all = new Visitors(folder, { ...config, ready: readyHere((name) => media.get(name)!) }, pages, limits, now);
+    const all = new Visitors(folder, { ...config, unsplash: null, ready: readyHere((name) => media.get(name)!) }, pages, limits, now, relay);
     const db = openDatabase(':memory:');
     all.demo = createApp(all.config, { db, ground: all.shared, pages });
     for (const [name, address] of await fill(all.demo)) media.set(name, address);
@@ -238,7 +239,7 @@ export class Visitors {
       db.exec(`PRAGMA max_page_count = ${Math.floor(this.limits.writing / page)}`);
       const goBack = (path: string) => this.goBack(id, path);
       const backups = new Backups(db, join(this.home(id), 'backups'), BACKUPS, new PretendDrive(db, join(this.home(id), 'drive'), goBack), goBack);
-      const app = createApp(this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages, backups });
+      const app = createApp(this.relay ? { ...this.config, unsplash: this.relay.reachedBy(id) } : this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages, backups });
       // Pictures, sound and film stay in the visitor's browser. A public server that takes them in holds anything.
       app.files.keep = () => Promise.resolve({ error: 'demo', status: 403 });
       // An address that opens for anybody comes without a cookie, so whose it is has to be known here.
@@ -349,6 +350,7 @@ export class Visitors {
   async fetch(request: Request, server: Bun.Server<Peer>): Promise<Response | undefined> {
     const { pathname } = new URL(request.url);
     const [, area, ...rest] = pathname.split('/');
+    if (area === 'unsplash') return this.relay?.answer(request, this.from(request, server)) ?? Response.json({ error: 'key' }, { status: 401 });
     if (area === 'oauth' || area === '.well-known') return this.signIn(request, rest[0], this.from(request, server));
     const theirs = area === 'draft' && !this.of(request) ? this.behind(rest[0]) : undefined;
     if (theirs) return this.pass(request, theirs, server);

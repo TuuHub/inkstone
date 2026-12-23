@@ -55,7 +55,8 @@ All of these are optional. On Cloudflare they are vars and secrets.
 
 | Variable | What it is for |
 | --- | --- |
-| `UNSPLASH_ACCESS_KEY` | Search for pictures on Unsplash |
+| `UNSPLASH_ACCESS_KEY` | Search Unsplash with [a key of your own](#pictures-from-unsplash) |
+| `UNSPLASH_ADDRESS` | `off`: no pictures from Unsplash |
 | `ASK_URL`, `ASK_KEY`, `ASK_MODEL` | A model that answers in the writing help. Any service with an OpenAI-style chat address. |
 | `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `UPDATES` | `off`: never look for a [newer version](#update) |
@@ -64,3 +65,9 @@ All of these are optional. On Cloudflare they are vars and secrets.
 With Docker, a variable that is not in `compose.yaml` yet has to be added there under `environment`. The values of those that are go into `.env`.
 
 A bucket connected in the app goes before one set here.
+
+### Pictures from Unsplash
+
+The search works without a key. It then goes through `inkstone.tuuhub.com`, which sees the words, the address of your server and which photo is used, and asks Unsplash for you. Everybody without a key shares what Unsplash allows in an hour.
+
+With a key of your own, your server asks Unsplash directly. Make an application at [Unsplash](https://unsplash.com/oauth/applications) and set its Access Key as `UNSPLASH_ACCESS_KEY`.

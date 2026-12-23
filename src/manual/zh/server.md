@@ -55,7 +55,8 @@ docker compose up -d
 
 | 变量 | 用途 |
 | --- | --- |
-| `UNSPLASH_ACCESS_KEY` | 搜索 Unsplash 的图片 |
+| `UNSPLASH_ACCESS_KEY` | 用[自己的 key](#unsplash-图片) 搜索 Unsplash |
+| `UNSPLASH_ADDRESS` | 设为 `off`，不使用 Unsplash 图片 |
 | `ASK_URL`、`ASK_KEY`、`ASK_MODEL` | 在写作帮助里回答问题的模型，兼容 OpenAI 聊天接口的服务都行 |
 | `SPEECH_INSIDE` | 允许[朗读](speech.md)访问的内网地址，用逗号分隔，比如 `http://kokoro:8880/v1` |
 | `UPDATES` | 设为 `off`，不再查看有没有[新版本](#更新) |
@@ -64,3 +65,9 @@ docker compose up -d
 用 Docker 时，`compose.yaml` 里还没有的变量，要自己加到 `environment` 下面；已经有的，把值写进 `.env` 就行。
 
 如果应用里也连接了存储桶，以应用里的为准。
+
+### Unsplash 图片
+
+不填 key 也能搜。搜索会经过 `inkstone.tuuhub.com`，由它去问 Unsplash；它能看到搜索词、服务器的地址和用了哪张图片。Unsplash 每小时的次数由所有没填 key 的人共用。
+
+填了自己的 key，服务器就直接问 Unsplash。在 [Unsplash](https://unsplash.com/oauth/applications) 建一个应用，把它的 Access Key 设为 `UNSPLASH_ACCESS_KEY`。

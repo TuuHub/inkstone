@@ -72,8 +72,8 @@ test('what a person can do here an agent can too, but for what is theirs alone',
   const all = [...new Set((routes as { method: string; path: string }[]).filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/') && !OPEN.test(path)).map(({ method, path }) => `${method} ${path}`))];
   expect(all.filter((what) => !(what in SAME) && !PEOPLE.some(([which]) => which.test(what)))).toEqual([]);
   expect(Object.keys(SAME).filter((what) => !all.includes(what))).toEqual([]);
-  // Two are only on offer where they are set up from outside.
-  expect([...new Set(Object.values(SAME))].filter((name) => !names.has(name)).sort()).toEqual(['find_photos', 'set_backups']);
+  // One is only on offer where it is set up from outside.
+  expect([...new Set(Object.values(SAME))].filter((name) => !names.has(name)).sort()).toEqual(['set_backups']);
 });
 
 test('an address that is not there, and one that is asked in a way it does not know', async () => {

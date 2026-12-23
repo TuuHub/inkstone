@@ -25,7 +25,7 @@ services:
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
       # Optional: "off" never looks for a newer version.
       UPDATES: ${UPDATES:-}
-      # Optional: search Unsplash for pictures.
+      # Optional: search Unsplash with a key of your own.
       UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
 
 volumes:
