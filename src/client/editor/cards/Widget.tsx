@@ -6,15 +6,14 @@ import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
 import type { Width } from '#core/shared/text/cards.ts';
-import { codeIn, kindOf, said } from '#core/shared/text/widget-code.ts';
 import { widgetPrompt } from '#core/shared/text/widget-guide.ts';
-import { WIDGET_SANDBOX, widgetName, WidgetNode, widgetRoom } from '#core/shared/text/widgets.ts';
+import { said, widgetName, WidgetNode } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
+import { codeIn, hold, kindOf, roomFor, SANDBOX } from '#widgets/host.ts';
 import { api } from '../../api.ts';
 import { useWorld } from '../../library.tsx';
 import { isDark, onDark } from '../../theme.ts';
 import { Button, composing, say } from '../../ui/ui.tsx';
-import { hold } from '../../widget-host.ts';
 import { designWidget, makeWidget, useRoom, type Outcome, type Wrong } from '../../widgets.ts';
 import { endStep } from '../paste.ts';
 import { Ask, Caption, Numbered, Tools, useCard, Widths } from './parts.tsx';
@@ -193,11 +192,11 @@ function WidgetView(props: NodeViewProps) {
           ref={frame}
           src={`/widget/${name}#theme=${isDark() ? 'dark' : 'light'}`}
           title={title || t('Widget')}
-          sandbox={WIDGET_SANDBOX}
+          sandbox={SANDBOX}
           loading="lazy"
           data-height={height ?? undefined}
           data-fills={fills ? '' : undefined}
-          style={styleOf(widgetRoom(sizes, height))}
+          style={styleOf(roomFor(sizes, height))}
         />
         {card.live && !box && (
           <Tools>

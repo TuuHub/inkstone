@@ -3,45 +3,24 @@
 
 import { Node } from '@tiptap/core';
 
+import { roomFor, SANDBOX } from '../../../../widgets/src/room.ts';
+import type { Note } from '../../../../widgets/src/notes.ts';
+import { t } from '../words.ts';
 import { captionOf, container, idOf, labelIn, labelled, own, widthClass, widthOf, classes, type Width } from './cards.ts';
 
-/**
- * Widths at which it is looked at once, to know how tall it is at any. In pairs
- * where layouts change at once, as at 640 with Tailwind.
- */
-export const WIDGET_WIDTHS = [260, 320, 400, 500, 599, 600, 639, 640, 767, 768, 900] as const;
 const SOURCE = /\/(?:media|widget)\/([a-f0-9]{32}\.(?:jsx|html))(?:[?#].*)?$/u;
 export const widgetName = (src: string): string | null => src.match(SOURCE)?.[1] ?? null;
+/** What a widget does without, or what is wrong with it: said by the server and read by a person, each in their own language. */
+export const said = (note: Note) => t(note.say, note.with);
 /** Where it runs. */
 export const widgetPage = (src: string): string => src.replace(/\/media\/(?=[^/]+$)/u, '/widget/');
-
-/**
- * The room it takes, for any page and without a script there: in between the
- * widths it was looked at, in proportion. One that has no height of its own
- * gets the shape of a film.
- */
-export function widgetRoom(sizes: readonly number[] | null | undefined, height: number | null = null): string {
-  if (height) return `height:${height}px`;
-  if (!sizes || sizes.length !== WIDGET_WIDTHS.length) return 'height:auto;aspect-ratio:16/9';
-  const steps = WIDGET_WIDTHS.slice(1).flatMap((width, index) => {
-    const [from, more] = [WIDGET_WIDTHS[index]!, sizes[index + 1]! - sizes[index]!];
-    if (!more) return [];
-    const slope = Number((more / (width - from)).toFixed(4));
-    // A drawing goes on growing with the page.
-    const room = index === WIDGET_WIDTHS.length - 2 && more > 0 ? `max(0px,100cqw - ${from}px)` : `clamp(0px,100cqw - ${from}px,${width - from}px)`;
-    return [`${slope}*${room}`];
-  });
-  return `height:${steps.length ? `calc(${[`${sizes[0]}px`, ...steps].join(' + ')})` : `${sizes[0]}px`}`;
-}
-
-export const WIDGET_SANDBOX = 'allow-scripts allow-popups allow-popups-to-escape-sandbox';
 
 /** Gives every widget in some HTML its room. `known`: how tall one is, by name. */
 export const withRoom = (html: string, known: (name: string) => number[] | null): string =>
   html.replace(/<iframe data-widget="([^"]+)"(?: data-height="(\d+)")?/gu, (tag, name: string, height?: string) => {
     const sizes = known(name);
     // The attribute is for a page that does not know how to count.
-    return `${tag}${sizes && !sizes.length && !height ? ' data-fills' : ''} height="${height ?? sizes?.[2] ?? 360}" style="display:block;width:100%;border:0;${widgetRoom(sizes, height ? Number(height) : null)}"`;
+    return `${tag}${sizes && !sizes.length && !height ? ' data-fills' : ''} height="${height ?? sizes?.[2] ?? 360}" style="display:block;width:100%;border:0;${roomFor(sizes, height ? Number(height) : null)}"`;
   });
 
 export const WidgetNode = Node.create({
@@ -67,7 +46,7 @@ export const WidgetNode = Node.create({
 
   renderHTML({ node }) {
     const { src, title, height, width, label } = node.attrs as { src: string; title: string; height: number | null; width: Width; label: string };
-    const frame = ['iframe', { 'data-widget': widgetName(src) ?? '', ...(height ? { 'data-height': height } : {}), src: widgetPage(src), title, loading: 'lazy', sandbox: WIDGET_SANDBOX }];
+    const frame = ['iframe', { 'data-widget': widgetName(src) ?? '', ...(height ? { 'data-height': height } : {}), src: widgetPage(src), title, loading: 'lazy', sandbox: SANDBOX }];
     const said = node.childCount > 0 || Boolean(label);
     const box = { ...idOf(label), style: 'container-type:inline-size', class: classes('kg-card', 'kg-widget-card', widthClass(width), said && 'kg-card-hascaption') };
     return (said ? ['figure', box, frame, ['figcaption', 0]] : ['figure', box, frame]) as never;

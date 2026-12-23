@@ -43,7 +43,7 @@ import { UnreadEdits } from './unread.ts';
 import { Updates } from './updates.ts';
 import { Usage } from './usage.ts';
 import { Wants } from './wants.ts';
-import { Widgets } from './widgets/index.ts';
+import { Widgets } from './widgets.ts';
 
 /** One browser that is connected. */
 export interface Line {

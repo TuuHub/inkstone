@@ -13,8 +13,8 @@ interface Package { name: string; version: string; license?: string; dependencie
 /** Only used to build or to test, so nothing of them is passed on. */
 const TOOLS = /^(?:@types\/|@vitejs\/|vite$|typescript$|jsdom$|fake-indexeddb$)/u;
 
-/** Those of these libraries and of all they need, after what holds for the rest. */
-export function licencesOf(names: string[]): string {
+/** Those of these libraries and of all they need. */
+function textsOf(names: string[]): string[] {
   const seen = new Map<string, string>();
   function take(name: string, from: string): void {
     // As Node looks for it: beside whoever asks, then further out.
@@ -33,10 +33,15 @@ export function licencesOf(names: string[]): string {
   }
   for (const name of names) if (!TOOLS.test(name)) take(name, root);
 
-  const all = [...seen].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text);
+  return [...seen].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text);
+}
+export const licenceTexts = (names: string[]): string => textsOf(names).join(line) + '\n';
+
+/** The same after what holds for the rest of the app. */
+export function licencesOf(names: string[]): string {
   // The one library that only names its licence and does not bring it.
   const gnu = ['LGPL-3.0', 'GPL-3.0'].map((name) => read(join(import.meta.dir, `licences/${name}.txt`)));
-  return [read(join(root, 'LICENSE')), read(join(root, 'THIRD_PARTY.md')), ...all, ...gnu].join(line) + '\n';
+  return [read(join(root, 'LICENSE')), read(join(root, 'THIRD_PARTY.md')), ...textsOf(names), ...gnu].join(line) + '\n';
 }
 
 if (import.meta.main) {

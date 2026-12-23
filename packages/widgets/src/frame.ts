@@ -1,6 +1,6 @@
 // What every widget has under it in its frame: the script that speaks with the
 // page around it, and the colours, letters and names a piece by Claude counts
-// on. The other half of the talk is client/widget-host.ts:
+// on. The other half of the talk is host.ts:
 //
 //   frame   { is: 'here' }                        read, and can be shown
 //           { is: 'size', height, fills?, active? }
@@ -141,14 +141,15 @@ const PRELUDE = String.raw`((aware, from) => {
 })`;
 
 const SCRIPT = PRELUDE.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\n\s*/gu, ' ');
+/** `from`: how many lines of the page stand before the first of what was written. */
+export const prelude = (aware: boolean, from: number): string => `<script data-inkstone="${Number(aware)}:${from}">${SCRIPT}(${aware}, ${from})</script>`;
 /**
- * Where it goes in a page. It is put in when the page is asked for, so that it
- * always speaks with the page around it the way that page does by now.
- * `from`: how many lines of the page stand before the first of what was written.
+ * A page that was made some time ago, with the script of today in it, so that it
+ * speaks with the page around it the way that page does by now.
  */
-export const prelude = (aware: boolean, from: number): string => `<!--inkstone:${Number(aware)}:${from}-->`;
-export const withPrelude = (page: string): string =>
-  page.replace(/<!--inkstone:([01]):(\d+)-->/u, (_, aware: string, from: string) => `<script>${SCRIPT}(${aware === '1'}, ${from})</script>`);
+export const renew = (page: string): string =>
+  // The comment is what Inkstone kept in its place at first.
+  page.replace(/<script data-inkstone="([01]):(\d+)">[^\n]*?<\/script>|<!--inkstone:([01]):(\d+)-->/u, (_, aware = '', from = '', was = '', of = '') => prelude((aware || was) === '1', Number(from || of)));
 
 // --- Names a piece may lean on ------------------------------------------------------------
 

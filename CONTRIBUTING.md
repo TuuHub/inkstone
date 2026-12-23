@@ -45,12 +45,13 @@ The packages go to npm, each with a version of its own. Raise `version` in its `
 | `packages/core/src/server` | The server. `machine.ts` is what is only true with Bun and a disk, `edge.ts` what is only true on Cloudflare |
 | `src/client` | The app |
 | `src/server` | What starts the server: on a machine, on Cloudflare, and for a link to sign in |
-| `src/parts` | The libraries a widget may use |
+| `src/parts` | What lies beside the built app: letters for PDF, scripts for other sites, licences |
 | `packages/ui` | [What it looks like](packages/ui/README.md): every measure and colour, said once, and the parts everything is made of. It knows nothing of the app |
 | `packages/import` | [What other places give you to leave with](packages/import/README.md): Ghost, WordPress, folders of Markdown, Word |
 | `packages/merge` | [What two wrote apart](packages/merge/README.md), brought together |
 | `packages/speech` | [A long text read out](packages/speech/README.md), by whoever has a voice, as one MP3 |
 | `packages/tiptap` | [What any Tiptap editor can use](packages/tiptap/README.md) of ours |
+| `packages/widgets` | [What a model wrote](packages/widgets/README.md), as a page that runs in a frame, with the libraries it may use |
 | `packages` | [The core](packages/core/README.md), which is Inkstone without the app, what a site installs to read the posts, and what a script does everything else with |
 | `src/manual` | The manual in English and Chinese, shown in the app and on [the website](https://inkstone.tuuhub.com/docs) |
 | `demo` | [The demo](demo/README.md) |
