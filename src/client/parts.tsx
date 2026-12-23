@@ -84,7 +84,7 @@ const FULL: Partial<Record<Standing, number>> = { writing: 2, revising: 3, ready
 
 export function Dot({ state }: { state: Standing }) {
   return (
-    <svg className="dot" data-state={state} viewBox="0 0 14 14" width="14" height="14" role="img" aria-label={STATE_NAMES[state]}>
+    <svg className="dot" data-state={state} viewBox="0 0 14 14" role="img" aria-label={STATE_NAMES[state]}>
       <circle cx="7" cy="7" r="5.25" />
       {FULL[state] && <circle cx="7" cy="7" r="1.5" pathLength="4" strokeDasharray={`${FULL[state]} 4`} className="dot-pie" />}
       {state === 'deferred' && <path d="M7 4.2V7l1.900 1.300" />}
@@ -296,7 +296,7 @@ export function ChooseAny<Id extends string>({ label, on, options, always, long,
   const [first, ...more] = [...(always ? [always] : []), ...options.filter(([id]) => on[id]).map(([, name]) => name)];
   const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : long ? t('{n} hidden', { n: options.filter(([id]) => !on[id]).length }) : first === undefined ? t('Off') : more.length > 2 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => name.toLowerCase())]);
   return (
-    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" size={12} /></Button>}>
+    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" small /></Button>}>
       {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon, apart]) => ({ id: `is-${id}`, label: name, icon, apart, checked: on[id], run: () => onChange(id, !on[id]) }))} />}
     </Pop>
   );

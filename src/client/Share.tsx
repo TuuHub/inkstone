@@ -36,7 +36,7 @@ export function Handed({ link }: { link: string }) {
 /** How far somebody may go in one place, and the way to take it back. */
 export function LentLevel({ value, label, more = [], onChange }: { value: Permission; label: string; more?: MenuItem[]; onChange: (value: Permission) => void }) {
   return (
-    <Pop label={label} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${label} ${PERSON_MAY[value]}`} {...props}>{PERSON_MAY[value]}<Icon name="down" size={12} /></Button>}>
+    <Pop label={label} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${label} ${PERSON_MAY[value]}`} {...props}>{PERSON_MAY[value]}<Icon name="down" small /></Button>}>
       {(close) => <Menu onDone={close} items={[...LENDS.map((level) => ({ id: level, label: PERSON_MAY[level], checked: level === value, run: () => onChange(level) })), ...more]} />}
     </Pop>
   );
@@ -144,9 +144,9 @@ function WithLink({ shared, onSend, under = false, onHelp }: { shared: Shared | 
   return (
     <div className="lend-link">
       <div className="lend-one">
-        <span className="lend-mark"><Icon name="link" size={14} /></span>
+        <span className="lend-mark"><Icon name="link" /></span>
         <span className="lend-name lend-what">{t('Anyone with the link@who')}<Ask of="notes" at={t('Share by link')} onOpen={onHelp} /></span>
-        <Pop label={t('Anyone with the link@who')} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${t('Anyone with the link@who')} ${names[now]}`} disabled={busy} {...props}>{names[now]}<Icon name="down" size={12} /></Button>}>
+        <Pop label={t('Anyone with the link@who')} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${t('Anyone with the link@who')} ${names[now]}`} disabled={busy} {...props}>{names[now]}<Icon name="down" small /></Button>}>
           {(close) => <Menu onDone={close} items={(['off', 'read', 'suggest'] as const).map((id) => ({ id, label: names[id], checked: id === now, run: () => set(id) }))} />}
         </Pop>
       </div>

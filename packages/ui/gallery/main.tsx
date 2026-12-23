@@ -101,7 +101,8 @@ function Gallery() {
           <Button kind="plain" onClick={() => void say(w('Offline, kept on this device', '没有连上，已保存在本机'), { bad: true })}>{w('Trouble', '出错')}</Button>
         </div>
       </Part>
-      <Part name={w('Icons', '图标')}><div className="signs">{ICONS.map((name) => <span key={name} title={name}><Icon name={name} size={20} /></span>)}</div></Part>
+      <Part name={w('Icons beside words', '图标和文字')}><ul className="measures">{['font-note', 'font-ui', 'font-row', 'font-touch-row', 'font-touch'].map((name) => <li key={name}><code>{name}</code><span className="beside" style={{ font: `var(--${name})` }}><Icon name="folder" />{w('Notes', '雨的笔记 Notes')}<Icon name="right" small /></span></li>)}</ul></Part>
+      <Part name={w('Icons', '图标')}><div className="signs">{ICONS.map((name) => <span key={name} title={name}><Icon name={name} /></span>)}</div></Part>
       <Over />
       <Notes />
     </main>

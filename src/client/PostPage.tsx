@@ -307,10 +307,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
               {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} className="meta-state" />}
               {count && <span>{lengthOf(info?.words ?? 0, lang)}</span>}
-              {speaksFor.length > 0 && <span className="meta-for"><Icon name="bot" size={14} />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
+              {speaksFor.length > 0 && <span className="meta-for"><Icon name="bot" />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
               {!narrow && <Saved post={post} onHistory={() => setHistory(true)} />}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
-              {!note && writes && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />{t('Add cover')}</button>}
+              {!note && writes && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" />{t('Add cover')}</button>}
               {begins && <Follows post={post} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
               {post.keptAs && <span className="meta-for">{post.keptAs === 'template' ? t('{n}, {date} and {author} are filled in when used') : t('{date} and {author} are filled in when used')}</span>}
             </p>
@@ -385,7 +385,7 @@ function Follows({ post, onBegun }: { post: Post; onBegun: () => void }) {
   useKeptPosts('template');
   const now = templateOf(world, post);
   return (
-    <Pop label={t('Template')} button={(props) => <button type="button" {...props}><Icon name={now ? iconOf(now) : 'template'} size={14} />{now ? titleIn(now) : t('Template')}</button>}>
+    <Pop label={t('Template')} button={(props) => <button type="button" {...props}><Icon name={now ? iconOf(now) : 'template'} />{now ? titleIn(now) : t('Template')}</button>}>
       {(close) => <Menu onDone={close} items={[...templateItems(world, post, now ? undefined : onBegun), { id: 'manage', label: t('Manage'), icon: 'gear', apart: true, run: () => go(to.templates()) }]} />}
     </Pop>
   );
@@ -402,7 +402,7 @@ function Path({ post }: { post: Post }) {
   return (
     <nav className="path" aria-label={t('Where it is')}>
       <Link to={to.shelf('all', space.id)}>{spaceName(space)}</Link>
-      {over.map((up) => <React.Fragment key={up.id}><Icon name="right" size={12} /><Link to={to.post(up.id)}>{titleOf(up)}</Link></React.Fragment>)}
+      {over.map((up) => <React.Fragment key={up.id}><Icon name="right" small /><Link to={to.post(up.id)}>{titleOf(up)}</Link></React.Fragment>)}
     </nav>
   );
 }
@@ -414,7 +414,7 @@ function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixe
   const authors = authorsOf(post, settings);
   const names = authors.map((author) => <span key={author.id}><Face of={author} size={18} />{author.name || t('Untitled')}</span>);
   if (fixed) return names.length ? <span className="meta-by">{names}</span> : null;
-  if (!authors.length) return <button type="button" onClick={() => go(to.settings('site'))}><Icon name="user" size={14} />{t('Add author')}</button>;
+  if (!authors.length) return <button type="button" onClick={() => go(to.settings('site'))}><Icon name="user" />{t('Add author')}</button>;
   return (
     <AuthorPick post={post} onChange={(ids) => sync.update('post', post.id, { authors: ids })} className="meta-by">
       {names}
@@ -478,7 +478,7 @@ function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; 
   if (all.length < 2) return null;
   if (narrow) {
     return (
-      <Pop label={t('Language')} button={(props) => <button type="button" aria-label={`${t('Language')} ${ownName(lang)}`} {...props}><Icon name="tongue" size={14} /><span lang={lang}>{ownName(lang)}</span><Icon name="down" size={12} /></button>}>
+      <Pop label={t('Language')} button={(props) => <button type="button" aria-label={`${t('Language')} ${ownName(lang)}`} {...props}><Icon name="tongue" /><span lang={lang}>{ownName(lang)}</span><Icon name="down" small /></button>}>
         {(close) => <Menu onDone={close} items={all.map((code) => ({ id: code, label: ownName(code), checked: code === lang, run: () => go(to.text(post, code)) }))} />}
       </Pop>
     );

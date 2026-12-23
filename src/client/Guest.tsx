@@ -192,7 +192,7 @@ function Note({ onTurn }: { onTurn: Turn }) {
       <div className="desk" data-side={beside ? 'margin' : 'none'}>
         <div ref={setScroller} className="scroll spread">
           <div className="page"><article className="column" onClick={follow}>
-            {narrow && pages.length > 0 && <details className="guest-fold"><summary>{room.whole || t('Contents')}<Icon name="down" size={12} /></summary><nav aria-label={t('Contents')}><PageList pages={pages} now={room.page} onTurn={onTurn} /></nav></details>}
+            {narrow && pages.length > 0 && <details className="guest-fold"><summary>{room.whole || t('Contents')}<Icon name="down" small /></summary><nav aria-label={t('Contents')}><PageList pages={pages} now={room.page} onTurn={onTurn} /></nav></details>}
             <h1 className="title" lang={note.lang}>{title}</h1>
             <p className="meta"><span>{lengthOf(words, note.lang)}</span><span>{t('Edited {when}', { when: ago(note.updatedAt) })}</span></p>
             <Writing

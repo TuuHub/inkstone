@@ -87,7 +87,7 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
     <>
       <Head sideOpen={sideOpen}>
         <Link to={to.tags()} className="head-up">{t('Tags')}</Link>
-        <Icon name="right" size={12} />
+        <Icon name="right" small />
         <h1 className="head-title">{tag.name}</h1>
         <span className="head-space" />
         <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>

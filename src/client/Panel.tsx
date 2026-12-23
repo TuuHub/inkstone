@@ -26,7 +26,7 @@ function Section({ name, id, force = false, children }: { name: string; id: stri
   const open = !useTurned(key) || forced;
   return (
     <section className="prop-section">
-      <h2><button type="button" aria-expanded={open} onClick={() => { setForced(false); turn([key], open); }}>{name}<Icon name="right" size={12} /></button></h2>
+      <h2><button type="button" aria-expanded={open} onClick={() => { setForced(false); turn([key], open); }}>{name}<Icon name="right" small /></button></h2>
       <Unfold open={open} className="prop-fold">{children}</Unfold>
     </section>
   );
@@ -192,7 +192,7 @@ function Place({ post }: { post: Post }) {
   if (!space || !spaces.some(({ id }) => id !== space.id)) return null;
   return (
     <Row icon="folder" name={t('Space')} field="space">
-      <Pop label={t('Space')} button={(props) => <button type="button" className="prop-button" disabled={Boolean(post.live) || isLent(post.space)} title={post.live ? t('Unpublish first') : undefined} {...props}>{spaceName(space)}<Icon name="down" size={12} /></button>}>
+      <Pop label={t('Space')} button={(props) => <button type="button" className="prop-button" disabled={Boolean(post.live) || isLent(post.space)} title={post.live ? t('Unpublish first') : undefined} {...props}>{spaceName(space)}<Icon name="down" small /></button>}>
         {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === post.space, run: () => void moveTo(world, post, other) }))} />}
       </Pop>
     </Row>
@@ -207,7 +207,7 @@ function Status({ post, lang }: { post: Post; lang: string }) {
   return (
     <Row icon="done" name={t('Status')} field="status">
       {post.live ? (
-        <Pop label={t('Status')} button={(props) => <button type="button" className="prop-button prop-state" {...props}><Dot state={standing} />{STATE_NAMES[standing]}<Icon name="down" size={12} /></button>}>
+        <Pop label={t('Status')} button={(props) => <button type="button" className="prop-button prop-state" {...props}><Dot state={standing} />{STATE_NAMES[standing]}<Icon name="down" small /></button>}>
           {(close) => (
             <Menu
               onDone={close}
@@ -257,7 +257,7 @@ export function AuthorPick({ post, onChange, className, children }: { post: Post
 function Choose<Id extends string>({ label, value, options, onChange }: { label: string; value: Id; options: { id: Id; label: string; hint?: string }[]; onChange: (id: Id) => void }) {
   const now = options.find((option) => option.id === value)?.label ?? value;
   return (
-    <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={`${label}: ${now}`} {...props}>{now}<Icon name="down" size={12} /></button>}>
+    <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={`${label}: ${now}`} {...props}>{now}<Icon name="down" small /></button>}>
       {(close) => <Menu onDone={close} items={options.map((option) => ({ ...option, checked: option.id === value, run: () => onChange(option.id) }))} />}
     </Pop>
   );
@@ -294,7 +294,7 @@ function Tags({ post, onChange }: { post: Post; onChange: (tags: string[]) => vo
   return (
     <span className="chips">
       {mine.map((tag) => (
-        <button key={tag.id} type="button" className="chip" title={t('Remove {name}', { name: tag.name })} onClick={() => onChange(post.tags.filter((id) => id !== tag.id))}>{tag.name}<Icon name="close" size={10} /></button>
+        <button key={tag.id} type="button" className="chip" title={t('Remove {name}', { name: tag.name })} onClick={() => onChange(post.tags.filter((id) => id !== tag.id))}>{tag.name}<Icon name="close" small /></button>
       ))}
       <Pop label={t('Add tag')} className="hang-picker" onOpen={() => setQuery('')} button={(props) => (mine.length ? <Button icon="plus" label={t('Add tag')} className="chip-add" {...props} /> : <button type="button" className="prop-button" data-blank="" {...props}>{t('Add')}</button>)}>
         {() => (
@@ -344,7 +344,7 @@ function Credits({ credits, onChange }: { credits: Credit[]; onChange: (credits:
         label={t('Add model')}
         className="hang-picker"
         onOpen={(open) => { setPicking(open); setQuery(''); }}
-        button={(props) => <button type="button" className="prop-button credit-add" data-blank="" {...props}><Icon name="plus" size={14} />{t('Add model')}</button>}
+        button={(props) => <button type="button" className="prop-button credit-add" data-blank="" {...props}><Icon name="plus" />{t('Add model')}</button>}
       >
         {(close) => (
           <Picker

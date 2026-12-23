@@ -8,8 +8,8 @@ const tokens = await Bun.file('packages/ui/src/tokens.css').text();
 /** What says each kind of measure, and which names there are to say it with. Only ever lower a number. */
 const BY_HAND = {
   corners: [60, '--radius-…, or .nest for what lies inside something round'],
-  letters: [120, '--font-…'],
-  room: [304, '--space-…'],
+  letters: [116, '--font-…'],
+  room: [303, '--space-…'],
   shadows: [37, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [17, '--z-…'],
   time: [63, '--quick, --base, --slow'],
@@ -61,6 +61,13 @@ test('the parts and their page take everything from the tokens', async () => {
     // What a sheet or an element sets for itself, or has an answer for when the page says nothing, is no token.
     for (const [, name] of css.matchAll(/var\((--[\w-]+)\)/gu)) if (!css.includes(`${name}: `) && !['--round', '--pad'].includes(name!)) expect(tokens).toContain(`  ${name}: `);
   }
+});
+
+test('no icon has a size of its own', async () => {
+  const sheets = await Promise.all(['src/client/styles.css', 'packages/ui/src/parts.css', 'packages/ui/src/base.css'].map((file) => Bun.file(file).text()));
+  const drawn = sheets.flatMap((css) => [...plain(css).matchAll(/([^{}]*\.icon[^{}]*)\{([^{}]*)\}/gu)]);
+  expect(drawn.length).toBeGreaterThan(20);
+  expect(drawn.filter(([, , said]) => /(?:^|[;\s])(?:width|height):\s*[1-9]/u.test(said!)).map(([, name]) => name!.trim())).toEqual([]);
 });
 
 test('room and heights go in steps of 4', () => {

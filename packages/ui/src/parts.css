@@ -29,8 +29,8 @@
 .row:disabled { background: none; }
 .row[data-danger], .row[data-danger] > .icon { color: var(--danger); }
 /* As wide as an icon, so that the names beside them stand in one line. */
-.row > .dot:first-child { margin-inline: 1px; }
-.glyph { flex: none; width: 16px; font: var(--font-note); font-weight: 650; color: var(--ink-2); text-align: center; }
+.row > .dot:first-child { margin-inline: calc((var(--icon) - var(--dot)) / 2); }
+.glyph { flex: none; width: round(1.354em, 1px); font-size: 0.923em; font-weight: 650; color: var(--ink-2); text-align: center; }
 
 .menu .row { position: relative; }
 /* A menu is as wide as its longest row, so a share of that would cut the hint which made it so. */
@@ -129,7 +129,8 @@
   transition: background-color var(--quick), color var(--quick);
 }
 .button:hover, .button:active { transition-duration: 0ms; }
-.button-icon { width: var(--size-m); padding: 0; }
+/* Alone, so it goes by the interface and not by the heading or the text it may stand beside. */
+.button-icon { width: var(--size-m); padding: 0; font: var(--font-ui); }
 .button[data-early][aria-busy] { opacity: 0.5; }
 .button:hover:not(:disabled), .button[aria-expanded='true'], .button[aria-pressed='true'] { background: var(--hover); color: var(--ink); }
 .button:active:not(:disabled) { background: var(--press); }
@@ -266,10 +267,10 @@ form.set-row > input.field + div { flex: none; }
   .menu .menu-part .row::before { content: none; }
   .menu-part .row + .row::after { content: ''; position: absolute; top: 0; right: var(--space-3); left: var(--space-3); border-top: 1px solid var(--line); }
   /* From where the names begin. */
-  .menu-part .row:has(> :is(.icon, .mark, .whose, .dot):first-child) + .row::after { left: calc(var(--space-3) * 2 + 16px); }
+  .menu-part .row:has(> :is(.icon, .mark, .whose, .dot):first-child) + .row::after { left: calc(var(--space-3) * 2 + var(--icon)); }
   .menu-tiles { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-2); }
   .hang .menu-tiles .row { flex-direction: column; justify-content: center; gap: var(--space-1); min-height: 68px; padding: var(--space-2) var(--space-half); font: var(--font-note); }
-  .menu-tiles .row .icon { width: 20px; height: 20px; }
+  .menu-tiles .row { --icon: 20px; }
   .hang .menu-tiles .row-label { flex: none; max-width: 100%; }
 
   .hang:has(> .menu-beside) { min-height: min(320px, calc(0.6 * var(--tall, 100dvh))); }
