@@ -319,6 +319,12 @@ test('all that a space is like is in one place', async ({ inside: page }) => {
   await open('Notes');
   await expect(panel.getByRole('switch', { name: 'Publish to site' })).toBeChecked();
   await expect(status).toBeChecked();
+  await page.keyboard.press('Escape');
+  // Whoever looks for one of them by name gets there too.
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('manual or');
+  await page.getByRole('option', { name: 'Notes › Manual order' }).click();
+  await expect(panel.getByRole('heading', { name: 'Notes' })).toBeVisible();
   await panel.getByRole('button', { name: 'Writing conventions' }).click();
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Conventions for Notes');
