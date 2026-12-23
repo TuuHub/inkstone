@@ -27,6 +27,7 @@ services:
       UPDATES: ${UPDATES:-}
       # Optional: search Unsplash. A key entered under Settings, Data goes before it.
       UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
+      UNSPLASH_ACCESS_KEY_BASE64: ${UNSPLASH_ACCESS_KEY_BASE64:-}
 
 volumes:
   data:

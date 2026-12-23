@@ -64,6 +64,18 @@ export interface Ready {
   photos: (Photo & { words: string })[];
 }
 
+export function unsplashKey(env: Record<string, string | undefined>): string {
+  const key = env.UNSPLASH_ACCESS_KEY?.trim();
+  const encoded = env.UNSPLASH_ACCESS_KEY_BASE64?.trim();
+  if (key || !encoded) return key ?? '';
+  try {
+    const decoded = atob(encoded).trim();
+    return /^[A-Za-z0-9_-]+$/u.test(decoded) ? decoded : '';
+  } catch {
+    return '';
+  }
+}
+
 export function configFrom(file: ConfigFile, env: Record<string, string | undefined>): Config {
   const songSources = (file.songSources ?? []).map((source) => ({ ...source, address: new RegExp(source.address, 'iu') }));
   const port = Number(env.PORT ?? 4680);
@@ -75,7 +87,7 @@ export function configFrom(file: ConfigFile, env: Record<string, string | undefi
     draft: file.draft ?? null,
     songSources,
     site: file.site ? { post: file.site.post, translation: file.site.translation ?? file.site.post } : null,
-    unsplash: { key: env.UNSPLASH_ACCESS_KEY?.trim() ?? '', address: bare(env.UNSPLASH_ADDRESS) || 'https://api.unsplash.com' },
+    unsplash: { key: unsplashKey(env), address: bare(env.UNSPLASH_ADDRESS) || 'https://api.unsplash.com' },
     ask: env.ASK_URL && env.ASK_MODEL ? { address: env.ASK_URL, key: env.ASK_KEY ?? '', model: env.ASK_MODEL } : null,
     hook: env.SITE_HOOK || null,
     siteToken: env.SITE_TOKEN || null,

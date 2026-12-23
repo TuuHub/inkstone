@@ -16,6 +16,7 @@ services:
       ADDRESS_HEADER: ${ADDRESS_HEADER:-}
       # Optional: search Unsplash for pictures. Without it there are the demo's own.
       UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
+      UNSPLASH_ACCESS_KEY_BASE64: ${UNSPLASH_ACCESS_KEY_BASE64:-}
     volumes: ["data:/data"]
     mem_limit: 1g
     cpus: 1.5

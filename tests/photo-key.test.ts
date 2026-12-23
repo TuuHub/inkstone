@@ -6,6 +6,8 @@ import { readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { Backups } from '#core/server/backup.ts';
+import { configFrom, unsplashKey } from '#core/server/config.ts';
+import { Photos } from '#core/server/photos.ts';
 import { lockWith } from '#core/server/lock.ts';
 import type { PhotoKey, PhotosAnswer } from '#core/shared/outside.ts';
 import { Place } from './fakes.ts';
@@ -22,6 +24,15 @@ const ask = async <T = unknown>(method: string, path: string, body?: unknown, co
 const search = async () => (await ask<PhotosAnswer>('GET', 'photos?q=')).data;
 beforeAll(() => at.start());
 afterAll(() => { at.stop(); void unsplash.stop(true); });
+
+test('the server decodes a Base64 key only when the plain key is absent', async () => {
+  const env = { UNSPLASH_ADDRESS: unsplash.url.origin, UNSPLASH_ACCESS_KEY_BASE64: btoa(KEY) };
+  expect(await new Photos(configFrom({}, env)).search('')).toMatchObject({ ok: true });
+  expect(unsplashKey({ ...env, UNSPLASH_ACCESS_KEY: ' plain ' })).toBe('plain');
+  for (const value of ['!', btoa('two words'), btoa('bad\0key')]) {
+    expect(unsplashKey({ UNSPLASH_ACCESS_KEY_BASE64: value })).toBe('');
+  }
+});
 
 test('a key is tried, locked, used, and never said again', async () => {
   expect((await ask('GET', 'photos/key')).data).toEqual({ from: null, enters: true });
