@@ -7,7 +7,6 @@ import '@fontsource-variable/inter/index.css';
 import './fonts/font-maths.css';
 import '#ui/style.css';
 import './styles.css';
-import './ui/glass.css';
 import './ui/pass.css';
 
 if (/^\/docs(?:\/|$)/u.test(window.location.pathname)) void import('./reader.tsx');

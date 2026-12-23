@@ -11,8 +11,7 @@ import { go, to, useRoute, type Shelf } from './route.ts';
 import { scrollerOf } from './scroll.ts';
 import { newLabel } from './SpaceMenu.ts';
 import { openTo, useSpaces } from './spaces.tsx';
-import { GlassBar } from './ui/Glass.tsx';
-import { NARROW, useMedia } from './ui/ui.tsx';
+import { GlassBar, NARROW, useMedia } from './ui/ui.tsx';
 
 /** iOS has said it in its own way for longer. */
 const ALONE = '(display-mode: standalone)';
@@ -46,6 +45,7 @@ export function Tabs({ side, searching, onSide, onSearch }: { side: boolean; sea
     <GlassBar
       label={t('Main')}
       page={`${JSON.stringify(route)}${side}`}
+      boxes=".side, .side *, .sheet > .scroll"
       // Whoever writes or reads has the whole page.
       away={route.page === 'post' || route.page === 'docs'}
       current={searching ? 'search' : listed && !side ? 'posts' : 'side'}

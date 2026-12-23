@@ -27,12 +27,12 @@ import { patternOf, readFeed } from '#import/feed.ts';
 import { nameTrouble, spaceName, useSpaces } from '../spaces.tsx';
 import { isPicture, keepPicture, PICTURES, whyNotSent } from '../sync/files.ts';
 import { sure } from '#ui/Over.tsx';
-import { Button, Menu, Pop, say, Switch, Unfold } from '../ui/ui.tsx';
+import { Button, Menu, Pop, say, Switch, SwitchRow, Unfold } from '../ui/ui.tsx';
 import { remove } from '../undo.ts';
 import { AddSite, saidWrong, SiteKey } from './AddSite.tsx';
 import { Authors } from './Authors.tsx';
 import { Accents } from './Look.tsx';
-import { failed, SwitchRow, zoneHere } from './parts.tsx';
+import { failed, zoneHere } from './parts.tsx';
 
 /** Where one is added has an address like the others. No space goes by this name. */
 const NEW = 'new';

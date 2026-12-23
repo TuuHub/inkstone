@@ -9,8 +9,7 @@ import { authorsOf, inLang, type Post, type SettingsFields, type Space } from '#
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { siteName, usePosts, useSettings, useWorld } from './library.tsx';
-import { Pic, Pics } from './settings/parts.tsx';
-import { Button, Dialog } from './ui/ui.tsx';
+import { Button, Dialog, Pic, Pics } from './ui/ui.tsx';
 
 type World = ReturnType<typeof useWorld>;
 /** Typing goes on for a while before another one is worth drawing. */

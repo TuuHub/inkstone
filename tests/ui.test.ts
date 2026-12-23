@@ -9,8 +9,8 @@ const tokens = await Bun.file('packages/ui/src/tokens.css').text();
 const BY_HAND = {
   corners: [52, '--radius-…, or .nest for what lies inside something round'],
   letters: [104, '--font-…'],
-  room: [281, '--space-…'],
-  shadows: [37, '--shadow, --shadow-edge, --shadow-lift'],
+  room: [277, '--space-…'],
+  shadows: [33, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [16, '--z-…'],
   time: [61, '--quick, --base, --slow'],
 } as const satisfies Record<string, readonly [number, string]>;
