@@ -2093,6 +2093,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .head .dot { width: 20px; height: 20px; }
   .head-end { gap: 0; }
   .head .publish-button { margin: 0; }
+  .head .publish-button[data-asked]::after { top: var(--space-2); right: var(--space-2); width: 6px; height: 6px; border: 0; }
   .head-end.head-end.head-end .button:not(:active) { background: none; }
   /* The camera is in the middle of the screen, and so is a name under it. So both sides leave as much as the fuller one takes. */
   .head { --taken: 0px; }
