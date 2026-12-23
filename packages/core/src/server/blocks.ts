@@ -145,9 +145,13 @@ export class Shelf {
   /** Where nothing runs, there is a way to where it does. */
   private widget(json: JSONContent, markup: Markup): Exclude<Piece, string> {
     const html = markup([json]);
-    const { src = '', title = '' } = json.attrs as { src?: string; title?: string };
+    const { src = '', title = '', label = '' } = json.attrs as { src?: string; title?: string; label?: string };
+    const way = `<p><a href="${escapeHtml(widgetPage(src))}">${escapeHtml(title || widgetPage(src))}</a></p>`;
+    // One with a number keeps it, for the text names it.
+    const under = label && html.match(/<figcaption[\s\S]*<\/figcaption>/u)?.[0];
+    if (under) return { name: 'widget', html, source: html, plain: `<figure id="${escapeHtml(label)}">${way}${under}</figure>` };
     const caption = json.content?.length ? markup([{ type: 'paragraph', content: json.content }]) : '';
-    return { name: 'widget', html, source: html, plain: `<p><a href="${escapeHtml(widgetPage(src))}">${escapeHtml(title || widgetPage(src))}</a></p>${caption}` };
+    return { name: 'widget', html, source: html, plain: way + caption };
   }
 
   /** What a definition makes of its own example. */

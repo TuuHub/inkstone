@@ -258,6 +258,13 @@ svg.logo { border-radius: 0; color: var(--ink); }
   .head:not(:has(.tabs > :nth-child(4))) > .head-now { position: absolute; left: 50%; max-width: calc(100% - 660px); transform: translateX(-50%); }
   .head:not(:has(.tabs > :nth-child(4))) > .head-now + * { margin-left: auto; }
 }
+/* Whoever else is here takes room beside it. */
+@container head (max-width: 1120px) {
+  .head:has(.around > *) > .head-now.head-now { position: static; max-width: none; transform: none; }
+}
+@container head (min-width: 1120.02px) {
+  .head:has(.around > *) > .head-now.head-now { max-width: calc(100% - 900px); }
+}
 /* Quiet while all is well, and plain when it is not. */
 .kept { gap: var(--space-1); padding: 0 var(--space-2); font: var(--font-note); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .kept > span { display: inline-flex; align-items: center; gap: var(--space-1); animation: kept-in var(--slow) var(--ease); }

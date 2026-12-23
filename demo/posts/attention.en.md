@@ -1,6 +1,5 @@
 ---
 title: Attention Is All You Need
-excerpt: The draft of a paper, written with a colleague and an agent.
 ---
 
 :::callout 📄

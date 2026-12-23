@@ -9,7 +9,9 @@ import { Sites } from '#core/server/sites.ts';
 import { Songs } from '#core/server/songs.ts';
 import { Store } from '#core/server/store.ts';
 import { Texts } from '#core/server/text.ts';
+import { grammarFor } from '#core/shared/text/grammar.ts';
 import { isTex } from '#core/shared/text/maths.ts';
+import { findProblems } from '#core/shared/text/problems.ts';
 import { lineOf, readBibtex } from '#core/shared/text/works.ts';
 
 const texts = new Texts([]);
@@ -159,4 +161,10 @@ test('a site that reads Markdown gets finished HTML for what its own would not k
     expect(body).toContain('表 1');
     expect(body).not.toContain('$');
   }
+});
+
+test('a heading that is referred to counts as there, and one that is not does not', () => {
+  const lost = (markdown: string) => findProblems(read(markdown), grammarFor()).map(({ message }) => message).filter((message) => message.includes('sec:'));
+  expect(lost('## Limits {#sec:limits}\n\nAs in [@sec:limits].')).toEqual([]);
+  expect(lost('## Limits {#sec:limits}\n\nAs in [@sec:sums].')).toHaveLength(1);
 });

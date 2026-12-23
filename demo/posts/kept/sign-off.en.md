@@ -2,4 +2,7 @@
 title: Sign-off
 ---
 
-{author}, {date}, still raining.
+Yours sincerely,
+
+{author}
+{date}

@@ -114,7 +114,8 @@ export class Paper {
 export const keysOf = (to: unknown): string[] => string(to).split(',').map((key) => key.trim()).filter(Boolean);
 
 const wordsIn = (node: JSONContent): string => node.text ?? (node.content ?? []).map(wordsIn).join('');
-const headsIn = (content: JSONContent[]) => content.filter(({ type }) => type === 'heading').map((node) => ({ level: Number(node.attrs?.level) || 2, label: string(node.attrs?.label), words: wordsIn(node) }));
+/** The headings of the text itself. */
+export const headsIn = (content: JSONContent[]) => content.filter(({ type }) => type === 'heading').map((node) => ({ level: Number(node.attrs?.level) || 2, label: string(node.attrs?.label), words: wordsIn(node) }));
 
 /** A text whose headings count themselves, without the numbers somebody wrote before them. */
 export function uncounted(content: JSONContent[], numbering: Numbering, lang: string): JSONContent[] {
