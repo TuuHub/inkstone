@@ -5,7 +5,10 @@ import { JSDOM } from 'jsdom';
 import * as Y from 'yjs';
 
 const { window } = new JSDOM('<input><main></main>', { url: 'https://ink.example', pretendToBeVisual: true });
-const globals = ['document', 'window', 'Element', 'HTMLElement', 'Node', 'localStorage', 'navigator', 'MutationObserver', 'getComputedStyle', 'getSelection', 'innerHeight', 'requestAnimationFrame', 'cancelAnimationFrame', 'ResizeObserver'] as const;
+/** Whether it is a finger that writes. */
+let coarse = false;
+Object.assign(window, { matchMedia: () => ({ matches: coarse }) });
+const globals = ['matchMedia', 'document', 'window', 'Element', 'HTMLElement', 'Node', 'localStorage', 'navigator', 'MutationObserver', 'getComputedStyle', 'getSelection', 'innerHeight', 'requestAnimationFrame', 'cancelAnimationFrame', 'ResizeObserver'] as const;
 const before = new Map(globals.map((name) => [name, (globalThis as Record<string, unknown>)[name]]));
 beforeAll(() => {
   for (const name of globals) (globalThis as Record<string, unknown>)[name] = (window as unknown as Record<string, unknown>)[name];
@@ -65,6 +68,19 @@ test('the caret is back where the last letter went, not where somebody clicked s
   again.back();
   expect(again.around()).toBe('twXY|o');
   await again.close();
+});
+
+test('with a finger it is back there too, but nobody writes yet', async () => {
+  const doc = await written();
+  for (const finger of [false, true]) {
+    coarse = finger;
+    const page = await open(doc);
+    page.back();
+    expect(page.around()).toBe('twXY|o');
+    expect(page.editor.view.hasFocus()).toBe(!finger);
+    await page.close();
+  }
+  coarse = false;
 });
 
 test('it moves along with what others write before it, and their writing is no place of ours', async () => {

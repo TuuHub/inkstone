@@ -66,7 +66,8 @@ export function returnTo(editor: Editor, body: string, scroller: HTMLElement): (
   const there = Selection.findFrom($pos, -1, true) ?? Selection.findFrom($pos, 1, true);
   if (!there) return undefined;
   view.dispatch(tr.setSelection(there).setMeta('addToHistory', false));
-  view.focus();
+  // With a finger nobody writes before the keyboard is there, and that comes with a tap.
+  if (!matchMedia('(pointer: coarse)').matches) view.focus();
   return bringIn(editor, scroller);
 }
 

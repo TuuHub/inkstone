@@ -1898,8 +1898,6 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .remark-asked[data-state='busy'] span:not(.mark) { color: transparent; background: linear-gradient(90deg, var(--ink-3) 35%, var(--ink) 50%, var(--ink-3) 65%) 100% 0 / 300% 100% text; animation: remark-busy 2.4s linear infinite; }
 @keyframes remark-busy { to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .remark-asked[data-state='busy'] span:not(.mark) { animation: none; background-position: 50% 0; } }
-.remark-do { display: flex; justify-content: flex-end; gap: var(--space-1); margin: var(--space-1) calc(var(--space-1) * -1) 0 0; }
-.remark-do .button { height: 26px; }
 .remark-field { display: grid; gap: var(--space-2); margin-top: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-radius: var(--radius-s); background: var(--hover); }
 .remark > .remark-field:first-child { margin-top: 0; }
 .remark-field textarea { width: 100%; max-height: 40vh; field-sizing: content; padding: 1px 0; line-height: 20px; resize: none; }
@@ -1910,11 +1908,39 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .remark-whom .mark { scale: 0.86; }
 .remark-guest { flex: none; padding: 0 var(--space-1); border-radius: var(--radius-xs); background: var(--hover); color: var(--ink-3); font-size: 11px; line-height: 17px; }
 
-.dock { position: absolute; z-index: 30; right: 0; bottom: 0; left: 0; max-height: calc(0.52 * var(--tall)); padding: 4px 8px max(8px, var(--foot)); overflow-y: auto; overscroll-behavior: none; border-radius: var(--radius-l) var(--radius-l) 0 0; background: var(--raise); box-shadow: var(--shadow); animation: rise var(--base) var(--ease); }
-.dock-top { display: flex; align-items: center; gap: var(--space-half); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.dock-top > :last-child { margin-left: auto; }
-.dock .remark { padding: var(--space-1) var(--space-3) var(--space-2); }
-.dock .remark-do .button { height: 38px; padding-inline: var(--space-4); }
+/* What is said there is read like the text over it, so it is as large, and each stands beside their own face. */
+.dock { position: absolute; z-index: 30; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; max-height: calc(0.6 * var(--tall)); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--raise); box-shadow: var(--shadow); font: var(--font-lead); animation: dock-in var(--slow) var(--ease); }
+@keyframes dock-in { from { translate: 0 100%; } }
+.dock .button { height: var(--size-touch); font: inherit; }
+.dock .button-icon { width: var(--size-touch); }
+/* A finger leaves nothing lit behind. */
+@media (hover: none) { .dock .button-quiet:hover:not(:active) { background: none; color: var(--ink-2); } }
+.dock-top { display: flex; flex: none; align-items: center; padding: var(--space-2) var(--space-2) 0 var(--space-5); }
+.dock-top > :first-child { flex: 1; min-width: 0; }
+.dock-top b { font-weight: 600; }
+.dock-top .remark-quote { margin: 0 var(--space-2) 0 0; padding-left: var(--space-3); color: var(--ink-2); -webkit-line-clamp: 1; }
+.dock-said { display: grid; flex: 0 1 auto; gap: var(--space-5); min-height: 0; padding: var(--space-3) var(--space-5) var(--space-5); overflow-y: auto; overscroll-behavior: none; animation: appear var(--base) ease-out; }
+.dock .remark-entry { position: relative; min-width: 0; margin: 0; padding-left: calc(var(--space-8) + var(--space-3)); }
+.dock .remark-who { align-items: baseline; }
+.dock .remark-who > :first-child { position: absolute; top: 0; left: 0; width: var(--space-8); height: var(--space-8); font-size: 1em; }
+.dock .remark-who b { font-weight: 600; }
+.dock .remark-who time { font: var(--font-ui); }
+.dock .remark-top .button { margin: calc(var(--space-3) * -1) calc(var(--space-3) * -1) calc(var(--space-3) * -1) 0; color: var(--ink-3); }
+.dock :is(.remark-text, .remark-change) { margin: 0; font: var(--font-touch); line-height: 1.5; }
+.dock .remark-change { display: block; }
+.dock .remark-change + .remark-text { margin-top: var(--space-1); color: var(--ink-2); font: var(--font-lead); }
+.dock .remark-lost { margin: 0; padding-left: calc(var(--space-8) + var(--space-3)); }
+.dock-ends { display: grid; flex: none; grid-template-columns: 1fr 1fr; gap: var(--space-2); padding: 0 var(--space-5) var(--space-3); }
+.dock-ends .button { font-weight: 600; }
+.dock :is(.dock-ends .button, .remark-send .button) { border-radius: var(--radius-full); corner-shape: round; }
+.dock-foot { display: flex; flex: none; align-items: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-5) max(var(--space-3), var(--foot)); border-top: 1px solid var(--line); }
+.dock-way { display: flex; flex: none; align-items: center; margin-left: calc(var(--space-3) * -1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* Whoever answers this one is not on the way to the next. */
+.dock-foot:is(:has(textarea:focus), :has([data-full])) .dock-way { display: none; }
+.dock .remark-field { flex: 1; min-width: 0; margin: 0; padding: var(--space-2) var(--space-4); border-radius: calc(var(--size-touch) / 2); }
+.dock .remark-field textarea { max-height: calc(0.25 * var(--tall)); padding: var(--space-half) 0; font: var(--font-touch); line-height: var(--space-6); }
+.dock .remark-send .button { height: 36px; margin-block: 0 var(--space-half); }
+.dock .remark-send [type='submit'] { margin-right: calc(var(--space-2) * -1); padding-inline: var(--space-4); }
 
 /* --- Read out ------------------------------------------------------------------------------------------- */
 
@@ -2038,8 +2064,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sheet > .desk[data-view] .scroll { overflow: hidden auto; }
   /* What is under something open stays where it is. */
   :root:has(:is(.app[data-side] > .veil, .under, .hang, dialog[open])) { overflow: hidden; }
-  /* It would lie over the line that is being written. */
-  :root[data-keys] :is(.agent-bar, .dock:not(:focus-within)) { display: none; }
+  /* It would lie over the line that is being written. A button pressed in the sheet takes the caret from its field, and must still be there for the click. */
+  :root[data-keys] .agent-bar, :root[data-keys]:has(.page :focus) .dock:not([data-draft]) { display: none; }
 
   .head { gap: 2px; height: var(--head); padding: 0 8px; }
   .head > .button-icon { width: 44px; height: 44px; }
@@ -2210,6 +2236,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
   :root:has(.agent-bar:not(.agent-open)) .notes { bottom: calc(var(--low) + max(20px, var(--foot))); }
   .dock { position: fixed; bottom: var(--low); }
+  /* Whoever answers wants to see what they answer. It can end once the keyboard has gone. */
+  :root[data-keys] .dock { max-height: calc(0.8 * var(--tall)); }
+  :root[data-keys] .dock-ends { display: none; }
+  /* The last words of a text can come up from under it, and go back down when it does. */
+  .column { transition: padding-bottom var(--slow) var(--ease); }
+  :root:has(.dock:not(.leaving)) .column { padding-bottom: 60lvh; transition: none; }
   /* One line: who, what, and the way to it. What is done about it comes once it has been seen. */
   .agent-bar:not(.agent-open) { min-height: 48px; padding: 6px 6px 6px 12px; }
   .agent-bar:not(.agent-open) .whose { --face: 24px; --over: 8px; }

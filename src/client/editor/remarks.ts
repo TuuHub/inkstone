@@ -168,6 +168,7 @@ export const Remarks = Extension.create<RemarksOptions>({
 
   addProseMirrorPlugins() {
     const { document: shared, onPick, onTaken } = this.options;
+    let finger = false;
     if (!shared) return [];
     const fragment = shared.getXmlFragment('default');
     return [
@@ -220,6 +221,17 @@ export const Remarks = Extension.create<RemarksOptions>({
         },
         props: {
           decorations: (now) => key.getState(now)?.set,
+          handleDOMEvents: {
+            pointerdown(_view, event) { finger = event.pointerType === 'touch'; },
+            // A finger on marked words asks what was said of them. The caret, and with it the keyboard, comes with the next one.
+            mousedown(view, event) {
+              const id = (event.target as Element).closest?.<HTMLElement>('[data-remark]')?.dataset.remark;
+              if (!finger || !id || view.hasFocus() || key.getState(view.state)?.active === id) return false;
+              event.preventDefault();
+              onPick(id);
+              return true;
+            },
+          },
           handleClick(view, _pos, event) {
             if (!key.getState(view.state)?.shown.length) return false;
             onPick((event.target as Element).closest?.<HTMLElement>('[data-remark]')?.dataset.remark ?? null);
