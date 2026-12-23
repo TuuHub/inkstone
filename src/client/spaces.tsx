@@ -61,6 +61,17 @@ export function openSpace({ sync }: World, name: string, set: Manner): string {
   return sync.createSpace({ ...set, name: freeName(name, sync.spaces), order: Math.max(0, ...sync.spaces.map(({ order }) => order)) + 1 });
 }
 
+/** Something that opens over the page for one space. Its menu does that from more than one place. */
+export function overSpace(): [open: (id: string | null) => void, useIt: () => Space | undefined] {
+  let now: string | null = null;
+  const listeners = new Set<() => void>();
+  const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+  return [
+    (id) => { now = id; for (const listener of listeners) listener(); },
+    () => { const id = React.useSyncExternalStore(subscribe, () => now); return useSpaces().find((space) => space.id === id); },
+  ];
+}
+
 /** The one whose name is being changed, in the sidebar. */
 let named: string | null = null;
 const namers = new Set<() => void>();
