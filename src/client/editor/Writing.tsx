@@ -59,7 +59,7 @@ import { References } from './References.tsx';
 import { Remarker } from './Remarker.tsx';
 import { Heard } from './heard.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
-import { Slash, SlashMenu, slashItems, usedFirst, type SlashItem, type SlashOptions } from './Slash.tsx';
+import { Slash, SlashMenu, slashItems, usedFirst, without, type SlashItem, type SlashOptions } from './Slash.tsx';
 import { nameFor, picked, snippetItems } from './snippets.ts';
 import { Align } from './align.ts';
 import { Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
@@ -283,8 +283,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   );
   // The manual is written in by whoever reads it, and nothing of theirs is kept.
   const items = React.useMemo(
-    () => (bare ? every : usedFirst(every, likes.recent).map((item) => (item.id === 'help' ? item : { ...item, run: (on: Editor) => { used(item.id); item.run(on); } }))),
-    [every, bare, likes.recent],
+    () => (bare ? every : usedFirst(without(every, likes.out), likes.recent).map((item) => (item.id === 'help' || item.out ? item : { ...item, run: (on: Editor) => { used(item.id); item.run(on); } }))),
+    [every, bare, likes.recent, likes.out],
   );
 
   React.useLayoutEffect(() => { itemsNow.current = items; });
@@ -323,7 +323,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
-      {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
+      {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} leaves={!bare} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
       {ready && editable && <Insert editor={editor} bare={!likes.tools} items={items} host={host} scroller={scroller} onKeep={keepIt && askName} />}
