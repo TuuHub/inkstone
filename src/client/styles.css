@@ -1919,7 +1919,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .dock-top > :first-child { flex: 1; min-width: 0; }
 .dock-top b { font-weight: 600; }
 .dock-top .remark-quote { margin: 0 var(--space-2) 0 0; padding-left: var(--space-3); color: var(--ink-2); -webkit-line-clamp: 1; }
-.dock-said { display: grid; flex: 0 1 auto; gap: var(--space-5); min-height: 0; padding: var(--space-3) var(--space-5) var(--space-5); overflow-y: auto; overscroll-behavior: none; animation: appear var(--base) ease-out; }
+.dock-said { display: grid; flex: 1 1 auto; gap: var(--space-5); min-height: 0; padding: var(--space-3) var(--space-5) var(--space-5); overflow-y: auto; overscroll-behavior: none; animation: appear var(--base) ease-out; }
 .dock .remark-entry { position: relative; min-width: 0; margin: 0; padding-left: calc(var(--space-8) + var(--space-3)); }
 .dock .remark-who { align-items: baseline; }
 .dock .remark-who > :first-child { position: absolute; top: 0; left: 0; width: var(--space-8); height: var(--space-8); font-size: 1em; }
@@ -2064,8 +2064,9 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sheet > .desk[data-view] .scroll { overflow: hidden auto; }
   /* What is under something open stays where it is. */
   :root:has(:is(.app[data-side] > .veil, .under, .hang, dialog[open])) { overflow: hidden; }
-  /* It would lie over the line that is being written. A button pressed in the sheet takes the caret from its field, and must still be there for the click. */
-  :root[data-keys] .agent-bar, :root[data-keys]:has(.page :focus) .dock:not([data-draft]) { display: none; }
+  /* It would lie over the line that is being written. A button pressed in the sheet takes the caret from its field, and must still be there for the click.
+     What an agent says in one line stands in the text's way instead, and stays: without it the text would move under the finger. */
+  :root[data-keys] .agent-open, :root[data-keys]:has(.page :focus) .dock:not([data-draft]) { display: none; }
 
   .head { gap: 2px; height: var(--head); padding: 0 8px; }
   .head > .button-icon { width: 44px; height: 44px; }
@@ -2236,6 +2237,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
   :root:has(.agent-bar:not(.agent-open)) .notes { bottom: calc(var(--low) + max(20px, var(--foot))); }
   .dock { position: fixed; bottom: var(--low); }
+  /* Under it, for as long as it is on its way with the keyboard. */
+  .dock::after { content: ''; position: absolute; top: 100%; right: 0; left: 0; height: 100vh; background: inherit; }
   /* Whoever answers wants to see what they answer. It can end once the keyboard has gone. */
   :root[data-keys] .dock { max-height: calc(0.8 * var(--tall)); }
   :root[data-keys] .dock-ends { display: none; }

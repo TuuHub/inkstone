@@ -14,6 +14,7 @@
  * `data-keys` is on the page for as long as there is a keyboard, in any browser.
  */
 
+import { still } from '#ui/hooks.ts';
 import { scrollerOf } from './scroll.ts';
 
 /** Lower than any keyboard. The row of keys that a real one brings along is not one. */
@@ -35,10 +36,30 @@ const STEADY_MS = 700;
 const SETTLED_MS = 100;
 /** A tap is told as a press and a click only once the finger has been lifted, by some browsers a while after. */
 const CLICK_MS = 300;
+/** How high the last one was, to know where the next will lie. */
+const LAST = 'keys-high';
 const NO_LETTERS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']);
 
 /** Told right before the room changes, for whatever moves with it. */
-export const ROOM = 'room';
+const ROOM = 'room';
+/** It goes to its new place when the room changes, instead of being there. */
+export function glides(ref: React.RefObject<HTMLElement | null>, how: KeyframeAnimationOptions): () => void {
+  let glide: Animation | undefined;
+  let waits = false;
+  const move = () => {
+    if (waits) return;
+    waits = true;
+    const from = ref.current?.getBoundingClientRect().top ?? 0;
+    requestAnimationFrame(() => {
+      waits = false;
+      glide?.cancel();
+      const way = from - (ref.current?.getBoundingClientRect().top ?? from);
+      if (Math.abs(way) > 1 && !still()) glide = ref.current!.animate({ translate: [`0 ${way}px`, '0 0'] }, how);
+    });
+  };
+  window.addEventListener(ROOM, move);
+  return () => window.removeEventListener(ROOM, move);
+}
 
 const page = document.documentElement;
 const now = () => performance.now();
@@ -105,6 +126,25 @@ export function watchKeyboard(): void {
   let letting = 0;
   /** Where the page stays while a field over it is written in. */
   let stays: number | null = null;
+  /** Written in now or last: a field of the comments' sheet, which sets out with the keyboard. */
+  let sheet = false;
+  let goes = false;
+
+  /** What the keyboard hides. Safari only says so once it is there, or gone. */
+  const covers = (field: Element | null): number => {
+    const told = window.innerHeight - seen.height;
+    const there = told > LEAST_PX;
+    if (field) { sheet = field.closest('.dock') !== null; goes = false; } else if (!there) goes = false; else if (had.keys && sheet) goes = true;
+    if (!sheet || !isPhoneSafari()) return told;
+    if (goes) return 0;
+    if (there || !field) return told;
+    try {
+      if (now() < comes) return Number(localStorage.getItem(LAST)) || told;
+      // None came: there are real keys.
+      localStorage.removeItem(LAST);
+    } catch { /* it is seen when it is there */ }
+    return told;
+  };
 
   const look = () => {
     // Drawn larger with two fingers: it is seen in part because somebody wants to.
@@ -115,8 +155,9 @@ export function watchKeyboard(): void {
     const field = takesLetters(at) ? at : null;
     if (field) flow = flows(field);
     if (window.innerWidth !== wide) { wide = window.innerWidth; rest = had.keys ? Infinity : seen.height; }
-    const hidden = window.innerHeight - seen.height;
-    const there = Math.max(hidden, rest - seen.height) > LEAST_PX;
+    const hidden = covers(field);
+    const height = window.innerHeight - hidden;
+    const there = Math.max(hidden, rest - height) > LEAST_PX;
     // Whoever leaves a field for a button must still find it where it was, so nothing moves before the keyboard has gone.
     const keys = there ? had.keys || field !== null || at instanceof HTMLIFrameElement : field !== null && now() < comes;
     const over = hidden > LEAST_PX || (keys && hidden > 1);
@@ -126,10 +167,11 @@ export function watchKeyboard(): void {
     if (by !== pushed.by) { pushed = { by, since: now() }; if (flow) window.setTimeout(look, STEADY_MS); }
     const high = flow && by && now() - pushed.since < STEADY_MS - 1 ? had.high : by;
     const fits = over && !flow;
-    const next = { keys, high, tall: fits ? seen.height : 0, low: over ? Math.max(0, hidden - high) : 0, seen: seen.height };
+    const next = { keys, high, tall: fits ? height : 0, low: over ? Math.max(0, hidden - high) : 0, seen: height };
     if (next.keys === had.keys && next.high === had.high && next.low === had.low && next.tall === had.tall && next.seen === had.seen) return;
     const [before, room] = [had, next.keys !== had.keys || (keys && next.seen !== had.seen)];
     had = next;
+    if (keys && hidden > LEAST_PX) try { localStorage.setItem(LAST, String(Math.round(hidden))); } catch { /* the next one is not known then */ }
     if (room) window.dispatchEvent(new Event(ROOM));
     page.toggleAttribute('data-keys', keys);
     for (const [name, value] of [['--high', high], ['--low', next.low]] as const) {
@@ -150,7 +192,7 @@ export function watchKeyboard(): void {
     if (flow) return;
     if (field.style.transform) return void requestAnimationFrame(() => show(field, next));
     if (next) window.dispatchEvent(new Event(ROOM));
-    bring(field, had.high, had.high + seen.height);
+    bring(field, had.high, had.high + had.seen);
   };
   // Something is said under a field, and its button moves down.
   const grown = new ResizeObserver(() => { const field = document.activeElement; if (had.keys && takesLetters(field) && !field.isContentEditable) show(field); });
