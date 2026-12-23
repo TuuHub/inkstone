@@ -443,10 +443,11 @@ export function rise(event: Lifted, field: HTMLElement, { top, bottom }: { top: 
     // A page that was still loading, or that ends sooner than it did, may have moved the caret behind the keyboard.
     const seen = window.visualViewport;
     if (!seen || document.activeElement !== field) return;
-    const under = Math.ceil(seenAt(field).bottom - seen.offsetTop - seen.height);
-    if (under <= 0) return;
-    lift(under + LINE_PX);
-    if (!still()) void slide(ground, under + LINE_PX);
+    const [caret, end] = [seenAt(field), seen.offsetTop + seen.height];
+    const by = Math.min(Math.ceil(caret.bottom + LINE_PX - end), Math.floor(caret.top - from));
+    if (caret.bottom <= end || by <= 0) return;
+    lift(by);
+    if (!still()) void slide(ground, by);
   };
   const moves = Math.abs(up) >= 1 && !still();
   if (!moves) { window.setTimeout(() => arrived(), COMES_MS); return; }
