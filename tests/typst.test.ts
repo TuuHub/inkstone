@@ -11,8 +11,7 @@ import { readFields } from '#core/shared/model.ts';
 import { habitIn, LOOKS, setUp, type PageSetup } from '#core/shared/sheet.ts';
 import { drawMaths } from '#core/shared/text/maths.ts';
 import '#core/shared/text/temml.ts';
-import { together, wanted, type Letters } from '../src/client/paper/letters.ts';
-import { unpack } from '../src/client/paper/unpack.ts';
+import { sfnt, together, wanted, type Letters } from '../src/client/paper/letters.ts';
 import { unzip } from '#import/zip.ts';
 import { Place } from './fakes.ts';
 
@@ -23,7 +22,7 @@ beforeAll(async () => {
   await init({ module_or_path: readFileSync(join(root, 'node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm')) });
   const builder = new TypstCompilerBuilder();
   builder.set_dummy_access_model();
-  for (const file of ['stix-two-math/files/stix-two-math-latin-400-normal.woff2', 'inter/files/inter-latin-400-normal.woff2']) await builder.add_raw_font(await unpack(readFileSync(join(root, 'node_modules/@fontsource', file))));
+  for (const file of ['stix-two-math/files/stix-two-math-latin-400-normal.woff', 'inter/files/inter-latin-400-normal.woff']) await builder.add_raw_font(await sfnt(new Uint8Array(readFileSync(join(root, 'node_modules/@fontsource', file)))));
   typst = await builder.build();
   await at.start();
 }, 30_000);
@@ -91,20 +90,19 @@ test('every kind of content in the demo is taken, and comes as a folder with its
 }, 30_000);
 
 test('slices of a face become one, with the letters of all', async () => {
-  // At once, as they are asked for: what unpacks them has one room for all.
-  const [one, other] = await Promise.all([118, 119].map((n) => unpack(readFileSync(join(root, `node_modules/@fontsource/noto-serif-sc/files/noto-serif-sc-${n}-400-normal.woff2`))))) as [Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>];
-  const both = together([one, other]);
+  const file = (n: number) => new Uint8Array(readFileSync(join(root, `node_modules/@fontsource/noto-serif-sc/files/noto-serif-sc-${n}-400-normal.woff`)));
+  const both = await together([file(118), file(119)]);
   const { get_font_info: about } = await import('@myriaddreamin/typst-ts-web-compiler');
   const covers = (font: Uint8Array) => { const [{ coverage }] = (about(font) as { info: [{ coverage: number[] }] }).info; const all: number[] = []; let next = 0; coverage.forEach((run, index) => { if (index % 2) for (let n = 0; n < run; n += 1) all.push(next + n); next += run; }); return all; };
-  const [a, b, all] = [covers(one), covers(other), covers(both)];
+  const [a, b, all] = [covers(await sfnt(file(118))), covers(await sfnt(file(119))), covers(both)];
   expect(a.length).toBeGreaterThan(50);
-  expect(all).toEqual([...new Set([...a, ...b])].sort((x, y) => x - y));
+  expect(all).toEqual([...new Set([...a, ...b])].sort((one, other) => one - other));
 });
 
 test('only the letters a text has are asked for', () => {
   const slices = (name: string): [string, number][] => [[`${name}-latin`, 0], [`${name}-han`, 1]];
   const face = (name: string) => ({ '400': slices(name), '700': slices(`${name}-bold`), '400i': [], '700i': [] });
-  const letters: Letters = { cuts: [[0x20, 0x7E], [0x4E00, 0x9FFF]], engine: '', painter: '', unpacker: '', faces: { Inter: { '400': [['inter', 0]] }, 'Noto Sans SC': face('sans'), 'LXGW WenKai': face('kai'), 'Geist Mono': { '400': [['mono', 0]] }, 'STIX Two Math': { '400': [['maths', 0]] } } };
+  const letters: Letters = { cuts: [[0x20, 0x7E], [0x4E00, 0x9FFF]], engine: '', painter: '', faces: { Inter: { '400': [['inter', 0]] }, 'Noto Sans SC': face('sans'), 'LXGW WenKai': face('kai'), 'Geist Mono': { '400': [['mono', 0]] }, 'STIX Two Math': { '400': [['maths', 0]] } } };
   const files = (html: string) => wanted(letters, asTypst(sheet(html), 'sans').main).fonts.flatMap((font) => font.files);
   expect(files('<p>Rain</p>')).toEqual(['inter']);
   expect(files('<p>雨</p>')).toEqual(['inter', 'sans-han']);

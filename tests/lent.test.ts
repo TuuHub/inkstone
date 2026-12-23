@@ -247,7 +247,10 @@ test('it is given ready, and made anew when anything in it is not what it was', 
 test('each guest is told which words are theirs, and strangers that none are', async () => {
   const key = await share({ open: true, remarks: true, under: true }, 'tale-whole');
   const talk = async (name: string) => (await at(key, 'tale-two', '/remarks', { method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), name, text: `${name} was here` }), headers: { origin } })).headers.get('set-cookie')!.split(';')[0]!;
-  const [mia, leo] = [await talk('Mia'), await talk('Leo')];
+  const mia = await talk('Mia');
+  // They are told in the order they came, which two of one millisecond have none of.
+  await Bun.sleep(5);
+  const leo = await talk('Leo');
   const seen = async (as?: string) => { const { me, remarks } = await (await at(key, 'tale-two', '', as ? { headers: { cookie: as } } : {})).json() as GuestNote; return [me, ...remarks!.map(({ guest }) => guest!.id)]; };
   for (let twice = 0; twice < 2; twice += 1) {
     expect(await seen()).toEqual([null, 'guest-1', 'guest-2']);
