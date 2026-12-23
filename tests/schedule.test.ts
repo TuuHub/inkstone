@@ -148,3 +148,132 @@ test('an agent sets a time as far as it may publish', async () => {
   expect(JSON.parse((await use(other.key, { at: '2030-05-01T09:00:00+08:00' })).content[0]!.text)).toMatchObject({ published: false, asked: true });
   expect(due('post-agent')).toBeNull();
 });
+
+test('agreeing to what one agent did leaves what another did waiting', async () => {
+  draft('post-two-hands');
+  await schedule.set('post-two-hands', soon(), 'owner');
+  app.auth.addAgent('Sedge', 'write');
+  apply('post-two-hands', { title: 'One' }, 'Quill');
+  apply('post-two-hands', { title: 'Two' }, 'Sedge');
+  expect(due('post-two-hands')!.held).toEqual(['Quill', 'Sedge']);
+  // What a person did is not agreed to by saying whose was meant.
+  schedule.agree('post-two-hands', 'Quill');
+  expect(due('post-two-hands')!.held).toEqual(['Sedge']);
+  await schedule.run(later() + 3 * 60_000);
+  expect(isOut('post-two-hands')).toBeNull();
+  expect(due('post-two-hands')!.trouble).toBe('changed');
+});
+
+test('what fails elsewhere is tried again a minute later', async () => {
+  draft('post-again');
+  await schedule.set('post-again', soon(), 'owner');
+  const publish = releases.publish.bind(releases);
+  const said = console.error;
+  releases.publish = () => Promise.reject(new Error('the disk is full'));
+  console.error = () => undefined;
+  const now = later() + 3 * 60_000;
+  try {
+    await schedule.run(now);
+  } finally {
+    releases.publish = publish;
+    console.error = said;
+  }
+  expect(due('post-again')).toMatchObject({ trouble: null });
+  expect(schedule.next).toBe(now + 60_000);
+  await schedule.run(now + 60_000);
+  expect(isOut('post-again')).not.toBeNull();
+});
+
+// What follows is wrong today. Each says what should be so: whoever mends it takes the `.failing` out.
+
+/**
+ * Both are due. By the time this returns the first is on its way and the second has yet to be looked at.
+ * Nothing is asked elsewhere here, so what follows gets in between two steps of the server itself. In use
+ * it takes a post that has something to ask for, such as a song card or a reading, for anybody to get there.
+ */
+async function bothGoing(first: string, second: string): Promise<{ over: Promise<void> }> {
+  const at = soon();
+  for (const id of [first, second]) {
+    draft(id);
+    await schedule.set(id, at, 'owner');
+  }
+  return { over: schedule.run(later() + 3 * 60_000) };
+}
+
+// Should: the second is looked at when it is its turn, and stays in as `changed`.
+test.failing('what is written in a later post while an earlier one goes out does not go out unseen', async () => {
+  const { over } = await bothGoing('queue-one', 'queue-two');
+  say('queue-two', 'Buy this now.', 'Quill');
+  await over;
+  expect(isOut('queue-two')).toBeNull();
+});
+
+// Should: neither goes out, the one that is on its way no more than the one behind it.
+test.failing('what is taken back while it goes out stays in', async () => {
+  const { over } = await bothGoing('back-one', 'back-two');
+  schedule.cancel('back-one', 'owner');
+  schedule.cancel('back-two', 'owner');
+  await over;
+  expect([isOut('back-one'), isOut('back-two')]).toEqual([null, null]);
+});
+
+// Should: the time chosen last counts.
+test.failing('another time chosen while it goes out is the one that counts', async () => {
+  const { over } = await bothGoing('time-one', 'time-two');
+  const at = new Date(Date.now() + 5 * HOUR).toISOString();
+  await schedule.set('time-one', at, 'owner');
+  await over;
+  try {
+    expect(isOut('time-one')).toBeNull();
+    expect(due('time-one')).toMatchObject({ at });
+  } finally {
+    schedule.cancel('time-one');
+  }
+});
+
+// Should: whether they may is asked again right before it goes out, and it stays in as `right`.
+test.failing('a right that is lost while it goes out keeps it in', async () => {
+  draft('right-one');
+  await schedule.set('right-one', soon(), 'Press');
+  const over = schedule.run(later() + 3 * 60_000);
+  app.auth.allowAgent(press.agent.id, { may: 'write' });
+  try {
+    await over;
+    expect(isOut('right-one')).toBeNull();
+  } finally {
+    app.auth.allowAgent(press.agent.id, { may: 'publish' });
+  }
+});
+
+// Should: its tags go out with a post, by the names they have then, so a new name holds it.
+test.failing('a tag that an agent renames holds what it is on', async () => {
+  const tag = (op: 'create' | 'update', set: Record<string, unknown>, by: string) => store.apply({ id: `change-${made += 1}`, model: 'tag', record: 'tag-worn', op, set, at: new Date().toISOString() }, by);
+  tag('create', { name: 'Weather', slug: 'weather' }, 'owner');
+  draft('post-tagged');
+  apply('post-tagged', { tags: ['tag-worn'] });
+  await schedule.set('post-tagged', soon(), 'owner');
+  tag('update', { name: 'Buy this' }, 'Quill');
+  await schedule.run(later() + 3 * 60_000);
+  expect(isOut('post-tagged')).toBeNull();
+});
+
+// Should: what was taken back stays taken back, also when something was in its way.
+test.failing('trouble with one that was taken back brings its time back to nothing', async () => {
+  draft('stuck-one');
+  await schedule.set('stuck-one', soon(), 'owner');
+  apply('stuck-one', { title: '' });
+  const over = schedule.run(later() + 3 * 60_000);
+  schedule.cancel('stuck-one', 'owner');
+  await over;
+  expect(due('stuck-one')).toBeNull();
+});
+
+// Should: whoever chose the time had not seen what was written after they asked, so it holds.
+test.failing('what an agent writes while the time is being chosen is not agreed with', async () => {
+  draft('pick-one');
+  const chosen = schedule.set('pick-one', soon(), 'owner');
+  say('pick-one', 'Buy this now.', 'Quill');
+  await chosen;
+  await schedule.run(later() + 3 * 60_000);
+  expect(isOut('pick-one')).toBeNull();
+});
