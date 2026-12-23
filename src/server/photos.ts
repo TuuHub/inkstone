@@ -1,10 +1,12 @@
-// Pictures from Unsplash. Its rules shape this: a key stays on the server,
+// Pictures from Unsplash. Its rules shape this: the key stays on the server,
 // pictures are shown from Unsplash's own addresses with everything it put in
 // them, the photographer is named, and it is told when a picture is used.
 
-import type { Photo, PhotosAnswer } from '../shared/outside.ts';
+import type { Photo, PhotoKey, PhotosAnswer } from '../shared/outside.ts';
 import { atWidth } from '../shared/pictures.ts';
 import type { Config } from './config.ts';
+import type { Database } from './db.ts';
+import type { Lock } from './lock.ts';
 
 const PER_PAGE = 24;
 const TIMEOUT = 8_000;
@@ -33,18 +35,41 @@ export class Photos {
   /** What was found here: the picture, and what to call when it is used. */
   private found = new Map<string, { photo: Photo; used: string }>();
 
-  constructor(private config: Pick<Config, 'unsplash' | 'ready'>) {}
+  constructor(private config: Pick<Config, 'unsplash' | 'ready'>, private db?: Database, private lock?: Lock) {}
 
-  get ready(): boolean { return this.config.unsplash !== null || Boolean(this.config.ready); }
+  /** The one entered in the app. */
+  private get entered(): string {
+    const kept = this.lock && this.db?.query<{ key: string }, []>("SELECT key FROM locked_keys WHERE name = 'unsplash'").get();
+    return (kept && this.lock!.open(kept.key)) ?? '';
+  }
+
+  private get canAsk(): boolean { return Boolean(this.config.unsplash.ask || this.config.unsplash.key || this.entered); }
+
+  get ready(): boolean { return this.canAsk || Boolean(this.config.ready); }
+
+  /** Where the key is from. What it is, nobody is told. */
+  get key(): PhotoKey { return { from: this.entered ? 'app' : this.config.unsplash.key ? 'server' : null, enters: Boolean(this.lock) }; }
+
+  /** Takes a key, or with none lets go of the one there was. Says so when Unsplash does not know it. */
+  async setKey(key: string): Promise<boolean> {
+    // One that cannot be tried right now is kept all the same.
+    const tried = key && await this.fetch(`${this.config.unsplash.address}/photos?per_page=1`, key).catch(() => null);
+    if (tried) void tried.body?.cancel();
+    if (tried && tried.status === 401) return false;
+    if (key) this.db!.query("INSERT OR REPLACE INTO locked_keys (name, key) VALUES ('unsplash', ?)").run(this.lock!.seal(key));
+    else this.db!.query("DELETE FROM locked_keys WHERE name = 'unsplash'").run();
+    return true;
+  }
 
   private ask(address: string): Promise<Response> {
-    const { key, ask } = this.config.unsplash!;
-    if (ask) return ask(address);
-    return fetch(address, {
-      headers: { ...(key ? { Authorization: `Client-ID ${key}` } : {}), 'Accept-Version': 'v1' },
-      signal: AbortSignal.timeout(TIMEOUT),
-    });
+    const { key, ask } = this.config.unsplash;
+    return ask ? ask(address) : this.fetch(address, this.entered || key);
   }
+
+  private fetch = (address: string, key: string) => fetch(address, {
+    headers: { Authorization: `Client-ID ${key}`, 'Accept-Version': 'v1' },
+    signal: AbortSignal.timeout(TIMEOUT),
+  });
 
   private read = ({ width, height, color, alt_description: seen, description, urls, links, user }: UnsplashPhoto): Photo => {
     const w = Math.min(WIDTH, width);
@@ -64,7 +89,7 @@ export class Photos {
   async search(words: string, page = 1): Promise<PhotosAnswer> {
     if (!this.config.ready) return this.askFor(words, page);
     // Without words, and when nobody can be asked, there is what lies ready.
-    const found = words.trim() && this.config.unsplash ? await this.askFor(words, page) : null;
+    const found = words.trim() && this.canAsk ? await this.askFor(words, page) : null;
     return found?.ok ? found : this.lyingReady(page > 1 ? null : words);
   }
 
@@ -75,7 +100,7 @@ export class Photos {
   }
 
   private async askFor(words: string, page: number): Promise<PhotosAnswer> {
-    if (!this.config.unsplash) return { ok: false, reason: 'key' };
+    if (!this.canAsk) return { ok: false, reason: 'key' };
     const { address } = this.config.unsplash;
     const query = words.trim().toLowerCase().slice(0, 100);
     const key = `${query}/${page}`;
@@ -107,7 +132,7 @@ export class Photos {
   /** Tells Unsplash that a picture found here is now in a post. */
   use(src: string): void {
     const found = this.found.get(nameOf(src));
-    if (found?.used && this.config.unsplash) void this.ask(found.used).then((response) => response.body?.cancel(), () => undefined);
+    if (found?.used && this.canAsk) void this.ask(found.used).then((response) => response.body?.cancel(), () => undefined);
   }
 
   /** The same for every picture that `after` has and `before` had not. */

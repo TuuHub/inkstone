@@ -12,6 +12,7 @@ import { ask, NoPhotos } from './answers.ts';
 import { usedBefore } from './glimpses.ts';
 import { Icon } from './icons.tsx';
 import { useGlimpses, useWorld } from './library.tsx';
+import { openSetting } from './settings.ts';
 import { isPicture, PICTURES } from './sync/files.ts';
 import { Button, composing, Dialog, say, useLatest } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
@@ -39,6 +40,7 @@ export interface PicturesProps {
 }
 
 export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = false }: PicturesProps) {
+  const { library } = useWorld();
   const [query, setQuery] = React.useState(lastWords);
   const [words, setWords] = React.useState(lastWords);
   const [over, setOver] = React.useState(false);
@@ -67,10 +69,10 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
   const take = (list: File[]) => { if (list.length) { leave(); onFiles(many ? list : list.slice(0, 1)); } };
   // What was used before can be searched without a key as well.
   const hint = trouble === 'key' && !used.length && !words ? t('Paste an image address') : t('Search or paste a link');
-  const why = trouble === 'key' ? (
+  const why = trouble === 'key' ? !library.owner ? t('Unsplash search needs a key from the owner') : (
     <Rich
-      of="To search {unsplash}, set {key} on the server"
-      with={{ unsplash: <a href="https://unsplash.com/oauth/applications" target="_blank" rel="noreferrer">Unsplash</a>, key: <code>UNSPLASH_ACCESS_KEY</code> }}
+      of="To search Unsplash, {add} an Access Key"
+      with={{ add: <button type="button" onClick={() => { leave(); openSetting({ section: 'data', name: 'Unsplash', icon: 'key' }); }}>{t('add@key')}</button> }}
     />
   ) : trouble === 'limit' ? t('Unsplash has had enough for now, try later')
     : trouble && <>{t('Cannot reach Unsplash')} <button type="button" onClick={() => void (photos.length ? found.fetchNextPage() : found.refetch())}>{t('Try again')}</button></>;

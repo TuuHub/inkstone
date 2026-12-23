@@ -1,15 +1,15 @@
-// Searches Unsplash for every Inkstone that has no key: a program that anybody
-// runs cannot carry one, and Unsplash does not want its users to sign up for
-// theirs. It passes on what an Inkstone asks and nothing else, and says only what
-// is shown there. An address is counted and not kept beside what it looked for.
+// Searches Unsplash for everybody who tries the demo, with the demo's own key. All
+// of them share what Unsplash allows in an hour: so an answer is kept for as long,
+// and nobody takes it all. It is reached from inside only, and passes on nothing
+// but what is shown.
 
 import type { Config } from '../src/server/config.ts';
 
 const HOUR = 60 * 60_000;
 const API = 'https://api.unsplash.com';
 const TIMEOUT = 8_000;
-/** Unsplash counts its answers by the hour, for all of us together. */
-const EACH = 100;
+/** New answers for one visitor in an hour. */
+const EACH = 20;
 const MOST_KEPT = 1000;
 /** Once it has had enough, it is left alone this long. */
 const RESTS = 5 * 60_000;
@@ -32,17 +32,13 @@ export class Relay {
 
   constructor(private key: string, private api = API, private now = Date.now) {}
 
-  /** For a library in this same process. */
-  reachedBy(who: string): NonNullable<Config['unsplash']> {
-    // The origin only makes it an address; nobody goes there.
-    return { key: '', address: 'http://here/unsplash', ask: (address) => this.answer(new Request(address), who) };
-  }
-
-  /** `from`: who is counted. */
-  async answer(request: Request, from: string): Promise<Response> {
-    const { pathname, searchParams, origin } = new URL(request.url);
-    const { status, body } = request.method === 'GET' ? await this.find(pathname.replace(/^\/unsplash/u, ''), searchParams, from) : say(405, '');
-    return Response.json(Array.isArray(body) || 'results' in body ? asSeenFrom(`${origin}/unsplash`, body as Found[] | { results: Found[] }) : body, { status, headers: { 'Cache-Control': 'no-store' } });
+  /** What a visitor's library asks in place of Unsplash. `who` is counted. */
+  reachedBy(who: string): Config['unsplash'] {
+    return { key: '', address: API, ask: async (address) => {
+      const { pathname, searchParams } = new URL(address);
+      const { status, body } = await this.find(pathname, searchParams, who);
+      return Response.json(body, { status });
+    } };
   }
 
   private find(path: string, asked: URLSearchParams, from: string): Promise<Answer> | Answer {
@@ -98,9 +94,3 @@ export class Relay {
 /** Only what is shown, so that this is of no use for anything else. */
 const shown = ({ width, height, color, alt_description, description, urls, links, user }: Found): Found =>
   ({ width, height, color, alt_description, description, urls: { raw: urls.raw }, links: { download_location: links.download_location }, user: { name: user.name, links: { html: user.links.html } } });
-
-/** That a photo is used is said here as well, since Unsplash asks for the key there. */
-function asSeenFrom(here: string, body: Found[] | { results: Found[] }): object {
-  const through = (photo: Found) => { const { pathname, search } = new URL(photo.links.download_location); return { ...photo, links: { download_location: `${here}${pathname}${search}` } }; };
-  return Array.isArray(body) ? body.map(through) : { ...body, results: body.results.map(through) };
-}

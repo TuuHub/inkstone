@@ -1,6 +1,6 @@
 import type { Issue } from '../shared/checks.ts';
 import type { Ability, Lent, Permission } from '../shared/may.ts';
-import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
+import type { CreditModel, PhotoKey, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
 import type { Block, Part, Shared, ShareHow } from '../shared/model.ts';
 import type { Past } from '../shared/past.ts';
 import type { Prefs } from '../shared/prefs.ts';
@@ -363,6 +363,8 @@ export const api = {
   },
   ask: (question: string, more: { around?: string; problem?: string; lang?: string }) => post<{ parts: AnswerPart[] }>('ask', { question, ...more }).then(({ parts }) => parts),
   photos: (words: string, page: number, signal?: AbortSignal) => get<PhotosAnswer>(`photos?q=${encodeURIComponent(words)}&page=${page}`, signal),
+  photoKey: () => get<PhotoKey>('photos/key'),
+  setPhotoKey: (key: string) => ask<PhotoKey>('PUT', 'photos/key', { key }),
   /** Unsplash asks to hear which of its pictures end up somewhere. */
   usePhoto: (src: string) => post('photos', { src }),
   /** What a page says about itself, for a link card. */

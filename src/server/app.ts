@@ -29,6 +29,7 @@ import { Outlets } from './outlets.ts';
 import { nameOf } from './library-tools.ts';
 import { Notices } from './notices.ts';
 import { People, Sight, type Member } from './people.ts';
+import type { Lock } from './lock.ts';
 import { Photos } from './photos.ts';
 import { Preferences } from './prefs.ts';
 import { Releases } from './release.ts';
@@ -85,12 +86,14 @@ interface Under {
   reach?: ConstructorParameters<typeof Events>[5];
   /** Copies of the database, where there is somewhere to put them. */
   backups?: Backups;
+  /** For keys that are entered in the app. Without it they are only taken from outside. */
+  lock?: Lock;
 }
 
 /** The parts of the app, put together. The doors open onto these. */
 export type House = ReturnType<typeof build>;
 
-function build(config: Config, { db, ground, pages, times, reach, backups }: Under) {
+function build(config: Config, { db, ground, pages, times, reach, backups, lock }: Under) {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
@@ -148,7 +151,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const introduce = () => tell(({ me }) => youAre(me));
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
   const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', you: { id, may, without, spaces, places, ...people.known(me) } }; };
-  const photos = new Photos(config);
+  const photos = new Photos(config, db, lock);
   const likes = (person: string): FromServer => ({ type: 'prefs', prefs: prefs.of(person) });
   /** Every page of theirs that is open turns at once. Says what is wrong with it, or nothing. */
   const prefer = (person: string, set: Record<string, unknown>): string | null => {

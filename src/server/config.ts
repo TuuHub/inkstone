@@ -34,8 +34,8 @@ export interface Config {
   draft: string | null;
   songSources: (SongSource & { lookup: string })[];
   site: { post: string; translation: string } | null;
-  /** Where the picture search asks, and as whom. Without a key it is the one that is there for all. `ask` answers in place of the network. */
-  unsplash: { key: string; address: string; ask?: (address: string) => Promise<Response> } | null;
+  /** Where the picture search asks, and as whom. The key may also be entered in the app. `ask` answers in place of the network. */
+  unsplash: { key: string; address: string; ask?: (address: string) => Promise<Response> };
   /** Who answers questions about how to write something. */
   ask: { address: string; key: string; model: string } | null;
   /** Called when something goes out or comes back in. A deploy hook will do. */
@@ -75,7 +75,7 @@ export function configFrom(file: ConfigFile, env: Record<string, string | undefi
     draft: file.draft ?? null,
     songSources,
     site: file.site ? { post: file.site.post, translation: file.site.translation ?? file.site.post } : null,
-    unsplash: photosFrom(env.UNSPLASH_ACCESS_KEY?.trim() ?? '', bare(env.UNSPLASH_ADDRESS)),
+    unsplash: { key: env.UNSPLASH_ACCESS_KEY?.trim() ?? '', address: bare(env.UNSPLASH_ADDRESS) || 'https://api.unsplash.com' },
     ask: env.ASK_URL && env.ASK_MODEL ? { address: env.ASK_URL, key: env.ASK_KEY ?? '', model: env.ASK_MODEL } : null,
     hook: env.SITE_HOOK || null,
     siteToken: env.SITE_TOKEN || null,
@@ -100,11 +100,6 @@ function originFrom(said: string | undefined, port: number): string {
   if (/[^/]/u.test(pathname) || search || hash || username) throw wrong('has to be a host of its own, without a path');
   return origin;
 }
-
-/** Unsplash wants nobody to have to sign up for a key only to use a program, and keeps keys out of public code: so there is one place that asks for all who have none. */
-const PHOTOS_FOR_ALL = 'https://inkstone.tuuhub.com/unsplash';
-const photosFrom = (key: string, address: string): Config['unsplash'] =>
-  /^(?:off|no|false|0)$/iu.test(address) ? null : { key, address: address || (key ? 'https://api.unsplash.com' : PHOTOS_FOR_ALL) };
 
 const bare = (address = '') => address.trim().replace(/\/+$/u, '');
 

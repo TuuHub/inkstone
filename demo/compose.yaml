@@ -14,7 +14,7 @@ services:
       ORIGIN: ${ORIGIN:?Where browsers reach it, such as https://demo.example.com}
       # The header a proxy in front puts a visitor's address in, such as CF-Connecting-IP.
       ADDRESS_HEADER: ${ADDRESS_HEADER:-}
-      # Optional: search Unsplash, here and for every Inkstone that has no key of its own.
+      # Optional: search Unsplash for pictures. Without it there are the demo's own.
       UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
     volumes: ["data:/data"]
     mem_limit: 1g

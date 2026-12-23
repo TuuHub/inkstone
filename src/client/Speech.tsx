@@ -11,7 +11,7 @@ import { api, Refused } from './api.ts';
 import { hear, mayHear, quiet, useHearing } from './hearing.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { Area, Choose, Group, Line, NoAnswer, SetRow as Row } from './parts.tsx';
-import { Pic, Pics, SwitchRow } from './settings/parts.tsx';
+import { KeyRow, Pic, Pics, SwitchRow } from './settings/parts.tsx';
 import { Button, say } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
@@ -114,32 +114,9 @@ function Service({ settings: { choice, keys, owner, models: { lines, fixed } } }
   );
 }
 
-function Key({ maker, there }: { maker: Maker; there: boolean }) {
-  const [open, setOpen] = React.useState(false);
-  const [key, setKey] = React.useState('');
-  const [busy, setBusy] = React.useState(false);
-  const save = (next: string) => {
-    setBusy(true);
-    api.setSpeechKey(maker, next).then((now) => { void heard(ask.speech, now); setKey(''); setOpen(false); }, (error: unknown) => (error instanceof Refused && error.data.error === 'demo' ? say(t('The demo keeps no API tokens'), { bad: true }) : failed())).finally(() => setBusy(false));
-  };
-  return (
-    <Row icon="key" name="API Token">
-      {there && !open ? (
-        <>
-          <span className="set-aside">{t('Set@key')}</span>
-          <Button kind="plain" onClick={() => setOpen(true)}>{t('Replace')}</Button>
-          <Button icon="trash" label={t('Delete')} disabled={busy} onClick={() => save('')} />
-        </>
-      ) : (
-        <form className="set-token" onSubmit={(event) => { event.preventDefault(); if (key.trim()) save(key.trim()); }}>
-          <input className="field" type="password" autoComplete="off" autoFocus={open} aria-label="API Token" placeholder={maker === 'custom' ? t('Optional@key') : t('Enter API token')} value={key} onChange={(event) => setKey(event.target.value)} />
-          {(key || !there) && <Button kind={key.trim() ? 'main' : 'plain'} type="submit" disabled={busy || !key.trim()}>{t('Save')}</Button>}
-          {there && !key && <Button onClick={() => setOpen(false)}>{t('Cancel')}</Button>}
-        </form>
-      )}
-    </Row>
-  );
-}
+const Key = ({ maker, there }: { maker: Maker; there: boolean }) => (
+  <KeyRow name="API Token" there={there ? t('Set@key') : null} placeholder={maker === 'custom' ? t('Optional@key') : t('Enter API token')} onSave={(key) => api.setSpeechKey(maker, key).then((now) => heard(ask.speech, now))} />
+);
 
 // --- How it sounds -----------------------------------------------------------------------
 

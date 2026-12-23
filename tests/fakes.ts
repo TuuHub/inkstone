@@ -31,10 +31,10 @@ export class Place {
 
   /** With copies of the database only where a test is about them. */
   async start({ copies = false } = {}): Promise<this> {
-    const { Folder, openDatabase, readConfig, start } = await import('../src/server/machine.ts');
+    const { Folder, lockIn, openDatabase, readConfig, start } = await import('../src/server/machine.ts');
     const db = openDatabase(this.file);
     const backups = copies ? new (await import('../src/server/backup.ts')).Backups(db, join(this.folder, 'copies')) : undefined;
-    const { app, server } = start(readConfig({ PORT: String(this.port), ORIGIN: this.origin, ...this.env }, this.folder), { db, dist: this.folder, ground: new Folder(join(this.folder, 'media')), backups });
+    const { app, server } = start(readConfig({ PORT: String(this.port), ORIGIN: this.origin, ...this.env }, this.folder), { db, dist: this.folder, ground: new Folder(join(this.folder, 'media')), backups, lock: lockIn(this.folder) });
     this.up = { app, server, db, backups };
     const code = app.auth.makeLink().split('#')[1]!;
     const answer = await RealFetch(`${this.origin}/api/login/link`, { method: 'POST', body: JSON.stringify({ code }), headers: { origin: this.origin } });

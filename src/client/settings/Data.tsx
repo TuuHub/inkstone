@@ -18,6 +18,7 @@ import { late } from '../sync/renew.ts';
 import { Button, Menu, Pop, say } from '../ui/ui.tsx';
 import { bring } from './bring.ts';
 import { Backups } from './Copies.tsx';
+import { PhotoKey } from './PhotoKey.tsx';
 import { Pic, Pics, SwitchRow } from './parts.tsx';
 import { Storage } from './Storage.tsx';
 
@@ -182,6 +183,7 @@ export function Data() {
   return (
     <>
       {allows(world, 'manage', 'all') && <Storage />}
+      {world.library.owner && <PhotoKey />}
       {world.library.owner && <Backups />}
       <Import />
       <Export />

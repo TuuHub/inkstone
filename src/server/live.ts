@@ -9,7 +9,7 @@ import type { App } from './app.ts';
 import { Backups } from './backup.ts';
 import type { Config } from './config.ts';
 import { Drive } from './drive.ts';
-import { DATA, Folder, openDatabase, start } from './machine.ts';
+import { DATA, Folder, lockIn, openDatabase, start } from './machine.ts';
 
 const FILES = ['', '-wal', '-shm'];
 export const move = (from: string, to: string) => { for (const end of FILES) { rmSync(to + end, { force: true }); if (existsSync(from + end)) renameSync(from + end, to + end); } };
@@ -33,6 +33,7 @@ export function carryOver(from: string, to: string): void {
   try {
     db.query('ATTACH ? AS old').run(from);
     db.exec(`INSERT OR IGNORE INTO speech_keys (maker, key) SELECT maker, key FROM old.speech_keys;
+      INSERT OR IGNORE INTO locked_keys (name, key) SELECT name, key FROM old.locked_keys;
       INSERT OR IGNORE INTO sessions (hash, expires_at, device, created_at, seen_at, person) SELECT hash, expires_at, device, created_at, seen_at, person FROM old.sessions WHERE person = 'owner';
       UPDATE about SET id = lower(hex(randomblob(8)));`);
   } finally { db.close(); }
@@ -55,7 +56,7 @@ export class Live {
     this.db = openDatabase(this.file);
     const drive = Drive.able() ? new Drive(this.db, this.folder, (path) => this.goBack(path)) : undefined;
     this.backups = new Backups(this.db, join(this.folder, 'backups'), Infinity, drive, (path) => this.goBack(path));
-    const { app, server } = start(this.config(), { db: this.db, ground: new Folder(join(this.folder, 'media')), backups: this.backups, ...this.rest });
+    const { app, server } = start(this.config(), { db: this.db, ground: new Folder(join(this.folder, 'media')), backups: this.backups, lock: lockIn(this.folder), ...this.rest });
     this.app = app;
     this.server = server as Bun.Server<unknown>;
     this.backups.begin();

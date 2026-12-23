@@ -15,7 +15,9 @@ import { asNamed, PREVIEW_LIMIT } from '../files.ts';
 import { allModels, providerMark, searchModels } from '../outside.ts';
 import { previewPiece } from '../preview.ts';
 import { WidgetTrouble } from '../widgets/index.ts';
-import { done, json, no, reads, runs, sent, writes, type Env } from './door.ts';
+import { done, json, no, owner, reads, runs, sent, writes, type Env } from './door.ts';
+
+const KEY_LIMIT = 1000;
 
 /** It did not come to anything, and the log says why. */
 const failed = (what: string) => (error: unknown) => { console.error(what, error); return null; };
@@ -44,6 +46,14 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
       return found?.response.ok ? keep(asNamed(found.response, found.at)) : no(404, 'address');
     })
     .get('/photos', writes, async ({ req }) => json(await photos.search(req.query('q') ?? '', Math.max(1, Math.min(200, Math.trunc(Number(req.query('page'))) || 1)))))
+    .get('/photos/key', owner, () => json(photos.key))
+    .put('/photos/key', owner, async (c) => {
+      // A public demo is no place for anybody's key.
+      if (config.demo) return no(403, 'demo');
+      const { key } = await sent<{ key: string }>(c);
+      if (!photos.key.enters || typeof key !== 'string' || key.length > KEY_LIMIT || /[^\x21-\x7e]/u.test(key.trim())) return no(400, 'key');
+      return await photos.setKey(key.trim()) ? json(photos.key) : no(400, 'refused');
+    })
     .post('/photos', writes, async (c) => {
       const { src } = await sent<{ src: string }>(c);
       photos.use(String(src ?? ''));

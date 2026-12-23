@@ -2,7 +2,7 @@
 // folder, the app's pages from the build, and one port for all of it.
 
 import * as sqlite from 'bun:sqlite';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { open, rename, unlink } from 'node:fs/promises';
 import { join, normalize } from 'node:path';
@@ -13,6 +13,7 @@ import type { Backups } from './backup.ts';
 import { configFrom, type Config, type ConfigFile } from './config.ts';
 import { prepare, type Database } from './db.ts';
 import { MEDIA_LIMIT, type Coming, type Ground } from './files.ts';
+import { LOCK_BYTES, lockWith, type Lock } from './lock.ts';
 import { keepListIn } from './outside.ts';
 import { cutPng } from './png.ts';
 
@@ -35,6 +36,18 @@ export function openDatabase(path?: string): Database & { close(): void } {
   // change is on the disk, so it has to be there even if the power goes next.
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 5000;');
   return prepare(db);
+}
+
+/** What opens the keys in the database is a file beside it. It is in no copy. */
+export function lockIn(folder: string): Lock {
+  const path = join(folder, 'lock.key');
+  return lockWith((make) => {
+    if (existsSync(path)) return readFileSync(path);
+    if (!make) return null;
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path, randomBytes(LOCK_BYTES), { mode: 0o600, flush: true });
+    return readFileSync(path);
+  });
 }
 
 /** Waits until it is on the disk itself, or as near as the system can tell. */
@@ -230,9 +243,9 @@ export const sockets: Bun.WebSocketHandler<Peer> = {
   message({ data }, message) { data.to.hear(data.line!, message); },
 };
 
-export function start(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times, reach, ground = new Folder(), port = config.port, backups }: { db?: Database; dist?: string; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number; backups?: Backups } = {}): { app: App; server: Bun.Server<Peer> } {
+export function start(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times, reach, ground = new Folder(), port = config.port, backups, lock = lockIn(DATA) }: { db?: Database; dist?: string; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number; backups?: Backups; lock?: Lock } = {}): { app: App; server: Bun.Server<Peer> } {
   keepListIn(lists);
-  const app = createApp(config, { db, ground, pages: pagesFrom(dist), times, reach, backups });
+  const app = createApp(config, { db, ground, pages: pagesFrom(dist), times, reach, backups, lock });
   app.files.learn(ground.list());
   const server = Bun.serve<Peer>({
     port,

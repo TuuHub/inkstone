@@ -55,8 +55,7 @@ All of these are optional. On Cloudflare they are vars and secrets.
 
 | Variable | What it is for |
 | --- | --- |
-| `UNSPLASH_ACCESS_KEY` | Search Unsplash with [a key of your own](#pictures-from-unsplash) |
-| `UNSPLASH_ADDRESS` | `off`: no pictures from Unsplash |
+| `UNSPLASH_ACCESS_KEY` | Search for [pictures on Unsplash](#pictures-from-unsplash) |
 | `ASK_URL`, `ASK_KEY`, `ASK_MODEL` | A model that answers in the writing help. Any service with an OpenAI-style chat address. |
 | `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `UPDATES` | `off`: never look for a [newer version](#update) |
@@ -68,6 +67,12 @@ A bucket connected in the app goes before one set here.
 
 ### Pictures from Unsplash
 
-The search works without a key. It then goes through `inkstone.tuuhub.com`, which sees the words, the address of your server and which photo is used, and asks Unsplash for you. Everybody without a key shares what Unsplash allows in an hour.
+The search needs an Access Key from Unsplash, which is free:
 
-With a key of your own, your server asks Unsplash directly. Make an application at [Unsplash](https://unsplash.com/oauth/applications) and set its Access Key as `UNSPLASH_ACCESS_KEY`.
+1. Make an application at [Unsplash](https://unsplash.com/oauth/applications).
+2. Copy its **Access Key**. The Secret Key is not needed.
+3. Paste it under **Settings, Data**, beside **Access Key**. Only the owner can.
+
+A new key is good for 50 searches an hour. After **Apply for Production** at Unsplash it is 1000.
+
+The key is locked before it is stored, is never shown again, and is in no backup. `lock.key` in the data folder opens it, so keep that file to yourself. `UNSPLASH_ACCESS_KEY` works as well, and is the only way on Cloudflare. A key entered in the app goes before it.

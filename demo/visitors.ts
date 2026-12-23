@@ -129,7 +129,7 @@ export class Visitors {
   static async start(folder: string, config: Config, pages: Pages, limits: Partial<Limits> = {}, now = Date.now, relay: Relay | null = null): Promise<Visitors> {
     mkdirSync(join(folder, 'visitors'), { recursive: true });
     const media = new Map<string, string>();
-    const all = new Visitors(folder, { ...config, unsplash: null, ready: readyHere((name) => media.get(name)!) }, pages, limits, now, relay);
+    const all = new Visitors(folder, { ...config, ready: readyHere((name) => media.get(name)!) }, pages, limits, now, relay);
     const db = openDatabase(':memory:');
     all.demo = createApp(all.config, { db, ground: all.shared, pages });
     for (const [name, address] of await fill(all.demo)) media.set(name, address);
@@ -350,7 +350,6 @@ export class Visitors {
   async fetch(request: Request, server: Bun.Server<Peer>): Promise<Response | undefined> {
     const { pathname } = new URL(request.url);
     const [, area, ...rest] = pathname.split('/');
-    if (area === 'unsplash') return this.relay?.answer(request, this.from(request, server)) ?? Response.json({ error: 'key' }, { status: 401 });
     if (area === 'oauth' || area === '.well-known') return this.signIn(request, rest[0], this.from(request, server));
     const theirs = area === 'draft' && !this.of(request) ? this.behind(rest[0]) : undefined;
     if (theirs) return this.pass(request, theirs, server);
