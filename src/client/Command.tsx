@@ -89,20 +89,27 @@ export function Command({ onClose }: { onClose: () => void }) {
 
   // Texts are searched too, from this browser's own copy.
   const [texts, setTexts] = React.useState<ReadonlyMap<string, ReadonlyMap<string, string>>>(new Map());
-  // On a new device they come in one after the other, also while somebody looks.
-  const held = sync.copies().size;
+  // On a new device they come in one after the other, also while somebody looks. Revisions only grow.
+  const held = React.useSyncExternalStore(sync.subscribe, () => { let sum = 0; for (const rev of sync.copies().values()) sum += 1 + (rev ?? 0); return sum; });
+  const seen = React.useRef(new Map<string, { rev: number | null; text: string }>());
   React.useEffect(() => {
     let current = true;
     void (async () => {
-      const found = new Map<string, Map<string, string>>();
-      for (const body of sync.copies().keys()) {
-        const post = postOfBody(body);
+      const copies = sync.copies();
+      for (const [body, rev] of copies) {
+        // Only what is new: with a thousand of them, reading all for each that comes in would never end.
+        if (rev !== null && seen.current.get(body)?.rev === rev) continue;
         // A space where a block ends, or two words would be one.
         const text = await sync.glance(body, (doc) => { const node = read(doc); return node.textBetween(0, node.content.size, ' ', ' '); });
-        found.set(post, (found.get(post) ?? new Map<string, string>()).set(body, text));
+        seen.current.set(body, { rev, text });
         if (!current) return;
       }
-      setTexts(found);
+      const found = new Map<string, Map<string, string>>();
+      for (const [body, { text }] of seen.current) if (copies.has(body)) {
+        const post = postOfBody(body);
+        found.set(post, (found.get(post) ?? new Map<string, string>()).set(body, text));
+      }
+      React.startTransition(() => setTexts(found));
     })();
     return () => { current = false; };
   }, [sync, read, held]);
