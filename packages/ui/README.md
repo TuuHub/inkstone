@@ -2,7 +2,11 @@
 
 What [Inkstone](https://github.com/TuuHub/inkstone) looks like, for the app and for any page that wants to look the same: measures and colours as CSS custom properties, and parts for React. Calm, warm greys, light and dark, made for Chinese and Latin letters side by side. A menu that hangs on its button on a desk comes up from below on a phone.
 
-It is not on npm yet. `bun run gallery` in the root of the repository shows every measure and part on one page.
+```sh
+npm install inkstone-ui
+```
+
+`bun run gallery` in the root of the repository shows every measure and part on one page.
 
 ```tsx
 import { Button, Menu, Notes, Over, Pop, say, sure } from 'inkstone-ui';
