@@ -217,7 +217,10 @@ export async function keepAsTemplate(world: World, post: Post): Promise<void> {
   const { sync } = world;
   const space = keepsIn(world, post.space);
   if (!space) return;
-  const texts = await Promise.all(langsOf(post).map(async (lang) => [lang, (await textIn(world, post, lang, lang === post.lang))!] as const));
+  const texts = await Promise.all(langsOf(post).map(async (lang) => {
+    await isHere(world, bodyId(post, lang));
+    return [lang, (await textIn(world, post, lang, lang === post.lang))!] as const;
+  }));
   if (waits(texts.map(([, text]) => text))) return;
   const { lang, langs } = post;
   // Homework 3 is one of many, and the next one is not due on the same day.
@@ -257,6 +260,7 @@ export async function keepSnippet(world: World, name: string, from: Post | undef
 
 /** What a snippet holds, with its blanks written in for the text it goes into. */
 export async function snippetFor(world: World, snippet: Post, into: Post | undefined, lang: string): Promise<JSONContent[]> {
+  await isHere(world, bodyId(snippet, snippet.lang));
   const text = await textIn(world, snippet, snippet.lang, true);
   // One that goes into another of its kind keeps its blanks: they are for whoever uses that.
   return (into?.keptAs ? text! : filled(text!, blanksIn(world, into ?? { authors: [] }, lang))).content ?? [];

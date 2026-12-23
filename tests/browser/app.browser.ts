@@ -425,6 +425,22 @@ test('a post is kept as a template to begin others as', async ({ inside: page })
   await expect(page.locator('.head').getByRole('button', { name: 'Publish' })).toHaveCount(0);
 });
 
+test('a post is kept as a template with its text, though that has yet to come', async ({ inside: page }) => {
+  // Nothing of what is written in this one is in the browser, and the line takes its time over texts.
+  await page.evaluate(async () => { for (const { name } of await indexedDB.databases()) indexedDB.deleteDatabase(name!); });
+  await page.routeWebSocket(/\/sync/u, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((said) => { if (typeof said === 'string') socket.send(said); else setTimeout(() => socket.send(said), 4000); });
+  });
+  await page.goto('/p/demo-books');
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Template', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save as template' }).click();
+  await page.getByRole('button', { name: 'Open' }).click();
+  await expect(page.getByText('are filled in when used')).toBeVisible();
+  await expect(textOf(page)).not.toHaveText('');
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true });
   test('a post opens and can be written in', async ({ inside: page }) => {
