@@ -1,12 +1,13 @@
 import * as React from 'react';
 
-import { isLent, langsOf, postOfBody, type Post } from '#core/shared/model.ts';
+import { isLent, MAIN, langsOf, postOfBody, type Post } from '#core/shared/model.ts';
 import { t, titled } from '#core/shared/words.ts';
 import { archive, copyUrl, newPost } from './actions.ts';
 import { useShell } from './shell.ts';
 import { DOCS } from './Docs.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
-import { openTo } from './spaces.tsx';
+import { openTo, spaceName, spacesOf } from './spaces.tsx';
+import { setSpace } from './SpaceSettings.tsx';
 import { allows, languageName, titleOf, useKeptPosts, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
@@ -20,6 +21,9 @@ import { iconOf, newAs, templatesOf, titleIn } from './templates.ts';
 import { Dialog, Picker, type Choice } from './ui/ui.tsx';
 
 interface Act extends Choice { words: string; name: IconName; run: () => void }
+
+/** What is on the panel of a space. The first site always goes out. */
+const MANNERS = [t('Publish to site'), t('Manual order'), t('Writing status'), t('Start from template'), t('Writing conventions')];
 
 export function Command({ onClose }: { onClose: () => void }) {
   const world = useWorld();
@@ -67,6 +71,12 @@ export function Command({ onClose }: { onClose: () => void }) {
     ...DOCS.map(([doc, label, name], index): Act => ({ id: `doc:${doc}`, name: index ? name : 'book', label: index ? `${t('Docs')} › ${label}` : t('Docs'), words: 'docs manual help wendang bangzhu', run: () => go(to.doc(doc)) })).slice(0, words ? undefined : 1),
     { id: 'shortcuts', keys: KEYS.guide, name: 'keyboard', label: t('Shortcuts'), words: 'shortcuts keyboard kuaijiejian', run: openShortcuts },
     ...findSettings(world, query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
+    // What a space is like is on a panel of its own, which its menu opens.
+    ...(words && allows(world, 'manage', 'all') ? spacesOf(world).filter(({ id }) => !isLent(id)).map((space): Act => ({
+      id: `space:${space.id}`, name: 'gear', label: `${spaceName(space)} › ${MANNERS.slice(space.id === MAIN ? 1 : 0).find((name) => name.toLowerCase().includes(words)) ?? t('Settings')}`,
+      words: 'space settings sort order status template conventions kongjian paixu zhuangtai muban yueding shezhi 空间 设置',
+      run: () => setSpace(space.id),
+    })) : []),
     ...FONT_NAMES.filter(([font]) => font !== (prefs().font ?? settings.font)).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => prefer({ font }) })),
     { id: 'light', name: 'sun', label: t('Light'), words: 'light theme qianse', run: () => setTheme('light') },
     { id: 'dark', name: 'moon', label: t('Dark'), words: 'dark theme shense', run: () => setTheme('dark') },
