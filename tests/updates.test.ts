@@ -78,8 +78,9 @@ test('those who run it are told, and so are agents', async () => {
   writeFileSync(join(at.folder, 'index.html'), '<title></title>');
   await at.start();
   const get = async (cookie = at.cookie) => await real(`${at.origin}/api/version`, { headers: { cookie } });
-  expect(await (await get()).json()).toBeNull();
   const { updates } = at.up!.app;
+  updates.now = '0.0.0';
+  expect(await (await get()).json()).toBeNull();
   updates.now = '1.2.0';
   updates.ask = async () => ({ version: '1.3.0', url: url('1.3.0') });
   expect(await (await get()).json()).toEqual({ now: '1.2.0', newer: { version: '1.3.0', url: url('1.3.0') }, asked: true });

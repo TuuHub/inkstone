@@ -141,6 +141,8 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
           close();
         }
         if (event.key !== 'Escape') return;
+        // The dialog it was opened in stays.
+        event.preventDefault();
         event.stopPropagation();
         close();
         if (anchor instanceof HTMLElement) anchor.focus();

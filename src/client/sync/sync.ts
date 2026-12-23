@@ -866,6 +866,8 @@ export class Sync {
   private want(body: string): void {
     const text = this.texts.get(body);
     if (text) {
+      // Not let go of before the answer is here, or nobody would hear it.
+      text.level = false;
       this.ask(body, text);
       return;
     }

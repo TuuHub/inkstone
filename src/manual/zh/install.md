@@ -94,7 +94,7 @@ bun run deploy
 curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>'
 ```
 
-最后一行会返回登录链接。在地址后面加上 `?minutes=`，可以延长有效时间，最长一天。
+最后一行会返回登录链接。第一次部署后，地址可能有一分钟左右会报错，等一下再运行这一行即可。在地址后面加上 `?minutes=`，可以延长有效时间，最长一天。
 
 单个文件最大 100 MB，Business 套餐是 200 MB，这是 Cloudflare 的限制。
 

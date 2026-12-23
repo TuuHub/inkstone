@@ -2,7 +2,12 @@ name: Packages
 
 # Puts up on npm every package whose version is not there yet. Started by hand.
 # npm knows this file by its name, as a trusted publisher, so no token is kept here.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: One folder of packages, such as ui. Empty means all of them.
+        default: ''
 
 permissions:
   contents: read
@@ -27,8 +32,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun test packages
       - name: Publish what is new
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
-          for package in packages/astro packages/client packages/core packages/import packages/merge packages/site packages/speech packages/tiptap packages/widgets; do
+          if [ -n "$ONLY" ] && [ ! -f "packages/$ONLY/package.json" ]; then echo "There is no packages/$ONLY"; exit 1; fi
+          for package in packages/astro packages/client packages/core packages/import packages/merge packages/site packages/speech packages/tiptap packages/ui packages/widgets; do
+            if [ -n "$ONLY" ] && [ "$package" != "packages/$ONLY" ]; then continue; fi
             (
               cd "$package"
               version=$(jq -r '"\(.name)@\(.version)"' package.json)

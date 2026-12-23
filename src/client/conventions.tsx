@@ -16,7 +16,7 @@ import { SpaceIcon, spaceName, spacesOf, useSpaces } from './spaces.tsx';
 import { Button, Menu, Picker, Pop, say } from './ui/ui.tsx';
 import { undoing } from './undo.ts';
 
-const pageOf = (posts: readonly Post[], { conventions }: Space): Post | undefined => (conventions ? posts.find(({ id }) => id === conventions) : undefined);
+export const pageOf = (posts: readonly Post[], { conventions }: Space): Post | undefined => (conventions ? posts.find(({ id }) => id === conventions) : undefined);
 const set = ({ sync }: World, space: Space, conventions: string) => sync.update('space', space.id, { conventions });
 
 /** One that was just begun, whose title is there already. */

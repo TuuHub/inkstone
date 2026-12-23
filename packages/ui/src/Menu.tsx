@@ -21,8 +21,6 @@ export interface MenuItem {
   apart?: boolean;
   /** Opens these beside it instead of doing something. */
   more?: MenuItem[];
-  /** More than one of those can be checked. */
-  many?: boolean;
   /** One of the few that are used most: on a phone a button over the rest. */
   tile?: boolean;
   /** How many of them there are. */
@@ -31,7 +29,7 @@ export interface MenuItem {
 }
 
 /** The menu beside a row of a menu. */
-function Beside({ row, name, items, many, onDone, onBack }: { row: HTMLElement; name: string; items: MenuItem[]; many?: boolean; onDone: () => void; onBack: () => void }) {
+function Beside({ row, name, items, onDone, onBack }: { row: HTMLElement; name: string; items: MenuItem[]; onDone: () => void; onBack: () => void }) {
   const panel = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const element = panel.current!;
@@ -50,7 +48,7 @@ function Beside({ row, name, items, many, onDone, onBack }: { row: HTMLElement; 
     >
       {/* On a phone it covers the menu it came from. */}
       <button type="button" className="row menu-back" onClick={onBack}><Icon name="left" /><span className="row-label">{name}</span></button>
-      <Menu items={items} many={many} onDone={onDone} />
+      <Menu items={items} onDone={onDone} />
     </div>
   );
 }
@@ -133,7 +131,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
           {parts.map((part) => <div key={part[0]!.id} className="menu-part">{part.map(row)}</div>)}
         </> : items.map(row)}
       </div>
-      {beside && open?.more && <Beside key={beside.id} row={beside.row} name={open.label} items={open.more} many={open.many} onDone={onDone} onBack={() => setBeside(null)} />}
+      {beside && open?.more && <Beside key={beside.id} row={beside.row} name={open.label} items={open.more} onDone={onDone} onBack={() => setBeside(null)} />}
     </>
   );
 }
