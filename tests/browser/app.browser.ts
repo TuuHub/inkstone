@@ -124,17 +124,24 @@ test('every kind of content opens', async ({ inside: page }) => {
 });
 
 test('what is not filled in yet stays as it is when somebody opens the text, and a new one asks at once', async ({ inside: page }) => {
-  await page.goto('/p/demo-broken');
+  await page.goto('/p/demo-letter');
   const film = page.getByRole('textbox', { name: 'Paste a video address' });
+  const insert = async () => {
+    await textOf(page).locator('p').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/video');
+    await page.keyboard.press('Enter');
+  };
+  await insert();
+  await expect(film).toBeFocused();
+  await expect(page.locator('.head')).toContainText('Saved');
+  await page.reload();
   await expect(film).toBeVisible();
   await page.waitForTimeout(500);
   await expect(film).toHaveCount(1);
   await expect(film).not.toBeFocused();
-  await textOf(page).locator('p').first().click();
-  await page.keyboard.press('End');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('/video');
-  await page.keyboard.press('Enter');
+  await insert();
   await expect(film).toHaveCount(2);
   await expect(film.first()).toBeFocused();
 });
@@ -274,7 +281,7 @@ test.describe('on a phone', () => {
   test('in Safari a tap on a title puts the caret where the finger was', async ({ inside: page }) => {
     // Only Safari's own ways are asked for by this name.
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
-    await page.goto('/p/demo-rain');
+    await page.goto('/p/demo-trip');
     const title = page.locator('textarea.title');
     const { x, y } = (await title.boundingBox())!;
     const caret = () => title.evaluate((field: HTMLTextAreaElement) => [document.activeElement === field, field.selectionStart, field.value.length]);
@@ -286,20 +293,20 @@ test.describe('on a phone', () => {
   });
 
   test('what was said is read without writing, and answered', async ({ inside: page }) => {
-    await page.goto('/p/demo-asked');
+    await page.goto('/p/demo-build');
     const sheet = page.locator('.dock');
-    const words = textOf(page).locator('.ed-remark', { hasText: 'petrichor' });
+    const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
     await words.tap();
-    await expect(sheet.locator('.remark-quote')).toHaveText('petrichor');
+    await expect(sheet.locator('.remark-quote')).toHaveText('they shared a port');
     await expect(textOf(page)).not.toBeFocused();
     await sheet.getByRole('button', { name: 'Next' }).tap();
     await expect(sheet).toContainText('Suggested change');
     await expect(sheet.getByRole('textbox')).not.toBeFocused();
     await sheet.getByRole('button', { name: 'Previous' }).tap();
     await sheet.getByRole('textbox', { name: 'Reply' }).tap();
-    await page.keyboard.type('Half of one it is.');
+    await page.keyboard.type('One port for each part.');
     await sheet.getByRole('button', { name: 'Reply' }).tap();
-    await expect(sheet.locator('.dock-said')).toContainText('Half of one it is.');
+    await expect(sheet.locator('.dock-said')).toContainText('One port for each part.');
     await sheet.getByRole('button', { name: 'Collapse' }).tap();
     await expect(sheet).toHaveCount(0);
     // The words are still there to be written in, with a second tap.
@@ -555,7 +562,7 @@ test('a space is dragged to where somebody wants it', async ({ inside: page }) =
 
   // Where it lies already, and in a text, nothing comes of it.
   const text = page.locator('.ed-host [contenteditable=true]').first();
-  await expect(text).toContainText('The laundry goes in first.');
+  await expect(text).toContainText('Every push took nine minutes to build.');
   const words = await text.innerText();
   await notes.dragTo(text);
   expect(await text.innerText()).toBe(words);
