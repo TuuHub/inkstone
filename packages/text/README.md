@@ -137,4 +137,4 @@ place. `update` is the change it took, or null if there was none.
 
 ## License
 
-That of [Inkstone](../../LICENSE). The styles for formulas are [Temml's](THIRD_PARTY.md).
+MIT. The styles for formulas are [Temml's](THIRD_PARTY.md).
