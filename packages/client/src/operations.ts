@@ -999,6 +999,8 @@ export interface Operations {
     smart_punctuation?: boolean;
     /** The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them. */
     floating_tools?: boolean;
+    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, create C, side ⌘\, all G A, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓. */
+    shortcuts?: Record<string, string | null>;
     /** The id of who a new post is by, or null for the first of them. */
     author?: string | null;
   }, how?: How): Promise<{
@@ -1018,6 +1020,55 @@ export interface Operations {
     spelling: boolean;
     smart_punctuation: boolean;
     floating_tools: boolean;
+    shortcuts: {
+      all?: string | null;
+      archive?: string | null;
+      block?: string | null;
+      bold?: string | null;
+      bullets?: string | null;
+      commands?: string | null;
+      comment?: string | null;
+      copy?: string | null;
+      create?: string | null;
+      defer?: string | null;
+      drafts?: string | null;
+      export?: string | null;
+      find?: string | null;
+      guide?: string | null;
+      heading1?: string | null;
+      heading2?: string | null;
+      heading3?: string | null;
+      help?: string | null;
+      highlight?: string | null;
+      history?: string | null;
+      inline?: string | null;
+      italic?: string | null;
+      link?: string | null;
+      lower?: string | null;
+      move?: string | null;
+      name?: string | null;
+      numbers?: string | null;
+      page?: string | null;
+      pin?: string | null;
+      preview?: string | null;
+      properties?: string | null;
+      publish?: string | null;
+      published?: string | null;
+      quote?: string | null;
+      raise?: string | null;
+      remove?: string | null;
+      search?: string | null;
+      settings?: string | null;
+      side?: string | null;
+      status?: string | null;
+      strike?: string | null;
+      tags?: string | null;
+      under?: string | null;
+      underline?: string | null;
+      unlisted?: string | null;
+      unpublish?: string | null;
+      waiting?: string | null;
+    };
     author: string | null;
   }>;
 

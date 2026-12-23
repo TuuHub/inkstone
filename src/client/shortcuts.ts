@@ -6,83 +6,137 @@
 
 import * as React from 'react';
 
+import { holders, isOfText, KEY_NAMES, keysClash, keysFor, keyTrouble, USUAL, type KeyName, type OwnKeys, type TextKeyName } from '#core/shared/keys.ts';
 import { t } from '#core/shared/words.ts';
-import { pressed } from '#ui/keys.ts';
+import { keys, pressed } from '#ui/keys.ts';
+import { say } from '#ui/Notes.tsx';
+import { prefer, prefs } from './prefs.ts';
 import type { MenuItem } from './ui/ui.tsx';
 
-export const KEYS = {
-  commands: '⌘K', search: '/', guide: '?', help: '⌘/', side: '⌘\\', properties: '⌘.', back: 'Esc', create: 'C',
-  all: 'G A', waiting: 'G W', drafts: 'G D', published: 'G P', tags: 'G T', settings: 'G S',
-  down: '↓', up: '↑', open: '↵', tab: '⌘↵', write: '↵', name: 'R', under: '⇧C',
-  copy: 'L', page: 'V', history: 'H', export: '⇧E', pin: 'P', unlisted: 'U', move: 'M', status: 'S', defer: 'D',
-  find: '⌘F', preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', archive: 'A', remove: '⌘⌫',
-} as const;
+/** What goes by the same keys for everybody. */
+const FIXED = { back: 'Esc', down: '↓', up: '↑', open: '↵', tab: '⌘↵', write: '↵' } as const;
+type Name = KeyName | keyof typeof FIXED;
+/** As they are now for whoever is here: each is looked up when it is read. */
+export const KEYS = Object.defineProperties({ ...FIXED }, Object.fromEntries(KEY_NAMES.map((name) => [name, { enumerable: true, get: () => keysFor(name, prefs().keys) }]))) as unknown as Readonly<Record<Name, string>>;
 
-export interface Told { label: string; keys: string[]; words?: string }
+/** `more`: keys that are always there beside them. */
+export interface Told { label: string; of: Name[]; more?: string[]; words?: string }
 export interface Part { id: 'app' | 'go' | 'post' | 'text'; name: string; list: Told[] }
+export const keysOf = ({ of, more = [] }: Told): string[] => [...of.map((name) => KEYS[name]), ...more];
 
 /** All of them, as the guide shows them. */
 export const PARTS: Part[] = [
   { id: 'app', name: t('Everywhere'), list: [
-    { label: t('Search posts and actions'), keys: [KEYS.commands, KEYS.search], words: 'search command sousuo mingling' },
-    { label: t('Shortcuts'), keys: [KEYS.guide], words: 'shortcut keyboard kuaijiejian' },
-    { label: t('Writing help'), keys: [KEYS.help], words: 'help syntax markdown yufa bangzhu' },
-    { label: t('New post or note'), keys: [KEYS.create], words: 'new create xin' },
-    { label: t('Sidebar'), keys: [KEYS.side], words: 'sidebar cebianlan' },
-    { label: t('Back'), keys: [KEYS.back], words: 'back leave fanhui' },
+    { label: t('Search posts and actions'), of: ['commands', 'search'], words: 'search command sousuo mingling' },
+    { label: t('Shortcuts'), of: ['guide'], words: 'shortcut keyboard kuaijiejian' },
+    { label: t('Writing help'), of: ['help'], words: 'help syntax markdown yufa bangzhu' },
+    { label: t('New post or note'), of: ['create'], words: 'new create xin' },
+    { label: t('Sidebar'), of: ['side'], words: 'sidebar cebianlan' },
+    { label: t('Back'), of: ['back'], words: 'back leave fanhui' },
   ] },
   { id: 'go', name: t('Go to'), list: [
-    { label: t('All posts'), keys: [KEYS.all], words: 'all go quanbu' },
-    { label: t('For you'), keys: [KEYS.waiting], words: 'waiting go' },
-    { label: t('Drafts'), keys: [KEYS.drafts], words: 'drafts go caogao' },
-    { label: t('Published'), keys: [KEYS.published], words: 'published go fabu' },
-    { label: t('Tags'), keys: [KEYS.tags], words: 'tags go biaoqian' },
-    { label: t('Settings'), keys: [KEYS.settings], words: 'settings go shezhi' },
+    { label: t('All posts'), of: ['all'], words: 'all go quanbu' },
+    { label: t('For you'), of: ['waiting'], words: 'waiting go' },
+    { label: t('Drafts'), of: ['drafts'], words: 'drafts go caogao' },
+    { label: t('Published'), of: ['published'], words: 'published go fabu' },
+    { label: t('Tags'), of: ['tags'], words: 'tags go biaoqian' },
+    { label: t('Settings'), of: ['settings'], words: 'settings go shezhi' },
   ] },
   { id: 'post', name: t('A post'), list: [
-    { label: t('Next, previous'), keys: [KEYS.down, KEYS.up, 'J', 'K'], words: 'move down up shang xia' },
-    { label: t('Open'), keys: [KEYS.open], words: 'open dakai' },
-    { label: t('Open in new tab'), keys: [KEYS.tab], words: 'open tab dakai' },
-    { label: t('Rename'), keys: [KEYS.name], words: 'rename title gaiming' },
-    { label: t('New page under it'), keys: [KEYS.under], words: 'new note biji' },
-    { label: t('Preview'), keys: [KEYS.preview], words: 'preview yulan' },
-    { label: t('Publish'), keys: [KEYS.publish], words: 'publish fabu' },
-    { label: t('Unpublish'), keys: [KEYS.unpublish], words: 'unpublish quxiao fabu' },
-    { label: t('Properties'), keys: [KEYS.properties], words: 'properties panel shuxing' },
-    { label: t('Version history'), keys: [KEYS.history], words: 'history version lishi banben' },
-    { label: t('Copy link'), keys: [KEYS.copy], words: 'copy link url fuzhi lianjie' },
-    { label: t('Open page'), keys: [KEYS.page], words: 'view page live wangye' },
-    { label: t('Status'), keys: [KEYS.status], words: 'status stage ready idea zhuangtai jindu' },
-    { label: t('Defer'), keys: [KEYS.defer], words: 'defer snooze later gezhi tuichi' },
-    { label: t('Pin'), keys: [KEYS.pin], words: 'pin zhiding' },
-    { label: t('Unlisted'), keys: [KEYS.unlisted], words: 'unlisted public gongkai' },
-    { label: t('Move to'), keys: [KEYS.move], words: 'move space yidong' },
-    { label: t('Export'), keys: [KEYS.export], words: 'export pdf word docx markdown daochu' },
-    { label: t('Archive'), keys: [KEYS.archive], words: 'archive guidang' },
-    { label: t('Delete'), keys: [KEYS.remove], words: 'delete remove shanchu' },
+    { label: t('Next, previous'), of: ['down', 'up'], more: ['J', 'K'], words: 'move down up shang xia' },
+    { label: t('Open'), of: ['open'], words: 'open dakai' },
+    { label: t('Open in new tab'), of: ['tab'], words: 'open tab dakai' },
+    { label: t('Rename'), of: ['name'], words: 'rename title gaiming' },
+    { label: t('New page under it'), of: ['under'], words: 'new note biji' },
+    { label: t('Preview'), of: ['preview'], words: 'preview yulan' },
+    { label: t('Publish'), of: ['publish'], words: 'publish fabu' },
+    { label: t('Unpublish'), of: ['unpublish'], words: 'unpublish quxiao fabu' },
+    { label: t('Properties'), of: ['properties'], words: 'properties panel shuxing' },
+    { label: t('Version history'), of: ['history'], words: 'history version lishi banben' },
+    { label: t('Copy link'), of: ['copy'], words: 'copy link url fuzhi lianjie' },
+    { label: t('Open page'), of: ['page'], words: 'view page live wangye' },
+    { label: t('Status'), of: ['status'], words: 'status stage ready idea zhuangtai jindu' },
+    { label: t('Defer'), of: ['defer'], words: 'defer snooze later gezhi tuichi' },
+    { label: t('Pin'), of: ['pin'], words: 'pin zhiding' },
+    { label: t('Unlisted'), of: ['unlisted'], words: 'unlisted public gongkai' },
+    { label: t('Move to'), of: ['move'], words: 'move space yidong' },
+    { label: t('Export'), of: ['export'], words: 'export pdf word docx markdown daochu' },
+    { label: t('Archive'), of: ['archive'], words: 'archive guidang' },
+    { label: t('Delete'), of: ['remove'], words: 'delete remove shanchu' },
   ] },
   { id: 'text', name: t('Writing'), list: [
-    { label: t('Insert'), keys: ['/'], words: 'insert slash menu charu' },
-    { label: t('Bold'), keys: ['⌘B'], words: 'bold jiacu' },
-    { label: t('Italic'), keys: ['⌘I'], words: 'italic xieti' },
-    { label: t('Underline'), keys: ['⌘U'], words: 'underline xiahuaxian' },
-    { label: t('Highlight'), keys: ['⌘⇧H'], words: 'highlight mark gaoliang' },
-    { label: t('Strikethrough'), keys: ['⌘⇧X'], words: 'strike shanchuxian' },
-    { label: t('Inline code'), keys: ['⌘E'], words: 'code daima' },
-    { label: t('Link'), keys: ['⌘K'], words: 'link lianjie' },
-    { label: t('Comment@margin'), keys: ['⌘⌥M'], words: 'comment pizhu' },
-    { label: t('Heading'), keys: ['⌘⌥2', '⌘⌥3', '⌘⌥4'], words: 'heading biaoti' },
-    { label: t('Bulleted list'), keys: ['⌘⇧8'], words: 'list bullet liebiao' },
-    { label: t('Numbered list'), keys: ['⌘⇧9'], words: 'list number liebiao' },
-    { label: t('Quote'), keys: ['⌘⇧B'], words: 'quote yinyong' },
-    { label: t('Code block'), keys: ['⌘⇧\\'], words: 'code daima' },
-    { label: t('Move block'), keys: ['⌥↑', '⌥↓'], words: 'move block yidong' },
-    { label: t('Find and replace'), keys: [KEYS.find], words: 'find search replace chazhao tihuan sousuo' },
-    { label: t('Undo'), keys: ['⌘Z'], words: 'undo chexiao' },
-    { label: t('Redo'), keys: ['⌘⇧Z'], words: 'redo chongzuo' },
-    { label: t('Leave the text'), keys: ['Esc'], words: 'leave blur likai' },
+    { label: t('Insert'), of: [], more: ['/'], words: 'insert slash menu charu' },
+    { label: t('Bold'), of: ['bold'], words: 'bold jiacu' },
+    { label: t('Italic'), of: ['italic'], words: 'italic xieti' },
+    { label: t('Underline'), of: ['underline'], words: 'underline xiahuaxian' },
+    { label: t('Highlight'), of: ['highlight'], words: 'highlight mark gaoliang' },
+    { label: t('Strikethrough'), of: ['strike'], words: 'strike shanchuxian' },
+    { label: t('Inline code'), of: ['inline'], words: 'code daima' },
+    { label: t('Link'), of: ['link'], words: 'link lianjie' },
+    { label: t('Comment@margin'), of: ['comment'], words: 'comment pizhu' },
+    { label: t('Heading'), of: ['heading1', 'heading2', 'heading3'], words: 'heading biaoti' },
+    { label: t('Bulleted list'), of: ['bullets'], words: 'list bullet liebiao' },
+    { label: t('Numbered list'), of: ['numbers'], words: 'list number liebiao' },
+    { label: t('Quote'), of: ['quote'], words: 'quote yinyong' },
+    { label: t('Code block'), of: ['block'], words: 'code daima' },
+    { label: t('Move block'), of: ['raise', 'lower'], words: 'move block yidong' },
+    { label: t('Find and replace'), of: ['find'], words: 'find search replace chazhao tihuan sousuo' },
+    { label: t('Undo'), of: [], more: ['⌘Z'], words: 'undo chexiao' },
+    { label: t('Redo'), of: [], more: ['⌘⇧Z'], words: 'redo chongzuo' },
+    { label: t('Leave the text'), of: ['back'], words: 'leave blur likai' },
   ] },
 ];
+
+// --- Taking others -----------------------------------------------------------------
+
+export const isOwn = (name: Name): name is KeyName => !(name in FIXED);
+export const labelOf = (name: KeyName): string => PARTS.flatMap(({ list }) => list).find(({ of }) => of.includes(name))!.label;
+/** The ones that are not as usual. */
+export const changedKeys = (): KeyName[] => KEY_NAMES.filter((name) => KEYS[name] !== USUAL[name]);
+const written = (set: Partial<Record<KeyName, string>>): OwnKeys => Object.fromEntries(Object.entries(set).map(([name, keys]) => [name, keys === USUAL[name as KeyName] ? null : keys]));
+/** Back to the usual ones, unless somebody else has them by now. */
+export function usualKeys(names: KeyName[] = changedKeys()): void {
+  const usual = { ...prefs().keys, ...Object.fromEntries(names.map((name) => [name, null])) };
+  const taken = keysClash(usual)?.find((name) => names.includes(name));
+  if (taken) takeKeys(taken, USUAL[taken]); else prefer({ keys: usual });
+}
+
+/** Gives it other keys. When somebody else has them already it is said who, and the two can change places. */
+export function takeKeys(name: KeyName, wanted: string): void {
+  const own = prefs().keys;
+  if (KEYS[name] === wanted) return;
+  const trouble = keyTrouble(name, wanted);
+  if (trouble) { say(trouble === 'bare' ? t('Hold {a} or {b} with it', { a: keys('⌘').trim(), b: keys('⌥').trim() }) : t('{keys} cannot be used', { keys: keys(wanted) }), { bad: true }); return; }
+  const others = holders(name, wanted, own);
+  if (!others.length) { prefer({ keys: { ...own, ...written({ [name]: wanted }) } }); return; }
+  const swapped = { ...own, ...written({ [name]: wanted, ...Object.fromEntries(others.map((other) => [other, KEYS[name]])) }) };
+  const both = others.every((other) => KEYS[other] === wanted && !keyTrouble(other, KEYS[name])) && !keysClash(swapped);
+  say(t('{keys} is for “{name}”', { keys: keys(KEYS[others[0]!]), name: labelOf(others[0]!) }), { bad: true, action: both ? { label: t('Swap'), run: () => prefer({ keys: swapped }) } : undefined });
+}
+
+// --- In a text -----------------------------------------------------------------------
+
+/** Presses a text would have taken, and which are meant for the page. */
+const handed = new WeakSet<Event>();
+/**
+ * What a press in a text means where keys were chosen anew. A text knows the
+ * usual ones by itself, so there is nothing to say as long as nothing changed.
+ * `page`: the text is not to have it, even if it would know what to do with it.
+ */
+export function meantInText(event: KeyboardEvent): TextKeyName | 'page' | null {
+  const changed = changedKeys();
+  if (!changed.length) return null;
+  const mine = changed.filter((name) => pressed(KEYS[name], event));
+  const own = mine.find(isOfText);
+  if (own) return own;
+  return mine.some((name) => !ofText(KEYS[name])) || changed.some((name) => isOfText(name) && pressed(USUAL[name], event)) ? 'page' : null;
+}
+export function handOn(event: KeyboardEvent): void {
+  // What the browser would do with it by itself, such as bold letters of its own. An arrow still moves.
+  if (event.key.startsWith('Arrow')) return;
+  event.preventDefault();
+  handed.add(event);
+}
 
 /** Keys that a text needs for itself, whatever is held with them. */
 const ofText = (step: string) => /[↑↓↵⌫]|Esc/u.test(step) || !/[⌘⌥]/u.test(step);
@@ -188,7 +242,7 @@ export function useShortcuts(does: Does[], onMenu: (aim: Aim, items: MenuItem[])
     const before = (event: KeyboardEvent) => { over = isOver(); hold(event); };
 
     const press = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || /^(?:Shift|Meta|Control|Alt)$/u.test(event.key)) return;
+      if ((event.defaultPrevented && !handed.has(event)) || event.isComposing || event.keyCode === 229 || /^(?:Shift|Meta|Control|Alt)$/u.test(event.key)) return;
       const all = latest.current.does;
       const typing = isField(event.target);
       const done = (run: () => void) => { event.preventDefault(); setFirst(null); run(); };

@@ -116,6 +116,12 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
 
+## Shortcuts
+
+`?` outside a text shows them all, and beside the page they can be tried while you read. To give one other keys, go to **Settings, Shortcuts**, press the keys that are there and then the new ones. `Esc` leaves it as it was.
+
+Where something else has those keys, you are told what, and **Swap** lets the two change places. A few cannot be used because the browser or the text needs them, such as `⌘C`. **Restore** brings back the usual keys. What you choose goes for you alone, on every computer you sign in from, and the menus show it too.
+
 ## Pick up where you left off
 
 Open a post again and the caret is where you last edited it, with the page scrolled to that line. This browser remembers the place, so another device keeps its own.

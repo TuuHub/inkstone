@@ -85,6 +85,12 @@ test('each has their own, and every page of theirs hears of it', async () => {
   // Null is a choice too: as the library has it.
   await call('PATCH', 'account/prefs', { font: null }, guest.cookie);
   await until(() => theirs.likes()!.font === null);
+  // Two cannot go by the same keys, also when the first was chosen before.
+  expect((await call('PATCH', 'account/prefs', { keys: { bold: '⌘⌥B' } })).status).toBe(200);
+  expect(await call('PATCH', 'account/prefs', { keys: { italic: '⌘⌥B' } })).toMatchObject({ status: 400, data: { error: expect.stringContaining('bold and italic') } });
+  expect((await call('PATCH', 'account/prefs', { keys: { bold: null, italic: '⌘⌥B' } })).status).toBe(200);
+  await until(() => two.likes()!.keys.italic === '⌘⌥B');
+  expect(two.likes()!.keys).toEqual({ italic: '⌘⌥B' });
   for (const each of [one, two, theirs]) each.close();
   // It is there for the next screen.
   const next = await page();

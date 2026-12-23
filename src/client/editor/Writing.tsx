@@ -194,7 +194,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,
-      Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
+      Keys.configure({ onRemark: remark, onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
     ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body, bare]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.

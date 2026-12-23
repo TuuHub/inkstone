@@ -5,15 +5,20 @@ import type { IconName } from '#ui/icons.tsx';
 import { allows, type World } from './library.tsx';
 import { prefs } from './prefs.ts';
 import { go, to, type Section } from './route.ts';
+import { KIND } from './screen.ts';
+import { isOwn, PARTS } from './shortcuts.ts';
+import { isNarrow } from './ui/ui.tsx';
 
 /** Whose each setting is: this person's, or everybody's who writes here. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
-  { name: t('Personal'), sections: [['account', t('Account'), 'user'], ['look', t('Appearance'), 'brush'], ['write', t('Writing'), 'pencil']] },
+  { name: t('Personal'), sections: [['account', t('Account'), 'user'], ['look', t('Appearance'), 'brush'], ['write', t('Writing'), 'pencil'], ['keys', t('Shortcuts'), 'keyboard']] },
   { name: t('Workspace'), sections: [['site', t('Sites'), 'globe'], ['blocks', t('Blocks'), 'block'], ['speech', t('Speech'), 'wave'], ['team', t('Members and agents'), 'people'], ['data', t('Data'), 'disk']] },
 ];
 /** The pages somebody may use: their own always, the library's with what it takes, and who gets in only as its owner. */
 export function opensTo(world: World, section: Section): boolean {
   if (section === 'account' || section === 'look' || section === 'write') return true;
+  // There are none to press on a phone.
+  if (section === 'keys') return KIND === 'desk' || !isNarrow();
   if (section === 'team') return world.library.owner;
   // Which spaces there are is not known yet when a page is opened by its address.
   return section === 'data' ? allows(world, 'write', 'all') || world.sync.spaces.some(({ id }) => allows(world, 'write', id)) : allows(world, 'manage', 'all');
@@ -55,6 +60,8 @@ const ROWS: [Section, string, string][] = [
   ['write', t('Translations'), 'translation bilingual fanyi 双语 翻译'],
   ['write', t('Offline mode'), 'offline airplane network cache download lixian duanwang wuwang 离线 断网 没网 无网 飞行模式 缓存'],
   ['write', t('Author'), 'author byline default zuozhe 署名 默认'],
+  ['keys', t('Shortcuts'), 'shortcuts keyboard hotkey keys kuaijiejian jianpan anjian 键盘 热键 按键'],
+  ...PARTS.flatMap(({ list }) => list).filter(({ of }) => of.some(isOwn)).map(({ label, words = '' }): [Section, string, string] => ['keys', label, words]),
   ['site', t('Name@site'), 'site name title mingcheng 名称 名字'],
   ['site', t('Icon'), 'logo icon mark tubiao 标志'],
   ['site', t('Site colour'), 'accent color colour yanse 颜色 强调色'],

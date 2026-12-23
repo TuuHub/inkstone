@@ -9,6 +9,7 @@ import * as React from 'react';
 import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { asLast } from '../prefs.ts';
+import { KEYS } from '../shortcuts.ts';
 import type { MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';
 import { moveBlock } from './blocks.ts';
@@ -91,8 +92,8 @@ export function blockMenu(editor: Editor, pos: number, onKeep?: () => void): Men
     }] : []),
     { id: 'twice', label: t('Duplicate'), icon: 'copy', run: act(() => editor.view.dispatch(editor.state.tr.insert(pos + node.nodeSize, node))) },
     ...(onKeep ? [{ id: 'keep', label: t('Save as snippet'), icon: 'snippet' as const, run: () => { pickBlock(editor, pos); onKeep(); } }] : []),
-    { id: 'up', label: t('Move up'), icon: 'up', hint: '⌥↑', apart: true, disabled: index === 0, run: act(() => editor.commands.command(moveBlock(-1))) },
-    { id: 'down', label: t('Move down'), icon: 'lower', hint: '⌥↓', disabled: last, run: act(() => editor.commands.command(moveBlock(1))) },
+    { id: 'up', label: t('Move up'), icon: 'up', hint: KEYS.raise, apart: true, disabled: index === 0, run: act(() => editor.commands.command(moveBlock(-1))) },
+    { id: 'down', label: t('Move down'), icon: 'lower', hint: KEYS.lower, disabled: last, run: act(() => editor.commands.command(moveBlock(1))) },
     { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, apart: true, run: act(() => editor.view.dispatch(editor.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView())) },
   ];
 }

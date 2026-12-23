@@ -49,7 +49,10 @@ test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await page.keyboard.press('Enter');
   await page.keyboard.type('And a quotation.');
   await expect(textOf(page).locator('blockquote')).toContainText('And a quotation.');
-  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  const saved = page.getByRole('button', { name: 'Saved' });
+  await expect(saved).toBeVisible();
+  // It stands in the line at the top, not over what is under it.
+  expect((await saved.boundingBox())!.height).toBeLessThan(40);
   await page.reload();
   await expect(textOf(page)).toContainText('Some words.');
 
@@ -367,6 +370,76 @@ test('what is read out is ticked in one menu', async ({ inside: page }) => {
   await expect.poll(() => page.evaluate(() => fetch('/api/speech').then((answer) => answer.json()).then(({ choice }) => choice.reads.title))).toBe(false);
   await page.reload();
   await expect(range).toHaveText('Text, captions, and tables');
+});
+
+test('a shortcut gets other keys, and the usual ones back', async ({ inside: page }) => {
+  page.setDefaultTimeout(4000);
+  const own = (name: string) => page.locator(`.set-row[data-name="${name}"] .key-own`);
+  const has = (name: string, keys: string) => expect(own(name)).toHaveAccessibleName(`${name} ${keys}`);
+  const give = async (name: string, ...keys: string[]) => { await own(name).click(); for (const key of keys) await page.keyboard.press(key); };
+  // The guide leads there.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('?');
+  await page.getByRole('button', { name: 'Change shortcuts' }).click();
+  await expect(page).toHaveURL(/\/settings\/keys$/u);
+  await expect(page.getByRole('button', { name: 'Restore all' })).toHaveCount(0);
+
+  await give('Bold', 'Control+Alt+b');
+  await has('Bold', 'Ctrl Alt B');
+  await give('Sidebar', 'Escape');
+  await has('Sidebar', 'Ctrl \\');
+  await expect(page).toHaveURL(/\/settings\/keys$/u);
+  // A letter alone would be written, and what copies goes on copying.
+  await give('Underline', 'u');
+  await expect(page.getByText('Hold Ctrl or Alt with it')).toBeVisible();
+  await give('Underline', 'Control+c');
+  await expect(page.getByText('Ctrl C cannot be used')).toBeVisible();
+  await has('Underline', 'Ctrl U');
+  // Whoever has them already can change places.
+  await give('Italic', 'Control+Shift+h');
+  await expect(page.getByText('Ctrl Shift H is for “Highlight”')).toBeVisible();
+  await has('Italic', 'Ctrl I');
+  await page.getByRole('button', { name: 'Swap' }).click();
+  await has('Italic', 'Ctrl Shift H');
+  await has('Highlight', 'Ctrl I');
+  // One after the other.
+  await give('All posts', 'x', 'a');
+  await has('All posts', 'X A');
+  await give('New post or note', 'Control+Shift+o');
+  await has('New post or note', 'Ctrl Shift O');
+  // The server has it all, and a browser that forgot hears it from there.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('prefs-unsent'))).toBeNull();
+  await page.evaluate(() => localStorage.removeItem('prefs'));
+
+  await page.reload();
+  await has('Bold', 'Ctrl Alt B');
+  await page.keyboard.press('x');
+  await page.keyboard.press('a');
+  await expect(page).not.toHaveURL(/settings/u);
+  await page.goto('/p/demo-start');
+  const line = textOf(page).locator('p', { hasText: 'Written by hand' });
+  await textOf(page).focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Written by hand');
+  await expect(line).toHaveCount(1);
+  await page.keyboard.press('Shift+Home');
+  await page.keyboard.press('Control+b');
+  await expect(line.locator('strong')).toHaveCount(0);
+  await page.keyboard.press('Control+Alt+b');
+  await expect(line.locator('strong')).not.toHaveCount(0);
+  await page.keyboard.press('Control+i');
+  await expect(line.locator('mark')).not.toHaveCount(0);
+  await expect(line.locator('em')).toHaveCount(0);
+
+  await page.goto('/settings/keys');
+  await page.locator('.set-row[data-name="Bold"]').getByRole('button', { name: 'Restore' }).click();
+  await has('Bold', 'Ctrl B');
+  await has('Italic', 'Ctrl Shift H');
+  await page.getByRole('button', { name: 'Restore all' }).click();
+  await has('Italic', 'Ctrl I');
+  await has('All posts', 'G A');
+  await expect(page.getByRole('button', { name: 'Restore all' })).toHaveCount(0);
 });
 
 test('a row is left out of the sidebar and brought back', async ({ inside: page }) => {
