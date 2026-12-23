@@ -6,7 +6,7 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down. The three you used last come first.
 
-Right-click a row to choose **Hide from menu**. Typing its name after the slash still finds it. **Show hidden** in the same menu brings it back, and so does **Settings, Writing**.
+What you never use can be left out in **Settings, Appearance, Sidebar and menus**. Typing its name after the slash still finds it.
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
@@ -67,11 +67,23 @@ Browsers draw the formulas themselves, so a page needs no script for them.
 
 ## Begin with a template
 
-On a new post, press **Template** under the title: homework, a lab report, meeting notes, or one of your own. It can be undone with `⌘Z`.
+On a new post, press **Template** under the title: homework, a lab report, meeting notes, or one of your own. It is more than a text to fill in, and goes on working while you write:
 
-To make your own, write a post the way you want the next ones to begin and choose **Save as template** in its `⋯` menu. It keeps the text, the tags and the other details, and the post itself stays what it is. Or press **New** under **Templates**, from where the ones that come along can be changed too.
+- **Headings count themselves**, as *Question 1* or as 1 and 1.1. Move or delete one, and the others follow. Press `@` to refer to one by its number.
+- **Details** such as the course and your student number stand under the title. What you filled in once is there the next time, but for dates. They are only for PDF and Word, and a published page leaves them out.
+- **The look on paper** comes with it. See [Set up the pages](transfer.md#set-up-the-pages).
 
-`{date}` and `{author}` in a template are replaced by the day and the name when it is used.
+The name of the template under the title leads to the others, as does **Template** in the `⋯` menu. As long as nothing is written, the post begins anew. After that your words stay, and only the numbers, the details and the look change. **None** leaves the text to itself.
+
+## Make a template
+
+Write a post the way you want the next ones to begin and choose **Template › Save as template** in its `⋯` menu. It keeps the text, the tags and the rest, and the post itself stays what it is. Or press **New** under **Templates**, from where the ones that come along can be changed too.
+
+In a template, **Details** adds one more to ask for. Click its name to rename or remove it. How headings count and what the pages look like is set beside the PDF, as in any post.
+
+When you change a template, the drafts that began with it go along, but for what you set otherwise in them. What is published stays as it is.
+
+`{date}` and `{author}` are replaced by the day and the name when it is used. `{n}` in the title counts: after *Homework 2* comes *Homework 3*.
 
 ## Snippets
 

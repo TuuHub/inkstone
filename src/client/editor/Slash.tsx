@@ -8,13 +8,13 @@ import type { Blocks } from '#core/shared/blocks/draw.ts';
 import { LINED } from '#core/shared/text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
-import { asLast, prefer, prefs } from '../prefs.ts';
+import { asLast } from '../prefs.ts';
 import { KEYS } from '../shortcuts.ts';
 import { setAlign, SIDES } from './align.ts';
 import { insertBlock } from './blocks.ts';
 import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
-import { openMenu, useMore, type MenuItem } from '../ui/ui.tsx';
+import { useMore } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
 
 // The insert menu. Own plugin rather than a stock suggestion because of what a
@@ -193,18 +193,8 @@ export function usedFirst(items: SlashItem[], recent: readonly string[]): SlashI
 
 // --- Leaving some out ----------------------------------------------------------------
 
-const leave = (id: string, out = true): void => { const others = prefs().out.filter((other) => other !== id); prefer({ out: out ? [...others, id] : others }); };
 /** Without those somebody has no use for, except for whoever asks for them by name. The help always stays. */
 export const without = (items: SlashItem[], out: readonly string[]): SlashItem[] => (out.length ? items.map((item) => (out.includes(item.id) && item.id !== 'help' ? { ...item, rest: true, out: true } : item)) : items);
-/** For the right button on one of them, with the way back for the others. The menu stays open under it, so several can go at once. */
-function leaveItems(item: SlashItem, items: SlashItem[]): MenuItem[] {
-  const gone = items.filter(({ out }) => out).map(({ id, label, icon }): MenuItem => ({ id: `show-${id}`, label, icon, run: () => leave(id, false) }));
-  return [
-    ...(item.id === 'help' ? [] : [item.out ? { id: 'show', label: t('Show in menu'), icon: 'eye', run: () => leave(item.id, false) } : { id: 'hide', label: t('Hide from menu'), icon: 'hidden', run: () => leave(item.id) }] satisfies MenuItem[]),
-    ...(gone.length ? [{ id: 'left-out', label: t('Show hidden'), icon: 'eye', more: gone } satisfies MenuItem] : []),
-  ];
-}
-
 type KeyHandler = (event: KeyboardEvent) => boolean;
 
 export interface SlashOptions {
@@ -238,9 +228,7 @@ export const menuPlugin = (key: PluginKey<SlashState>, read: (state: EditorState
       return onKey(event);
     },
     handleDOMEvents: {
-      blur(view, event) {
-        // The menu of one of its rows is a part of it, and gives the focus back.
-        if (event.relatedTarget instanceof Element && event.relatedTarget.closest('.hang')) return false;
+      blur(view) {
         if (key.getState(view.state)?.open) closeMenu(view, key);
         return false;
       },
@@ -268,7 +256,7 @@ export interface Asked { meant: (query: string) => boolean; find: (query: string
 /** More than anybody looks through. */
 const MOST = 60;
 
-export function SlashMenu({ editor, items: given, onKey, of: key = SLASH, ask, leaves }: { editor: Editor; /** Or what makes them, once they are asked for. */ items: SlashItem[] | ((editor: Editor) => SlashItem[]); onKey: React.RefObject<KeyHandler | null>; of?: PluginKey<SlashState>; ask?: Asked; /** Whether some can be left out of it. */ leaves?: boolean }) {
+export function SlashMenu({ editor, items: given, onKey, of: key = SLASH, ask }: { editor: Editor; /** Or what makes them, once they are asked for. */ items: SlashItem[] | ((editor: Editor) => SlashItem[]); onKey: React.RefObject<KeyHandler | null>; of?: PluginKey<SlashState>; ask?: Asked }) {
   const [state, setState] = React.useState<SlashState>(CLOSED);
   const [active, setActive] = React.useState(0);
   const listId = React.useId();
@@ -374,7 +362,6 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH, ask, l
           onPointerMove={() => setActive(index)}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => choose(item)}
-          onContextMenu={leaves ? (event) => openMenu(event, leaveItems(item, items), item.label) : undefined}
         >
           {item.icon}
           <span className="row-label">{item.label}</span>

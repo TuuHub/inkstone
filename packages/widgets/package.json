@@ -1,0 +1,27 @@
+{
+  "name": "inkstone-widgets",
+  "version": "0.1.0",
+  "description": "Turns the React component or HTML a model wrote into one page that runs by itself in a sandboxed frame, and gives the frame its height before it loads",
+  "license": "MIT",
+  "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/widgets#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/TuuHub/inkstone.git", "directory": "packages/widgets" },
+  "keywords": ["jsx", "react", "artifacts", "llm", "sandbox", "iframe", "tailwind", "shadcn", "embed", "blog"],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./dist/types/src/index.d.ts", "default": "./dist/index.js" },
+    "./host": { "types": "./dist/types/src/host.d.ts", "default": "./dist/host.js" },
+    "./parts/*": "./dist/parts/*"
+  },
+  "files": ["dist/*.js", "dist/parts", "dist/types/src"],
+  "scripts": {
+    "check": "tsc",
+    "build": "rm -rf dist && bun build src/index.ts src/host.ts --outdir=dist --splitting --external=sucrase --external=@unocss/core --external=@unocss/preset-wind3 && bun parts/build.ts && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
+    "prepublishOnly": "bun run check && bun run build"
+  },
+  "dependencies": {
+    "@unocss/core": "^66.14.0",
+    "@unocss/preset-wind3": "^66.14.0",
+    "sucrase": "^3.35.1"
+  }
+}

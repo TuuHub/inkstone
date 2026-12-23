@@ -6,17 +6,16 @@ import * as React from 'react';
 import { bodyId, type Post } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
 import { chosenTongue, chooseTongue, t, TONGUES, type Tongue } from '#core/shared/words.ts';
-import { leftOut } from '../aside.ts';
-import { useGlimpses, usePosts, useSettings, useTags, useWorld } from '../library.tsx';
-import { Icon } from '#ui/icons.tsx';
+import { useGlimpses, usePosts, useSettings, useTags } from '../library.tsx';
 import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { Entry, howListed } from '../Posts.tsx';
 import { prefer, usePrefs } from '../prefs.ts';
 import { told } from '../screen.ts';
 import { setScale, setTheme, useScale, useTheme, type Scale, type Theme } from '../theme.ts';
 import { Colour } from '#ui/Colour.tsx';
-import { Button, Menu, NARROW, Pop, useMedia } from '../ui/ui.tsx';
+import { NARROW, Pop, useMedia } from '../ui/ui.tsx';
 import { Pic, Pics, SwitchRow } from './parts.tsx';
+import { Shown } from './Shown.tsx';
 
 const ACCENTS: [string, string][] = [['', t('Ink')], ['#4c62b8', t('Indigo')], ['#3f7d5e', t('Pine')], ['#a65a2e', t('Ochre')], ['#a3456b', t('Plum')]];
 
@@ -58,21 +57,6 @@ function Listed({ prefs }: { prefs: Prefs }) {
   return <div className="show-list" inert><ul className="entries" {...howListed(prefs)}><Entry post={post} tags={names} glimpse={glimpse(post)} steps={false} needs={[]} narrow={narrow} /></ul></div>;
 }
 
-/** Rows go from the sidebar by a right click there. Only while some are gone is there anything to say here. */
-function Side() {
-  const world = useWorld();
-  usePrefs();
-  const out = leftOut(world);
-  if (!out.length) return null;
-  return (
-    <Row name={t('Hidden in sidebar')} icon="sidebar">
-      <Pop label={t('Hidden in sidebar')} placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{t('Show hidden')}<Icon name="down" size={12} /></Button>}>
-        {(close) => <Menu onDone={close} items={out} />}
-      </Pop>
-    </Row>
-  );
-}
-
 export function Look() {
   const theme = useTheme();
   const scale = useScale();
@@ -90,9 +74,9 @@ export function Look() {
           <Choose<Tongue | 'system'> label={t('Interface language')} value={chosenTongue() ?? 'system'} options={[['system', t('System')], ...TONGUES]} onChange={(next) => { told('tongue', next); chooseTongue(next === 'system' ? null : next); }} />
         </Row>
         <Row name={t('Open at start')} icon="home"><Choose label={t('Open at start')} value={prefs.opens} options={OPENS} onChange={(opens) => prefer({ opens })} /></Row>
-        <Side />
         <SwitchRow name={t('Help buttons')} icon="help" on={prefs.asks} onChange={(asks) => prefer({ asks })} />
       </Group>
+      <Shown />
       <Group name={t('Post list')}>
         <Listed prefs={prefs} />
         <Row name={t('Show@list')} icon="tall"><Tabs label={t('Show@list')} value={prefs.list} options={LISTS} onChange={(list) => prefer({ list })} /></Row>

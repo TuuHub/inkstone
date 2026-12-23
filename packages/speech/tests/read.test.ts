@@ -47,7 +47,9 @@ test('no more than a few pieces are asked for at one time, and none after one th
   let [now, most] = [0, 0];
   const counting: ReadOptions = { ...REACH, key: KEY, atOnce: 2, mayAsk: () => true };
   const real = fetch;
-  globalThis.fetch = Object.assign(async (...how: Parameters<typeof fetch>) => { now += 1; most = Math.max(most, now); try { return await real(...how); } finally { now -= 1; } }, real);
+  const ours = new URL(ADDRESS).origin;
+  // Other tests in the same process may still be asking for something of their own.
+  globalThis.fetch = Object.assign(async (...how: Parameters<typeof fetch>) => { if (!String(how[0]).startsWith(ours)) return await real(...how); now += 1; most = Math.max(most, now); try { return await real(...how); } finally { now -= 1; } }, real);
   try { await readAloud(['a', 'b', 'c', 'd', 'e'].map((one) => `${one}.`), counting); } finally { globalThis.fetch = real; }
   expect(most).toBe(2);
   mood.calm();

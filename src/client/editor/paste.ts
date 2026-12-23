@@ -4,14 +4,15 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
-import type { DirectiveGrammar } from '#core/shared/text/grammar.ts';
+import { markOf, type DirectiveGrammar } from '#core/shared/text/grammar.ts';
 import { isTex } from '#core/shared/text/maths.ts';
 import { settle, teachMarkdown } from '#core/shared/text/markdown.ts';
 import { parseMusicDirective, type SongSource } from '#core/shared/text/music-input.ts';
-import { kindOf, runs } from '#core/shared/text/widget-code.ts';
-import { bring, settleHeadings } from '../outside/bring.ts';
-import { settleOffice, takePasted } from '../outside/office.ts';
-import { pairedNotes, settleMarkdown, shownAs } from '../outside/text.ts';
+import { bring, settleHeadings } from '#import/bring.ts';
+import { pairedNotes } from '#import/notes.ts';
+import { settleOffice, takePasted } from '#import/office.ts';
+import { kindOf, runs } from '#widgets/code.ts';
+import { settleMarkdown, shownAs } from '../outside/text.ts';
 import { insertBlock } from './blocks.ts';
 import { takeBibtex } from './cite.ts';
 import { putLink, type Target } from './posts.ts';
@@ -106,7 +107,7 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
             settleOffice(page.body);
             // A note that comes along does not take the name of one that is here.
             pairedNotes(page.body, page, view.state.doc.textContent.matchAll(/\[\^([^\]]+)\]/gu).map(([, name]) => name!));
-            bring(page.body, { grammar: grammar() });
+            bring(page.body, { mark: (address) => markOf(address, grammar()) });
             settleHeadings(page.body, page);
             return page.body.innerHTML;
           },

@@ -13,6 +13,10 @@ test('each field of a post is brought together in its own way', () => {
   // And so in every language.
   expect(one('title:en', 'Soup', 'Good Soup', 'Soup today')).toBe('Good Soup today');
   expect(one('css', 'a {}\n', 'a {}\nb {}\n', 'a {}\nc {}\n')).toBe('a {}\nc {}\nb {}\n');
+  // Two who fill in the same homework, one the course and the other the number.
+  const facts = (...all: string[]) => all.map((said) => { const [name, value] = said.split('='); return { name, value }; });
+  expect(one('facts', facts('Course=', 'Number='), facts('Course=Physics', 'Number='), facts('Course=', 'Number=12'))).toEqual(facts('Course=Physics', 'Number=12'));
+  expect(one('follows', '', 'homework', 'report')).toBe('homework');
   expect(one('slug', 'soup', 'good-soup', 'soup-today')).toBe('good-soup');
   // One helped twice.
   const credit = (note: string) => ({ ai: 'lab/model', note });

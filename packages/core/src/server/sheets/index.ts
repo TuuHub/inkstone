@@ -3,6 +3,7 @@
 
 import { underCover } from '../../shared/caption.ts';
 import { langsOf, inLang, type Post } from '../../shared/model.ts';
+import { settled } from '../../shared/sheet.ts';
 import { MEDIA_NAME } from '../files.ts';
 import type { Files } from '../files.ts';
 import type { Links } from '../links.ts';
@@ -75,6 +76,8 @@ export class Sheets {
       about: post.visibility === 'page' ? '' : [...authors, day].join(' · '),
       date: day,
       setup: post.sheet,
+      facts: post.facts.filter(({ value }) => value.trim()),
+      numbering: post.numbering,
       authors,
       description: text.excerpt,
       lang,
@@ -83,18 +86,21 @@ export class Sheets {
     };
   }
 
+  /** Its own, that of its look, or the site's. */
+  private fontOf = (post: Post) => settled(post.sheet).font ?? this.store.settings.font;
+
   async word(post: Post, lang: string): Promise<Uint8Array> {
-    return asWord(await this.sheet(post, lang, 'word'), post.sheet?.font ?? this.store.settings.font, this.picture);
+    return asWord(await this.sheet(post, lang, 'word'), this.fontOf(post), this.picture);
   }
 
   /** Pages to print, which ask for it by themselves. */
   async pages(post: Post, lang: string): Promise<string> {
-    return renderPages(await this.sheet(post, lang, 'pdf'), { ...this.store.settings, font: post.sheet?.font ?? this.store.settings.font }, this.origin);
+    return renderPages(await this.sheet(post, lang, 'pdf'), { ...this.store.settings, font: this.fontOf(post) }, this.origin);
   }
 
   /** What Typst lays out on pages. */
   async typst(post: Post, lang: string): Promise<Typst> {
-    return asTypst(await this.sheet(post, lang, 'typst'), post.sheet?.font ?? this.store.settings.font);
+    return asTypst(await this.sheet(post, lang, 'typst'), this.fontOf(post));
   }
 
   /** The same for a page of the app, which cannot read a picture that lies on another site. */

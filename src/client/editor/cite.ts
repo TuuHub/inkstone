@@ -2,6 +2,7 @@
 // works, figures, tables and formulas there are to refer to.
 
 import { Extension, type Editor } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { PluginKey, type EditorState } from '@tiptap/pm/state';
 
 import { kindOf, type Kind } from '#core/shared/text/maths.ts';
@@ -9,7 +10,7 @@ import { asBibtex, linkOf, looksLikeBibtex, placeOf, readBibtex, shortly, yearOf
 import { t } from '#core/shared/words.ts';
 import { api } from '../api.ts';
 import { insertBlock } from './blocks.ts';
-import { named, paperOf } from './maths.ts';
+import { headsIn, named, paperOf } from './maths.ts';
 import { glyph, icon, menuPlugin, type Asked, type SlashItem, type SlashOptions, type SlashState } from './Slash.tsx';
 
 export const CITES = new PluginKey<SlashState>('cites');
@@ -103,6 +104,13 @@ export const LOOKUP: Asked = {
   },
 };
 
+/** Where it is by now: the letters that asked for it are gone. */
+function citePlace(editor: Editor, node: ProseMirrorNode, kind: Kind): void {
+  let at: number | null = null;
+  editor.state.doc.descendants((one, pos) => { if (one === node) at = pos; else if (at === null && one.eq(node)) at = pos; return at === null; });
+  if (at !== null) cite(editor, named(editor.view, at, kind));
+}
+
 const ICONS = { figure: 'image', table: 'table', equation: 'sum' } as const;
 export function citeItems(editor: Editor, posts: SlashItem[] = []): SlashItem[] {
   const paper = paperOf(editor.state);
@@ -112,9 +120,10 @@ export function citeItems(editor: Editor, posts: SlashItem[] = []): SlashItem[] 
     icon: glyph(paper.style === 'numbers' && paper.cited.includes(work.key) ? paper.refer(work.key).said : '“'), run: () => cite(editor, work.key),
   }));
   const places: SlashItem[] = [];
-  const counts: Record<Kind, number> = { figure: 0, table: 0, equation: 0 };
-  const kinds: Record<string, Kind> = { figure: 'figure', gallery: 'figure', widget: 'figure', video: 'figure', table: 'table', equation: 'equation' };
-  const signs: Record<Kind, [string, string[]]> = { figure: [t('Figure@number'), ['figure', 'tu']], table: [t('Table'), ['table', 'biao']], equation: [t('Formula'), ['equation', 'formula', 'gongshi', 'gs']] };
+  type Other = Exclude<Kind, 'section'>;
+  const counts: Record<Other, number> = { figure: 0, table: 0, equation: 0 };
+  const kinds: Record<string, Other> = { figure: 'figure', gallery: 'figure', widget: 'figure', video: 'figure', table: 'table', equation: 'equation' };
+  const signs: Record<Other, [string, string[]]> = { figure: [t('Figure@number'), ['figure', 'tu']], table: [t('Table'), ['table', 'biao']], equation: [t('Formula'), ['equation', 'formula', 'gongshi', 'gs']] };
   editor.state.doc.descendants((node) => {
     const kind = kinds[node.type.name];
     if (!kind) return true;
@@ -123,14 +132,16 @@ export function citeItems(editor: Editor, posts: SlashItem[] = []): SlashItem[] 
     const [sign, words] = signs[kind];
     places.push({
       id: `${kind}-${counts[kind]}`, label: paper.numberOf(node.attrs.label) || sign, hint: said, words: [...words, said.toLowerCase().replace(/\s/gu, ''), String(node.attrs.label ?? '')], icon: icon(ICONS[kind]),
-      run: () => {
-        // Where it is by now: the letters that asked for it are gone.
-        let at: number | null = null;
-        editor.state.doc.descendants((one, pos) => { if (one === node || (at === null && one.eq(node))) at = pos; return at === null; });
-        if (at !== null) cite(editor, named(editor.view, at, kind));
-      },
+      run: () => citePlace(editor, node, kind),
     });
     return kind === 'table';
   });
-  return [...works, ...places, ...posts, { id: 'references', label: paper.listed ? t('Edit references') : t('Add references'), hint: 'BibTeX', words: ['bibtex', 'references', 'wenxian', 'wx'], icon: icon('plus'), run: () => addReferences(editor) }];
+  const heads = paper.heads.map(({ words, said }, index) => ({ words: words.trim(), said, index, node: headsIn(editor.state.doc)[index]! }))
+    .filter(({ words, said, node }) => (said || words) && node !== editor.state.selection.$from.node(1));
+  const heading = ({ words, said, index, node }: (typeof heads)[number]): SlashItem => ({
+    id: `heading-${index}`, label: said || words, ...(said ? { hint: words } : {}), words: ['heading', 'section', 'question', 'biaoti', 'bt', 'timu', 'tm', words.toLowerCase().replace(/\s/gu, ''), String(node.attrs.label ?? '')],
+    icon: glyph(`H${Number(node.attrs.level) - 1}`), run: () => citePlace(editor, node, 'section'),
+  });
+  // Without a number it is there for whoever asks for it.
+  return [...works, ...heads.filter(({ said }) => said).map(heading), ...places, ...posts, ...heads.filter(({ said }) => !said).map((head) => ({ ...heading(head), rest: true })), { id: 'references', label: paper.listed ? t('Edit references') : t('Add references'), hint: 'BibTeX', words: ['bibtex', 'references', 'wenxian', 'wx'], icon: icon('plus'), run: () => addReferences(editor) }];
 }

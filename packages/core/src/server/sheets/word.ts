@@ -3,14 +3,14 @@
 // writes it, and reads HTML by itself; what is done here is to say in plain
 // HTML what the blocks of a text are, and how it all looks.
 
-import { AlignmentType, Document, Footer, Header, HeadingLevel, LineRuleType, Packer, PageBreak, PageNumber, Paragraph, SectionType, TableOfContents, TabStopType, TextRun, type IParagraphStyleOptions } from 'docx';
+import { AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, LineRuleType, Packer, PageBreak, PageNumber, Paragraph, SectionType, TableOfContents, TabStopType, TextRun, type IParagraphStyleOptions } from 'docx';
 import { htmlToContent, type HtmlImage } from 'docx/html';
 
-import { dirOf, type SettingsFields } from '../../shared/model.ts';
-import { MARGINS, PAPERS, placesOf, USUAL, type PageSetup } from '../../shared/sheet.ts';
+import { dirOf, type Fact, type SettingsFields } from '../../shared/model.ts';
+import { MARGINS, PAPERS, placesOf, settled, type PageSetup } from '../../shared/sheet.ts';
 import { withFootnotes } from '../body.ts';
 import { coloured } from '../coloured.ts';
-import { attr, byClass, byTag, counted, escape, find, has, isElement, link, opened, still, turned, whole, wordsOf, type Element, type Turn } from './plain.ts';
+import { attr, byClass, byTag, escape, find, has, isElement, link, opened, still, turned, whole, wordsOf, type Element, type Turn } from './plain.ts';
 
 /** What stands in a file, whichever kind it is. */
 export interface Sheet {
@@ -25,6 +25,10 @@ export interface Sheet {
   cover: { src: string; alt: string; caption: string } | null;
   html: string;
   setup: PageSetup | null;
+  /** What it says of itself under its title, instead of `about`. */
+  facts?: Fact[];
+  /** How its headings count, which `html` has done already. */
+  numbering?: string;
 }
 export interface Picture { data: Uint8Array; w: number; h: number }
 
@@ -148,8 +152,8 @@ const STYLES = { p: 'Text', caption: 'Caption', '.caption': 'Caption', '.picture
 
 export async function asWord(sheet: Sheet, font: Face, get: (src: string) => Promise<Picture | null>): Promise<Uint8Array> {
   const { lang, cover, title } = sheet;
-  const set = { ...USUAL, ...sheet.setup };
-  const html = coloured(withFootnotes(turned(set.numbered ? counted(sheet.html) : sheet.html, still(false))));
+  const set = settled(sheet.setup);
+  const html = coloured(withFootnotes(turned(sheet.html, still(false))));
   const kept = new Map<string, Picture>();
   const wanted = new Set([...(cover ? [cover.src] : []), ...[...html.matchAll(/<img [^>]*?src="([^"]+)"/gu)].map(([, src]) => src!.replaceAll('&amp;', '&'))]);
   await Promise.all([...wanted].map(async (src) => { const picture = await get(src); if (picture) kept.set(src, picture); }));
@@ -167,7 +171,8 @@ export async function asWord(sheet: Sheet, font: Face, get: (src: string) => Pro
   const code = lang.toLowerCase().split('-')[0]!;
   const bidirectional = dirOf(lang) === 'rtl';
   const style = (id: string, name: string, paragraph: IParagraphStyleOptions['paragraph'], run: IParagraphStyleOptions['run'] = {}, basedOn = 'Normal'): IParagraphStyleOptions => ({ id, name, basedOn, quickFormat: true, paragraph, run });
-  const head = (size: number, before: number, after: number) => ({ run: { font: heads, size, bold: true, italics: false, color: INK }, paragraph: { spacing: { before, after, line: 300, lineRule: LineRuleType.AUTO }, keepNext: true, keepLines: true } });
+  const [middle, light] = [set.look === 'academic' || set.look === 'book', set.look === 'book'];
+  const head = (size: number, before: number, after: number, centred = false) => ({ run: { font: heads, size, bold: !light, italics: false, color: INK }, paragraph: { ...(centred ? { alignment: AlignmentType.CENTER } : {}), spacing: { before, after, line: 300, lineRule: LineRuleType.AUTO }, keepNext: true, keepLines: true } });
   const lineAt = (words: string) => {
     const run = { size: Math.round(set.size * 1.7), color: SOFT };
     const [left, middle, right] = placesOf(words).map((pieces) => pieces.map((piece) => new TextRun(typeof piece === 'string' ? { ...run, text: piece }
@@ -178,13 +183,20 @@ export async function asWord(sheet: Sheet, font: Face, get: (src: string) => Pro
   const page = { titlePage: Boolean(set.header), page: { size: { width: across, height: down }, margin: { top: edge + CM / 5, bottom: edge + CM / 5, left: edge, right: edge, header: Math.round(edge / 2), footer: Math.round(edge / 2) } } };
   // The first page says all that in its title.
   const edges = { ...(set.header ? { headers: { default: new Header({ children: [lineAt(set.header)] }), first: new Header({ children: [new Paragraph('')] }) } } : {}), footers: { default: new Footer({ children: [lineAt(set.footer)] }), ...(set.header ? { first: new Footer({ children: [lineAt(set.footer)] }) } : {}) } };
+  const { facts = [] } = sheet;
+  const tell = ({ name, value }: Fact) => [new TextRun({ text: `${name} `, color: SOFT }), new TextRun({ text: value, color: INK })];
+  const told = facts.flatMap((fact, index) => [...(index ? [new TextRun('\u2003')] : []), ...tell(fact)]);
   const opening = set.cover
     ? [
       new Paragraph({ heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER, spacing: { before: Math.round(down / 4), after: 240 }, children: [new TextRun(title)] }),
-      ...(sheet.about ? [...(sheet.authors.length ? [sheet.authors.join(', ')] : []), sheet.date].map((words) => new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: words, color: SOFT })] })) : []),
+      ...(facts.length ? facts.map((fact) => new Paragraph({ alignment: AlignmentType.CENTER, children: tell(fact) }))
+        : sheet.about ? [...(sheet.authors.length ? [sheet.authors.join(', ')] : []), sheet.date].map((words) => new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: words, color: SOFT })] })) : []),
       ...(set.columns === 2 ? [] : [new Paragraph({ children: [new PageBreak()] })]),
     ]
-    : [new Paragraph({ heading: HeadingLevel.TITLE, bidirectional, children: [new TextRun(title)] }), ...(sheet.about ? [new Paragraph({ style: 'About', bidirectional, children: [new TextRun(sheet.about)] })] : [])];
+    : [
+      new Paragraph({ heading: HeadingLevel.TITLE, bidirectional, children: [new TextRun(title)] }),
+      ...(facts.length || sheet.about ? [new Paragraph({ style: 'About', bidirectional, children: facts.length ? told : [new TextRun(sheet.about)], ...(set.look === 'worksheet' ? { border: { bottom: { style: BorderStyle.SINGLE, size: 10, space: 8, color: INK } } } : {}) })] : []),
+    ];
   const document = new Document({
     title,
     creator: sheet.authors.join(', ') || undefined,
@@ -195,10 +207,10 @@ export async function asWord(sheet: Sheet, font: Face, get: (src: string) => Pro
           run: { font: text, size: set.size * 2, color: INK, language: { value: wide ? 'en-US' : lang, eastAsia: wide ? lang : 'zh-CN', ...(bidirectional ? { bidirectional: lang } : {}) } },
           paragraph: { spacing: { line: Math.round((wide ? 288 : 256) * set.spacing), lineRule: LineRuleType.AUTO } },
         },
-        title: { run: { font: heads, size: 40, bold: true, color: INK }, paragraph: { spacing: { after: 120, line: 288, lineRule: LineRuleType.AUTO }, keepNext: true } },
-        heading1: head(30, 420, 140),
-        heading2: head(25, 340, 110),
-        heading3: head(22, 280, 80),
+        title: { run: { font: heads, size: { plain: 40, academic: 34, worksheet: 40, book: 46 }[set.look], bold: !light, color: INK }, paragraph: { ...(middle ? { alignment: AlignmentType.CENTER } : {}), spacing: { after: 120, line: 288, lineRule: LineRuleType.AUTO }, keepNext: true } },
+        heading1: head(set.look === 'plain' ? 30 : Math.round(set.size * (light ? 2.7 : 2.4)), 420, 140, light),
+        heading2: head(set.look === 'plain' ? 25 : set.size * 2, 340, 110),
+        heading3: head(set.look === 'plain' ? 22 : set.size * 2, 280, 80),
         hyperlink: { run: { color: '2F5D8A', underline: { color: 'B9C9D9' } } },
         footnoteText: { run: { size: 17 }, paragraph: { spacing: { line: 260, lineRule: LineRuleType.AUTO, after: 40 } } },
       },
@@ -206,7 +218,7 @@ export async function asWord(sheet: Sheet, font: Face, get: (src: string) => Pro
         style('Text', 'Text', { spacing: { after: set.indent ? 0 : 160 }, ...(set.indent ? { indent: { firstLine: set.size * 20 * (wide ? 2 : 1.5) } } : {}), ...(wide ? { alignment: AlignmentType.BOTH } : {}) }),
         style('Lines', 'Lines', { alignment: AlignmentType.START, indent: { firstLine: 0 } }, {}, 'Text'),
         { ...style('Contents', 'Contents', undefined), ...head(30, 0, 160) },
-        style('About', 'About', { spacing: { after: 420 } }, { size: 18, color: SOFT }),
+        style('About', 'About', { ...(middle ? { alignment: AlignmentType.CENTER } : {}), spacing: { after: 420 } }, { size: 18, color: SOFT }),
         style('Caption', 'Caption', { alignment: AlignmentType.CENTER, spacing: { before: 40, after: 240, line: 280, lineRule: LineRuleType.AUTO } }, { size: 18, color: SOFT }),
         style('Picture', 'Picture', { alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 160, after: 80, line: 240, lineRule: LineRuleType.AUTO } }),
         style('Formula', 'Formula', { alignment: AlignmentType.CENTER, spacing: { before: 80, after: 160, line: 240, lineRule: LineRuleType.AUTO } }),

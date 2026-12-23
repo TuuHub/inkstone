@@ -199,6 +199,7 @@ function Note({ onTurn }: { onTurn: Turn }) {
               body={NOTE}
               doc={room.doc}
               lang={note.lang}
+              numbering={note.numbering}
               editable={false}
               scroller={scroller}
               onEditor={setEditor}

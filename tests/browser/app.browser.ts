@@ -173,14 +173,47 @@ test('a post begins as a template, and a part of it is kept and put in again', a
   await page.getByRole('main').waitFor();
   await page.keyboard.press('c');
   await page.getByRole('button', { name: 'Template', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Homework' }).click();
-  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Homework');
-  await expect(textOf(page)).toContainText('Question 1');
-  await expect(textOf(page)).not.toContainText('{date}');
-  // Nothing to begin any more.
-  await expect(page.getByRole('button', { name: 'Template', exact: true })).toHaveCount(0);
+  await page.getByRole('menuitemradio', { name: 'Homework' }).click();
+  // One more than the one that is there, and what was answered in that is not asked again.
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  await expect(title).toHaveValue('Homework 2');
+  await expect(page.getByRole('textbox', { name: 'Student number' })).toHaveValue('20260618');
+  await expect(page.getByRole('textbox', { name: 'Due' })).toHaveValue('');
+  // The questions count themselves: none of it is in the text, whatever is typed or moved.
+  const heads = textOf(page).getByRole('heading');
+  const counts = () => heads.evaluateAll((all) => all.map((one) => one.getAttribute('data-count')?.trim()));
+  await expect(heads).toHaveText(['', '', '']);
+  expect(await counts()).toEqual(['Question 1.', 'Question 2.', 'Question 3.']);
+  await heads.nth(1).click();
+  await page.keyboard.type('Question 2 The second');
+  expect(await heads.nth(1).evaluate((one) => one.textContent)).toBe('The second');
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.type('Before @Question 2');
+  await page.keyboard.press('Enter');
+  const cited = textOf(page).locator('.ed-cite');
+  await expect(cited).toHaveAttribute('data-said', 'Question 2');
+  await heads.first().click();
+  await page.keyboard.press('Backspace');
+  await expect(cited).toHaveAttribute('data-said', 'Question 1');
 
-  await textOf(page).getByRole('heading', { name: 'Question 2' }).click({ clickCount: 3 });
+  // Another template leaves the words, and one step back brings the first one again.
+  await page.getByRole('button', { name: 'Homework', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'Lab report' }).click();
+  await expect.poll(counts).toEqual(['1', '2']);
+  await expect(heads.first()).toHaveText('The second');
+  await expect(page.getByRole('textbox', { name: 'Due' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(counts).toEqual(['Question 1.', 'Question 2.']);
+  await expect(page.getByRole('textbox', { name: 'Due' })).toHaveCount(1);
+  await expect(title).toHaveValue('Homework 2');
+  // After it came back from the server it is still no blank post.
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Homework', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'Meeting notes' }).click();
+  await expect(textOf(page)).toContainText('The second');
+
+  await heads.first().click({ clickCount: 3 });
   await page.getByRole('button', { name: 'Save as snippet' }).click();
   await page.getByRole('textbox', { name: 'Name of the snippet' }).fill('Another question');
   await page.keyboard.press('Enter');
@@ -188,21 +221,29 @@ test('a post begins as a template, and a part of it is kept and put in again', a
   await textOf(page).locator('p').last().click();
   await page.keyboard.type('/another');
   await page.getByRole('option', { name: 'Another question' }).click();
-  await expect(textOf(page).getByRole('heading', { name: 'Question 2' })).toHaveCount(2);
+  await expect(textOf(page).getByRole('heading', { name: 'The second' })).toHaveCount(2);
 
   await page.goto('/templates');
-  await expect(page.getByRole('main').getByRole('link')).toHaveText(['Field note, {date}', 'Another question', 'How it was measured', 'Sign-off']);
+  await expect(page.getByRole('main').getByRole('link')).toHaveText(['Field note', 'Another question', 'How it was measured', 'Sign-off']);
   await page.goto('/drafts');
-  await expect(page.getByRole('main').getByRole('link', { name: 'Homework' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Homework 2' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Another question' })).toHaveCount(0);
 });
 
 test('a post is kept as a template to begin others as', async ({ inside: page }) => {
   await page.goto('/p/demo-ready');
   await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Template', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Save as template' }).click();
   await page.getByRole('button', { name: 'Open' }).click();
   await expect(page.getByText('are filled in when used')).toBeVisible();
+  // It has all of the text, and can ask for something.
+  await expect(textOf(page)).not.toHaveText('');
+  await page.getByRole('button', { name: 'Details' }).click();
+  await page.keyboard.type('Place');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('The roof');
+  await expect(page.getByRole('textbox', { name: 'Place' })).toHaveValue('The roof');
   await expect(page.locator('.head').getByRole('button', { name: 'Publish' })).toHaveCount(0);
 });
 
@@ -467,68 +508,74 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
   await expect(page.getByRole('button', { name: 'Restore all' })).toHaveCount(0);
 });
 
-test('a row is left out of the sidebar and brought back', async ({ inside: page }) => {
-  await page.goto('/');
-  const side = page.locator('.side');
-  const drafts = side.getByRole('link', { name: 'Drafts' });
-  const notes = side.locator('a[href="/s/demo-notes"]');
-  const hide = page.getByRole('menuitem', { name: 'Hide from sidebar' });
-  await drafts.first().click({ button: 'right' });
-  await hide.click();
-  await expect(drafts).toHaveCount(0);
-  await notes.click({ button: 'right' });
-  await hide.click();
-  await expect(notes).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo' }).last().click();
-  await expect(notes).toBeVisible();
+test('a space is dragged to where somebody wants it', async ({ inside: page }) => {
+  await page.goto('/p/demo-asked');
+  const spaces = page.locator('.side-space > .side-row');
+  const notes = page.locator('.side-space > a[href="/s/demo-notes"]');
+  const order = () => spaces.evaluateAll((all) => all.map((row) => row.getAttribute('href')));
+  await notes.waitFor();
+  const before = await order();
+  expect(before[0]).toBe('/');
+  await notes.dragTo(spaces.first(), { targetPosition: { x: 60, y: 4 } });
+  const after = ['/s/demo-notes', ...before.filter((href) => href !== '/s/demo-notes')];
+  await expect.poll(order).toEqual(after);
+
+  // Where it lies already, and in a text, nothing comes of it.
+  const text = page.locator('.ed-host [contenteditable=true]').first();
+  const words = await text.innerText();
+  await notes.dragTo(text);
+  expect(await text.innerText()).toBe(words);
+  expect(await order()).toEqual(after);
 
   await page.reload();
   await notes.waitFor();
-  await expect(drafts).toHaveCount(0);
-  await page.goto('/settings/look');
-  const out = page.locator('[data-name="Hidden in sidebar"]');
-  await out.getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'Drafts' }).click();
-  // Nothing is hidden any more, so there is nothing to set.
-  await expect(out).toHaveCount(0);
-  await page.goto('/');
-  await expect(drafts.first()).toBeVisible();
+  await expect.poll(order).toEqual(after);
+  // The first site goes both ways like any other.
+  await spaces.nth(1).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move up' }).click();
+  await expect.poll(order).toEqual(before);
 });
 
-test('what nobody needs is left out of the insert menu, and found by its name', async ({ inside: page }) => {
+test('what nobody needs is unticked in the settings: rows of the sidebar and of the insert menu', async ({ inside: page }) => {
+  const side = page.locator('.side');
+  const drafts = side.getByRole('link', { name: 'Drafts' });
+  const notes = side.locator('a[href="/s/demo-notes"]');
   const offered = page.getByRole('listbox', { name: 'Insert' }).getByRole('option');
   const row = (name: string) => offered.filter({ has: page.getByText(name, { exact: true }) });
+  const pick = async (of: string, names: string[], says: string) => {
+    const button = page.locator(`[data-name="${of}"]`).getByRole('button');
+    await button.click();
+    // The menu stays for the next one.
+    for (const name of names) await page.getByRole('menuitemcheckbox', { name, exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveText(says);
+  };
   const ask = async () => {
     await textOf(page).focus();
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('/');
   };
+  await page.goto('/settings/look');
+  await pick('Sidebar', ['Drafts', 'Tags'], '2 hidden');
+  await pick('Insert menu', ['Gallery', 'Video'], '2 hidden');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('prefs-unsent'))).toBeNull();
+
+  await page.goto('/p/demo-start');
+  await notes.waitFor();
+  await expect(drafts).toHaveCount(0);
+  await expect(side.getByRole('link', { name: 'Tags' })).toHaveCount(0);
   await ask();
-  // The menu stays for the next one.
-  for (const name of ['Gallery', 'Video']) {
-    await row(name).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Hide from menu' }).click();
-    await expect(row(name)).toHaveCount(0);
-  }
   await expect(offered.nth(1)).toHaveText('Music');
   await page.keyboard.type('gallery');
   await expect(row('Gallery')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('prefs-unsent'))).toBeNull();
-  await page.reload();
-  await ask();
-  await expect(offered.nth(1)).toHaveText('Music');
-  await row('Music').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Show hidden' }).click();
-  await page.getByRole('menuitem', { name: 'Video' }).click();
-  await expect(offered.nth(1)).toHaveText('Video');
 
-  await page.goto('/settings/write');
-  const left = page.locator('[data-name="Hidden in insert menu"]');
-  await left.getByRole('button', { name: 'Show hidden' }).click();
-  await expect(left).toHaveCount(0);
+  await page.goto('/settings/look');
+  await pick('Sidebar', ['Drafts', 'Tags'], 'All');
+  await pick('Insert menu', ['Gallery', 'Video'], 'All');
   await page.goto('/p/demo-start');
+  await expect(drafts.first()).toBeVisible();
   await ask();
   await expect(offered.nth(1)).toHaveText('Gallery');
 });
@@ -622,6 +669,11 @@ test('a text is seen on pages while it is written, and saved as a PDF', async ({
   await page.getByRole('menuitemradio', { name: 'Letter' }).click();
   await expect.poll(shape).toBeCloseTo(279.4 / 215.9, 2);
   await page.getByRole('switch', { name: 'Two columns' }).click();
+  await expect(page.getByRole('switch', { name: 'Two columns' })).toBeChecked();
+  // A look brings its own measures, and leaves alone what somebody chose.
+  const plain = await ink();
+  await page.getByRole('button', { name: 'Book', exact: true }).click();
+  await expect.poll(ink).not.toBe(plain);
   await expect(page.getByRole('switch', { name: 'Two columns' })).toBeChecked();
   await page.keyboard.press('Escape');
   const saved = page.waitForEvent('download');

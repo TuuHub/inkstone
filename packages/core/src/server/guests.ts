@@ -149,7 +149,7 @@ export class Guests {
     const known = (id: string) => (id === guest?.id ? 'me' : names.get(id) ?? names.set(id, `guest-${names.size + 1}`).get(id)!);
     return {
       of: { name, logo, logoInk, accent, font },
-      note: { title: post.title, lang: post.lang, updatedAt: post.updatedAt },
+      note: { title: post.title, lang: post.lang, numbering: post.numbering, updatedAt: post.updatedAt },
       // As it reads now, with nothing in it of how it was written or what was taken out.
       text: this.linked(node.toJSON(), lent) as object,
       space: space?.name ?? '',

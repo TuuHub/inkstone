@@ -3,11 +3,11 @@
 
 import * as React from 'react';
 
-import { said, type Note } from '#core/shared/text/widget-code.ts';
 import type { WidgetWish } from '#core/shared/text/widget-guide.ts';
-import { WIDGET_WIDTHS, widgetName } from '#core/shared/text/widgets.ts';
+import { said, widgetName } from '#core/shared/text/widgets.ts';
+import { measure } from '#widgets/host.ts';
+import type { Note } from '#widgets/notes.ts';
 import { api, Refused } from './api.ts';
-import { measure } from './widget-host.ts';
 
 export interface Made { src: string; title: string; notes: Note[]; sizes: number[] | null }
 export interface Wrong { message: string; line?: number }
@@ -23,7 +23,7 @@ const pageAt = (name: string) => `/widget/${name}`;
 function look(name: string): Promise<void> {
   const going = asked.get(name);
   if (going) return going;
-  const work = measure(pageAt(name), WIDGET_WIDTHS).then(async (sizes) => {
+  const work = measure(pageAt(name)).then(async (sizes) => {
     know(name, sizes);
     await api.widgetSizes(name, sizes);
   }).catch((error: unknown) => { console.warn('widget', name, error); }).finally(() => { asked.delete(name); });

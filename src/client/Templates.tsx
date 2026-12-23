@@ -2,7 +2,7 @@
 // that are put into them. Each is written like any post, on a page of its own.
 
 import { bodyId, MAIN, type Post } from '#core/shared/model.ts';
-import { builtIns } from '#core/shared/templates.ts';
+import { builtIns, calledIn } from '#core/shared/templates.ts';
 import { t } from '#core/shared/words.ts';
 import { postMenu } from './actions.ts';
 import { Icon } from '#ui/icons.tsx';
@@ -22,7 +22,7 @@ export function Templates({ sideOpen }: { sideOpen: boolean }) {
   const [templates, snippets] = [useKeptPosts('template'), useKeptPosts('snippet')];
   const items = (): MenuItem[] => [
     { id: 'template', label: t('Blank template'), icon: 'template', run: () => void newKept(world, 'template') },
-    ...builtIns(languages[0]!).map((like): MenuItem => ({ id: like.id, label: like.title, icon: like.icon as 'book', run: () => void newKept(world, 'template', like) })),
+    ...builtIns(languages[0]!).map((like): MenuItem => ({ id: like.id, label: calledIn(like.title), icon: like.icon as 'book', run: () => void newKept(world, 'template', like) })),
     { id: 'snippet', label: t('Snippet'), icon: 'snippet', apart: true, run: () => void newKept(world, 'snippet') },
   ];
   const [middle, large] = useLarge(t('Templates'));

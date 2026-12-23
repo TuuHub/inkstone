@@ -207,7 +207,7 @@ export interface Operations {
     type?: string;
     /** What a picture shows, for whoever cannot see it. */
     shows?: string;
-    /** What a paper is called, such as report.pdf. Taken from the url when left out. */
+    /** What a paper is called, such as report.pdf. */
     name?: string;
   }, how?: How): Promise<{ address: string; markdown: string }>;
 
@@ -286,9 +286,9 @@ export interface Operations {
   }, how?: How): Promise<Files>;
 
   /** A new draft, which nobody but the owner sees until it is published; or a new note, when space is one for notes. */
-  create_post(input: {
+  create_post(input?: {
     /** In the given language. */
-    title: string;
+    title?: string;
     /** One or two sentences for lists and search results. */
     excerpt?: string;
     /** Only when search results should not say the title. */
@@ -330,14 +330,16 @@ export interface Operations {
     under?: string;
     /** In a space sorted by hand: the lowest first. */
     order?: number;
-    /** Where this text first appeared, if elsewhere. */
+    /** Where it first appeared, if elsewhere. */
     canonical?: string;
     /** Ask search engines to leave it out. */
     noindex?: boolean;
     /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished. */
     translations?: string[];
-    /** Its pages as PDF or Word: paper, size, columns, cover, header and more. {} tells all it takes. */
+    /** Its look on paper, facts under the title such as the course, how headings are numbered. {} tells all it takes. */
     sheet?: Record<string, unknown> | null;
+    /** The template a draft follows: its id, or homework, report, meeting. Empty for none. */
+    from?: string;
     /** What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. */
     fields?: Record<string, unknown>;
     /** Who may comment. */
@@ -353,9 +355,7 @@ export interface Operations {
     markdown?: string;
     /** Which language of it. The post's own when left out. */
     lang?: string;
-    /** A template to begin a new one from. */
-    from?: string;
-    /** Makes a new template or snippet. {date} and {author} in it are filled in when used. */
+    /** Makes a new template or snippet. {date}, {author} and, in the title, {n} are filled in when used. */
     kept_as?: 'template' | 'snippet';
   }, how?: How): Promise<Post & { issues: Issue[] }>;
 
@@ -650,11 +650,13 @@ export interface Operations {
     conventions?: string;
     conventions_version?: string;
     conventions_page?: string;
+    sheet?: Record<string, unknown>;
     reading: string;
     excerpt: string;
     seo_title: string;
     seo_description: string;
     credits: { model: string; note: string }[];
+    from?: string;
     words: number;
     version: string;
     markdown: string;
@@ -667,20 +669,6 @@ export interface Operations {
     share_image?: string;
     share_image_alt?: string;
     share_image_caption?: string;
-    sheet?: {
-      paper?: 'a4' | 'a5' | 'b5' | 'letter';
-      margins?: 'narrow' | 'usual' | 'wide';
-      font?: 'kai' | 'mono' | 'sans' | 'serif';
-      size?: 10 | 10.5 | 11 | 12 | 14 | 9;
-      spacing?: 1 | 1.25 | 1.5 | 2;
-      indent?: boolean;
-      columns?: 1 | 2;
-      numbered?: boolean;
-      cover?: boolean;
-      contents?: boolean;
-      header?: string;
-      footer?: string;
-    } | null;
   }>;
 
   /** How a post is read out: its stretches in order, what is said for each, which are made, and what the rest would cost in dollars. Without a post: the voice, the style and the rest of what holds for all of them. */
@@ -940,14 +928,16 @@ export interface Operations {
     under?: string;
     /** In a space sorted by hand: the lowest first. */
     order?: number;
-    /** Where this text first appeared, if elsewhere. */
+    /** Where it first appeared, if elsewhere. */
     canonical?: string;
     /** Ask search engines to leave it out. */
     noindex?: boolean;
     /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished. */
     translations?: string[];
-    /** Its pages as PDF or Word: paper, size, columns, cover, header and more. {} tells all it takes. */
+    /** Its look on paper, facts under the title such as the course, how headings are numbered. {} tells all it takes. */
     sheet?: Record<string, unknown> | null;
+    /** The template a draft follows: its id, or homework, report, meeting. Empty for none. */
+    from?: string;
     /** What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. */
     fields?: Record<string, unknown>;
     /** Who may comment. */

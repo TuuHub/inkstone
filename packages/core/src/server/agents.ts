@@ -10,7 +10,7 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
-import { begunAs, blanksFor, fill, filled } from '../shared/templates.ts';
+import { answersIn, begunAs, blanksFor, builtIns, counted, fill, filled, rulesOf, turnedInto, type BuiltIn, type Rules } from '../shared/templates.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import { placesOf } from '../shared/says.ts';
 import type { Presence, Thrown, Tx } from '../shared/protocol.ts';
@@ -21,7 +21,7 @@ import { hash, may, type Ability, type Agent, type Permission } from './auth.ts'
 import type { Shelf } from './blocks.ts';
 import { blockTools, namedBlocks, ownBlocks } from './block-tools.ts';
 import { widgetTools } from './widget-tools.ts';
-import type { Widgets } from './widgets/index.ts';
+import type { Widgets } from './widgets.ts';
 import type { Config } from './config.ts';
 import { conventionsOf, rulesIn, spacesUnder, textIn, toldOf, withRules } from './conventions.ts';
 import type { Drafts } from './drafts.ts';
@@ -41,7 +41,9 @@ import type { Sites } from './sites.ts';
 import type { Files } from './files.ts';
 import type { Schedule } from './schedule.ts';
 import { speechTools } from './speech-tools.ts';
-import { BLANKS, isSetup, MARGINS, PAPERS, setUp, SIZES, SPACINGS } from '../shared/sheet.ts';
+import { BLANKS, isSetup, LOOKS, MARGINS, PAPERS, setUp, SIZES, SPACINGS, type PageSetup } from '../shared/sheet.ts';
+import { isNumbering } from '../shared/text/numbering.ts';
+import { uncounted } from '../shared/text/paper.ts';
 import { linkTo as linkToPost } from '../shared/text/posts.ts';
 import { readsLike } from '../shared/text/reads.ts';
 import type { Speech } from './speech/index.ts';
@@ -133,9 +135,12 @@ const SHOWN: Partial<Record<ModelName, string[]>> = {
   tag: ['name', 'slug'],
   block: ['label', 'form', 'about', 'example'],
 };
-const SHEET = `sheet takes paper: ${Object.keys(PAPERS).join(', ')}. margins: ${Object.keys(MARGINS).join(', ')}. font: sans, serif, kai, mono. size, in points: ${SIZES.join(', ')}. spacing: ${SPACINGS.join(', ')}. columns: 1, 2. indent (first lines), numbered (headings), cover (a title page), contents: true, false. header, footer: words with ${BLANKS.map((blank) => `{${blank}}`).join(', ')} in them and | between left, middle and right. What is left out stays, null is as usual.`;
+const SHEET = `sheet takes numbering, how headings count, also for readers: sections (1, 1.1), questions (Question 1), words of your own with {n} in them, or "". Leave those numbers out of the text, and refer to a heading named {#sec:x} by [@sec:x]. facts, what stands under the title on paper alone, such as {"Course": "Physics"}. look: ${LOOKS.join(', ')}. paper: ${Object.keys(PAPERS).join(', ')}. margins: ${Object.keys(MARGINS).join(', ')}. font: sans, serif, kai, mono. size, in points: ${SIZES.join(', ')}. spacing: ${SPACINGS.join(', ')}. columns: 1, 2. indent (first lines), cover (a title page), contents: true, false. header, footer: words with ${BLANKS.map((blank) => `{${blank}}`).join(', ')} in them and | between left, middle and right. What is left out stays, null is as usual.`;
 /** What of a post nothing shows but reading it. */
-const MORE = [['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['comments', 'comments'], ['sheet', 'sheet']] as const;
+const MORE = [['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['comments', 'comments']] as const;
+/** What `sheet` takes and gives. */
+const onPaper = ({ sheet, numbering, facts }: Partial<Rules>): { sheet?: Record<string, unknown> } => (sheet || numbering || facts?.length
+  ? { sheet: { ...sheet, ...(numbering ? { numbering } : {}), ...(facts?.length ? { facts: Object.fromEntries(facts.map(({ name, value }) => [name, value])) } : {}) } } : {});
 const BY_LANGUAGE = ['title', 'excerpt', 'seoTitle', 'seoDescription'] as const;
 const creditsOf = ({ credits }: Post) => credits.map(({ ai, note }) => ({ model: ai, note }));
 /** What stands in a list, by what it goes by there. */
@@ -365,13 +370,49 @@ export class Agents {
       if (name === 'own') said.fields = { ...said.fields as object, [key!]: value };
       else if (name === 'tags') said.tags = this.store.list('tag').filter(({ id }) => (value as string[]).includes(id)).map((tag) => tag.name);
       else if (name === 'authors') said.authors = this.store.settings.authors.filter(({ id }) => (value as string[]).includes(id)).map((author) => author.name);
+      else if (name === 'sheet' || name === 'numbering' || name === 'facts') said.sheet = onPaper(set as Partial<Rules>).sheet ?? null;
+      else if (name === 'follows') said.from = value;
       else if (name === 'credits') said.credits = (value as Credit[]).map(({ ai, note }) => ({ model: ai, note }));
       else said[names[name] ?? name] = value;
     }
     return said;
   }
 
-  private readField(input: Input, post: Post | null, lang: string, agent: Agent): Partial<PostFields> {
+  /** What it can begin as: a template that is kept here, or one that is there from the start. */
+  private templateOf(said: unknown, lang: string, agent: Agent): Post | BuiltIn {
+    const from = builtIns(lang).find(({ id }) => id === said) ?? this.post({ post: said }, agent);
+    if (!('content' in from) && from.keptAs !== 'template') throw new Mistake(`"${from.title}" is no template. list_posts shows them with kept_as.`);
+    return from;
+  }
+  /** What a post has once it follows that. Only answers from posts this agent sees are given again. */
+  private rulesFor(from: Post | BuiltIn | null, post: Pick<Post, 'id' | 'facts' | 'authors' | 'space'>, lang: string, agent: Agent): ReturnType<typeof turnedInto> {
+    return turnedInto(post, from, from ? answersIn(this.posts(agent), from.id, post.id) : [], this.blanksIn(post, lang));
+  }
+  private blanksIn({ authors, space }: Pick<Post, 'authors' | 'space'>, lang: string) {
+    const home = this.store.get('space', space);
+    return blanksFor({ authors }, this.store.settings, lang, home ? placesOf(home).zone : '');
+  }
+
+  /** `sheet` holds how a text lies on paper and all that goes with it. What is left out stays. */
+  private readSheet(input: unknown, now: Rules): Partial<Rules> {
+    if (input === null) return { sheet: null, numbering: '' };
+    const { numbering, facts, ...parts } = input as Record<string, unknown>;
+    const more = Object.fromEntries(Object.entries(parts).filter(([, value]) => value !== null));
+    if (!Object.keys(input as object).length || !isSetup(more) || !(numbering === undefined || numbering === null || isNumbering(numbering)) || !(facts === undefined || (typeof facts === 'object' && !Array.isArray(facts)))) throw new Mistake(SHEET);
+    const said = Object.entries((facts ?? {}) as Record<string, unknown>);
+    const is = (one: string, other: string) => one.toLowerCase() === other.trim().toLowerCase();
+    return {
+      ...(Object.keys(parts).length ? { sheet: setUp(now.sheet, Object.fromEntries(Object.entries(parts).map(([part, value]) => [part, value ?? undefined])) as PageSetup) } : {}),
+      ...(numbering === undefined ? {} : { numbering: String(numbering ?? '') }),
+      ...(facts === undefined ? {} : facts === null ? { facts: [] } : { facts: [
+        ...now.facts.flatMap((fact) => { const found = said.find(([name]) => is(fact.name.trim(), name)); return !found ? [fact] : found[1] === null ? [] : [{ ...fact, value: String(found[1]) }]; }),
+        ...said.filter(([name, value]) => value !== null && !now.facts.some((fact) => is(fact.name.trim(), name))).map(([name, value]) => ({ name: name.trim(), value: String(value) })),
+      ] }),
+    };
+  }
+
+  /** `now`: what it has on paper before that. */
+  private readField(input: Input, post: Post | null, lang: string, agent: Agent, now: Rules = rulesOf(post ?? {})): Partial<PostFields> {
     const set: Record<string, unknown> = {};
     const at = post ?? { lang };
     for (const [from, to] of [['title', 'title'], ['excerpt', 'excerpt'], ['seo_title', 'seoTitle'], ['seo_description', 'seoDescription']] as const) {
@@ -388,12 +429,7 @@ export class Agents {
       if (photo) this.photos.use(photo.src);
     }
     if (input.share_image_by !== undefined) set.shareImageBy = input.share_image_by === null ? null : { name: '', url: '', ...input.share_image_by as object };
-    if (input.sheet !== undefined) {
-      const parts = Object.entries(input.sheet ?? {});
-      const more = Object.fromEntries(parts.filter(([, value]) => value !== null));
-      if (input.sheet && (!parts.length || !isSetup(more))) throw new Mistake(SHEET);
-      set.sheet = input.sheet ? setUp(post?.sheet ?? null, Object.fromEntries(parts.map(([part, value]) => [part, value ?? undefined]))) : null;
-    }
+    if (input.sheet !== undefined) Object.assign(set, this.readSheet(input.sheet, now));
     if (input.archived !== undefined) {
       if (input.archived && post?.live) throw new Mistake('Readers have it. Unpublish it first.');
       set.archivedAt = input.archived ? post?.archivedAt ?? new Date().toISOString() : null;
@@ -459,7 +495,7 @@ export class Agents {
     const before = this.texts.read(doc);
     const was = this.texts.toMarkdown(before);
     const markdown = make(before);
-    const change = this.texts.difference(doc, this.texts.fromMarkdown(markdown, before));
+    const change = this.texts.difference(doc, this.countless(this.texts.fromMarkdown(markdown, before), post.numbering, lang));
     if (!change) return false;
     this.store.write(body, change, agent.name);
     this.photos.useNew(was, markdown);
@@ -467,6 +503,13 @@ export class Agents {
     const set = this.withLang(post, lang);
     if (set.langs) this.change({ model: 'post', record: post.id, op: 'update', set }, agent, why ?? undefined);
     return true;
+  }
+
+  /** A text without the numbers that were written before its headings, where those count themselves. */
+  private countless(node: ProseMirrorNode, numbering: string, lang: string): ProseMirrorNode {
+    const { content = [] } = node.toJSON() as JSONContent;
+    const without = numbering ? uncounted(content, numbering, lang) : content;
+    return without.some((one, index) => one !== content[index]) ? ProseMirrorNode.fromJSON(this.texts.schema, { type: 'doc', content: without }) : node;
   }
 
   /** Remembers a text as this agent has it before it, and names it. */
@@ -564,10 +607,11 @@ export class Agents {
       space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date.'),
       under: string('In a space sorted by hand: the id of its parent. Empty for the top.'),
       order: { type: 'number', description: 'In a space sorted by hand: the lowest first.' },
-      canonical: string('Where this text first appeared, if elsewhere.'),
+      canonical: string('Where it first appeared, if elsewhere.'),
       noindex: flag('Ask search engines to leave it out.'),
       translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished.' },
-      sheet: { type: ['object', 'null'], description: 'Its pages as PDF or Word: paper, size, columns, cover, header and more. {} tells all it takes.' },
+      sheet: { type: ['object', 'null'], description: 'Its look on paper, facts under the title such as the course, how headings are numbered. {} tells all it takes.' },
+      from: string('The template a draft follows: its id, or homework, report, meeting. Empty for none.'),
       ...(own.length ? { fields: { type: 'object', description: `What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. ${own.map(([space, fields]) => `${own.length > 1 ? `${nameOf(this.store, space)}: ` : ''}${fields.map(describeField).join('; ')}.`).join(' ')}` } } : {}),
       ...(comments ? { comments: string('Who may comment.', { enum: ['open', 'verified', 'closed'] }) } : {}),
       ...(credits ? {
@@ -616,7 +660,7 @@ export class Agents {
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           const node = this.texts.read(this.store.doc(bodyId(post, lang)));
           const rules = conventionsOf(this.store, this.texts, post.space);
-          this.look(post.id, agent, [...SHOWN.post!, ...this.ownIn(post.id), ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy']);
+          this.look(post.id, agent, [...SHOWN.post!, ...this.ownIn(post.id), ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy', 'sheet', 'numbering', 'facts', 'follows']);
           return {
             ...this.describe(post),
             reading: lang,
@@ -626,6 +670,8 @@ export class Agents {
             seo_description: inLang(post, 'seoDescription', lang),
             credits: creditsOf(post),
             ...Object.fromEntries(MORE.filter(([, field]) => post[field] !== NEW_POST[field]).map(([name, field]) => [name, post[field]])) as { [One in typeof MORE[number] as One[0]]?: Post[One[1]] },
+            ...onPaper(post),
+            ...(post.follows ? { from: post.follows } : {}),
             ...(may(agent, 'suggest') && rules?.page !== post.id ? toldOf(rules) : {}),
             words: this.texts.words(node),
             version: withRules(this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)), rules),
@@ -640,28 +686,34 @@ export class Agents {
         name: 'create_post',
         description: 'A new draft, which nobody but the owner sees until it is published; or a new note, when space is one for notes.',
         needs: 'write',
-        properties: { ...FIELDS, markdown: string('The text.'), lang: LANG, from: string('A template to begin a new one from.'), kept_as: string('Makes a new template or snippet. {date} and {author} in it are filled in when used.', { enum: [...KEPT_AS] }) },
-        required: ['title'],
+        properties: { ...FIELDS, markdown: string('The text.'), lang: LANG, kept_as: string('Makes a new template or snippet. {date}, {author} and, in the title, {n} are filled in when used.', { enum: [...KEPT_AS] }) },
+        required: [],
         run: (input) => {
-          const from = input.from === undefined ? null : this.post({ post: input.from }, agent);
-          if (from && from.keptAs !== 'template') throw new Mistake(`"${from.title}" is no template. list_posts shows them with kept_as.`);
-          const lang = from && input.lang === undefined ? from.lang : input.lang === undefined ? readsLike(languages, `${String(input.title)}\n${wordsOf(this.texts.piece(String(input.markdown ?? '')))}`) ?? languages[0]! : String(input.lang);
+          if (input.title === undefined && !input.from) throw new Mistake('Give a title.');
+          const given = input.from ? this.templateOf(input.from, languages[0]!, agent) : null;
+          const lang = given && 'lang' in given && input.lang === undefined ? given.lang : input.lang === undefined ? readsLike(languages, `${String(input.title ?? '')}\n${wordsOf(this.texts.piece(String(input.markdown ?? '')))}`) ?? languages[0]! : String(input.lang);
           if (!languages.includes(lang)) throw new Mistake(`Posts here come in ${languages.join(', ')}.`);
           const id = crypto.randomUUID();
-          const set = this.readField(input, null, lang, agent);
-          set.space ??= this.homeOf(set.under, agent);
-          if (!set.space) throw new Mistake('There is no space to write in. Ask the owner to let you into one.');
+          // One that is there from the start speaks the language of the post.
+          const from = given && 'content' in given ? this.templateOf(given.id, lang, agent) : given;
+          const own = from && !('content' in from) ? from : null;
+          const { under, authors = [] } = this.readField({ under: input.under, authors: input.authors }, null, lang, agent);
+          const where = input.space === undefined ? this.homeOf(under, agent) : spaceOf(this.store, input.space, agent).id;
+          if (!where) throw new Mistake('There is no space to write in. Ask the owner to let you into one.');
+          const rules = from ? this.rulesFor(from, { id, facts: [], authors, space: where }, lang, agent) : null;
+          const set: Partial<PostFields> = { ...rules, ...this.readField(input, null, lang, agent, rulesOf(rules ?? {})), space: where };
           if (input.kept_as !== undefined) set.keptAs = input.kept_as as KeptAs;
-          const langs = from?.lang === lang ? { lang, langs: from.langs } : this.store.kindOf(set as Post) === 'site' ? newLangs(this.store.settings, lang) : { lang, langs: [] };
-          const home = this.store.get('space', set.space);
-          const zone = home ? placesOf(home).zone : '';
-          const blanks = (to: string) => blanksFor({ authors: set.authors ?? [] }, this.store.settings, to, zone);
-          this.change({ model: 'post', record: id, op: 'create', set: { ...(from ? begunAs(from, from.space === set.space, (text, to) => fill(text, blanks(to))) : {}), ...langs, ...set } }, agent);
+          const langs = own?.lang === lang ? { lang, langs: own.langs } : this.store.kindOf(set as Post) === 'site' ? newLangs(this.store.settings, lang) : { lang, langs: [] };
+          const blanks = (to: string) => this.blanksIn({ authors, space: where }, to);
+          const begun: Partial<PostFields> = own ? begunAs(own, own.space === where, (text, to) => fill(text, blanks(to))) : from ? { title: fill(from.title, blanks(lang)) } : {};
+          if (begun.title) begun.title = counted(begun.title, this.posts(agent).filter(({ keptAs }) => !keptAs).map(({ title }) => title));
+          this.change({ model: 'post', record: id, op: 'create', set: { ...begun, ...langs, ...set } }, agent);
           const post = this.store.get('post', id)!;
           this.present({ by: agent.name, post: id, doing: 'writing' });
-          if (from) for (const to of langsOf(post)) if (langsOf(from).includes(to) || to === lang) {
+          const holds = own ? langsOf(own) : [lang];
+          if (from) for (const to of langsOf(post)) if (holds.includes(to) || to === lang) {
             if (to === lang && input.markdown) continue;
-            const said = filled(this.texts.read(this.store.doc(bodyId(from, langsOf(from).includes(to) ? to : from.lang))).toJSON() as JSONContent, blanks(to));
+            const said = filled(own ? this.texts.read(this.store.doc(bodyId(own, holds.includes(to) ? to : own.lang))).toJSON() as JSONContent : { type: 'doc', content: (from as BuiltIn).content }, blanks(to));
             const change = this.texts.difference(this.store.doc(bodyId(post, to)), ProseMirrorNode.fromJSON(this.texts.schema, said));
             if (change) this.store.write(bodyId(post, to), change, agent.name);
           }
@@ -820,8 +872,12 @@ export class Agents {
           const post = this.post(input, agent);
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'writing' });
-          const said = this.change({ model: 'post', record: post.id, op: 'update', set: { ...this.withLang(post, lang), ...this.readField(input, post, lang, agent) } }, agent, matterOf(input));
+          if (input.from !== undefined && (post.live || post.keptAs)) throw new Mistake('Only a draft can follow a template.');
+          const rules = input.from === undefined ? null : this.rulesFor(input.from ? this.templateOf(input.from, post.lang, agent) : null, post, post.lang, agent);
+          const said = this.change({ model: 'post', record: post.id, op: 'update', set: { ...this.withLang(post, lang), ...rules, ...this.readField(input, post, lang, agent, rules ?? undefined) } }, agent, matterOf(input));
           const now = this.store.get('post', post.id)!;
+          // What somebody numbered by hand would be numbered twice.
+          if (now.numbering && now.numbering !== post.numbering) for (const to of langsOf(now)) this.write(now, to, agent, (before) => this.texts.toMarkdown(before), matterOf(input));
           return { ...this.describe(now), ...said, issues: this.issues(now) };
         },
       },

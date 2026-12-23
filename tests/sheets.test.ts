@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { unzip } from '../src/client/outside/zip.ts';
+import { unzip } from '#import/zip.ts';
 import { Folder, openDatabase, readConfig, start } from '#core/server/machine.ts';
 import { measure } from '#core/server/sheets/index.ts';
 import { PRINT } from '#core/server/sheets/print.ts';
@@ -96,14 +96,14 @@ test('a Word document has the parts of a text as its own', async () => {
 });
 
 test('its pages are set up as somebody chose', async () => {
-  const set = (sheet: object | null) => app.store.apply({ id: crypto.randomUUID(), model: 'post', record: 'post-rain', op: 'update', at: new Date().toISOString(), set: { sheet } }, 'owner');
-  set({ paper: 'a5', margins: 'narrow', size: 12, columns: 2, numbered: true, contents: true, header: 'Lab | {title}', footer: '{page} / {pages}' });
+  const set = (sheet: object | null, numbering = '') => app.store.apply({ id: crypto.randomUUID(), model: 'post', record: 'post-rain', op: 'update', at: new Date().toISOString(), set: { sheet, numbering } }, 'owner');
+  set({ paper: 'a5', margins: 'narrow', size: 12, columns: 2, contents: true, header: 'Lab | {title}', footer: '{page} / {pages}' }, 'sections');
   const files = await opened(await get('/api/export/post-rain?as=word'));
   const all = files.get('word/document.xml')!;
   expect(all).toContain('w:w="8391" w:h="11906"');
   expect(all).toContain('<w:cols w:space="360" w:num="2"');
   expect(all).toContain('TOC \\');
-  expect(wordsOf(all)).toContain('\n1 Above');
+  expect(wordsOf(all)).toContain('\n1\u2002Above');
   const edges = [...files].filter(([path]) => /^word\/(?:header|footer)\d\.xml$/u.test(path)).map(([, xml]) => xml).join('');
   for (const said of ['Lab', 'Rain: a study', 'NUMPAGES']) expect(edges).toContain(said);
   const print = await (await get('/api/export/post-rain?as=pdf')).text();

@@ -22,7 +22,9 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 
 The arrow in front of a name shows the titles in it, right in the sidebar. What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**.
 
-What you never use can go: right-click a row or a space and choose **Hide from sidebar**. It is only gone from your sidebar, and search and shortcuts still lead there. **Show hidden** in the same menu brings it back, and so does **Settings, Appearance**.
+Drag a space to where you want it, for everybody who writes here.
+
+What you never use can go: untick it in **Settings, Appearance, Sidebar and menus**. It is only gone from your sidebar, and search and shortcuts still lead there. What `/` offers is picked in the same place.
 
 ## Finding your way
 

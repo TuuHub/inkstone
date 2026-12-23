@@ -14,7 +14,7 @@ import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.
 import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
 import { Segments } from '#ui/Segments.tsx';
-import { Button, day, Menu, moment, Pop, say } from './ui/ui.tsx';
+import { Button, day, Menu, moment, Pop, say, type MenuItem } from './ui/ui.tsx';
 
 export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), pages: t('Pages'), unlisted: t('Unlisted'), archived: t('Archived') };
 /** What stands in a part of the list. What was put away is only among its own. */
@@ -280,21 +280,24 @@ export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; 
 
 export { Choose, Group, SetRow } from '#ui/Rows.tsx';
 
-/** Any of several, behind a button that says which. The menu stays while they are ticked. `always`: what is among them in any case. */
-export function ChooseAny<Id extends string>({ label, on, options, always, onChange }: {
+/** One of several: its id, its name, what is drawn before it, and whether it begins a new part of them. */
+export type Any<Id extends string = string> = readonly [Id, string, MenuItem['icon'], boolean?];
+/** Any of several, behind a button that says which. The menu stays while they are ticked. `always`: what is among them in any case. `long`: so many that it says how many are not ticked. */
+export function ChooseAny<Id extends string>({ label, on, options, always, long, onChange }: {
   label: string;
   on: Readonly<Record<Id, boolean>>;
-  options: readonly (readonly [Id, string, IconName])[];
+  options: readonly Any<Id>[];
   /** What is there whatever is ticked. */
   always?: string;
+  long?: boolean;
   onChange: (id: Id, on: boolean) => void;
 }) {
   // The first name begins the line, and the others are in the middle of it.
   const [first, ...more] = [...(always ? [always] : []), ...options.filter(([id]) => on[id]).map(([, name]) => name)];
-  const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : first === undefined ? t('Off') : more.length > 2 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => name.toLowerCase())]);
+  const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : long ? t('{n} hidden', { n: options.filter(([id]) => !on[id]).length }) : first === undefined ? t('Off') : more.length > 2 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => name.toLowerCase())]);
   return (
     <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" size={12} /></Button>}>
-      {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon]) => ({ id: `is-${id}`, label: name, icon, checked: on[id], run: () => onChange(id, !on[id]) }))} />}
+      {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon, apart]) => ({ id: `is-${id}`, label: name, icon, apart, checked: on[id], run: () => onChange(id, !on[id]) }))} />}
     </Pop>
   );
 }

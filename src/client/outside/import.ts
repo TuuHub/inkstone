@@ -9,16 +9,17 @@ import { api } from '../api.ts';
 import type { World } from '../library.tsx';
 import { asAnswer, fieldsOf, ownKey, whyNotAnswer } from '#core/shared/fields.ts';
 import { bodyId, langField, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '#core/shared/model.ts';
+import { builtIns } from '#core/shared/templates.ts';
 import { settle, teachMarkdown } from '#core/shared/text/markdown.ts';
 import { readHighlights } from '#core/shared/text/marks.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
 import { linkTo } from '#core/shared/text/posts.ts';
+import { fileFor, finderIn, relink } from '#import/links.ts';
+import { layOut, type Laid } from '#import/tree.ts';
 import { keepPicture, plain } from '../sync/files.ts';
 import { lastIn, notesIn } from '../spaces.tsx';
-import { besidesCode, BY_NAME } from './pages.ts';
 import type { Incoming, Shelf } from './shelf.ts';
 import { readHtml, settleMarkdown, write, type Said } from './text.ts';
-import { layOut, type Laid } from './tree.ts';
 
 export { readShelf } from './look.ts';
 export type { Shelf } from './shelf.ts';
@@ -83,8 +84,6 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   const moved = new Map<string, string>();
   const ids = new Map<Incoming, string>();
   const bySlug = new Map<string, string>();
-  const named = new Map<string, string>();
-  const files: { path: string; id: string }[] = [];
   /** By the id it had where it was. */
   const renamed = new Map<string, string>();
   for (const post of shelf.posts) {
@@ -94,38 +93,15 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     const id = same?.id ?? (slug && space.kind === 'site' ? bySlug.get(slug) : undefined) ?? post.id ?? crypto.randomUUID();
     ids.set(post, id);
     if (slug && !bySlug.has(slug)) bySlug.set(slug, id);
-    if (post.file) files.push({ path: [post.folder, post.file].filter(Boolean).join('/').toLowerCase(), id });
-    if (post.title && !named.has(post.title.toLowerCase())) named.set(post.title.toLowerCase(), id);
     if (post.id) renamed.set(post.id, id);
     if (post.address && !post.address.includes('?')) moved.set(bare(post.address), linkTo(origin, id));
   }
-  /** The post in a file that a link in another file names. */
-  const inFile = (name: string, folder = ''): string | undefined => {
-    const [to = '', part = ''] = name.split(/#(.*)/su);
-    let path = to;
-    try { path = decodeURIComponent(to); } catch { /* As it is then. */ }
-    const steps: string[] = [];
-    for (const step of (path.startsWith('/') ? path : `${folder}/${path}`).split('/')) {
-      if (step === '..') steps.pop();
-      else if (step && step !== '.') steps.push(step);
-    }
-    const plain = (text: string) => text.toLowerCase().replace(/\/$/u, '').replace(/\.(?:mdx?|markdown|html?)$/u, '');
-    const near = plain(steps.join('/'));
-    const far = plain(path).replace(/^(?:\.*\/)+/u, '');
-    const last = far.split('/').at(-1)!;
-    const ends = (whole: string, end: string) => whole === end || whole.endsWith(`/${end}`);
-    const id = far && (files.find((file) => file.path === near || file.path === `${near}/index`)
-      ?? files.find((file) => ends(file.path, far) || ends(file.path, `${far}/index`)) ?? files.find((file) => ends(file.path, last)))?.id;
-    const found = id || named.get(far) || bySlug.get(last);
-    return found && linkTo(origin, found) + (part && !part.startsWith('^') ? `#${slugify(part)}` : '');
-  };
-  const byName = (text: string, folder?: string) => besidesCode(text, (part) => part.replace(/(?<!!)\[((?:[^\[\]\\\n]|\\.)*)\]\((?:<([^>\n]+)>|([^\s)<]+))\)/gu, (all, said: string, held?: string, plain?: string) => {
-    const to = (held ?? plain)!;
-    if (to.startsWith(BY_NAME)) { const found = inFile(to.slice(BY_NAME.length), folder); return found ? `[${said}](${found})` : said; }
-    if (/^[a-z][\w+.-]*:|^[/#]/iu.test(to) || !/\.(?:mdx?|markdown)(?:#|$)/iu.test(to)) return all;
-    const found = inFile(to, folder);
-    return found ? `[${said}](${found})` : all;
-  }));
+  const find = finderIn(shelf.posts.filter((post) => !post.translates));
+  const byName = (text: string, folder?: string) => relink(text, (name) => {
+    const found = find(name, folder);
+    const id = found && ids.get(found.post as Incoming);
+    return id ? linkTo(origin, id) + (found.part ? `#${slugify(found.part)}` : '') : null;
+  });
   const whole = (text: string) => settled(text)
     .replace(/https?:\/\/[^\s/"'<>()]+\/p\/([\w-]{6,64})/gu, (all, id: string) => (renamed.has(id) ? linkTo(origin, renamed.get(id)!) : all))
     .replace(/(\shref=")([^"]+)"/gu, (all, before: string, address: string) => {
@@ -156,18 +132,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   const place = (address: string, folder = ''): Promise<string | null> => {
     const own = ownPath(address);
     if (own === null && (!shelf.files.size || /^(?:[a-z][\w+.-]*:|\/\/)/iu.test(address))) return Promise.resolve(null);
-    let path = own ?? address.split(/[?#]/u)[0]!;
-    try { path = decodeURIComponent(path); } catch { /* As it is then. */ }
-    path = path.normalize('NFC');
-    const steps: string[] = [];
-    for (const step of (path.startsWith('/') ? path : `${folder}/${path}`).split('/')) {
-      if (step === '..') steps.pop();
-      else if (step && step !== '.') steps.push(step);
-    }
-    // Named from the post, from a public folder, or by its name alone.
-    const near = steps.join('/');
-    const name = near.split('/').at(-1)!;
-    const found = own !== null ? [...shelf.files.keys()].find((key) => near === key || near.endsWith(`/${key}`) || key.endsWith(`/${near}`)) : [near, ...[...shelf.files.keys()].filter((key) => key.endsWith(`/${near}`)), ...[...shelf.files.keys()].filter((key) => key.split('/').at(-1) === name)].find((key) => shelf.files.has(key));
+    const found = fileFor(shelf.files, own ?? address, own === null ? folder : null);
     const type = TYPES[found?.split('.').at(-1)?.toLowerCase() ?? ''];
     if (own !== null && (!found || !type)) return fetchFiles ? bringOver(address) : Promise.resolve(null);
     if (!found || !type) return Promise.resolve(null);
@@ -239,6 +204,12 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   });
   const tagIds = (post: Incoming) => [...new Set(post.tags.filter((tag) => tag.name).map(tagId))].slice(0, 30);
 
+  /** One that began as a template that did not come along follows nothing. */
+  const rules = ({ sheet, numbering, facts, template }: Incoming): Partial<PostFields> => ({
+    ...(sheet ? { sheet } : {}), ...(numbering ? { numbering } : {}), ...(facts ? { facts } : {}),
+    ...(template && (builtIns('en').some(({ id }) => id === template) || sync.posts.some(({ id, keptAs }) => id === template && keptAs === 'template')) ? { follows: template } : {}),
+  });
+
   const faces = new Map<string, string>();
   if (space.kind === 'site') for (const { name, avatar } of shelf.people ?? []) {
     const kept = avatar && !sync.settings.authors.some((author) => author.name === name) ? await place(settled(avatar)) : null;
@@ -249,7 +220,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   for (const post of shelf.posts) {
     if (!post.keptAs || post.translates) continue;
     if (sync.posts.some(({ id }) => id === post.id)) { result.skipped.push(post.title); continue; }
-    const id = sync.createPost({ keptAs: post.keptAs, space: space.id, title: post.title.slice(0, 500), excerpt: post.excerpt.slice(0, 2000), lang: post.lang ?? sync.settings.languages[0]!, langs: [], tags: tagIds(post) }, ids.get(post));
+    const id = sync.createPost({ keptAs: post.keptAs, space: space.id, title: post.title.slice(0, 500), excerpt: post.excerpt.slice(0, 2000), lang: post.lang ?? sync.settings.languages[0]!, langs: [], tags: tagIds(post), ...rules(post) }, ids.get(post));
     await put(id, post);
     result.posts += 1;
   }
@@ -272,7 +243,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       const lang = post?.lang ?? sync.settings.languages[0]!;
       const id = sync.createPost({
         space: space.id, under, order: lastIn(world, space.id, under), title: title.slice(0, 500), lang, langs: [],
-        ...(post ? { excerpt: post.excerpt.slice(0, 2000), tags: tagIds(post), ...(post.archived ? { archivedAt: new Date().toISOString() } : {}) } : {}),
+        ...(post ? { excerpt: post.excerpt.slice(0, 2000), tags: tagIds(post), ...rules(post), ...(post.archived ? { archivedAt: new Date().toISOString() } : {}) } : {}),
       }, !post || sync.posts.some((other) => other.id === ids.get(post)) ? undefined : ids.get(post));
       laidAt.set(entry, id);
       if (!post) continue;
@@ -328,7 +299,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       publishedAt: post.publishedAt,
       authors: authorIds([...new Set(post.authors ?? [])].filter(Boolean).slice(0, 20)),
       ...(post.archived ? { archivedAt: new Date().toISOString() } : {}),
-      ...(post.sheet ? { sheet: post.sheet } : {}),
+      ...rules(post),
       ...(post.stage ? { stage: post.stage } : {}), ...(post.deferred ? { deferred: post.deferred } : {}),
     }, ids.get(post));
     if (!sync.settings.languages.includes(lang)) sync.set({ languages: [...sync.settings.languages, lang] }, true);
