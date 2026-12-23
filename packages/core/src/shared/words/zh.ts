@@ -858,7 +858,7 @@ export const zh = {
   // Shortcuts
   'Shortcuts': '快捷键',
   'Press keys': '按下新的键',
-  'Restore all': '全部恢复',
+  'Restore defaults': '恢复默认',
   'Swap': '对调',
   'Hold {a} or {b} with it': '要和 {a} 或 {b} 一起按',
   '{keys} cannot be used': '{keys} 不能用',

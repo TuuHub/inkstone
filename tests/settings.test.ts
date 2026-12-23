@@ -90,6 +90,11 @@ test('each has their own, and every page of theirs hears of it', async () => {
   expect((await call('PATCH', 'account/prefs', { keys: { bold: null, italic: '⌘⌥B' } })).status).toBe(200);
   await until(() => two.likes()!.keys.italic === '⌘⌥B');
   expect(two.likes()!.keys).toEqual({ italic: '⌘⌥B' });
+  // How pages are set up is one whole: nothing is left over from the last time.
+  for (const sheet of [{ look: 'book', paper: 'a5' }, { look: 'book' }] as const) {
+    expect((await call('PATCH', 'account/prefs', { sheet })).status).toBe(200);
+    await until(() => Bun.deepEquals(two.likes()!.sheet, sheet));
+  }
   for (const each of [one, two, theirs]) each.close();
   // It is there for the next screen.
   const next = await page();
