@@ -104,6 +104,56 @@ test('lines stand in the middle, and words are found and replaced', async ({ ins
   await expect(text).toContainText('The rain came. The rain went.');
 });
 
+test('a post is found by what it says, and opens there', async ({ inside: page }) => {
+  await page.keyboard.press('ControlOrMeta+k');
+  const search = page.getByRole('combobox', { name: 'Search posts and actions' });
+  // In another order than in the title.
+  await search.fill('stew tomato');
+  await expect(page.getByRole('option').first()).toContainText('Tomato Beef Stew');
+  await search.fill('last twenty minutes');
+  await page.getByRole('option', { name: /Tomato Beef Stew/u }).click();
+  await expect(page.getByRole('search').getByRole('textbox').first()).toHaveValue('last twenty minutes');
+  await expect(textOf(page).locator('.ed-find-now')).toHaveText('last twenty minutes');
+  // Escape goes on writing there.
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe('last twenty minutes');
+  // Nothing is called that yet. With words chosen the keys would make a link.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ControlOrMeta+k');
+  await search.fill('A walk in the fog');
+  await page.getByRole('option', { name: 'New post: A walk in the fog' }).click();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('A walk in the fog');
+  await expect(textOf(page)).toBeFocused();
+});
+
+test('texts still on their way are found as they come in', async ({ inside: page }) => {
+  // A new device, whose texts are held up until somebody has asked for them.
+  const held: (() => void)[] = [];
+  let open = false;
+  await page.routeWebSocket(/./u, (here) => {
+    const server = here.connectToServer();
+    server.onMessage((message) => {
+      if (open || typeof message === 'string') here.send(message);
+      else held.push(() => here.send(message));
+    });
+  });
+  const app = page.url();
+  await page.goto('/robots.txt');
+  await page.evaluate(async () => {
+    for (const { name } of await indexedDB.databases()) await new Promise((done) => { indexedDB.deleteDatabase(name!).onsuccess = done; });
+  });
+  await page.goto(app);
+  await expect(page.getByRole('button', { name: 'New post' }).first()).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('combobox', { name: 'Search posts and actions' }).fill('last twenty minutes');
+  const found = page.getByRole('option', { name: /Tomato Beef Stew/u });
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  await expect(found).toHaveCount(0);
+  open = true;
+  for (const send of held.splice(0)) send();
+  await expect(found).toBeVisible();
+});
+
 test('hands that know Markdown get what they mean', async ({ inside: page }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).not.toHaveURL(/demo-start/u);
@@ -162,9 +212,11 @@ test('what is not filled in yet stays as it is when somebody opens the text, and
   await insert();
   await expect(film).toBeFocused();
   await expect(page.locator('.head')).toContainText('Saved');
+  // As on a slow machine: the caret is back beside it before it has looked where the caret is.
+  await page.addInitScript(() => { const real = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (run) => window.setTimeout(() => real(run), 150); });
   await page.reload();
   await expect(film).toBeVisible();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(800);
   await expect(film).toHaveCount(1);
   await expect(film).not.toBeFocused();
   await insert();

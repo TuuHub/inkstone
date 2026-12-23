@@ -27,6 +27,9 @@ export const takeBegun = (post: string): boolean => {
   return mine;
 };
 
+/** Something new that has its title, so that writing begins in the text. */
+export const newTitled = (world: World, space: string, title: string): void => { begun = newBlank(world, { space, title }); };
+
 /** Where notes are kept in an order: it is no entry of a diary, and nothing for readers. */
 function begin(world: World, space: Space): void {
   const keeps = (room: Space) => room.kind === 'notes' && isByHand(room) && allows(world, 'write', room.id);

@@ -22,7 +22,7 @@ import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
 import { Facts } from './Facts.tsx';
-import { FindBar } from './FindBar.tsx';
+import { FindBar, isSought, useSought } from './FindBar.tsx';
 import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
 import { Area, Face, lengthOf } from './parts.tsx';
@@ -130,7 +130,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // Unless it has one already.
   React.useEffect(() => { if (editor && takeBegun(post.id)) editor.commands.focus('end'); }, [editor, post.id]);
   // Any other goes on where it was last written in, unless somebody came for something else.
-  const goesOn = useLatest(() => !publishing && !looking && wanted === null);
+  const goesOn = useLatest(() => !publishing && !looking && wanted === null && !isSought(bodyId(post, lang)));
+  useSought(bodyId(post, lang), editor, () => setFinding((n) => n + 1));
 
   React.useEffect(() => {
     if (!scroller) return;

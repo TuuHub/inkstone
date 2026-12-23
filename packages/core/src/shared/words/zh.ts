@@ -1511,6 +1511,7 @@ export const zh = {
   'Replace@snippet': '替换',
   'New from this': '以此新建',
   'New from {title}': '以{title}新建',
+  'New post: {title}': '新文章：{title}',
   '{date} and {author} are filled in when used': '{date} 与 {author} 会在使用时自动填写',
   '{n}, {date} and {author} are filled in when used': '{n}、{date} 与 {author} 会在使用时自动填写',
   'New': '新建',

@@ -2,6 +2,8 @@ import * as React from 'react';
 
 import { isLent, MAIN, langsOf, postOfBody, type Post } from '#core/shared/model.ts';
 import { t, titled } from '#core/shared/words.ts';
+import { seek } from './FindBar.tsx';
+import { newTitled } from './conventions.tsx';
 import { archive, copyUrl, newPost } from './actions.ts';
 import { useShell } from './shell.ts';
 import { DOCS } from './Docs.tsx';
@@ -16,9 +18,12 @@ import { go, to, useRoute } from './route.ts';
 import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
 import { KEYS, onPage } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
+import { hitOf, readied } from './search.ts';
 import { setTheme } from './theme.ts';
-import { iconOf, newAs, templatesOf, titleIn } from './templates.ts';
+import { beginsAs, iconOf, newAs, templatesOf, titleIn } from './templates.ts';
 import { Dialog, Picker, type Choice } from './ui/ui.tsx';
+
+const NO_TEXTS: ReadonlyMap<string, string> = new Map();
 
 interface Act extends Choice { words: string; name: IconName; run: () => void }
 
@@ -83,38 +88,57 @@ export function Command({ onClose }: { onClose: () => void }) {
   ];
 
   // Texts are searched too, from this browser's own copy.
-  const [texts, setTexts] = React.useState<Map<string, string>>(new Map());
+  const [texts, setTexts] = React.useState<ReadonlyMap<string, ReadonlyMap<string, string>>>(new Map());
+  // On a new device they come in one after the other, also while somebody looks. Revisions only grow.
+  const held = React.useSyncExternalStore(sync.subscribe, () => { let sum = 0; for (const rev of sync.copies().values()) sum += 1 + (rev ?? 0); return sum; });
+  const seen = React.useRef(new Map<string, { rev: number | null; text: string }>());
   React.useEffect(() => {
     let current = true;
     void (async () => {
-      const found = new Map<string, string>();
-      for (const body of sync.copies().keys()) {
-        const post = postOfBody(body);
-        found.set(post, `${found.get(post) ?? ''} ${await sync.glance(body, (doc) => read(doc).textContent)}`);
+      const copies = sync.copies();
+      for (const [body, rev] of copies) {
+        // Only what is new: with a thousand of them, reading all for each that comes in would never end.
+        if (rev !== null && seen.current.get(body)?.rev === rev) continue;
+        // A space where a block ends, or two words would be one.
+        const text = await sync.glance(body, (doc) => { const node = read(doc); return node.textBetween(0, node.content.size, ' ', ' '); });
+        seen.current.set(body, { rev, text });
         if (!current) return;
       }
-      setTexts(found);
+      const found = new Map<string, Map<string, string>>();
+      for (const [body, { text }] of seen.current) if (copies.has(body)) {
+        const post = postOfBody(body);
+        found.set(post, (found.get(post) ?? new Map<string, string>()).set(body, text));
+      }
+      React.startTransition(() => setTexts(found));
     })();
     return () => { current = false; };
-  }, [sync, read]);
+  }, [sync, read, held]);
 
-  const names = (post: Post) => Object.entries(post).filter(([key]) => /^(?:title|slug)/u.test(key)).map(([, value]) => value).join(' ').toLowerCase();
   // What is kept to be used again is no post, but whoever asks for it by name wants it.
   const all = words ? [...posts, ...kept] : posts;
-  const inTitle = all.filter((post) => !words || names(post).includes(words)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const inText = words.length > 1 ? all.filter((post) => !inTitle.includes(post) && texts.get(post.id)?.toLowerCase().includes(words)) : [];
+  const { tags } = sync;
+  const looked = React.useMemo(() => {
+    const said = (post: Post, of: RegExp) => Object.entries(post).filter(([key, value]) => of.test(key) && typeof value === 'string').map(([, value]) => value).join(' ');
+    return new Map(all.map((post) => [post.id, readied({
+      names: said(post, /^(?:title|slug)/u),
+      about: [said(post, /^excerpt/u), ...post.tags.map((id) => tags.find((tag) => tag.id === id)).map((tag) => (tag ? Object.entries(tag).filter(([key]) => key.startsWith('name')).map(([, name]) => name).join(' ') : ''))].join(' '),
+      texts: texts.get(post.id) ?? NO_TEXTS,
+    })]));
+  }, [posts, words === '', tags, texts]);
+  const byDate = (a: Post, b: Post) => b.updatedAt.localeCompare(a.updatedAt);
+  const hits = words ? all.flatMap((post) => { const hit = hitOf(query, looked.get(post.id)!, texts.get(post.id)); return hit ? [{ post, hit }] : []; }).sort((a, b) => b.hit.rank - a.hit.rank || byDate(a.post, b.post)) : [];
+  const inTitle = words ? hits.filter(({ hit }) => hit.named).map(({ post }) => post) : all.toSorted(byDate);
+  const inText = hits.filter(({ hit }) => !hit.named);
   const markOf = (post: Post) => (post.keptAs ? <Icon name={post.keptAs} /> : <PostDot post={post} />);
-  const around = (post: Post) => {
-    const text = texts.get(post.id) ?? '';
-    const at = text.toLowerCase().indexOf(words);
-    return `…${text.slice(Math.max(0, at - 8), at + words.length + 16)}…`;
-  };
+  // Nothing is called that yet. Where all that is new begins as a template, the template gives the title.
+  const make = room && words.length > 1 && !inTitle.length && !beginsAs(world, room.id) ? { id: 'make', icon: <Icon name="compose" />, label: t('New post: {title}', { title: query.trim() }), group: t('Actions') } satisfies Choice : null;
   const actions = acts.filter((act) => !words || `${act.label} ${act.words}`.toLowerCase().includes(words));
   const choices: Choice[] = [
     ...(words ? [] : actions.slice(0, here ? 5 : 1).map((act) => ({ ...act, group: here ? titleOf(here) : t('Actions') }))),
     ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: post.slug, group: t('Posts') })),
-    ...inText.slice(0, 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: around(post), group: t('Text') })),
+    ...inText.slice(0, 12).map(({ post, hit: { text } }) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: text?.around ?? post.slug, group: t('Text') })),
     ...(words ? actions : actions.slice(here ? 5 : 1)).map((act) => ({ ...act, group: t('Actions') })),
+    ...(make ? [make] : []),
   ].map((choice) => ('name' in choice ? { ...choice, icon: <Icon name={choice.name as IconName} /> } : choice));
 
   return (
@@ -124,10 +148,17 @@ export function Command({ onClose }: { onClose: () => void }) {
         query={query}
         onQuery={setQuery}
         choices={choices}
-        note={choices.length ? null : t('No results')}
+        note={choices.length > (make ? 1 : 0) ? null : t('No results')}
         onPick={(id) => {
           onClose();
-          if (id.startsWith('post:')) go(to.post(id.slice(5)));
+          if (id.startsWith('post:')) {
+            const { post, hit } = hits.find((found) => found.post.id === id.slice(5)) ?? {};
+            if (!post || !hit?.text) { go(to.post(id.slice(5))); return; }
+            // Straight to where it says so, in the language that says it.
+            seek(hit.text.body, hit.text.words);
+            go(to.text(post, hit.text.body.split(':')[1] ?? post.lang));
+          }
+          else if (id === 'make') newTitled(world, room!.id, query.trim());
           else acts.find((act) => act.id === id)?.run();
         }}
       />
