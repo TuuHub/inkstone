@@ -6,7 +6,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
 import { SAYS_AT } from '../shared/says.ts';
-import type { LinkFace } from '../shared/text/cards.ts';
+import type { LinkFace } from '../../../text/src/cards.ts';
 import { readSays, type Heard } from './says.ts';
 
 const TIMEOUT = 6_000;

@@ -2,7 +2,7 @@
 // is a definition that anyone could have written, in the look of the page it is
 // on. A block of the same name in the library takes its place.
 
-import type { SongSource } from '../text/music-input.ts';
+import type { SongSource } from '../../../../text/src/songs.ts';
 import { t } from '../words.ts';
 import { NEW_BLOCK, type BlockFields } from './define.ts';
 

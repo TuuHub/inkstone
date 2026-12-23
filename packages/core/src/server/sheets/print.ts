@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 
 import type { SettingsFields } from '../../shared/model.ts';
 import { MARGINS, PAPERS, settled, type Look } from '../../shared/sheet.ts';
-import { withFootnotes } from '../body.ts';
+import { withFootnotes } from '../../../../text/src/footnotes.ts';
 import { coloured } from '../coloured.ts';
 import { page, scriptsFor, AS_IT_IS } from '../reader.ts';
 import { either, escape, still, turned, type Turn } from './plain.ts';

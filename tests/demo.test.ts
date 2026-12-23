@@ -23,7 +23,7 @@ const { configFrom } = await import('#core/server/config.ts');
 const { Folder, openDatabase, start } = await import('#core/server/machine.ts');
 const { bodyId, hasNews, langsOf } = await import('#core/shared/model.ts');
 const { builtIn } = await import('#core/shared/blocks/builtin.ts');
-const { CALLOUT_COLORS } = await import('#core/shared/text/cards.ts');
+const { CALLOUT_COLORS } = await import('#text/cards.ts');
 
 const asked: string[] = [];
 const real = globalThis.fetch;

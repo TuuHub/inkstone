@@ -8,7 +8,7 @@ import { htmlToContent, type HtmlImage } from 'docx/html';
 
 import { dirOf, type Fact, type SettingsFields } from '../../shared/model.ts';
 import { MARGINS, PAPERS, placesOf, settled, type PageSetup } from '../../shared/sheet.ts';
-import { withFootnotes } from '../body.ts';
+import { withFootnotes } from '../../../../text/src/footnotes.ts';
 import { coloured } from '../coloured.ts';
 import { attr, byClass, byTag, escape, find, has, isElement, link, opened, still, turned, whole, wordsOf, type Element, type Turn } from './plain.ts';
 

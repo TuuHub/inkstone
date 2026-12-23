@@ -1,4 +1,4 @@
-import { listed, t } from '../words.ts';
+import type { Note } from './notes.ts';
 
 // What a person can paste or type into the music block, read into one of a few
 // intents. Pure, so the paste handler, the input rule and the block share it.
@@ -23,7 +23,7 @@ export type MusicIntent =
   | { kind: 'empty' }
   | { kind: 'song'; ref: SongRef }
   | { kind: 'search'; query: string }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; note: Note };
 
 const DIRECTIVE_RE = /^\[!music\s+([a-z]+)\s*=\s*["'“”]?([1-9]\d*)["'“”]?\s*\]$/iu;
 const IFRAME_SRC_RE = /<iframe\b[^>]*\bsrc=["']([^"']+)["']/iu;
@@ -76,10 +76,10 @@ export function readMusicInput(raw: string, sources: SongSource[] = []): MusicIn
     const song = appleMusicId(full);
     if (song) return { kind: 'song', ref: { id: song, source: null } };
     if (/music\.apple\.com/iu.test(full)) {
-      return { kind: 'error', message: t('Not a link to one song') };
+      return { kind: 'error', note: { say: 'Not a link to one song' } };
     }
-    const known = listed(['Apple Music', ...sources.map((source) => source.label)]);
-    return { kind: 'error', message: t('Only links from {known} work', { known }) };
+    const known = ['Apple Music', ...sources.map((source) => source.label)];
+    return { kind: 'error', note: { say: 'Only links from {known} work', with: { known } } };
   }
 
   // Apple's song ids run to nine digits and more; shorter numbers are titles (1989).

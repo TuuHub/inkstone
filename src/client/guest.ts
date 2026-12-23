@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 
 import { NEW_REMARK, NEW_SETTINGS, type Block, type Post, type Remark, type RemarkFields, type SettingsFields, type Space } from '#core/shared/model.ts';
 import type { GuestNote, GuestRemark } from '#core/shared/protocol.ts';
-import { findPlace, makePlace } from '#core/shared/text/places.ts';
+import { findPlace, makePlace } from '#text/places.ts';
 import { t } from '#core/shared/words.ts';
 import { api, Refused, songsFrom, type GuestLibrary } from './api.ts';
 import { makeReader, type World } from './library.tsx';

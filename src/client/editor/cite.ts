@@ -5,8 +5,8 @@ import { Extension, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { PluginKey, type EditorState } from '@tiptap/pm/state';
 
-import { kindOf, type Kind } from '#core/shared/text/maths.ts';
-import { asBibtex, linkOf, looksLikeBibtex, placeOf, readBibtex, shortly, yearOf, type Work } from '#core/shared/text/works.ts';
+import { kindOf, type Kind } from '#text/maths.ts';
+import { asBibtex, linkOf, looksLikeBibtex, placeOf, readBibtex, shortly, yearOf, type Work } from '#text/works.ts';
 import { t } from '#core/shared/words.ts';
 import { api } from '../api.ts';
 import { insertBlock } from './blocks.ts';

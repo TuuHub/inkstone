@@ -9,7 +9,7 @@ import { authorLook } from '../shared/face/address.ts';
 import { below, hasSteps, isByHand, MAIN, OWNER, slugify, TRASH_DAYS, type Author, type Models, type Post, type SettingsFields, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import { builtIns } from '../shared/templates.ts';
-import type { LinkFace } from '../shared/text/cards.ts';
+import type { LinkFace } from '../../../text/src/cards.ts';
 import { USUAL } from '../shared/keys.ts';
 import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
 import { drawsWith, fieldsWith, placesOf, SAID, SAYS_AT } from '../shared/says.ts';

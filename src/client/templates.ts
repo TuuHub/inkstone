@@ -7,7 +7,7 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { bodyId, inLang, langsOf, MAIN, newLangs, NEW_POST, type KeptAs, type Post, type PostFields } from '#core/shared/model.ts';
 import { answersIn, begunAs, blanksFor, builtIns, calledIn, counted, fill, filled, rulesOf, turnedInto, withoutDays, type BuiltIn } from '#core/shared/templates.ts';
-import { uncounted } from '#core/shared/text/paper.ts';
+import { uncounted } from '#text/paper.ts';
 import { t } from '#core/shared/words.ts';
 import { newBlank, toName } from './actions.ts';
 import { allows, postsOf, roomOf, type World } from './library.tsx';

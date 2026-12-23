@@ -9,12 +9,13 @@ import init, { TypstCompilerBuilder, type TypstCompiler } from '@myriaddreamin/t
 import { asTypst } from '#core/server/sheets/typst.ts';
 import { readFields } from '#core/shared/model.ts';
 import { habitIn, LOOKS, setUp, type PageSetup } from '#core/shared/sheet.ts';
-import { drawMaths } from '#core/shared/text/maths.ts';
-import '#core/shared/text/temml.ts';
+import { bringMaths, drawMaths } from '#text/maths.ts';
+import { byTemml } from '#text/temml.ts';
 import { sfnt, together, wanted, type Letters } from '../src/client/paper/letters.ts';
 import { unzip } from '#import/zip.ts';
 import { Place } from './fakes.ts';
 
+bringMaths(byTemml);
 const root = join(import.meta.dir, '..');
 const at = new Place();
 let typst: TypstCompiler;

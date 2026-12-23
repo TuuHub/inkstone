@@ -4,7 +4,7 @@ import * as React from 'react';
 
 import type { Font, Post } from '#core/shared/model.ts';
 import { habitIn, PAPERS, setUp, settled, SIZES, SPACINGS, usualIn, type PageSetup, type PaperSize } from '#core/shared/sheet.ts';
-import { isNumbering, numbersOf, NUMBERINGS, type Numbering } from '#core/shared/text/numbering.ts';
+import { isNumbering, numbersOf, NUMBERINGS, type Numbering } from '#text/numbering.ts';
 import { t } from '#core/shared/words.ts';
 import { FONT_NAMES } from '../look.ts';
 import { Choose, Line, SetRow } from '../parts.tsx';

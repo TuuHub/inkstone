@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import type { Blocks } from '#core/shared/blocks/draw.ts';
-import { LINED } from '#core/shared/text/cards.ts';
+import { LINED } from '#text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { asLast } from '../prefs.ts';

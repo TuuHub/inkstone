@@ -3,8 +3,8 @@ import { footnotes } from '../src/client/editor/Lint.ts';
 import * as Y from 'yjs';
 
 import { picturesIn, pictureIn, usedBefore, type Glimpse } from '../src/client/glimpses.ts';
-import { codeInfo, withLanguage, withName } from '#core/shared/text/info.ts';
-import { withFootnotes } from '#core/server/body.ts';
+import { codeInfo, withLanguage, withName } from '#text/info.ts';
+import { withFootnotes } from '#text/footnotes.ts';
 import { Texts } from '#core/server/text.ts';
 
 const texts = new Texts([]);

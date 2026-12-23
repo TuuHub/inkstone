@@ -3,7 +3,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
 import { atWidth } from '#core/shared/pictures.ts';
-import { GalleryNode, rowsOf, type Picture, type Width } from '#core/shared/text/cards.ts';
+import { GalleryNode, rowsOf, type Picture, type Width } from '#text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { canCrop, Crop } from '../../Crop.tsx';
 import { Pictures } from '../../Pictures.tsx';

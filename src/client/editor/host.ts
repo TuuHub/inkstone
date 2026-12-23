@@ -4,8 +4,8 @@ import * as React from 'react';
 
 import type { Blocks } from '#core/shared/blocks/draw.ts';
 import type { CodeRule, DirectiveGrammar } from '#core/shared/text/grammar.ts';
-import type { Markup } from '#core/shared/text/html.ts';
-import type { SongSource } from '#core/shared/text/music-input.ts';
+import type { Markup } from '#text/html.ts';
+import type { SongSource } from '#text/songs.ts';
 
 export interface EditorHost {
   blocks: Blocks;

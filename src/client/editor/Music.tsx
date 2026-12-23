@@ -5,9 +5,9 @@ import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
 import type { Song, SongAnswer } from '#core/shared/outside.ts';
-import { readMusicInput, type SongRef } from '#core/shared/text/music-input.ts';
-import { MusicNode } from '#core/shared/text/nodes.ts';
-import { t } from '#core/shared/words.ts';
+import { readMusicInput, type SongRef } from '#text/songs.ts';
+import { MusicNode } from '#text/nodes.ts';
+import { said, t } from '#core/shared/words.ts';
 import { ask, useSettled } from '../answers.ts';
 import { api } from '../api.ts';
 import { Icon } from '#ui/icons.tsx';
@@ -100,7 +100,7 @@ function SongField({ hasSong, onPick, onLeave }: {
     return true;
   };
 
-  const message = intent.kind === 'error' ? intent.message : query ? trouble : null;
+  const message = intent.kind === 'error' ? said(intent.note) : query ? trouble : null;
   const open = Boolean(query && results?.length);
   const row = React.useRef<HTMLDivElement>(null);
   const list = useFloating<HTMLUListElement>({ open, context: row.current, watch: results, anchor: () => row.current?.getBoundingClientRect() ?? null });

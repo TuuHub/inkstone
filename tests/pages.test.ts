@@ -14,8 +14,8 @@ const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
 const { bodyOf } = await import('#core/server/body.ts');
 const { frontOf, frontTrouble, isPlace, pathOf, PROFILES, recognise, saysTheSame } = await import('#core/server/pages.ts');
-const { cardStyles } = await import('#core/shared/blocks/cards.ts');
-const { themed } = await import('#core/shared/blocks/theme.ts');
+const { cardStyles } = await import('#text/styles.ts');
+const { themed } = await import('#text/theme.ts');
 
 // --- A repository, as Gitea and GitHub answer for one ------------------------------------
 

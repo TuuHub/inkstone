@@ -4,7 +4,7 @@ import type { Incoming as Read, Shelf as Found } from '#import/shelf.ts';
 import type { BlockFields } from '#core/shared/blocks/define.ts';
 import { ID, isDeferral, KEPT_AS, STAGES, type Fact, type KeptAs, type Stage } from '#core/shared/model.ts';
 import { isSetup, type PageSetup } from '#core/shared/sheet.ts';
-import { isNumbering } from '#core/shared/text/numbering.ts';
+import { isNumbering } from '#text/numbering.ts';
 import type { Boxes } from '#import/spelled.ts';
 
 export interface Incoming extends Read {

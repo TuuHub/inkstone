@@ -6,10 +6,11 @@
 
 import { Node, type JSONContent, type MarkdownParseHelpers, type MarkdownRendererHelpers, type MarkdownToken } from '@tiptap/core';
 
-import { isFilm, isFrameable } from '../../../../import/src/embeds.ts';
-import { aboutFile, nameAt, sizeFrom, withName } from '../attachments.ts';
+import { isFilm, isFrameable } from '../../import/src/embeds.ts';
+import { nameAt } from '../../import/src/names.ts';
 import { containerTokenizer, readPictures, writeContainer, writePicture, type Attributes } from './containers.ts';
-import { appleMusicId } from './music-input.ts';
+import { aboutFile, sizeFrom } from './files.ts';
+import { appleMusicId } from './songs.ts';
 
 export type Width = 'regular' | 'wide' | 'full';
 /** `said`: what stands under it in a gallery, in plain words. By itself a picture has a caption of its own. */
@@ -230,7 +231,14 @@ export const AudioNode = Node.create({
 
 export interface FileFace { src: string; name: string; size: number }
 
-export const FileNode = Node.create({
+export interface FileOptions {
+  /** What a reader takes it from, when that says more than its own address. */
+  link: (src: string, name: string) => string;
+  /** And its own address out of that. */
+  source: (link: string) => string;
+}
+
+export const FileNode = Node.create<FileOptions>({
   name: 'file',
   group: 'block',
   // Its title.
@@ -239,9 +247,11 @@ export const FileNode = Node.create({
   isolating: true,
   draggable: true,
 
+  addOptions: () => ({ link: (src) => src, source: (link) => link }),
+
   addAttributes: () => ({ src: own(''), name: own(''), size: own(0) }),
 
-  parseHTML: () => [{
+  parseHTML() { return [{
     tag: 'div.kg-file-card',
     priority: 90,
     contentElement: (element) => (element as HTMLElement).querySelector<HTMLElement>('.kg-file-card-title') ?? nothing(element),
@@ -250,13 +260,13 @@ export const FileNode = Node.create({
       const href = link?.getAttribute('href');
       if (!href) return false;
       const name = link!.getAttribute('download') || text(element, '.kg-file-card-filename') || nameAt(href);
-      return { src: href.replace(/(\/media\/[a-f0-9]{32}\.\w+)\?name=[^&#]*$/u, '$1'), name, size: sizeFrom(text(element, '.kg-file-card-filesize')) };
+      return { src: this.options.source(href), name, size: sizeFrom(text(element, '.kg-file-card-filesize')) };
     },
-  }],
+  }]; },
 
   renderHTML({ node }) {
     const face = node.attrs as FileFace;
-    return ['div', { class: 'kg-card kg-file-card' }, ['a', { class: 'kg-file-card-container', href: withName(face.src, face.name), download: face.name || nameAt(face.src) },
+    return ['div', { class: 'kg-card kg-file-card' }, ['a', { class: 'kg-file-card-container', href: this.options.link(face.src, face.name), download: face.name || nameAt(face.src) },
       ['div', { class: 'kg-file-card-contents' },
         ['div', { class: 'kg-file-card-title' }, 0],
         ['div', { class: 'kg-file-card-metadata' }, ['span', { class: 'kg-file-card-filesize' }, aboutFile(face)]]],
@@ -481,7 +491,7 @@ export const ButtonNode = Node.create({
   }),
 });
 
-export const cardNodes = () => [GalleryNode, VideoNode, AudioNode, FileNode, BookmarkNode, EmbedNode, CalloutNode, ToggleNode, ButtonNode];
-/** Blocks whose content is the line under or in them. Enter leaves one, and none of them is an empty line. */
+export const cardNodes = (files: Partial<FileOptions> = {}) => [GalleryNode, VideoNode, AudioNode, FileNode.configure(files), BookmarkNode, EmbedNode, CalloutNode, ToggleNode, ButtonNode];
+/** Blocks whose content is the line under or in them. Enter leaves one, and none of them is an empty line. A `widget` is a block for what inkstone-widgets makes, which is yours to bring. */
 export const LINED = new Set(['figure', 'gallery', 'video', 'audio', 'file', 'bookmark', 'embed', 'widget', 'callout', 'button']);
 export const CAPTIONED = new Set(['figure', 'gallery', 'video', 'bookmark', 'embed', 'widget']);

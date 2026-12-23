@@ -1,11 +1,12 @@
 import temml from 'temml';
 
-import { bringMaths } from './maths.ts';
+import type { Drawing } from './maths.ts';
 
 const kept = new Map<string, string | null>();
 const MOST = 500;
 
-bringMaths((tex, display) => {
+/** What draws formulas, for `bringMaths`. */
+export const byTemml: Drawing = (tex, display) => {
   const key = `${display ? 1 : 0}${tex}`;
   let drawn = kept.get(key);
   if (drawn === undefined) {
@@ -18,4 +19,4 @@ bringMaths((tex, display) => {
     kept.set(key, drawn);
   }
   return drawn;
-});
+};

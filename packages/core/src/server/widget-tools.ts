@@ -3,7 +3,8 @@
 
 import { WidgetError } from '../../../widgets/src/notes.ts';
 import { widgetGuide } from '../shared/text/widget-guide.ts';
-import { said, widgetPage } from '../shared/text/widgets.ts';
+import { widgetPage } from '../shared/text/widgets.ts';
+import { said } from '../shared/words.ts';
 import type { Config } from './config.ts';
 import { Mistake, missing } from './mistake.ts';
 import type { Texts } from './text.ts';

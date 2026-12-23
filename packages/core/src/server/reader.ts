@@ -4,7 +4,7 @@
 
 import { underCover } from '../shared/caption.ts';
 import { dirOf, type SettingsFields } from '../shared/model.ts';
-import { withFootnotes } from './body.ts';
+import { withFootnotes } from '../../../text/src/footnotes.ts';
 import { coloured } from './coloured.ts';
 import type { Config } from './config.ts';
 import { WIDTHS } from './files.ts';

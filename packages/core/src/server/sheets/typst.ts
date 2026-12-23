@@ -6,8 +6,8 @@ import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 
 import type { SettingsFields } from '../../shared/model.ts';
 import { MARGINS, PAPERS, placesOf, settled } from '../../shared/sheet.ts';
-import { wordsAround } from '../../shared/text/numbering.ts';
-import { withFootnotes } from '../body.ts';
+import { wordsAround } from '../../../../text/src/numbering.ts';
+import { withFootnotes } from '../../../../text/src/footnotes.ts';
 import { attr, byClass, byTag, find, has, isElement, still, turned, whole, wordsOf, type Element } from './plain.ts';
 import { mathsOf } from './typst-maths.ts';
 import { LOOKED } from './looks.ts';

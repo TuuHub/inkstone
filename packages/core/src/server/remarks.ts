@@ -8,7 +8,7 @@ import { applyHunk, diff, splitHunk, type Hunk } from '../../../tiptap/src/diff.
 import { reconcile, type Reconciled } from '../../../merge/src/yjs.ts';
 import { bodyId, NEW_REMARK, type Post, type Remark, type RemarkFields } from '../shared/model.ts';
 import type { BodyFrame } from '../shared/protocol.ts';
-import { findPlace, findWords, letters, makePlace, type Range } from '../shared/text/places.ts';
+import { findPlace, findWords, letters, makePlace, type Range } from '../../../text/src/places.ts';
 import type { People } from './people.ts';
 import { Mistake, missing } from './mistake.ts';
 import type { Store } from './store.ts';
