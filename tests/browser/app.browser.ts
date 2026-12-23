@@ -218,6 +218,29 @@ test('a footnote stands right behind its word, and Enter leads back to it', asyn
   await expect(text.locator('p').last()).toHaveText('[^1]: Since May.');
 });
 
+test('a whole text pasted into the title of an empty post goes where it belongs', async ({ inside: page }) => {
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  const paste = async (words: string, html = '') => {
+    await page.getByRole('button', { name: 'New post' }).first().click();
+    await expect(title).toHaveValue('');
+    await expect(textOf(page)).toHaveText('');
+    await title.evaluate((at, [plain, rich]) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', plain!);
+      if (rich) data.setData('text/html', rich);
+      at.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, [words, html]);
+  };
+  await paste('# Rain\n\nIt **rains**.\n\n- one\n- two\n');
+  await expect(title).toHaveValue('Rain');
+  await expect(textOf(page).locator('strong')).toHaveText('rains');
+  await expect(textOf(page).locator('li')).toHaveCount(2);
+  await paste('Rain\n\nIt rains.', '<h1>Rain</h1><p>It <em>rains</em>.</p>');
+  await expect(title).toHaveValue('Rain');
+  await expect(textOf(page).locator('em')).toHaveText('rains');
+  await expect(textOf(page).locator('h2')).toHaveCount(0);
+});
+
 test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();

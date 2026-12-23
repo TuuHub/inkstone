@@ -10,7 +10,7 @@ What you never use can be left out in **Settings, Appearance, Sidebar and menus*
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
-Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures. Text without any formatting is looked at as well: rows with tabs between them become a table, lines with bullets such as • a list, and JSON or the tree of a folder a code block. `⇧⌘V` pastes it as it is.
+Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures. Text without any formatting is looked at as well: rows with tabs between them become a table, lines with bullets such as • a list, and JSON or the tree of a folder a code block. `⇧⌘V` pastes it as it is. A whole text pasted into the title of an empty post gives its first line to the title and the rest to the text.
 
 A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
 

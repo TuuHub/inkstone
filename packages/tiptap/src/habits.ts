@@ -3,6 +3,7 @@
 // Tiptap has rules for most of it. Missing are a task written as `- [ ]`, a list
 // as `1)`, headings deeper than there are, a table as `| a | b |`, a rule as `***`,
 // `***both***` marks at once, and the three backticks that end a block of code.
+// In code a new line begins as far in as the last one.
 
 import { Extension, InputRule, textblockTypeInputRule, wrappingInputRule, type Editor } from '@tiptap/core';
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -56,6 +57,26 @@ function endCode(editor: Editor): boolean {
   tr.setSelection(TextSelection.create(tr.doc, after + 1));
   tr.delete($from.pos - line.length - 1, $from.pos);
   editor.view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/** A line under this one in code, as far in, and further after an opening bracket. */
+function goOnInCode(editor: Editor): boolean {
+  const { state } = editor;
+  const { $from, $to } = state.selection;
+  const { parent } = $from;
+  const text = parent.textContent;
+  // Two empty lines at the end are the way out of it.
+  if (!parent.type.spec.code || !$from.sameParent($to) || (state.selection.empty && $from.parentOffset === text.length && text.endsWith('\n\n'))) return false;
+  const line = text.slice(text.lastIndexOf('\n', $from.parentOffset - 1) + 1, $from.parentOffset);
+  const far = /^[ \t]*/u.exec(line)![0];
+  if (!far && !/[{[(]$/u.test(line)) return false;
+  // Nothing was written that far in.
+  if (far === line && state.selection.empty) {
+    if (/^[ \t]*(?:\n|$)/u.test(text.slice($from.parentOffset))) { editor.view.dispatch(state.tr.insertText('\n', $from.pos - far.length, $to.pos).scrollIntoView()); return true; }
+  }
+  const step = /[{[(]$/u.test(line) ? (far.includes('\t') ? '\t' : '  ') : '';
+  editor.view.dispatch(state.tr.insertText(`\n${far}${step}`, $from.pos, $to.pos).scrollIntoView());
   return true;
 }
 
@@ -150,7 +171,7 @@ export const MarkdownHabits = Extension.create({
 
   addKeyboardShortcuts() {
     return {
-      Enter: () => endCode(this.editor) || beginTable(this.editor) || drawRule(this.editor),
+      Enter: () => endCode(this.editor) || goOnInCode(this.editor) || beginTable(this.editor) || drawRule(this.editor),
       'Mod-a': () => chooseCode(this.editor),
     };
   },
@@ -164,6 +185,14 @@ export const MarkdownHabits = Extension.create({
         handleTextInput(view, from, to, text) {
           const { state } = view;
           const $from = state.doc.resolve(from);
+          // A closing bracket goes back to where the opening one began.
+          if (from === to && $from.parent.type.spec.code && /^[}\])]$/u.test(text)) {
+            const line = $from.parent.textContent.slice(0, $from.parentOffset).split('\n').at(-1)!;
+            const back = /^[ \t]*(\t| {2})$/u.exec(line)?.[1];
+            if (!back) return false;
+            view.dispatch(state.tr.insertText(text, from - back.length, to).scrollIntoView());
+            return true;
+          }
           if (from === to || (text !== '`' && text !== '*') || !$from.sameParent(state.doc.resolve(to)) || $from.parent.type.spec.code) return false;
           if (!/[\p{L}\p{N}]/u.test(state.doc.textBetween(from, to))) return false;
           const all = (mark: typeof bold) => { let every = Boolean(mark); state.doc.nodesBetween(from, to, (node) => { if (node.isText && !mark!.isInSet(node.marks)) every = false; }); return every; };

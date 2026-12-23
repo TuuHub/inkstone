@@ -123,3 +123,12 @@ test('a link is one with the brackets of a Chinese keyboard too', () => {
   for (const keys of ['【雨】（https://e.com/a）了', '【雨】(https://e.com/a)了']) expect(typed(keys)).toBe('<p><a href="https://e.com/a">雨</a>了</p>');
   expect(typed('【雨】（大）了')).toBe('<p>【雨】（大）了</p>');
 });
+
+test('a new line in code begins as far in as the last one', () => {
+  const code = (keys: string) => typed(`\`\`\`js \n${keys}`.replace(' \n', ' ')).match(/<code[^>]*>([^]*)<\/code>/u)?.[1];
+  expect(code('if (a) {\nb();\nc();\n}\nd();')).toBe('if (a) {\n  b();\n  c();\n}\nd();');
+  expect(code('  a\n\nb')).toBe('  a\n\nb');
+  expect(code('a\nb')).toBe('a\nb');
+  // Three times Enter still leaves it.
+  expect(typed('```js   a\n\n\nb')).toEndWith('</pre><p>b</p>');
+});
