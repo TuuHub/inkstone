@@ -2,13 +2,14 @@
 
 ## Bring your posts
 
-Under **Settings, Data**, press where your posts come from and choose the file, or drop it on the page. A whole folder can be dropped too, or chosen under Markdown and HTML. Nothing is brought in before you confirm.
+Under **Settings, Data**, press where your posts come from and choose the file, or drop it on the page. A whole folder can be dropped too, or chosen under Markdown, Typst and HTML. Nothing is brought in before you confirm.
 
 | From | What to take |
 | --- | --- |
 | WordPress | The `.xml` from Tools, Export |
 | Ghost | The `.json` from Settings, Import/Export |
 | Markdown | Files, or a folder with its pictures, also as a zip: Hugo, Hexo, Jekyll, Docusaurus, VuePress, MkDocs, Obsidian, Notion |
+| Typst | A `.typ`, or the zip of a project with its pictures and `.bib` |
 | HTML | Pages, or a zip of them, such as Medium's |
 
 Galleries, videos, captions and the like become blocks you can edit. Dates, tags and covers come along, and pages come in as [pages](publish.md#pages). In a space that is not published, folders become pages inside pages.
@@ -16,6 +17,8 @@ Galleries, videos, captions and the like become blocks you can edit. Dates, tags
 Of the folder of a whole site, only what you wrote comes in: not its themes and templates, what it built, or hidden files.
 
 What a generator reads beside Markdown comes along too: the shortcodes for pictures, videos, code, quotes and notes in Hugo, Hexo and Jekyll, and the `:::tip` and `!!! note` boxes of the others. A shortcode of your own stays in the text as it is written.
+
+From Typst come the text, formulas, figures, tables, footnotes, references and works, and the [page setup](#set-up-the-pages). Functions of your own are followed. Drawings made in Typst are left out, and so is what a package draws; the words given to it stay.
 
 If the site has [fields of its own](sites.md#fields-of-your-own), a post's custom field in WordPress, or a line on top of its file, fills in the field of the same name. An answer that does not fit is left out.
 
@@ -46,7 +49,7 @@ A single post: `⇧E`, or **Export** in its menu.
 
 - **PDF** is made in your browser and saved. A text with letters the PDF would lack, such as Arabic or Korean, is offered for printing instead: choose Save as PDF as the printer. On an iPhone or iPad, open Share in the print sheet and save it to Files.
 - **Word** gives a document whose headings, footnotes, tables and formulas can be edited in Word. A film, a recording or a widget becomes a link or words.
-- **Typst** gives the source of the same pages, in a zip with its pictures if there are any. Open `main.typ` in Typst and go on from there.
+- **Typst** gives the source of the same pages, in a zip with its pictures if there are any. Open `main.typ` in Typst and go on from there. It can be read back in.
 - **Markdown** gives a zip with the text in every language, its fields on top and its pictures beside it. This one can be read back in.
 
 The language you are looking at is the one that is exported to PDF, Word and Typst. All of them need a connection. On Cloudflare, WebP pictures are left out of Word.

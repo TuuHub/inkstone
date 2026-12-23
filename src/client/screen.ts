@@ -16,7 +16,7 @@ export function told(name: string, value: string): void {
 
 /** Puts back what this browser has nothing of. Says whether the interface has to be read again, in another language. */
 export function remember(prefs: Prefs): boolean {
-  const fresh = Object.entries(prefs[KIND]).filter(([name, value]) => localStorage.getItem(name) === null && value !== 'system' && value !== 'regular');
+  const fresh = Object.entries(prefs[KIND]).filter(([name, value]) => name !== 'text' && localStorage.getItem(name) === null && value !== 'system' && value !== 'regular');
   for (const [name, value] of fresh) {
     localStorage.setItem(name, value);
     // As public/theme.js does before the first paint.

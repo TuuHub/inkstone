@@ -1,0 +1,100 @@
+/* Every measure and colour of the interface, said once. What is drawn anywhere
+   else takes it from here by its name. Whoever uses the parts for a page of their
+   own sets these names to other values, and nothing else has to change. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Paper: what lies lowest, what is written on, and what is lifted off it. */
+  --ground: light-dark(#f7f6f4, #121211);
+  --page: light-dark(#fefefd, #191918);
+  --raise: light-dark(#fff, #232322);
+  /* Ink, and two greys that can still be read on all three. */
+  --ink: light-dark(#262523, #e8e6e2);
+  --ink-2: light-dark(#5c5954, #a8a59e);
+  --ink-3: light-dark(#6e6b65, #908d83);
+  /* Lines are for where two things would otherwise run together. */
+  --line: light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.07));
+  --line-2: light-dark(rgb(38 37 35 / 0.16), rgb(255 253 249 / 0.16));
+  --hover: light-dark(rgb(38 37 35 / 0.045), rgb(255 253 249 / 0.05));
+  --press: light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.09));
+  /* What can be pressed or needs an eye. */
+  --accent: var(--ink);
+  --on-accent: var(--page);
+  --accent-soft: color-mix(in oklab, var(--accent) 10%, transparent);
+  /* A pencil line under words somebody has something to say about. */
+  --remark: light-dark(#d9a21b, #d3a94a);
+  --added: light-dark(#3c7350, #93c3a0);
+  --added-soft: light-dark(rgb(60 115 80 / 0.12), rgb(147 195 160 / 0.15));
+  --danger: light-dark(#a8402f, #e29283);
+  --danger-soft: light-dark(rgb(168 64 47 / 0.07), rgb(226 146 131 / 0.1));
+  --warn: light-dark(#85641f, #cbaa66);
+
+  /* Room, in steps of 4. The half step is only for inside a control. */
+  --space-half: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* How high what can be pressed is: in a line of words, a button, a row, and under a finger. */
+  --size-s: 24px;
+  --size-m: 28px;
+  --size-l: 32px;
+  --size-touch: 44px;
+
+  /* Corners. What lies inside something round is less round, by just the room between them: see `.nest`. */
+  --radius-xs: 4px;
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 16px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+
+  /* An edge, what can be moved, and what floats. */
+  --shadow-edge: 0 0 0 1px var(--line);
+  --shadow-lift: 0 0 0 0.5px light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.06)), 0 1px 3px light-dark(rgb(38 37 35 / 0.12), rgb(0 0 0 / 0.35));
+  --shadow: 0 0 0 1px light-dark(rgb(38 37 35 / 0.07), rgb(255 253 249 / 0.08)), 0 2px 5px light-dark(rgb(38 37 35 / 0.04), rgb(0 0 0 / 0.3)), 0 12px 32px light-dark(rgb(38 37 35 / 0.09), rgb(0 0 0 / 0.45));
+
+  /* What lies over what. Inside a part, 1 to 9 are its own. */
+  --z-stick: 30;
+  --z-side: 55;
+  --z-shade: 69;
+  --z-float: 70;
+  --z-note: 90;
+  --z-tip: 95;
+
+  /* Letters. `--type` makes all of them larger or smaller. */
+  --type: 1;
+  --sans: 'Inter Variable', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --code: 'Geist Mono Variable', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --font-note: 450 calc(12px * var(--type)) / calc(20px * var(--type)) var(--sans);
+  --font-ui: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--sans);
+  --font-row: 450 calc(14px * var(--type)) / calc(20px * var(--type)) var(--sans);
+  --font-touch: 450 calc(15px * var(--type)) / calc(24px * var(--type)) var(--sans);
+  /* Not smaller, however small the rest is: Safari on a phone draws near to a field with less than 16px. */
+  --font-field: 450 max(16px, calc(16px * var(--type))) / calc(24px * var(--type)) var(--sans);
+  --font-head: 650 calc(20px * var(--type)) / calc(28px * var(--type)) var(--sans);
+  --font-title: 650 calc(24px * var(--type)) / calc(32px * var(--type)) var(--sans);
+  --font-title-touch: 650 calc(28px * var(--type)) / calc(36px * var(--type)) var(--sans);
+  --font-code: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--code);
+  --weight-strong: 550;
+
+  /* What answers a hand, what opens, and what comes up from below on a phone. */
+  --quick: 120ms;
+  --base: 180ms;
+  --slow: 260ms;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease: cubic-bezier(0.25, 0.8, 0.35, 1);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+/* What holds others says how round it is and how much room it leaves them, and they work out the rest. */
+.nest { padding: var(--pad); border-radius: var(--round); }
+.nest > * { border-radius: max(var(--radius-xs), calc(var(--round) - var(--pad))); }

@@ -8,6 +8,7 @@ import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
+import { asLast } from '../prefs.ts';
 import type { MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';
 import { moveBlock } from './blocks.ts';
@@ -33,7 +34,7 @@ export const LISTS: Turn[] = [
 ];
 export const BOXES: Turn[] = [
   { id: 'quote', label: t('Quote'), icon: icon('quote'), hint: '>', run: (editor) => editor.chain().toggleBlockquote().run() },
-  { id: 'code', label: t('Code block'), icon: icon('code'), hint: '```', run: (editor) => editor.chain().clearNodes().setCodeBlock().run() },
+  { id: 'code', label: t('Code block'), icon: icon('code'), hint: '```', run: (editor) => editor.chain().clearNodes().setCodeBlock(asLast()).run() },
 ];
 
 export function kindAt(editor: Editor): Kind {

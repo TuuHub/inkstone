@@ -6,6 +6,7 @@ import { ASIDE } from './folder.ts';
 import { readGhost } from './ghost.ts';
 import { readMarkdown, readPage } from './pages.ts';
 import type { Incoming, Shelf } from './shelf.ts';
+import { readTypst } from './typst.ts';
 import { readWordPress } from './wordpress.ts';
 import { unzip } from './zip.ts';
 
@@ -55,6 +56,12 @@ export async function readShelf(picked: File[]): Promise<Shelf> {
     } else loose.push([path, blob]);
   }
   const isPost = written(loose.map(([path]) => path));
+  const typst = loose.filter(([path]) => /\.(?:typ|bib)$/iu.test(path));
+  if (typst.some(([path]) => /\.typ$/iu.test(path))) {
+    const found = readTypst(new Map(await Promise.all(typst.map(async ([path, blob]) => [path, await blob.text()] as const))));
+    posts.push(...found);
+    if (found.length) from.add('Typst');
+  }
   // Beside a whole export, a file of text is something it had to offer, not a post.
   for (const [path, blob] of several.length ? [] : loose) {
     if (!isPost(path)) continue;

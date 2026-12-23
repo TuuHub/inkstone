@@ -166,7 +166,7 @@ const parts = (text: string, ...what: RegExp[]) => what.flatMap((one) => [...tex
 
 /** The faces that are named in the source, as far as it needs them. `lacks`: letters that none has. */
 export function wanted({ faces, cuts }: Letters, main: string): { fonts: Font[]; lacks: string } {
-  const named = main.match(/#set text\(font: \(\(name: "([^"]+)"[^)]*\), "([^"]+)"/u);
+  const named = main.match(/#set text\(font: \((?:\(name: )?"([^"]+)"(?:, covers: "[^"]+"\))?, "([^"]+)"/u);
   const [latin, far] = [named?.[1] ?? 'Inter', named?.[2] ?? 'Noto Sans SC'];
   const fonts: Font[] = [];
   const holds = ([, cut]: Slice, letter: number) => { const letters = cuts[cut]!; for (let at = 0; at < letters.length; at += 2) if (letter >= letters[at]! && letter <= letters[at + 1]!) return true; return false; };

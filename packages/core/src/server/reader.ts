@@ -23,7 +23,7 @@ export const scriptsFor = (html: string, origin: string): string => ([['data-wid
 /** What the owner chose for the app holds for its pages too. */
 type Look = Pick<SettingsFields, 'accent' | 'font'>;
 
-// The measures and colours are the editor's (client/styles.css): what is written
+// The measures and colours are the editor's (ui/src/tokens.css): what is written
 // there looks the same here. `:where` lets whatever brings its own styles win.
 const STYLE = `
 :root{color-scheme:light dark;--page:light-dark(#fefefd,#191918);--ink:light-dark(#262523,#e8e6e2);--ink-2:light-dark(#5c5954,#a8a59e);--ink-3:light-dark(#6e6b65,#908d83);--line:light-dark(rgb(38 37 35/.16),rgb(255 253 249/.16));--fill:light-dark(rgb(38 37 35/.045),rgb(255 253 249/.05));--accent:var(--ink);--on-accent:var(--page);

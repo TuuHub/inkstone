@@ -211,6 +211,9 @@ export class Sync {
     return this.disk.trouble ? 'unkept' : this.old ? 'old' : this.stuck.size ? 'stuck' : null;
   }
 
+  /** How many texts the server has newer than this browser; null while there is no line to know it by. */
+  get lacks(): number | null { return this.greeted ? this.behind.length : null; }
+
   get safety(): Kept {
     const { trouble } = this;
     const line = this.status !== 'offline' && this.status !== 'signed-out';

@@ -18,12 +18,22 @@ const later: Plugin = {
  * Every size of letters in the interface goes by `--type`, which is larger or smaller where somebody
  * wants it so. Said in one place, so that the styles can say what they mean. Texts have sizes of their own.
  */
-const scaled: Plugin = {
+export const scaled: Plugin = {
   name: 'scaled',
   enforce: 'pre',
   transform: (code, id) => (id.split('?')[0]!.endsWith('/client/styles.css')
     ? code.replaceAll(/(?<=[\s{;])(font|font-size|line-height):([^;{}]*\dpx[^;{}]*);/gu, (all, name: string, value: string) => (/calc|!important/u.test(value) ? all : `${name}:${value.replaceAll(/([\d.]+)px/gu, 'calc($1px * var(--type))')};`))
     : undefined),
+};
+
+/** All of it by name, for a device that is to work without a network (`src/client/sync/offline.ts`). */
+const files: Plugin = {
+  name: 'files',
+  // After what is empty has been left out.
+  generateBundle: { order: 'post', handler(_, bundle) {
+    const names = Object.keys(bundle).filter((name) => name.startsWith('assets/')).map((name) => `/${name}`);
+    this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify([...names, '/theme.js', '/icon.svg', '/icon-180.png', '/icon-512.png', '/app.webmanifest']) });
+  } },
 };
 
 /** The face of every page is asked for with it: words that change their face after they are there jump. */
@@ -35,7 +45,7 @@ const face: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), later, scaled, face],
+  plugins: [react(), later, files, scaled, face],
   build: {
     target: 'es2023', cssTarget: ['chrome125', 'safari18', 'firefox128'], assetsInlineLimit: 0, chunkSizeWarningLimit: 900,
     rollupOptions: {

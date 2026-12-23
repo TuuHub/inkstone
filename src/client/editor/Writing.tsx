@@ -22,7 +22,7 @@ import { useShell } from '../shell.ts';
 import { useDraws, useKeptPosts, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
-import { used, usePrefs } from '../prefs.ts';
+import { prefer, used, usePrefs } from '../prefs.ts';
 import { hasArrived, keep, keepNow, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
 import { keepSnippet, keepsIn, snippetCalled } from '../templates.ts';
 import { say, useLatest } from '../ui/ui.tsx';
@@ -164,7 +164,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
     editable,
     extensions: React.useMemo(() => [
       ...textNodes(false),
-      Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()) }),
+      Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()), onLanguage: (code) => { if (!bare) prefer({ code }); } }),
       CodeColours,
       Collaboration.configure({ document: doc }),
       Placeholder.configure({

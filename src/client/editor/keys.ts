@@ -1,6 +1,7 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 
+import { asLast } from '../prefs.ts';
 import { isShownFirst, openPost, router } from '../route.ts';
 import { alignAt, setAlign } from './align.ts';
 import { moveBlock } from './blocks.ts';
@@ -28,7 +29,7 @@ export const Keys = Extension.create<KeysOptions>({
       'Alt-ArrowDown': () => this.editor.commands.command(moveBlock(1)) || true,
       'Mod-Shift-9': () => this.editor.commands.toggleOrderedList(),
       'Mod-Shift-x': () => this.editor.commands.toggleStrike(),
-      'Mod-Shift-\\': () => this.editor.commands.toggleCodeBlock(),
+      'Mod-Shift-\\': () => this.editor.commands.toggleCodeBlock(this.editor.isActive('codeBlock') ? undefined : asLast()),
       // Everything is saved as it is typed; the key must not open the browser's dialog.
       'Mod-s': () => { this.options.onSave(); return true; },
       Backspace: () => {

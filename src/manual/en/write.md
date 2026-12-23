@@ -39,7 +39,7 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | `$x^2$` | A formula |
 | `$$` and a space | A formula on its own line |
 
-A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
+A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning, and one from the menu begins as you last chose. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 
@@ -108,7 +108,7 @@ Add a language to a post with `⌘K`, and write the two side by side. Which lang
 
 ## The way you like it
 
-Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. There is also:
+Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. Set the size on a phone and it holds there alone. There is also:
 
 - **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, everything around it steps back too.
 - **Smart punctuation**: straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.

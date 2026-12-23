@@ -7,12 +7,14 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { getSchema } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { JSDOM } from 'jsdom';
+import { yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 
 import type { World } from '../src/client/library.tsx';
 import type { Shelf } from '../src/client/outside/shelf.ts';
 import { NEW_POST, type Post, type Space } from '#core/shared/model.ts';
 import { grammarFor } from '#core/shared/text/grammar.ts';
+import { asTypst } from '#core/server/sheets/typst.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
 
 const { window } = new JSDOM('', { url: 'https://ink.example' });
@@ -27,6 +29,8 @@ enter();
 const { readMarkdown } = await import('../src/client/outside/pages.ts');
 const { readHtml } = await import('../src/client/outside/text.ts');
 const { answers, bringIn, readShelf } = await import('../src/client/outside/import.ts');
+const { readTypst } = await import('../src/client/outside/typst.ts');
+const { texOf } = await import('../src/client/outside/typst-maths.ts');
 const { api } = await import('../src/client/api.ts');
 leave();
 
@@ -189,6 +193,39 @@ test('links in files that name other files lead to those posts', async () => {
   posts.push(readMarkdown('posts/last.md', 'To [[Rain]].'));
   await bringIn(world, { from: 'files', posts, home: null, files: new Map() }, '', space, { fetchFiles: false, onStep: () => undefined });
   expect(links('last')).toEqual([['Rain', at('rain')]]);
+});
+
+test('a paper written in Typst comes along, with its pages, notes and works', async () => {
+  const picture = new File(['x'], 'cup.png');
+  const files = await Promise.all(['paper.typ', 'more.typ', 'refs.bib'].map((name) => file(`typst/${name}`).then((one) => new File([one], name))));
+  const shelf = await readShelf([...files, picture]);
+  expect([shelf.from, shelf.posts.length]).toEqual(['Typst', 1]);
+  expect(shelf.posts[0]).toMatchObject({ title: 'On Rain', authors: ['Ada Lovelace', 'Bo'], lang: 'en', sheet: { paper: 'letter', columns: 2, size: 11, font: 'serif', indent: true, numbered: true, footer: '{page} / {pages}' } });
+  await withServer(async () => {
+    const { world, sync, space } = library({});
+    await bringIn(world, shelf, '', space, { fetchFiles: true, onStep: () => undefined });
+    const { doc } = (world.sync as unknown as { open: (id: string) => { doc: Y.Doc } }).open(sync.posts[0]!.id);
+    expect(`\n${outline(yXmlFragmentToProseMirrorRootNode(doc.getXmlFragment('default'), schema)).join('\n')}\n`).toMatchSnapshot();
+  });
+});
+
+test('what a text of this app is in Typst reads back as the same text', async () => {
+  const html = '<h2>One</h2><p>A <strong>bold</strong> and <em>slanted</em> * _ # $ line, <a href="https://a.example/">a link</a>, <code>x | y</code>.</p><ul><li><p>a</p></li><li><p>b</p></li></ul><p style="text-align:center">In the middle</p><blockquote><p>Said</p></blockquote><pre><code class="language-js">let a = 1;</code></pre><table><tbody><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></tbody></table>';
+  const { main } = asTypst({ title: 'Back: "again" #1', about: 'Ada · 1843', date: '1843', authors: ['Ada'], description: 'Short.', lang: 'en', cover: null, html, setup: { size: 12, spacing: 1.5, columns: 2, numbered: true, contents: true } }, 'serif');
+  const [back] = (await readShelf([new File([main], 'main.typ')])).posts;
+  expect(back).toMatchObject({ title: 'Back: "again" #1', excerpt: 'Short.', authors: ['Ada'], sheet: { size: 12, spacing: 1.5, columns: 2, numbered: true, contents: true } });
+  expect(back!.markdown).toBe('## One\n\nA **bold** and *slanted* \\* \\_ # \\$ line, [a link](<https://a.example/>), `x | y`.\n\n- a\n- b\n\n:::center\nIn the middle\n:::\n\n> Said\n\n```js\nlet a = 1;\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |');
+});
+
+test('formulas of Typst, as LaTeX', () => {
+  for (const [typst, tex] of [
+    ['frac(a, b) + (a+b)/(2 c)', '\\frac{a}{b} + \\frac{a + b}{2 c}'], ['sum_(i=1)^n x_i^2', '\\sum_{i = 1}^n x_i^2'], ['a &= b \\ &<= c', '\\begin{aligned} a & = b \\\\ & \\leq c \\end{aligned}'],
+    ['cases(1 "if" x > 0, 0 "else")', '\\begin{cases} 1 \\text{ if } x > 0 \\\\ 0 \\text{ else} \\end{cases}'], ['mat(delim: "[", 1, 2; 3, 4)', '\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}'],
+    ['x in RR, norm(v), hat(x)', 'x \\in \\mathbb{R} , \\left\\| v \\right\\| , \\hat{x}'], ['lim_(x -> oo) sin(x)/x', '\\lim_{x \\to \\infty} \\frac{\\sin(x)}{x}'], ['integral_0^1 f dif x', '\\int_0^1 f \\mathrm{d} x'],
+  ] as const) expect(texOf(typst)).toBe(tex);
+  // Whatever it is, it comes to an end.
+  for (const odd of ['(', ')', 'mat(', '_', '^^', '/', '"', '#', 'a_', 'frac(', '\\', '&', 'f(;,']) expect(typeof texOf(odd)).toBe('string');
+  for (const odd of ['#', '#(', '#let', '#let x', '#let f(', '#f[', '[', ']', '#{', '#if', '#for', '#for x in', '#show', '#set', '$', '`', '*', '_', '@', '<a>', '#table(', '#figure', '#let f(x) = f(x)\n#f[a]', '= ', '- ', '#a.b.c(', '\\', '\\u{', '#"', '/ a', '#import "x.typ": *', '#include "main.typ"']) expect(readTypst(new Map([['main.typ', `Words\n${odd}`]])).length).toBeLessThanOrEqual(1);
 });
 
 test('how a text lies on paper comes along', () => {

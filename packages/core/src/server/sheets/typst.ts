@@ -33,7 +33,8 @@ const isBlock = (node: Node) => isElement(node) && BLOCKS.test(node.tagName);
 
 const LATIN: Record<SettingsFields['font'], string[]> = { sans: ['Inter', 'Noto Sans SC', 'Noto Sans CJK SC'], serif: ['Source Serif 4', 'Noto Serif SC', 'Noto Serif CJK SC'], kai: ['Source Serif 4', 'LXGW WenKai', 'Noto Serif SC', 'Noto Serif CJK SC'], mono: ['Geist Mono', 'Noto Sans SC', 'Noto Sans CJK SC'] };
 /** Marks that both have are those of the text around them. */
-const faces = ([latin, ...others]: string[]) => `((name: ${quoted(latin!)}, covers: "latin-in-cjk"), ${others.map(quoted).join(', ')})`;
+/** Quotation marks are as wide as a letter in Chinese and Japanese, and belong to the words elsewhere. */
+const faces = ([latin, ...others]: string[], wide: boolean) => `(${wide ? `(name: ${quoted(latin!)}, covers: "latin-in-cjk")` : quoted(latin!)}, ${others.map(quoted).join(', ')})`;
 
 export function asTypst({ title, about, date, authors, description, lang, cover, html, setup }: Sheet, font: SettingsFields['font']): Typst {
   const set = { ...USUAL, ...setup };
@@ -324,9 +325,9 @@ export function asTypst({ title, about, date, authors, description, lang, cover,
   const over = set.cover ? opening : set.columns === 1 ? (set.indent ? `#block(width: 100%)[\n${opening}\n]` : opening) : `#place(top, scope: "parent", float: true, clearance: 1.6em, block(width: 100%)[\n${opening}\n])`;
   const main = `#set document(title: ${quoted(title)}${authors.length ? `, author: ${list_(authors)}` : ''}${description ? `, description: ${quoted(description)}` : ''})
 #set page(paper: ${quoted(CALLED[set.paper])}, margin: (x: ${edge}mm, y: ${edge + 2}mm)${set.columns === 2 ? ', columns: 2' : ''}, header: ${header === 'none' ? header : header.replace('context {', 'context if counter(page).get().first() > 1 {')}, footer: ${edgeOf(set.footer)})${set.columns === 2 ? '\n#set columns(gutter: 18pt)' : ''}
-#set text(font: ${faces(LATIN[font])}, size: ${set.size}pt, lang: ${quoted(code)}${region ? `, region: ${quoted(region)}` : ''})
+#set text(font: ${faces(LATIN[font], wide)}, size: ${set.size}pt, lang: ${quoted(code)}${region ? `, region: ${quoted(region)}` : ''})
 #set par(justify: true, leading: ${em(pitch)}, spacing: ${em(gap)}${set.indent ? ', first-line-indent: (amount: ' + (wide ? '2em' : '1.5em') + ', all: true)' : ''})${set.numbered ? '\n#set heading(numbering: "1.1")' : ''}${set.indent ? '\n#show selector.or(align, enum, figure, footnote.entry, grid, list, table): set par(first-line-indent: 0pt)' : ''}
-#set list(indent: 0.5em)
+#set list(indent: 0.5em, marker: ([•], [◦], [–]))
 #set enum(indent: 0.5em)
 #set table(stroke: none, inset: (x: 7pt, y: 5.5pt))
 #set table.hline(stroke: 0.5pt)
@@ -350,11 +351,12 @@ export function asTypst({ title, about, date, authors, description, lang, cover,
 #show figure: set block(above: 1.6em, below: 1.6em)
 #show figure.where(kind: table): set block(breakable: true)
 #show figure.where(kind: table): set figure.caption(position: top)
+#show figure.where(kind: table): it => { show figure.caption: block.with(sticky: true); it }
 #show figure.caption: set text(0.88em, fill: luma(90))
 #set highlight(fill: rgb("#fbeeb4"))
 #show link: set text(fill: rgb("#2f5d8a"))
 #show link: it => if type(it.dest) == str { it } else { text(fill: black, it) }
-#show emph: set text(font: ((name: ${quoted(LATIN[font][0]!)}, covers: "latin-in-cjk"), "LXGW WenKai", ${LATIN[font].slice(1).map(quoted).join(', ')}))
+#show emph: set text(font: ${faces([LATIN[font][0]!, 'LXGW WenKai', ...LATIN[font].slice(1)], wide)})${wide ? `\n#show regex("[A-Za-z]’[A-Za-z]"): set text(font: ${quoted(LATIN[font][0]!)})` : ''}
 ${[...uses].map((name) => helpers[name]).join('\n')}
 
 ${[over, set.contents && `#outline()${set.cover ? '\n#pagebreak()' : '\n#v(1.5em)'}`, body].filter(Boolean).join('\n\n')}

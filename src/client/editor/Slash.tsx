@@ -8,6 +8,7 @@ import type { Blocks } from '#core/shared/blocks/draw.ts';
 import { LINED } from '#core/shared/text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
+import { asLast } from '../prefs.ts';
 import { setAlign, SIDES } from './align.ts';
 import { insertBlock } from './blocks.ts';
 import { addReferences } from './cite.ts';
@@ -120,7 +121,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'toggle', label: t('Toggle'), words: ['toggle', 'details', 'collapse', 'accordion', 'zhedie', 'zd'], icon: icon('toggle'), run: block('toggle') },
     { id: 'table', label: t('Table'), words: ['table', 'grid', 'biaoge', 'bg'], icon: icon('table'), run: table },
     { id: 'button', label: t('Button'), words: ['button', 'cta', 'anniu', 'an'], icon: icon('press'), run: block('button') },
-    { id: 'code', turns: true, label: t('Code block'), hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock() },
+    { id: 'code', turns: true, label: t('Code block'), hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock(asLast()) },
     { id: 'note', label: t('Footnote'), hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },
     { id: 'math', label: t('Formula'), hint: '$$', words: ['formula', 'equation', 'math', 'latex', 'tex', 'gongshi', 'gs', 'shuxue', '数学', '方程'], icon: icon('sum'), run: block('equation') },
     { id: 'inline-math', label: t('Inline formula'), hint: '$x$', words: ['formula', 'math', 'latex', 'tex', 'inline', 'gongshi', 'hngs', 'hangneigongshi', '数学'], icon: icon('sum'), run: (editor) => editor.commands.command(({ tr, dispatch }) => {

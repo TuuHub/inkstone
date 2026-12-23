@@ -14,6 +14,7 @@ import { Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { addPasskey } from '../passkey.ts';
 import { forgetPlaces } from '../places.ts';
 import { forgetPrefs } from '../prefs.ts';
+import { forgetOffline } from '../sync/offline.ts';
 import { filesWaiting } from '../sync/files.ts';
 import { late } from '../sync/renew.ts';
 import { sure } from '../ui/Over.tsx';
@@ -129,6 +130,8 @@ export function Account() {
       localStorage.removeItem('library');
       forgetPrefs();
       forgetPlaces();
+      return forgetOffline().catch(() => undefined);
+    }).then(() => {
       window.location.assign('/');
     });
   };

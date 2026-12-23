@@ -4,8 +4,9 @@
 import * as React from 'react';
 
 import type { Font, SettingsFields } from '#core/shared/model.ts';
-import { MEASURES, type Prefs } from '#core/shared/prefs.ts';
+import { MEASURES, textSize, type Prefs } from '#core/shared/prefs.ts';
 import { t } from '#core/shared/words.ts';
+import { KIND } from './screen.ts';
 import { drawn, ICON, markTab } from './tab.ts';
 
 /** Faces that come as files are only fetched by those who write in them. */
@@ -69,8 +70,8 @@ export function useLook(settings: SettingsFields, prefs: Prefs): void {
     root.toggleAttribute('data-own', Boolean(accent));
   }, [accent]);
   React.useLayoutEffect(() => {
-    const { size, leading, width, spaced } = prefs;
-    for (const [name, value] of Object.entries({ '--text': `${size}px`, '--leading': leading, '--measure': MEASURES[width], '--between': spaced ? 'normal' : 'no-autospace' })) root.style.setProperty(name, String(value));
+    const { leading, width, spaced } = prefs;
+    for (const [name, value] of Object.entries({ '--text': `${textSize(prefs, KIND)}px`, '--leading': leading, '--measure': MEASURES[width], '--between': spaced ? 'normal' : 'no-autospace' })) root.style.setProperty(name, String(value));
     root.toggleAttribute('data-indent', prefs.indent);
     root.dataset.focus = prefs.focus;
   }, [prefs]);

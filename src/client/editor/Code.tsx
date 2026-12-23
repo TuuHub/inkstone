@@ -96,7 +96,7 @@ function FileName({ name, onDone, onLeave }: { name: string; onDone: (name: stri
   );
 }
 
-function CodeView({ node, editor, getPos, updateAttributes, selected }: NodeViewProps) {
+function CodeView({ node, editor, extension, getPos, updateAttributes, selected }: NodeViewProps) {
   const { language, name } = codeInfo(node.attrs.language);
   const [naming, setNaming] = React.useState(false);
   const [query, setQuery] = React.useState('');
@@ -110,6 +110,8 @@ function CodeView({ node, editor, getPos, updateAttributes, selected }: NodeView
   return (
     <NodeViewWrapper className="ed-code" data-selected={selected ? '' : undefined} data-lines={lines > 1 ? '' : undefined}>
       <div className="ed-code-top" contentEditable={false}>
+        {live && !name && !naming && <Button icon="file" label={t('File name')} onMouseDown={(event) => event.preventDefault()} onClick={() => setNaming(true)} />}
+        <Button icon="copy" label={t('Copy')} onMouseDown={(event) => event.preventDefault()} onClick={() => void navigator.clipboard.writeText(code).then(() => say(t('Copied')))} />
         {live
           ? (
             <Pop label={t('Language@code')} className="hang-picker" placement="bottom-end" onOpen={() => setQuery('')} button={(props) => <button type="button" className="ed-code-kind" data-none={language ? undefined : ''} onMouseDown={(event) => event.preventDefault()} {...props}>{said}</button>}>
@@ -119,14 +121,12 @@ function CodeView({ node, editor, getPos, updateAttributes, selected }: NodeView
                   query={query}
                   onQuery={setQuery}
                   placeholder={t('Language@code')}
-                  onPick={(id) => { updateAttributes({ language: withLanguage(node.attrs.language, id === PLAIN ? null : id) }); close(); editor.commands.focus(); }}
+                  onPick={(id) => { const language = id === PLAIN ? null : id; (extension.options as CodeOptions).onLanguage(language); updateAttributes({ language: withLanguage(node.attrs.language, language) }); close(); editor.commands.focus(); }}
                 />
               )}
             </Pop>
           )
           : language && <span className="ed-code-kind">{said}</span>}
-        {live && !name && !naming && <Button icon="file" label={t('File name')} onMouseDown={(event) => event.preventDefault()} onClick={() => setNaming(true)} />}
-        <Button icon="copy" label={t('Copy')} onMouseDown={(event) => event.preventDefault()} onClick={() => void navigator.clipboard.writeText(code).then(() => say(t('Copied')))} />
       </div>
       {(name || naming) && (
         <div className="ed-code-head" contentEditable={false}>
@@ -141,9 +141,14 @@ function CodeView({ node, editor, getPos, updateAttributes, selected }: NodeView
   );
 }
 
-/** `isOwn`: the languages for blocks that are something of their own, which show as that. Their source stays bare. */
-export const Code = CodeNode.extend<{ isOwn: (language: unknown) => boolean }>({
-  addOptions() { return { ...this.parent?.(), isOwn: () => false } as never; },
+interface CodeOptions {
+  /** The languages for blocks that are something of their own, which show as that. Their source stays bare. */
+  isOwn: (language: unknown) => boolean;
+  /** Somebody chose one. */
+  onLanguage: (language: string | null) => void;
+}
+export const Code = CodeNode.extend<CodeOptions>({
+  addOptions() { return { ...this.parent?.(), isOwn: () => false, onLanguage: () => undefined } as never; },
   addNodeView() {
     const { isOwn } = this.options;
     const drawn = ReactNodeViewRenderer(CodeView, {

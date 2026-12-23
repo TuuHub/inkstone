@@ -106,6 +106,8 @@ test('only the letters a text has are asked for', () => {
   const files = (html: string) => wanted(letters, asTypst(sheet(html), 'sans').main).fonts.flatMap((font) => font.files);
   expect(files('<p>Rain</p>')).toEqual(['inter']);
   expect(files('<p>雨</p>')).toEqual(['inter', 'sans-han']);
+  // In every language, whose fonts are named in different ways.
+  for (const lang of ['en', 'zh']) expect(wanted(letters, asTypst({ ...sheet('<p>Rain</p>'), lang }, 'mono').main).fonts[0]?.files).toEqual(['mono']);
   expect(files('<p><strong>雨</strong></p>')).toEqual(['inter', 'sans-han', 'sans-bold-han']);
   expect(files('<p><code>a</code></p>')).toEqual(['inter', 'mono']);
   expect(files(`<p>${drawMaths('x', false)}</p>`)).toEqual(['inter', 'maths']);

@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import { MOST_FOLDS, MOST_RECENT, NEW_PREFS, readPrefs, type Prefs } from '#core/shared/prefs.ts';
 import { api, Refused } from './api.ts';
+import { KIND, told } from './screen.ts';
 
 const KEPT = 'prefs';
 const UNSENT = 'prefs-unsent';
@@ -86,3 +87,10 @@ export function turn(ids: string[], on?: boolean): void {
 export function used(id: string): void {
   if (now.recent[0] !== id) prefer({ recent: [id, ...now.recent.filter((other) => other !== id)].slice(0, MOST_RECENT) });
 }
+
+/** What a new block of code begins as: in the language that was chosen last. */
+export const asLast = (): { language: string } | undefined => (now.code ? { language: now.code } : undefined);
+
+// --- How large the text is on this kind of screen ---
+
+export const setTextSize = (size: number): void => { if (KIND === 'touch') told('text', String(size)); else prefer({ size }); };

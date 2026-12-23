@@ -1,5 +1,7 @@
 // What people do most: write, find it again, put it out, look around.
 
+import type { Page } from '@playwright/test';
+
 import { SECTIONS } from '../../src/client/route.ts';
 import { expect, test, textOf } from './page.ts';
 
@@ -208,6 +210,24 @@ test.describe('on a phone', () => {
     await page.keyboard.type('Hello. ');
     await expect(textOf(page)).toContainText('Hello.');
   });
+
+  test('the text has a size of its own there', async ({ inside: page, browser, baseURL }) => {
+    const size = (of: Page) => of.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text'));
+    await page.goto('/settings/write');
+    const slide = page.getByRole('slider', { name: 'Font size' });
+    await slide.fill('18');
+    await expect.poll(() => size(page)).toBe('18px');
+    const desk = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, storageState: await page.context().storageState() });
+    const there = await desk.newPage();
+    await there.goto('/settings/write');
+    await expect(there.getByRole('slider', { name: 'Font size' })).toHaveValue('16');
+    await there.getByRole('slider', { name: 'Font size' }).fill('20');
+    await expect.poll(() => size(there)).toBe('20px');
+    await desk.close();
+    await page.reload();
+    await expect(slide).toHaveValue('18');
+  });
+
   test('the settings are a list, and back leads the way one came', async ({ inside: page }) => {
     await page.goto('/drafts');
     await page.goto('/settings');
@@ -224,6 +244,41 @@ test.describe('on a phone', () => {
     await back.click();
     await expect(page).toHaveURL(/\/settings$/u);
   });
+});
+
+test('a new block of code begins in the language chosen last', async ({ inside: page }) => {
+  const block = textOf(page).locator('.ed-code', { hasText: 'as it is' });
+  const kind = block.locator('.ed-code-kind');
+  const add = async (post: string) => {
+    await page.goto(`/p/${post}`);
+    await textOf(page).focus();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/code');
+    await page.getByRole('option', { name: 'Code block' }).click();
+    await page.keyboard.type('as it is');
+  };
+  await add('demo-rain');
+  await expect(kind).toHaveText('Plain text');
+  await kind.click();
+  await page.keyboard.type('pyth');
+  await page.keyboard.press('Enter');
+  await expect(kind).toHaveText('Python');
+  // The shortcut that makes one unmakes one, whatever language that is in.
+  const other = textOf(page).locator('.ed-code', { hasNotText: 'as it is' });
+  await expect(other.locator('.ed-code-kind')).toHaveText('JavaScript');
+  // It stays where it is while a hand comes for it.
+  await page.mouse.move(2, 2);
+  const at = (await other.locator('.ed-code-kind').boundingBox())!.x;
+  await other.hover();
+  await expect(other.getByRole('button', { name: 'Copy' })).toHaveCSS('opacity', '1');
+  expect((await other.locator('.ed-code-kind').boundingBox())!.x).toBe(at);
+  await other.locator('pre').click();
+  await page.keyboard.press('ControlOrMeta+Shift+Backslash');
+  await expect(other).toHaveCount(0);
+  // It is known in every text.
+  await add('demo-asked');
+  await expect(kind).toHaveText('Python');
 });
 
 test('the line under a cover is one text, whose picture it is included', async ({ inside: page }) => {
@@ -308,6 +363,8 @@ test('what is read out is ticked in one menu', async ({ inside: page }) => {
   await expect(range).toHaveText('Text and 3 more');
   await tick('Title');
   await page.keyboard.press('Escape');
+  // Seen at once, and sent one after another: a page read again before the last has gone would not have it.
+  await expect.poll(() => page.evaluate(() => fetch('/api/speech').then((answer) => answer.json()).then(({ choice }) => choice.reads.title))).toBe(false);
   await page.reload();
   await expect(range).toHaveText('Text, captions, and tables');
 });

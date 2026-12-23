@@ -40,4 +40,6 @@ The library is kept in your browser too. Inkstone opens and takes what you write
 
 Until then what you wrote is in this browser alone, so do not clear its data or use a private window. Safari clears sites that you do not open for seven days.
 
+To take everything along, turn on **Offline mode** under **Settings › Writing**. This device then downloads the whole app with its fonts, and every picture, also those you have not looked at here. It says when it is ready, and keeps up with what is added. Film, sound and widgets still need a network, as do pictures from other sites that do not let themselves be copied. On an iPhone or in Safari, add Inkstone to the home screen or the Dock and turn it on there, since that copy is kept apart and is not cleared after seven days. Turning it off deletes the downloads and nothing you wrote.
+
 Signing out clears the browser's copy. If something has not been sent yet, you are asked first.

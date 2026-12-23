@@ -979,7 +979,7 @@ export interface Operations {
     post_list?: 'full' | 'compact' | 'titles';
     /** What the owner writes in, or null for the one of the library. */
     font?: 'sans' | 'serif' | 'kai' | 'mono' | null;
-    /** In px, 14 to 22. */
+    /** In px, 14 to 22. A phone may have its own. */
     text_size?: number;
     /** 1.4 to 2.2. */
     line_height?: number;

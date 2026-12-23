@@ -17,7 +17,7 @@ export interface Prefs {
 
   // Writing. Null as the library has it.
   font: Font | null;
-  /** In px, and in lines to the em. */
+  /** In px, and in lines to the em. A phone has a size of its own once one was chosen there: `textSize`. */
   size: number;
   leading: number;
   width: 'narrow' | 'regular' | 'wide';
@@ -44,6 +44,8 @@ export interface Prefs {
   folds: string[];
   /** What was put into a text last, by its name in the menu. */
   recent: string[];
+  /** The language chosen last for a block of code, which the next one begins with. */
+  code: string | null;
 
   // What belongs to a screen, as it was last chosen on one of that kind: it is
   // where a new browser begins, or one that has forgotten.
@@ -51,8 +53,8 @@ export interface Prefs {
   touch: Screen;
 }
 
-/** By the names a browser keeps them under. */
-export const ON_SCREEN = ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code'] as const;
+/** By the names a browser keeps them under, but for `text`, which `textSize` reads from here. */
+export const ON_SCREEN = ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text'] as const;
 export type OnScreen = (typeof ON_SCREEN)[number];
 export type Screen = Partial<Record<OnScreen, string>>;
 
@@ -61,7 +63,7 @@ export const NEW_PREFS: Prefs = {
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', count: true, spell: true, quotes: true,
-  tools: true, asks: true, author: null, folds: [], recent: [], desk: {}, touch: {},
+  tools: true, asks: true, author: null, folds: [], recent: [], code: null, desk: {}, touch: {},
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };
@@ -92,9 +94,15 @@ export const PREFS: Record<keyof Prefs, Check> = {
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
   focus: one('off', 'typewriter', 'sentence', 'paragraph'), count: yes, spell: yes, quotes: yes,
-  tools: yes, asks: yes, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), desk: screen, touch: screen,
+  tools: yes, asks: yes, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };
+
+/** How large a text is on one kind of screen, in px: as on a computer, until somebody chooses otherwise on a phone. */
+export function textSize({ size, touch }: Prefs, kind: 'touch' | 'desk'): number {
+  const own = Number(kind === 'touch' ? touch.text : undefined);
+  return PREFS.size.good(own) ? own : size;
+}
 
 /** What is wrong with a change to them, or nothing. */
 export function prefsTrouble(set: Record<string, unknown>): string | null {

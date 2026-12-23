@@ -1,37 +1,10 @@
-/* Paper, ink and three greys. The accent is ink too, until the owner picks a
-   colour (look.ts puts it in --own); then it shows only on what can be pressed
-   or needs an eye. Lines are for where two things would otherwise run together. */
+/* The measures and colours are in packages/ui/src/tokens.css. Here is what only this app has. The accent is
+   ink until the owner picks a colour (look.ts puts it in --own). */
 
 :root {
-  color-scheme: light dark;
-  --ground: light-dark(#f7f6f4, #121211);
-  --page: light-dark(#fefefd, #191918);
-  --raise: light-dark(#fff, #232322);
-  --ink: light-dark(#262523, #e8e6e2);
-  --ink-2: light-dark(#5c5954, #a8a59e);
-  --ink-3: light-dark(#6e6b65, #908d83);
-  --line: light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.07));
-  --line-2: light-dark(rgb(38 37 35 / 0.16), rgb(255 253 249 / 0.16));
-  --hover: light-dark(rgb(38 37 35 / 0.045), rgb(255 253 249 / 0.05));
-  --press: light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.09));
-  --accent: var(--ink);
-  --on-accent: var(--page);
-  --accent-soft: color-mix(in oklab, var(--accent) 10%, transparent);
-  /* A pencil line under words somebody has something to say about. */
-  --remark: light-dark(#d9a21b, #d3a94a);
-  --added: light-dark(#3c7350, #93c3a0);
-  --added-soft: light-dark(rgb(60 115 80 / 0.12), rgb(147 195 160 / 0.15));
-  --danger: light-dark(#a8402f, #e29283);
-  --danger-soft: light-dark(rgb(168 64 47 / 0.07), rgb(226 146 131 / 0.1));
-  --warn: light-dark(#85641f, #cbaa66);
-  --shadow: 0 0 0 1px light-dark(rgb(38 37 35 / 0.07), rgb(255 253 249 / 0.08)), 0 2px 5px light-dark(rgb(38 37 35 / 0.04), rgb(0 0 0 / 0.3)), 0 12px 32px light-dark(rgb(38 37 35 / 0.09), rgb(0 0 0 / 0.45));
-  --sans: 'Inter Variable', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   --serif: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', serif;
   --kai: 'LXGW WenKai', 'Kaiti SC', KaiTi, serif;
-  --code: 'Geist Mono Variable', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
   --writing: var(--sans);
-  /* The interface's letters, on this screen: see vite.config.ts. */
-  --type: 1;
   /* What a text is set with, until whoever is here says how they like it (look.ts). */
   --text: 16px;
   --leading: 1.75;
@@ -41,9 +14,6 @@
   --aside: 312px;
   /* The one on the left. */
   --side: 248px;
-  --quick: 120ms;
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease: cubic-bezier(0.25, 0.8, 0.35, 1);
 }
 /* What is seen of the page: all of it, or what a keyboard laid over it leaves (keyboard.ts). */
 :root { --high: 0px; --tall: 100dvh; --low: 0px; --foot: env(safe-area-inset-bottom, 0px); }
@@ -52,8 +22,6 @@
 :root { --more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 8' fill='none' stroke='%23888580' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 2 4 4 4-4'/%3E%3C/svg%3E"); }
 :root[data-scale='small'] { --type: 0.93; }
 :root[data-scale='large'] { --type: 1.13; }
-:root[data-theme='light'] { color-scheme: light; }
-:root[data-theme='dark'] { color-scheme: dark; }
 :root[data-font='serif'] { --writing: var(--serif); }
 :root[data-font='kai'] { --writing: var(--kai); }
 :root[data-font='mono'] { --writing: var(--code), var(--sans); }
@@ -1463,20 +1431,21 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-code-name { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-code-name::placeholder { color: var(--ink-3); }
 .ed-code-top { position: absolute; z-index: 1; top: 6px; right: 6px; display: flex; align-items: center; border-radius: 8px; font-family: var(--sans); }
-.ed-code-top .button { opacity: 0; color: var(--ink-3); }
-.ed-code-kind { height: 28px; padding: 0 8px; border-radius: 7px; background: var(--code-back); font-size: 12px; line-height: 28px; color: var(--ink-3); transition: opacity var(--quick), translate 160ms var(--ease); translate: 28px 0; }
-.ed-code-kind:has(+ .button + .button) { translate: 56px 0; }
+.ed-code-top .button { opacity: 0; color: var(--ink-3); pointer-events: none; }
+.ed-code-kind { height: 28px; padding: 0 8px; border-radius: 7px; background: var(--code-back); font-size: 12px; line-height: 28px; color: var(--ink-3); transition: opacity var(--quick); }
 /* Level with the first line of the code. */
 .ed-code:not(:has(> .ed-code-head)) > .ed-code-top { top: 11px; }
 /* A long first line goes out softly before it, and does not come up again behind it. */
-.ed-code-kind::before, .ed-code-kind::after, .ed-code-top::after { content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none; }
-.ed-code-kind::before { right: 100%; width: 24px; background: linear-gradient(to right, transparent, var(--code-back)); }
-:is(.ed-code-kind, .ed-code-top)::after { left: 100%; bottom: -4px; width: 6px; background: var(--code-back); }
+.ed-code-kind::before, .ed-code-top::before, .ed-code-top::after { content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none; }
+:is(.ed-code-kind, .ed-code-top)::before { right: 100%; width: 24px; background: linear-gradient(to right, transparent, var(--code-back)); }
+.ed-code-top::after { left: 100%; bottom: -4px; width: 6px; background: var(--code-back); }
 .ed-code-kind { position: relative; }
 .ed-code-kind[data-none] { opacity: 0; }
-.ed-code:is(:hover, :focus-within, [data-selected]) > .ed-code-top > .ed-code-kind, .ed-code-top > .ed-code-kind[aria-expanded='true'] { opacity: 1; translate: 0; }
+.ed-code:is(:hover, :focus-within, [data-selected]) > .ed-code-top > .ed-code-kind, .ed-code-top > .ed-code-kind[aria-expanded='true'] { opacity: 1; }
 .ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-top { background: var(--code-back); }
-.ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-top .button { opacity: 1; }
+.ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-top .button { opacity: 1; pointer-events: auto; }
+/* Each fades the line where it begins: the name by itself, and the row once there are buttons before the name. */
+.ed-code:not(:hover, :focus-within, [data-selected]) .ed-code-top::before, .ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-kind::before { content: none; }
 button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 /* On a phone the name would lie on the first line, so it waits until the block is touched. */
 @media (max-width: 760px) { .ed-code:not(:focus-within, [data-selected]) .ed-code-kind:not([aria-expanded='true']) { opacity: 0; pointer-events: none; } }

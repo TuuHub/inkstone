@@ -9,7 +9,7 @@ import { Window } from 'happy-dom';
 
 import { feedAt, nextOf, readSite, siteAt } from '#core/server/face.ts';
 import type { FromServer } from '#core/shared/protocol.ts';
-import { NEW_PREFS, prefsTrouble, readPrefs, type Prefs } from '#core/shared/prefs.ts';
+import { NEW_PREFS, prefsTrouble, readPrefs, textSize, type Prefs } from '#core/shared/prefs.ts';
 import { smart } from '#core/shared/text/quotes.ts';
 import { Place } from './fakes.ts';
 
@@ -62,6 +62,9 @@ test('only what is known and good is taken in', () => {
     [{ typewriter: true }, { focus: 'typewriter' }], [{ typewriter: true, focus: 'off' }, { focus: 'typewriter' }], [{ typewriter: true, focus: 'sentence' }, { focus: 'sentence' }], [{ typewriter: false }, {}],
   ] as const) expect([before, readPrefs(before)]).toEqual([before, { ...NEW_PREFS, ...now }]);
   for (const nothing of [null, undefined, 'x', 3, []]) expect(readPrefs(nothing)).toEqual(NEW_PREFS);
+  // On a phone as on a computer, until it is chosen there.
+  expect([{}, { text: '19' }, { text: '99' }].map((touch) => [textSize({ ...NEW_PREFS, size: 17, touch }, 'touch'), textSize({ ...NEW_PREFS, size: 17, touch }, 'desk')])).toEqual([[17, 17], [19, 17], [17, 17]]);
+  for (const [code, good] of [['c++', true], [null, true], ['', false], ['js title="a"', false], [3, false]] as const) expect([code, prefsTrouble({ code }) === null]).toEqual([code, good]);
   expect(prefsTrouble({ hidden: ['drafts', 'demo-notes'], desk: { theme: 'dark', 'width:side': '264' }, touch: {} })).toBeNull();
   for (const set of [{ hidden: 'drafts' }, { hidden: [1] }, { hidden: [''] }, { desk: [] }, { desk: { folds: 'x' } }, { desk: { theme: 1 } }, { touch: { theme: '<b>' } }]) expect(prefsTrouble(set)).not.toBeNull();
 });
@@ -94,8 +97,8 @@ test('an agent can set it for the owner, with leave and for the whole library', 
   const wren = await agent('Wren', { may: 'publish' });
   const { can_set: properties } = await wren('tools/call', { name: 'read', arguments: { setup: 'preferences' } });
   // Every one of them has a name there.
-  // Without what is remembered by itself: `desk`, `touch`, `folds` and `recent`.
-  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 4);
+  // Without what is remembered by itself: `desk`, `touch`, `folds`, `recent` and `code`.
+  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 5);
   const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, post_list: 'titles' } });
   expect(now).toMatchObject({ text_size: 17, post_list: 'titles', focus: 'sentence' });
   expect(Object.keys(now).sort()).toEqual(Object.keys(properties).sort());

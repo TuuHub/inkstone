@@ -4,13 +4,15 @@
 import * as React from 'react';
 
 import type { Font } from '#core/shared/model.ts';
-import { LEADINGS, SIZES, type Prefs } from '#core/shared/prefs.ts';
-import { t } from '#core/shared/words.ts';
+import { LEADINGS, SIZES, textSize, type Prefs } from '#core/shared/prefs.ts';
+import { sentence, t } from '#core/shared/words.ts';
 import { Icon } from '../icons.tsx';
 import { allows, languageName, ownName, useSettings, useWorld } from '../library.tsx';
 import { FONT_NAMES, loadFace } from '../look.ts';
 import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
-import { prefer, usePrefs } from '../prefs.ts';
+import { prefer, setTextSize, usePrefs } from '../prefs.ts';
+import { KIND } from '../screen.ts';
+import { canKeep, clearsSoon, setOffline, useOfflineMode } from '../sync/offline.ts';
 import { Button, Picker, Pop } from '../ui/ui.tsx';
 import { Pic, Pics, Slide, SwitchRow } from './parts.tsx';
 
@@ -121,6 +123,30 @@ function NewPosts() {
   );
 }
 
+// --- Without a network ----------------------------------------------------------------------
+
+const inMegabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6)).toLocaleString()} MB`;
+
+/** For this device alone, so no other one is told, nor an agent. */
+function OfflineMode() {
+  const { on, state, done, of, bytes, lost } = useOfflineMode();
+  if (!canKeep()) return <Group name={t('This device')}><Row name={t('Offline mode')} icon="cloud-off"><span className="set-aside">{t('Needs HTTPS')}</span></Row></Group>;
+  const words = { keeping: t('Downloading'), ready: t('Ready to use offline'), waits: t('Continues once connected'), full: t('Not enough space') }[state];
+  return (
+    <Group name={t('This device')}>
+      <SwitchRow name={t('Offline mode')} icon="cloud-off" on={on} onChange={setOffline} />
+      {on && (
+        <div className="set-row" role="status">
+          <Icon name={state === 'ready' ? 'check' : state === 'full' ? 'warn' : 'cloud'} />
+          <span>{words}</span>
+          <div><span className="set-aside">{state === 'ready' ? sentence([...(lost ? [t('{n} picture unavailable|{n} pictures unavailable', { n: lost })] : []), ...(bytes ? [inMegabytes(bytes)] : [])]) : of ? `${done}/${of}` : ''}</span></div>
+        </div>
+      )}
+      {on && clearsSoon() && <Row name={t('Add to the home screen, or Safari may clear it')} icon="phone" />}
+    </Group>
+  );
+}
+
 // --- The page ------------------------------------------------------------------------------
 
 const WIDTHS: [Prefs['width'], string][] = [['narrow', t('Narrow')], ['regular', t('Regular')], ['wide', t('Wide@width')]];
@@ -139,7 +165,7 @@ export function Write() {
         {FONT_NAMES.map(([id, name]) => <Pic key={id} name={name} on={font === id} onPick={() => prefer({ font: id })}><b className="pic-face" data-id={id}>{t('Aa')}</b></Pic>)}
       </Pics>
       <Group name={t('Typesetting')}>
-        <Row name={t('Font size')} icon="text"><Slide label={t('Font size')} value={prefs.size} {...SIZES} onChange={(size) => prefer({ size })} /></Row>
+        <Row name={t('Font size')} icon="text"><Slide label={t('Font size')} value={textSize(prefs, KIND)} {...SIZES} onChange={setTextSize} /></Row>
         <Row name={t('Line height')} icon="leading"><Slide label={t('Line height')} value={prefs.leading} {...LEADINGS} onChange={(leading) => prefer({ leading })} /></Row>
         <Row name={t('Line width')} icon="measure"><Tabs label={t('Line width')} value={prefs.width} options={WIDTHS} onChange={(width) => prefer({ width })} /></Row>
         <SwitchRow name={t('First-line indent')} icon="indent" on={prefs.indent} onChange={(indent) => prefer({ indent })} />
@@ -153,6 +179,7 @@ export function Write() {
         <SwitchRow name={t('Smart punctuation')} icon="marks" on={prefs.quotes} onChange={(quotes) => prefer({ quotes })} />
       </Group>
       <NewPosts />
+      <OfflineMode />
     </>
   );
 }

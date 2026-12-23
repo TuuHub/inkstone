@@ -1,0 +1,26 @@
+/* Only the page around the parts. It takes every measure from the tokens. */
+
+.gallery { max-width: 880px; margin: 0 auto; padding: var(--space-8) var(--space-5) var(--space-16); }
+.gallery > header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-8); }
+.gallery > header h1 { flex: 1 0 100%; font: var(--font-title); }
+.gallery > section { padding: var(--space-6) 0; border-top: 1px solid var(--line); }
+.gallery > section > h2 { margin-bottom: var(--space-4); font: var(--font-head); }
+.gallery .shown { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.gallery .shown + .shown { margin-top: var(--space-4); }
+.gallery code { font: var(--font-code); color: var(--ink-2); }
+
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: var(--space-4); }
+.swatches i { display: block; height: var(--space-12); margin-bottom: var(--space-1); border-radius: var(--radius-s); box-shadow: var(--shadow-edge); }
+.measures { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.measures li { display: flex; align-items: center; gap: var(--space-4); }
+.measures code { flex: none; width: 144px; }
+.measures i { display: block; height: var(--space-3); background: var(--ink-3); }
+.measures span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.corners { display: flex; flex-wrap: wrap; gap: var(--space-5); }
+.corners .nest { width: 160px; background: var(--press); }
+.corners .nest i { display: block; height: 80px; background: var(--raise); box-shadow: var(--shadow-edge); }
+.corners code, .shadows code { display: block; margin-top: var(--space-2); }
+.shadows { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.shadows i { display: block; width: 120px; height: 72px; border-radius: var(--radius-m); background: var(--raise); }
+.signs { display: grid; grid-template-columns: repeat(auto-fill, var(--size-touch)); }
+.signs > * { display: grid; place-items: center; height: var(--size-touch); }

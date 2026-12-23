@@ -1,0 +1,75 @@
+// The measures of the interface are said once, in packages/ui/src/tokens.css. What was
+// written by hand before that is counted here, and there may only be less of it.
+
+import { expect, test } from 'bun:test';
+
+const tokens = await Bun.file('packages/ui/src/tokens.css').text();
+
+/** What says each kind of measure, and which names there are to say it with. Only ever lower a number. */
+const BY_HAND = {
+  corners: [218, '--radius-…, or .nest for what lies inside something round'],
+  letters: [192, '--font-…'],
+  room: [835, '--space-…'],
+  shadows: [81, '--shadow, --shadow-edge, --shadow-lift'],
+  layers: [22, '--z-…'],
+  time: [120, '--quick, --base, --slow'],
+} as const satisfies Record<string, readonly [number, string]>;
+type Kind = keyof typeof BY_HAND;
+
+/** Whether what a property is set to is a measure of that kind, written by hand. A line of a pixel, a circle and nothing at all are none. */
+const KINDS: Record<Kind, [property: RegExp, value: RegExp]> = {
+  corners: [/^border(?:-\w+)*-radius$/u, /(?<![\d.])(?!0px|999px)[\d.]+px/u],
+  letters: [/^(?:font|font-size)$/u, /[\d.]+px/u],
+  room: [/^(?:padding|margin|gap|row-gap|column-gap)(?:-[\w-]+)?$/u, /(?<![\d.])(?!0px|1px)[\d.]+px/u],
+  shadows: [/^box-shadow$/u, /\d/u],
+  layers: [/^z-index$/u, /^\d{2,}/u],
+  time: [/^(?:transition|animation)(?:-duration)?$/u, /(?<![\w.])(?!0m?s|1ms)[\d.]+m?s\b/u],
+};
+/** Not what is inside a name, such as `var(--line-2)`. */
+const plain = (css: string) => css.replaceAll(/\/\*[\s\S]*?\*\//gu, '').replaceAll(/--[\w-]+(?!\s*:|[\w-])/gu, '');
+const byHand = (css: string, kind: Kind) => {
+  const [property, value] = KINDS[kind];
+  return [...plain(css).matchAll(/(?<=[{;\s])([\w-]+):\s*([^;{}]+)/gu)].filter(([, name, said]) => property.test(name!) && value.test(said!)).length;
+};
+
+test('what is a measure written by hand', () => {
+  const count = (css: string) => (Object.keys(KINDS) as Kind[]).filter((kind) => byHand(`a { ${css} }`, kind));
+  expect(count('border-radius: 7px')).toEqual(['corners']);
+  expect(count('border-radius: 0 0 8px 8px')).toEqual(['corners']);
+  expect(count('font: 450 13px/20px var(--sans)')).toEqual(['letters']);
+  expect(count('margin: 0 auto 6px')).toEqual(['room']);
+  expect(count('box-shadow: 0 0 0 1px var(--line-2)')).toEqual(['shadows']);
+  expect(count('z-index: 70')).toEqual(['layers']);
+  expect(count('transition: opacity 140ms var(--ease)')).toEqual(['time']);
+  expect(count('border-radius: 50%; margin: -1px 0; z-index: 2; box-shadow: none')).toEqual([]);
+  expect(count('border-radius: var(--radius-s); padding: 0 var(--space-3); font: var(--font-ui); box-shadow: var(--shadow-edge); z-index: var(--z-tip); transition: opacity var(--quick)')).toEqual([]);
+});
+
+test('less and less is written by hand', async () => {
+  const css = await Bun.file('src/client/styles.css').text();
+  for (const kind of Object.keys(BY_HAND) as Kind[]) {
+    const [most, instead] = BY_HAND[kind];
+    const now = byHand(css, kind);
+    if (now > most) throw new Error(`${now} ${kind} are written by hand in styles.css, and there were ${most}. Take one from packages/ui/src/tokens.css: ${instead}`);
+  }
+});
+
+test('the parts and their page take everything from the tokens', async () => {
+  for (const file of new Bun.Glob('packages/ui/{src,gallery}/**/*.css').scanSync()) {
+    const css = await Bun.file(file).text();
+    for (const kind of Object.keys(KINDS) as Kind[]) expect([file, kind, byHand(css, kind)]).toEqual([file, kind, 0]);
+    for (const [, name] of css.matchAll(/var\((--[\w-]+)/gu)) if (!['--round', '--pad'].includes(name!)) expect(tokens).toContain(`  ${name}: `);
+  }
+});
+
+test('room and heights go in steps of 4', () => {
+  const all = [...tokens.matchAll(/--((?:space|size|radius)-[\w-]+): (\d+)px/gu)];
+  expect(all.length).toBeGreaterThan(15);
+  for (const [, name, px] of all) if (name !== 'space-half' && name !== 'radius-full') expect([name, Number(px) % 4]).toEqual([name, 0]);
+});
+
+test('the pages a server makes have the same colours', async () => {
+  const reader = await Bun.file('packages/core/src/server/reader.ts').text();
+  const colour = (css: string, name: string) => css.match(new RegExp(`--${name}:\\s*light-dark\\((#\\w+),\\s*(#\\w+)\\)`, 'u'))!.slice(1);
+  for (const name of ['page', 'ink', 'ink-2', 'ink-3']) expect([name, ...colour(reader, name)]).toEqual([name, ...colour(tokens, name)]);
+});

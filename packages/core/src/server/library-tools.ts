@@ -100,7 +100,7 @@ const LIKES = {
   sidebar_hides: ['hidden', { type: 'array', items: { type: 'string' }, description: 'What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space.' }],
   post_list: ['list', string('How much of each post the list says.', { enum: ['full', 'compact', 'titles'] })],
   font: ['font', orNone('What the owner writes in, or null for the one of the library.', { enum: ['sans', 'serif', 'kai', 'mono', null] })],
-  text_size: ['size', { type: 'number', description: `In px, ${SIZES.least} to ${SIZES.most}.` }],
+  text_size: ['size', { type: 'number', description: `In px, ${SIZES.least} to ${SIZES.most}. A phone may have its own.` }],
   line_height: ['leading', { type: 'number', description: `${LEADINGS.least} to ${LEADINGS.most}.` }],
   line_width: ['width', string('How long a line is.', { enum: ['narrow', 'regular', 'wide'] })],
   indent: ['indent', flag('Paragraphs begin two characters in.')],

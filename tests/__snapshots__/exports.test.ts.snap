@@ -621,3 +621,83 @@ paragraph: An [unknown_plugin id="3"] in a line, [gallery] escaped, and  
 paragraph: Second page
 "
 `;
+
+exports[`a paper written in Typst comes along, with its pages, notes and works 1`] = `
+"
+heading level=2: Introduction
+paragraph: Rain falls on <bold>CS 101</> and it’s “wet”. See {cite}, {cite}, {cite} and <link #introduction>Introduction</>, as others say {cite} (p. 5). A <link https://typst.app>link</>, <link https://example.com/a_b>https://example.com/a_b</>. Cost $5 – or — more… <code>code</> and <italic>slant</> H2O. [^1]
+equation tex=E = m c^2 label=eq:eq1
+paragraph: Inline {math} here.
+heading level=3: Deeper
+bulletList
+  listItem
+    paragraph: One goes on
+    bulletList
+      listItem
+        paragraph: Inner <bold>bold</>
+        orderedList start=1
+          listItem
+            paragraph: deep one
+          listItem
+            paragraph: deep two
+  listItem
+    paragraph: Two
+    paragraph: A second paragraph.
+orderedList start=1
+  listItem
+    paragraph: First
+  listItem
+    paragraph: Second
+  listItem
+    paragraph: x
+paragraph: <bold>Term</>: What it means
+paragraph: <bold>Other</>: again
+figure src=https://ink.example/media/along.png label=fig:cup: A cup, full of “tea”
+table caption=Costs label=tbl:t
+  tableRow
+    tableHeader colspan=1 rowspan=1
+      paragraph: <bold>A</>
+    tableHeader colspan=1 rowspan=1 align=center
+      paragraph: B
+    tableHeader colspan=1 rowspan=1 align=right
+      paragraph: C
+  tableRow
+    tableCell colspan=1 rowspan=1
+      paragraph: 1
+    tableCell colspan=1 rowspan=1 align=center
+      paragraph: 2 | 3
+    tableCell colspan=1 rowspan=1 align=right
+      paragraph: {math}
+  tableRow
+    tableCell colspan=1 rowspan=1
+      paragraph: 4
+    tableCell colspan=1 rowspan=1 align=center
+      paragraph: 5
+    tableCell colspan=1 rowspan=1 align=right
+      paragraph: 6
+callout color=grey: <bold>Note:</> Bring an <bold>umbrella</>.
+callout color=grey: <bold>Mind:</> Second
+codeBlock language=py: def f(x):
+    return x
+blockquote
+  paragraph: It rained.
+  paragraph: — Bo
+bulletList
+  listItem
+    paragraph: item a
+  listItem
+    paragraph: item b
+paragraph: yes
+heading level=2: Taken in
+paragraph: From a file beside it: {math}, {cite} and <code>x</>.
+paragraph: Kept words
+paragraph: Left
+paragraph: Right
+references bibtex=@article{ada1843,
+ title={On Rain}, author={Lovelace, Ada}, year={1843}
+}
+
+@book{other, title={X}, year=2000} style=numbers
+paragraph: [^1]: A <italic>small</> note.
+"
+`;
