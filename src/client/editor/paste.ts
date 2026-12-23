@@ -11,6 +11,7 @@ import { parseMusicDirective, type SongSource } from '#core/shared/text/music-in
 import { bring, settleHeadings } from '#import/bring.ts';
 import { pairedNotes } from '#import/notes.ts';
 import { settleOffice, takePasted } from '#import/office.ts';
+import { closeGaps } from '#import/settle.ts';
 import { kindOf, runs } from '#widgets/code.ts';
 import { plainAs } from '../outside/plain.ts';
 import { settleMarkdown, shownAs } from '../outside/text.ts';
@@ -137,6 +138,7 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
             // A note that comes along does not take the name of one that is here.
             pairedNotes(page.body, page, view.state.doc.textContent.matchAll(/\[\^([^\]]+)\]/gu).map(([, name]) => name!));
             bring(page.body, { mark: (address) => markOf(address, grammar()) });
+            closeGaps(page.body);
             settleHeadings(page.body, page);
             return page.body.innerHTML;
           },
