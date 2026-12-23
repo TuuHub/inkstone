@@ -2384,7 +2384,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 @media (max-width: 380px) { .swatches { gap: 8px; } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+  /* At once, and not a moment later: whatever is given a transition here has one for all it is, and code that moves it would not find it where it was put. */
+  *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
   .dot[data-state='going'], .spinner, .step-mark i { animation-duration: 1.6s !important; }
   .ed-caret > span { animation-duration: 2.4s !important; }
 }
