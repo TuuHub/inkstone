@@ -43,12 +43,19 @@ export function footnotes(doc: ProseMirrorNode): Notes {
   return { whole, marks: found.map(({ name, ...mark }) => ({ ...mark, number: numbers.get(name) })) };
 }
 
-/** Enter at the end of a note goes back to its number in the text, to write on there. */
-function backToText({ state, view }: Editor): boolean {
+/** The note somebody has just put in, for as long as the caret is in it. */
+const begun = new WeakMap<Editor, string>();
+export const beginNote = (editor: Editor, name: string) => { begun.set(editor, name); };
+
+const noteAt = ({ state }: Editor) => state.selection.$from.parent.textContent.match(NOTE)?.[0].trim().slice(2, -2).trim();
+
+/** Enter at the end of a note just put in goes back to its number, to write on there. In any other it begins a line. */
+function backToText(editor: Editor): boolean {
+  const { state, view } = editor;
   const { $from, empty } = state.selection;
   const { parent } = $from;
-  const name = parent.textContent.match(NOTE)?.[0].trim().slice(2, -2).trim();
-  if (!name || !empty || parent.type.name !== 'paragraph' || $from.parentOffset !== parent.content.size) return false;
+  const name = noteAt(editor);
+  if (!name || begun.get(editor) !== name || !empty || parent.type.name !== 'paragraph' || $from.parentOffset !== parent.content.size) return false;
   let at = -1;
   state.doc.descendants((node, pos) => {
     if (at >= 0 || node.type.spec.code) return false;
@@ -71,6 +78,10 @@ export const Lint = Extension.create<{ grammar: () => DirectiveGrammar }>({
 
   addOptions() {
     return { grammar: () => ({}) };
+  },
+
+  onSelectionUpdate() {
+    if (begun.has(this.editor) && noteAt(this.editor) !== begun.get(this.editor)) begun.delete(this.editor);
   },
 
   addKeyboardShortcuts() {

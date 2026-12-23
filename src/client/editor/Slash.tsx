@@ -16,6 +16,7 @@ import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
 import { useMore } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';
+import { beginNote } from './Lint.ts';
 
 // The insert menu. Own plugin rather than a stock suggestion because of what a
 // Chinese keyboard does: `/` arrives as 、, the query arrives as half-typed
@@ -56,6 +57,7 @@ function addFootnote(editor: Editor): void {
     tr.insert(tr.doc.content.size, state.schema.nodes.paragraph!.create(null, state.schema.text(`[^${label}]: `)));
     return true;
   }).focus('end').run();
+  beginNote(editor, String(label));
 }
 
 /** Every kind of block that has a name: the library's, the ones built in and the site's own. */

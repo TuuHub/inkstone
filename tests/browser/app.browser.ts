@@ -216,6 +216,11 @@ test('a footnote stands right behind its word, and Enter leads back to it', asyn
   await page.keyboard.type(', and rains.');
   await expect(text.locator('p').first()).toHaveText('It rains[^1], and rains.');
   await expect(text.locator('p').last()).toHaveText('[^1]: Since May.');
+  // Whoever comes to the end later is there to write on.
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('More');
+  await expect(text.locator('p').last()).toHaveText('More');
 });
 
 test('a whole text pasted into the title of an empty post goes where it belongs', async ({ inside: page }) => {
