@@ -325,7 +325,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   .set-row:has(> div > :is(.segments, .swatches, .button:not(.button-icon))) { flex-wrap: wrap; }
   .set-row > div:has(> :is(.segments, .swatches, .button:not(.button-icon))) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
   /* A name stays whole, what it may do takes a second line. */
-  button.set-tall > .set-who { flex: 1 0 auto; max-width: calc(100% - 150px); }
+  button.set-tall > .set-who:has(~ .set-aside) { flex: 1 0 auto; max-width: calc(100% - 150px); }
   button.set-tall > .set-aside { flex: 1 1 auto; white-space: normal; text-align: end; text-wrap: balance; }
   @media (max-width: 420px) {
     .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-3); }
