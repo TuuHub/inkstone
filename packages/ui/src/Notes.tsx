@@ -6,7 +6,8 @@ import { still } from './hooks.ts';
 import { Icon, type IconName } from './icons.tsx';
 
 interface Note { id: number; text: string; bad?: boolean; icon?: IconName; action?: { label: string; run: () => void; /** Out of date once ⌘Z was pressed. */ steps?: boolean }; /** Until whoever said it takes it away. */ stays?: boolean; /** Once it is gone, however it went. */ onGone?: () => void; /** It is on its way out. */ leaving?: boolean }
-let notes: Note[] = [];
+const NONE: Note[] = [];
+let notes = NONE;
 let count = 0;
 const noteListeners = new Set<() => void>();
 const setNotes = (next: Note[]) => {
@@ -44,7 +45,7 @@ const stay = () => { for (const timer of timers.values()) window.clearTimeout(ti
 const goOn = () => { for (const note of notes) if (!note.leaving) wait(note, lasting(note) / 2); };
 
 export function Notes() {
-  const shown = React.useSyncExternalStore((listener) => { noteListeners.add(listener); return () => noteListeners.delete(listener); }, () => notes);
+  const shown = React.useSyncExternalStore((listener) => { noteListeners.add(listener); return () => noteListeners.delete(listener); }, () => notes, () => NONE);
   return (
     <div className="said" role="status" aria-live="polite" onPointerEnter={stay} onPointerLeave={goOn} onFocus={stay} onBlur={goOn}>
       {shown.map((note) => (
