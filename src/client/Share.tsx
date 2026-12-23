@@ -14,7 +14,7 @@ import { Icon } from '#ui/icons.tsx';
 import { allows, useKind, usePosts, useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { Copied, MAY, NoAnswer, type Level } from './parts.tsx';
-import { spaceName, useSpaces } from './spaces.tsx';
+import { overSpace, spaceName } from './spaces.tsx';
 import { sure } from '#ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say, Switch, type MenuItem } from './ui/ui.tsx';
 
@@ -198,16 +198,9 @@ export function Sharers({ post, onHelp }: { post: Post; onHelp: () => void }) {
   );
 }
 
-/** The space that is being shared. Its menu opens this from more than one place. */
-let sharing: string | null = null;
-const sharers = new Set<() => void>();
-export function shareSpace(id: string | null): void {
-  sharing = id;
-  for (const listener of sharers) listener();
-}
+export const [shareSpace, useSharing] = overSpace();
 export function Sharing() {
-  const id = React.useSyncExternalStore((listener) => { sharers.add(listener); return () => sharers.delete(listener); }, () => sharing);
-  const space = useSpaces().find((one) => one.id === id);
+  const space = useSharing();
   return space ? <ShareSpace space={space} onClose={() => shareSpace(null)} /> : null;
 }
 

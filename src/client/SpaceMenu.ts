@@ -1,18 +1,15 @@
-// What can be done with a space, and what it is like: whether it goes out, how
-// it is sorted, whether its drafts say how far along they are. All of that can
-// change at any time, and nothing is published or lost by it.
+// What can be done with a space.
 
-import { hasSteps, isByHand, isLent, MAIN, type Space } from '#core/shared/model.ts';
+import { isLent, MAIN, type Space } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
-import { openConventions } from './conventions.tsx';
 import { allows, homeUrl, type World } from './library.tsx';
 import { prefs } from './prefs.ts';
 import { go, to } from './route.ts';
 import { shareSpace } from './Share.tsx';
 import { KEYS } from './shortcuts.ts';
+import { setSpace } from './SpaceSettings.tsx';
 import { arrange, nameSpace, spacesOf } from './spaces.tsx';
-import { beginItems } from './templates.ts';
 import type { MenuItem } from './ui/ui.tsx';
 import { remove } from './undo.ts';
 
@@ -28,24 +25,14 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
   // What is kept to be used again is not in sight there, so it is not in the way either.
   const mine = inside.filter((post) => !post.keptAs);
   const out = space.kind === 'site';
-  const live = mine.some((post) => post.live);
-  const set = (change: Partial<Space>) => () => sync.update('space', space.id, change);
   // Past one that is not in sight it would seem to go nowhere.
   const row = spacesOf(world).filter(({ id }) => !isLent(id) && (id === space.id || !prefs().hidden.includes(id)));
   const index = row.findIndex(({ id }) => id === space.id);
-  const manner: (MenuItem | false)[] = [
-    space.id !== MAIN && { id: 'site', label: t('Publish to site'), checked: out, disabled: live, hint: live ? t('Unpublish first') : undefined, run: set({ kind: out ? 'notes' : 'site' }) },
-    { id: 'hand', label: t('Manual order'), checked: isByHand(space), run: set({ sort: isByHand(space) ? 'date' : 'hand' }) },
-    { id: 'steps', label: t('Writing status'), checked: hasSteps(space), run: set({ steps: !hasSteps(space) }) },
-    { id: 'begins', label: t('Start from template'), more: beginItems(world, space), apart: true },
-    { id: 'conventions', label: t('Writing conventions'), run: () => openConventions(world, space) },
-    out && { id: 'connect', label: t('Site settings'), run: () => go(to.settings('site', space.id === MAIN ? undefined : space.id)) },
-  ];
   const items: (MenuItem | false)[] = [
     { id: 'new', label: newLabel(space), icon: 'plus', keys: KEYS.create, run: () => newPost(world, { space: space.id }) },
     named && { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: () => nameSpace(space.id) },
     { id: 'share', label: t('Share'), icon: 'people', run: () => shareSpace(space.id) },
-    { id: 'manner', label: t('Settings'), icon: 'gear', many: true, more: manner.filter((item) => item !== false) },
+    { id: 'manner', label: t('Settings'), icon: 'gear', run: () => setSpace(space.id) },
     out && { id: 'see', label: t('View site'), icon: 'globe', keys: KEYS.page, apart: true, run: () => void window.open(homeUrl(world.library, space), '_blank', 'noopener') },
     index > 0 && { id: 'up', label: t('Move up'), icon: 'up', apart: true, run: () => arrange(world, space.id, row[index - 1]!.id, 'before') },
     index < row.length - 1 && { id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => arrange(world, space.id, row[index + 1]!.id, 'after') },

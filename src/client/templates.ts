@@ -5,7 +5,7 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
-import { bodyId, inLang, langsOf, MAIN, newLangs, NEW_POST, type KeptAs, type Post, type PostFields, type Space } from '#core/shared/model.ts';
+import { bodyId, inLang, langsOf, MAIN, newLangs, NEW_POST, type KeptAs, type Post, type PostFields } from '#core/shared/model.ts';
 import { answersIn, begunAs, blanksFor, builtIns, calledIn, counted, fill, filled, rulesOf, turnedInto, withoutDays, type BuiltIn } from '#core/shared/templates.ts';
 import { uncounted } from '#core/shared/text/paper.ts';
 import { t } from '#core/shared/words.ts';
@@ -189,18 +189,6 @@ export function templateItems(world: World, post: Post, onDone?: () => void): Me
       run: () => void follow(world, post, template).then(onDone),
     })),
     ...(post.follows ? [{ id: 'none', label: t('None@sheet'), apart: true, run: () => void follow(world, post, null) }] : []),
-  ];
-}
-
-/** Which of them what is new in a space starts as. */
-export function beginItems(world: World, space: Space): MenuItem[] {
-  const now = beginsAs(world, space.id);
-  const templates = templatesOf(world);
-  const own = templates.filter(isOwn).length;
-  const set = (begins: string) => () => world.sync.update('space', space.id, { begins });
-  return [
-    { id: 'none', label: t('None@sheet'), checked: !now, run: set('') },
-    ...templates.map((template, index): MenuItem => ({ id: template.id, label: titleIn(template), icon: iconOf(template), apart: index === 0 || index === own, checked: template.id === now?.id, run: set(template.id) })),
   ];
 }
 

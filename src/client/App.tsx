@@ -22,6 +22,7 @@ import { opensTo } from './settings.ts';
 import { ShellContext, useShell, type Shell } from './shell.ts';
 import { KEYS, useShortcuts, type Does } from './shortcuts.ts';
 import { Sharing } from './Share.tsx';
+import { Manner } from './SpaceSettings.tsx';
 import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { TagPage, Tags } from './Tags.tsx';
@@ -190,6 +191,7 @@ export function App() {
       <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
       <Awaited />
       <Sharing />
+      <Manner />
       {route.page !== 'docs' && <DocPanel />}
       {help && <Help onClose={() => setHelp(false)} />}
     </ShellContext.Provider>
