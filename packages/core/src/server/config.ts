@@ -67,7 +67,9 @@ export interface Ready {
 
 export function unsplashKey(env: Record<string, string | undefined>): string {
   const key = env.UNSPLASH_ACCESS_KEY?.trim();
-  const encoded = env.UNSPLASH_ACCESS_KEY_BASE64?.trim();
+  // A shared release key belongs only to the official API.
+  const encoded = env.UNSPLASH_ACCESS_KEY_BASE64?.trim() ||
+    (!env.UNSPLASH_ADDRESS?.trim() && env.INKSTONE_UNSPLASH_DEFAULT_BASE64?.trim());
   if (key || !encoded) return key ?? '';
   try {
     const decoded = atob(encoded).trim();

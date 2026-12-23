@@ -67,7 +67,9 @@ docker compose up -d
 
 ### Unsplash 图片
 
-搜索需要 Unsplash 的 Access Key，免费申请：
+如果镜像内置了 Unsplash Access Key，安装后就能搜图。使用这把密钥的实例共享额度。你也可以申请自己的密钥，单独使用自己的额度。
+
+申请免费的 Access Key 只需三步。
 
 1. 在 [Unsplash](https://unsplash.com/oauth/applications) 新建一个应用。
 2. 复制它的 **Access Key**，用不到 Secret Key。
@@ -75,4 +77,4 @@ docker compose up -d
 
 新密钥每小时能搜 50 次，在 Unsplash 申请 **Apply for Production** 之后是 1000 次。
 
-密钥加密后才保存，不再显示，也不会写进备份。打开它要用数据文件夹里的 `lock.key`，不要把这个文件给别人。也可以设置 `UNSPLASH_ACCESS_KEY`，Cloudflare 上只能用这种方式。应用里填了密钥，就以应用里的为准。如果托管平台提供的是 Base64 编码的密钥，可以改用 `UNSPLASH_ACCESS_KEY_BASE64`。只有 `UNSPLASH_ACCESS_KEY` 为空时才会读取它。两种格式的密钥都要保密。
+密钥加密后才保存，不再显示，也不会写进备份。打开它要用数据文件夹里的 `lock.key`，不要把这个文件给别人。也可以设置服务器变量 `UNSPLASH_ACCESS_KEY`。在 Cloudflare 上请使用 Worker Secret。应用里填了密钥，就以应用里的为准。如果托管平台提供的是 Base64 编码的密钥，可以改用 `UNSPLASH_ACCESS_KEY_BASE64`。只有 `UNSPLASH_ACCESS_KEY` 为空时才会读取它。两种格式的密钥都要保密。

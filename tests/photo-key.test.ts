@@ -25,6 +25,16 @@ const search = async () => (await ask<PhotosAnswer>('GET', 'photos?q=')).data;
 beforeAll(() => at.start());
 afterAll(() => { at.stop(); void unsplash.stop(true); });
 
+test('an installation uses the release key until the owner supplies one', () => {
+  const env = { INKSTONE_UNSPLASH_DEFAULT_BASE64: btoa('release-key'), UNSPLASH_ACCESS_KEY: '', UNSPLASH_ACCESS_KEY_BASE64: '' };
+  const config = configFrom({}, env);
+  expect(new Photos(config).ready).toBe(true);
+  expect(config.unsplash.key).toBe('release-key');
+  expect(unsplashKey({ ...env, UNSPLASH_ADDRESS: unsplash.url.origin })).toBe('');
+  expect(unsplashKey({ ...env, UNSPLASH_ACCESS_KEY: KEY })).toBe(KEY);
+  expect(unsplashKey({ ...env, UNSPLASH_ACCESS_KEY_BASE64: btoa(KEY) })).toBe(KEY);
+});
+
 test('the server decodes a Base64 key only when the plain key is absent', async () => {
   const env = { UNSPLASH_ADDRESS: unsplash.url.origin, UNSPLASH_ACCESS_KEY_BASE64: btoa(KEY) };
   expect(await new Photos(configFrom({}, env)).search('')).toMatchObject({ ok: true });

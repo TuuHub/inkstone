@@ -21,6 +21,7 @@ jobs:
       - name: Build and push
         env:
           TOKEN: ${{ github.token }}
+          INKSTONE_UNSPLASH_DEFAULT_BASE64: ${{ vars.INKSTONE_UNSPLASH_DEFAULT_BASE64 }}
         run: |
           image=ghcr.io/tuuhub/inkstone
           version=${GITHUB_REF_NAME#v}
@@ -32,6 +33,7 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use
           docker buildx build . --push --platform linux/amd64,linux/arm64 "${names[@]}" \
+            --build-arg INKSTONE_UNSPLASH_DEFAULT_BASE64 \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=$version"
 

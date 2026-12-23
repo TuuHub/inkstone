@@ -67,7 +67,7 @@ A bucket connected in the app goes before one set here.
 
 ### Pictures from Unsplash
 
-The search needs an Access Key from Unsplash, which is free:
+If your image includes an Unsplash Access Key, search works immediately. Installations using that key share a quota. To use your own quota or enable search on an installation without a key, create a free application.
 
 1. Make an application at [Unsplash](https://unsplash.com/oauth/applications).
 2. Copy its **Access Key**. The Secret Key is not needed.
@@ -75,4 +75,4 @@ The search needs an Access Key from Unsplash, which is free:
 
 A new key is good for 50 searches an hour. After **Apply for Production** at Unsplash it is 1000.
 
-The key is locked before it is stored, is never shown again, and is in no backup. `lock.key` in the data folder opens it, so keep that file to yourself. `UNSPLASH_ACCESS_KEY` works as well, and is the only way on Cloudflare. A key entered in the app goes before it. If your host supplies the key as Base64, use `UNSPLASH_ACCESS_KEY_BASE64` instead. Inkstone reads it only when `UNSPLASH_ACCESS_KEY` is empty. Keep both values private.
+The key is locked before it is stored, is never shown again, and is in no backup. `lock.key` in the data folder opens it, so keep that file to yourself. You can also configure a server key. On Cloudflare, use a Worker secret. A key entered in the app goes before it. If your host supplies the key as Base64, use `UNSPLASH_ACCESS_KEY_BASE64` instead. Inkstone reads it only when `UNSPLASH_ACCESS_KEY` is empty. Keep both values private.
