@@ -76,8 +76,14 @@ export async function buildParts(out: string): Promise<void> {
   console.log(readdirSync(out).map((file) => `${file} ${Math.round(Bun.file(join(out, file)).size / 1024)} KB`).join('\n'));
 }
 
+/** The licences of all that is in them, word for word. */
+export const licencesOfParts = (): string => licenceTexts([
+  ...new Set(Object.values(PARTS).flatMap(({ gives }) => Object.values(gives)).filter((name) => !name.startsWith('.')).map((name) => name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/'))),
+  'lucide-react', '@unocss/reset',
+]);
+
 if (import.meta.main) {
   const out = join(import.meta.dir, '../dist/parts');
   await buildParts(out);
-  writeFileSync(join(out, 'licences.txt'), licenceTexts([...new Set(Object.values(PARTS).flatMap(({ gives }) => Object.values(gives)).filter((name) => !name.startsWith('.')).map((name) => name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/'))), 'lucide-react', '@unocss/reset']));
+  writeFileSync(join(out, 'licences.txt'), licencesOfParts());
 }

@@ -29,7 +29,7 @@ cd blog
 ## 装上这个包
 
 ```sh
-npm install inkstone-astro
+npm install @tuuhub/inkstone
 ```
 
 ## 告诉它 Inkstone 在哪
@@ -44,7 +44,7 @@ INKSTONE_KEY=site_…
 新建 `src/inkstone.ts`：
 
 ```ts
-import { inkstone } from 'inkstone-astro';
+import { inkstone } from '@tuuhub/inkstone/astro';
 
 export const ink = inkstone({
   url: import.meta.env.INKSTONE_URL,

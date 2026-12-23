@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: One folder of packages, such as ui. Empty means all of them.
+        description: One folder of packages, such as kit. Empty means both.
         default: ''
 
 permissions:
@@ -36,14 +36,12 @@ jobs:
           ONLY: ${{ inputs.only }}
         run: |
           if [ -n "$ONLY" ] && [ ! -f "packages/$ONLY/package.json" ]; then echo "There is no packages/$ONLY"; exit 1; fi
-          for package in packages/astro packages/client packages/core packages/import packages/merge packages/site packages/speech packages/text packages/tiptap packages/typst packages/ui packages/widgets; do
+          for package in packages/core packages/kit; do
             if [ -n "$ONLY" ] && [ "$package" != "packages/$ONLY" ]; then continue; fi
             (
               cd "$package"
               version=$(jq -r '"\(.name)@\(.version)"' package.json)
               if npm view "$version" version > /dev/null 2>&1; then echo "$version is there already"; exit; fi
-              # Those without a lockfile are made of the libraries the app has.
-              if [ -f bun.lock ]; then bun install --frozen-lockfile; fi
               npm publish
             )
           done
