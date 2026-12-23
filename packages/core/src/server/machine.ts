@@ -13,6 +13,7 @@ import type { Backups } from './backup.ts';
 import { configFrom, type Config, type ConfigFile } from './config.ts';
 import { prepare, type Database } from './db.ts';
 import { MEDIA_LIMIT, WIDTHS, type Coming, type Ground } from './files.ts';
+import { inFewer } from './lines.ts';
 import { LOCK_BYTES, lockWith, type Lock } from './lock.ts';
 import { keepListIn } from './outside.ts';
 import { cutPng } from './png.ts';
@@ -23,6 +24,8 @@ const MOST_PIXELS = 50_000_000;
 const PAGE_WIDTH = 1600;
 /** Of a picture on a page, for the sharpest screens. */
 const LONG_EDGE = 2400;
+/** So long texts are read for their words, and how often. */
+const [READ_MS, READ_EVERY_MS] = [15, 250];
 
 export const DATA = process.env.DATA_DIR ?? 'data';
 
@@ -235,8 +238,72 @@ const listsIn = (folder: string) => ({
   write: (name: string, text: string) => { mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, name), text); },
 });
 
-/** Whoever is at the other end of a socket, and the library they are in. */
-export interface Peer { to: Pick<App, 'lines' | 'leave' | 'hear'>; session: string; line?: Line }
+type Word = string | Uint8Array | { code: number; reason?: string };
+/** Whoever is at the other end of a socket, and the library they are in. `said`: what is to go out to them. `over`: the last of it is that they are to go. */
+export interface Peer { to: Pick<App, 'lines' | 'leave' | 'hear' | 'together'>; session: string; line?: Line; said?: Word[]; over?: boolean }
+
+// What comes in at one moment, from however many, goes to the disk in one step.
+// What there is to say to anybody goes out after that, so nobody hears that
+// something is on the disk before it is.
+
+interface Heard { peer: Peer; message: string | Uint8Array }
+/** What came in and was not looked at yet, by the library it is for. */
+const heard = new Map<App['lines'], Heard[]>();
+const waiting = new Set<Bun.ServerWebSocket<Peer>>();
+let soon = false;
+const see = () => { if (!soon) { soon = true; setImmediate(go); } };
+/** So long one step may take before others have their turn. */
+const STEP_MS = 25;
+/** What is longer than this is packed on its way. That is done for each line by itself, so not for what many are told. */
+const PACKED = 64 * 1024;
+
+function tellAll(): void {
+  // Most of them are told the same.
+  let last: { all: Word[]; fewer: Word[] } = { all: [], fewer: [] };
+  for (const socket of waiting) {
+    waiting.delete(socket);
+    const { said: all = [] } = socket.data;
+    socket.data.said = [];
+    if (socket.readyState !== WebSocket.OPEN) continue;
+    if (all.length !== last.all.length || all.some((word, index) => word !== last.all[index])) last = { all, fewer: inFewer(all) };
+    const said = last.fewer;
+    const isLeftOut = socket.cork(() => said.some((word) => (typeof word === 'string' || word instanceof Uint8Array) && socket.send(word as string, word.length > PACKED) === 0));
+    const end = said.at(-1);
+    // Too much was waiting. The page has to start over, or it would never know.
+    if (isLeftOut) socket.terminate();
+    else if (typeof end === 'object' && 'code' in end) socket.close(end.code, end.reason);
+  }
+}
+function takeBack(): void {
+  for (const { data } of waiting) Object.assign(data, { said: [], over: false });
+  waiting.clear();
+}
+
+/** As many of these as there is time for in one step. */
+function hearSome(all: Heard[]): void {
+  // What was said before does not hang on what is done now.
+  tellAll();
+  const { to } = all[0]!.peer;
+  const hear = ({ peer, message }: Heard) => { if (!peer.over) peer.to.hear(peer.line!, message); };
+  const until = performance.now() + STEP_MS;
+  let done = 0;
+  const isDone = to.together(() => { while (done < all.length && (!done || performance.now() < until)) hear(all[done++]!); });
+  const some = all.splice(0, Math.max(done, 1));
+  if (!isDone) {
+    takeBack();
+    // One by one, so that only what cannot be put by is left out.
+    for (const one of some) hear(one);
+  }
+  tellAll();
+}
+function go(): void {
+  soon = false;
+  for (const [library, all] of heard) {
+    if (all.length) hearSome(all);
+    if (all.length) see(); else heard.delete(library);
+  }
+  tellAll();
+}
 
 export const sockets: Bun.WebSocketHandler<Peer> = {
   maxPayloadLength: 64 * 1024 * 1024,
@@ -244,27 +311,34 @@ export const sockets: Bun.WebSocketHandler<Peer> = {
   idleTimeout: 30,
   perMessageDeflate: true,
   open(socket) {
-    const line: Line = {
-      session: socket.data.session,
-      id: crypto.randomUUID(),
-      ready: false,
-      here: null,
-      // 0: too much was waiting, and this was left out. The page has to start over, or it would never know.
-      send: (message) => { if (socket.send(message as string) === 0) socket.terminate(); },
-      close: (code, reason) => socket.close(code, reason),
+    const { data } = socket;
+    Object.assign(data, { said: [], over: false });
+    const say = (word: Word) => {
+      if (data.over) return;
+      if (data.said!.push(word) === 1) waiting.add(socket);
+      see();
     };
-    socket.data.line = line;
-    socket.data.to.lines.add(line);
+    data.line = { session: data.session, id: crypto.randomUUID(), ready: false, here: null, send: say, close: (code, reason) => { say({ code, reason }); data.over = true; } };
+    data.to.lines.add(data.line);
   },
-  close({ data }) { data.to.leave(data.line!); },
-  message({ data }, message) { data.to.hear(data.line!, message); },
+  close({ data }) {
+    // What it said before it went still counts.
+    const all = heard.get(data.to.lines);
+    while (all?.length) hearSome(all);
+    data.to.leave(data.line!);
+  },
+  message({ data }, message) {
+    const all = heard.get(data.to.lines);
+    if (all) all.push({ peer: data, message }); else heard.set(data.to.lines, [{ peer: data, message }]);
+    see();
+  },
 };
 
 interface With { folder?: string; db?: Database; dist?: string | null; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number; backups?: Backups }
 /** `dist`: the folder of the app's own pages. Without them there is only what programs ask for. */
 export function start(config: Config, { folder = DATA, db = openDatabase(join(folder, 'inkstone.db')), dist = join(import.meta.dir, '../../../../dist'), times, reach, ground = new Folder(join(folder, 'media')), port = config.port, backups }: With = {}): { app: App; server: Bun.Server<Peer> } {
   keepListIn(listsIn(folder));
-  const app = createApp(config, { db, ground, pages: dist === null ? NO_PAGES : pagesFrom(dist), times, reach, backups, lock: lockIn(folder) });
+  const app = createApp(config, { db, ground, pages: dist === null ? NO_PAGES : pagesFrom(dist), times, reach, backups, lock: lockIn(folder), room: 64 * 1024 * 1024, zip: (whole) => Bun.gzipSync(whole) });
   app.files.learn(ground.list());
   const server = Bun.serve<Peer>({
     port,
@@ -277,8 +351,12 @@ export function start(config: Config, { folder = DATA, db = openDatabase(join(fo
   });
   app.resume();
   const clock = setInterval(() => void app.keepTime().catch((error: unknown) => console.error('schedule', error)), 1000);
-  clock.unref();
+  // Texts are read for their words while nobody waits for them, and those that were written in every now and then.
+  const reader = setInterval(() => app.words.readOn(READ_MS), READ_EVERY_MS);
+  const again = setInterval(() => app.words.again(), 60_000);
+  app.words.again();
+  for (const timer of [clock, reader, again]) timer.unref();
   const stop = server.stop.bind(server);
-  server.stop = (now) => { clearInterval(clock); return stop(now); };
+  server.stop = (now) => { for (const timer of [clock, reader, again]) clearInterval(timer); tellAll(); return stop(now); };
   return { app, server };
 }

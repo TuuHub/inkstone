@@ -78,14 +78,14 @@ export class Drafts {
   async *lent(id: string, lang: string): AsyncGenerator<Lent> {
     const space = this.store.get('post', id)?.space;
     if (space === undefined) return;
-    const out = this.releases.published(space).filter((post) => post.id === id || post.visibility === 'public');
+    const out = this.releases.listed(space).filter((post) => post.id === id || post.visibility === 'public');
     const all = out.flatMap((post) => Object.entries(post.texts).map(([code, { url }]) => ({ post, lang: code, url })))
       .sort((a, b) => Number(b.lang === lang) - Number(a.lang === lang) || Number(b.post.id === id) - Number(a.post.id === id));
     let tries = 0;
     for (const { post, lang: code, url } of all) {
       if (!url || new URL(url).origin === this.config.origin) continue;
       const page = await this.page(url);
-      if (page) yield { ...page, post, lang: code };
+      if (page) yield { ...page, post: this.releases.whole(post.id, space)!, lang: code };
       if ((tries += 1) === 3) return;
     }
   }

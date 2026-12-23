@@ -33,6 +33,8 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
   let thrown = 0;
   /** Its own, so that all else is as it was before anything was thrown out. */
   const fate = dice(seed + 7777);
+  /** Whether a text is written in where somebody looks at it, or by a tab that shows another. */
+  const eyes = dice(seed + 4242);
   try {
     for (let step = 0; step < steps; step += 1) {
       const browser = pick(browsers);
@@ -42,7 +44,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       const roll = random();
       if (roll < 0.62 && known.length) {
         const post = pick(known);
-        const doc = await tab.text(post);
+        const doc = await tab.text(post, eyes() < 0.6);
         const fragment = doc.getXmlFragment('default');
         // All as long as each other, so that none is found inside another.
         const word = `w${String(count += 1).padStart(3, '0')}`;
@@ -75,7 +77,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
           }
         }
       } else if (roll < 0.68 && known.length) {
-        const doc = await tab.text(pick(known));
+        const doc = await tab.text(pick(known), eyes() < 0.6);
         const fragment = doc.getXmlFragment('default');
         if (fragment.length > 1) {
           const at = Math.floor(random() * fragment.length);
@@ -135,7 +137,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
     try {
       if (place.store.trash().length || thrown) await quiet();
       for (const { id } of place.store.trash()) place.store.restore(id, 'owner');
-      for (const tab of tabs()) for (const body of bodies) void tab.text(body);
+      for (const tab of tabs()) for (const body of bodies) void tab.text(body, false);
       await quiet();
     } catch (error) {
       throw new Error(`Seed ${seed}: ${String(error)}\n${state(...tabs())}`);
@@ -146,7 +148,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
     for (const body of bodies) {
       const now = place.text(body);
       for (const tab of tabs()) {
-        const there = words(await tab.text(body));
+        const there = words(await tab.text(body, false));
         if (there !== now) throw new Error(`Seed ${seed}: a browser and the server disagree about ${body}\n${there}\n${now}`);
       }
       const kept = place.store.versions(body).map(({ id }: { id: number }) => words(place.store.docFrom(place.store.version(id).state)));

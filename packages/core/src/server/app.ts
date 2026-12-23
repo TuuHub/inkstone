@@ -4,7 +4,7 @@
 import * as Y from 'yjs';
 
 import { mayIn } from '../shared/may.ts';
-import { MAIN, isBody, isPerson, postOfBody } from '../shared/model.ts';
+import { MAIN, isBody, isByHand, isPerson, postOfBody } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
 import { Auth, OWNER } from './auth.ts';
@@ -12,7 +12,7 @@ import type { Backups } from './backup.ts';
 import { Shelf } from './blocks.ts';
 import { Cards } from './cards.ts';
 import type { Config } from './config.ts';
-import type { Database } from './db.ts';
+import { watch, type Database } from './db.ts';
 import { no, type Hold } from './doors/door.ts';
 import { doors } from './doors/index.ts';
 import { Drafts } from './drafts.ts';
@@ -22,9 +22,11 @@ import { Sheets } from './sheets/index.ts';
 import { Files, type Ground } from './files.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
+import { Letters, Lines, type Line } from './lines.ts';
 import { Links } from './links.ts';
 import { OAuth } from './oauth.ts';
 import { Once } from './once.ts';
+import { Out } from './out.ts';
 import { Outlets } from './outlets.ts';
 import { nameOf } from './library-tools.ts';
 import { Notices } from './notices.ts';
@@ -32,6 +34,7 @@ import { People, Sight, type Member } from './people.ts';
 import type { Lock } from './lock.ts';
 import { Photos } from './photos.ts';
 import { Preferences } from './prefs.ts';
+import { Ready } from './ready.ts';
 import { Releases } from './release.ts';
 import { Remarks } from './remarks.ts';
 import { Schedule } from './schedule.ts';
@@ -45,19 +48,9 @@ import { Updates } from './updates.ts';
 import { Usage } from './usage.ts';
 import { Wants } from './wants.ts';
 import { Widgets } from './widgets.ts';
+import { Words } from './words.ts';
 
-/** One browser that is connected. */
-export interface Line {
-  /** What the others call it. */
-  readonly id: string;
-  readonly session: string;
-  /** It said what it has, and hears of everything from then on. */
-  ready: boolean;
-  /** Which text is open there. */
-  here: Whereabouts | null;
-  send(message: string | Uint8Array): void;
-  close(code: number, reason?: string): void;
-}
+export type { Line };
 
 /** Longer than any place in a text is. */
 const CARET_LIMIT = 400;
@@ -95,12 +88,19 @@ interface Under {
   backups?: Backups;
   /** For keys that are entered in the app. Without it they are only taken from outside. */
   lock?: Lock;
+  /** How many bytes of finished answers may be held, and what packs them where nobody else does. */
+  room?: number;
+  zip?: ConstructorParameters<typeof Ready>[2];
 }
 
 /** The parts of the app, put together. The doors open onto these. */
 export type House = ReturnType<typeof build>;
 
-function build(config: Config, { db, ground, pages, times, reach, backups, lock }: Under) {
+/** So much of what readers and sites ask for is held ready, where nothing else is said. */
+const ROOM = 8 * 1024 * 1024;
+
+function build(config: Config, { db: under, ground, pages, times, reach, backups, lock, room = ROOM, zip }: Under) {
+  const db = watch(under);
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
@@ -108,15 +108,23 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
   const songs = new Songs(db, config, sites);
   const shelf = new Shelf(store, texts, config, songs);
   const files = new Files(db, ground, config.bucket, config.origin);
-  const links = new Links(store, texts, config.origin);
+  const out = new Out(db);
+  const words = new Words(store, texts, config.origin);
+  const links = new Links(store, texts, config.origin, out, words);
   /** For readers: with the addresses they can use. `lang`: of a part of a post. */
-  const outside = <Of>(content: Of, lang?: string): Of => files.outside(links.outside(content, lang));
+  const outside = <Of>(content: Of, lang?: string, led?: Set<string>): Of => files.outside(links.outside(content, lang, led));
   const outlets = new Outlets(store, sites, shelf, outside, cards);
   const speech = new Speech(db, store, texts, files, config);
-  const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, links, times);
+  const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, links, out, times);
   const notices = new Notices(db, store, (post) => outside(cards.give(post)), (id) => { const space = store.get('space', id); return space ? nameOf(store, space) : ''; });
   // The site has just been built anew, so what it says of itself may be new too.
   releases.onLive = (release) => { notices.reached(release); void sites.hear(release.space ?? MAIN).catch((error: unknown) => console.error('site', error)); };
+  const ready = new Ready(room, () => out.moved(), zip);
+  /** Another word whenever these posts of a space, or without any its lists, are not given to readers and sites as they were. */
+  const given = (space: string, posts?: string[]): string => {
+    const kept = posts ? null : store.get('space', space);
+    return `${db.turn('sites', 'songs', 'widgets')}.${files.changed()}.${store.changed('settings', 'space', 'block')}.${out.changed(...posts ?? [])}.${kept && isByHand(kept) ? store.changed('place') : ''}`;
+  };
   const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config, files);
   const sheets = new Sheets(store, releases, shelf, links, files, outside, config.origin);
@@ -135,10 +143,11 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
     return member !== null && mayIn({ places: {}, ...member }, 'publish', space);
   });
   const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' '), sites.cards().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
-  const lines = new Set<Line>();
+  const lines = new Lines();
+  interface End { me: Member; sight: Sight }
   /** Who is at the other end of a line, and what of the library is theirs. Looked up again when that changes. */
-  const ends = new WeakMap<Line, { me: Member; sight: Sight }>();
-  function endOf(line: Line) {
+  const ends = new WeakMap<Line, End>();
+  function endOf(line: Line): End | null {
     const known = ends.get(line);
     if (known) return known;
     const person = auth.personIn(line.session);
@@ -148,15 +157,28 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
     ends.set(line, end);
     return end;
   }
-  /** To every page that is connected, whatever of it is for the person there. */
-  function tell(make: (end: { me: Member; sight: Sight }) => FromServer | Uint8Array | null, but?: unknown): void {
-    for (const line of [...lines]) {
-      const end = line.ready && line !== but ? endOf(line) : null;
-      const message = end && make(end);
-      if (message) line.send(message instanceof Uint8Array ? message : JSON.stringify(message));
+  type Said = string | Uint8Array | null;
+  /**
+   * To every page that is connected, whatever of it is for the person there. Whoever sees everything is told the same,
+   * which is made once, but for those who are `apart`.
+   */
+  function tell(make: (end: End) => FromServer | Said, { to = lines, but, apart }: { to?: Iterable<Line>; but?: (line: Line) => boolean; apart?: 'all' | ReadonlySet<string> } = {}): void {
+    const said = new Map<string, Said>();
+    for (const line of to) {
+      const end = line.ready && !but?.(line) ? endOf(line) : null;
+      if (!end) continue;
+      const { id, spaces } = end.me;
+      const who = spaces === null && apart !== 'all' && !apart?.has(id) ? '' : id;
+      let message = said.get(who);
+      if (message === undefined) {
+        const made = make(end);
+        message = made === null || typeof made === 'string' || made instanceof Uint8Array ? made : JSON.stringify(made);
+        said.set(who, message);
+      }
+      if (message) line.send(message);
     }
   }
-  const introduce = () => tell(({ me }) => youAre(me));
+  const introduce = () => tell(({ me }) => youAre(me), { apart: 'all' });
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
   const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', you: { id, may, without, spaces, places, ...people.known(me) } }; };
   const photos = new Photos(config, db, lock);
@@ -164,44 +186,77 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
   /** Every page of theirs that is open turns at once. Says what is wrong with it, or nothing. */
   const prefer = (person: string, set: Record<string, unknown>): string | null => {
     const trouble = prefs.set(person, set);
-    if (!trouble) tell(({ me }) => (me.id === person ? likes(person) : null));
+    if (!trouble) tell(({ me }) => (me.id === person ? likes(person) : null), { apart: new Set([person]) });
     return trouble;
   };
 
-  /** To the others who may see the post it is in. Whoever may see only the one before hears that they left. */
+  /**
+   * To the others who may see the post it is in. Whoever may see only the one before hears that they left. Where in the
+   * text they are is for those who have it open too.
+   */
   function tellHere(line: Line, by: string, now: Whereabouts | null, was: Whereabouts | null): void {
-    const sees = (sight: Sight, there: Whereabouts | null) => Boolean(there?.body && sight.post(postOfBody(there.body)));
-    tell(({ me, sight }) => (me.id === by ? null
-      : sees(sight, now) ? { type: 'here', line: line.id, by, ...now! }
-      : sees(sight, was) ? { type: 'here', line: line.id, by, body: null } : null), line);
+    const [post, before] = [now, was].map((there) => (there?.body ? postOfBody(there.body) : null));
+    const near = post ? lines.at(post) : null;
+    const told = { type: 'here', line: line.id, by } as const;
+    const apart = new Set([by]);
+    if (near) tell(({ me }) => (me.id === by ? null : { ...told, ...now! }), { to: near, but: (other) => other === line, apart });
+    if (now?.body !== was?.body) tell(({ me, sight }) => (me.id === by ? null
+      : post && sight.post(post) ? { ...told, body: now!.body }
+      : before && sight.post(before) ? { ...told, body: null } : null), { but: (other) => other === line || Boolean(near?.has(other)), apart });
   }
-  function hearHere(line: Line, { body, caret }: Whereabouts, { me, sight }: { me: Member; sight: Sight }): void {
+  /** Those that have a post open which is not there for them, as one that they have just made and that comes after. */
+  const early = new Map<Line, Whereabouts>();
+  function hearHere(line: Line, { body, caret }: Whereabouts, { me, sight }: End): void {
     if (!line.ready) return;
     const was = line.here;
     const place = (value: unknown) => typeof value === 'string' && value.length <= CARET_LIMIT;
-    const there = typeof body === 'string' && isBody(body) && sight.post(postOfBody(body));
-    line.here = there ? { body, ...(Array.isArray(caret) && caret.length === 2 && caret.every(place) ? { caret: [caret[0], caret[1]] } : {}) } : null;
+    const isOne = typeof body === 'string' && isBody(body);
+    const post = isOne && sight.post(postOfBody(body)) ? postOfBody(body) : null;
+    if (isOne && !post) early.set(line, { body }); else early.delete(line);
+    // From now on it hears of every letter there, so it has to have those before.
+    if (post && !lines.at(post).has(line)) {
+      letters.open(line, post);
+      for (const other of lines.at(post)) tellWhere(line, other, me);
+    }
+    lines.move(line, post ? { body, ...(Array.isArray(caret) && caret.length === 2 && caret.every(place) ? { caret: [caret[0], caret[1]] } : {}) } : null);
     if (line.here || was) tellHere(line, me.id, line.here, was);
+  }
+  /** Where another one is. */
+  function tellWhere(line: Line, other: Line, me: Member): void {
+    const by = other === line ? null : endOf(other)?.me.id;
+    if (by && by !== me.id) line.send(JSON.stringify({ type: 'here', line: other.id, by, ...other.here! } satisfies FromServer));
   }
   /** The browser at the other end is gone. */
   function leave(line: Line): void {
+    early.delete(line);
     if (!lines.delete(line) || !line.here) return;
     // They may have been shut out, so who it was is not asked for again.
     const by = ends.get(line)?.me.id ?? auth.personIn(line.session);
     if (by) tellHere(line, by, null, line.here);
   }
+  const letters = new Letters(lines, (post, frame, but, to) => tell(({ sight }) => (sight.post(post) ? frame : null), { to, but }));
 
   // First, so that a page has heard of a comment before it hears that an agent has.
-  store.onActions((actions) => tell(({ sight }) => {
-    const theirs = sight.actions(actions);
-    return theirs.length ? { type: 'sync', actions: theirs } : null;
-  }));
+  store.onActions((actions) => {
+    // What it was made of is for whoever made it.
+    const bare = actions.map(({ made: _, ...action }) => action);
+    let whole: string | undefined;
+    tell(({ me, sight }) => {
+      const theirs = sight.actions(actions.some(({ by }) => by === me.id) ? actions : bare);
+      if (theirs === bare) return whole ??= JSON.stringify({ type: 'sync', actions: bare } satisfies FromServer);
+      return theirs.length ? { type: 'sync', actions: theirs } : null;
+    }, { apart: new Set(actions.map(({ by }) => by)) });
+    for (const [line, here] of [...early]) {
+      const end = actions.some(({ record }) => record === postOfBody(here.body!)) && endOf(line);
+      if (end) hearHere(line, here, end);
+    }
+  });
   // Whoever sees a post is known to the others who do, and that is not the same in another space.
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
   const once = new Once(db);
-  const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));
+  const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }));
   wants.onNews = () => events.nudge();
   // Whoever asked for it to go out, or an agent that sent it itself, hears how it went.
   releases.onSettled = ({ asker, by, post, kind, state, url, error }) => {
@@ -211,14 +266,24 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
       good ? JSON.stringify(down ? { unpublished: true, readers_have_it: false } : { published: true, readers_have_it: true, url }) : `${error ?? 'The site did not take it'}. retry_release sends it once more.`);
   };
   /** What each line heard of the trash last. That something happened there which is not theirs is not theirs to know either. */
-  const heard = new WeakMap<Line, string>();
-  const tellTrash = (line: Line, me: Member) => {
-    const said = JSON.stringify({ type: 'trash', trash: people.trash(me) } satisfies FromServer);
+  let heard = new WeakMap<Line, string>();
+  const trashOf = (me: Member, all = store.trash()) => JSON.stringify({ type: 'trash', trash: people.trash(me, 'write', all) } satisfies FromServer);
+  const tellTrash = (line: Line, said: string) => {
     if (heard.get(line) !== said) line.send(said);
     heard.set(line, said);
   };
-  store.onTrash(() => { for (const line of [...lines]) { const end = line.ready ? endOf(line) : null; if (end) tellTrash(line, end.me); } });
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, notices, wants, links, {
+  store.onTrash(() => {
+    const all = store.trash();
+    const theirs = new Map<string, string>();
+    for (const line of lines) {
+      const me = line.ready ? endOf(line)?.me : null;
+      if (!me) continue;
+      const said = theirs.get(me.id) ?? trashOf(me, all);
+      theirs.set(me.id, said);
+      tellTrash(line, said);
+    }
+  });
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, notices, wants, links, words, {
     wear: (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; },
     likes: () => prefs.of(OWNER),
     prefer: (set) => prefer(OWNER, set),
@@ -226,11 +291,8 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
     backups,
     usage,
   });
-  store.onBody(({ from, ...change }) => {
-    // Whoever wrote it has it.
-    const frame = writeBody({ kind: BODY.update, ...change });
-    tell(({ sight }) => (sight.post(postOfBody(change.body)) ? frame : null), from);
-  });
+  // Whoever wrote it has it. What an agent did is shown wherever they are.
+  store.onBody((change) => letters.add(change, !isPerson(change.by) && change.by !== 'server'));
 
   // --- The socket ------------------------------------------------------------------
 
@@ -248,6 +310,19 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
     } catch (error) {
       console.error('socket', error);
       line.close(1003);
+    }
+  }
+
+  /** All of it goes to the disk in one step. If that fails none of it was done, and nobody may be told of any of it. */
+  function together(work: () => void): boolean {
+    try {
+      store.db.transaction(work)();
+      return true;
+    } catch (error) {
+      console.error('Not put by together:', error);
+      letters.undo((body) => store.revOf(body));
+      heard = new WeakMap();
+      return false;
     }
   }
 
@@ -272,15 +347,14 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
       const strayed = ours && store.strayed({ run: message.run, sync: has, rev: Number(message.rev) || 0 });
       answer(youAre(me));
       answer(likes(me.id));
-      if (ours && !strayed && people.current(me, has)) answer({ type: 'since', run, sync: last, actions: sight.actions(store.since(has)), bodies });
-      else answer({ type: 'all', db: store.id, run, sync: last, records: sight.records(), bodies, ...(strayed ? { gone: sight.gone() } : {}) });
+      const all = ours && !strayed && people.current(me, has) ? { type: 'since', run, sync: last, actions: sight.actions(store.since(has)) }
+        : { type: 'all', db: store.id, run, sync: last, records: sight.records(), ...(strayed ? { gone: sight.gone() } : {}) };
+      line.send(`${JSON.stringify(all).slice(0, -1)},"bodies":${bodies}}`);
+      letters.join(line);
       answer({ type: 'agents', agents: sight.agents(events.states()) });
       if (me.id === OWNER) answer({ type: 'wants', wants: wants.waiting() });
-      tellTrash(line, me);
-      for (const other of lines) {
-        const by = other !== line && other.here?.body && sight.post(postOfBody(other.here.body)) ? endOf(other)?.me.id : null;
-        if (by && by !== me.id) answer({ type: 'here', line: other.id, by, ...other.here! });
-      }
+      tellTrash(line, trashOf(me));
+      for (const [post, there] of lines.looking) if (sight.post(post)) for (const other of there) tellWhere(line, other, me);
     } else if (message.type === 'ping') {
       answer({ type: 'pong' });
     } else if (message.type === 'here') {
@@ -325,6 +399,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
     const takes = there || writes;
     if (there && kind !== BODY.ask && !writes) line.send(JSON.stringify({ type: 'barred', body } satisfies FromServer));
     else store.whereItLies(post, () => {
+      if (there && kind !== BODY.keep) letters.catchUp(line, body);
       if (kind === BODY.ask) {
         const { rev, state: kept } = takes ? store.body(body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
         // Letters that were typed and deleted lie in it for a while, and are not for somebody who came later.
@@ -351,17 +426,21 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
   };
 
   return {
-    config, pages, store, texts, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks, updates,
-    lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
+    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks, updates,
+    lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, oauth, backups, remarks, updates, lines, leave, hear, whoIs } = house;
+  const { store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, oauth, backups, remarks, updates, lines, letters, leave, hear, together, whoIs, ready } = house;
   const { fetch: open, routes } = doors(house);
 
-  async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
+  function fetch<Taken>(request: Request, hold: Hold<Taken>): Response | Promise<Response | Taken> {
+    // What many ask for does not have to look for its door.
+    return (request.method === 'GET' ? ready.again(request) : null) ?? enter(request, hold);
+  }
+  async function enter<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
     // A line is no answer to give, so it goes past the doors.
     if (new URL(request.url).pathname !== '/sync') return open(request, hold);
     if (!whoIs(request) || !auth.sameOrigin(request)) return no(401);
@@ -369,11 +448,11 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, links, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, outlets, oauth, backups, remarks, updates, lines, leave, hear, fetch, routes,
+    config, store, texts, words, links, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, outlets, oauth, backups, remarks, updates, lines, leave, hear, together, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); void files.mend().catch((error: unknown) => console.error('files', error)); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
-    close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } releases.stop(); events.stop(); },
+    close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } letters.stop(); releases.stop(); events.stop(); },
     /** When a post is to go out, and sending it once that is come. */
     get next() { return schedule.next; },
     keepTime: () => schedule.run(),

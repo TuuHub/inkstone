@@ -113,7 +113,8 @@ test('a site that asks again is told when nothing is new', async () => {
   expect(posts[0]!.texts.en).not.toHaveProperty('html');
   expect(posts[0]!.texts.en).not.toHaveProperty('markdown');
   expect(posts[0]!.texts.en).toHaveProperty('title');
-  const mark = first.headers.get('etag')!;
+  // Whoever packs an answer on the way says so in the mark.
+  const mark = first.headers.get('etag')!.replace('W/', '');
   const again = await asked('posts?brief', { 'if-none-match': `W/${mark}` });
   expect(again.status).toBe(304);
   expect(await again.text()).toBe('');

@@ -5,9 +5,10 @@
 
 import { bodyId, langsOf, postOfBody, type Post } from '../shared/model.ts';
 import { linkedIn, postsAt, readPostLink } from '../shared/text/posts.ts';
-import type { Published } from './release.ts';
+import type { Out } from './out.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
+import type { Words } from './words.ts';
 
 const literally = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
@@ -18,7 +19,7 @@ export class Links {
   private quoted: RegExp;
   private bare: RegExp;
 
-  constructor(private store: Store, private texts: Texts, private origin: string) {
+  constructor(private store: Store, private texts: Texts, private origin: string, private out: Out, private words: Words) {
     this.at = postsAt(origin);
     const at = literally(this.at);
     this.anchor = new RegExp(`<a\\b([^>]*?\\shref=")(${at}[^"]*)("[^>]*)>([\\s\\S]*?)</a>`, 'gu');
@@ -27,18 +28,14 @@ export class Links {
     this.quoted = new RegExp(`="(${at}[^"]*)"`, 'gu');
   }
 
-  /** `lang`: what it is in, when it is not a whole post and says so itself. */
-  outside<Of>(content: Of, lang = ''): Of {
+  /** `lang`: what it is in, when it is not a whole post and says so itself. `led`: takes the ids of the posts that it leads to. */
+  outside<Of>(content: Of, lang = '', led?: Set<string>): Of {
     if (!JSON.stringify(content)?.includes(this.at)) return content;
-    const known = new Map<string, Published | null>();
     const whereTo = (address: string, reading: string): string | null => {
       const link = readPostLink(this.origin, address);
       if (!link) return address;
-      if (!known.has(link.id)) {
-        const row = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(link.id);
-        known.set(link.id, row ? JSON.parse(row.content) as Published : null);
-      }
-      const post = known.get(link.id);
+      led?.add(link.id);
+      const post = this.out.get(link.id);
       const url = post && (post.texts[link.lang ?? reading] ?? post.texts[reading] ?? post.texts[post.lang])?.url;
       return url ? url + link.hash : null;
     };
@@ -69,15 +66,16 @@ export class Links {
 
   /** Everything written here that leads to this one, out or not, the last changed first. */
   from(id: string): Post[] {
-    // The address lies in a text as it is. That finds words that were deleted too, so those few are read.
-    const near = this.store.db.query<{ body: string }, [string]>(`
+    const read = this.words.leadingTo(id);
+    // Until all are read: the address lies in a text as it is. That finds words that were deleted too, so those few are read.
+    const near = read ?? this.store.db.query<{ body: string }, [string]>(`
       SELECT DISTINCT body FROM (SELECT body, state AS data FROM bodies UNION ALL SELECT body, data FROM body_updates)
-      WHERE instr(data, CAST(? AS BLOB)) > 0`).all(this.at + id);
+      WHERE instr(data, CAST(? AS BLOB)) > 0`).all(this.at + id).map(({ body }) => body);
     const found = new Map<string, Post>();
-    for (const { body } of near) {
+    for (const body of near) {
       const post = this.store.get('post', postOfBody(body));
       if (!post || post.id === id || found.has(post.id) || !langsOf(post).some((lang) => bodyId(post, lang) === body)) continue;
-      if (linkedIn(this.texts.read(this.store.doc(body)), this.origin).has(id)) found.set(post.id, post);
+      if (read || linkedIn(this.texts.read(this.store.doc(body)), this.origin).has(id)) found.set(post.id, post);
     }
     return [...found.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }

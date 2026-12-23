@@ -12,7 +12,8 @@ import { givenName, nameTaken } from '../shared/spaces.ts';
 import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
 import { blanksFor, followed, rulesOf } from '../shared/templates.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
-import type { Database } from './db.ts';
+import { watch, type Database, type Watched } from './db.ts';
+import { Kept, Records, type Row } from './held.ts';
 
 type Fields = Record<string, unknown>;
 
@@ -39,12 +40,8 @@ const PAUSE_MS = 20_000;
 /** Fields that take a while to write. */
 const WRITTEN = /title|excerpt|seo|Alt|Caption/iu;
 
-interface Row { model: ModelName; id: string; fields: string; created_at: string; updated_at: string }
 interface LogRow { sync: number; tx: string | null; model: ModelName; record: string; op: Op; fields: string; by: string; was: string | null; sent: string | null; had: string | null }
 
-const toRecord = (row: Row): Fields & { id: string } => ({
-  ...NEW[row.model], ...(JSON.parse(row.fields) as Fields), id: row.id, createdAt: row.created_at, updatedAt: row.updated_at,
-});
 const LOGGED = 'sync, tx, model, record, op, fields, by, was, sent, had';
 /** What a change came with: what was `sent` where it came to something else, and what its writer `had` before them. */
 interface Said { sent?: Fields; had?: Fields }
@@ -71,7 +68,12 @@ export class Store {
   private hush = false;
   private bodyListeners = new Set<(change: { body: string; rev: number; by: string; data: Uint8Array; from: unknown }) => void>();
 
-  constructor(readonly db: Database, private now: () => Date = () => new Date()) {
+  readonly db: Watched;
+  private records: Records;
+
+  constructor(db: Database, private now: () => Date = () => new Date()) {
+    this.db = watch(db);
+    this.records = new Records(this.db);
     this.began = { sync: this.last(), rev: this.lastRev() };
     if (!this.get('settings', SETTINGS)) this.add('settings', SETTINGS, { ...NEW_SETTINGS });
     if (!this.get('space', MAIN)) this.add('space', MAIN, { ...NEW_SPACE, kind: 'site' });
@@ -140,22 +142,15 @@ export class Store {
     return this.db.query<{ sync: number | null }, []>('SELECT MAX(sync) AS sync FROM log').get()?.sync ?? 0;
   }
 
-  all(): Snapshot[] {
-    return this.db.query<Row, []>('SELECT * FROM records').all().map((row) => ({ model: row.model, record: toRecord(row) }));
-  }
+  // Whoever asks for one is given what all the others are given, so it is not to be written in.
 
-  list<M extends ModelName>(model: M): Models[M][] {
-    return this.db.query<Row, [string]>('SELECT * FROM records WHERE model = ?').all(model).map((row) => toRecord(row) as unknown as Models[M]);
-  }
-
-  get<M extends ModelName>(model: M, id: string): Models[M] | null {
-    const row = this.db.query<Row, [string, string]>('SELECT * FROM records WHERE model = ? AND id = ?').get(model, id);
-    return row ? (toRecord(row) as unknown as Models[M]) : null;
-  }
-
-  has(model: ModelName, id: string): boolean {
-    return this.db.query('SELECT 1 FROM records WHERE model = ? AND id = ?').get(model, id) !== null;
-  }
+  all(): Snapshot[] { return this.records.all(); }
+  list<M extends ModelName>(model: M): Models[M][] { return this.records.list(model); }
+  by<M extends ModelName>(model: M, field: keyof Models[M] & string, value: string): readonly Models[M][] { return this.records.by(model, field, value); }
+  get<M extends ModelName>(model: M, id: string): Models[M] | null { return this.records.get(model, id); }
+  has(model: ModelName, id: string): boolean { return this.records.has(model, id); }
+  /** Another number each time that one of these kinds is not what it was. */
+  changed(...kinds: Parameters<Records['changed']>): number { return this.records.changed(...kinds); }
 
   /** What a post is there for. One whose space is nowhere to be found stays in, and so does what is kept to be used again. */
   kindOf(post: Pick<Post, 'space' | 'keptAs'>): Space['kind'] {
@@ -168,8 +163,7 @@ export class Store {
   }
 
   postsBySlug(slug: string): Post[] {
-    return this.db.query<Row, [string]>("SELECT * FROM records WHERE model = 'post' AND fields ->> 'slug' = ?").all(slug)
-      .map((row) => toRecord(row) as unknown as Post).filter((post) => this.kindOf(post) === 'site');
+    return this.list('post').filter((post) => post.slug === slug && this.kindOf(post) === 'site');
   }
 
   since(sync: number): SyncAction[] {
@@ -199,13 +193,13 @@ export class Store {
   }
 
   /** An address is one post's within a site. Notes have none to fight over. */
-  private slugTaken(model: string, id: string, slug: unknown, space: string): boolean {
+  private slugTaken(model: ModelName, id: string, slug: unknown, space: string): boolean {
     if (typeof slug !== 'string' || slug === '') return false;
     if (model === 'post') return this.kindOf({ space }) === 'site' && this.postsBySlug(slug).some((post) => post.id !== id && post.space === space);
-    return this.db.query('SELECT 1 FROM records WHERE model = ? AND fields ->> ? = ? AND id <> ?').get(model, 'slug', slug, id) !== null;
+    return this.list(model as ModelName).some((one) => one.id !== id && (one as { slug?: string }).slug === slug);
   }
   /** This one, or with a number behind it when somebody was there first. */
-  private freeSlug(model: string, id: string, slug: string, space: string, taken: ReadonlySet<string> = new Set()): string {
+  private freeSlug(model: ModelName, id: string, slug: string, space: string, taken: ReadonlySet<string> = new Set()): string {
     let next = slug;
     for (let number = 2; taken.has(next) || this.slugTaken(model, id, next, space); number += 1) next = `${slug.slice(0, 180)}-${number}`;
     return next;
@@ -310,8 +304,7 @@ export class Store {
         // Two browsers may both have thought the name was free.
         if (tx.model === 'space') Object.assign(fields, { name: givenName(fields as unknown as Space, this.settings.languages[0]!, this.list('space')), ...mannerOf(fields as unknown as Space) });
         if (typeof fields.slug === 'string') fields.slug = this.freeSlug(tx.model, tx.record, fields.slug, String(fields.space));
-        this.db.query('INSERT INTO records (model, id, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-          .run(tx.model, tx.record, JSON.stringify(fields), made, made);
+        this.records.insert({ model: tx.model, id: tx.record, fields: JSON.stringify(fields), created_at: made, updated_at: made });
         return this.log('create', tx.model, tx.record, { ...fields, createdAt: made, updatedAt: made }, by, tx.id);
       }
       if (!record) return { refused: 'gone' };
@@ -356,11 +349,12 @@ export class Store {
       if (top === null) this.wipe(id);
       else this.lay(id, top, by, this.now().toISOString());
     }
-    this.db.query('DELETE FROM records WHERE model = ? AND id = ?').run(model, id);
+    this.records.remove(model, [id]);
     if (model === 'space') for (const table of ['sites', 'listeners']) this.db.query(`DELETE FROM ${table} WHERE space = ?`).run(id);
     if (model !== 'post' && model !== 'remark') return [];
-    return this.db.query<{ id: string }, [string, string]>("DELETE FROM records WHERE model = 'remark' AND fields ->> ? = ? RETURNING id").all(model === 'post' ? 'post' : 'parent', id)
-      .map((remark) => this.log('delete', 'remark', remark.id, {}, by, null));
+    const said = this.list('remark').filter((remark) => (model === 'post' ? remark.post : remark.parent) === id).map((remark) => remark.id);
+    this.records.remove('remark', said);
+    return said.map((remark) => this.log('delete', 'remark', remark, {}, by, null));
   }
 
   // --- What was deleted ----------------------------------------------------------
@@ -394,19 +388,16 @@ export class Store {
     return this.db.transaction(() => {
       const { top, by, at } = this.db.query<{ top: string; by: string; at: string }, [string]>("SELECT top, by, at FROM trash WHERE model = 'post' AND id = ?").get(id)!;
       const last = this.last();
-      this.db.query(`INSERT INTO records (model, id, fields, created_at, updated_at) SELECT model, id, fields, created_at, updated_at FROM trash WHERE ${WITH_POST}`).run(id);
+      this.records.insert(...this.db.query<Row, [string]>(`SELECT model, id, fields, created_at, updated_at FROM trash WHERE ${WITH_POST}`).all(id));
       this.db.query(`DELETE FROM trash WHERE ${WITH_POST}`).run(id);
       this.hush = true;
-      try { return make(); } catch (error) {
-        // None of it was made, so what is held ready is not what there is.
-        this.open.clear();
-        throw error;
-      } finally {
+      try { return make(); } finally {
         this.hush = false;
         this.db.query('INSERT OR REPLACE INTO late (tx, post, fields, was, sent, had) SELECT tx, ?, fields, was, sent, had FROM log WHERE sync > ? AND tx IS NOT NULL').run(id, last);
         this.db.query('DELETE FROM log WHERE sync > ?').run(last);
         this.lay(id, top, by, at);
-        this.db.query(`DELETE FROM records WHERE ${WITH_POST}`).run(id);
+        this.records.remove('remark', this.list('remark').filter(({ post }) => post === id).map((remark) => remark.id));
+        this.records.remove('post', [id]);
       }
     })();
   }
@@ -416,7 +407,7 @@ export class Store {
     this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
     this.db.query('DELETE FROM addresses WHERE post = ?').run(id);
     this.db.query('DELETE FROM late WHERE post = ?').run(id);
-    for (const table of ['bodies', 'body_updates', 'versions', 'seen']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
+    for (const table of ['bodies', 'body_updates', 'versions', 'seen', 'words', 'leads']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
   }
 
   /** The deleted posts that can be had back, the latest first, each with those it took along. */
@@ -466,7 +457,7 @@ export class Store {
   }
   private putBack(row: Row, by: string): SyncAction[] {
     const insert = ({ model, id, created_at: made, updated_at: changed }: Row, fields: Fields, who = by): SyncAction => {
-      this.db.query('INSERT INTO records (model, id, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(model, id, JSON.stringify(fields), made, changed);
+      this.records.insert({ model, id, fields: JSON.stringify(fields), created_at: made, updated_at: changed });
       this.db.query('DELETE FROM trash WHERE model = ? AND id = ?').run(model, id);
       return this.log('create', model, id, { ...fields, createdAt: made, updatedAt: changed }, who, null);
     };
@@ -610,12 +601,11 @@ export class Store {
 
   /** Writes fields without asking whether a browser may: the server's own hand. */
   private change(model: ModelName, id: string, set: Fields, by: string, tx: string | null, { sent, had = {} }: Said = {}): SyncAction {
-    const row = this.db.query<Row, [string, string]>('SELECT * FROM records WHERE model = ? AND id = ?').get(model, id)!;
+    const [row, before] = [this.records.row(model, id)!, this.records.get(model, id)!];
     // The server's own notes on a post are not a change to it.
     const at = by === 'server' || (model === 'post' && onlyMoves(set)) ? row.updated_at : this.now().toISOString();
-    this.db.query('UPDATE records SET fields = ?, updated_at = ? WHERE model = ? AND id = ?')
-      .run(JSON.stringify({ ...(JSON.parse(row.fields) as Fields), ...set }), at, model, id);
-    const was = pick(toRecord(row), Object.keys(set).filter((key) => isField(model, key)));
+    this.records.update({ ...row, fields: JSON.stringify({ ...(JSON.parse(row.fields) as Fields), ...set }), updated_at: at });
+    const was = pick(before as unknown as Fields, Object.keys(set).filter((key) => isField(model, key)));
     const other = Object.fromEntries(Object.entries(had).filter(([key, value]) => key in was && JSON.stringify(value) !== JSON.stringify(was[key])));
     return this.log('update', model, id, { ...set, updatedAt: at }, by, tx, was, { sent, had: other });
   }
@@ -643,7 +633,7 @@ export class Store {
   /** For a post brought in from elsewhere: it was last touched there, not now. */
   backdate(id: string, at: string): void {
     this.tell([this.db.transaction(() => {
-      this.db.query("UPDATE records SET updated_at = ? WHERE model = 'post' AND id = ?").run(at, id);
+      this.records.update({ ...this.records.row('post', id)!, updated_at: at });
       return this.change('post', id, {}, 'server', null);
     })()]);
   }
@@ -653,7 +643,7 @@ export class Store {
   }
   private insert(model: ModelName, id: string, fields: Fields, by: string): SyncAction {
     const at = this.now().toISOString();
-    this.db.query('INSERT INTO records (model, id, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(model, id, JSON.stringify(fields), at, at);
+    this.records.insert({ model, id, fields: JSON.stringify(fields), created_at: at, updated_at: at });
     return this.log('create', model, id, { ...fields, createdAt: at, updatedAt: at }, by, null);
   }
 
@@ -679,18 +669,28 @@ export class Store {
 
   // --- Texts -----------------------------------------------------------------
 
-  /** The newest revision of each text there is, or of each of one post. */
+  /** The newest revision of each text there is, as they are held here. */
+  heads(): ReadonlyMap<string, number> { return this.revised(); }
+  /** The same to have, or of each text of one post. */
   newest(of?: string): Record<string, number> {
-    const rows = this.db.query<{ body: string; rev: number }, [string | null]>(`
-      SELECT body, MAX(rev) AS rev FROM (
-        SELECT body, rev FROM bodies UNION ALL SELECT body, rev FROM body_updates
-      ) WHERE ?1 IS NULL OR body = ?1 OR body LIKE ?1 || ':%' GROUP BY body`).all(of ?? null);
-    return Object.fromEntries(rows.map((row) => [row.body, row.rev]));
+    const all = this.revised();
+    return Object.fromEntries(of === undefined ? all : [...all].filter(([body]) => postOfBody(body) === of));
+  }
+  /** Read once, like the records, and kept up by whatever is written here. */
+  private revs = { turn: -1, all: new Map<string, number>() };
+  private revised(): Map<string, number> {
+    const turn = this.db.turn('bodies', 'body_updates');
+    if (this.revs.turn !== turn) this.revs = { turn, all: new Map(this.db.query<{ body: string; rev: number }, []>(`
+      SELECT body, MAX(rev) AS rev FROM (SELECT body, rev FROM bodies UNION ALL SELECT body, rev FROM body_updates) GROUP BY body`).all().map(({ body, rev }) => [body, rev])) };
+    return this.revs.all;
   }
   /** The same, without a word of those in the trash. */
-  revisions(): Record<string, number> {
+  revisions(): Record<string, number> { return JSON.parse(this.saidRevisions()) as Record<string, number>; }
+  /** As JSON, of those posts that `isOne` says yes to. */
+  saidRevisions(isOne: (post: string) => boolean = () => true): string {
     const thrown = new Set(this.db.query<{ id: string }, []>("SELECT id FROM trash WHERE model = 'post'").all().map(({ id }) => id));
-    return Object.fromEntries(Object.entries(this.newest()).filter(([body]) => !thrown.has(postOfBody(body))));
+    const isTheirs = ([body]: [string, number]) => { const post = postOfBody(body); return !thrown.has(post) && isOne(post); };
+    return `{${[...this.revised()].filter(isTheirs).map(([body, rev]) => `${JSON.stringify(body)}:${rev}`).join(',')}}`;
   }
 
   /** One text, whole. */
@@ -725,6 +725,8 @@ export class Store {
 
   /** Texts being written in now, so that not every letter has to read the whole of one. */
   private open = new Map<string, { rev: number; doc: Y.Doc }>();
+  /** How often something was undone. What was undone may be in those that are held. */
+  private undone = 0;
 
   /**
    * The text with a change in it, and whether that took away words its writer
@@ -734,6 +736,7 @@ export class Store {
    */
   private bring(body: string, data: Uint8Array): { doc: Y.Doc | null; unseen: boolean; lost: Uint8Array[] } {
     const rev = this.revOf(body);
+    if (this.undone !== this.db.turn()) { this.undone = this.db.turn(); this.open.clear(); }
     const there = this.open.get(body);
     // Taken out first: a change that then does not reach the disk was never made.
     this.open.delete(body);
@@ -750,9 +753,7 @@ export class Store {
     return { doc, unseen: false, lost: [] };
   }
 
-  private revOf(body: string): number {
-    return this.db.query<{ rev: number | null }, [string]>('SELECT MAX(rev) AS rev FROM (SELECT rev FROM bodies WHERE body = ?1 UNION ALL SELECT rev FROM body_updates WHERE body = ?1)').get(body)?.rev ?? 0;
-  }
+  revOf(body: string): number { return this.revised().get(body) ?? 0; }
 
   /** Who wrote in a text latest, and when, as far as that was noted. */
   lastHand(body: string): { by: string; at: string } | null {
@@ -775,6 +776,7 @@ export class Store {
     const takesMuch = by !== 'server' && [...ds.clients.values()].flat().reduce((sum, { len }) => sum + len, 0) >= MUCH;
     let moved: SyncAction | null = null;
     const { doc, unseen, lost } = this.bring(body, data);
+    const known = this.revised();
     const rev = this.db.transaction(() => {
       const now = this.now();
       if (unseen || takesMuch) this.addVersion(body, post, this.body(body).state, by);
@@ -790,6 +792,7 @@ export class Store {
       if (now.getTime() - Date.parse(post.updatedAt) > 60_000) moved = this.change('post', post.id, {}, by, null);
       return written;
     })();
+    if (this.revs.all === known) { known.set(body, rev); this.revs.turn = this.db.turn('bodies', 'body_updates'); }
     if (doc) this.open.set(body, { rev, doc });
     this.atWork(post.id, by);
     for (const old of [...this.open.keys()].slice(0, -OPEN)) this.open.delete(old);
@@ -805,7 +808,7 @@ export class Store {
    */
   restate(body: string, data: Uint8Array, rev: number): boolean {
     const post = this.get('post', postOfBody(body));
-    if (!post || (this.revisions()[body] ?? 0) !== rev) return false;
+    if (!post || this.revOf(body) !== rev) return false;
     const next = this.write(body, data, 'server');
     if (next === null) return false;
     if (post.live?.bodies[body] === rev) this.set('post', post.id, { live: { ...post.live, bodies: { ...post.live.bodies, [body]: next } } });
@@ -825,14 +828,22 @@ export class Store {
     doc.destroy();
   }
 
+  /** Until when what somebody writes in a text belongs to the spell they are in, unless another version is kept meanwhile. */
+  private spells = new Kept<number>(1000);
   /** Before a new spell of writing, or another writer, puts by how the text stood. */
   private keepVersion(body: string, post: Post, by: string, now: Date): void {
+    const spell = `${body} ${by}`;
+    if (now.getTime() < this.spells.of(spell, String(this.db.turn('versions')), () => 0)) return;
     const late = this.db.query<{ at: string; before: string }, [string, string]>(
       'SELECT at, before FROM versions WHERE body = ? AND at > ? ORDER BY id DESC LIMIT 50',
     ).all(body, new Date(now.getTime() - SPELL_MS).toISOString());
     // People who write at the same time take turns by the letter, and are one spell each.
     const others = late.findIndex(({ before }) => before !== by && !(isPerson(by) && isPerson(before)));
-    if (late.slice(0, others < 0 ? undefined : others).some(({ before }) => before === by)) return;
+    const theirs = late.slice(0, others < 0 ? undefined : others).find(({ before }) => before === by);
+    if (theirs) {
+      this.spells.put(spell, String(this.db.turn('versions')), Date.parse(theirs.at) + SPELL_MS);
+      return;
+    }
     const { rev, state } = this.body(body);
     if (!rev) return;
     // Put by as it is now, to be named or before it was restored: that one is from just before this too.

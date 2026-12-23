@@ -7,7 +7,7 @@ import { Hono } from 'hono';
 import { MAIN } from '../../shared/model.ts';
 import type { House } from '../app.ts';
 import { borrow, WEAR, type Said } from '../borrow.ts';
-import { feedOf, mapOf } from '../feed.ts';
+import { feedOf, latest, mapOf } from '../feed.ts';
 import { shownBy } from '../pages.ts';
 import { scriptsFor, FOLLOW, renderList, renderPost } from '../reader.ts';
 import type { Published } from '../release.ts';
@@ -26,18 +26,17 @@ const MAP = 'sitemap.xml';
 /** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
 const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
 
-export const views = ({ config, store, sites, releases, drafts, sheets, guests, outside, cards, shelf, pages, guard }: House) => {
-  const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, {
-    status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
-  });
-  const xml = (body: string, type: string) => new Response(body, { headers: { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' } });
+export const views = ({ config, store, sites, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, pages, guard }: House) => {
+  const PAGE = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+  const XML = (type: string) => ({ 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+  const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, { status, headers: { ...PAGE, ...headers } });
   const nothing = () => html('<!doctype html><title>404</title>404', 404);
-  const whole = (published: Published) => outside(cards.give(shelf.give(published, { draws: new Set() })));
-  function show(published: Published, lang: string, isDraft = false): Response {
+  /** `led`: takes the ids of the posts it leads to. */
+  const whole = (published: Published, led?: Set<string>) => outside(cards.give(shelf.give(published, { draws: new Set() })), undefined, led);
+  function show(published: Published, lang: string): Response {
     const post = whole(published);
     const text = post.texts[lang];
-    if (!text) return nothing();
-    return html(renderPost(post, lang, text, config, store.settings, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' } : {});
+    return text ? html(renderPost(post, lang, text, config, store.settings, true), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
   }
 
   const saidOf = (post: Published, lang: string): Said => {
@@ -62,26 +61,33 @@ export const views = ({ config, store, sites, releases, drafts, sheets, guests, 
     return null;
   }
 
-  const read = (id: string, slug?: string, lang?: string): Response => {
+  const { out } = releases;
+  const read = (request: Request, id: string, slug?: string, lang?: string): Response => {
     const space = store.get('space', id);
     if (!space) return nothing();
-    const settings = { ...store.settings, ...(space.id !== MAIN && space.name ? { name: space.name } : {}) };
+    const settings = () => ({ ...store.settings, ...(space.id !== MAIN && space.name ? { name: space.name } : {}) });
     const home = `${config.origin}/read${space.id === MAIN ? '' : `/~${space.id}`}`;
-    if (!slug) return html(renderList(releases.published(space.id), settings, `${home}/${FEED}`));
-    if (slug === FEED) {
-      const posts = releases.published(space.id).map((post) => outside(shelf.give(post, { draws: new Set(), plain: true })));
-      return xml(feedOf(posts, { name: settings.name, home, feed: `${home}/${FEED}` }), 'application/atom+xml');
-    }
-    if (slug === MAP) return xml(mapOf(releases.published(space.id)), 'application/xml');
-    const post = releases.publishedAs(slug, space.id);
-    if (post && post.slug !== slug) return new Response(null, { status: 301, headers: { Location: `${home}/${encodeURIComponent(post.slug)}${lang ? `/${encodeURIComponent(lang)}` : ''}`, 'Cache-Control': 'no-cache' } });
-    return post ? show(post, lang ?? post.lang) : nothing();
+    const list = (name: string, headers: Record<string, string>, make: () => string) => ready.open(request, `read ${id} ${name}`, () => given(id), () => ({ headers, body: make() }));
+    if (!slug) return list('', PAGE, () => renderList(releases.listed(id), settings(), `${home}/${FEED}`));
+    if (slug === FEED) return list(FEED, XML('application/atom+xml'), () => feedOf(latest(releases.listed(id)).map((post) => outside(shelf.give(releases.whole(post.id, id)!, { draws: new Set(), plain: true }))), { name: settings().name, home, feed: `${home}/${FEED}` }));
+    if (slug === MAP) return list(MAP, XML('application/xml'), () => mapOf(releases.listed(id)));
+    const whose = out.whose(slug, id);
+    const post = whose === null ? null : out.get(whose)!;
+    if (!post) return nothing();
+    if (post.slug !== slug) return new Response(null, { status: 301, headers: { Location: `${home}/${encodeURIComponent(post.slug)}${lang ? `/${encodeURIComponent(lang)}` : ''}`, 'Cache-Control': 'no-cache' } });
+    const said = lang ?? post.lang;
+    if (!Object.hasOwn(post.texts, said)) return nothing();
+    return ready.open(request, `post ${post.id} ${said}`, (posts) => given(id, posts ?? []), () => {
+      const led = new Set([post.id]);
+      const shown = whole(releases.whole(post.id, id)!, led);
+      return { headers: PAGE, body: renderPost(shown, said, shown.texts[said]!, config, store.settings), of: [...led] };
+    });
   };
 
   return new Hono()
     // Sites other than the first stand under a name of their own.
-    .get('/read/:space{~[^/]+}/:slug?/:lang?', ({ req }) => read(req.param('space').slice(1), req.param('slug'), req.param('lang')))
-    .get('/read/:slug?/:lang?', ({ req }) => read(MAIN, req.param('slug'), req.param('lang')))
+    .get('/read/:space{~[^/]+}/:slug?/:lang?', ({ req }) => read(req.raw, req.param('space').slice(1), req.param('slug'), req.param('lang')))
+    .get('/read/:slug?/:lang?', ({ req }) => read(req.raw, MAIN, req.param('slug'), req.param('lang')))
     // A post by the key to it, as the reader will show it once it is out.
     .get('/draft/:key/:lang?', async ({ req }) => {
       const as = req.query('as');
@@ -91,7 +97,7 @@ export const views = ({ config, store, sites, releases, drafts, sheets, guests, 
       if (!post) return nothing();
       const wanted = req.param('lang');
       const lang = wanted && post.texts[wanted] ? wanted : post.lang;
-      return await lent(post, lang, config.origin + new URL(req.url).pathname) ?? show(post, lang, true);
+      return await lent(post, lang, config.origin + new URL(req.url).pathname) ?? show(post, lang);
     })
     // The app's own page, saying which note it is to whatever shows a link before it is opened.
     .get('/n/:key?/:page?', async ({ req }) => {

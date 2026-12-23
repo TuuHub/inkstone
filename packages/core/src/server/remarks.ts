@@ -37,7 +37,7 @@ export class Remarks {
     return remark.parent ? this.get(remark.parent) : remark;
   }
 
-  openOn = (post: Post): number => this.store.list('remark').filter((remark) => remark.post === post.id && !remark.parent && !remark.closed).length;
+  openOn = (post: Post): number => this.store.by('remark', 'post', post.id).filter((remark) => !remark.parent && !remark.closed).length;
 
   /** The words given, where they stand. Written in Markdown or as they read. */
   private find(node: ProseMirrorNode, words: string): Range {

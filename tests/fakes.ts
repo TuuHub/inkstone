@@ -119,7 +119,9 @@ export class Browser {
     g.sessionStorage = { getItem: () => null, setItem: () => undefined };
     g.fetch = (input: string, init?: RequestInit) => (typeof input === 'string' && input.startsWith('/') ? Promise.reject(new TypeError('nobody asks for this here')) : RealFetch(input, init));
     const { Sync } = await import('../src/client/sync/sync.ts');
+    const { Others } = await import('../src/client/others.ts');
     const sync = await Sync.start(`ws://tab/${me}`, undefined, this.person?.id);
+    const others = new Others(sync);
     const tab: Tab = {
       sync,
       cut: () => { for (const socket of sockets) (socket as Any).terminate(); },
@@ -134,7 +136,7 @@ export class Browser {
         for (const channel of channels) channel.close();
         for (const socket of sockets) (socket as Any).terminate();
       },
-      text: async (body: string) => { const held = sync.open(body); await held.ready; return held.doc; },
+      text: async (body: string, looks = true) => { if (looks) others.open(body); const held = sync.open(body); await held.ready; return held.doc; },
     };
     this.tabs.add(tab);
     return tab;
@@ -149,7 +151,8 @@ export interface Tab {
   sync: Sync;
   cut(): void;
   kill(): void;
-  text(body: string): Promise<Y.Doc>;
+  /** `looks`: as on a page that shows it. Without, only the copy of it is kept up. */
+  text(body: string, looks?: boolean): Promise<Y.Doc>;
 }
 
 export const until = async (true_: () => unknown, what = 'it', ms = 4000): Promise<void> => {
