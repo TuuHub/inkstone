@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 
 import { tongue } from '../../core/src/shared/words.ts';
 import '../src/tokens.css';
+import '../src/parts.css';
 import tokens from '../src/tokens.css?raw';
 import '../../../src/client/styles.css';
 import './gallery.css';

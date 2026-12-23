@@ -27,10 +27,11 @@ export const scopesFor = (world: World) => SCOPES.map((scope) => ({ ...scope, se
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;
 const ICONS = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, , icon]) => [id, icon]))) as Record<Section, IconName>;
 
-export interface Found { section: Section; name: string; icon: IconName }
+/** `row`: what it stands in, which can have another name. */
+export interface Found { section: Section; name: string; row: string; icon: IconName }
 
-/** The rows, with the other words somebody may look for them by. */
-const ROWS: [Section, string, string][] = [
+/** What can be set, with the other words somebody may look for it by, and the row it is in where that is not its own. */
+const ROWS: [Section, string, string, string?][] = [
   ['account', t('Avatar'), 'avatar face picture touxiang 头像 照片'],
   ['account', t('Name'), 'name profile mingzi 名字 昵称'],
   ['account', t('Email'), 'email name account youxiang zhanghao 邮箱 账号'],
@@ -52,10 +53,10 @@ const ROWS: [Section, string, string][] = [
   ['write', t('First-line indent'), 'indent paragraph suojin 段落'],
   ['write', t('Space between Chinese and Latin'), 'space pangu cjk latin jianju 盘古之白 空格'],
   ['write', t('Focus mode'), 'focus zhuanzhu sentence paragraph typewriter scroll center daziji gundong 句子 段落 打字机 居中'],
-  ['write', t('Floating tools'), 'formatting bar toolbar bubble plus insert handle drag fudong gongjulan 工具栏 格式 加号 拖动'],
-  ['write', t('Word count'), 'word count characters zishu 字符'],
-  ['write', t('Spell check'), 'spell check pinxie 语法'],
-  ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号'],
+  ['write', t('Floating tools'), 'formatting bar toolbar bubble plus insert handle drag fudong gongjulan 工具栏 格式 加号 拖动', t('Show@list')],
+  ['write', t('Word count'), 'word count characters zishu 字符', t('Show@list')],
+  ['write', t('Spell check'), 'spell check pinxie 语法', t('Typing aids')],
+  ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号', t('Typing aids')],
   ['write', t('Language'), 'language writing yuyan xiezuo 语言'],
   ['write', t('Translations'), 'translation bilingual fanyi 双语 翻译'],
   ['write', t('Offline mode'), 'offline airplane network cache download lixian duanwang wuwang 离线 断网 没网 无网 飞行模式 缓存'],
@@ -103,11 +104,11 @@ export function findSettings(world: World, query: string): Found[] {
   const words = query.trim().toLowerCase();
   if (!words) return [];
   return ROWS.filter(([, name]) => name !== t('Hidden in sidebar') || prefs().hidden.length > 0).filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
-    .map(([section, name]) => ({ section, name, icon: ICONS[section] }));
+    .map(([section, name, , row = name]) => ({ section, name, row, icon: ICONS[section] }));
 }
 
 /** Opens the page a setting is on and points at it for a moment. */
-export function openSetting({ section, name }: Found): void {
+export function openSetting({ section, row: name }: Pick<Found, 'section' | 'row'>): void {
   go(to.settings(section));
   window.setTimeout(() => {
     const row = document.querySelector(`.sets [data-name=${CSS.escape(name)}]`);

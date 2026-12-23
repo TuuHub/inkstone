@@ -1,0 +1,168 @@
+/* How the parts look. Every measure is a name from tokens.css, and what a page adds of its own comes after this. */
+
+.row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-hint { flex: 0 1 auto; max-width: 55%; overflow: hidden; font: var(--font-note); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- What hangs on something ------------------------------------------------------------ */
+
+.hang { --round: var(--radius-m); position: fixed; z-index: var(--z-float); top: 0; left: 0; width: max-content; max-width: calc(100vw - 16px); border-radius: var(--round); outline: 0; background: var(--raise); box-shadow: var(--shadow); transform-origin: top left; animation: open var(--base) var(--ease); }
+.hang:focus-visible, .dialog:focus-visible, .menu:focus-visible { outline: 0; }
+.hang:not([data-placed]) { opacity: 0; }
+.hang[data-side^='top'] { --from: 6px; transform-origin: bottom left; }
+.hang[data-side='bottom-end'] { transform-origin: top right; }
+.hang[data-side='top-end'] { transform-origin: bottom right; }
+.hang[data-side='bottom'] { transform-origin: top; }
+.leaving, .leaving * { animation: none !important; pointer-events: none; }
+@keyframes open { from { opacity: 0; scale: 0.94; translate: 0 var(--from, -6px); } }
+@keyframes appear { from { opacity: 0; } }
+
+/* --- Menus and lists to choose from ------------------------------------------------------ */
+
+/* What is in them is less round than what holds them, by the room between the two. */
+.menu, .picker ul { --pad: var(--space-1); --inside: max(var(--radius-xs), calc(var(--round, var(--radius-m)) - var(--pad))); padding: var(--pad); overflow-y: auto; overscroll-behavior: none; }
+.menu { min-width: 180px; max-width: min(460px, calc(100vw - 16px)); max-height: min(560px, var(--room, 100vh)); }
+.row { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--size-l); padding: var(--space-1) var(--space-2); border-radius: var(--inside, var(--radius-s)); cursor: pointer; }
+.row > .icon, .row .mark { color: var(--ink-2); }
+.row > .icon:last-child { color: var(--ink-3); }
+.row:is([aria-selected='true'], :focus-visible, :focus) { background: var(--hover); outline: 0; }
+.row[aria-expanded='true'] { background: var(--hover); }
+.row:disabled { background: none; }
+.row[data-danger], .row[data-danger] > .icon { color: var(--danger); }
+/* As wide as an icon, so that the names beside them stand in one line. */
+.row > .dot:first-child { margin-inline: 1px; }
+.glyph { flex: none; width: 16px; font: var(--font-note); font-weight: 650; color: var(--ink-2); text-align: center; }
+
+.menu .row { position: relative; }
+/* A menu is as wide as its longest row, so a share of that would cut the hint which made it so. */
+.menu .row-label { flex: 1 1 auto; max-width: min(320px, 70vw); }
+.menu .row-hint { flex: none; max-width: min(280px, 50vw); }
+/* A line with as much room above it as below. */
+.menu .row[data-apart] { margin-top: calc(var(--space-2) + 1px); }
+.menu .row[data-apart]::before { content: ''; position: absolute; top: calc(var(--space-1) * -1 - 1px); right: var(--space-2); left: var(--space-2); border-top: 1px solid var(--line); }
+.menu-beside { animation: beside-in var(--quick) var(--ease); }
+.menu-back { display: none; }
+@keyframes beside-in { from { opacity: 0; translate: -6px 0; } }
+
+/* There is more of a list above or below than fits. */
+:is(.menu, .picker ul)::before, :is(.menu, .picker ul)::after { --fade: 36px; content: ''; position: sticky; z-index: 2; display: block; height: var(--fade); opacity: 0; transition: opacity var(--quick); pointer-events: none; }
+:is(.menu, .picker ul)::before { top: calc(var(--pad) * -1); margin-bottom: calc(var(--fade) * -1); background: linear-gradient(var(--raise) 20%, transparent); }
+:is(.menu, .picker ul)::after { bottom: calc(var(--pad) * -1); margin-top: calc(var(--fade) * -1); background: var(--more) center bottom 5px / 14px no-repeat, linear-gradient(transparent, var(--raise) 62%); }
+:is(.menu, .picker ul)[data-above]::before, :is(.menu, .picker ul)[data-below]::after { opacity: 1; }
+
+.picker { display: flex; flex-direction: column; min-height: 0; }
+/* The words in the field stand over those in the rows. */
+.picker input { flex: none; height: var(--size-touch); padding: 0 var(--space-3); border-bottom: 1px solid var(--line); }
+.picker-note { padding: var(--space-3); color: var(--ink-3); }
+.picker-group { padding: var(--space-3) var(--space-2) var(--space-1); font: var(--font-note); color: var(--ink-3); }
+.picker-group:first-child { padding-top: var(--space-1); }
+.hang-picker { width: 280px; }
+.hang-picker ul { max-height: min(300px, calc(var(--room, 400px) - 44px)); }
+
+/* --- What a button does, and the keys for it ---------------------------------------------- */
+
+.tip { position: fixed; z-index: var(--z-tip); top: 0; left: 0; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); background: var(--tip); font: var(--font-note); color: var(--on-tip); white-space: nowrap; pointer-events: none; animation: appear var(--quick) ease-out; }
+.tip:not([data-placed]) { opacity: 0; }
+/* Drawn in the colour around it, so the same cap works on a tip and in a menu. */
+.caps { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); }
+.caps kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 var(--space-1); border-radius: var(--radius-xs); background: color-mix(in srgb, currentColor 10%, transparent); font: var(--font-note); font-weight: 550; line-height: 1; transition: background var(--quick), color var(--quick); }
+.caps svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.caps-then { margin: 0 var(--space-half); font: var(--font-note); }
+/* Beside what they do they are only a small word. */
+:is(.row, .tip) > .caps { gap: var(--space-half); color: var(--ink-3); }
+:is(.row, .tip) > .caps kbd { min-width: 16px; height: 16px; padding: 0; background: none; font-weight: 450; }
+/* A word needs more room than a sign. */
+:is(.row, .tip) > .caps kbd[data-word]:not(:last-child) { margin-right: var(--space-half); }
+.tip > .caps { color: inherit; opacity: .65; }
+.menu .caps { margin-left: var(--space-5); }
+.unseen { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+
+/* --- Dialogs ------------------------------------------------------------------------------ */
+
+.dialog { --round: var(--radius-l); inset-block: var(--high, 0px) var(--low, 0px); max-height: none; padding: 0; border: 0; border-radius: var(--round); outline: 0; background: var(--raise); color: inherit; box-shadow: var(--shadow); }
+.dialog::backdrop { background: var(--shade); }
+.dialog[open] { animation: rise var(--base) var(--ease); }
+@keyframes rise { from { opacity: 0; translate: 0 6px; } }
+.dialog-in { display: flex; flex-direction: column; min-height: 0; max-height: inherit; }
+
+.dialog-command { width: min(600px, calc(100vw - 24px)); margin-top: min(0.16 * var(--tall, 100dvh), calc(var(--space-16) * 2)); }
+.dialog-command .picker { max-height: min(440px, 0.7 * var(--tall, 100dvh)); }
+.dialog-command .picker input { height: 52px; padding: 0 var(--space-4); font: var(--font-lead); }
+.dialog-command .picker ul { --pad: var(--space-2); padding-top: var(--space-1); }
+.dialog-command .row { min-height: 36px; }
+
+.dialog-sure { width: min(380px, calc(100vw - 32px)); }
+.dialog-sure .dialog-in { gap: var(--space-1); padding: var(--space-6); }
+.dialog-sure h2 { font: var(--font-lead); font-weight: 650; text-wrap: balance; }
+.dialog-sure p { color: var(--ink-2); }
+.dialog-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
+.dialog-sure .button { height: var(--size-l); padding: 0 var(--space-3); border-radius: var(--radius-s); }
+
+/* --- What just happened -------------------------------------------------------------------- */
+
+.notes { position: fixed; z-index: var(--z-note); right: 0; bottom: calc(var(--low, 0px) + max(var(--space-5), var(--foot, 0px))); left: 0; display: grid; justify-items: center; gap: var(--space-2); pointer-events: none; }
+.note { --round: var(--radius-m); --pad: var(--space-1); display: flex; align-items: center; gap: var(--space-2); min-height: 40px; max-width: min(440px, calc(100vw - 32px)); padding: var(--pad) var(--space-4); border-radius: var(--round); background: var(--raise); box-shadow: var(--shadow); color: var(--ink); animation: rise var(--base) var(--ease); pointer-events: auto; }
+.note:has(> button) { padding-right: var(--pad); }
+.note[data-leaving] { opacity: 0; translate: 0 6px; transition: opacity var(--quick) ease-in, translate var(--quick) ease-in; pointer-events: none; }
+.note > .icon { color: var(--ink-3); }
+.note[data-bad] > .icon { color: var(--danger); }
+.note p { min-width: 0; padding: var(--space-1) 0; overflow-wrap: anywhere; white-space: pre-line; }
+.note button { flex: none; height: var(--size-l); margin-left: var(--space-1); padding: 0 var(--space-3); border-radius: calc(var(--round) - var(--pad)); font-weight: var(--weight-strong); color: var(--accent); }
+.note button:hover { background: var(--hover); }
+
+/* --- On a phone, what opens comes up from below ---------------------------------------------- */
+
+@media (max-width: 860px) {
+  .shade { position: fixed; z-index: var(--z-shade); inset: 0; background: var(--shade); animation: appear var(--base); }
+  /* The page, darkened: see Tint in Hang.tsx. */
+  .tint { position: fixed; top: 0; right: 0; left: 0; display: block; height: max(12px, env(safe-area-inset-top)); background-color: var(--shaded); background-clip: text; pointer-events: none; }
+  .tint-low { top: auto; bottom: 0; height: 12px; }
+
+  /* Twice its name: a panel's own width and room are for a desk. */
+  .hang.hang { --round: var(--radius-xl); --pad: var(--space-2); top: auto !important; bottom: var(--low, 0px); left: 0 !important; right: 0; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall, 100dvh)); padding: var(--space-5) var(--pad) calc(var(--pad) + var(--foot, 0px)); overflow: hidden auto; overscroll-behavior: none; border-radius: var(--round) var(--round) 0 0; box-shadow: none; animation: sheet-in var(--slow) var(--ease); touch-action: pan-y; }
+  /* A grip to pull it down by. */
+  .hang::before { content: ''; position: absolute; z-index: 3; top: var(--space-2); left: calc(50% - 18px); width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--line-2); }
+  .hang[data-side] { --from: 0px; }
+  @keyframes sheet-in { from { translate: 0 100%; } }
+  .hang .row { gap: var(--space-3); min-height: 48px; padding-inline: var(--space-3); font: var(--font-touch); }
+  .hang .picker { max-height: calc(0.72 * var(--tall, 100dvh)); }
+  .hang .picker ul { max-height: none; }
+  .hang .picker input { padding-inline: var(--space-4); }
+
+  .hang.hang:has(> .menu) { --sheet: light-dark(var(--ground), #1b1b1a); display: flex; flex-direction: column; overflow: hidden; background: var(--sheet); }
+  .hang > .menu { --inside: calc(var(--round) - var(--space-2)); min-height: 0; max-width: none; max-height: none; padding: 0; border-radius: var(--inside); outline: none; }
+  .hang > .menu::before, .hang > .menu::after { display: none; }
+  .hang .menu .row-label { max-width: none; }
+  /* What belongs together lies on one card. */
+  .menu-part, .menu-tiles .row { border-radius: var(--inside); background: light-dark(var(--page), #272726); overflow: hidden; }
+  .menu-part + .menu-part, .menu-tiles + .menu-part { margin-top: var(--space-2); }
+  .hang .menu-part .row { margin: 0; border-radius: 0; }
+  .menu .menu-part .row::before { content: none; }
+  .menu-part .row + .row::after { content: ''; position: absolute; top: 0; right: var(--space-3); left: var(--space-3); border-top: 1px solid var(--line); }
+  /* From where the names begin. */
+  .menu-part .row:has(> :is(.icon, .mark, .whose, .dot):first-child) + .row::after { left: calc(var(--space-3) * 2 + 16px); }
+  .menu-tiles { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-2); }
+  .hang .menu-tiles .row { flex-direction: column; justify-content: center; gap: var(--space-1); min-height: 68px; padding: var(--space-2) var(--space-half); font: var(--font-note); }
+  .menu-tiles .row .icon { width: 20px; height: 20px; }
+  .hang .menu-tiles .row-label { flex: none; max-width: 100%; }
+
+  .hang:has(> .menu-beside) { min-height: min(320px, calc(0.6 * var(--tall, 100dvh))); }
+  .hang.menu-beside { position: absolute; z-index: 4; inset: 0 !important; width: auto; max-height: none; box-shadow: none; animation: beside-over var(--slow) var(--ease); }
+  @keyframes beside-over { from { translate: 30% 0; opacity: 0; } }
+  .menu-back { display: flex; flex: none; color: var(--ink-2); }
+  .tip { display: none; }
+}
+
+@media (hover: none) {
+  /* It is where the keys would begin, and there are none. */
+  .menu .row:focus:not(:focus-visible, :active) { background: none; }
+  .menu .row:active { background: var(--press); }
+}
+@media (pointer: coarse) {
+  .row { min-height: var(--size-touch); }
+  .row .caps { display: none; }
+}
+
+/* Corners that begin softly, where the browser draws them. */
+@supports (corner-shape: superellipse(1.5)) {
+  .hang, .dialog, .note, .tip, .row, .menu, .menu-part { corner-shape: superellipse(1.5); }
+}

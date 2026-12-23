@@ -50,6 +50,16 @@ mergeText('怎么煮面', '我怎么煮面', '怎么煮好面'); // '我怎么�
 mergeText('Soup', 'Broth', 'Stew'); // null
 ```
 
+And `follow(was, now)` tells which paragraph is still which after somebody has written on, so
+that a comment or a recording stays with its own. For each one now there is the place it had
+before, or `null` where it is new:
+
+```ts
+import { follow } from 'inkstone-merge';
+
+follow(['The rain falls on the town', 'x'], ['New here', 'x', 'The rain fell on the old town']); // [null, 1, 0]
+```
+
 ## Yjs documents
 
 Yjs brings any two copies of a document together, and every letter survives. Two things

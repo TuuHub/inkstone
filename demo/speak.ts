@@ -11,8 +11,8 @@ import { join } from 'node:path';
 import { createApp } from '#core/server/app.ts';
 import { configFrom } from '#core/server/config.ts';
 import { Folder, openDatabase, pagesFrom } from '#core/server/machine.ts';
-import { readTrack } from '#core/server/speech/sound.ts';
-import { withCues } from '#core/shared/speech.ts';
+import { readMp3 } from '#speech/sound.ts';
+import { withCues } from '#speech/text.ts';
 import { fill } from './fill.ts';
 import { SPEECH_HERE } from './library.ts';
 import { keyOf, saidIn, SOUNDS, soundsHere, type Sounds } from './ready.ts';
@@ -32,7 +32,7 @@ for (const { said, voice } of saidIn(app)) {
   if (!before[key]) {
     const answer = await fetch(`${service}/audio/speech`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: SPEECH_HERE.models.custom, voice, input: withCues(said, () => ' '), response_format: 'mp3' }) });
     if (!answer.ok) throw new Error(`${answer.status} for “${said}”: ${await answer.text()}`);
-    const track = readTrack(await answer.bytes());
+    const track = readMp3(await answer.bytes());
     if (!track) throw new Error(`No MP3 for “${said}”`);
     const file = `${createHash('sha256').update(track.sound).digest('hex').slice(0, 16)}.mp3`;
     writeFileSync(join(SOUNDS, file), track.sound);

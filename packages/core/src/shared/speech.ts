@@ -3,51 +3,9 @@
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
-import { align } from '../../../merge/src/index.ts';
-
-export type Maker = 'gemini' | 'openai' | 'custom';
-export const MAKERS: readonly Maker[] = ['gemini', 'openai', 'custom'];
-
-/** How a voice sounds, in one word: see words.ts. */
-export type Tone = (typeof TONES)[number];
-export const TONES = ['Bright@voice', 'Upbeat@voice', 'Informative@voice', 'Firm@voice', 'Excitable@voice', 'Youthful@voice', 'Breezy@voice', 'Easy-going@voice', 'Breathy@voice', 'Clear@voice', 'Smooth@voice', 'Gravelly@voice', 'Soft@voice', 'Even@voice', 'Mature@voice', 'Forward@voice', 'Friendly@voice', 'Casual@voice', 'Gentle@voice', 'Lively@voice', 'Knowledgeable@voice', 'Warm@voice', 'Natural@voice', 'Calm@voice', 'Low@voice'] as const;
-export interface Voice { id: string; tone: Tone }
-
-/** The first few are shown first. */
-const GEMINI: Voice[] = ([
-  ['Achernar', 'Soft'], ['Sulafat', 'Warm'], ['Vindemiatrix', 'Gentle'], ['Kore', 'Firm'], ['Aoede', 'Breezy'], ['Enceladus', 'Breathy'],
-  ['Zephyr', 'Bright'], ['Puck', 'Upbeat'], ['Charon', 'Informative'], ['Fenrir', 'Excitable'], ['Leda', 'Youthful'], ['Orus', 'Firm'], ['Callirrhoe', 'Easy-going'], ['Autonoe', 'Bright'],
-  ['Iapetus', 'Clear'], ['Umbriel', 'Easy-going'], ['Algieba', 'Smooth'], ['Despina', 'Smooth'], ['Erinome', 'Clear'], ['Algenib', 'Gravelly'], ['Rasalgethi', 'Informative'], ['Laomedeia', 'Upbeat'],
-  ['Alnilam', 'Firm'], ['Schedar', 'Even'], ['Gacrux', 'Mature'], ['Pulcherrima', 'Forward'], ['Achird', 'Friendly'], ['Zubenelgenubi', 'Casual'], ['Sadachbia', 'Lively'], ['Sadaltager', 'Knowledgeable'],
-] as const).map(([id, tone]) => ({ id, tone: `${tone}@voice` }));
-const OPENAI: Voice[] = ([
-  ['marin', 'Natural'], ['cedar', 'Calm'], ['coral', 'Bright'], ['sage', 'Gentle'], ['ash', 'Low'], ['verse', 'Lively'], ['alloy', 'Even'], ['ballad', 'Warm'], ['echo', 'Clear'], ['shimmer', 'Soft'],
-] as const).map(([id, tone]) => ({ id, tone: `${tone}@voice` }));
-
-/** Models come and go every few months, so what is chosen is a line of them, and the newest of it reads. */
-export interface Line { id: string; name: string; /** With its version as the first group. */ fits: RegExp; /** Until its maker was asked which there are. */ known: string }
-export const LINES: Record<Maker, Line[]> = {
-  gemini: [
-    { id: 'flash', name: 'Gemini Flash TTS', fits: /^gemini-(\d+(?:\.\d+)?)-flash-tts$/u, known: 'gemini-3.8-flash-tts' },
-    { id: 'flash-lite', name: 'Gemini Flash-Lite TTS', fits: /^gemini-(\d+(?:\.\d+)?)-flash-lite-tts$/u, known: 'gemini-3.8-flash-lite-tts' },
-  ],
-  openai: [
-    { id: 'mini', name: 'GPT-Realtime mini', fits: /^gpt-realtime-(\d+(?:\.\d+)?)-mini$/u, known: 'gpt-realtime-2.1-mini' },
-    { id: 'full', name: 'GPT-Realtime', fits: /^gpt-realtime-(\d+(?:\.\d+)?)$/u, known: 'gpt-realtime-2.1' },
-  ],
-  custom: [],
-};
-/** As numbers: 3.10 comes after 3.9. */
-const versionOf = ({ fits }: Line, id: string): number[] | null => id.match(fits)?.[1]!.split('.').map(Number) ?? null;
-const later = (a: number[], b: number[]) => a[0]! - b[0]! || (a[1] ?? 0) - (b[1] ?? 0);
-/** Those of a line, the newest first. `there`: what its maker offers, or null while nobody has asked. */
-export function newestOf(line: Line, there: readonly string[] | null): string[] {
-  const own = (there ?? []).flatMap((id) => { const version = versionOf(line, id); return version ? [{ id, version }] : []; });
-  return own.length ? own.sort((a, b) => later(b.version, a.version)).map(({ id }) => id) : [line.known];
-}
-export const lineOf = (maker: Maker, model: string): Line | undefined => LINES[maker].find(({ id }) => id === model);
-
-export const VOICES: Record<Maker, Voice[]> = { gemini: GEMINI, openai: OPENAI, custom: [] };
+import type { Fault } from '../../../speech/src/makers.ts';
+import { splitText } from '../../../speech/src/text.ts';
+import { LINES, MAKERS, VOICES, type Maker } from '../../../speech/src/voices.ts';
 
 /** What of a text is said, besides its paragraphs. */
 export const READS = ['title', 'captions', 'notes', 'tables', 'code'] as const;
@@ -76,7 +34,7 @@ export interface Choice {
 export const NEW_CHOICE: Choice = {
   maker: 'gemini',
   models: { gemini: LINES.gemini[0]!.id, openai: LINES.openai[0]!.id, custom: '' },
-  voices: { gemini: GEMINI[0]!.id, openai: OPENAI[0]!.id, custom: '' },
+  voices: { gemini: VOICES.gemini[0]!.id, openai: VOICES.openai[0]!.id, custom: '' },
   address: '', style: '', says: [], reads: { title: true, captions: false, notes: false, tables: false, code: false }, auto: false, player: 'start', limit: 5,
 };
 /** Who is asked, and where: the owner's alone to say, since it is their key that goes there. */
@@ -108,32 +66,9 @@ export const withChoice = (was: Choice, set: Partial<Choice>): Choice =>
 
 // --- What is said -------------------------------------------------------------------
 
-/** What can be asked for in the middle of a line, in brackets and in any tongue here. */
-export const CUES = { pause: ['停顿', 'pause'], whisper: ['轻声', 'whisper'], sigh: ['叹气', 'sigh'], laugh: ['笑声', 'laugh'] } as const;
-export type Cue = keyof typeof CUES;
-const CUE = new RegExp(`\\[(${Object.values(CUES).flat().join('|')})\\]`, 'giu');
-/** `put`: what a maker wants in its place. */
-export const withCues = (said: string, put: (cue: Cue) => string): string =>
-  said.replace(CUE, (_, name: string) => put((Object.keys(CUES) as Cue[]).find((cue) => (CUES[cue] as readonly string[]).includes(name.toLowerCase()))!))
-    .replace(/[^\S\n]{2,}/gu, ' ').trim();
-
-/** Of a word in letters the whole, and not where it is part of another. */
-export function pronounced(said: string, says: Choice['says']): string {
-  const wanted = says.filter(([word]) => word.trim()).sort(([a], [b]) => b.length - a.length);
-  if (!wanted.length) return said;
-  const quote = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  const edge = (letter: string, look: string) => (/[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u.test(letter) ? look : '');
-  const LETTERS = '[\\p{Script=Latin}\\p{Script=Cyrillic}\\p{Script=Greek}\\p{N}]';
-  const all = new RegExp(wanted.map(([word]) => `${edge(word[0]!, `(?<!${LETTERS})`)}${quote(word)}${edge(word.at(-1)!, `(?!${LETTERS})`)}`).join('|'), 'gu');
-  const spoken = new Map(wanted);
-  return said.replace(all, (word) => spoken.get(word) ?? word);
-}
-
 /** One stretch that is read at a time. `block`: the top-level part of the text it is in, or -1 for the title. */
 export interface Part { block: number; source: string }
 
-/** Longer than this a voice begins to wander. */
-const LONG = 1200;
 const NOTE = /^\s*\[\^[^\]]+\]:\s*/u;
 const NOTES = /\[\^[^\]]+\]/gu;
 const HARD = '\n';
@@ -171,74 +106,21 @@ function saidOf(node: ProseMirrorNode, reads: Reads): string {
   }
 }
 
-/** At the ends of sentences, into pieces no longer than a voice holds. */
-function pieces(said: string): string[] {
-  if (said.length <= LONG) return [said];
-  const out: string[] = [];
-  let now = '';
-  for (const sentence of said.match(/[^。！？!?.\n]*(?:[。！？!?.]+["'”’」』)）]*\s*|\n|$)/gu) ?? []) {
-    if (now && now.length + sentence.length > LONG) { out.push(now.trim()); now = ''; }
-    now += sentence;
-  }
-  return [...out, now.trim()].filter(Boolean);
-}
-
 /** A text in the stretches it is read in. */
 export function partsOf(node: ProseMirrorNode, title: string, reads: Reads): Part[] {
   const parts: Part[] = reads.title && title.trim() ? [{ block: -1, source: clean(title) }] : [];
   node.forEach((child, _, block) => {
     const said = clean(saidOf(child, reads));
     // Marks alone are nothing to read.
-    if (/[\p{L}\p{N}]/u.test(said)) for (const source of pieces(said)) parts.push({ block, source });
+    if (/[\p{L}\p{N}]/u.test(said)) for (const source of splitText(said)) parts.push({ block, source });
   });
   return parts;
-}
-
-/** By how many pairs of letters two are the same, from 0 to 1. */
-function alike(a: string, b: string): number {
-  const pairs = (said: string) => new Set(Array.from({ length: Math.max(1, said.length - 1) }, (_, at) => said.slice(at, at + 2)));
-  const [one, other] = [pairs(a), pairs(b)];
-  return 2 * [...one].filter((pair) => other.has(pair)).length / (one.size + other.size);
-}
-
-/** For each of `now` which of `was` it goes on from, after somebody has written on. */
-export function goesOn(was: readonly string[], now: readonly string[]): (number | null)[] {
-  const from = new Array<number | null>(now.length).fill(null);
-  align(was, now).forEach((at, index) => { if (at !== null) from[at] = index; });
-  // One that moved is still itself, and one that was changed is most like what it was.
-  const free = new Set(was.keys().filter((index) => !from.includes(index)));
-  for (const least of [1, 0.3]) {
-    now.forEach((said, at) => {
-      if (from[at] !== null) return;
-      const [best] = [...free].map((index) => ({ index, like: was[index] === said ? 1 : least === 1 ? 0 : alike(was[index]!, said) })).filter(({ like }) => like >= least).sort((a, b) => b.like - a.like);
-      if (best) { from[at] = best.index; free.delete(best.index); }
-    });
-  }
-  return from;
-}
-
-// --- How long, and for how much ------------------------------------------------------
-
-/** About how many seconds it takes to say. */
-export function secondsOf(said: string): number {
-  const letters = said.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length ?? 0;
-  const words = said.match(/[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}'’]+/gu)?.length ?? 0;
-  const rests = said.match(/[。！？!?.\n；;：:]+/gu)?.length ?? 0;
-  return Math.max(0.6, letters * 0.22 + words * 0.36 + rests * 0.3);
-}
-
-/** Dollars for so many seconds as their makers ask for them, or null where nobody knows. Nobody can be asked: a newer model counts like the one before it. */
-export function priceOf(maker: Maker, model: string, seconds: number, now = Date.now()): number | null {
-  // Dollars a million pieces of sound, and pieces a second.
-  if (maker === 'openai') return seconds * 20 * (model.includes('mini') ? 20 : 64) / 1e6;
-  if (maker === 'gemini') return seconds * 25 * (model.includes('lite') ? 6 : 9) * (now < Date.UTC(2027, 0, 1) ? 1 : 2) / 1e6;
-  return null;
 }
 
 // --- Between the server and the page -------------------------------------------------
 
 /** What went wrong. `said`: in the words of whoever was asked. */
-export interface Trouble { kind: 'key' | 'missing' | 'limit' | 'busy' | 'inside' | 'unreachable' | 'strayed' | 'demo' | 'other'; said?: string }
+export interface Trouble { kind: Fault | 'missing' | 'limit' | 'demo'; said?: string }
 
 /** `made`: it can be heard as it is now. `old`: something about it changed since. */
 export type Stand = 'made' | 'old' | 'none' | 'making';

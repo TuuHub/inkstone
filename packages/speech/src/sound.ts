@@ -2,15 +2,13 @@
 // kept as MP3, which every browser and feed reader plays, and whose pieces can
 // be put behind one another without making them again.
 
-import { Mp3Encoder } from '@breezystack/lamejs';
-
 /** Bits a second. Plenty for a voice. */
 const KBITS = 64;
 const STEP = 1152 * 16;
 
 export interface Sound { mp3: Uint8Array; seconds: number }
 
-const joined = (parts: Uint8Array[]): Uint8Array<ArrayBuffer> => {
+export const joined = (parts: Uint8Array[]): Uint8Array<ArrayBuffer> => {
   const whole = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0));
   let at = 0;
   for (const part of parts) { whole.set(part, at); at += part.length; }
@@ -24,9 +22,11 @@ const word = (bytes: Uint8Array, at: number, letters: string) => [...letters].ev
 const rest = () => new Promise<void>((resolve) => { setTimeout(resolve, 0); });
 
 /** `pcm`: 16 bits each, the lower half first, one channel. */
-export async function encode(pcm: Uint8Array, rate: number): Promise<Uint8Array> {
+export async function encodeMp3(pcm: Uint8Array, rate: number): Promise<Uint8Array> {
   const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
   const all = Int16Array.from({ length: Math.floor(pcm.length / 2) }, (_, index) => view.getInt16(index * 2, true));
+  // It is large, and only needed where sound comes in as waves.
+  const { Mp3Encoder } = await import('@breezystack/lamejs');
   const encoder = new Mp3Encoder(1, rate, KBITS);
   const out: Uint8Array[] = [];
   const add = (piece: Int8Array | Uint8Array) => { if (piece.length) out.push(new Uint8Array(piece.buffer, piece.byteOffset, piece.byteLength).slice()); };
@@ -102,7 +102,7 @@ const tells = (bytes: Uint8Array, frame: Frame) => ['Xing', 'Info'].some((name) 
 
 export interface Track { sound: Uint8Array; frames: Frame[]; seconds: number }
 /** Only what sounds: no covers, no names, nothing about a whole that it will be a part of. Null when it is not MP3. */
-export function readTrack(bytes: Uint8Array): Track | null {
+export function readMp3(bytes: Uint8Array): Track | null {
   let at = 0;
   if (word(bytes, 0, 'ID3')) at = 10 + ((bytes[6]! & 127) << 21 | (bytes[7]! & 127) << 14 | (bytes[8]! & 127) << 7 | (bytes[9]! & 127));
   const frames: Frame[] = [];
@@ -125,20 +125,21 @@ export function readTrack(bytes: Uint8Array): Track | null {
 }
 
 /** Sound of any kind makers send, as it is kept. Null when it is none. `raw`: how fast bare samples are, when they are that. */
-export async function soundFrom(bytes: Uint8Array, raw: number | null = null): Promise<Sound | null> {
+export async function toMp3(bytes: Uint8Array, raw: number | null = null): Promise<Sound | null> {
   const wave = raw ? { pcm: bytes, rate: raw } : readWave(bytes);
-  const track = readTrack(wave ? await encode(wave.pcm, wave.rate) : bytes);
+  const track = readMp3(wave ? await encodeMp3(wave.pcm, wave.rate) : bytes);
   return track && { mp3: track.sound, seconds: track.seconds };
 }
 
-const PAUSE = 0.45;
-
-/** One behind another with a breath between. Says from when to when each is heard. */
-export async function join(sounds: Uint8Array[]): Promise<Sound & { times: [number, number][] }> {
-  const tracks = sounds.map((sound) => readTrack(sound)).filter((track) => track !== null);
+/**
+ * One MP3 behind another without making them again, with so many seconds of `pause` between, and a table on top by which
+ * a player can jump. Says from when to when each is heard. All have to be of one kind, as they are from one voice.
+ */
+export async function joinMp3(sounds: Uint8Array[], { pause = 0.45 }: { pause?: number } = {}): Promise<Sound & { times: [number, number][] }> {
+  const tracks = sounds.map((sound) => readMp3(sound)).filter((track) => track !== null);
   const first = tracks[0]?.frames[0];
   if (!first) throw new Error('There is nothing to hear');
-  const quiet = first.mono ? readTrack(await encode(new Uint8Array(Math.round(first.rate * PAUSE) * 2), first.rate)) : null;
+  const quiet = first.mono && pause > 0 ? readMp3(await encodeMp3(new Uint8Array(Math.round(first.rate * pause) * 2), first.rate)) : null;
   const row = tracks.flatMap((track, index) => (index && quiet ? [quiet, track] : [track]));
   const times: [number, number][] = [];
   let now = 0;

@@ -4,7 +4,8 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { LINES, READS, VOICES, type Choice, type Maker, type SpeechSettings, type Trouble } from '#core/shared/speech.ts';
+import { READS, type Choice, type SpeechSettings, type Trouble } from '#core/shared/speech.ts';
+import { LINES, VOICES, type Maker } from '#speech/voices.ts';
 import { t } from '#core/shared/words.ts';
 import { answers, ask, heard } from './answers.ts';
 import { api, Refused } from './api.ts';
@@ -192,7 +193,7 @@ function Sound({ settings: { choice, tries, ready } }: { settings: SpeechSetting
             {(all ? known : few).map(({ id, tone }) => (
               <div key={id} className="voice" data-on={voices[maker] === id || undefined}>
                 <PlayButton on={heardNow === `voice ${id}`} busy={busy === `voice ${id}`} label={t('Preview {name}', { name: id })} onPress={() => void attempt(`voice ${id}`, id)} />
-                <button type="button" aria-pressed={voices[maker] === id} onClick={() => void choose({ voices: { [maker]: id } })}><b>{id}</b><small>{t(tone)}</small></button>
+                <button type="button" aria-pressed={voices[maker] === id} onClick={() => void choose({ voices: { [maker]: id } })}><b>{id}</b><small>{t(`${tone}@voice`)}</small></button>
               </div>
             ))}
           </div>

@@ -4,7 +4,7 @@
 import type { JSONContent } from '@tiptap/core';
 
 import { besideMark, writeAlign } from './align.ts';
-import { CJK } from './cjk.ts';
+import { CJK } from '../../../../tiptap/src/cjk.ts';
 import { keepDollars } from './paper.ts';
 
 const WIDE = new RegExp(`[${CJK}]`, 'u');

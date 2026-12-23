@@ -4,7 +4,8 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
 import { isBody, langsOf, OWNER, postOfBody, type Post } from '../../shared/model.ts';
 import { may, mayAt, type Permission } from '../../shared/may.ts';
-import { MAKERS, type Maker, type Reading } from '../../shared/speech.ts';
+import { MAKERS, type Maker } from '../../../../speech/src/voices.ts';
+import type { Reading } from '../../shared/speech.ts';
 import type { House } from '../app.ts';
 import { TRY_LIMIT, type PartChange } from '../speech/index.ts';
 import { done, json, no, owner, publishes, runs, sent, writes, type Env } from './door.ts';

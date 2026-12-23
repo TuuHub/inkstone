@@ -47,7 +47,7 @@ function PickDay({ title, action, from, day, answer }: DayQuestion) {
       <form onSubmit={(event) => { event.preventDefault(); if (picked >= from) answer(picked); }}>
         <h2>{title}</h2>
         <input type="date" autoFocus aria-label={title} min={from} value={picked} onChange={(event) => setPicked(event.target.value)} />
-        <div>
+        <div className="dialog-foot">
           <Button kind="plain" onClick={() => answer(null)}>{words.cancel}</Button>
           <Button kind="main" type="submit" disabled={picked < from}>{action}</Button>
         </div>
@@ -78,7 +78,7 @@ export function Over() {
         <Dialog label={asked.title} className="dialog-sure" onClose={() => asked.answer(false)}>
           <h2>{asked.title}</h2>
           {asked.text && <p>{asked.text}</p>}
-          <div>
+          <div className="dialog-foot">
             <Button kind="plain" onClick={() => asked.answer(false)}>{asked.back}</Button>
             <Button kind={asked.kind} autoFocus onClick={() => asked.answer(true)}>{asked.action}</Button>
           </div>

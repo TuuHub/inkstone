@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { countEdits, findEdits } from '../src/client/editor/changes.ts';
+import { countEdits, findEdits } from '#tiptap/index.ts';
 import { Texts } from '#core/server/text.ts';
 
 const texts = new Texts([]);

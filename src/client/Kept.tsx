@@ -62,7 +62,7 @@ export function KeptAt({ onHistory }: { onHistory: () => void }) {
       {(close) => (
         <>
           <p>{toldOf(said)}</p>
-          <Menu onDone={close} items={[{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: onHistory }, { id: 'offline', label: t('Offline mode'), icon: 'cloud-off', checked: offline().on, run: () => openSetting({ section: 'write', name: t('Offline mode'), icon: 'cloud-off' }) }]} />
+          <Menu onDone={close} items={[{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: onHistory }, { id: 'offline', label: t('Offline mode'), icon: 'cloud-off', checked: offline().on, run: () => openSetting({ section: 'write', row: t('Offline mode') }) }]} />
         </>
       )}
     </Pop>

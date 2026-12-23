@@ -7,12 +7,12 @@ const tokens = await Bun.file('packages/ui/src/tokens.css').text();
 
 /** What says each kind of measure, and which names there are to say it with. Only ever lower a number. */
 const BY_HAND = {
-  corners: [218, '--radius-…, or .nest for what lies inside something round'],
-  letters: [192, '--font-…'],
-  room: [835, '--space-…'],
-  shadows: [81, '--shadow, --shadow-edge, --shadow-lift'],
-  layers: [22, '--z-…'],
-  time: [119, '--quick, --base, --slow'],
+  corners: [204, '--radius-…, or .nest for what lies inside something round'],
+  letters: [182, '--font-…'],
+  room: [797, '--space-…'],
+  shadows: [80, '--shadow, --shadow-edge, --shadow-lift'],
+  layers: [17, '--z-…'],
+  time: [109, '--quick, --base, --slow'],
 } as const satisfies Record<string, readonly [number, string]>;
 type Kind = keyof typeof BY_HAND;
 
@@ -58,7 +58,8 @@ test('the parts and their page take everything from the tokens', async () => {
   for (const file of new Bun.Glob('packages/ui/{src,gallery}/**/*.css').scanSync()) {
     const css = await Bun.file(file).text();
     for (const kind of Object.keys(KINDS) as Kind[]) expect([file, kind, byHand(css, kind)]).toEqual([file, kind, 0]);
-    for (const [, name] of css.matchAll(/var\((--[\w-]+)/gu)) if (!['--round', '--pad'].includes(name!)) expect(tokens).toContain(`  ${name}: `);
+    // What a sheet or an element sets for itself, or has an answer for when the page says nothing, is no token.
+    for (const [, name] of css.matchAll(/var\((--[\w-]+)\)/gu)) if (!css.includes(`${name}: `) && !['--round', '--pad'].includes(name!)) expect(tokens).toContain(`  ${name}: `);
   }
 });
 

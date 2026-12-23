@@ -7,16 +7,21 @@ import { Plugin } from '@tiptap/pm/state';
 
 const LOOK_MS = 50;
 
-export const Composing = Extension.create<{ hold: (() => () => void) | null }>({
+export interface ComposingOptions {
+  /** Called when a word is begun. Keep what others write waiting, and let go of it when what this gives back is called. */
+  hold: (() => () => void) | null;
+}
+
+export const Composing = Extension.create<ComposingOptions>({
   name: 'composing',
   addOptions: () => ({ hold: null }),
   addProseMirrorPlugins() {
     const { hold } = this.options;
     if (!hold) return [];
     let end: (() => void) | null = null;
-    let timer = 0;
+    let timer: ReturnType<typeof setInterval> | undefined;
     let quiet = 0;
-    const stop = () => { window.clearInterval(timer); timer = 0; end?.(); end = null; };
+    const stop = () => { clearInterval(timer); timer = undefined; end?.(); end = null; };
     return [new Plugin({
       props: {
         handleDOMEvents: {
@@ -24,7 +29,7 @@ export const Composing = Extension.create<{ hold: (() => () => void) | null }>({
             quiet = 0;
             end ??= hold();
             // Not every keyboard says that it is done. The editor knows, and needs a moment to read the word.
-            timer ||= window.setInterval(() => {
+            timer ??= setInterval(() => {
               quiet = view.composing ? 0 : quiet + 1;
               if (quiet > 1) stop();
             }, LOOK_MS);
