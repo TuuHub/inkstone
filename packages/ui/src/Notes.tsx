@@ -46,7 +46,7 @@ const goOn = () => { for (const note of notes) if (!note.leaving) wait(note, las
 export function Notes() {
   const shown = React.useSyncExternalStore((listener) => { noteListeners.add(listener); return () => noteListeners.delete(listener); }, () => notes);
   return (
-    <div className="notes" role="status" aria-live="polite" onPointerEnter={stay} onPointerLeave={goOn} onFocus={stay} onBlur={goOn}>
+    <div className="said" role="status" aria-live="polite" onPointerEnter={stay} onPointerLeave={goOn} onFocus={stay} onBlur={goOn}>
       {shown.map((note) => (
         <div key={note.id} className="note" data-bad={note.bad || undefined} data-leaving={note.leaving || undefined} inert={note.leaving}>
           {(note.icon ?? note.bad) && <Icon name={note.icon ?? 'warn'} />}

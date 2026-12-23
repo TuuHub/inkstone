@@ -108,7 +108,7 @@
 
 /* --- What just happened -------------------------------------------------------------------- */
 
-.notes { position: fixed; z-index: var(--z-note); right: 0; bottom: calc(var(--low, 0px) + max(var(--space-5), var(--foot, 0px))); left: 0; display: grid; justify-items: center; gap: var(--space-2); pointer-events: none; }
+.said { position: fixed; z-index: var(--z-note); right: 0; bottom: calc(var(--low, 0px) + max(var(--space-5), var(--foot, 0px))); left: 0; display: grid; justify-items: center; gap: var(--space-2); pointer-events: none; }
 .note { --round: var(--radius-m); --pad: var(--space-1); display: flex; align-items: center; gap: var(--space-2); min-height: 40px; max-width: min(440px, calc(100vw - 32px)); padding: var(--pad) var(--space-4); border-radius: var(--round); background: var(--raise); box-shadow: var(--shadow); color: var(--ink); animation: rise var(--base) var(--ease); pointer-events: auto; }
 .note:has(> button) { padding-right: var(--pad); }
 .note[data-leaving] { opacity: 0; translate: 0 6px; transition: opacity var(--quick) ease-in, translate var(--quick) ease-in; pointer-events: none; }
