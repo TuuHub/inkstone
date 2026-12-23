@@ -45,6 +45,8 @@ A code block shows its language in the corner: click it to choose another, and t
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 
+What you copy keeps its look where that is possible. A chat or a terminal takes words alone: there, lists come with `-` and `1.`, and tables with tabs between their cells.
+
 ## Lead to another post
 
 Press `@`, or type `[[`, and a part of its title. For words that are there already, select them, press `⌘K` and type the title in place of an address. A post's own address in Inkstone, pasted into the text, becomes its title too.

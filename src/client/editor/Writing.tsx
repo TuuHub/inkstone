@@ -1,6 +1,7 @@
 // The text itself: one language of one post, on its shared document.
 
 import type { Editor } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { Placeholder } from '@tiptap/extensions';
@@ -16,7 +17,7 @@ import { CODE, textNodes } from '#core/shared/text/nodes.ts';
 import type { Numbering } from '#core/shared/text/numbering.ts';
 import { CiteNode } from '#core/shared/text/paper.ts';
 import { t } from '#core/shared/words.ts';
-import { Changes, CjkTyping, Composing, showChanges } from '#tiptap/index.ts';
+import { Changes, CjkTyping, Composing, PlainCopy, showChanges } from '#tiptap/index.ts';
 import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
 import { rise, touch } from '../keyboard.ts';
@@ -69,6 +70,8 @@ import { Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
 
 /** What a text can hold by itself. */
 const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'left', 'center', 'right', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
+/** What a block says that is not in its text, for a place that takes words alone. */
+const saidBeside = ({ type: { name }, attrs }: ProseMirrorNode): string => String((name === 'toggle' ? attrs.summary : name === 'table' ? attrs.caption : name === 'bookmark' ? attrs.url : name === 'embed' ? attrs.src : '') ?? '');
 const refuse = () => Promise.reject(new Error('Nowhere to keep it'));
 
 export interface WritingProps {
@@ -187,6 +190,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       Maths, Equation, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
       Lint.configure({ grammar: grammarNow }),
       Changes.configure({ deletedBlock: () => t('Deleted block') }),
+      PlainCopy.configure({ about: saidBeside }),
       Find,
       Align,
       Composing.configure({ hold: () => sync.compose(body) }),
