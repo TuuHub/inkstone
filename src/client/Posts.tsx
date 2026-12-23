@@ -32,7 +32,7 @@ const inMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
 const inDay = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
 const inWeek = new Intl.DateTimeFormat(locale, { weekday: 'short' });
 const inDiary = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', weekday: 'short' });
-const EMPTY: Partial<Record<Shelf, string>> = { all: t('Blank paper'), drafts: t('No drafts'), published: t('Nothing published yet') };
+const EMPTY: Partial<Record<Shelf, string>> = { all: t('Blank paper'), drafts: t('No drafts'), published: t('Nothing published yet'), waiting: t('All caught up'), archived: t('Nothing archived') };
 const year = new Intl.DateTimeFormat(locale, { year: 'numeric' });
 const longMonth = new Intl.DateTimeFormat(locale, { month: 'long' });
 const longerMonth = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
@@ -173,6 +173,8 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const asked = shelf === 'waiting' ? wants : [];
   const jobs = shelf === 'waiting' ? wholes(shown.filter((post) => allows(world, 'write', post))) : [];
   const writes = allows(world, 'write', at);
+  /** Where a new one would show. */
+  const begins = writes && (shelf === 'all' || shelf === 'drafts');
   const begin = () => newPost(world, { space: at });
   const narrow = useMedia(NARROW);
   const { openCommand, tabs } = useShell();
@@ -194,8 +196,8 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
         <div className="blank blank-ink">
           <Ink />
           <h2>{EMPTY[shelf] ?? t('Nothing here yet')}</h2>
-          {writes && (shelf === 'all' || shelf === 'drafts') && <Button kind="main" onClick={begin}>{newLabel(space)}</Button>}
-          {space.kind === 'site' && writes && !posts.length && <Link to={to.settings('data')}>{t('Import')}</Link>}
+          {begins && <Button kind="main" onClick={begin}>{newLabel(space)}</Button>}
+          {begins && space.kind === 'site' && !posts.length && <Link to={to.settings('data')}>{t('Import')}</Link>}
         </div>
       )}
     </div>

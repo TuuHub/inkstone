@@ -1376,6 +1376,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-caption a { text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .ed-caption a:hover { color: var(--ink-2); text-decoration-color: currentColor; }
 .ed-caption::before { content: var(--number, none); margin-inline-end: 0.5em; font-weight: 600; color: var(--ink-2); }
+.ed-caption:not([data-empty]) > [data-node-view-content-react] { display: inline; }
 .ed-caption[data-empty] { position: relative; }
 .ed-caption[data-empty]::before { content: var(--number, attr(data-placeholder)); position: absolute; inset-inline: 0; margin: 0; font-weight: 420; color: inherit; opacity: var(--numbered, 0); pointer-events: none; transition: opacity var(--quick); }
 [data-numbered] .ed-caption[data-empty]::before { font-weight: 600; color: var(--ink-2); }
@@ -2300,9 +2301,19 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-bar:not(.agent-open) .agent-said p { font-size: 13px; }
   .part-foot { gap: 0; }
   .part-foot .button-icon { width: 30px; }
-  .want { flex-wrap: wrap; }
-  .want-text { flex: 1 0 calc(100% - 48px); padding-right: 0; }
-  .want > .button:first-of-type { margin-left: auto; }
+}
+
+/* The narrowest phones: four words in a row, or a name and three. */
+@media (max-width: 374px) {
+  .dialog .segments { font: var(--font-touch-small); }
+  .set-fold > .set-row .segments:lang(zh) button { padding-inline: var(--space-1); }
+}
+@media (max-width: 560px) {
+  /* What is to be done stands under what it is about. */
+  .want { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--space-3); }
+  .want-text { flex: 1 0 calc(100% - 34px - 2 * var(--space-2)); padding-right: 0; }
+  /* Of three and more the faces are enough, or they take the whole line. */
+  .meta-by > .whose:has(> :nth-child(3)) + span { position: absolute; clip-path: inset(50%); }
 }
 
 @media (pointer: coarse) {
@@ -2344,8 +2355,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .ed-bar form button { padding: 0 10px; }
   .ed-bar-kind .icon:last-child { display: none; }
   .ed-bar-line { margin: 0 2px; }
-  /* Of three and more the faces are enough, or they take the whole line. */
-  .meta-by > .whose:has(> :nth-child(3)) + span { position: absolute; clip-path: inset(50%); }
+  .meta { column-gap: var(--space-3); }
   .meta button { position: relative; }
   .meta button::before { content: ''; position: absolute; inset: -6px 0; }
   /* Nothing hovers here, so what waits for a pointer cannot. */
