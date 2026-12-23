@@ -211,8 +211,8 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
   lines?: boolean;
   /** Only to be read. */
   fixed?: boolean;
-  /** Enter, or ↓ from the end: on to whatever comes next. */
-  onDown?: () => void;
+  /** Enter, or ↓ from the end: on to whatever comes next. `entered`: by Enter. */
+  onDown?: (entered: boolean) => void;
   onBlur?: () => void;
   ref?: React.RefObject<HTMLTextAreaElement | null>;
 }) {
@@ -265,7 +265,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
         const atEnd = selectionStart === text.length && selectionEnd === text.length;
         if (event.key === 'Enter' || (event.key === 'ArrowDown' && atEnd && onDown)) {
           event.preventDefault();
-          onDown?.();
+          onDown?.(event.key === 'Enter');
         }
       }}
     />

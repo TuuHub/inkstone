@@ -104,6 +104,32 @@ test('lines stand in the middle, and words are found and replaced', async ({ ins
   await expect(text).toContainText('The rain came. The rain went.');
 });
 
+test('hands that know Markdown get what they mean', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('```js let a');
+  // Above code there is no line to click on.
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Open README.md, see https://example.com/a, and go on');
+  await expect(text.locator('p').first()).toHaveText('Open README.md, see https://example.com/a, and go on');
+  await expect(text.locator('a')).toHaveText(['https://example.com/a']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('```');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- [ ] one');
+  await expect(text.locator('pre')).toHaveText('let a');
+  await expect(text.locator('ul[data-type="taskList"] li')).toHaveCount(1);
+  // The other way round, and by one step at a time.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.locator('ul[data-type="taskList"]')).toHaveCount(0);
+});
+
 test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();

@@ -139,8 +139,11 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     return onScroll(scroller, read);
   }, [scroller]);
 
-  const toText = () => {
+  /** `entered`: with Enter, which asks for a line. Above code, a table or a picture there is no other way to get one. */
+  const toText = (entered = false) => {
     if (!editor) return;
+    const { doc: words, schema } = editor.state;
+    if (entered && writes && !(words.firstChild?.isTextblock && !words.firstChild.type.spec.code)) editor.view.dispatch(editor.state.tr.insert(0, schema.nodes.paragraph!.create()));
     // At once: Tiptap's own focus waits a frame, and a fast typist does not.
     editor.view.dispatch(editor.state.tr.setSelection(Selection.atStart(editor.state.doc)).scrollIntoView());
     editor.view.focus();
