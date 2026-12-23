@@ -1063,7 +1063,7 @@ export class Agents {
         },
       },
       ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), own: this.own, change: this.change }, agent),
-      ...widgetTools(this.widgets, this.texts, this.config),
+      ...(this.widgets.able ? widgetTools(this.widgets, this.texts, this.config) : []),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),
     ];

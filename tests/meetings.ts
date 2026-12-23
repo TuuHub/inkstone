@@ -4,7 +4,7 @@
 
 import * as Y from 'yjs';
 
-import { meet } from '../src/shared/text/meet.ts';
+import { meet } from '#core/shared/text/meet.ts';
 import { drop, joinUp, line, part, plain, swap, turn, words, write } from './fakes.ts';
 
 const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };

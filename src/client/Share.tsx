@@ -4,9 +4,9 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { LENDS, seesPost, seesSpace, type Permission } from '../shared/may.ts';
-import { below, isByHand, isLent, OWNER, type Post, type Shared, type ShareHow, type Space } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { LENDS, seesPost, seesSpace, type Permission } from '#core/shared/may.ts';
+import { below, isByHand, isLent, OWNER, type Post, type Shared, type ShareHow, type Space } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { ask, askAgain, useAskAgain } from './answers.ts';
 import { api, Refused, type Member } from './api.ts';
 import { Ask } from './Docs.tsx';

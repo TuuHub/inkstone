@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from './icons.tsx';
 import { KEYS, PARTS, useFirst, type Part } from './shortcuts.ts';
 import { Button, composing, Keys, useMore } from './ui/ui.tsx';

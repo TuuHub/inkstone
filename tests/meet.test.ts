@@ -4,8 +4,8 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { overruledBy } from '../src/shared/text/lost.ts';
-import { meet } from '../src/shared/text/meet.ts';
+import { overruledBy } from '#core/shared/text/lost.ts';
+import { meet } from '#core/shared/text/meet.ts';
 import { add, all, drop, joinUp, line, part, swap, turn, words, write, type Hand } from './fakes.ts';
 import { meeting } from './meetings.ts';
 

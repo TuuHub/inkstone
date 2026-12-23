@@ -1,4 +1,4 @@
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 
 /** What the fields of a post are called, by the name before the language. */
 export const FIELD_NAMES: Record<string, string> = {

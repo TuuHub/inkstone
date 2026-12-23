@@ -18,15 +18,15 @@ writeFileSync(join(dist, 'parts/index.json'), JSON.stringify(PARTS));
 writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: { Heart: 'heart', Moon: 'moon' }, nodes: { heart: [['path', { d: 'M1 1' }]], moon: [['path', { d: 'M2 2' }]] } }));
 for (const name of Object.keys(PARTS)) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
-const { BLOCKS } = await import('../src/shared/protocol.ts');
-const { codeIn, kindOf, runs, titleOf } = await import('../src/shared/text/widget-code.ts');
-const { WIDGET_WIDTHS, widgetRoom, withRoom } = await import('../src/shared/text/widgets.ts');
-const { designWidget } = await import('../src/server/ask.ts');
-const { configFrom } = await import('../src/server/config.ts');
-const { openDatabase, start, Folder } = await import('../src/server/machine.ts');
-const { Texts } = await import('../src/server/text.ts');
-const { bring } = await import('../src/server/widgets/bring.ts');
-type Config = import('../src/server/config.ts').Config;
+const { BLOCKS } = await import('#core/shared/protocol.ts');
+const { codeIn, kindOf, runs, titleOf } = await import('#core/shared/text/widget-code.ts');
+const { WIDGET_WIDTHS, widgetRoom, withRoom } = await import('#core/shared/text/widgets.ts');
+const { designWidget } = await import('#core/server/ask.ts');
+const { configFrom } = await import('#core/server/config.ts');
+const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
+const { Texts } = await import('#core/server/text.ts');
+const { bring } = await import('#core/server/widgets/bring.ts');
+type Config = import('#core/server/config.ts').Config;
 
 const port = 4793;
 const origin = `http://localhost:${port}`;

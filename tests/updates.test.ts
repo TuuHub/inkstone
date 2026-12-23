@@ -5,9 +5,9 @@ import { afterAll, expect, setSystemTime, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { openDatabase } from '../src/server/machine.ts';
-import { latest, Updates } from '../src/server/updates.ts';
-import { HOME, isNewer, isReleased } from '../src/shared/version.ts';
+import { openDatabase } from '#core/server/machine.ts';
+import { latest, Updates } from '#core/server/updates.ts';
+import { HOME, isNewer, isReleased } from '#core/shared/version.ts';
 import { Place } from './fakes.ts';
 
 const HOUR = 3_600_000;

@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { inkstone } from '../packages/site/src/index.ts';
-import type { Published } from '../src/server/release.ts';
-import { openDatabase, readConfig, start } from '../src/server/machine.ts';
-import { addressOf, MAIN, NEW_SPACE, readFields } from '../src/shared/model.ts';
+import type { Published } from '#core/server/release.ts';
+import { openDatabase, readConfig, start } from '#core/server/machine.ts';
+import { addressOf, MAIN, NEW_SPACE, readFields } from '#core/shared/model.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
 writeFileSync(join(folder, 'index.html'), '<!doctype html><title>Inkstone</title>');

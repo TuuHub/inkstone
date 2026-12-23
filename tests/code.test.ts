@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
-import { codeHtml, partsOf } from '../src/shared/text/code.ts';
-import { languageOf, LANGUAGES, languageTitle } from '../src/shared/text/languages.ts';
+import { codeHtml, partsOf } from '#core/shared/text/code.ts';
+import { languageOf, LANGUAGES, languageTitle } from '#core/shared/text/languages.ts';
 
 const SAMPLE = 'const wet = "a < b && c";\n// \'drip\' & drop\nfunction pour(x) { return `${x} mm`; }\n';
 const plain = (html: string) => html.replace(/<[^>]*>/gu, '').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replaceAll('&amp;', '&');

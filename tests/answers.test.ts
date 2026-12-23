@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import { asText, FILES, readAnswers, writeTypes } from '../packages/client/make.ts';
 import { inkstone, InkstoneError, type Operations } from '../packages/client/src/index.ts';
-import ANSWERS from '../src/server/answers.json';
+import ANSWERS from '#core/server/answers.json';
 import { Place } from './fakes.ts';
 import { misfits } from './fits.ts';
 

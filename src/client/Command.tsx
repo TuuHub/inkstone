@@ -1,7 +1,7 @@
 import * as React from 'react';
 
-import { isLent, langsOf, postOfBody, type Post } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { isLent, langsOf, postOfBody, type Post } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { archive, copyUrl, newPost } from './actions.ts';
 import { useShell } from './shell.ts';
 import { DOCS } from './Docs.tsx';

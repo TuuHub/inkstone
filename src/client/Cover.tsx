@@ -1,9 +1,9 @@
 import * as React from 'react';
 
-import { lineOf, readLine } from '../shared/caption.ts';
-import type { Post, PostFields } from '../shared/model.ts';
-import { atWidth } from '../shared/pictures.ts';
-import { t } from '../shared/words.ts';
+import { lineOf, readLine } from '#core/shared/caption.ts';
+import type { Post, PostFields } from '#core/shared/model.ts';
+import { atWidth } from '#core/shared/pictures.ts';
+import { t } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { Caption, CaptionField } from './CaptionField.tsx';
 import { canCrop, Crop } from './Crop.tsx';

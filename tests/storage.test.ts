@@ -10,13 +10,13 @@ import * as Y from 'yjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-files-'));
 process.env.DATA_DIR ??= folder;
-const { Files } = await import('../src/server/files.ts');
-const { Folder, openDatabase } = await import('../src/server/machine.ts');
-const { NEW } = await import('../src/shared/model.ts');
-const { moveIn } = await import('../src/server/home.ts');
-const { Store } = await import('../src/server/store.ts');
-const { Texts } = await import('../src/server/text.ts');
-const { bucketFrom, regionOf } = await import('../src/server/s3.ts');
+const { Files } = await import('#core/server/files.ts');
+const { Folder, openDatabase } = await import('#core/server/machine.ts');
+const { NEW } = await import('#core/shared/model.ts');
+const { moveIn } = await import('#core/server/home.ts');
+const { Store } = await import('#core/server/store.ts');
+const { Texts } = await import('#core/server/text.ts');
+const { bucketFrom, regionOf } = await import('#core/server/s3.ts');
 
 interface Kept { body: Uint8Array; type: string }
 const kept = new Map<string, Kept>();

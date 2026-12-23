@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { sentence, t } from '../shared/words.ts';
+import { sentence, t } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { titleOf } from './library.tsx';
 import { ByMark } from './Marks.tsx';

@@ -3,8 +3,8 @@
 // Docusaurus, VuePress and MkDocs, the comments of Obsidian. Each becomes what
 // a text here is written with. One that is not known stays as it stands.
 
-import { withName } from '../../shared/text/info.ts';
-import { ALERTS } from '../../shared/text/markdown.ts';
+import { withName } from '#core/shared/text/info.ts';
+import { ALERTS } from '#core/shared/text/markdown.ts';
 
 /** Code is what it is, with whatever signs are in it. */
 export const CODE = /^([^\S\n]*)(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?\n)??[^\S\n]*\2[^\n]*$|(?<!`)(`+)(?!`)[^\n]*?(?<!`)\3(?!`)/gmu;

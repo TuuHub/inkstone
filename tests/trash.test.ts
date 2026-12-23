@@ -6,10 +6,10 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as Y from 'yjs';
 
-import { openDatabase } from '../src/server/machine.ts';
-import { moveIn } from '../src/server/home.ts';
-import { Store } from '../src/server/store.ts';
-import type { Op, Tx } from '../src/shared/protocol.ts';
+import { openDatabase } from '#core/server/machine.ts';
+import { moveIn } from '#core/server/home.ts';
+import { Store } from '#core/server/store.ts';
+import type { Op, Tx } from '#core/shared/protocol.ts';
 import { Browser, line, Place, settled, until, words, write, type Tab } from './fakes.ts';
 
 type Any = Record<string, any>;

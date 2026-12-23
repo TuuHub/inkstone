@@ -352,6 +352,15 @@ export class Auth {
     return this.allowAgent(known.id, { may, without, asks, spaces }) ? { ...known, may, without, asks, spaces } : null;
   }
 
+  /** A new key for the one of this name, which stays in the spaces it was put in. The key it had before is good no more. */
+  keyFor(name: string, may: Permission): string | null {
+    const agent = this.agentNamed(name, may, this.agents().find((one) => one.name === cleanName(name))?.spaces ?? null);
+    if (!agent) return null;
+    const key = secret('ink_');
+    this.db.query('UPDATE agents SET hash = ? WHERE id = ?').run(hash(key), agent.id);
+    return key;
+  }
+
   allowAgent(id: string, leave: Leave): boolean {
     const agent = this.agents().find((entry) => entry.id === id);
     if (!agent || !isLeave(leave)) return false;

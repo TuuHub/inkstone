@@ -2,11 +2,11 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import { aboutFile, nameAt, PAPER_ENDINGS, titleFrom, withName } from '../../../shared/attachments.ts';
-import { AudioNode, FileNode, VideoNode, type FileFace, type Width } from '../../../shared/text/cards.ts';
-import { embedOf } from '../../../shared/text/embeds.ts';
-import { musicFromAddress } from '../../../shared/text/music-input.ts';
-import { t } from '../../../shared/words.ts';
+import { aboutFile, nameAt, PAPER_ENDINGS, titleFrom, withName } from '#core/shared/attachments.ts';
+import { AudioNode, FileNode, VideoNode, type FileFace, type Width } from '#core/shared/text/cards.ts';
+import { embedOf } from '#core/shared/text/embeds.ts';
+import { musicFromAddress } from '#core/shared/text/music-input.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from '../../icons.tsx';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';

@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { api, type Asking, type Permission, type Problem } from './api.ts';
 import { AgentMark, Logo } from './Marks.tsx';
 import { Levels } from './parts.tsx';

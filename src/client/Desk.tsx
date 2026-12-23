@@ -9,8 +9,8 @@ import { updateYFragment } from '@tiptap/y-tiptap';
 import * as React from 'react';
 import * as Y from 'yjs';
 
-import { NEW_SETTINGS } from '../shared/model.ts';
-import { t, tongue } from '../shared/words.ts';
+import { NEW_SETTINGS } from '#core/shared/model.ts';
+import { t, tongue } from '#core/shared/words.ts';
 import { answers } from './answers.ts';
 import { copyOf, keepCopy, turnOf } from './copies.ts';
 import type { Doc } from './docs.ts';

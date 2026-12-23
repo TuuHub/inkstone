@@ -1,7 +1,7 @@
 // What somebody picked or dropped, whatever it is, as one shelf of posts.
 
-import { takeBlock } from '../../shared/blocks/file.ts';
-import { listed } from '../../shared/words.ts';
+import { takeBlock } from '#core/shared/blocks/file.ts';
+import { listed } from '#core/shared/words.ts';
 import { ASIDE } from './folder.ts';
 import { readGhost } from './ghost.ts';
 import { readMarkdown, readPage } from './pages.ts';

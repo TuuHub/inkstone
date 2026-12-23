@@ -5,11 +5,11 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { CARDS } from '../../shared/blocks/cards.ts';
-import { CARD_SERVICE, hasThemes, readCard } from '../../shared/card.ts';
-import { isDated, isZone, MAIN, type SettingsFields, type Space } from '../../shared/model.ts';
-import { placesOf } from '../../shared/says.ts';
-import { t } from '../../shared/words.ts';
+import { CARDS } from '#core/shared/blocks/cards.ts';
+import { CARD_SERVICE, hasThemes, readCard } from '#core/shared/card.ts';
+import { isDated, isZone, MAIN, type SettingsFields, type Space } from '#core/shared/model.ts';
+import { placesOf } from '#core/shared/says.ts';
+import { t } from '#core/shared/words.ts';
 import { ask, askAgain, useAskAgain } from '../answers.ts';
 import { api, Refused, type SiteLinks } from '../api.ts';
 import { CardLooks, CardPicks } from '../Card.tsx';

@@ -8,11 +8,11 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import type { Part } from '../../shared/text/code.ts';
-import { codeInfo, withLanguage, withName } from '../../shared/text/info.ts';
-import { languageOf, LANGUAGES, languageTitle } from '../../shared/text/languages.ts';
-import { CodeNode } from '../../shared/text/nodes.ts';
-import { t } from '../../shared/words.ts';
+import type { Part } from '#core/shared/text/code.ts';
+import { codeInfo, withLanguage, withName } from '#core/shared/text/info.ts';
+import { languageOf, LANGUAGES, languageTitle } from '#core/shared/text/languages.ts';
+import { CodeNode } from '#core/shared/text/nodes.ts';
+import { t } from '#core/shared/words.ts';
 import { Button, Picker, Pop, say } from '../ui/ui.tsx';
 
 // --- Colours --------------------------------------------------------------------------
@@ -24,7 +24,7 @@ const views = new Set<EditorView>();
 const key = new PluginKey<DecorationSet>('code');
 /** Asked for once, and every text that is open then gets its colours. */
 const fetchGrammars = () => {
-  coming ??= import('../../shared/text/code.ts').then((module) => {
+  coming ??= import('#core/shared/text/code.ts').then((module) => {
     partsOf = module.partsOf;
     for (const view of views) view.dispatch(view.state.tr.setMeta(key, true).setMeta('addToHistory', false));
   }, () => { coming = null; });

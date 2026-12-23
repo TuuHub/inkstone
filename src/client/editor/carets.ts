@@ -8,7 +8,7 @@ import { absolutePositionToRelativePosition, relativePositionToAbsolutePosition,
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import * as Y from 'yjs';
 
-import type { Caret } from '../../shared/protocol.ts';
+import type { Caret } from '#core/shared/protocol.ts';
 
 export interface Shown { line: string; name: string; hue: number; caret: Caret; moves: number }
 export interface CaretHost {

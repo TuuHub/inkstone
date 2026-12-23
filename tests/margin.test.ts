@@ -2,9 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { Fragment } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
-import { Texts } from '../src/server/text.ts';
-import { hunks, makeHunk, pieces } from '../src/shared/text/hunks.ts';
-import { findPlace, makePlace } from '../src/shared/text/places.ts';
+import { Texts } from '#core/server/text.ts';
+import { hunks, makeHunk, pieces } from '#core/shared/text/hunks.ts';
+import { findPlace, makePlace } from '#core/shared/text/places.ts';
 
 const texts = new Texts([]);
 const write = (markdown: string) => {

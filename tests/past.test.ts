@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 
-import type { Past } from '../src/shared/past.ts';
+import type { Past } from '#core/shared/past.ts';
 import { Browser, Place, settled } from './fakes.ts';
 
 const places: Place[] = [];

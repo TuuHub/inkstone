@@ -2,9 +2,9 @@
 
 import type { Editor } from '@tiptap/core';
 
-import { inLang, type Post } from '../../shared/model.ts';
-import { linkTo, readPostLink } from '../../shared/text/posts.ts';
-import { t } from '../../shared/words.ts';
+import { inLang, type Post } from '#core/shared/model.ts';
+import { linkTo, readPostLink } from '#core/shared/text/posts.ts';
+import { t } from '#core/shared/words.ts';
 import { titleOf, type World } from '../library.tsx';
 import { roomName } from '../Reach.tsx';
 import { icon, matchItems, type SlashItem } from './Slash.tsx';

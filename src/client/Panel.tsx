@@ -1,9 +1,9 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { ownKey } from '../shared/fields.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isLent, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
-import { t, titled } from '../shared/words.ts';
+import { ownKey } from '#core/shared/fields.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isLent, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '#core/shared/model.ts';
+import { t, titled } from '#core/shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
 import { Answer } from './Fields.tsx';

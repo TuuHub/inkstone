@@ -5,7 +5,7 @@
 // Nothing in it can reach the site it stands on: the frame has no origin.
 
 import { codeIn, kindOf, titleOf, WIDGET_TYPES, type Note } from '../../shared/text/widget-code.ts';
-import type { Pages } from '../app.ts';
+import { NO_PAGES, type Pages } from '../app.ts';
 import type { Database } from '../db.ts';
 import type { Files } from '../files.ts';
 import { LIBRARIES } from './bring.ts';
@@ -34,6 +34,9 @@ export class Widgets {
   private parts: Promise<Parts> | null = null;
 
   constructor(private db: Database, private files: Files, private pages: Pages, private origin: string) {}
+
+  /** Whether the libraries they are made of are here. They come with the app's pages. */
+  get able(): boolean { return this.pages !== NO_PAGES; }
 
   /** What the build brings. */
   private load(): Promise<Parts> {

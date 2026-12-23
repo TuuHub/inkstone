@@ -58,7 +58,7 @@ export function readContainer(source: string): Container | null {
   return null;
 }
 
-interface Lexer { inlineTokens: (source: string) => MarkdownToken[]; blockTokens: (source: string) => MarkdownToken[] }
+export interface Lexer { inlineTokens: (source: string) => MarkdownToken[]; blockTokens: (source: string) => MarkdownToken[] }
 
 /** Teaches the Markdown reader one container. `split` takes apart what it holds. */
 export function containerTokenizer(name: string, holds: 'line' | 'blocks', split: (inside: string) => { text: string; more?: object } = (text) => ({ text })) {

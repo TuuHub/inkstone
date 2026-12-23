@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { Headings } from '../src/server/headings.ts';
+import { Headings } from '#core/server/headings.ts';
 
 const named = (html: string) => { const headings = new Headings(html); return { html: headings.name(html), found: headings.found }; };
 

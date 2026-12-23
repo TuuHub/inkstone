@@ -11,10 +11,10 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
-import { t } from '../../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from '../icons.tsx';
-import { drawFace, offerFaces } from '../../shared/face/draw.ts';
-import { drawnAt, drawnIn, lookOf } from '../../shared/face/address.ts';
+import { drawFace, offerFaces } from '#core/shared/face/draw.ts';
+import { drawnAt, drawnIn, lookOf } from '#core/shared/face/address.ts';
 import { isPicture, keepFace, PICTURES, pictureUrl, whyNotSent } from '../sync/files.ts';
 import { say } from '../ui/ui.tsx';
 

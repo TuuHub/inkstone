@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { t } from '../../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import type { IconName } from '../icons.tsx';
 import { SetRow } from '../parts.tsx';
 import { Refused } from '../api.ts';

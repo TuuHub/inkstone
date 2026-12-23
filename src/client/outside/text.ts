@@ -5,12 +5,12 @@ import { DOMParser as ProseMirrorParser, Node as ProseMirrorNode, type Schema } 
 import { updateYFragment } from '@tiptap/y-tiptap';
 import type * as Y from 'yjs';
 
-import type { Credit, PostFields } from '../../shared/model.ts';
-import { checkDirective } from '../../shared/text/directives.ts';
-import { embedOf } from '../../shared/text/embeds.ts';
-import { markOf, type DirectiveGrammar } from '../../shared/text/grammar.ts';
-import { plainText } from '../../shared/text/markdown.ts';
-import { musicFromAddress } from '../../shared/text/music-input.ts';
+import type { Credit, PostFields } from '#core/shared/model.ts';
+import { checkDirective } from '#core/shared/text/directives.ts';
+import { embedOf } from '#core/shared/text/embeds.ts';
+import { markOf, type DirectiveGrammar } from '#core/shared/text/grammar.ts';
+import { plainText } from '#core/shared/text/markdown.ts';
+import { musicFromAddress } from '#core/shared/text/music-input.ts';
 import { bring, settleHeadings } from './bring.ts';
 import { settleOffice } from './office.ts';
 

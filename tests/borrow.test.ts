@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { borrow, type Said } from '../src/server/borrow.ts';
+import { borrow, type Said } from '#core/server/borrow.ts';
 
 const was: Said = { title: 'Before', html: '<p>The first line of it.</p><h2>One</h2><p>And the last.</p>', description: 'What it was about', publishedAt: '2026-01-02T03:04:05Z', shareImage: 'https://a.b/old.jpg', lang: 'en' };
 const now: Said = { title: 'After <all>', html: '<p>New words.</p><h2>Two</h2><h3>Three</h3>', description: 'What it is about', publishedAt: '2026-05-06T03:04:05Z', shareImage: '', lang: 'en' };

@@ -6,7 +6,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection, TableMap } from '@tiptap/pm/tables';
 import * as React from 'react';
 
-import { t } from '../../../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from '../../icons.tsx';
 import { composing, Hang, Menu, useLatest, type MenuItem } from '../../ui/ui.tsx';
 import { nameFor, paperOf } from '../maths.ts';

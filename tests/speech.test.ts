@@ -4,11 +4,11 @@ import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import * as sqlite from 'bun:sqlite';
 import { join as path } from 'node:path';
 
-import { Backups } from '../src/server/backup.ts';
-import { kept } from '../src/server/speech/makers.ts';
-import { encode, join, readTrack, readWave, soundFrom } from '../src/server/speech/sound.ts';
-import { Texts } from '../src/server/text.ts';
-import { goesOn, LINES, newestOf, NEW_CHOICE, partsOf, priceOf, pronounced, secondsOf, withCues, type Reading, type SpeechSettings } from '../src/shared/speech.ts';
+import { Backups } from '#core/server/backup.ts';
+import { kept } from '#core/server/speech/makers.ts';
+import { encode, join, readTrack, readWave, soundFrom } from '#core/server/speech/sound.ts';
+import { Texts } from '#core/server/text.ts';
+import { goesOn, LINES, newestOf, NEW_CHOICE, partsOf, priceOf, pronounced, secondsOf, withCues, type Reading, type SpeechSettings } from '#core/shared/speech.ts';
 import { Place, until } from './fakes.ts';
 
 type Any = Record<string, any>;

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { placeOf, readDoc } from '../src/client/docs.ts';
-import { zh } from '../src/shared/words/zh.ts';
+import { zh } from '#core/shared/words/zh.ts';
 
 const FOLDER = join(import.meta.dir, '../src/manual');
 const pages = (tongue: string) => readdirSync(join(FOLDER, tongue)).sort();

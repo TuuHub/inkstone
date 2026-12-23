@@ -19,11 +19,11 @@ const { FIRST, SPEECH_HERE } = await import('../demo/library.ts');
 const { CREDITS } = await import('../demo/media/credits.ts');
 const { SEEN } = await import('../demo/media/seen.ts');
 const { keyOf, saidIn, soundsHere, SOUNDS } = await import('../demo/ready.ts');
-const { configFrom } = await import('../src/server/config.ts');
-const { Folder, openDatabase, start } = await import('../src/server/machine.ts');
-const { bodyId, hasNews, langsOf } = await import('../src/shared/model.ts');
-const { builtIn } = await import('../src/shared/blocks/builtin.ts');
-const { CALLOUT_COLORS } = await import('../src/shared/text/cards.ts');
+const { configFrom } = await import('#core/server/config.ts');
+const { Folder, openDatabase, start } = await import('#core/server/machine.ts');
+const { bodyId, hasNews, langsOf } = await import('#core/shared/model.ts');
+const { builtIn } = await import('#core/shared/blocks/builtin.ts');
+const { CALLOUT_COLORS } = await import('#core/shared/text/cards.ts');
 
 const asked: string[] = [];
 const real = globalThis.fetch;

@@ -6,7 +6,7 @@
 
 import * as React from 'react';
 
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import type { MenuItem } from './ui/ui.tsx';
 
 export const KEYS = {

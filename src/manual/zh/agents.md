@@ -78,6 +78,8 @@ curl https://write.example.com/v1/create_post \
 
 每个脚本单独用一把密钥，只给它需要的权限和空间。
 
+想自己做界面，可以用 [inkstone-core](https://github.com/TuuHub/inkstone/tree/main/packages/core)：除了写作界面，Inkstone 的功能都在里面，在 Bun 上运行。
+
 ## 问它问题
 
 页边的批注可以交给一个 agent。批注下面会显示它收到了、在看，还是没在听。想让它听着，用平常的话告诉它就行，比如“留意我在 Inkstone 里的批注，来一条答一条”。它会用下面的一种办法：

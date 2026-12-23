@@ -8,6 +8,7 @@
   "repository": "github:TuuHub/inkstone",
   "packageManager": "bun@1.5.0",
   "type": "module",
+  "imports": { "#core/*": "./packages/core/src/*" },
   "scripts": {
     "dev": "bun run --parallel --no-orphans 'dev:*'",
     "dev:client": "vite",

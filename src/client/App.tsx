@@ -2,8 +2,8 @@ import { Navigate, Outlet } from '@tanstack/react-router';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
-import { isLent, MAIN, postOfBody } from '../shared/model.ts';
-import { t, titled } from '../shared/words.ts';
+import { isLent, MAIN, postOfBody } from '#core/shared/model.ts';
+import { t, titled } from '#core/shared/words.ts';
 import { newPost, save } from './actions.ts';
 import { Command } from './Command.tsx';
 import { DocPanel, DocsPage } from './Docs.tsx';

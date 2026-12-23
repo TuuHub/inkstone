@@ -2,9 +2,9 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import { FigureNode } from '../../shared/text/nodes.ts';
-import type { Width } from '../../shared/text/cards.ts';
-import { t } from '../../shared/words.ts';
+import { FigureNode } from '#core/shared/text/nodes.ts';
+import type { Width } from '#core/shared/text/cards.ts';
+import { t } from '#core/shared/words.ts';
 import { api } from '../api.ts';
 import { canCrop, Crop } from '../Crop.tsx';
 import { Pictures } from '../Pictures.tsx';

@@ -89,8 +89,7 @@ test('the line under a cover is one text, whose picture it is included', async (
   const line = page.getByRole('textbox', { name: 'Cover caption' });
   await expect(line).toHaveText('Photo by Tobias Reich / Unsplash');
   await line.focus();
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Home');
   await page.keyboard.type('A quiet street · ');
   await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   await page.reload();

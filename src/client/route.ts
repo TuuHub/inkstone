@@ -5,8 +5,8 @@
 import { createRootRoute, createRoute, createRouter, Link as RouterLink, linkOptions, useLocation, useMatches, type LinkOptions } from '@tanstack/react-router';
 import * as React from 'react';
 
-import { MAIN, type Post } from '../shared/model.ts';
-import { spoken } from '../shared/words.ts';
+import { MAIN, type Post } from '#core/shared/model.ts';
+import { spoken } from '#core/shared/words.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] as const;

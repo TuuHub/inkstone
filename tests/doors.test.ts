@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { deletes, owner, publishes, reads, runs, writes } from '../src/server/doors/door.ts';
+import { deletes, owner, publishes, reads, runs, writes } from '#core/server/doors/door.ts';
 import { Place } from './fakes.ts';
 
 const at = new Place();

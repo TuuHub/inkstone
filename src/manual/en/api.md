@@ -36,7 +36,7 @@ A page with a light and a dark look can take the editor's: the frame's `window.n
 
 ## What the HTML looks like
 
-Blocks go out under the class names Ghost uses, which many themes style: `kg-image-card`, `kg-gallery-card`, `kg-video-card`, `kg-audio-card`, `kg-file-card`, `kg-bookmark-card`, `kg-embed-card`, `kg-callout-card`, `kg-toggle-card` (a `<details>`), `kg-button-card`, with `kg-width-wide` and `kg-width-full`. Lists of things to do are `contains-task-list`, as on GitHub. The styles of the built-in reader, `src/server/reader.ts`, are a short start to copy.
+Blocks go out under the class names Ghost uses, which many themes style: `kg-image-card`, `kg-gallery-card`, `kg-video-card`, `kg-audio-card`, `kg-file-card`, `kg-bookmark-card`, `kg-embed-card`, `kg-callout-card`, `kg-toggle-card` (a `<details>`), `kg-button-card`, with `kg-width-wide` and `kg-width-full`. Lists of things to do are `contains-task-list`, as on GitHub. The styles of the built-in reader, `packages/core/src/server/reader.ts`, are a short start to copy.
 
 ## Links between posts
 

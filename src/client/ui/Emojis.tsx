@@ -1,6 +1,6 @@
 // Picks an emoji to mark something with.
 
-import { t } from '../../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { Button, composing } from './ui.tsx';
 
 /** The last thing in a line that is an emoji on its own, or nothing. */

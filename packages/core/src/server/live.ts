@@ -9,7 +9,7 @@ import type { App } from './app.ts';
 import { Backups } from './backup.ts';
 import type { Config } from './config.ts';
 import { Drive } from './drive.ts';
-import { DATA, Folder, lockIn, openDatabase, start } from './machine.ts';
+import { DATA, openDatabase, start } from './machine.ts';
 
 const FILES = ['', '-wal', '-shm'];
 export const move = (from: string, to: string) => { for (const end of FILES) { rmSync(to + end, { force: true }); if (existsSync(from + end)) renameSync(from + end, to + end); } };
@@ -46,7 +46,7 @@ export class Live {
   private db!: ReturnType<typeof openDatabase>;
   private file: string;
 
-  constructor(private config: () => Config, private folder = DATA, private rest: { port?: number; dist?: string } = {}) {
+  constructor(private config: () => Config, private folder = DATA, private rest: { port?: number; dist?: string | null } = {}) {
     this.file = join(folder, 'inkstone.db');
     mkdirSync(folder, { recursive: true });
     this.open();
@@ -56,7 +56,7 @@ export class Live {
     this.db = openDatabase(this.file);
     const drive = Drive.able() ? new Drive(this.db, this.folder, (path) => this.goBack(path)) : undefined;
     this.backups = new Backups(this.db, join(this.folder, 'backups'), Infinity, drive, (path) => this.goBack(path));
-    const { app, server } = start(this.config(), { db: this.db, ground: new Folder(join(this.folder, 'media')), backups: this.backups, lock: lockIn(this.folder), ...this.rest });
+    const { app, server } = start(this.config(), { folder: this.folder, db: this.db, backups: this.backups, ...this.rest });
     this.app = app;
     this.server = server as Bun.Server<unknown>;
     this.backups.begin();

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { t } from '../../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { useLatest } from './ui.tsx';
 
 export interface Width { start: number; least: number; most: number }

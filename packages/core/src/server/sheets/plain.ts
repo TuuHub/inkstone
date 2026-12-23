@@ -21,8 +21,8 @@ export function find(element: Element, is: (one: Element) => boolean): Element |
   }
   return null;
 }
-export const byClass = (element: Element, name: string) => find(element, (one) => has(one, name));
-export const byTag = (element: Element, name: string) => find(element, (one) => one.tagName === name);
+export const byClass = (element: Element, name: string): Element | null => find(element, (one) => has(one, name));
+export const byTag = (element: Element, name: string): Element | null => find(element, (one) => one.tagName === name);
 
 const WITHOUT_END = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 /** Says something else in place of an element, or null where it stays. `inside`: what is in it, gone through the same way. */

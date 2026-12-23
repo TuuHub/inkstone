@@ -3,10 +3,10 @@
 
 import * as React from 'react';
 
-import { below, hasSteps, isByHand, isLent, MAIN, notesIn, type Post, type Space } from '../shared/model.ts';
-import { seesPost, seesSpace } from '../shared/may.ts';
-import { freeName, nameTaken } from '../shared/spaces.ts';
-import { listed, t, titled } from '../shared/words.ts';
+import { below, hasSteps, isByHand, isLent, MAIN, notesIn, type Post, type Space } from '#core/shared/model.ts';
+import { seesPost, seesSpace } from '#core/shared/may.ts';
+import { freeName, nameTaken } from '#core/shared/spaces.ts';
+import { listed, t, titled } from '#core/shared/words.ts';
 import { answers, ask } from './answers.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { allows, titleOf, useSpaces as useAll, type World } from './library.tsx';

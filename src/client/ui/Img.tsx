@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 
-import { atWidth, isUnsplash } from '../../shared/pictures.ts';
+import { atWidth, isUnsplash } from '#core/shared/pictures.ts';
 import { api } from '../api.ts';
 
 const OWN = /\/media\/([a-f\d]{32}\.(?:webp|png|jpg|gif|avif))$/u;

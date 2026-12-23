@@ -2,8 +2,8 @@
 
 import * as React from 'react';
 
-import { MAIN } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { MAIN } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { useAlarm, useOffline, usePosts, useReleases, useSettings, useTags } from './library.tsx';
 import { SHELF_NAMES } from './parts.tsx';
 import { useRoute } from './route.ts';

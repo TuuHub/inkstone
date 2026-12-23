@@ -3,9 +3,9 @@
 
 import * as React from 'react';
 
-import type { Font, SettingsFields } from '../shared/model.ts';
-import { MEASURES, type Prefs } from '../shared/prefs.ts';
-import { t } from '../shared/words.ts';
+import type { Font, SettingsFields } from '#core/shared/model.ts';
+import { MEASURES, type Prefs } from '#core/shared/prefs.ts';
+import { t } from '#core/shared/words.ts';
 import { drawn, ICON, markTab } from './tab.ts';
 
 /** Faces that come as files are only fetched by those who write in them. */

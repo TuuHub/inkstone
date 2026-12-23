@@ -4,15 +4,15 @@
 import { MarkdownManager } from '@tiptap/markdown';
 import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
-import { endingOf, nameAt, PAPERS, withName } from '../../shared/attachments.ts';
+import { endingOf, nameAt, PAPERS, withName } from '#core/shared/attachments.ts';
 import { api } from '../api.ts';
 import type { World } from '../library.tsx';
-import { asAnswer, fieldsOf, ownKey, whyNotAnswer } from '../../shared/fields.ts';
-import { bodyId, langField, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '../../shared/model.ts';
-import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
-import { readHighlights } from '../../shared/text/marks.ts';
-import { bareNodes } from '../../shared/text/nodes.ts';
-import { linkTo } from '../../shared/text/posts.ts';
+import { asAnswer, fieldsOf, ownKey, whyNotAnswer } from '#core/shared/fields.ts';
+import { bodyId, langField, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '#core/shared/model.ts';
+import { settle, teachMarkdown } from '#core/shared/text/markdown.ts';
+import { readHighlights } from '#core/shared/text/marks.ts';
+import { bareNodes } from '#core/shared/text/nodes.ts';
+import { linkTo } from '#core/shared/text/posts.ts';
 import { keepPicture, plain } from '../sync/files.ts';
 import { lastIn, notesIn } from '../spaces.tsx';
 import { besidesCode, BY_NAME } from './pages.ts';

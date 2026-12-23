@@ -6,7 +6,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import * as React from 'react';
 
-import { t } from '../../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import type { MenuItem } from '../ui/ui.tsx';
 import { moveBlock } from './blocks.ts';

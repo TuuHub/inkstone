@@ -56,7 +56,7 @@ h3 { margin: 0; }
 </style>
 ```
 
-不写 HTML，写 `frame: https://maps.example.com/embed/{id}`，就会放进一个网页，适合需要脚本的内容。加上 `from: [https://maps.example.com/at/{id}]`，粘贴这样的网址会自动变成模块。其余写法在 [guide.ts](https://github.com/TuuHub/inkstone/blob/main/src/shared/blocks/guide.ts)，agent 读的也是这一份。
+不写 HTML，写 `frame: https://maps.example.com/embed/{id}`，就会放进一个网页，适合需要脚本的内容。加上 `from: [https://maps.example.com/at/{id}]`，粘贴这样的网址会自动变成模块。其余写法在 [guide.ts](https://github.com/TuuHub/inkstone/blob/main/packages/core/src/shared/blocks/guide.ts)，agent 读的也是这一份。
 
 模块有三种写法：单独一行 `[!eatery …]`；以模块名为语言的代码块，适合一行一项的内容；以 `[!poem] 标题` 开头的引用，适合正文里能有的都要能写的内容。
 

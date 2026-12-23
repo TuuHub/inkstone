@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { compact, lostIn, overruledBy, takesAway } from '../src/shared/text/lost.ts';
+import { compact, lostIn, overruledBy, takesAway } from '#core/shared/text/lost.ts';
 import { line, words, write } from './fakes.ts';
 
 interface Side { doc: Y.Doc; before: Uint8Array; update: Uint8Array }

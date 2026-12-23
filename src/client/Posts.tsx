@@ -1,9 +1,9 @@
 import * as React from 'react';
 
-import { bodyId, hasSteps, isBack, isByHand, isDeferred, isLent, tellsState, type Post, type Space } from '../shared/model.ts';
-import type { Prefs } from '../shared/prefs.ts';
-import { atWidth } from '../shared/pictures.ts';
-import { locale, t } from '../shared/words.ts';
+import { bodyId, hasSteps, isBack, isByHand, isDeferred, isLent, tellsState, type Post, type Space } from '#core/shared/model.ts';
+import type { Prefs } from '#core/shared/prefs.ts';
+import { atWidth } from '#core/shared/pictures.ts';
+import { locale, t } from '#core/shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { Contents } from './Contents.tsx';
 import type { Glimpse } from './glimpses.ts';

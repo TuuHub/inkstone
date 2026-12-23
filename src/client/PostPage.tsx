@@ -2,10 +2,10 @@ import type { Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import * as React from 'react';
 
-import type { Issue } from '../shared/checks.ts';
-import { authorsOf, bodyId, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '../shared/model.ts';
-import type { Caret } from '../shared/protocol.ts';
-import { listed, t } from '../shared/words.ts';
+import type { Issue } from '#core/shared/checks.ts';
+import { authorsOf, bodyId, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
+import type { Caret } from '#core/shared/protocol.ts';
+import { listed, t } from '#core/shared/words.ts';
 import { openAt, postMenu, takePublishing, takeThread, takeTitling } from './actions.ts';
 import { Changes, type Looking } from './Changes.tsx';
 import { takeBegun, useSpeaksFor } from './conventions.tsx';

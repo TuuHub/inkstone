@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { tongue } from '../shared/words.ts';
+import { tongue } from '#core/shared/words.ts';
 
 export interface Copy { title: string; /** The text, as the editor holds it. */ text: object }
 

@@ -3,10 +3,10 @@
 
 import * as React from 'react';
 
-import { BLOCK_CHECKS, FIELD_KEY, FIELD_TYPES, type BlockField, type FieldType } from '../shared/blocks/define.ts';
-import { answerTo, ownKey, whyNotAnswer } from '../shared/fields.ts';
-import { slugify, type Post, type Space } from '../shared/model.ts';
-import { listed, t } from '../shared/words.ts';
+import { BLOCK_CHECKS, FIELD_KEY, FIELD_TYPES, type BlockField, type FieldType } from '#core/shared/blocks/define.ts';
+import { answerTo, ownKey, whyNotAnswer } from '#core/shared/fields.ts';
+import { slugify, type Post, type Space } from '#core/shared/model.ts';
+import { listed, t } from '#core/shared/words.ts';
 import { Icon } from './icons.tsx';
 import { readAddress } from './editor/Toolbar.tsx';
 import { Picture } from './editor/Fill.tsx';

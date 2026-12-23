@@ -4,9 +4,9 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { authorLook } from '../../shared/face/address.ts';
-import type { Author } from '../../shared/model.ts';
-import { t } from '../../shared/words.ts';
+import { authorLook } from '#core/shared/face/address.ts';
+import type { Author } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { ask, askAgain } from '../answers.ts';
 import { api } from '../api.ts';
 import { FacePicker, Portrait } from '../face/FacePicker.tsx';

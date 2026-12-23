@@ -46,7 +46,7 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
       return found?.response.ok ? keep(asNamed(found.response, found.at)) : no(404, 'address');
     })
     .get('/photos', writes, async ({ req }) => json(await photos.search(req.query('q') ?? '', Math.max(1, Math.min(200, Math.trunc(Number(req.query('page'))) || 1)))))
-    .get('/photos/key', owner, () => json(photos.key))
+    .get('/photos/key', owner, () => json(config.demo ? { from: null, enters: true } : photos.key))
     .put('/photos/key', owner, async (c) => {
       // A public demo is no place for anybody's key.
       if (config.demo) return no(403, 'demo');

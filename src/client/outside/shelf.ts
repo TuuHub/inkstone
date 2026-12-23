@@ -1,8 +1,8 @@
 // What every kind of export is read into before anything is written: posts that
 // all look alike, whoever they came from.
 
-import type { BlockFields } from '../../shared/blocks/define.ts';
-import type { Author, PictureBy, Stage } from '../../shared/model.ts';
+import type { BlockFields } from '#core/shared/blocks/define.ts';
+import type { Author, PictureBy, Stage } from '#core/shared/model.ts';
 
 export interface Incoming {
   /** The one it had, when that can go on being its id here. */

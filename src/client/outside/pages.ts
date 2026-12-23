@@ -1,7 +1,7 @@
 // Posts that are files: Markdown with a few lines about itself on top (Hugo,
 // Hexo, Jekyll, Obsidian, Notion), or pages of HTML (Medium).
 
-import { ID, isDeferral, slugify, STAGES } from '../../shared/model.ts';
+import { ID, isDeferral, slugify, STAGES } from '#core/shared/model.ts';
 import { BLANK, dateOf, type Incoming } from './shelf.ts';
 import { CODE, spelled } from './spelled.ts';
 

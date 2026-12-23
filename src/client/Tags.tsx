@@ -1,7 +1,7 @@
 import * as React from 'react';
 
-import { langsOf, SLUG, slugify, type Tag } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { langsOf, SLUG, slugify, type Tag } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from './icons.tsx';
 import { languageName, usePosts, useSettings, useStatus, useTags, useWorld } from './library.tsx';
 import { Head } from './Head.tsx';

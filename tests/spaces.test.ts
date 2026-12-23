@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 
-const { openDatabase } = await import('../src/server/machine.ts');
-const { Store } = await import('../src/server/store.ts');
-const { addressOf, MAIN } = await import('../src/shared/model.ts');
+const { openDatabase } = await import('#core/server/machine.ts');
+const { Store } = await import('#core/server/store.ts');
+const { addressOf, MAIN } = await import('#core/shared/model.ts');
 
 const NOTES = 'space-notes';
 const OTHER = 'space-other';

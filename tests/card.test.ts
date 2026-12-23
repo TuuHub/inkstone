@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 
-const { openDatabase } = await import('../src/server/machine.ts');
-const { Store } = await import('../src/server/store.ts');
-const { Cards } = await import('../src/server/cards.ts');
-const { CARD_SERVICE, cardAddress, hasThemes, readCard } = await import('../src/shared/card.ts');
-const { MAIN } = await import('../src/shared/model.ts');
+const { openDatabase } = await import('#core/server/machine.ts');
+const { Store } = await import('#core/server/store.ts');
+const { Cards } = await import('#core/server/cards.ts');
+const { CARD_SERVICE, cardAddress, hasThemes, readCard } = await import('#core/shared/card.ts');
+const { MAIN } = await import('#core/shared/model.ts');
 
 test('an address is taken for an OGIS, or filled in where it says so', () => {
   const plain = new URL(cardAddress({ card: 'https://og.example.com', cardTheme: 'swiss' }, { title: '雨 & 停', site: 'S', lang: 'zh', tag: '' }));

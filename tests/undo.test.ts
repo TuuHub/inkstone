@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 
-import { readHex, toHex, toHsv } from '../src/shared/colour.ts';
+import { readHex, toHex, toHsv } from '#core/shared/colour.ts';
 import { Browser, Place, settled, until } from './fakes.ts';
 
 const places: Place[] = [];

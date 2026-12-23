@@ -5,11 +5,11 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Offer } from '../src/server/agents.ts';
-import type { App } from '../src/server/app.ts';
-import { verbs, type Verb } from '../src/server/verbs.ts';
-import { guideFor } from '../src/shared/blocks/guide.ts';
-import { widgetGuide } from '../src/shared/text/widget-guide.ts';
+import type { Offer } from '#core/server/agents.ts';
+import type { App } from '#core/server/app.ts';
+import { verbs, type Verb } from '#core/server/verbs.ts';
+import { guideFor } from '#core/shared/blocks/guide.ts';
+import { widgetGuide } from '#core/shared/text/widget-guide.ts';
 import { Place } from './fakes.ts';
 
 type Any = Record<string, any>;

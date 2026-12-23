@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { openDatabase } from '../src/server/machine.ts';
-import { Store } from '../src/server/store.ts';
-import { MAIN } from '../src/shared/model.ts';
-import { spellsOf, timesOf } from '../src/shared/spells.ts';
+import { openDatabase } from '#core/server/machine.ts';
+import { Store } from '#core/server/store.ts';
+import { MAIN } from '#core/shared/model.ts';
+import { spellsOf, timesOf } from '#core/shared/spells.ts';
 
 const MINUTE = 60_000;
 

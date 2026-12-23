@@ -5,7 +5,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { tongue } from '../shared/words.ts';
+import { tongue } from '#core/shared/words.ts';
 import { DocsDoor, ready } from './Docs.tsx';
 import { read, root, router, useRoute } from './route.ts';
 import { Over } from './ui/Over.tsx';

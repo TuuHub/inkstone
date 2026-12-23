@@ -2,9 +2,9 @@
 
 import * as React from 'react';
 
-import { lookOf } from '../shared/face/address.ts';
-import { isPerson } from '../shared/model.ts';
-import { makerOf } from '../shared/outside.ts';
+import { lookOf } from '#core/shared/face/address.ts';
+import { isPerson } from '#core/shared/model.ts';
+import { makerOf } from '#core/shared/outside.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { Ring } from './signs.tsx';

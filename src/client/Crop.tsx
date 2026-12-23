@@ -4,9 +4,9 @@
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 
-import { isWhole, largest, moved, pixelsOf, pulled, SHAPES, WHOLE, type Hold, type Part } from '../shared/crop.ts';
-import { atWidth, cutOf, cutThere } from '../shared/pictures.ts';
-import { t } from '../shared/words.ts';
+import { isWhole, largest, moved, pixelsOf, pulled, SHAPES, WHOLE, type Hold, type Part } from '#core/shared/crop.ts';
+import { atWidth, cutOf, cutThere } from '#core/shared/pictures.ts';
+import { t } from '#core/shared/words.ts';
 import { cutPicture, pictureUrl, sizeThere, type Cut } from './sync/files.ts';
 import { Button, Dialog, say } from './ui/ui.tsx';
 import { Segments } from './ui/Segments.tsx';

@@ -2,8 +2,8 @@
 // it is sorted, whether its drafts say how far along they are. All of that can
 // change at any time, and nothing is published or lost by it.
 
-import { hasSteps, isByHand, isLent, MAIN, type Space } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { hasSteps, isByHand, isLent, MAIN, type Space } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
 import { openConventions } from './conventions.tsx';
 import { allows, homeUrl, type World } from './library.tsx';

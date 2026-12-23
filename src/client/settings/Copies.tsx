@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { t } from '../../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { download } from '../actions.ts';
 import { ask, heard } from '../answers.ts';
 import { api, Refused, type Backups as Plan, type Drive, type DriveField, type DriveForm, type DriveKind, type DriveTrouble } from '../api.ts';

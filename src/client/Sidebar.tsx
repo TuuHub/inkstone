@@ -1,8 +1,8 @@
 import * as React from 'react';
 
-import { authorsOf, hasSteps, isByHand, isLent, LENT, MAIN, type Post, type Space } from '../shared/model.ts';
-import { HOME } from '../shared/version.ts';
-import { t } from '../shared/words.ts';
+import { authorsOf, hasSteps, isByHand, isLent, LENT, MAIN, type Post, type Space } from '#core/shared/model.ts';
+import { HOME } from '#core/shared/version.ts';
+import { t } from '#core/shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { api } from './api.ts';
 import { useShell } from './shell.ts';

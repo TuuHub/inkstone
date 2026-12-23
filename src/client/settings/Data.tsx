@@ -4,8 +4,8 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { MAIN } from '../../shared/model.ts';
-import { listed, sentence, t } from '../../shared/words.ts';
+import { MAIN } from '#core/shared/model.ts';
+import { listed, sentence, t } from '#core/shared/words.ts';
 import { ask } from '../answers.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '../icons.tsx';

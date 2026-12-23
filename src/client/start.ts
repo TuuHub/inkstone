@@ -1,8 +1,8 @@
 // What is there when Inkstone is opened anew: by its first address, and not by
 // a link into it, a reload or a step back.
 
-import { bodyId, langsOf, MAIN, type Post } from '../shared/model.ts';
-import { tongue } from '../shared/words.ts';
+import { bodyId, langsOf, MAIN, type Post } from '#core/shared/model.ts';
+import { tongue } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
 import { allows, type World } from './library.tsx';
 import { prefs } from './prefs.ts';

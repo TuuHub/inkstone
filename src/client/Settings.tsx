@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { Ask } from './Docs.tsx';
 import { Icon } from './icons.tsx';
 import { Head } from './Head.tsx';

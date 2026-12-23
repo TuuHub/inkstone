@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 
 import { byDay, inOrder } from '../src/client/parts.tsx';
-import type { Post } from '../src/shared/model.ts';
+import type { Post } from '#core/shared/model.ts';
 
 test('two posts of the same moment do not change places', () => {
   const at = '2026-06-20T08:00:00.000Z';

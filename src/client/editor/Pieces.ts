@@ -8,9 +8,9 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
-import { blockIn, drawFound } from '../../shared/blocks/draw.ts';
-import { pairsIn } from '../../shared/blocks/read.ts';
-import { checkDirective } from '../../shared/text/directives.ts';
+import { blockIn, drawFound } from '#core/shared/blocks/draw.ts';
+import { pairsIn } from '#core/shared/blocks/read.ts';
+import { checkDirective } from '#core/shared/text/directives.ts';
 import { changesShown } from './changes.ts';
 import { cleanHtml } from './clean.ts';
 import type { EditorHost } from './host.ts';

@@ -2,7 +2,7 @@
 
 import { expect, test } from 'bun:test';
 
-import { configFrom } from '../src/server/config.ts';
+import { configFrom } from '#core/server/config.ts';
 
 const from = (ORIGIN?: string) => configFrom({}, { ORIGIN, PORT: '4700' }).origin;
 

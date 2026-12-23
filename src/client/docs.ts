@@ -5,7 +5,7 @@
 
 import { Marked, type Tokens } from 'marked';
 
-import type { Words } from '../shared/words.ts';
+import type { Words } from '#core/shared/words.ts';
 import type { IconName } from './icons.tsx';
 
 /** What there may be, in the order it is read. Those without a file are left out. */

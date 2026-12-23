@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import * as Y from 'yjs';
 
 import type { Sync } from '../src/client/sync/sync.ts';
-import type { Backups } from '../src/server/backup.ts';
+import type { Backups } from '#core/server/backup.ts';
 
 type Any = Record<string, any>;
 
@@ -31,10 +31,10 @@ export class Place {
 
   /** With copies of the database only where a test is about them. */
   async start({ copies = false } = {}): Promise<this> {
-    const { Folder, lockIn, openDatabase, readConfig, start } = await import('../src/server/machine.ts');
+    const { Folder, openDatabase, readConfig, start } = await import('#core/server/machine.ts');
     const db = openDatabase(this.file);
-    const backups = copies ? new (await import('../src/server/backup.ts')).Backups(db, join(this.folder, 'copies')) : undefined;
-    const { app, server } = start(readConfig({ PORT: String(this.port), ORIGIN: this.origin, ...this.env }, this.folder), { db, dist: this.folder, ground: new Folder(join(this.folder, 'media')), backups, lock: lockIn(this.folder) });
+    const backups = copies ? new (await import('#core/server/backup.ts')).Backups(db, join(this.folder, 'copies')) : undefined;
+    const { app, server } = start(readConfig({ PORT: String(this.port), ORIGIN: this.origin, ...this.env }, this.folder), { folder: this.folder, db, dist: this.folder, ground: new Folder(join(this.folder, 'media')), backups });
     this.up = { app, server, db, backups };
     const code = app.auth.makeLink().split('#')[1]!;
     const answer = await RealFetch(`${this.origin}/api/login/link`, { method: 'POST', body: JSON.stringify({ code }), headers: { origin: this.origin } });

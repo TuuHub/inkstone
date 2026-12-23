@@ -10,7 +10,7 @@ const between = (one: string, other: string) => { const [dark, bright] = [light(
 const pair = (css: string, name: string) => css.match(new RegExp(`--${name}:\\s*light-dark\\((#\\w+),\\s*(#\\w+)\\)`, 'u'))!.slice(1);
 
 test('the palest words are dark enough on every ground', async () => {
-  for (const [file, grounds] of [['src/client/styles.css', ['ground', 'page', 'raise']], ['src/server/reader.ts', ['page']]] as const) {
+  for (const [file, grounds] of [['src/client/styles.css', ['ground', 'page', 'raise']], ['packages/core/src/server/reader.ts', ['page']]] as const) {
     const css = await Bun.file(file).text();
     for (const ink of ['ink', 'ink-2', 'ink-3']) for (const ground of grounds) for (const at of [0, 1]) {
       const ratio = between(pair(css, ink)[at]!, pair(css, ground)[at]!);

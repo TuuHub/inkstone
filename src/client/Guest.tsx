@@ -3,9 +3,9 @@
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
-import { NEW_PREFS } from '../shared/prefs.ts';
-import { wordsIn } from '../shared/text/markdown.ts';
-import { t } from '../shared/words.ts';
+import { NEW_PREFS } from '#core/shared/prefs.ts';
+import { wordsIn } from '#core/shared/text/markdown.ts';
+import { t } from '#core/shared/words.ts';
 import { api, Refused } from './api.ts';
 import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
@@ -16,7 +16,7 @@ import { useLook, writeIn } from './look.ts';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { Logo } from './Marks.tsx';
 import { lengthOf } from './parts.tsx';
-import type { Post } from '../shared/model.ts';
+import type { Post } from '#core/shared/model.ts';
 import { callTab } from './tab.ts';
 import { frameOf, scrollerOf } from './scroll.ts';
 import { ago, Button, NARROW, useLatest, useMedia } from './ui/ui.tsx';

@@ -31,6 +31,8 @@ jobs:
           for package in packages/astro packages/client packages/site; do
             (cd "$package" && bun install --frozen-lockfile && bun run check && bun run build)
           done
+          # Made of the libraries the app has.
+          cd packages/core && bun run check && bun run build
 
   drive:
     runs-on: ubuntu-latest

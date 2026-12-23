@@ -2,12 +2,13 @@
 
 import { useQuery } from '@tanstack/react-query';
 
-import { t } from '../../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { answers, ask, heard } from '../answers.ts';
 import { api } from '../api.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '../icons.tsx';
 import { Group, SetRow as Row } from '../parts.tsx';
+import { say } from '../ui/ui.tsx';
 import { KeyRow } from './parts.tsx';
 
 export const UNSPLASH_KEYS = 'https://unsplash.com/oauth/applications';
@@ -20,6 +21,7 @@ export function PhotoKey() {
     await heard(ask.photoKey, now);
     // What was not found without it may be now.
     answers.removeQueries({ queryKey: ['photos'] });
+    if (key) say(t('Saved'));
   };
   return (
     <Group name="Unsplash" tail={<Ask of="server" at={t('Pictures from Unsplash')} />}>

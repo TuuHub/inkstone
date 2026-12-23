@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { relay, t, tongue } from '../shared/words.ts';
+import { relay, t, tongue } from '#core/shared/words.ts';
 import { copyOf, swapCopy, useHasCopy, useTurn } from './copies.ts';
 import type { Desk } from './Desk.tsx';
 import { placeOf, readDoc, SHELF, type Doc } from './docs.ts';

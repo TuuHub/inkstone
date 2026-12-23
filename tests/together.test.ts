@@ -9,10 +9,10 @@ const dist = join(folder, 'dist');
 mkdirSync(dist);
 copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
-const { configFrom } = await import('../src/server/config.ts');
-const { openDatabase, start, Folder } = await import('../src/server/machine.ts');
-const { Texts } = await import('../src/server/text.ts');
-const { together } = await import('../src/server/together.ts');
+const { configFrom } = await import('#core/server/config.ts');
+const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
+const { Texts } = await import('#core/server/text.ts');
+const { together } = await import('#core/server/together.ts');
 
 const port = 4794;
 const { app, server } = start(configFrom({}, { PORT: String(port), ORIGIN: `http://localhost:${port}` }), { db: openDatabase(':memory:'), dist, ground: new Folder(join(folder, 'media')) });

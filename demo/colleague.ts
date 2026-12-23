@@ -5,9 +5,9 @@
 
 import * as Y from 'yjs';
 
-import type { App, Line } from '../src/server/app.ts';
-import { isBody, OWNER, postOfBody, type Remark } from '../src/shared/model.ts';
-import { BLOCKS } from '../src/shared/protocol.ts';
+import type { App, Line } from '#core/server/app.ts';
+import { isBody, OWNER, postOfBody, type Remark } from '#core/shared/model.ts';
+import { BLOCKS } from '#core/shared/protocol.ts';
 import { AGENT, WREN } from './library.ts';
 
 type Step =

@@ -2,7 +2,7 @@
 // know (see BLOCKS). The server turns it away; here is what it does then, and
 // what keeps two tabs of different age off the same copy.
 
-import { BLOCKS } from '../../shared/protocol.ts';
+import { BLOCKS } from '#core/shared/protocol.ts';
 import type { Disk } from './disk.ts';
 
 const KEY = 'renewed';

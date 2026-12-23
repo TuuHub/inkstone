@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 
 import { Relay } from '../demo/relay.ts';
-import { Photos } from '../src/server/photos.ts';
+import { Photos } from '#core/server/photos.ts';
 
 const asked: string[] = [];
 let status = 200;

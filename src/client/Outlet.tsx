@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { relay, t } from '../shared/words.ts';
+import { relay, t } from '#core/shared/words.ts';
 import { api, Refused, type Generator, type Outlet, type OutletForm } from './api.ts';
 import { SetRow as Row, Tabs } from './parts.tsx';
 import { showWhole } from './settings/parts.tsx';

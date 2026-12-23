@@ -4,7 +4,7 @@
 import { api } from '../api.ts';
 import type { World } from '../library.tsx';
 import type { Imported, Shelf } from '../outside/import.ts';
-import type { Space } from '../../shared/model.ts';
+import type { Space } from '#core/shared/model.ts';
 import { late } from '../sync/renew.ts';
 
 /** What was changed here is on the server too. It may take its time, but not for ever. */

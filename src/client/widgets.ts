@@ -3,9 +3,9 @@
 
 import * as React from 'react';
 
-import { said, type Note } from '../shared/text/widget-code.ts';
-import type { WidgetWish } from '../shared/text/widget-guide.ts';
-import { WIDGET_WIDTHS, widgetName } from '../shared/text/widgets.ts';
+import { said, type Note } from '#core/shared/text/widget-code.ts';
+import type { WidgetWish } from '#core/shared/text/widget-guide.ts';
+import { WIDGET_WIDTHS, widgetName } from '#core/shared/text/widgets.ts';
 import { api, Refused } from './api.ts';
 import { measure } from './widget-host.ts';
 

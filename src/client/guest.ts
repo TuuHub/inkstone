@@ -6,10 +6,10 @@ import { yXmlFragmentToProseMirrorRootNode, updateYFragment } from '@tiptap/y-ti
 import { Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
-import { NEW_REMARK, NEW_SETTINGS, type Block, type Post, type Remark, type RemarkFields, type SettingsFields, type Space } from '../shared/model.ts';
-import type { GuestNote, GuestRemark } from '../shared/protocol.ts';
-import { findPlace, makePlace } from '../shared/text/places.ts';
-import { t } from '../shared/words.ts';
+import { NEW_REMARK, NEW_SETTINGS, type Block, type Post, type Remark, type RemarkFields, type SettingsFields, type Space } from '#core/shared/model.ts';
+import type { GuestNote, GuestRemark } from '#core/shared/protocol.ts';
+import { findPlace, makePlace } from '#core/shared/text/places.ts';
+import { t } from '#core/shared/words.ts';
 import { api, Refused, songsFrom, type GuestLibrary } from './api.ts';
 import { makeReader, type World } from './library.tsx';
 import type { Sync } from './sync/sync.ts';

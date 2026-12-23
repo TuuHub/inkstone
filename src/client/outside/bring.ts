@@ -3,9 +3,9 @@
 // gallery or a film; after this there is one. What no block can hold is marked
 // to be kept as it is.
 
-import { nameAt, titleFrom } from '../../shared/attachments.ts';
-import { embedOf } from '../../shared/text/embeds.ts';
-import { markOf, type DirectiveGrammar } from '../../shared/text/grammar.ts';
+import { nameAt, titleFrom } from '#core/shared/attachments.ts';
+import { embedOf } from '#core/shared/text/embeds.ts';
+import { markOf, type DirectiveGrammar } from '#core/shared/text/grammar.ts';
 import { settleCode } from './code.ts';
 
 /** Tags whose point is in the tag, not in the words between. */

@@ -4,10 +4,10 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import type { Song, SongAnswer } from '../../shared/outside.ts';
-import { readMusicInput, type SongRef } from '../../shared/text/music-input.ts';
-import { MusicNode } from '../../shared/text/nodes.ts';
-import { t } from '../../shared/words.ts';
+import type { Song, SongAnswer } from '#core/shared/outside.ts';
+import { readMusicInput, type SongRef } from '#core/shared/text/music-input.ts';
+import { MusicNode } from '#core/shared/text/nodes.ts';
+import { t } from '#core/shared/words.ts';
 import { ask, useSettled } from '../answers.ts';
 import { api } from '../api.ts';
 import { Icon } from '../icons.tsx';

@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 
-import { NEW_PREFS, readPrefs, type Prefs } from '../shared/prefs.ts';
+import { NEW_PREFS, readPrefs, type Prefs } from '#core/shared/prefs.ts';
 import { api, Refused } from './api.ts';
 
 const KEPT = 'prefs';

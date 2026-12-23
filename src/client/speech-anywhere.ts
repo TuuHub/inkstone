@@ -2,7 +2,7 @@
 // sight, and the paragraph that is heard. It takes one line in the page, and
 // the browser's own player stands there without it.
 
-import { beginningOf } from '../shared/speech-begins.ts';
+import { beginningOf } from '#core/shared/speech-begins.ts';
 
 const chinese = (lang: string) => /^zh/iu.test(lang);
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75];

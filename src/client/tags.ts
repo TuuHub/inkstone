@@ -2,8 +2,8 @@
 
 import * as React from 'react';
 
-import type { Tag } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import type { Tag } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
 import { usePosts, type World } from './library.tsx';
 import { go, to } from './route.ts';

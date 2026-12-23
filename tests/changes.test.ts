@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { countEdits, findEdits } from '../src/client/editor/changes.ts';
-import { Texts } from '../src/server/text.ts';
+import { Texts } from '#core/server/text.ts';
 
 const texts = new Texts([]);
 const told = (was: string, now: string) => {

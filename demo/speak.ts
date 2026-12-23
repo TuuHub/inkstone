@@ -8,11 +8,11 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createApp } from '../src/server/app.ts';
-import { configFrom } from '../src/server/config.ts';
-import { Folder, openDatabase, pagesFrom } from '../src/server/machine.ts';
-import { readTrack } from '../src/server/speech/sound.ts';
-import { withCues } from '../src/shared/speech.ts';
+import { createApp } from '#core/server/app.ts';
+import { configFrom } from '#core/server/config.ts';
+import { Folder, openDatabase, pagesFrom } from '#core/server/machine.ts';
+import { readTrack } from '#core/server/speech/sound.ts';
+import { withCues } from '#core/shared/speech.ts';
 import { fill } from './fill.ts';
 import { SPEECH_HERE } from './library.ts';
 import { keyOf, saidIn, SOUNDS, soundsHere, type Sounds } from './ready.ts';

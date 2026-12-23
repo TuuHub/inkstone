@@ -1,6 +1,6 @@
 // What is said when writing is not as safe as it should be.
 
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import type { Trouble } from './sync/sync.ts';
 
 export const TROUBLE: Record<Trouble, () => string> = {

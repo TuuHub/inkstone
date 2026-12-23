@@ -4,8 +4,8 @@ import { Extension } from '@tiptap/core';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
-import { endingOf, PAPERS, titleFrom } from '../../../shared/attachments.ts';
-import { t } from '../../../shared/words.ts';
+import { endingOf, PAPERS, titleFrom } from '#core/shared/attachments.ts';
+import { t } from '#core/shared/words.ts';
 import { insertBlock } from '../blocks.ts';
 import { isPicture, whyNot } from '../../sync/files.ts';
 

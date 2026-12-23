@@ -5,9 +5,9 @@ import { useQuery } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
-import { bodyId, inLang, type Post } from '../shared/model.ts';
-import { CUES, partsOf, VOICES, type Choice, type Cue, type Reading, type Spoken } from '../shared/speech.ts';
-import { t, tongue } from '../shared/words.ts';
+import { bodyId, inLang, type Post } from '#core/shared/model.ts';
+import { CUES, partsOf, VOICES, type Choice, type Cue, type Reading, type Spoken } from '#core/shared/speech.ts';
+import { t, tongue } from '#core/shared/words.ts';
 import { ask, askAgain, heard } from './answers.ts';
 import { api } from './api.ts';
 import { showHeard } from './editor/heard.ts';

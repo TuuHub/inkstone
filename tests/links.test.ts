@@ -5,10 +5,10 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { moveIn } from '../src/server/home.ts';
-import { openDatabase, readConfig, start } from '../src/server/machine.ts';
-import type { Published } from '../src/server/release.ts';
-import { readPostLink } from '../src/shared/text/posts.ts';
+import { moveIn } from '#core/server/home.ts';
+import { openDatabase, readConfig, start } from '#core/server/machine.ts';
+import type { Published } from '#core/server/release.ts';
+import { readPostLink } from '#core/shared/text/posts.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
 writeFileSync(join(folder, 'index.html'), '<!doctype html><title>Inkstone</title>');

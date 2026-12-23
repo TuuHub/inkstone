@@ -5,10 +5,10 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type * as Y from 'yjs';
 
-import type { Picture } from '../shared/text/cards.ts';
-import { openingOf, wordsIn } from '../shared/text/markdown.ts';
-import { bodyId, langsOf, type Post } from '../shared/model.ts';
-import { isUnsplash } from '../shared/pictures.ts';
+import type { Picture } from '#core/shared/text/cards.ts';
+import { openingOf, wordsIn } from '#core/shared/text/markdown.ts';
+import { bodyId, langsOf, type Post } from '#core/shared/model.ts';
+import { isUnsplash } from '#core/shared/pictures.ts';
 import type { Sync } from './sync/sync.ts';
 
 export interface Glimpse {

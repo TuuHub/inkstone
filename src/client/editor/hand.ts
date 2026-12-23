@@ -7,7 +7,7 @@ import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
-import { smart } from '../../shared/text/quotes.ts';
+import { smart } from '#core/shared/text/quotes.ts';
 import { prefs } from '../prefs.ts';
 import { frameOf, scrollerOf } from '../scroll.ts';
 

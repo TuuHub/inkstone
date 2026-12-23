@@ -1,7 +1,7 @@
 // The copy of everything that lives in this browser, so the app opens from it
 // and writing never waits for a network.
 
-import type { Snapshot, Tx } from '../../shared/protocol.ts';
+import type { Snapshot, Tx } from '#core/shared/protocol.ts';
 
 /** `begun`: when it was first written. Its writer may have gone on with it since, which does not put it behind what came after it. */
 export interface PendingTx { order: number; begun?: string; tx: Tx }

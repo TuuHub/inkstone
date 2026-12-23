@@ -9,12 +9,12 @@ import { parse } from 'yaml';
 import { dataOf } from '../packages/astro/src/data.ts';
 import type { Post as Told } from '../packages/reach.ts';
 import { inkstone } from '../packages/site/src/index.ts';
-import type { BlockField } from '../src/shared/blocks/define.ts';
-import { asAnswer, fieldsFor, whyNotAnswer } from '../src/shared/fields.ts';
-import { hasNews, MAIN, readFields, type Post } from '../src/shared/model.ts';
-import { Exports } from '../src/server/export.ts';
-import { Folder, openDatabase, readConfig, start } from '../src/server/machine.ts';
-import { frontOf, frontTrouble, pagesOf, PROFILES } from '../src/server/pages.ts';
+import type { BlockField } from '#core/shared/blocks/define.ts';
+import { asAnswer, fieldsFor, whyNotAnswer } from '#core/shared/fields.ts';
+import { hasNews, MAIN, readFields, type Post } from '#core/shared/model.ts';
+import { Exports } from '#core/server/export.ts';
+import { Folder, openDatabase, readConfig, start } from '#core/server/machine.ts';
+import { frontOf, frontTrouble, pagesOf, PROFILES } from '#core/server/pages.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
 writeFileSync(join(folder, 'index.html'), '<!doctype html><title>Inkstone</title>');

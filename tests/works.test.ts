@@ -2,8 +2,8 @@
 
 import { expect, test } from 'bun:test';
 
-import { workAt } from '../src/server/works.ts';
-import { keyFor, placeOf, readBibtex, withWork } from '../src/shared/text/works.ts';
+import { workAt } from '#core/server/works.ts';
+import { keyFor, placeOf, readBibtex, withWork } from '#core/shared/text/works.ts';
 
 const at = (pages: Record<string, [type: string, text: string, end?: string]>) => {
   const asked: string[] = [];

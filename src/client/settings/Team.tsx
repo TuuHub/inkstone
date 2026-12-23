@@ -4,8 +4,8 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { way, type Way } from '../../shared/may.ts';
-import { t } from '../../shared/words.ts';
+import { way, type Way } from '#core/shared/may.ts';
+import { t } from '#core/shared/words.ts';
 import { abilitiesOf, leaveFor } from '../abilities.ts';
 import { ask, askAgain, useAskAgain, useChange } from '../answers.ts';
 import { api, type Agent } from '../api.ts';

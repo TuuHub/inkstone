@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { captionOf, htmlOf, lineOf, piecesOf, plainOf, readLine, underCover } from '../src/shared/caption.ts';
+import { captionOf, htmlOf, lineOf, piecesOf, plainOf, readLine, underCover } from '#core/shared/caption.ts';
 
 const ada = { name: 'Ada (Sea)', url: 'https://unsplash.com/@ada?utm_source=inkstone&utm_medium=referral' };
 const bob = { name: 'Bob', url: 'https://example.com/bob' };

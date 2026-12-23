@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
-import { cutPng } from '../src/server/png.ts';
-import { Files } from '../src/server/files.ts';
-import { Folder, openDatabase } from '../src/server/machine.ts';
-import { isWhole, largest, moved, pixelsOf, pulled, shapeOf, WHOLE, type Hold } from '../src/shared/crop.ts';
-import { cutOf, cutThere, measuresAt, measuresIn } from '../src/shared/pictures.ts';
+import { cutPng } from '#core/server/png.ts';
+import { Files } from '#core/server/files.ts';
+import { Folder, openDatabase } from '#core/server/machine.ts';
+import { isWhole, largest, moved, pixelsOf, pulled, shapeOf, WHOLE, type Hold } from '#core/shared/crop.ts';
+import { cutOf, cutThere, measuresAt, measuresIn } from '#core/shared/pictures.ts';
 
 const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1e-9);
 

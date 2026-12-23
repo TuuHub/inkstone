@@ -1,8 +1,8 @@
 // How far along a draft is, and putting one off. One word on the page, one row
 // in the properties and two menus everywhere else say the same thing.
 
-import { dayOf, hasSteps, isBack, isDeferred, isLent, STAGES, type Post, type Stage } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { dayOf, hasSteps, isBack, isDeferred, isLent, STAGES, type Post, type Stage } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from './icons.tsx';
 import { roomOf, useToday, useWorld, type World } from './library.tsx';
 import { Dot, stageName, untilWords, useStanding, useStandingWords } from './parts.tsx';

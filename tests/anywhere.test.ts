@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 
 import { madeId } from '../src/client/plain.ts';
-import { dirOf, slugify, SLUG } from '../src/shared/model.ts';
+import { dirOf, slugify, SLUG } from '#core/shared/model.ts';
 
 test('an address keeps the whole word, in whatever script', () => {
   const made: Record<string, string> = {

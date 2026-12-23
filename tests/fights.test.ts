@@ -12,12 +12,12 @@ const dist = join(folder, 'dist');
 mkdirSync(dist);
 copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
-const { configFrom } = await import('../src/server/config.ts');
-const { openDatabase, start, Folder } = await import('../src/server/machine.ts');
-const { Sites } = await import('../src/server/sites.ts');
-const { Texts } = await import('../src/server/text.ts');
-const { UnreadEdits } = await import('../src/server/unread.ts');
-const { hasNews } = await import('../src/shared/model.ts');
+const { configFrom } = await import('#core/server/config.ts');
+const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
+const { Sites } = await import('#core/server/sites.ts');
+const { Texts } = await import('#core/server/text.ts');
+const { UnreadEdits } = await import('#core/server/unread.ts');
+const { hasNews } = await import('#core/shared/model.ts');
 
 const port = 4797;
 const home = `http://localhost:${port}`;

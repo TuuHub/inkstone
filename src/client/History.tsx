@@ -7,12 +7,12 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
 import { Caption } from './CaptionField.tsx';
-import { lineOf } from '../shared/caption.ts';
-import { bodyId, inLang, type Credit, type PictureBy, type Post, type PostFields } from '../shared/model.ts';
-import type { Past } from '../shared/past.ts';
-import { atWidth } from '../shared/pictures.ts';
-import { spellsOf, timesOf } from '../shared/spells.ts';
-import { listed, locale, t } from '../shared/words.ts';
+import { lineOf } from '#core/shared/caption.ts';
+import { bodyId, inLang, type Credit, type PictureBy, type Post, type PostFields } from '#core/shared/model.ts';
+import type { Past } from '#core/shared/past.ts';
+import { atWidth } from '#core/shared/pictures.ts';
+import { spellsOf, timesOf } from '#core/shared/spells.ts';
+import { listed, locale, t } from '#core/shared/words.ts';
 import { answers, ask } from './answers.ts';
 import { api, type VersionInfo } from './api.ts';
 import { countEdits, findEdits } from './editor/changes.ts';

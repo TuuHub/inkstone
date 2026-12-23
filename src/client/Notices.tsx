@@ -2,8 +2,8 @@
 
 import * as React from 'react';
 
-import type { Space } from '../shared/model.ts';
-import { relay, t } from '../shared/words.ts';
+import type { Space } from '#core/shared/model.ts';
+import { relay, t } from '#core/shared/words.ts';
 import { api, Refused, type Listener } from './api.ts';
 import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
 import { showWhole } from './settings/parts.tsx';

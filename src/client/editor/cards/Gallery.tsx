@@ -2,9 +2,9 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import { atWidth } from '../../../shared/pictures.ts';
-import { GalleryNode, rowsOf, type Picture, type Width } from '../../../shared/text/cards.ts';
-import { t } from '../../../shared/words.ts';
+import { atWidth } from '#core/shared/pictures.ts';
+import { GalleryNode, rowsOf, type Picture, type Width } from '#core/shared/text/cards.ts';
+import { t } from '#core/shared/words.ts';
 import { canCrop, Crop } from '../../Crop.tsx';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';

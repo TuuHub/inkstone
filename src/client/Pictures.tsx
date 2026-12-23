@@ -5,9 +5,9 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 
-import type { Photo } from '../shared/outside.ts';
-import { atWidth } from '../shared/pictures.ts';
-import { t } from '../shared/words.ts';
+import type { Photo } from '#core/shared/outside.ts';
+import { atWidth } from '#core/shared/pictures.ts';
+import { t } from '#core/shared/words.ts';
 import { ask, NoPhotos } from './answers.ts';
 import { usedBefore } from './glimpses.ts';
 import { Icon } from './icons.tsx';
@@ -72,7 +72,7 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
   const why = trouble === 'key' ? !library.owner ? t('Unsplash search needs a key from the owner') : (
     <Rich
       of="To search Unsplash, {add} an Access Key"
-      with={{ add: <button type="button" onClick={() => { leave(); openSetting({ section: 'data', name: 'Unsplash', icon: 'key' }); }}>{t('add@key')}</button> }}
+      with={{ add: <button type="button" onClick={() => { leave(); openSetting({ section: 'data', name: 'Access Key', icon: 'key' }); }}>{t('add@key')}</button> }}
     />
   ) : trouble === 'limit' ? t('Unsplash has had enough for now, try later')
     : trouble && <>{t('Cannot reach Unsplash')} <button type="button" onClick={() => void (photos.length ? found.fetchNextPage() : found.refetch())}>{t('Try again')}</button></>;

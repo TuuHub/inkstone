@@ -5,10 +5,10 @@ import type { Editor } from '@tiptap/core';
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import type { Ability, Permission } from '../shared/may.ts';
-import { isPerson, type Edit, type Post, type Remark, type Wish } from '../shared/model.ts';
-import type { Quoted } from '../shared/text/places.ts';
-import { t } from '../shared/words.ts';
+import type { Ability, Permission } from '#core/shared/may.ts';
+import { isPerson, type Edit, type Post, type Remark, type Wish } from '#core/shared/model.ts';
+import type { Quoted } from '#core/shared/text/places.ts';
+import { t } from '#core/shared/words.ts';
 import { ask as answers, useAskAgain } from './answers.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
 import { allows, isMe, nameOf, NOBODY, useAgents, usePost, useWorld, type World } from './library.tsx';

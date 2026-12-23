@@ -2,7 +2,7 @@
 // built or asked: Next.js, SvelteKit, Nuxt, Eleventy. It knows nothing of them,
 // so caching stays with the site, which has its own ways.
 
-import { withFootnotes } from '../../../src/server/body.ts';
+import { withFootnotes } from '../../core/src/server/body.ts';
 import { following, reach, type Fields, type Heading, type Post } from '../../reach.ts';
 
 export type { Fields, Heading, Post, Text } from '../../reach.ts';

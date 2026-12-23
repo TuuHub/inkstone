@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as Y from 'yjs';
 
-import { openDatabase, readConfig, start } from '../src/server/machine.ts';
+import { openDatabase, readConfig, start } from '#core/server/machine.ts';
 import { readAll, type Said } from './older/read.ts';
 
 const HERE = join(import.meta.dir, 'older');

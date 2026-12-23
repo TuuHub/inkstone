@@ -4,10 +4,10 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { heardFrom, siteAt } from '../src/server/face.ts';
-import { readSays } from '../src/server/says.ts';
-import { addressOf, MAIN, type Space } from '../src/shared/model.ts';
-import { SAYS_AT } from '../src/shared/says.ts';
+import { heardFrom, siteAt } from '#core/server/face.ts';
+import { readSays } from '#core/server/says.ts';
+import { addressOf, MAIN, type Space } from '#core/shared/model.ts';
+import { SAYS_AT } from '#core/shared/says.ts';
 import { Place } from './fakes.ts';
 
 type Any = Record<string, any>;

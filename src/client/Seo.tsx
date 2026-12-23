@@ -1,9 +1,9 @@
 import * as React from 'react';
 
-import { DESCRIPTION_ROOM, room, TITLE_ROOM } from '../shared/checks.ts';
-import { inLang, langField, said, type Post, type PostFields } from '../shared/model.ts';
-import { atWidth } from '../shared/pictures.ts';
-import { t } from '../shared/words.ts';
+import { DESCRIPTION_ROOM, room, TITLE_ROOM } from '#core/shared/checks.ts';
+import { inLang, langField, said, type Post, type PostFields } from '#core/shared/model.ts';
+import { atWidth } from '#core/shared/pictures.ts';
+import { t } from '#core/shared/words.ts';
 import { Card, cardOf } from './Card.tsx';
 import { CoverPicker, removeCover } from './Cover.tsx';
 import { Icon } from './icons.tsx';

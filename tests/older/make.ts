@@ -3,7 +3,7 @@
 //   git worktree add --detach ../old v1.2.0 && (cd ../old && bun install)
 //   bun tests/older/make.ts ../old 2027-01-10
 
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -18,7 +18,9 @@ await Bun.write(join(data, 'inkstone.db'), Bun.file(join(tree, 'data/demo/inksto
 process.env.DATA_DIR = data;
 process.env.ORIGIN = 'http://localhost:4681';
 
-const { openDatabase, readConfig, start } = await import(join(tree, 'src/server/machine.ts'));
+// Where it lies since there is a core, and where it lay before.
+const machine = ['packages/core/src/server/machine.ts', 'src/server/machine.ts'].map((path) => join(tree, path)).find((path) => existsSync(path))!;
+const { openDatabase, readConfig, start } = await import(machine);
 const db = openDatabase();
 const { app, server } = start(readConfig(), { db, port: 0 });
 // What the demo leaves out, as far as that version has it.

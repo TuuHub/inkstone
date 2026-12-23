@@ -4,10 +4,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { App } from '../src/server/app.ts';
-import type { Ready } from '../src/server/config.ts';
-import { bodyId, inLang } from '../src/shared/model.ts';
-import { partsOf, pronounced } from '../src/shared/speech.ts';
+import type { App } from '#core/server/app.ts';
+import type { Ready } from '#core/server/config.ts';
+import { bodyId, inLang } from '#core/shared/model.ts';
+import { partsOf, pronounced } from '#core/shared/speech.ts';
 import { READINGS, SPEECH_HERE, TRIED } from './library.ts';
 import { CREDITS } from './media/credits.ts';
 import { SEEN } from './media/seen.ts';

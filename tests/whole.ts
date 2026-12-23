@@ -4,7 +4,7 @@
 
 import * as Y from 'yjs';
 
-import { BLOCKS, BODY, readBody, writeBody, type FromServer } from '../src/shared/protocol.ts';
+import { BLOCKS, BODY, readBody, writeBody, type FromServer } from '#core/shared/protocol.ts';
 
 const [origin, link, bucket] = process.argv.slice(2) as [string, string, string?];
 let failed = 0;

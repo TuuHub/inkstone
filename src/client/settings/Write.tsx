@@ -3,9 +3,9 @@
 
 import * as React from 'react';
 
-import type { Font } from '../../shared/model.ts';
-import { LEADINGS, SIZES, type Prefs } from '../../shared/prefs.ts';
-import { t } from '../../shared/words.ts';
+import type { Font } from '#core/shared/model.ts';
+import { LEADINGS, SIZES, type Prefs } from '#core/shared/prefs.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from '../icons.tsx';
 import { allows, languageName, ownName, useSettings, useWorld } from '../library.tsx';
 import { FONT_NAMES, loadFace } from '../look.ts';

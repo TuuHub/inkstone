@@ -1,9 +1,9 @@
 // What stands around the demo's posts: who writes, where things are kept, and
 // what an agent and a guest have said. The posts themselves are in `posts`.
 
-import type { SettingsFields, SpaceFields, TagFields } from '../src/shared/model.ts';
-import type { Song } from '../src/shared/outside.ts';
-import type { Says } from '../src/shared/says.ts';
+import type { SettingsFields, SpaceFields, TagFields } from '#core/shared/model.ts';
+import type { Song } from '#core/shared/outside.ts';
+import type { Says } from '#core/shared/says.ts';
 
 /** Somebody who writes along in the public demo: colleague.ts. */
 export const WREN = 'p_0e4a7c52-6b1d-4f38-9c27-5a8e13d0b964';

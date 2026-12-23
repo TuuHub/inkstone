@@ -4,11 +4,11 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
-import type { DirectiveGrammar } from '../../shared/text/grammar.ts';
-import { isTex } from '../../shared/text/maths.ts';
-import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
-import { parseMusicDirective, type SongSource } from '../../shared/text/music-input.ts';
-import { kindOf, runs } from '../../shared/text/widget-code.ts';
+import type { DirectiveGrammar } from '#core/shared/text/grammar.ts';
+import { isTex } from '#core/shared/text/maths.ts';
+import { settle, teachMarkdown } from '#core/shared/text/markdown.ts';
+import { parseMusicDirective, type SongSource } from '#core/shared/text/music-input.ts';
+import { kindOf, runs } from '#core/shared/text/widget-code.ts';
 import { bring, settleHeadings } from '../outside/bring.ts';
 import { settleOffice, takePasted } from '../outside/office.ts';
 import { pairedNotes, settleMarkdown, shownAs } from '../outside/text.ts';

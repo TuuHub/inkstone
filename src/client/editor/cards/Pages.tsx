@@ -2,9 +2,9 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import { bareUrl, BookmarkNode, EmbedNode, frameStyle, type LinkFace, type Width } from '../../../shared/text/cards.ts';
-import { embedOf, isFrameable } from '../../../shared/text/embeds.ts';
-import { t } from '../../../shared/words.ts';
+import { bareUrl, BookmarkNode, EmbedNode, frameStyle, type LinkFace, type Width } from '#core/shared/text/cards.ts';
+import { embedOf, isFrameable } from '#core/shared/text/embeds.ts';
+import { t } from '#core/shared/words.ts';
 import { api } from '../../api.ts';
 import { Icon } from '../../icons.tsx';
 import { Button, composing, Hang } from '../../ui/ui.tsx';

@@ -4,7 +4,7 @@ import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
 import { Find, foundIn, goBy, lookFor, placesOf, replaceAll, replaceOne, selectedWords } from '../src/client/editor/find.ts';
-import { bareNodes } from '../src/shared/text/nodes.ts';
+import { bareNodes } from '#core/shared/text/nodes.ts';
 
 const schema = getSchema(bareNodes([]));
 const bold = [{ type: 'bold' }];

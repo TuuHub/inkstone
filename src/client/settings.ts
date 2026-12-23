@@ -1,6 +1,6 @@
 // Where each setting is, for the list beside them and for finding one by name.
 
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import type { IconName } from './icons.tsx';
 import { allows, type World } from './library.tsx';
 import { go, to, type Section } from './route.ts';

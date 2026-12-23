@@ -2,7 +2,7 @@
 // most give the whole text, though often only of the latest.
 
 import { BLANK, dateOf, type Incoming, type Shelf } from './shelf.ts';
-import { slugify } from '../../shared/model.ts';
+import { slugify } from '#core/shared/model.ts';
 
 const CONTENT = 'http://purl.org/rss/1.0/modules/content/';
 const DC = 'http://purl.org/dc/elements/1.1/';

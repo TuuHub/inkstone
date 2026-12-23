@@ -6,11 +6,11 @@ import { Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 
-import type { BlockField, BlockFields } from '../../shared/blocks/define.ts';
-import type { Blocks } from '../../shared/blocks/draw.ts';
-import { pairsIn, writeMark, type Given } from '../../shared/blocks/read.ts';
-import { checkDirective } from '../../shared/text/directives.ts';
-import { t } from '../../shared/words.ts';
+import type { BlockField, BlockFields } from '#core/shared/blocks/define.ts';
+import type { Blocks } from '#core/shared/blocks/draw.ts';
+import { pairsIn, writeMark, type Given } from '#core/shared/blocks/read.ts';
+import { checkDirective } from '#core/shared/text/directives.ts';
+import { t } from '#core/shared/words.ts';
 import { Area, Tabs } from '../parts.tsx';
 import { isPicture, keepPicture, PICTURES, pictureUrl, whyNotSent } from '../sync/files.ts';
 import { Button, composing, Hang, say, Switch, useLatest } from '../ui/ui.tsx';

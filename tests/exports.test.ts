@@ -11,9 +11,9 @@ import * as Y from 'yjs';
 
 import type { World } from '../src/client/library.tsx';
 import type { Shelf } from '../src/client/outside/shelf.ts';
-import { NEW_POST, type Post, type Space } from '../src/shared/model.ts';
-import { grammarFor } from '../src/shared/text/grammar.ts';
-import { bareNodes } from '../src/shared/text/nodes.ts';
+import { NEW_POST, type Post, type Space } from '#core/shared/model.ts';
+import { grammarFor } from '#core/shared/text/grammar.ts';
+import { bareNodes } from '#core/shared/text/nodes.ts';
 
 const { window } = new JSDOM('', { url: 'https://ink.example' });
 const globals = ['DOMParser', 'Node', 'NodeFilter', 'Element', 'document', 'window', 'localStorage', 'navigator'] as const;

@@ -5,15 +5,15 @@ import { join } from 'node:path';
 
 import * as Y from 'yjs';
 
-import { openDatabase, readConfig, start } from '../src/server/machine.ts';
-import { Auth } from '../src/server/auth.ts';
-import { Store } from '../src/server/store.ts';
-import { looksIn, People, Sight } from '../src/server/people.ts';
-import { newFaces, PAIRS } from '../src/shared/face/number.ts';
-import { drawnIn, lookOf } from '../src/shared/face/address.ts';
-import { isPerson, MAIN, NEW_REMARK, OWNER } from '../src/shared/model.ts';
+import { openDatabase, readConfig, start } from '#core/server/machine.ts';
+import { Auth } from '#core/server/auth.ts';
+import { Store } from '#core/server/store.ts';
+import { looksIn, People, Sight } from '#core/server/people.ts';
+import { newFaces, PAIRS } from '#core/shared/face/number.ts';
+import { drawnIn, lookOf } from '#core/shared/face/address.ts';
+import { isPerson, MAIN, NEW_REMARK, OWNER } from '#core/shared/model.ts';
 import { RealSocket } from './fakes.ts';
-import { BLOCKS, BODY, readBody, writeBody, type FromServer, type SyncAction, type Tx } from '../src/shared/protocol.ts';
+import { BLOCKS, BODY, readBody, writeBody, type FromServer, type SyncAction, type Tx } from '#core/shared/protocol.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-people-'));
 writeFileSync(join(folder, 'config.json'), '{}');

@@ -2,8 +2,8 @@
 
 import * as React from 'react';
 
-import { bodyId, inLang } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { bodyId, inLang } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { save } from './actions.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { useAlarm, useKeptAt, useOffline, useStatus, useWorld } from './library.tsx';

@@ -3,10 +3,10 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { authorLook } from '../shared/face/address.ts';
-import { mixWords } from '../shared/merge.ts';
-import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { authorLook } from '#core/shared/face/address.ts';
+import { mixWords } from '#core/shared/merge.ts';
+import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';

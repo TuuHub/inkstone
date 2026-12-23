@@ -4,9 +4,9 @@ import type { EditorView } from '@tiptap/pm/view';
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import type { Blocks } from '../../shared/blocks/draw.ts';
-import { LINED } from '../../shared/text/cards.ts';
-import { t } from '../../shared/words.ts';
+import type { Blocks } from '#core/shared/blocks/draw.ts';
+import { LINED } from '#core/shared/text/cards.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { insertBlock } from './blocks.ts';
 import { addReferences } from './cite.ts';

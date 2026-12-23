@@ -4,8 +4,8 @@ import { posToDOMRect, type Editor } from '@tiptap/core';
 import type * as Y from 'yjs';
 import * as React from 'react';
 
-import type { Range } from '../../shared/text/places.ts';
-import { t } from '../../shared/words.ts';
+import type { Range } from '#core/shared/text/places.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from '../icons.tsx';
 import type { Draft } from '../Margin.tsx';
 import { useFloating } from './floating.ts';

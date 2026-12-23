@@ -1,6 +1,6 @@
 // What an agent, or somebody who writes here, may do: each thing with a switch.
 
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { abilitiesOf, flip } from './abilities.ts';
 import type { Ability, Agent } from './api.ts';
 import { Switch } from './ui/ui.tsx';

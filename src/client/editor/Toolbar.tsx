@@ -4,8 +4,8 @@ import { CellSelection } from '@tiptap/pm/tables';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 
-import { LINED } from '../../shared/text/cards.ts';
-import { t } from '../../shared/words.ts';
+import { LINED } from '#core/shared/text/cards.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from '../icons.tsx';
 import { Menu, Pop, useTip } from '../ui/ui.tsx';
 import { useFloating } from './floating.ts';

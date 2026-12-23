@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
-import { t } from '../../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { frameOf, onScroll } from '../scroll.ts';
 
 interface Heading { pos: number; level: number; text: string }

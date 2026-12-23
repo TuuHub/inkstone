@@ -9,17 +9,17 @@ import { API, SignatureKind, SymbolFlags, TypeFlags, type Checker, type LiteralT
 import type { Node } from 'typescript/ast';
 import { isObjectLiteralExpression, isPropertyAssignment, isStringLiteral } from 'typescript/ast/is';
 
-import type { Offer } from '../../src/server/agents.ts';
-import { createApp } from '../../src/server/app.ts';
-import { OWNER } from '../../src/server/auth.ts';
-import { Backups } from '../../src/server/backup.ts';
-import { configFrom } from '../../src/server/config.ts';
-import { Folder, openDatabase } from '../../src/server/machine.ts';
-import { MAIN } from '../../src/shared/model.ts';
+import type { Offer } from '../core/src/server/agents.ts';
+import { createApp } from '../core/src/server/app.ts';
+import { OWNER } from '../core/src/server/auth.ts';
+import { Backups } from '../core/src/server/backup.ts';
+import { configFrom } from '../core/src/server/config.ts';
+import { Folder, openDatabase } from '../core/src/server/machine.ts';
+import { MAIN } from '../core/src/shared/model.ts';
 
 const HOME = join(import.meta.dir, '../..');
 /** Where operations are defined. */
-const TOLD = ['agents', 'library-tools', 'block-tools', 'speech-tools', 'widget-tools'].map((name) => join(HOME, `src/server/${name}.ts`));
+const TOLD = ['agents', 'library-tools', 'block-tools', 'speech-tools', 'widget-tools'].map((name) => join(HOME, `packages/core/src/server/${name}.ts`));
 /** What the shapes are called that come back again and again, and an operation that answers with each, or a list of it. */
 const NAMES = {
   Post: 'list_posts posts', Issue: 'check_post issues', Release: 'retry_release', Version: 'list_versions versions', Thread: 'list_comments threads', Space: 'list_spaces spaces',
@@ -215,7 +215,7 @@ export async function writeTypes({ schemas, answers }: Answers): Promise<string>
   return text.replaceAll(`: ${LANGUAGES.join(', ')}.`, '.').replaceAll(' rating (number).', '');
 }
 
-export const FILES = { answers: join(HOME, 'src/server/answers.json'), types: join(import.meta.dir, 'src/operations.ts') };
+export const FILES = { answers: join(HOME, 'packages/core/src/server/answers.json'), types: join(import.meta.dir, 'src/operations.ts') };
 export const asText = (answers: Answers) => `${JSON.stringify(answers, null, 1)}\n`;
 
 if (import.meta.main) {

@@ -3,8 +3,8 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
-import type { DirectiveGrammar } from '../../shared/text/grammar.ts';
-import { findProblems, type Finding } from '../../shared/text/problems.ts';
+import type { DirectiveGrammar } from '#core/shared/text/grammar.ts';
+import { findProblems, type Finding } from '#core/shared/text/problems.ts';
 
 // Says what is wrong with a hand-written `[!…]` or `[^1]` where it is written.
 // The paragraph the caret is in is left alone: half a directive is not a

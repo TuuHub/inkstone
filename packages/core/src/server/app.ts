@@ -66,6 +66,11 @@ export interface Pages {
   index(): Promise<string>;
   file(path: string, request: Request, headers: Record<string, string>): Promise<Response>;
 }
+/** For an Inkstone without any. What is lent still says what it is called. */
+export const NO_PAGES: Pages = {
+  index: () => Promise.resolve('<!doctype html><title></title>'),
+  file: () => Promise.resolve(new Response(null, { status: 404 })),
+};
 
 export type App = ReturnType<typeof createApp>;
 
@@ -109,7 +114,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
   const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, links, times);
   const notices = new Notices(db, store, (post) => outside(cards.give(post)), (id) => { const space = store.get('space', id); return space ? nameOf(store, space) : ''; });
   // The site has just been built anew, so what it says of itself may be new too.
-  releases.onLive = (release) => { notices.reached(release); void sites.hear(release.space ?? MAIN); };
+  releases.onLive = (release) => { notices.reached(release); void sites.hear(release.space ?? MAIN).catch((error: unknown) => console.error('site', error)); };
   const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config, files);
   const sheets = new Sheets(store, releases, shelf, links, files, outside, config.origin);
@@ -364,7 +369,7 @@ export function createApp(config: Config, under: Under) {
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
-    close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } events.stop(); },
+    close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } releases.stop(); events.stop(); },
     /** When a post is to go out, and sending it once that is come. */
     get next() { return schedule.next; },
     keepTime: () => schedule.run(),

@@ -4,8 +4,8 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { OWNER } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { OWNER } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { Abilities } from './Agents.tsx';
 import { ask, askAgain, useChange } from './answers.ts';
 import { api, Refused, type Member } from './api.ts';

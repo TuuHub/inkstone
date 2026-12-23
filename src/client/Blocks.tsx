@@ -3,16 +3,16 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { builtIn } from '../shared/blocks/builtin.ts';
-import { BLOCK_CHECKS, BLOCK_NAME, FRAME, GIVEN, NEW_BLOCK, troubleIn, type BlockField, type BlockFields, type BlockTrouble } from '../shared/blocks/define.ts';
-import { blocksOf, drawFound, drawNode, exampleOf, type DrawnNode } from '../shared/blocks/draw.ts';
-import { readBlock, writeBlock, type FileTrouble } from '../shared/blocks/file.ts';
-import { promptFor } from '../shared/blocks/guide.ts';
-import { pairsIn, writeMark } from '../shared/blocks/read.ts';
-import { hostsIn } from '../shared/blocks/safe.ts';
-import { STARTS } from '../shared/blocks/starts.ts';
-import { checkDirective } from '../shared/text/directives.ts';
-import { listed, t } from '../shared/words.ts';
+import { builtIn } from '#core/shared/blocks/builtin.ts';
+import { BLOCK_CHECKS, BLOCK_NAME, FRAME, GIVEN, NEW_BLOCK, troubleIn, type BlockField, type BlockFields, type BlockTrouble } from '#core/shared/blocks/define.ts';
+import { blocksOf, drawFound, drawNode, exampleOf, type DrawnNode } from '#core/shared/blocks/draw.ts';
+import { readBlock, writeBlock, type FileTrouble } from '#core/shared/blocks/file.ts';
+import { promptFor } from '#core/shared/blocks/guide.ts';
+import { pairsIn, writeMark } from '#core/shared/blocks/read.ts';
+import { hostsIn } from '#core/shared/blocks/safe.ts';
+import { STARTS } from '#core/shared/blocks/starts.ts';
+import { checkDirective } from '#core/shared/text/directives.ts';
+import { listed, t } from '#core/shared/words.ts';
 import { ask, heard, useAskAgain } from './answers.ts';
 import { api } from './api.ts';
 import { cleanHtml } from './editor/clean.ts';

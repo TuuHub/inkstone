@@ -6,7 +6,7 @@ import type { Editor } from '@tiptap/core';
 import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import * as React from 'react';
 
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { titleOf, useWorld } from './library.tsx';
 import { FIELD_NAMES } from './names.ts';

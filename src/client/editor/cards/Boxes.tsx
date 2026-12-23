@@ -3,8 +3,8 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import { ButtonNode, CALLOUT_COLORS, CalloutNode, ToggleNode, type CalloutColor } from '../../../shared/text/cards.ts';
-import { t } from '../../../shared/words.ts';
+import { ButtonNode, CALLOUT_COLORS, CalloutNode, ToggleNode, type CalloutColor } from '#core/shared/text/cards.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from '../../icons.tsx';
 import { isShownFirst, openPost } from '../../route.ts';
 import { Emojis } from '../../ui/Emojis.tsx';

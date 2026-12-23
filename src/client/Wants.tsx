@@ -4,9 +4,9 @@
 
 import * as React from 'react';
 
-import { MAIN } from '../shared/model.ts';
-import type { Want } from '../shared/protocol.ts';
-import { listed, locale, relay, sentence, t, titled } from '../shared/words.ts';
+import { MAIN } from '#core/shared/model.ts';
+import type { Want } from '#core/shared/protocol.ts';
+import { listed, locale, relay, sentence, t, titled } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';

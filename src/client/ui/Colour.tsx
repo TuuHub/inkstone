@@ -3,8 +3,8 @@
 
 import * as React from 'react';
 
-import { readHex, toHex, toHsv, type Hsv } from '../../shared/colour.ts';
-import { t } from '../../shared/words.ts';
+import { readHex, toHex, toHsv, type Hsv } from '#core/shared/colour.ts';
+import { t } from '#core/shared/words.ts';
 import { Button, composing } from './ui.tsx';
 
 const within = (n: number, most = 1) => Math.min(most, Math.max(0, n));

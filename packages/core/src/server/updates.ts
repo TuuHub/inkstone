@@ -2,7 +2,7 @@
 // releases on GitHub are asked when somebody looks, once a day at most, and hear
 // nothing of this library. No answer is as good as none: nothing is said then.
 
-import about from '../../package.json' with { type: 'json' };
+import about from '../../../../package.json' with { type: 'json' };
 import { HOME, isNewer, isReleased, type Version } from '../shared/version.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';

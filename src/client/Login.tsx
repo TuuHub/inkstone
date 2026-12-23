@@ -1,8 +1,8 @@
 import { startAuthentication } from '@simplewebauthn/browser';
 import * as React from 'react';
 
-import { newLook } from '../shared/face/address.ts';
-import { chooseTongue, t, tongue, TONGUES } from '../shared/words.ts';
+import { newLook } from '#core/shared/face/address.ts';
+import { chooseTongue, t, tongue, TONGUES } from '#core/shared/words.ts';
 import { api, patiently, Refused, type Me } from './api.ts';
 import { FacePicker, Portrait } from './face/FacePicker.tsx';
 import { calmly, ROOM } from './keyboard.ts';

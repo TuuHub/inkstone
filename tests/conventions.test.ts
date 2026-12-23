@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as Y from 'yjs';
 
-import type { Tx } from '../src/shared/protocol.ts';
+import type { Tx } from '#core/shared/protocol.ts';
 import { Place, write } from './fakes.ts';
 
 type Any = Record<string, any>;

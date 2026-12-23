@@ -2,9 +2,9 @@
 
 import * as React from 'react';
 
-import { below, hasSteps, isByHand, isLent, MAIN, newLangs, type Post, type PostFields } from '../shared/model.ts';
-import type { Ability, Permission } from '../shared/may.ts';
-import { t, titled } from '../shared/words.ts';
+import { below, hasSteps, isByHand, isLent, MAIN, newLangs, type Post, type PostFields } from '#core/shared/model.ts';
+import type { Ability, Permission } from '#core/shared/may.ts';
+import { t, titled } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import type { World } from './library.tsx';
 import { prefs } from './prefs.ts';

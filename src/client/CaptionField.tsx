@@ -6,7 +6,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import * as React from 'react';
 
-import type { Piece } from '../shared/caption.ts';
+import type { Piece } from '#core/shared/caption.ts';
 import { prefs } from './prefs.ts';
 import { useLatest } from './ui/ui.tsx';
 

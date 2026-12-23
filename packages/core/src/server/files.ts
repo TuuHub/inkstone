@@ -425,7 +425,7 @@ export class Files {
       this.moving = null;
       this.forget();
       done();
-    })();
+    })().catch((error: unknown) => console.error('move', error));
     return true;
   }
 

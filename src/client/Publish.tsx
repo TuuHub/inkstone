@@ -1,8 +1,8 @@
 import * as React from 'react';
 
-import type { Issue } from '../shared/checks.ts';
-import { slugFor, type Post } from '../shared/model.ts';
-import { listed, relay, t } from '../shared/words.ts';
+import type { Issue } from '#core/shared/checks.ts';
+import { slugFor, type Post } from '#core/shared/model.ts';
+import { listed, relay, t } from '#core/shared/words.ts';
 import { takeDown } from './actions.ts';
 import { api, Refused } from './api.ts';
 import { Ask } from './Docs.tsx';

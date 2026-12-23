@@ -4,8 +4,8 @@
 
 import type { CSSProperties } from 'react';
 
-import { tellsState, type Post, type Space } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { tellsState, type Post, type Space } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { postMenu } from './actions.ts';
 import { Icon } from './icons.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';

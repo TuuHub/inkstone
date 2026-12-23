@@ -78,6 +78,8 @@ curl https://write.example.com/v1/create_post \
 
 Give each script a key of its own, and only the abilities and spaces it needs.
 
+For an interface of your own there is [the core](https://github.com/TuuHub/inkstone/tree/main/packages/core): all of Inkstone but the app, as a package for Bun.
+
 ## Ask it something
 
 A comment in the margin can be put to an agent. Under it you see whether the agent has it, is looking, or is not listening. To have one listen, tell it to in your own words, such as "listen for my comments in Inkstone and answer each as it comes". It then does one of these:

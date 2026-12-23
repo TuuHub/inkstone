@@ -5,11 +5,11 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import type { Width } from '../../../shared/text/cards.ts';
-import { codeIn, kindOf, said } from '../../../shared/text/widget-code.ts';
-import { widgetPrompt } from '../../../shared/text/widget-guide.ts';
-import { WIDGET_SANDBOX, widgetName, WidgetNode, widgetRoom } from '../../../shared/text/widgets.ts';
-import { t } from '../../../shared/words.ts';
+import type { Width } from '#core/shared/text/cards.ts';
+import { codeIn, kindOf, said } from '#core/shared/text/widget-code.ts';
+import { widgetPrompt } from '#core/shared/text/widget-guide.ts';
+import { WIDGET_SANDBOX, widgetName, WidgetNode, widgetRoom } from '#core/shared/text/widgets.ts';
+import { t } from '#core/shared/words.ts';
 import { api } from '../../api.ts';
 import { useWorld } from '../../library.tsx';
 import { isDark, onDark } from '../../theme.ts';

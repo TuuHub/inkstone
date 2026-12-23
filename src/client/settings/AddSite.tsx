@@ -4,9 +4,9 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { isDated } from '../../shared/model.ts';
-import { freeName } from '../../shared/spaces.ts';
-import { listed, relay, sentence, t } from '../../shared/words.ts';
+import { isDated } from '#core/shared/model.ts';
+import { freeName } from '#core/shared/spaces.ts';
+import { listed, relay, sentence, t } from '#core/shared/words.ts';
 import { answers, ask, askAgain, useSettled } from '../answers.ts';
 import { api, Refused, type SaysWrong } from '../api.ts';
 import { useWorld } from '../library.tsx';

@@ -93,6 +93,7 @@ const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node
 
 export class Releases {
   private watching = new Map<string, AbortController>();
+  private over = false;
   /** Hears of each release that has reached readers. */
   onLive: (release: Release) => void = () => undefined;
   /** Hears of each that did, or did not, or not yet though it should have. */
@@ -114,9 +115,20 @@ export class Releases {
   /** Picks up what a restart interrupted. */
   resume(): void {
     for (const release of this.store.list('release')) {
-      if (release.state === 'sent') void this.watch(release);
+      if (release.state === 'sent') this.alone(this.watch(release));
     }
     void this.catchUp().catch((error: unknown) => console.error('blocks', error));
+  }
+
+  /** Before its database is closed. What was under way goes on once it is opened again. */
+  stop(): void {
+    this.over = true;
+    for (const one of this.watching.values()) one.abort();
+  }
+
+  /** Nobody waits for it. What goes wrong is said, and takes nothing else with it. */
+  private alone(work: Promise<unknown>): void {
+    void work.catch((error: unknown) => { if (!this.over) console.error('release', error); });
   }
 
   /** What went out before blocks were finished here, as far as nobody has written on since. */
@@ -297,7 +309,7 @@ export class Releases {
   private tell(all: { post: string; space: string; slug: string }[]): void {
     for (const space of new Set(all.map((one) => one.space))) {
       const posts = all.filter((one) => one.space === space).map(({ post, slug }) => ({ id: post, slug }));
-      void this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event: 'blocks', posts }); });
+      this.alone(this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event: 'blocks', posts }); }));
     }
   }
 
@@ -358,7 +370,7 @@ export class Releases {
     const release = this.store.get('release', id);
     if (!release || release.state === 'live' || release.state === 'replaced') return false;
     this.store.set('release', id, { state: 'sent', error: null, sentAt: new Date().toISOString() });
-    void this.send(this.store.get('release', id)!);
+    this.alone(this.send(this.store.get('release', id)!));
     return true;
   }
 
@@ -380,7 +392,7 @@ export class Releases {
       this.settle(earlier.id, 'replaced', null);
     }
     this.store.add('release', id, { ...fields, before, state: 'sent', error: null, liveAt: null, sentAt: new Date().toISOString() });
-    void this.send(this.store.get('release', id)!);
+    this.alone(this.send(this.store.get('release', id)!));
   }
 
   private settle(id: string, state: ReleaseState, error: string | null): void {
@@ -446,6 +458,7 @@ export class Releases {
   }
 
   private async watch(release: Release): Promise<void> {
+    if (this.over) return;
     const stop = new AbortController();
     this.watching.get(release.id)?.abort();
     this.watching.set(release.id, stop);

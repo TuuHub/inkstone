@@ -9,30 +9,37 @@ const read = (path: string) => readFileSync(path, 'utf8').trim();
 const line = '\n\n' + '-'.repeat(72) + '\n\n';
 
 interface Package { name: string; version: string; license?: string; dependencies?: Record<string, string>; peerDependencies?: Record<string, string>; devDependencies?: Record<string, string> }
-const { dependencies, devDependencies } = JSON.parse(read(join(root, 'package.json'))) as Package;
 
 /** Only used to build or to test, so nothing of them is passed on. */
 const TOOLS = /^(?:@types\/|@vitejs\/|vite$|typescript$|jsdom$|happy-dom$|fake-indexeddb$)/u;
 
-const seen = new Map<string, string>();
-function take(name: string, from: string): void {
-  // As Node looks for it: beside whoever asks, then further out.
-  let at = from;
-  while (!existsSync(join(at, 'node_modules', name, 'package.json'))) {
-    if (at === root) return;
-    at = join(at, '..');
+/** Those of these libraries and of all they need, after what holds for the rest. */
+export function licencesOf(names: string[]): string {
+  const seen = new Map<string, string>();
+  function take(name: string, from: string): void {
+    // As Node looks for it: beside whoever asks, then further out.
+    let at = from;
+    while (!existsSync(join(at, 'node_modules', name, 'package.json'))) {
+      if (at === root) return;
+      at = join(at, '..');
+    }
+    const folder = join(at, 'node_modules', name);
+    const about = JSON.parse(read(join(folder, 'package.json'))) as Package;
+    const id = `${about.name} ${about.version}`;
+    if (seen.has(id)) return;
+    const files = readdirSync(folder).filter((file) => /^(?:licen[cs]e|copying|notice|ofl)/iu.test(file)).sort();
+    seen.set(id, [`${id}\n${about.license ?? ''}`, ...files.map((file) => read(join(folder, file)))].join('\n\n'));
+    for (const other of Object.keys({ ...about.dependencies, ...about.peerDependencies })) if (!TOOLS.test(other)) take(other, folder);
   }
-  const folder = join(at, 'node_modules', name);
-  const about = JSON.parse(read(join(folder, 'package.json'))) as Package;
-  const id = `${about.name} ${about.version}`;
-  if (seen.has(id)) return;
-  const files = readdirSync(folder).filter((file) => /^(?:licen[cs]e|copying|notice|ofl)/iu.test(file)).sort();
-  seen.set(id, [`${id}\n${about.license ?? ''}`, ...files.map((file) => read(join(folder, file)))].join('\n\n'));
-  for (const other of Object.keys({ ...about.dependencies, ...about.peerDependencies })) if (!TOOLS.test(other)) take(other, folder);
-}
-for (const name of Object.keys({ ...dependencies, ...devDependencies })) if (!TOOLS.test(name)) take(name, root);
+  for (const name of names) if (!TOOLS.test(name)) take(name, root);
 
-const all = [...seen].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text);
-// The one library that only names its licence and does not bring it.
-const gnu = ['LGPL-3.0', 'GPL-3.0'].map((name) => read(join(import.meta.dir, `licences/${name}.txt`)));
-writeFileSync(join(root, 'dist/licences.txt'), [read(join(root, 'LICENSE')), read(join(root, 'THIRD_PARTY.md')), ...all, ...gnu].join(line) + '\n');
+  const all = [...seen].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text);
+  // The one library that only names its licence and does not bring it.
+  const gnu = ['LGPL-3.0', 'GPL-3.0'].map((name) => read(join(import.meta.dir, `licences/${name}.txt`)));
+  return [read(join(root, 'LICENSE')), read(join(root, 'THIRD_PARTY.md')), ...all, ...gnu].join(line) + '\n';
+}
+
+if (import.meta.main) {
+  const { dependencies, devDependencies } = JSON.parse(read(join(root, 'package.json'))) as Package;
+  writeFileSync(join(root, 'dist/licences.txt'), licencesOf(Object.keys({ ...dependencies, ...devDependencies })));
+}

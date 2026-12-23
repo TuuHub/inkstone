@@ -4,8 +4,8 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { LINES, READS, VOICES, type Choice, type Maker, type SpeechSettings, type Trouble } from '../shared/speech.ts';
-import { t } from '../shared/words.ts';
+import { LINES, READS, VOICES, type Choice, type Maker, type SpeechSettings, type Trouble } from '#core/shared/speech.ts';
+import { t } from '#core/shared/words.ts';
 import { answers, ask, heard } from './answers.ts';
 import { api, Refused } from './api.ts';
 import { hear, mayHear, quiet, useHearing } from './hearing.ts';

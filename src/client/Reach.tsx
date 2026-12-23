@@ -1,5 +1,5 @@
-import { isLent, type Space } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { isLent, type Space } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from './icons.tsx';
 import { Button, Menu, Pop } from './ui/ui.tsx';
 

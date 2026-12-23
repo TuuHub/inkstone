@@ -18,11 +18,11 @@ const dist = join(folder, 'dist');
 mkdirSync(dist);
 copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
-const { Backups } = await import('../src/server/backup.ts');
-const { openDatabase, readConfig, start } = await import('../src/server/machine.ts');
-const { hasNews } = await import('../src/shared/model.ts');
-const { BLOCKS, BODY, readBody, writeBody } = await import('../src/shared/protocol.ts');
-type FromServer = import('../src/shared/protocol.ts').FromServer;
+const { Backups } = await import('#core/server/backup.ts');
+const { openDatabase, readConfig, start } = await import('#core/server/machine.ts');
+const { hasNews } = await import('#core/shared/model.ts');
+const { BLOCKS, BODY, readBody, writeBody } = await import('#core/shared/protocol.ts');
+type FromServer = import('#core/shared/protocol.ts').FromServer;
 
 const hooks: { path: string; body: string; signature: string | null }[] = [];
 let hookStatus = 200;
@@ -346,8 +346,8 @@ test('all of it leaves as a zip any other program opens', async () => {
 });
 
 test('what a model answers is told apart from what goes into the text', async () => {
-  const { readParts } = await import('../src/server/ask.ts');
-  const { Texts } = await import('../src/server/text.ts');
+  const { readParts } = await import('#core/server/ask.ts');
+  const { Texts } = await import('#core/server/text.ts');
   const parts = readParts('Like so:\n\n````insert\n```js\nlet a;\n```\n````\nDone.', app.texts as InstanceType<typeof Texts>);
   expect(parts).toMatchObject([{ said: 'Like so:' }, { markdown: '```js\nlet a;\n```', nodes: [{ type: 'codeBlock' }] }, { said: 'Done.' }]);
 });
@@ -519,7 +519,7 @@ test('the same text in other blocks is not news to readers, unless somebody wrot
 });
 
 test('a link card reads a page, and never one inside the network', async () => {
-  const { isInside, leadsOut, readFace, wanted } = await import('../src/server/face.ts');
+  const { isInside, leadsOut, readFace, wanted } = await import('#core/server/face.ts');
   // Asked for as the site is written.
   expect([wanted(['en']), wanted(['zh', 'en']), wanted(['fr'])]).toEqual(['en', 'zh-CN,zh;q=0.9,en;q=0.8', 'fr,en;q=0.9']);
   expect(['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1'].filter((address) => !isInside(address))).toEqual([]);
@@ -912,7 +912,7 @@ test('no two spaces go by the same name', async () => {
 
   // Those that went by the same name before get one each.
   const old = openDatabase(':memory:');
-  const { Store } = await import('../src/server/store.ts');
+  const { Store } = await import('#core/server/store.ts');
   const first = new Store(old);
   first.set('settings', 'settings', { languages: ['zh'] });
   for (const id of ['space-old-1', 'space-old-2', 'space-old-3']) first.add('space', id, { name: id.endsWith('3') ? '日记' : '', icon: '', kind: 'notes', order: 1 });
@@ -1028,7 +1028,7 @@ test('a note is read by whoever has its link, and guests speak under a name they
   let guest = '';
   const at = (key: string, path = '', init: RequestInit = {}, as = guest) => fetch(`${origin}/api/note/${key}${path}`, { ...init, headers: { cookie: as, ...init.headers as Record<string, string> } });
   const say = (body: object, as = guest) => at(first.key, '/remarks', { method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), ...body }) }, as);
-  const look = async (as = guest) => await (await at(first.key, '', {}, as)).json() as import('../src/shared/protocol.ts').GuestNote;
+  const look = async (as = guest) => await (await at(first.key, '', {}, as)).json() as import('#core/shared/protocol.ts').GuestNote;
 
   const seen = await look();
   expect(seen).toMatchObject({ note: { title: '出门前' }, me: null, remarks: [] });
@@ -1039,7 +1039,7 @@ test('a note is read by whoever has its link, and guests speak under a name they
   expect((await at(first.key, '', { headers: { 'if-none-match': tag } })).status).toBe(304);
 
   // Where they saw it, or where those words are by now.
-  const { findPlace } = await import('../src/shared/text/places.ts');
+  const { findPlace } = await import('#core/shared/text/places.ts');
   const place = { at: { from: 16, to: 20 }, quote: '带上钥匙' };
   expect(await (await say({ text: '车钥匙呢？', ...place })).json()).toEqual({ error: 'name' });
   const said = await say({ text: '车钥匙呢？', name: ' 小林\n', ...place });

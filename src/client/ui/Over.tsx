@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { t } from '../../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { Button, Dialog, Hang, Menu, type MenuItem, type Spot } from './ui.tsx';
 
 interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null }

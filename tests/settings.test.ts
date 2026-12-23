@@ -7,10 +7,10 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Window } from 'happy-dom';
 
-import { feedAt, nextOf, readSite, siteAt } from '../src/server/face.ts';
-import type { FromServer } from '../src/shared/protocol.ts';
-import { NEW_PREFS, prefsTrouble, readPrefs, type Prefs } from '../src/shared/prefs.ts';
-import { smart } from '../src/shared/text/quotes.ts';
+import { feedAt, nextOf, readSite, siteAt } from '#core/server/face.ts';
+import type { FromServer } from '#core/shared/protocol.ts';
+import { NEW_PREFS, prefsTrouble, readPrefs, type Prefs } from '#core/shared/prefs.ts';
+import { smart } from '#core/shared/text/quotes.ts';
 import { Place } from './fakes.ts';
 
 const at = new Place();

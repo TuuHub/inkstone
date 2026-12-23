@@ -10,22 +10,22 @@ const dist = join(folder, 'dist');
 mkdirSync(dist);
 copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
-const { NEW_BLOCK, troubleIn } = await import('../src/shared/blocks/define.ts');
-const { blockIn, blocksOf, draw } = await import('../src/shared/blocks/draw.ts');
-const { builtIn } = await import('../src/shared/blocks/builtin.ts');
-const { readBlock, takeBlock, writeBlock } = await import('../src/shared/blocks/file.ts');
-const { STARTS } = await import('../src/shared/blocks/starts.ts');
-const { frameOf, fromAddress, readLines, writeMark } = await import('../src/shared/blocks/read.ts');
-const { safeCss, safeHtml } = await import('../src/shared/blocks/safe.ts');
-const { fill, readTemplate, TemplateError } = await import('../src/shared/blocks/template.ts');
-const { designBlock } = await import('../src/server/ask.ts');
-const { configFrom } = await import('../src/server/config.ts');
-const { openDatabase, start, Folder } = await import('../src/server/machine.ts');
-const { Texts } = await import('../src/server/text.ts');
-const { checkDirective } = await import('../src/shared/text/directives.ts');
-const { markOf } = await import('../src/shared/text/grammar.ts');
-type Config = import('../src/server/config.ts').Config;
-type BlockFields = import('../src/shared/blocks/define.ts').BlockFields;
+const { NEW_BLOCK, troubleIn } = await import('#core/shared/blocks/define.ts');
+const { blockIn, blocksOf, draw } = await import('#core/shared/blocks/draw.ts');
+const { builtIn } = await import('#core/shared/blocks/builtin.ts');
+const { readBlock, takeBlock, writeBlock } = await import('#core/shared/blocks/file.ts');
+const { STARTS } = await import('#core/shared/blocks/starts.ts');
+const { frameOf, fromAddress, readLines, writeMark } = await import('#core/shared/blocks/read.ts');
+const { safeCss, safeHtml } = await import('#core/shared/blocks/safe.ts');
+const { fill, readTemplate, TemplateError } = await import('#core/shared/blocks/template.ts');
+const { designBlock } = await import('#core/server/ask.ts');
+const { configFrom } = await import('#core/server/config.ts');
+const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
+const { Texts } = await import('#core/server/text.ts');
+const { checkDirective } = await import('#core/shared/text/directives.ts');
+const { markOf } = await import('#core/shared/text/grammar.ts');
+type Config = import('#core/server/config.ts').Config;
+type BlockFields = import('#core/shared/blocks/define.ts').BlockFields;
 
 const eatery: BlockFields = {
   ...NEW_BLOCK, name: 'eatery', label: 'Restaurant', about: 'A place to eat.', from: ['https://eat.example.com/at/{id}'],

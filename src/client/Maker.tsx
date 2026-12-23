@@ -1,6 +1,6 @@
 // Who makes Inkstone, at the foot of the door: the same row as on their other sites.
 
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { Rich } from './ui/Rich.tsx';
 
 const GRID = [4, 7, 10, 13, 16, 19, 22, 25, 28];

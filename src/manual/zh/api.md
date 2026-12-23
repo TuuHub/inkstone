@@ -36,7 +36,7 @@ parent.postMessage('inkstone:ready', editor);
 
 ## HTML 是什么样
 
-模块用的是 Ghost 的类名，很多主题都有它们的样式：`kg-image-card`、`kg-gallery-card`、`kg-video-card`、`kg-audio-card`、`kg-file-card`、`kg-bookmark-card`、`kg-embed-card`、`kg-callout-card`、`kg-toggle-card`（一个 `<details>`）、`kg-button-card`，还有 `kg-width-wide` 和 `kg-width-full`。待办列表和 GitHub 一样，是 `contains-task-list`。自带阅读页的样式在 `src/server/reader.ts`，不长，可以抄来开头。
+模块用的是 Ghost 的类名，很多主题都有它们的样式：`kg-image-card`、`kg-gallery-card`、`kg-video-card`、`kg-audio-card`、`kg-file-card`、`kg-bookmark-card`、`kg-embed-card`、`kg-callout-card`、`kg-toggle-card`（一个 `<details>`）、`kg-button-card`，还有 `kg-width-wide` 和 `kg-width-full`。待办列表和 GitHub 一样，是 `contains-task-list`。自带阅读页的样式在 `packages/core/src/server/reader.ts`，不长，可以抄来开头。
 
 ## 文章之间的链接
 

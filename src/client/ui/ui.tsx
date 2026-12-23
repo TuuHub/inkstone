@@ -4,8 +4,8 @@ import { autoUpdate, computePosition, flip, offset, shift, size, type Placement 
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
-import { keysOn } from '../../shared/keys.ts';
-import { locale, t } from '../../shared/words.ts';
+import { keysOn } from '#core/shared/keys.ts';
+import { locale, t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { ofMenu } from '../shortcuts.ts';
 import { isNarrow, swallowTap, usePulled } from './sheet.ts';

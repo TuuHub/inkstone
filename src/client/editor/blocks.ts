@@ -5,7 +5,7 @@ import type { Command } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 
-import { LINED } from '../../shared/text/cards.ts';
+import { LINED } from '#core/shared/text/cards.ts';
 
 /**
  * Puts `node` at the caret: in place of an empty line, otherwise under the

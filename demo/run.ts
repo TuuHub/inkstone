@@ -20,8 +20,8 @@ if (!existsSync(home)) {
   rmSync(half, { recursive: true, force: true });
   mkdirSync(half, { recursive: true });
   process.env.DATA_DIR = half;
-  const { openDatabase, readConfig, start } = await import('../src/server/machine.ts');
-  const { OWNER } = await import('../src/server/auth.ts');
+  const { openDatabase, readConfig, start } = await import('#core/server/machine.ts');
+  const { OWNER } = await import('#core/server/auth.ts');
   const { fill } = await import('./fill.ts');
   const { elsewhere, onlyTo } = await import('./elsewhere.ts');
   const { readyHere } = await import('./ready.ts');

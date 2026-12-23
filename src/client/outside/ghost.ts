@@ -1,7 +1,7 @@
 // A Ghost export (Settings → Export). Ids and addresses stay, so comments and
 // links that point at a post go on pointing at it.
 
-import type { PictureBy } from '../../shared/model.ts';
+import type { PictureBy } from '#core/shared/model.ts';
 import type { Incoming, Shelf } from './shelf.ts';
 
 interface GhostPost {

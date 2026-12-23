@@ -16,9 +16,9 @@ const { shared } = await import('../demo/share.ts');
 const { elsewhere, onlyTo } = await import('../demo/elsewhere.ts');
 const { OLD_POSTS } = await import('../demo/old-blog.ts');
 const { Visitors } = await import('../demo/visitors.ts');
-const { configFrom } = await import('../src/server/config.ts');
-const { pagesFrom } = await import('../src/server/machine.ts');
-const { BLOCKS } = await import('../src/shared/protocol.ts');
+const { configFrom } = await import('#core/server/config.ts');
+const { pagesFrom } = await import('#core/server/machine.ts');
+const { BLOCKS } = await import('#core/shared/protocol.ts');
 const { RealSocket } = await import('./fakes.ts');
 
 const real = globalThis.fetch;
@@ -341,6 +341,8 @@ test('posts are read out, from what was made ahead', async () => {
   expect((await one.ask('POST', '/api/speech/tries', { text: '每一滴雨，都是一百万次没有错过。' })).status).toBe(201);
   const key = await one.ask('PUT', '/api/speech/key/gemini', { key: 'secret' });
   expect([key.status, await key.json()]).toEqual([403, { error: 'demo' }]);
+  const photos = await one.ask('PUT', '/api/photos/key', { key: 'secret' });
+  expect([photos.status, await photos.json()]).toEqual([403, { error: 'demo' }]);
 });
 
 test('an old blog can be brought over, in the language of the library, and no other site is asked', async () => {

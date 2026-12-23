@@ -62,6 +62,7 @@ The last line prints a link that signs you in. [Installing Inkstone](https://ink
 | **Your site** | [Next.js](https://inkstone.tuuhub.com/docs/nextjs) · [Astro](https://inkstone.tuuhub.com/docs/astro) · [Hugo](https://inkstone.tuuhub.com/docs/hugo) · [Hexo](https://inkstone.tuuhub.com/docs/hexo) · [any other](https://inkstone.tuuhub.com/docs/api) |
 | **An agent** | [Claude, ChatGPT and others, over MCP](https://inkstone.tuuhub.com/docs/agents) |
 | **A script** | [Every operation over HTTP](https://inkstone.tuuhub.com/docs/agents#from-a-script), with [a typed client](packages/client) |
+| **An interface of your own** | [The core](packages/core): all of Inkstone but the app |
 | **Your own content** | [Blocks and widgets](https://inkstone.tuuhub.com/docs/blocks) |
 
 ## Contribute
@@ -72,4 +73,4 @@ The last line prints a link that signs you in. [Installing Inkstone](https://ink
 
 Inkstone is open source under the [TuuHub License](LICENSE). Use it, change it and share it freely, also for your own site or that of your company. What it does not allow without permission is commercial use: selling it, hosting it for a fee, or putting it into a commercial product.
 
-The packages in [`packages/`](packages) are [MIT](packages/site/LICENSE), so that they can go into any site or script. Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+What goes into other people's sites and scripts is [MIT](packages/site/LICENSE): the packages for [sites](packages/site), for [Astro](packages/astro) and the [client](packages/client). Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -6,8 +6,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { openDatabase, readConfig, start } from '../src/server/machine.ts';
-import type { GuestNote } from '../src/shared/protocol.ts';
+import { openDatabase, readConfig, start } from '#core/server/machine.ts';
+import type { GuestNote } from '#core/shared/protocol.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
 writeFileSync(join(folder, 'index.html'), '<!doctype html><title>Inkstone</title>');

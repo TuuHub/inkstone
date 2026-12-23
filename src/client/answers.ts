@@ -6,7 +6,7 @@
 import { focusManager, infiniteQueryOptions, onlineManager, QueryClient, queryOptions, useMutation, type DataTag, type InfiniteData, type Query } from '@tanstack/react-query';
 import * as React from 'react';
 
-import type { Photo } from '../shared/outside.ts';
+import type { Photo } from '#core/shared/outside.ts';
 import { api, Refused } from './api.ts';
 import { useLatest } from './ui/ui.tsx';
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { bring, mixWords } from '../src/shared/merge.ts';
+import { bring, mixWords } from '#core/shared/merge.ts';
 
 const one = (field: string, was: unknown, mine: unknown, now: unknown, gives = false) => bring({ [field]: was }, { [field]: mine }, { [field]: now }, () => gives);
 

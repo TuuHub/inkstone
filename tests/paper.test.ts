@@ -1,16 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { Shelf } from '../src/server/blocks.ts';
-import { bodyOf } from '../src/server/body.ts';
-import { configFrom } from '../src/server/config.ts';
-import { openDatabase } from '../src/server/machine.ts';
-import { Sites } from '../src/server/sites.ts';
-import { Songs } from '../src/server/songs.ts';
-import { Store } from '../src/server/store.ts';
-import { Texts } from '../src/server/text.ts';
-import { isTex } from '../src/shared/text/maths.ts';
-import { lineOf, readBibtex } from '../src/shared/text/works.ts';
+import { Shelf } from '#core/server/blocks.ts';
+import { bodyOf } from '#core/server/body.ts';
+import { configFrom } from '#core/server/config.ts';
+import { openDatabase } from '#core/server/machine.ts';
+import { Sites } from '#core/server/sites.ts';
+import { Songs } from '#core/server/songs.ts';
+import { Store } from '#core/server/store.ts';
+import { Texts } from '#core/server/text.ts';
+import { isTex } from '#core/shared/text/maths.ts';
+import { lineOf, readBibtex } from '#core/shared/text/works.ts';
 
 const texts = new Texts([]);
 const read = (markdown: string) => {

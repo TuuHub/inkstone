@@ -3,8 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import type { Author } from '../../shared/model.ts';
-import { sentence, t } from '../../shared/words.ts';
+import type { Author } from '#core/shared/model.ts';
+import { sentence, t } from '#core/shared/words.ts';
 import { ask, askAgain, heard } from '../answers.ts';
 import { api, Refused, type Device, type Person } from '../api.ts';
 import { FacePicker } from '../face/FacePicker.tsx';

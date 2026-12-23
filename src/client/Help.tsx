@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { t, type Words } from '../shared/words.ts';
+import { t, type Words } from '#core/shared/words.ts';
 import { api, type AnswerPart } from './api.ts';
 import { openText } from './editor/here.ts';
 import { matchItems, type SlashItem } from './editor/Slash.tsx';

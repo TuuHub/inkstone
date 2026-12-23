@@ -1,7 +1,7 @@
 // Who else has a text open, and where in it they are. Nothing here is kept.
 
-import { postOfBody } from '../shared/model.ts';
-import type { Caret, Whereabouts } from '../shared/protocol.ts';
+import { postOfBody } from '#core/shared/model.ts';
+import type { Caret, Whereabouts } from '#core/shared/protocol.ts';
 import type { Here, Sync } from './sync/sync.ts';
 
 export interface Other { line: string; by: string; body: string; caret?: Caret; /** Counts up as they move. */ moves: number }

@@ -5,7 +5,7 @@
 import type { AstroGlobal } from 'astro';
 import type { Loader } from 'astro/loaders';
 
-import { bodyOf, withFootnotes, type Whole } from '../../../src/server/body.ts';
+import { bodyOf, withFootnotes, type Whole } from '../../core/src/server/body.ts';
 import { following, reach, type Post, type Text } from '../../reach.ts';
 import { dataOf } from './data.ts';
 

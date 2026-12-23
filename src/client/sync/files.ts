@@ -6,10 +6,10 @@ import { isHeic as beginsAsHeic, openHeic } from 'unheic';
 import { clean } from 'unheic/clean';
 import * as Y from 'yjs';
 
-import { endingOf, PAPERS } from '../../shared/attachments.ts';
-import type { Part } from '../../shared/crop.ts';
-import { cutThere, measuresAt, measuresIn } from '../../shared/pictures.ts';
-import { t } from '../../shared/words.ts';
+import { endingOf, PAPERS } from '#core/shared/attachments.ts';
+import type { Part } from '#core/shared/crop.ts';
+import { cutThere, measuresAt, measuresIn } from '#core/shared/pictures.ts';
+import { t } from '#core/shared/words.ts';
 import { api, Refused } from '../api.ts';
 import type { Sync } from './sync.ts';
 

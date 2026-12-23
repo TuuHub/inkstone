@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
-import { borrow, type Said } from '../src/server/borrow.ts';
-import { coloured } from '../src/server/coloured.ts';
+import { borrow, type Said } from '#core/server/borrow.ts';
+import { coloured } from '#core/server/coloured.ts';
 
 test('code has its colours, and the number of each line', () => {
   const html = '<p>const a</p><pre><code class="language-js">const a = "&lt;b&gt;";\nlet b;</code></pre>';

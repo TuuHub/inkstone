@@ -3,9 +3,9 @@
 
 import * as React from 'react';
 
-import { TRASH_DAYS } from '../shared/model.ts';
-import type { Thrown } from '../shared/protocol.ts';
-import { sentence, t, titled } from '../shared/words.ts';
+import { TRASH_DAYS } from '#core/shared/model.ts';
+import type { Thrown } from '#core/shared/protocol.ts';
+import { sentence, t, titled } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { Head } from './Head.tsx';
 import { allows, nameOf, useSpaces, useStatus, useWorld } from './library.tsx';

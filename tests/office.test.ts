@@ -5,7 +5,7 @@ import { getSchema } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Window } from 'happy-dom';
 
-import { bareNodes } from '../src/shared/text/nodes.ts';
+import { bareNodes } from '#core/shared/text/nodes.ts';
 
 const window = new Window();
 const globals = ['DOMParser', 'Node', 'NodeFilter', 'Element', 'document'] as const;

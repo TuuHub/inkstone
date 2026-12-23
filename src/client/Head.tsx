@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { t } from '../shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { leavePost, type Place } from './route.ts';
 import { useShell } from './shell.ts';
 import { Button } from './ui/ui.tsx';

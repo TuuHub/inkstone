@@ -6,9 +6,9 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { MarkdownManager } from '@tiptap/markdown';
 import { Window } from 'happy-dom';
 
-import { grammarFor } from '../src/shared/text/grammar.ts';
-import { settle, teachMarkdown } from '../src/shared/text/markdown.ts';
-import { bareNodes } from '../src/shared/text/nodes.ts';
+import { grammarFor } from '#core/shared/text/grammar.ts';
+import { settle, teachMarkdown } from '#core/shared/text/markdown.ts';
+import { bareNodes } from '#core/shared/text/nodes.ts';
 
 const window = new Window();
 const globals = ['DOMParser', 'Node', 'NodeFilter', 'Element', 'document'] as const;

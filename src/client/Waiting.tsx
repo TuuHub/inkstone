@@ -3,8 +3,8 @@
 
 import * as React from 'react';
 
-import type { Post, Unread } from '../shared/model.ts';
-import { listed, t } from '../shared/words.ts';
+import type { Post, Unread } from '#core/shared/model.ts';
+import { listed, t } from '#core/shared/words.ts';
 import { openAt, openPublishing } from './actions.ts';
 import { allows, isMe, nameOf, usePosts, useToday, useWorld } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';

@@ -9,9 +9,9 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import type * as Y from 'yjs';
 
-import type { Edit } from '../../shared/model.ts';
-import { pieces, steps } from '../../shared/text/hunks.ts';
-import { findPlace, makePlace, type Quoted, type Range } from '../../shared/text/places.ts';
+import type { Edit } from '#core/shared/model.ts';
+import { pieces, steps } from '#core/shared/text/hunks.ts';
+import { findPlace, makePlace, type Quoted, type Range } from '#core/shared/text/places.ts';
 
 /** One thread, as the text needs to know it. */
 export interface Shown extends Required<Quoted> { id: string; edit: Edit | null }

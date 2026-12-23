@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { App } from '../src/server/app.ts';
+import type { App } from '#core/server/app.ts';
 import { Place } from './fakes.ts';
 
 type Any = Record<string, any>;

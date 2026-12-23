@@ -4,8 +4,8 @@
 
 import * as React from 'react';
 
-import { isByHand, isLent, type Post, type Space } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { isByHand, isLent, type Post, type Space } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
 import { Icon } from './icons.tsx';
 import { allows, titleOf, usePosts, useWorld, type World } from './library.tsx';

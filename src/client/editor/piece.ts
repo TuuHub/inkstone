@@ -3,9 +3,9 @@
 // it. What the site draws comes in a frame of its own, so that its styles stay
 // in there and none of its scripts can reach the writer's session.
 
-import type { Drawn } from '../../shared/blocks/draw.ts';
-import type { PieceAnswer } from '../../shared/outside.ts';
-import { t } from '../../shared/words.ts';
+import type { Drawn } from '#core/shared/blocks/draw.ts';
+import type { PieceAnswer } from '#core/shared/outside.ts';
+import { t } from '#core/shared/words.ts';
 import { api, Refused } from '../api.ts';
 import { isDark, onDark } from '../theme.ts';
 import { Stage } from './stage.ts';

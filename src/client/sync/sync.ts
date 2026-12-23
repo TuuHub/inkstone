@@ -10,13 +10,13 @@
 
 import * as Y from 'yjs';
 
-import type { BlockFields } from '../../shared/blocks/define.ts';
-import { seesPost, seesSpace } from '../../shared/may.ts';
-import { NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '../../shared/model.ts';
-import type { Prefs } from '../../shared/prefs.ts';
-import { BLOCKS, BODY, changeOf, goneOn, partOf, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '../../shared/protocol.ts';
-import { bring, pick, wentOn } from '../../shared/merge.ts';
-import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
+import type { BlockFields } from '#core/shared/blocks/define.ts';
+import { seesPost, seesSpace } from '#core/shared/may.ts';
+import { NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '#core/shared/model.ts';
+import type { Prefs } from '#core/shared/prefs.ts';
+import { BLOCKS, BODY, changeOf, goneOn, partOf, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
+import { bring, pick, wentOn } from '#core/shared/merge.ts';
+import { ahead, compact, lostIn, overruledBy, takesAway } from '#core/shared/text/lost.ts';
 import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
 import { Steps } from './steps.ts';

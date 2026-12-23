@@ -5,9 +5,9 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { Backups } from '../src/server/backup.ts';
-import { lockWith } from '../src/server/lock.ts';
-import type { PhotoKey, PhotosAnswer } from '../src/shared/outside.ts';
+import { Backups } from '#core/server/backup.ts';
+import { lockWith } from '#core/server/lock.ts';
+import type { PhotoKey, PhotosAnswer } from '#core/shared/outside.ts';
 import { Place } from './fakes.ts';
 
 const KEY = 'a-key-from-unsplash';

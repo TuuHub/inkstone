@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { readsLike } from '../src/shared/text/reads.ts';
+import { readsLike } from '#core/shared/text/reads.ts';
 
 const SAID: Record<string, string> = {
   zh: '第一把丢在四路车上，黑色，折叠，买了三天。', en: 'It rained for forty days, and I wrote down every one of them.', ja: '昨日は一日中雨が降っていたので、傘を持って出かけました。',

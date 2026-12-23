@@ -4,8 +4,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ABILITIES, ASKABLE, LEVELS, may, way, withLeave } from '../src/shared/may.ts';
-import type { FromServer, Want } from '../src/shared/protocol.ts';
+import { ABILITIES, ASKABLE, LEVELS, may, way, withLeave } from '#core/shared/may.ts';
+import type { FromServer, Want } from '#core/shared/protocol.ts';
 import { Place } from './fakes.ts';
 
 const at = new Place();

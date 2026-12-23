@@ -17,7 +17,7 @@ beforeEach(() => { window.localStorage.clear(); (window.document.activeElement a
 async function open(doc: Y.Doc) {
   const { Editor } = await import('@tiptap/core');
   const { Collaboration } = await import('@tiptap/extension-collaboration');
-  const { bareNodes } = await import('../src/shared/text/nodes.ts');
+  const { bareNodes } = await import('#core/shared/text/nodes.ts');
   const { followPlace, returnTo } = await import('../src/client/editor/place.ts');
   const main = window.document.querySelector('main')!;
   const editor = new Editor({ element: main.appendChild(window.document.createElement('div')), extensions: [...bareNodes([]), Collaboration.configure({ document: doc })] });

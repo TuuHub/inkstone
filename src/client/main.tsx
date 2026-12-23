@@ -3,7 +3,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { t, tongue } from '../shared/words.ts';
+import { t, tongue } from '#core/shared/words.ts';
 import { answers } from './answers.ts';
 import { api, patiently, type Library, type Me } from './api.ts';
 import { App, keepUnsent } from './App.tsx';

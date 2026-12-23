@@ -5,8 +5,8 @@ import { Extension } from '@tiptap/core';
 import { DOMSerializer, type Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { hunks, steps } from '../../shared/text/hunks.ts';
-import { t } from '../../shared/words.ts';
+import { hunks, steps } from '#core/shared/text/hunks.ts';
+import { t } from '#core/shared/words.ts';
 
 export interface Change {
   /** Positions in the text as it stands. Equal when something was only taken out. */

@@ -10,12 +10,12 @@ const dist = join(folder, 'dist');
 mkdirSync(dist);
 copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
-const { configFrom } = await import('../src/server/config.ts');
-const { openDatabase, start, Folder } = await import('../src/server/machine.ts');
-const { bodyOf } = await import('../src/server/body.ts');
-const { frontOf, frontTrouble, isPlace, pathOf, PROFILES, recognise, saysTheSame } = await import('../src/server/pages.ts');
-const { cardStyles } = await import('../src/shared/blocks/cards.ts');
-const { themed } = await import('../src/shared/blocks/theme.ts');
+const { configFrom } = await import('#core/server/config.ts');
+const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
+const { bodyOf } = await import('#core/server/body.ts');
+const { frontOf, frontTrouble, isPlace, pathOf, PROFILES, recognise, saysTheSame } = await import('#core/server/pages.ts');
+const { cardStyles } = await import('#core/shared/blocks/cards.ts');
+const { themed } = await import('#core/shared/blocks/theme.ts');
 
 // --- A repository, as Gitea and GitHub answer for one ------------------------------------
 
@@ -276,7 +276,7 @@ test('GitHub is told of a commit piece by piece, and again when somebody was fas
     return Response.json({ sha: `${path} ${asked.length}` }, { status: 201 });
   }) as unknown as typeof fetch;
   try {
-    const { commit, openRepo } = await import('../src/server/repos.ts');
+    const { commit, openRepo } = await import('#core/server/repos.ts');
     const repo = await openRepo({ address: 'github.com/ada/blog.git', branch: 'new/look', key: 'k' });
     asked.length = 0;
     expect(await commit(repo, new Map([['a/夏.md', 'x'], ['old.md', null], ['same.md', 'same'], ['never.md', null]]), 'Publish: x', new Map([['old.md', 'aaa']]))).toEqual([]);

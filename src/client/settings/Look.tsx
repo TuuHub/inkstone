@@ -3,9 +3,9 @@
 
 import * as React from 'react';
 
-import { bodyId, type Post } from '../../shared/model.ts';
-import type { Prefs } from '../../shared/prefs.ts';
-import { chosenTongue, chooseTongue, t, TONGUES, type Tongue } from '../../shared/words.ts';
+import { bodyId, type Post } from '#core/shared/model.ts';
+import type { Prefs } from '#core/shared/prefs.ts';
+import { chosenTongue, chooseTongue, t, TONGUES, type Tongue } from '#core/shared/words.ts';
 import { useGlimpses, usePosts, useSettings, useTags } from '../library.tsx';
 import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { Entry, howListed } from '../Posts.tsx';

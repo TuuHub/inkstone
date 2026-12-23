@@ -5,10 +5,10 @@ import * as sqlite from 'bun:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { open, rename, unlink } from 'node:fs/promises';
-import { join, normalize } from 'node:path';
+import { dirname, join, normalize } from 'node:path';
 
 import type { Part } from '../shared/crop.ts';
-import { createApp, type App, type Line, type Pages } from './app.ts';
+import { createApp, NO_PAGES, type App, type Line, type Pages } from './app.ts';
 import type { Backups } from './backup.ts';
 import { configFrom, type Config, type ConfigFile } from './config.ts';
 import { prepare, type Database } from './db.ts';
@@ -29,9 +29,9 @@ export function readConfig(env: Record<string, string | undefined> = process.env
   return configFrom(existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as ConfigFile) : {}, env);
 }
 
-export function openDatabase(path?: string): Database & { close(): void } {
-  if (!path) mkdirSync(DATA, { recursive: true });
-  const db = new sqlite.Database(path ?? join(DATA, 'inkstone.db'), { create: true, strict: true }) as unknown as Database & { close(): void };
+export function openDatabase(path = join(DATA, 'inkstone.db')): Database & { close(): void } {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new sqlite.Database(path, { create: true, strict: true }) as unknown as Database & { close(): void };
   // FULL: a page lets go of its own copy of a change once it hears that the
   // change is on the disk, so it has to be there even if the power goes next.
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 5000;');
@@ -39,7 +39,7 @@ export function openDatabase(path?: string): Database & { close(): void } {
 }
 
 /** What opens the keys in the database is a file beside it. It is in no copy. */
-export function lockIn(folder: string): Lock {
+function lockIn(folder: string): Lock {
   const path = join(folder, 'lock.key');
   return lockWith((make) => {
     if (existsSync(path)) return readFileSync(path);
@@ -210,13 +210,13 @@ export function pagesFrom(dist: string): Pages {
   };
 }
 
-const lists = {
+const listsIn = (folder: string) => ({
   read: (name: string) => {
-    const path = join(DATA, name);
+    const path = join(folder, name);
     return existsSync(path) ? { text: readFileSync(path, 'utf8'), at: statSync(path).mtimeMs } : null;
   },
-  write: (name: string, text: string) => { mkdirSync(DATA, { recursive: true }); writeFileSync(join(DATA, name), text); },
-};
+  write: (name: string, text: string) => { mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, name), text); },
+});
 
 /** Whoever is at the other end of a socket, and the library they are in. */
 export interface Peer { to: Pick<App, 'lines' | 'leave' | 'hear'>; session: string; line?: Line }
@@ -243,9 +243,11 @@ export const sockets: Bun.WebSocketHandler<Peer> = {
   message({ data }, message) { data.to.hear(data.line!, message); },
 };
 
-export function start(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times, reach, ground = new Folder(), port = config.port, backups, lock = lockIn(DATA) }: { db?: Database; dist?: string; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number; backups?: Backups; lock?: Lock } = {}): { app: App; server: Bun.Server<Peer> } {
-  keepListIn(lists);
-  const app = createApp(config, { db, ground, pages: pagesFrom(dist), times, reach, backups, lock });
+interface With { folder?: string; db?: Database; dist?: string | null; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number; backups?: Backups }
+/** `dist`: the folder of the app's own pages. Without them there is only what programs ask for. */
+export function start(config: Config, { folder = DATA, db = openDatabase(join(folder, 'inkstone.db')), dist = join(import.meta.dir, '../../../../dist'), times, reach, ground = new Folder(join(folder, 'media')), port = config.port, backups }: With = {}): { app: App; server: Bun.Server<Peer> } {
+  keepListIn(listsIn(folder));
+  const app = createApp(config, { db, ground, pages: dist === null ? NO_PAGES : pagesFrom(dist), times, reach, backups, lock: lockIn(folder) });
   app.files.learn(ground.list());
   const server = Bun.serve<Peer>({
     port,

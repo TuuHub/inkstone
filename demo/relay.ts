@@ -3,7 +3,7 @@
 // and nobody takes it all. It is reached from inside only, and passes on nothing
 // but what is shown.
 
-import type { Config } from '../src/server/config.ts';
+import type { Config } from '#core/server/config.ts';
 
 const HOUR = 60 * 60_000;
 const API = 'https://api.unsplash.com';

@@ -5,8 +5,8 @@ import { NodeSelection, Selection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 
-import { isMaths, plainTex } from '../../shared/text/maths.ts';
-import { t } from '../../shared/words.ts';
+import { isMaths, plainTex } from '#core/shared/text/maths.ts';
+import { t } from '#core/shared/words.ts';
 import { Button, composing, Hang, useLatest } from '../ui/ui.tsx';
 import { nameFor, paperOf } from './maths.ts';
 

@@ -5,11 +5,11 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { Due } from '../src/shared/model.ts';
-import { Folder, openDatabase, readConfig, start } from '../src/server/machine.ts';
-import { MAIN } from '../src/shared/model.ts';
-import { may } from '../src/shared/may.ts';
-import { Schedule } from '../src/server/schedule.ts';
+import type { Due } from '#core/shared/model.ts';
+import { Folder, openDatabase, readConfig, start } from '#core/server/machine.ts';
+import { MAIN } from '#core/shared/model.ts';
+import { may } from '#core/shared/may.ts';
+import { Schedule } from '#core/server/schedule.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
 writeFileSync(join(folder, 'index.html'), '<!doctype html><title>Inkstone</title>');

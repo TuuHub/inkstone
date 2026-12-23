@@ -6,9 +6,9 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { Drive, keyFrom, makeKey, troubleIn, type DriveInput } from '../src/server/drive.ts';
-import { Live } from '../src/server/live.ts';
-import { readConfig } from '../src/server/machine.ts';
+import { Drive, keyFrom, makeKey, troubleIn, type DriveInput } from '#core/server/drive.ts';
+import { Live } from '#core/server/live.ts';
+import { readConfig } from '#core/server/machine.ts';
 import { WebDav } from './webdav.ts';
 
 setDefaultTimeout(90_000);

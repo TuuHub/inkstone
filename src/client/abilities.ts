@@ -1,7 +1,7 @@
 // What an agent may do, taken apart so that each thing can be switched by itself.
 // The server keeps the highest level it needs and what was taken out of that.
 
-import { ABILITIES, LEVELS, type Ability, type Permission } from '../shared/may.ts';
+import { ABILITIES, LEVELS, type Ability, type Permission } from '#core/shared/may.ts';
 import type { Agent } from './api.ts';
 
 export { ABILITIES };

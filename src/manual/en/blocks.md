@@ -56,7 +56,7 @@ h3 { margin: 0; }
 </style>
 ```
 
-`frame: https://maps.example.com/embed/{id}` instead of HTML puts a page there, for what needs scripts. `from: [https://maps.example.com/at/{id}]` turns such an address into the block when it is pasted. The rest is in [guide.ts](https://github.com/TuuHub/inkstone/blob/main/src/shared/blocks/guide.ts), which is what agents are given.
+`frame: https://maps.example.com/embed/{id}` instead of HTML puts a page there, for what needs scripts. `from: [https://maps.example.com/at/{id}]` turns such an address into the block when it is pasted. The rest is in [guide.ts](https://github.com/TuuHub/inkstone/blob/main/packages/core/src/shared/blocks/guide.ts), which is what agents are given.
 
 There are three ways to write one: a line, `[!eatery …]`; a code block in its language, for one thing per line; and a quote that begins with `[!poem] Title`, for text with everything text can have.
 

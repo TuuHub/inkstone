@@ -3,10 +3,10 @@
 
 import * as React from 'react';
 
-import { CARD_THEMES, cardAddress, cardDay, type CardFacts } from '../shared/card.ts';
-import { authorLook } from '../shared/face/address.ts';
-import { authorsOf, inLang, type Post, type SettingsFields, type Space } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
+import { CARD_THEMES, cardAddress, cardDay, type CardFacts } from '#core/shared/card.ts';
+import { authorLook } from '#core/shared/face/address.ts';
+import { authorsOf, inLang, type Post, type SettingsFields, type Space } from '#core/shared/model.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from './icons.tsx';
 import { siteName, usePosts, useSettings, useWorld } from './library.tsx';
 import { Pic, Pics } from './settings/parts.tsx';

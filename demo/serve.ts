@@ -4,8 +4,8 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { configFrom } from '../src/server/config.ts';
-import { DATA, pagesFrom } from '../src/server/machine.ts';
+import { configFrom } from '#core/server/config.ts';
+import { DATA, pagesFrom } from '#core/server/machine.ts';
 import { Relay } from './relay.ts';
 import { shared } from './share.ts';
 import { elsewhere, onlyTo } from './elsewhere.ts';

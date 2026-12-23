@@ -4,8 +4,8 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { sizeOf } from '../../shared/attachments.ts';
-import { t } from '../../shared/words.ts';
+import { sizeOf } from '#core/shared/attachments.ts';
+import { t } from '#core/shared/words.ts';
 import { ask, heard } from '../answers.ts';
 import { api, Refused, type BucketForm, type Storage as Kept } from '../api.ts';
 import { Ask } from '../Docs.tsx';
