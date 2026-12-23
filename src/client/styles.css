@@ -1639,11 +1639,13 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .desk:is([data-side='panel'], [data-side='speech']) > .panel { border-color: var(--line); }
 .panel-in { width: calc(var(--aside) - 1px); height: 100%; padding: var(--space-3) var(--space-5) var(--space-12); overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .prop { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-half) 0; }
-.prop-name { display: flex; flex: none; align-items: center; gap: var(--space-2); width: 92px; min-height: 28px; line-height: 18px; color: var(--ink-3); }
+.prop-name { display: flex; flex: none; align-items: center; gap: var(--space-2); width: 7em; min-height: 28px; line-height: 18px; color: var(--ink-3); }
+/* As wide as the longest of them needs. */
+.prop-name:not(:lang(zh)) { width: 7.6em; }
 .prop-name > span { min-width: 0; }
 .prop-name > span:first-child { padding-left: var(--space-6); }
 .prop-tall .prop-name > span:first-child, .prop[data-field^='own:'] .prop-name > span:first-child { padding-left: 0; }
-.prop-name-long { width: auto; }
+.prop-name.prop-name-long { width: auto; }
 .prop-state { display: flex; align-items: center; gap: var(--space-2); }
 .prop-value { position: relative; display: flex; flex: 1; flex-wrap: wrap; align-items: center; min-width: 0; min-height: 28px; }
 .prop-end { justify-content: flex-end; }
@@ -1663,7 +1665,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* The note has the next line to itself, and does not press the field to nothing. */
 .prop-value:has(> .prop-note) > .line { flex-basis: 100%; }
 .prop-tall { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
-.prop-tall .prop-name { justify-content: space-between; width: auto; min-height: 24px; }
+.prop-tall .prop-name.prop-name { justify-content: space-between; width: auto; min-height: 24px; }
 .prop-tall .field:is(textarea) { padding: var(--space-1) var(--space-3); }
 .prop-section { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--line); }
 .prop-section h2 button { display: flex; align-items: center; gap: var(--space-1); width: 100%; height: 32px; font-weight: 550; }
@@ -2334,7 +2336,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .prop-value, .prop-button, .prop-value > .line, .prop-links a { min-height: var(--size-finger); }
   .prop-name { min-height: var(--size-finger); }
   :is(.prop-button, .prop-value > .line, .prop-links a) { border-radius: calc(var(--size-finger) / 4); }
-  .prop-name { width: 104px; }
   .prop-value > .line { height: auto; }
   .prop-tall .prop-name { min-height: 26px; }
   /* All of them in one row on the narrowest phone: each is a little narrower, and what opens a menu goes without its arrow. */
