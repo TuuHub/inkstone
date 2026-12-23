@@ -14,7 +14,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: bun
-    directories: [/packages/astro, /packages/site]
+    directories: [/packages/astro, /packages/client, /packages/site]
     schedule: { interval: monthly }
     groups:
       packages:

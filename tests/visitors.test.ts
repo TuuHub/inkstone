@@ -255,7 +255,7 @@ test('a search engine finds the first page and the manual in both languages, and
     const one = (pattern: RegExp) => pattern.exec(page)?.[1];
     return { page, left: /name="robots" content="noindex"/u.test(page) || answer.headers.get('x-robots-tag') === 'noindex', lang: one(/<html lang="(\w+)"/u), title: one(/<title>([^<]*)</u), at: one(/rel="canonical" href="([^"]*)"/u), facts: one(/ld\+json">(.*?)<\/script>/u) };
   };
-  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - Self-hosted blog editor', at: `${site}/` });
+  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - Collaborative writing app', at: `${site}/` });
   expect(await read('/', { 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' })).toMatchObject({ lang: 'zh', at: `${site}/` });
   const astro = await read('/docs/astro');
   expect(astro).toMatchObject({ left: false, lang: 'en', title: 'Publish to Astro - Inkstone docs', at: `${site}/docs/astro` });

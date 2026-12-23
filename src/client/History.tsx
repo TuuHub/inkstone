@@ -6,7 +6,9 @@ import * as React from 'react';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
-import { bodyId, inLang, type Credit, type Post, type PostFields } from '../shared/model.ts';
+import { Caption } from './CaptionField.tsx';
+import { lineOf } from '../shared/caption.ts';
+import { bodyId, inLang, type Credit, type PictureBy, type Post, type PostFields } from '../shared/model.ts';
 import type { Past } from '../shared/past.ts';
 import { atWidth } from '../shared/pictures.ts';
 import { spellsOf, timesOf } from '../shared/spells.ts';
@@ -291,13 +293,14 @@ function Stood({ past, world, lang }: { past: Past; world: World; lang: string }
     const all = field === 'tags' ? world.sync.tags : world.sync.settings.authors;
     return listed((value as string[]).map((id) => all.find((one) => one.id === id)?.name ?? t('Deleted')));
   };
+  const caption = lineOf({ caption: String(was.shareImageCaption ?? ''), by: (was.shareImageBy ?? null) as PictureBy | null }, lang ?? '');
   return (
     <article className="column version">
       {field === 'shareImage' && was.shareImage
         ? (
           <figure className="cover">
             <Img key={String(was.shareImage)} src={atWidth(String(was.shareImage), 1600)} alt={String(was.shareImageAlt ?? '')} referrerPolicy="no-referrer" />
-            {Boolean(was.shareImageCaption) && <figcaption className="ed-caption">{String(was.shareImageCaption)}</figcaption>}
+            {caption.length > 0 && <figcaption className="ed-caption"><Caption line={caption} /></figcaption>}
           </figure>
         )
         : <><p className="past-name">{fieldName(past)}</p><p className="past-text" lang={lang}><del className="ed-cut">{words(was[field])}</del>{!isBlank(now[field]) && <ins className="ed-put">{words(now[field])}</ins>}</p></>}

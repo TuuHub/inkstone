@@ -70,7 +70,7 @@ curl https://write.example.com/v1/create_post \
   -d '{ "title": "Field notes", "markdown": "It rained." }'
 ```
 
-- `GET /v1` says whose key it is and what it may do. `GET /v1/openapi.json` has every operation with all it takes, for API clients and code generators.
+- `GET /v1` says whose key it is and what it may do. `GET /v1/openapi.json` has every operation with all it takes and answers, for API clients and code generators. For JavaScript and TypeScript there is [a client](https://github.com/TuuHub/inkstone/tree/main/packages/client) with types for all of it.
 - What only reads is a `GET`. Everything else is a `POST` with JSON.
 - What it may only do with your word answers `202` and waits in **For you**. The same request later says what became of it, and so does `wait_for_comments`, the moment you answer.
 - What goes wrong says why: `{ "error": "missing", "message": "There is no such version." }`.

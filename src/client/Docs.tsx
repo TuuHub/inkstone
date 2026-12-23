@@ -16,6 +16,7 @@ import { closeShortcuts, useEscape, useShortcutsOpen } from './Shortcuts.tsx';
 import { DocSign, Ring } from './signs.tsx';
 import { late } from './sync/renew.ts';
 import { callTab } from './tab.ts';
+import { scrollerOf } from './scroll.ts';
 import { Button, composing, fadeOut, keys, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
 
 const FILES = import.meta.glob<string>('../manual/{en,zh}/*.md', { query: '?raw', import: 'default' });
@@ -59,7 +60,7 @@ function takeOver(id: string): void {
   const text = document.querySelector<HTMLElement>('#root .doc[data-of]');
   if (text?.dataset.of !== `${tongue}/${id}`) return;
   here.set(id, { title: text.querySelector('h1')?.textContent ?? '', html: text.innerHTML, parts: [] });
-  scrolled = text.closest('.scroll')?.scrollTop ?? 0;
+  scrolled = scrollerOf(text).scrollTop;
 }
 
 // The editor is as large as the rest of the app, so it comes when somebody writes.
@@ -86,11 +87,13 @@ function Text({ id, at, onGo, onWrite }: { id: string; at: string; onGo: (id: st
   const box = React.useRef<HTMLElement>(null);
   React.useLayoutEffect(() => {
     if (!doc) return;
+    if (!box.current) return;
     const was = scrolled;
+    const scroller = scrollerOf(box.current);
     scrolled = 0;
-    if (was) { box.current?.closest('.scroll')?.scrollTo({ top: was }); return; }
-    const heading = at && box.current?.querySelector(`#${CSS.escape(at)}`);
-    if (heading) heading.scrollIntoView({ block: 'start' }); else box.current?.closest('.scroll')?.scrollTo({ top: 0 });
+    if (was) { scroller.scrollTo({ top: was }); return; }
+    const heading = at && box.current.querySelector(`#${CSS.escape(at)}`);
+    if (heading) heading.scrollIntoView({ block: 'start' }); else scroller.scrollTo({ top: 0 });
   }, [doc, at]);
   if (doc === 'missing') return <p className="doc-none">{t('Did not load')}</p>;
   if (!doc) return null;

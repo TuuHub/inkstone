@@ -19,6 +19,9 @@ export interface Desk {
   lang: (input: Input, post: Post) => string;
 }
 
+/** `now`: which one that is, of a name that always means the newest. */
+interface Model { model: string; always_the_newest?: boolean; now?: string }
+
 const TROUBLE: Record<Trouble['kind'], string> = {
   key: 'The service turned the key down. The owner can put in another under Settings, Speech.',
   missing: 'No service is set up. The owner can do that under Settings, Speech.',
@@ -49,11 +52,11 @@ export function speechTools({ speech, releases, config, post: postOf, lang: lang
       title: inLang(post, 'title', lang), lang, voice: now.voice || choice.voices[choice.maker], style: now.style || choice.style,
       parts: now.parts.map(({ source, own, behind, style, skip, stand, url, seconds }, part) => ({
         part, text: source, ...(own === null ? {} : { spoken: own }), ...(behind ? { note: 'The text was changed at words that `spoken` has otherwise. Look whether it still fits.' } : {}), ...(style ? { style } : {}), ...(skip ? { skip } : {}),
-        state: { made: 'made', old: 'changed since it was made', none: 'not made', making: 'being made' }[stand], seconds: Math.round(seconds), ...(url ? { audio: absolute(url) } : {}),
+        state: ({ made: 'made', old: 'changed since it was made', none: 'not made', making: 'being made' } as const)[stand], seconds: Math.round(seconds), ...(url ? { audio: absolute(url) } : {}),
       })),
       left: { ...now.left, seconds: Math.round(now.left.seconds), ...(now.left.cost === null ? {} : { cost: round(now.left.cost) }) },
       ...(now.whole ? { audio: absolute(now.whole.url), seconds: Math.round(now.whole.seconds) } : {}),
-      ...(readers ? { readers_have: { none: 'no reading', same: 'this reading', other: 'not this reading yet' }[readers] } : {}),
+      ...(readers ? { readers_have: ({ none: 'no reading', same: 'this reading', other: 'not this reading yet' } as const)[readers] } : {}),
       ...(now.trouble ? { trouble: troubleOf(now.trouble) } : {}),
     };
   };
@@ -61,7 +64,7 @@ export function speechTools({ speech, releases, config, post: postOf, lang: lang
     const { choice } = speech;
     const { spent, tries, models } = speech.settings(false);
     return {
-      ready: speech.ready, service: choice.maker, model: choice.models[choice.maker], models: [...models.lines.map(({ id, now }) => ({ model: id, always_the_newest: true, now })), ...models.fixed.map((id) => ({ model: id }))],
+      ready: speech.ready, service: choice.maker, model: choice.models[choice.maker], models: [...models.lines.map(({ id, now }): Model => ({ model: id, always_the_newest: true, now })), ...models.fixed.map((id): Model => ({ model: id }))],
       voice: choice.voices[choice.maker], voices: VOICES[choice.maker].map(({ id, tone }) => ({ voice: id, sounds: tone.split('@')[0]!.toLowerCase() })),
       style: choice.style, pronunciation: choice.says.map(([written, spoken]) => ({ written, spoken })), reads: choice.reads, make_on_publish: choice.auto, player: choice.player,
       this_month: { minutes: round(spent.seconds / 60), dollars: round(spent.cost), limit: choice.limit || null },

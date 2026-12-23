@@ -28,7 +28,7 @@ jobs:
       - run: bun test --path-ignore-patterns tests/drive.test.ts
       - name: Packages
         run: |
-          for package in packages/astro packages/site; do
+          for package in packages/astro packages/client packages/site; do
             (cd "$package" && bun install --frozen-lockfile && bun run check && bun run build)
           done
 

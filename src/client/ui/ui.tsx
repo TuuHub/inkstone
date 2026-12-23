@@ -8,6 +8,7 @@ import { keysOn } from '../../shared/keys.ts';
 import { locale, t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { ofMenu } from '../shortcuts.ts';
+import { isNarrow, swallowTap, usePulled } from './sheet.ts';
 
 /** A callback whose identity never changes and whose body is always the latest. */
 export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) => Result): (...args: Args) => Result {
@@ -49,7 +50,7 @@ export function useMore(list: React.RefObject<HTMLElement | null>, shown = true)
     return () => { size.disconnect(); rows.disconnect(); element.removeEventListener('scroll', look); };
   }, [list, shown]);
 }
-export const NARROW = '(max-width: 860px)';
+export { NARROW } from './sheet.ts';
 
 // --- What an icon does, said beside it -------------------------------------------------
 
@@ -76,7 +77,7 @@ export const Keys = ({ of }: { of: string }) => (
       <React.Fragment key={at}>
         {at > 0 && <span className="caps-then">{t('then')}</span>}
         {keys(step).match(/Ctrl|Shift|Alt|Esc|\S/gu)?.map((key, index) => (
-          <kbd key={index} data-hold={HELD[key]}>{SIGNS[key] ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SIGNS[key]} /></svg><span className="unseen">{key}</span></> : key}</kbd>
+          <kbd key={index} data-hold={HELD[key]} data-word={key.length > 1 && !SIGNS[key] ? '' : undefined}>{SIGNS[key] ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SIGNS[key]} /></svg><span className="unseen">{key}</span></> : key}</kbd>
         ))}
       </React.Fragment>
     ))}
@@ -172,7 +173,18 @@ export function fadeOut(element: HTMLElement): void {
   document.body.append(shade);
   shade.scrollTop = element.scrollTop;
   shade.querySelectorAll('*').forEach((inside, index) => { inside.scrollTop = scrolled[index]!.scrollTop; });
-  void shade.animate({ opacity: 0, scale: 0.98 }, { duration: 90, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
+  if (shade.matches('.shade')) {
+    void shade.animate({ opacity: 0 }, { duration: 200, fill: 'forwards' }).finished.finally(() => shade.remove());
+    return;
+  }
+  // What came up from below goes back there.
+  const sinks = isNarrow() && shade.matches('.hang:not(.menu-beside), .under');
+  if (sinks && shade.matches('.under')) {
+    shade.firstElementChild!.animate({ translate: '0 110%' }, { duration: 200, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)', fill: 'forwards' });
+    void shade.animate({ backgroundColor: 'transparent' }, { duration: 200, fill: 'forwards' }).finished.finally(() => shade.remove());
+    return;
+  }
+  void shade.animate(sinks ? { translate: '0 110%' } : { opacity: 0, scale: 0.98 }, { duration: sinks ? 200 : 90, easing: sinks ? 'cubic-bezier(0.4, 0, 0.8, 0.6)' : 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
 }
 
 /** Something that opens downwards in its place and closes the same way, with what was last in it. */
@@ -217,6 +229,19 @@ const edgeOf = (panel: HTMLElement, back: boolean) => {
 /** What each panel hangs on. */
 const hungOn = new WeakMap<Element, HTMLElement>();
 
+/**
+ * What Safari on a phone takes the colour of its bars from: what is fixed at the top and at the bottom, but for
+ * what is seen through, as anything that darkens the page. So these carry the darkened colour, and draw nothing.
+ */
+export const Tint = () => <><i className="tint" aria-hidden="true" /><i className="tint tint-low" aria-hidden="true" /></>;
+
+/** On a phone, what darkens the page under a sheet. */
+function Shade() {
+  const shade = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => { const element = shade.current!; return () => { if (isNarrow()) fadeOut(element); }; }, []);
+  return <div ref={shade} className="shade"><Tint /></div>;
+}
+
 /** A panel hung on something. Closes on a click elsewhere, on Escape and when focus leaves. */
 export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, className = '', children, label }: {
   anchor: HTMLElement | Spot | null;
@@ -229,6 +254,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
 }) {
   const panel = React.useRef<HTMLDivElement>(null);
   const close = useLatest(onClose);
+  usePulled(panel, close);
   React.useLayoutEffect(() => {
     const element = panel.current!;
     return () => fadeOut(element);
@@ -272,12 +298,14 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
       for (let at: Element | null | undefined = event.target as Element; at; at = hungOn.get(at.closest('.hang')!)) {
         if (panel.current?.contains(at) || (anchor instanceof HTMLElement && anchor.contains(at))) return;
       }
+      if (isNarrow() && event.pointerType !== 'mouse') swallowTap();
       close();
     };
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
   }, [anchor, close]);
-  return createPortal(
+  return createPortal(<>
+    <Shade />
     <div
       ref={panel}
       className={`hang ${className}`}
@@ -300,7 +328,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
       }}
     >
       {children}
-    </div>,
+    </div></>,
     homeOf(anchor),
   );
 }
@@ -343,11 +371,13 @@ export interface MenuItem {
   more?: MenuItem[];
   /** More than one of those can be checked. */
   many?: boolean;
+  /** One of the few that are used most: on a phone a button over the rest. */
+  tile?: boolean;
   run?: () => void;
 }
 
 /** The menu beside a row of a menu. */
-function Beside({ row, items, many, onDone, onBack }: { row: HTMLElement; items: MenuItem[]; many?: boolean; onDone: () => void; onBack: () => void }) {
+function Beside({ row, name, items, many, onDone, onBack }: { row: HTMLElement; name: string; items: MenuItem[]; many?: boolean; onDone: () => void; onBack: () => void }) {
   const panel = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const element = panel.current!;
@@ -364,6 +394,8 @@ function Beside({ row, items, many, onDone, onBack }: { row: HTMLElement; items:
         if (event.key !== 'Escape') event.stopPropagation();
       }}
     >
+      {/* On a phone it covers the menu it came from. */}
+      <button type="button" className="row menu-back" onClick={onBack}><Icon name="left" /><span className="row-label">{name}</span></button>
       <Menu items={items} many={many} onDone={onDone} />
     </div>
   );
@@ -374,13 +406,54 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
   const root = React.useRef<HTMLDivElement>(null);
   const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
   useMore(root);
-  React.useEffect(() => { (root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true }); }, []);
+  // On a phone the menu itself: a row lit before anything was touched looks chosen.
+  React.useEffect(() => { (isNarrow() ? root.current : root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true }); }, []);
   const open = beside && items.find((item) => item.id === beside.id);
+  // On a phone what is used most is a row of buttons, and the rest lies in parts that belong together.
+  const tiles = isNarrow() ? items.filter(({ tile }) => tile) : [];
+  const parts = !isNarrow() ? null : items.filter(({ tile }) => !tile).reduce<MenuItem[][]>((all, item) => { if (item.apart || !all.length) all.push([item]); else all.at(-1)!.push(item); return all; }, []);
+  const row = (item: MenuItem) => (
+    <button
+      key={item.id}
+      data-id={item.id}
+      type="button"
+      role={item.checked === undefined ? 'menuitem' : many ? 'menuitemcheckbox' : 'menuitemradio'}
+      aria-checked={item.checked}
+      aria-haspopup={item.more ? 'menu' : undefined}
+      aria-expanded={item.more ? beside?.id === item.id : undefined}
+      disabled={item.disabled}
+      className="row"
+      data-apart={item.apart || undefined}
+      data-danger={item.danger || undefined}
+      onPointerMove={(event) => {
+        // A finger on its way down the list means none of the rows it passes.
+        if (event.pointerType === 'touch') return;
+        const row = event.currentTarget;
+        if (beside?.id === item.id) return;
+        row.focus({ preventScroll: true });
+        if (item.more) setBeside({ id: item.id, row });
+        else if (beside) setBeside(null);
+      }}
+      onClick={(event) => {
+        if (item.more) { setBeside({ id: item.id, row: event.currentTarget }); return; }
+        onDone();
+        item.run?.();
+      }}
+    >
+      {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
+      <span className="row-label">{item.label}</span>
+      {item.hint && (isKeys(item.hint) ? <Keys of={item.hint} /> : <span className="row-hint">{item.hint}</span>)}
+      {item.keys && !item.hint && <Keys of={item.keys} />}
+      {item.checked && <Icon name="check" />}
+      {item.more && <Icon name="right" size={12} />}
+    </button>
+  );
   return (
     <>
       <div
         ref={root}
         role="menu"
+        tabIndex={-1}
         className="menu"
         onKeyDown={(event) => {
           const meant = ofMenu(items, event.nativeEvent);
@@ -400,42 +473,12 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
           event.preventDefault();
         }}
       >
-        {items.map((item) => (
-          <button
-            key={item.id}
-            data-id={item.id}
-            type="button"
-            role={item.checked === undefined ? 'menuitem' : many ? 'menuitemcheckbox' : 'menuitemradio'}
-            aria-checked={item.checked}
-            aria-haspopup={item.more ? 'menu' : undefined}
-            aria-expanded={item.more ? beside?.id === item.id : undefined}
-            disabled={item.disabled}
-            className="row"
-            data-apart={item.apart || undefined}
-            data-danger={item.danger || undefined}
-            onPointerMove={(event) => {
-              const row = event.currentTarget;
-              if (beside?.id === item.id) return;
-              row.focus({ preventScroll: true });
-              if (item.more) setBeside({ id: item.id, row });
-              else if (beside) setBeside(null);
-            }}
-            onClick={(event) => {
-              if (item.more) { setBeside({ id: item.id, row: event.currentTarget }); return; }
-              onDone();
-              item.run?.();
-            }}
-          >
-            {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
-            <span className="row-label">{item.label}</span>
-            {item.hint && (isKeys(item.hint) ? <Keys of={item.hint} /> : <span className="row-hint">{item.hint}</span>)}
-            {item.keys && !item.hint && <Keys of={item.keys} />}
-            {item.checked && <Icon name="check" />}
-            {item.more && <Icon name="right" size={12} />}
-          </button>
-        ))}
+        {parts ? <>
+          {tiles.length > 0 && <div className="menu-tiles">{tiles.map(row)}</div>}
+          {parts.map((part) => <div key={part[0]!.id} className="menu-part">{part.map(row)}</div>)}
+        </> : items.map(row)}
       </div>
-      {beside && open?.more && <Beside key={beside.id} row={beside.row} items={open.more} many={open.many} onDone={onDone} onBack={() => setBeside(null)} />}
+      {beside && open?.more && <Beside key={beside.id} row={beside.row} name={open.label} items={open.more} many={open.many} onDone={onDone} onBack={() => setBeside(null)} />}
     </>
   );
 }
@@ -559,8 +602,9 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
       aria-label={label}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       // The backdrop is the dialog's own box outside its content.
-      onPointerDown={(event) => { if (event.target === dialog.current) onClose(); }}
+      onPointerDown={(event) => { if (event.target !== dialog.current) return; if (isNarrow() && event.pointerType !== 'mouse') swallowTap(); onClose(); }}
     >
+      <Tint />
       <div className="dialog-in">{children}</div>
     </dialog>,
     document.body,

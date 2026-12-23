@@ -70,7 +70,7 @@ curl https://write.example.com/v1/create_post \
   -d '{ "title": "雨天笔记", "markdown": "下了一整天的雨。" }'
 ```
 
-- `GET /v1` 返回这把密钥属于谁、能做什么。`GET /v1/openapi.json` 列出全部操作和参数，可以导入 API 客户端，也可以用来生成代码。
+- `GET /v1` 返回这把密钥属于谁、能做什么。`GET /v1/openapi.json` 列出全部操作、参数和返回值，可以导入 API 客户端，也可以用来生成代码。JavaScript 和 TypeScript 有[现成的客户端](https://github.com/TuuHub/inkstone/tree/main/packages/client)，类型齐全。
 - 只读的操作用 `GET`，其余都用 `POST` 加 JSON。
 - 需要你同意的操作返回 `202`，请求出现在**待处理**里。过后再发同一个请求，就能知道结果；用 `wait_for_comments` 等着的话，你一回答它就知道。
 - 出错时会说明原因：`{ "error": "missing", "message": "There is no such version." }`。

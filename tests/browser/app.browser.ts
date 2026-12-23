@@ -83,3 +83,25 @@ test.describe('on a phone', () => {
     await expect(textOf(page)).toContainText('Hello.');
   });
 });
+
+test('the line under a cover is one text, whose picture it is included', async ({ inside: page }) => {
+  await page.goto('/p/demo-asked');
+  const line = page.getByRole('textbox', { name: 'Cover caption' });
+  await expect(line).toHaveText('Photo by Tobias Reich / Unsplash');
+  await line.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('A quiet street · ');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.reload();
+  await expect(line).toHaveText('A quiet street · Photo by Tobias Reich / Unsplash');
+  await expect(line.getByRole('link')).toHaveCount(2);
+  await line.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await expect(line).toHaveText('');
+  // Taken out, it stays out.
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.reload();
+  await expect(line).toHaveText('');
+});

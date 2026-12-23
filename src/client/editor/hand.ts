@@ -9,6 +9,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
 import { smart } from '../../shared/text/quotes.ts';
 import { prefs } from '../prefs.ts';
+import { frameOf, scrollerOf } from '../scroll.ts';
 
 // --- What is being written now ------------------------------------------------------------
 
@@ -67,12 +68,10 @@ const typewriter = (): Plugin => {
   const by = () => prefs().typewriter && performance.now() - pressed < BY_KEY_MS;
   const press = () => { pressed = performance.now(); return false; };
   const settle = (view: EditorView) => {
-    const scroller = view.dom.closest('.scroll');
-    if (!scroller) return;
     const { top, bottom } = view.coordsAtPos(view.state.selection.head);
-    const box = scroller.getBoundingClientRect();
+    const box = frameOf(view.dom);
     const off = (top + bottom) / 2 - (box.top + box.height * HEIGHT);
-    if (Math.abs(off) > 2) scroller.scrollBy({ top: off, behavior: Math.abs(off) > box.height || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    if (Math.abs(off) > 2) scrollerOf(view.dom).scrollBy({ top: off, behavior: Math.abs(off) > box.height || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
   return new Plugin({
     key: new PluginKey('typewriter'),

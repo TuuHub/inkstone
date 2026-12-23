@@ -20,6 +20,8 @@ The panel for pictures begins with those your posts already show, the last used 
 
 Pictures in a gallery can each have a caption: point at one and press the **T**. The caption under the gallery is for all of them.
 
+The line under a cover is one text, the photographer included: change it, or paste an address over some words to link them. A picture from Unsplash brings its credit along.
+
 To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are.
 
 ## Markdown works too

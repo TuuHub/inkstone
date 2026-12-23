@@ -3,6 +3,7 @@
 // as in any other post of the site. What Markdown has no way to say, a block
 // above all, stands in it as the finished HTML.
 
+import { captionOf, lineOf, plainOf } from '../shared/caption.ts';
 import { Marked } from 'marked';
 import { parse, stringify, type Tags } from 'yaml';
 
@@ -193,11 +194,10 @@ export function pagesOf(post: Published, { generator, place, front }: Form, usua
   const own = isApart(post, generator, apart);
   const hidden = post.visibility !== 'public' && !own;
   return Object.entries(post.texts).map(([lang, text]) => {
-    const by = post.shareImageBy?.name ?? '';
     const values: Front = {
       title: text.title || post.titles[lang] || post.titles[post.lang] || '', slug: post.slug, lang, date: new Date(post.publishedAt), updated: new Date(post.updatedAt),
       description: text.seo.description, excerpt: text.excerpt, tags: post.tags.map(({ name, names }) => names[lang] || name), authors: post.authors.map(({ name }) => name).filter(Boolean),
-      cover: post.shareImage, cover_alt: post.shareImage && post.shareImageAlt, cover_caption: post.shareImage && [post.shareImageCaption, by].filter(Boolean).join(' · '),
+      cover: post.shareImage, cover_alt: post.shareImage && post.shareImageAlt, cover_caption: post.shareImage && plainOf(lineOf({ caption: captionOf([{ text: post.shareImageCaption }]), by: post.shareImageBy }, lang)),
       share_image: text.seo.image ?? '',
       // Said only when it is so: a line left out is what most themes take for no.
       canonical: post.canonical, featured: post.featured || '', noindex: post.noindex || post.visibility === 'unlisted' || '', unlisted: hidden || '', list: hidden ? 'never' : '',

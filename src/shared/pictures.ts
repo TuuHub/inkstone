@@ -2,6 +2,7 @@
 
 import type { JSONContent } from '@tiptap/core';
 
+import { creditOf } from './caption.ts';
 import type { Part } from './crop.ts';
 import type { Photo } from './outside.ts';
 
@@ -44,8 +45,7 @@ export const isUnsplash = (address: string) => /^https:\/\/(?:[\w-]+\.)?unsplash
 
 /** The line under a picture that says whose it is, as Unsplash asks for it. */
 export function creditLine({ by }: Pick<Photo, 'by'>, lang: string): JSONContent[] {
-  const link = (text: string, href: string): JSONContent => ({ type: 'text', text, marks: [{ type: 'link', attrs: { href } }] });
-  return [{ type: 'text', text: lang.startsWith('zh') ? '摄影：' : 'Photo by ' }, link(by.name, by.url), { type: 'text', text: ' / ' }, link('Unsplash', UNSPLASH_HOME)];
+  return creditOf(by, lang).map(({ text, href }) => ({ type: 'text', text, ...(href ? { marks: [{ type: 'link', attrs: { href } }] } : {}) }));
 }
 
 /** A picture from there, as a block of a text. */

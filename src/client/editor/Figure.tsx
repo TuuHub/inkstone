@@ -40,6 +40,7 @@ function FigureView(props: NodeViewProps) {
               alt={alt}
               width={w ?? undefined}
               height={h ?? undefined}
+              style={w && h ? { '--w': `${w}px`, '--ratio': w / h } as React.CSSProperties : undefined}
               referrerPolicy="no-referrer"
               draggable={false}
               onError={() => setBroken(file.url)}

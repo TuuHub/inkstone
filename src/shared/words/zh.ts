@@ -642,6 +642,8 @@ export const zh = {
   'Default': '默认',
   'Not an address': '不是网址',
   'About': '简介',
+  'Add a few words about them': '添加简介',
+  'For example: {what}': '例如：{what}',
   'Remove {name}?': '移除 {name}？',
   '{n} post is by them|{n} posts are by them': '有 {n} 篇文章署了这个名字',
   'Make default': '设为默认',

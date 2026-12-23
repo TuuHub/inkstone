@@ -35,7 +35,7 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 | `src/server` | The server. `machine.ts` is what is only true with Bun and a disk, `edge.ts` what is only true on Cloudflare |
 | `src/client` | The app |
 | `src/parts` | The libraries a widget may use |
-| `packages` | What a site installs to read the posts |
+| `packages` | What a site installs to read the posts, and a script to do everything else |
 | `src/manual` | The manual in English and Chinese, shown in the app and on [the website](https://inkstone.tuuhub.com/docs) |
 | `demo` | [The demo](demo/README.md) |
 
@@ -43,7 +43,7 @@ Posts, tags and settings travel as small changes with a number each. Texts are [
 
 Requests come in through [Hono](https://hono.dev), a file per subject in `src/server/doors`. A route names who may use it before it says what it does. In the app, `route.ts` has every address, and links are made with `to` from there; `answers.ts` has what the server is asked while somebody looks at it.
 
-What can be done here by an agent or a script is said once, in the operations of `src/server/agents.ts`. `/v1` and its OpenAPI document have each by itself. Agents get the few verbs of `src/server/verbs.ts`, one for each kind of consequence; a new operation goes under one of them, and `tests/verbs.test.ts` fails until it does. Whoever adds a route for the app says in `tests/doors.test.ts` which of them does the same.
+What can be done here by an agent or a script is said once, in the operations of `src/server/agents.ts`. `/v1` and its OpenAPI document have each by itself. What each answers is read from the code: after a change to one, `bun run operations` writes `src/server/answers.json` and the types of `packages/client` again. Agents get the few verbs of `src/server/verbs.ts`, one for each kind of consequence; a new operation goes under one of them, and `tests/verbs.test.ts` fails until it does. Whoever adds a route for the app says in `tests/doors.test.ts` which of them does the same.
 
 ## Things to keep to
 

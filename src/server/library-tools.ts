@@ -74,7 +74,7 @@ export function spaceOf(store: Store, name: unknown, agent: Agent): Space {
   return found;
 }
 
-const SETTINGS: Record<string, [keyof SettingsFields, object]> = {
+const SETTINGS = {
   name: ['name', string('What the whole of it is called.')],
   logo: ['logo', string('Address of the mark in the corner. Empty for the usual one.')],
   logo_is_ink: ['logoInk', flag('The mark is one colour on nothing, so it takes the colour of the text.')],
@@ -88,10 +88,10 @@ const SETTINGS: Record<string, [keyof SettingsFields, object]> = {
   music: ['music', flag('Songs in texts.')],
   credits: ['credits', flag('Naming the AI that helped.')],
   comments: ['comments', flag('Whether the site has comments by readers.')],
-};
+} satisfies Named<SettingsFields>;
 const orNone = (description: string, more: object = {}) => ({ type: ['string', 'null'], description, ...more });
 /** How the owner alone sees it, on every screen of theirs. */
-const LIKES: Record<string, [keyof Prefs, object]> = {
+const LIKES = {
   accent: ['accent', orNone('#rrggbb, empty for plain ink, or null for the one of the library.')],
   opens: ['opens', string('What is there when Inkstone is opened.', { enum: ['last', 'all', 'waiting', 'new'] })],
   list_is_dense: ['dense', flag('Posts lie closer together in the list.')],
@@ -110,10 +110,14 @@ const LIKES: Record<string, [keyof Prefs, object]> = {
   spelling: ['spell', flag('Marks words the browser does not know.')],
   smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],
   author: ['author', orNone('The id of who a new post is by, or null for the first of them.')],
-};
+} satisfies Named<Prefs>;
+/** Fields by the names an agent knows them by. */
+type Named<All> = Record<string, [keyof All & string, object]>;
+const inNames = <All, Names extends Named<All>>(names: Names, all: All) => Object.fromEntries(Object.entries(names).map(([name, [field]]) => [name, all[field]])) as { [Name in keyof Names]: All[Names[Name][0]] };
+const inFields = (names: Record<string, [string, object]>, given: Input) => Object.fromEntries(Object.entries(given).map(([name, value]) => [names[name]![0], value]));
 const readSettings = ({ settings, db }: Store) => {
   const looks = looksIn(db);
-  return { ...Object.fromEntries(Object.entries(SETTINGS).map(([name, [field]]) => [name, settings[field]])), authors: settings.authors.map(({ person, ...author }) => ({ ...author, ...(person === OWNER ? { person } : {}), avatar: authorLook({ ...author, person }, looks) })) };
+  return { ...inNames(SETTINGS, settings), authors: settings.authors.map(({ person, ...author }) => ({ ...author, ...(person === OWNER ? { person } : {}), avatar: authorLook({ ...author, person }, looks) })) };
 };
 
 /** Where a note that is handed out can be read. */
@@ -136,7 +140,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
   /** The one it goes by, or null where there is none or no saying which. */
   const pageAt = (name: unknown): string | null => { try { return post({ post: name }, agent).id; } catch { return null; } };
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: placesOf(space).zone || 'UTC', draws: drawsWith(space), card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: fieldsWith(space), ...(space.says ? { says_itself: space.says } : {}), hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' as const : 'date' as const, steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: placesOf(space).zone || 'UTC', draws: drawsWith(space), card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: fieldsWith(space), ...(space.says ? { says_itself: space.says } : {}), hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
     ...toldOf(conventionsOf(store, texts, space.id)),
   });
@@ -345,7 +349,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       needs: 'manage',
       properties: Object.fromEntries(Object.entries(SETTINGS).map(([name, [, about]]) => [name, about])),
       run: (input) => {
-        const set = Object.fromEntries(Object.entries(input).map(([name, value]) => [SETTINGS[name]![0], value]));
+        const set = inFields(SETTINGS, input);
         if (Array.isArray(set.authors)) {
           const looks = looksIn(store.db);
           set.authors = (set.authors as Partial<Author>[]).map(({ avatar, person, ...author }) => {
@@ -371,10 +375,9 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       properties: Object.fromEntries(Object.entries(LIKES).map(([name, [, about]]) => [name, about])),
       run: (input) => {
         if (agent.spaces !== null) throw new Mistake('This is for all the owner sees here, and you may only work in some spaces of it.');
-        const wrong = prefer(Object.fromEntries(Object.entries(input).map(([name, value]) => [LIKES[name]![0], value])));
+        const wrong = prefer(inFields(LIKES, input));
         if (wrong) throw new Mistake(`${wrong}.`);
-        const now = likes();
-        return Object.fromEntries(Object.entries(LIKES).map(([name, [field]]) => [name, now[field]]));
+        return inNames(LIKES, likes());
       },
     },
     ...(backups ? [{

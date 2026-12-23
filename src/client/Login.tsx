@@ -5,6 +5,7 @@ import { newLook } from '../shared/face/address.ts';
 import { chooseTongue, t, tongue, TONGUES } from '../shared/words.ts';
 import { api, patiently, Refused, type Me } from './api.ts';
 import { FacePicker, Portrait } from './face/FacePicker.tsx';
+import { calmly, ROOM } from './keyboard.ts';
 import { Maker } from './Maker.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
@@ -28,6 +29,7 @@ const TITLE_FACE = '500 34px "Source Serif 4 Variable", "Noto Serif SC Variable"
 /** The size of a name in the title: up to so many letters, of which a Chinese one is as wide as two. */
 const SIZES = [[14, 40], [24, 32], [Infinity, 26]] as const;
 const LEAVES_MS = 1500;
+const GLIDES = { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
 /** A copy is made in no time. This is for the ink to spread, and to read what is going on. */
 const MAKING_MS = 2200;
 /** For so long an update of the demo may keep it from being made. */
@@ -35,6 +37,8 @@ const MAKING_MOST_MS = 30_000;
 /** The ring in the logo's drawing, as a part of its width. */
 const RING = 28 / 32;
 const COMMAND = <code>bun run link</code>;
+/** No business of a password manager's, each of which wants to be told in its own words. */
+const NO_SECRET = { 'data-1p-ignore': '', 'data-bwignore': '', 'data-lpignore': 'true', 'data-form-type': 'other', 'data-protonpass-ignore': 'true' };
 
 /** Whoever was invited needs a name and nothing else to begin: a way to come back with can wait. */
 const isReady = (me: Me) => (me.in && !me.owner && !me.demo ? !me.person?.isNew : Boolean(me.person?.name) && ((me.ways ?? me.passkeys) > 0 || me.person!.password));
@@ -96,7 +100,7 @@ function Field({ label, hint, wrong, type, ...rest }: { label: string; hint?: st
       <div className="door-box">
         <input
           id={id} type={secret && shown ? 'text' : type} required spellCheck={false} autoCapitalize="off"
-          aria-invalid={wrong ? true : undefined} aria-describedby={[wrong && `${id}-wrong`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined} {...rest}
+          aria-invalid={wrong ? true : undefined} aria-describedby={[wrong && `${id}-wrong`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined} {...calmly} {...rest}
         />
         {secret && <Button icon={shown ? 'hidden' : 'eye'} label={t('Show the password')} aria-pressed={shown} onClick={() => setShown(!shown)} />}
       </div>
@@ -149,14 +153,34 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   // A demo is found by what Inkstone is, so its title stays as it came.
   React.useEffect(() => { if (open) return; markTab(me); if (me.demo) callTab(LANDED_IN_DOCS ? 'Inkstone' : ''); else callTab(me.in ? '' : t('Sign in'), me.name); }, [me, open]);
 
+  // A keyboard comes or goes: what is asked glides to its new place.
+  React.useEffect(() => {
+    let glide: Animation | undefined;
+    let waits = false;
+    const move = () => {
+      if (waits) return;
+      waits = true;
+      const from = form.current?.getBoundingClientRect().top ?? 0;
+      requestAnimationFrame(() => {
+        waits = false;
+        glide?.cancel();
+        const way = from - (form.current?.getBoundingClientRect().top ?? from);
+        if (Math.abs(way) > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) glide = form.current!.animate({ translate: [`0 ${way}px`, '0 0'] }, GLIDES);
+      });
+    };
+    window.addEventListener(ROOM, move);
+    return () => window.removeEventListener(ROOM, move);
+  }, []);
+
   // Where to go on: the first thing to fill in. On a phone the keyboard would
-  // cover half of it before anything was read, so there it is the question.
+  // cover half of it before anything was read, so there it is the question,
+  // unless the keyboard is there from the one before.
   const asked = React.useRef<Step | null>(null);
   React.useEffect(() => {
     if (busy || open || asked.current === step) return;
     const first_ = asked.current === null;
     asked.current = step;
-    if (window.matchMedia('(min-width: 861px)').matches) {
+    if (window.matchMedia('(min-width: 861px)').matches || document.documentElement.hasAttribute('data-keys')) {
       const input = [...form.current!.querySelectorAll('input')].find((one) => !one.value && !one.hidden);
       if (input) return input.focus({ preventScroll: true });
     }
@@ -273,7 +297,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         {step === 'site' && (
           <>
             <header><Title of={t('What is your site called?')} /><p>{me.demo ? t('Inkstone is a writing app that runs on your own server. This is a demo, so put in anything, only you will see it') : t('Readers see this. You can change it later')}</p></header>
-            <Field label={t('Site name')} wrong={at('site')} name="site" maxLength={80} autoComplete="off" data-1p-ignore="" autoCapitalize="on" value={site} onChange={typing(setSite)} />
+            <Field label={t('Site name')} wrong={at('site')} name="site" maxLength={80} autoComplete="off" {...NO_SECRET} autoCapitalize="on" value={site} onChange={typing(setSite)} />
             <footer>{main(t('Continue'))}</footer>
           </>
         )}
@@ -284,7 +308,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
               : <header><p className="door-host">{host && <Portrait look={me.faces?.owner} size={24} />}{!host ? t('You are invited') : reads ? t('{name} shared this with you', { name: host }) : t('{name} invites you to write', { name: host })}</p><Title of={what}><Large>{what}</Large></Title></header>}
             <div className="door-you">
               <FacePicker look={avatar} size={FACE_PX} files={me.in} onChange={setPicked} />
-              <Field label={t('Your name')} wrong={at('name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={typing(setName)} />
+              <Field label={t('Your name')} wrong={at('name')} name="name" maxLength={80} autoComplete="name" {...NO_SECRET} autoCapitalize="words" value={name} onChange={typing(setName)} />
             </div>
             {!me.demo && me.owner && address(t('Only to sign in with. Nothing is sent to it'))}
             <footer>

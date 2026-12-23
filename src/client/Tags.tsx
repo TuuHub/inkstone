@@ -12,21 +12,23 @@ import { go, Link, to } from './route.ts';
 import { rowKeys, usePageKeys } from './shortcuts.ts';
 import { nameTag, tagMenu, takeNaming, useTagCounts } from './tags.ts';
 import { openMenu } from './ui/Over.tsx';
-import { Button, Menu, Pop } from './ui/ui.tsx';
+import { NARROW, useMedia, Button, Menu, Pop } from './ui/ui.tsx';
 
 export function Tags({ sideOpen }: { sideOpen: boolean }) {
   const world = useWorld();
+  const narrow = useMedia(NARROW);
   const status = useStatus();
   const counts = useTagCounts();
   const tags = useTags().toSorted((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name));
   return (
     <>
       <Head sideOpen={sideOpen}>
-        <h1 className="head-title">{t('Tags')}</h1>
+        {!narrow && <h1 className="head-title">{t('Tags')}</h1>}
         <span className="head-space" />
         <Button icon="plus" kind="plain" onClick={() => nameTag(world.sync.createTag({ name: t('New tag'), slug: '' }))}>{t('New tag')}</Button>
       </Head>
       <div className="scroll">
+        {narrow && <h1 className="shelf">{t('Tags')}</h1>}
         {tags.length === 0 ? <div className="blank"><p>{status !== 'starting' && t('No tags yet')}</p></div> : (
           <ul className="tag-list">
             {tags.map((tag) => (

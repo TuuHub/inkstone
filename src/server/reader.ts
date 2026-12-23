@@ -2,6 +2,7 @@
 // shortest example of what a site has to do: show what is published, and carry
 // the release id so that Inkstone can see it arrived.
 
+import { underCover } from '../shared/caption.ts';
 import { dirOf, type SettingsFields } from '../shared/model.ts';
 import { withFootnotes } from './body.ts';
 import { coloured } from './coloured.ts';
@@ -41,7 +42,7 @@ a{color:inherit;text-decoration:underline 1.5px color-mix(in oklab,var(--accent)
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:8px 0 28px;font:450 13px/20px var(--sans);color:var(--ink-3);font-variant-numeric:tabular-nums}h1+.prose{margin-top:28px}
 .meta a{text-decoration:none}.meta a:hover{color:var(--ink)}.by{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}.face{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--fill);font-size:9px;font-style:normal;font-weight:600;line-height:1;color:var(--ink-2);object-fit:cover}
 .cover{margin:0 0 24px}.cover img{display:block;width:100%;aspect-ratio:2.35;border-radius:10px;background:var(--fill);object-fit:cover}
-figcaption{margin:10px 0 0;font:420 13.5px/21px var(--sans);color:var(--ink-3);text-align:center}figcaption a{text-decoration:underline 1px var(--line);text-underline-offset:3px}
+figcaption{margin:10px 0 0;font:420 13.5px/21px var(--sans);color:var(--ink-3);text-align:center;text-wrap:balance}figcaption a{text-decoration:underline 1px var(--line);text-underline-offset:3px}
 :where(.prose)>*{margin:0 0 .9em}
 :where(.prose) :is(h2,h3,h4){scroll-margin-top:24px;font-weight:600;line-height:1.45;text-wrap:pretty}
 :where(.prose) h2{margin:1.75em 0 .5em;font-size:22px;letter-spacing:-.008em}:where(.prose) h3{margin:1.6em 0 .5em;font-size:18px}:where(.prose) h4{margin:1.4em 0 .4em;font-size:16px}
@@ -123,9 +124,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
     .map(([other, { url }]) => `<a hreflang="${escape(other)}" href="${escape(url ?? '')}">${escape(new Intl.DisplayNames([other], { type: 'language' }).of(other) ?? other)}</a>`).join('');
   const html = coloured(withFootnotes(text.html));
   const maths = html.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
-  const by = post.shareImageBy;
-  const credit = by ? (/^https?:/u.test(by.url) ? `<a href="${escape(by.url)}">${escape(by.name)}</a>` : escape(by.name)) : '';
-  const caption = [escape(post.shareImageCaption ?? ''), credit].filter(Boolean).join(' · ');
+  const caption = underCover(post, lang);
   const cover = post.shareImage ? `<figure class="cover"><img${smaller(post.shareImage, config.origin)} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
   // Who wrote an About and when is no news.
   const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>`}${others}`;

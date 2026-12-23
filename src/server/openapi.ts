@@ -1,6 +1,8 @@
 // The operations as an OpenAPI document, for whoever holds the key: what that
-// one may do, and nothing written twice. What an operation is stands in agents.ts.
+// one may do, and nothing written twice. What an operation is stands in agents.ts,
+// and what it answers is read from its code there: packages/client/make.ts.
 
+import ANSWERS from './answers.json';
 import type { Offer } from './agents.ts';
 
 const json = (schema: object) => ({ 'application/json': { schema } });
@@ -26,7 +28,7 @@ function operation(offer: Offer): object {
         requestBody: { required: required.length > 0, content: json({ ...schema, properties, ...(required.length ? { required } : {}) }) },
       }),
       responses: {
-        200: { description: 'Done. What it says is told in the description.', content: json({}) },
+        200: { description: 'Done.', content: json((ANSWERS.answers as Record<string, object>)[name] ?? {}) },
         ...(way === 'ask' ? { 202: ref('responses', 'Waits') } : {}),
         '4XX': ref('responses', 'Wrong'),
       },
@@ -42,12 +44,13 @@ export const openApi = (offers: Offer[], { name, version, origin }: { name: stri
   tags: [...new Set(offers.map(({ needs }) => TITLES[needs]))].map((tag) => ({ name: tag })),
   paths: Object.fromEntries(offers.map((offer) => [`/${offer.name}`, operation(offer)])),
   components: {
+    schemas: ANSWERS.schemas,
     securitySchemes: { key: { type: 'http', scheme: 'bearer', description: 'An access key from Settings, Members and agents.' } },
     parameters: {
       Once: { name: 'Idempotency-Key', in: 'header', description: 'Any text of your own, new for each thing you want done. Sent again with the same key, within a day, it is not done twice.', schema: { type: 'string', maxLength: 255 } },
     },
     responses: {
-      Waits: { description: 'The owner has been asked, and it is done when they say yes. The very same request later says what became of it.', content: json({ type: 'object' }) },
+      Waits: { description: 'The owner has been asked, and it is done when they say yes. The very same request later says what became of it.', content: json({ type: 'object', required: ['message'], properties: { message: { type: 'string' } } }) },
       Wrong: {
         description: 'It was not done. 400: something in the request, 401: the key, 403: not allowed, 404: not there, 409: the first with this Idempotency-Key is still under way, 422: that key was used for something else.',
         content: json({ type: 'object', required: ['error', 'message'], properties: { error: { type: 'string' }, message: { type: 'string', description: 'What was wrong, in a sentence.' } } }),

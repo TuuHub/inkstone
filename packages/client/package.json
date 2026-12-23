@@ -1,0 +1,18 @@
+{
+  "name": "inkstone-client",
+  "version": "0.1.0",
+  "description": "Write, publish and look after what is in an Inkstone from a script, with types for all of it",
+  "license": "MIT",
+  "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/client#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/TuuHub/inkstone.git", "directory": "packages/client" },
+  "keywords": ["cms", "blog", "api-client"],
+  "type": "module",
+  "exports": { ".": { "types": "./dist/types/src/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["dist/index.js", "dist/types/src"],
+  "scripts": {
+    "check": "tsc",
+    "build": "bun build src/index.ts --outdir=dist --target=node && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
+    "prepublishOnly": "bun run check && bun run build"
+  },
+  "devDependencies": { "@types/bun": "^1.5.0", "typescript": "7.1.2" }
+}

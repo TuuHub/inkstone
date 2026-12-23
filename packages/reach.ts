@@ -37,6 +37,8 @@ export interface Post {
   shareImage: string;
   shareImageAlt: string;
   shareImageCaption: string;
+  /** The same with its links, as HTML. */
+  shareImageCaptionHtml?: string;
   shareImageBy: { name: string; url: string } | null;
   canonical: string;
   noindex: boolean;

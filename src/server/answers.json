@@ -1,0 +1,3032 @@
+{
+ "schemas": {
+  "Author": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string"
+    },
+    "bio": {
+     "type": "string"
+    },
+    "person": {
+     "type": "string",
+     "enum": [
+      "owner"
+     ]
+    },
+    "avatar": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "url",
+    "bio",
+    "avatar"
+   ]
+  },
+  "Field": {
+   "type": "object",
+   "properties": {
+    "key": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "choice",
+      "link",
+      "list",
+      "long",
+      "number",
+      "picture",
+      "switch",
+      "text"
+     ]
+    },
+    "required": {
+     "type": "boolean"
+    },
+    "options": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "min": {
+     "type": "number"
+    },
+    "max": {
+     "type": "number"
+    },
+    "start": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "key",
+    "label",
+    "type"
+   ]
+  },
+  "Files": {
+   "type": "object",
+   "properties": {
+    "here": {
+     "type": "string",
+     "enum": [
+      "disk",
+      "r2"
+     ]
+    },
+    "buckets": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "address": {
+        "type": "string"
+       },
+       "prefix": {
+        "type": "string"
+       },
+       "used": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "id",
+       "address",
+       "prefix",
+       "used"
+      ]
+     }
+    },
+    "files": {
+     "type": "number"
+    },
+    "bytes": {
+     "type": "number"
+    },
+    "kinds": {
+     "type": "object",
+     "properties": {
+      "audio": {
+       "type": "number"
+      },
+      "image": {
+       "type": "number"
+      },
+      "other": {
+       "type": "number"
+      },
+      "video": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "audio",
+      "image",
+      "other",
+      "video"
+     ]
+    },
+    "elsewhere": {
+     "type": "number"
+    },
+    "moving": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "done": {
+       "type": "number"
+      },
+      "of": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "done",
+      "of"
+     ]
+    },
+    "failed": {
+     "type": "number"
+    },
+    "kept": {
+     "type": "string"
+    },
+    "bucket": {
+     "type": "object",
+     "properties": {
+      "address": {
+       "type": "string"
+      },
+      "folder": {
+       "type": "string"
+      },
+      "public": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "address",
+      "folder",
+      "public"
+     ]
+    }
+   },
+   "required": [
+    "here",
+    "buckets",
+    "files",
+    "bytes",
+    "kinds",
+    "elsewhere",
+    "moving",
+    "failed",
+    "kept"
+   ]
+  },
+  "Issue": {
+   "type": "object",
+   "properties": {
+    "level": {
+     "type": "string",
+     "enum": [
+      "stop",
+      "warn"
+     ]
+    },
+    "lang": {
+     "type": "string"
+    },
+    "message": {
+     "type": "string"
+    },
+    "field": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "level",
+    "lang",
+    "message"
+   ]
+  },
+  "Post": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "link": {
+     "type": "string"
+    },
+    "space": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "tags": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "lang": {
+     "type": "string"
+    },
+    "updated_at": {
+     "type": "string"
+    },
+    "open_comments": {
+     "type": "number"
+    },
+    "agents_changed": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "by": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "by"
+      ]
+     }
+    },
+    "stage": {
+     "type": "string",
+     "enum": [
+      "idea",
+      "ready",
+      "revising",
+      "writing"
+     ]
+    },
+    "under": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "order": {
+     "type": "number"
+    },
+    "notes_under": {
+     "type": "number"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "note",
+      "post"
+     ]
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "archived",
+      "deferred",
+      "draft",
+      "published"
+     ]
+    },
+    "shared": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "url": {
+       "type": "string"
+      },
+      "comments": {
+       "type": "boolean"
+      },
+      "code": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "url",
+      "comments"
+     ]
+    },
+    "slug": {
+     "type": "string"
+    },
+    "deferred": {
+     "type": "string"
+    },
+    "scheduled": {
+     "type": "object",
+     "properties": {
+      "at": {
+       "type": "string"
+      },
+      "did_not_go_out": {
+       "type": "string"
+      },
+      "waits": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "at"
+     ]
+    },
+    "visibility": {
+     "type": "string",
+     "enum": [
+      "page",
+      "public",
+      "unlisted"
+     ]
+    },
+    "featured": {
+     "type": "boolean"
+    },
+    "authors": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "translations": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "fields": {
+     "type": "object",
+     "additionalProperties": {
+      "type": [
+       "string",
+       "number",
+       "boolean",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "published_at": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "url": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "title",
+    "link",
+    "space",
+    "tags",
+    "lang",
+    "updated_at",
+    "open_comments",
+    "kind"
+   ]
+  },
+  "Release": {
+   "type": "object",
+   "properties": {
+    "release": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "publish",
+      "unpublish"
+     ]
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "failed",
+      "late",
+      "live",
+      "replaced",
+      "sent"
+     ]
+    },
+    "url": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "error": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "live_at": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "release",
+    "kind",
+    "state",
+    "url",
+    "error",
+    "live_at"
+   ]
+  },
+  "Settings": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "logo": {
+     "type": "string"
+    },
+    "logo_is_ink": {
+     "type": "boolean"
+    },
+    "accent": {
+     "type": "string"
+    },
+    "languages": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "translate": {
+     "type": "boolean"
+    },
+    "font": {
+     "type": "string",
+     "enum": [
+      "kai",
+      "mono",
+      "sans",
+      "serif"
+     ]
+    },
+    "music": {
+     "type": "boolean"
+    },
+    "credits": {
+     "type": "boolean"
+    },
+    "comments": {
+     "type": "boolean"
+    },
+    "authors": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/Author"
+     }
+    }
+   },
+   "required": [
+    "name",
+    "logo",
+    "logo_is_ink",
+    "accent",
+    "languages",
+    "translate",
+    "font",
+    "music",
+    "credits",
+    "comments",
+    "authors"
+   ]
+  },
+  "Space": {
+   "type": "object",
+   "properties": {
+    "conventions": {
+     "type": "string"
+    },
+    "conventions_version": {
+     "type": "string"
+    },
+    "conventions_page": {
+     "type": "string"
+    },
+    "address": {
+     "type": "string"
+    },
+    "translation": {
+     "type": "string"
+    },
+    "pages": {
+     "type": "string"
+    },
+    "draft": {
+     "type": "string"
+    },
+    "space": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "notes",
+      "site"
+     ]
+    },
+    "sort": {
+     "type": "string",
+     "enum": [
+      "date",
+      "hand"
+     ]
+    },
+    "steps": {
+     "type": "boolean"
+    },
+    "icon": {
+     "type": "string"
+    },
+    "time_zone": {
+     "type": "string"
+    },
+    "draws": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "card": {
+     "type": "string"
+    },
+    "card_theme": {
+     "type": "string"
+    },
+    "fields": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/Field"
+     }
+    },
+    "says_itself": {
+     "type": "object",
+     "properties": {
+      "address": {
+       "type": "string"
+      },
+      "zone": {
+       "type": "string"
+      },
+      "translation": {
+       "type": "string"
+      },
+      "pages": {
+       "type": "string"
+      },
+      "draft": {
+       "type": "string"
+      },
+      "draws": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "fields": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/Field"
+       }
+      },
+      "at": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "at"
+     ]
+    },
+    "hook": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "key": {
+     "type": "boolean"
+    },
+    "repository": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "place": {
+       "type": "string"
+      },
+      "front": {
+       "type": "string"
+      },
+      "generator": {
+       "type": "string"
+      },
+      "address": {
+       "type": "string"
+      },
+      "branch": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "place",
+      "front",
+      "generator",
+      "address",
+      "branch"
+     ]
+    },
+    "notifies": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "address": {
+        "type": "string"
+       },
+       "trouble": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "address"
+      ]
+     }
+    },
+    "holds": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "space",
+    "name",
+    "kind",
+    "sort",
+    "steps",
+    "icon",
+    "holds"
+   ]
+  },
+  "Speech": {
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string"
+    },
+    "lang": {
+     "type": "string"
+    },
+    "voice": {
+     "type": "string"
+    },
+    "style": {
+     "type": "string"
+    },
+    "parts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "part": {
+        "type": "number"
+       },
+       "text": {
+        "type": "string"
+       },
+       "spoken": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       },
+       "style": {
+        "type": "string"
+       },
+       "skip": {
+        "type": "boolean"
+       },
+       "state": {
+        "type": "string",
+        "enum": [
+         "being made",
+         "changed since it was made",
+         "made",
+         "not made"
+        ]
+       },
+       "seconds": {
+        "type": "number"
+       },
+       "audio": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "part",
+       "text",
+       "state",
+       "seconds"
+      ]
+     }
+    },
+    "left": {
+     "type": "object",
+     "properties": {
+      "parts": {
+       "type": "number"
+      },
+      "cost": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "seconds": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "parts",
+      "cost",
+      "seconds"
+     ]
+    },
+    "audio": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "seconds": {
+     "type": "number"
+    },
+    "readers_have": {
+     "type": "string",
+     "enum": [
+      "no reading",
+      "not this reading yet",
+      "this reading"
+     ]
+    },
+    "trouble": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "title",
+    "lang",
+    "voice",
+    "style",
+    "parts",
+    "left"
+   ]
+  },
+  "Thread": {
+   "type": "object",
+   "properties": {
+    "by": {
+     "type": "string"
+    },
+    "comment": {
+     "type": "string"
+    },
+    "post": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "lang": {
+     "type": "string"
+    },
+    "guest": {
+     "type": "string"
+    },
+    "for": {
+     "type": "string"
+    },
+    "at": {
+     "type": "string"
+    },
+    "on": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "reads_now": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "text": {
+     "type": "string"
+    },
+    "suggests": {
+     "type": "string"
+    },
+    "field": {
+     "type": "string"
+    },
+    "replies": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "by": {
+        "type": "string"
+       },
+       "guest": {
+        "type": "string"
+       },
+       "for": {
+        "type": "string"
+       },
+       "at": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "may": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "delete",
+          "manage",
+          "publish",
+          "suggest",
+          "write"
+         ]
+        }
+       }
+      },
+      "required": [
+       "by",
+       "at",
+       "text"
+      ]
+     }
+    },
+    "closed": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "may": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "delete",
+       "manage",
+       "publish",
+       "suggest",
+       "write"
+      ]
+     }
+    }
+   },
+   "required": [
+    "by",
+    "comment",
+    "lang",
+    "at",
+    "on",
+    "replies"
+   ]
+  },
+  "Version": {
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "number"
+    },
+    "at": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "is_how_it_is_now": {
+     "type": "boolean"
+    },
+    "then_changed_by": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "version",
+    "at"
+   ]
+  }
+ },
+ "answers": {
+  "add_comment": {
+   "type": "object",
+   "properties": {
+    "comment": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "comment"
+   ]
+  },
+  "add_file": {
+   "type": "object",
+   "properties": {
+    "address": {
+     "type": "string"
+    },
+    "markdown": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "address",
+    "markdown"
+   ]
+  },
+  "answer_suggestion": {
+   "type": "object",
+   "properties": {
+    "taken": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "taken"
+   ]
+  },
+  "check_post": {
+   "type": "object",
+   "properties": {
+    "issues": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/Issue"
+     }
+    }
+   },
+   "required": [
+    "issues"
+   ]
+  },
+  "connect_site": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/Space"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "new_key": {
+       "type": "string"
+      },
+      "reads_from": {
+       "type": "string"
+      },
+      "notify": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "secret": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "id"
+       ]
+      },
+      "sent": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "reads_from"
+     ]
+    }
+   ]
+  },
+  "connect_storage": {
+   "$ref": "#/components/schemas/Files"
+  },
+  "create_post": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/Post"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "issues": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/Issue"
+       }
+      }
+     },
+     "required": [
+      "issues"
+     ]
+    }
+   ]
+  },
+  "crop_picture": {
+   "type": "object",
+   "properties": {
+    "address": {
+     "type": "string"
+    },
+    "width": {
+     "type": "number"
+    },
+    "height": {
+     "type": "number"
+    },
+    "markdown": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "address",
+    "width",
+    "height",
+    "markdown"
+   ]
+  },
+  "delete": {
+   "type": "object",
+   "properties": {
+    "deleted": {
+     "type": "boolean"
+    },
+    "can_be_restored_for_days": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "deleted"
+   ]
+  },
+  "edit_post": {
+   "type": "object",
+   "properties": {
+    "changed": {
+     "type": "boolean"
+    },
+    "translations": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "version": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "suggested": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "comment": {
+        "type": "string"
+       },
+       "was": {
+        "type": "string"
+       },
+       "becomes": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "comment",
+       "was",
+       "becomes"
+      ]
+     }
+    },
+    "why_suggested": {
+     "type": "string"
+    },
+    "left_out": {
+     "type": "string"
+    },
+    "issues": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/Issue"
+     }
+    }
+   },
+   "required": [
+    "changed",
+    "issues"
+   ]
+  },
+  "edit_speech": {
+   "$ref": "#/components/schemas/Speech"
+  },
+  "export_all": {
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "url",
+    "note"
+   ]
+  },
+  "export_post": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "markdown": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "find_models": {
+   "type": "object",
+   "properties": {
+    "models": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "model": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "by": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "model",
+       "name",
+       "by"
+      ]
+     }
+    }
+   },
+   "required": [
+    "models"
+   ]
+  },
+  "find_photos": {
+   "type": "object",
+   "properties": {
+    "photos": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "shows": {
+        "type": "string"
+       },
+       "by": {
+        "type": "string"
+       },
+       "size": {
+        "type": "string"
+       },
+       "share_image": {
+        "type": "string"
+       },
+       "markdown": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "shows",
+       "by",
+       "size",
+       "share_image",
+       "markdown"
+      ]
+     }
+    }
+   },
+   "required": [
+    "photos"
+   ]
+  },
+  "find_songs": {
+   "type": "object",
+   "properties": {
+    "songs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "artist": {
+        "type": "string"
+       },
+       "album": {
+        "type": "string"
+       },
+       "year": {
+        "type": "string"
+       },
+       "markdown": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title",
+       "artist",
+       "album",
+       "year",
+       "markdown"
+      ]
+     }
+    }
+   },
+   "required": [
+    "songs"
+   ]
+  },
+  "find_work": {
+   "type": "object",
+   "properties": {
+    "bibtex": {
+     "type": "string"
+    },
+    "cite": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "bibtex",
+    "cite"
+   ]
+  },
+  "get_settings": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/Settings"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "version": {
+       "type": "string"
+      },
+      "newer_version": {
+       "type": "object",
+       "properties": {
+        "version": {
+         "type": "string"
+        },
+        "url": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "version",
+        "url"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "how_to_make_a_block": {
+   "type": "string"
+  },
+  "how_to_make_a_widget": {
+   "type": "string"
+  },
+  "list_blocks": {
+   "type": "object",
+   "properties": {
+    "block": {
+     "type": "string"
+    },
+    "made": {
+     "type": "string",
+     "enum": [
+      "built in",
+      "here"
+     ]
+    },
+    "file": {
+     "type": "string"
+    },
+    "blocks": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "block": {
+        "type": "string"
+       },
+       "label": {
+        "type": "string"
+       },
+       "form": {
+        "type": "string",
+        "enum": [
+         "lines",
+         "mark",
+         "quote"
+        ]
+       },
+       "about": {
+        "type": "string"
+       },
+       "example": {
+        "type": "string"
+       },
+       "made": {
+        "type": "string",
+        "enum": [
+         "built in",
+         "by the site",
+         "here"
+        ]
+       },
+       "how": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "block",
+       "made"
+      ]
+     }
+    }
+   }
+  },
+  "list_comments": {
+   "type": "object",
+   "properties": {
+    "threads": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/Thread"
+     }
+    }
+   },
+   "required": [
+    "threads"
+   ]
+  },
+  "list_posts": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "number"
+    },
+    "posts": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/Post"
+     }
+    }
+   },
+   "required": [
+    "total",
+    "posts"
+   ]
+  },
+  "list_spaces": {
+   "type": "object",
+   "properties": {
+    "spaces": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/Space"
+     }
+    }
+   },
+   "required": [
+    "spaces"
+   ]
+  },
+  "list_tags": {
+   "type": "object",
+   "properties": {
+    "tags": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "slug": {
+        "type": "string"
+       },
+       "posts": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "name",
+       "slug",
+       "posts"
+      ]
+     }
+    }
+   },
+   "required": [
+    "tags"
+   ]
+  },
+  "list_trash": {
+   "type": "object",
+   "properties": {
+    "trash": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string"
+       },
+       "space": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "deleted_by": {
+        "type": "string"
+       },
+       "deleted_at": {
+        "type": "string"
+       },
+       "notes_with_it": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "id",
+       "title",
+       "space",
+       "deleted_by",
+       "deleted_at"
+      ]
+     }
+    }
+   },
+   "required": [
+    "trash"
+   ]
+  },
+  "list_versions": {
+   "type": "object",
+   "properties": {
+    "versions": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/Version"
+     }
+    },
+    "fields": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "type": "string"
+       },
+       "changed_by": {
+        "type": "string"
+       },
+       "was": {
+        "type": "object",
+        "additionalProperties": {}
+       }
+      },
+      "required": [
+       "at",
+       "changed_by",
+       "was"
+      ]
+     }
+    },
+    "fields_note": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "versions",
+    "note"
+   ]
+  },
+  "make_link_card": {
+   "type": "object",
+   "properties": {
+    "markdown": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "markdown"
+   ]
+  },
+  "make_speech": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/Speech"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "given_to_readers": {
+       "type": "boolean"
+      }
+     }
+    }
+   ]
+  },
+  "make_widget": {
+   "type": "object",
+   "properties": {
+    "address": {
+     "type": "string"
+    },
+    "page": {
+     "type": "string"
+    },
+    "markdown": {
+     "type": "string"
+    },
+    "notes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "address",
+    "page",
+    "markdown"
+   ]
+  },
+  "name_version": {
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "number"
+    },
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "version",
+    "name"
+   ]
+  },
+  "preview_post": {
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "url"
+   ]
+  },
+  "publish_post": {
+   "type": "object",
+   "properties": {
+    "published": {
+     "type": "boolean"
+    },
+    "url": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "issues": {
+     "type": "array",
+     "items": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Issue"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "at": {
+          "type": "object",
+          "properties": {
+           "from": {
+            "type": "number"
+           },
+           "to": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "from",
+           "to"
+          ]
+         }
+        }
+       }
+      ]
+     }
+    },
+    "scheduled": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "message": {
+     "type": "string"
+    },
+    "release": {
+     "type": "string"
+    },
+    "not_in_it": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "published"
+   ]
+  },
+  "read_post": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/Post"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "conventions": {
+       "type": "string"
+      },
+      "conventions_version": {
+       "type": "string"
+      },
+      "conventions_page": {
+       "type": "string"
+      },
+      "reading": {
+       "type": "string"
+      },
+      "excerpt": {
+       "type": "string"
+      },
+      "seo_title": {
+       "type": "string"
+      },
+      "seo_description": {
+       "type": "string"
+      },
+      "credits": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "model": {
+          "type": "string"
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "model",
+         "note"
+        ]
+       }
+      },
+      "words": {
+       "type": "number"
+      },
+      "version": {
+       "type": "string"
+      },
+      "markdown": {
+       "type": "string"
+      },
+      "issues": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/Issue"
+       }
+      },
+      "linked_from": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "title"
+        ]
+       }
+      },
+      "release": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Release"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "canonical": {
+       "type": "string"
+      },
+      "comments": {
+       "type": "string",
+       "enum": [
+        "closed",
+        "open",
+        "verified"
+       ]
+      },
+      "noindex": {
+       "type": "boolean"
+      },
+      "share_image": {
+       "type": "string"
+      },
+      "share_image_alt": {
+       "type": "string"
+      },
+      "share_image_caption": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "reading",
+      "excerpt",
+      "seo_title",
+      "seo_description",
+      "credits",
+      "words",
+      "version",
+      "markdown",
+      "issues",
+      "linked_from"
+     ]
+    }
+   ]
+  },
+  "read_speech": {
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string"
+    },
+    "lang": {
+     "type": "string"
+    },
+    "voice": {
+     "type": "string"
+    },
+    "style": {
+     "type": "string"
+    },
+    "parts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "part": {
+        "type": "number"
+       },
+       "text": {
+        "type": "string"
+       },
+       "spoken": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       },
+       "style": {
+        "type": "string"
+       },
+       "skip": {
+        "type": "boolean"
+       },
+       "state": {
+        "type": "string",
+        "enum": [
+         "being made",
+         "changed since it was made",
+         "made",
+         "not made"
+        ]
+       },
+       "seconds": {
+        "type": "number"
+       },
+       "audio": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "part",
+       "text",
+       "state",
+       "seconds"
+      ]
+     }
+    },
+    "left": {
+     "type": "object",
+     "properties": {
+      "parts": {
+       "type": "number"
+      },
+      "cost": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "seconds": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "parts",
+      "cost",
+      "seconds"
+     ]
+    },
+    "audio": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "seconds": {
+     "type": "number"
+    },
+    "readers_have": {
+     "type": "string",
+     "enum": [
+      "no reading",
+      "not this reading yet",
+      "this reading"
+     ]
+    },
+    "trouble": {
+     "type": "string"
+    },
+    "ready": {
+     "type": "boolean"
+    },
+    "service": {
+     "type": "string",
+     "enum": [
+      "custom",
+      "gemini",
+      "openai"
+     ]
+    },
+    "model": {
+     "type": "string"
+    },
+    "models": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "model": {
+        "type": "string"
+       },
+       "always_the_newest": {
+        "type": "boolean"
+       },
+       "now": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "model"
+      ]
+     }
+    },
+    "voices": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "voice": {
+        "type": "string"
+       },
+       "sounds": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "voice",
+       "sounds"
+      ]
+     }
+    },
+    "pronunciation": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "written": {
+        "type": "string"
+       },
+       "spoken": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "written",
+       "spoken"
+      ]
+     }
+    },
+    "reads": {
+     "type": "object",
+     "properties": {
+      "captions": {
+       "type": "boolean"
+      },
+      "code": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "boolean"
+      },
+      "tables": {
+       "type": "boolean"
+      },
+      "title": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "captions",
+      "code",
+      "notes",
+      "tables",
+      "title"
+     ]
+    },
+    "make_on_publish": {
+     "type": "boolean"
+    },
+    "player": {
+     "type": "string",
+     "enum": [
+      "site",
+      "start"
+     ]
+    },
+    "this_month": {
+     "type": "object",
+     "properties": {
+      "minutes": {
+       "type": "number"
+      },
+      "dollars": {
+       "type": "number"
+      },
+      "limit": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "minutes",
+      "dollars",
+      "limit"
+     ]
+    },
+    "tries": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "voice": {
+        "type": "string"
+       },
+       "style": {
+        "type": "string"
+       },
+       "audio": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "text",
+       "voice",
+       "style",
+       "audio"
+      ]
+     }
+    }
+   },
+   "required": [
+    "voice",
+    "style"
+   ]
+  },
+  "read_version": {
+   "type": "object",
+   "properties": {
+    "markdown": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "markdown"
+   ]
+  },
+  "read_widget": {
+   "type": "string"
+  },
+  "redraw_blocks": {
+   "type": "object",
+   "properties": {
+    "redrawn": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "redrawn"
+   ]
+  },
+  "release_status": {
+   "type": "object",
+   "properties": {
+    "release": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "publish",
+      "unpublish"
+     ]
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "failed",
+      "late",
+      "live",
+      "never published",
+      "replaced",
+      "sent"
+     ]
+    },
+    "url": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "error": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "live_at": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "state"
+   ]
+  },
+  "resolve_comment": {
+   "type": "object",
+   "properties": {
+    "closed": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "closed"
+   ]
+  },
+  "restore_post": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/Post"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "notes_with_it": {
+       "type": "number"
+      }
+     }
+    }
+   ]
+  },
+  "restore_version": {
+   "type": "object",
+   "properties": {
+    "changed": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "changed"
+   ]
+  },
+  "retry_release": {
+   "anyOf": [
+    {
+     "$ref": "#/components/schemas/Release"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "save_block": {
+   "type": "object",
+   "properties": {
+    "stands_now": {
+     "type": "object",
+     "additionalProperties": {}
+    },
+    "note": {
+     "type": "string"
+    },
+    "drawn": {
+     "type": "string"
+    },
+    "in_feeds": {
+     "type": "string"
+    },
+    "block": {
+     "type": "string"
+    },
+    "page": {
+     "type": "string"
+    },
+    "posts_with_the_old_look": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "block",
+    "page",
+    "posts_with_the_old_look"
+   ]
+  },
+  "save_space": {
+   "$ref": "#/components/schemas/Space"
+  },
+  "save_tag": {
+   "type": "object",
+   "properties": {
+    "slug": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "stands_now": {
+     "type": "object",
+     "additionalProperties": {}
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "slug",
+    "name",
+    "id"
+   ]
+  },
+  "set_backups": {
+   "type": "object",
+   "properties": {
+    "every": {
+     "type": "string",
+     "enum": [
+      "day",
+      "off",
+      "week"
+     ]
+    },
+    "keep": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "copies": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "bytes": {
+        "type": "number"
+       },
+       "at": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "bytes",
+       "at"
+      ]
+     }
+    },
+    "since": {
+     "type": "number"
+    },
+    "restores": {
+     "type": "boolean"
+    },
+    "drive": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "drive": {
+       "type": [
+        "object",
+        "null"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "dropbox",
+          "google",
+          "onedrive",
+          "s3",
+          "webdav"
+         ]
+        },
+        "folder": {
+         "type": "string"
+        },
+        "at": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "folder",
+        "at"
+       ]
+      },
+      "busy": {
+       "type": [
+        "object",
+        "null"
+       ],
+       "properties": {
+        "what": {
+         "type": "string",
+         "enum": [
+          "copy",
+          "restore"
+         ]
+        },
+        "part": {
+         "type": [
+          "number",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "what",
+        "part"
+       ]
+      },
+      "last": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "trouble": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "enum": [
+        "busy",
+        "code",
+        "damaged",
+        "denied",
+        "found",
+        "full",
+        "key",
+        "media",
+        "none",
+        "other",
+        "unreachable",
+        null
+       ]
+      },
+      "copies": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "at": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "at"
+        ]
+       }
+      },
+      "keySafe": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "drive",
+      "busy",
+      "last",
+      "trouble",
+      "copies",
+      "keySafe"
+     ]
+    }
+   },
+   "required": [
+    "every",
+    "keep",
+    "copies",
+    "since",
+    "restores",
+    "drive"
+   ]
+  },
+  "set_post": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/Post"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "stands_now": {
+       "type": "object",
+       "additionalProperties": {}
+      },
+      "note": {
+       "type": "string"
+      },
+      "issues": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/Issue"
+       }
+      }
+     },
+     "required": [
+      "issues"
+     ]
+    }
+   ]
+  },
+  "set_preferences": {
+   "type": "object",
+   "properties": {
+    "accent": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "opens": {
+     "type": "string",
+     "enum": [
+      "all",
+      "last",
+      "new",
+      "waiting"
+     ]
+    },
+    "list_is_dense": {
+     "type": "boolean"
+    },
+    "list_covers": {
+     "type": "boolean"
+    },
+    "list_excerpts": {
+     "type": "boolean"
+    },
+    "list_tags": {
+     "type": "boolean"
+    },
+    "font": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "kai",
+      "mono",
+      "sans",
+      "serif",
+      null
+     ]
+    },
+    "text_size": {
+     "type": "number"
+    },
+    "line_height": {
+     "type": "number"
+    },
+    "line_width": {
+     "type": "string",
+     "enum": [
+      "narrow",
+      "regular",
+      "wide"
+     ]
+    },
+    "indent": {
+     "type": "boolean"
+    },
+    "space_between_scripts": {
+     "type": "boolean"
+    },
+    "focus": {
+     "type": "string",
+     "enum": [
+      "off",
+      "paragraph",
+      "sentence"
+     ]
+    },
+    "typewriter": {
+     "type": "boolean"
+    },
+    "length": {
+     "type": "boolean"
+    },
+    "spelling": {
+     "type": "boolean"
+    },
+    "smart_punctuation": {
+     "type": "boolean"
+    },
+    "author": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "accent",
+    "opens",
+    "list_is_dense",
+    "list_covers",
+    "list_excerpts",
+    "list_tags",
+    "font",
+    "text_size",
+    "line_height",
+    "line_width",
+    "indent",
+    "space_between_scripts",
+    "focus",
+    "typewriter",
+    "length",
+    "spelling",
+    "smart_punctuation",
+    "author"
+   ]
+  },
+  "set_settings": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/Settings"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "stands_now": {
+       "type": "object",
+       "additionalProperties": {}
+      },
+      "note": {
+       "type": "string"
+      }
+     }
+    }
+   ]
+  },
+  "set_speech": {
+   "type": "object",
+   "properties": {
+    "ready": {
+     "type": "boolean"
+    },
+    "service": {
+     "type": "string",
+     "enum": [
+      "custom",
+      "gemini",
+      "openai"
+     ]
+    },
+    "model": {
+     "type": "string"
+    },
+    "models": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "model": {
+        "type": "string"
+       },
+       "always_the_newest": {
+        "type": "boolean"
+       },
+       "now": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "model"
+      ]
+     }
+    },
+    "voice": {
+     "type": "string"
+    },
+    "voices": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "voice": {
+        "type": "string"
+       },
+       "sounds": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "voice",
+       "sounds"
+      ]
+     }
+    },
+    "style": {
+     "type": "string"
+    },
+    "pronunciation": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "written": {
+        "type": "string"
+       },
+       "spoken": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "written",
+       "spoken"
+      ]
+     }
+    },
+    "reads": {
+     "type": "object",
+     "properties": {
+      "captions": {
+       "type": "boolean"
+      },
+      "code": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "boolean"
+      },
+      "tables": {
+       "type": "boolean"
+      },
+      "title": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "captions",
+      "code",
+      "notes",
+      "tables",
+      "title"
+     ]
+    },
+    "make_on_publish": {
+     "type": "boolean"
+    },
+    "player": {
+     "type": "string",
+     "enum": [
+      "site",
+      "start"
+     ]
+    },
+    "this_month": {
+     "type": "object",
+     "properties": {
+      "minutes": {
+       "type": "number"
+      },
+      "dollars": {
+       "type": "number"
+      },
+      "limit": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "minutes",
+      "dollars",
+      "limit"
+     ]
+    },
+    "tries": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "voice": {
+        "type": "string"
+       },
+       "style": {
+        "type": "string"
+       },
+       "audio": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "text",
+       "voice",
+       "style",
+       "audio"
+      ]
+     }
+    },
+    "audio": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "share_note": {
+   "type": "object",
+   "properties": {
+    "shared": {
+     "type": "boolean"
+    },
+    "url": {
+     "type": "string"
+    },
+    "comments": {
+     "type": "boolean"
+    },
+    "below": {
+     "type": "boolean"
+    },
+    "code": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "shared"
+   ]
+  },
+  "suggest_edits": {
+   "type": "object",
+   "properties": {
+    "suggested": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "comment": {
+        "type": "string"
+       },
+       "was": {
+        "type": "string"
+       },
+       "becomes": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "comment",
+       "was",
+       "becomes"
+      ]
+     }
+    }
+   },
+   "required": [
+    "suggested"
+   ]
+  },
+  "undo_changes": {
+   "type": "object",
+   "properties": {
+    "note": {
+     "type": "string"
+    },
+    "still_in": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "title"
+      ]
+     }
+    },
+    "taken_back": {
+     "type": "object",
+     "properties": {
+      "by": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "fields": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "texts": {
+       "type": "number"
+      },
+      "posts": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "title"
+        ]
+       }
+      }
+     },
+     "required": [
+      "by",
+      "fields",
+      "texts",
+      "posts"
+     ]
+    }
+   },
+   "required": [
+    "taken_back"
+   ]
+  },
+  "unpublish_post": {
+   "type": "object",
+   "properties": {
+    "unpublished": {
+     "type": "boolean"
+    },
+    "release": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "unpublished",
+    "release"
+   ]
+  },
+  "wait_for_comments": {
+   "type": "object",
+   "properties": {
+    "threads": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/Thread"
+     }
+    },
+    "answers": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "what": {
+        "type": "string"
+       },
+       "given": {
+        "type": "object",
+        "additionalProperties": {}
+       },
+       "done": {
+        "type": "boolean"
+       },
+       "result": {},
+       "message": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "what",
+       "given",
+       "done"
+      ]
+     }
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "threads"
+   ]
+  }
+ }
+}

@@ -13,7 +13,7 @@ import { go, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { SpaceIcon } from './spaces.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
-import { ago, Button, moment, say, type MenuItem } from './ui/ui.tsx';
+import { NARROW, useMedia, ago, Button, moment, say, type MenuItem } from './ui/ui.tsx';
 
 const NONE: Thrown[] = [];
 export function useTrash(): Thrown[] {
@@ -31,6 +31,7 @@ const deleteForGood = async (one: Thrown) => {
 
 export function Trash({ sideOpen }: { sideOpen: boolean }) {
   const world = useWorld();
+  const narrow = useMedia(NARROW);
   const trash = useTrash();
   const known = React.useSyncExternalStore(world.sync.subscribe, () => world.sync.trashKnown);
   const spaces = useSpaces();
@@ -47,11 +48,12 @@ export function Trash({ sideOpen }: { sideOpen: boolean }) {
   return (
     <>
       <Head sideOpen={sideOpen}>
-        <h1 className="head-title">{t('Trash')}</h1>
+        {!narrow && <h1 className="head-title">{t('Trash')}</h1>}
         <span className="head-space" />
         {trash.some(clears) && <Button kind="plain" disabled={offline} onClick={() => void empty()}>{t('Empty')}</Button>}
       </Head>
       <div className="scroll">
+        {narrow && <h1 className="shelf">{t('Trash')}</h1>}
         {trash.length === 0 ? <div className="blank"><p>{known ? t('Nothing in the trash') : offline ? t('Offline') : null}</p></div> : (
           <ul className="tag-list trash-list">
             {trash.map((one) => {

@@ -30,7 +30,7 @@ import { Tab } from './Tab.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
-import { Button, NARROW, say, useMedia } from './ui/ui.tsx';
+import { Button, NARROW, say, Tint, useMedia } from './ui/ui.tsx';
 import { useUndoKeys } from './undo.ts';
 import { lookAtNew } from './widgets.ts';
 
@@ -149,7 +149,7 @@ export function App() {
       <Tab />
       <button type="button" className="button button-main skip" onClick={() => (sheet.current!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? sheet.current!).focus()}>{t('Skip to content')}</button>
       <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
-        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true" />}
+        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{drawer && <Tint />}</div>}
         {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
         <div
           className="side"

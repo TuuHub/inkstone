@@ -41,7 +41,7 @@ function Writer({ author, first, onChange, items }: { author: Author; first: boo
       {theirs && theirs !== me?.id ? <Portrait look={look} size={34} /> : <FacePicker look={look} size={34} onChange={wear} />}
       <div className="writer-text">
         <Line label={t('Name')} placeholder={t('Name')} value={author.name} autoFocus={!author.name} onSave={(name) => onChange({ name: name.slice(0, 80) })} />
-        <Area label={t('About')} placeholder={t('About')} value={author.bio} onChange={(bio) => onChange({ bio: bio.slice(0, 500) })} />
+        <Area label={t('About')} placeholder={t('Add a few words about them')} value={author.bio} onChange={(bio) => onChange({ bio: bio.slice(0, 500) })} />
         {(author.url || linking) && <Line label={t('Link')} placeholder="https://" value={author.url} autoFocus={linking} check={linkCheck} onSave={(url) => onChange({ url })} onLeave={() => setLinking(false)} />}
       </div>
       {first && <span className="set-aside">{t('Default')}</span>}

@@ -1,6 +1,7 @@
 // One post as a file to hand on: for Word, or as pages a browser prints or keeps
 // as a PDF. Both are made of what readers would get, as it stands now.
 
+import { underCover } from '../../shared/caption.ts';
 import { langsOf, inLang, type Post } from '../../shared/model.ts';
 import { MEDIA_NAME } from '../files.ts';
 import type { Files } from '../files.ts';
@@ -10,7 +11,6 @@ import type { Shelf } from '../blocks.ts';
 import type { Store } from '../store.ts';
 import { begin, fetchOut } from '../face.ts';
 import { withAudio } from '../speech/player.ts';
-import { escape } from './plain.ts';
 import { renderPages } from './print.ts';
 import { asWord, type Picture, type Sheet } from './word.ts';
 
@@ -62,15 +62,13 @@ export class Sheets {
     const note = this.store.kindOf(post) !== 'site';
     const authors = note ? [] : now.authors.map(({ name }) => name).filter(Boolean);
     const day = new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(new Date(post.publishedAt ?? post.updatedAt));
-    const by = now.shareImageBy;
-    const credit = by ? (/^https?:/u.test(by.url) ? `<a href="${escape(by.url)}">${escape(by.name)}</a>` : escape(by.name)) : '';
     return {
       title: text.title,
       about: post.visibility === 'page' ? '' : [...authors, day].join(' · '),
       authors,
       description: text.excerpt,
       lang,
-      cover: now.shareImage ? { src: now.shareImage, alt: now.shareImageAlt, caption: [escape(now.shareImageCaption ?? ''), credit].filter(Boolean).join(' · ') } : null,
+      cover: now.shareImage ? { src: now.shareImage, alt: now.shareImageAlt, caption: underCover(now, lang) } : null,
       html: text.html,
     };
   }

@@ -5,7 +5,9 @@
   </picture>
 </h1>
 
-<p align="center">An open source writing app: a quiet place to write, and a way out to your own site.</p>
+<p align="center"><b>Keep your site. Change where you write.</b></p>
+
+<p align="center">TuuHub Inkstone is an open source app for writing posts, papers and notes, together with people and agents, online or offline. Publish to the site you already have, and run it serverless on Cloudflare or on a server of your own.</p>
 
 <p align="center">
   <a href="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -32,16 +34,17 @@
 
 ## What it does
 
-- **Writes anywhere.** Your library is in the browser and on your server at once. Go offline, keep typing, and it catches up later.
+- **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, or anything that can read JSON. It watches the page until the post is really live. No site yet? Use the pages that come with it.
 - **Shows what readers get.** Pictures, galleries, tables, footnotes and blocks of your own look on the page as they will on your site.
-- **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, or anything that can read JSON. It watches the page until the post is really live.
+- **Works offline.** Your whole library is in the browser too. Without a network you can open any post and keep writing, and it syncs once you are back.
 - **Works with others.** Write in the same text with people, or let Claude and ChatGPT in over MCP. What an agent changes is marked, and can be taken back.
 - **Keeps your notes.** Notes live beside your posts and never go out by accident.
-- **Stays yours.** One container or your own Cloudflare account. Bring posts from WordPress, Ghost or Markdown, and take everything with you as files.
+- **Needs no server.** It runs serverless on Cloudflare Workers, in your own account. Or take one Docker container on a machine of yours.
+- **Stays yours.** Bring posts from WordPress, Ghost or Markdown, and take everything with you as files.
 
 ## Run it
 
-You need Docker.
+You need Docker. To go without a server, [put it on Cloudflare](https://inkstone.tuuhub.com/docs/install#on-cloudflare).
 
 ```sh
 mkdir inkstone && cd inkstone
@@ -50,7 +53,7 @@ docker compose up -d
 docker compose exec inkstone bun build/server/link.js
 ```
 
-The last line prints a link that signs you in. [Installing Inkstone](https://inkstone.tuuhub.com/docs/install) covers a real server with HTTPS, and Cloudflare.
+The last line prints a link that signs you in. [Installing Inkstone](https://inkstone.tuuhub.com/docs/install) covers a real server with HTTPS.
 
 ## Connect it
 
@@ -58,6 +61,7 @@ The last line prints a link that signs you in. [Installing Inkstone](https://ink
 | --- | --- |
 | **Your site** | [Next.js](https://inkstone.tuuhub.com/docs/nextjs) · [Astro](https://inkstone.tuuhub.com/docs/astro) · [Hugo](https://inkstone.tuuhub.com/docs/hugo) · [Hexo](https://inkstone.tuuhub.com/docs/hexo) · [any other](https://inkstone.tuuhub.com/docs/api) |
 | **An agent** | [Claude, ChatGPT and others, over MCP](https://inkstone.tuuhub.com/docs/agents) |
+| **A script** | [Every operation over HTTP](https://inkstone.tuuhub.com/docs/agents#from-a-script), with [a typed client](packages/client) |
 | **Your own content** | [Blocks and widgets](https://inkstone.tuuhub.com/docs/blocks) |
 
 ## Contribute
@@ -68,4 +72,4 @@ The last line prints a link that signs you in. [Installing Inkstone](https://ink
 
 Inkstone is open source under the [TuuHub License](LICENSE). Use it, change it and share it freely, also for your own site or that of your company. What it does not allow without permission is commercial use: selling it, hosting it for a fee, or putting it into a commercial product.
 
-The packages in [`packages/`](packages) are [MIT](packages/site/LICENSE), so that they can go into any site. Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+The packages in [`packages/`](packages) are [MIT](packages/site/LICENSE), so that they can go into any site or script. Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).

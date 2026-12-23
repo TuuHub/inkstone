@@ -16,6 +16,7 @@ import { CjkTyping } from '../../shared/text/cjk.ts';
 import { CODE, textNodes } from '../../shared/text/nodes.ts';
 import { CiteNode } from '../../shared/text/paper.ts';
 import { t } from '../../shared/words.ts';
+import { isNarrow } from '../ui/sheet.ts';
 import { api } from '../api.ts';
 import { useShell } from '../shell.ts';
 import { useDraws, useSettings, useWorld } from '../library.tsx';
@@ -192,6 +193,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
+      // On a phone the page's own line and the browser's bars lie over what scrolls.
+      ...(isNarrow() && { scrollThreshold: { top: 64, bottom: 32, left: 0, right: 0 }, scrollMargin: { top: 72, bottom: 48, left: 0, right: 0 } }),
       attributes: { class: bare ? 'prose doc' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: String(spell && !lang.startsWith('zh')) },
     }), [lang, spell, bare]),
   }, [doc]);

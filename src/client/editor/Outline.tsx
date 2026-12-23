@@ -3,6 +3,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 import { t } from '../../shared/words.ts';
+import { frameOf, onScroll } from '../scroll.ts';
 
 interface Heading { pos: number; level: number; text: string }
 
@@ -29,10 +30,11 @@ export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLEl
 
   React.useEffect(() => {
     if (!scroller) return;
-    let frame = 0;
+    let waits = 0;
     const read = () => {
-      frame = 0;
-      const line = scroller.getBoundingClientRect().top + scroller.clientHeight * 0.3;
+      waits = 0;
+      const frame = frameOf(scroller);
+      const line = frame.top + frame.height * 0.3;
       let current = -1;
       headings.forEach(({ pos }, index) => {
         const dom = editor.view.nodeDOM(pos);
@@ -40,12 +42,12 @@ export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLEl
       });
       setActive(current);
     };
-    const queue = () => { frame ||= requestAnimationFrame(read); };
+    const queue = () => { waits ||= requestAnimationFrame(read); };
     read();
-    scroller.addEventListener('scroll', queue, { passive: true });
+    const quit = onScroll(scroller, queue);
     return () => {
-      scroller.removeEventListener('scroll', queue);
-      cancelAnimationFrame(frame);
+      quit();
+      cancelAnimationFrame(waits);
     };
   }, [editor, headings, scroller]);
 

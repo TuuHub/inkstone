@@ -64,6 +64,13 @@ export const router = createRouter({
   stringifySearch: ({ text }) => text ?? '',
 });
 declare module '@tanstack/react-router' { interface Register { router: typeof router } }
+// Safari on a phone shows the page before under a finger that swipes back, but a blank one where the router alone
+// says how far down it was. Both know, and say the same. The router takes it back when a page is shown again.
+if (globalThis.CSS?.supports('-webkit-touch-callout', 'none')) {
+  const share = () => { history.scrollRestoration = 'auto'; };
+  share();
+  window.addEventListener('pageshow', share);
+}
 
 /** A place in the app, for a link to lead to. */
 export type Place = LinkOptions;
@@ -135,11 +142,23 @@ export const useHash = (): string => useLocation({ select: ({ hash }) => hash })
 
 /** Where the settings and the manual were opened from. */
 const before = { settings: '/', docs: '/' };
-router.subscribe('onBeforeNavigate', ({ fromLocation }) => {
-  const from = fromLocation?.pathname;
-  if (!from || from.startsWith('/docs')) return;
+/** The post that is open was opened from a list, which is one step back, as far down as it was. */
+const LISTED = 'listed';
+/** Kept for the tab, so that a reload in between changes nothing. */
+let listed = Number(globalThis.sessionStorage?.getItem(LISTED) ?? -1);
+/** How many steps into the app this is. A place that took the place of another is no step. */
+const stepsIn = () => router.history.location.state.__TSR_index;
+router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
+  // The first one is told too, with nothing before it.
+  if (!fromLocation) return;
+  const from = fromLocation.pathname;
+  const isList = toLocation.pathname.startsWith('/p/') && !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(from);
+  listed = isList ? fromLocation.state.__TSR_index : -1;
+  sessionStorage.setItem(LISTED, String(listed));
+  if (from.startsWith('/docs')) return;
   before.docs = from;
   if (!from.startsWith('/settings')) before.settings = from;
 });
 export const leaveSettings = () => void router.navigate({ href: before.settings });
+export const leavePost = (list: Place) => { if (listed >= 0 && stepsIn() === listed + 1) router.history.back(); else go(list); };
 export const leaveDocs = () => void router.navigate({ href: before.docs });

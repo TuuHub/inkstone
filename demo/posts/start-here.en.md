@@ -3,7 +3,7 @@ title: Write here, publish to your own site
 excerpt: What Inkstone does, as a draft that you can edit.
 ---
 
-Inkstone is a writing app that runs on [your own server](../docs/install.md), for posts and for papers. This introduction is open in its editor. **Click anywhere and change it**. Only you will see it.
+Inkstone is a writing app for posts, papers and notes, and it works offline. It [runs serverless on Cloudflare, or on your own server](../docs/install.md). This introduction is open in its editor. **Click anywhere and change it**. Only you will see it.
 
 ## Write with a colleague and an agent
 
@@ -80,7 +80,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 :::
 
 :::toggle Your data
-- **[Self-hosted](../docs/install.md)**: one Docker container, or Cloudflare
+- **[Where it runs](../docs/install.md)**: serverless on Cloudflare, or one Docker container
 - **[Storage](../docs/storage.md)**: the server itself, or a bucket on R2, S3 and others
 - **[Import](../docs/transfer.md)**: WordPress, Ghost, Markdown, HTML, or a whole blog by its address
 - **[Export](../docs/transfer.md)**: Word, PDF or Markdown, or everything at once with its pictures

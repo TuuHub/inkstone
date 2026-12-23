@@ -4,6 +4,7 @@
 
 import { createHmac } from 'node:crypto';
 
+import { htmlOf, piecesOf, plainOf } from '../shared/caption.ts';
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { fieldsFor, fieldsOf, type FieldValue } from '../shared/fields.ts';
 import { authorLook } from '../shared/face/address.ts';
@@ -53,6 +54,8 @@ export interface Published {
   shareImage: string;
   shareImageAlt: string;
   shareImageCaption: string;
+  /** The same with its links. What went out before there were any has none. */
+  shareImageCaptionHtml?: string;
   shareImageBy: PictureBy | null;
   canonical: string;
   noindex: boolean;
@@ -215,7 +218,8 @@ export class Releases {
       credits: post.credits,
       shareImage: post.shareImage,
       shareImageAlt: post.shareImageAlt,
-      shareImageCaption: post.shareImageCaption,
+      shareImageCaption: plainOf(piecesOf(post.shareImageCaption)),
+      shareImageCaptionHtml: htmlOf(piecesOf(post.shareImageCaption)),
       shareImageBy: post.shareImageBy,
       canonical: post.canonical,
       noindex: post.noindex,

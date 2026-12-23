@@ -460,9 +460,10 @@ export class Agents {
   /** Remembers a text as this agent has it before it, and names it. */
   private saw = (post: Post, lang: string, agent: Agent, markdown: string): string => this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(this.texts.piece(markdown)));
 
-  private statusOf(post: Post): string {
+  /** Null for a note, which is neither out nor on its way there. */
+  private statusOf(post: Post): 'archived' | 'deferred' | Post['status'] | null {
     if (post.archivedAt) return 'archived';
-    return this.store.kindOf(post) !== 'site' ? '' : isDeferred(post) ? 'deferred' : post.status;
+    return this.store.kindOf(post) !== 'site' ? null : isDeferred(post) ? 'deferred' : post.status;
   }
 
   /** How far along it is, where that is said. */
@@ -491,13 +492,13 @@ export class Agents {
     const said = stage ? { stage } : {};
     const place = space && isByHand(space) ? { under: post.under || null, order: post.order, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length } : {};
     if (space?.kind !== 'site') {
-      return { ...common, kind: 'note', ...(post.archivedAt ? { status: 'archived' } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks, ...(post.shared.code ? { code: post.shared.code } : {}) } };
+      return { ...common, kind: 'note' as const, ...(post.archivedAt ? { status: 'archived' as const } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks, ...(post.shared.code ? { code: post.shared.code } : {}) } };
     }
     return {
       ...common,
-      kind: 'post',
+      kind: 'post' as const,
       slug: post.slug,
-      status: this.statusOf(post),
+      status: this.statusOf(post)!,
       ...said,
       ...(!post.live && post.deferred ? { deferred: post.deferred } : {}),
       ...place,
@@ -543,8 +544,8 @@ export class Agents {
       deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back by itself, or "someday". Empty brings it back now.'),
       share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),
       share_image_alt: string('What the cover shows.'),
-      share_image_caption: string('What is written under the cover.'),
-      share_image_by: { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Filled in by itself for a picture from find_photos.' },
+      share_image_caption: string('The line under it. May hold [links](https://…).'),
+      share_image_by: { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Comes by itself from find_photos.' },
       authors: list('Names of authors from get_settings, in the order they are named.'),
       published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone.'),
       space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, and stays behind for one sorted by date.'),
@@ -609,7 +610,7 @@ export class Agents {
             seo_title: inLang(post, 'seoTitle', lang),
             seo_description: inLang(post, 'seoDescription', lang),
             credits: creditsOf(post),
-            ...Object.fromEntries(MORE.filter(([, field]) => post[field] !== NEW_POST[field]).map(([name, field]) => [name, post[field]])),
+            ...Object.fromEntries(MORE.filter(([, field]) => post[field] !== NEW_POST[field]).map(([name, field]) => [name, post[field]])) as { [One in typeof MORE[number] as One[0]]?: Post[One[1]] },
             ...(may(agent, 'suggest') && rules?.page !== post.id ? toldOf(rules) : {}),
             words: this.texts.words(node),
             version: withRules(this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)), rules),
@@ -948,7 +949,7 @@ export class Agents {
         needs: 'read',
         properties: { post: POST },
         required: ['post'],
-        run: (input) => this.lastRelease(this.post(input, agent)) ?? { state: 'never published' },
+        run: (input) => this.lastRelease(this.post(input, agent)) ?? { state: 'never published' as const },
       },
       {
         name: 'list_versions',

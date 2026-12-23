@@ -8,6 +8,7 @@ import * as React from 'react';
 
 import { t } from '../shared/words.ts';
 import { foundIn, goBy, lookFor, replaceAll, replaceOne, selectedWords, takingBack } from './editor/find.ts';
+import { frameOf, scrollerOf } from './scroll.ts';
 import { KEYS, pressed } from './shortcuts.ts';
 import { Button, composing, say } from './ui/ui.tsx';
 
@@ -35,12 +36,12 @@ export function FindBar({ editor, scroller, asked, onClose }: { editor: Editor; 
       // Drawn as something else, it shows where that is.
       while (seen && !seen.getClientRects().length) seen = seen.nextElementSibling ?? seen.parentElement;
       if (!seen) return;
-      const frame = scroller.getBoundingClientRect();
+      const frame = frameOf(scroller);
       const { top, bottom } = seen.getBoundingClientRect();
       const way = top - frame.top - frame.height * 0.35;
       // A long way is no use to watch.
       const slow = Math.abs(way) < frame.height * 1.5 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (top < frame.top + 96 || bottom > frame.bottom - 48) scroller.scrollBy({ top: way, behavior: slow ? 'smooth' : 'auto' });
+      if (top < frame.top + 96 || bottom > frame.bottom - 48) scrollerOf(scroller).scrollBy({ top: way, behavior: slow ? 'smooth' : 'auto' });
       if (seen !== at) {
         const block = seen;
         block.classList.add('ed-found');

@@ -70,7 +70,9 @@ export const scripts = ({ config, store, auth, agents, once }: House) => {
       const key = c.req.header('idempotency-key');
       if (key && key.length > 255) return wrong(400, 'invalid', 'The Idempotency-Key is longer than 255 letters.');
       const given = input as Input;
-      const done = key ? await once.do(c.get('agent').id, key, c.req.param('name'), given, () => run(c, given)) : await run(c, given);
+      // Whoever only looks is told how it is now, however often they ask.
+      const offer = agents.offers(c.get('agent')).find(({ name }) => name === c.req.param('name'));
+      const done = key && !(offer && looks(offer)) ? await once.do(c.get('agent').id, key, c.req.param('name'), given, () => run(c, given)) : await run(c, given);
       if (done === 'busy') return wrong(409, 'busy', 'The first request with this Idempotency-Key is still under way. Ask again in a moment.');
       if (done === 'other') return wrong(422, 'key_used', 'This Idempotency-Key was used for something else. Give each thing one of its own.');
       return answer(done);

@@ -7,7 +7,7 @@ authors: [yan]
 stage: ready
 ---
 
-Inkstone 是[装在自己服务器上](../docs/install.md)的写作工具，写文章，也写论文。这篇介绍就开在它的编辑器里，**点任何一处都能修改**，仅你可见。
+Inkstone 是写作工具，写文章、写论文，也记笔记，断网也能写。它可以[无服务器部署在 Cloudflare，也可以装在自己的服务器上](../docs/install.md)。这篇介绍就开在它的编辑器里，**点任何一处都能修改**，仅你可见。
 
 ## 和同事、和 Agent 一起写
 
@@ -84,7 +84,7 @@ $$
 :::
 
 :::toggle 数据
-- **[自托管](../docs/install.md)**：一个 Docker 容器，或者 Cloudflare
+- **[部署](../docs/install.md)**：无服务器部署在 Cloudflare，或者一个 Docker 容器
 - **[存储](../docs/storage.md)**：本机，或者 R2、S3 等存储桶
 - **[导入](../docs/transfer.md)**：WordPress、Ghost、Markdown、HTML，也可以填一个网址，把整个博客搬过来
 - **[导出](../docs/transfer.md)**：Word、PDF 或 Markdown，也可以连同图片一起全部带走

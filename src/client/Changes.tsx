@@ -16,7 +16,7 @@ import { FIELD_NAMES } from './parts.tsx';
 import { go, to } from './route.ts';
 import { BackBar } from './stage.tsx';
 import { Faces, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
-import { ago, Button, Menu, Pop, say } from './ui/ui.tsx';
+import { ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
 
 /** The text they are held against, and which of the changes is looked at. */
 export interface Looking { before: object; edit: number }
@@ -34,6 +34,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
 }) {
   const { unread, asked } = post;
   const body = bodyId(post, lang);
+  const narrow = useMedia(NARROW);
   const needs = useNeeds().get(post.id) ?? [];
   const [busy, setBusy] = React.useState(false);
   const [open, setOpen] = React.useState<Open | null>(null);
@@ -81,6 +82,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
   const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
   if (!now) return needs.some(({ kind }) => kind === 'back') ? <BackBar post={post} /> : null;
   const rest = needs.filter((need) => need !== now && need.kind !== 'back' && need.kind !== 'late');
+  // The faces say who, where there is no room for the names.
   const more = rest.length > 0 && (
     <Pop label={t('For you')} placement="top-end" button={(props) => <button type="button" className="button button-quiet entry-rest" aria-label={t('{n} more', { n: countOf(rest) })} {...props}>+{countOf(rest)}</button>}>
       {(shut) => <Menu items={needItems(post, rest, seeing)} onDone={shut} />}
@@ -101,15 +103,15 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
   const several = unread.by.length > 1;
   const decide = (
     <>
-      <Button disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
-      <Button kind="plain" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
+      <Button className="agent-decide" disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
+      <Button className="agent-decide" kind="plain" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
     </>
   );
   if (!open) {
     return (
       <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
         <Faces of={now.by} size={34} />
-        <div className="agent-said"><p>{t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p><p>{[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}</p></div>
+        <div className="agent-said"><p>{narrow ? touched(unread) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p><p>{[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}</p></div>
         <Button disabled={busy || !editor} aria-expanded={false} onClick={show}>{t('Show changes')}</Button>
         {decide}
         {more}

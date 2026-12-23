@@ -12,7 +12,7 @@ import { Entry, howListed } from '../Posts.tsx';
 import { prefer, usePrefs } from '../prefs.ts';
 import { setScale, setTheme, useScale, useTheme, type Scale, type Theme } from '../theme.ts';
 import { Colour } from '../ui/Colour.tsx';
-import { Pop } from '../ui/ui.tsx';
+import { NARROW, Pop, useMedia } from '../ui/ui.tsx';
 import { Pic, Pics, SwitchRow } from './parts.tsx';
 
 const ACCENTS: [string, string][] = [['', t('Ink')], ['#4c62b8', t('Indigo')], ['#3f7d5e', t('Pine')], ['#a65a2e', t('Ochre')], ['#a3456b', t('Plum')]];
@@ -46,10 +46,11 @@ function Listed({ prefs }: { prefs: Prefs }) {
   const glimpses = useGlimpses();
   const glimpse = (post: Post) => glimpses[bodyId(post, post.lang)];
   const names = React.useMemo(() => new Map(tags.map((tag) => [tag.id, tag.name])), [tags]);
+  const narrow = useMedia(NARROW);
   const much = (post: Post) => Number(Boolean(post.shareImage || glimpse(post)?.picture)) * 2 + Number(post.tags.length > 0) + Number(Boolean(post.excerpt || glimpse(post)?.opening));
   const [post] = posts.filter(({ archivedAt }) => !archivedAt).toSorted((a, b) => much(b) - much(a) || b.updatedAt.localeCompare(a.updatedAt));
   if (!post) return null;
-  return <div className="show-list" inert><ul className="entries" {...howListed(prefs)}><Entry post={post} tags={names} glimpse={glimpse(post)} steps={false} needs={[]} /></ul></div>;
+  return <div className="show-list" inert><ul className="entries" {...howListed(prefs)}><Entry post={post} tags={names} glimpse={glimpse(post)} steps={false} needs={[]} narrow={narrow} /></ul></div>;
 }
 
 export function Look() {

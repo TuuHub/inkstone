@@ -18,6 +18,7 @@ import { Logo } from './Marks.tsx';
 import { lengthOf } from './parts.tsx';
 import type { Post } from '../shared/model.ts';
 import { callTab } from './tab.ts';
+import { frameOf, scrollerOf } from './scroll.ts';
 import { ago, Button, NARROW, useLatest, useMedia } from './ui/ui.tsx';
 
 const addressOf = (key: string, page = '') => `/n/${key}${page && `/${page}`}`;
@@ -156,9 +157,9 @@ function Note({ onTurn }: { onTurn: Turn }) {
     setActive(id);
     const at = id && editor && placesOf(editor.view).get(id);
     if (!at || !scroller) return;
-    const frame = scroller.getBoundingClientRect();
+    const frame = frameOf(scroller);
     const { top } = editor.view.coordsAtPos(at.from);
-    if (top < frame.top + 48 || top > frame.top + frame.height * (narrow ? 0.45 : 0.85)) scroller.scrollBy({ top: top - frame.top - frame.height * (narrow ? 0.2 : 0.3), behavior: 'smooth' });
+    if (top < frame.top + 48 || top > frame.top + frame.height * (narrow ? 0.45 : 0.85)) scrollerOf(scroller).scrollBy({ top: top - frame.top - frame.height * (narrow ? 0.2 : 0.3), behavior: 'smooth' });
   };
   const undock = () => { setActive(null); setDraft(null); };
   const docked = narrow && (draft !== null || active !== null);

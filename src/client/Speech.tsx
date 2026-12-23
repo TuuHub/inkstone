@@ -200,7 +200,7 @@ function Sound({ settings: { choice, tries, ready } }: { settings: SpeechSetting
       )}
       <Group name={t('Reading style')}>
         <div className="manner">
-          <Area lines label={t('Reading style')} placeholder={MANNERS[0]![1]} value={shown} onChange={(next) => setStyle(next.slice(0, 2000))} onBlur={() => { if (style !== null) saveStyle(style); }} />
+          <Area lines label={t('Reading style')} placeholder={t('For example: {what}', { what: MANNERS[0]![1] })} value={shown} onChange={(next) => setStyle(next.slice(0, 2000))} onBlur={() => { if (style !== null) saveStyle(style); }} />
           <div className="pills">{MANNERS.map(([name, words]) => <button key={name} type="button" className="pill" aria-pressed={shown === words} onClick={() => setStyle(shown === words ? '' : words)}>{name}</button>)}</div>
           <div className="manner-try">
             <input aria-label={t('Preview text')} maxLength={500} value={line} onChange={(event) => setLine(event.target.value)} />
