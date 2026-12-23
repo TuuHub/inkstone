@@ -2,7 +2,7 @@
 // text, with a second one folded behind an arrow.
 
 import type { Editor } from '@tiptap/core';
-import { TextSelection } from '@tiptap/pm/state';
+import { Selection, TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 
@@ -12,10 +12,33 @@ import { turn, useTurned } from './prefs.ts';
 import { frameOf, scrollOn } from './scroll.ts';
 import { pressed } from '#ui/keys.ts';
 import { KEYS } from './shortcuts.ts';
-import { Button, composing, say } from './ui/ui.tsx';
+import { Button, composing, say, useLatest } from './ui/ui.tsx';
 
 /** What was looked for last, for the next time. */
 let last = { words: '', to: '' };
+/** Where somebody comes from the search, looking for these words. */
+let sought: { body: string; words: string } | null = null;
+let hear: (() => void) | null = null;
+export const seek = (body: string, words: string): void => { sought = { body, words }; hear?.(); };
+export const isSought = (body: string): boolean => sought?.body === body;
+/** Opens the bar on what was looked for, once its text is there. */
+export function useSought(body: string, editor: Editor | null, open: () => void): void {
+  const now = useLatest(open);
+  React.useEffect(() => {
+    if (!editor) return;
+    const look = () => {
+      if (sought?.body !== body) return;
+      last.words = sought.words;
+      sought = null;
+      // What was chosen here before is not what they came for.
+      editor.view.dispatch(editor.state.tr.setSelection(Selection.atStart(editor.state.doc)));
+      now();
+    };
+    look();
+    hear = look;
+    return () => { if (hear === look) hear = null; };
+  }, [body, editor, now]);
+}
 /** Whether replacing was folded away. */
 const FOLD = 'find';
 
