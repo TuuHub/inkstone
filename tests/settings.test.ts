@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { feedAt, nextOf, readSite, siteAt } from '#core/server/face.ts';
 import type { FromServer } from '#core/shared/protocol.ts';
 import { NEW_PREFS, prefsTrouble, readPrefs, textSize, type Prefs } from '#core/shared/prefs.ts';
+import { GIVEN_NAMES } from '../src/client/names.ts';
 import { Place } from './fakes.ts';
 
 const at = new Place();
@@ -101,8 +102,10 @@ test('an agent can set it for the owner, with leave and for the whole library', 
   const wren = await agent('Wren', { may: 'publish' });
   const { can_set: properties } = await wren('tools/call', { name: 'read', arguments: { setup: 'preferences' } });
   // Every one of them has a name there.
-  // Without what is remembered by itself: `desk`, `touch`, `folds`, `recent` and `code`.
-  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 5);
+  // Without what is remembered by itself: `desk`, `touch`, `folds`, `recent`, `code` and `sheet`.
+  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 6);
+  // And one for whoever is asked whether they may be changed.
+  expect(Object.keys(properties).filter((name) => !GIVEN_NAMES[name])).toEqual([]);
   const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, post_list: 'titles' } });
   expect(now).toMatchObject({ text_size: 17, post_list: 'titles', focus: 'sentence' });
   expect(Object.keys(now).sort()).toEqual(Object.keys(properties).sort());

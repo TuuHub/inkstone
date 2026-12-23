@@ -791,6 +791,18 @@ test('a text is seen on pages while it is written, and saved as a PDF', async ({
   const saved = page.waitForEvent('download');
   await page.locator('.views').getByRole('button', { name: 'Download' }).click();
   expect((await saved).suggestedFilename()).toMatch(/\.pdf$/u);
+
+  // The next one begins as this one was set up, but for what was only about this text.
+  const there = page.url();
+  await page.locator('.side').getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(there);
+  await textOf(page).fill('Another text.');
+  await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
+  await page.locator('.views').getByRole('button', { name: 'PDF' }).click();
+  await page.getByRole('button', { name: 'Page setup' }).click();
+  await expect(page.getByRole('button', { name: 'Letter' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Book', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('switch', { name: 'Two columns' })).not.toBeChecked();
 });
 
 test('a paper from Typst comes in, and an SVG in it is drawn on its page', async ({ inside: page }) => {

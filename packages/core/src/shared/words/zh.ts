@@ -1329,6 +1329,7 @@ export const zh = {
   'Floating tools': '浮动工具',
   'Help buttons': '帮助按钮',
   'Sidebar and menus': '侧栏和菜单',
+  'Hidden in {place}': '{place}里隐藏',
   'Insert menu': '插入菜单',
   'Top bar': '顶栏',
   '{n} hidden': '隐藏 {n} 项',

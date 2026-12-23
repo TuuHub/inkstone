@@ -3,7 +3,7 @@
 import * as React from 'react';
 
 import type { Font, Post } from '#core/shared/model.ts';
-import { PAPERS, setUp, settled, SIZES, SPACINGS, usualIn, type PageSetup, type PaperSize } from '#core/shared/sheet.ts';
+import { habitIn, PAPERS, setUp, settled, SIZES, SPACINGS, usualIn, type PageSetup, type PaperSize } from '#core/shared/sheet.ts';
 import { isNumbering, numbersOf, NUMBERINGS, type Numbering } from '#core/shared/text/numbering.ts';
 import { t } from '#core/shared/words.ts';
 import { FONT_NAMES } from '../look.ts';
@@ -11,6 +11,7 @@ import { Choose, Line, SetRow } from '../parts.tsx';
 import { clearNumbers } from '../editor/maths.ts';
 import { openText } from '../editor/here.ts';
 import { useWorld } from '../library.tsx';
+import { prefer } from '../prefs.ts';
 import { Looks } from './Looks.tsx';
 import { Button, Pop, Switch } from '../ui/ui.tsx';
 
@@ -23,7 +24,12 @@ const FLAGS = [['indent', t('First-line indent')], ['cover', t('Title page')], [
 export function Setup({ post }: { post: Post }) {
   const set = settled(post.sheet);
   const { sync } = useWorld();
-  const change = (more: PageSetup) => sync.update('post', post.id, { sheet: setUp(post.sheet, more) });
+  const change = (more: PageSetup) => {
+    const sheet = setUp(post.sheet, more);
+    sync.update('post', post.id, { sheet });
+    // What follows a template is as that has it, and says nothing about the next one.
+    if (!post.keptAs && !post.follows) prefer({ sheet: habitIn(sheet) });
+  };
   const countBy = (numbering: Numbering) => {
     sync.update('post', post.id, { numbering });
     // What was written there by hand would be there twice.
