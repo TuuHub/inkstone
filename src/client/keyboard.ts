@@ -266,12 +266,6 @@ export function watchKeyboard(): void {
     gone = window.setTimeout(() => { if (!takesLetters(document.activeElement) && seen.scale <= 1.01) rest = seen.height; look(); }, GONE_MS);
   };
 
-  // While there is a keyboard Safari scrolls to the caret and leaves the line at the top undrawn, though it is there.
-  // It is drawn again when it moves, be it by a pixel.
-  const stir = () => {
-    page.style.setProperty('--nudge', '-1px');
-    requestAnimationFrame(() => requestAnimationFrame(() => page.style.removeProperty('--nudge')));
-  };
   const nudge = () => {
     window.clearTimeout(settled);
     if (had.keys && flow && isPhoneSafari()) settled = window.setTimeout(stir, SETTLED_MS);
@@ -305,7 +299,7 @@ export function watchKeyboard(): void {
   document.addEventListener('pointercancel', () => release(0), { capture: true, passive: true });
   document.addEventListener('click', () => release(0), { capture: true });
 
-  seen.addEventListener('resize', () => { soon(); rested(); });
+  seen.addEventListener('resize', () => { soon(); rested(); nudge(); });
   seen.addEventListener('scroll', () => { soon(); nudge(); });
   // A field over the page is chosen without Safari looking for it. One with words in it takes the caret to the finger, and Safari with it.
   // Where it is to be written on from the end, the caret is there.
@@ -392,6 +386,15 @@ function letterAt(field: HTMLInputElement | HTMLTextAreaElement, { clientX: x, c
   return node && node === box.firstChild ? at : field.value.length;
 }
 
+/**
+ * While there is a keyboard Safari scrolls to the caret and leaves the line at the top undrawn, though it is there.
+ * It is drawn again when it moves, be it by a pixel.
+ */
+function stir(): void {
+  page.style.setProperty('--nudge', '-1px');
+  requestAnimationFrame(() => requestAnimationFrame(() => page.style.removeProperty('--nudge')));
+}
+
 /** When a line rose last. */
 let rose = -Infinity;
 /**
@@ -417,7 +420,7 @@ export function rise(event: Lifted, field: HTMLElement, { top, bottom }: { top: 
   const lift = (by: number) => {
     const more = by - (box.scrollHeight - box.clientHeight - box.scrollTop);
     // At its end a text has nothing left to scroll. There will be, once the keyboard has made the box smaller.
-    if (more > 0) box.style.paddingBottom = `${more}px`;
+    if (more > 0) box.style.paddingBottom = `${(Number.parseFloat(box.style.paddingBottom) || 0) + more}px`;
     // Not `scrollBy`, see `scrollOn`.
     box.scrollTop += by;
     up += by;
@@ -435,11 +438,21 @@ export function rise(event: Lifted, field: HTMLElement, { top, bottom }: { top: 
   // A block may have opened for the caret, which then is somewhere else in it.
   const at = seenAt(field);
   lift(at.bottom < from ? Math.floor(at.top - from) : short(at));
+  const arrived = () => {
+    if (box === page) stir();
+    // A page that was still loading, or that ends sooner than it did, may have moved the caret behind the keyboard.
+    const seen = window.visualViewport;
+    if (!seen || document.activeElement !== field) return;
+    const under = Math.ceil(seenAt(field).bottom - seen.offsetTop - seen.height);
+    if (under <= 0) return;
+    lift(under + LINE_PX);
+    if (!still()) void slide(ground, under + LINE_PX);
+  };
   const moves = Math.abs(up) >= 1 && !still();
-  if (!moves) return;
+  if (!moves) { window.setTimeout(() => arrived(), COMES_MS); return; }
   const one = going = { ground, box, at: ground.getBoundingClientRect().top + box.scrollTop };
   ground.style.translate = `0 ${up}px`;
-  afterStop(() => { ground.style.translate = ''; void slide(ground, up).then(() => { if (going === one) going = null; }); });
+  afterStop(() => { ground.style.translate = ''; void slide(ground, up).then(() => { if (going === one) going = null; arrived(); }); });
 }
 
 /** It is somewhere else at once, and is seen to go there. */

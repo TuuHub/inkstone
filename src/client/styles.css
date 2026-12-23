@@ -2340,6 +2340,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sites a { position: relative; }
   .sites a::before { content: ''; position: absolute; inset: min(0px, calc((100% - var(--size-touch)) / 2)) 0; }
   .issues button { align-items: center; min-height: var(--size-touch); }
+  /* Five of them, and of a sixth so much that it is seen to scroll. */
+  .still { max-height: calc(5.5 * var(--size-touch)); }
   .dialog-sure :is(form, .dialog-in) input:not([type='checkbox']) { height: 40px; padding-inline: var(--space-4); border-radius: 20px; }
   .pic > span { border-radius: var(--radius-l); }
   .set-tail .switch { --thumb: 24px; }
