@@ -275,7 +275,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               { id: 'panel', label: t('Properties'), icon: 'panel', tile: true, keys: KEYS.properties, run: openPanel },
               ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
               ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), icon: 'wave', apart: true, run: openSpeech }] satisfies MenuItem[] : []),
-              ...(threads.length > 0 ? [{ id: 'comments', label: `${t('Comments@margin')} ${threads.length}`, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
+              ...(threads.length > 0 ? [{ id: 'comments', label: t('Comments@margin'), count: threads.length, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
             ]} />
             {!narrow && <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen} onClick={openMargin}>{threads.length || undefined}</Button>}
             {writes && !narrow && !post.keptAs && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}

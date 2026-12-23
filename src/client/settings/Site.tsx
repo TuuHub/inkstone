@@ -109,7 +109,7 @@ function About({ space, links }: { space: Space; links: SiteLinks | undefined })
           : <Line label={t('Name@site')} value={space.name} check={(text) => { const bad = text ? nameTrouble(world, space, text) : t('Cannot be empty'); return bad ? { bad } : { good: text.slice(0, 80) }; }} onSave={(text) => set({ name: text })} />}
       </Row>
       {main ? <LogoRow /> : <Row name={t('Icon')} icon="image"><Line label={t('Icon')} placeholder="Emoji" value={space.icon} check={(text) => (!text || /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(text) ? { good: [...new Intl.Segmenter().segment(text)][0]?.segment ?? '' } : { bad: t('Give one emoji') })} onSave={(icon) => set({ icon })} /></Row>}
-      {main && <Row name={t('Site colour')} icon="brush"><Accents label={t('Site colour')} value={settings.accent} onChange={(accent) => sync.set({ accent })} /></Row>}
+      {main && <Row name={t('Colour')} icon="brush"><Accents label={t('Colour')} value={settings.accent} onChange={(accent) => sync.set({ accent })} /></Row>}
     </Group>
   );
 }

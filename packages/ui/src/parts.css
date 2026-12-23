@@ -37,6 +37,7 @@
 /* A menu is as wide as its longest row, so a share of that would cut the hint which made it so. */
 .menu .row-label { flex: 1 1 auto; max-width: min(320px, 70vw); }
 .menu .row-hint { flex: none; max-width: min(280px, 50vw); }
+.row-count { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 /* A line with as much room above it as below. */
 .menu .row[data-apart] { margin-top: calc(var(--space-2) + 1px); }
 .menu .row[data-apart]::before { content: ''; position: absolute; top: calc(var(--space-1) * -1 - 1px); right: var(--space-2); left: var(--space-2); border-top: 1px solid var(--line); }
@@ -279,7 +280,8 @@ form.set-row > input.field + div { flex: none; }
 
   .hang.hang:has(> .menu) { --sheet: light-dark(var(--ground), #1b1b1a); display: flex; flex-direction: column; overflow: hidden; background: var(--sheet); }
   .hang > .menu { --inside: calc(var(--round) - var(--space-2)); min-height: 0; max-width: none; max-height: none; padding: 0; border-radius: var(--inside); outline: none; }
-  .hang > .menu::before, .hang > .menu::after { display: none; }
+  .hang > .menu::before { display: none; }
+  .hang > .menu::after { bottom: 0; flex: none; background: var(--more) center bottom 5px / 14px no-repeat, linear-gradient(transparent, var(--sheet) 62%); }
   .hang .menu .row-label { max-width: none; }
   /* What belongs together lies on one card. */
   .menu-part, .menu-tiles .row { border-radius: var(--inside); background: light-dark(var(--page), #272726); overflow: hidden; }
@@ -293,6 +295,7 @@ form.set-row > input.field + div { flex: none; }
   .hang .menu-tiles .row { flex-direction: column; justify-content: center; gap: var(--space-1); min-height: 68px; padding: var(--space-2) var(--space-half); font: var(--font-touch-small); }
   .menu-tiles .row { --icon: 20px; }
   .hang .menu-tiles .row-label { flex: none; max-width: 100%; }
+  .menu-tiles .row-count { position: absolute; top: var(--space-2); left: calc(50% + var(--icon) / 2 + var(--space-half)); color: var(--ink-3); }
 
   .hang:has(> .menu-beside) { min-height: min(320px, calc(0.6 * var(--tall, 100dvh))); }
   .hang.menu-beside { position: absolute; scroll-snap-align: none; z-index: 4; inset: 0 !important; width: auto; max-height: none; box-shadow: none; animation: beside-over var(--slow) var(--ease); }
@@ -319,6 +322,7 @@ form.set-row > input.field + div { flex: none; }
   /* Half as round as it is high, and its words begin where the curve ends. Of several lines, it is as round as one. */
   .button, .chip, .tabs button, .segments, .field { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); corner-shape: round; }
   .segments button, .segments::before { corner-shape: round; }
+  .segments button::before { content: ''; position: absolute; inset: min(0px, calc((100% - var(--size-touch)) / 2)) 0; }
   /* What can be met by a finger is 44, whatever is seen of it. */
   .button::before, .switch::after, .swatch::after, .pill::before { content: ''; position: absolute; inset: min(0px, calc((var(--h, 28px) - var(--size-touch)) / 2)); }
   .switch, .set-row .switch { --thumb: 24px; position: relative; }
@@ -333,7 +337,7 @@ form.set-row > input.field + div { flex: none; }
   .dialog-command .picker-group { padding-inline: var(--space-3); }
   .dialog-sure .dialog-in { padding: var(--space-5) var(--space-5) var(--space-3); }
   .dialog-foot { margin-inline: calc(var(--space-2) * -1); }
-  .dialog-foot .button { --h: var(--size-touch); flex: 1; }
+  .dialog-foot .button { --h: var(--size-end); flex: 1; }
   .colour { width: auto; min-width: 272px; }
   .colour-field { height: 180px; border-radius: var(--radius-m); }
   .colour-hue { height: 20px; }

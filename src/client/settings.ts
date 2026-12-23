@@ -65,7 +65,7 @@ const ROWS: [Section, string, string, string?][] = [
   ...PARTS.flatMap(({ list }) => list).filter(({ of }) => of.some(isOwn)).map(({ label, words = '' }): [Section, string, string] => ['keys', label, words]),
   ['site', t('Name@site'), 'site name title mingcheng 名称 名字'],
   ['site', t('Icon'), 'logo icon mark tubiao 标志'],
-  ['site', t('Site colour'), 'accent color colour yanse 颜色 强调色'],
+  ['site', t('Colour'), 'accent color colour yanse 颜色 强调色'],
   ['site', t('Post address'), 'address url link domain time zone wangzhi yuming shiqu duijie 网址 域名 时区 对接'],
   ['site', t('Draft preview'), 'draft preview yulan 预览'],
   ['site', t('Deploy after publishing'), 'deploy hook webhook build bushu gouzi 部署'],

@@ -1062,14 +1062,14 @@ button.agent-top:hover { background: var(--hover); }
   :root[data-keys] .door .maker { display: none; }
   :root[data-keys] .door { padding-bottom: 12px; }
   .door-ask { width: min(420px, 100%); margin-left: 0; }
-  .door-box input { height: var(--size-touch); padding: 0 var(--space-4); border-radius: calc(var(--size-touch) / 2); font-size: 16px; }
+  .door-box input { height: var(--size-end); padding: 0 var(--space-4); border-radius: calc(var(--size-end) / 2); font-size: 16px; }
   .door-you > :first-child { margin-top: 29px; }
-  .door-ask footer > .button { --h: var(--size-touch); }
+  .door-ask footer > .button { --h: var(--size-end); }
   .maker { grid-row: 4; justify-self: stretch; margin: 24px 0 0; }
   .maker p { display: none; }
   /* For a finger. */
   .door-ask footer > .door-less, .door-ask footer > .door-less:hover, .door .door-tongue button { height: var(--size-touch); }
-  .door-box .button { --h: var(--size-touch); }
+  .door-box .button { --h: var(--size-end); }
 }
 @media (prefers-reduced-motion: reduce) { .door-ask { animation: none; } }
 .login { display: grid; gap: 14px; justify-items: center; align-content: center; min-height: var(--tall); padding: 24px; color: var(--ink-2); text-align: center; }
@@ -1921,7 +1921,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .dock .remark-change + .remark-text { margin-top: var(--space-1); color: var(--ink-2); font: var(--font-lead); }
 .dock .remark-lost { margin: 0; padding-left: calc(var(--space-8) + var(--space-3)); }
 .dock-ends { display: grid; flex: none; grid-template-columns: 1fr 1fr; gap: var(--space-2); padding: 0 var(--space-5) var(--space-3); }
-.dock-ends .button { font-weight: 600; }
+.dock-ends .button.button { --h: var(--size-end); font-weight: 600; }
 .dock :is(.dock-ends .button, .remark-send .button) { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); corner-shape: round; }
 .dock-foot { display: flex; flex: none; align-items: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-5) max(var(--space-3), var(--foot)); border-top: 1px solid var(--line); }
 .dock-way { display: flex; flex: none; align-items: center; margin-left: calc(var(--space-3) * -1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -2235,12 +2235,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .hang.hang:is(.publish, .lend, .kept-told, .block-more) { width: 100%; max-height: calc(0.82 * var(--tall)); padding: 26px 20px calc(16px + var(--foot)); }
   .hang.kept-told p { padding: 0 0 var(--space-3); }
   .publish-top > .ask { margin-block: calc(var(--space-2) * -1); }
-  .publish-foot > .button.button { --h: var(--size-touch); flex: 1; margin: 0; }
+  .publish-foot > .button.button { --h: var(--size-end); flex: 1; margin: 0; }
   .publish-foot > .button-quiet { background: var(--hover); }
-  .publish-time input { height: var(--size-touch); padding-inline: var(--space-4); border-radius: calc(var(--size-touch) / 2); }
+  .publish-time input { height: var(--size-end); padding-inline: var(--space-4); border-radius: calc(var(--size-end) / 2); }
   .under .panel { position: relative; }
   .under .panel::before { content: ''; position: absolute; z-index: 3; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); }
-  .segments button { padding-inline: 6px; }
+  .segments button { padding-inline: var(--space-2); }
   /* An address is too long to stand beside its name: it gets a line of its own. */
   .set-row:has(.line input[placeholder*='/']) { flex-wrap: wrap; row-gap: 0; padding-block: 10px 6px; }
   .set-row:has(.line input[placeholder*='/']) > div { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
@@ -2275,8 +2275,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .blocks .pics { --in-row: 2; }
   .set-row .line input { --out: var(--space-3); height: var(--size-finger); border-radius: calc(var(--size-finger) / 2); }
   /* English words are longer. What does not fit beside its name goes under it. */
-  .set-row .segments button { padding-inline: 5px; }
-  .set-row .segments:lang(zh) button { padding-inline: 11px; }
+  .set-row .segments:lang(zh) button { padding-inline: var(--space-3); }
   .set-row:has(> div > :is(.segments, .swatches, .button:not(.button-icon))) { flex-wrap: wrap; }
   .set-row > div:has(> :is(.segments, .swatches, .button:not(.button-icon))) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
   /* A name stays whole, what it may do takes a second line. */
@@ -2288,6 +2287,11 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .set-fold > .set-row:has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding-block: 12px; }
   .set-fold > .set-row > div:has(> .segments) { grid-column: 1 / -1; }
   .set-fold > .set-row .segments { width: 100%; }
+  @media (max-width: 420px) {
+    .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-3); }
+    .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; margin: 0; }
+    .set-row:not(:lang(zh)) .segments { width: 100%; }
+  }
   /* Between the line at the top and the text, where it lies over nothing. Only while the changes are gone through does it stay at hand. */
   .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) var(--space-5) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); translate: none; }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
@@ -2324,13 +2328,18 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   input, textarea:not(.title) { font-size: max(16px, calc(15px * var(--type))) !important; }
   :is(.dialog-block .button, .want > .button, .fill-picture .button) { --h: var(--size-finger); }
   .sites { --h: var(--size-finger); --round: calc(var(--h) / 2); --sides: var(--space-4); }
+  /* What scrolls is as high as a finger needs, over the edges of what is seen of it. */
+  .sites > div { --out: max(0px, calc((var(--size-touch) - var(--h)) / 2)); margin-block: calc(var(--out) * -1); padding-block: calc(var(--out) + var(--space-half)); }
+  .sites a { position: relative; }
+  .sites a::before { content: ''; position: absolute; inset: min(0px, calc((100% - var(--size-touch)) / 2)) 0; }
+  .issues button { align-items: center; min-height: var(--size-touch); }
   .dialog-sure :is(form, .dialog-in) input:not([type='checkbox']) { height: 40px; padding-inline: var(--space-4); border-radius: 20px; }
   .pic > span { border-radius: var(--radius-l); }
   .set-tail .switch { --thumb: 24px; }
   .show-text { border-radius: var(--radius-card); }
   .prop-tall .field:is(textarea) { padding: var(--space-2) var(--space-4); }
   :is(.dialog-password > div, .invite-end) { margin-inline: calc(var(--space-2) * -1); }
-  :is(.dialog-password > div, .invite-end) > .button { --h: var(--size-touch); flex: 1; }
+  :is(.dialog-password > div, .invite-end) > .button { --h: var(--size-end); flex: 1; }
   :is(.dialog-password > div, .invite-end) > .button-quiet { background: var(--hover); }
   /* Nobody has these keys at hand. */
   .side-search .caps { display: none; }

@@ -1389,7 +1389,6 @@ export const zh = {
   'This is not JSON': '不是 JSON',
   'Needs {mark}': '缺少 {mark}',
   'Show QR code': '显示二维码',
-  'Site colour': '颜色',
   'Site settings': '网站设置',
   'Sites': '网站',
   'Small': '小',

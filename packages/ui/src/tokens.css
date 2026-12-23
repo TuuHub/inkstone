@@ -55,6 +55,8 @@
   /* A button by finger that has room around it, and one that has none. */
   --size-finger: 36px;
   --size-touch: 44px;
+  /* What ends a sheet, a dialog or the door. */
+  --size-end: var(--size-touch);
   /* In the letters of the place it stands in, so that an icon is as tall as the words beside it at any size. */
   --icon: round(1.25em, 1px);
   --dot: round(1.077em, 1px);
@@ -128,8 +130,10 @@
   --font-touch-head: 600 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
   --font-touch: 400 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
   --font-touch-second: 400 calc(15px * var(--type)) / calc(20px * var(--type)) var(--sans);
-  --font-touch-note: 400 calc(13px * var(--type)) / calc(18px * var(--type)) var(--sans);
-  --font-touch-small: 400 calc(12px * var(--type)) / calc(16px * var(--type)) var(--sans);
+  /* Never under what Apple has at its smallest. */
+  --font-touch-note: 400 max(12px, calc(13px * var(--type))) / calc(18px * var(--type)) var(--sans);
+  /* Under a sign, in a place that does not grow. */
+  --font-touch-small: 400 clamp(11px, calc(12px * var(--type)), 13px) / 16px var(--sans);
   /* Under a sign in the bar at the foot. That bar does not grow, so they do not either. */
   --font-tab: 500 10px / 12px var(--sans);
 
@@ -152,6 +156,7 @@
   :root {
     --grow: max(1, var(--type));
     --size-finger: calc(36px * var(--grow));
+    --size-end: calc(var(--size-touch) * var(--grow));
     --radius-card: calc(var(--size-finger) / 2 + var(--space-2));
     --radius-sheet: calc(var(--radius-card) + var(--space-2));
   }
