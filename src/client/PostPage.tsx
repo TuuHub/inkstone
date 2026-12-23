@@ -43,7 +43,7 @@ import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
 import { useKept, useKeptAs } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
-import { frameOf, onScroll, scrollerOf } from './scroll.ts';
+import { frameOf, onScroll, scrollOn } from './scroll.ts';
 import { swallowTap, useSheet } from '#ui/sheet.ts';
 import { ago, Button, fadeOut, Menu, Hang, NARROW, Pop, say, Shade, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
 import { useTextHistory } from './undo.ts';
@@ -228,7 +228,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     if (!at || !scroller) return;
     const frame = frameOf(scroller);
     const { top } = editor.view.coordsAtPos(at.from);
-    if (top < frame.top + 48 || top > frame.top + frame.height * (narrow ? 0.45 : 0.85)) scrollerOf(scroller).scrollBy({ top: top - frame.top - frame.height * (narrow ? 0.2 : 0.3), behavior: 'smooth' });
+    if (top < frame.top + 48 || top > frame.top + frame.height * (narrow ? 0.45 : 0.85)) scrollOn(scroller, top - frame.top - frame.height * (narrow ? 0.2 : 0.3), 'smooth');
   };
   // Somebody came here for one of them. It is there once the text is.
   const [wanted, setWanted] = React.useState<string | null>(null);

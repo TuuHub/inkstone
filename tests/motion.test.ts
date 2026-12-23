@@ -1,26 +1,24 @@
 import { expect, test } from 'bun:test';
 
-import { Pace, spring, strained, thrown } from '#ui/spring.ts';
-
-const places = (easing: string) => easing.slice('linear('.length, -1).split(', ').map(Number);
+import { Pace, spring, sprung, strained, thrown } from '#ui/spring.ts';
 
 test('a spring comes to rest where it was sent', () => {
   for (const kind of [{}, { damping: 0.8 }, { velocity: 6 }, { velocity: -4, damping: 0.8 }, { response: 0.2 }]) {
-    const { duration, easing } = spring(kind);
-    const at = places(easing);
-    expect([at[0], at.at(-1)]).toEqual([0, 1]);
-    expect(Math.abs(at.at(-2)! - 1)).toBeLessThan(0.01);
+    const [frames, { duration }] = sprung((left) => ({ opacity: left }), kind);
+    const at = frames.map(({ opacity }) => Number(opacity));
+    expect([at[0], at.at(-1)]).toEqual([1, 0]);
+    expect(Math.abs(at.at(-2)!)).toBeLessThan(0.01);
     expect(duration).toBeGreaterThan(150);
-    expect(duration).toBeLessThanOrEqual(1200);
+    expect(duration).toBeLessThanOrEqual(1220);
   }
-  expect(Math.max(...places(spring().easing))).toBe(1);
-  expect(Math.max(...places(spring({ damping: 0.7 }).easing))).toBeGreaterThan(1);
+  expect(Math.min(...spring())).toBe(0);
+  expect(Math.min(...spring({ damping: 0.7 }))).toBeLessThan(0);
 });
 
 test('it goes on as fast as the hand was, whichever way', () => {
-  const [calm, fast, back] = [0, 8, -8].map((velocity) => places(spring({ velocity }).easing)[1]!);
-  expect(fast).toBeGreaterThan(calm!);
-  expect(back).toBeLessThan(0);
+  const [calm, fast, back] = [0, 8, -8].map((velocity) => spring({ velocity })[1]!);
+  expect(fast).toBeLessThan(calm!);
+  expect(back).toBeGreaterThan(1);
 });
 
 test('past an end a thing gives way less and less', () => {

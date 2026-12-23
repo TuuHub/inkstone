@@ -22,6 +22,12 @@ export function frameOf(node: Element): { top: number; bottom: number; height: n
   return { top, bottom, height: bottom - top };
 }
 
+/** So much further. Not with `scrollBy`: where a box scrolls by itself, Safari on a phone at times does that twice. */
+export function scrollOn(node: Element, by: number, behavior: ScrollBehavior): void {
+  const scroller = scrollerOf(node);
+  scroller.scrollTo({ top: scroller.scrollTop + by, behavior });
+}
+
 /** Told of every move of it, whichever of the two it is by then. */
 export function onScroll(node: Element, then: () => void): () => void {
   const all = [node, window];

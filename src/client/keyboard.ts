@@ -15,7 +15,7 @@
  */
 
 import { still } from '#ui/hooks.ts';
-import { spring } from '#ui/spring.ts';
+import { sprung } from '#ui/spring.ts';
 import { scrollerOf } from './scroll.ts';
 
 /** Lower than any keyboard. The row of keys that a real one brings along is not one. */
@@ -160,7 +160,7 @@ export function watchKeyboard(): void {
     }
     if (!field || !keys || flow) return;
     // The page was pushed up for the caret. It is scrolled there instead, so that what is over it stays.
-    if (high > before.high) scrollersOf(field)[0]?.scrollBy({ top: high - before.high, behavior: 'instant' });
+    if (high > before.high) { const [box] = scrollersOf(field); if (box) box.scrollTop += high - before.high; }
     // In a text the caret is only put where the finger was once the field is chosen.
     if (room && (there || !field.isContentEditable)) show(field);
   };
@@ -294,7 +294,8 @@ export function rise(event: Lifted, field: HTMLElement, page: HTMLElement, botto
   const more = up - (box.scrollHeight - box.clientHeight - box.scrollTop);
   // At its end a text has nothing left to scroll. There will be, once the keyboard has made the box smaller.
   if (more > 0) box.style.paddingBottom = `${more}px`;
-  box.scrollBy({ top: up, behavior: 'instant' });
+  // Not `scrollBy`, see `scrollOn`.
+  box.scrollTop += up;
   // Safari looks for where the finger was, and must not find the text there.
   page.style.transform = 'translateY(-8000px)';
   put();
@@ -304,5 +305,5 @@ export function rise(event: Lifted, field: HTMLElement, page: HTMLElement, botto
 
 /** It is somewhere else at once, and is seen to go there. */
 function slide(page: HTMLElement, from: number): void {
-  if (Math.abs(from) >= 1 && !still()) page.animate({ translate: [`0 ${from}px`, '0 0'] }, spring({ response: 0.4 }));
+  if (Math.abs(from) >= 1 && !still()) page.animate(...sprung((left) => ({ translate: `0 ${(from * left).toFixed(2)}px` }), { response: 0.4 }));
 }

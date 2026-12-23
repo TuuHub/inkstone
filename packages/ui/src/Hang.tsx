@@ -8,7 +8,7 @@ import { homeOf, type Spot } from './home.ts';
 import { still, useLatest } from './hooks.ts';
 import { composing } from './keys.ts';
 import { isNarrow, swallowTap, useSheet } from './sheet.ts';
-import { spring } from './spring.ts';
+import { sprung } from './spring.ts';
 
 /** What stood there fades away after it is gone, so that nothing waits for it. */
 export function fadeOut(element: HTMLElement): void {
@@ -29,10 +29,10 @@ export function fadeOut(element: HTMLElement): void {
     return;
   }
   // What came up from below goes back there.
-  const sinks = shade.matches('.hang-way');
-  void shade.animate(sinks ? { translate: '0 var(--sheet-high)' } : { opacity: 0, scale: 0.98 }, sinks ? { ...SINK, fill: 'forwards' } : { duration: 90, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
+  const high = shade.matches('.hang-way') && parseFloat(shade.style.getPropertyValue('--sheet-high'));
+  const [frames, how] = high ? sprung((left) => ({ translate: `0 ${high * (1 - left)}px` }), { response: 0.3 }) : [{ opacity: 0, scale: 0.98 }, { duration: 90, easing: 'ease-out' }];
+  void shade.animate(frames, { ...how, fill: 'forwards' }).finished.finally(() => shade.remove());
 }
-const SINK = spring({ response: 0.3 });
 
 /** Whether Tab would lead out of this panel. */
 const edgeOf = (panel: HTMLElement, back: boolean) => {

@@ -15,21 +15,29 @@ const STEP_S = 1 / 60;
 const LONGEST_S = 1.2;
 const NEAR = 0.002;
 
-/** For `animate` and for `transition`. */
-export function spring({ response = 0.38, damping = 1, velocity = 0 }: Spring = {}): { duration: number; easing: string } {
+/** How much of the way is left, at every step of it: from 1 to 0. */
+export function spring({ response = 0.38, damping = 1, velocity = 0 }: Spring = {}): number[] {
   const pace = (2 * Math.PI) / response;
   const swing = damping < 1 ? pace * Math.sqrt(1 - damping ** 2) : 0;
-  /** How much of the way is left. */
   const left = (t: number) => (swing
     ? Math.exp(-damping * pace * t) * (Math.cos(swing * t) + ((damping * pace - velocity) / swing) * Math.sin(swing * t))
     : Math.exp(-pace * t) * (1 + (pace - velocity) * t));
-  const at = [0];
+  const at = [1];
   for (let t = STEP_S; t < LONGEST_S; t += STEP_S) {
-    at.push(1 - left(t));
+    at.push(left(t));
     if (Math.abs(left(t)) < NEAR && Math.abs(left(t + STEP_S * 3)) < NEAR) break;
   }
-  at.push(1);
-  return { duration: Math.round((at.length - 1) * STEP_S * 1000), easing: `linear(${at.map((place) => Number(place.toFixed(4))).join(', ')})` };
+  return [...at, 0];
+}
+
+/**
+ * For `animate`: `draw` says how the thing stands with that part of the way left.
+ * As many pictures, and not one curve in `linear()`: Safari moves the first by
+ * itself, and stops with the second whenever the page is busy.
+ */
+export function sprung(draw: (left: number) => Keyframe, how?: Spring): [Keyframe[], { duration: number }] {
+  const all = spring(how);
+  return [all.map(draw), { duration: Math.round((all.length - 1) * STEP_S * 1000) }];
 }
 
 /** Where something thrown so fast would come to lie, in pixels from here. */

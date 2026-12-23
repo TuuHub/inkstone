@@ -129,9 +129,9 @@
   --slow: 260ms;
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.25, 0.8, 0.35, 1);
-  /* A page that is pushed over another: `spring({ response: 0.36 })` of spring.ts. */
-  --pass-time: 517ms;
-  --pass: linear(0, 0.034, 0.115, 0.217, 0.324, 0.426, 0.520, 0.603, 0.675, 0.736, 0.786, 0.828, 0.863, 0.891, 0.913, 0.931, 0.946, 0.957, 0.966, 0.974, 0.979, 0.984, 0.987, 0.990, 0.992, 0.994, 0.995, 0.996, 0.997, 0.998, 0.998, 1);
+  /* A page that is pushed over another: as near as one curve comes to a spring that does not swing. Safari moves nothing by itself that has a curve in `linear()`. */
+  --pass-time: 480ms;
+  --pass: cubic-bezier(0.28, 0.41, 0.07, 1);
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }

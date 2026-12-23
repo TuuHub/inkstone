@@ -10,7 +10,7 @@ import * as React from 'react';
 
 import { still, useLatest } from '#ui/hooks.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
-import { Pace, spring, strained, thrown } from '#ui/spring.ts';
+import { Pace, sprung, strained, thrown } from '#ui/spring.ts';
 
 export interface GlassTab {
   id: string;
@@ -107,8 +107,8 @@ class Lens {
     // As it is now, wherever that is: it may have been on its way.
     const { scale } = getComputedStyle(this.#lens);
     this.#lens.getAnimations().forEach((one) => { if (!(one instanceof CSSTransition)) one.cancel(); });
-    const run = spring({ response: 0.34, damping: 0.78, velocity: Math.max(-20, Math.min(20, pxPerSecond / way)) });
-    this.#lens.animate({ translate: [`${from}px 0`, `${at * cell}px 0`] }, run);
+    const [frames, run] = sprung((left) => ({ translate: `${(at * cell - way * left).toFixed(2)}px 0` }), { response: 0.34, damping: 0.78, velocity: Math.max(-20, Math.min(20, pxPerSecond / way)) });
+    this.#lens.animate(frames, run);
     const far = Math.min(2, Math.abs(way) / cell);
     this.#lens.animate({ scale: [scale === 'none' ? '1 1' : scale, `${1.06 + 0.08 * far} 0.9`, '0.985 1.02', '1 1'], offset: [0, 0.22, 0.62, 1], easing: 'ease-in-out' }, run.duration);
   }
