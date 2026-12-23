@@ -275,7 +275,14 @@ export function start(config: Config, { folder = DATA, db = openDatabase(join(fo
     }),
     websocket: sockets,
   });
-  app.resume();
+  try {
+    app.resume();
+  } catch (error) {
+    // Whoever starts another in its place needs the port.
+    app.close();
+    void server.stop(true);
+    throw error;
+  }
   const clock = setInterval(() => void app.keepTime().catch((error: unknown) => console.error('schedule', error)), 1000);
   clock.unref();
   const stop = server.stop.bind(server);

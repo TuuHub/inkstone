@@ -2,7 +2,7 @@
 // go back to one of them without being started again by hand.
 
 import * as sqlite from 'bun:sqlite';
-import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { App } from './app.ts';
@@ -12,7 +12,9 @@ import { Drive } from './drive.ts';
 import { DATA, openDatabase, start } from './machine.ts';
 
 const FILES = ['', '-wal', '-shm'];
-export const move = (from: string, to: string) => { for (const end of FILES) { rmSync(to + end, { force: true }); if (existsSync(from + end)) renameSync(from + end, to + end); } };
+const bring = (from: string, to: string) => { for (const end of FILES) if (existsSync(from + end)) renameSync(from + end, to + end); };
+/** All of what was there goes first: what SQLite keeps beside a library must never lie beside another. */
+export const move = (from: string, to: string) => { for (const end of FILES) rmSync(to + end, { force: true }); bring(from, to); };
 
 /** Whether it is a library at all, and in one piece. */
 export function isWhole(path: string): boolean {
@@ -45,10 +47,18 @@ export class Live {
   backups!: Backups;
   private db!: ReturnType<typeof openDatabase>;
   private file: string;
+  private before: string;
+  /** Lies there while the library is on its way from one place to the other. */
+  private going: string;
 
   constructor(private config: () => Config, private folder = DATA, private rest: { port?: number; dist?: string | null } = {}) {
     this.file = join(folder, 'inkstone.db');
-    mkdirSync(folder, { recursive: true });
+    mkdirSync(join(folder, 'backups'), { recursive: true });
+    this.before = join(folder, 'backups', 'before.db');
+    this.going = join(folder, 'backups', 'going');
+    // It stopped while it went back, before the copy was in its place.
+    if (existsSync(this.going) && !existsSync(this.file)) bring(this.before, this.file);
+    rmSync(this.going, { force: true });
     this.open();
   }
 
@@ -56,9 +66,14 @@ export class Live {
     this.db = openDatabase(this.file);
     const drive = Drive.able() ? new Drive(this.db, this.folder, (path) => this.goBack(path)) : undefined;
     this.backups = new Backups(this.db, join(this.folder, 'backups'), Infinity, drive, (path) => this.goBack(path));
-    const { app, server } = start(this.config(), { folder: this.folder, db: this.db, backups: this.backups, ...this.rest });
-    this.app = app;
-    this.server = server as Bun.Server<unknown>;
+    try {
+      const { app, server } = start(this.config(), { folder: this.folder, db: this.db, backups: this.backups, ...this.rest });
+      this.app = app;
+      this.server = server as Bun.Server<unknown>;
+    } catch (error) {
+      this.db.close();
+      throw error;
+    }
     this.backups.begin();
   }
 
@@ -74,18 +89,20 @@ export class Live {
     if (!isWhole(path)) throw new Error('This copy cannot be read');
     carryOver(this.file, path);
     this.close();
-    const before = join(this.folder, 'backups', 'before.db');
     mkdirSync(join(this.folder, 'backups'), { recursive: true });
-    move(this.file, before);
+    writeFileSync(this.going, '');
+    move(this.file, this.before);
     move(path, this.file);
     try {
       this.open();
+      rmSync(this.going, { force: true });
       // A picture in a bucket may have been made smaller since.
       void this.app.files.mend(true).catch((error: unknown) => console.error('files', error));
     } catch (error) {
       console.error('Went back to a copy that does not run:', error);
       move(this.file, path);
-      move(before, this.file);
+      move(this.before, this.file);
+      rmSync(this.going, { force: true });
       this.open();
     }
   }
