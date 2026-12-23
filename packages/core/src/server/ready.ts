@@ -38,16 +38,18 @@ export class Ready {
   /** `room`: how many bytes may be held. `moves`: another number when an address may lead elsewhere. `zip`: packs an answer, where nobody else does. */
   constructor(private room: number, private moves: () => number, private zip?: (whole: Bytes) => Bytes) {}
 
-  private addresses(): Map<string, string> {
+  /** Lets go of all addresses once one of them may lead elsewhere. */
+  private look(): void {
     const moved = this.moves();
     if (this.moved !== moved || this.at.size > MOST) this.at.clear();
     this.moved = moved;
-    return this.at;
   }
 
   /** What was given at this address before, if that is still what is there. */
   again(request: Request): Response | null {
-    const key = this.addresses().get(request.url);
+    if (!this.at.has(request.url)) return null;
+    this.look();
+    const key = this.at.get(request.url);
     const it = key === undefined ? undefined : this.kept.get(key);
     if (!it?.body || it.turn !== it.now()) return null;
     this.kept.delete(key!);
@@ -56,7 +58,10 @@ export class Ready {
   }
   /** The same as `give`, for what does not depend on who asks. */
   open(request: Request, ...how: [key: string, turn: (of?: string[]) => string, make: () => Made]): Response {
-    if (!request.url.includes('?')) this.addresses().set(request.url, how[0]);
+    if (!request.url.includes('?')) {
+      this.look();
+      this.at.set(request.url, how[0]);
+    }
     return this.give(request, ...how);
   }
 

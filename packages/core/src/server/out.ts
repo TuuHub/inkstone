@@ -9,7 +9,7 @@ import type { Published } from './release.ts';
 interface Listed { post: string; space: string; slug: string; /** Everything but the words. */ brief: Published }
 
 /** What a list needs of it. */
-const brief = (post: Published): Published => ({ ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, { title, excerpt, seo, words, url }]) => [lang, { title, excerpt, seo, words, url, html: '', markdown: '' }])) });
+const brief = (post: Published): Published => ({ ...post, texts: Object.fromEntries(Object.entries(post.texts ?? {}).map(([lang, { title, excerpt, seo, words, url }]) => [lang, { title, excerpt, seo, words, url, html: '', markdown: '' }])) });
 
 /** As it comes out of the database again. */
 const plain = <Of>(value: Of): Of => JSON.parse(JSON.stringify(value)) as Of;
