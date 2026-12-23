@@ -49,7 +49,10 @@ function addFootnote(editor: Editor): void {
   const used = new Set([...editor.state.doc.textContent.matchAll(/\[\^([^\]]+)\]/gu)].map((match) => match[1]));
   let label = 1;
   while (used.has(String(label))) label += 1;
-  editor.chain().insertContent(`[^${label}]`).command(({ tr, state }) => {
+  // The blank before the slash was for the menu: the number stands right behind the word.
+  const { from, $from } = editor.state.selection;
+  const blank = /\S\s$/u.test($from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc')) ? 1 : 0;
+  editor.chain().insertContentAt({ from: from - blank, to: from }, `[^${label}]`).command(({ tr, state }) => {
     tr.insert(tr.doc.content.size, state.schema.nodes.paragraph!.create(null, state.schema.text(`[^${label}]: `)));
     return true;
   }).focus('end').run();

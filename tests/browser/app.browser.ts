@@ -180,6 +180,44 @@ test('hands that know Markdown get what they mean', async ({ inside: page }) => 
   await expect(text.locator('ul[data-type="taskList"]')).toHaveCount(0);
 });
 
+test('up in a list stays in it, and letters go under a picture and not in its place', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const words of ['- one', 'two', 'three']) { await page.keyboard.type(words); await page.keyboard.press('Enter'); }
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.type('!');
+  await expect(text.locator('li').nth(1)).toContainText('!');
+  // From the first of them it goes on to the title.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused();
+
+  await page.goto('/p/demo-trip');
+  const pictures = text.locator('figure');
+  await expect(pictures.first()).toBeVisible();
+  const all = await pictures.count();
+  await pictures.first().locator('img').click();
+  await page.keyboard.type('Under it');
+  await expect(text.locator('p', { hasText: /^Under it$/u })).toHaveCount(1);
+  await expect(pictures).toHaveCount(all);
+});
+
+test('a footnote stands right behind its word, and Enter leads back to it', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rains /footnote');
+  await page.getByRole('option', { name: 'Footnote' }).click();
+  await page.keyboard.type('Since May.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(', and rains.');
+  await expect(text.locator('p').first()).toHaveText('It rains[^1], and rains.');
+  await expect(text.locator('p').last()).toHaveText('[^1]: Since May.');
+});
+
 test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();

@@ -4,7 +4,7 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 ## Put something in
 
-Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down. The three you used last come first.
+Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down. The three you used last come first. A footnote is written at the end, and Enter goes back to its number in the text.
 
 What you never use can be left out in **Settings, Appearance, Sidebar and menus**. Typing its name after the slash still finds it.
 
@@ -134,7 +134,7 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 
 - **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, the rest of the text steps back. On a computer, all around the text goes out of sight while you type, and is back when you move the mouse or press `Esc`.
 - **Show**: the word count, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
-- **Typing aids**: spell check, and smart punctuation. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
+- **Typing aids**: spell check, and smart punctuation. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. Code between backticks and options such as `--help` stay as they are. `⌘Z` right after brings back what you typed.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
 

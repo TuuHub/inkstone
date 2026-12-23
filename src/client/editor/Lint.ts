@@ -1,6 +1,6 @@
-import { Extension } from '@tiptap/core';
+import { Extension, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 import type { DirectiveGrammar } from '#core/shared/text/grammar.ts';
@@ -43,6 +43,26 @@ export function footnotes(doc: ProseMirrorNode): Notes {
   return { whole, marks: found.map(({ name, ...mark }) => ({ ...mark, number: numbers.get(name) })) };
 }
 
+/** Enter at the end of a note goes back to its number in the text, to write on there. */
+function backToText({ state, view }: Editor): boolean {
+  const { $from, empty } = state.selection;
+  const { parent } = $from;
+  const name = parent.textContent.match(NOTE)?.[0].trim().slice(2, -2).trim();
+  if (!name || !empty || parent.type.name !== 'paragraph' || $from.parentOffset !== parent.content.size) return false;
+  let at = -1;
+  state.doc.descendants((node, pos) => {
+    if (at >= 0 || node.type.spec.code) return false;
+    if (!node.isTextblock) return true;
+    const text = node.textBetween(0, node.content.size, undefined, '\ufffc');
+    const label = text.match(NOTE)?.[0].length ?? 0;
+    for (const match of text.matchAll(REFERENCE)) if (at < 0 && match.index >= label && match[0].slice(2, -1).trim() === name) at = pos + 1 + match.index + match[0].length;
+    return false;
+  });
+  if (at < 0) return false;
+  view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, at)).scrollIntoView());
+  return true;
+}
+
 const drawn = ({ from, to, label, number }: Mark, near: boolean): Decoration =>
   Decoration.inline(from, to, { class: label ? 'ed-note-label' : 'ed-reference', ...(number && !near && { 'data-number': label ? `${number}.` : String(number) }) });
 
@@ -51,6 +71,10 @@ export const Lint = Extension.create<{ grammar: () => DirectiveGrammar }>({
 
   addOptions() {
     return { grammar: () => ({}) };
+  },
+
+  addKeyboardShortcuts() {
+    return { Enter: () => backToText(this.editor) };
   },
 
   addProseMirrorPlugins() {
