@@ -64,6 +64,9 @@
 
   /* An edge, what can be moved, and what floats. */
   --shadow-edge: 0 0 0 1px var(--line);
+  /* Around a field that is written in, and one that cannot stay as it is. */
+  --shadow-focus: 0 0 0 1.5px color-mix(in oklab, var(--accent) 45%, transparent);
+  --shadow-wrong: 0 0 0 1.5px color-mix(in oklab, var(--danger) 55%, transparent);
   --shadow-lift: 0 0 0 0.5px light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.06)), 0 1px 3px light-dark(rgb(38 37 35 / 0.12), rgb(0 0 0 / 0.35));
   --shadow: 0 0 0 1px light-dark(rgb(38 37 35 / 0.07), rgb(255 253 249 / 0.08)), 0 2px 5px light-dark(rgb(38 37 35 / 0.04), rgb(0 0 0 / 0.3)), 0 12px 32px light-dark(rgb(38 37 35 / 0.09), rgb(0 0 0 / 0.45));
 
@@ -83,6 +86,8 @@
   --font-ui: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--sans);
   --font-row: 450 calc(14px * var(--type)) / calc(20px * var(--type)) var(--sans);
   --font-lead: 450 calc(15px * var(--type)) / calc(24px * var(--type)) var(--sans);
+  /* What something is called, in a list of them. */
+  --font-name: 550 calc(17px * var(--type)) / calc(28px * var(--type)) var(--sans);
   /* On a phone, as large as the phone's own words (Apple's Body). */
   --font-touch: 450 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
   /* Not smaller, however small the rest is: Safari on a phone draws near to a field with less than 16px. */
