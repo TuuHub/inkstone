@@ -227,6 +227,8 @@ export class Disk {
       const pending = tx.objectStore('pending');
       if (inPlaceOf) pending.delete(inPlaceOf);
       pending.put(entry);
+      // Not left to the browser, which waits for a word from this page first: a page that is left has none to say.
+      tx.commit();
     }));
   }
 

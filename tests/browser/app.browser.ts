@@ -1482,6 +1482,20 @@ test('drafts can do without saying how far along they are, and say it again', as
   await expect(page.locator('.meta-state')).toBeVisible();
 });
 
+test('a change made in the moment of leaving is kept, on a slow machine and with no line', async ({ inside: page }) => {
+  await page.routeWebSocket(/sync/u, () => undefined);
+  await page.goto('/settings/write');
+  const kinds = page.locator('[data-name="Writing status"]').getByRole('button');
+  await kinds.waitFor();
+  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await kinds.click();
+  const posts = page.getByRole('menuitemcheckbox', { name: 'Posts' });
+  await expect(posts).toHaveAttribute('aria-checked', 'true');
+  await Promise.all([page.waitForEvent('load'), posts.evaluate((row: HTMLElement) => { row.click(); location.reload(); })]);
+  await kinds.click();
+  await expect(posts).toHaveAttribute('aria-checked', 'false');
+});
+
 test('a pointer on its way to the menu beside a row does not lose it', async ({ inside: page }) => {
   await page.goto('/all');
   const entry = page.locator('.entry').nth(1);
