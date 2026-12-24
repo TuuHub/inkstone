@@ -240,11 +240,12 @@ export function useNews(post: Post): boolean {
   return React.useSyncExternalStore(sync.subscribe, () => hasNews(post, sync.revisions));
 }
 
-/** Holds a text open for as long as the component is there. */
+/** Holds a text open for as long as the component is there. Null until there is something to show, or nothing to wait for. */
 export function useText(body: string): { doc: Y.Doc } | null {
   const { sync } = useWorld();
   const [text, setText] = React.useState<{ body: string; doc: Y.Doc } | null>(null);
   const epoch = React.useSyncExternalStore(sync.subscribe, () => sync.epoch(body));
+  const awaits = React.useSyncExternalStore(sync.subscribe, () => sync.awaits(body));
   React.useEffect(() => {
     const held = sync.open(body);
     let current = true;
@@ -256,11 +257,16 @@ export function useText(body: string): { doc: Y.Doc } | null {
       window.setTimeout(held.release, 0);
     };
   }, [sync, body, epoch]);
-  return text?.body === body ? text : null;
+  return text?.body === body && !awaits ? text : null;
 }
 
-export interface Reading { issues: Issue[]; texts: Record<string, { words: number; opening: string; empty: boolean }> }
-const NOTHING: Reading = { issues: [], texts: {} };
+export interface Reading {
+  issues: Issue[];
+  texts: Record<string, { words: number; opening: string; empty: boolean }>;
+  /** Whether nothing of it is still on its way here. */
+  whole: boolean;
+}
+const NOTHING: Reading = { issues: [], texts: {}, whole: true };
 
 /** Every language of a post, read and checked again a moment after each change. */
 export function useReading(post: Post): Reading {
@@ -274,13 +280,15 @@ export function useReading(post: Post): Reading {
   const again = React.useRef<() => void>(() => undefined);
   const langs = langsOf(post).join(',');
   const epochs = React.useSyncExternalStore(sync.subscribe, () => langsOf(post).map((lang) => sync.epoch(bodyId(post, lang))).join());
+  const awaits = React.useSyncExternalStore(sync.subscribe, () => langsOf(post).filter((lang) => sync.awaits(bodyId(post, lang))).join());
   React.useEffect(() => {
     const open = langs.split(',').map((lang) => ({ lang, held: sync.open(bodyId(latest.current, lang)) }));
     let timer = 0;
     let gone = false;
     const look = () => {
       if (gone) return;
-      const texts: CheckedText[] = open.map(({ lang, held }) => {
+      const here = open.filter(({ lang }) => !sync.awaits(bodyId(latest.current, lang)));
+      const texts: CheckedText[] = here.map(({ lang, held }) => {
         const node = read(held.doc);
         return { lang, node, opening: openingOf(node) };
       });
@@ -289,6 +297,7 @@ export function useReading(post: Post): Reading {
         texts: Object.fromEntries(texts.map(({ lang, node, opening }) => [lang, {
           words: wordsIn(node), opening, empty: node.textContent === '' && node.childCount <= 1 && !node.firstChild?.isAtom,
         }])),
+        whole: here.length === open.length,
       });
     };
     const soon = () => {
@@ -307,7 +316,7 @@ export function useReading(post: Post): Reading {
       }
     };
   }, [sync, host, read, origin, post.id, langs, epochs]);
-  React.useEffect(() => again.current(), [post, asks]);
+  React.useEffect(() => again.current(), [post, asks, awaits]);
   return reading;
 }
 

@@ -337,7 +337,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 
 /* A picture on its way: its few points under it, or an even ground that breathes, and then it comes out of them. */
 .img[data-state] { background-color: var(--hover); background-position: center; background-size: cover; clip-path: inset(0 round var(--round, 8px)); }
-.img[data-state='coming']:not([data-points]) { animation: breathe 1.8s ease-in-out 200ms infinite alternate; }
+.img[data-state='coming']:not([data-points]), .coming i { animation: breathe 1.8s ease-in-out 200ms infinite alternate; }
 .img[data-state='coming'][data-points] { filter: blur(var(--soft, 12px)); }
 .img[data-state='coming']:not([height], .entry-cover) { min-height: 120px; }
 .img[data-state='arriving'] { animation: come-in 420ms ease-out; }
@@ -611,7 +611,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 
 .blank { display: grid; justify-items: center; gap: var(--space-3); padding: 22vh var(--space-6) 0; color: var(--ink-2); }
 /* What was just deleted is on its way out, and nobody is told that it is gone. */
-.blank[data-late] { animation: late 0s 300ms backwards; }
+.blank[data-late], .coming, .meta .unsaid { animation: late 0s 300ms backwards; }
 .blank-ink { gap: 0; padding-top: 11vh; }
 .blank-ink h2 { margin-top: calc(var(--space-4) * -1); font: var(--font-head); font-weight: var(--weight-strong); color: var(--ink); }
 .blank-ink .button { margin-top: var(--space-4); }
@@ -1124,9 +1124,17 @@ textarea.title::placeholder { opacity: 0.45; }
 :is(.meta-by, .meta-for, .meta-state) { display: inline-flex; align-items: center; gap: var(--space-1); }
 .meta-by { gap: calc(var(--size-s) / 4) !important; color: var(--ink) !important; }
 .meta button:hover { background: var(--hover); color: var(--ink); }
+/* How long it is, until that is known. */
+.meta .unsaid { overflow: hidden; height: 0.8em; border-radius: var(--radius-xs); background: var(--hover); color: transparent; }
+.meta:has(~ .blank) .unsaid { display: none; }
 .prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
 :root[data-font='mono'] .prose { font-size: calc(var(--words) - 1px); }
 .prose > * { margin: 0 0 0.9em; }
+/* One on its way: where its lines will be. */
+.coming p { display: grid; }
+.coming i { height: 0.7em; margin-block: calc((1lh - 0.7em) / 2); border-radius: var(--radius-xs); background: var(--hover); }
+.coming i:nth-child(2) { width: 96%; }
+.coming i:last-child { width: 62%; }
 /* As in a book: the first line steps in, and nothing else has to tell two paragraphs apart. */
 :root[data-indent] .prose > p:not([style*='text-align']) { text-indent: 2em; }
 :root[data-indent] .prose > p + p { margin-top: -0.9em; }

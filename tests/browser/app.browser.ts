@@ -267,6 +267,33 @@ test('what is not filled in yet stays as it is when somebody opens the text, and
   await expect(film.first()).toBeFocused();
 });
 
+test('a text that is still on its way does not look like an empty one', async ({ page, baseURL }) => {
+  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+  // The texts come in frames of bytes, and all else in words.
+  let come = () => { /* once there is something to let through */ };
+  const late = new Promise<void>((done) => { come = done; });
+  await page.routeWebSocket(/./u, (line) => {
+    const server = line.connectToServer();
+    line.onMessage((said) => server.send(said));
+    server.onMessage((said) => { if (typeof said === 'string') line.send(said); else void late.then(() => line.send(said)); });
+  });
+  await page.goto('/p/demo-letter');
+  const article = page.getByRole('main').locator('article').first();
+  const coming = article.getByRole('status', { name: 'Downloading' });
+  await expect(coming).toBeVisible();
+  await expect(textOf(page)).toHaveCount(0);
+  await expect(article.getByText('0 words', { exact: true })).toHaveCount(0);
+  await expect(article.getByRole('button', { name: 'Template' })).toHaveCount(0);
+  await page.context().setOffline(true);
+  await expect(article.getByText('Offline, not available')).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(coming).toBeVisible();
+  come();
+  await expect(textOf(page)).toContainText('Flat 402');
+  await expect(coming).toHaveCount(0);
+  await expect(article).toContainText('311 words');
+});
+
 test('of two blocks alike, the one just put in asks, in a text that was opened again too', async ({ inside: page }) => {
   await page.goto('/p/demo-letter');
   await expect(textOf(page)).toContainText('Flat 402');
