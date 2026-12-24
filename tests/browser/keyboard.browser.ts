@@ -37,15 +37,13 @@ test('a post is written and published with the keyboard alone', async ({ house, 
 });
 
 // The button that was pressed goes as the post goes out, and the focus with it to the page
-// behind, where the panel does not hear Escape. Escape should close it as it did a moment before.
+// behind, where the panel has to hear Escape all the same.
 test('Escape closes what published the post, also once it is out', async ({ owner }) => {
   await written(owner);
   await owner.keyboard.press('ControlOrMeta+Shift+P');
   await tabTo(owner, 'Publish');
   await owner.keyboard.press('Enter');
   await expect(owner.locator('.head').getByRole('button', { name: 'Live' })).toBeVisible();
-  // From here on it does not hold yet. What comes before has to.
-  test.fail();
   await owner.keyboard.press('Escape');
   await expect(owner.getByRole('dialog', { name: 'Publish' })).toHaveCount(0, { timeout: 3000 });
 });

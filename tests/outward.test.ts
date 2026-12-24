@@ -49,10 +49,8 @@ describe('what counts as inside', () => {
     }
   });
 
-  // Should be so: only 192.0.0.0/24 and 192.0.2.0/24 are special. The rest of
-  // 192.0.0.0/16 is out in the world, and wordpress.com answers from
-  // 192.0.78.9: a link to it gets no card, and a blog there cannot be moved.
-  test.failing('the rest of 192.0.0.0/16 is out in the world', () => {
+  // Only 192.0.0.0/24 and 192.0.2.0/24 are special. WordPress.com answers from 192.0.78.9.
+  test('the rest of 192.0.0.0/16 is out in the world', () => {
     expect(['192.0.78.9', '192.0.78.17', '192.0.66.2'].filter(isInside)).toEqual([]);
   });
 });

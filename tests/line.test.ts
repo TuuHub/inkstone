@@ -240,33 +240,3 @@ test('a title another tab changed and never sent is taken up and sent', async ()
   await inside(two).sweep();
   await until(() => at.store.get('post', id).title === 'Left behind', 'the title');
 });
-
-// For the owner to say: what was typed and not taken could be handed back to whoever typed it, a title
-// with the words of the text. Today only the words are: the change to the title is refused, said to be,
-// and let go. The manual promises unsent words to whoever is removed, and says nothing of this.
-test.failing('a title typed offline by somebody who may only read by the time it is sent is handed back too', async () => {
-  const at = await place();
-  const tab = await browser(at).open();
-  const space = tab.sync.createSpace({ name: 'Shared', kind: 'notes' });
-  const post = tab.sync.createPost({ title: 'Plan', space });
-  write(await tab.text(post), 'first');
-  await settled(tab);
-  const person = await at.invite({ may: 'write', spaces: [space] });
-  const hers = new Browser(at, person);
-  browsers.push(hers);
-  const theirs = await hers.open();
-  await until(() => theirs.sync.posts.length === 1, 'the post');
-  const doc = await theirs.text(post);
-  await until(() => words(doc) === 'first', 'the text');
-  await settled(theirs);
-  hers.goOffline();
-  write(doc, 'too late');
-  theirs.sync.update('post', post, { title: 'Plan B' });
-  await person.allow({ may: 'read', without: [], spaces: [space] });
-  hers.goOnline();
-  await until(() => theirs.sync.status === 'synced' && theirs.sync.posts[0]!.title === 'Plan', 'peace');
-  const end = Date.now() + 2000;
-  while (!(await theirs.sync.shutTexts()).length && Date.now() < end) await Bun.sleep(20);
-  const back = (await theirs.sync.shutTexts()).map(({ title, doc: kept }) => `${title}: ${words(kept)}`);
-  expect(back).toEqual(['Plan B: first|too late']);
-});

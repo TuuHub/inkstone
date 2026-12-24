@@ -77,31 +77,24 @@ test('a copy that does not open leaves the library as it was', async () => {
   now.close();
 });
 
-// `open` in live.ts leaves the database open when the server does not start
-// with it. That file is back.db by then, so until the garbage is collected the
-// next copy that is put there can be locked against it: "database is locked".
-// It should close the database.
-test.failing('the database of a copy that does not open is closed again', () => {
+// Left open, back.db could be locked against the next copy that is put there.
+test('the database of a copy that does not open is closed again', () => {
   const at = house(EARLY);
   quietly(() => at.goBack());
   const held = readdirSync('/proc/self/fd').flatMap((fd) => { try { return [readlinkSync(`/proc/self/fd/${fd}`)]; } catch { return []; } });
   expect(held.filter((path) => path.startsWith(join(at.folder, 'backups', 'back.db')))).toEqual([]);
 });
 
-// `start` in machine.ts takes the port and then goes on with what a stop cut
-// short. When that throws, the port stays taken, `goBack` cannot open the
-// library again, and the server that answers is the one of the broken copy. It
-// should end that one, and come back with the library.
-test.failing('a copy that fails once the port is taken leaves the library as it was', () => {
+// The server of the broken copy has the port by then, and has to end before the library can come back.
+test('a copy that fails once the port is taken leaves the library as it was', () => {
   const at = house(LATE);
   quietly(() => at.goBack());
   expect(at.title()).toBe('Since');
 });
 
 // A stop between the two renames leaves no file where the library lies, and the
-// next start makes a new, empty one there. The library is in backups/before.db,
-// and it should be taken from there.
-test.failing('a server that stopped half way through going back still has its library', () => {
+// next start must not make a new, empty one there. The library is in backups/before.db.
+test('a server that stopped half way through going back still has its library', () => {
   const at = house();
   at.live.close();
   const stopped = Bun.spawnSync([process.execPath, '-e', `

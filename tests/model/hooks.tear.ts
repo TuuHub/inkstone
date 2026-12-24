@@ -7,7 +7,7 @@
 // Not here: who may be told what (events.ts), the signature and the address
 // (tests/server.test.ts), how long one waits between two tries, the end of its
 // time (tests/hooks.test.ts). Giving it up and asking anew while a call is
-// still under way is left out: tests/hooks.test.ts shows what that does today.
+// still under way is left out: tests/hooks.test.ts has that.
 
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 

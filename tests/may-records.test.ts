@@ -34,18 +34,15 @@ test('a title that two wrote on is both, and where both wrote one word anew the 
   expect([clash.post.title, clash.aside]).toEqual(['Broth', ['Stew']]);
 });
 
-// Should be: Ben's words beside the post, as where both wrote one word anew.
-// `brought` in store.ts takes mine when what both made is too long, and leaves
-// `over` as it was.
-test.failing('a title that both made longer than it may be loses the words of neither', async () => {
+// Ben's words go beside the post, as where both wrote one word anew.
+test('a title that both made longer than it may be loses the words of neither', async () => {
   const [was, ann, ben] = ['a'.repeat(400), 'b'.repeat(60), 'c'.repeat(60)];
   const { post, aside } = await after({ title: was }, { title: `${ann} ${was}` }, { title: `${was} ${ben}` });
   expect(JSON.stringify([post.title, aside])).toContain(ben);
 });
 
-// Should be: Ann's value stands, or is said somewhere. See
-// packages/merge/tests/vanish.test.ts.
-test.failing('a fact that one filled in while the other took it away is not lost', async () => {
+// Ann's value stands, or is said somewhere. See packages/merge/tests/vanish.test.ts.
+test('a fact that one filled in while the other took it away is not lost', async () => {
   const fact = (value: string) => [{ name: 'Course', value }];
   const { post } = await after({ facts: fact('') }, { facts: fact('Physics') }, { facts: [] });
   expect(post.facts).toEqual(fact('Physics'));

@@ -30,18 +30,14 @@ describe('an address made from a title', () => {
     }
   });
 
-  // Should be so: it is cut between letters, as `cardAddress` cuts. `slice`
-  // leaves half of a letter that takes two places: the address cannot be kept,
-  // and `addressOf` throws `URIError` for it.
-  test.failing('is not cut through a letter', () => {
+  // With half of a letter that takes two places it could not be kept, and `addressOf` would throw.
+  test('is not cut through a letter', () => {
     const slug = slugify(`a${'𠀀'.repeat(60)}`);
     expect([slug.isWellFormed(), SLUG.test(slug)]).toEqual([true, true]);
   });
 
-  // Should be so: the letters are made plain before they are made small. NFKC
-  // makes capitals of them again, and a capital is no letter of an address:
-  // "𝐇𝐞𝐥𝐥𝐨" becomes "ello", and "№ 5" becomes "o-5".
-  test.failing('keeps the capitals of letters written in another style', () => {
+  // NFKC makes capitals of them again, and a capital is no letter of an address.
+  test('keeps the capitals of letters written in another style', () => {
     expect([slugify('𝐇𝐞𝐥𝐥𝐨 𝐖𝐨𝐫𝐥𝐝'), slugify('№ 5')]).toEqual(['hello-world', 'no-5']);
   });
 });

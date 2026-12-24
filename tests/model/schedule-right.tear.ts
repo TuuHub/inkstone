@@ -1,4 +1,4 @@
-// Whoever chose the time loses the right while the run is under way. Fails today:
+// Whoever chose the time loses the right while the run is under way. Once so:
 // the post goes out. Bounds: two posts, two things at once, at most six steps.
 
 import { journey } from './schedule.world.ts';

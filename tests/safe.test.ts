@@ -36,10 +36,9 @@ describe('the HTML of a block', () => {
     }
   });
 
-  // Should be so: an item, a row or a cell without its list or table is put in
-  // one, or left out. A block can stand in a list item or a table cell of a
-  // text, and `<li>` there ends the page's own item.
-  test.failing('a list item of its own does not end the one the block stands in', () => {
+  // An item, a row or a cell without its list or table is no longer one. A block can stand in a list item or a table cell of a
+  // text, and `<li>` there would end the page's own item.
+  test('a list item of its own does not end the one the block stands in', () => {
     const page = parseFragment(`<ul><li><div id="box">${safeHtml('<li>x</li>', 'x-')}</div></li></ul>`);
     expect(elements(page).filter(({ tagName }) => tagName === 'ul')[0]!.childNodes.length).toBe(1);
   });

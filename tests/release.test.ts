@@ -137,10 +137,10 @@ test('what is taken back is gone for readers, and can go out again where it was'
   expect(read('post-down')).toMatchObject({ slug: 'post-down', publishedAt });
 });
 
-// What follows is wrong today. Each says what should be so: whoever mends it takes the `.failing` out.
+// What follows went wrong once.
 
-// Should: taking it back is the last word, also over a publish that is on its way.
-test.failing('what is taken back while it is published again stays back', async () => {
+// Taking it back is the last word, also over a publish that is on its way.
+test('what is taken back while it is published again stays back', async () => {
   draft('post-recalled');
   await publish('post-recalled');
   say('post-recalled', `More.\n\n${song()}`);
@@ -153,8 +153,8 @@ test.failing('what is taken back while it is published again stays back', async 
   expect(read('post-recalled')).toBeNull();
 });
 
-// Should: readers have what was sent last, however long the one before takes to put together.
-test.failing('a publish that takes long does not undo one that was asked for after it', async () => {
+// Readers have what was sent last, however long the one before takes to put together.
+test('a publish that takes long does not undo one that was asked for after it', async () => {
   draft('post-raced', `Older words.\n\n${song()}`);
   songs.hold();
   const older = releases.publish('post-raced', 'owner');
@@ -166,8 +166,8 @@ test.failing('a publish that takes long does not undo one that was asked for aft
   expect(words('post-raced')[1]).toBe('Newer words.');
 });
 
-// Should: one that another has taken the place of stays replaced, whatever the site says of it later.
-test.failing('a release that was replaced before it got there stays replaced', async () => {
+// One that another has taken the place of stays replaced, whatever the site says of it later.
+test('a release that was replaced before it got there stays replaced', async () => {
   draft('post-slow');
   hook.hold('post-slow');
   const first = await publish('post-slow');
@@ -179,8 +179,8 @@ test.failing('a release that was replaced before it got there stays replaced', a
   expect(state(first)).toBe('replaced');
 });
 
-// The same, as whoever is told of new posts has it. Should: a post is new once.
-test.failing('a post that was replaced on its way is not announced as new a second time', async () => {
+// The same, as whoever is told of new posts has it. A post is new once.
+test('a post that was replaced on its way is not announced as new a second time', async () => {
   draft('post-news');
   const told = () => heard.filter(({ data }) => data.post.id === 'post-news').map(({ type }) => type);
   hook.hold('post-news');

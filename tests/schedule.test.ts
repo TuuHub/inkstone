@@ -184,7 +184,7 @@ test('what fails elsewhere is tried again a minute later', async () => {
   expect(isOut('post-again')).not.toBeNull();
 });
 
-// What follows is wrong today. Each says what should be so: whoever mends it takes the `.failing` out.
+// What follows went wrong once.
 
 /**
  * Both are due. By the time this returns the first is on its way and the second has yet to be looked at.
@@ -200,16 +200,16 @@ async function bothGoing(first: string, second: string): Promise<{ over: Promise
   return { over: schedule.run(later() + 3 * 60_000) };
 }
 
-// Should: the second is looked at when it is its turn, and stays in as `changed`.
-test.failing('what is written in a later post while an earlier one goes out does not go out unseen', async () => {
+// The second is looked at when it is its turn, and stays in as `changed`.
+test('what is written in a later post while an earlier one goes out does not go out unseen', async () => {
   const { over } = await bothGoing('queue-one', 'queue-two');
   say('queue-two', 'Buy this now.', 'Quill');
   await over;
   expect(isOut('queue-two')).toBeNull();
 });
 
-// Should: neither goes out, the one that is on its way no more than the one behind it.
-test.failing('what is taken back while it goes out stays in', async () => {
+// Neither goes out, the one that is on its way no more than the one behind it.
+test('what is taken back while it goes out stays in', async () => {
   const { over } = await bothGoing('back-one', 'back-two');
   schedule.cancel('back-one', 'owner');
   schedule.cancel('back-two', 'owner');
@@ -217,8 +217,8 @@ test.failing('what is taken back while it goes out stays in', async () => {
   expect([isOut('back-one'), isOut('back-two')]).toEqual([null, null]);
 });
 
-// Should: the time chosen last counts.
-test.failing('another time chosen while it goes out is the one that counts', async () => {
+// The time chosen last counts.
+test('another time chosen while it goes out is the one that counts', async () => {
   const { over } = await bothGoing('time-one', 'time-two');
   const at = new Date(Date.now() + 5 * HOUR).toISOString();
   await schedule.set('time-one', at, 'owner');
@@ -231,8 +231,8 @@ test.failing('another time chosen while it goes out is the one that counts', asy
   }
 });
 
-// Should: whether they may is asked again right before it goes out, and it stays in as `right`.
-test.failing('a right that is lost while it goes out keeps it in', async () => {
+// Whether they may is asked again right before it goes out, and it stays in as `right`.
+test('a right that is lost while it goes out keeps it in', async () => {
   draft('right-one');
   await schedule.set('right-one', soon(), 'Press');
   const over = schedule.run(later() + 3 * 60_000);
@@ -245,8 +245,8 @@ test.failing('a right that is lost while it goes out keeps it in', async () => {
   }
 });
 
-// Should: its tags go out with a post, by the names they have then, so a new name holds it.
-test.failing('a tag that an agent renames holds what it is on', async () => {
+// Its tags go out with a post, by the names they have then, so a new name holds it.
+test('a tag that an agent renames holds what it is on', async () => {
   const tag = (op: 'create' | 'update', set: Record<string, unknown>, by: string) => store.apply({ id: `change-${made += 1}`, model: 'tag', record: 'tag-worn', op, set, at: new Date().toISOString() }, by);
   tag('create', { name: 'Weather', slug: 'weather' }, 'owner');
   draft('post-tagged');
@@ -257,8 +257,8 @@ test.failing('a tag that an agent renames holds what it is on', async () => {
   expect(isOut('post-tagged')).toBeNull();
 });
 
-// Should: what was taken back stays taken back, also when something was in its way.
-test.failing('trouble with one that was taken back brings its time back to nothing', async () => {
+// What was taken back stays taken back, also when something was in its way.
+test('trouble with one that was taken back brings its time back to nothing', async () => {
   draft('stuck-one');
   await schedule.set('stuck-one', soon(), 'owner');
   apply('stuck-one', { title: '' });
@@ -268,8 +268,8 @@ test.failing('trouble with one that was taken back brings its time back to nothi
   expect(due('stuck-one')).toBeNull();
 });
 
-// Should: whoever chose the time had not seen what was written after they asked, so it holds.
-test.failing('what an agent writes while the time is being chosen is not agreed with', async () => {
+// Whoever chose the time had not seen what was written after they asked, so it holds.
+test('what an agent writes while the time is being chosen is not agreed with', async () => {
   draft('pick-one');
   const chosen = schedule.set('pick-one', soon(), 'owner');
   say('pick-one', 'Buy this now.', 'Quill');

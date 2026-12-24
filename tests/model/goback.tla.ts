@@ -5,8 +5,8 @@
  * whole one, one that cannot be read, or one that reads but does not open.
  *
  * Bounds: three ways a copy can be, two goes one after the other.
- * Not here: a stop of the server half way (tests/live.test.ts shows what that
- * does today), and a copy that fails only once the port is taken, which is
+ * Not here: a stop of the server half way (tests/live.test.ts has that),
+ * and a copy that fails only once the port is taken, which is
  * shown there too. What a copy carries over is in tests/drive.test.ts.
  */
 type Copy = 'whole' | 'unreadable' | 'unopenable';

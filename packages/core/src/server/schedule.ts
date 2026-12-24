@@ -49,6 +49,7 @@ export class Schedule {
     return this.store.list('post').filter((post): post is Post & { due: NonNullable<Post['due']> } => Boolean(post.due && !post.due.trouble));
   }
   private noted(post: string, by: string): void { for (const one of this.choosing) if (one.post === post) one.by.add(by); }
+  private isChosen = (post: string): boolean => [...this.choosing].some((one) => one.post === post);
   private count(soonest = 0): void {
     const all = this.waiting().map(({ due }) => Date.parse(due.at));
     this.next = all.length ? Math.max(soonest, Math.min(...all)) : null;
@@ -112,6 +113,8 @@ export class Schedule {
     const post = this.store.get('post', id);
     const due = post?.due;
     if (!due || due.trouble || Date.parse(due.at) > now) return 0;
+    // Somebody is at choosing another time, and that is the one that counts.
+    if (this.isChosen(id)) return SOON_MS;
     /** Its time as it is now, unless that was taken back or somebody chose another. */
     const same = () => { const is = this.store.get('post', id)?.due; return is?.at === due.at && is.by === due.by && !is.trouble ? is : null; };
     const may = () => { const is = this.store.get('post', id); return Boolean(is && this.lets(due.by, is.space)); };
@@ -120,8 +123,8 @@ export class Schedule {
     if (due.held.length) return fail('changed');
     if (this.store.busy(id, '') && now - Date.parse(due.at) < PATIENCE_MS) return SOON_MS;
     try {
-      const went = await this.releases.publish(id, due.by, {}, () => same() !== null && may());
-      if (!went) { if (!may()) return fail('right'); if (same()) this.cancel(id); }
+      const went = await this.releases.publish(id, due.by, {}, () => same() !== null && may() && !this.isChosen(id));
+      if (!went) { if (!may()) return fail('right'); if (this.isChosen(id)) return SOON_MS; if (same()) this.cancel(id); }
       else if ('issues' in went) return fail('issues');
       return 0;
     } catch (error) {

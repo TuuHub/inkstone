@@ -94,10 +94,9 @@ test('one whose time is up is told nothing and is gone', async () => {
   expect([at.calls.length, at.db.query('SELECT * FROM hooks').all()]).toEqual([0, []]);
 });
 
-// Given up and asked for anew while a call is still under way, the old call
-// writes down how far it had come over where the new one begins. The new one
-// should hear only of what happens after it began.
-test.failing('one that is asked for anew while a call is under way hears nothing from before', async () => {
+// Given up and asked for anew while a call is still under way, the new one
+// hears only of what happens after it began.
+test('one that is asked for anew while a call is under way hears nothing from before', async () => {
   const at = place();
   const hooks = at.start();
   await hooks.add(HOOK, undefined);

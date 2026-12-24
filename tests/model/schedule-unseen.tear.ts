@@ -1,4 +1,4 @@
-// An agent writes while the run of the schedule is under way. Fails today: the
+// An agent writes while the run of the schedule is under way. Once so: the
 // second post is judged as it stood when the run began.
 // Bounds: two posts, two things at once, at most six steps. See schedule.world.ts.
 

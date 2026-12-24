@@ -1,4 +1,4 @@
-// An agent that may not publish renames a tag of a waiting post. Fails today:
+// An agent that may not publish renames a tag of a waiting post. Once so:
 // the new name goes out with it. Bounds: two posts, one thing at a time.
 
 import { journey } from './schedule.world.ts';

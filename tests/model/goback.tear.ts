@@ -3,11 +3,9 @@
 // server cannot open it.
 //
 // Bounds: one post, six moves.
-// Not here: going back again after a copy that did not open. The server leaves
-// the database of that one open, and the next go can then say that it is locked
-// (under Tear it always does; tests/live.test.ts shows the open one).
-// Nor a stop of the server half way, and a copy that fails only once the
-// port is taken (tests/live.test.ts shows what those do today), and copies in a
+// Not here: going back again after a copy that did not open, a stop of the
+// server half way, and a copy that fails only once the port is taken, which are
+// in tests/live.test.ts and tests/going-back.test.ts, and copies in a
 // drive (tests/drive.test.ts).
 
 import * as sqlite from 'bun:sqlite';

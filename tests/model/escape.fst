@@ -2,10 +2,10 @@ module Escape
 
 (*
   What is written for HTML, XML and Typst in place of the signs that would mean
-  something there: `escape` in shared/text/html.ts, paper.ts, caption.ts,
-  server/reader.ts and sheets/plain.ts, `escapeHtml` in shared/blocks/safe.ts,
+  something there: `escape` in html.ts and paper.ts of packages/text,
+  html.ts of packages/typst, shared/caption.ts and server/reader.ts, `escapeHtml` in shared/blocks/safe.ts,
   `safe` in shared/text/code.ts, `escape` in server/feed.ts, and `quoted` in
-  server/sheets/typst.ts. They are written down here again,
+  write.ts of packages/typst. They are written down here again,
   and tests/escapes.test.ts holds them against these rules.
 
   Proved, for every text of any length: no sign that would end a value or begin
@@ -15,7 +15,7 @@ module Escape
   stands by itself.
 
   Not here: `again` in safe.ts, which keeps the references a template wrote, and
-  `plain` in typst.ts, which only Typst itself can read back. A letter is one of
+  `plain` in write.ts, which only Typst itself can read back. A letter is one of
   F*'s, so half of a pair is none.
 *)
 

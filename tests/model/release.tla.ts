@@ -6,8 +6,7 @@
  *
  * This is the rule, not the code: what was asked for later, or taking it back,
  * makes a publish that is still on its way give up, and what was replaced stays
- * so. The code does neither yet, and that is found on the code itself by the
- * `release-*.tear.ts` journeys.
+ * so. The `release-*.tear.ts` journeys look for it on the code itself.
  *
  * Bounds: one post, two publishes, one taking back, every order. Not covered:
  * the watch of the page, trying again, other posts.
