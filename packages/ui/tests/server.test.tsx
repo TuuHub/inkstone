@@ -13,8 +13,9 @@ test('what stands on a page from the start can be drawn on a server', () => {
     <Choose label="List" value="a" options={[['a', 'Full'], ['b', 'Compact']]} onChange={none} />
     <Slide label="Width" value={36} least={28} most={48} step={1} onChange={none} />
     <Pop label="Menu" button={(props) => <Button icon="more" label="More" {...props} />}>{(close) => <Menu items={[]} onDone={close} />}</Pop>
+    <Menu items={[{ id: 'a', label: 'Rename', run: none }]} onDone={none} />
     <GlassBar label="Places" current="a" page="a" tabs={[{ id: 'a', label: 'Posts', icon: 'text', run: none }]} />
     <Wide /><Over /><Notes />
   </>);
-  for (const word of ['Focus', 'Compact', 'More', 'Posts', 'not known', 'role="status"']) expect(html).toContain(word);
+  for (const word of ['Focus', 'Compact', 'More', 'Rename', 'Posts', 'not known', 'role="status"']) expect(html).toContain(word);
 });
