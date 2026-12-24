@@ -7,10 +7,10 @@ const tokens = await Bun.file('packages/ui/src/tokens.css').text();
 
 /** What says each kind of measure, and which names there are to say it with. Only ever lower a number. */
 const BY_HAND = {
-  corners: [43, '--radius-…, or .nest for what lies inside something round'],
-  letters: [101, '--font-…'],
-  room: [219, '--space-…'],
-  shadows: [31, '--shadow, --shadow-edge, --shadow-lift'],
+  corners: [35, '--radius-…, or .nest for what lies inside something round'],
+  letters: [100, '--font-…'],
+  room: [215, '--space-…'],
+  shadows: [28, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [16, '--z-…'],
   time: [61, '--quick, --base, --slow'],
 } as const satisfies Record<string, readonly [number, string]>;
@@ -51,6 +51,13 @@ test('less and less is written by hand', async () => {
     const [most, instead] = BY_HAND[kind];
     const now = byHand(css, kind);
     if (now > most) throw new Error(`${now} ${kind} are written by hand in styles.css, and there were ${most}. Take one from packages/ui/src/tokens.css: ${instead}`);
+  }
+});
+
+test('a line between things is one point of the screen', async () => {
+  for (const file of ['src/client/styles.css', ...new Bun.Glob('packages/ui/src/*.css').scanSync()]) {
+    const css = await Bun.file(file).text();
+    expect([file, css.match(/[\d.]+px (?:solid|dashed) var\(--(?:line|line-2|edge)\)/gu)?.filter((line) => !line.startsWith('1.5px')) ?? []]).toEqual([file, []]);
   }
 });
 
