@@ -408,7 +408,7 @@ test('a text that is still on its way does not look like an empty one', async ({
   const coming = article.getByRole('status', { name: 'Downloading' });
   await expect(coming).toBeVisible();
   await expect(textOf(page)).toHaveCount(0);
-  await expect(article.getByText('0 words', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.length')).toHaveCount(0);
   await expect(article.getByRole('button', { name: 'Template' })).toHaveCount(0);
   await page.context().setOffline(true);
   await expect(article.getByText('Offline, not available')).toBeVisible();
@@ -417,7 +417,7 @@ test('a text that is still on its way does not look like an empty one', async ({
   come();
   await expect(textOf(page)).toContainText('Flat 402');
   await expect(coming).toHaveCount(0);
-  await expect(article).toContainText('311 words');
+  await expect(page.locator('.length')).toHaveText('311 words');
 });
 
 test('of two blocks alike, the one just put in asks, in a text that was opened again too', async ({ inside: page }) => {
@@ -472,19 +472,56 @@ test('every list opens', async ({ inside: page }) => {
 
 test('what stands beside a post opens', async ({ inside: page }) => {
   const head = page.locator('.head');
-  const beside = [
-    ['Share', page.getByRole('dialog', { name: 'Share' })],
-    ['Speech', page.getByRole('complementary', { name: 'Speech' })],
-    ['Show properties', page.getByRole('complementary', { name: 'Properties' })],
-    ['Comments', page.getByRole('complementary', { name: 'Comments' })],
-    ['Preview', page.locator('iframe[data-state=shown]')],
-  ] as const;
-  for (const [name, place] of beside) {
-    await page.goto('/p/demo-start');
-    await expect(textOf(page)).not.toBeEmpty();
-    await head.getByRole('button', { name }).click();
-    await expect(place).toBeVisible();
+  // What is done with a text once is under More, and what stays beside it while it is written is in one panel.
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).not.toBeEmpty();
+  await head.getByRole('button', { name: 'More' }).click();
+  for (const name of ['Status', 'Defer', 'Move to', 'Speech', 'Comments']) await expect(page.getByRole('menuitem', { name })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Share' }).click();
+  await expect(page.getByRole('dialog', { name: 'Share' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  const tabs = page.getByRole('group', { name: 'Side panel' });
+  for (const name of ['Speech', 'Properties']) {
+    await tabs.getByRole('button', { name }).click();
+    await expect(page.getByRole('complementary', { name })).toBeVisible();
+    await expect(tabs.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
   }
+  // It opens again where it was, and while a page is looked at it is out of the way.
+  await tabs.getByRole('button', { name: 'Speech' }).click();
+  await head.getByRole('button', { name: 'Hide side panel' }).click();
+  await expect(tabs).toBeHidden();
+  await head.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.locator('iframe[data-state=shown]')).toBeVisible();
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  await expect(page.getByRole('complementary', { name: 'Speech' })).toBeVisible();
+});
+
+test('what is said about a text stands beside it, and under its words where there is no room', async ({ inside: page }) => {
+  const head = page.locator('.head');
+  const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
+  const said = page.locator('.margin .remark', { hasText: 'Say how the ports are given out' });
+  await page.goto('/p/demo-build');
+  // Level with them, with a place to answer in before anybody presses it.
+  await expect(said.getByRole('textbox', { name: 'Reply' })).toBeVisible();
+  await expect.poll(async () => Math.abs((await said.boundingBox())!.y - (await words.boundingBox())!.y)).toBeLessThan(40);
+  // The panel takes the room, and the words are pressed to see it.
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  await expect(said).toBeHidden();
+  await words.click();
+  await expect(said).toBeVisible();
+  await expect.poll(async () => { const [card, line] = [(await said.boundingBox())!, (await words.boundingBox())!]; return card.y >= line.y + line.height && card.y < line.y + line.height + 20; }).toBe(true);
+  await said.getByRole('textbox', { name: 'Reply' }).fill('One port for each part.');
+  await said.getByRole('button', { name: 'Reply' }).click();
+  await expect(said).toContainText('One port for each part.');
+  await page.keyboard.press('Escape');
+  await expect(said).toBeHidden();
+  await expect(page.getByRole('complementary', { name: 'Properties' })).toBeVisible();
+  // All of them again, instead of the panel.
+  await head.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Comments' }).click();
+  await expect(said).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Properties' })).toBeHidden();
 });
 
 test('a post begins as a template, and a part of it is kept and put in again', async ({ inside: page }) => {
@@ -678,6 +715,9 @@ test.describe('on a tablet', () => {
     await more.tap();
     await page.getByRole('menuitem', { name: 'Properties' }).tap();
     const under = page.locator('.under .panel');
+    // What it aims at has to stand still: a second try scrolls there first, and scrolling puts the sheet away. So it is up, and its last row has come.
+    await expect(under.getByRole('button', { name: 'Linked from' })).toBeVisible();
+    await page.locator('.under').evaluate(async (of) => { await Promise.all(of.getAnimations().map(({ finished }) => finished)); });
     await under.getByRole('button', { name: 'Ready' }).tap();
     await page.getByRole('menuitemradio', { name: 'Writing' }).tap();
     await expect(under.getByRole('button', { name: 'Writing' })).toBeVisible();
@@ -1139,14 +1179,14 @@ test('a button over a text is under More instead, once it is unticked in the set
     await page.goto('/p/demo-start');
     await more.waitFor();
   };
-  const moved = ['Preview', 'Find and replace', 'Share', 'Comments', 'Speech', 'Properties'];
-  await pick(moved, '6 hidden');
+  // Two of them are there from the start.
+  await pick(['Preview', 'Side panel'], '4 hidden');
   await expect(bar.getByRole('button')).toHaveCount(2);
   await more.click();
   const items = page.getByRole('menuitem');
   await expect(items.first()).toHaveText(/Preview/u);
-  for (const name of [/^Share/u, /^Comments/u, /^Speech/u, /^Properties/u, /^Find/u]) await expect(items.filter({ hasText: name })).toHaveCount(1);
-  await items.filter({ hasText: /^Properties/u }).click();
+  for (const name of [/^Share/u, /^Side panel/u, /^Find/u]) await expect(items.filter({ hasText: name })).toHaveCount(1);
+  await items.filter({ hasText: /^Side panel/u }).click();
   await expect(page.locator('.desk')).toHaveAttribute('data-side', 'panel');
   // The way back is over the preview itself.
   await more.click();
@@ -1157,12 +1197,12 @@ test('a button over a text is under More instead, once it is unticked in the set
   await page.keyboard.press('ControlOrMeta+f');
   await expect(page.locator('.find input').first()).toBeFocused();
 
-  await pick(moved, 'All');
-  await expect(bar.getByRole('button', { name: 'Preview' })).toBeVisible();
+  await pick(['Preview', 'Side panel', 'Find and replace', 'Share'], 'All');
+  for (const name of ['Preview', 'Find and replace', 'Share', 'Hide side panel']) await expect(bar.getByRole('button', { name })).toBeVisible();
   // What is in sight on the page is not in the menu a second time.
   await more.click();
   await expect(items.first()).toHaveText(/Copy link/u);
-  for (const name of [/^Find/u, /^Publish/u, /^Rename/u, /^Pin/u]) await expect(items.filter({ hasText: name })).toHaveCount(0);
+  for (const name of [/^Find/u, /^Publish/u, /^Rename/u, /^Defer/u]) await expect(items.filter({ hasText: name })).toHaveCount(0);
 });
 
 test('what was used last is near, and what was folded stays folded, in every browser', async ({ inside: page }) => {
@@ -1301,4 +1341,45 @@ test('a paper from Typst comes in, and an SVG in it is drawn on its page', async
     return pen.getImageData(0, 0, 80, 113).data.reduce((sum, value, at) => sum + (at % 4 < 3 && value < 40 ? 1 : 0), 0);
   });
   await expect.poll(dark, { timeout: 30_000 }).toBeGreaterThan(3000);
+});
+
+test('over a text there is a way back, and under its title only who and how far', async ({ inside: page }) => {
+  await page.locator('.side').getByRole('link', { name: 'Drafts' }).first().click();
+  await expect(page).toHaveURL(/\/drafts$/u);
+  await page.locator('.entry', { hasText: 'roof' }).first().click();
+  await expect(textOf(page)).toBeVisible();
+  // How long it is stands in the corner, and what adds a cover comes with the pointer.
+  await expect(page.locator('.length')).toHaveText(/^[\d,]+ words$/u);
+  // Whose it is, and how far along.
+  await expect(page.locator('.meta > *')).toHaveText(['Ada', 'Revising']);
+  // Several can have written it: the menu waits for the next one.
+  await page.locator('.meta').getByRole('button', { name: 'Author: Ada' }).click();
+  for (const name of ['Wren', 'Bea']) await page.getByRole('menuitemcheckbox', { name }).click();
+  await expect(page.getByRole('menuitemcheckbox', { checked: true })).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(page.locator('.meta > *').first()).toHaveText('Ada, Wren, and Bea');
+  const add = page.getByRole('button', { name: 'Add cover' });
+  await page.mouse.move(5, 5);
+  await expect(add).toHaveCSS('opacity', '0');
+  await page.getByRole('textbox', { name: 'Title', exact: true }).hover();
+  await expect(add).toHaveCSS('opacity', '1');
+  await add.click();
+  await expect(page.getByRole('dialog', { name: 'Choose a cover' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // To the list it was opened from, not to all of them.
+  await page.locator('.head').getByRole('button', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/drafts$/u);
+});
+
+test('drafts can do without saying how far along they are, and say it again', async ({ inside: page }) => {
+  await page.goto('/p/demo-letter');
+  await page.locator('.meta-state').click();
+  await page.getByRole('menuitem', { name: 'Turn off status' }).click();
+  await expect(page.locator('.meta-state')).toHaveCount(0);
+  await page.goto('/settings/write');
+  await page.locator('[data-name="Writing status"]').getByRole('button').click();
+  await page.getByRole('menuitemcheckbox', { name: 'Posts' }).click();
+  await page.goto('/p/demo-letter');
+  await expect(page.locator('.meta-state')).toBeVisible();
 });

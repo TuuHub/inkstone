@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import type { Font } from '#core/shared/model.ts';
+import { hasSteps, isLent, type Font } from '#core/shared/model.ts';
 import { LEADINGS, SIZES, textSize, type Prefs } from '#core/shared/prefs.ts';
 import { sentence, t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
@@ -11,6 +11,7 @@ import { allows, languageName, ownName, useSettings, useWorld } from '../library
 import { FONT_NAMES, loadFace } from '../look.ts';
 import { Choose, ChooseAny, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { prefer, setTextSize, usePrefs } from '../prefs.ts';
+import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { KIND } from '../screen.ts';
 import { canKeep, clearsSoon, setOffline, useOfflineMode } from '../sync/offline.ts';
 import { Button, Pic, Picker, Pics, Pop, Slide, SwitchRow } from '../ui/ui.tsx';
@@ -108,6 +109,21 @@ function Languages() {
   );
 }
 
+/** Whether drafts say how far along they are. Every space has it to itself, so with several it is a list to tick. */
+function Status() {
+  const world = useWorld();
+  const spaces = useSpaces().filter(({ id }) => !isLent(id));
+  if (!spaces.length || !allows(world, 'manage', 'all')) return null;
+  const set = (id: string, steps: boolean) => world.sync.update('space', id, { steps });
+  const name = t('Writing status');
+  if (spaces.length === 1) return <SwitchRow name={name} icon="done" on={hasSteps(spaces[0]!)} onChange={(on) => set(spaces[0]!.id, on)} />;
+  return (
+    <Row name={name} icon="done">
+      <ChooseAny label={name} on={Object.fromEntries(spaces.map((space) => [space.id, hasSteps(space)]))} options={spaces.map((space) => [space.id, spaceName(space), <SpaceIcon key={space.id} space={space} />] as const)} onChange={set} />
+    </Row>
+  );
+}
+
 function NewPosts() {
   const world = useWorld();
   const { authors } = useSettings();
@@ -181,6 +197,7 @@ export function Write() {
         <Row name={t('Focus mode')} icon="focus"><Choose label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
         <Row name={t('Show@list')} icon="eye"><ChooseAny label={t('Show@list')} on={prefs} options={SHOWN} onChange={(id, on) => prefer({ [id]: on })} /></Row>
         <Row name={t('Typing aids')} icon="keyboard"><ChooseAny label={t('Typing aids')} on={prefs} options={TYPED} onChange={(id, on) => prefer({ [id]: on })} /></Row>
+        <Status />
       </Group>
       <NewPosts />
       <OfflineMode />

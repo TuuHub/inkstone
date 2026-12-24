@@ -190,7 +190,7 @@ function Note({ onTurn }: { onTurn: Turn }) {
         )}
       </header>
       {!narrow && pages.length > 0 && <nav className="guest-pages" aria-label={t('Contents')}>{room.whole && <h2>{room.whole}</h2>}<PageList pages={pages} now={room.page} onTurn={onTurn} /></nav>}
-      <div className="desk" data-side={beside ? 'margin' : 'none'}>
+      <div className="desk" data-side="none" data-notes={beside ? 'beside' : undefined}>
         <div ref={setScroller} className="scroll spread">
           <div className="page"><article className="column" onClick={follow}>
             {narrow && pages.length > 0 && <details className="guest-fold"><summary>{room.whole || t('Contents')}<Icon name="down" small /></summary><nav aria-label={t('Contents')}><PageList pages={pages} now={room.page} onTurn={onTurn} /></nav></details>}
@@ -208,7 +208,7 @@ function Note({ onTurn }: { onTurn: Turn }) {
             />
             {pages.length > 0 && <Near pages={pages} now={room.page} onTurn={onTurn} />}
           </article></div>
-          {!narrow && speaks && <Margin {...margin} shown={beside} />}
+          {beside && <Margin {...margin} />}
         </div>
       </div>
       {docked && <Dock {...margin} onClose={undock} />}
