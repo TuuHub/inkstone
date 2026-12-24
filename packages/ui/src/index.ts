@@ -1,6 +1,7 @@
 // Every part. They are drawn with the names of tokens.css.
 
 export * from './Button.tsx';
+export { Calendar, Clock, DayTime } from './Calendar.tsx';
 export * from './Colour.tsx';
 export * from './Dialog.tsx';
 export * from './Emojis.tsx';

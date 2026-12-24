@@ -10,7 +10,7 @@ import { Icon } from '#ui/icons.tsx';
 import { languageName, nameOf, publicUrl, useLastRelease, usePosts, useStatus, useWorld, type Reading } from './library.tsx';
 import { Dot, STATE_NAMES, useStanding } from './parts.tsx';
 import { Faces, inShort, needItems, useNeeds, type Seeing } from './Waiting.tsx';
-import { Button, moment, Pop, say } from './ui/ui.tsx';
+import { asLocal, Button, DayTime, moment, Pop, say } from './ui/ui.tsx';
 
 export function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) => void }) {
   return (
@@ -54,8 +54,6 @@ function Progress({ post }: { post: Post }) {
   );
 }
 
-/** As a field for a time wants it. */
-const asLocal = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const nextMorning = (now = new Date()) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9);
 
 /** What somebody still waits for here. It stops nothing, and is good to know before it goes out. */
@@ -168,7 +166,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
           </div>
           {at !== null ? (
             <form className="publish-time" onSubmit={(event) => { event.preventDefault(); void schedule(at); }}>
-              <input type="datetime-local" autoFocus required aria-label={t('Time')} min={asLocal(new Date())} value={at} onChange={(event) => setAt(event.target.value)} />
+              <DayTime label={t('Schedule')} autoFocus min={asLocal(new Date())} value={at} onChange={setAt} />
               <div className="publish-foot">
                 <Button onClick={() => setAt(null)}>{t('Cancel')}</Button>
                 <Button kind="main" type="submit" disabled={busy || status === 'offline' || !(Date.parse(at) > Date.now())}>{t('Schedule')}</Button>
