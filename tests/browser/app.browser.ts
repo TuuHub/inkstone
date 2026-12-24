@@ -1795,16 +1795,18 @@ test('the menu of a column stays at the column until it is used', async ({ insid
   await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
-test('the count of the words lies over neither the text nor what is said about it', async ({ inside: page }) => {
+test('the count of the words is one line in its corner, over neither the text nor what is said about it', async ({ inside: page }) => {
   await page.goto('/p/demo-case');
   const count = page.locator('.length');
   await expect(page.locator('.desk')).toHaveAttribute('data-notes', 'beside');
-  for (const width of [1470, 1700, 2200]) {
+  for (const width of [1280, 1470, 1700, 2200]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => {
-      const [at, text, notes] = [(await count.boundingBox())!, (await textOf(page).boundingBox())!, (await page.locator('.margin-in > .remark').first().boundingBox())!];
-      const right = at.x + at.width;
-      return at.x >= text.x + text.width - 1 && (right <= notes.x + 1 || at.x >= notes.x + notes.width);
+      const [at, text, notes, desk] = [(await count.boundingBox())!, (await textOf(page).boundingBox())!, (await page.locator('.margin-in > .remark').first().boundingBox())!, (await page.locator('.desk').boundingBox())!];
+      // What is said is out of sight by there, or stands to the left of it.
+      const fades = await page.locator('.desk').evaluate((element) => parseFloat(getComputedStyle(element, '::after').width));
+      const covered = fades === 0 ? at.x >= notes.x + notes.width : desk.x + desk.width - 16 - fades <= notes.x && fades >= notes.width;
+      return at.height < 30 && at.x >= text.x + text.width && covered;
     }, `at ${width}`).toBe(true);
   }
 });
