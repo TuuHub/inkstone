@@ -108,6 +108,48 @@
 .dialog-set header .button { flex: none; color: var(--ink-2); }
 .dialog-set .set-row { min-height: var(--space-12); border-radius: calc(var(--round) - var(--space-2)); }
 
+/* --- A day and a time ----------------------------------------------------------------------- */
+
+/* Each day is one control high, and all measures follow from that. The figures at the edges stand under the first letter of the name and the end of the arrows, so the days reach out by the room around them. */
+.cal { --day: var(--size-l); --out: var(--space-2); display: grid; gap: var(--space-1); min-width: calc(7 * var(--day) + 6 * var(--space-1) - 2 * var(--out)); }
+.cal-head { display: flex; align-items: center; }
+.cal-head .button { margin-right: calc(var(--space-2) * -1); color: var(--ink-2); }
+.cal-head .button + .button { margin-left: var(--space-3); }
+.cal-head .button:disabled { opacity: 0.35; }
+.cal-name { display: inline-flex; align-items: center; gap: var(--space-1); height: var(--size-m); margin-right: auto; margin-left: calc(var(--space-2) * -1); padding: 0 var(--space-2); border-radius: var(--radius-s); font: var(--font-row); font-weight: var(--weight-strong); }
+.cal-name .icon { color: var(--ink-3); transition: rotate var(--base) var(--ease); }
+.cal-name[aria-expanded='true'] .icon { rotate: 180deg; }
+.cal-days { display: grid; gap: var(--space-1); margin-inline: calc(var(--out) * -1); font: var(--font-row); font-variant-numeric: tabular-nums; }
+.cal-days > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; column-gap: var(--space-1); }
+.cal-days [role='columnheader'] { font: var(--font-note); color: var(--ink-3); }
+.cal-days [role='gridcell'] { display: grid; justify-items: center; width: 100%; }
+.cal-days button { position: relative; width: min(100%, var(--day)); height: var(--day); border-radius: calc(var(--day) / 4); text-align: center; }
+.cal-days [data-out] { color: var(--ink-3); }
+.cal-days button:disabled, .cal-months button:disabled { color: var(--ink-3); opacity: 0.45; }
+/* Today has a dot under it. */
+.cal-days [aria-current]::after, .cal-months [data-now]::after { content: ''; position: absolute; bottom: var(--space-1); left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: currentcolor; }
+.cal-days [aria-current], .cal-months [data-now] { font-weight: var(--weight-strong); }
+.cal-days[data-way] { animation: cal-turn var(--base) var(--ease); }
+.cal-days[data-way='back'] { --turn: -8px; }
+@keyframes cal-turn { from { opacity: 0; translate: var(--turn, 8px) 0; } }
+/* As high as the days they stand in for. */
+.cal-months { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: var(--space-1); height: calc(6 * var(--day) + 6 * var(--space-1) + 20px * var(--type)); margin-inline: calc(var(--out) * -1); animation: appear var(--base) var(--ease); }
+.cal-months button { position: relative; border-radius: var(--radius-s); font: var(--font-row); text-align: center; }
+@media (hover: hover) { :is(.cal-days, .cal-months) button:hover:not(:disabled), .cal-name:hover { background: var(--hover); } }
+:is(.cal-days, .cal-months) button:active:not(:disabled) { background: var(--press); }
+.cal-days [aria-selected='true'] button:not(:disabled), .cal-months button[aria-pressed='true']:not(:disabled) { background: var(--accent); color: var(--on-accent); font-weight: var(--weight-strong); }
+
+.day-time { display: grid; gap: var(--space-3); }
+.day-time-foot { display: flex; align-items: center; justify-content: space-between; color: var(--ink-2); font: var(--font-row); }
+.field.clock { display: inline-flex; align-items: center; justify-content: center; width: auto; height: var(--h); padding-block: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.clock input { width: 2.6ch; height: 100%; padding: 0; text-align: center; }
+
+.hang-day { padding: var(--space-3) var(--space-4) var(--space-4); }
+.dialog-day .dialog-in { gap: var(--space-2); padding: var(--space-4) var(--space-5) var(--space-5); }
+.dialog-day header { display: flex; align-items: center; justify-content: space-between; }
+.dialog-day h2 { font: var(--font-lead); font-weight: 650; }
+.dialog-day header .button { margin-right: calc(var(--space-2) * -1); color: var(--ink-2); }
+
 /* --- What just happened -------------------------------------------------------------------- */
 
 .said { position: fixed; z-index: var(--z-note); right: 0; bottom: calc(var(--low, 0px) + max(var(--space-5), var(--foot, 0px))); left: 0; display: grid; justify-items: center; gap: var(--space-2); pointer-events: none; }
@@ -350,6 +392,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   .hang .row { gap: var(--space-3); min-height: calc(var(--size-finger) + 2 * var(--space-2)); padding-inline: var(--space-4); font: var(--font-touch-second); }
   .hang .picker { --lead: calc(var(--space-4) + var(--space-1)); max-height: calc(0.72 * var(--tall, 100dvh)); }
   .hang .picker ul { max-height: none; }
+  .hang.hang-day { padding: var(--space-6) var(--space-5) calc(var(--space-5) + var(--foot, 0px)); }
 
   .hang.hang:has(> .menu) { --sheet: light-dark(var(--ground), #1b1b1a); display: flex; flex-direction: column; overflow: hidden; background: var(--sheet); }
   .hang > .menu { --inside: calc(var(--round) - var(--space-2)); min-height: 0; max-width: none; max-height: none; padding: 0; border-radius: var(--inside); outline: none; }
@@ -483,6 +526,17 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   .dialog-command .picker-group { padding-inline: var(--space-3); }
   .dialog-sure .dialog-in { padding: var(--space-5) var(--space-5) var(--space-3); }
   .dialog-foot { margin-inline: calc(var(--space-2) * -1); }
+  /* Seven of 44 are as wide as a phone has room for, so nothing lies between them, and a chosen one is round. */
+  .cal { --day: var(--size-touch); --out: var(--space-3); min-width: 0; }
+  .cal-days, .cal-days > div { gap: 0; }
+  .cal-days, .cal-months button { font: var(--font-touch-row); }
+  .cal-days button { border-radius: calc(var(--day) / 2); }
+  .cal-months { height: calc(6 * var(--day) + 20px * var(--type)); }
+  .cal-months button { border-radius: var(--radius-card); }
+  .cal-name { height: var(--size-finger); font: var(--font-touch-head); }
+  .day-time-foot { font: var(--font-touch-row); }
+  .field.clock { font: var(--font-field); }
+  .dialog-day { width: min(360px, calc(100vw - 24px)); }
   .dialog-foot .button { --h: var(--size-end); flex: 1; }
   .colour { width: auto; min-width: 272px; }
   .colour-field { height: 180px; border-radius: var(--radius-m); }

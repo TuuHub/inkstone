@@ -1758,8 +1758,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .chip .icon { width: 0; opacity: 0; transition: width var(--quick), opacity var(--quick); }
 .chip:is(:hover, :focus-visible) .icon { width: var(--icon-small); margin-left: var(--space-1); opacity: 1; }
 .chip-add { --h: var(--size-s); }
-.when { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-2); }
-.when input { height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-s); background: var(--hover); }
+.publish-time .day-time { margin: var(--space-2) 0 var(--space-3); }
+.when { display: grid; gap: var(--space-2); }
+.when > .button { justify-self: start; margin-left: calc(var(--sides) * -1); }
 
 .credit > .trait-is > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .credit .button { margin-block: calc(var(--space-1) * -1); margin-right: calc(var(--space-1) * -1); }
@@ -1841,7 +1842,6 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .publish-url a:hover { color: var(--accent); }
 .publish-what { margin-bottom: var(--space-2); color: var(--ink-2); }
 .publish-held { margin: calc(var(--space-1) * -1) 0 var(--space-2); font: var(--font-note); color: var(--ink-3); }
-.publish-time input { width: 100%; height: 34px; margin-top: var(--space-1); padding: 0 var(--space-3); border-radius: var(--radius-s); background: var(--hover); }
 .publish-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
 .take-down { color: var(--ink-2); }
 .publish-foot > :first-child:not(:only-child) { margin: 0 auto 0 calc(var(--space-3) * -1); }
@@ -2314,7 +2314,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .publish-top > .ask { margin-block: calc(var(--space-2) * -1); }
   .publish-foot > .button.button { --h: var(--size-end); flex: 1; margin: 0; }
   .publish-foot > .button-quiet { background: var(--hover); }
-  .publish-time input { height: var(--size-end); padding-inline: var(--space-4); border-radius: calc(var(--size-end) / 2); }
   .under .panel { position: relative; }
   .under .panel::before { content: ''; position: absolute; z-index: 3; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); }
 

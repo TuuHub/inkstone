@@ -10,11 +10,11 @@ import { tongue } from '../../core/src/shared/words.ts';
 import '../src/style.css';
 import tokens from '../src/tokens.css?raw';
 import './gallery.css';
-import { Button, Choose, Colour, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SetRow, Slide, speak, sure, Switch, SwitchRow, useMedia, type MenuItem } from '../src/index.ts';
+import { Button, Choose, Colour, DayTime, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SetRow, Slide, speak, sure, Switch, SwitchRow, useMedia, type MenuItem } from '../src/index.ts';
 
 const zh = tongue === 'zh';
 const w = (en: string, han: string) => (zh ? han : en);
-if (zh) speak({ then: '再按', cancel: '取消', actions: '操作', icon: '图标', emoji: '其他表情', none: '无', shade: '深浅', hue: '色相', hex: '色值', dropper: '从屏幕取色' });
+if (zh) speak({ locale: 'zh', time: '时间', hour: '时', minute: '分', before: '往前', after: '往后', then: '再按', cancel: '取消', actions: '操作', icon: '图标', emoji: '其他表情', none: '无', shade: '深浅', hue: '色相', hex: '色值', dropper: '从屏幕取色' });
 const NAMES = [...new Set([...tokens.matchAll(/^ {2}--([\w-]+):/gmu)].map(([, name]) => name!))];
 const called = (start: string) => NAMES.filter((name) => name.startsWith(`${start}-`));
 const COLOURS = [...tokens.matchAll(/^ {2}--([\w-]+): (?:light-dark\((?:#|rgb)|var\(--(?:ink|page)\)|color-mix)/gmu)].map(([, name]) => name!);
@@ -38,6 +38,7 @@ function Gallery() {
   const [theme, setTheme] = React.useState('');
   const [scale, setScale] = React.useState('1');
   const [accent, setAccent] = React.useState('');
+  const [when, setWhen] = React.useState('2026-12-25T09:00');
   const [mark, setMark] = React.useState('🌧️');
   const [on, setOn] = React.useState(true);
   const [list, setList] = React.useState('full');
@@ -96,6 +97,7 @@ function Gallery() {
         </Group>
         <Pics label={w('List', '列表')} inRow={3} tall={72}>{lists.map(([id, name]) => <Pic key={id} name={name} on={list === id} onPick={() => setList(id)}><Icon name={id === 'full' ? 'posts' : 'text'} /></Pic>)}</Pics>
       </Part>
+      <Part name={w('A day and a time', '日期和时间')}><DayTime label={w('Day', '日期')} value={when} onChange={setWhen} /></Part>
       <Part name={w('What opens', '浮层')}>
         <div className="shown" onContextMenu={(event) => openMenu(event, ITEMS)}>
           <Pop label={w('Menu', '菜单')} button={(props) => <Button kind="plain" {...props}>{w('Menu', '菜单')}</Button>}>{(close) => <Menu items={ITEMS} onDone={close} />}</Pop>
@@ -103,7 +105,7 @@ function Gallery() {
             {(close) => <Picker choices={FOUND.filter(({ label }) => label.toLowerCase().includes(query.toLowerCase()))} query={query} onQuery={setQuery} onPick={close} placeholder={w('Search', '搜索')} />}
           </Pop>
           <Pop label={w('Emoji', '表情')} button={(props) => <Button kind="plain" {...props}>{mark || w('Emoji', '表情')}</Button>}>{(close) => <div className="held"><Emojis of={['🌧️', '☂️', '🪣', '🌿', '📄', '✍️', '📚', '🗓️']} value={mark} onPick={setMark} onDone={close} /></div>}</Pop>
-          <Button kind="plain" onClick={() => void pickDay(w('Publish on', '发布日期'), w('Schedule', '定时'), new Date().toISOString().slice(0, 10))}>{w('Day', '日期')}</Button>
+          <Button kind="plain" onClick={() => void pickDay(w('Publish on', '发布日期'), new Date().toISOString().slice(0, 10))}>{w('Day', '日期')}</Button>
           <Button kind="plain" onClick={() => void sure(w('Delete “Rain Check”?', '删除“听雨”？'), w('Delete', '删除'), w('It stays in the trash for 30 days', '三十天内可以在回收站找回'))}>{w('Question', '确认')}</Button>
           <Button kind="plain" onClick={() => void say(w('Deleted', '已删除'), { icon: 'trash', action: { label: w('Undo', '撤销'), run: () => {} } })}>{w('Notice', '通知')}</Button>
           <Button kind="plain" onClick={() => void say(w('Offline, kept on this device', '没有连上，已保存在本机'), { bad: true })}>{w('Trouble', '出错')}</Button>
