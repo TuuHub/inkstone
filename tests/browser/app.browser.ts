@@ -712,6 +712,8 @@ test.describe('on a tablet', () => {
     await more.tap();
     await page.getByRole('menuitem', { name: 'Properties' }).tap();
     const under = page.locator('.under .panel');
+    // A press while it still comes up is scrolled to, and scrolling puts it away.
+    await page.locator('.under').evaluate(async (of) => { await Promise.all(of.getAnimations().map(({ finished }) => finished)); });
     await under.getByRole('button', { name: 'Ready' }).tap();
     await page.getByRole('menuitemradio', { name: 'Writing' }).tap();
     await expect(under.getByRole('button', { name: 'Writing' })).toBeVisible();
