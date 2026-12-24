@@ -1207,6 +1207,15 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
 :root[data-font='mono'] .prose:not(.doc) { font-size: calc(var(--words) - 1px); }
 .prose > * { margin: 0 0 0.9em; }
+/* The letters of a Japanese title are close already ('palt'), and lines under a link would touch them. */
+.title:lang(ja) { font-feature-settings: 'palt'; }
+:is(.title, .prose h2, .doc h1):lang(ja) { letter-spacing: 0; }
+:is(.prose, .doc) :is(a, u):lang(ja) { text-underline-offset: 0.3em; }
+/* Between phrases, where nobody is typing. Elsewhere lines would move under the hand. */
+.doc :is(h1, h2, h3):lang(ja) { word-break: auto-phrase; text-wrap: balance; }
+.doc :is(p, li):lang(ja) { hanging-punctuation: allow-end; text-wrap: pretty; }
+/* Safari's own way of pretty gives a Japanese paragraph lines it does not need (WebKit 332074). */
+@supports (hanging-punctuation: first) { .doc :is(p, li):lang(ja) { text-wrap: wrap; } }
 /* One on its way: where its lines will be. */
 .coming p { display: grid; }
 .coming i { height: 0.7em; margin-block: calc((1lh - 0.7em) / 2); border-radius: var(--radius-xs); background: var(--hover); }
