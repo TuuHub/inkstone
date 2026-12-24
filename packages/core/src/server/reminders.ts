@@ -169,8 +169,8 @@ export class Reminders {
   async test(person: string, id: string): Promise<string | null | undefined> {
     const row = this.of(person).find((one) => one.id === id);
     if (!row) return undefined;
-    const trouble = await this.send(row, `msg_${crypto.randomUUID()}`, { kind: 'test', title: 'Inkstone', body: this.wordsOf(person).say('Reminders arrive here'), path: '/settings/remind', topic: 'test' });
-    if (trouble === undefined) { this.drop(id); return 'It answered 410'; }
+    const trouble = await this.send(row, `msg_${crypto.randomUUID()}`, { kind: 'test', title: 'Inkstone', body: this.wordsOf(person).say('Reminders are on'), path: '/settings/remind', topic: 'test' });
+    if (trouble === undefined) { this.drop(id); return 'Error 410'; }
     this.note(id, trouble);
     return trouble;
   }
@@ -192,11 +192,11 @@ export class Reminders {
     if (row.kind === 'bark') {
       try {
         const { status, text } = await sendTo(row.owned === 1)(row.url, { 'Content-Type': 'application/json; charset=utf-8', 'User-Agent': 'Inkstone' }, JSON.stringify({ device_key: row.secret, title, body, url, group: 'Inkstone', ...(this.origin.startsWith('https:') ? { icon: `${this.origin}/icon-180.png` } : {}) }));
-        if (status < 200 || status > 299) return `It answered ${status}`;
+        if (status < 200 || status > 299) return `Error ${status}`;
         const { code } = JSON.parse(text) as { code?: number };
-        return code === 200 ? null : `It answered ${code ?? status}`;
+        return code === 200 ? null : `Error ${code ?? status}`;
       } catch {
-        return 'It did not answer';
+        return 'No response';
       }
     }
     return tellAt(row, id, { type: 'reminder', timestamp: new Date().toISOString(), data: { kind, title, body, url } }, [title, body, url].join('\n'));
@@ -312,7 +312,7 @@ export class Reminders {
     if (me.id === OWNER) {
       for (const { id, agent, what, post } of this.wants()) {
         const about = post === null ? null : store.get('post', post);
-        one(`want:${id}`, remind.includes('agents'), { kind: 'agent', title: about ? title(about) : agent, body: about ? what === 'publish_post' ? say('{by} asks to publish', { by: agent }) : say('{by} asks for your approval', { by: agent }) : say('Asks for your approval'), path: '/waiting' });
+        one(`want:${id}`, remind.includes('agents'), { kind: 'agent', title: about ? title(about) : agent, body: about ? what === 'publish_post' ? say('{by} asks to publish', { by: agent }) : say('{by} requests approval', { by: agent }) : say('Requests approval'), path: '/waiting' });
       }
     }
     return matters;

@@ -952,6 +952,9 @@ a.use:hover { background: var(--hover); }
 .set-key label { display: grid; gap: var(--space-1); }
 .set-key textarea.set-code { height: auto; padding-block: 8px; font: 13px/1.6 var(--code); resize: vertical; white-space: pre; }
 .set-bad { margin-left: 10px; color: var(--danger); }
+/* What is wrong is read first, and a long name gives way. */
+.set-row:has(> div > .set-bad) > div { flex: none; max-width: 65%; }
+.set-row:has(> div > .set-bad) > span:not([class]) { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-key .set-into { align-items: center; gap: 12px; }
 .set-into > .button { background: var(--page); }
 .set-key .set-check { display: flex; align-items: center; gap: 8px; }

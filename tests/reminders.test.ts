@@ -143,7 +143,7 @@ test('a draft on its day, at nine and not before, and again after another day', 
   await look(nine - 1);
   expect(heard).toHaveLength(0);
   await look(nine);
-  expect(data()).toEqual([{ kind: 'due', title: '《春天》', body: '今天到期', url: `${ORIGIN}/p/post-one` }]);
+  expect(data()).toEqual([{ kind: 'due', title: '《春天》', body: '今日到期', url: `${ORIGIN}/p/post-one` }]);
   await look(nine + 6_000);
   apply('post', 'post-one', { deferred: day(5) });
   // Nobody kept the time on that day.
@@ -180,8 +180,8 @@ test('an agent that asks for a yes, and only the owner hears of that', async () 
   await look();
   expect(data()).toEqual([
     { kind: 'agent', title: '《春天》', body: 'Quill 请求发布', url: `${ORIGIN}/p/post-one` },
-    { kind: 'agent', title: '《春天》', body: 'Quill 请求你批准', url: `${ORIGIN}/waiting` },
-    { kind: 'agent', title: 'Quill', body: '请求你批准', url: `${ORIGIN}/waiting` },
+    { kind: 'agent', title: '《春天》', body: 'Quill 请求批准', url: `${ORIGIN}/waiting` },
+    { kind: 'agent', title: 'Quill', body: '请求批准', url: `${ORIGIN}/waiting` },
   ]);
 });
 
@@ -220,7 +220,7 @@ test('Bark gets a title and who it was, never the words, and says no in its own 
   await look();
   // Tried once more, and then given up.
   expect(heard).toHaveLength(3);
-  expect(app.reminders.all(OWNER, null)).toMatchObject([{ kind: 'bark', name: 'Bark', trouble: 'It answered 400' }]);
+  expect(app.reminders.all(OWNER, null)).toMatchObject([{ kind: 'bark', name: 'Bark', trouble: 'Error 400' }]);
 });
 
 describe('a browser', () => {
@@ -262,7 +262,7 @@ describe('a browser', () => {
     expect(ways).toMatchObject([{ kind: 'push', here: true, trouble: null }]);
     expect(from64(key)).toHaveLength(65);
     says = 410;
-    expect(await (await ask('POST', `reminders/${ways[0].id}/test`)).json()).toEqual({ trouble: 'It answered 410' });
+    expect(await (await ask('POST', `reminders/${ways[0].id}/test`)).json()).toEqual({ trouble: 'Error 410' });
     expect(app.reminders.all(OWNER, null)).toEqual([]);
   });
 

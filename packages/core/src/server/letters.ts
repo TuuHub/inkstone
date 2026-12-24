@@ -49,14 +49,14 @@ export async function tellAt({ url, secret, owned }: Addressed, id: string, told
   try {
     const headers = { 'Content-Type': 'application/json', 'User-Agent': 'Inkstone', ...(chat ? {} : { 'webhook-id': id, 'webhook-timestamp': at, 'webhook-signature': `v1,${signed}` }) };
     const { status, text } = await sendTo(owned === 1)(url, headers, body);
-    if (status < 200 || status > 299) return `It answered ${status}`;
+    if (status < 200 || status > 299) return `Error ${status}`;
     // These say no with a 200.
     if (chat && /^https:\/\/open\./u.test(url)) {
       const { code = 0, msg = '' } = JSON.parse(text) as { code?: number; msg?: string };
-      return code ? `It answered ${code} ${msg}`.trim().slice(0, 200) : null;
+      return code ? `Error ${code} ${msg}`.trim().slice(0, 200) : null;
     }
     return null;
   } catch {
-    return 'It did not answer';
+    return 'No response';
   }
 }

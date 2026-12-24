@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { REMINDS, type Remind } from '#core/shared/prefs.ts';
-import { relay, sentence, t } from '#core/shared/words.ts';
+import { relay, t } from '#core/shared/words.ts';
 import { ask, askAgain } from '../answers.ts';
 import { api, Refused, type Way } from '../api.ts';
 import { Copied, Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
@@ -13,11 +13,20 @@ import { canPush, forgetHere, isSubscribed, remindHere, wantsHome, whence } from
 import { Button, Menu, Pop, say, SwitchRow, Unfold } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 
+const MOVES = /iPhone|iPad|Android/u;
+const HERE = MOVES.test(navigator.userAgent) ? 'phone' : 'screen';
+const NAMES = { bark: 'Bark', hook: 'Webhook' } as const;
 const ICONS = { push: 'screen', bark: 'bell', hook: 'link' } as const;
-const nameOf = ({ kind, name }: Way) => (kind === 'push' ? sentence(name.split(' · ').reverse()) || t('Browser') : name);
-const iconOf = ({ kind, name }: Way) => (kind === 'push' && /iPhone|iPad|Android/u.test(name) ? 'phone' : ICONS[kind]);
+/** A browser goes by what it runs on, and beside that is which one it is. */
+const saidOf = ({ kind, name, aside, here }: Way): [string, string] => {
+  // A server of their own is what tells one Bark from another.
+  if (kind !== 'push') return [aside || name, ''];
+  const [on = '', which = ''] = name.split(' · ');
+  return [on || t('Browser'), here ? t('This device') : which];
+};
+const iconOf = ({ kind, name }: Way) => (kind === 'push' && MOVES.test(name) ? 'phone' : ICONS[kind]);
 const WHY: Record<string, string> = {
-  demo: t('The demo sends no reminders'), inside: t('Only the owner can use this address'), there: t('Already added'), many: t('Limit reached'), url: t('Not an address'),
+  demo: t('The demo sends no reminders'), inside: t('Only the owner can use this address'), there: t('Already added'), many: t('Limit reached'), url: t('Invalid address'),
 };
 const refused = (error: unknown) => {
   const why = error instanceof Refused ? WHY[error.message] : undefined;
@@ -41,9 +50,9 @@ export function Reminders() {
 
   const open = (next: 'bark' | 'hook') => { setKind(next); setAdding(next); };
   const addHere = () => {
-    if (wantsHome()) { say(t('Add Inkstone to your Home Screen first')); return; }
+    if (wantsHome()) { say(t('Add to Home Screen first')); return; }
     void remindHere(asked.data?.key ?? '').then((made) => {
-      if (typeof made === 'string') { say(made === 'blocked' ? t('Notifications are blocked') : t('Push service unreachable'), { bad: true }); return; }
+      if (typeof made === 'string') { say(made === 'blocked' ? t('Notifications blocked') : t('Push service unreachable'), { bad: true }); return; }
       setStill(true);
       load();
     }, refused);
@@ -59,39 +68,63 @@ export function Reminders() {
   const test = ({ id }: Way) => void api.testWay(id).then(({ trouble }) => { say(trouble ? relay(trouble) : t('Delivered'), { bad: Boolean(trouble) }); load(); }, failed);
   const drop = (way: Way) => void (way.here ? forgetHere().catch(() => undefined) : Promise.resolve()).then(() => api.dropWay(way.id)).then(load, failed);
 
+  const line = (
+    <Line
+      key={kind}
+      label={t('Address@link')}
+      placeholder={kind === 'bark' ? 'https://api.day.app/…' : 'https://'}
+      value=""
+      autoFocus
+      check={(text) => (!text || (/^https?:\/\//iu.test(text) && URL.canParse(text)) ? { good: text } : { bad: t('Invalid address') })}
+      onSave={(address) => void add(address)}
+      onLeave={() => setAdding(null)}
+    />
+  );
+  const none = asked.data && !ways.length;
   const offersHere = asked.data && (canPush() || wantsHome()) && !(here && still);
   return (
     <>
       <NoAnswer to={asked} />
       <Group
-        name={t('Send to')}
-        tail={(
+        name={t('Channels')}
+        tail={asked.data && !none && (
           <Pop label={t('Add')} placement="bottom-end" button={(props) => <Button icon="plus" {...props}>{t('Add')}</Button>}>
             {(close) => (
               <Menu
                 onDone={close}
                 items={[
-                  ...(offersHere ? [{ id: 'here', label: t('This browser'), icon: 'screen' as const, run: addHere }] : []),
-                  { id: 'bark', label: 'Bark', icon: 'bell', run: () => open('bark') },
-                  { id: 'hook', label: 'Webhook', icon: 'link', run: () => open('hook') },
+                  ...(offersHere ? [{ id: 'here', label: t('This browser'), icon: HERE as 'phone' | 'screen', run: addHere }] : []),
+                  { id: 'bark', label: NAMES.bark, icon: 'bell', run: () => open('bark') },
+                  { id: 'hook', label: NAMES.hook, icon: 'link', run: () => open('hook') },
                 ]}
               />
             )}
           </Pop>
         )}
       >
+        {none && (
+          <>
+            {offersHere && <Row name={t('This browser')} icon={HERE}><Button kind="plain" onClick={addHere}>{t('Turn on')}</Button></Row>}
+            {(['bark', 'hook'] as const).map((one) => (
+              <Row key={one} name={NAMES[one]} icon={ICONS[one]}>
+                {adding === one ? line : <Button kind="plain" aria-label={`${t('Add')} ${NAMES[one]}`} onClick={() => open(one)}>{t('Add')}</Button>}
+              </Row>
+            ))}
+          </>
+        )}
         {ways.map((way) => {
+          const [name, aside] = saidOf(way);
           const off = way.here && !still;
-          const trouble = off ? t('Blocked by the browser') : way.trouble && relay(way.trouble);
+          const trouble = off ? t('Blocked') : way.trouble && relay(way.trouble);
           return (
-            <Row key={way.id} name={nameOf(way)} icon={iconOf(way)}>
-              <span className={trouble ? 'set-aside set-bad' : 'set-aside'}>{trouble || (way.here ? t('This device') : way.aside)}</span>
-              <Pop label={nameOf(way)} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+            <Row key={way.id} name={name} icon={iconOf(way)}>
+              <span className={trouble ? 'set-aside set-bad' : 'set-aside'} data-whole>{trouble || aside}</span>
+              <Pop label={name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
                 {(close) => (
                   <Menu
                     onDone={close}
                     items={[
-                      { id: 'test', label: t('Send a test'), icon: 'out', run: () => test(way) },
+                      { id: 'test', label: t('Send test'), icon: 'send', run: () => test(way) },
                       { id: 'gone', label: t('Delete'), icon: 'trash', danger: true, run: () => drop(way) },
                     ]}
                   />
@@ -100,18 +133,9 @@ export function Reminders() {
             </Row>
           );
         })}
-        <Unfold open={adding !== null}>
-          <Row name={kind === 'bark' ? 'Bark' : 'Webhook'} icon={ICONS[kind]}>
-            <Line
-              key={kind}
-              label={t('Address@link')}
-              placeholder={kind === 'bark' ? 'https://api.day.app/…' : 'https://'}
-              value=""
-              autoFocus
-              check={(text) => (!text || (/^https?:\/\//iu.test(text) && URL.canParse(text)) ? { good: text } : { bad: t('Not an address') })}
-              onSave={(address) => void add(address)}
-              onLeave={() => setAdding(null)}
-            />
+        <Unfold open={!none && adding !== null}>
+          <Row name={NAMES[kind]} icon={ICONS[kind]}>
+            {line}
           </Row>
         </Unfold>
         <Unfold open={secret !== null}>
@@ -122,7 +146,7 @@ export function Reminders() {
           </div>
         </Unfold>
       </Group>
-      <Group name={t('Remind me of')}>
+      <Group name={t('Events')}>
         <SwitchRow name={t('Drafts due')} icon="calendar" on={remind.includes('due')} onChange={(on) => turn('due', on)} />
         <SwitchRow name={t('New comments')} icon="comment" on={remind.includes('comments')} onChange={(on) => turn('comments', on)} />
         <SwitchRow name={t('Agent requests')} icon="bot" on={remind.includes('agents')} onChange={(on) => turn('agents', on)} />

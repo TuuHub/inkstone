@@ -1,31 +1,29 @@
 # Reminders
 
-When something waits for you and Inkstone is not open, it tells you: the day of a deferred draft has come, a comment waits for your answer, an agent waits for your yes. You are reminded of what **For you** would show. Reminders are your own, and set under **Settings › Reminders**.
+When a draft is due, a comment arrives or an agent requests approval, you are reminded even while Inkstone is closed. Reminders match what **For you** shows. Each person sets up their own under **Settings › Reminders**.
 
-## Where they go
+## Channels
 
-Press **Add**:
+- **This browser:** reminders arrive after Inkstone is closed. Turn it on once per device. On an iPhone or iPad, first choose **Add to Home Screen** in Safari's share menu, then open Inkstone from there and turn it on.
+- **Bark:** paste the push address from [Bark](https://bark.day.app). Your own server works too. Tap a reminder to open the post.
+- **Webhook:** use the address of a bot in Slack, Discord, Feishu or Lark, and reminders appear as messages in the channel. Any other address receives a [signed event](api.md#reminders).
 
-- **This browser:** they arrive even when Inkstone is closed. Add each device once. On an iPhone or iPad, first add Inkstone to the Home Screen from Safari's share menu, and open it from there.
-- **Bark:** paste the push address that [Bark](https://bark.day.app) shows. A server of your own works too. Tapping a reminder opens the post.
-- **Webhook:** the address of a bot in Slack, Discord, Feishu or Lark, where a line appears in the channel. Any other address gets a [signed event](api.md#reminders).
+You can add up to 10, and each receives every reminder. Choose **Send test** in the menu of a channel to check it.
 
-There can be ten, and each gets all of them. **Send a test** in the menu of one shows whether it works.
+Notifications in Chrome and Edge are delivered by servers of Google and Microsoft. If your network cannot reach them, use Bark or a webhook.
 
-Notifications in Chrome, Edge and other browsers pass through servers of Google or Microsoft, and do not arrive on a network that cannot reach those. Use Bark or a webhook there.
+## Timing
 
-## When they are sent
+- **Drafts due:** at 9 am on the day, in your time zone.
+- **New comments:** one minute after a comment is written. Several comments on one post become one reminder. Discussions that do not involve you are left out.
+- **Agent requests:** immediately. Approve or decline in Inkstone.
 
-- **Drafts due:** at nine in the morning on the day, where you are.
-- **New comments:** a minute after they were written. Several on one post become one reminder. You do not hear of what others discuss among themselves.
-- **Agent requests:** at once. You say yes or no in Inkstone.
+You are also reminded when a scheduled post is not published on time. This cannot be turned off.
 
-You are also reminded when a scheduled post did not go out. That cannot be turned off.
+Nothing is sent while you are using Inkstone, or about what you have already dealt with. To keep nights quiet, use Focus or Do Not Disturb on your device.
 
-Nothing is sent while you are looking at Inkstone, nor what you have dealt with in the meantime. For quiet nights, use the focus mode or do not disturb of your system.
+## Privacy
 
-## Who can read them
+Reminders to a browser are encrypted end to end and include the text of a comment. Bark, chats and webhooks receive only the title of the post and the name of the person.
 
-Reminders to a browser are encrypted end to end, so they carry the words of a comment. Bark, chats and webhooks only get the title of the post, and who it was.
-
-Only you can add an address. An agent cannot see or add any, and can only turn on and off what you are reminded of. Addresses are not in backups. A device where you sign out gets no more reminders.
+Only you can add an address. Agents cannot see or add addresses. They can only turn events on or off. Addresses are not included in backups. A device stops receiving reminders once you sign out there.

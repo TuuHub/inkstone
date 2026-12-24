@@ -45,7 +45,7 @@ const isAddress = (text: string) => /^https?:\/\//iu.test(text) && URL.canParse(
 const pattern = (last: string, needs?: string) => (text: string): { good: string } | { bad: string } => {
   if (!text) return { good: '' };
   let url = /^https?:\/\//iu.test(text) ? text : `https://${text}`;
-  if (!URL.canParse(url.replaceAll(/[{}]/gu, ''))) return { bad: t('Not an address') };
+  if (!URL.canParse(url.replaceAll(/[{}]/gu, ''))) return { bad: t('Invalid address') };
   if (needs && !url.includes(needs)) return { bad: t('Mark the language with {mark}', { mark: needs }) };
   if (!url.includes(last)) url = `${url.replace(/\/$/u, '')}/${last}`;
   return { good: url };
@@ -60,7 +60,7 @@ const placeOrSite = (text: string): { good: string } | { bad: string } => {
 /** An OGIS, or any service whose address says where the title goes. */
 const service = (text: string): { good: string } | { bad: string } => {
   const good = readCard(text);
-  return good !== null ? { good } : { bad: /\{\w+\}/u.test(text) && !text.includes('{title}') ? t('Mark the title with {mark}', { mark: '{title}' }) : t('Not an address') };
+  return good !== null ? { good } : { bad: /\{\w+\}/u.test(text) && !text.includes('{title}') ? t('Mark the title with {mark}', { mark: '{title}' }) : t('Invalid address') };
 };
 
 // --- What it is called --------------------------------------------------------------
@@ -135,7 +135,7 @@ function Deploys({ space, links, onLinks }: { space: string; links: SiteLinks | 
       </Row>
       {typing && !on && (
         <Row name={t('Deploy hook')}>
-          <Line label={t('Deploy hook')} placeholder="https://" value="" autoFocus check={(text) => (!text || isAddress(text) ? { good: text } : { bad: t('Not an address') })} onSave={save} onLeave={() => setTyping(false)} />
+          <Line label={t('Deploy hook')} placeholder="https://" value="" autoFocus check={(text) => (!text || isAddress(text) ? { good: text } : { bad: t('Invalid address') })} onSave={save} onLeave={() => setTyping(false)} />
         </Row>
       )}
     </>

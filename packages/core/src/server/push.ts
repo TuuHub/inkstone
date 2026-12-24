@@ -97,9 +97,9 @@ export class Push {
         TTL: String(TTL), Urgency: 'high', Topic: topic, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await this.pass(subscription.endpoint),
       }, await seal(words, subscription));
       if (status === 404 || status === 410) return 'gone';
-      return status >= 200 && status < 300 ? null : `It answered ${status}`;
+      return status >= 200 && status < 300 ? null : `Error ${status}`;
     } catch {
-      return 'It did not answer';
+      return 'No response';
     }
   }
 }

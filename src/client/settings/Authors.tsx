@@ -21,7 +21,7 @@ export const newAuthor = (as?: { id: string; name: string }): Author =>
 
 export const linkCheck = (text: string): { good: string } | { bad: string } => {
   const url = text && !/^[a-z]+:/iu.test(text) ? `https://${text}` : text;
-  return !url || (/^https?:/iu.test(url) && URL.canParse(url)) ? { good: url } : { bad: t('Not an address') };
+  return !url || (/^https?:/iu.test(url) && URL.canParse(url)) ? { good: url } : { bad: t('Invalid address') };
 };
 
 function Writer({ author, first, onChange, items }: { author: Author; first: boolean; onChange: (set: Partial<Author>) => void; items: MenuItem[] }) {

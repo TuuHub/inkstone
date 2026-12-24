@@ -616,8 +616,7 @@ test('what somebody is reminded of is their choice, a demo reminds nobody, and a
   await comments.click();
   await expect(comments).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Drafts due' })).toBeChecked();
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Webhook' }).click();
+  await page.getByRole('button', { name: 'Add Webhook' }).click();
   await page.getByRole('textbox', { name: 'Address' }).fill('https://example.com/hook');
   await page.keyboard.press('Enter');
   await expect(page.getByText('The demo sends no reminders')).toBeVisible();
