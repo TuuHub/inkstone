@@ -97,9 +97,6 @@
 .prose .ink-music .music-song { text-decoration: none; }
 .prose .ink-music { font-size: 15px; }
 .prose .ink-conversation { --ink-radius: 18px; font-size: 15px; }
-.prose .ink-poem { padding-inline-start: 20px; }
-.prose .ink-poem .poem-poem { line-height: inherit; }
-.prose .ink-poem .poem-poem.poem-center { margin-inline-start: -20px; }
 .prose .math > .math-box { display: block; overflow-x: auto; overflow-y: hidden; }
 .prose .references { font-size: .9em; line-height: 1.7; }
 .prose .references em { font-style: italic; text-emphasis: none; }

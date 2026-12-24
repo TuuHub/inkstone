@@ -36,6 +36,7 @@ import { Releases } from './release.ts';
 import { Remarks } from './remarks.ts';
 import { Schedule } from './schedule.ts';
 import { Sites } from './sites.ts';
+import { Films } from './films.ts';
 import { Songs } from './songs.ts';
 import { Speech } from './speech/index.ts';
 import { Store } from './store.ts';
@@ -106,7 +107,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups, lock 
   const sites = new Sites(store, config);
   const cards = new Cards(store, config);
   const songs = new Songs(db, config, sites);
-  const shelf = new Shelf(store, texts, config, songs);
+  const shelf = new Shelf(store, texts, config, songs, new Films(db));
   const files = new Files(db, ground, config.bucket, config.origin);
   const links = new Links(store, texts, config.origin);
   /** For readers: with the addresses they can use. `lang`: of a part of a post. */

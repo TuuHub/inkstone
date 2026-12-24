@@ -17,6 +17,7 @@ import { readPaper } from '../shared/text/paper.ts';
 import { widgetPage, withRoom } from '../shared/text/widgets.ts';
 import type { Part, Whole } from './body.ts';
 import type { Config } from './config.ts';
+import type { Films } from './films.ts';
 import { Headings } from './headings.ts';
 import { saysTheSame } from './pages.ts';
 import type { Published, PublishedText } from './release.ts';
@@ -68,7 +69,7 @@ function apart({ html, blocks = [] }: PublishedText): Piece[] {
 export class Shelf {
   private kept: Blocks | null = null;
 
-  constructor(private store: Store, private texts: Texts, private config: Config, readonly songs: Songs) {
+  constructor(private store: Store, private texts: Texts, private config: Config, readonly songs: Songs, readonly films: Films) {
     store.onActions((actions) => { if (actions.some(({ model }) => model === 'block')) this.kept = null; });
   }
 
@@ -79,8 +80,9 @@ export class Shelf {
   /** What has to be asked elsewhere before these can be drawn. */
   async ready(nodes: ProseMirrorNode[]): Promise<void> {
     const wanted = new Map<string, [string, string | null]>();
-    for (const node of nodes) node.descendants(({ type, attrs }) => { if (type.name === 'music' && attrs.id) wanted.set(`${attrs.source ?? ''}:${attrs.id}`, [String(attrs.id), attrs.source as string | null]); });
-    await Promise.all([...wanted.values()].map(([id, source]) => this.songs.find(id, source)));
+    const films = new Set<string>();
+    for (const node of nodes) node.descendants(({ type, attrs }) => { if (type.name === 'embed') films.add(String(attrs.src)); else if (type.name === 'music' && attrs.id) wanted.set(`${attrs.source ?? ''}:${attrs.id}`, [String(attrs.id), attrs.source as string | null]); });
+    await Promise.all([...[...wanted.values()].map(([id, source]) => this.songs.find(id, source)), ...[...films].map((src) => this.films.find(src))]);
   }
 
   /** A text as readers get it. */
@@ -95,6 +97,10 @@ export class Shelf {
       const before = found.length;
       const [drawn] = swapped([node], (json) => {
         if (json.type === 'widget') return held(found.push(this.widget(json, markup)) - 1);
+        if (json.type === 'embed') {
+          const html = this.film(json, markup);
+          return html && held(found.push({ name: 'film', html, source: markup([json]), plain: markup([json]) }) - 1);
+        }
         const it = drawNode(json, this.now, { markup, song: this.songs.known, css });
         if (!it) return null;
         const { name, html, plain, data } = it;
@@ -141,6 +147,13 @@ export class Shelf {
 
   /** How tall a widget is, once a browser has looked. */
   heights: (name: string) => number[] | null = () => null;
+
+  /** A film as a card that asks for no player before it is pressed. Feeds, and sites that draw films themselves, get the player. */
+  private film(json: JSONContent, markup: Markup): string | null {
+    const { src = '', title = '' } = json.attrs as { src?: string; title?: string };
+    const card = this.films.card(src, title ?? '');
+    return card && markup([json]).replace(/<iframe\b[^>]*>(?:<\/iframe>)?/u, () => card);
+  }
 
   /** Where nothing runs, there is a way to where it does. */
   private widget(json: JSONContent, markup: Markup): Exclude<Piece, string> {
