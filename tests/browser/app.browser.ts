@@ -1267,9 +1267,9 @@ test('all spaces lie side by side, are worked in there, and are the first page f
   expect(await titles('Notes')).not.toContain(moved!);
   // Whether it is said how they begin is up to each space.
   const says = (name: string) => room(name).locator('.room-text p:not([data-unread])');
-  const say = async (name: string) => {
+  const say = async (name: string, what = 'Show excerpts') => {
     await room(name).getByRole('button', { name: 'More' }).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Show excerpts' }).click();
+    await page.getByRole('menuitemcheckbox', { name: what }).click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
   };
@@ -1279,6 +1279,9 @@ test('all spaces lie side by side, are worked in there, and are the first page f
   await expect(says('Notes').first()).toBeVisible();
   await say('Notes');
   await expect(says('Notes')).toHaveCount(0);
+  await say('Notes', 'Show dates');
+  await expect(room('Notes').locator('time')).toHaveCount(0);
+  await expect(room('Posts').locator('time').first()).toBeVisible();
   // Escape folds it up, and the keys unfold it again.
   await page.keyboard.press('Escape');
   await expect(page.locator('.side')).toBeVisible();
@@ -1292,6 +1295,12 @@ test('all spaces lie side by side, are worked in there, and are the first page f
   await page.keyboard.type('Recipes');
   await page.keyboard.press('Enter');
   await expect(room('Recipes')).toBeVisible();
+  // A day is written as whoever is here likes it.
+  await page.goto('/settings/look');
+  await page.getByRole('button', { name: 'Date format' }).click();
+  await page.getByRole('menuitemradio', { name: /^\d{4}-\d\d-\d\d$/u }).click();
+  await page.goto('/spaces');
+  await expect(room('Posts').locator('time').first()).toHaveText(/^\d{4}-\d\d-\d\d$/u);
   // From now on it is what Inkstone opens with.
   await page.locator('.head').getByRole('button', { name: 'Ada' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Use as home' }).click();

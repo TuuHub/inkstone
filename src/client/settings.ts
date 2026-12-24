@@ -41,6 +41,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['look', t('Accent'), 'accent color colour yanse qiangdiaose 颜色'],
   ['look', t('Interface size'), 'size scale zoom zihao daxiao 大小 缩放'],
   ['look', t('Interface language'), 'language interface english chinese yuyan 英文 中文 双语'],
+  ['look', t('Date format'), 'date format day month year iso riqi geshi 日期 年月日'],
   ['look', t('Open at start'), 'start open home qidong shouye 首页 主页'],
   ['look', t('Help buttons'), 'help question mark docs manual bangzhu shuoming 问号 说明 文档 手册'],
   ['look', t('Sidebar'), 'sidebar hide hidden show customize restore cebianlan yincang huifu 侧边栏 隐藏 恢复 自定义'],

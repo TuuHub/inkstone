@@ -2698,6 +2698,14 @@
       "waiting"
      ]
     },
+    "dates": {
+     "type": "string",
+     "enum": [
+      "figures",
+      "iso",
+      "words"
+     ]
+    },
     "help_buttons": {
      "type": "boolean"
     },
@@ -3095,6 +3103,7 @@
    "required": [
     "accent",
     "opens",
+    "dates",
     "help_buttons",
     "sidebar_hides",
     "insert_menu_hides",

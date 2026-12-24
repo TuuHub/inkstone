@@ -755,6 +755,8 @@ form.set-row { scroll-margin: 24px; }
   .entries[data-list='titles'] .entry[data-far] { contain-intrinsic-height: auto 24px; }
   .entries[data-list='titles'] .entry-date { flex-direction: row; align-items: baseline; gap: var(--space-1); }
   .entries[data-list='titles'] .entry-date b { min-width: 18px; font: var(--font-row); letter-spacing: 0; }
+  /* Written in figures the year would come last. */
+  .entries[data-list='titles'] .entry-date:is([data-dates='figures'], [data-dates='iso']) span { display: none; }
   .entries[data-list='titles'] .entry:not(.chapter) .entry-more { top: calc(50% - 15px); }
   /* It makes room for the button. */
   .entries[data-list='titles'] .entry:not(.chapter) .entry-foot { transition: translate var(--base) var(--ease); }

@@ -8,7 +8,7 @@ import { attachHoverCover } from '@bunizao/blocks/hover-cover';
 import * as React from 'react';
 
 import { authorsOf, bodyId, hasSteps, isByHand, isLent, tellsState, type Post, type Space } from '#core/shared/model.ts';
-import { locale, t } from '#core/shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { openMenu } from '#ui/Over.tsx';
 import { newPost, postMenu } from './actions.ts';
@@ -17,7 +17,7 @@ import { Head, useLarge } from './Head.tsx';
 import { allows, titleOf, useGlimpses, usePosts, useSettings, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { byDay, dateOf, Dot, Face, inOrder, useSign } from './parts.tsx';
-import { prefer, turn, usePrefs } from './prefs.ts';
+import { prefer, turn, usePrefs, useTurned } from './prefs.ts';
 import { go, Link, to } from './route.ts';
 import { useShell } from './shell.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
@@ -26,21 +26,16 @@ import { newLabel, spaceMenu } from './SpaceMenu.ts';
 import { arrange, byHeight, carriedPost, drag, dragSpace, moveTo, nameSpace, notesIn, place, SpaceIcon, spaceName, useDrop, useNamed, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
 import { inSmall } from './ui/Img.tsx';
-import { Button, Keys, Menu, NARROW, Pop, useMedia } from './ui/ui.tsx';
+import { Button, Keys, Menu, NARROW, Pop, shortDay, useMedia } from './ui/ui.tsx';
 
 /** What a space is turned by from what is usual for its kind: only notes say how they begin, under their title. */
 const turnOf = ({ kind, id }: Space) => `says:${kind}:${id}`;
+const undated = ({ id }: Space) => `undated:${id}`;
 /** How many a space shows, and the rest a click away. One more is shown rather than said. None goes because more is said of the others. */
 const mostOf = ({ space, tells }: Kept) => (tells && space.kind === 'notes' ? 6 : 10);
 /** Sheets are never narrower than this, in px, and this far apart. */
 const LEAST = 280;
 const GAP = 16;
-
-// As short as it can be said: the day of this year, and of another one the month. A diary has its weekdays, as in its list.
-const inDay = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
-const inDiary = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', weekday: 'short' });
-const inYear = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short' });
-const dayIn = (at: string, diary: boolean) => { const date = new Date(at); return (date.getFullYear() !== new Date().getFullYear() ? inYear : diary ? inDiary : inDay).format(date).replace('日周', '日 周'); };
 
 interface Kept { space: Space; posts: Post[]; tells: boolean; lent?: boolean }
 
@@ -140,8 +135,11 @@ function Room(room: Kept) {
   const all = usePosts();
   const naming = useNamed() === space.id;
   const items = lent ? [] : spaceMenu(world, space);
+  const dated = !useTurned(undated(space)) || Boolean(lent);
   // Only here is it said or not: how much a list says is chosen for all of them in the settings.
-  if (!lent) items.splice(items.findIndex(({ id }) => id === 'manner') + 1 || items.length, 0, { id: 'says', label: t('Show excerpts'), icon: 'text', many: true, checked: tells, run: () => turn([turnOf(space)]) });
+  if (!lent) items.splice(items.findIndex(({ id }) => id === 'manner') + 1 || items.length, 0,
+    { id: 'says', label: t('Show excerpts'), icon: 'text', many: true, apart: true, checked: tells, run: () => turn([turnOf(space)]) },
+    { id: 'dated', label: t('Show dates'), icon: 'calendar', many: true, checked: dated, run: () => turn([undated(space)]) });
   const runs = allows(world, 'manage', 'all') && !lent;
   const writes = allows(world, 'write', space.id) && !lent;
   const drop = useDrop((id) => { const post = all.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, (_, id) => (lent || all.find((post) => post.id === id)?.space === space.id ? null : 'in'));
@@ -172,7 +170,7 @@ function Room(room: Kept) {
           )}
         </header>
         <ul className="room-list" data-tells={tells || undefined}>
-          {shown.map((post, index) => <Row key={post.id} post={post} space={space} tells={tells} nth={index + 1} lands={at === index ? 'before' : at >= shown.length && index === shown.length - 1 ? 'after' : undefined} />)}
+          {shown.map((post, index) => <Row key={post.id} post={post} space={space} tells={tells} dated={dated} nth={index + 1} lands={at === index ? 'before' : at >= shown.length && index === shown.length - 1 ? 'after' : undefined} />)}
           {posts.length > shown.length && <li className="room-others"><Link to={to.shelf('all', space.id)}>{t('{n} more', { n: posts.length - shown.length })}</Link></li>}
         </ul>
       </div>
@@ -180,7 +178,7 @@ function Room(room: Kept) {
   );
 }
 
-function Row({ post, space, tells, nth, lands }: { post: Post; space: Space; tells: boolean; nth: number; /** What is dragged over the space will lie beside it. */ lands: 'before' | 'after' | undefined }) {
+function Row({ post, space, tells, dated, nth, lands }: { post: Post; space: Space; tells: boolean; dated: boolean; nth: number; /** What is dragged over the space will lie beside it. */ lands: 'before' | 'after' | undefined }) {
   const world = useWorld();
   const posts = usePosts();
   const sign = useSign(post);
@@ -209,7 +207,7 @@ function Row({ post, space, tells, nth, lands }: { post: Post; space: Space; tel
         <div className="room-line">
           <h3><Link data-over data-whole to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link></h3>
           {numbered && state}
-          <time dateTime={at}>{dayIn(at, diary)}</time>
+          {dated && <time dateTime={at}>{shortDay(at, { week: diary })}</time>}
         </div>
         {tells && (opening || unread) && <p data-unread={unread || undefined} lang={post.lang}>{opening}</p>}
       </div>

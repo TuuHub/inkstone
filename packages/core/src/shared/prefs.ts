@@ -14,6 +14,9 @@ export interface Prefs {
   /** What is there when Inkstone is opened anew. */
   opens: 'last' | 'spaces' | 'all' | 'waiting' | 'new';
 
+  /** How a day is written in the app: with the name of its month, in figures the way of the language, or as 2026-12-24. */
+  dates: 'words' | 'figures' | 'iso';
+
   /** What is left out of the sidebar: rows by their names, spaces by their ids. */
   hidden: string[];
   /** Rows left out of the insert menu. They are found by their names all the same. */
@@ -74,7 +77,7 @@ export type OnScreen = (typeof ON_SCREEN)[number];
 export type Screen = Partial<Record<OnScreen, string>>;
 
 export const NEW_PREFS: Prefs = {
-  accent: null, opens: 'last', hidden: [], out: [], more: ['find', 'share'],
+  accent: null, opens: 'last', dates: 'words', hidden: [], out: [], more: ['find', 'share'],
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', count: true, spell: true, quotes: true,
@@ -104,6 +107,7 @@ const screen: Check = {
 export const PREFS: Record<keyof Prefs, Check> = {
   accent: { is: '#rrggbb, empty for ink, or null for the library\'s', good: (value) => value === null || value === '' || /^#[\da-f]{6}$/u.test(String(value)) },
   opens: one('last', 'spaces', 'all', 'waiting', 'new'),
+  dates: one('words', 'figures', 'iso'),
   hidden: names(200), out: names(200, 128), more: names(20),
   list: one('full', 'compact', 'titles'),
   font: one(null, 'sans', 'serif', 'kai', 'mono'),

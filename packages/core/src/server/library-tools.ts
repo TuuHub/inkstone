@@ -98,6 +98,7 @@ const orNone = (description: string, more: object = {}) => ({ type: ['string', '
 const LIKES = {
   accent: ['accent', orNone('#rrggbb, empty for plain ink, or null for the one of the library.')],
   opens: ['opens', string('What is there when Inkstone is opened.', { enum: ['last', 'spaces', 'all', 'waiting', 'new'] })],
+  dates: ['dates', string('How the app writes days: Dec 24, 12/24 or 2026-12-24.', { enum: ['words', 'figures', 'iso'] })],
   help_buttons: ['asks', flag('The question marks that open the manual.')],
   sidebar_hides: ['hidden', { type: 'array', items: { type: 'string' }, description: 'What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space.' }],
   insert_menu_hides: ['out', { type: 'array', items: { type: 'string' }, description: 'What is left out of the insert menu, all of it, such as gallery, video, h4, table, html, mark- and the name of a block, or code- and a language. Typing the name after / still finds it.' }],

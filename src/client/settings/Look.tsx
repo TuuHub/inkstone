@@ -13,7 +13,7 @@ import { prefer, usePrefs } from '../prefs.ts';
 import { told } from '../screen.ts';
 import { setScale, setTheme, useScale, useTheme, type Scale, type Theme } from '../theme.ts';
 import { Colour } from '#ui/Colour.tsx';
-import { NARROW, Pic, Pics, Pop, SwitchRow, useMedia } from '../ui/ui.tsx';
+import { NARROW, Pic, Pics, Pop, shortDay, SwitchRow, useMedia } from '../ui/ui.tsx';
 import { Shown } from './Shown.tsx';
 
 const ACCENTS: [string, string][] = [['', t('Ink')], ['#4c62b8', t('Indigo')], ['#3f7d5e', t('Pine')], ['#a65a2e', t('Ochre')], ['#a3456b', t('Plum')]];
@@ -39,6 +39,9 @@ const Small = ({ light }: { light: 'light' | 'dark' }) => (
 const THEMES: [Theme, string, ('light' | 'dark')[]][] = [['system', t('System'), ['light', 'dark']], ['light', t('Light'), ['light']], ['dark', t('Dark'), ['dark']]];
 const SCALES: [Scale, string][] = [['small', t('Small')], ['regular', t('Regular')], ['large', t('Large')]];
 const OPENS: [Prefs['opens'], string][] = [['last', t('Where I left off')], ['spaces', t('All spaces')], ['all', t('All posts')], ['waiting', t('For you')], ['new', t('New post')]];
+
+/** Each is called as it writes today. */
+const DATES: Prefs['dates'][] = ['words', 'figures', 'iso'];
 
 const LISTS: [Prefs['list'], string][] = [['full', t('Full')], ['compact', t('Compact')], ['titles', t('Titles only')]];
 
@@ -72,6 +75,7 @@ export function Look() {
         <Row name={t('Interface language')} icon="tongue">
           <Choose<Tongue | 'system'> label={t('Interface language')} value={chosenTongue() ?? 'system'} options={[['system', t('System')], ...TONGUES]} onChange={(next) => { told('tongue', next); chooseTongue(next === 'system' ? null : next); }} />
         </Row>
+        <Row name={t('Date format')} icon="calendar"><Choose label={t('Date format')} value={prefs.dates} options={DATES.map((dates) => [dates, shortDay(new Date().toISOString(), { dates })] as const)} onChange={(dates) => prefer({ dates })} /></Row>
         <Row name={t('Open at start')} icon="home"><Choose label={t('Open at start')} value={prefs.opens} options={OPENS} onChange={(opens) => prefer({ opens })} /></Row>
         <SwitchRow name={t('Help buttons')} icon="help" on={prefs.asks} onChange={(asks) => prefer({ asks })} />
       </Group>

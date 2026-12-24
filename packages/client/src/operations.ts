@@ -964,6 +964,8 @@ export interface Operations {
     accent?: string | null;
     /** What is there when Inkstone is opened. */
     opens?: 'last' | 'spaces' | 'all' | 'waiting' | 'new';
+    /** How the app writes days: Dec 24, 12/24 or 2026-12-24. */
+    dates?: 'words' | 'figures' | 'iso';
     /** The question marks that open the manual. */
     help_buttons?: boolean;
     /** What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space. */
@@ -1005,6 +1007,7 @@ export interface Operations {
   }, how?: How): Promise<{
     accent: string | null;
     opens: 'all' | 'last' | 'new' | 'spaces' | 'waiting';
+    dates: 'figures' | 'iso' | 'words';
     help_buttons: boolean;
     sidebar_hides: string[];
     insert_menu_hides: string[];
