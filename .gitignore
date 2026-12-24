@@ -7,3 +7,4 @@ data
 .wrangler
 packages/*/*.tgz
 demo/serve.js
+demo/landing/client.js

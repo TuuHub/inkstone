@@ -7,12 +7,12 @@ import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { createApp, type App, type Pages } from '#core/server/app.ts';
+import { createApp, type App } from '#core/server/app.ts';
 import { hash, OWNER } from '#core/server/auth.ts';
 import { Backups } from '#core/server/backup.ts';
 import type { Config } from '#core/server/config.ts';
 import type { Coming } from '#core/server/files.ts';
-import { SETTINGS } from '#core/shared/model.ts';
+import { bodyId, MAIN, newLangs, SETTINGS } from '#core/shared/model.ts';
 import { carryOver, move } from '#core/server/live.ts';
 import { BODY } from '#core/shared/protocol.ts';
 import { Folder, openDatabase, sockets, type Peer } from '#core/server/machine.ts';
@@ -23,7 +23,7 @@ import { FIRST, weekly } from './library.ts';
 import { OLD_BLOG } from './old-blog.ts';
 import { readyHere } from './ready.ts';
 import type { Relay } from './relay.ts';
-import { tongueOf } from './share.ts';
+import { tongueOf, type Shared } from './share.ts';
 
 const MB = 1024 * 1024;
 const HOUR = 60 * 60_000;
@@ -101,7 +101,7 @@ class Shelf extends Folder {
   has = (name: string) => existsSync(join(this.own, name));
 }
 
-interface Visitor { id: string; app: App; played: Company; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number; /** Whether they changed anything. */ wrote: boolean; /** What takes long: the last of it, and how many wait. */ last: Promise<unknown>; inLine: number; busy: { ms: number; at: number } }
+interface Visitor { id: string; app: App; /** What their demo says of itself, and which post it opens with. */ demo: NonNullable<Config['demo']>; played: Company; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number; /** Whether they changed anything. */ wrote: boolean; /** What takes long: the last of it, and how many wait. */ last: Promise<unknown>; inLine: number; busy: { ms: number; at: number } }
 
 export class Visitors {
   private open = new Map<string, Visitor>();
@@ -112,7 +112,7 @@ export class Visitors {
   private shared: Folder;
   private limits: Limits;
 
-  private constructor(private folder: string, private config: Config, private pages: Pages, limits: Partial<Limits>, private now: () => number, private relay: Relay | null) {
+  private constructor(private folder: string, private config: Config, private pages: Shared, limits: Partial<Limits>, private now: () => number, private relay: Relay | null) {
     this.limits = { ...LIMITS, ...limits };
     this.config = { ...config, demo: { hours: this.limits.hours, first: FIRST, site: OLD_BLOG } };
     this.shared = new Folder(join(folder, 'media'));
@@ -123,11 +123,13 @@ export class Visitors {
       PRAGMA foreign_keys = ON;`);
     // When a post of somebody who is not here is to go out.
     if (!this.list.query("SELECT 1 FROM pragma_table_info('visitors') WHERE name = 'due'").get()) this.list.exec('ALTER TABLE visitors ADD COLUMN due INTEGER');
+    // The post they began on the first page.
+    if (!this.list.query("SELECT 1 FROM pragma_table_info('visitors') WHERE name = 'begun'").get()) this.list.exec('ALTER TABLE visitors ADD COLUMN begun TEXT');
     if (!this.list.query("SELECT 1 FROM pragma_table_info('visitors') WHERE name = 'wrote'").get()) this.list.exec('ALTER TABLE visitors ADD COLUMN wrote INTEGER NOT NULL DEFAULT 1');
   }
 
   /** Makes the demo anew each time, so that it is always the one this code comes with. */
-  static async start(folder: string, config: Config, pages: Pages, limits: Partial<Limits> = {}, now = Date.now, relay: Relay | null = null): Promise<Visitors> {
+  static async start(folder: string, config: Config, pages: Shared, limits: Partial<Limits> = {}, now = Date.now, relay: Relay | null = null): Promise<Visitors> {
     mkdirSync(join(folder, 'visitors'), { recursive: true });
     const media = new Map<string, string>();
     const all = new Visitors(folder, { ...config, ready: readyHere((name) => media.get(name)!) }, pages, limits, now, relay);
@@ -230,6 +232,39 @@ export class Visitors {
     this.learnLinks(visitor);
   }
 
+  /**
+   * What somebody wrote over the headline of the first page is a post by the time they are in, and the first one they see.
+   * The `line` they put under the text there stands in the same place here: before what the page says of itself.
+   */
+  private begin(id: string, { title, text, line }: { title?: unknown; text?: unknown; line?: unknown }, lang: 'zh' | 'en'): void {
+    const [headline, opening, last] = [title, text, line].map((said) => (typeof said === 'string' ? said.replaceAll(/\s+/gu, ' ').trim().slice(0, 200) : ''));
+    if (!headline && !opening && !last) return;
+    const visitor = this.visitor(id);
+    const { store, texts } = visitor.app;
+    if (last) {
+      const body = bodyId(store.get('post', FIRST)!, lang);
+      const { schema } = texts;
+      const all = texts.read(store.doc(body));
+      const blocks = Array.from({ length: all.childCount }, (_, at) => all.child(at));
+      const end = blocks.findIndex((block) => block.type.name === 'horizontalRule');
+      blocks.splice(end < 0 ? blocks.length : end, 0, schema.node('paragraph', null, [schema.text(last)]));
+      const change = texts.difference(store.doc(body), schema.node('doc', all.attrs, blocks));
+      if (change) store.write(body, change, OWNER);
+    }
+    if (!headline && !opening) { this.writes(visitor); return; }
+    const post = crypto.randomUUID();
+    const done = store.apply({ id: crypto.randomUUID(), model: 'post', record: post, op: 'create', set: { title: headline!, space: MAIN, ...newLangs(store.settings, lang) }, at: new Date(this.now()).toISOString() }, OWNER);
+    if ('refused' in done) return;
+    if (opening) {
+      const body = bodyId({ id: post, lang }, lang);
+      const change = texts.difference(store.doc(body), texts.schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: opening }] }] }));
+      if (change) store.write(body, change, OWNER);
+    }
+    visitor.demo.first = post;
+    this.list.query('UPDATE visitors SET begun = ? WHERE id = ?').run(post, id);
+    this.writes(visitor);
+  }
+
   private visitor(id: string): Visitor {
     let visitor = this.open.get(id);
     if (!visitor) {
@@ -242,7 +277,9 @@ export class Visitors {
       db.exec(`PRAGMA max_page_count = ${Math.floor(this.limits.writing / page)}`);
       const goBack = (path: string) => this.goBack(id, path);
       const backups = new Backups(db, join(this.home(id), 'backups'), BACKUPS, new PretendDrive(db, join(this.home(id), 'drive'), goBack), goBack);
-      const app = createApp(this.relay ? { ...this.config, unsplash: this.relay.reachedBy(id) } : this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages, backups, room: 1024 * 1024 });
+      const { wrote, begun } = this.list.query<{ wrote: number; begun: string | null }, [string]>('SELECT wrote, begun FROM visitors WHERE id = ?').get(id) ?? { wrote: 0, begun: null };
+      const demo = { ...this.config.demo!, ...(begun ? { first: begun } : {}) };
+      const app = createApp({ ...this.config, demo, ...(this.relay ? { unsplash: this.relay.reachedBy(id) } : {}) }, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages, backups, room: 1024 * 1024 });
       // Pictures, sound and film stay in the visitor's browser. A public server that takes them in holds anything.
       app.files.keep = () => Promise.resolve({ error: 'demo', status: 403 });
       // An address that opens for anybody comes without a cookie, so whose it is has to be known here.
@@ -251,8 +288,7 @@ export class Visitors {
       const file = app.drafts.file;
       app.drafts.file = (post, lang, as) => { const address = file(post, lang, as); this.keep(new URL(address).pathname.split('/')[2]!, id); return address; };
       app.resume();
-      const wrote = Boolean(this.list.query<{ wrote: number }, [string]>('SELECT wrote FROM visitors WHERE id = ?').get(id)?.wrote);
-      this.open.set(id, visitor = { id, app, played: new Company(app), backups, db, usedAt: 0, going: 0, wrote, last: Promise.resolve(), inLine: 0, busy: { ms: 0, at: 0 } });
+      this.open.set(id, visitor = { id, app, demo, played: new Company(app), backups, db, usedAt: 0, going: 0, wrote: Boolean(wrote), last: Promise.resolve(), inLine: 0, busy: { ms: 0, at: 0 } });
       if (wrote) this.backUp(visitor);
     }
     visitor.usedAt = this.now();
@@ -353,6 +389,7 @@ export class Visitors {
   async fetch(request: Request, server: Bun.Server<Peer>): Promise<Response | undefined> {
     const { pathname } = new URL(request.url);
     const [, area, ...rest] = pathname.split('/');
+    if (request.method === 'GET' || request.method === 'HEAD') { const front = await this.pages.front(request); if (front) return front; }
     if (area === 'oauth' || area === '.well-known') return this.signIn(request, rest[0], this.from(request, server));
     const theirs = area === 'draft' && !this.of(request) ? this.behind(rest[0]) : undefined;
     if (theirs) return this.pass(request, theirs, server);
@@ -387,14 +424,15 @@ export class Visitors {
         return Response.json({ ok: true });
       }
       if (request.method !== 'POST') return Response.json({ error: '' }, { status: 405 });
-      // Another tab was faster.
-      if (id) return this.enter(request, id);
-      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown; lang?: unknown };
+      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown; lang?: unknown; title?: unknown; text?: unknown };
       const lang = said.lang === 'en' ? 'en' : 'zh';
+      // Another tab was faster, or they came back to the first page.
+      if (id) { this.begin(id, said, lang); return this.enter(request, id); }
       if (lang === 'en') await this.inEnglish();
       const token = this.make(from, lang);
       if (!token) return Response.json({ error: 'full' }, { status: 503 });
       this.introduce(hash(token), said, lang);
+      this.begin(hash(token), said, lang);
       return this.enter(request, hash(token), token);
     }
     if (id) {
@@ -406,6 +444,9 @@ export class Visitors {
 
     if (request.method !== 'GET' && request.method !== 'HEAD' || area === 'sync') return Response.json({ error: 'login' }, { status: 401 });
     if (request.headers.get('sec-fetch-dest') === 'document' && !/^(?:docs|read|draft|n|widget|media|face)$/u.test(area ?? '') && !this.room(this.from(request, server))) return full(request);
+    // Whatever of the app they asked for, first they see what it is. From there they go on to it.
+    const opens = pathname === '/' || (request.headers.get('accept') ?? '').includes('text/html');
+    if (opens && !/^(?:api|docs|privacy|read|draft|n|widget|media|face|assets)$/u.test(area ?? '') && !/\.\w+$/u.test(pathname)) return (await this.pages.front(request, true))!;
     const answer = await this.demo.fetch(request, { upgrade: () => null, wait: () => undefined }) as Response;
     // Posts nobody wrote are not for a search engine. What is, share.ts says.
     if (area === 'read' || area === 'draft') answer.headers.set('X-Robots-Tag', 'noindex');

@@ -989,8 +989,6 @@ a.use:hover { background: var(--hover); }
 .door-ask header .logo { margin-bottom: 10px; }
 .door-ask h1 { font: 500 34px/46px 'Source Serif 4 Variable', 'Noto Serif SC Variable', 'Songti SC', serif; overflow-wrap: anywhere; text-wrap: balance; text-autospace: normal; transition: opacity 300ms; }
 .door-ask h1:not([data-here]) { opacity: 0; }
-/* The first words anybody reads: large, and broken where they are said to be. */
-.door-hello h1 { font-size: var(--size-hello); line-height: 1.24; max-width: 8em; text-wrap: wrap; white-space: pre-line; }
 .door-ask h1:focus { outline: none; }
 /* The name large, and what is to be done with it small over it. */
 .door-ask h1:has(b) { color: var(--ink-2); font: 450 15px/22px var(--sans); }
@@ -1039,8 +1037,6 @@ a.use:hover { background: var(--hover); }
 .door-ask footer > .door-other { order: 2; border: var(--hair) solid var(--edge); color: var(--ink); font-weight: 500; }
 .door-ask footer > .door-less, .door-ask footer > .door-less:hover { height: 32px; padding: 0; background: none; font-size: 13px; }
 .door-ask footer > :is(p, div) { flex: 1 0 100%; order: 3; }
-.door-policy { display: flex; align-items: center; height: 32px; color: var(--ink-2); font: var(--font-ui); }
-.door-policy:hover { color: var(--ink); }
 .door-less:hover { text-decoration: underline; text-underline-offset: 4px; }
 .door-ask [aria-disabled] { opacity: 0.55; cursor: default; }
 .door-ask :is(button, a):focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
@@ -1071,7 +1067,6 @@ a.use:hover { background: var(--hover); }
   /* All of it stands on the line the stone is on, and what can be typed in or pressed is as wide as the rest. */
   .door-ask { --field: var(--size-end); width: min(420px, 100%); margin-left: 0; text-align: center; }
   .door-ask header { justify-items: center; }
-  .door-hello p { font: var(--font-touch-second); text-wrap: balance; }
   .door-box input { padding: 0 var(--space-4); border-radius: calc(var(--size-end) / 2); font-size: 16px; }
   /* A label begins where the words in its field do, and so does what is said under it. */
   .door-field { text-align: start; }
@@ -1080,14 +1075,13 @@ a.use:hover { background: var(--hover); }
   /* As round as the fields. */
   .door-ask footer > :is(.button-main, .door-other) { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); corner-shape: round; }
   .door-ask footer > .button-main { flex: 1 0 100%; margin: 0; }
-  .door-ask footer > :is(.door-less, .door-policy) { order: 2; margin-inline: auto; }
+  .door-ask footer > .door-less { order: 2; margin-inline: auto; }
   .maker { grid-row: 4; justify-self: stretch; justify-content: center; margin: 24px 0 0; }
   .maker p { display: none; }
   /* For a finger. */
-  .door-ask footer > .door-less, .door-ask footer > .door-less:hover, .door-policy, .door .door-tongue button { height: var(--size-touch); }
+  .door-ask footer > .door-less, .door-ask footer > .door-less:hover, .door .door-tongue button { height: var(--size-touch); }
   .door-box .button { --h: var(--size-end); }
-  .door-policy { font: var(--font-touch-second); }
-}
+  }
 @media (prefers-reduced-motion: reduce) { .door-ask { animation: none; } }
 .login { display: grid; gap: 14px; justify-items: center; align-content: center; min-height: var(--tall); padding: 24px; color: var(--ink-2); text-align: center; }
 .login h1 { font-size: 20px; font-weight: 600; color: var(--ink); }
