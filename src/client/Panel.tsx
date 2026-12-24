@@ -246,13 +246,13 @@ function Authors({ post, onChange }: { post: Post; onChange: (authors: string[])
   return <AuthorPick post={post} onChange={onChange} className="trait-is"><Names of={authorsOf(post, settings)} /></AuthorPick>;
 }
 
-export function AuthorPick({ post, onChange, className, children }: { post: Post; onChange: (authors: string[]) => void; className?: string; children: React.ReactNode }) {
+export function AuthorPick({ post, onChange, className, title, children }: { post: Post; onChange: (authors: string[]) => void; className?: string; title?: string; children: React.ReactNode }) {
   const settings = useSettings();
   const them = authorsOf(post, settings);
   const now = them.map(({ id }) => id);
   const label = [t('Author'), them.map(({ name }) => name || t('Untitled')).join(', ')].filter(Boolean).join(': ');
   return (
-    <Pop label={t('Author')} button={(props) => <button type="button" className={className} aria-label={label} {...props}>{children}</button>}>
+    <Pop label={t('Author')} button={(props) => <button type="button" className={className} title={title} aria-label={label} {...props}>{children}</button>}>
       {(close) => (
         <Menu
           onDone={close}

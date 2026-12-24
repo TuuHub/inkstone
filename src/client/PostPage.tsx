@@ -25,7 +25,7 @@ import { Facts } from './Facts.tsx';
 import { FindBar, isSought, useSought } from './FindBar.tsx';
 import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
-import { Area, lengthOf, Names, useSign } from './parts.tsx';
+import { Area, Face, lengthOf, useSign } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
 import { useQuiet } from './quiet.ts';
 import { Paper } from './paper/Paper.tsx';
@@ -117,7 +117,6 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // A note has no readers, so there is nothing to put out or to look at.
   const room = useRoom(post);
   const note = room.kind === 'notes';
-  const sign = useSign(post);
   /** As it was last looked at, where there is room for that. A note is on no site, so what there is to see is how it lies on paper. */
   const usual: View = note ? 'paper' : narrow || (last === 'beside' && !wide) ? 'page' : last;
   const speaksFor = useSpeaksFor(post);
@@ -360,9 +359,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               onMore={takeWhole}
             /></h1>
             <p className="meta">
+              <Byline post={post} fixed={!writes} />
               {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}
-              {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
-              {!post.live && tellsState(room) && (hasSteps(room) || sign !== 'writing') && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} className="meta-state" />}
               {speaksFor.length > 0 && <span className="meta-for"><Icon name="bot" />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
               {begins && <Follows post={post} bare={narrow} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
@@ -477,18 +475,24 @@ function Path({ post }: { post: Post }) {
   );
 }
 
-/** Whose name the readers see over it, changed by a press. */
+/** Whose it is, as a face, and how far along: the panel is not always open. Without a word for that the name stands there. */
 function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixed: boolean }) {
   const { sync } = useWorld();
   const settings = useSettings();
-  const authors = authorsOf(post, settings);
-  const names = <Names of={authors} />;
-  if (fixed) return authors.length ? <span className="meta-by">{names}</span> : null;
-  if (!authors.length) return <button type="button" onClick={() => go(to.settings('site'))}><Icon name="user" />{t('Add author')}</button>;
+  const room = useRoom(post);
+  const sign = useSign(post);
+  const authors = room.kind === 'notes' ? [] : authorsOf(post, settings);
+  const says = !post.live && tellsState(room) && (hasSteps(room) || sign !== 'writing');
+  const names = listed(authors.map(({ name }) => name || t('Untitled')));
+  const faces = <><span className="whose">{authors.map((author) => <Face key={author.id} of={author} size={16} />)}</span>{!says && names}</>;
+  if (!authors.length && !says) return null;
   return (
-    <AuthorPick post={post} onChange={(ids) => sync.update('post', post.id, { authors: ids })} className="meta-by">
-      {names}
-    </AuthorPick>
+    <span className="meta-by">
+      {authors.length > 0 && (fixed || (!post.authors.length && isLent(post.space))
+        ? <span title={names}>{faces}</span>
+        : <AuthorPick post={post} onChange={(ids) => sync.update('post', post.id, { authors: ids })} title={names}>{faces}</AuthorPick>)}
+      {says && <StageWord post={post} fixed={fixed || Boolean(post.archivedAt)} bare className="meta-state" />}
+    </span>
   );
 }
 

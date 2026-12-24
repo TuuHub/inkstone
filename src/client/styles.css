@@ -1111,13 +1111,16 @@ a.use:hover { background: var(--hover); }
 .title, .prose { font-family: var(--writing); text-autospace: var(--between); }
 /* A letter this large has room of its own at its side, and a disc looks set in: both go out by as much, so that all lines begin at one edge. */
 .column > h1 > .title { translate: -0.03em; }
-.meta > .meta-by:first-child { translate: -0.5px; }
-.meta > .meta-state:first-child { translate: -1.5px; }
 .title { font-size: calc(var(--words) * 1.75); font-weight: 600; line-height: 1.36; letter-spacing: -0.012em; }
 :root:not([data-font='sans']) .title, :root:not([data-font='sans']) .prose h2 { letter-spacing: 0; }
 textarea.title::placeholder { opacity: 0.45; }
-.meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-5); margin: var(--space-2) 0 var(--space-6); font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: calc(var(--space-1) - var(--space-6)) 0 var(--space-6); font: var(--font-ui); }
+.column > h1:has(> .title) { margin-bottom: var(--space-6); }
+/* Small and grey, close to the title and well away from the text. */
+.meta { margin: calc(var(--space-2) - var(--space-6)) 0 var(--space-8); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.meta:empty { display: none; }
+.title + .meta { margin-top: var(--space-2); }
+.facts { margin: calc(var(--space-3) - var(--space-6)) 0 var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); font: var(--font-ui); }
+.meta:not(:empty) + .facts { margin-top: calc(var(--space-4) - var(--space-8)); }
 .facts li { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; max-width: 100%; }
 .facts .fact-name { flex: none; max-width: 40vw; color: var(--ink-3); }
 .facts button { display: inline-flex; align-items: center; gap: var(--space-1); margin: calc(-1 * var(--space-half)) calc(-1 * var(--space-1)); padding: var(--space-half) var(--space-1); border-radius: var(--radius-xs); transition: color var(--quick), background var(--quick); }
@@ -1156,8 +1159,13 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-insert .button:is(:hover, [aria-expanded='true']) { color: var(--ink); }
 
 .meta button { display: inline-flex; align-items: center; gap: var(--space-1); margin: calc(var(--space-half) * -1) calc(var(--space-2) * -1); padding: var(--space-half) var(--space-2); border-radius: calc(var(--size-s) / 4); color: var(--ink-2); }
-:is(.meta-by, .meta-for, .meta-state) { display: inline-flex; align-items: center; gap: var(--space-1); }
-.meta-by { gap: calc(var(--size-s) / 4) !important; color: var(--ink) !important; }
+.meta-for { display: inline-flex; align-items: center; gap: var(--space-1); }
+.meta-by { --near: calc(var(--size-s) / 4); display: inline-flex; align-items: center; gap: var(--near); min-width: 0; color: var(--ink-2); }
+.meta-by > * { display: inline-flex; align-items: center; gap: var(--near); min-width: 0; }
+.meta-by > button { margin: calc(var(--space-half) * -1) calc(var(--near) / -2); padding: var(--space-half) calc(var(--near) / 2); }
+.meta-by > :not(.meta-state):first-child { translate: -0.5px; }
+.meta-by .whose { --face: 14px; --over: 4px; }
+.meta-by .whose > .face { width: var(--face) !important; height: var(--face) !important; translate: none; }
 .meta button:hover { background: var(--hover); color: var(--ink); }
 .prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
 :root[data-font='mono'] .prose { font-size: calc(var(--words) - 1px); }
@@ -2399,8 +2407,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* What is to be done stands under what it is about. */
   .want { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--space-3); }
   .want-text { flex: 1 0 calc(100% - 34px - 2 * var(--space-2)); padding-right: 0; }
-  /* Of three and more the faces are enough, or they take the whole line. */
-  .meta-by > .whose:has(> :nth-child(3)) + span { position: absolute; clip-path: inset(50%); }
 }
 
 @media (pointer: coarse) {
@@ -2408,6 +2414,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   :is(input, textarea):not(.title, .tag-page > .line > *, .block-page > header .line > *) { font-size: max(16px, calc(15px * var(--type))) !important; }
   /* So what stands beside such a field over a text goes with it. */
   :is(.meta, .facts) { font: var(--font-touch-second); }
+  .meta-by .whose { --face: 16px; }
   :is(.dialog-block .button, .want > .button, .fill-picture .button) { --h: var(--size-finger); }
   .sites { --h: var(--size-finger); --round: calc(var(--h) / 2); --sides: var(--space-4); }
   /* What scrolls is as high as a finger needs, over the edges of what is seen of it. */

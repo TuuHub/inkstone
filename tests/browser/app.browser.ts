@@ -712,7 +712,8 @@ test.describe('on a tablet', () => {
     await more.tap();
     await page.getByRole('menuitem', { name: 'Properties' }).tap();
     const under = page.locator('.under .panel');
-    // A press while it still comes up is scrolled to, and scrolling puts it away.
+    // What it aims at has to stand still: a second try scrolls there first, and scrolling puts the sheet away. So it is up, and its last row has come.
+    await expect(under.getByRole('button', { name: 'Linked from' })).toBeVisible();
     await page.locator('.under').evaluate(async (of) => { await Promise.all(of.getAnimations().map(({ finished }) => finished)); });
     await under.getByRole('button', { name: 'Ready' }).tap();
     await page.getByRole('menuitemradio', { name: 'Writing' }).tap();
@@ -1346,7 +1347,9 @@ test('over a text there is a way back, and under its title only who and how far'
   await expect(textOf(page)).toBeVisible();
   // How long it is stands in the corner, and what adds a cover comes with the pointer.
   await expect(page.locator('.length')).toHaveText(/^[\d,]+ words$/u);
-  await expect(page.locator('.meta')).not.toContainText(/words|Edited|cover/u);
+  // A face and a word: whose it is, and how far along.
+  await expect(page.locator('.meta')).toHaveText('Revising');
+  await expect(page.locator('.meta').getByRole('button', { name: 'Author: Ada' })).toBeVisible();
   const add = page.getByRole('button', { name: 'Add cover' });
   await page.mouse.move(5, 5);
   await expect(add).toHaveCSS('opacity', '0');
