@@ -1,15 +1,17 @@
-# inkstone-text
+# @tuuhub/inkstone/text
 
 What a blog post is made of, for [Tiptap 3](https://tiptap.dev): the blocks, Markdown in
 and out, and the HTML of it. Made for [Inkstone](https://github.com/TuuHub/inkstone), and
 of use wherever posts are kept as documents and not as strings. It needs no browser.
 
 ```sh
-npm install inkstone-text @tiptap/core @tiptap/pm
+npm install @tuuhub/inkstone @tiptap/core @tiptap/pm @tiptap/starter-kit @tiptap/markdown @tiptap/static-renderer \
+  @tiptap/extension-code-block @tiptap/extension-hard-break @tiptap/extension-heading \
+  @tiptap/extension-list @tiptap/extension-paragraph @tiptap/extension-table
 ```
 
 ```ts
-import { cardStyles, Texts } from 'inkstone-text';
+import { cardStyles, Texts } from '@tuuhub/inkstone/text';
 
 const texts = new Texts();
 const doc = texts.fromMarkdown('## Rain\n\nIt **rained**[^1], and $e^{i\\pi} = -1$.\n\n[^1]: All day.');
@@ -71,7 +73,7 @@ texts.html(doc, { numbering: 'Question {n}' });
 ## What is wrong with a text
 
 ```ts
-import { findProblems, songRule, told } from 'inkstone-text';
+import { findProblems, songRule, told } from '@tuuhub/inkstone/text';
 
 for (const { from, to, note } of findProblems(doc)) console.log(from, to, told(note));
 // 1 15 [^2] has no note
@@ -91,17 +93,17 @@ findProblems(doc, {
 
 ## In an editor
 
-`inkstone-text/extensions` has the same blocks for Tiptap. `postNodes()` is all of them, `textNodes()` only
+`@tuuhub/inkstone/text/extensions` has the same blocks for Tiptap. `postNodes()` is all of them, `textNodes()` only
 prose, and each is there by its name, to give it a view of your own:
 
 ```ts
 import { Editor } from '@tiptap/core';
-import { bringMaths, postNodes } from 'inkstone-text/extensions';
+import { bringMaths, postNodes } from '@tuuhub/inkstone/text/extensions';
 
 new Editor({ element, extensions: postNodes() });
 
 // What draws formulas is large, so it comes when you ask for it.
-bringMaths((await import('inkstone-text/temml')).byTemml);
+bringMaths((await import('@tuuhub/inkstone/text/temml')).byTemml);
 ```
 
 Both take the same options as `new Texts()`:
@@ -118,11 +120,11 @@ Both take the same options as `new Texts()`:
 
 ## In a Yjs document
 
-With `yjs` and `@tiptap/y-tiptap` installed, `inkstone-text/yjs` reads and writes the text that Tiptap's
+With `yjs` and `@tiptap/y-tiptap` installed, `@tuuhub/inkstone/text/yjs` reads and writes the text that Tiptap's
 collaboration shares:
 
 ```ts
-import { readShared, textIn, writeShared } from 'inkstone-text/yjs';
+import { readShared, textIn, writeShared } from '@tuuhub/inkstone/text/yjs';
 
 const shared = textIn(ydoc);
 const before = readShared(shared, texts.schema);

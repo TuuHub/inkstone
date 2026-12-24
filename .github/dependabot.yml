@@ -17,7 +17,7 @@ updates:
       - { dependency-name: marked, versions: ['>=18'] }
 
   - package-ecosystem: bun
-    directories: [/packages/astro, /packages/client, /packages/site]
+    directory: /packages/astro
     schedule: { interval: monthly }
     groups:
       packages:

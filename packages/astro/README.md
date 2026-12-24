@@ -1,10 +1,10 @@
-# inkstone-astro
+# @tuuhub/inkstone/astro
 
 Posts written in [Inkstone](https://github.com/TuuHub/inkstone), as a content
 collection of an Astro site. For Astro 6 and later.
 
 ```sh
-npm install inkstone-astro
+npm install @tuuhub/inkstone
 ```
 
 Put the site key, from Settings, Sites in Inkstone, into `.env` as
@@ -12,7 +12,7 @@ Put the site key, from Settings, Sites in Inkstone, into `.env` as
 
 ```ts
 // src/inkstone.ts
-import { inkstone } from 'inkstone-astro';
+import { inkstone } from '@tuuhub/inkstone/astro';
 
 export const ink = inkstone({
   url: 'https://your-inkstone',
@@ -49,7 +49,7 @@ there by their names too, such as `rating`. The collection's `schema` picks from
 has other names, say so:
 
 ```ts
-import { dataOf, inkstone } from 'inkstone-astro';
+import { dataOf, inkstone } from '@tuuhub/inkstone/astro';
 
 inkstone({
   …,

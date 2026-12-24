@@ -1,13 +1,13 @@
-# inkstone-widgets
+# @tuuhub/inkstone/widgets
 
 Takes the React component or the HTML a model wrote and gives back one page that runs by itself, for a frame that is shut in. The frame has its height before anything loads, goes light and dark with your page, and grows when somebody opens something in it.
 
 ```sh
-npm install inkstone-widgets
+npm install @tuuhub/inkstone
 ```
 
 ```ts
-import { makeWidget } from 'inkstone-widgets';
+import { makeWidget } from '@tuuhub/inkstone/widgets';
 
 const { page, title, notes } = await makeWidget(answer);
 await writeFile('counter.html', page);
@@ -25,7 +25,7 @@ await writeFile('counter.html', page);
 ## Putting it in a page
 
 ```ts
-import { holdAll, measure, roomFor, SANDBOX } from 'inkstone-widgets/host';
+import { holdAll, measure, roomFor, SANDBOX } from '@tuuhub/inkstone/widgets/host';
 
 // Once, in any browser: how tall it is at eleven widths, or an empty list when it
 // fills what it is given, which is 16:9. Keep the list.
@@ -44,7 +44,7 @@ With `holdAll('iframe[data-widget]')` every widget goes with the light behind it
 By itself a page has its libraries inside: 300 KB with React, 2 MB with charts. Where many are kept, keep each library once:
 
 ```ts
-import { policyFor, renew, widgetMaker } from 'inkstone-widgets';
+import { policyFor, renew, widgetMaker } from '@tuuhub/inkstone/widgets';
 
 const make = widgetMaker({
   // A script as bytes. Say where it can be loaded from: https://…/libraries/….js
@@ -55,7 +55,7 @@ const make = widgetMaker({
 | | |
 | --- | --- |
 | `keep(script)` | Keeps a library, and gives its address. |
-| `read(file)` | Gives a file of `inkstone-widgets/parts`. Needed where the package's own folder cannot be read, such as in a bundle or on Cloudflare |
+| `read(file)` | Gives a file of `@tuuhub/inkstone/widgets/parts`. Needed where the package's own folder cannot be read, such as in a bundle or on Cloudflare |
 | `fetch(address, { headers, signal })` | Asks for libraries and fonts out in the world |
 
 Give a page out with `Content-Security-Policy: ${policyFor('https://…/libraries/')}`, so that it is as shut in when somebody opens it by itself. `renew(page)` puts the script of today into a page made with an older version, so that both sides go on understanding each other.

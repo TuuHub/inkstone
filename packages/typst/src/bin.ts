@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npx inkstone-typst public/typst
+// npx @tuuhub/inkstone typst public/typst
 
 import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url';
 
 import { gather } from './gather.ts';
 
-const [folder] = process.argv.slice(2);
-if (!folder || folder.startsWith('-')) {
-  console.error('Say where to put Typst and its fonts, in a folder your site gives out:\n\n  npx inkstone-typst public/typst\n');
+const [part, folder] = process.argv.slice(2);
+if (part !== 'typst' || !folder || folder.startsWith('-')) {
+  console.error('Say where to put Typst and its fonts, in a folder your site gives out:\n\n  npx @tuuhub/inkstone typst public/typst\n');
   process.exit(1);
 }
 try {

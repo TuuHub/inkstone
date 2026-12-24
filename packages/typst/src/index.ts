@@ -1,5 +1,5 @@
 // A text on paper, by Typst: what a page is in it, what somebody wrote in it,
-// and how the pages are set up. Making a PDF of it is in `inkstone-typst/browser`.
+// and how the pages are set up. Making a PDF of it is in `@tuuhub/inkstone/typst/browser`.
 
 export { texOf } from './read-maths.ts';
 export { fromTypst, type Read } from './read.ts';
