@@ -1,6 +1,6 @@
 """The letters of the first page. What is large stands in Fraunces and in 猫啃网风雅宋
-(MaokenFengYaSong), what is written further down in Source Serif 4 and Noto Serif SC,
-the formula in STIX Two Math. All of them are under the SIL Open Font License. What the page is read with comes
+(MaokenFengYaSong), what is written further down in Source Serif 4 and Noto Serif SC.
+All of them are under the SIL Open Font License. What the page is read with comes
 inside it, cut to what it says, so that no word is ever seen to change its face.
 Whoever writes in the headline gets the rest of the Chinese in slices, as they need them.
 
@@ -25,7 +25,6 @@ FRAUNCES = EXTRA / '@fontsource-variable/fraunces/files/fraunces-latin-full-norm
 SOURCE = FONTS / '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2'
 INTER = FONTS / '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'
 NOTO = FONTS / '@fontsource/noto-serif-sc/files/noto-serif-sc-chinese-simplified-500-normal.woff2'
-STIX = FONTS / '@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2'
 RANGES = FONTS / '@fontsource-variable/noto-serif-sc/unicode.json'
 ASCII = ''.join(map(chr, range(0x20, 0x7f))) + ' ·–—‘’“”…'
 SAID = json.loads(subprocess.check_output(['bun', '-e', f"const {{ WORDS, serif }} = await import('{HERE}/words.ts'); console.log(JSON.stringify(Object.fromEntries(Object.entries(WORDS).map(([tongue, of]) => [tongue, serif(of)]))))"]))
@@ -72,7 +71,6 @@ if __name__ == '__main__':
     cut(at(FRAUNCES, wght=560, opsz=144, SOFT=0, WONK=1), ASCII, HERE / 'latin-large.woff2')
     cut(at(INTER, wght=(400, 600)), ASCII, HERE / 'latin-plain.woff2')
     cut(at(SOURCE, wght=440, opsz=20), ASCII, HERE / 'latin-text.woff2')
-    cut(TTFont(STIX), 'N=∫0Lndx𝑁𝐿𝑛𝑑𝑥', HERE / 'math.woff2')
     for tongue, kinds in SAID.items():
         for kind, text in kinds.items():
             letters = ''.join(sorted({letter for letter in text if ord(letter) >= 0x2e80 or letter in '“”'}))

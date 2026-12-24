@@ -50,7 +50,7 @@ test('the first page can be read without a script, and is as wide as a phone', a
   const context = await browser.newContext({ baseURL, locale: 'zh-CN', viewport: { width: 360, height: 640 }, javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('/');
-  for (const name of ['和喜欢的人写', '和 AI Agent 写', '一条笔记', '舟中究竟几人']) await expect(page.getByRole('heading', { name })).toBeVisible();
+  for (const name of ['和喜欢的人写', '和 AI Agent 写', '一条笔记', '船上有三个人']) await expect(page.getByRole('heading', { name })).toBeVisible();
   await expect(page.getByText('湖中焉得更有此人').first()).toBeVisible();
   await context.close();
 });

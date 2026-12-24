@@ -23,12 +23,9 @@ import type { Part, Tongue, Words } from './words.ts';
 /** Whose face is whose: the two who come are drawn as in the demo (library.ts). */
 const FACES = { me: 5, guest: 44, mate: 31, 'friend-0': 128, 'friend-1': 77 };
 const SOURCE = 'https://github.com/TuuHub/inkstone';
-const FORMULA = String.raw`$$ N = \int_0^L n \, dx $$`;
-/** The same, set by the browser itself. */
-const SET = '<math display="block"><mi>N</mi><mo>=</mo><msubsup><mo largeop="true">∫</mo><mn>0</mn><mi>L</mi></msubsup><mi>n</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>x</mi></math>';
 
 export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: Tongue; words: Words; asset: (name: string) => string; docs: (id: string) => string; privacy: string }): string {
-  const { acts, text, advice, site, kinds, paper, net, share } = words;
+  const { acts, text, advice, site, kinds, piece, net, share } = words;
   /** As the app itself says it. */
   const app = (said: keyof typeof zh) => (tongue === 'zh' ? zh[said] : said.replace(/@.*$/u, ''));
   const Lines = ({ of, stay = 0 }: { of: string[]; stay?: number }) => of.map((line, at) => <span key={line} className="line" data-stays={at < stay ? '' : undefined}>{line}{at < of.length - 1 && ' '}</span>);
@@ -172,17 +169,15 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
             <h2 data-kinds=""><Lines of={kinds.title} /></h2>
             <p>{kinds.about}</p>
           </section>
-          <article className="thesis">
-            <Set as="h3" raw={paper.title}>{paper.title}</Set>
-            <Set as="p" className="by" raw={paper.by}>{paper.by}</Set>
-            <Set as="p" className="about" raw={paper.about}>{paper.about}</Set>
-            <Set as="p" raw={paper.leads.map(([said]) => said).join('')}>{paper.leads.map(([said, letter]) => (letter ? <i key={said}>{said}</i> : said))}</Set>
-            <Set className="formula" raw={FORMULA}>
-              <span dangerouslySetInnerHTML={{ __html: SET }} /><b>(1)</b>
+          <article className="piece">
+            <Set as="h3" raw={piece.title}>{piece.title}</Set>
+            <Set as="p" className="by" raw={piece.by}>{piece.by}</Set>
+            <Set as="p" raw={piece.about}>{piece.about}</Set>
+            <Set className="facts" raw={piece.table.map((row) => <span key={row[0]}>{`| ${row.join(' | ')} |`}</span>)}>
+              <table><tbody>{piece.table.map(([name, does]) => <tr key={name}><th scope="row">{name}</th><td>{does}</td></tr>)}</tbody></table>
             </Set>
-            <Set className="facts" raw={paper.table.map((row) => <span key={row[0]}>{`| ${row.join(' | ')} |`}</span>)}>
-              <table><tbody>{paper.table.map(([name, ...found]) => <tr key={name}><th scope="row">{name}</th>{found.map((one) => <td key={one}>{one}</td>)}</tr>)}</tbody></table>
-            </Set>
+            <Set as="p" raw={piece.says}>{piece.says}</Set>
+            <Set className="quote" raw={`> ${piece.quote}`}><q>{piece.quote}</q></Set>
           </article>
 
           <section className="last">

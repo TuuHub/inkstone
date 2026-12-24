@@ -62,7 +62,6 @@ export async function openFront(pages: Pages): Promise<Front> {
       face('large latin', (tongue === 'en' ? inside : asset)('latin-large.woff2'), latin),
       ...(tongue === 'zh' ? [face('large han', inside('han-large.woff2'), ranges(read('letters-large.txt'))), face('text han', asset('han-text.woff2'), han)] : []),
       face('text latin', asset('latin-text.woff2'), latin),
-      face('formula', asset('math.woff2'), 'U+0-1FFFFF'),
     ].join('');
   };
   // The rest of the large letters, for whoever writes over the headline.

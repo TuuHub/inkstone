@@ -118,7 +118,7 @@ function plan(group: SVGGElement[], from: number, to: number) {
 
 function tell(story: HTMLElement): void {
   const stage = one('.stage', story);
-  const [paper, canvas, mends, correction, sheet, answer, publish, thesis, stoneAtEnd, share, yours, address, device, state] = [one('.paper', stage), one<HTMLCanvasElement>('.water', stage), one('.mends', stage), one('.correction', stage), one('.sheet', stage), one<HTMLButtonElement>('.answer', stage), one<HTMLButtonElement>('.publish', stage), one('.thesis', stage), one('[data-stone="last"]', stage), one('[data-share]', stage), one('[data-yours]', stage), one('.address', stage), one('.far', stage), one('.state', stage)];
+  const [paper, canvas, mends, correction, sheet, answer, publish, piece, stoneAtEnd, share, yours, address, device, state] = [one('.paper', stage), one<HTMLCanvasElement>('.water', stage), one('.mends', stage), one('.correction', stage), one('.sheet', stage), one<HTMLButtonElement>('.answer', stage), one<HTMLButtonElement>('.publish', stage), one('.piece', stage), one('[data-stone="last"]', stage), one('[data-share]', stage), one('[data-yours]', stage), one('.address', stage), one('.far', stage), one('.state', stage)];
   const [stones, fill, hill] = [all('[data-stone]', stage), one('.fill', stage), one<HTMLImageElement>('.hill img', stage)];
   const pond = one<HTMLCanvasElement>('.pool', stage);
   const hands = gather(stage);
@@ -155,8 +155,8 @@ function tell(story: HTMLElement): void {
   const is = { far: 0, told: 0, sent: 0, full: 0, sunk: 0, gone: 0 };
   let [going, spent, frame, last, clock, touched] = [false, false, 0, 0, 0, 0];
   let arrived: (() => void)[] = [];
-  /** What became of what the agents found, which of the two is on the paper, and since when somebody is under water. */
-  let [choice, kind, under]: ['taken' | 'left' | null, 'note' | 'paper' | null, number] = [null, null, -1];
+  /** What became of what the agents found, which of the two is seen, and since when somebody is under water. */
+  let [choice, kind, under]: ['taken' | 'left' | null, 'note' | 'post' | null, number] = [null, null, -1];
   /** Whether there is a net, if it was they who said so. */
   let net: 'on' | 'off' | null = null;
   const joined = () => (net ? net === 'on' : is.told < BEGINS.write + CUT || is.told >= BEGINS.write + JOINS);
@@ -289,7 +289,7 @@ function tell(story: HTMLElement): void {
       address.style.setProperty('--away', `${button.x - box.left - address.offsetLeft}px ${button.y - box.top - address.offsetTop - address.offsetHeight / 2}px`);
     }
     if (now?.[0] !== 'kinds') kind = null;
-    mark(thesis, 'set', kind ? kind === 'paper' : is.told >= BEGINS.kinds + SET);
+    mark(piece, 'set', kind ? kind === 'post' : is.told >= BEGINS.kinds + SET);
     // By night one goes down into the dark, so the stone is full of it from the start.
     water.full = !atEnd() && night.matches ? 1 : is.full;
     water.ink = atEnd() ? 0 : going ? 1 : ink;
@@ -569,7 +569,7 @@ function tell(story: HTMLElement): void {
   const among = (name: string, does: (value: string) => void) => { const buttons = all(`[data-${name}]`, stage).filter(({ tagName }) => tagName === 'BUTTON'); for (const button of buttons) button.addEventListener('click', () => { for (const each of buttons) each.setAttribute('aria-pressed', String(each === button)); does(button.dataset[name]!); go(); }); };
   among('look', (value) => { stage.dataset.look = value; });
   publish.addEventListener('click', () => { seed = middle(publish.getBoundingClientRect()); const [, from] = SCENES.find(([name]) => name === 'site')!; scrollTo({ top: story.offsetTop + (from + 0.12) * high, behavior: 'instant' }); });
-  all('[data-kinds] .line', stage).forEach((line, at) => line.addEventListener('click', () => { kind = at ? 'paper' : 'note'; go(); }));
+  all('[data-kinds] .line', stage).forEach((line, at) => line.addEventListener('click', () => { kind = at ? 'post' : 'note'; go(); }));
 
   // Whoever moves or presses anywhere moves the water there.
   const moves = (x: number, y: number, mouse: boolean) => { if (!mine.there) mine.was = { x, y }; Object.assign(mine, { x, y, there: true, mouse }); go(); };
