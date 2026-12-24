@@ -277,15 +277,27 @@ const PACKED = 64 * 1024;
 
 /** What was said before, and the same in fewer messages. Most are told what the one before them was. */
 let last: { all: Word[]; fewer: Word[] } = { all: [], fewer: [] };
+/**
+ * Those to hang up on, and with which words, if any. Bun says that a line is gone while it is being closed. What came by it is
+ * heard then, and the others are told that they left, so nothing else may be halfway done.
+ */
+const going = new Map<Socket, { code: number; reason?: string } | null>();
+function hangUp(): void {
+  for (const [socket, end] of going) {
+    going.delete(socket);
+    if (end) socket.close(end.code, end.reason); else socket.terminate();
+  }
+}
 function put(socket: Socket, all: Word[]): void {
-  if (socket.readyState !== WebSocket.OPEN) return;
+  if (socket.readyState !== WebSocket.OPEN || going.has(socket)) return;
   if (all.length !== last.all.length || all.some((word, index) => word !== last.all[index])) last = { all, fewer: inFewer(all) };
   const said = last.fewer;
   const isLeftOut = socket.cork(() => said.some((word) => (typeof word === 'string' || word instanceof Uint8Array) && socket.send(word as string, word.length > PACKED) === 0));
   const end = said.at(-1);
   // Too much was waiting. The page has to start over, or it would never know.
-  if (isLeftOut) socket.terminate();
-  else if (typeof end === 'object' && 'code' in end) socket.close(end.code, end.reason);
+  if (isLeftOut) going.set(socket, null);
+  else if (typeof end === 'object' && 'code' in end) going.set(socket, end);
+  if (going.size) see();
 }
 /** What was said holds. It goes out, but for what can wait where something of the kind went out just before. */
 function tellAll(): void {
@@ -345,6 +357,7 @@ function go(): void {
     if (all.length) see(); else heard.delete(library);
   }
   tellAll();
+  hangUp();
 }
 
 export const sockets: Bun.WebSocketHandler<Peer> = {
@@ -401,6 +414,6 @@ export function start(config: Config, { folder = DATA, db = openDatabase(join(fo
   app.words.again();
   for (const timer of [clock, reader, again]) timer.unref();
   const stop = server.stop.bind(server);
-  server.stop = (now) => { for (const timer of [clock, reader, again]) clearInterval(timer); tellAll(); tellLater(); return stop(now); };
+  server.stop = (now) => { for (const timer of [clock, reader, again]) clearInterval(timer); tellAll(); tellLater(); hangUp(); return stop(now); };
   return { app, server };
 }
