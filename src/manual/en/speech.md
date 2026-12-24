@@ -30,7 +30,7 @@ With a custom service, the style is sent as `instructions`. Not every service fo
 
 ## Read a post out
 
-Press **Speech** at the top of a post. The column lists its paragraphs.
+Choose **Speech** under `⋯` at the top right of a post. The column lists its paragraphs.
 
 - Press play beside a paragraph to generate and hear only that one.
 - Press **Generate** at the bottom for the rest. Beside it stands how many paragraphs are left, how long they are and about what they cost.
