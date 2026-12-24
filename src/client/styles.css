@@ -1879,7 +1879,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .margin-none { width: calc(var(--aside) - 1px); padding: calc(var(--strip, 48px) + var(--space-3)) var(--space-5); color: var(--ink-3); }
 
 .remark { padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); outline: 0; }
-.margin-in > .remark { position: absolute; top: 0; left: 8px; right: 16px; box-shadow: var(--shadow-edge); background: var(--page); cursor: pointer; }
+.margin-in > .remark { position: absolute; top: 0; left: var(--space-5); right: var(--space-5); box-shadow: var(--shadow-edge); background: var(--page); cursor: pointer; }
 /* They glide when one makes room for another, and simply are where they are at first. */
 .margin-in > .remark[data-moves] { transition: translate var(--slow) var(--ease), box-shadow var(--quick); }
 .margin-in > .remark:hover { box-shadow: var(--shadow-edge-2); }
