@@ -22,6 +22,7 @@ import type { Shelf } from './blocks.ts';
 import { blockTools, namedBlocks, ownBlocks } from './block-tools.ts';
 import { widgetTools } from './widget-tools.ts';
 import type { Widgets } from './widgets.ts';
+import type { Words } from './words.ts';
 import type { Config } from './config.ts';
 import { conventionsOf, rulesIn, spacesUnder, textIn, toldOf, withRules } from './conventions.ts';
 import type { Drafts } from './drafts.ts';
@@ -144,11 +145,33 @@ const onPaper = ({ sheet, numbering, facts }: Partial<Rules>): { sheet?: Record<
 const BY_LANGUAGE = ['title', 'excerpt', 'seoTitle', 'seoDescription'] as const;
 const creditsOf = ({ credits }: Post) => credits.map(({ ai, note }) => ({ model: ai, note }));
 /** What stands in a list, by what it goes by there. */
-const LISTS: Record<string, { model: ModelName; list: string; is: (record: any, said: any) => boolean }> = {
-  list_posts: { model: 'post', list: 'posts', is: (post, said) => post.id === said.id },
-  list_spaces: { model: 'space', list: 'spaces', is: (space, said) => space.id === said.space },
-  list_tags: { model: 'tag', list: 'tags', is: (tag, said) => tag.name === said.name && tag.slug === said.slug },
-  list_blocks: { model: 'block', list: 'blocks', is: (block, said) => block.name === said.block },
+const LISTS: Record<string, { model: ModelName; list: string; ids: (store: Store, said: any) => string[] }> = {
+  list_posts: { model: 'post', list: 'posts', ids: (_, said) => [said.id] },
+  list_spaces: { model: 'space', list: 'spaces', ids: (_, said) => [said.space] },
+  list_tags: { model: 'tag', list: 'tags', ids: (store, said) => store.by('tag', 'name', said.name).filter(({ slug }) => slug === said.slug).map(({ id }) => id) },
+  list_blocks: { model: 'block', list: 'blocks', ids: (store, said) => store.by('block', 'name', said.block).map(({ id }) => id) },
+};
+/** What a post says in its fields, in small letters. One that is changed is another one. */
+const saidBy = new WeakMap<Post, string>();
+/** So many of them that were changed last, the latest first, without putting all of them in order. */
+function latest(posts: Post[], most: number): Post[] {
+  const first: Post[] = [];
+  for (const post of posts) {
+    if (first.length >= most && post.updatedAt <= first.at(-1)!.updatedAt) continue;
+    let [from, to] = [0, first.length];
+    while (from < to) {
+      const middle = (from + to) >> 1;
+      if (first[middle]!.updatedAt >= post.updatedAt) from = middle + 1; else to = middle;
+    }
+    first.splice(from, 0, post);
+    if (first.length > most) first.pop();
+  }
+  return first;
+}
+const inFields = (post: Post): string => {
+  const said = saidBy.get(post) ?? Object.entries(post).filter(([key]) => /^(?:title|slug|excerpt)/u.test(key)).map(([, value]) => value).join(' ').toLowerCase();
+  saidBy.set(post, said);
+  return said;
 };
 /** How long what an agent read is still what it means by "publish this". */
 const FRESH_MS = 10 * 60_000;
@@ -190,6 +213,7 @@ export class Agents {
     private notices: Notices,
     private wants: Wants,
     private links: Links,
+    private words: Words,
     private own: Own,
   ) {
     this.seen = new Seen(store.db);
@@ -545,7 +569,7 @@ export class Agents {
     const stage = this.stageOf(post);
     const own = fieldsOf(space);
     const said = stage ? { stage } : {};
-    const place = space && isByHand(space) && !post.keptAs ? { under: post.under || null, order: post.order, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length } : {};
+    const place = space && isByHand(space) && !post.keptAs ? { under: post.under || null, order: post.order, notes_under: this.store.by('post', 'under', post.id).length } : {};
     if (post.keptAs) return { ...common, kind: post.keptAs };
     if (space?.kind !== 'site') {
       return { ...common, kind: 'note' as const, ...(post.archivedAt ? { status: 'archived' as const } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks, ...(post.shared.code ? { code: post.shared.code } : {}) } };
@@ -576,7 +600,7 @@ export class Agents {
   }
 
   private lastRelease(post: Post) {
-    const release = this.store.list('release').filter((entry) => entry.post === post.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    const release = this.store.by('release', 'post', post.id).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
     return release ? { release: release.id, kind: release.kind, state: release.state, url: release.url, error: release.error, live_at: release.liveAt } : null;
   }
 
@@ -632,20 +656,15 @@ export class Agents {
           const space = input.space === undefined ? null : spaceOf(this.store, input.space, agent).id;
           const since = input.changed_since === undefined ? 0 : Date.parse(String(input.changed_since));
           if (Number.isNaN(since)) throw new Mistake('changed_since is not a time. Give it such as 2026-05-01T09:00:00Z.');
-          const words = String(input.query ?? '').toLowerCase().split(/\s+/u).filter(Boolean);
+          const words = String(input.query ?? '').toLowerCase().split(/\s+/u).filter(Boolean).map((word) => ({ word, texts: this.words.holding(word) }));
           const posts = this.posts(agent)
             .filter((post) => post.keptAs === input.kept_as)
             .filter((post) => (space === null || post.space === space) && (input.under === undefined || post.under === input.under))
             .filter((post) => !since || Date.parse(post.updatedAt) > since)
             .filter((post) => (input.status ? this.statusOf(post) === input.status : !post.archivedAt))
             .filter((post) => input.stage === undefined || (this.stageOf(post) === input.stage && this.statusOf(post) !== 'deferred'))
-            .filter((post) => {
-              if (!words.length) return true;
-              const text = `${Object.entries(post).filter(([key]) => /^(?:title|slug|excerpt)/u.test(key)).map(([, value]) => value).join(' ')} ${this.texts.read(this.store.doc(post.id)).textContent}`.toLowerCase();
-              return words.every((word) => text.includes(word));
-            })
-            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-          return { total: posts.length, posts: posts.slice(0, Math.min(200, Number(input.limit) || 50)).map((post) => this.describe(post)) };
+            .filter((post) => words.every(({ word, texts }) => texts.has(post.id) || inFields(post).includes(word)))
+          return { total: posts.length, posts: latest(posts, Math.min(200, Number(input.limit) || 50)).map((post) => this.describe(post)) };
         },
       },
       {
@@ -660,7 +679,11 @@ export class Agents {
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           const node = this.texts.read(this.store.doc(bodyId(post, lang)));
           const rules = conventionsOf(this.store, this.texts, post.space);
-          this.look(post.id, agent, [...SHOWN.post!, ...this.ownIn(post.id), ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy', 'sheet', 'numbering', 'facts', 'follows']);
+          // What it has before it now is written down in one go.
+          const version = this.store.db.transaction(() => {
+            this.look(post.id, agent, [...SHOWN.post!, ...this.ownIn(post.id), ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy', 'sheet', 'numbering', 'facts', 'follows']);
+            return this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node));
+          })();
           return {
             ...this.describe(post),
             reading: lang,
@@ -674,7 +697,7 @@ export class Agents {
             ...(post.follows ? { from: post.follows } : {}),
             ...(may(agent, 'suggest') && rules?.page !== post.id ? toldOf(rules) : {}),
             words: this.texts.words(node),
-            version: withRules(this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)), rules),
+            version: withRules(version, rules),
             markdown: this.texts.toMarkdown(node),
             issues: this.issues(post),
             linked_from: this.links.from(post.id).filter(({ space }) => sees(agent, space)).map((other) => ({ id: other.id, title: other.title })),
@@ -1243,7 +1266,7 @@ export class Agents {
   private showed(name: string, input: Input, value: unknown, agent: Agent): void {
     const listed = LISTS[name];
     const shown = listed && (value as Record<string, object[] | undefined>)[listed.list];
-    if (shown) this.seen.list(agent.id, listed.model, this.store.list(listed.model).filter((record) => shown.some((one) => listed.is(record, one))).map(({ id }) => id), this.store.last());
+    if (shown) this.seen.list(agent.id, listed.model, shown.flatMap((one) => listed.ids(this.store, one)), this.store.last());
     if (name === 'get_settings') this.look(SETTINGS, agent);
     if (name === 'list_blocks' && input.block !== undefined) for (const { id, name: called } of this.store.list('block')) if (called === String(input.block).toLowerCase()) this.look(id, agent);
   }

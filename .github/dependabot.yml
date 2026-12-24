@@ -33,6 +33,11 @@ updates:
       # `astro check` does not run with TypeScript 7.
       - { dependency-name: typescript, versions: ['>=7'] }
 
+  # What the image has for backups to a drive.
+  - package-ecosystem: gomod
+    directories: [/drives/rclone, /drives/restic]
+    schedule: { interval: monthly }
+
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }

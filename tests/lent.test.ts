@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { openDatabase, readConfig, start } from '#core/server/machine.ts';
+import { NEW_REMARK } from '#core/shared/model.ts';
 import type { GuestNote } from '#core/shared/protocol.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
@@ -21,8 +22,8 @@ const apply = (op: 'create' | 'update' | 'delete', record: string, set: Record<s
   expect(app.store.apply({ id: `change-${made += 1}`, model, record, op, set, at: new Date().toISOString() }, 'owner')).not.toHaveProperty('refused');
 const say = (body: string, markdown: string) => app.store.write(body, app.texts.difference(app.store.doc(body), app.texts.piece(markdown))!, 'owner');
 const cookie = (await fetch(`${origin}/api/login/link`, { method: 'POST', headers: { origin }, body: JSON.stringify({ code: new URL(app.auth.makeLink()).hash.slice(1) }) })).headers.get('set-cookie')!.split(';')[0]!;
-const share = async (how: { open?: boolean; remarks?: boolean; under?: boolean; code?: boolean }) =>
-  (await (await fetch(`${origin}/api/posts/page-book/share`, { method: 'POST', headers: { origin, cookie }, body: JSON.stringify({ open: true, ...how }) })).json() as { shared: { key: string } | null }).shared?.key as string;
+const share = async (how: { open?: boolean; remarks?: boolean; under?: boolean; code?: boolean }, post = 'page-book') =>
+  (await (await fetch(`${origin}/api/posts/${post}/share`, { method: 'POST', headers: { origin, cookie }, body: JSON.stringify({ open: true, ...how }) })).json() as { shared: { key: string } | null }).shared?.key as string;
 const at = (key: string, page = '', path = '', init: RequestInit = {}) => fetch(`${origin}/api/note/${key}${path}${page && `?page=${page}`}`, init);
 const read = async (key: string, page = '') => await (await at(key, page)).json() as GuestNote;
 const names = async (key: string) => (await read(key)).pages.map(({ title }) => title);
@@ -210,4 +211,64 @@ test('a link with a code opens for whoever has both', async () => {
   expect([said, (await open(code())).status]).toEqual([429, 429]);
   expect((await at(key, '', '', { headers: { cookie: now } })).status).toBe(200);
   await share({ open: false });
+});
+
+test('it is given ready, and made anew when anything in it is not what it was', async () => {
+  page('tale-whole', 'A tale', 'page-away', 1);
+  page('tale-two', 'Its end', 'tale-whole', 1);
+  const key = await share({ open: true, remarks: true, under: true }, 'tale-whole');
+  apply('create', 'page-site', { title: 'Out there', space: 'default', slug: 'out-there', publishedAt: '2026-01-01T00:00:00.000Z', lang: 'en' });
+  say('tale-whole', `The site has [it](${origin}/p/page-site) too.`);
+  let mark = '';
+  const asked = async (init: RequestInit = {}) => { const answer = await at(key, '', '', { headers: { 'if-none-match': mark, ...init.headers as Record<string, string> } }); mark = answer.headers.get('etag')!; return answer; };
+  const first = await (await asked()).text();
+  expect(first).toContain('The site has');
+  expect(first).not.toContain('out-there');
+  expect((await asked()).status).toBe(304);
+  // What has nothing to do with it leaves it as it is.
+  apply('create', 'page-far', { title: 'Far', space: 'default', slug: 'far', lang: 'en' });
+  say('page-away', 'Something else.');
+  expect((await asked()).status).toBe(304);
+
+  const anew = async (change: () => unknown, reads: string) => { await change(); const answer = await asked(); expect([reads, answer.status, (await answer.text()).includes(reads)]).toEqual([reads, 200, true]); expect((await asked()).status).toBe(304); };
+  await anew(() => app.releases.adopt('page-site', 'owner'), '/read/out-there');
+  await anew(() => apply('update', 'tale-whole', { title: 'The great book' }), 'The great book');
+  await anew(() => apply('update', 'tale-two', { title: 'Second' }), 'Second');
+  await anew(() => say('tale-whole', 'It ends well.'), 'It ends well.');
+  await anew(() => app.store.set('settings', 'settings', { name: 'Harbour' }), 'Harbour');
+  await anew(() => app.store.add('remark', 'remark-here', { ...NEW_REMARK, post: 'tale-whole', body: 'tale-whole', text: 'Well said', by: 'guest', guest: { id: 'somebody', name: 'Ann' } }), 'Well said');
+
+  // Whoever writes here finds the way back, and nobody else is told of it.
+  const mine = await asked({ headers: { cookie } });
+  expect([mine.status, (await mine.json() as { own?: string }).own]).toEqual([200, 'tale-whole']);
+  expect(await (await asked()).text()).not.toContain('"own"');
+});
+
+test('each guest is told which words are theirs, and strangers that none are', async () => {
+  const key = await share({ open: true, remarks: true, under: true }, 'tale-whole');
+  const talk = async (name: string) => (await at(key, 'tale-two', '/remarks', { method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), name, text: `${name} was here` }), headers: { origin } })).headers.get('set-cookie')!.split(';')[0]!;
+  const mia = await talk('Mia');
+  // They are told in the order they came, which two of one millisecond have none of.
+  await Bun.sleep(5);
+  const leo = await talk('Leo');
+  const seen = async (as?: string) => { const { me, remarks } = await (await at(key, 'tale-two', '', as ? { headers: { cookie: as } } : {})).json() as GuestNote; return [me, ...remarks!.map(({ guest }) => guest!.id)]; };
+  for (let twice = 0; twice < 2; twice += 1) {
+    expect(await seen()).toEqual([null, 'guest-1', 'guest-2']);
+    expect(await seen(mia)).toEqual(['Mia', 'me', 'guest-1']);
+    expect(await seen(leo)).toEqual(['Leo', 'guest-1', 'me']);
+  }
+  const again = await at(key, 'tale-two', '', { headers: { cookie: mia } });
+  expect((await at(key, 'tale-two', '', { headers: { cookie: mia, 'if-none-match': again.headers.get('etag')! } })).status).toBe(304);
+});
+
+test('only songs that are in what they were given are looked up', async () => {
+  const key = await share({ open: true, under: true }, 'tale-whole');
+  for (const [name, id] of [[':1111', '1111'], [':2222', '2222'], ['tape:1111', '1111'], [':3333', '3333'], [':111', '111']] as const) app.store.db.query('INSERT INTO songs (key, song, at) VALUES (?, ?, ?)').run(name, JSON.stringify({ id, title: 'Rain', artist: 'Nobody', artwork: '', url: '' }), Date.now());
+  const has = async (id: string, more = '') => (await fetch(`${origin}/api/note/${key}/songs/${id}${more}`)).ok;
+  say('page-away', '[!music id=2222]');
+  expect([await has('1111'), await has('2222')]).toEqual([false, false]);
+  say('tale-two', 'The number 3333 is only a number.\n\n[!music id=1111]');
+  expect([await has('1111'), await has('111'), await has('3333'), await has('2222'), await has('1111', '?source=tape')]).toEqual([true, false, false, false, false]);
+  say('tale-two', 'Silence.');
+  expect(await has('1111')).toBe(false);
 });

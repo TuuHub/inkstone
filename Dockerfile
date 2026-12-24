@@ -21,14 +21,32 @@ USER bun
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=1s CMD wget -qO- http://127.0.0.1:4680/health || exit 1
 CMD ["bun", "demo/serve.js"]
 
-# Backups to a drive: one encrypts them and finds what is new, the other brings them there.
-FROM restic/restic:0.20.0 AS restic
-FROM rclone/rclone:1.76.1 AS rclone
+# Backups to a drive: restic encrypts them and finds what is new, rclone brings them there. Whole they are more than
+# twice as large, for drives and commands that nothing here asks for. `drives` says what stays.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS go
+ARG TARGETARCH
+ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
+WORKDIR /drives
+FROM go AS rclone
+COPY drives/rclone .
+RUN go mod vendor
+RUN go build -trimpath -ldflags '-s -w' -o /made/bin/rclone .
+COPY drives/licences.sh /
+RUN sh /licences.sh rclone
+FROM go AS restic
+COPY drives/restic .
+RUN go mod vendor && cp all.go vendor/github.com/restic/restic/internal/backend/all/
+RUN go build -trimpath -ldflags '-s -w' -tags disable_grpc_modules -o /made/bin/restic github.com/restic/restic/cmd/restic
+COPY drives/licences.sh /
+RUN sh /licences.sh restic
+# Both for a machine that runs Inkstone without Docker: `docker build --target drives --output /usr/local .`
+FROM scratch AS drives
+COPY --from=rclone /made /
+COPY --from=restic /made /
 
 FROM oven/bun:1.5.0-alpine
 WORKDIR /app
-COPY --from=restic /usr/bin/restic /usr/local/bin/
-COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/
+COPY --from=drives / /usr/local/
 COPY THIRD_PARTY.md ./
 COPY --from=build /app/dist dist
 COPY --from=build /app/build build

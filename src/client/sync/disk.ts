@@ -1,6 +1,7 @@
 // The copy of everything that lives in this browser, so the app opens from it
 // and writing never waits for a network.
 
+import type { Packed } from '#core/shared/packs.ts';
 import type { Snapshot, Tx } from '#core/shared/protocol.ts';
 
 /** `begun`: when it was first written. Its writer may have gone on with it since, which does not put it behind what came after it. */
@@ -13,11 +14,14 @@ export const inTurn = (a: PendingTx, b: PendingTx): number => a.order - b.order 
  * as the number of the last such change by each tab that made one. A tab only
  * strikes out what it knows was sent, so none can call another's work saved.
  * `at`: when it was last written in here. `before`: how it stood when what the
- * server had came in, until the server has brought the two together.
+ * server had came in, until the server has brought the two together. `born`:
+ * a text that was let go of with its post and put by anew is another one.
  */
-export interface BodyMeta { body: string; rev: number; open: Record<string, number>; at?: string; before?: Uint8Array }
+export interface BodyMeta { body: string; rev: number; open: Record<string, number>; at?: string; before?: Uint8Array; born?: string }
 /** A text as it stood before two sides were brought together, until the server has it. */
 export interface Keep { id: string; body: string; data: Uint8Array }
+/** Every text is here as it was at this revision of a life of the server, or newer. `at`: when all of them were last looked at one by one. */
+export interface Whole { run: string; rev: number; at: number }
 /** What this browser held of another library, put by when this one took its place. */
 export interface Aside { db: string; at: string; records: Snapshot[]; pending: PendingTx[]; texts: { body: string; data: Uint8Array }[] }
 
@@ -117,7 +121,14 @@ export class Disk {
     void navigator.storage?.persist?.().catch(() => undefined);
   }
 
-  private async write(stores: StoreName[], work: (tx: IDBTransaction) => void, durability: IDBTransactionDurability = 'default'): Promise<void> {
+  /** All that is not sure to be on the disk. */
+  private going = new Set<Promise<void>>();
+  private write(stores: StoreName[], work: (tx: IDBTransaction) => void, durability: IDBTransactionDurability = 'default'): Promise<void> {
+    const it = this.put(stores, work, durability).finally(() => this.going.delete(it));
+    this.going.add(it);
+    return it;
+  }
+  private async put(stores: StoreName[], work: (tx: IDBTransaction) => void, durability: IDBTransactionDurability): Promise<void> {
     const go = async () => {
       const tx = this.db.transaction(stores, 'readwrite', { durability });
       try {
@@ -171,6 +182,12 @@ export class Disk {
     return this.write(['meta'], (tx) => { tx.objectStore('meta').put(value, key); });
   }
 
+  /** Only said once all of it is there, if it `holds` then. */
+  async saveWhole(whole: Whole, holds: () => boolean): Promise<void> {
+    await Promise.all(this.going);
+    if (holds()) await this.set('whole', whole);
+  }
+
   records(): Promise<Snapshot[]> {
     return done(this.db.transaction('records').objectStore('records').getAll()) as Promise<Snapshot[]>;
   }
@@ -221,26 +238,56 @@ export class Disk {
     return (await done(this.db.transaction('bodies').objectStore('bodies').getAll()) as BodyMeta[]).map(readMeta);
   }
 
+  /** Which of each text has in it all that this tab knows to be there. Another tab may have let go of that one, and begun another with less. */
+  private born = new Map<string, string | undefined>();
+  /** Said of what this tab has read and has nothing to add to. */
+  trust({ body, born }: BodyMeta): void { this.born.set(body, born); }
+  isTrusted = ({ body, born }: BodyMeta): boolean => this.born.get(body) === born;
+
   /**
    * Puts by a change to a text and what is now known of it. `open` adds to what
    * waits for the server, `sent` strikes out what has reached it. A text may have been let go with its post, by
    * whichever tab: what came after would be no use without the rest, so then it is the `whole` that goes in.
+   * Without that it is not said to be as far as `rev`, and the answer is false.
    */
-  saveBody(body: string, { rev = 0, open, at, before, sent, update, whole, keep }: { rev?: number; open?: Record<string, number>; at?: string; before?: Uint8Array | null; sent?: Record<string, number>; update?: Uint8Array; whole?: () => Uint8Array; keep?: Keep }): Promise<void> {
+  saveBody(body: string, { rev = 0, open, at, before, sent, update, whole, keep }: { rev?: number; open?: Record<string, number>; at?: string; before?: Uint8Array | null; sent?: Record<string, number>; update?: Uint8Array; whole?: () => Uint8Array; keep?: Keep }): Promise<boolean> {
     if (update) this.makeSure();
+    let has = true;
     const written = this.write(['bodies', 'updates', 'meta'], (tx) => {
       const bodies = tx.objectStore('bodies');
       const there = bodies.get(body);
       there.onsuccess = () => {
-        const { before: had, ...meta } = there.result ? readMeta(there.result as BodyMeta) : { body, rev: 0, open: {}, before: undefined };
+        const { before: had, ...meta }: BodyMeta = there.result ? readMeta(there.result as BodyMeta) : { body, rev: 0, open: {}, born: crypto.randomUUID() };
+        const all = there.result && this.isTrusted(meta) ? undefined : whole?.();
+        has = Boolean(all) || (Boolean(there.result) && this.isTrusted(meta));
+        if (has) this.trust(meta);
         const stood = before === undefined ? had : before;
-        bodies.put({ ...meta, rev: Math.max(meta.rev, rev), open: strike({ ...meta.open, ...open }, sent), ...(at ? { at } : {}), ...(stood ? { before: stood } : {}) });
-        const data = there.result ? update : whole?.() ?? update;
+        bodies.put({ ...meta, rev: has ? Math.max(meta.rev, rev) : rev ? 0 : meta.rev, open: strike({ ...meta.open, ...open }, sent), ...(at ? { at } : {}), ...(stood ? { before: stood } : {}) });
+        const data = all ?? update;
         if (data) tx.objectStore('updates').add({ body, data });
       };
       if (keep) tx.objectStore('meta').put(keep, `${KEEP}${keep.id}`);
+      tx.addEventListener('abort', () => this.born.delete(body));
     });
-    return open ? this.counted(written) : written;
+    return (open ? this.counted(written) : written).then(() => has);
+  }
+
+  /** Many texts at once that were not here before. Where another tab has put one by meanwhile, this is one more change to it. */
+  saveTexts(texts: Packed[]): Promise<void> {
+    this.makeSure();
+    return this.write(['bodies', 'updates'], (tx) => {
+      const [bodies, updates] = [tx.objectStore('bodies'), tx.objectStore('updates')];
+      for (const { body, rev, state } of texts) {
+        const there = bodies.get(body);
+        there.onsuccess = () => {
+          const meta: BodyMeta = there.result ? readMeta(there.result as BodyMeta) : { body, rev: 0, open: {}, born: crypto.randomUUID() };
+          this.trust(meta);
+          bodies.put({ ...meta, rev: Math.max(meta.rev, rev) });
+          updates.add({ body, data: state });
+        };
+      }
+      tx.addEventListener('abort', () => { for (const { body } of texts) this.born.delete(body); });
+    });
   }
 
   /** The revisions known here are of a past the server does not share. */

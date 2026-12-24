@@ -125,19 +125,28 @@ export interface You {
 export interface Thrown { id: string; title: string; space: string; by: string; at: string; along: number }
 
 export type FromClient =
-  /** `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. */
-  | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number }
+  /**
+   * `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. `reach`: what
+   * it was told with the library, if it was new and has just been given that. `whole`: it has every text as it was at
+   * this revision or is now, but for those that it `lacks`, and need not hear of them. `many`: it knows BODY.many.
+   */
+  | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number; reach?: string; whole?: number; lacks?: string[]; many?: boolean }
   | { type: 'ping' }
   | ({ type: 'here' } & Whereabouts)
   | { type: 'tx'; tx: Tx };
+
+/** All there is at once. `gone` is there when this library was put back to an older copy of itself: what was deleted on purpose. */
+interface All { type: 'all'; db: string; run: string; sync: number; records: Snapshot[]; bodies: Record<string, number>; gone?: string[] }
+/** The same without the texts, for a browser that is new and fetches it before its line is there. */
+export type Beginning = Omit<All, 'bodies' | 'gone'> & { reach: string };
 
 export type FromServer =
   | { type: 'you'; you: You }
   /** They may not write in this text, or not any more. What they wrote in it has not been taken. */
   | { type: 'barred'; body: string }
-  /** `gone` is there when this library was put back to an older copy of itself: what was deleted on purpose. */
-  | { type: 'all'; db: string; run: string; sync: number; records: Snapshot[]; bodies: Record<string, number>; gone?: string[] }
-  | { type: 'since'; run: string; sync: number; actions: SyncAction[]; bodies: Record<string, number> }
+  | All
+  /** `whole`: as the page said, and `bodies` are only those that it cannot know of. */
+  | { type: 'since'; run: string; sync: number; actions: SyncAction[]; bodies: Record<string, number>; whole?: number }
   | { type: 'sync'; actions: SyncAction[] }
   | { type: 'refused'; tx: string; reason: string }
   /** The server could not put a change by, though nothing is wrong with it. `of` is a tx or a text. */
@@ -171,12 +180,14 @@ export const BODY = {
   ack: 3,
   /** Browser: put this among the versions, `by` being its name. Server: done. */
   keep: 4,
+  /** Server: several of these, one after the other, as written by `writeMany`. */
+  many: 5,
 } as const;
 
 export interface BodyFrame {
   kind: number;
   body: string;
-  /** The browser's own count, sent back in the ack. */
+  /** The browser's own count, sent back in the ack. `update` from the server: 1 where that is all there is to the text. */
   number: number;
   /** The text's revision on the server. */
   rev: number;
@@ -213,6 +224,39 @@ export function readBody(bytes: Uint8Array): BodyFrame {
     data: decoding.readVarUint8Array(input).slice(),
     vector: decoding.readVarUint8Array(input).slice(),
   };
+}
+
+/** A piece is no longer than this where more than one frame is in it. */
+const PIECE = 32 * 1024;
+/** A frame as it lies in a piece, with its length before it. Made once for all the pieces that it goes into. */
+export const partOfMany = (frame: Uint8Array): Uint8Array => encoding.encode((out) => encoding.writeVarUint8Array(out, frame));
+/** What goes to a browser at one moment, cut so that each of these makes one piece. */
+export function inPieces<One>(all: One[], partOf: (one: One) => Uint8Array): One[][] {
+  const pieces: One[][] = [];
+  let size = Infinity;
+  for (const one of all) {
+    const { length } = partOf(one);
+    if (size + length > PIECE) { pieces.push([]); size = 1; }
+    pieces.at(-1)!.push(one);
+    size += length;
+  }
+  return pieces;
+}
+export function writeMany(parts: Uint8Array[]): Uint8Array {
+  const piece = new Uint8Array(parts.reduce((size, { length }) => size + length, 1));
+  piece[0] = BODY.many;
+  let at = 1;
+  for (const part of parts) { piece.set(part, at); at += part.length; }
+  return piece;
+}
+/** Each frame that is in a piece. */
+export function readBodies(bytes: Uint8Array): BodyFrame[] {
+  if (bytes[0] !== BODY.many) return [readBody(bytes)];
+  const input = decoding.createDecoder(bytes);
+  decoding.readVarUint(input);
+  const frames: BodyFrame[] = [];
+  while (decoding.hasContent(input)) frames.push(readBody(decoding.readVarUint8Array(input)));
+  return frames;
 }
 
 // --- Guests ------------------------------------------------------------------------
