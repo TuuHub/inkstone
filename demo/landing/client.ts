@@ -461,7 +461,7 @@ function tell(story: HTMLElement): void {
     const finely = pool.draw(took, night.matches ? 0.5 + 0.24 * within(since, 0.3, 2) : 0.16 + 0.42 * within(since, 0.3, 2), 0.9 + 0.9 * within(since, 0.5, 1) * (1 - within(since, 2.4, 3.2)), reads(), ground, view());
     mark(stage, 'coarse', !finely);
     // A machine that cannot draw it even so has the page without it.
-    if (!finely) drags += (Math.min(took, 0.2) - drags) * 0.25;
+    if (!finely) drags += (Math.min(took, 0.3) - drags) * 0.25;
     if (drags > GIVES_UP) { pool = null; delete stage.dataset.pools; mark(stage, 'coarse', false); }
   };
 

@@ -217,7 +217,7 @@ export function fill(element: HTMLCanvasElement, most: number): Pool | null {
   };
 
   let picture: WebGLTexture | null = null;
-  let [fine, slow, waited] = [1, 0, 0];
+  let [fine, slow, waited, stalls] = [1, 0, 0, 0];
   let coarse: Sheet | null = null;
   let [pushes, tints, taps]: [Way[], Way[], Way[]] = [[], [], []];
   const falling: { at: Spot; ink: Ink; large: number; much: number; age: number }[] = [];
@@ -253,8 +253,11 @@ export function fill(element: HTMLCanvasElement, most: number): Pool | null {
     },
     draw: (seconds, deep, thins, read, { page, night }, view) => {
       if (!measure() || !kept) return true;
-      slow = seconds > 0.25 ? 0 : slow * 0.94 + seconds * 60;
-      if (slow > SLOW_MS && fine > 0.4) { fine = Math.max(0.4, fine * 0.75); slow = 0; }
+      // One long frame is somebody who was away. Three in a row are a machine that cannot do it.
+      stalls = seconds > 0.25 ? stalls + 1 : 0;
+      slow = stalls ? 0 : slow * 0.94 + seconds * 60;
+      if (stalls > 2) fine = 0.4;
+      else if (slow > SLOW_MS && fine > 0.4) { fine = Math.max(0.4, fine * 0.75); slow = 0; }
       const dense = Math.min(window.devicePixelRatio, 2, Math.sqrt(most / (wide * high)));
       const [across, down] = [Math.round(wide * dense), Math.round(high * dense)];
       if (element.width !== across || element.height !== down) { element.width = across; element.height = down; }
