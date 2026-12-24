@@ -96,6 +96,14 @@ function dropByHeight(view: EditorView, slice: Slice): void {
   };
 }
 
+/** What is dragged is drawn as it is when that begins, and may only pale after. */
+function carry(): void {
+  const { dataset } = document.documentElement;
+  dataset.carried = '';
+  setTimeout(() => { if (dataset.carried === '') dataset.carried = 'away'; });
+}
+const putDown = (): void => { delete document.documentElement.dataset.carried; };
+
 /** `bare`: without the buttons. The menu of a block is still there. */
 export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor: Editor; bare?: boolean; onKeep?: () => void; items: SlashItem[]; host: React.RefObject<HTMLElement | null>; scroller: HTMLElement | null }) {
   const [place, setPlace] = React.useState<Place | null>(null);
@@ -144,10 +152,19 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
       event.stopImmediatePropagation();
       editor.view.dragging = null;
     };
+    // A picture is dragged by itself, without the handle.
+    const begin = () => { if (editor.view.dragging && editor.state.selection instanceof NodeSelection) carry(); };
+    dom.addEventListener('dragstart', begin);
+    document.addEventListener('dragend', putDown);
+    document.addEventListener('drop', putDown, true);
     field.addEventListener('dragover', pass);
     field.addEventListener('drop', pass);
     dom.addEventListener('drop', stay, true);
     return () => {
+      putDown();
+      dom.removeEventListener('dragstart', begin);
+      document.removeEventListener('dragend', putDown);
+      document.removeEventListener('drop', putDown, true);
       field.removeEventListener('dragover', pass);
       field.removeEventListener('drop', pass);
       dom.removeEventListener('drop', stay, true);
@@ -224,6 +241,7 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
     event.dataTransfer.setData('text/plain', text || node.textContent);
     event.dataTransfer.effectAllowed = 'copyMove';
     const box = dom.getBoundingClientRect();
+    carry();
     event.dataTransfer.setDragImage(dom, 0, Math.min(event.clientY - box.top, 40));
     view.dragging = { slice, move: true };
     // A move is undone by itself, and not with what was typed before it.
@@ -252,7 +270,7 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
           <Button
             icon="grip"
             className="ed-grip"
-            label={t('Drag to move, click for more')}
+            label={t('Drag to move, click for menu')}
             draggable
             onDragStart={drag}
             onDragEnd={() => { editor.view.dragging = null; editor.view.dom.dispatchEvent(new DragEvent('dragend')); if (place) editor.view.focus(); }}

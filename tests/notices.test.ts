@@ -84,7 +84,7 @@ test('it is tried again, survives a stop, and is given up in the end', async () 
   other.reached(release);
   await until(() => heard.length === 3 && !other.busy);
   expect(new Set(heard.map(({ headers }) => headers.get('webhook-id'))).size).toBe(1);
-  expect(other.all(MAIN)[0]).toMatchObject({ trouble: 'It answered 500', address: `localhost:${ear.port}/…` });
+  expect(other.all(MAIN)[0]).toMatchObject({ trouble: 'Error 500', address: `localhost:${ear.port}/…` });
   // What was put down before a stop goes out after it.
   answer = 204;
   db.query('INSERT INTO notices (id, listener, said) VALUES (?, ?, ?)').run('msg_kept', id, heard[0]!.body);
@@ -129,7 +129,7 @@ test('a chat is given a line in its own words, and only for what is new', async 
     expect(sent.find(([url]) => url.includes('slack'))![1]).toEqual({ text: `@everyone &lt;b&gt; &amp; co\n${origin}/read/loud` });
     expect(sent.find(([url]) => url.includes('discord'))![1]).toEqual({ content: `@everyone <b> & co\n${origin}/read/loud`, allowed_mentions: { parse: [] } });
     expect(sent.find(([url]) => url.includes('feishu'))![1]).toMatchObject({ msg_type: 'text' });
-    await until(() => other.all(MAIN).find(({ name }) => name === '飞书')!.trouble === 'It answered 19024 Key Words Not Found');
+    await until(() => other.all(MAIN).find(({ name }) => name === '飞书')!.trouble === 'Error 19024 Key Words Not Found');
     for (const one of ids) other.remove(MAIN, one);
     const count = sent.length;
     say('post-loud', 'Hey you.');
@@ -143,7 +143,7 @@ test('only somebody who runs the place sets one, and an agent that may', async (
   // One that somebody else added does not get into the owner's network.
   heard.length = 0;
   const theirs = other.add(MAIN, `${address}/theirs`)!;
-  expect(await other.test(MAIN, theirs.id)).toBe('It did not answer');
+  expect(await other.test(MAIN, theirs.id)).toBe('No response');
   expect(heard).toHaveLength(0);
   other.remove(MAIN, theirs.id);
   expect(other.add(MAIN, 'file:///etc/passwd')).toBeNull();

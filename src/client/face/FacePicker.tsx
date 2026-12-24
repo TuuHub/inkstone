@@ -68,7 +68,8 @@ export function FacePicker({ look, size = 46, files = true, onChange }: { look: 
 
   const place = React.useCallback(() => {
     const { left, top, width, height } = own.current!.getBoundingClientRect();
-    setSpot({ x: left + width / 2, y: top + height / 2 });
+    const [x, y] = [left + width / 2, top + height / 2];
+    setSpot((now) => (now.x === x && now.y === y ? now : { x, y }));
   }, []);
   const open = () => { place(); setTurn(0); setOffer(offerFaces(ANGLES.length, face, face)); setFolded(true); setOut('yes'); };
   const close = React.useCallback((back = true) => {
@@ -98,12 +99,13 @@ export function FacePicker({ look, size = 46, files = true, onChange }: { look: 
     void fan.current!.offsetWidth;
     setFolded(false);
     const outside = (event: PointerEvent) => { if (!fan.current?.contains(event.target as Node) && !own.current?.contains(event.target as Node)) close(false); };
-    window.addEventListener('scroll', place, { capture: true, passive: true });
-    window.addEventListener('resize', place);
+    // It goes where the face goes. A keyboard that leaves makes room for more over it, which is neither a scroll nor a resize.
+    let frame = 0;
+    const follow = () => { place(); frame = requestAnimationFrame(follow); };
+    follow();
     document.addEventListener('pointerdown', outside, true);
     return () => {
-      window.removeEventListener('scroll', place, { capture: true });
-      window.removeEventListener('resize', place);
+      cancelAnimationFrame(frame);
       document.removeEventListener('pointerdown', outside, true);
     };
   }, [out === 'yes', place, close]);
@@ -151,7 +153,7 @@ export function FacePicker({ look, size = 46, files = true, onChange }: { look: 
 
   return (
     <>
-      <button ref={own} type="button" className="face-own" style={{ width: size, height: size }} aria-label={t('Choose a face')} title={t('Choose a face')} aria-busy={busy || undefined}
+      <button ref={own} type="button" className="face-own" style={{ width: size, height: size }} aria-label={t('Choose a face')} data-tip={t('Choose a face')} aria-busy={busy || undefined}
         onDragOver={(event) => { if (files) event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); take(event.dataTransfer.files[0]); }}
         aria-expanded={out === 'yes'} onKeyDown={out === 'yes' ? onKeyDown : undefined} {...pointer}>
         <Portrait key={look} look={look} size={size} />
@@ -172,7 +174,7 @@ export function FacePicker({ look, size = 46, files = true, onChange }: { look: 
               <Drawn face={offer[index]!} size={44} />
             </button>
           ))}
-          {files && <button type="button" data-at="file" aria-label={t('Your own picture')} title={t('Your own picture')} data-folded={folded || undefined} style={spotAt(FILE_ANGLE, side, ANGLES.length)} {...pointer}><Icon name="image" /></button>}
+          {files && <button type="button" data-at="file" aria-label={t('Your own picture')} data-tip={t('Your own picture')} data-folded={folded || undefined} style={spotAt(FILE_ANGLE, side, ANGLES.length)} {...pointer}><Icon name="image" /></button>}
           <button type="button" data-at="more" aria-label={t('More faces')} style={{ '--turn': turn } as React.CSSProperties} {...pointer}><Icon name="again" /></button>
         </div>,
         own.current?.closest('dialog') ?? document.body,

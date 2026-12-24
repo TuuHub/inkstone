@@ -36,11 +36,18 @@ export function readConfig(env: Record<string, string | undefined> = process.env
 
 export function openDatabase(path = join(DATA, 'inkstone.db')): Database & { close(): void } {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-  const db = new sqlite.Database(path, { create: true, strict: true }) as unknown as Database & { close(): void };
+  const db = new sqlite.Database(path, { create: true, strict: true });
   // FULL: a page lets go of its own copy of a change once it hears that the
   // change is on the disk, so it has to be there even if the power goes next.
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 5000;');
-  return prepare(db);
+  try {
+    // All of what a new version changes, or none of it.
+    db.transaction(() => { prepare(db as unknown as Database); }).immediate();
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  return db as unknown as Database & { close(): void };
 }
 
 /** What opens the keys in the database is a file beside it. It is in no copy. */
@@ -375,7 +382,7 @@ export const sockets: Bun.WebSocketHandler<Peer> = {
       out.now ||= !canWait;
       see();
     };
-    data.line = { session: data.session, id: crypto.randomUUID(), ready: false, many: false, here: null, send: say, close: (code, reason) => { say({ code, reason }); out.over = true; } };
+    data.line = { session: data.session, id: crypto.randomUUID(), ready: false, many: false, here: null, awake: 0, send: say, close: (code, reason) => { say({ code, reason }); out.over = true; } };
     data.to.lines.add(data.line);
   },
   close({ data }) {

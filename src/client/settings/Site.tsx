@@ -45,8 +45,8 @@ const isAddress = (text: string) => /^https?:\/\//iu.test(text) && URL.canParse(
 const pattern = (last: string, needs?: string) => (text: string): { good: string } | { bad: string } => {
   if (!text) return { good: '' };
   let url = /^https?:\/\//iu.test(text) ? text : `https://${text}`;
-  if (!URL.canParse(url.replaceAll(/[{}]/gu, ''))) return { bad: t('Not an address') };
-  if (needs && !url.includes(needs)) return { bad: t('Say where the language goes, with {mark}', { mark: needs }) };
+  if (!URL.canParse(url.replaceAll(/[{}]/gu, ''))) return { bad: t('Invalid address') };
+  if (needs && !url.includes(needs)) return { bad: t('Mark the language with {mark}', { mark: needs }) };
   if (!url.includes(last)) url = `${url.replace(/\/$/u, '')}/${last}`;
   return { good: url };
 };
@@ -60,7 +60,7 @@ const placeOrSite = (text: string): { good: string } | { bad: string } => {
 /** An OGIS, or any service whose address says where the title goes. */
 const service = (text: string): { good: string } | { bad: string } => {
   const good = readCard(text);
-  return good !== null ? { good } : { bad: /\{\w+\}/u.test(text) && !text.includes('{title}') ? t('Say where the title goes, with {mark}', { mark: '{title}' }) : t('Not an address') };
+  return good !== null ? { good } : { bad: /\{\w+\}/u.test(text) && !text.includes('{title}') ? t('Mark the title with {mark}', { mark: '{title}' }) : t('Invalid address') };
 };
 
 // --- What it is called --------------------------------------------------------------
@@ -135,7 +135,7 @@ function Deploys({ space, links, onLinks }: { space: string; links: SiteLinks | 
       </Row>
       {typing && !on && (
         <Row name={t('Deploy hook')}>
-          <Line label={t('Deploy hook')} placeholder="https://" value="" autoFocus check={(text) => (!text || isAddress(text) ? { good: text } : { bad: t('Not an address') })} onSave={save} onLeave={() => setTyping(false)} />
+          <Line label={t('Deploy hook')} placeholder="https://" value="" autoFocus check={(text) => (!text || isAddress(text) ? { good: text } : { bad: t('Invalid address') })} onSave={save} onLeave={() => setTyping(false)} />
         </Row>
       )}
     </>
@@ -241,7 +241,7 @@ function Draws({ space, onChange }: { space: Space; onChange: (draws: string[]) 
     <span className="chips">
       {fixed.map((name) => <span key={name} className="chip">{nameOf(name)}</span>)}
       {draws.filter((name) => !fixed.includes(name)).map((name) => (
-        <button key={name} type="button" className="chip" title={t('Remove {name}', { name: nameOf(name) })} onClick={() => onChange(draws.filter((other) => other !== name))}>{nameOf(name)}<Icon name="close" small /></button>
+        <button key={name} type="button" className="chip" data-tip={t('Remove {name}', { name: nameOf(name) })} onClick={() => onChange(draws.filter((other) => other !== name))}>{nameOf(name)}<Icon name="close" small /></button>
       ))}
       <Pop label={t('Drawn by the site')} placement="bottom-end" button={(props) => <Button icon="plus" label={t('Add')} {...props} />}>
         {(close) => <Menu many onDone={close} items={others.map((name) => ({ id: name, label: nameOf(name), checked: draws.includes(name), run: () => onChange(draws.includes(name) ? draws.filter((other) => other !== name) : [...draws, name]) }))} />}
@@ -309,7 +309,7 @@ export function Site({ item }: { item?: string }) {
     <>
       <nav className="sites" aria-label={t('Sites')}>
         <div ref={row}>{sites.map((site) => <Link key={site.id} to={to.settings('site', site.id === MAIN ? undefined : site.id)} aria-current={site === space ? 'page' : undefined}>{site.id === MAIN ? settings.name : spaceName(site)}</Link>)}</div>
-        <Link to={to.settings('site', NEW)} aria-label={t('Add site')} title={t('Add site')} aria-current={space ? undefined : 'page'}><Icon name="plus" /></Link>
+        <Link to={to.settings('site', NEW)} aria-label={t('Add site')} data-tip={t('Add site')} aria-current={space ? undefined : 'page'}><Icon name="plus" /></Link>
       </nav>
       <NoAnswer to={links} />
       {space ? <One key={space.id} space={space} links={links.data?.find((link) => link.space === space.id)} /> : <AddSite />}

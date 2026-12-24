@@ -78,11 +78,11 @@ curl https://write.example.com/v1/create_post \
 
 每个脚本单独用一把密钥，只给它需要的权限和空间。
 
-想自己做界面，可以用 [inkstone-core](https://github.com/TuuHub/inkstone/tree/main/packages/core)：除了写作界面，Inkstone 的功能都在里面，在 Bun 上运行。
+想自己做界面，可以用 [@tuuhub/inkstone-core](https://github.com/TuuHub/inkstone/tree/main/packages/core)：除了写作界面，Inkstone 的功能都在里面，在 Bun 上运行。
 
 ## 问它问题
 
-页边的批注可以交给一个 agent。批注下面会显示它收到了、在看，还是没在听。想让它听着，用平常的话告诉它就行，比如“留意我在 Inkstone 里的批注，来一条答一条”。它会用下面的一种办法：
+页边的批注可以交给一个 agent。批注下面会显示它收到了、在看，还是不在线。想让它听着，用平常的话告诉它就行，比如“留意我在 Inkstone 里的批注，来一条答一条”。它会用下面的一种办法：
 
 - 订阅 [MCP Events](https://modelcontextprotocol.io/extensions/events/overview) 的 `comment.created` 事件，有批注就开始新的一轮。轮询、流和 webhook 都支持。哪些客户端能用还在变，Claude Code 要 2.1.345 以上，设好 `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`，并且用 `claude mcp add` 添加服务器。用 webhook 的话，你的服务器要能访问外网。
 - 一直等到有批注为止。所有客户端都能用，但只在它这一轮里有效。这样它还会知道你允许或拒绝了什么，以及它发布或请求发布的文章有没有上线。

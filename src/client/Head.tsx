@@ -7,14 +7,16 @@ import { useShell } from './shell.ts';
 import { KEYS } from './shortcuts.ts';
 import { Button, NARROW, useMedia } from './ui/ui.tsx';
 
-/** The line above a page. `back`: on a phone, what this was opened from. `middle`: there it stands in the middle of the
+/** The line above a page. `back`: what this was opened from. `middle`: there it stands in the middle of the
     screen, under the camera, whatever is at its sides. `end`: what can be done, at the right. */
 export function Head({ sideOpen, back: before, middle, end, children }: { sideOpen: boolean; back?: Place | (() => void); middle?: React.ReactNode; end?: React.ReactNode; children?: React.ReactNode }) {
   const { openSide, tabs, back = before } = useShell();
   const narrow = useMedia(NARROW);
   return (
     <header className="head">
-      {back ? <Button icon="left" label={t('Back')} className="glass" onClick={() => (typeof back === 'function' ? back() : leaveTo(back))} /> : !sideOpen && !tabs && <Button icon="sidebar" label={t('Open sidebar')} className="glass" onClick={openSide} />}
+      {/* On a phone there is room for one of them. */}
+      {!(narrow && back) && !sideOpen && !tabs && <Button icon="sidebar" label={t('Open sidebar')} className="glass" onClick={openSide} />}
+      {back && <Button icon="left" label={t('Back')} shortcut={KEYS.back} className="glass" onClick={() => (typeof back === 'function' ? back() : leaveTo(back))} />}
       {children}
       {narrow && middle && <div className="head-middle">{middle}</div>}
       {end && <div className="head-end glass">{end}</div>}

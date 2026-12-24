@@ -4,7 +4,7 @@ Under **Settings, Data**, Inkstone copies the whole database on the server every
 
 A copy on the same disk does not help when the disk fails. Add a cloud drive for that.
 
-On Cloudflare there is nothing to set: it keeps the last 30 days by itself.
+On Cloudflare there are no such copies. Under **Settings, Data** you can download everything; do that from time to time.
 
 ## Add a drive
 
@@ -46,7 +46,7 @@ Browsers that still hold newer texts ask whether to bring them in.
 2. Under **Settings, Data**, add the same drive. Open **More options** and type in the recovery key, and the folder if you had chosen one.
 3. Choose a time and press **Restore**.
 
-Keys for speech and Unsplash are in no backup. Enter them again.
+Keys for speech and Unsplash, and the addresses of [reminders](remind.md), are in no backup. Enter them again.
 
 Without a drive, [take the data folder along](server.md#move-to-another-server).
 

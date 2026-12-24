@@ -20,7 +20,7 @@ copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
 const { Backups } = await import('#core/server/backup.ts');
 const { openDatabase, readConfig, start } = await import('#core/server/machine.ts');
-const { hasNews } = await import('#core/shared/model.ts');
+const { hasNews, SETTINGS } = await import('#core/shared/model.ts');
 const { BLOCKS, BODY, readBody, writeBody } = await import('#core/shared/protocol.ts');
 type FromServer = import('#core/shared/protocol.ts').FromServer;
 
@@ -52,7 +52,7 @@ const config = JSON.parse(readFileSync(join(folder, 'config.json'), 'utf8')) as 
 writeFileSync(join(folder, 'config.json'), JSON.stringify({ ...config, preview: `http://localhost:${site.port}/preview` }));
 const { app, server } = start(
   readConfig({ PORT: String(port), ORIGIN: origin, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret', UNSPLASH_ACCESS_KEY: 'photo-key', UNSPLASH_ADDRESS: `http://localhost:${site.port}/unsplash` }, folder),
-  { db: openDatabase(':memory:'), dist, times: { every: 40, late: 400 }, reach: { waits: [20, 20], send: async (url, headers, body) => { ears.push({ url, headers, body }); return ear(url, body); } } },
+  { db: openDatabase(':memory:'), dist, times: { every: 40, late: 400 }, reach: { waits: [20, 20], send: async (url, headers, body) => { ears.push({ url, headers, body: String(body) }); return ear(url, String(body)); } } },
 );
 let cookie = '';
 
@@ -656,11 +656,15 @@ test('an account is a name, an address and a way in that needs no mail', async (
   expect(await (await post('/api/account', { name: ' ', email: 'lin@example.com' })).json()).toEqual({ error: 'name' });
   for (const email of ['', 'lin', 'lin@localhost', 'a b@example.com', 'lin@@example.com']) expect(await (await post('/api/account', { name: '林一', email })).json()).toEqual({ error: 'email' });
   const authors = app.store.settings.authors.length;
-  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false, avatar: expect.stringMatching(/^\/face\//u), isNew: false } });
+  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ', lang: 'en' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false, avatar: expect.stringMatching(/^\/face\//u), isNew: false } });
   expect(app.store.settings.name).toBe('海边');
+  // The language chosen at the door is the one that posts begin in.
+  expect(app.store.settings.languages).toEqual(['en']);
   expect(app.store.settings.authors.length).toBe(Math.max(1, authors));
   // Later changes leave the site and its authors alone.
-  await post('/api/account', { name: '林二', email: 'lin@example.com' });
+  await post('/api/account', { name: '林二', email: 'lin@example.com', lang: 'zh' });
+  expect(app.store.settings.languages).toEqual(['en']);
+  app.store.set('settings', SETTINGS, { languages: ['zh'] }, 'owner');
   expect(app.store.settings.name).toBe('海边');
   expect(app.store.settings.authors.length).toBe(Math.max(1, authors));
 

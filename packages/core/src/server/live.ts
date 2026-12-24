@@ -9,6 +9,7 @@ import type { App } from './app.ts';
 import { Backups } from './backup.ts';
 import type { Config } from './config.ts';
 import { Drive } from './drive.ts';
+import { keepBefore } from './earlier.ts';
 import { DATA, openDatabase, start } from './machine.ts';
 
 const FILES = ['', '-wal', '-shm'];
@@ -36,6 +37,9 @@ export function carryOver(from: string, to: string): void {
     db.query('ATTACH ? AS old').run(from);
     db.exec(`INSERT OR IGNORE INTO speech_keys (maker, key) SELECT maker, key FROM old.speech_keys;
       INSERT OR IGNORE INTO locked_keys (name, key) SELECT name, key FROM old.locked_keys;
+      INSERT OR IGNORE INTO ways SELECT * FROM old.ways WHERE person = 'owner';
+      INSERT INTO push_key SELECT key FROM old.push_key;
+      INSERT OR REPLACE INTO reminded (person, zone, tongue) SELECT person, zone, tongue FROM old.reminded WHERE person = 'owner';
       INSERT OR IGNORE INTO sessions (hash, expires_at, device, created_at, seen_at, person) SELECT hash, expires_at, device, created_at, seen_at, person FROM old.sessions WHERE person = 'owner';
       UPDATE about SET id = lower(hex(randomblob(8)));`);
   } finally { db.close(); }
@@ -63,7 +67,9 @@ export class Live {
   }
 
   private open(): void {
+    const opened = keepBefore(this.folder);
     this.db = openDatabase(this.file);
+    opened();
     const drive = Drive.able() ? new Drive(this.db, this.folder, (path) => this.goBack(path)) : undefined;
     this.backups = new Backups(this.db, join(this.folder, 'backups'), Infinity, drive, (path) => this.goBack(path));
     try {

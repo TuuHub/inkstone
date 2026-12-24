@@ -52,6 +52,7 @@ const inOne = ({ pages }: InfiniteData<{ photos: Photo[] }>): Photo[] => [...new
 export const ask = {
   me: queryOptions({ queryKey: ['me'], queryFn: () => api.me().then(({ person }) => person ?? null) }),
   devices: queryOptions({ queryKey: ['devices'], queryFn: api.devices }),
+  reminders: queryOptions({ queryKey: ['reminders'], queryFn: api.reminders }),
   people: queryOptions({ queryKey: ['people'], queryFn: api.people }),
   agents: queryOptions({ queryKey: ['agents'], queryFn: api.agents }),
   sites: queryOptions({ queryKey: ['sites'], queryFn: api.sites }),

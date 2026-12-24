@@ -37,6 +37,7 @@ import { Preferences } from './prefs.ts';
 import { Newcomers } from './newcomers.ts';
 import { Ready } from './ready.ts';
 import { Releases } from './release.ts';
+import { Reminders } from './reminders.ts';
 import { Remarks } from './remarks.ts';
 import { Schedule } from './schedule.ts';
 import { Sites } from './sites.ts';
@@ -86,6 +87,8 @@ interface Under {
   times?: { every: number; late: number };
   /** How agents that wait at an address are told. */
   reach?: ConstructorParameters<typeof Events>[5];
+  /** How people are, who are not looking. */
+  calls?: ConstructorParameters<typeof Reminders>[8];
   /** Copies of the database, where there is somewhere to put them. */
   backups?: Backups;
   /** For keys that are entered in the app. Without it they are only taken from outside. */
@@ -101,7 +104,7 @@ export type House = ReturnType<typeof build>;
 /** So much of what readers and sites ask for is held ready, where nothing else is said. */
 const ROOM = 8 * 1024 * 1024;
 
-function build(config: Config, { db: under, ground, pages, times, reach, backups, lock, room = ROOM, zip }: Under) {
+function build(config: Config, { db: under, ground, pages, times, reach, calls, backups, lock, room = ROOM, zip }: Under) {
   const db = watch(under);
   const store = new Store(db);
   const texts = new Texts(config.songSources);
@@ -282,7 +285,8 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
   const once = new Once(db);
-  const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }));
+  const wants = new Wants(store.db, auth, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
+  const reminders = new Reminders(db, store, auth, people, config.origin, (person) => prefs.of(person), () => wants.waiting(), lines, calls);
   wants.onNews = () => events.nudge();
   // Whoever asked for it to go out, or an agent that sent it itself, hears how it went.
   releases.onSettled = ({ asker, by, post, kind, state, url, error }) => {
@@ -358,7 +362,8 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
     const { me, sight } = end;
     const answer = (reply: FromServer) => line.send(JSON.stringify(reply));
     if (message.type === 'hello') {
-      if (!(message.blocks >= BLOCKS)) {
+      // A page of a later version stays open when somebody goes back to this one.
+      if (message.blocks !== BLOCKS) {
         answer({ type: 'old' });
         line.close(4426, 'old');
         return;
@@ -387,6 +392,8 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
       answer({ type: 'pong' });
     } else if (message.type === 'here') {
       hearHere(line, message, end);
+    } else if (message.type === 'awake') {
+      reminders.awake(line, me.id, message.is === true, message);
     } else if (message.type === 'tx') {
       let done: ReturnType<typeof store.apply>;
       try {
@@ -454,14 +461,14 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
   };
 
   return {
-    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks, updates,
+    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, reminders, wants, once, prefs, prefer, backups, remarks, updates,
     lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, oauth, backups, remarks, updates, lines, letters, leave, hear, together, whoIs, ready } = house;
+  const { store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, reminders, wants, oauth, backups, remarks, updates, lines, letters, leave, hear, together, whoIs, ready } = house;
   const { fetch: open, routes } = doors(house);
 
   function fetch<Taken>(request: Request, hold: Hold<Taken>): Response | Promise<Response | Taken> {
@@ -476,15 +483,15 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, words, links, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, outlets, oauth, backups, remarks, updates, lines, leave, hear, together, fetch, routes,
+    config, store, texts, words, links, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, reminders, wants, outlets, oauth, backups, remarks, updates, lines, leave, hear, together, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
-    resume: () => { moveIn(store, config.origin); store.sweep(); void files.mend().catch((error: unknown) => console.error('files', error)); releases.resume(); notices.resume(); events.resume(); },
+    resume: () => { moveIn(store, config.origin); store.sweep(); void files.mend().catch((error: unknown) => console.error('files', error)); releases.resume(); notices.resume(); reminders.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } letters.stop(); releases.stop(); events.stop(); },
-    /** When a post is to go out, and sending it once that is come. */
-    get next() { return schedule.next; },
-    keepTime: () => schedule.run(),
+    /** When a post is to go out or somebody is to be reminded, and doing so once that is come. */
+    get next() { return schedule.next === null || reminders.next === null ? schedule.next ?? reminders.next : Math.min(schedule.next, reminders.next); },
+    keepTime: async () => { reminders.run(); await schedule.run(); },
     /** Whether something is going on that no request waits for. */
-    get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy || notices.busy; },
+    get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy || notices.busy || reminders.busy; },
   };
 }

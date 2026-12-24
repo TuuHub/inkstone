@@ -20,9 +20,9 @@ import { showWhole } from './settings/parts.tsx';
 import { calledOf, Handed, LentLevel, PERSON_MAY, takeBack } from './Share.tsx';
 import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { sure } from '#ui/Over.tsx';
-import { ago, Button, Dialog, say, Unfold } from './ui/ui.tsx';
+import { Ago, ago, Button, Dialog, moment, say, Unfold } from './ui/ui.tsx';
 
-const failed = () => say(t('That did not work, try again'), { bad: true });
+const failed = () => say(t('Failed, try again'), { bad: true });
 type Change = Partial<Pick<Member, 'may' | 'without' | 'spaces' | 'agents'>>;
 
 function Invite({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }) {
@@ -39,7 +39,7 @@ function Invite({ onClose, onMade }: { onClose: () => void; onMade: (id: string)
     setBusy(true);
     api.invite(email, { may: level, spaces: reach }).then(({ person, link: made }) => { setLink(made); onMade(person.id); }, (error: unknown) => {
       const said = error instanceof Refused ? error.data.error : '';
-      setWrong(said === 'email' ? t('Check the email address') : said === 'taken' ? t('Already here') : t('That did not work, try again'));
+      setWrong(said === 'email' ? t('Check the email address') : said === 'taken' ? t('Already a member') : t('Failed, try again'));
     }).finally(() => setBusy(false));
   };
   return (
@@ -75,7 +75,6 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
   const lent = Object.keys(person.places).length;
   // Without a whole space the level has nothing to hold for.
   const whole = person.spaces?.length !== 0;
-  const active = person.seenAt ? t('Active {when}', { when: ago(person.seenAt) }) : '';
   const again = () => void api.linkFor(person.id).then((made) => { setLink(made); onLink(); }, failed);
   // What was shared with them one by one, each to be changed where it stands.
   const places = Object.entries(person.places).flatMap(([id, { may }]) => {
@@ -86,7 +85,7 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
     <li className="agent" data-open={open || undefined}>
       <button type="button" className="set-row set-tall" aria-expanded={open} aria-controls={inside} onClick={onOpen}>
         <span className="set-face"><ByMark by={person.id} size={34} /></span>
-        <span className="set-who"><b>{calledOf(person)}</b><small>{!person.seenAt ? (person.waits ? t('Invited') : t('Link expired')) : (person.name && person.email) || active}</small></span>
+        <span className="set-who"><b>{calledOf(person)}</b><small>{!person.seenAt ? (person.waits ? t('Invited') : t('Link expired')) : (person.name && person.email) || <Ago at={person.seenAt} />}</small></span>
         <span className="set-aside">{!whole ? t('{n} shared', { n: lent }) : level ? PERSON_MAY[level] : t('Custom@may')}</span>
         <Icon name="down" small />
       </button>
@@ -110,7 +109,7 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
           {(spaces.length > 1 || !whole) && <SetRow name={t('Spaces')} icon="grid"><Reach kind="plain" rooms={spaces} value={person.spaces} none={lent > 0} onChange={(some) => onChange({ spaces: some })} /></SetRow>}
           <SetRow name={t('Sign-in link')} icon="link"><Button kind="plain" onClick={again}>{t('Create')}</Button></SetRow>
           {link && <div className="agent-link" ref={showWhole}><Handed link={link} /></div>}
-          <div className="set-row set-end"><Button className="set-off" onClick={onRemove}>{t('Remove')}</Button>{person.name && person.email && active && <span className="set-aside">{active}</span>}</div>
+          <div className="set-row set-end"><Button className="set-off" onClick={onRemove}>{t('Remove')}</Button>{person.name && person.email && person.seenAt && <span className="set-aside" data-tip={moment(person.seenAt)}>{t('Active {when}', { when: ago(person.seenAt) })}</span>}</div>
         </div>
       </Unfold>
     </li>
@@ -126,7 +125,7 @@ export function Members() {
   const [inviting, setInviting] = React.useState(false);
   const load = React.useCallback(() => askAgain(ask.people), []);
   const remove = async (person: Member) => {
-    if (!await sure(t('Remove {name}?', { name: calledOf(person) }), t('Remove'), person.seenAt ? t('They are signed out at once. What they wrote stays') : undefined)) return;
+    if (!await sure(t('Remove {name}?', { name: calledOf(person) }), t('Remove'), person.seenAt ? t('They are signed out at once. Their writing stays') : undefined)) return;
     api.removePerson(person.id).then(() => { load(); say(t('Removed')); }, failed);
   };
   const close = React.useCallback(() => setInviting(false), []);

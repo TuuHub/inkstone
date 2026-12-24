@@ -1,16 +1,16 @@
-# inkstone-ui
+# @tuuhub/inkstone/ui
 
 What [Inkstone](https://github.com/TuuHub/inkstone) looks like, for the app and for any page that wants to look the same: measures and colours as CSS custom properties, and parts for React. Calm, warm greys, light and dark, made for Chinese and Latin letters side by side. A menu that hangs on its button on a desk and on a tablet comes up from below on a phone.
 
 ```sh
-npm install inkstone-ui
+npm install @tuuhub/inkstone react react-dom
 ```
 
 `bun run gallery` in the root of the repository shows every measure and part on one page.
 
 ```tsx
-import { Button, Menu, Notes, Over, Pop, say, sure } from 'inkstone-ui';
-import 'inkstone-ui/style.css';
+import { Button, Menu, Notes, Over, Pop, say, sure } from '@tuuhub/inkstone/ui';
+import '@tuuhub/inkstone/ui/style.css';
 
 <Pop label="Menu" button={(props) => <Button icon="more" label="More" {...props} />}>
   {(close) => <Menu onDone={close} items={[
@@ -49,10 +49,12 @@ The classes have short names (`button`, `menu`, `row`), so a page with classes o
 | `Menu`, `Picker` | What can be done, with its keys, and a list that is searched while somebody types |
 | `Dialog`, `sure`, `pickDay` | A window over the page, a question before what cannot be taken back, a day |
 | `say` | What just happened, with a way to undo it |
-| `openMenu` | The menu under the right button |
+| `openMenu` | The menu under the right button. What it is about carries `data-opened` meanwhile, to stay lit |
+| `tip`, `signOf` | What a button does and its keys, or what a sign means, while the pointer rests there. Drawn by `Over`, one for the whole page |
 | `Group`, `SetRow`, `SwitchRow` | Settings: cards of rows with a name on the left. On a phone what does not fit beside its name goes under it |
 | `Pics`, `Pic`, `Slide` | Choosing by how something looks, and a number along a line |
 | `GlassBar` | A phone's bar at the foot of the page: a few places, and the one thing that is made most. It draws back while somebody reads on. Its lens can be dragged |
+| `Calendar`, `Clock`, `DayTime` | A day out of a month, a time, and both. The week begins as it does where the reader lives |
 | `Colour`, `Emojis` | Picking a colour or an emoji |
 | `Icon`, `Keys` | Some hundred signs drawn with one line, and keys as they stand on this keyboard |
 
@@ -69,7 +71,7 @@ Safari bends no light behind an element, so the glass is blur, colour and a lit 
 3. **Corners inside corners.** What lies inside is less round, by just the room between them. Put `.nest` on what holds the others, set `--round` and `--pad`, and the rest is worked out.
 4. **One part for every screen.** A menu hangs on its button on a desk and on a tablet, and comes up from below on a phone (`SHEET`, up to 640px). What can be pressed on a phone is at least `--size-touch` high.
 5. **An icon follows the words beside it.** It takes `--icon`, a quarter larger than their letters, and an arrow after a name (`small`) takes `--icon-small`. No icon has a size of its own. Where one stands alone, its place sets `--icon`.
-6. **Say it once, and with a sign where a sign is enough.** A word takes several times the room of an icon. In a row of a list a face stands for a name, a sign for a state, and what the heading over it says is left out. The words are in the `title` and for whoever listens (`.unseen`).
+6. **Say it once, and with a sign where a sign is enough.** A word takes several times the room of an icon. In a row of a list a face stands for a name, a sign for a state, and what the heading over it says is left out. The words are said while the pointer rests on it (`signOf`), and to whoever listens.
 7. **Colour is for how something stands.** `--yellow` and `--orange` are under way, `--green` is ready or done, `--blue` is on its way out, `--red` went wrong, and grey asks for nothing. They are for signs, not for words, and never the only difference: each sign has a shape of its own.
 8. **Look for a part before drawing one.** When none fits, add it here first.
 
@@ -102,12 +104,20 @@ The height of a row, its letters, its icon and the room at its sides belong toge
 | Sidebar, by finger | 44 | 16 `--font-touch-row` | 20 | 12 | 8 |
 | Menu, by finger | 48 | 17 `--font-touch` | 21 | 12 | 12 |
 
+## Under the pointer
+
+- A control lights up at once and goes out over `--fade-out`. That is said once for every button, link and field, so a new one needs nothing but its colour.
+- Rows that lie close together go out at once too. With a trail behind the pointer it is not clear which one is meant.
+- On the way from a row to the menu beside it, the pointer may cross other rows: as long as it comes nearer, that menu stays. Whoever only passes by a row opens nothing.
+- What a button does is said after half a second, and on the one beside it at once. A key, a press or scrolling takes it away. No `title`: the browser's own comes late and looks like nothing else here. A name too long for its place (`.row-label`, or anything with `data-whole`) is said in full, and only then.
+- In a list, ask `moved(event)` before the pointer takes a row: one that scrolls by under a resting pointer is not meant.
+
 ## Words
 
 The parts say a few words by themselves, in English. In another language, say them once before anything is drawn:
 
 ```ts
-import { speak } from 'inkstone-ui';
+import { speak } from '@tuuhub/inkstone/ui';
 
 speak({ cancel: 'Annuler', none: 'Aucune' });
 ```
@@ -117,7 +127,7 @@ speak({ cancel: 'Annuler', none: 'Aucune' });
 The names stay, the values can be others:
 
 ```css
-@import 'inkstone-ui/style.css';
+@import '@tuuhub/inkstone/ui/style.css';
 
 :root {
   --accent: light-dark(#7a4a2b, #d9a582);

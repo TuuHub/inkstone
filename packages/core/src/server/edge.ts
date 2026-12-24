@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { createApp, type App, type Line, type Pages } from './app.ts';
 import { LINK_MINUTES } from './auth.ts';
 import { configFrom, type ConfigFile } from './config.ts';
-import { prepare, type Database } from './db.ts';
+import { prepare, TooNew, type Database } from './db.ts';
 import { answerWith, typeOf, type Coming, type Ground } from './files.ts';
 
 // --- The parts of the platform that are used here ------------------------------------
@@ -156,12 +156,22 @@ function pagesFrom(assets: Fetcher): Pages {
 const AWAKE_MS = 20_000;
 
 export class Inkstone {
-  private app: App;
+  private app!: App;
+  /** Why the library was not opened. */
+  private trouble = '';
   private known = new WeakMap<EdgeSocket, Line>();
 
   constructor(private state: State, private env: Env) {
     const config = configFrom(typeof env.CONFIG === 'string' ? JSON.parse(env.CONFIG) as ConfigFile : env.CONFIG ?? {}, env as Record<string, string | undefined>);
-    this.app = createApp(config, { db: prepare(database(state.storage)), ground: new BoundBucket(env.MEDIA), pages: pagesFrom(env.ASSETS) });
+    const db = database(state.storage);
+    try {
+      state.storage.transactionSync(() => { prepare(db); });
+    } catch (error) {
+      if (!(error instanceof TooNew)) throw error;
+      this.trouble = error.message;
+      return;
+    }
+    this.app = createApp(config, { db, ground: new BoundBucket(env.MEDIA), pages: pagesFrom(env.ASSETS) });
     // The sockets outlast the object: it wakes up to those that are open.
     for (const socket of state.getWebSockets()) this.line(socket);
     this.app.resume();
@@ -170,7 +180,7 @@ export class Inkstone {
   private line(socket: EdgeSocket): Line {
     const there = this.known.get(socket);
     if (there) return there;
-    const kept = () => socket.deserializeAttachment() as Pick<Line, 'session' | 'id' | 'ready' | 'many' | 'here'>;
+    const kept = () => socket.deserializeAttachment() as Pick<Line, 'session' | 'id' | 'ready' | 'many' | 'here' | 'awake'>;
     const line: Line = {
       session: kept().session,
       id: kept().id,
@@ -180,6 +190,8 @@ export class Inkstone {
       set many(many) { socket.serializeAttachment({ ...kept(), many }); },
       get here() { return kept().here; },
       set here(here) { socket.serializeAttachment({ ...kept(), here }); },
+      get awake() { return kept().awake; },
+      set awake(awake) { socket.serializeAttachment({ ...kept(), awake }); },
       // One that is on its way out has nothing to say to the others.
       send: (message) => { try { socket.send(message); } catch { this.app.leave(line); } },
       close: (code, reason) => socket.close(code, reason),
@@ -190,13 +202,14 @@ export class Inkstone {
   }
 
   async fetch(request: Request): Promise<Response> {
+    if (this.trouble) return new Response(`${this.trouble} Deploy that version again.\n`, { status: 503, headers: { 'Cache-Control': 'no-store' } });
     const { pathname } = new URL(request.url);
     if (pathname === '/link' && request.method === 'POST') return this.link(request);
     const answer = await this.app.fetch(request, {
       upgrade: (session) => {
         if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return null;
         const { 0: browser, 1: socket } = new WebSocketPair();
-        socket.serializeAttachment({ session, id: crypto.randomUUID(), ready: false, many: false, here: null });
+        socket.serializeAttachment({ session, id: crypto.randomUUID(), ready: false, many: false, here: null, awake: 0 });
         this.state.acceptWebSocket(socket);
         this.line(socket);
         return new Response(null, { status: 101, webSocket: browser } as ResponseInit);
@@ -217,7 +230,8 @@ export class Inkstone {
     return new Response(`Good once, for ${minutes} minutes: ${this.app.auth.makeLink(minutes)}\n`, { headers: { 'Cache-Control': 'no-store' } });
   }
 
-  webSocketMessage(socket: EdgeSocket, message: string | ArrayBuffer): Promise<void> {
+  async webSocketMessage(socket: EdgeSocket, message: string | ArrayBuffer): Promise<void> {
+    if (this.trouble) return;
     this.app.hear(this.line(socket), typeof message === 'string' ? message : new Uint8Array(message));
     return this.stayAwake();
   }
@@ -238,6 +252,7 @@ export class Inkstone {
   }
 
   async alarm(): Promise<void> {
+    if (this.trouble) return;
     await this.app.keepTime();
     await this.stayAwake();
   }

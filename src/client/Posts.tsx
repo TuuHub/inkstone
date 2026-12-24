@@ -9,7 +9,7 @@ import type { Glimpse } from './glimpses.ts';
 import { Icon } from '#ui/icons.tsx';
 import { Jobs } from './Jobs.tsx';
 import { allows, titleOf, useGlimpses, usePosts, useTags, useToday, useWorld } from './library.tsx';
-import { byNeed, wholes, type Need } from './needs.ts';
+import { byNeed, wholes, type Need } from '#core/shared/needs.ts';
 import { Head, useLarge } from './Head.tsx';
 import { byDay, dateOf, Dot, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, StandingMark, useStanding } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
@@ -22,7 +22,7 @@ import { drag, shelvesOf, spaceName, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
 import { openMenu } from '#ui/Over.tsx';
 import { Ink } from './ui/Ink.tsx';
-import { Button, Menu, moment, NARROW, Pop, useMedia, type MenuItem } from './ui/ui.tsx';
+import { Button, Menu, moment, NARROW, Pop, signOf, useMedia, type MenuItem } from './ui/ui.tsx';
 import { Img, inSmall } from './ui/Img.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
 import { useWants, Wants } from './Wants.tsx';
@@ -31,7 +31,7 @@ const inMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
 const inDay = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
 const inWeek = new Intl.DateTimeFormat(locale, { weekday: 'short' });
 const inDiary = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', weekday: 'short' });
-const EMPTY: Partial<Record<Shelf, string>> = { all: t('Blank paper'), drafts: t('No drafts'), published: t('Nothing published yet'), waiting: t('All caught up'), archived: t('Nothing archived') };
+const EMPTY: Partial<Record<Shelf, string>> = { all: t('No posts'), drafts: t('No drafts'), published: t('Nothing published yet'), waiting: t('All caught up'), archived: t('Nothing archived') };
 const year = new Intl.DateTimeFormat(locale, { year: 'numeric' });
 const longMonth = new Intl.DateTimeFormat(locale, { month: 'long' });
 const longerMonth = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
@@ -84,10 +84,10 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
       {near && !narrow && <Day date={diary ? post.createdAt : dateOf(post)} diary={diary} />}
       <div className="entry-text">
         <h3 className="entry-title">
-          <Link to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link>
-          {post.featured && <span className="entry-mark" title={t('Pinned')}><Icon name="pin" /></span>}
-          {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" /></span>}
-          {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" /></span>}
+          <Link data-over data-whole to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link>
+          {post.featured && <span className="entry-mark" {...signOf(t('Pinned'))}><Icon name="pin" /></span>}
+          {post.visibility === 'page' && <span className="entry-mark" {...signOf(t('Page'))}><Icon name="file" /></span>}
+          {post.visibility === 'unlisted' && <span className="entry-mark" {...signOf(t('Unlisted'))}><Icon name="hidden" /></span>}
           {/* Out and settled says nothing, and what is put off stands under a heading of its own. */}
           <StandingMark post={post} known={steps || standing === 'live' || standing === 'deferred'} />
         </h3>
@@ -98,9 +98,9 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
   );
 }
 
-const Day = ({ date, diary }: { date: string; diary?: boolean }) => <time className="entry-date" dateTime={date} title={moment(date)}><b>{new Date(date).getDate()}</b><span>{(diary ? inWeek : inMonth).format(new Date(date))}</span></time>;
+const Day = ({ date, diary }: { date: string; diary?: boolean }) => <time className="entry-date" dateTime={date} data-tip={moment(date)}><b>{new Date(date).getDate()}</b><span>{(diary ? inWeek : inMonth).format(new Date(date))}</span></time>;
 
-const When = ({ date, diary }: { date: string; diary?: boolean }) => <time className="entry-when" dateTime={date} title={moment(date)}>{(diary ? inDiary : inDay).format(new Date(date))}</time>;
+const When = ({ date, diary }: { date: string; diary?: boolean }) => <time className="entry-when" dateTime={date} data-tip={moment(date)}>{(diary ? inDiary : inDay).format(new Date(date))}</time>;
 
 /** Who waits, its tags, its picture, and what can be done with it. */
 function Rest({ post, tags, glimpse, needs, narrow, diary }: Told) {

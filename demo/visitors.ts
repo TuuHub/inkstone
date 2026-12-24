@@ -19,10 +19,11 @@ import { Folder, openDatabase, sockets, type Peer } from '#core/server/machine.t
 import { Company } from './colleague.ts';
 import { PretendDrive } from './drive.ts';
 import { fill } from './fill.ts';
-import { FIRST } from './library.ts';
+import { FIRST, weekly } from './library.ts';
 import { OLD_BLOG } from './old-blog.ts';
 import { readyHere } from './ready.ts';
 import type { Relay } from './relay.ts';
+import { tongueOf } from './share.ts';
 
 const MB = 1024 * 1024;
 const HOUR = 60 * 60_000;
@@ -210,7 +211,7 @@ export class Visitors {
   }
 
   /** What the visitor said at the door: the site goes by it, and they are who wrote the posts. */
-  private introduce(id: string, { site, name, avatar }: { site?: unknown; name?: unknown; avatar?: unknown }): void {
+  private introduce(id: string, { site, name, avatar }: { site?: unknown; name?: unknown; avatar?: unknown }, lang: 'zh' | 'en'): void {
     const visitor = this.visitor(id);
     const { auth, store } = visitor.app;
     const words = (said: unknown) => String(typeof said === 'string' ? said : '').trim().slice(0, 80);
@@ -222,6 +223,8 @@ export class Visitors {
       ...(words(site) ? { name: words(site) } : {}),
       ...(called !== before.name ? { authors: [{ ...first!, name: called, avatar: '', bio: '' }, ...others] } : {}),
     }, OWNER);
+    // The agent has thought of a name for this site, not for another.
+    visitor.app.store.db.query("UPDATE wants SET input = json_set(input, '$.name', ?) WHERE tool = 'set_settings'").run(weekly(store.settings.name, lang));
     // What the demo shares already has a link of its own in each copy.
     for (const { id: post, shared } of store.list('post')) if (shared) store.set('post', post, { shared: { ...shared, key: randomBytes(15).toString('base64url') } }, OWNER);
     this.learnLinks(visitor);
@@ -391,7 +394,7 @@ export class Visitors {
       if (lang === 'en') await this.inEnglish();
       const token = this.make(from, lang);
       if (!token) return Response.json({ error: 'full' }, { status: 503 });
-      this.introduce(hash(token), said);
+      this.introduce(hash(token), said, lang);
       return this.enter(request, hash(token), token);
     }
     if (id) {
@@ -602,9 +605,9 @@ async function isHeavy(request: Request): Promise<boolean> {
 
 /** It looks again by itself, and lets them in once somebody has left. */
 function full(request: Request): Response {
-  const zh = request.headers.get('accept-language')?.toLowerCase().startsWith('zh');
+  const zh = tongueOf(request) === 'zh';
   const [said, more, manual] = zh ? ['现在来的人太多了，过一会儿再来', '留着这一页，有了空位会自动进去。', '先看看手册']
-    : ['Too many people are here right now. Come back in a while', 'Or leave this page open. It lets you in once there is room.', 'Read the manual meanwhile'];
+    : ['Too many visitors right now, try again later', 'Or leave this page open. It lets you in once there is room.', 'Read the manual meanwhile'];
   return new Response(`<!doctype html><html lang="${zh ? 'zh' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="45"><title>${said}</title><style>:root{color-scheme:light dark}body{display:grid;place-content:center;min-height:100svh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}p{margin:0 0 4px}p+p{opacity:.65}a{color:inherit;margin-top:20px;text-underline-offset:4px}</style><p>${said}</p><p>${more}</p><a href="/docs">${manual}</a></html>`, {
     status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '45' },
   });

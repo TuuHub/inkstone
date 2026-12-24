@@ -49,6 +49,7 @@ import { useHost } from './host.ts';
 import { holdHere } from './here.ts';
 import { Insert } from './Insert.tsx';
 import { Keys, Leave } from './keys.ts';
+import { Lead } from './Lead.tsx';
 import { Lint } from './Lint.ts';
 import { countAgain, Equation, Maths, Numbers } from './maths.ts';
 import { Music } from './Music.tsx';
@@ -88,7 +89,7 @@ export interface WritingProps {
   space?: string;
   /** How the text would stand without an agent's changes, while they are being looked at. */
   before?: object | null;
-  /** Shows every edit since `before`, word by word, with this one picked. */
+  /** Shows every edit since `before`, word by word, with this place picked. */
   edit?: number;
   /** What to write in it, where that is not anybody's own idea. */
   hint?: string;
@@ -170,7 +171,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const editor = useEditor({
     editable,
     extensions: React.useMemo(() => [
-      ...textNodes({ code: false, todo: t('To-do'), isAddress, starter: { dropcursor: { color: false, class: 'ed-dropcursor', width: 2 } } }),
+      ...textNodes({ code: false, todo: t('To-do'), isAddress, starter: { dropcursor: { color: false, class: 'ed-dropcursor', width: 1 } } }),
       Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()), onLanguage: (code) => { if (!bare) prefer({ code }); } }),
       CodeColours,
       Shared.configure({ document: doc }),
@@ -273,7 +274,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     if (!editor || !ready) return;
     const { key, meta } = showChanges(before ? editor.schema.nodeFromJSON(before) : null, edit);
     editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta('addToHistory', false));
-    if (before) requestAnimationFrame(() => editor.view.dom.querySelector(edit === undefined ? '.ed-changed, .ed-gone' : '.ed-here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    if (before) requestAnimationFrame(() => editor.view.dom.querySelector(edit === undefined ? '.ed-changed, .ed-gone' : '.ed-here:not(.ed-touched)')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }, [editor, ready, before, edit]);
 
   const { shown, active = null } = remarks ?? {};
@@ -290,7 +291,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     keep: (name) => {
       const content = picked(editor);
       if (content) void keepSnippet(world, name, sync.posts.find(({ id }) => id === own), content);
-      else say(t('That did not work, try again'), { bad: true });
+      else say(t('Failed, try again'), { bad: true });
     },
   } : undefined), [keepsHere, editor, world, sync, own]);
   const askName = React.useCallback(() => toolbar.current?.keepSnippet(), []);
@@ -350,6 +351,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       )}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
+      {ready && editable && <Lead editor={editor} targets={targets} lang={lang} />}
       {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
@@ -363,7 +365,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
           many
           onClose={() => setPicking(null)}
           onFiles={(picked) => {
-            if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble(t('The picture will not open')));
+            if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble(t('Cannot open the picture')));
             else void insertFiles(editor.view, picked, files).then(() => editor.view.focus());
           }}
           onAddress={(one) => (picking === 'gallery' ? insertGallery({ alt: '', ...one }) : insertPicture({ type: 'figure', attrs: { alt: '', ...one, width: 'regular' } }))}

@@ -74,7 +74,7 @@ export function readBlock(source: string): BlockFile | null {
   const body = end < 0 ? text.slice(under) : text.slice(under, under + end);
 
   const top = parseDocument(quoted(front), { prettyErrors: false });
-  if (top.errors.length) return { block: null, trouble: [{ line: lineAt(marks[at]![1] + Math.min(top.errors[0]!.pos[0], front.trimEnd().length)), message: t('This cannot be read. Quotes around the value may help') }] };
+  if (top.errors.length) return { block: null, trouble: [{ line: lineAt(marks[at]![1] + Math.min(top.errors[0]!.pos[0], front.trimEnd().length)), message: t('Cannot read this. Try quotes around the value') }] };
   const said = top.toJS() as Record<string, unknown>;
   const lineOf = (key: string) => { const found = front.search(new RegExp(`^${key}[ \\t]*:`, 'mu')); return found < 0 ? undefined : lineAt(marks[at]![1] + found); };
 
@@ -100,7 +100,7 @@ export function readBlock(source: string): BlockFile | null {
     template: rest.trim(), css: parts.style?.text ?? '', plain: parts.feed?.text ?? '',
   } as unknown as BlockFields;
 
-  const trouble: FileTrouble[] = Object.keys(more).filter((key) => !(TOP as readonly string[]).includes(key)).map((key) => ({ line: lineOf(key), message: t('There is no “{name}” here', { name: key }) }));
+  const trouble: FileTrouble[] = Object.keys(more).filter((key) => !(TOP as readonly string[]).includes(key)).map((key) => ({ line: lineOf(key), message: t('No field “{name}”', { name: key }) }));
   for (const part of Object.keys(NEW_BLOCK) as (keyof BlockFields)[]) {
     const why = whyNot(part, block[part]);
     if (why) trouble.push({ line: lineOf(part === 'name' ? 'block' : part), message: why });
@@ -109,7 +109,7 @@ export function readBlock(source: string): BlockFile | null {
   for (const { part, line, message } of troubleIn(block)) {
     trouble.push({ line: part === 'template' || part === 'plain' ? lines[part] + (line ?? 1) - 1 : lineOf(part), message });
   }
-  if (!block.template && !block.frame) trouble.push({ message: t('It needs HTML, or a frame') });
+  if (!block.template && !block.frame) trouble.push({ message: t('Needs HTML or a frame') });
   return { block, trouble };
 }
 

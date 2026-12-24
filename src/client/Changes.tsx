@@ -7,16 +7,16 @@ import * as React from 'react';
 
 import { bodyId, type Part, type Post } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { countEdits, findEdits } from '#tiptap/index.ts';
+import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
 import { api } from './api.ts';
 import { useTags } from './library.tsx';
 import { ByMark } from './Marks.tsx';
-import { countOf } from './needs.ts';
+import { countOf } from '#core/shared/needs.ts';
 import { FIELD_NAMES } from './parts.tsx';
 import { go, to } from './route.ts';
 import { BackBar } from './stage.tsx';
 import { Faces, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
-import { ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
+import { Ago, ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
 
 /** The text they are held against, and which of the changes is looked at. */
 export interface Looking { before: object; edit: number }
@@ -44,14 +44,14 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
 
   const run = (work: Promise<unknown>, done?: string) => {
     setBusy(true);
-    work.then(() => { if (done) say(done); }, () => say(t('That did not work, try again'), { bad: true })).finally(() => setBusy(false));
+    work.then(() => { if (done) say(done); }, () => say(t('Failed, try again'), { bad: true })).finally(() => setBusy(false));
   };
   const read = async (): Promise<Open> => {
     const parts = await api.parts(post.id);
     const held = async (part: Part, by?: string): Promise<One> => {
       const before = part.bodies.includes(body) ? (await api.without(post.id, body, by)).doc : null;
       const edits = before && editor ? findEdits(editor.schema.nodeFromJSON(before), editor.state.doc) : [];
-      return { ...part, before, edits: edits.length, ...(editor ? countEdits(editor.state.doc, edits) : { added: 0, removed: 0 }) };
+      return { ...part, before, edits: editor ? (placesOf(editor.state.doc, edits).at(-1) ?? -1) + 1 : 0, ...(editor ? countEdits(editor.state.doc, edits) : { added: 0, removed: 0 }) };
     };
     const everybody = { by: '', at: '', bodies: parts.flatMap(({ bodies }) => bodies), fields: {} };
     // Of one alone, everything is theirs.
@@ -92,7 +92,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
     return (
       <div className="agent-bar" role="region" aria-label={t('For you')}>
         <Faces of={now.by} size={34} />
-        <div className="agent-said"><p>{t('{by} asks to publish', { by: asked!.by })}</p>{asked!.note && <p title={asked!.note}>{asked!.note}</p>}</div>
+        <div className="agent-said"><p>{t('{by} asks to publish', { by: asked!.by })}</p>{asked!.note && <p data-whole>{asked!.note}</p>}</div>
         {narrow ? <Button icon="close" label={t('Dismiss')} disabled={busy} onClick={() => run(api.dismiss(post.id))} /> : <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>}
         <Button kind="plain" disabled={busy} onClick={seeing.publish}>{t('View')}</Button>
         {more}
@@ -111,7 +111,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
     return (
       <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
         <Faces of={now.by} size={34} />
-        <div className="agent-said"><p>{narrow ? touched(unread) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p><p>{[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}</p></div>
+        <div className="agent-said" data-tip={[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}><p>{narrow ? touched(unread) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p></div>
         <Button disabled={busy || !editor} aria-expanded={false} onClick={show}>{t('Show changes')}</Button>
         {decide}
         {more}
@@ -133,7 +133,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
                   {part.added > 0 && <span className="count-added">+{part.added}</span>}
                   {part.removed > 0 && <span className="count-removed">−{part.removed}</span>}
                 </span>
-                <time dateTime={part.at}>{ago(part.at)}</time>
+                <Ago at={part.at} />
               </button>
               {several && (
                 <span className="part-do">

@@ -1,13 +1,13 @@
-# inkstone-typst
+# @tuuhub/inkstone/typst
 
 Puts a text on paper with [Typst](https://typst.app). The HTML of a post becomes the source somebody would have written by hand, and the browser makes a PDF of it: real pages with footnotes, numbered figures and formulas, no server, and no more letters fetched than the text has, also in Chinese. What somebody wrote in Typst comes back as Markdown.
 
 ```sh
-npm install inkstone-typst
+npm install @tuuhub/inkstone
 ```
 
 ```ts
-import { toTypst } from 'inkstone-typst';
+import { toTypst } from '@tuuhub/inkstone/typst';
 
 const { main, pictures } = toTypst({
   title: 'On Rain',
@@ -29,11 +29,11 @@ Typst and the fonts have to lie where your page can fetch them. Install what you
 ```sh
 npm install @myriaddreamin/typst-ts-web-compiler@0.7.0 @myriaddreamin/typst-ts-renderer@0.7.0
 npm install @fontsource/inter @fontsource/stix-two-math @fontsource/noto-sans-sc
-npx inkstone-typst public/typst
+npx @tuuhub/inkstone typst public/typst
 ```
 
 ```ts
-import { openTypst } from 'inkstone-typst/browser';
+import { openTypst } from '@tuuhub/inkstone/typst/browser';
 
 const typst = openTypst('/typst');
 const { pdf } = await typst.pdf({ main, pictures });
@@ -52,7 +52,7 @@ canvas.getContext('bitmaprenderer').transferFromImageBitmap(bitmap);
 - **Fonts** come in slices of a few hundred letters. A page of English takes about 160 KB of them, a page of Chinese about 700 KB. `lacks` in the answer has the letters no font there knows.
 - **A picture from another site** has to allow yours to read it (CORS). One that cannot be read is a grey box, and the reason is in the console.
 - **A Content-Security-Policy** needs `'wasm-unsafe-eval'` in `script-src`, and `blob:` in `img-src` to show pages with an SVG on them.
-- **`openTypst(folder, { worker, idle })`**: `worker` starts it another way, such as `() => new Worker(new URL('inkstone-typst/worker', import.meta.url), { type: 'module' })` where your bundler should have it, and `idle` is how long it stays, in milliseconds.
+- **`openTypst(folder, { worker, idle })`**: `worker` starts it another way, such as `() => new Worker(new URL('@tuuhub/inkstone/typst/worker', import.meta.url), { type: 'module' })` where your bundler should have it, and `idle` is how long it stays, in milliseconds.
 
 | `font` | Packages |
 | --- | --- |
@@ -83,7 +83,7 @@ What a text says of itself goes under its title with `facts: [{ name: 'Course', 
 ## Typst as Markdown
 
 ```ts
-import { fromTypst, texOf } from 'inkstone-typst';
+import { fromTypst, texOf } from '@tuuhub/inkstone/typst';
 
 const [paper] = fromTypst({ 'main.typ': source, 'parts/one.typ': more, 'refs.bib': works });
 // { path, title, authors, description, lang, markdown, setup, numbering, … }
@@ -93,7 +93,7 @@ texOf('sum_(i=1)^n x_i/2'); // \sum_{i = 1}^n \frac{x_i}{2}
 
 It is a reader and no compiler. It follows `#let`, `#include`, `#show` and functions of one's own as far as they put words around words. Of a function it does not know, the words stay. Drawings made by code are lost. What `toTypst` wrote reads back as the same text.
 
-Citations, callouts and the like are written the way [inkstone-text](https://www.npmjs.com/package/inkstone-text) reads them.
+Citations, callouts and the like are written the way [@tuuhub/inkstone/text](https://github.com/TuuHub/inkstone/tree/main/packages/text#readme) reads them.
 
 ## License
 

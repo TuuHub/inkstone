@@ -1,17 +1,22 @@
 // What opens over the page from anywhere in it: the menu under the right
-// button, and the question before something that cannot be taken back.
+// button, the question before something that cannot be taken back, and what a
+// button does while the pointer rests on it.
 
 import * as React from 'react';
 
 import { Button } from './Button.tsx';
+import { Calendar } from './Calendar.tsx';
 import { Dialog } from './Dialog.tsx';
 import { Hang } from './Hang.tsx';
+import { useMedia } from './hooks.ts';
 import type { Spot } from './home.ts';
 import { Menu, type MenuItem } from './Menu.tsx';
+import { SHEET } from './sheet.ts';
+import { Tips } from './Tip.tsx';
 import { words } from './words.ts';
 
-interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null }
-interface DayQuestion { title: string; action: string; from: string; day: string; answer: (day: string | null) => void }
+interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null; /** What the menu is about. */ about: HTMLElement | null }
+interface DayQuestion { title: string; from: string; day: string; answer: (day: string | null) => void }
 interface Question { title: string; text?: string; action: string; back: string; kind: 'danger' | 'main'; answer: (yes: boolean) => void }
 
 let menu: Opened | null = null;
@@ -23,11 +28,15 @@ const nothing = () => null;
 const tell = () => { for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
 
-/** Opens a menu where the pointer is. With Shift the browser's own one opens. */
-export function openMenu(event: { clientX: number; clientY: number; shiftKey?: boolean; preventDefault: () => void }, items: MenuItem[], label = words.actions): void {
+/** Opens a menu where the pointer is. With Shift the browser's own one opens. What was pressed is marked with `data-opened` as long as it is open, so that it is seen what the menu is about. */
+export function openMenu(event: { clientX: number; clientY: number; shiftKey?: boolean; currentTarget?: EventTarget | null; preventDefault: () => void }, items: MenuItem[], label = words.actions): void {
   if (event.shiftKey || !items.length) return;
   event.preventDefault();
-  menu = { spot: { x: event.clientX, y: event.clientY }, items, label, back: document.activeElement as HTMLElement | null };
+  menu?.about?.removeAttribute('data-opened');
+  // Never in a text, which would take the mark for something written.
+  const about = event.currentTarget instanceof HTMLElement && !event.currentTarget.isContentEditable ? event.currentTarget : null;
+  about?.setAttribute('data-opened', '');
+  menu = { spot: { x: event.clientX, y: event.clientY }, items, label, back: document.activeElement as HTMLElement | null, about };
   tell();
 }
 
@@ -36,24 +45,18 @@ export const sure = (title: string, action: string, text?: string, back: string 
   tell();
 });
 
-/** Asks for a day, `from` the first there is. */
-export const pickDay = (title: string, action: string, from: string, day = from): Promise<string | null> => new Promise((resolve) => {
-  days = { title, action, from, day, answer: (picked) => { days = null; tell(); resolve(picked); } };
+/** Asks for a day, `from` the first there is. The one that is pressed is the answer. */
+export const pickDay = (title: string, from: string, day = ''): Promise<string | null> => new Promise((resolve) => {
+  days = { title, from, day, answer: (picked) => { days = null; tell(); resolve(picked); } };
   tell();
 });
 
-function PickDay({ title, action, from, day, answer }: DayQuestion) {
-  const [picked, setPicked] = React.useState(day);
+function PickDay({ title, from, day, answer }: DayQuestion) {
+  const wide = !useMedia(SHEET);
   return (
-    <Dialog label={title} className="dialog-sure" onClose={() => answer(null)}>
-      <form onSubmit={(event) => { event.preventDefault(); if (picked >= from) answer(picked); }}>
-        <h2>{title}</h2>
-        <input type="date" autoFocus aria-label={title} min={from} value={picked} onChange={(event) => setPicked(event.target.value)} />
-        <div className="dialog-foot">
-          <Button kind="plain" onClick={() => answer(null)}>{words.cancel}</Button>
-          <Button kind="main" type="submit" disabled={picked < from}>{action}</Button>
-        </div>
-      </form>
+    <Dialog label={title} className="dialog-day" onClose={() => answer(null)}>
+      <header><h2>{title}</h2><Button icon="close" aria-label={words.cancel} onClick={() => answer(null)} /></header>
+      <Calendar label={title} value={day} min={from} autoFocus wide={wide} onPick={answer} />
     </Dialog>
   );
 }
@@ -64,12 +67,14 @@ export function Over() {
   const asksDay = React.useSyncExternalStore(subscribe, () => days, nothing);
   const close = () => {
     const back = menu?.back;
+    menu?.about?.removeAttribute('data-opened');
     menu = null;
     tell();
     if (back?.isConnected) back.focus({ preventScroll: true });
   };
   return (
     <>
+      <Tips />
       {shown && (
         <Hang key={`${shown.spot.x}:${shown.spot.y}`} anchor={shown.spot} label={shown.label} gap={2} onClose={close}>
           <Menu items={shown.items} onDone={close} />

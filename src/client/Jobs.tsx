@@ -7,9 +7,9 @@ import { sentence, t } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { titleOf } from './library.tsx';
 import { ByMark } from './Marks.tsx';
-import type { Whole } from './needs.ts';
+import type { Whole } from '#core/shared/needs.ts';
 import { go, to } from './route.ts';
-import { ago, Button, Menu, Pop, say } from './ui/ui.tsx';
+import { ago, Button, Menu, moment, Pop, say } from './ui/ui.tsx';
 
 /** Taken back as soon as the notice is gone. */
 const leaving = new Set<string>();
@@ -24,7 +24,7 @@ function Row({ job, onLeave }: { job: Whole; onLeave: () => void }) {
     try {
       for (let from = 0; from < ids.length; from += AT_ONCE) await Promise.all(ids.slice(from, from + AT_ONCE).map(one));
     } catch {
-      say(t('That did not work, try again'), { bad: true });
+      say(t('Failed, try again'), { bad: true });
     }
   };
   const revert = () => {
@@ -50,7 +50,7 @@ function Row({ job, onLeave }: { job: Whole; onLeave: () => void }) {
       <span className="want-mark"><ByMark by={by} size={34} /></span>
       <div className="want-text">
         <b>{why || t('{by} changed {n} post|{by} changed {n} posts', { by, n })}</b>
-        <small>{sentence([why && t('{by} changed {n} post|{by} changed {n} posts', { by, n }), ago(at)])}</small>
+        <small data-tip={moment(at)}>{sentence([why && t('{by} changed {n} post|{by} changed {n} posts', { by, n }), ago(at)])}</small>
       </div>
       <Pop label={why || by} placement="bottom-end" button={(props) => <Button disabled={busy} {...props}>{t('View')}</Button>}>
         {(close) => <Menu items={posts.map((post) => ({ id: post.id, label: titleOf(post), run: () => go(to.post(post.id)) }))} onDone={close} />}

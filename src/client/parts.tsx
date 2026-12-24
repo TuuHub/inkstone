@@ -9,7 +9,7 @@ import { listed, t } from '#core/shared/words.ts';
 import { mergeText } from '#merge/index.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
-import { Icon, type IconName } from '#ui/icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.tsx';
 import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
@@ -48,12 +48,12 @@ export function Face({ of, size = 20 }: { of: Pick<Author, 'id' | 'person' | 'av
 /** One or several authors: their faces, one before the other, and then their names. */
 export function Names({ of }: { of: Author[] }) {
   const names = listed(of.map(({ name }) => name || t('Untitled')));
-  return <><span className="whose">{of.map((author) => <Face key={author.id} of={author} size={18} />)}</span><span title={of.length > 1 ? names : undefined}>{names}</span></>;
+  return <><span className="whose">{of.map((author) => <Face key={author.id} of={author} size={18} />)}</span><span data-whole={of.length > 1 || undefined}>{names}</span></>;
 }
 
 /** A name on the left, what can be set on the right. */
-export function Row({ icon, name, field, children }: { icon?: IconName; name: string; field?: string; children: React.ReactNode }) {
-  return <div className="prop" data-field={field}><span className="prop-name">{icon && <Icon name={icon} />}<span>{name}</span></span><div className="prop-value">{children}</div></div>;
+export function Row({ name, field, children }: { name: string; field?: string; children: React.ReactNode }) {
+  return <div className="prop" data-field={field}><span className="prop-name">{name}</span><div className="prop-value">{children}</div></div>;
 }
 
 export type Standing = Stage | 'deferred' | 'due' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
@@ -114,7 +114,8 @@ export function useSign(post: Post): Standing | 'back' {
 }
 export function PostDot({ post }: { post: Post }) {
   const sign = useSign(post);
-  return tellsState(useRoom(post)) ? <Dot state={sign} /> : <Icon name="posts" />;
+  const room = useRoom(post);
+  return tellsState(room) && !(sign === 'writing' && !hasSteps(room)) ? <Dot state={sign} /> : <Icon name="posts" />;
 }
 
 /** The same in a word. Only a draft whose day has come says so. */
@@ -138,7 +139,7 @@ export function StandingMark({ post, known = false }: { post: Post; known?: bool
   const until = (sign === 'back' || sign === 'deferred') && post.deferred !== 'someday' ? post.deferred : '';
   const said = sign === 'trouble' ? words : post.due ? moment(post.due.at) : until && (until === dayOf() ? t('Today') : day(`${until}T00:00`));
   if (!said && (known || sign === 'archived' || (sign === 'writing' && !hasSteps(room)))) return null;
-  return <span className="entry-mark" data-state={sign} title={words}><Dot state={sign} />{said && <span aria-hidden="true">{said}</span>}<span className="unseen">{words}</span></span>;
+  return <span className="entry-mark" data-state={sign} data-tip={words}><Dot state={sign} />{said && <span aria-hidden="true">{said}</span>}<span className="unseen">{words}</span></span>;
 }
 
 /** A one-line field that keeps what is typed to itself until it is done. */
@@ -325,10 +326,12 @@ export { Choose, Group, SetRow } from '#ui/Rows.tsx';
 /** One of several: its id, its name, what is drawn before it, and whether it begins a new part of them. */
 export type Any<Id extends string = string> = readonly [Id, string, MenuItem['icon'], boolean?];
 /** Any of several, behind a button that says which. The menu stays while they are ticked. `always`: what is among them in any case. `long`: so many that it says how many are not ticked. */
-export function ChooseAny<Id extends string>({ label, on, options, always, long, onChange }: {
+export function ChooseAny<Id extends string>({ label, on, options, named, always, long, onChange }: {
   label: string;
   on: Readonly<Record<Id, boolean>>;
   options: readonly Any<Id>[];
+  /** They are names somebody gave, which stay as they are written. */
+  named?: boolean;
   /** What is there whatever is ticked. */
   always?: string;
   long?: boolean;
@@ -336,7 +339,7 @@ export function ChooseAny<Id extends string>({ label, on, options, always, long,
 }) {
   // The first name begins the line, and the others are in the middle of it.
   const [first, ...more] = [...(always ? [always] : []), ...options.filter(([id]) => on[id]).map(([, name]) => name)];
-  const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : long ? t('{n} hidden', { n: options.filter(([id]) => !on[id]).length }) : first === undefined ? t('Off') : more.length > 2 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => name.toLowerCase())]);
+  const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : long ? t('{n} hidden', { n: options.filter(([id]) => !on[id]).length }) : first === undefined ? t('Off') : more.length > 1 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => (named ? name : name.toLowerCase()))]);
   return (
     <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" small /></Button>}>
       {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon, apart]) => ({ id: `is-${id}`, label: name, icon, apart, checked: on[id], run: () => onChange(id, !on[id]) }))} />}

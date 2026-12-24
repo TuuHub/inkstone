@@ -1,17 +1,17 @@
-# inkstone-tiptap
+# @tuuhub/inkstone/tiptap
 
 Extensions for [Tiptap 3](https://tiptap.dev), made for
 [Inkstone](https://github.com/TuuHub/inkstone) and useful in any other editor. Take
 the ones you want.
 
 ```sh
-npm install inkstone-tiptap
+npm install @tuuhub/inkstone @tiptap/core @tiptap/pm
 ```
 
 ```ts
 import { Editor } from '@tiptap/core';
 import { StarterKit } from '@tiptap/starter-kit';
-import { CjkTyping, SmartPunctuation } from 'inkstone-tiptap';
+import { CjkTyping, SmartPunctuation } from '@tuuhub/inkstone/tiptap';
 
 new Editor({ element, extensions: [StarterKit, CjkTyping, SmartPunctuation] });
 ```
@@ -128,7 +128,7 @@ It finds what the text scrolls with by itself. Where a bar lies over the text, s
 Holds the text against an earlier version.
 
 ```ts
-import { Changes, countEdits, findEdits, showChanges } from 'inkstone-tiptap';
+import { Changes, countEdits, findEdits, showChanges } from '@tuuhub/inkstone/tiptap';
 
 const before = editor.schema.nodeFromJSON(earlier);
 const { key, meta } = showChanges(before, 0);
@@ -137,11 +137,13 @@ editor.view.dispatch(editor.state.tr.setMeta(key, meta));
 countEdits(editor.state.doc, findEdits(before, editor.state.doc)); // { added: 7, removed: 2 }
 ```
 
-With a number, every edit is shown word by word, with what was taken out, and that one is
-picked. Without one, only the blocks that changed are marked. `showChanges(null)` ends it.
+With a number, every edit is shown word by word, with what was taken out behind what came in
+its place, and one place is picked: a line with everything edited in it, or a block that came
+or went. `placesOf(doc, edits)` says which edit is in which, for going from one to the next.
+Without a number, only the blocks that changed are marked. `showChanges(null)` ends it.
 
 The classes are yours to style: `ed-put`, `ed-cut` and `ed-restyled` for words, `ed-put-block`
-and `ed-cut-block` for blocks, `ed-here` for the picked one, and `ed-changed`,
+and `ed-cut-block` for blocks, `ed-touched` for a line with edits in it, `ed-here` for the picked place, and `ed-changed`,
 `ed-changed-text` and `ed-gone` without a number. `prefix` changes `ed-`.
 
 ### On a server
@@ -149,7 +151,7 @@ and `ed-cut-block` for blocks, `ed-here` for the picked one, and `ed-changed`,
 The comparison itself needs no editor and no page:
 
 ```ts
-import { applyHunk, diff, splitHunk } from 'inkstone-tiptap/diff';
+import { applyHunk, diff, splitHunk } from '@tuuhub/inkstone/tiptap/diff';
 
 const hunks = diff(before, after); // two ProseMirror documents
 ```

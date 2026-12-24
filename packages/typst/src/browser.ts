@@ -46,7 +46,7 @@ async function drawn({ svg, number }: Drawing): Promise<Drawn> {
 
 type Without<T> = T extends unknown ? Omit<T, 'id'> : never;
 
-/** `at`: the folder `inkstone-typst` filled, as the page has it. Nothing is fetched before something is asked. */
+/** `at`: the folder `npx @tuuhub/inkstone typst` filled, as the page has it. Nothing is fetched before something is asked. */
 export function openTypst(at: string, { worker: start, idle = 3 * 60_000 }: Options = {}): Typst {
   let worker: Worker | null = null;
   let timer = 0;

@@ -31,16 +31,15 @@ function FigureView(props: NodeViewProps) {
 
   return (
     <NodeViewWrapper as="figure" className={`ed-block ed-card ed-figure ed-${width}`} data-selected={selected ? '' : undefined}>
-      <div className="ed-media" contentEditable={false}>
+      <div className="ed-media" contentEditable={false} style={w && h ? { '--w': `${w}px`, '--ratio': w / h } as React.CSSProperties : undefined}>
         {!file.url || broken === file.url
-          ? <div className="ed-broken" onMouseDown={card.select}><p><strong>{file.trouble ?? (src ? t('The picture will not open') : t('No picture'))}</strong>{file.waiting ? '' : ` ${src}`}</p></div>
+          ? <div className="ed-broken" onMouseDown={card.select}><p><strong>{file.trouble ?? (src ? t('Cannot open the picture') : t('No picture'))}</strong>{file.waiting ? '' : ` ${src}`}</p></div>
           : (
             <Img
               src={file.url}
               alt={alt}
               width={w ?? undefined}
               height={h ?? undefined}
-              style={w && h ? { '--w': `${w}px`, '--ratio': w / h } as React.CSSProperties : undefined}
               referrerPolicy="no-referrer"
               draggable={false}
               onError={() => setBroken(file.url)}
@@ -67,7 +66,7 @@ function FigureView(props: NodeViewProps) {
           label={picking === 'more' ? t('Add picture') : t('Replace picture')}
           many={picking === 'more'}
           onClose={() => setPicking(null)}
-          onFiles={(files) => void Promise.all(files.map(take)).then((taken) => (picking === 'more' ? join(taken.map((next) => ({ ...next, alt: '' }))) : swap(taken[0]!)), () => onTrouble(t('The picture will not open')))}
+          onFiles={(files) => void Promise.all(files.map(take)).then((taken) => (picking === 'more' ? join(taken.map((next) => ({ ...next, alt: '' }))) : swap(taken[0]!)), () => onTrouble(t('Cannot open the picture')))}
           onAddress={(next) => (picking === 'more' ? join([{ alt: '', ...next }]) : swap(next))}
           onPhoto={({ src: address, alt: said, w: wide, h: high }) => {
             const next = { src: address, alt: said, w: wide, h: high };

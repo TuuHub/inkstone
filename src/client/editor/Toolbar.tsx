@@ -8,7 +8,7 @@ import { LINED } from '#text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { KEYS } from '../shortcuts.ts';
-import { Menu, Pop, useTip, type MenuItem } from '../ui/ui.tsx';
+import { Menu, Pop, tip, type MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';
 import { TO_WRITE_OVER, useFloating } from './floating.ts';
 import { isFromOthers } from './place.ts';
@@ -22,7 +22,7 @@ export function readAddress(raw: string): { href: string } | { message: string }
     try {
       return { href: new URL(text).href };
     } catch {
-      return { message: t('Bad address') };
+      return { message: t('Invalid address') };
     }
   }
   if (/^(?:mailto:)?[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/iu.test(text)) return { href: text.startsWith('mailto:') ? text : `mailto:${text}` };
@@ -179,8 +179,7 @@ function NameField({ editor, keep, onDone }: { editor: Editor; keep: Keep; onDon
 }
 
 function BarButton({ label, shortcut, on, onClick, children }: { label: string; shortcut?: string; on: boolean; onClick: () => void; children: React.ReactNode }) {
-  const { props, tip } = useTip(label, shortcut);
-  return <><button type="button" aria-label={label} aria-pressed={on} onClick={onClick} {...props}>{children}</button>{tip}</>;
+  return <button type="button" aria-label={label} aria-pressed={on} onClick={onClick} {...tip(label, shortcut)}>{children}</button>;
 }
 
 export interface ToolbarHandle {

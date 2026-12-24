@@ -68,7 +68,7 @@ export function Field({ fields, field, given = [], keyName, showKey, onChange, o
               {!fixed && <label><span>{keyName}</span><Line
                 label={keyName}
                 value={key}
-                check={(next) => (next === key ? { good: key } : !FIELD_KEY.test(next) ? { bad: t('Small latin letters, digits and -') } : fields.some((other) => other.key === next) || given.includes(next) ? { bad: t('The name is taken') } : { good: next })}
+                check={(next) => (next === key ? { good: key } : !FIELD_KEY.test(next) ? { bad: t('Only lowercase letters, numbers and -') } : fields.some((other) => other.key === next) || given.includes(next) ? { bad: t('The name is taken') } : { good: next })}
                 onSave={(next) => swap({ ...field, key: next }, true)}
               /></label>}
               {type === 'choice' && <label data-tall=""><span>{t('Choices')}</span><Area className="field" lines label={t('Choices')} value={(field.options ?? []).join('\n')} onChange={(next) => set({ options: next.split('\n').slice(0, 50) })} onBlur={() => set({ options: [...new Set((field.options ?? []).map((one) => one.trim()).filter(Boolean))] }, true)} /></label>}
@@ -152,7 +152,7 @@ export function Answer({ post, field, onChange }: { post: Post; field: BlockFiel
     <Row name={label} field={ownKey(key)}>
       {type === 'switch' ? <Switch label={label} on={(value || start) === 'on'} onChange={(on) => onChange(on === (start === 'on') ? '' : on ? 'on' : 'off')} />
         : type === 'choice' ? (
-          <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={label} data-blank={value || start ? undefined : ''} {...props}>{value || start || t('Add')}<Icon name="down" small /></button>}>
+          <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={label} data-blank={value || start ? undefined : ''} {...props}>{value || start || t('Add')}</button>}>
             {(close) => <Menu onDone={close} items={[...(required || start || !value ? [] : [{ id: 'none', label: t('None@choice'), run: () => onChange('') }]), ...options.map((option) => ({ id: `is-${option}`, label: option, checked: option === (value || start), run: () => onChange(option) }))]} />}
           </Pop>
         )

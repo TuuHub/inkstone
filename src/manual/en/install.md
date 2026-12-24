@@ -6,7 +6,7 @@ Pick where it is to run. Both ways give you the same Inkstone, and take about a 
 | --- | --- | --- |
 | You need | A machine that is always on, and a domain name | A Cloudflare account and [Bun](https://bun.sh) |
 | Your texts are | On that machine | In your Cloudflare account |
-| Backups | A copy a day, also to your [cloud drive](backups.md) | Any moment of the last 30 days |
+| Backups | A copy a day, also to your [cloud drive](backups.md) | By hand: download everything |
 
 To look at it first, do [the next step](#try-it-on-your-computer) and nothing else.
 
@@ -100,7 +100,7 @@ One upload can be 100 MB at most, or 200 MB on a Business plan. That is Cloudfla
 
 ## The first time you open it
 
-It asks what your site is called, your name and your email, and how you want to come back: with a passkey, or with a password. The email is only what you sign in as; no mail is sent.
+One page asks for your name, your email and a password, or a passkey in its place. The email is only what you sign in as; no mail is sent. The site is called Inkstone until you give it another name under **Settings, Sites**.
 
 Then press `C` and write something. Until a site is connected, what you publish appears at `/read`, on Inkstone itself.
 

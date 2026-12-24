@@ -97,10 +97,10 @@ function readAttributes(raw: string): { attributes: Given } | { note: Note } {
     ATTRIBUTE_RE.lastIndex = cursor;
     const match = ATTRIBUTE_RE.exec(raw);
     const empty = match ? null : raw.slice(cursor).match(/^([a-z][a-z0-9-]*)\s*=\s*(?:$|(?=[a-z][a-z0-9-]*\s*=))/iu)?.[1];
-    if (empty) return { note: { say: '{key} has no value yet', with: { key: empty } } };
+    if (empty) return { note: { say: '{key} has no value', with: { key: empty } } };
     if (!match) return { note: { say: 'Cannot read “{text}”, write name=value', with: { text: raw.slice(cursor).split(/\s/u)[0]! } } };
     const name = match[1]!.toLowerCase();
-    if (Object.hasOwn(attributes, name)) return { note: { say: '{key} is there twice', with: { key: name } } };
+    if (Object.hasOwn(attributes, name)) return { note: { say: '{key} is repeated', with: { key: name } } };
     // Curly quotes around a value; inside straight ones they are part of the text.
     if (/^[“”]/u.test(match[4] ?? '')) return { note: { say: 'Use straight quotes: "' } };
     attributes[name] = match[2] ?? match[3] ?? match[4] ?? '';

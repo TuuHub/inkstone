@@ -5,15 +5,19 @@ import { Hono } from 'hono';
 import type { House } from '../app.ts';
 import { OWNER } from '../auth.ts';
 import { SETTINGS } from '../../shared/model.ts';
+import { TONGUES } from '../../shared/words.ts';
+import { deviceOf } from '../device.ts';
+import { leadsOut } from '../face.ts';
+import type { Whence } from '../reminders.ts';
 import { done, json, no, reads, sent, type Env } from './door.ts';
 
 const PICTURE_LIMIT = 10 * 1024 * 1024;
 
-export const account = ({ store, auth, files, introduce, hangUp, prefs, prefer }: House) => new Hono<Env>()
+export const account = ({ store, auth, files, introduce, hangUp, prefs, prefer, reminders, config }: House) => new Hono<Env>()
   // From the owner at first what the site is called as well.
   .post('/account', reads, async (c) => {
     const me = c.get('me');
-    const { site, name, email, avatar } = await sent<{ site: string; name: string; email: string; avatar: string }>(c);
+    const { site, name, email, avatar, lang } = await sent<{ site: string; name: string; email: string; avatar: string; lang: string }>(c);
     const first = !auth.person(me.id);
     const wrong = auth.setPerson(me.id, String(name ?? ''), String(email ?? ''), avatar);
     if (wrong) return no(400, wrong);
@@ -23,7 +27,10 @@ export const account = ({ store, auth, files, introduce, hangUp, prefs, prefer }
     const called = typeof site === 'string' ? site.trim().slice(0, 80) : '';
     // Whoever sets it up is most likely who writes.
     const authors = first && !store.settings.authors.length ? { authors: [{ id: crypto.randomUUID(), name: person.name, url: '', avatar: '', bio: '', person: OWNER }] } : {};
-    if (called || 'authors' in authors) store.set('settings', SETTINGS, { ...(called ? { name: called } : {}), ...authors }, 'owner');
+    // A language chosen at the door says more than the browser did as the link was opened.
+    const languages = first && TONGUES.some(([id]) => id === lang) ? { languages: [lang!] } : {};
+    const set = { ...(called ? { name: called } : {}), ...authors, ...languages };
+    if (Object.keys(set).length) store.set('settings', SETTINGS, set, 'owner');
     return json({ person });
   })
   // A picture of themselves, from whoever is let in, also where they may not write.
@@ -44,6 +51,26 @@ export const account = ({ store, auth, files, introduce, hangUp, prefs, prefer }
     const wrong = prefer(c.get('me').id, await sent(c));
     return wrong ? no(400, wrong) : done();
   })
+
+  // Where they are reminded of what waits for them. Only for them to say: an agent has no part in it.
+  .get('/reminders', reads, async (c) => json({ ways: reminders.all(c.get('me').id, auth.sessionOf(c.req.raw)), key: await reminders.push.key() }))
+  .post('/reminders', reads, async (c) => {
+    if (config.demo) return no(403, 'demo');
+    const { id } = c.get('me');
+    const { kind, address, endpoint, p256dh, auth: secret, zone, tongue } = await sent<{ kind: string; address: string; endpoint: string; p256dh: string; auth: string } & Whence>(c);
+    const [at, whence] = [String(address ?? '').trim(), { zone: String(zone), tongue: String(tongue) }];
+    // What only this machine can reach is the owner's to point at.
+    if (kind !== 'push' && id !== OWNER && !await leadsOut(at)) return no(400, 'inside');
+    const made = kind === 'push' ? await reminders.addBrowser(id, auth.sessionOf(c.req.raw)!, deviceOf(c.req.header('user-agent') ?? null), { endpoint: String(endpoint), p256dh: String(p256dh), auth: String(secret) }, whence)
+      : kind === 'bark' ? reminders.addBark(id, at, whence)
+        : kind === 'hook' ? reminders.addHook(id, at, whence) : null;
+    return made === null ? no(400, 'url') : typeof made === 'string' ? no(400, made) : json(made, 201);
+  })
+  .post('/reminders/:id/test', reads, async (c) => {
+    const trouble = await reminders.test(c.get('me').id, c.req.param('id'));
+    return trouble === undefined ? no(404) : json({ trouble });
+  })
+  .delete('/reminders/:id', reads, (c) => (reminders.remove(c.get('me').id, c.req.param('id')) ? done() : no(404)))
 
   .post('/logout', reads, ({ req }) => {
     const here = auth.sessionOf(req.raw);

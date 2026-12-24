@@ -75,6 +75,18 @@ export function findEdits(before: ProseMirrorNode, after: ProseMirrorNode): Edit
   }));
 }
 
+/** By edit, the place it belongs to, counted from 0: all that was edited in one line of words is one place, and so is a block that came or went. */
+export function placesOf(after: ProseMirrorNode, edits: Edit[]): number[] {
+  let place = -1;
+  let last = -1;
+  return edits.map(({ from, inline }) => {
+    const line = inline ? after.resolve(from).start() : -1;
+    if (line < 0 || line !== last) place += 1;
+    last = line;
+    return place;
+  });
+}
+
 const letters = (text: string) => text.replace(/\s+/gu, '').length;
 
 /** How many letters came and went. */
@@ -109,12 +121,20 @@ function goneFrom(gone: Fragment, inline: boolean, name: string, edit: string, {
 
 function editsDrawn(before: ProseMirrorNode, doc: ProseMirrorNode, at: number, options: ChangesOptions): DecorationSet {
   const { prefix } = options;
-  return DecorationSet.create(doc, findEdits(before, doc).flatMap(({ from, to, gone, inline, restyled }, index) => {
+  const edits = findEdits(before, doc);
+  const places = placesOf(doc, edits);
+  return DecorationSet.create(doc, edits.flatMap(({ from, to, gone, inline, restyled }, index) => {
     const edit = String(index);
-    const here = index === at ? ` ${prefix}here` : '';
+    const here = places[index] === at ? ` ${prefix}here` : '';
     const drawn: Decoration[] = [];
+    // The line itself, once, however much of it was edited.
+    if (inline && places[index] !== places[index - 1]) {
+      const line = doc.resolve(from);
+      drawn.push(Decoration.node(line.before(), line.after(), { class: `${prefix}touched${here}` }));
+    }
+    // Behind what came in its place, so that the line reads on as it is now.
     if (gone.size && !restyled) {
-      drawn.push(Decoration.widget(from, () => goneFrom(gone, inline, `${prefix}${inline ? 'cut' : 'cut-block'}${here}`, edit, options), { side: -1, ignoreSelection: true, key: `${edit}${here}` }));
+      drawn.push(Decoration.widget(inline ? to : from, () => goneFrom(gone, inline, `${prefix}${inline ? 'cut' : 'cut-block'}${here}`, edit, options), { side: -1, ignoreSelection: true, key: `${edit}${here}` }));
     }
     if (to === from) return drawn;
     if (inline) return [...drawn, Decoration.inline(from, to, { nodeName: 'ins', class: `${prefix}${restyled ? 'restyled' : 'put'}${here}`, 'data-edit': edit })];
@@ -132,7 +152,7 @@ const key = new PluginKey<Shown>('changes');
 export const changesShown = (state: EditorState) => Boolean(key.getState(state)?.before);
 /**
  * What to give a transaction: `tr.setMeta(key, meta)`. `before` is the text to compare with, or `null` for none.
- * `at` shows every single edit, with what was taken out, and that one picked.
+ * `at` shows every single edit, with what was taken out, and that place picked, as `placesOf` counts them.
  */
 export const showChanges = (before: ProseMirrorNode | null, at?: number) => ({ key, meta: { before, at } satisfies Shown });
 

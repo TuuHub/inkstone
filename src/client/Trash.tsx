@@ -23,7 +23,7 @@ export function useTrash(): Thrown[] {
 }
 
 const nameIn = ({ title }: Thrown) => title.trim() || t('Untitled');
-const failed = () => say(t('That did not work, try again'), { bad: true });
+const failed = () => say(t('Failed, try again'), { bad: true });
 const restore = ({ id }: Thrown) => api.bringBack(id).then(() => say(t('Restored'), { action: { label: t('Open'), run: () => go(to.post(id)) } }), failed);
 const deleteForGood = async (one: Thrown) => {
   if (await sure(t('Delete {title} for good?', { title: titled(nameIn(one)) }), t('Delete'), one.along ? t('With {n} page under it|With {n} pages under it', { n: one.along }) : undefined)) await api.forget(one.id).catch(failed);
@@ -53,7 +53,7 @@ export function Trash({ sideOpen }: { sideOpen: boolean }) {
       </Head>
       <div className="scroll">
         {narrow && <h1 ref={large} className="shelf">{t('Trash')}</h1>}
-        {trash.length === 0 ? <div className="blank"><p>{known ? t('Nothing in the trash') : offline ? t('Offline') : null}</p></div> : (
+        {trash.length === 0 ? <div className="blank"><p>{known ? t('Trash is empty') : offline ? t('Offline') : null}</p></div> : (
           <ul className="tag-list trash-list">
             {trash.map((one) => {
               const space = spaces.find(({ id }) => id === one.space);
@@ -62,7 +62,7 @@ export function Trash({ sideOpen }: { sideOpen: boolean }) {
                   {space && <SpaceIcon space={space} />}
                   <div className="trash-what">
                     <b>{nameIn(one)}</b>
-                    <small title={moment(one.at)}>{sentence([one.along ? t('With {n} page under it|With {n} pages under it', { n: one.along }) : '', nameOf(world, one.by), ago(one.at)])}</small>
+                    <small data-tip={moment(one.at)}>{sentence([one.along ? t('With {n} page under it|With {n} pages under it', { n: one.along }) : '', nameOf(world, one.by), ago(one.at)])}</small>
                   </div>
                   {clears(one) && <Button icon="trash" label={t('Delete for good')} disabled={offline} onClick={() => void deleteForGood(one)} />}
                   <Button kind="plain" disabled={offline} onClick={() => void restore(one)}>{t('Restore')}</Button>

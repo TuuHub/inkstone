@@ -970,7 +970,7 @@ export interface Operations {
     sidebar_hides?: string[];
     /** What is left out of the insert menu, all of it, such as gallery, video, h4, table, html, mark- and the name of a block, or code- and a language. Typing the name after / still finds it. */
     insert_menu_hides?: string[];
-    /** Buttons over a text that are under More instead: preview, find, share, comments, speech, panel. */
+    /** Buttons over a text that are under More instead: preview, panel, find, share. */
     bar_hides?: string[];
     /** How much of each post the list says. */
     post_list?: 'full' | 'compact' | 'titles';
@@ -996,6 +996,8 @@ export interface Operations {
     smart_punctuation?: boolean;
     /** The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them. */
     floating_tools?: boolean;
+    /** What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders. */
+    reminders?: ('due' | 'comments' | 'agents')[];
     /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, create C, side ⌘\, all G A, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓. */
     shortcuts?: Record<string, string | null>;
     /** The id of who a new post is by, or null for the first of them. */
@@ -1019,6 +1021,7 @@ export interface Operations {
     spelling: boolean;
     smart_punctuation: boolean;
     floating_tools: boolean;
+    reminders: ('agents' | 'comments' | 'due')[];
     shortcuts: {
       all?: string | null;
       archive?: string | null;

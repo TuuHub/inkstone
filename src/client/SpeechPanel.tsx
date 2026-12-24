@@ -10,6 +10,7 @@ import { partsOf, type Choice, type Reading, type Spoken } from '#core/shared/sp
 import { CUES, type Cue } from '#speech/text.ts';
 import { VOICES } from '#speech/voices.ts';
 import { t, tongue } from '#core/shared/words.ts';
+import { Icon } from '#ui/icons.tsx';
 import { ask, askAgain, heard } from './answers.ts';
 import { api } from './api.ts';
 import { showHeard } from './editor/heard.ts';
@@ -20,7 +21,7 @@ import { go, to } from './route.ts';
 import { money, PlayButton, troubleOf } from './Speech.tsx';
 import { Button, say, useLatest } from './ui/ui.tsx';
 
-const failed = () => say(t('That did not work, try again'), { bad: true });
+const failed = () => say(t('Failed, try again'), { bad: true });
 type Change = Parameters<typeof api.changeReading>[1];
 const CUE_NAMES: [Cue, string][] = [['pause', t('Pause@cue')], ['whisper', t('Whisper')], ['sigh', t('Sigh')], ['laugh', t('Laugh')]];
 /** When the text here is ahead of the server's, it is on its way there. */
@@ -125,9 +126,9 @@ export function SpeechPanel({ post, lang, editor }: { post: Post; lang: string; 
   return (
     <div className="speech">
       <div className="speech-top">
-        {maker === 'custom'
-          ? <label><span>{t('Voice')}</span><Line label={t('Voice')} placeholder={voices.custom} value={reading.voice} onSave={(voice) => void change({ voice })} /></label>
-          : <Choose label={t('Voice')} value={reading.voice} options={[['', t('{name} (default)', { name: voices[maker] })], ...VOICES[maker].filter(({ id }) => id !== voices[maker] || id === reading.voice).map(({ id, tone }): [string, string] => [id, t('{name}, {tone}', { name: id, tone: t(`${tone}@voice`) })])]} onChange={(voice) => void change({ voice })} />}
+        <span data-tip={t('Voice')}><Icon name="mic" />{maker === 'custom'
+          ? <Line label={t('Voice')} placeholder={voices.custom} value={reading.voice} onSave={(voice) => void change({ voice })} />
+          : <Choose label={t('Voice')} value={reading.voice} options={[['', t('{name} (default)', { name: voices[maker] })], ...VOICES[maker].filter(({ id }) => id !== voices[maker] || id === reading.voice).map(({ id, tone }): [string, string] => [id, t('{name}, {tone}', { name: id, tone: t(`${tone}@voice`) })])]} onChange={(voice) => void change({ voice })} />}</span>
         <Button icon="gear" label={t('Style of this post')} aria-expanded={styled} data-set={reading.style ? '' : undefined} onClick={() => setStyled(!styled)} />
       </div>
       {styled && <div className="speech-style"><Kept lines label={t('Style of this post')} placeholder={choice!.style || t('Style of this post')} value={reading.style} onSave={(style) => void change({ style })} /></div>}
@@ -207,11 +208,13 @@ function Piece({ part, lang, open, on, awaited, makes, onOpen, onPlay, onMake, o
     if (!document.execCommand('insertText', false, word)) onChange({ own: value.slice(0, from) + word + value.slice(to) });
   };
   return (
-    <li ref={row} data-open={open || undefined} data-skip={skip || undefined} data-stand={stand}>
+    <li ref={row} data-open={open || undefined} data-on={on || undefined} data-skip={skip || undefined} data-stand={stand}>
       <div className="speech-row">
-        <PlayButton on={on} busy={busy} disabled={!url && !makes} label={url ? t('Play') : t('Generate and play')} onPress={onPlay} />
         <button type="button" className="speech-text" lang={lang} aria-expanded={open} onClick={onOpen}><span>{own ?? source}</span></button>
-        {state && <small>{state}</small>}
+        <span className="speech-end">
+          {state && <small>{state}</small>}
+          <PlayButton on={on} busy={busy} disabled={!url && !makes} label={url ? t('Play') : t('Generate and play')} onPress={onPlay} />
+        </span>
       </div>
       {open && (
         <div className="speech-more">

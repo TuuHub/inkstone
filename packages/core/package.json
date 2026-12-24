@@ -1,6 +1,7 @@
 {
-  "name": "inkstone-core",
-  "version": "0.1.0",
+  "name": "@tuuhub/inkstone-core",
+  "version": "0.0.0",
+  "private": true,
   "description": "Inkstone without its interface: posts, notes, releases and agents, over HTTP and MCP",
   "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/core#readme",
@@ -9,10 +10,11 @@
   "type": "module",
   "exports": { ".": { "types": "./dist/types/packages/core/src/index.d.ts", "default": "./dist/index.js" } },
   "files": ["dist/index.js", "dist/licences.txt", "dist/types/packages/core/src/index.d.ts"],
+  "publishConfig": { "access": "public" },
   "engines": { "bun": ">=1.5.0" },
   "scripts": {
     "check": "tsc",
     "build": "bun build.ts && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
-    "prepublishOnly": "bun run check && bun run build"
+    "ready": "bun run check && bun run build"
   }
 }

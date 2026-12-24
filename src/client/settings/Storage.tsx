@@ -31,9 +31,9 @@ function troubleOf(error: unknown): Trouble | null {
   if (!(error instanceof Refused) || error.status !== 400) return null;
   const { field, trouble, code } = error.data as { field?: keyof BucketForm; trouble?: string; code?: string };
   if (field) return { field, said: t('Check this') };
-  if (trouble === 'public') return { field: 'public', said: t('Files cannot be seen at this address') };
-  if (trouble === 'denied') return { field: 'key', said: t('This key may not read and write here') };
-  return { field: 'endpoint', said: trouble === 'unreachable' ? t('Nothing answers at this address') : t('The bucket answered {code}', { code: code ?? '' }) };
+  if (trouble === 'public') return { field: 'public', said: t('Files cannot be opened at this address') };
+  if (trouble === 'denied') return { field: 'key', said: t('This key cannot read and write here') };
+  return { field: 'endpoint', said: trouble === 'unreachable' ? t('No answer from this address') : t('The bucket answered {code}', { code: code ?? '' }) };
 }
 
 function Connect({ bucket, onDone, onLeave }: { bucket: Kept['bucket']; onDone: (storage: Kept) => void; onLeave: () => void }) {
@@ -68,7 +68,7 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Kept['bucket']; onDone: 
     setTrouble(null);
     try {
       onDone(await api.connectBucket(form));
-      say(t('Connected, files go there now'));
+      say(t('Connected, new files go there'));
     } catch (error) {
       const known = troubleOf(error);
       if (known) { setTrouble(known); if (/^(?:public|prefix|region)$/u.test(known.field)) setMore(true); } else failed();
@@ -84,12 +84,12 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Kept['bucket']; onDone: 
       <Unfold open={more} className="set-more">
           {field('public', t('Public address'), 'https://img.example.com', { inputMode: 'url' })}
           {field('prefix', t('Folder'), t('Optional'))}
-          {field('region', t('Region'), t('Found by itself'))}
+          {field('region', t('Region'), t('Automatic'))}
       </Unfold>
       {!more && <div><Button type="button" icon="down" onClick={() => setMore(true)}>{t('More options')}</Button></div>}
       <div>
         <Button type="button" disabled={busy} onClick={onLeave}>{t('Cancel')}</Button>
-        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Trying it') : t('Connect@bucket')}</Button>
+        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Testing') : t('Connect@bucket')}</Button>
       </div>
     </form>
   );

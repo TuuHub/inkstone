@@ -75,6 +75,9 @@ export interface VersionInfo { id: number; title: string; before: string; at: st
 export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null; notices: Listener[] }
 /** Whoever is told when a post is out. */
 export interface Listener { id: string; name: string; address: string; chat: boolean; at: string | null; trouble: string | null }
+/** Where somebody hears of what waits for them. `aside`: what tells it from another one. `here`: this browser. */
+export interface Way { id: string; kind: 'push' | 'bark' | 'hook'; name: string; aside: string; here: boolean; trouble: string | null }
+export type NewWay = { zone: string; tongue: string } & ({ kind: 'push'; endpoint: string; p256dh: string; auth: string } | { kind: 'bark' | 'hook'; address: string });
 /** One that is somewhere already: what it calls itself, what it is built with, and the feed of its posts. */
 /** What is wrong with the file a site describes itself in: which part of it, or none for all. */
 export interface SaysWrong { name: string; why: string }
@@ -181,7 +184,7 @@ export const api = {
   loginOptions: () => post<never>('login/options'),
   login: (answer: unknown) => post('login/passkey', answer),
   loginWith: (email: string, password: string) => post('login/password', { email, password }),
-  saveAccount: (said: { site?: string; name: string; email: string; avatar?: string }) => post<{ person: Person }>('account', said).then(({ person }) => person),
+  saveAccount: (said: { name: string; email: string; avatar?: string; lang?: string }) => post<{ person: Person }>('account', said).then(({ person }) => person),
   keepFace: async (picture: Blob): Promise<string> => {
     const response = await fetch('/api/account/picture', { method: 'POST', headers: { 'Content-Type': picture.type }, body: picture });
     const data = await response.json().catch(() => ({})) as { url: string };
@@ -194,13 +197,18 @@ export const api = {
   dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
   /** A copy of the demo for this visitor alone. */
-  makeDemo: (said: { site: string; name: string; avatar: string; lang: string }) => post('demo', said),
+  makeDemo: (said: { name: string; avatar: string; lang: string }) => post('demo', said),
   dropDemo: () => ask('DELETE', 'demo'),
   passkeyOptions: () => post<never>('passkey/options'),
   addPasskey: (answer: unknown) => post('passkey/register', answer),
   removePasskey: (id: string) => ask('DELETE', `passkey/${encodeURIComponent(id)}`),
   devices: () => get<{ devices: Device[]; passkeys: Passkey[] }>('devices'),
   signOutDevice: (id: string) => ask('DELETE', `devices/${id}`),
+  /** `key`: what a browser knows the server by. */
+  reminders: () => get<{ ways: Way[]; key: string }>('reminders'),
+  addWay: (way: NewWay) => post<{ id: string; secret?: string | null }>('reminders', way),
+  testWay: (id: string) => post<{ trouble: string | null }>(`reminders/${id}/test`),
+  dropWay: (id: string) => ask('DELETE', `reminders/${id}`),
   loginLink: () => post<{ link: string }>('devices').then(({ link }) => link),
 
   people: () => get<{ people: Member[] }>('people').then(({ people }) => people),

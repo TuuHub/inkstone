@@ -11,7 +11,7 @@ import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import { builtIns } from '../shared/templates.ts';
 import type { LinkFace } from '../../../text/src/cards.ts';
 import { USUAL } from '../shared/keys.ts';
-import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
+import { LEADINGS, REMINDS, SIZES, type Prefs } from '../shared/prefs.ts';
 import { drawsWith, fieldsWith, placesOf, SAID, SAYS_AT } from '../shared/says.ts';
 import type { Version } from '../shared/version.ts';
 import type { Agent } from './auth.ts';
@@ -101,7 +101,7 @@ const LIKES = {
   help_buttons: ['asks', flag('The question marks that open the manual.')],
   sidebar_hides: ['hidden', { type: 'array', items: { type: 'string' }, description: 'What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space.' }],
   insert_menu_hides: ['out', { type: 'array', items: { type: 'string' }, description: 'What is left out of the insert menu, all of it, such as gallery, video, h4, table, html, mark- and the name of a block, or code- and a language. Typing the name after / still finds it.' }],
-  bar_hides: ['more', { type: 'array', items: { type: 'string' }, description: 'Buttons over a text that are under More instead: preview, find, share, comments, speech, panel.' }],
+  bar_hides: ['more', { type: 'array', items: { type: 'string' }, description: 'Buttons over a text that are under More instead: preview, panel, find, share.' }],
   post_list: ['list', string('How much of each post the list says.', { enum: ['full', 'compact', 'titles'] })],
   font: ['font', orNone('What the owner writes in, or null for the one of the library.', { enum: ['sans', 'serif', 'kai', 'mono', null] })],
   text_size: ['size', { type: 'number', description: `In px, ${SIZES.least} to ${SIZES.most}. A phone may have its own.` }],
@@ -114,6 +114,7 @@ const LIKES = {
   spelling: ['spell', flag('Marks words the browser does not know.')],
   smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],
   floating_tools: ['tools', flag('The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them.')],
+  reminders: ['remind', { type: 'array', items: { type: 'string', enum: [...REMINDS] }, description: 'What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders.' }],
   shortcuts: ['keys', { type: 'object', additionalProperties: { type: ['string', 'null'] }, description: `Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: ${Object.entries(USUAL).map(([name, keys]) => `${name} ${keys}`).join(', ')}.` }],
   author: ['author', orNone('The id of who a new post is by, or null for the first of them.')],
 } satisfies Named<Prefs>;

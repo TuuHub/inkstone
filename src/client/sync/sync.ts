@@ -313,6 +313,12 @@ export class Sync {
   /** Where this page is. Told again when the line is back. */
   tellHere(here: Whereabouts): void { if (this.greeted) this.send(JSON.stringify({ type: 'here', ...here })); }
 
+  /** Whether somebody looks at this page. False when there is no line to say it by. */
+  tellAwake(here: { is: boolean; zone: string; tongue: string }): boolean {
+    if (this.greeted) this.send(JSON.stringify({ type: 'awake', ...here }));
+    return this.greeted;
+  }
+
   private say(turned: Turned): void { for (const listener of this.news) listener(turned); }
 
   /** Somebody else changed a text. */
@@ -473,7 +479,7 @@ export class Sync {
   }
 
   /** Notes how far a change is with the server. */
-  private gotThere({ tx, made }: SyncAction): void {
+  private gotThere({ tx, made }: SyncAction, over: string[]): void {
     if (!tx || !made) return;
     const [change, part] = [changeOf(tx), partOf(tx)];
     if (part < (this.there.get(change)?.part ?? 0)) return;
@@ -482,7 +488,7 @@ export class Sync {
     if (this.there.size > MANY) this.there.delete(this.there.keys().next().value!);
     const same = this.pending.filter((entry) => changeOf(entry.tx.id) === change);
     // Another tab went on with it, and that got there first.
-    for (const { tx: { id } } of same) if (partOf(id) <= part) this.settle(id);
+    for (const { tx: { id } } of same) if (partOf(id) <= part) this.settle(id, over);
     if (same.length) this.pending = this.pending.map(this.onward);
   }
   /** A change whose earlier part is with the server is made on top of that. */
@@ -533,13 +539,14 @@ export class Sync {
     this.expect();
   }
 
-  private settle(id: string): Tx | null {
+  /** `over`: takes its name, for whoever drops it from the disk together with what came of it. */
+  private settle(id: string, over?: string[]): Tx | null {
     this.inFlight.delete(id);
     this.stuck.delete(id);
     const entry = this.pending.find(({ tx }) => tx.id === id);
     if (!entry) return null;
     this.pending = this.pending.filter((other) => other !== entry);
-    void this.disk.dropPending(id);
+    if (over) over.push(id); else void this.disk.dropPending(id);
     return entry.tx;
   }
 
@@ -1134,7 +1141,7 @@ export class Sync {
     socket.onopen = () => void begun.then(() => this.recall()).then(() => {
       if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) return;
       const rev = [...this.meta.values()].reduce((last, meta) => Math.max(last, meta.rev), 0);
-      socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db, blocks: BLOCKS, run: this.run, rev, reach: this.reach, many: true, ...this.known() }));
+      socket.send(JSON.stringify({ type: 'hello', ...(this.old ? { sync: 0, db: '' } : { sync: this.lastSync, db: this.db }), blocks: BLOCKS, run: this.run, rev, reach: this.reach, many: true, ...this.known() }));
     });
     socket.onmessage = ({ data }) => {
       if (this.socket !== socket) return;
@@ -1237,7 +1244,8 @@ export class Sync {
       case 'all':
         this.whole = null;
         void this.disk.set('whole', null);
-        if (this.db && this.db !== message.db) this.makeRoom();
+        // A server that takes this page is no newer than it: somebody went back to an earlier version.
+        if (this.old || (this.db && this.db !== message.db)) this.makeRoom();
         else if (message.gone) this.recover(message.records, new Set(message.gone), message.bodies);
         else this.missed(new Set(message.records.map(({ record }) => record.id)));
         this.takeAll(message);
@@ -1442,7 +1450,8 @@ export class Sync {
 
   /** Another library at the same address. Nothing kept here belongs to it, and nothing is thrown away either. */
   private makeRoom(): void {
-    void this.disk.setAside(this.db, Y.mergeUpdates).then(() => this.aside()).then((aside) => { if (aside) this.say({ what: 'aside' }); });
+    this.old = false;
+    void this.disk.setAside(this.db, Y.mergeUpdates, BLOCKS).then(() => this.aside()).then((aside) => { if (aside) this.say({ what: 'aside' }); });
     this.pending = [];
     this.meta.clear();
     this.stuck.clear();
@@ -1456,16 +1465,18 @@ export class Sync {
 
   /** What this browser still holds of a library that was here before. */
   async aside(): Promise<{ posts: number; at: string } | null> {
-    const asides = await this.disk.asides();
+    const asides = await this.usable();
     const posts = new Set(asides.flatMap(({ texts }) => texts.map(({ body }) => postOfBody(body))));
     return asides.length ? { posts: posts.size, at: asides.at(-1)!.at } : null;
   }
 
-  forgetAsides = (): Promise<void> => this.disk.dropAsides();
+  private usable = async () => (await this.disk.asides()).filter(({ blocks = 0 }) => blocks <= BLOCKS);
+
+  forgetAsides = (): Promise<void> => this.disk.dropAsides(BLOCKS);
 
   /** Puts it into this library, each thing that is not here already. */
   async bringBack(): Promise<void> {
-    for (const { records, pending, texts } of await this.disk.asides()) {
+    for (const { records, pending, texts } of await this.usable()) {
       const base = new Map(records.map(({ model, record }) => [`${model}/${record.id}`, { model, record: { ...record } }]));
       for (const { tx } of pending) {
         const key = `${tx.model}/${tx.record}`;
@@ -1492,10 +1503,10 @@ export class Sync {
       this.sendPending();
       for (const { body } of texts) if (has(body)) this.want(body);
     }
-    await this.disk.dropAsides();
+    await this.disk.dropAsides(BLOCKS);
     this.changed(...MODELS);
   }
-  leaveBehind = (): Promise<void> => this.disk.dropAsides();
+  leaveBehind = (): Promise<void> => this.disk.dropAsides(BLOCKS);
 
   private take(actions: SyncAction[], upTo = 0): void {
     // Deleted here on purpose, with all that lies under it.
@@ -1504,11 +1515,12 @@ export class Sync {
     const wasMeant = (id: string, seen = new Set<string>()): boolean => meant.has(id) || (!seen.has(id) && Boolean(under.get(id)) && wasMeant(under.get(id)!, seen.add(id)));
     const revived: string[] = [];
     const touched = new Map<string, Snapshot | null>();
+    const over: string[] = [];
     // Deleted and brought back since the last word from there, so nothing of it has to go.
     const back = new Map(actions.flatMap(({ model, record, op, sync }) => (model === 'post' && op === 'create' ? [[record, sync]] : [])));
     for (const action of actions) {
-      const tx = action.tx ? this.settle(action.tx) : null;
-      this.gotThere(action);
+      const tx = action.tx ? this.settle(action.tx, over) : null;
+      this.gotThere(action, over);
       // Somebody was there first, so it has a number behind it now.
       if (tx?.model === 'post' && tx.set.slug && action.set.slug !== tx.set.slug && String(action.set.slug).startsWith(String(tx.set.slug))) this.say({ what: 'address', post: tx.record, slug: String(action.set.slug) });
       if (action.sync <= this.lastSync) continue;
@@ -1534,7 +1546,7 @@ export class Sync {
     this.lastSync = Math.max(this.lastSync, upTo);
     const put = [...touched.values()].filter((snapshot) => snapshot !== null);
     const gone = [...touched].filter(([, snapshot]) => snapshot === null).map(([key]) => key);
-    void this.disk.saveRecords(this.lastSync, put, gone, actions.some(({ made }) => made) ? { onward: this.onward } : {});
+    void this.disk.saveRecords(this.lastSync, put, gone, { over, ...(actions.some(({ made }) => made) && { onward: this.onward }) });
     this.changed(...MODELS);
     if (!revived.length) return;
     // Before the greeting, it sees to these itself.

@@ -21,7 +21,7 @@ const PATIENCE = 8_000;
 const WAITS = [5_000, 30_000, 2 * MINUTE, 8 * MINUTE];
 const SECRET = /^whsec_([A-Za-z0-9+/]+={0,2})$/u;
 
-export type Send = (url: string, headers: Record<string, string>, body: string) => Promise<{ status: number; text: string }>;
+export type Send = (url: string, headers: Record<string, string>, body: string | Uint8Array<ArrayBuffer>) => Promise<{ status: number; text: string }>;
 export type Trouble = 'connection_refused' | 'timeout' | 'tls_error' | 'http_4xx' | 'http_5xx' | 'challenge_failed';
 export interface Hook { id: string; agent: string; name: string; wanted: Record<string, unknown>; url: string; secret: string; /** The last place in the log it has been told of. */ told: number }
 interface Row extends Omit<Hook, 'wanted'> { wanted: string; expires_at: number }

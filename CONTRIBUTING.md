@@ -38,9 +38,9 @@ What goes wrong only in one order out of many, or for one input out of all, has 
 
 ## A release
 
-`bun pm version 1.2.0` writes the version into `package.json`, commits it and tags it as `v1.2.0`. Such a tag on main builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `latest`. Once it is there, the release on GitHub is made with what was merged since the last one, unless you wrote one yourself. From then on every Inkstone that looks says that the version is out. One with a hyphen, such as `v1.2.0-beta.1`, stays out of `latest`. While there is no image, `compose.yaml` builds one from main. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.
+`bun pm version 1.2.0` writes the version into `package.json`, commits it and tags it as `v1.2.0`. Such a tag on main builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `1.2`, `1` and `latest`, unless a later one has that name. `compose.yaml` asks for `1`, so whatever people have to do something for is a 2.0. Once it is there, the release on GitHub is made with what was merged since the last one, unless you wrote one yourself. From then on every Inkstone that looks says that the version is out. One with a hyphen, such as `v1.2.0-beta.1`, gets none of those names. While there is no image, `compose.yaml` builds one from main. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.
 
-The packages go to npm, each with a version of its own. Raise `version` in its `package.json`, and once that is on main start **Packages** under Actions: it puts up every version that is not there yet.
+The same tag puts two packages on npm, `@tuuhub/inkstone-core` and `@tuuhub/inkstone`, under the same version. That in the `package.json` of `packages/core` and `packages/kit` is never used, and `private` there keeps anybody from publishing them by themselves. `bun packages/publish.ts` does it, and only on the commit the tag is on. A trial version is what `npm install` gives until there is a stable one, and later goes by `@beta`. A new package goes up by hand once, with the same command. After that, let npm trust `release.yml`: `npx npm@12 trust github <name> --file release.yml --repo TuuHub/inkstone --allow-publish`. If the workflow does not publish within two days, npm forgets that and has to be told again.
 
 ## Where things are
 
@@ -59,11 +59,13 @@ The packages go to npm, each with a version of its own. Raise `version` in its `
 | `packages/tiptap` | [What any Tiptap editor can use](packages/tiptap/README.md) of ours |
 | `packages/typst` | [A text on paper](packages/typst/README.md): as Typst, laid out in the browser, and Typst read as Markdown |
 | `packages/widgets` | [What a model wrote](packages/widgets/README.md), as a page that runs in a frame, with the libraries it may use |
-| `packages` | [The core](packages/core/README.md), which is Inkstone without the app, what a site installs to read the posts, and what a script does everything else with |
+| `packages/astro`, `packages/site`, `packages/client` | What a site or a script reads the posts with, and does everything else |
+| `packages/kit` | [All of these but the core](packages/kit/README.md) as one package, `@tuuhub/inkstone`. Its `exports` say what is in it, and `build.ts` does the rest |
+| `packages/core` | [The core](packages/core/README.md), which is Inkstone without the app |
 | `src/manual` | The manual in English and Chinese, shown in the app and on [the website](https://inkstone.tuuhub.com/docs) |
 | `demo` | [The demo](demo/README.md) |
 
-The app and the tests say `#core/…` for `packages/core/src/…`, and so for every other package they take something from. The core knows nothing of the app. The packages people can use by themselves know nothing of Inkstone: what is only true here, such as the names of its fields, is handed to them.
+The app and the tests say `#core/…` for `packages/core/src/…`, and so for every other package they take something from. The core knows nothing of the app. The parts people can use by themselves know nothing of Inkstone: what is only true here, such as the names of its fields, is handed to them. A new part gets its folder, a line in `exports` of `packages/kit/package.json` and one in its README. What a page may have only one of, such as React or Tiptap, goes among its `peerDependencies`, optional and with any version, since most who install the kit want another part. The rest is built in.
 
 Styles take room, corners, letters, shadows, layers and time from `packages/ui/src/tokens.css` by name. `tests/ui.test.ts` counts what is still written by hand in `styles.css`, and there may only be less of it: after taking some out, lower its numbers. `bun run gallery` shows every measure and part on one page.
 

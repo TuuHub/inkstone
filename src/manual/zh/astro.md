@@ -29,7 +29,7 @@ cd blog
 ## 装上这个包
 
 ```sh
-npm install inkstone-astro
+npm install @tuuhub/inkstone
 ```
 
 ## 告诉它 Inkstone 在哪
@@ -44,7 +44,7 @@ INKSTONE_KEY=site_…
 新建 `src/inkstone.ts`：
 
 ```ts
-import { inkstone } from 'inkstone-astro';
+import { inkstone } from '@tuuhub/inkstone/astro';
 
 export const ink = inkstone({
   url: import.meta.env.INKSTONE_URL,
@@ -132,6 +132,6 @@ const { Content } = await render(post);
 | Inkstone does not know this site key | 密钥换过了，或者构建网站的地方没有设置 `INKSTONE_KEY`。 |
 | The posts are those of last time | 本地开发时连不上 Inkstone，先用上次的文章。正式构建会直接失败。 |
 | … is unlisted and left out | 不公开的文章不会出现在网站上，可以用这个包的 `unlisted` 选项改变。 |
-| 页面还没更新 | 构建没有成功，或者文章地址和网站上的位置对不上。 |
+| 页面尚未更新 | 构建没有成功，或者文章地址和网站上的位置对不上。 |
 
 其他情况见[上线失败](publish.md#上线失败)。

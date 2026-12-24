@@ -6,9 +6,9 @@ Press **Publish** at the top right, or `⌘⇧P`. Until then nobody else can rea
 
 Under the title a draft says **Idea**, **Writing**, **Revising** or **Ready**. Press the word to change it, or press `S` on a post in a list. **Drafts** is sorted by it, with what is ready on top.
 
-**Defer**, or `D`, takes a draft out of the way until a day you choose, or with no date. On its day it is back among the drafts and in **For you**. Its status stays as it was.
+**Defer**, or `D`, takes a draft out of the way until a day you choose, or with no date. On its day it is back among the drafts and in **For you**, and you can be [reminded](remind.md). Its status stays as it was.
 
-A space can do without these steps, see [Spaces](notes.md#space-settings). Its drafts are just drafts then, and can still be deferred.
+To do without these steps, press the word and choose **Turn off status**. That goes for the whole space, whose drafts are just drafts then and can still be deferred. To have them back, go to **Settings** › **Writing**, or to the [settings of the space](notes.md#space-settings).
 
 Once a post is out, the word tells how it stands with your site, and nobody has to set it.
 
@@ -20,7 +20,7 @@ Inkstone looks the post over and lists what it finds. Press an entry to go to th
 - Others are only worth a look: a picture without alt text, a title too long for search results, a link to a post that is not published, an English version that still reads like Chinese.
 - Below them is what still waits for you: comments without an answer, and agents' changes you have not looked at. They do not stop it either.
 
-The address is made from the title and shown above the button. To choose it yourself, fill in **Address** in the properties first.
+The address is made from the title and shown above the button. To choose it yourself, fill it in beside the link sign in the properties first.
 
 `⌘⇧E` shows the post as readers will see it.
 
@@ -51,7 +51,7 @@ Your site often needs a minute or two to build. Inkstone keeps reading the publi
 | The page has not changed yet | The site was told, but the page was still the old one after 12 minutes. See whether the site's build went through. |
 | The site reported a failure | The build failed. The reason is in your site's own log. |
 | The site answered 404, or another number | The deploy hook is not right. Look at it under Settings, Sites. |
-| The repository does not know this key | The repository's access token is no longer good. Give another under Settings, Sites, Repository. |
+| Invalid or expired token | The repository's access token is no longer good. Give another under Settings, Sites, Repository. |
 
 **Try again** tells the site once more. Your text is safe either way.
 
@@ -80,7 +80,7 @@ Inkstone's own pages have a feed at `/read/feed.xml`, and a map for search engin
 
 ## Pages
 
-An About or a list of friends is no post. Choose **Page**, in the properties under Visibility, and it is in no list and no feed, while search engines may still find it. Inkstone's own front page links to it at the top.
+An About or a list of friends is no post. Press **Everyone can read** in the properties, choose **Page**, and it is in no list and no feed, while search engines may still find it. Inkstone's own front page links to it at the top.
 
 If your site has its pages elsewhere than its posts, say where under **Settings, Sites, Page address**, such as `https://example.com/{slug}`. In Hugo and Hexo they then lie among the site's own pages: `content/about.md`, `source/about/index.md`. How to link to them is up to your theme.
 
@@ -90,4 +90,4 @@ If your site has its pages elsewhere than its posts, say where under **Settings,
 
 ## For fewer eyes
 
-**Unlisted**, in the properties under Visibility: whoever has the link can read the post, but it is in no list and search engines are asked to leave it out.
+Press **Everyone can read** in the properties and choose **Unlisted**: whoever has the link can read the post, but it is in no list and search engines are asked to leave it out.

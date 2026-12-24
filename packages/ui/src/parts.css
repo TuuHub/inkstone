@@ -3,6 +3,15 @@
 .row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-hint { flex: 0 1 auto; max-width: 55%; overflow: hidden; font: var(--font-note); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 
+/* --- Under the pointer ------------------------------------------------------------------- */
+
+/* A control lights up at once, so that the pointer is never waited for, and goes out softly, so that nothing snaps off behind it. Said once
+   for all of them, and any rule may say otherwise. */
+:where(button, a, summary, .field, .switch, .pic > span) { transition: background-color var(--fade-out), color var(--fade-out), border-color var(--fade-out), box-shadow var(--fade-out), text-decoration-color var(--fade-out); }
+:where(button, a, summary, .field, .switch):where(:hover, :active, [aria-expanded='true']), :where(.pic:hover > span) { transition-duration: 0ms; }
+/* Rows that lie close together go out at once as well: with a trail behind the pointer it is never clear which of them is meant. */
+:where(.row, .emojis button, .cal-days button) { transition: none; }
+
 /* --- What hangs on something ------------------------------------------------------------ */
 
 .hang { --round: var(--radius-m); position: fixed; z-index: var(--z-float); top: 0; left: 0; width: max-content; max-width: calc(100vw - 16px); border-radius: var(--round); outline: 0; background: var(--raise); box-shadow: var(--shadow); transform-origin: top left; animation: open var(--base) var(--ease); }
@@ -39,7 +48,7 @@
 .row-count { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 /* A line with as much room above it as below. */
 .menu .row[data-apart] { margin-top: calc(var(--space-2) + 1px); }
-.menu .row[data-apart]::before { content: ''; position: absolute; top: calc(var(--space-1) * -1 - 1px); right: var(--space-2); left: var(--space-2); border-top: 1px solid var(--line); }
+.menu .row[data-apart]::before { content: ''; position: absolute; top: calc(var(--space-1) * -1 - 1px); right: var(--space-2); left: var(--space-2); border-top: var(--hair) solid var(--line); }
 .menu-beside { animation: beside-in var(--quick) var(--ease); }
 .menu-back { display: none; }
 @keyframes beside-in { from { opacity: 0; translate: -6px 0; } }
@@ -52,7 +61,7 @@
 
 .picker { --lead: var(--space-3); display: flex; flex-direction: column; min-height: 0; }
 /* The words in the field stand over those in the rows, and over those that say there are none. */
-.picker input { flex: none; height: var(--size-touch); padding: 0 var(--lead); border-bottom: 1px solid var(--line); }
+.picker input { flex: none; height: var(--size-touch); padding: 0 var(--lead); border-bottom: var(--hair) solid var(--line); }
 .picker-note { padding: var(--space-3) var(--lead); color: var(--ink-3); }
 .picker ul > .picker-note { padding-inline: calc(var(--lead) - var(--pad)); }
 .picker-group { padding: var(--space-3) var(--space-2) var(--space-1); font: var(--font-note); color: var(--ink-3); }
@@ -63,6 +72,9 @@
 /* --- What a button does, and the keys for it ---------------------------------------------- */
 
 .tip { position: fixed; z-index: var(--z-tip); top: 0; left: 0; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); background: var(--tip); font: var(--font-note); color: var(--on-tip); white-space: nowrap; pointer-events: none; animation: appear var(--quick) ease-out; }
+/* Whoever has just read the one beside it is reading already. */
+.tip[data-warm] { animation: none; }
+.tip > span:first-child { max-width: min(320px, calc(100vw - 32px)); overflow-wrap: anywhere; white-space: pre-line; }
 .tip:not([data-placed]) { opacity: 0; }
 /* Drawn in the colour around it, so the same cap works on a tip and in a menu. */
 .caps { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); }
@@ -108,6 +120,58 @@
 .dialog-set header .button { flex: none; color: var(--ink-2); }
 .dialog-set .set-row { min-height: var(--space-12); border-radius: calc(var(--round) - var(--space-2)); }
 
+/* --- A day and a time ----------------------------------------------------------------------- */
+
+/* Drawn after Linear's: small figures with much room, a line under the names of the days, the weekend in grey, and round marks. The figures at the edges stand
+   under the first letter of the name, so the days reach out by the room around them. What cannot be pressed is faint, and nothing else is. */
+.cal { --day: var(--size-l); --out: var(--space-2); display: grid; }
+.cal[data-wide] { grid-template-columns: 1fr 1fr; column-gap: var(--space-12); }
+.cal-month { display: grid; gap: var(--space-2); min-width: calc(7 * var(--day) - 2 * var(--out)); }
+.cal-head { display: flex; align-items: center; justify-content: space-between; height: var(--size-s); }
+.cal-name { display: inline-flex; align-items: center; gap: var(--space-1); font: var(--font-ui); font-weight: var(--weight-strong); }
+.cal-name .icon { color: var(--ink-3); transition: rotate var(--base) var(--ease); }
+.cal-name[aria-expanded='true'] .icon { rotate: 180deg; }
+.cal-turn { display: flex; margin-right: calc(var(--space-1) * -1); }
+.cal-turn .button { --h: var(--size-s); color: var(--ink-3); }
+.cal-turn .button:disabled { opacity: 0.35; }
+.cal-days { margin-inline: calc(var(--out) * -1); font: var(--font-ui); font-variant-numeric: tabular-nums; }
+.cal-days > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+.cal-days > div:first-child { position: relative; margin-bottom: var(--space-1); padding-bottom: var(--space-1); font: var(--font-note); color: var(--ink-3); }
+.cal-days > div:first-child::after { content: ''; position: absolute; right: var(--out); bottom: 0; left: var(--out); height: var(--hair); background: var(--line); }
+.cal-days [role='gridcell'] { position: relative; z-index: 0; height: var(--day); line-height: var(--day); }
+.cal-days button { position: relative; width: 100%; height: 100%; text-align: center; }
+.cal-days [data-rest] { color: var(--ink-3); }
+.cal-days .cal-out, .cal-days button:disabled { color: var(--ink-3); opacity: 0.42; }
+/* The mark lies behind the figure, and is smaller than what can be pressed. */
+.cal-days button::before { content: ''; position: absolute; z-index: -1; top: calc(50% - var(--day) * 0.41); left: calc(50% - var(--day) * 0.41); width: calc(var(--day) * 0.82); height: calc(var(--day) * 0.82); border-radius: 50%; }
+.cal-days [aria-current]::before { background: var(--hover); box-shadow: var(--shadow-edge-2); }
+.cal-days button:focus-visible { outline: 0; }
+.cal-days button:focus-visible::before { outline: var(--ring); outline-offset: 1.5px; }
+.cal-days[data-way] { animation: cal-turn var(--base) var(--ease); }
+.cal-days[data-way='back'] { --turn: -8px; }
+@keyframes cal-turn { from { opacity: 0; translate: var(--turn, 8px) 0; } }
+/* As high as the days they stand in for. */
+.cal-months { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; height: calc(6 * var(--day) + 2 * var(--space-1) + 20px * var(--type)); margin-inline: calc(var(--out) * -1); font: var(--font-ui); animation: appear var(--base) var(--ease); }
+.cal-months button { display: grid; place-items: center; }
+.cal-months button > span { padding: var(--space-1) var(--space-3); border-radius: var(--radius-full); }
+.cal-months button:disabled { color: var(--ink-3); opacity: 0.42; }
+.cal-months [data-now] > span { box-shadow: var(--shadow-edge-2); }
+@media (hover: hover) { .cal-days button:hover:not(:disabled)::before, .cal-months button:hover:not(:disabled) > span { background: var(--press); } }
+.cal-days [aria-selected='true'] button { color: var(--on-accent); font-weight: var(--weight-strong); }
+.cal-days [aria-selected='true'] button:not(:disabled)::before { background: var(--accent); box-shadow: none; }
+.cal-months button[aria-pressed='true']:not(:disabled) > span { background: var(--accent); color: var(--on-accent); }
+
+.day-time { display: grid; gap: var(--space-3); }
+.day-time-foot { display: flex; align-items: center; justify-content: space-between; color: var(--ink-2); font: var(--font-ui); }
+.field.clock { --h: var(--size-m); display: inline-flex; align-items: center; justify-content: center; width: auto; min-height: 0; height: var(--h); padding-block: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.clock input { width: 2.6ch; height: 100%; padding: 0; text-align: center; }
+
+.hang-day { padding: var(--space-3) var(--space-4) var(--space-4); }
+.dialog-day .dialog-in { gap: var(--space-4); padding: 0 var(--space-6) var(--space-4); }
+.dialog-day header { display: flex; align-items: center; justify-content: space-between; height: var(--space-12); margin-inline: calc(var(--space-6) * -1); padding-inline: var(--space-6); border-bottom: var(--hair) solid var(--line); }
+.dialog-day h2 { font: var(--font-row); font-weight: var(--weight-strong); }
+.dialog-day header .button { margin-right: calc(var(--space-2) * -1); color: var(--ink-3); }
+
 /* --- What just happened -------------------------------------------------------------------- */
 
 .said { position: fixed; z-index: var(--z-note); right: 0; bottom: calc(var(--low, 0px) + max(var(--space-5), var(--foot, 0px))); left: 0; display: grid; justify-items: center; gap: var(--space-2); pointer-events: none; }
@@ -148,10 +212,7 @@
   justify-content: center;
   color: var(--ink-2);
   white-space: nowrap;
-  /* In at once, out softly: the pointer is never waited for. */
-  transition: background-color var(--quick), color var(--quick);
 }
-.button:hover, .button:active { transition-duration: 0ms; }
 .button-icon { width: var(--h); padding: 0; }
 .button[data-early][aria-busy] { opacity: 0.5; }
 .button:hover:not(:disabled), .button[aria-expanded='true'], .button[aria-pressed='true'] { background: var(--hover); color: var(--ink); }
@@ -166,15 +227,17 @@
 
 /* As large as its thumb says. */
 .switch { --thumb: 14px; --pad: var(--space-half); width: calc(2 * var(--thumb) + var(--pad)); height: calc(var(--thumb) + 2 * var(--pad)); padding: var(--pad); border-radius: var(--radius-full); background: var(--line-2); transition: background-color var(--base); }
+.switch:hover:not(:disabled) { background: color-mix(in oklab, var(--line-2), var(--ink) 14%); }
+.switch[aria-checked='true']:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 88%, var(--page)); }
 .switch span { display: block; width: var(--thumb); height: var(--thumb); border-radius: 50%; background: #fff; box-shadow: var(--shadow-lift); transition: translate var(--base) var(--ease), background-color var(--base); }
 .switch[aria-checked='true'] { background: var(--accent); }
 .switch[aria-checked='true'] span { background: var(--on-accent); translate: calc(var(--thumb) - var(--pad)); }
 
 /* One of a few. The thumb is the only thing with a shape of its own, so what is chosen never competes with what is under the pointer. */
-.segments { --pad: var(--space-half); --round: var(--corner); position: relative; display: inline-grid; grid-auto-columns: 1fr; grid-auto-flow: column; max-width: 100%; padding: var(--pad); border-radius: var(--round); outline: 1px solid light-dark(transparent, rgb(255 253 249 / 0.05)); outline-offset: -1px; background: light-dark(rgb(38 37 35 / 0.06), rgb(0 0 0 / 0.28)); }
+.segments { --pad: var(--space-half); --round: var(--corner); position: relative; display: inline-grid; grid-auto-columns: 1fr; grid-auto-flow: column; max-width: 100%; padding: var(--pad); border-radius: var(--round); outline: var(--hair) solid light-dark(transparent, rgb(255 253 249 / 0.05)); outline-offset: calc(var(--hair) * -1); background: light-dark(rgb(38 37 35 / 0.06), rgb(0 0 0 / 0.28)); }
 .segments::before { content: ''; position: absolute; top: var(--pad); bottom: var(--pad); left: var(--pad); width: calc((100% - 2 * var(--pad)) / var(--of, 2)); border-radius: calc(var(--round) - var(--pad)); background: light-dark(#fff, #3a3937); box-shadow: var(--shadow-lift); translate: calc(100% * var(--at, 0)); transition: translate var(--base) var(--ease), opacity var(--quick); }
 .segments[data-none]::before { opacity: 0; }
-.segments button { position: relative; min-width: 0; height: calc(var(--h) - 2 * var(--pad)); padding: 0 var(--sides); border-radius: calc(var(--round) - var(--pad)); color: var(--ink-3); text-align: center; white-space: nowrap; transition: color var(--quick); }
+.segments button { position: relative; min-width: 0; height: calc(var(--h) - 2 * var(--pad)); padding: 0 var(--sides); border-radius: calc(var(--round) - var(--pad)); color: var(--ink-3); text-align: center; white-space: nowrap; }
 .segments button > span { display: block; overflow: hidden; text-overflow: ellipsis; }
 /* As wide as the window it is in: its words have what is left of their share. */
 .dialog .segments button { padding-inline: var(--space-half); }
@@ -184,14 +247,14 @@
 .colour { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); width: 232px; padding: var(--space-3); user-select: none; }
 .colour i { position: absolute; width: 16px; height: 16px; translate: -50% -50%; border: 2px solid #fff; border-radius: 50%; outline: 0.5px solid rgb(0 0 0 / 0.25); box-shadow: var(--shadow-lift); pointer-events: none; }
 .colour-field, .colour-hue { position: relative; touch-action: none; cursor: crosshair; }
-.colour-field { height: 148px; border-radius: var(--radius-xs); background: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, var(--pure, #f00)); outline: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); outline-offset: -1px; }
+.colour-field { height: 148px; border-radius: var(--radius-xs); background: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, var(--pure, #f00)); outline: var(--hair) solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); outline-offset: calc(var(--hair) * -1); }
 /* The ends are a thumb's half away from the edge, where the thumb stops too. */
 .colour-hue { height: 12px; margin: 0 var(--space-2); background: linear-gradient(90deg in hsl longer hue, #f00, #f00); cursor: ew-resize; }
 .colour-hue::before { content: ''; position: absolute; z-index: -1; inset: 0 calc(var(--space-2) * -1); border-radius: var(--radius-full); background: #f00; }
 .colour-hue i { top: 50%; }
-.colour [role='slider']:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-xs); }
+.colour [role='slider']:focus-visible { outline: var(--ring); outline-offset: 3px; border-radius: var(--radius-xs); }
 .colour-foot { display: flex; align-items: center; gap: var(--space-2); height: var(--size-m); }
-.colour-now { flex: none; width: var(--size-m); height: var(--size-m); border-radius: var(--radius-s); outline: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); outline-offset: -1px; }
+.colour-now { flex: none; width: var(--size-m); height: var(--size-m); border-radius: var(--radius-s); outline: var(--hair) solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); outline-offset: calc(var(--hair) * -1); }
 .colour-foot input { flex: 1; width: 0; height: var(--size-m); padding: 0 var(--space-2); border-radius: var(--radius-s); background: var(--hover); font-variant-numeric: tabular-nums; }
 .colour-foot input:focus { box-shadow: var(--shadow-focus); }
 
@@ -210,7 +273,6 @@
   min-height: var(--h);
   padding: calc((var(--h) - 1lh) / 2) var(--sides);
   background: var(--hover);
-  transition: background-color var(--quick), box-shadow var(--quick);
 }
 .field:is(:focus, :focus-within) { background: var(--page); box-shadow: var(--shadow-focus); }
 .line { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; }
@@ -222,11 +284,11 @@
 .slider::-webkit-slider-runnable-track { height: var(--space-1); border-radius: var(--radius-full); background: linear-gradient(90deg, var(--accent) var(--part, 0%), var(--line-2) 0); }
 .slider::-moz-range-track { height: var(--space-1); border-radius: var(--radius-full); background: var(--line-2); }
 .slider::-moz-range-progress { height: var(--space-1); border-radius: var(--radius-full); background: var(--accent); }
-.slider::-webkit-slider-thumb { width: var(--thumb); height: var(--thumb); margin-top: calc((var(--space-1) - var(--thumb)) / 2); border-radius: 50%; appearance: none; outline: 1px solid var(--line-2); background: light-dark(#fff, #d6d3cc); box-shadow: var(--shadow-lift); }
-.slider::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; outline: 1px solid var(--line-2); background: light-dark(#fff, #d6d3cc); box-shadow: var(--shadow-lift); }
+.slider::-webkit-slider-thumb { width: var(--thumb); height: var(--thumb); margin-top: calc((var(--space-1) - var(--thumb)) / 2); border-radius: 50%; appearance: none; outline: var(--hair) solid var(--line-2); background: light-dark(#fff, #d6d3cc); box-shadow: var(--shadow-lift); }
+.slider::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; outline: var(--hair) solid var(--line-2); background: light-dark(#fff, #d6d3cc); box-shadow: var(--shadow-lift); }
 .slider:focus-visible { outline: 0; }
-.slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); }
-.slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); }
+.slider:focus-visible::-webkit-slider-thumb { outline: var(--ring); }
+.slider:focus-visible::-moz-range-thumb { outline: var(--ring); }
 .slider-now { flex: none; width: 2.6em; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: end; }
 
 /* --- Cards of rows: a name, and what can be set --------------------------------------- */
@@ -251,7 +313,6 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
 .set-row .button { --h: var(--size-l); }
 .set-row .button-icon { margin-right: calc(var(--space-1) * -1); }
 .set-row .switch { --thumb: 18px; flex: none; }
-:is(button, a).set-row { transition: background-color var(--quick); }
 @media (hover: hover) { :is(button, a).set-row:hover { background: var(--hover); } }
 :is(button, a).set-row:active { background: var(--press); }
 .set-box > :is(button, a, li):first-child, .set-box > li:first-child > button:first-child { border-radius: var(--radius-card) var(--radius-card) 0 0; }
@@ -276,7 +337,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
 /* A few to choose from by how they look. */
 .pics { display: grid; grid-template-columns: repeat(var(--in-row, 3), minmax(0, 1fr)); gap: var(--space-3); }
 .pic { display: grid; min-width: 0; }
-.pic > span { position: relative; display: grid; place-items: center; height: var(--pic, 104px); overflow: hidden; border-radius: var(--radius-m); background: var(--ground); box-shadow: var(--shadow-edge); color: var(--ink-2); transition: box-shadow var(--quick); }
+.pic > span { position: relative; display: grid; place-items: center; height: var(--pic, 104px); overflow: hidden; border-radius: var(--radius-m); background: var(--ground); box-shadow: var(--shadow-edge); color: var(--ink-2); }
 .pic:hover > span { box-shadow: var(--shadow-edge-2); }
 .pic:hover > em { color: var(--ink); }
 .pic:disabled { opacity: 0.5; }
@@ -350,6 +411,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   .hang .row { gap: var(--space-3); min-height: calc(var(--size-finger) + 2 * var(--space-2)); padding-inline: var(--space-4); font: var(--font-touch-second); }
   .hang .picker { --lead: calc(var(--space-4) + var(--space-1)); max-height: calc(0.72 * var(--tall, 100dvh)); }
   .hang .picker ul { max-height: none; }
+  .hang.hang-day { padding: var(--space-6) var(--space-5) calc(var(--space-5) + var(--foot, 0px)); }
 
   .hang.hang:has(> .menu) { --sheet: light-dark(var(--ground), #1b1b1a); display: flex; flex-direction: column; overflow: hidden; background: var(--sheet); }
   .hang > .menu { --inside: calc(var(--round) - var(--space-2)); min-height: 0; max-width: none; max-height: none; padding: 0; border-radius: var(--inside); outline: none; }
@@ -361,7 +423,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   .menu-part + .menu-part, .menu-tiles + .menu-part { margin-top: var(--space-2); }
   .hang .menu-part .row { margin: 0; border-radius: 0; }
   .menu .menu-part .row::before { content: none; }
-  .menu-part .row + .row::after { content: ''; position: absolute; top: 0; right: var(--space-4); left: var(--space-4); border-top: 1px solid var(--line); }
+  .menu-part .row + .row::after { content: ''; position: absolute; top: 0; right: var(--space-4); left: var(--space-4); border-top: var(--hair) solid var(--line); }
   /* From where the names begin. */
   .menu-part .row:has(> :is(.icon, .mark, .whose, .dot):first-child) + .row::after { left: calc(var(--space-4) + var(--icon) + var(--space-3)); }
   .menu-tiles { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-2); }
@@ -397,7 +459,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   }
   /* Light comes from above at the left, and leaves below at the right. */
   .glass::after {
-    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: var(--hair); pointer-events: none;
     background: linear-gradient(115deg, light-dark(#fff, rgb(255 253 249 / 0.42)), light-dark(rgb(38 37 35 / 0.1), rgb(255 253 249 / 0.1)) 28%, light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.06)) 72%, light-dark(rgb(255 255 255 / 0.95), rgb(255 253 249 / 0.32)));
     -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   }
@@ -483,6 +545,18 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   .dialog-command .picker-group { padding-inline: var(--space-3); }
   .dialog-sure .dialog-in { padding: var(--space-5) var(--space-5) var(--space-3); }
   .dialog-foot { margin-inline: calc(var(--space-2) * -1); }
+  /* Seven of 44 are as wide as a phone has room for. */
+  .cal { --day: var(--size-touch); --out: var(--space-3); }
+  .cal-month { min-width: 0; }
+  .cal-days, .cal-months { font: var(--font-touch-row); }
+  .cal-head { height: var(--size-finger); }
+  .cal-turn { margin-right: calc(var(--space-2) * -1); }
+  .cal-turn .button { --h: var(--size-finger); }
+  .cal-name { height: 100%; font: var(--font-touch-row); font-weight: var(--weight-strong); }
+  .dialog-day h2 { font: var(--font-touch-head); }
+  .day-time-foot { font: var(--font-touch-row); }
+  .field.clock { --h: 40px; font: var(--font-field); }
+  .dialog-day { width: min(360px, calc(100vw - 24px)); }
   .dialog-foot .button { --h: var(--size-end); flex: 1; }
   .colour { width: auto; min-width: 272px; }
   .colour-field { height: 180px; border-radius: var(--radius-m); }

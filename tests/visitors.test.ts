@@ -66,7 +66,19 @@ function browser(at: string, address: string = crypto.randomUUID()) {
       }
     };
   });
-  return { ask, me, library, jar };
+  /** What an agent would call the site. */
+  const asked = () => new Promise<unknown>((resolve, reject) => {
+    const socket = new RealSocket(`${at.replace('http', 'ws')}/sync`, { headers: { cookie: cookie() } } as unknown as string[]);
+    socket.onerror = () => reject(new Error('refused'));
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: 0, db: null, blocks: BLOCKS }));
+    socket.onmessage = ({ data }) => {
+      const message = typeof data === 'string' ? JSON.parse(data) : {};
+      if (message.type !== 'wants') return;
+      socket.close();
+      resolve((message.wants as { what: string; given: { name: string } }[]).find(({ what }) => what === 'set_settings')?.given.name);
+    };
+  });
+  return { ask, me, library, asked, jar };
 }
 const png = (size: number, first = 1) => new Blob([new Uint8Array(size).fill(first)], { type: 'image/png' });
 
@@ -111,8 +123,10 @@ test('what they say at the door is what it goes by', async () => {
   expect(await (await other.ask('GET', '/read/')).text()).toContain('<html lang="en"');
   expect((await other.library()).tags).toContain('Travel');
   expect((await one.library()).tags).toContain('旅行');
+  // The agent has thought of a name for this site.
+  expect([await one.asked(), await other.asked()]).toEqual(['漏雨的地方周刊', 'Leaks Weekly']);
   // Whatever else is sent does no harm.
-  expect(await browser(at).me({ site: { a: 1 }, name: null, avatar: 'x', lang: 'xx' })).toMatchObject({ in: true, name: 'Rain Check' });
+  expect(await browser(at).me({ site: { a: 1 }, name: null, avatar: 'x', lang: 'xx' })).toMatchObject({ in: true, name: 'Inkstone' });
 });
 
 test('the demo has its files once for all, and takes none', async () => {
@@ -255,7 +269,7 @@ test('a search engine finds the first page and the manual in both languages, and
     const one = (pattern: RegExp) => pattern.exec(page)?.[1];
     return { page, left: /name="robots" content="noindex"/u.test(page) || answer.headers.get('x-robots-tag') === 'noindex', lang: one(/<html lang="(\w+)"/u), title: one(/<title>([^<]*)</u), at: one(/rel="canonical" href="([^"]*)"/u), facts: one(/ld\+json">(.*?)<\/script>/u) };
   };
-  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - Collaborative writing app', at: `${site}/` });
+  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - Writing app for notes, blogs and papers', at: `${site}/` });
   expect(await read('/', { 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' })).toMatchObject({ lang: 'zh', at: `${site}/` });
   const astro = await read('/docs/astro');
   expect(astro).toMatchObject({ left: false, lang: 'en', title: 'Publish to Astro - Inkstone docs', at: `${site}/docs/astro` });
@@ -269,6 +283,11 @@ test('a search engine finds the first page and the manual in both languages, and
   expect((await read('/docs/start')).page).toContain('<kbd>Ctrl K</kbd>');
   expect((await read('/docs/start', { 'user-agent': 'Mozilla/5.0 (Macintosh)' })).page).toContain('<kbd>⌘K</kbd>');
   expect((await read('/docs')).at).toBe(`${site}/docs/start`);
+  // The policy speaks the reader's language, and runs none of the app.
+  const policy = await read('/privacy', { 'accept-language': 'zh-CN' });
+  expect(policy).toMatchObject({ left: false, lang: 'zh', title: '隐私政策 - Inkstone', at: `${site}/privacy/zh` });
+  expect(policy.page).not.toMatch(/type="module"|id="root"/u);
+  expect(await read('/privacy/en', { 'accept-language': 'zh-CN' })).toMatchObject({ lang: 'en', title: 'Privacy policy - Inkstone', at: `${site}/privacy/en` });
   for (const path of ['/p/any', '/settings', '/docs/none', '/read/']) expect([path, (await read(path)).left]).toEqual([path, true]);
 
   expect(await (await crawler.ask('GET', '/robots.txt')).text()).toContain(`Sitemap: ${site}/sitemap.xml`);
@@ -434,7 +453,7 @@ test('somebody hears of a post, and a repository is given it', async () => {
   expect(await (await one.ask('POST', `/api/sites/${given.space}/outlet`)).json()).toEqual({ sent: 1, error: null });
   // Any other is not asked.
   const other = await (await one.ask('POST', `/api/sites/${told.space}/notices`, { url: 'http://169.254.169.254/' })).json() as { id: string };
-  expect(await (await one.ask('POST', `/api/sites/${told.space}/notices/${other.id}/test`)).json()).toEqual({ trouble: 'It did not answer' });
+  expect(await (await one.ask('POST', `/api/sites/${told.space}/notices/${other.id}/test`)).json()).toEqual({ trouble: 'No response' });
 });
 
 test('a program signs in to the copy of whoever says yes', async () => {

@@ -91,11 +91,11 @@ test('what is wrong with it is said, with its line', async () => {
   expect(await make('import { useState } from "react";\nexport default () => {\n  return <p>{</p>;\n}')).toMatchObject({ status: 422, line: 3 });
   // Also in the middle of an arrow, which the compiler would rather blame.
   expect(await make('const A = ({ n }: { n: number }) => {\n  const f = async (x) => {\n    return x;\n  };\n  return (\n    <p>{n +}</p>\n  );\n};\nexport default A;')).toMatchObject({ status: 422, line: 6 });
-  expect(await make('import React from "react";\nimport { Map } from "mapbox-gl";\nexport default () => <Map />;')).toMatchObject({ status: 422, line: 2, note: { say: expect.stringContaining('There is no library'), with: { name: 'mapbox-gl' } } });
-  expect(await make('Hello')).toMatchObject({ status: 422, note: { say: 'This is neither a component nor HTML' } });
+  expect(await make('import React from "react";\nimport { Map } from "mapbox-gl";\nexport default () => <Map />;')).toMatchObject({ status: 422, line: 2, note: { say: expect.stringContaining('No library'), with: { name: 'mapbox-gl' } } });
+  expect(await make('Hello')).toMatchObject({ status: 422, note: { say: 'Not a component or HTML' } });
   expect(await make(`<svg>${'x'.repeat(1024 * 1024)}</svg>`)).toMatchObject({ status: 422 });
   // An icon that does not exist is left out, and said.
-  expect(await make(COUNTER.replace('Heart,', 'Heart, Teapot,').replace('{count}', '<Teapot />'))).toMatchObject({ status: 201, notes: [{ say: 'There is no icon {names}', with: { names: 'Teapot' } }] });
+  expect(await make(COUNTER.replace('Heart,', 'Heart, Teapot,').replace('{count}', '<Teapot />'))).toMatchObject({ status: 201, notes: [{ say: 'No icon called {names}', with: { names: 'Teapot' } }] });
   // Libraries go by more than one name.
   expect(await make('import { Card } from "./components/ui/card";\nimport { Pie } from "https://esm.sh/recharts@2.12.0?bundle";\nexport default () => <Card><Pie /></Card>;')).toMatchObject({ status: 201, notes: [] });
 });

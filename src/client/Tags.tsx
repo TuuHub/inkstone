@@ -33,7 +33,7 @@ export function Tags({ sideOpen }: { sideOpen: boolean }) {
             {tags.map((tag) => (
               <li key={tag.id} {...rowKeys(() => tagMenu(world, tag), tag.name)} onContextMenu={(event) => openMenu(event, tagMenu(world, tag), tag.name)}>
                 <Link to={to.tag(tag.id)}>{tag.name}</Link>
-                <span className="tag-count" title={t('{n} post|{n} posts', { n: counts.get(tag.id) ?? 0 })}>{counts.get(tag.id) ?? 0}</span>
+                <span className="tag-count" data-tip={t('{n} post|{n} posts', { n: counts.get(tag.id) ?? 0 })}>{counts.get(tag.id) ?? 0}</span>
                 <Pop label={tag.name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
                   {(close) => <Menu items={tagMenu(world, tag)} onDone={close} />}
                 </Pop>
@@ -107,9 +107,9 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
             onSave={(text) => sync.update('tag', tag.id, { name: text, ...(tag.slug ? {} : { slug: slugify(text) }) })}
           />
           <div className="tag-fields">
-            <Row icon="link" name={t('Address')}><Line label={t('Address')} placeholder={t('Add')} value={tag.slug} check={readSlug} onSave={(slug) => sync.update('tag', tag.id, { slug })} /></Row>
+            <Row name={t('Address')}><Line label={t('Address')} placeholder={t('Add')} value={tag.slug} check={readSlug} onSave={(slug) => sync.update('tag', tag.id, { slug })} /></Row>
             {others.map((lang) => (
-              <Row key={lang} icon="tongue" name={languageName(lang)}>
+              <Row key={lang} name={languageName(lang)}>
                 <Line label={languageName(lang)} lang={lang} placeholder={t('Add')} value={tag[`name:${lang}`] ?? ''} onSave={(text) => sync.update('tag', tag.id, { [`name:${lang}`]: text })} />
               </Row>
             ))}

@@ -10,7 +10,7 @@ import { Icon } from '#ui/icons.tsx';
 import { languageName, nameOf, publicUrl, useLastRelease, usePosts, useStatus, useWorld, type Reading } from './library.tsx';
 import { Dot, STATE_NAMES, useStanding } from './parts.tsx';
 import { Faces, inShort, needItems, useNeeds, type Seeing } from './Waiting.tsx';
-import { Button, moment, Pop, say } from './ui/ui.tsx';
+import { asLocal, Button, DayTime, moment, Pop, say } from './ui/ui.tsx';
 
 export function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) => void }) {
   return (
@@ -54,8 +54,6 @@ function Progress({ post }: { post: Post }) {
   );
 }
 
-/** As a field for a time wants it. */
-const asLocal = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const nextMorning = (now = new Date()) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9);
 
 /** What somebody still waits for here. It stops nothing, and is good to know before it goes out. */
@@ -114,13 +112,16 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
       await work();
     } catch (error) {
       const status = error instanceof Refused ? error.status : 0;
-      say(status === 409 ? t('Not published, somebody just wrote in it. Look it over first') : status === 422 ? t('Not published, something needs fixing') : t('Not published, the server did not answer'), { bad: true });
+      say(status === 409 ? t('Not published, it was just edited. Review it first') : status === 422 ? t('Not published, something needs fixing') : t('Not published, the server did not answer'), { bad: true });
     } finally {
       setBusy(false);
     }
   };
-  /** What was typed a moment ago has to be there before it is sent out. */
-  const sent = async () => { for (let tries = 0; sync.status === 'sending' && tries < 40; tries += 1) await new Promise((resolve) => { window.setTimeout(resolve, 100); }); };
+  /** What was typed a moment ago has to be there before it is sent out. A page just opened sends nothing until the server greets it. */
+  const sent = async () => {
+    for (let tries = 0; ['starting', 'sending'].includes(sync.status) && tries < 40; tries += 1) await new Promise((resolve) => { window.setTimeout(resolve, 100); });
+    if (sync.status === 'starting' || sync.status === 'offline') throw new Error('The server did not answer');
+  };
   const publish = () => act(async () => {
     if (!post.slug) sync.update('post', post.id, { slug }, true);
     await sent();
@@ -168,7 +169,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
           </div>
           {at !== null ? (
             <form className="publish-time" onSubmit={(event) => { event.preventDefault(); void schedule(at); }}>
-              <input type="datetime-local" autoFocus required aria-label={t('Time')} min={asLocal(new Date())} value={at} onChange={(event) => setAt(event.target.value)} />
+              <DayTime label={t('Schedule')} autoFocus min={asLocal(new Date())} value={at} onChange={setAt} />
               <div className="publish-foot">
                 <Button onClick={() => setAt(null)}>{t('Cancel')}</Button>
                 <Button kind="main" type="submit" disabled={busy || status === 'offline' || !(Date.parse(at) > Date.now())}>{t('Schedule')}</Button>
@@ -177,7 +178,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
           ) : due ? (
             <>
               <p className="publish-what">{due.trouble ? t('Did not go out on time') : t('Goes out {when}', { when: moment(due.at) })}</p>
-              {(due.trouble === 'right' || due.held.length > 0) && <p className="publish-held">{due.trouble === 'right' ? t('Whoever chose the time may no longer publish') : due.trouble ? t('{by} changed it', { by: listed(due.held.map((by) => nameOf(world, by))) }) : t('{by} changed it, choose the time again to agree', { by: listed(due.held.map((by) => nameOf(world, by))) })}</p>}
+              {(due.trouble === 'right' || due.held.length > 0) && <p className="publish-held">{due.trouble === 'right' ? t('Whoever chose the time may no longer publish') : due.trouble ? t('{by} changed it', { by: listed(due.held.map((by) => nameOf(world, by))) }) : t('{by} changed it, choose the time again to confirm', { by: listed(due.held.map((by) => nameOf(world, by))) })}</p>}
               {issues.length > 0 && <Issues issues={issues} onIssue={onIssue} />}
               <div className="publish-foot">
                 <Button disabled={busy || status === 'offline'} onClick={() => void act(() => api.unschedule(post.id))}>{t('Unschedule')}</Button>

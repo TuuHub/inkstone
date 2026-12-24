@@ -9,7 +9,7 @@ import { CoverPicker, removeCover } from './Cover.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { publicUrl, siteName, useSettings, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
-import { Area, Line } from './parts.tsx';
+import { Area, Line, Row } from './parts.tsx';
 import { Button, Switch } from './ui/ui.tsx';
 
 /** Cuts where a results page would. */
@@ -50,33 +50,14 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
         ? <p className="prop-note">{post.visibility === 'unlisted' ? t('Unlisted, so not indexed') : t('Not indexed')}</p>
         : (
           <figure className="look">
+            <figcaption className="prop-name">{t('Search result')}</figcaption>
             <div className="serp" lang={lang}>
               <span className="serp-site"><i>{settings.logo ? <Logo of={settings} size={16} /> : name.charAt(0)}</i><span><b>{name}</b><span>{[url?.host, ...path].join(' › ')}</span></span></span>
               <strong>{cut(seen.title || t('Title'), TITLE_ROOM)}</strong>
               <p data-empty={!seen.description || undefined}>{cut(seen.description || t('Description'), DESCRIPTION_ROOM)}</p>
             </div>
-            <figcaption>{t('Search result')}</figcaption>
           </figure>
         )}
-      <figure className="look">
-        <div className="share" lang={lang}>
-          <button type="button" className="share-image" data-field="shareImage" aria-label={post.shareImage ? t('Change cover') : t('Choose a cover')} onClick={() => setPicking(true)}>
-            {post.shareImage ? <img src={atWidth(post.shareImage, 800)} alt="" referrerPolicy="no-referrer" /> : <Card src={card}><Icon name="image" />{t('Choose a cover')}</Card>}
-          </button>
-          <span className="share-text"><span>{url?.host}</span><b>{seen.title || t('Title')}</b></span>
-        </div>
-        <figcaption>
-          {t('Share card')}
-          {post.shareImage && <Button onClick={() => removeCover(sync, post)}>{t('Remove')}</Button>}
-        </figcaption>
-      </figure>
-      {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
-      {post.shareImage && (
-        <div className="prop prop-tall" data-field="shareImageAlt">
-          <span className="prop-name">{t('Cover alt text')}</span>
-          <Area label={t('Cover alt text')} className="field" value={post.shareImageAlt} onChange={(shareImageAlt) => set({ shareImageAlt })} />
-        </div>
-      )}
       <div className="prop prop-tall" data-field="seoTitle">
         <span className="prop-name">{t('Search title')}<Room text={seen.title} most={TITLE_ROOM} /></span>
         <Area label={t('Search title')} lang={lang} className="field" placeholder={inLang(post, 'title', lang) } value={inLang(post, 'seoTitle', lang)} onChange={(text) => set({ [langField(post, 'seoTitle', lang)]: text })} />
@@ -85,6 +66,25 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
         <span className="prop-name">{t('Search description')}<Room text={seen.description} most={DESCRIPTION_ROOM} /></span>
         <Area label={t('Search description')} lang={lang} className="field" placeholder={inLang(post, 'excerpt', lang) || opening} value={inLang(post, 'seoDescription', lang)} onChange={(text) => set({ [langField(post, 'seoDescription', lang)]: text })} />
       </div>
+      <figure className="look">
+        <figcaption className="prop-name">
+          {t('Share card')}
+          {post.shareImage && <Button onClick={() => removeCover(sync, post)}>{t('Remove')}</Button>}
+        </figcaption>
+        <div className="share" lang={lang}>
+          <button type="button" className="share-image" data-field="shareImage" aria-label={post.shareImage ? t('Change cover') : t('Choose a cover')} onClick={() => setPicking(true)}>
+            {post.shareImage ? <img src={atWidth(post.shareImage, 800)} alt="" referrerPolicy="no-referrer" /> : <Card src={card}><Icon name="image" />{t('Choose a cover')}</Card>}
+          </button>
+          <span className="share-text"><span>{url?.host}</span><b>{seen.title || t('Title')}</b></span>
+        </div>
+      </figure>
+      {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
+      {post.shareImage && (
+        <div className="prop prop-tall" data-field="shareImageAlt">
+          <span className="prop-name">{t('Cover alt text')}</span>
+          <Area label={t('Cover alt text')} className="field" value={post.shareImageAlt} onChange={(shareImageAlt) => set({ shareImageAlt })} />
+        </div>
+      )}
       <div className="prop prop-tall" data-field="canonical">
         <span className="prop-name">{t('First published at')}</span>
         <span className="field"><Line
@@ -95,7 +95,7 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
           onSave={(canonical) => set({ canonical })}
         /></span>
       </div>
-      <div className="prop" data-field="noindex"><span className="prop-name prop-name-long">{t('Search engines')}</span><div className="prop-value prop-end"><Switch label={t('Search engines')} on={!post.noindex} onChange={(on) => set({ noindex: !on })} /></div></div>
+      <Row name={t('Search engines')} field="noindex"><Switch label={t('Search engines')} on={!post.noindex} onChange={(on) => set({ noindex: !on })} /></Row>
     </div>
   );
 }

@@ -19,7 +19,7 @@ cd blog
 ## 装上这个包
 
 ```sh
-npm install inkstone-site
+npm install @tuuhub/inkstone
 ```
 
 ## 告诉它 Inkstone 在哪
@@ -35,7 +35,7 @@ INKSTONE_KEY=site_…
 
 ```ts
 import { cacheLife, cacheTag } from 'next/cache';
-import { inkstone } from 'inkstone-site';
+import { inkstone } from '@tuuhub/inkstone/site';
 
 export const ink = inkstone({
   url: process.env.INKSTONE_URL!,
