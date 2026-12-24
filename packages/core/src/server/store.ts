@@ -15,6 +15,7 @@ import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown,
 import { watch, type Database, type Watched } from './db.ts';
 import { Heads } from './heads.ts';
 import { Kept, Records, type Row } from './held.ts';
+import type { Change } from './lines.ts';
 import { Away, type Missed } from './missed.ts';
 
 type Fields = Record<string, unknown>;
@@ -68,7 +69,7 @@ export class Store {
   private trashListeners = new Set<() => void>();
   /** What is done now is nobody's to hear. */
   private hush = false;
-  private bodyListeners = new Set<(change: { body: string; rev: number; by: string; data: Uint8Array; from: unknown }) => void>();
+  private bodyListeners = new Set<(change: Change) => void>();
 
   readonly db: Watched;
   private records: Records;
@@ -130,7 +131,7 @@ export class Store {
   onActions(listen: (actions: SyncAction[]) => void): void { this.listeners.add(listen); }
   /** What was deleted and can be had back is not what it was. */
   onTrash(listen: () => void): void { this.trashListeners.add(listen); }
-  onBody(listen: (change: { body: string; rev: number; by: string; data: Uint8Array; from: unknown }) => void): void { this.bodyListeners.add(listen); }
+  onBody(listen: (change: Change) => void): void { this.bodyListeners.add(listen); }
 
   // --- Records ---------------------------------------------------------------
 
@@ -451,7 +452,7 @@ export class Store {
   private retell(back: SyncAction[]): void {
     for (const { model, record } of back) if (model === 'post') for (const [body, rev] of Object.entries(this.newest(record))) {
       const doc = this.doc(body);
-      for (const listen of this.bodyListeners) listen({ body, rev, by: 'server', data: Y.encodeStateAsUpdate(doc), from: null });
+      for (const listen of this.bodyListeners) listen({ body, rev, by: 'server', data: Y.encodeStateAsUpdate(doc), all: true, from: null });
       doc.destroy();
     }
   }
@@ -785,6 +786,7 @@ export class Store {
     const takesMuch = by !== 'server' && [...ds.clients.values()].flat().reduce((sum, { len }) => sum + len, 0) >= MUCH;
     let moved: SyncAction | null = null;
     const { doc, unseen, lost } = this.bring(body, data);
+    const all = !this.revOf(body);
     const rev = this.heads.then(body, this.db.transaction(() => {
       const now = this.now();
       if (unseen || takesMuch) this.addVersion(body, post, this.body(body).state, by);
@@ -804,7 +806,7 @@ export class Store {
     this.atWork(post.id, by);
     for (const old of [...this.open.keys()].slice(0, -OPEN)) this.open.delete(old);
     if (moved) this.tell([moved]);
-    if (!this.hush) for (const listen of this.bodyListeners) listen({ body, rev, by, data, from });
+    if (!this.hush) for (const listen of this.bodyListeners) listen({ body, rev, by, data, all, from });
     return rev;
   }
 

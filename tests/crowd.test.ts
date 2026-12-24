@@ -39,7 +39,7 @@ function crowd() {
     text.getText().insert(text.getText().length, words);
     const data = Y.encodeStateAsUpdate(text, before);
     if (from) Y.applyUpdate(from.copy, data);
-    letters.add({ body: 'post-a', rev: rev += 1, by: 'owner', data, from: from?.line }, now);
+    letters.add({ body: 'post-a', rev: rev += 1, by: 'owner', data, all: rev === 1, from: from?.line }, now);
   };
   return { letters, join, say };
 }
@@ -106,7 +106,7 @@ test('of very many texts not all is told at once, but all of it is told', async 
   const letters = new Letters(lines, (all) => { if (all.length) told.push(all.length); });
   stops.push(() => letters.stop());
   const data = Y.encodeStateAsUpdate(new Y.Doc());
-  for (let n = 0; n < 250; n += 1) letters.add({ body: `post-${n}`, rev: n, by: 'owner', data, from: null }, false);
+  for (let n = 0; n < 250; n += 1) letters.add({ body: `post-${n}`, rev: n, by: 'owner', data, all: true, from: null }, false);
   const of = () => told.slice(250);
   await until(() => of().reduce((sum, some) => sum + some, 0) === 250, 'all of them', 1500);
   expect(of()).toEqual([100, 100, 50]);

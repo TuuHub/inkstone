@@ -216,7 +216,7 @@ export class Sync {
     for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
     sync.pending = pending;
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
-    for (const meta of bodies) sync.meta.set(meta.body, meta);
+    for (const meta of bodies) { sync.meta.set(meta.body, meta); sync.disk.trust(meta); }
     sync.lastSync = last ?? 0;
     sync.disk.onTrouble = () => sync.changed();
     // With a line it is the server's word that counts.
@@ -622,7 +622,7 @@ export class Sync {
     } else work();
     if (unfit) keep.push(Y.encodeStateAsUpdate(text.doc));
     for (const state of keep) this.putBy(body, {}, state, true);
-    if (meta) this.learn(meta);
+    if (meta) this.learn(meta, !text.ready);
     // After what it would hide is put by.
     if (settled || updates.length > FOLD_AFTER) void this.disk.fold(body, keys, compact).catch(() => undefined);
   }
@@ -632,17 +632,19 @@ export class Sync {
 
   /**
    * What other tabs have not sent, as the disk says; what this one has not, as it knows itself. So with the revision:
-   * another tab may have it from a life of the server that this one never spoke to.
+   * another tab may have it from a life of the server that this one never spoke to. `anew`: nothing of the text is here but what the disk has.
    */
-  private learn(meta: BodyMeta): void {
+  private learn(meta: BodyMeta, anew = true): void {
     const here = this.meta.get(meta.body);
+    const rev = this.disk.isTrusted(meta) ? here?.rev ?? 0 : 0;
+    if (anew) this.disk.trust(meta);
     const { [this.tab]: _, ...others } = meta.open;
     const own = here?.open[this.tab];
-    this.meta.set(meta.body, { ...meta, ...(here?.before ? { before: here.before } : {}), ...(here?.at && here.at > (meta.at ?? '') ? { at: here.at } : {}), rev: here?.rev ?? 0, open: { ...others, ...(own === undefined ? {} : { [this.tab]: own }) } });
+    this.meta.set(meta.body, { ...meta, ...(here?.before ? { before: here.before } : {}), ...(here?.at && here.at > (meta.at ?? '') ? { at: here.at } : {}), rev, open: { ...others, ...(own === undefined ? {} : { [this.tab]: own }) } });
   }
 
   /** Puts by on the disk what is new of a text. */
-  private save(body: string, news: Parameters<Disk['saveBody']>[1]): Promise<void> {
+  private save(body: string, news: Parameters<Disk['saveBody']>[1]): Promise<boolean> {
     const text = this.texts.get(body);
     return this.disk.saveBody(body, { ...news, ...(text ? { whole: () => Y.encodeStateAsUpdate(text.doc) } : {}) });
   }
@@ -764,7 +766,10 @@ export class Sync {
       // To know of a change and not have it would be to call it sent when it is not.
       if (text?.composing && news) continue;
       if (text && news) await this.fill(meta.body, text).catch(() => undefined);
-      else if (!text) this.learn(meta);
+      else if (!text) {
+        this.learn(meta);
+        if (this.greeted && this.meta.get(meta.body)!.rev < (this.revisions[meta.body] ?? 0)) this.want(meta.body);
+      }
     }
     if (!holds()) return;
     const later = new Map(pending.map(({ tx }) => [changeOf(tx.id), tx.id]));
@@ -975,7 +980,8 @@ export class Sync {
 
     if (frame.kind === BODY.update) {
       // A post that was brought back or shared a moment ago is there without its text.
-      if (!text && !this.meta.has(body) && !isAlone(frame.data)) this.want(body);
+      const all = frame.number > 0;
+      if (!text && !this.meta.has(body) && !all) this.want(body);
       // Not a claim to have what came before it, while that is still on its way.
       const whole = !this.behind.has(body) && (!text || text.level);
       const rev = whole ? frame.rev : meta.rev;
@@ -984,7 +990,10 @@ export class Sync {
       const take = () => { if (text && !text.closed) this.receive(body, text, frame.data, rev); };
       if (text && !text.ready) void text.loaded.then(take, take);
       else if (text) take();
-      else void this.save(body, { rev, update: frame.data });
+      else void this.save(body, { rev, update: frame.data, ...(all ? { whole: () => frame.data } : {}) }).then((has) => {
+        // Another tab let go of the rest.
+        if (!has && this.greeted && this.meta.has(body) && !this.behind.has(body)) this.want(body);
+      });
       if (!isPerson(frame.by) && frame.by !== 'server') for (const listener of this.edits) listener(body, frame.by);
       this.changed();
       this.turned(body);
@@ -1610,15 +1619,6 @@ export class Sync {
     this.socket?.close();
     await this.disk.clear();
   }
-}
-
-/** Whether a change says all there is to a text, and is not one to something that came before it. */
-function isAlone(update: Uint8Array): boolean {
-  const doc = new Y.Doc();
-  take(doc, update);
-  const { pendingStructs, pendingDs } = doc.store;
-  doc.destroy();
-  return !pendingStructs && !pendingDs;
 }
 
 /** One damaged change among many must not keep a text from opening. */

@@ -155,6 +155,45 @@ test('one that comes to them while they are here has all of its text once somebo
   expect(await kept(tab, 'post-off')).toBe('The words of post-off');
 });
 
+test('what somebody wrote in a text that they did not have yet is not taken for all of it', async () => {
+  const at = await place();
+  make(at, 'post-far', 'space-shut');
+  const tab = await browser(at, await at.invite({ may: 'write', spaces: ['space-open'] })).open();
+  await all(tab);
+  change(at, 'update', 'post-far', { space: 'space-open' });
+  await until(() => tab.sync.posts.some(({ id }) => id === 'post-far'), 'the post');
+  const empty = new Y.Doc();
+  write(empty, 'and more');
+  at.store.write('post-far', Y.encodeStateAsUpdate(empty), 'owner');
+  await until(() => (tab.sync as Any).meta.get('post-far')?.rev === at.store.revOf('post-far'), 'its text');
+  await all(tab);
+  expect(await kept(tab, 'post-far')).toBe(at.text('post-far'));
+});
+
+test('a text that one tab has open and another began anew is whole on the disk', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const one = await mine.open();
+  await all(one);
+  await one.text('post-5');
+  await until(() => (one.sync as Any).texts.get('post-5').level, 'the answer about it');
+  // Deleted, brought back while nobody here can hear of it, and written in before it is here again.
+  change(at, 'delete', 'post-5');
+  await until(() => !one.sync.posts.some(({ id }) => id === 'post-5'), 'the deletion');
+  await putBy(one);
+  mine.goOffline();
+  at.store.restore('post-5', 'owner');
+  const two = await mine.open();
+  write(await two.text('post-5'), 'and more');
+  await putBy(two);
+  two.kill();
+  mine.goOnline();
+  await all(one);
+  expect(at.text('post-5')).toContain('and more');
+  expect(at.text('post-5')).toContain('The words of post-5');
+  expect(await kept(one, 'post-5')).toBe(at.text('post-5'));
+});
+
 test('once a day, and with too many missing, it is told of all', async () => {
   const at = await place();
   const mine = browser(at);

@@ -84,15 +84,17 @@ const TEXTS = 100;
 const RESTS = 8;
 
 const inOne = (body: string, { parts, by }: Wait, from = 0): Uint8Array => {
-  const all = parts.slice(from).map(({ data }) => data);
-  return writeBody({ kind: BODY.update, body, rev: parts.at(-1)!.rev, by, data: all.length > 1 ? Y.mergeUpdates(all) : all[0]! });
+  const some = parts.slice(from);
+  return writeBody({ kind: BODY.update, body, number: Number(some.some(({ all }) => all)), rev: parts.at(-1)!.rev, by, data: some.length > 1 ? Y.mergeUpdates(some.map(({ data }) => data)) : some[0]!.data });
 };
 
 /** What is told of one text, to all `but` some. */
 export interface Letter { post: string; frame: Uint8Array; but: Iterable<Line> }
-export interface Change { body: string; rev: number; by: string; data: Uint8Array; from: unknown }
+export interface Change extends Part { body: string; by: string; from: unknown }
+/** `all`: there is no more to the text than this. */
+interface Part { rev: number; data: Uint8Array; all: boolean }
 /** What the others have not been told of yet. `had`: how many of these a line has already. */
-interface Wait { parts: { rev: number; data: Uint8Array }[]; by: string; had: Map<unknown, number>; due: number }
+interface Wait { parts: Part[]; by: string; had: Map<unknown, number>; due: number }
 const nothing = (by: string): Wait => ({ parts: [], by, had: new Map(), due: performance.now() + LATER_MS });
 
 /** Every line hears of the changes to a text in their order and of all of them, or it would take what it has for the whole. */
@@ -108,17 +110,17 @@ export class Letters {
   constructor(private lines: Lines, private tell: (all: Letter[], to?: Iterable<Line>) => void) {}
 
   /** `now`: nobody waits long for this one, as for what an agent did. */
-  add({ body, rev, by, data, from }: Change, now: boolean): void {
+  add({ body, rev, by, data, all, from }: Change, now: boolean): void {
     const post = postOfBody(body);
-    this.tell([{ post, frame: writeBody({ kind: BODY.update, body, rev, by, data }), but: from ? [from as Line] : [] }], this.lines.at(post));
+    this.tell([{ post, frame: writeBody({ kind: BODY.update, body, number: Number(all), rev, by, data }), but: from ? [from as Line] : [] }], this.lines.at(post));
     const wait = this.waits.get(body) ?? nothing(by);
     const isFirst = !this.fresh.size;
     if (now || !this.waits.has(body)) this.fresh.add(body);
     this.waits.set(body, wait);
     if (isFirst && this.fresh.size) this.wind(SOON_MS);
-    const all = wait.parts.push({ rev, data });
+    const parts = wait.parts.push({ rev, data, all });
     wait.by = by;
-    if ((wait.had.get(from) ?? 0) === all - 1) wait.had.set(from, all);
+    if ((wait.had.get(from) ?? 0) === parts - 1) wait.had.set(from, parts);
   }
 
   /**

@@ -187,7 +187,7 @@ export const BODY = {
 export interface BodyFrame {
   kind: number;
   body: string;
-  /** The browser's own count, sent back in the ack. */
+  /** The browser's own count, sent back in the ack. `update` from the server: 1 where that is all there is to the text. */
   number: number;
   /** The text's revision on the server. */
   rev: number;
