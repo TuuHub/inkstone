@@ -3,6 +3,8 @@ import { expect, test } from './page.ts';
 // How a fan is pressed is tested with @bunizao/blocks, which it comes from.
 // Here: that a face picked from it is worn, and that the last on it takes a picture.
 test('a face from the fan is worn, and a picture of one\'s own can be sent from it', async ({ inside: page }) => {
+  // Asked for at the start: the browser takes a moment to hand choosers over, and a key is faster than that.
+  const picture = page.waitForEvent('filechooser');
   await page.goto('/settings/account');
   const own = page.getByRole('button', { name: 'Choose a face' });
   const fan = page.getByRole('group', { name: 'Choose a face' });
@@ -21,7 +23,6 @@ test('a face from the fan is worn, and a picture of one\'s own can be sent from 
   await expect(fan.getByRole('button', { name: 'Face 1' })).toBeFocused();
   await page.keyboard.press('End');
   await page.keyboard.press('ArrowUp');
-  const picture = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
   await (await picture).setFiles('public/icon-180.png');
   // It is sent. A demo takes no files, and says so.
