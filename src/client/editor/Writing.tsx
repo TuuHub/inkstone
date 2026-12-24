@@ -89,7 +89,7 @@ export interface WritingProps {
   space?: string;
   /** How the text would stand without an agent's changes, while they are being looked at. */
   before?: object | null;
-  /** Shows every edit since `before`, word by word, with this one picked. */
+  /** Shows every edit since `before`, word by word, with this place picked. */
   edit?: number;
   /** What to write in it, where that is not anybody's own idea. */
   hint?: string;
@@ -274,7 +274,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     if (!editor || !ready) return;
     const { key, meta } = showChanges(before ? editor.schema.nodeFromJSON(before) : null, edit);
     editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta('addToHistory', false));
-    if (before) requestAnimationFrame(() => editor.view.dom.querySelector(edit === undefined ? '.ed-changed, .ed-gone' : '.ed-here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    if (before) requestAnimationFrame(() => editor.view.dom.querySelector(edit === undefined ? '.ed-changed, .ed-gone' : '.ed-here:not(.ed-touched)')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }, [editor, ready, before, edit]);
 
   const { shown, active = null } = remarks ?? {};

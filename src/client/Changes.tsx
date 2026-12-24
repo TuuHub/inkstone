@@ -7,7 +7,7 @@ import * as React from 'react';
 
 import { bodyId, type Part, type Post } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { countEdits, findEdits } from '#tiptap/index.ts';
+import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
 import { api } from './api.ts';
 import { useTags } from './library.tsx';
 import { ByMark } from './Marks.tsx';
@@ -51,7 +51,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
     const held = async (part: Part, by?: string): Promise<One> => {
       const before = part.bodies.includes(body) ? (await api.without(post.id, body, by)).doc : null;
       const edits = before && editor ? findEdits(editor.schema.nodeFromJSON(before), editor.state.doc) : [];
-      return { ...part, before, edits: edits.length, ...(editor ? countEdits(editor.state.doc, edits) : { added: 0, removed: 0 }) };
+      return { ...part, before, edits: editor ? (placesOf(editor.state.doc, edits).at(-1) ?? -1) + 1 : 0, ...(editor ? countEdits(editor.state.doc, edits) : { added: 0, removed: 0 }) };
     };
     const everybody = { by: '', at: '', bodies: parts.flatMap(({ bodies }) => bodies), fields: {} };
     // Of one alone, everything is theirs.
