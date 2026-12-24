@@ -1383,6 +1383,7 @@ export const zh = {
   'Oil@look': '油画',
   'Open at start': '启动时打开',
   'Use as home': '设为首页',
+  'Show excerpts': '显示摘要',
   'Other files': '其他',
   'Paragraph': '段落',
   'Personal': '个人',

@@ -22,7 +22,7 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 
 The arrow in front of a name shows the titles in it, right in the sidebar.
 
-To see everything at once, unfold the sidebar with the button at its top, or press `G` and then `H`. Each space becomes a sheet with what is in it. The cover of a post shows while the pointer is on its title, and posts and spaces are dragged there as they are in the sidebar. `Esc` folds it up again.
+To see everything at once, unfold the sidebar with the button at its top, or press `G` and then `H`. Each space becomes a sheet with what is in it. The cover of a post shows while the pointer is on its title, and posts and spaces are dragged there as they are in the sidebar. **Show excerpts** under a sheet's `⋯` says how each of its texts begins. `Esc` folds it up again.
 
 What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**. All spaces can be your front page that way.
 

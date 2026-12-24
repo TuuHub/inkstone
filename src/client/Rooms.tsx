@@ -17,7 +17,7 @@ import { Head, useLarge } from './Head.tsx';
 import { allows, titleOf, useGlimpses, usePosts, useSettings, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { byDay, Dot, Face, inOrder, useSign } from './parts.tsx';
-import { prefer, usePrefs } from './prefs.ts';
+import { prefer, turn, usePrefs } from './prefs.ts';
 import { go, Link, to } from './route.ts';
 import { useShell } from './shell.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
@@ -28,15 +28,15 @@ import { pictureUrl } from './sync/files.ts';
 import { inSmall } from './ui/Img.tsx';
 import { Button, Keys, Menu, moment, NARROW, Pop, useMedia } from './ui/ui.tsx';
 
-/** Says how it begins, under its title. */
-const tells = (space: Space) => space.kind === 'notes';
-/** How many a space shows, and the rest a click away. One more is shown rather than said. */
-const mostOf = (space: Space) => (tells(space) ? 6 : 10);
+/** What a space is turned by from what is usual for its kind: only notes say how they begin, under their title. */
+const turnOf = ({ kind, id }: Space) => `says:${kind}:${id}`;
+/** How many a space shows, and the rest a click away. One more is shown rather than said. None goes because more is said of the others. */
+const mostOf = ({ space, tells }: Kept) => (tells && space.kind === 'notes' ? 6 : 10);
 /** Sheets are never narrower than this, in px, and this far apart. */
 const LEAST = 280;
 const GAP = 16;
 
-interface Kept { space: Space; posts: Post[]; lent?: boolean }
+interface Kept { space: Space; posts: Post[]; tells: boolean; lent?: boolean }
 
 /** What lies in a space, in the order it is kept in. */
 const lying = (space: Space, posts: Post[]): Post[] => {
@@ -56,9 +56,9 @@ export function Rooms() {
   const [middle, large] = useLarge(t('All spaces'));
   const covers = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => attachHoverCover(covers.current!, { row: '.room-row', beside: (row) => row.closest('.room')!, gap: 8, referrerPolicy: 'no-referrer' }), []);
-  const whole: Kept[] = spaces.filter(({ id }) => !isLent(id) && !prefs.hidden.includes(id)).map((space) => ({ space, posts: lying(space, posts) }));
+  const whole: Kept[] = spaces.filter(({ id }) => !isLent(id) && !prefs.hidden.includes(id)).map((space) => ({ space, posts: lying(space, posts), tells: (space.kind === 'notes') !== prefs.folds.includes(turnOf(space)) }));
   const lent = posts.filter((post) => isLent(post.space) && spaces.some(({ id }) => id === post.space)).toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  if (lent.length) whole.unshift({ space: spaces.find(({ id }) => id === lent[0]!.space)!, posts: lent, lent: true });
+  if (lent.length) { const space = spaces.find(({ id }) => id === lent[0]!.space)!; whole.unshift({ space, posts: lent, tells: space.kind === 'notes', lent: true }); }
   const runs = allows(world, 'manage', 'all');
   const { person } = world.library;
   const [first] = authorsOf({ authors: [] }, settings);
@@ -95,7 +95,7 @@ export function Rooms() {
 }
 
 /** About how high one will be, to tell which column is the shortest. Nothing is measured, so nothing moves once it is there. */
-const heightOf = ({ posts, space }: Kept) => 52 + Math.min(posts.length, mostOf(space) + 1) * (tells(space) ? 52 : 32);
+const heightOf = (room: Kept) => 52 + Math.min(room.posts.length, mostOf(room) + 1) * (room.tells ? 52 : 32);
 
 /** In as many columns as there is room for, each one under the shortest. The first stand in the first row, from the left. */
 function Sheets({ rooms, last }: { rooms: Kept[]; last: React.ReactNode }) {
@@ -128,11 +128,14 @@ function Sheets({ rooms, last }: { rooms: Kept[]; last: React.ReactNode }) {
   );
 }
 
-function Room({ space, posts, lent }: Kept) {
+function Room(room: Kept) {
+  const { space, posts, tells, lent } = room;
   const world = useWorld();
   const all = usePosts();
   const naming = useNamed() === space.id;
   const items = lent ? [] : spaceMenu(world, space);
+  // Only here is it said or not: how much a list says is chosen for all of them in the settings.
+  if (!lent) items.splice(items.findIndex(({ id }) => id === 'manner') + 1 || items.length, 0, { id: 'says', label: t('Show excerpts'), icon: 'text', many: true, checked: tells, run: () => turn([turnOf(space)]) });
   const runs = allows(world, 'manage', 'all') && !lent;
   const writes = allows(world, 'write', space.id) && !lent;
   const drop = useDrop((id) => { const post = all.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, (_, id) => (lent || all.find((post) => post.id === id)?.space === space.id ? null : 'in'));
@@ -141,7 +144,7 @@ function Room({ space, posts, lent }: Kept) {
     const { top, height } = currentTarget.getBoundingClientRect();
     return clientY - top < height / 2 ? 'before' : 'after';
   }, 'space');
-  const most = mostOf(space);
+  const most = mostOf(room);
   const shown = posts.slice(0, posts.length === most + 1 ? most + 1 : most);
   // Where it will lie is not for whoever drops it to say, except by hand: so it is shown.
   const comes = drop['data-drop'] ? all.find(({ id }) => id === carriedPost()) : undefined;
@@ -162,8 +165,8 @@ function Room({ space, posts, lent }: Kept) {
             </>
           )}
         </header>
-        <ul className="room-list" data-tells={tells(space) || undefined}>
-          {shown.map((post, index) => <Row key={post.id} post={post} space={space} nth={index + 1} lands={at === index ? 'before' : at >= shown.length && index === shown.length - 1 ? 'after' : undefined} />)}
+        <ul className="room-list" data-tells={tells || undefined}>
+          {shown.map((post, index) => <Row key={post.id} post={post} space={space} tells={tells} nth={index + 1} lands={at === index ? 'before' : at >= shown.length && index === shown.length - 1 ? 'after' : undefined} />)}
           {posts.length > shown.length && <li className="room-others"><Link to={to.shelf('all', space.id)}>{t('{n} more', { n: posts.length - shown.length })}</Link></li>}
         </ul>
       </div>
@@ -171,7 +174,7 @@ function Room({ space, posts, lent }: Kept) {
   );
 }
 
-function Row({ post, space, nth, lands }: { post: Post; space: Space; nth: number; /** What is dragged over the space will lie beside it. */ lands: 'before' | 'after' | undefined }) {
+function Row({ post, space, tells, nth, lands }: { post: Post; space: Space; tells: boolean; nth: number; /** What is dragged over the space will lie beside it. */ lands: 'before' | 'after' | undefined }) {
   const world = useWorld();
   const posts = usePosts();
   const sign = useSign(post);
@@ -197,7 +200,7 @@ function Row({ post, space, nth, lands }: { post: Post; space: Space; nth: numbe
       {numbered ? <span className="room-mark">{nth}</span> : diary ? <time className="room-mark" dateTime={post.createdAt} data-tip={moment(post.createdAt)}>{new Date(post.createdAt).getDate()}</time> : space.kind === 'site' ? <span className="room-mark">{state}</span> : null}
       <div className="room-text">
         <h3><Link data-over data-whole to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link></h3>
-        {tells(space) && (opening || unread) && <p data-unread={unread || undefined} lang={post.lang}>{opening}</p>}
+        {tells && (opening || unread) && <p data-unread={unread || undefined} lang={post.lang}>{opening}</p>}
       </div>
       {numbered && state}
     </li>

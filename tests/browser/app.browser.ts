@@ -1263,6 +1263,20 @@ test('all spaces lie side by side, are worked in there, and are the first page f
   await page.mouse.up();
   await expect.poll(() => titles('Diary')).toContain(moved!);
   expect(await titles('Notes')).not.toContain(moved!);
+  // Whether it is said how they begin is up to each space.
+  const says = (name: string) => room(name).locator('.room-text p:not([data-unread])');
+  const say = async (name: string) => {
+    await room(name).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Show excerpts' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  };
+  await expect(says('Posts')).toHaveCount(0);
+  await say('Posts');
+  await expect(says('Posts').first()).toBeVisible();
+  await expect(says('Notes').first()).toBeVisible();
+  await say('Notes');
+  await expect(says('Notes')).toHaveCount(0);
   // Escape folds it up, and the keys unfold it again.
   await page.keyboard.press('Escape');
   await expect(page.locator('.side')).toBeVisible();

@@ -58,6 +58,8 @@
 .room-text p[data-unread] { opacity: 0; }
 .room-text :is(a, p) { unicode-bidi: plaintext; text-align: match-parent; }
 .room-list[data-tells] .room-row { align-items: flex-start; padding-block: 6px; }
+/* Level with the title, whose line is 20px high. */
+.room-list[data-tells] .room-row > .dot { height: 20px; }
 .room-others a { display: flex; align-items: center; height: var(--size-l); padding: 0 var(--space-2) 0 calc(20px + var(--space-4)); border-radius: var(--radius-s); font: var(--font-ui); color: var(--ink-3); }
 /* A note has nothing before its name, so that it begins under the sign of its space. */
 .room-list:not(:has(.room-mark)) .room-others a { padding-left: var(--space-2); }
