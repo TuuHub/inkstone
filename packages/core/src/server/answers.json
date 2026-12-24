@@ -815,6 +815,12 @@
       "branch"
      ]
     },
+    "ghost": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
     "notifies": {
      "type": "array",
      "items": {

@@ -6,6 +6,7 @@ Until a site is connected, posts appear at `/read`, on Inkstone itself. How to c
 - [Astro](astro.md)
 - [Hugo](hugo.md)
 - [Hexo](hexo.md)
+- [Ghost](ghost.md)
 
 Anything else made of Markdown files is connected as Hugo and Hexo are. A site of your own making reads the posts [from the API](api.md).
 
@@ -48,9 +49,9 @@ When your site hands out a file at `/.well-known/inkstone.json`, its address is 
 | Page address | Where your site has its [pages](publish.md#pages), such as `https://example.com/{slug}`. Empty when they are among the posts. |
 | Draft preview | A page of your site that shows drafts. Without one, the preview puts the draft into [a page you have published](#the-preview-in-your-own-design). |
 | Share images | Draws the [picture for shared links](publish.md#the-picture-where-it-is-shared). |
-| Repository | Where Inkstone writes the posts, for Hugo, Hexo and the like. |
+| Repository or Ghost | Where Inkstone sends the posts: the repository of a site by Hugo, Hexo and the like, or your [Ghost](ghost.md). |
 | Deploy after publishing | Calls an address, the deploy hook, when a post goes out or comes back. It builds the site anew. |
-| Access key | Lets your site read the posts. Not needed with a repository. |
+| Access key | Lets your site read the posts. Not needed with a repository or Ghost. |
 | Drawn by the site | Blocks that your site has a look of its own for. |
 | Fields | What your site asks of each post [besides](#fields-of-your-own). |
 | Notifications | Who else is told [when a post is out](#tell-others). |

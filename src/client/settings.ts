@@ -82,7 +82,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['site', 'Apple Music', 'music songs yinyue 音乐'],
   ['site', t('AI credits'), 'ai credit credits model 署名 致谢'],
   ['site', t('Authors'), 'author byline writer name avatar zuozhe 署名 头像'],
-  ['site', t('Repository'), 'repository github git hugo hexo astro cangku 仓库'],
+  ['site', t('Repository or Ghost'), 'repository ghost cms admin api github git hugo hexo astro cangku 仓库'],
   ['site', t('Access key@site'), 'token key secret api miyao 密钥'],
   ['site', t('Notifications'), 'notifications webhook event slack discord feishu lark tongzhi 通知 飞书'],
   ['site', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 模块 样式'],

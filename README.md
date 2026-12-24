@@ -34,7 +34,7 @@
 
 ## What it does
 
-- **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, or anything that can read JSON. It watches the page until the post is really live. No site yet? Use the pages that come with it.
+- **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, Ghost, or anything that can read JSON. It watches the page until the post is really live. No site yet? Use the pages that come with it.
 - **Shows what readers get.** Pictures, galleries, tables, footnotes and blocks of your own look on the page as they will on your site.
 - **Works offline.** Your whole library is in the browser too. Without a network you can open any post and keep writing, and it syncs once you are back. [Offline mode](https://inkstone.tuuhub.com/docs/start) brings every picture along too.
 - **Works with others.** Write in the same text with people, or let Claude and ChatGPT in over MCP. What an agent changes is marked, and can be taken back.
@@ -59,7 +59,7 @@ The last line prints a link that signs you in. [Installing Inkstone](https://ink
 
 | | |
 | --- | --- |
-| **Your site** | [Next.js](https://inkstone.tuuhub.com/docs/nextjs) · [Astro](https://inkstone.tuuhub.com/docs/astro) · [Hugo](https://inkstone.tuuhub.com/docs/hugo) · [Hexo](https://inkstone.tuuhub.com/docs/hexo) · [any other](https://inkstone.tuuhub.com/docs/api) |
+| **Your site** | [Next.js](https://inkstone.tuuhub.com/docs/nextjs) · [Astro](https://inkstone.tuuhub.com/docs/astro) · [Hugo](https://inkstone.tuuhub.com/docs/hugo) · [Hexo](https://inkstone.tuuhub.com/docs/hexo) · [Ghost](https://inkstone.tuuhub.com/docs/ghost) · [any other](https://inkstone.tuuhub.com/docs/api) |
 | **An agent** | [Claude, ChatGPT and others, over MCP](https://inkstone.tuuhub.com/docs/agents) |
 | **A script** | [Every operation over HTTP](https://inkstone.tuuhub.com/docs/agents#from-a-script), with [a typed client](packages/client) |
 | **An interface of your own** | [The core](packages/core): all of Inkstone but the app |

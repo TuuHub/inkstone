@@ -99,7 +99,7 @@ function About({ space, links }: { space: Space; links: SiteLinks | undefined })
         {main ? <Logo of={settings} size={40} /> : space.icon ? <span className="site-emoji" aria-hidden="true">{space.icon}</span> : <span className="site-letter" aria-hidden="true">{name.charAt(0)}</span>}
         <span className="set-who"><b>{name}</b><small>{new URL(home).host}</small></span>
         <div>
-          {links && (links.key || links.hook || links.outlet) && <span className="site-on">{t('Connected@site')}</span>}
+          {links && (links.key || links.hook || links.outlet || links.ghost) && <span className="site-on">{t('Connected@site')}</span>}
           <Button kind="plain" onClick={() => void window.open(home, '_blank', 'noopener')}>{t('Open')}<Icon name="out" /></Button>
         </div>
       </div>
@@ -256,7 +256,7 @@ function Ties({ space, links, onLinks }: { space: Space; links: SiteLinks; onLin
   const make = () => void api.newSiteKey(space.id).then((key) => { setMade({ key, instead: links.key }); onLinks(); }, failed);
   return (
     <Group name={t('Connection')}>
-      <OutletRow space={space.id} outlet={links.outlet} onLinks={onLinks} />
+      <OutletRow space={space.id} links={links} onLinks={onLinks} />
       <Row name={t('Access key@site')} icon="key">
         {links.key && !made && <span className="set-aside">{t('Set')}</span>}
         {links.own.key && <Button icon="trash" label={t('Remove {name}', { name: t('Access key@site') })} onClick={() => void api.dropSiteKey(space.id).then(() => { setMade(null); onLinks(); }, failed)} />}

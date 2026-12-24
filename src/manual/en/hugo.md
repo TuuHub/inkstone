@@ -46,7 +46,7 @@ Mind the day it expires: from then on posts no longer go out, until you give Ink
 
 ## Connect the repository
 
-Under **Settings, Sites**, press **Connect** beside **Repository** and put in its address, `https://github.com/ada/blog`, and the token. Inkstone tries both, sees that it is Hugo, and finds the folder with the posts.
+Under **Settings, Sites**, press **Connect** beside **Repository or Ghost** and put in its address, `https://github.com/ada/blog`, and the token. Inkstone tries both, sees that it is Hugo, and finds the folder with the posts.
 
 In the same place, set **Post address** to where the site shows a post:
 
