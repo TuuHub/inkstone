@@ -4,14 +4,17 @@
 import * as React from 'react';
 
 import { Button } from './Button.tsx';
+import { Calendar } from './Calendar.tsx';
 import { Dialog } from './Dialog.tsx';
 import { Hang } from './Hang.tsx';
+import { useMedia } from './hooks.ts';
 import type { Spot } from './home.ts';
 import { Menu, type MenuItem } from './Menu.tsx';
+import { SHEET } from './sheet.ts';
 import { words } from './words.ts';
 
 interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null }
-interface DayQuestion { title: string; action: string; from: string; day: string; answer: (day: string | null) => void }
+interface DayQuestion { title: string; from: string; day: string; answer: (day: string | null) => void }
 interface Question { title: string; text?: string; action: string; back: string; kind: 'danger' | 'main'; answer: (yes: boolean) => void }
 
 let menu: Opened | null = null;
@@ -36,24 +39,18 @@ export const sure = (title: string, action: string, text?: string, back: string 
   tell();
 });
 
-/** Asks for a day, `from` the first there is. */
-export const pickDay = (title: string, action: string, from: string, day = from): Promise<string | null> => new Promise((resolve) => {
-  days = { title, action, from, day, answer: (picked) => { days = null; tell(); resolve(picked); } };
+/** Asks for a day, `from` the first there is. The one that is pressed is the answer. */
+export const pickDay = (title: string, from: string, day = ''): Promise<string | null> => new Promise((resolve) => {
+  days = { title, from, day, answer: (picked) => { days = null; tell(); resolve(picked); } };
   tell();
 });
 
-function PickDay({ title, action, from, day, answer }: DayQuestion) {
-  const [picked, setPicked] = React.useState(day);
+function PickDay({ title, from, day, answer }: DayQuestion) {
+  const wide = !useMedia(SHEET);
   return (
-    <Dialog label={title} className="dialog-sure" onClose={() => answer(null)}>
-      <form onSubmit={(event) => { event.preventDefault(); if (picked >= from) answer(picked); }}>
-        <h2>{title}</h2>
-        <input type="date" autoFocus aria-label={title} min={from} value={picked} onChange={(event) => setPicked(event.target.value)} />
-        <div className="dialog-foot">
-          <Button kind="plain" onClick={() => answer(null)}>{words.cancel}</Button>
-          <Button kind="main" type="submit" disabled={picked < from}>{action}</Button>
-        </div>
-      </form>
+    <Dialog label={title} className="dialog-day" onClose={() => answer(null)}>
+      <header><h2>{title}</h2><Button icon="close" aria-label={words.cancel} onClick={() => answer(null)} /></header>
+      <Calendar label={title} value={day} min={from} autoFocus wide={wide} onPick={answer} />
     </Dialog>
   );
 }

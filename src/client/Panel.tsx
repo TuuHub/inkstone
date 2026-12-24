@@ -16,7 +16,7 @@ import { go, Link, to } from './route.ts';
 import { moveTo, openTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
 import { StageWord } from './stage.tsx';
-import { Button, Menu, moment, Picker, Pop, Unfold } from './ui/ui.tsx';
+import { asLocal, Button, DayTime, Menu, moment, Picker, Pop, Unfold } from './ui/ui.tsx';
 
 /**
  * One thing about it: its sign, and what it is, without its name. What nobody has said yet, or is as it always is, stands
@@ -313,17 +313,17 @@ function Tongues({ post, others, settled, onChange }: { post: Post; others: stri
 }
 
 function When({ post, onChange }: { post: Post; onChange: (date: string | null) => void }) {
-  const local = post.publishedAt ? new Date(Date.parse(post.publishedAt) - new Date(post.publishedAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '';
   return (
-    <Pop label={t('Date')} button={(props) => <button type="button" className="trait-is" data-blank={post.publishedAt ? undefined : ''} {...props}><Icon name="clock" />{post.publishedAt ? moment(post.publishedAt) : t('Set publish date')}</button>}>
+    <Pop label={t('Date')} className="hang-day" button={(props) => <button type="button" className="trait-is" data-blank={post.publishedAt ? undefined : ''} {...props}><Icon name="clock" />{post.publishedAt ? moment(post.publishedAt) : t('Set publish date')}</button>}>
       {(close) => (
         <div className="when">
-          <input
-            type="datetime-local"
-            aria-label={t('Date')}
-            value={local}
-            max={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)}
-            onChange={(event) => { if (event.target.value) onChange(new Date(event.target.value).toISOString()); }}
+          {/* It is out already, or will have been: never later than now. */}
+          <DayTime
+            label={t('Date')}
+            autoFocus
+            value={post.publishedAt ? asLocal(new Date(post.publishedAt)) : ''}
+            max={asLocal(new Date())}
+            onChange={(at) => onChange(new Date(Math.min(Date.parse(at), Date.now())).toISOString())}
           />
           {!post.live && post.publishedAt && <Button onClick={() => { onChange(null); close(); }}>{t('Back to when published')}</Button>}
         </div>
