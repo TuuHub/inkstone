@@ -1669,3 +1669,31 @@ test('the count of the words lies over neither the text nor what is said about i
     }, `at ${width}`).toBe(true);
   }
 });
+
+test.describe('in Japanese', () => {
+  test.use({ locale: 'ja-JP' });
+
+  test('the app speaks it from the door on, and the manual stays in English', async ({ page, baseURL }) => {
+    const { origin } = new URL(baseURL!);
+    const made = await page.request.post('/api/demo', { headers: { origin, 'x-test-from': `test-${crypto.randomUUID()}` }, data: { site: 'Inkstone', name: '葵', avatar: '', lang: 'ja' } });
+    expect(made.status(), await made.text()).toBe(200);
+    await page.goto('/settings/look');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.getByRole('heading', { name: '外観' })).toBeVisible();
+    // Whoever reads no Chinese has the posts in English.
+    await page.goto('/p/demo-start');
+    await expect(page.getByRole('textbox', { name: '本文', exact: true })).toContainText('Inkstone is a writing app');
+    await page.goto('/settings/keys');
+    await page.getByRole('button', { name: 'ヘルプ' }).first().click();
+    const manual = page.locator('.doc-beside article');
+    await expect(manual).toHaveAttribute('lang', 'en');
+    // At the heading that is asked about, and not at the top.
+    await expect(manual.getByRole('heading', { name: 'Shortcuts', exact: true })).toBeInViewport();
+  });
+
+  test('the privacy policy is there in it', async ({ page }) => {
+    await page.goto('/privacy');
+    await expect(page).toHaveTitle('プライバシーポリシー - Inkstone');
+    await expect(page.getByRole('link', { name: '日本語' })).toHaveAttribute('aria-current', 'page');
+  });
+});

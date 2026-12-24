@@ -26,7 +26,7 @@ const LANDED_IN_DOCS = window.location.pathname.startsWith('/docs');
 const FACE_PX = 30;
 /** For a title in its own letters. After that the machine's own will do. */
 const TITLE_WAIT_MS = 600;
-const TITLE_FACE = '500 34px "Source Serif 4 Variable", "Noto Serif SC Variable"';
+const TITLE_FACE = `500 34px "Source Serif 4 Variable"${tongue === 'ja' ? '' : ', "Noto Serif SC Variable"'}`;
 /** The size of a name in the title: up to so many letters, of which a Chinese one is as wide as two. */
 const SIZES = [[14, 40], [24, 32], [Infinity, 26]] as const;
 const LEAVES_MS = 1500;

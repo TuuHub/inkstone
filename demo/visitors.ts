@@ -390,7 +390,8 @@ export class Visitors {
       // Another tab was faster.
       if (id) return this.enter(request, id);
       const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown; lang?: unknown };
-      const lang = said.lang === 'en' ? 'en' : 'zh';
+      // The posts are in these two. Whoever reads neither has the English ones.
+      const lang = said.lang === 'en' || said.lang === 'ja' ? 'en' : 'zh';
       if (lang === 'en') await this.inEnglish();
       const token = this.make(from, lang);
       if (!token) return Response.json({ error: 'full' }, { status: 503 });
@@ -605,10 +606,13 @@ async function isHeavy(request: Request): Promise<boolean> {
 
 /** It looks again by itself, and lets them in once somebody has left. */
 function full(request: Request): Response {
-  const zh = tongueOf(request) === 'zh';
-  const [said, more, manual] = zh ? ['现在来的人太多了，过一会儿再来', '留着这一页，有了空位会自动进去。', '先看看手册']
-    : ['Too many visitors right now, try again later', 'Or leave this page open. It lets you in once there is room.', 'Read the manual meanwhile'];
-  return new Response(`<!doctype html><html lang="${zh ? 'zh' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="45"><title>${said}</title><style>:root{color-scheme:light dark}body{display:grid;place-content:center;min-height:100svh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}p{margin:0 0 4px}p+p{opacity:.65}a{color:inherit;margin-top:20px;text-underline-offset:4px}</style><p>${said}</p><p>${more}</p><a href="/docs">${manual}</a></html>`, {
+  const tongue = tongueOf(request);
+  const [said, more, manual] = {
+    zh: ['现在来的人太多了，过一会儿再来', '留着这一页，有了空位会自动进去。', '先看看手册'],
+    ja: ['現在アクセスが集中しています。しばらくしてからもう一度お試しください', 'このページを開いたままにすると、空きができしだい自動で入れます。', '待つ間にマニュアルを読む'],
+    en: ['Too many visitors right now, try again later', 'Or leave this page open. It lets you in once there is room.', 'Read the manual meanwhile'],
+  }[tongue];
+  return new Response(`<!doctype html><html lang="${tongue}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="45"><title>${said}</title><style>:root{color-scheme:light dark}body{display:grid;place-content:center;min-height:100svh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}p{margin:0 0 4px}p+p{opacity:.65}a{color:inherit;margin-top:20px;text-underline-offset:4px}</style><p>${said}</p><p>${more}</p><a href="/docs">${manual}</a></html>`, {
     status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '45' },
   });
 }

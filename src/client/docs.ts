@@ -5,7 +5,7 @@
 
 import { Marked, type Tokens } from 'marked';
 
-import type { Words } from '#core/shared/words.ts';
+import { tongue, type Tongue, type Words } from '#core/shared/words.ts';
 import type { IconName } from '#ui/icons.tsx';
 
 /** What there may be, in the order it is read. Those without a file are left out. */
@@ -15,6 +15,10 @@ export const SHELF: { name: Words; docs: [id: string, name: Words | 'Next.js' | 
   { name: 'Settings', docs: [['account', 'Account', 'user'], ['remind', 'Reminders', 'bell'], ['sites', 'Sites', 'globe'], ['blocks', 'Blocks', 'block'], ['speech', 'Speech', 'wave'], ['people', 'Members', 'people'], ['agents', 'Agents', 'bot'], ['storage', 'Storage', 'disk'], ['backups', 'Backups', 'archive'], ['transfer', 'Import and export', 'swap']] },
   { name: 'Server', docs: [['install', 'Installing it', 'lower'], ['server', 'Running it', 'device']] },
 ];
+
+/** What it is written in. Whoever reads the interface in another language gets the English one. */
+export const TOLD: readonly Tongue[] = ['en', 'zh'];
+export const toldIn: Tongue = TOLD.includes(tongue) ? tongue : 'en';
 
 export interface Doc { title: string; html: string; parts: { /** Where on the page, none for its top. */ at: string; name: string; text: string }[] }
 

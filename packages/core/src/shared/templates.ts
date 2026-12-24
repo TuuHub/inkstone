@@ -121,26 +121,31 @@ const tasks = (): JSONContent => ({ type: 'taskList', content: [{ type: 'taskIte
 const sections = (...named: string[]): JSONContent[] => named.flatMap((name) => [h(name), p()]);
 const facts = (...all: string[]): Fact[] => all.map((one) => { const [name, value = ''] = one.split('='); return { name: name!, value }; });
 
+const EN = {
+  homework: 'Homework {n}', asked: ['Course', 'Name={author}', 'Student number', 'Due'],
+  report: 'Lab report', reported: ['Course', 'Name={author}', 'Student number', 'Date={date}'], parts: ['Aim', 'Method', 'Results', 'Discussion', 'Conclusion'],
+  meeting: 'Meeting notes', met: ['Date={date}', 'Present'], agenda: 'Agenda', decisions: 'Decisions', todo: 'To do',
+};
+const ZH: typeof EN = {
+  homework: '作业 {n}', asked: ['课程', '姓名={author}', '学号', '截止'],
+  report: '实验报告', reported: ['课程', '姓名={author}', '学号', '日期={date}'], parts: ['目的', '方法', '结果', '讨论', '结论'],
+  meeting: '会议记录', met: ['时间={date}', '出席'], agenda: '议程', decisions: '决定', todo: '待办',
+};
+const JA: typeof EN = {
+  homework: '課題{n}', asked: ['科目', '氏名={author}', '学籍番号', '提出期限'],
+  report: '実験レポート', reported: ['科目', '氏名={author}', '学籍番号', '日付={date}'], parts: ['目的', '方法', '結果', '考察', '結論'],
+  meeting: '議事録', met: ['日時={date}', '出席者'], agenda: '議題', decisions: '決定事項', todo: 'ToDo',
+};
+
 /** Few, and each to be written over: an example of what one can hold as much as a help. */
 export function builtIns(lang: string): BuiltIn[] {
-  const zh = /^zh\b/iu.test(lang);
+  const say = /^zh\b/iu.test(lang) ? ZH : /^ja\b/iu.test(lang) ? JA : EN;
   return [
+    { id: 'homework', icon: 'book', title: say.homework, sheet: { look: 'worksheet' }, numbering: 'questions', facts: facts(...say.asked), content: sections('', '', '') },
+    { id: 'report', icon: 'chart', title: say.report, sheet: { look: 'academic' }, numbering: 'sections', facts: facts(...say.reported), content: sections(...say.parts) },
     {
-      id: 'homework', icon: 'book', title: zh ? '作业 {n}' : 'Homework {n}', sheet: { look: 'worksheet' }, numbering: 'questions',
-      facts: zh ? facts('课程', '姓名={author}', '学号', '截止') : facts('Course', 'Name={author}', 'Student number', 'Due'),
-      content: sections('', '', ''),
-    },
-    {
-      id: 'report', icon: 'chart', title: zh ? '实验报告' : 'Lab report', sheet: { look: 'academic' }, numbering: 'sections',
-      facts: zh ? facts('课程', '姓名={author}', '学号', '日期={date}') : facts('Course', 'Name={author}', 'Student number', 'Date={date}'),
-      content: zh ? sections('目的', '方法', '结果', '讨论', '结论') : sections('Aim', 'Method', 'Results', 'Discussion', 'Conclusion'),
-    },
-    {
-      id: 'meeting', icon: 'people', title: zh ? '会议记录' : 'Meeting notes',
-      facts: zh ? facts('时间={date}', '出席') : facts('Date={date}', 'Present'),
-      content: zh
-        ? [h('议程'), bullets(), h('决定'), bullets(), h('待办'), tasks()]
-        : [h('Agenda'), bullets(), h('Decisions'), bullets(), h('To do'), tasks()],
+      id: 'meeting', icon: 'people', title: say.meeting, facts: facts(...say.met),
+      content: [h(say.agenda), bullets(), h(say.decisions), bullets(), h(say.todo), tasks()],
     },
   ];
 }

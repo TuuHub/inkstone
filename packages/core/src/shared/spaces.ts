@@ -2,12 +2,13 @@
 // which one is meant.
 
 import type { Space } from './model.ts';
+import { ja } from './words/ja.ts';
 import { zh } from './words/zh.ts';
 
 type Named = Pick<Space, 'id' | 'name' | 'kind'>;
 
 /** What one without a name of its own goes by, in each language of the interface. */
-const USUAL: Record<Space['kind'], string[]> = { site: ['Posts', zh.Posts], notes: ['Notes', zh.Notes] };
+const USUAL: Record<Space['kind'], string[]> = { site: ['Posts', zh.Posts, ja.Posts], notes: ['Notes', zh.Notes, ja.Notes] };
 const plain = (name: string) => name.normalize('NFKC').replace(/\s+/gu, '').toLowerCase();
 const namesOf = ({ name, kind }: Pick<Named, 'name' | 'kind'>) => (name.trim() ? [name] : USUAL[kind]).map(plain);
 
@@ -27,4 +28,4 @@ export function freeName(name: string, spaces: readonly Named[]): string {
 
 /** What the server calls one that comes without a name, or with one that is taken. */
 export const givenName = ({ name, kind }: Pick<Named, 'name' | 'kind'>, lang: string, spaces: readonly Named[]): string =>
-  freeName(name.trim() || (kind === 'site' ? ['Site', zh['Site@kind']] : USUAL.notes)[lang.startsWith('zh') ? 1 : 0]!, spaces);
+  freeName(name.trim() || (kind === 'site' ? ['Site', zh['Site@kind'], ja['Site@kind']] : USUAL.notes)[/^zh/iu.test(lang) ? 1 : /^ja/iu.test(lang) ? 2 : 0]!, spaces);

@@ -20,13 +20,21 @@ import { RestorePrefs } from './parts.tsx';
 // --- The text above --------------------------------------------------------------------
 
 /** Something to look at in the language it is written in here, each paragraph by its sentences. */
-const SAMPLES: Record<'zh' | 'en', { title: string; text: string[][] }> = {
+const SAMPLES: Record<'zh' | 'ja' | 'en', { title: string; text: string[][] }> = {
   zh: {
     title: '下雨之前',
     text: [
       ['整条街会安静大约 10 分钟。', '卖伞的人最先知道，他把招牌收进来，再把写着 Umbrellas 的架子往外推一点。'],
       ['我在屋檐下数过三次：第一次停下来的是猫，第二次是送外卖的，第三次才是风。'],
       ['然后第一滴落在铁皮上，声音像有人在楼上放下一枚硬币。', '所有人都抬头看了一眼，又装作没有看。', '等到第二枚、第三枚跟着落下来，街上的伞才一把一把撑开。'],
+    ],
+  },
+  ja: {
+    title: '雨が降る前に',
+    text: [
+      ['通りは10分ほど静かになります。', '最初に気づくのは傘売りです。看板をしまい、傘の棚を少しだけ外へ押し出します。'],
+      ['軒下で三度数えてみました。まず猫が足を止め、次に配達の人、風は最後でした。'],
+      ['やがて最初の一滴がトタン屋根に落ち、二階で誰かが硬貨を置いたような音がします。', '誰もが空を見上げ、見なかったふりをします。', '二滴、三滴と続くころ、傘がひとつ、またひとつと開いていきます。'],
     ],
   },
   en: {
@@ -41,16 +49,17 @@ const SAMPLES: Record<'zh' | 'en', { title: string; text: string[][] }> = {
 
 function Sample({ focus }: { focus: Prefs['focus'] }) {
   const [main = ''] = useSettings().languages;
-  const { title, text } = SAMPLES[main.startsWith('zh') ? 'zh' : 'en'];
+  const known = main.startsWith('zh') ? 'zh' : main.startsWith('ja') ? 'ja' : 'en';
+  const { title, text } = SAMPLES[known];
   const on = focus === 'off' || focus === 'typewriter' ? undefined : '';
   return (
-    <div className="show-text" lang={main.startsWith('zh') ? main : 'en'} aria-hidden="true">
+    <div className="show-text" lang={known === 'en' ? 'en' : main} aria-hidden="true">
       <div className="column">
         <p className="title">{title}</p>
         <div className="prose" data-now={on}>
           {text.map((sentences, index) => (
             <p key={index} className={focus === 'paragraph' && index === 0 ? 'now' : undefined}>
-              {sentences.map((sentence, at) => <span key={at} className={focus === 'sentence' && index + at === 0 ? 'now' : undefined}>{sentence}{main.startsWith('zh') ? '' : ' '}</span>)}
+              {sentences.map((sentence, at) => <span key={at} className={focus === 'sentence' && index + at === 0 ? 'now' : undefined}>{sentence}{known === 'en' ? ' ' : ''}</span>)}
             </p>
           ))}
         </div>
