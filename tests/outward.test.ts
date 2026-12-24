@@ -9,7 +9,7 @@ import { fetchOut, isInside, leadsOut } from '#core/server/face.ts';
 import { sendOut } from '#core/server/hooks.ts';
 import { onlyTo } from '../demo/elsewhere.ts';
 
-const PROXIES = ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'];
+const PROXIES = ['HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy'];
 const kept = PROXIES.map((name) => [name, process.env[name]] as const);
 // Behind a proxy names are its business, which is not what is looked at here.
 beforeAll(() => { for (const name of PROXIES) delete process.env[name]; });
@@ -134,6 +134,44 @@ describe('a name that changes what it says', () => {
       await expect(sendOut('https://two.test/', {}, '{}')).rejects.toThrow();
       expect(asked).toHaveLength(3);
     } finally { names.mockRestore(); out.mockRestore(); }
+  });
+
+  // Whoever says nothing is not waited for, and is let go of once another has answered.
+  test('is asked at the next as well where the first says nothing', async () => {
+    const names = spyOn(dns, 'lookup').mockImplementation((async () => [{ address: '93.184.216.33', family: 4 }, { address: '93.184.216.34', family: 4 }]) as unknown as typeof dns.lookup);
+    let isLeft = false;
+    const out = spyOn(globalThis, 'fetch').mockImplementation(((to: URL, { signal }: RequestInit) => (to.hostname.endsWith('34') ? Promise.resolve(new Response('ok'))
+      : new Promise((_, fail) => { signal!.addEventListener('abort', () => { isLeft = true; fail(signal!.reason as Error); }); }))) as unknown as typeof fetch);
+    try {
+      expect(await (await fetchOut('https://two.test/', AbortSignal.timeout(3000), {}))?.response.text()).toBe('ok');
+      expect(isLeft).toBe(true);
+    } finally { names.mockRestore(); out.mockRestore(); }
+  });
+
+  // Bun goes through a proxy only for addresses of its kind, and looks up all others by itself.
+  test('is called by name only where a proxy does the asking', async () => {
+    const names = spyOn(dns, 'lookup').mockImplementation((async () => [{ address: '93.184.216.34', family: 4 }]) as unknown as typeof dns.lookup);
+    const out = spyOn(globalThis, 'fetch').mockImplementation((async () => new Response('ok')) as unknown as typeof fetch);
+    const proxy = 'http://127.0.0.1:3128';
+    const called = async (env: Record<string, string>, address: string) => {
+      for (const name of PROXIES) delete process.env[name];
+      Object.assign(process.env, env);
+      out.mockClear();
+      await fetchOut(address, AbortSignal.timeout(3000), {});
+      return new URL(String(out.mock.calls[0]![0])).hostname;
+    };
+    try {
+      expect(await called({ HTTPS_PROXY: proxy }, 'https://named.test/')).toBe('named.test');
+      expect(await called({ HTTP_PROXY: proxy }, 'http://named.test/')).toBe('named.test');
+      for (const [env, address] of [
+        [{ HTTPS_PROXY: proxy }, 'http://named.test/'], [{ HTTP_PROXY: proxy }, 'https://named.test/'],
+        ...['named.test', '.test', '*.test', 'other.example, test', '*'].map((not) => [{ HTTPS_PROXY: proxy, no_proxy: not }, 'https://named.test/'] as const),
+      ] as const) {
+        expect([env, await called(env, address)]).toEqual([env, '93.184.216.34']);
+        // Else it would go to the proxy after all, which knows it by another name now.
+        expect((out.mock.calls[0]![1] as { proxy?: unknown }).proxy).toBe(false);
+      }
+    } finally { for (const name of PROXIES) delete process.env[name]; names.mockRestore(); out.mockRestore(); }
   });
 
   test('is known to the demo by the name, and not by the number that is called', async () => {

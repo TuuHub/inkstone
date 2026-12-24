@@ -30,10 +30,15 @@ export function isInside(address: string): boolean {
 }
 
 /**
- * Where a proxy does the asking, names are its business. At the edge there is
+ * Where a proxy does the asking for an address, names are its business. At the edge there is
  * no network around this to look into, and nobody to ask for a name.
  */
-export const namesAreElsewhere = () => Boolean(process.env.HTTPS_PROXY ?? process.env.https_proxy) || navigator.userAgent === 'Cloudflare-Workers';
+export function namesAreElsewhere({ protocol, hostname, host }: URL): boolean {
+  if (navigator.userAgent === 'Cloudflare-Workers') return true;
+  const said = (name: string) => process.env[name.toLowerCase()] || process.env[name] || '';
+  if (!said(protocol === 'https:' ? 'HTTPS_PROXY' : 'HTTP_PROXY')) return false;
+  return !said('NO_PROXY').toLowerCase().split(',').map((one) => one.trim().replace(/^\*?\./u, '')).some((one) => one && (one === '*' || hostname.endsWith(one) || host.endsWith(one)));
+}
 
 /** Whether an address leads out of here. */
 export async function leadsOut(address: string, find: typeof lookup = lookup): Promise<boolean> {
@@ -46,7 +51,7 @@ export async function leadsOut(address: string, find: typeof lookup = lookup): P
     const found = await find(host, { all: true });
     return found.length > 0 && found.every((entry) => !isInside(entry.address));
   } catch {
-    return namesAreElsewhere();
+    return namesAreElsewhere(url);
   }
 }
 
@@ -56,8 +61,41 @@ export function calling(address: string, { address: ip, family }: Found): [URL, 
   const url = new URL(address);
   const { host, hostname: name } = url;
   url.hostname = family === 6 ? `[${ip}]` : ip;
-  // Another name can be at the same address, and is not to get this one's line.
-  return [url, { headers: { Host: host }, keepalive: false, tls: { serverName: name.replace(/\.$/u, '') } } as RequestInit];
+  // Another name can be at the same address, and is not to get this one's line. No proxy either: it was looked up for a call from here.
+  return [url, { headers: { Host: host }, keepalive: false, proxy: false, tls: { serverName: name.replace(/\.$/u, '') } } as RequestInit];
+}
+
+/** This long an address may say nothing before the next one is asked as well. */
+const PATIENCE = 250;
+/** The first that answers. A name may have more than one address, and this network not the way to each. */
+function firstOf(ways: ((signal: AbortSignal) => Promise<Response>)[], signal?: AbortSignal | null): Promise<Response> {
+  const stops = ways.map(() => new AbortController());
+  return new Promise((done, fail) => {
+    let [next, left, isOver] = [0, ways.length, false];
+    let timer: Timer | undefined;
+    const start = () => {
+      clearTimeout(timer);
+      const at = next;
+      if (isOver || at >= ways.length) return;
+      next += 1;
+      if (next < ways.length) timer = setTimeout(start, PATIENCE);
+      ways[at]!(AbortSignal.any([stops[at]!.signal, ...(signal ? [signal] : [])])).then((response) => {
+        if (isOver) { void response.body?.cancel().catch(() => undefined); return; }
+        isOver = true;
+        clearTimeout(timer);
+        for (const [index, stop] of stops.entries()) if (index !== at) stop.abort();
+        done(response);
+      }, (error: unknown) => {
+        left -= 1;
+        if (isOver) return;
+        if (left && !signal?.aborted) { start(); return; }
+        isOver = true;
+        clearTimeout(timer);
+        fail(error);
+      });
+    };
+    start();
+  });
 }
 
 /**
@@ -70,19 +108,13 @@ export async function askOut(address: string, init: RequestInit): Promise<Respon
   const isOut = await leadsOut(address, (async (name: string, options: { all: true }) => { found = await lookup(name, options); return found; }) as unknown as typeof lookup);
   if (!isOut) return null;
   // Written as a number, or a name that a proxy looks up.
-  if (!found.length || namesAreElsewhere()) return fetch(address, { ...init, redirect: 'manual' });
-  let trouble: unknown;
-  for (const one of found) {
+  if (!found.length || namesAreElsewhere(new URL(address))) return fetch(address, { ...init, redirect: 'manual' });
+  // What was sent is not sent twice.
+  const ways = (init.method ?? 'GET') === 'GET' ? found : found.slice(0, 1);
+  return await firstOf(ways.map((one) => (signal) => {
     const [url, call] = calling(address, one);
-    try {
-      return await fetch(url, { ...init, ...call, redirect: 'manual', headers: { ...init.headers as Record<string, string>, ...call.headers as Record<string, string> } });
-    } catch (error) {
-      trouble = error;
-      // It may have more than one, and this network not the way to each. What was sent is not sent twice.
-      if (init.signal?.aborted || (init.method ?? 'GET') !== 'GET') break;
-    }
-  }
-  throw trouble;
+    return fetch(url, { ...init, ...call, signal, redirect: 'manual', headers: { ...init.headers as Record<string, string>, ...call.headers as Record<string, string> } });
+  }), init.signal);
 }
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', mdash: '—', ndash: '–', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };

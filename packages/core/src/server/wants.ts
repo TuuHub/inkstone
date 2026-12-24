@@ -37,6 +37,8 @@ const shorter = (value: unknown): unknown => {
   return value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([name, one]) => [name, shorter(one)])) : value;
 };
 const shown = (input: string): Input => Object.fromEntries(Object.entries(JSON.parse(input) as Input).filter(([one]) => !SECRET.has(one)).map(([one, value]) => [one, shorter(value)]));
+/** What was given by a name, by the id it had when it was asked for. */
+const bound = ({ input, post, meant }: Pick<Row, 'input' | 'post' | 'meant'>): Input => ({ ...(post !== null && (JSON.parse(input) as Input).post !== undefined ? { post } : {}), ...JSON.parse(meant ?? '{}') as Input });
 const inJson = (text: string): unknown => { try { return JSON.parse(text); } catch { return text; } };
 
 export class Wants {
@@ -108,10 +110,10 @@ export class Wants {
   /** All that waits, the oldest first. */
   waiting(): Want[] {
     const names = new Map(this.auth.agents().map(({ id, name }) => [id, name]));
-    return this.db.query<Row, []>("SELECT * FROM wants WHERE state = 'waits' ORDER BY at, rowid").all().flatMap(({ id, agent, tool, input, post, at }) => {
+    return this.db.query<Row, []>("SELECT * FROM wants WHERE state = 'waits' ORDER BY at, rowid").all().flatMap(({ id, agent, tool, input, post, meant, at }) => {
       const name = names.get(agent);
       if (name === undefined) return [];
-      return [{ id, agent: name, what: tool, given: shown(input), post, at: new Date(at).toISOString() }];
+      return [{ id, agent: name, what: tool, given: { ...shown(input), ...bound({ input, post, meant }) }, post, at: new Date(at).toISOString() }];
     });
   }
 
@@ -128,9 +130,7 @@ export class Wants {
     const agent = row && this.auth.agent(row.agent);
     if (!agent) return null;
     this.changed();
-    const input = JSON.parse(row.input) as Input;
-    const meant = { ...(row.post !== null && input.post !== undefined ? { post: row.post } : {}), ...JSON.parse(row.meant ?? '{}') as Input };
-    const said = await run(agent, row.tool, { ...input, ...meant });
+    const said = await run(agent, row.tool, { ...JSON.parse(row.input) as Input, ...bound(row) });
     this.db.query('UPDATE wants SET state = ?, said = ?, said_at = ? WHERE id = ?').run(said.bad ? 'failed' : 'done', said.text, Date.now(), id);
     this.onNews();
     return said;

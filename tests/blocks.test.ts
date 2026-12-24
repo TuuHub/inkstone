@@ -20,6 +20,7 @@ const { fromAddress, writeMark } = await import('#text/directives.ts');
 const { safeCss, safeHtml } = await import('#core/shared/blocks/safe.ts');
 const { fill, readTemplate, TemplateError } = await import('#core/shared/blocks/template.ts');
 const { designBlock } = await import('#core/server/ask.ts');
+const { Shelf } = await import('#core/server/blocks.ts');
 const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
 const { Texts } = await import('#core/server/text.ts');
@@ -276,6 +277,24 @@ test('any site gets a block finished, and one that draws it gets it as it was wr
 
   const page = await (await fetch(`http://localhost:${port}/read/out`)).text();
   expect(page).toContain('<h3 class="eatery-title">Ah Po</h3>');
+});
+
+// The styles are there once for all of a kind, and those drawn before a block had a box of its own have none that fit.
+test('where one kind is drawn anew, so are all that share its styles', () => {
+  const inner = { ...NEW_BLOCK, name: 'inner', template: '<i>new</i>' };
+  const outer = { ...NEW_BLOCK, name: 'outer', form: 'quote' as const, template: '<div class="w">{{content}}</div>', css: '.w{color:red}' };
+  const shelf = new Shelf({ list: () => [inner, outer].map((block) => ({ id: block.name, ...block })), onActions: () => undefined, get: () => null } as never, new Texts([]), { directives: {}, code: {}, songSources: [] } as never, { known: () => null } as never, { card: () => null } as never);
+  const old = (data: object, name: string, html: string) => ({ name, data, html: `<div class="ink-block ink-${name}">${html}</div>` });
+  const pieces = [
+    { name: 'outer', data: undefined, html: '<style>.old{}</style>' },
+    old({ name: 'outer', given: {}, content: [{ data: { name: 'inner', given: {} }, html: '<i>old</i>', plain: '' }] }, 'outer', '<i>old</i>'),
+    old({ name: 'outer', given: {}, content: ['<p>alone</p>'] }, 'outer', '<p>alone</p>'),
+  ];
+  let html = '';
+  const blocks = pieces.map(({ name, data, html: piece }) => { html += piece; return { name, source: '', plain: '', ...(data && { data }), at: [html.length - piece.length, html.length] }; });
+  const drawn = shelf.redone({ html, blocks } as never, 'inner').html;
+  expect(drawn).toContain('<i>new</i>');
+  expect(drawn.match(/<div class="ink-in"><div class="outer-w">/gu)).toHaveLength(2);
 });
 
 test('what is out keeps its look until it is given the new one', async () => {

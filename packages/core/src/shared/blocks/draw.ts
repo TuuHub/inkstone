@@ -124,9 +124,6 @@ const bare = (html: string) => html.replace(/<\/(span|b|strong|small|time)>\s*<(
   .replace(/<([a-z][a-z0-9]*)((?:\s[^>]*)?)>/giu, (_, tag: string, attributes: string) => `<${tag}${[...attributes.matchAll(/\s(href|src|alt|controls|datetime|colspan|rowspan)(?:="[^"]*")?/giu)].map((match) => match[0]).join('')}>`)
   .replace(/<\/?span>/giu, '').replace(/\s*\n\s*/gu, '\n').trim();
 
-/** Styles without the air they were written with. */
-const tight = (css: string) => css.replace(/\s*\n\s*/gu, '');
-
 const CONTENT = '\uE000content';
 
 const inside = (data: BlockData, as: 'html' | 'plain') => (data.content ?? []).map((part) => (typeof part === 'string' ? part : part[as])).join('');
@@ -172,7 +169,7 @@ export function draw(data: BlockData, block: BlockFields): Drawn {
   }
   return {
     html: `<div class="ink-block ink-${name}" data-block="${name}" data-fields="${escapeHtml(JSON.stringify(fieldsOf(data)))}"><div class="ink-in">${body.replace(/\s*\n\s*/gu, '\n').trim()}</div></div>`,
-    css: `${themed(`${box}{contain:paint;overflow-clip-margin:1rem;margin:var(--ink-space) 0;font-family:var(--ink-font)}`)}${box},${box} *{box-sizing:border-box}${root}{position:relative}${tight(safeCss(block.css, root, `${name}-`, box))}`,
+    css: `${themed(`${box}{contain:paint;overflow-clip-margin:1rem;margin:var(--ink-space) 0;font-family:var(--ink-font)}`)}${box},${box} *{box-sizing:border-box}${root}{position:relative}${safeCss(block.css, root, `${name}-`, box)}`,
     plain,
     ...(problem ? { problem } : {}),
   };

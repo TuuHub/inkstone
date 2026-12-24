@@ -35,3 +35,29 @@ test('and has the room around it that it asks for', async ({ page }) => {
   await page.setContent(`<style>body{margin:0}p{height:200px;margin:0}${drawn.css}</style><p>Before</p>${drawn.html}`);
   expect((await page.locator('.ink-block').boundingBox())!.y).toBe(250);
 });
+
+// What is taken for one thing here and for another by a browser: an end that closes the box, a bracket, a comment.
+test('a block does not get out of its box, and runs nothing', async ({ page }) => {
+  const out = '<p style="position:absolute;inset:0;background:red;margin:0">Out</p>';
+  const tries = [
+    ...['<ul><li><div><li></li></div></li></ul>', '<dl><dd><div><dd></dd></div></dd></dl>', '<h2><div><h3><h4></h4></h3></div></h2>', '<section><div><svg><section><p></p></section></svg></div></section>'].map((one) => [one.repeat(3) + out, '']),
+    ...['@media (width <\n/style><\nimg src=x onerror="window.ran=1">){.a{color:red}}', 'body:is(:not(b), &){display:none}', 'body:has(:not(b) &){display:none}', '.x/<*,[a="*/,body/<*"]*/{display:none}', '.a{x:/\n*;content:"*/} body{display:none;"}'].map((css) => ['<div class="a">Hello</div>', css]),
+  ] as [string, string][];
+  for (const [template, css] of tries) {
+    const drawn = draw({ name: 'far', given: {} }, { ...NEW_BLOCK, name: 'far', template, css });
+    await page.setContent(`<main style="position:relative"><style>${drawn.css}</style><h1>Before</h1>${drawn.html}<h6>After</h6></main>`);
+    const seen = await page.evaluate(async () => {
+      await new Promise((done) => { setTimeout(done, 20); });
+      const top = (tag: string) => { const { left, top: y } = document.querySelector(tag)!.getBoundingClientRect(); return document.elementFromPoint(left + 3, y + 3)?.textContent; };
+      return [top('h1'), top('h6'), getComputedStyle(document.body).display, 'ran' in window];
+    });
+    expect([template, css, ...seen]).toEqual([template, css, 'Before', 'After', 'block', false]);
+  }
+});
+
+test('and may stand in the middle', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 600 });
+  const drawn = draw({ name: 'mid', given: {} }, { ...NEW_BLOCK, name: 'mid', template: '<div>Hello</div>', css: '&{max-width:200px;margin:1em auto}' });
+  await page.setContent(`<style>body{margin:0}${drawn.css}</style>${drawn.html}`);
+  expect((await page.locator('.ink-in').boundingBox())!.x).toBe(300);
+});

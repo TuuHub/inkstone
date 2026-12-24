@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { Auth } from '#core/server/auth.ts';
 import { openDatabase } from '#core/server/machine.ts';
 import { Wants, type Said } from '#core/server/wants.ts';
+import { NEW_BLOCK } from '#core/shared/blocks/define.ts';
 import { ABILITIES, ASKABLE, LEVELS, levelIn, may, way, withLeave } from '#core/shared/may.ts';
 import { BLOCKS, type FromServer, type Want } from '#core/shared/protocol.ts';
 import { Place } from './fakes.ts';
@@ -305,5 +306,55 @@ test('and so for a tag and a space', async () => {
     at.store.add(model, `${model}-other`, { name: 'Keep', slug: 'keep', [field]: name } as never);
     await call('POST', `wants/${waitingFor('Dotterel')!.id}/yes`);
     expect([at.store.get(model, `${model}-meant`), at.store.get(model, `${model}-other`)]).toEqual([null, expect.anything()]);
+  }
+});
+
+// A name may go to another and come back in time for the owner to read it.
+test('and the owner is shown the one it will be done to', async () => {
+  const whimbrel = await agentWith('Whimbrel', { asks: ['publish'] });
+  at.store.add('space', 'space-menu', { name: 'Lent', kind: 'notes', sort: 'hand' });
+  at.store.add('space', 'space-diary', { name: 'Menu', kind: 'notes', sort: 'hand' });
+  await whimbrel.use('share_note', { space: 'Menu', open: true });
+  at.store.set('space', 'space-diary', { name: 'Diary' });
+  at.store.set('space', 'space-menu', { name: 'Menu' });
+  expect(waitingFor('Whimbrel')!.given).toMatchObject({ space: 'space-diary' });
+});
+
+test('the page of conventions and a block are held to as well', async () => {
+  const knot = await agentWith('Knot', { asks: ['delete', 'manage'] });
+  const yes = () => call('POST', `wants/${waitingFor('Knot')!.id}/yes`);
+  at.store.add('space', 'space-desk', { name: 'Desk', kind: 'notes' });
+  at.store.add('post', 'post-rules', { title: 'House rules', space: 'space-desk' });
+  at.store.add('post', 'post-mine', { title: 'Mine', space: 'space-desk' });
+  await knot.use('save_space', { space: 'Desk', conventions_page: 'House rules' });
+  at.store.set('post', 'post-rules', { title: 'Rules' });
+  at.store.set('post', 'post-mine', { title: 'House rules' });
+  await yes();
+  expect(at.store.get('space', 'space-desk')!.conventions).toBe('post-rules');
+
+  const named = (name: string) => `---\nblock: ${name}\nlabel: New\n---\n<p>x</p>\n`;
+  for (const [id, name] of [['one', 'first'], ['two', 'second']] as const) at.store.add('block', `block-${id}`, { ...NEW_BLOCK, name, label: name, template: `<p>${id}</p>` });
+  const swap = () => { at.store.set('block', 'block-one', { name: 'before' }); at.store.set('block', 'block-two', { name: 'first' }); };
+  for (const input of [{ file: named('third'), was: 'first' }, { file: named('first') }]) {
+    at.store.set('block', 'block-two', { name: 'second', label: 'second' });
+    at.store.set('block', 'block-one', { name: 'first', label: 'first' });
+    await knot.use('save_block', input);
+    swap();
+    await yes();
+    expect(at.store.get('block', 'block-two')!.label).toBe('second');
+  }
+  at.store.set('block', 'block-two', { name: 'second' });
+  at.store.set('block', 'block-one', { name: 'first' });
+  await knot.use('delete', { block: 'first' });
+  swap();
+  await yes();
+  expect([at.store.get('block', 'block-one'), at.store.get('block', 'block-two')]).toEqual([null, expect.anything()]);
+});
+
+test('what is not there is not put to the owner, who could mean only what takes its name later', async () => {
+  const ruff = await agentWith('Ruff', { asks: ['publish', 'delete'] });
+  for (const [tool, input] of [['delete', { tag: 'ghost' }], ['delete', { space: 'Ghost' }], ['delete', { block: 'ghost' }], ['share_note', { space: 'Ghost', open: true }]] as const) {
+    await ruff.use(tool, input);
+    expect(waitingFor('Ruff')).toBeUndefined();
   }
 });

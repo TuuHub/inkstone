@@ -59,3 +59,16 @@ test('an agent kept to some spaces does not delete a tag of the whole library', 
   const answer = await agent('Lark', [MAIN]).use('delete', { tag: 'soup' });
   expect([app.store.list('tag').map(({ name }) => name), answer.bad]).toEqual([['Soup'], true]);
 });
+
+test('nor does it change one that is only on posts it does not see', async () => {
+  const lent = [{ id: 'space-lent', name: 'Lent' }, { id: 'space-own', name: 'Own' }];
+  const add = (model: 'space' | 'tag' | 'post', record: string, set: object) => app.store.apply({ id: `change-${record}`, model, record, op: 'create', set: { ...set }, at: new Date().toISOString() }, 'owner');
+  for (const { id, name } of lent) add('space', id, { name, kind: 'notes' });
+  add('tag', 'tag-hidden', { name: 'Hidden', slug: 'hidden' });
+  add('post', 'post-hidden', { title: 'Hidden', space: 'space-own', tags: ['tag-hidden'] });
+  const crake = agent('Crake', ['space-lent']);
+  for (const input of [{ tag: 'hidden', name: 'Changed' }, { name: 'Hidden', slug: 'changed' }]) expect((await crake.use('save_tag', input)).bad).toBe(true);
+  expect(app.store.get('tag', 'tag-hidden')).toMatchObject({ name: 'Hidden', slug: 'hidden' });
+  add('post', 'post-seen', { title: 'Seen', space: 'space-lent', tags: ['tag-hidden'] });
+  expect((await crake.use('save_tag', { tag: 'hidden', name: 'Changed' })).bad).toBe(false);
+});

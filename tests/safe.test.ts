@@ -5,8 +5,10 @@
 
 import { describe, expect, test } from 'bun:test';
 import { JSDOM } from 'jsdom';
-import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
+import { parse, parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5';
 
+import { NEW_BLOCK } from '#core/shared/blocks/define.ts';
+import { draw } from '#core/shared/blocks/draw.ts';
 import { safeCss, safeHtml } from '#core/shared/blocks/safe.ts';
 
 type Node = DefaultTreeAdapterMap['node'];
@@ -41,6 +43,26 @@ describe('the HTML of a block', () => {
   test('a list item of its own does not end the one the block stands in', () => {
     const page = parseFragment(`<ul><li><div id="box">${safeHtml('<li>x</li>', 'x-')}</div></li></ul>`);
     expect(elements(page).filter(({ tagName }) => tagName === 'ul')[0]!.childNodes.length).toBe(1);
+  });
+
+  // A browser ends an open item, heading, cell or drawing by itself when the next one begins. Ends that are written for
+  // those as well close the box, and what comes after them lies in the page.
+  test('ends nothing of the page around it, wherever it stands', () => {
+    const TAGS = 'div p ul ol li dl dd dt table tr td th caption tbody thead col a b svg text h2 h3 section span ruby rt details summary'.split(' ');
+    const PAGES = ['<div>@<p>z</p></div>', '<ul><li>@<p>z</p></li></ul>', '<dl><dd>@<p>z</p></dd></dl>', '<table><tbody><tr><td>@</td><td>z</td></tr></tbody></table>'];
+    /** The page without what is in the box. */
+    const around = (page: string, block: string) => {
+      const whole = parse(page.replace('@', `<div id="box"><div>${block}</div></div>`));
+      for (const one of elements(whole)) if (one.attrs.some(({ value }) => value === 'box')) one.childNodes = [];
+      return serialize(whole);
+    };
+    const clean = PAGES.map((page) => around(page, ''));
+    const known = ['<ul><li><div><li></li></div></li></ul>', '<dl><dd><div><dd></dd></div></dd></dl>', '<h2><div><h3><h4></h4></h3></div></h2>', '<section><div><svg><section><p></p></section></svg></div></section>', '<table><table>z'].map((one) => one.repeat(3));
+    const any = Array.from({ length: 5000 }, () => made(TAGS.flatMap((tag) => [`<${tag}>`, `<${tag}>`, `</${tag}>`]), 9));
+    for (const source of [...known, ...any]) {
+      const html = safeHtml(source, 'x-');
+      expect([source, PAGES.map((page) => around(page, html))]).toEqual([source, clean]);
+    }
   });
 });
 
@@ -139,6 +161,21 @@ describe('the styles of a block', () => {
       const { window } = new JSDOM(`<style>${safeCss(source, '.r', 'x-')}.next{color:red}</style>`);
       const found = [...window.document.styleSheets[0]!.cssRules].map((rule) => (rule as CSSStyleRule).selectorText);
       expect([source, found.includes('.next')]).toEqual([source, true]);
+    }
+  });
+
+  // Whatever is taken out must not make something new of what stood on both sides of it.
+  test('are what was looked at, also once they are in the page', () => {
+    const tries = [
+      '@media (width <\n/style><\nimg src=x onerror=y>){.a{color:lime}}', 'body:is(:not(b), &){color:lime}', 'body:has(:not(b) &){color:lime}', 'p:not([a=")&"]){color:lime}',
+      '.x/<*,[a="*/,body/<*"]*/{color:lime}', '.a{x:/\n*;content:"*/} body{color:lime;"}', '&/{ &<&*{color:lime}', 'b*/ {>\f&*/.a{color:lime}',
+    ];
+    for (const css of tries) {
+      const drawn = draw({ name: 'far', given: {} }, { ...NEW_BLOCK, name: 'far', template: '<p class="a">x</p>', css });
+      const { document } = new JSDOM(`<body><style>${drawn.css}.next{color:blue}</style><p class="next">z</p>${drawn.html}</body>`).window;
+      expect([css, document.querySelectorAll('img').length, document.body.firstElementChild!.nextElementSibling!.className]).toEqual([css, 0, 'next']);
+      const style = document.defaultView!.getComputedStyle.bind(document.defaultView);
+      expect([css, style(document.body).color, style(document.querySelector('.next')!).color]).toEqual([css, expect.not.stringMatching(/lime|0, 255, 0/u), expect.stringMatching(/blue|0, 0, 255/u)]);
     }
   });
 });

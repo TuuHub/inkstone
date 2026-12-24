@@ -36,21 +36,22 @@ function tell(world: World, { what, given }: Want): Told {
   const { sync } = world;
   const post = () => { const found = sync.posts.find(({ id }) => id === given.post); return titled(found ? titleOf(found) : text(given.post)); };
   const space = (by: unknown = MAIN) => { const found = sync.spaces.find(({ id, name }) => id === by || name.toLowerCase() === text(by).toLowerCase()); return found ? spaceName(found) : text(by); };
+  const block = (by: unknown) => sync.blocks.find(({ id, name }) => id === by || name === text(by).toLowerCase());
   switch (what) {
     case 'delete': {
       const danger = { icon: 'trash', danger: true } as const;
       if (given.post !== undefined) return { ...danger, said: t('Delete {title}', { title: post() }), told: ['post'] };
       if (given.tag !== undefined) return { ...danger, said: t('Delete the tag {name}', { name: sync.tags.find(({ id, slug }) => id === given.tag || slug === given.tag)?.name ?? text(given.tag) }), told: ['tag'] };
       if (given.space !== undefined) return { ...danger, said: t('Delete the space {name}', { name: space(given.space) }), told: ['space'] };
-      if (given.block !== undefined) return { ...danger, said: t('Delete the block {name}', { name: sync.blocks.find(({ name }) => name === text(given.block).toLowerCase())?.label || text(given.block) }), told: ['block'] };
+      if (given.block !== undefined) return { ...danger, said: t('Delete the block {name}', { name: block(given.block)?.label || block(given.block)?.name || text(given.block) }), told: ['block'] };
       const remark = sync.remarks.find(({ id }) => id === given.comment);
       return { ...danger, said: remark?.text ? t('Delete the comment {title}', { title: titled(remark.text.slice(0, 60)) }) : t('Delete a comment'), told: ['comment'] };
     }
     case 'retry_release': return { icon: 'again', said: t('Publish {title} again', { title: post() }), told: ['post'] };
     case 'unpublish_post': return { icon: 'hidden', said: t('Unpublish {title}', { title: post() }), told: ['post'] };
     case 'share_note': return given.open === true
-      ? { icon: 'link', said: t('Share {title} by link', { title: post() }), told: ['post', 'open'] }
-      : { icon: 'link', said: t('Stop sharing {title}', { title: post() }), told: ['post', 'open'] };
+      ? { icon: 'link', said: t('Share {title} by link', { title: given.space === undefined ? post() : titled(space(given.space)) }), told: ['post', 'space', 'open'] }
+      : { icon: 'link', said: t('Stop sharing {title}', { title: given.space === undefined ? post() : titled(space(given.space)) }), told: ['post', 'space', 'open'] };
     case 'save_space': {
       if (given.space !== undefined && given.conventions_page !== undefined && Object.keys(given).length === 2) {
         const page = sync.posts.find(({ id }) => id === given.conventions_page);
@@ -71,8 +72,8 @@ function tell(world: World, { what, given }: Want): Told {
     case 'save_block': {
       const file = text(given.file);
       const name = lineIn(file, 'block') ?? '';
-      const known = sync.blocks.some((block) => block.name === name || block.name === given.was);
-      return { icon: 'block', said: known ? t('Change the block {name}', { name: lineIn(file, 'label') ?? name }) : t('Add the block {name}', { name: lineIn(file, 'label') ?? name }), told: ['file', 'was'] };
+      const known = block(given.was ?? name);
+      return { icon: 'block', said: known ? t('Change the block {name}', { name: known.label || known.name }) : t('Add the block {name}', { name: lineIn(file, 'label') ?? name }), told: ['file', 'was'] };
     }
     case 'redraw_blocks': return { icon: 'block', said: given.block === undefined ? t('Update the blocks in published posts') : t('Update {name} in published posts', { name: text(given.block) }), told: ['block'] };
     case 'make_speech': return { icon: 'wave', said: t('Generate the speech of {title}', { title: post() }), told: ['post'] };
