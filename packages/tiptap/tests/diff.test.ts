@@ -4,7 +4,7 @@ import { Fragment, type Node } from '@tiptap/pm/model';
 import { StarterKit } from '@tiptap/starter-kit';
 
 import { applyHunk, diff, diffLine, splitHunk } from '../src/diff.ts';
-import { countEdits, findChanges, findEdits } from '../src/index.ts';
+import { countEdits, findChanges, findEdits, placesOf } from '../src/index.ts';
 
 const schema = getSchema([StarterKit]);
 /** `##` begins a heading, and `*words*` are bold. */
@@ -63,6 +63,14 @@ test('edits are told at their place in the later text, with what stood there', (
   // Only the look of a word changed, so no letter came or went.
   expect(told(doc('A quiet morning.'), doc('A *quiet* morning.'))).toEqual({ count: { added: 0, removed: 0 }, edits: [['quiet', 'quiet', true]] });
   expect(told(doc(['one', 'two']), doc(['one', 'two'])).edits).toEqual([]);
+});
+
+test('everything edited in one line is one place', () => {
+  const places = (was: Node, now: Node) => placesOf(now, findEdits(was, now));
+  expect(places(doc('Seven, and a lot of rain.', 'Nobody there.'), doc('Six, and a lot of snow.', 'Nobody was there.', 'New.'))).toEqual([0, 0, 1, 2]);
+  expect(places(doc(['one', 'two']), doc(['one more', 'two more']))).toEqual([0, 1]);
+  expect(places(doc('A.', 'B.'), doc('A.'))).toEqual([0]);
+  expect(places(doc('A.'), doc('A.'))).toEqual([]);
 });
 
 test('block by block: what is new, what changed and what is gone', () => {
