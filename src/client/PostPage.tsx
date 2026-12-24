@@ -150,6 +150,22 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     editor.view.dispatch(editor.state.tr.setSelection(Selection.atStart(editor.state.doc)).scrollIntoView());
     editor.view.focus();
   };
+  /** A whole text pasted into the title of an empty post: its first line is the title, and the rest goes where it belongs. */
+  const takeWhole = (pasted: DataTransfer) => {
+    const [, first = '', rest = ''] = pasted.getData('text/plain').replace(/\r\n?/gu, '\n').match(/^\s*([^\n]*\S)[^\S\n]*\n([^]*)$/u) ?? [];
+    if (!editor || !rest.trim() || first.length > 200 || /^(?:-{3}|\+{3}|`{3})/u.test(first) || editor.state.doc.childCount > 1 || editor.state.doc.firstChild?.type.name !== 'paragraph' || editor.state.doc.textContent) return null;
+    const page = new DOMParser().parseFromString(pasted.getData('text/html'), 'text/html');
+    const same = (words: string | null) => words?.replace(/\s+/gu, ' ').trim() === first.replace(/\s+/gu, ' ').trim();
+    const top = [...page.body.querySelectorAll('h1, h2, h3, h4, h5, h6, p, div')].find((element) => same(element.textContent));
+    top?.remove();
+    const left = new DataTransfer();
+    left.setData('text/plain', rest.trim());
+    if (top) left.setData('text/html', page.body.innerHTML);
+    toText();
+    const event = new ClipboardEvent('paste', { clipboardData: left });
+    if (top) editor.view.pasteHTML(page.body.innerHTML, event); else editor.view.pasteText(rest.trim(), event);
+    return first.trim().replace(/^#\s+/u, '');
+  };
   const openField = (field: string) => {
     if (field === 'title') {
       title.current?.focus();
@@ -329,6 +345,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               value={inLang(post, 'title', lang)}
               onChange={(value) => sync.update('post', post.id, { [langField(post, 'title', lang)]: value })}
               onDown={toText}
+              onMore={takeWhole}
             /></h1>
             <p className="meta">
               {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}

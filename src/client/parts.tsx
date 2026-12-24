@@ -229,7 +229,7 @@ export function useGrown(field: React.RefObject<HTMLTextAreaElement | null>, sho
 }
 
 /** Text that grows with what is in it and is saved as it is typed. */
-export function Area({ value, onChange, label, placeholder, lang, className = '', lines, fixed, onDown, onBlur, ref }: {
+export function Area({ value, onChange, label, placeholder, lang, className = '', lines, fixed, onDown, onMore, onBlur, ref }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
@@ -242,6 +242,8 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
   fixed?: boolean;
   /** Enter, or ↓ from the end: on to whatever comes next. `entered`: by Enter. */
   onDown?: (entered: boolean) => void;
+  /** For what is pasted in place of all there is: gives the line that belongs here, once the rest has a place elsewhere. */
+  onMore?: (pasted: DataTransfer) => string | null;
   onBlur?: () => void;
   ref?: React.RefObject<HTMLTextAreaElement | null>;
 }) {
@@ -287,6 +289,13 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
       }}
       onSelect={(event) => note(event.currentTarget)}
       onChange={(event) => { note(event.target); if (composing.current) setDraft(event.target.value); else onChange(clean(event.target.value)); }}
+      onPaste={(event) => {
+        const { value: here, selectionStart, selectionEnd } = event.currentTarget;
+        const first = selectionStart === 0 && selectionEnd === here.length ? onMore?.(event.clipboardData) : null;
+        if (!first) return;
+        event.preventDefault();
+        onChange(first);
+      }}
       onBlur={onBlur}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.keyCode === 229 || lines) return;

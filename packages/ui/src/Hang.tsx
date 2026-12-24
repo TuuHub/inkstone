@@ -104,6 +104,17 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
     const at = document.activeElement;
     if (at === document.body || (at === anchor && at?.matches(':focus-visible'))) panel.current?.focus({ preventScroll: true });
   }, []);
+  // A button that goes once it is pressed takes the focus with it, and nothing in here hears a key then.
+  React.useEffect(() => {
+    const adrift = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.activeElement !== document.body || [...document.querySelectorAll('.hang')].at(-1) !== panel.current) return;
+      event.preventDefault();
+      close();
+      if (anchor instanceof HTMLElement) anchor.focus({ preventScroll: true });
+    };
+    document.addEventListener('keydown', adrift);
+    return () => document.removeEventListener('keydown', adrift);
+  }, [anchor, close]);
   // And comes back to where they were, unless what they chose has taken them elsewhere. A hand on the mouse wants no ring there.
   React.useLayoutEffect(() => {
     if (!(anchor instanceof HTMLElement) || !anchor.matches(':focus-visible')) return;
