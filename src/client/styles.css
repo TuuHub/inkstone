@@ -981,8 +981,6 @@ a.use:hover { background: var(--hover); }
 .stone-flat { display: grid; place-items: center; }
 .stone { display: block; width: max(0px, min(52vw, var(--tall) - 150px, 760px)); aspect-ratio: 1; color: var(--ink); touch-action: pan-y; }
 .door-ask { display: grid; gap: 16px; width: min(304px, 100% - 48px); margin-left: clamp(0px, 4vw, 72px); font-size: 14px; line-height: 20px; animation: door-ask 500ms var(--ease) backwards; }
-/* Nothing to fill in, so the title may have a line to itself. */
-.door-ask[data-step='making'] { width: min(360px, 100% - 48px); }
 @keyframes door-ask { from { opacity: 0; translate: 0 8px; } }
 .door-ask header { display: grid; gap: 8px; margin-bottom: 10px; }
 .door-ask header .logo { margin-bottom: 10px; }
@@ -1061,7 +1059,7 @@ a.use:hover { background: var(--hover); }
   :root[data-keys] .door-well { height: 0; place-items: start center; opacity: 0; scale: 0.9; }
   :root[data-keys] .door .maker { display: none; }
   :root[data-keys] .door { padding-bottom: 12px; }
-  .door-ask, .door-ask[data-step='making'] { width: min(420px, 100%); margin-left: 0; }
+  .door-ask { width: min(420px, 100%); margin-left: 0; }
   .door-box input { height: var(--size-end); padding: 0 var(--space-4); border-radius: calc(var(--size-end) / 2); font-size: 16px; }
   .door-you > :first-child { margin-top: 29px; }
   .door-ask footer > .button { --h: var(--size-end); }

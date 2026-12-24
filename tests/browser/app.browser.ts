@@ -11,14 +11,9 @@ const DOOR = { timeout: 40_000 };
 
 test('somebody comes in by the door', async ({ page }) => {
   await page.goto('/');
-  // It has a name already, which the first letter typed would take the place of.
-  const site = page.getByLabel('Site name');
-  await expect(site).toHaveValue('Inkstone');
-  await expect(site).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Who is writing?' })).toBeVisible();
-  await page.getByLabel('Your name').fill('Ada');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  // One page and one press. A name can be given, and nobody has to.
+  await expect(page.getByLabel('Your name')).toBeFocused();
+  await page.getByRole('button', { name: 'Try it' }).click();
   await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
 });
 
@@ -28,8 +23,7 @@ test('a finger comes in by the door at the first tap', async ({ browser, baseURL
   const page = await context.newPage();
   await page.clock.install();
   await page.goto('/');
-  const on = page.getByRole('button', { name: 'Continue' });
-  await on.tap();
+  const on = page.getByRole('button', { name: 'Try it' });
   const name = page.getByLabel('Your name');
   await name.waitFor();
   // The keyboard is waited for only so long. Here time stands still, however slow the machine is.

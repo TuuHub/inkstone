@@ -100,7 +100,7 @@ One upload can be 100 MB at most, or 200 MB on a Business plan. That is Cloudfla
 
 ## The first time you open it
 
-It asks what your site is called, your name and your email, and how you want to come back: with a passkey, or with a password. The email is only what you sign in as; no mail is sent.
+One page asks for your name, your email and a password, or a passkey in its place. The email is only what you sign in as; no mail is sent. The site is called Inkstone until you give it another name under **Settings, Sites**.
 
 Then press `C` and write something. Until a site is connected, what you publish appears at `/read`, on Inkstone itself.
 

@@ -2,7 +2,6 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import * as React from 'react';
 
 import { newLook } from '#core/shared/face/address.ts';
-import { NEW_SETTINGS } from '#core/shared/model.ts';
 import { chooseTongue, chosenTongue, t, tongue, TONGUES } from '#core/shared/words.ts';
 import { api, patiently, Refused, type Me } from './api.ts';
 import { FacePicker, Portrait } from './face/FacePicker.tsx';
@@ -16,10 +15,11 @@ import { FILLS, Stone } from './ui/Stone.tsx';
 import { Button, Unfold } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
 
-/** What the door asks: `link` waits for the one the server printed, `in` is for whoever has an account, the rest make one. In a demo `making` stands for the last of it. */
-type Step = 'link' | 'in' | 'site' | 'you' | 'way' | 'making';
-/** The water darkens with every answer. */
-const INK: Record<Step, number> = { link: 0.3, in: 0.95, site: 0.16, you: 0.5, way: 0.86, making: 0.95 };
+/** What the door asks, on one page: `link` waits for the one the server printed, `in` is for whoever has an account, `you` makes one, and `demo` lets anybody in. */
+type Step = 'link' | 'in' | 'you' | 'demo';
+/** How dark the water is, and once it is sent. */
+const INK: Record<Step, number> = { link: 0.3, in: 0.95, you: 0.3, demo: 0.16 };
+const INK_SENT = 0.95;
 const LEAST_PASSWORD = 8;
 const LANDED_IN_DOCS = window.location.pathname.startsWith('/docs');
 /** As high as a field, beside which it stands. */
@@ -31,8 +31,8 @@ const TITLE_FACE = '500 34px "Source Serif 4 Variable", "Noto Serif SC Variable"
 const SIZES = [[14, 40], [24, 32], [Infinity, 26]] as const;
 const LEAVES_MS = 1500;
 const GLIDES = { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
-/** A copy is made in no time. This is for the ink to spread, and to read what is going on. */
-const MAKING_MS = 2200;
+/** A copy is made in no time. This is for the ink to spread. */
+const MAKING_MS = 900;
 /** For so long an update of the demo may keep it from being made. */
 const MAKING_MOST_MS = 30_000;
 /** The ring in the logo's drawing, as a part of its width. */
@@ -47,17 +47,14 @@ const isReady = (me: Me) => (me.in && !me.owner && !me.demo ? !me.person?.isNew 
 export const isNew = (me: Me) => me.in && !isReady(me);
 
 function firstStep(me: Me): Step {
-  if (!me.in && me.demo) return 'site';
+  if (!me.in && me.demo) return 'demo';
   if (!me.in) return me.passkeys > 0 || me.passwords ? 'in' : 'link';
-  // The site is there already for whoever was invited to it.
-  if (!me.owner) return 'you';
-  if (me.person?.name) return 'way';
-  return me.named ? 'you' : 'site';
+  return 'you';
 }
 
 /** What was typed before the page was loaded anew in another language. A password is typed again. */
 const KEPT = 'door';
-interface Typed { went: Step | null; site: string; name: string; email: string; avatar: string }
+interface Typed { name: string; email: string; avatar: string }
 function typedBefore(): Partial<Typed> {
   try {
     return JSON.parse(sessionStorage.getItem(KEPT) ?? '{}') as Partial<Typed>;
@@ -82,7 +79,7 @@ function Title({ of, children = of }: { of: string; children?: React.ReactNode }
 const Large = ({ children }: { children: string }) => <b style={{ fontSize: SIZES.find(([most]) => wideness(children) <= most)![1] }}>{children}</b>;
 
 /** What went wrong, and at which field. `all` is said over the button. */
-interface Wrong { at: 'site' | 'name' | 'email' | 'password' | 'all'; words: React.ReactNode }
+interface Wrong { at: 'name' | 'email' | 'password' | 'all'; words: React.ReactNode }
 
 /** Read out as it comes, and there until it is out of sight. */
 function Mistake({ id, children }: { id?: string; children: React.ReactNode }) {
@@ -118,12 +115,9 @@ function Field({ label, hint, wrong, type, ...rest }: { label: string; hint?: st
  */
 export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn: () => void; onGone: () => void }) {
   const code = React.useRef(window.location.pathname === '/login' ? window.location.hash.slice(1) : '');
-  // Where whoever makes an account has got to, past what `me` says.
   const [before] = React.useState(typedBefore);
   React.useEffect(() => sessionStorage.removeItem(KEPT), []);
-  const [went, setWent] = React.useState<Step | null>(me.in || me.demo ? before.went ?? null : null);
-  const step = went ?? firstStep(me);
-  const [site, setSite] = React.useState(before.site ?? (me.named ? '' : me.name));
+  const step = firstStep(me);
   const [name, setName] = React.useState(before.name || (me.person?.name ?? ''));
   const [email, setEmail] = React.useState(me.person?.email || (before.email ?? ''));
   const [picked, setPicked] = React.useState(before.avatar);
@@ -168,9 +162,6 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (window.matchMedia('(min-width: 861px)').matches || document.documentElement.hasAttribute('data-keys')) {
       const input = [...form.current!.querySelectorAll('input')].find((one) => !one.value && !one.hidden);
       if (input) return input.focus({ preventScroll: true });
-      // A name that is there already goes with the first letter typed, or is taken with Enter.
-      const given = step === 'site' && form.current!.querySelector<HTMLInputElement>('input[name=site]');
-      if (given) { given.focus({ preventScroll: true }); return given.select(); }
     }
     if (!first_) form.current!.querySelector('h1')?.focus({ preventScroll: true });
   }, [step, busy, open]);
@@ -193,7 +184,6 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     return () => window.clearTimeout(timer);
   }, [open, onGone]);
 
-  const turn = (next: Step) => { setWrong(null); setWent(next); };
   const attempt = async (work: () => Promise<void>) => {
     setBusy(true);
     setWrong(null);
@@ -213,12 +203,13 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       setWrong({ at: said.error === 'email' ? 'email' : 'all', words });
     }
   };
-  const missing = (): Wrong | null => {
-    if (step === 'site' && !site.trim()) return { at: 'site', words: t('Enter a name for the site') };
+  /** The owner has no way to come back yet. */
+  const asksWay = step === 'you' && Boolean(me.owner) && !me.ways && !me.person?.password;
+  const missing = (byKey = false): Wrong | null => {
     if (step === 'you' && !name.trim()) return { at: 'name', words: t('Enter your name') };
-    if ((step === 'in' || (step === 'you' && me.owner && !me.demo)) && !email.trim()) return { at: 'email', words: t('Enter your email') };
+    if ((step === 'in' || (step === 'you' && me.owner)) && !email.trim()) return { at: 'email', words: t('Enter your email') };
     if (step === 'in' && !password) return { at: 'password', words: t('Enter your password') };
-    if (step === 'way' && password.length < LEAST_PASSWORD) return { at: 'password', words: t('At least {n} characters', { n: LEAST_PASSWORD }) };
+    if (asksWay && !byKey && password.length < LEAST_PASSWORD) return { at: 'password', words: t('At least {n} characters', { n: LEAST_PASSWORD }) };
     return null;
   };
   const submit = (event: React.FormEvent) => {
@@ -226,49 +217,52 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (busy) return;
     const first_ = missing();
     if (first_) return setWrong(first_);
-    if (step === 'site') return turn('you');
-    if (step === 'you' && me.demo) return void attempt(async () => {
-      setWent('making');
-      try {
-        await Promise.all([patiently(() => api.makeDemo({ site, name, avatar, lang: tongue }), MAKING_MOST_MS), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
-      } catch (error) {
-        setWent('you');
-        throw error;
-      }
-      onIn();
-    });
     void attempt(async () => {
-      if (step === 'you') {
-        await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, avatar, ...(chosenTongue() ? { lang: tongue } : {}) });
-        setBusy(false);
-        if (me.ways || !me.owner) onIn(); else turn('way');
-        return;
+      if (step === 'demo') {
+        await Promise.all([patiently(() => api.makeDemo({ name, avatar, lang: tongue }), MAKING_MOST_MS), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
+      } else if (step === 'you') {
+        await saveMe();
+        if (asksWay) await api.setPassword(password);
+      } else {
+        await api.loginWith(email, password);
       }
-      if (step === 'way') await api.setPassword(password); else await api.loginWith(email, password);
       onIn();
     });
   };
-  const passkey = () => void (!busy && attempt(async () => {
-    if (step === 'way') { if (!await addPasskey()) return setBusy(false); } else await api.login(await startAuthentication({ optionsJSON: await api.loginOptions() }));
-    onIn();
-  }));
+  const saveMe = () => api.saveAccount({ name, email, avatar, ...(chosenTongue() ? { lang: tongue } : {}) });
+  const passkey = () => {
+    if (busy) return;
+    const first_ = step === 'you' ? missing(true) : null;
+    if (first_) return setWrong(first_);
+    void attempt(async () => {
+      if (step === 'you') {
+        await saveMe();
+        if (!await addPasskey()) return setBusy(false);
+      } else {
+        await api.login(await startAuthentication({ optionsJSON: await api.loginOptions() }));
+      }
+      onIn();
+    });
+  };
 
   const typing = (on: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement>) => { setWrong(null); on(event.target.value); };
   const at = (field: Wrong['at']) => (wrong?.at === field ? wrong.words : null);
   const secret = (label: string, use: string, hint?: string) => <Field label={label} hint={hint} wrong={at('password')} type="password" name="password" autoComplete={use} value={password} onChange={typing(setPassword)} />;
+  const whoIs = (instead?: string) => (
+    <div className="door-you">
+      <FacePicker look={avatar} size={FACE_PX} files={me.in} onChange={setPicked} />
+      <Field label={t('Your name')} wrong={at('name')} name="name" maxLength={80} autoComplete="name" {...NO_SECRET} autoCapitalize="words" value={name} onChange={typing(setName)} {...(instead ? { required: false, placeholder: instead } : {})} />
+    </div>
+  );
   const address = (hint?: string) => <Field label={t('Email')} hint={hint} wrong={at('email')} type="email" name="email" placeholder="name@example.com" inputMode="email" autoComplete="username" value={email} onChange={typing(setEmail)} />;
   // Not `disabled`, or the keyboard would lose its place while something is sent.
   const main = (words: string) => <Button kind="main" type="submit" aria-disabled={busy || undefined}>{words}</Button>;
   const key = (words: string, only = false) => <Button kind={only ? 'main' : 'quiet'} className={only ? 'door-only' : 'door-other'} icon="key" aria-disabled={busy || undefined} onClick={passkey}>{words}</Button>;
   const less = (words: string, does: () => void, more?: React.AriaAttributes) => <Button className="door-less" aria-disabled={busy || undefined} onClick={() => { if (!busy) does(); }} {...more}>{words}</Button>;
-  const back = (to: Step) => less(t('Back'), () => turn(to));
-  const called = site.trim() || me.name;
-  // Nobody writes Inkstone: it is what a site is called until it has a name of its own.
-  const whose = called === NEW_SETTINGS.name ? t('Who is writing?') : t('Who writes {name}?', { name: called });
   const host = me.people?.owner;
   // How far they may go in the one thing they were invited to.
   const reads = me.invited ? Object.values(me.places ?? {}).every(({ may }) => may !== 'write') : me.may === 'read' || me.may === 'suggest';
-  const what = me.invited?.name || (me.invited?.kind === 'post' ? t('Untitled') : called);
+  const what = me.invited?.name || (me.invited?.kind === 'post' ? t('Untitled') : me.name);
 
   return (
     <main className="door" data-open={open || undefined}>
@@ -277,49 +271,39 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         {TONGUES.map(([id, own]) => (
           <button key={id} type="button" lang={id} aria-pressed={id === tongue} disabled={busy} onClick={() => {
             if (id === tongue) return;
-            sessionStorage.setItem(KEPT, JSON.stringify({ went, site, name, email, avatar } satisfies Typed));
+            sessionStorage.setItem(KEPT, JSON.stringify({ name, email, avatar } satisfies Typed));
             chooseTongue(id);
           }}>{own}</button>
         ))}
       </div>
-      <div className="door-well" ref={well} aria-hidden="true"><Stone ink={INK[step]} mark={open} /></div>
-      <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" data-step={step} key={step}>
-        {step === 'site' && (
+      <div className="door-well" ref={well} aria-hidden="true"><Stone ink={busy && step !== 'link' ? INK_SENT : INK[step]} mark={open} /></div>
+      <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" key={step}>
+        {step === 'demo' && (
           <>
-            <header><Title of={t('What is your site called?')} />{me.demo ? <><p>{t('Inkstone is a writing app that runs serverless or on your own server')}</p><p>{t('This is a demo, so put in anything, only you will see it')}</p></> : <p>{t('Readers see this. You can change it later')}</p>}</header>
-            <Field label={t('Site name')} wrong={at('site')} name="site" maxLength={80} autoComplete="off" {...NO_SECRET} autoCapitalize="on" value={site} onChange={typing(setSite)} />
-            <footer>{main(t('Continue'))}</footer>
+            <header>
+              <Title of={t('Keep your site. Change where you write')} />
+              <p>{t('Write with others and with AI, also offline. Runs serverless or on your own server')}</p>
+            </header>
+            {whoIs(t('Optional'))}
+            <Mistake>{at('all')}</Mistake>
+            <footer>{main(busy ? t('Opening') : t('Try it'))}<p>{t('A demo that only you see, deleted once you are away for {n} hour|A demo that only you see, deleted once you are away for {n} hours', { n: me.demo!.hours })}</p></footer>
           </>
         )}
         {step === 'you' && (
           <>
-            {me.demo || me.owner
-              ? <header><Title of={whose} /><p>{me.demo ? t('Your name goes on posts. A demo needs no email and no password') : t('Your name goes on posts')}</p></header>
+            {me.owner
+              ? <header><Title of={t('Create your account')} /><p>{t('Your name goes on posts')}</p></header>
               : <header><p className="door-host">{host && <Portrait look={me.faces?.owner} size={24} />}{!host ? t('You are invited') : reads ? t('{name} shared this with you', { name: host }) : t('{name} invites you to write', { name: host })}</p><Title of={what}><Large>{what}</Large></Title></header>}
-            <div className="door-you">
-              <FacePicker look={avatar} size={FACE_PX} files={me.in} onChange={setPicked} />
-              <Field label={t('Your name')} wrong={at('name')} name="name" maxLength={80} autoComplete="name" {...NO_SECRET} autoCapitalize="words" value={name} onChange={typing(setName)} />
-            </div>
-            {!me.demo && me.owner && address(t('Only to sign in with. Nothing is sent to it'))}
+            {whoIs()}
+            {me.owner && address(t('Only to sign in with. Nothing is sent to it'))}
+            {asksWay && secret(t('Choose a password'), 'new-password', t('At least {n} characters', { n: LEAST_PASSWORD }))}
+            <Mistake>{at('all')}</Mistake>
             <footer>
-              {main(me.owner || me.demo ? t('Continue') : reads ? t('Open') : t('Start writing'))}
-              {(me.owner || me.demo) && !me.named && back('site')}
-              {!me.owner && !me.demo && <p>{t('This link works only once, so add a way to sign in under Settings before you change devices')}</p>}
+              {main(me.owner ? t('Start writing') : reads ? t('Open') : t('Start writing'))}
+              {asksWay && able && key(t('Use a passkey instead'))}
+              {!me.owner && <p>{t('This link works only once, so add a way to sign in under Settings before you change devices')}</p>}
             </footer>
           </>
-        )}
-        {step === 'way' && (
-          <>
-            <header><Title of={t('How will you sign in, {name}?', { name })} />{able && <p>{t('Sign in with your fingerprint or face')}</p>}</header>
-            {/* For the browser, so that it keeps the password under the address. */}
-            <input hidden type="email" autoComplete="username" value={email} readOnly />
-            {secret(t('Choose a password'), 'new-password', t('At least {n} characters', { n: LEAST_PASSWORD }))}
-            <Mistake>{at('all')}</Mistake>
-            <footer>{main(t('Done'))}{able && key(t('Add a passkey'))}{back('you')}</footer>
-          </>
-        )}
-        {step === 'making' && me.demo && (
-          <header><Title of={t('Making an Inkstone of your own')} /><p>{t('It is deleted once you are away for {n} hour|It is deleted once you are away for {n} hours', { n: me.demo.hours })}</p></header>
         )}
         {step === 'in' && (
           <>
@@ -337,7 +321,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         {step === 'link' && (
           <header>{me.logo && <Logo of={me} size={40} />}<Title of={me.name}><Large>{me.name}</Large></Title>{!wrong && <p>{busy ? t('Signing in') : t('Open the sign-in link from the server')}</p>}</header>
         )}
-        {(step === 'link' || step === 'site' || step === 'you') && <Mistake>{at('all')}</Mistake>}
+        {step === 'link' && <Mistake>{at('all')}</Mistake>}
       </form>
       <Maker />
     </main>
