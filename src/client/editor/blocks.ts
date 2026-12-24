@@ -5,7 +5,7 @@ import type { Command } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection, type Selection } from '@tiptap/pm/state';
 
-import { LINED } from '#core/shared/text/cards.ts';
+import { LINED } from '#text/cards.ts';
 
 /** What a block at the caret takes the place of: an empty line, or nothing under the current one. */
 export function spotFor({ $from, to: end }: Selection): { from: number; to: number } {

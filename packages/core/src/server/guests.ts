@@ -4,7 +4,7 @@
 
 import { ID, byPlace, isByHand, type Post, type Remark, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import type { GuestNote, GuestRemark } from '../shared/protocol.ts';
-import { findPlace, findWords, makePlace, type Quoted, type Range } from '../shared/text/places.ts';
+import { findPlace, findWords, makePlace, type Quoted, type Range } from '../../../text/src/places.ts';
 import { readPostLink } from '../shared/text/posts.ts';
 import { hash, secret } from './auth.ts';
 import type { Database } from './db.ts';

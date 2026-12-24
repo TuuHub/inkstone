@@ -10,11 +10,11 @@ import type * as Y from 'yjs';
 
 import { dirOf, MAIN } from '#core/shared/model.ts';
 import { photoBlock } from '#core/shared/pictures.ts';
-import { LINED, type Picture } from '#core/shared/text/cards.ts';
+import { LINED, type Picture } from '#text/cards.ts';
 import { Code, CodeColours } from './Code.tsx';
-import { CODE, textNodes } from '#core/shared/text/nodes.ts';
-import type { Numbering } from '#core/shared/text/numbering.ts';
-import { CiteNode } from '#core/shared/text/paper.ts';
+import { CODE, textNodes } from '#text/nodes.ts';
+import type { Numbering } from '#text/numbering.ts';
+import { CiteNode } from '#text/paper.ts';
 import { t } from '#core/shared/words.ts';
 import { Changes, CjkTyping, Composing, LinkTyping, MarkdownHabits, PlainCopy, isAddress, showChanges } from '#tiptap/index.ts';
 import { isNarrow } from '#ui/sheet.ts';
@@ -170,7 +170,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const editor = useEditor({
     editable,
     extensions: React.useMemo(() => [
-      ...textNodes(false, isAddress),
+      ...textNodes({ code: false, todo: t('To-do'), isAddress, starter: { dropcursor: { color: false, class: 'ed-dropcursor', width: 2 } } }),
       Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()), onLanguage: (code) => { if (!bare) prefer({ code }); } }),
       CodeColours,
       Shared.configure({ document: doc }),

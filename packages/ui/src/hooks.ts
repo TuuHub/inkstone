@@ -9,6 +9,7 @@ export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) =>
   return React.useCallback((...args: Args) => latest.current(...args), []);
 }
 
+/** On a server nothing is known of the window, so every answer there is no. */
 export function useMedia(query: string): boolean {
   return React.useSyncExternalStore(
     (listener) => {
@@ -17,6 +18,7 @@ export function useMedia(query: string): boolean {
       return () => list.removeEventListener('change', listener);
     },
     () => window.matchMedia(query).matches,
+    () => false,
   );
 }
 /** Says on a list that there is more of it above or below, so that it is seen to scroll. */

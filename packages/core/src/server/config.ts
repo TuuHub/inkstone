@@ -4,7 +4,7 @@
 
 import { grammarFor, type CodeRule, type DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { Photo } from '../shared/outside.ts';
-import type { SongSource } from '../shared/text/music-input.ts';
+import type { SongSource } from '../../../text/src/songs.ts';
 import type { Reach } from '../../../speech/src/makers.ts';
 import { leadsOut } from './face.ts';
 import { bucketFrom, type Bucket } from './s3.ts';

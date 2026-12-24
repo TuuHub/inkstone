@@ -10,7 +10,7 @@ import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import type * as Y from 'yjs';
 
 import type { Edit } from '#core/shared/model.ts';
-import { findPlace, makePlace, type Quoted, type Range } from '#core/shared/text/places.ts';
+import { findPlace, makePlace, type Quoted, type Range } from '#text/places.ts';
 import { diffLine, splitHunk } from '#tiptap/diff.ts';
 
 /** One thread, as the text needs to know it. */

@@ -1,9 +1,10 @@
 // One post as a file to hand on: for Word, or as pages a browser prints or keeps
 // as a PDF. Both are made of what readers would get, as it stands now.
 
+import { settled } from '../../../../typst/src/setup.ts';
+import { toTypst, type Source } from '../../../../typst/src/write.ts';
 import { underCover } from '../../shared/caption.ts';
 import { langsOf, inLang, type Post } from '../../shared/model.ts';
-import { settled } from '../../shared/sheet.ts';
 import { MEDIA_NAME } from '../files.ts';
 import type { Files } from '../files.ts';
 import type { Links } from '../links.ts';
@@ -13,7 +14,6 @@ import type { Store } from '../store.ts';
 import { begin, fetchOut } from '../face.ts';
 import { withAudio } from '../speech/player.ts';
 import { renderPages } from './print.ts';
-import { asTypst, type Typst } from './typst.ts';
 import { asWord, type Picture, type Sheet } from './word.ts';
 
 /** What a post can be taken away as, besides Markdown. */
@@ -99,12 +99,12 @@ export class Sheets {
   }
 
   /** What Typst lays out on pages. */
-  async typst(post: Post, lang: string): Promise<Typst> {
-    return asTypst(await this.sheet(post, lang, 'typst'), this.fontOf(post));
+  async typst(post: Post, lang: string): Promise<Source> {
+    return toTypst(await this.sheet(post, lang, 'typst'), { font: this.store.settings.font });
   }
 
   /** The same for a page of the app, which cannot read a picture that lies on another site. */
-  async near(post: Post, lang: string): Promise<Typst> {
+  async near(post: Post, lang: string): Promise<Source> {
     const { main, pictures } = await this.typst(post, lang);
     const here = `${this.origin}/media/`;
     return { main, pictures: Object.fromEntries(Object.entries(pictures).map(([name, src]) => [name, src.startsWith(here) ? src.slice(this.origin.length) : src.startsWith('data:') ? src : `/api/pages/${encodeURIComponent(post.id)}/picture?of=${encodeURIComponent(src)}&lang=${encodeURIComponent(lang)}`])) };

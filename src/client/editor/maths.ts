@@ -6,10 +6,10 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
-import { AROUND, MATHS } from '#core/shared/text/maths-style.ts';
-import { drawMaths, hasMaths, isMaths, kindOf, SIGNS, type Kind } from '#core/shared/text/maths.ts';
-import { askedIn, typedIn, wordsAround, type Numbering } from '#core/shared/text/numbering.ts';
-import { EquationNode, keysOf, MathNode, Paper } from '#core/shared/text/paper.ts';
+import { AROUND, MATHS } from '#text/maths-style.ts';
+import { bringMaths, drawMaths, hasMaths, isMaths, kindOf, SIGNS, type Kind } from '#text/maths.ts';
+import { askedIn, typedIn, wordsAround, type Numbering } from '#text/numbering.ts';
+import { EquationNode, keysOf, MathNode, Paper } from '#text/paper.ts';
 import { t } from '#core/shared/words.ts';
 import { late } from '../sync/renew.ts';
 
@@ -18,7 +18,8 @@ import { late } from '../sync/renew.ts';
 const shown = new Set<() => void>();
 let coming: Promise<void> | null = null;
 const fetchMaths = () => {
-  coming ??= late(() => import('#core/shared/text/temml.ts')).then(() => {
+  coming ??= late(() => import('#text/temml.ts')).then(({ byTemml }) => {
+    bringMaths(byTemml);
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`@layer maths{${MATHS}${AROUND.replace(/(?<=^|\})(?=[a-z]*\.math)/gu, '.prose ')}}`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];

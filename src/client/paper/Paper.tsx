@@ -6,7 +6,7 @@ import type { Post } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { useWritten } from '../Preview.tsx';
 import { Button, useLatest } from '../ui/ui.tsx';
-import type { Laid } from './worker.ts';
+import type { Laid } from '#typst/browser.ts';
 
 const QUIET_MS = 200;
 const load = () => import('./paper.ts');

@@ -11,7 +11,8 @@ export { told, WidgetError, type Note, type Saying } from './notes.ts';
 export { roomFor, SANDBOX, WIDTHS } from './room.ts';
 
 // Here, and not in make.ts, so that what runs without a disk need not know of one.
-const own = async (file: string): Promise<Uint8Array> => (await import('node:fs/promises')).readFile(new URL(`./parts/${file}`, import.meta.url));
+// The address is put together by hand, as bundlers take `new URL(…, import.meta.url)` for one file they know.
+const own = async (file: string): Promise<Uint8Array> => (await import('node:fs/promises')).readFile(new URL(`${import.meta.url.replace(/[^/]*$/u, '')}parts/${file}`));
 
 /** Gives a function that makes widgets. Without `read` the libraries are read from this package. */
 export const widgetMaker = ({ read = own, ...rest }: Partial<MakerOptions> = {}): Maker => maker({ read, ...rest });

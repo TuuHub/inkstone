@@ -18,6 +18,8 @@ let menu: Opened | null = null;
 let question: Question | null = null;
 let days: DayQuestion | null = null;
 const listeners = new Set<() => void>();
+/** What is open where the page is drawn on a server. */
+const nothing = () => null;
 const tell = () => { for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
 
@@ -57,9 +59,9 @@ function PickDay({ title, action, from, day, answer }: DayQuestion) {
 }
 
 export function Over() {
-  const shown = React.useSyncExternalStore(subscribe, () => menu);
-  const asked = React.useSyncExternalStore(subscribe, () => question);
-  const asksDay = React.useSyncExternalStore(subscribe, () => days);
+  const shown = React.useSyncExternalStore(subscribe, () => menu, nothing);
+  const asked = React.useSyncExternalStore(subscribe, () => question, nothing);
+  const asksDay = React.useSyncExternalStore(subscribe, () => days, nothing);
   const close = () => {
     const back = menu?.back;
     menu = null;

@@ -6,7 +6,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { NodeViewContent } from '@tiptap/react';
 import * as React from 'react';
 
-import type { Width } from '#core/shared/text/cards.ts';
+import type { Width } from '#text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { isLocal, picturePart, pictureTrouble, pictureUrl, subscribeFiles } from '../../sync/files.ts';
 import { Button, composing, Hang } from '../../ui/ui.tsx';

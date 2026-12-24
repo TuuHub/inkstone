@@ -3,8 +3,8 @@
 import { expect, test } from 'bun:test';
 import type { JSONContent } from '@tiptap/core';
 
-import { askedIn, inHan, isNumbering, numbersOf } from '#core/shared/text/numbering.ts';
-import { uncounted } from '#core/shared/text/paper.ts';
+import { askedIn, inHan, isNumbering, numbersOf } from '#text/numbering.ts';
+import { uncounted } from '#text/paper.ts';
 
 const count = (levels: number[], numbering: string, lang = 'en') => numbersOf(levels, numbering, lang).map(({ number }) => number);
 const said = (levels: number[], numbering: string, lang = 'en') => numbersOf(levels, numbering, lang).map((one) => one.said);

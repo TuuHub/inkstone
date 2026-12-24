@@ -4,18 +4,19 @@
 import type { JSONContent } from '@tiptap/core';
 
 import type { Song } from '../outside.ts';
+import type { Given } from '../../../../text/src/directives.ts';
 import { checkDirective, type DirectiveRead } from '../text/directives.ts';
 import { grammarFor, type AttributeRule, type CodeRule, type DirectiveGrammar, type DirectiveRule } from '../text/grammar.ts';
-import { plainText } from '../text/markdown.ts';
-import type { SongSource } from '../text/music-input.ts';
+import { plainText } from '../../../../text/src/markdown.ts';
+import type { SongSource } from '../../../../text/src/songs.ts';
 import { t } from '../words.ts';
 import { builtIn } from './builtin.ts';
 import { chatOf, plainChatOf } from './chat.ts';
 import type { BlockFields } from './define.ts';
-import { frameOf, readLines, readQuote, valuesOf, type Given, type Line } from './read.ts';
+import { frameOf, readLines, readQuote, valuesOf, type Line } from './read.ts';
 import { escapeHtml, safeCss, safeHtml } from './safe.ts';
 import { CHAT, fill, TemplateError, type Scope } from './template.ts';
-import { themed } from './theme.ts';
+import { themed } from '../../../../text/src/theme.ts';
 
 // --- What there is ------------------------------------------------------------------
 
@@ -103,6 +104,9 @@ export function blockIn(node: JSONContent, { all, grammar }: Blocks): BlockFound
   const { content, ...said } = readQuote(node, block);
   return { name: block.name, ...said, inside: content };
 }
+
+/** What a site that draws galleries, link cards, notes and the like itself calls them, all together. */
+export const CARDS = 'cards';
 
 export interface Drawn {
   /** The block in its box, without its styles. */

@@ -1,7 +1,7 @@
 // A work by its DOI, its number at arXiv or its address, as BibTeX. Whoever
 // gives out DOIs says what is behind them; any other page says it in its head.
 
-import { asBibtex, keyFor, placeOf, readBibtex, type Work } from '../shared/text/works.ts';
+import { asBibtex, keyFor, placeOf, readBibtex, type Work } from '../../../text/src/works.ts';
 import { begin, fetchOut, lettersOf, plain, readFace } from './face.ts';
 
 const TIMEOUT = 12_000;
