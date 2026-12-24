@@ -131,6 +131,10 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
 }
 
+/** Said in figures, for a reader of any language, with the way back. */
+export const renderNothing = (settings: SettingsFields, home: string): string =>
+  page(settings.languages[0]!, settings, `<title>404 · ${escape(settings.name)}</title><meta name="robots" content="noindex">`, `<h1>404</h1><p class="meta"><a href="${escape(home)}">${escape(settings.name)}</a></p>`);
+
 export function renderList(posts: Published[], settings: SettingsFields, feed: string): string {
   const { name, languages } = settings;
   const shown = posts.filter((post) => post.visibility === 'public');

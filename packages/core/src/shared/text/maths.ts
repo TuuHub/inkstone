@@ -67,6 +67,46 @@ export function plainTex(given: string): { tex: string; label: string } {
   return { tex, label: label && placed(label, 'equation') };
 }
 
+/** The commands that have a character of their own. */
+const LETTERS: Record<string, string> = Object.fromEntries((
+  'alpha α beta β gamma γ delta δ epsilon ε varepsilon ε zeta ζ eta η theta θ vartheta ϑ iota ι kappa κ lambda λ mu μ nu ν xi ξ pi π rho ρ sigma σ tau τ upsilon υ phi φ varphi φ chi χ psi ψ omega ω '
+  + 'Gamma Γ Delta Δ Theta Θ Lambda Λ Xi Ξ Pi Π Sigma Σ Phi Φ Psi Ψ Omega Ω '
+  + 'times × cdot · div ÷ pm ± mp ∓ ast * star ⋆ circ ∘ approx ≈ sim ∼ simeq ≃ equiv ≡ propto ∝ ne ≠ neq ≠ le ≤ leq ≤ ge ≥ geq ≥ ll ≪ gg ≫ '
+  + 'in ∈ notin ∉ subset ⊂ subseteq ⊆ cup ∪ cap ∩ emptyset ∅ forall ∀ exists ∃ neg ¬ land ∧ lor ∨ to → rightarrow → leftarrow ← Rightarrow ⇒ Leftrightarrow ⇔ implies ⇒ iff ⇔ mapsto ↦ '
+  + 'sum ∑ prod ∏ int ∫ oint ∮ partial ∂ nabla ∇ infty ∞ hbar ℏ ell ℓ degree ° prime ′ dots … ldots … cdots … angle ∠ perp ⊥ parallel ∥ mid | vert | langle ⟨ rangle ⟩ lfloor ⌊ rfloor ⌋ lceil ⌈ rceil ⌉'
+).split(' ').map((one, at, all) => (at % 2 ? [] : [one, all[at + 1]!])).filter((pair) => pair.length));
+const NAMED = /\\(?:arg|cos|cosh|cot|csc|deg|det|dim|exp|gcd|inf|ker|lg|lim|ln|log|max|min|Pr|sec|sin|sinh|sup|tan|tanh)(?![a-zA-Z])/gu;
+const HIGH = new Map([...'0123456789+-=()ni'].map((one, at) => [one, [...'⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ'][at]!]));
+const LOW = new Map([...'0123456789+-=()aehijklmnoprstuvx'].map((one, at) => [one, [...'₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ'][at]!]));
+const small = (sign: '^' | '_', text: string) => {
+  const signs = sign === '^' ? HIGH : LOW;
+  return [...text].every((one) => signs.has(one)) ? [...text].map((one) => signs.get(one)).join('') : `${sign === '^' ? '\u0003' : '\u0004'}${/^[\p{L}\p{N}]+$/u.test(text) ? text : `(${text})`}`;
+};
+const joined = (text: string) => (/^[\p{L}\p{N}\p{No}.√\u0003\u0004]*$/u.test(text.trim()) ? text.trim() : `(${text.trim()})`);
+/**
+ * A formula in a line of plain words, such as the first line of a text in a
+ * list: `\tfrac{1}{2} \rho v^2` is `1/2 ρ v²`. An ellipsis for what cannot be
+ * said in one line.
+ */
+export function saidMaths(tex: string): string {
+  if (tex.length > 200) return '…';
+  let text = tex.replace(/\\(?:left|right|[bB]ig+[lrm]?|displaystyle|textstyle|limits|nolimits)(?![a-zA-Z])\.?/gu, '').replace(/\\(?:[,:;!> ]|quad|qquad)|~/gu, ' ')
+    .replace(NAMED, (name) => ` ${name.slice(1)} `).replace(/ (?=\s*[\^_])/gu, '').replace(/\\([{}])/gu, (_, brace: string) => (brace === '{' ? '\u0001' : '\u0002'));
+  text = text.replace(/\\([a-zA-Z]+)(?![a-zA-Z])/gu, (command, name: string) => LETTERS[name] ?? command);
+  // From the inside out: what is left of a group has no braces.
+  for (let before = ''; before !== text;) {
+    before = text;
+    text = text.replace(/([\^_])\s*(?:\{([^{}]*)\}|([^\s{}\\^_]))/gu, (_, sign: '^' | '_', group: string | undefined, one: string | undefined) => small(sign, (group ?? one)!.trim()))
+      .replace(/\\(?:text|textbf|textit|textrm|math[a-z]+|operatorname|boldsymbol|bm|bar|hat|tilde|vec|dot|overline|underline)\*?\s*\{([^{}]*)\}/gu, '$1')
+      .replace(/\\[dtc]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/gu, (_, over: string, under: string) => `${joined(over)}/${joined(under)}`)
+      .replace(/\\[dt]?frac\s*(\d)\s*(\d)/gu, '$1/$2')
+      .replace(/\\sqrt\s*\{([^{}]*)\}/gu, (_, root: string) => `√${/^(?:[\d.]+|\p{L}[\p{Lm}\p{No}]*)$/u.test(root.trim()) ? root.trim() : `(${root.trim()})`}`)
+      .replace(/(?<![\^_]\s*|\\[a-zA-Z]*\s*(?:\[[^\]]*\])?(?:\{[^{}]*\})?)\{([^{}\\]*)\}/gu, '$1');
+  }
+  if (/[\\{}&]/u.test(text)) return '…';
+  return text.replace(/\u0001/gu, '{').replace(/\u0002/gu, '}').replace(/\u0003∘|\u0003\(∘\)/gu, '°').replace(/\u0003/gu, '^').replace(/\u0004/gu, '_').replace(/\s+/gu, ' ').trim();
+}
+
 /** The name of a place in a text, which begins with what kind of thing is there. */
 export type Kind = 'figure' | 'table' | 'equation' | 'section';
 export const SIGNS: Record<Kind, string> = { figure: 'fig', table: 'tbl', equation: 'eq', section: 'sec' };

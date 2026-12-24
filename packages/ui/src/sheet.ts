@@ -5,6 +5,9 @@ import * as React from 'react';
 
 export const NARROW = '(max-width: 860px)';
 export const isNarrow = (): boolean => matchMedia(NARROW).matches;
+/** Where a menu comes from below. On a tablet it would be a hand wide and an arm long: there it hangs on what opened it, as on a desk. */
+export const SHEET = '(max-width: 640px)';
+export const isSheet = (): boolean => matchMedia(SHEET).matches;
 
 /**
  * A finger pulls it down as it would scroll a page, and that is what it is: the
@@ -21,7 +24,8 @@ export function useSheet(way: React.RefObject<HTMLElement | null>, close: () => 
   React.useLayoutEffect(() => {
     const box = way.current;
     const sheet = box?.lastElementChild;
-    if (!box || !(sheet instanceof HTMLElement) || !isNarrow()) return undefined;
+    // The style says where it is one.
+    if (!box || !(sheet instanceof HTMLElement) || getComputedStyle(box).display === 'contents') return undefined;
     const shade = box.previousElementSibling;
     let open = true;
     const whole = () => sheet.offsetTop + sheet.offsetHeight - box.clientHeight;

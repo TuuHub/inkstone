@@ -1,5 +1,5 @@
 import { posToDOMRect, type Editor } from '@tiptap/core';
-import { NodeSelection } from '@tiptap/pm/state';
+import { NodeSelection, type Transaction } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
@@ -10,7 +10,8 @@ import { Icon } from '#ui/icons.tsx';
 import { KEYS } from '../shortcuts.ts';
 import { Menu, Pop, useTip, type MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';
-import { useFloating } from './floating.ts';
+import { TO_WRITE_OVER, useFloating } from './floating.ts';
+import { isFromOthers } from './place.ts';
 import { find, type Targets } from './posts.ts';
 import { BOXES, Glyph, kindAt, LISTS, TEXTS, turnInto } from './menu.ts';
 
@@ -240,9 +241,18 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
     };
   }, [editor]);
 
+  /** What is chosen and wants no bar: put here to be written over, or Escape was pressed. It moves along with what others write before it. */
+  const alone = React.useRef<{ from: number; to: number } | null>(null);
   React.useEffect(() => {
-    setDismissed(false);
-  }, [now.from, now.to]);
+    const note = ({ transaction: tr }: { transaction: Transaction }) => {
+      const { from, to } = tr.selection;
+      if (tr.getMeta(TO_WRITE_OVER) || (alone.current && isFromOthers(tr))) alone.current = { from, to };
+      else if (alone.current?.from !== from || alone.current.to !== to) alone.current = null;
+    };
+    editor.on('transaction', note);
+    return () => { editor.off('transaction', note); };
+  }, [editor]);
+  React.useLayoutEffect(() => setDismissed(alone.current !== null), [now.from, now.to]);
 
   React.useImperativeHandle(handle, () => ({
     editLink: () => {
@@ -262,7 +272,10 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       // A menu closes on its own; the bar goes with the next one.
-      if (menu === null) setDismissed(true);
+      if (menu !== null) return;
+      const { from, to } = editor.state.selection;
+      alone.current = { from, to };
+      setDismissed(true);
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);

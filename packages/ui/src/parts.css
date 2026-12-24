@@ -30,7 +30,6 @@
 .row:disabled { background: none; }
 .row[data-danger], .row[data-danger] > .icon { color: var(--danger); }
 /* As wide as an icon, so that the names beside them stand in one line. */
-.row > .dot:first-child { margin-inline: calc((var(--icon) - var(--dot)) / 2); }
 .glyph { flex: none; width: round(1.354em, 1px); font-size: 0.923em; font-weight: 650; color: var(--ink-2); text-align: center; }
 
 .menu .row { position: relative; }
@@ -51,10 +50,11 @@
 :is(.menu, .picker ul)::after { bottom: calc(var(--pad) * -1); margin-top: calc(var(--fade) * -1); background: var(--more) center bottom 5px / 14px no-repeat, linear-gradient(transparent, var(--raise) 62%); }
 :is(.menu, .picker ul)[data-above]::before, :is(.menu, .picker ul)[data-below]::after { opacity: 1; }
 
-.picker { display: flex; flex-direction: column; min-height: 0; }
-/* The words in the field stand over those in the rows. */
-.picker input { flex: none; height: var(--size-touch); padding: 0 var(--space-3); border-bottom: 1px solid var(--line); }
-.picker-note { padding: var(--space-3); color: var(--ink-3); }
+.picker { --lead: var(--space-3); display: flex; flex-direction: column; min-height: 0; }
+/* The words in the field stand over those in the rows, and over those that say there are none. */
+.picker input { flex: none; height: var(--size-touch); padding: 0 var(--lead); border-bottom: 1px solid var(--line); }
+.picker-note { padding: var(--space-3) var(--lead); color: var(--ink-3); }
+.picker ul > .picker-note { padding-inline: calc(var(--lead) - var(--pad)); }
 .picker-group { padding: var(--space-3) var(--space-2) var(--space-1); font: var(--font-note); color: var(--ink-3); }
 .picker-group:first-child { padding-top: var(--space-1); }
 .hang-picker { width: 280px; }
@@ -87,10 +87,12 @@
 .dialog-in { display: flex; flex-direction: column; min-height: 0; max-height: inherit; }
 
 .dialog-command { width: min(600px, calc(100vw - 24px)); margin-top: min(0.16 * var(--tall, 100dvh), calc(var(--space-16) * 2)); }
-.dialog-command .picker { max-height: min(440px, 0.7 * var(--tall, 100dvh)); }
-.dialog-command .picker input { height: 52px; padding: 0 var(--space-4); font: var(--font-lead); }
+.dialog-command .picker { --lead: var(--space-4); max-height: min(440px, 0.7 * var(--tall, 100dvh)); }
+.dialog-command .picker input { height: 52px; font: var(--font-lead); }
 .dialog-command .picker ul { --pad: var(--space-2); padding-top: var(--space-1); }
 .dialog-command .row { min-height: 36px; }
+/* What is said of them begins at one place in all of them. */
+.dialog-command .row-hint { flex: 0 0 55%; max-width: none; }
 
 .dialog-sure { width: min(380px, calc(100vw - 32px)); }
 .dialog-sure .dialog-in { gap: var(--space-1); padding: var(--space-6); }
@@ -134,7 +136,7 @@
 .button, .chip, .tabs button, .pill { height: var(--h); padding: 0 var(--sides); }
 .button, .chip { gap: calc(var(--h) / 4); }
 /* Words in a capsule begin where its curve ends. */
-.pill { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); }
+.pill, .chip { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); }
 .chip { --h: var(--size-s); }
 .segments, .field { --h: var(--size-l); }
 
@@ -174,6 +176,8 @@
 .segments[data-none]::before { opacity: 0; }
 .segments button { position: relative; min-width: 0; height: calc(var(--h) - 2 * var(--pad)); padding: 0 var(--sides); border-radius: calc(var(--round) - var(--pad)); color: var(--ink-3); text-align: center; white-space: nowrap; transition: color var(--quick); }
 .segments button > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+/* As wide as the window it is in: its words have what is left of their share. */
+.dialog .segments button { padding-inline: var(--space-half); }
 .segments button:hover { color: var(--ink-2); }
 .segments button[aria-pressed='true'] { color: var(--ink); font-weight: 550; }
 
@@ -192,8 +196,10 @@
 .colour-foot input:focus { box-shadow: var(--shadow-focus); }
 
 .swatches { display: flex; gap: var(--space-3); }
-.swatch { position: relative; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); }
+.swatch { position: relative; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); transition: scale var(--quick) var(--ease); }
 .swatch:is([aria-pressed='true'], [data-on]) { box-shadow: var(--shadow-picked); }
+@media (hover: hover) { .swatch:hover { scale: 1.12; } }
+.swatch:active { scale: 0.94; }
 .swatch-own:not([data-on]) { background: conic-gradient(from 200deg, #b98a8a, #b9a481, #8fae93, #87a3bb, #a08fb8, #b98a8a); }
 
 /* --- Fields ------------------------------------------------------------------------------- */
@@ -227,7 +233,7 @@
 
 .set { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .set-over { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
-.set-over h2 { font-weight: 550; }
+.set-over h2 { display: flex; align-items: center; gap: var(--space-1); font-weight: 550; }
 .set-over .button { margin: calc(var(--space-1) * -1) 0; color: var(--ink-2); }
 .set-box { border-radius: var(--radius-card); background: var(--raise); box-shadow: var(--shadow-edge); }
 .set-box:empty { display: none; }
@@ -235,9 +241,12 @@
 .set-box > * + * { box-shadow: var(--shadow-over); }
 .set-row > .icon { flex: none; color: var(--ink-3); }
 .set-row > :is(span:not([class]), .field) { flex: 1 0 auto; min-width: 0; }
+.set-row:has(> .switch, > div > .switch) > span:not([class]) { flex-shrink: 1; }
 .set-row > span > label { display: block; }
-form.set-row > input.field { flex: 1 1 0; }
-form.set-row > input.field + div { flex: none; }
+/* Where that leaves no room for a name, the buttons go under it. */
+form.set-row:has(> div) { flex-wrap: wrap; }
+form.set-row > input.field { flex: 1 1 calc(10 * var(--space-4)); }
+form.set-row > input.field + div { flex: none; margin-left: auto; }
 .set-row > div { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
 .set-row .button { --h: var(--size-l); }
 .set-row .button-icon { margin-right: calc(var(--space-1) * -1); }
@@ -301,17 +310,46 @@ form.set-row > input.field + div { flex: none; }
   /* A wheel would push it away. */
   @media (pointer: fine) { .hang-way { overflow: hidden; } }
 
+  @keyframes sheet-in { from { translate: 0 var(--sheet-high, 100%); } }
+  .tip { display: none; }
+
+  .segments button { padding-inline: var(--space-2); }
+  /* An address is too long to stand beside its name: it gets a line of its own. */
+  .set-row:has(.line input[placeholder*='/']) { flex-wrap: wrap; row-gap: 0; padding-block: calc(var(--space-2) + var(--space-half)) calc(var(--space-1) + var(--space-half)); }
+  .set-row:has(.line input[placeholder*='/']) > div { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
+  .set-row:has(> div > .line input[placeholder*='/']) .line { flex: 1 1 auto; width: 100%; }
+  .set-row:has(> div > .line input[placeholder*='/']) .line input { margin: 0 calc(var(--out) * -1); width: calc(100% + 2 * var(--out)); text-align: start; text-overflow: ellipsis; }
+  .set-row .line input { --out: var(--space-3); height: var(--size-finger); border-radius: calc(var(--size-finger) / 2); }
+  /* English words are longer. What does not fit beside its name goes under it. */
+  .set-row .segments:lang(zh) button { padding-inline: var(--space-3); }
+  .set-row:has(> div > :is(.segments, .swatches, .button:not(.button-icon))) { flex-wrap: wrap; }
+  .set-row > div:has(> :is(.segments, .swatches, .button:not(.button-icon))) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
+  /* A name stays whole, what it may do takes a second line. */
+  button.set-tall > .set-who:has(~ .set-aside) { flex: 1 0 auto; max-width: calc(100% - 150px); }
+  button.set-tall > .set-aside { flex: 1 1 auto; white-space: normal; text-align: end; text-wrap: balance; }
+  @media (max-width: 420px) {
+    .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-3); }
+    .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; margin: 0; }
+    .set-row:not(:lang(zh)) .segments { width: 100%; }
+  }
+}
+
+/* A menu is a sheet only where that is as wide as a hand. On anything wider it hangs on what opened it. */
+@media (min-width: 641px) {
+  .hang-way:has(> .hang) { display: contents; }
+  .hang-way:has(> .hang)::before { content: none; }
+  .shade:has(+ .hang-way > .hang) { display: none; }
+}
+@media (max-width: 640px) {
   /* Twice its name: a panel's own width and room are for a desk. */
   .hang.hang { --round: var(--radius-sheet); --pad: var(--space-2); position: relative; top: auto !important; left: 0 !important; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall, 100dvh)); padding: var(--space-5) var(--pad) calc(var(--pad) + var(--foot, 0px)); overflow: hidden auto; border-radius: var(--round) var(--round) 0 0; box-shadow: none; animation: none; touch-action: pan-y; }
   /* At its top a list lets the finger go on with the sheet. */
   .hang :is(.menu, .picker ul) { overscroll-behavior: auto; }
   /* A grip to pull it down by. */
   .hang::before { content: ''; position: absolute; z-index: 3; top: var(--space-2); left: calc(50% - 18px); width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--line-2); }
-  @keyframes sheet-in { from { translate: 0 var(--sheet-high, 100%); } }
   .hang .row { gap: var(--space-3); min-height: calc(var(--size-finger) + 2 * var(--space-2)); padding-inline: var(--space-4); font: var(--font-touch-second); }
-  .hang .picker { max-height: calc(0.72 * var(--tall, 100dvh)); }
+  .hang .picker { --lead: calc(var(--space-4) + var(--space-1)); max-height: calc(0.72 * var(--tall, 100dvh)); }
   .hang .picker ul { max-height: none; }
-  .hang .picker input { padding-inline: var(--space-4); }
 
   .hang.hang:has(> .menu) { --sheet: light-dark(var(--ground), #1b1b1a); display: flex; flex-direction: column; overflow: hidden; background: var(--sheet); }
   .hang > .menu { --inside: calc(var(--round) - var(--space-2)); min-height: 0; max-width: none; max-height: none; padding: 0; border-radius: var(--inside); outline: none; }
@@ -332,31 +370,12 @@ form.set-row > input.field + div { flex: none; }
   .hang .menu-tiles .row-label { flex: none; max-width: 100%; }
   .menu-tiles .row-count { position: absolute; top: var(--space-2); left: calc(50% + var(--icon) / 2 + var(--space-half)); color: var(--ink-3); }
 
-  .hang:has(> .menu-beside) { min-height: min(320px, calc(0.6 * var(--tall, 100dvh))); }
-  .hang.menu-beside { position: absolute; scroll-snap-align: none; z-index: 4; inset: 0 !important; width: auto; max-height: none; box-shadow: none; animation: beside-over var(--slow) var(--ease); }
+  /* One over the other: the sheet is as high as the longer of the two. */
+  .hang.hang:has(> .menu-beside) { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: min(320px, calc(0.6 * var(--tall, 100dvh))); }
+  .hang:has(> .menu-beside) > * { grid-area: 1 / 1; }
+  .hang.menu-beside { scroll-snap-align: none; z-index: 4; width: auto; max-height: none; margin: calc(var(--space-5) * -1) calc(var(--pad) * -1) calc((var(--pad) + var(--foot, 0px)) * -1); box-shadow: none; animation: beside-over var(--slow) var(--ease); }
   @keyframes beside-over { from { translate: 30% 0; opacity: 0; } }
   .menu-back { display: flex; flex: none; color: var(--ink-2); }
-  .tip { display: none; }
-
-  .segments button { padding-inline: var(--space-2); }
-  /* An address is too long to stand beside its name: it gets a line of its own. */
-  .set-row:has(.line input[placeholder*='/']) { flex-wrap: wrap; row-gap: 0; padding-block: calc(var(--space-2) + var(--space-half)) calc(var(--space-1) + var(--space-half)); }
-  .set-row:has(.line input[placeholder*='/']) > div { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
-  .set-row:has(> div > .line input[placeholder*='/']) .line { flex: 1 1 auto; width: 100%; }
-  .set-row:has(> div > .line input[placeholder*='/']) .line input { margin: 0 calc(var(--out) * -1); width: calc(100% + 2 * var(--out)); text-align: start; text-overflow: ellipsis; }
-  .set-row .line input { --out: var(--space-3); height: var(--size-finger); border-radius: calc(var(--size-finger) / 2); }
-  /* English words are longer. What does not fit beside its name goes under it. */
-  .set-row .segments:lang(zh) button { padding-inline: var(--space-3); }
-  .set-row:has(> div > :is(.segments, .swatches, .button:not(.button-icon))) { flex-wrap: wrap; }
-  .set-row > div:has(> :is(.segments, .swatches, .button:not(.button-icon))) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
-  /* A name stays whole, what it may do takes a second line. */
-  button.set-tall > .set-who { flex: 1 0 auto; max-width: calc(100% - 150px); }
-  button.set-tall > .set-aside { flex: 1 1 auto; white-space: normal; text-align: end; text-wrap: balance; }
-  @media (max-width: 420px) {
-    .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-3); }
-    .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; margin: 0; }
-    .set-row:not(:lang(zh)) .segments { width: 100%; }
-  }
 }
 
 @media (hover: none) {
@@ -438,6 +457,7 @@ form.set-row > input.field + div { flex: none; }
   .chip { --h: var(--size-l); }
   /* As high as with a button in it, which may come up under a finger on a slider. */
   .set-over { min-height: calc(var(--size-finger) - var(--space-2)); }
+  .set-over:has(.switch) { margin-bottom: var(--space-1); }
   /* Just what gives the letters of 16px under which iOS zooms in. */
   .field { --h: 40px; }
   /* Half as round as it is high, and its words begin where the curve ends. Of several lines, it is as round as one. */
@@ -454,9 +474,12 @@ form.set-row > input.field + div { flex: none; }
   .set-tail .switch { --thumb: 24px; }
   .set-row { min-height: calc(var(--size-finger) + 2 * var(--space-2)); }
   /* A question ends in two of one width, 12 from its edges: 22 and 12 are 34. */
-  .dialog-sure, .dialog-set, .dialog-command { --round: var(--radius-sheet); }
+  .dialog { --round: var(--radius-sheet); }
   .dialog-command .row { min-height: var(--size-touch); padding-inline: var(--space-3); }
-  .dialog-command .picker input { padding-inline: var(--space-5); }
+  /* Side by side, neither the name nor what is said of it could be read. */
+  .dialog-command .row:has(> .row-hint) { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 0; padding-block: var(--space-2); }
+  .dialog-command .row:has(> .row-hint) > :is(.row-label, .row-hint) { grid-column: 2; max-width: none; }
+  .dialog-command .picker { --lead: var(--space-5); }
   .dialog-command .picker-group { padding-inline: var(--space-3); }
   .dialog-sure .dialog-in { padding: var(--space-5) var(--space-5) var(--space-3); }
   .dialog-foot { margin-inline: calc(var(--space-2) * -1); }

@@ -10,7 +10,7 @@ import { Answer } from './Fields.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, titleOf, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
-import { Area, Dot, Face, Line, PostDot, Row, STATE_NAMES, useStanding } from './parts.tsx';
+import { Area, Dot, Face, Line, Names, PostDot, Row, STATE_NAMES, useStanding } from './parts.tsx';
 import { turn, useTurned } from './prefs.ts';
 import { go, Link, to } from './route.ts';
 import { moveTo, openTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
@@ -227,7 +227,7 @@ function Status({ post, lang }: { post: Post; lang: string }) {
 function Authors({ post, onChange }: { post: Post; onChange: (authors: string[]) => void }) {
   const settings = useSettings();
   if (!settings.authors.length) return <button type="button" className="prop-button" data-blank="" onClick={() => go(to.settings('site'))}>{t('Add')}</button>;
-  return <AuthorPick post={post} onChange={onChange} className="prop-button">{authorsOf(post, settings).map((author) => <span key={author.id} className="author"><Face of={author} size={18} />{author.name || t('Untitled')}</span>)}</AuthorPick>;
+  return <AuthorPick post={post} onChange={onChange} className="prop-button"><Names of={authorsOf(post, settings)} /></AuthorPick>;
 }
 
 export function AuthorPick({ post, onChange, className, children }: { post: Post; onChange: (authors: string[]) => void; className?: string; children: React.ReactNode }) {

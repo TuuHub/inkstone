@@ -41,7 +41,7 @@ function leaveOf({ write, ...rest }: Rights): Leave {
 
 /** The one thing worth knowing of all of it. */
 function inShort({ write, publish, delete: removes, manage }: Rights): string {
-  if (publish === 'ask') return t('Asks before publishing');
+  if (publish === 'ask') return t('Asks first');
   if (removes === 'ask') return t('Asks before deleting');
   if (manage === 'ask') return t('Asks before changing settings');
   if (publish === 'do') return t('Can publish');
@@ -58,7 +58,7 @@ function One({ agent, listens, open, onOpen, onChange, onRemove }: { agent: Agen
   const rights = rightsOf(agent);
   const change = (set: Partial<Rights>) => onChange(leaveOf({ ...rights, ...set }));
   return (
-    <li className="set-box" data-open={open || undefined}>
+    <li className="agent" data-open={open || undefined}>
       <button type="button" className="set-row set-tall" aria-expanded={open} aria-controls={inside} onClick={onOpen}>
         <span className="set-face"><AgentMark name={agent.name} /></span>
         <span className="set-who"><b>{agent.name}</b><small>{listens ? t('Listening') : agent.seenAt ? t('Active {when}', { when: ago(agent.seenAt) }) : t('Not used yet')}</small></span>
@@ -91,7 +91,7 @@ function Connect({ onAdded }: { onAdded: () => void }) {
     api.addAgent(name!, 'write').then(({ key: made }) => { setKey(made); setName(null); onAdded(); }, () => say(t('The name is taken'), { bad: true }));
   };
   return (
-    <Group name={t('Connect an agent')} tail={<Ask of="agents" />}>
+    <Group name={t('Connect an agent')} about={<Ask of="agents" />}>
       <Row name={t('MCP address')} icon="link">
         <span className="set-aside">{address}</span>
         <Button kind="plain" icon="copy" onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button>
@@ -138,8 +138,8 @@ export function Team() {
       <Members />
       <NoAnswer to={agents} />
       {Boolean(agents.data?.length) && (
-        <Group name={t('Agents')} bare>
-          <ul className="set-stack">
+        <Group name={t('Agents')}>
+          <ul className="agents">
             {agents.data!.map((agent) => (
               <One
                 key={agent.id}

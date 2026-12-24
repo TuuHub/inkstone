@@ -9,7 +9,7 @@ import type { House } from '../app.ts';
 import { borrow, WEAR, type Said } from '../borrow.ts';
 import { feedOf, mapOf } from '../feed.ts';
 import { shownBy } from '../pages.ts';
-import { scriptsFor, FOLLOW, renderList, renderPost } from '../reader.ts';
+import { scriptsFor, FOLLOW, renderList, renderNothing, renderPost } from '../reader.ts';
 import type { Published } from '../release.ts';
 import { isKind } from '../sheets/index.ts';
 import { asSheet } from './posts.ts';
@@ -31,7 +31,7 @@ export const views = ({ config, store, sites, releases, drafts, sheets, guests, 
     status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
   });
   const xml = (body: string, type: string) => new Response(body, { headers: { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' } });
-  const nothing = () => html('<!doctype html><title>404</title>404', 404);
+  const nothing = (settings = store.settings, home = `${config.origin}/read`) => html(renderNothing(settings, home), 404);
   const whole = (published: Published) => outside(cards.give(shelf.give(published, { draws: new Set() })));
   function show(published: Published, lang: string, isDraft = false): Response {
     const post = whole(published);
@@ -75,13 +75,14 @@ export const views = ({ config, store, sites, releases, drafts, sheets, guests, 
     if (slug === MAP) return xml(mapOf(releases.published(space.id)), 'application/xml');
     const post = releases.publishedAs(slug, space.id);
     if (post && post.slug !== slug) return new Response(null, { status: 301, headers: { Location: `${home}/${encodeURIComponent(post.slug)}${lang ? `/${encodeURIComponent(lang)}` : ''}`, 'Cache-Control': 'no-cache' } });
-    return post ? show(post, lang ?? post.lang) : nothing();
+    return post?.texts[lang ?? post.lang] ? show(post, lang ?? post.lang) : nothing(settings, home);
   };
 
   return new Hono()
     // Sites other than the first stand under a name of their own.
     .get('/read/:space{~[^/]+}/:slug?/:lang?', ({ req }) => read(req.param('space').slice(1), req.param('slug'), req.param('lang')))
     .get('/read/:slug?/:lang?', ({ req }) => read(MAIN, req.param('slug'), req.param('lang')))
+    .get('/read/*', () => nothing())
     // A post by the key to it, as the reader will show it once it is out.
     .get('/draft/:key/:lang?', async ({ req }) => {
       const as = req.query('as');

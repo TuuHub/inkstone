@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useMore } from './hooks.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { isKeys, ofMenu } from './keys.ts';
-import { isNarrow } from './sheet.ts';
+import { isSheet } from './sheet.ts';
 import { Keys } from './Tip.tsx';
 
 export interface MenuItem {
@@ -59,11 +59,11 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
   const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
   useMore(root);
   // On a phone the menu itself: a row lit before anything was touched looks chosen.
-  React.useEffect(() => { (isNarrow() ? root.current : root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true }); }, []);
+  React.useEffect(() => { (isSheet() ? root.current : root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true }); }, []);
   const open = beside && items.find((item) => item.id === beside.id);
   // On a phone what is used most is a row of buttons, and the rest lies in parts that belong together.
-  const tiles = isNarrow() ? items.filter(({ tile }) => tile) : [];
-  const parts = !isNarrow() ? null : items.filter(({ tile }) => !tile).reduce<MenuItem[][]>((all, item) => { if (item.apart || !all.length) all.push([item]); else all.at(-1)!.push(item); return all; }, []);
+  const tiles = isSheet() ? items.filter(({ tile }) => tile) : [];
+  const parts = !isSheet() ? null : items.filter(({ tile }) => !tile).reduce<MenuItem[][]>((all, item) => { if (item.apart || !all.length) all.push([item]); else all.at(-1)!.push(item); return all; }, []);
   const row = (item: MenuItem) => (
     <button
       key={item.id}
