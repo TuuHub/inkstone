@@ -53,6 +53,7 @@ The classes have short names (`button`, `menu`, `row`), so a page with classes o
 | `Group`, `SetRow`, `SwitchRow` | Settings: cards of rows with a name on the left. On a phone what does not fit beside its name goes under it |
 | `Pics`, `Pic`, `Slide` | Choosing by how something looks, and a number along a line |
 | `GlassBar` | A phone's bar at the foot of the page: a few places, and the one thing that is made most. It draws back while somebody reads on. Its lens can be dragged |
+| `Calendar`, `Clock`, `DayTime` | A day out of a month, a time, and both. The week begins as it does where the reader lives |
 | `Colour`, `Emojis` | Picking a colour or an emoji |
 | `Icon`, `Keys` | Some hundred signs drawn with one line, and keys as they stand on this keyboard |
 

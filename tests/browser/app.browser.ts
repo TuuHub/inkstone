@@ -1403,3 +1403,52 @@ test('drafts can do without saying how far along they are, and say it again', as
   await page.goto('/p/demo-letter');
   await expect(page.locator('.meta-state')).toBeVisible();
 });
+
+test('a day is chosen from a calendar of our own, by hand and by keys', async ({ inside: page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 24, 15, 0));
+  await page.goto('/drafts');
+  await page.getByRole('link', { name: 'Four Books I Read Again This Year' }).first().click();
+  await expect(textOf(page)).toBeVisible();
+
+  // A time to go out: the days that are over cannot be chosen, and the arrows go on into the next month.
+  await page.locator('.head').getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+  const day = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(day('Friday, December 25, 2026')).toBeFocused();
+  await expect(day('Wednesday, December 23, 2026')).toBeDisabled();
+  await page.keyboard.press('ArrowDown');
+  await expect(day('Friday, January 1, 2027')).toBeFocused();
+  await expect(page.getByRole('grid', { name: 'January 2027' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('gridcell', { selected: true })).toHaveText('1');
+  await page.getByRole('spinbutton', { name: 'Hour' }).click();
+  await page.keyboard.type('1845');
+  await page.getByRole('spinbutton', { name: 'Minute' }).press('ArrowUp');
+  await expect(page.getByRole('spinbutton', { name: 'Hour' })).toHaveValue('18');
+  await expect(page.getByRole('spinbutton', { name: 'Minute' })).toHaveValue('46');
+  // A time today that is over is none to go out at.
+  await page.getByRole('button', { name: 'Earlier' }).click();
+  await day('Thursday, December 24, 2026').click();
+  const schedule = page.getByRole('button', { name: 'Schedule', exact: true });
+  await expect(schedule).toBeEnabled();
+  await page.getByRole('spinbutton', { name: 'Hour' }).fill('09');
+  await expect(schedule).toBeDisabled();
+  // What is far away is found by its month.
+  await page.getByRole('button', { name: 'December 2026', exact: true }).click();
+  await page.getByRole('button', { name: 'Later' }).click();
+  await page.getByRole('button', { name: 'Mar', exact: true }).click();
+  await expect(page.getByRole('grid', { name: 'March 2027' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Put off: two months lie side by side, and the day that is pressed is the answer.
+  await page.locator('.meta').getByRole('button', { name: /Ready/u }).click();
+  await page.getByRole('menuitem', { name: 'Defer' }).click();
+  await page.getByRole('menuitemradio', { name: 'Pick a day…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Defer until' });
+  await expect(dialog.getByRole('grid', { name: 'January 2027' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Later' }).click();
+  await dialog.getByRole('button', { name: 'Later' }).click();
+  await day('Tuesday, March 9, 2027').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.meta')).toContainText('March 9');
+});
