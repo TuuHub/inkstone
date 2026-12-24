@@ -268,9 +268,16 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .head-end { display: flex; flex: none; align-items: center; gap: var(--space-1); margin-left: auto; }
 /* Around the page an icon stands without words, so it is larger than one beside them. */
 @media (min-width: 861px) {
-  :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button, .head .kept { --h: var(--size-l); --icon: 20px; }
-  :is(.head, .side-top, .side-keys) .icon { stroke-width: 1.2; }
+  :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button, .head .kept { --h: var(--size-l); }
+  :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button[aria-pressed], .head .kept { --icon: 20px; }
+  :is(.head, .side-top, .side-keys) .icon:not([data-of='more']) { stroke-width: 1.2; }
   .head > .button-icon + .kept { margin-left: calc(var(--space-1) * -1); }
+  /* On one line with the head of the page beside it. */
+  .side-top { height: 50px; padding-top: var(--space-4); }
+}
+@media (min-width: 861px) and (pointer: coarse) {
+  :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button, .head .kept { --h: var(--size-finger); }
+  :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button[aria-pressed], .head .kept { --icon: 22px; }
 }
 .head-end:empty { display: none; }
 /* Whoever else is here takes room beside it. */

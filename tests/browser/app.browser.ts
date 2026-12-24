@@ -469,11 +469,23 @@ test('every list opens', async ({ inside: page }) => {
 
 test('what stands beside a post opens', async ({ inside: page }) => {
   const head = page.locator('.head');
-  const beside = [
+  // What is used now and then is under More.
+  const under = [
     ['Share', page.getByRole('dialog', { name: 'Share' })],
     ['Speech', page.getByRole('complementary', { name: 'Speech' })],
-    ['Show properties', page.getByRole('complementary', { name: 'Properties' })],
+    // Of these there are none yet.
     ['Comments', page.getByRole('complementary', { name: 'Comments' })],
+  ] as const;
+  for (const [name, place] of under) {
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).not.toBeEmpty();
+    await expect(head.getByRole('button', { name })).toHaveCount(0);
+    await head.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name }).click();
+    await expect(place).toBeVisible();
+  }
+  const beside = [
+    ['Show properties', page.getByRole('complementary', { name: 'Properties' })],
     ['Preview', page.locator('iframe[data-state=shown]')],
   ] as const;
   for (const [name, place] of beside) {
@@ -1136,8 +1148,8 @@ test('a button over a text is under More instead, once it is unticked in the set
     await page.goto('/p/demo-start');
     await more.waitFor();
   };
-  const moved = ['Preview', 'Find and replace', 'Share', 'Comments', 'Speech', 'Properties'];
-  await pick(moved, '6 hidden');
+  // Three of them are there from the start.
+  await pick(['Preview', 'Comments', 'Properties'], '6 hidden');
   await expect(bar.getByRole('button')).toHaveCount(2);
   await more.click();
   const items = page.getByRole('menuitem');
@@ -1154,11 +1166,11 @@ test('a button over a text is under More instead, once it is unticked in the set
   await page.keyboard.press('ControlOrMeta+f');
   await expect(page.locator('.find input').first()).toBeFocused();
 
-  await pick(moved, 'All');
-  await expect(bar.getByRole('button', { name: 'Preview' })).toBeVisible();
+  await pick(['Preview', 'Find and replace', 'Share', 'Comments', 'Speech', 'Properties'], 'All');
+  for (const name of ['Preview', 'Find and replace', 'Share', 'Speech', 'Hide properties']) await expect(bar.getByRole('button', { name })).toBeVisible();
   // What is in sight on the page is not in the menu a second time.
   await more.click();
-  await expect(items.first()).toHaveText(/Copy link/u);
+  await expect(items.first()).toHaveText(/Comments/u);
   for (const name of [/^Find/u, /^Publish/u, /^Rename/u, /^Pin/u]) await expect(items.filter({ hasText: name })).toHaveCount(0);
 });
 
