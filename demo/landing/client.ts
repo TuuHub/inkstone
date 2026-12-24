@@ -378,8 +378,10 @@ function tell(story: HTMLElement): void {
     }
     if (now[0] === 'last' && t > 0.1) {
       const { x, y, reach } = lies[1]!;
+      // Over the line at the bottom, with their names under them.
+      const floor = one('.foot', stage).offsetTop - 66;
       const seats: Record<string, Spot> = small
-        ? { mate: { x: x - reach * 0.98, y: y - reach * 1.22 }, guest: { x: x + reach * 0.42, y: y - reach * 1.3 }, claude: { x: x - reach * 0.9, y: y + reach * 1.02 }, chatgpt: { x: x + reach * 0.2, y: y + reach * 1.1 } }
+        ? { mate: { x: x - reach * 0.98, y: y - reach * 1.22 }, guest: { x: x + reach * 0.42, y: y - reach * 1.3 }, claude: { x: x - reach * 0.9, y: Math.min(floor - 8, y + reach * 1.02) }, chatgpt: { x: x + reach * 0.2, y: Math.min(floor, y + reach * 1.1) } }
         : { mate: { x: x - reach * 1.42, y: y - reach * 0.55 }, guest: { x: x + reach * 1.12, y: y - reach * 0.62 }, claude: { x: x - reach * 1.5, y: y + reach * 0.38 }, chatgpt: { x: x + reach * 1.14, y: y + reach * 0.32 } };
       // Four hands so close together write without their names. Whoever goes in goes alone.
       if (!going) for (const who of FOUR) {

@@ -526,7 +526,8 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .far-screen { top: 0; width: auto; height: 82px; margin-bottom: -90px !important; padding: 5px 5px 0; border: 0; border-radius: 15px 15px 0 0; background: #070707; box-shadow: 0 0 0 1px light-dark(#a19d96, #55524d); font-size: 5px; }
   .glass { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 12px 8px !important; border-radius: 10px 10px 0 0; }
   .far-screen::before, .glass::after, .status :is(b, svg), .bar, .glass strong, .glass [data-far] span + span { display: none; }
-  /* The notch. */
+  /* What goes up under the notch fades. */
+  .status { position: absolute; z-index: 1; inset: 0 0 auto; height: 24px; background: linear-gradient(var(--page) 40%, transparent); }
   .status i { top: 0; width: 58px; height: 9px; margin-left: -29px; border-radius: 0 0 6px 6px; background: #070707; }
   .say .glass p { flex: none; font-size: 12.5px; }
   .lend { width: calc(100vw - 56px); min-width: 0; margin-top: 8px; }
@@ -549,7 +550,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .landing .foot nav { gap: 26px; }
 }
 /* With the bars of a browser around it, or a small phone. */
-@media (max-width: 760px) and (max-height: 700px) {
+@media (max-width: 760px) and (max-height: 750px) {
   .landing { --from: calc(84px + env(safe-area-inset-top)); --mid-y: max(100vh, 380px + 91vw); }
   .hello > p { margin-top: 14px; }
   .ways { margin-top: 24px; }
@@ -557,11 +558,18 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .piece h3 { font-size: 1.75em; }
   .piece h3 + .by { margin: 0.2em 0 1em; }
   .set + .set { margin-top: 0.8em; }
-  .pinned .stage > .sheet { margin-top: calc(var(--size) * 1.22 + 108px); line-height: 1.75; }
+  .pinned .stage > .sheet { margin-top: calc(var(--size) * 1.22 + 108px); font-size: min(15.5px, calc((100vw - 56px) / 19.7)); line-height: 1.75; }
+  .pinned .far { margin-top: 14px; }
+  .far-screen { height: 68px; }
   :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 104px); font-size: 15px; line-height: 1.45; }
-  /* All of the text and another device beside it are too much for it. */
-  :lang(en) .far { display: none !important; }
   .pinned .sheet p + p { margin-top: 0.5em; }
+}
+/* All of the text and another device beside it are too much for these. */
+@media (max-width: 760px) and (max-height: 700px) { :lang(en) .far { display: none !important; } }
+@media (max-width: 760px) and (max-height: 600px) {
+  .landing { --from: calc(70px + env(safe-area-inset-top)); }
+  .pinned .stage > .sheet { font-size: 15px; line-height: 1.65; }
+  .far { display: none !important; }
 }
 @media (max-width: 400px) { .one-of button { padding: 0 14px; } .tries .one-of svg { display: none; } }
 /* A low window: whoever writes a line there sees it on the site. */
