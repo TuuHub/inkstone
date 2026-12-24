@@ -326,10 +326,12 @@ export { Choose, Group, SetRow } from '#ui/Rows.tsx';
 /** One of several: its id, its name, what is drawn before it, and whether it begins a new part of them. */
 export type Any<Id extends string = string> = readonly [Id, string, MenuItem['icon'], boolean?];
 /** Any of several, behind a button that says which. The menu stays while they are ticked. `always`: what is among them in any case. `long`: so many that it says how many are not ticked. */
-export function ChooseAny<Id extends string>({ label, on, options, always, long, onChange }: {
+export function ChooseAny<Id extends string>({ label, on, options, named, always, long, onChange }: {
   label: string;
   on: Readonly<Record<Id, boolean>>;
   options: readonly Any<Id>[];
+  /** They are names somebody gave, which stay as they are written. */
+  named?: boolean;
   /** What is there whatever is ticked. */
   always?: string;
   long?: boolean;
@@ -337,7 +339,7 @@ export function ChooseAny<Id extends string>({ label, on, options, always, long,
 }) {
   // The first name begins the line, and the others are in the middle of it.
   const [first, ...more] = [...(always ? [always] : []), ...options.filter(([id]) => on[id]).map(([, name]) => name)];
-  const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : long ? t('{n} hidden', { n: options.filter(([id]) => !on[id]).length }) : first === undefined ? t('Off') : more.length > 2 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => name.toLowerCase())]);
+  const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : long ? t('{n} hidden', { n: options.filter(([id]) => !on[id]).length }) : first === undefined ? t('Off') : more.length > 1 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => (named ? name : name.toLowerCase()))]);
   return (
     <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" small /></Button>}>
       {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon, apart]) => ({ id: `is-${id}`, label: name, icon, apart, checked: on[id], run: () => onChange(id, !on[id]) }))} />}

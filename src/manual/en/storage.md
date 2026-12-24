@@ -44,9 +44,9 @@ The bucket can stay private: files are then read through Inkstone. If it has an 
 
 | It says | What to look at |
 | --- | --- |
-| Nothing answers at this address | The S3 address. It is not the public address, and not the page you see in the browser. |
-| This key may not read and write here | The key's permissions, and whether it covers this bucket. |
-| Files cannot be seen at this address | The public address. Public access may still be off at your provider. |
+| No answer from this address | The S3 address. It is not the public address, and not the page you see in the browser. |
+| This key cannot read and write here | The key's permissions, and whether it covers this bucket. |
+| Files cannot be opened at this address | The public address. Public access may still be off at your provider. |
 
 ## Stop using a bucket
 

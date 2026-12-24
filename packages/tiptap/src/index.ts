@@ -1,6 +1,6 @@
 // Extensions for Tiptap. Each stands by itself.
 
-export { Changes, changesShown, countEdits, findChanges, findEdits, showChanges, type Change, type ChangesOptions, type Edit } from './changes.ts';
+export { Changes, changesShown, countEdits, findChanges, findEdits, placesOf, showChanges, type Change, type ChangesOptions, type Edit } from './changes.ts';
 export { CjkTyping } from './cjk.ts';
 export { Composing, type ComposingOptions } from './composing.ts';
 export { PlainCopy, plainText, type PlainCopyOptions } from './copy.ts';

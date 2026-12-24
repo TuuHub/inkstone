@@ -35,7 +35,7 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 ## A release
 
-`bun pm version 1.2.0` writes the version into `package.json`, commits it and tags it as `v1.2.0`. Such a tag on main builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `latest`. Once it is there, the release on GitHub is made with what was merged since the last one, unless you wrote one yourself. From then on every Inkstone that looks says that the version is out. One with a hyphen, such as `v1.2.0-beta.1`, stays out of `latest`. While there is no image, `compose.yaml` builds one from main. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.
+`bun pm version 1.2.0` writes the version into `package.json`, commits it and tags it as `v1.2.0`. Such a tag on main builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `1.2`, `1` and `latest`, unless a later one has that name. `compose.yaml` asks for `1`, so whatever people have to do something for is a 2.0. Once it is there, the release on GitHub is made with what was merged since the last one, unless you wrote one yourself. From then on every Inkstone that looks says that the version is out. One with a hyphen, such as `v1.2.0-beta.1`, gets none of those names. While there is no image, `compose.yaml` builds one from main. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.
 
 The packages go to npm, each with a version of its own. Raise `version` in its `package.json`, and once that is on main start **Packages** under Actions: it puts up every version that is not there yet.
 

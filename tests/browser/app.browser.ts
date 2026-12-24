@@ -226,6 +226,46 @@ test('what the page of a post can do is found by its name', async ({ inside: pag
   await expect(page.getByRole('dialog', { name: 'Version history' })).toBeVisible();
 });
 
+test('the version history shows what one version changed, line by line, and brings it back', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('We left at seven in the rain.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Nobody was on the bus.');
+  const id = new URL(page.url()).pathname.split('/').at(-1)!;
+  // A version is of what has reached the server, so all of it has to.
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  // A name puts the text by at once, where writing alone would take minutes.
+  await expect.poll(async () => (await page.request.put(`/api/versions/${id}`, { headers: { origin: new URL(page.url()).origin }, data: { name: 'First draft' } })).status()).toBe(200);
+  await expect.poll(async () => (await page.request.get(`/api/versions/${id}`)).text()).toContain('First draft');
+  await page.keyboard.type(' The driver sang.');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Home');
+  await page.keyboard.type('Late, ');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Cold, too.');
+  await page.locator('.head').getByRole('button', { name: /^More/u }).click();
+  await page.getByRole('menuitem', { name: 'Version history' }).click();
+  const history = page.getByRole('dialog', { name: 'Version history' });
+  const restore = history.getByRole('button', { name: 'Restore' });
+  // Two edits in the first line are one place.
+  await expect(history.locator('.history-steps')).toHaveText('1 / 2');
+  await expect(history.locator('ins')).toHaveCount(3);
+  await expect(history.locator('.ed-touched.ed-here')).toContainText('We left at seven');
+  await expect(restore).toBeDisabled();
+  await history.getByRole('button', { name: 'Next change' }).click();
+  await expect(history.locator('.ed-touched.ed-here')).toContainText('The driver sang');
+  await history.getByRole('switch', { name: 'Highlights' }).click();
+  await expect(history.locator('ins, .ed-touched')).toHaveCount(0);
+  await history.getByRole('button', { name: 'First draft' }).click();
+  await expect(history.locator('.version')).not.toContainText('Late,');
+  await restore.click();
+  await expect(history).toBeHidden();
+  await expect(text).not.toContainText('Late,');
+  await expect(text).toContainText('We left at seven');
+});
+
 test('up in a list stays in it, and letters go under a picture and not in its place', async ({ inside: page }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   const text = textOf(page);
@@ -1001,7 +1041,7 @@ test('what is read out is ticked in one menu', async ({ inside: page }) => {
   // Seen at once, and sent one after another: a page read again before the last has gone would not have it.
   await expect.poll(() => page.evaluate(() => fetch('/api/speech').then((answer) => answer.json()).then(({ choice }) => choice.reads.title))).toBe(false);
   await page.reload();
-  await expect(range).toHaveText('Text, captions, and tables');
+  await expect(range).toHaveText('Text and 2 more');
 });
 
 test('a shortcut gets other keys, and the usual ones back', async ({ inside: page }) => {
@@ -1023,7 +1063,7 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
   await expect(page).toHaveURL(/\/settings\/keys$/u);
   // A letter alone would be written, and what copies goes on copying.
   await give('Underline', 'u');
-  await expect(page.getByText('Hold Ctrl or Alt with it')).toBeVisible();
+  await expect(page.getByText('Add Ctrl or Alt')).toBeVisible();
   await give('Underline', 'Control+c');
   await expect(page.getByText('Ctrl C cannot be used')).toBeVisible();
   await has('Underline', 'Ctrl U');

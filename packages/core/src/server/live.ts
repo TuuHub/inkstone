@@ -9,6 +9,7 @@ import type { App } from './app.ts';
 import { Backups } from './backup.ts';
 import type { Config } from './config.ts';
 import { Drive } from './drive.ts';
+import { keepBefore } from './earlier.ts';
 import { DATA, openDatabase, start } from './machine.ts';
 
 const FILES = ['', '-wal', '-shm'];
@@ -63,7 +64,9 @@ export class Live {
   }
 
   private open(): void {
+    const opened = keepBefore(this.folder);
     this.db = openDatabase(this.file);
+    opened();
     const drive = Drive.able() ? new Drive(this.db, this.folder, (path) => this.goBack(path)) : undefined;
     this.backups = new Backups(this.db, join(this.folder, 'backups'), Infinity, drive, (path) => this.goBack(path));
     try {

@@ -57,7 +57,7 @@ function Found({ shelf, onDone, onLeave }: { shelf: Shelf; onDone: (done: Import
       if (fetchFiles && !await answers(shelf, old)) say(t('No pictures found at the old site'), { bad: true });
       else return onDone(await bring(world, shelf, old, space, { fetchFiles, adopt, onStep: setStep }));
     } catch {
-      say(t('Import interrupted, choose the files again to go on'), { bad: true });
+      say(t('Import interrupted, choose the files again to continue'), { bad: true });
       onLeave();
     }
     setStep(null);
@@ -73,8 +73,8 @@ function Found({ shelf, onDone, onLeave }: { shelf: Shelf; onDone: (done: Import
           </Pop>
         </Row>
       )}
-      {Boolean(shelf.keeps?.length) && <SwitchRow name={t('Bring pictures and media over')} on={fetchFiles} onChange={setFetchFiles} />}
-      {live > 0 && goesOut && <SwitchRow name={t('Keep published ones published')} on={adopt} onChange={setAdopt} />}
+      {Boolean(shelf.keeps?.length) && <SwitchRow name={t('Include pictures and media')} on={fetchFiles} onChange={setFetchFiles} />}
+      {live > 0 && goesOut && <SwitchRow name={t('Keep published status')} on={adopt} onChange={setAdopt} />}
       <div className="set-row site-end">
         <Button disabled={step !== null} onClick={onLeave}>{t('Cancel')}</Button>
         <Button kind="main" disabled={step !== null || lost} onClick={() => void run()}>{step === null ? t('Import') : `${step}/${count}`}</Button>

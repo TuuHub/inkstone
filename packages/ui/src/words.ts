@@ -4,7 +4,7 @@ export const words = {
   /** For dates, and what a week begins with. */
   locale: 'en',
   then: 'then', cancel: 'Cancel', actions: 'Actions',
-  icon: 'Icon', emoji: 'Another emoji', none: 'None',
+  icon: 'Icon', emoji: 'Other emoji', none: 'None',
   time: 'Time', hour: 'Hour', minute: 'Minute', before: 'Earlier', after: 'Later',
   shade: 'Shade', hue: 'Hue', hex: 'Hex', dropper: 'Pick from the screen',
   /** Of a colour, both in hundredths. */

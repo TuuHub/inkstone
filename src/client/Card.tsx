@@ -50,7 +50,7 @@ export function Card({ src, children }: { src: string; children: React.ReactNode
   // Taken away or named just now shows at once.
   const shown = src && (settled || src);
   if (!shown) return <span>{children}</span>;
-  return shown === bad ? <span>{t('No picture came back')}</span> : <img src={shown} alt="" referrerPolicy="no-referrer" onError={() => setBad(shown)} />;
+  return shown === bad ? <span>{t('No picture returned')}</span> : <img src={shown} alt="" referrerPolicy="no-referrer" onError={() => setBad(shown)} />;
 }
 
 /** What each is called here. */

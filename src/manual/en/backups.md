@@ -4,7 +4,7 @@ Under **Settings, Data**, Inkstone copies the whole database on the server every
 
 A copy on the same disk does not help when the disk fails. Add a cloud drive for that.
 
-On Cloudflare there is nothing to set: it keeps the last 30 days by itself.
+On Cloudflare there are no such copies. Under **Settings, Data** you can download everything; do that from time to time.
 
 ## Add a drive
 

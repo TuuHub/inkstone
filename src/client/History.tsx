@@ -13,16 +13,15 @@ import type { Past } from '#core/shared/past.ts';
 import { atWidth } from '#core/shared/pictures.ts';
 import { spellsOf, timesOf } from '#core/shared/spells.ts';
 import { listed, locale, t } from '#core/shared/words.ts';
-import { countEdits, findEdits } from '#tiptap/index.ts';
+import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
 import { answers, ask } from './answers.ts';
 import { api, type VersionInfo } from './api.ts';
 import { Writing } from './editor/Writing.tsx';
-import { Icon } from '#ui/icons.tsx';
 import { allows, isMe, languageName, nameOf, titleOf, useWorld, type World } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';
 import { Img } from './ui/Img.tsx';
-import { ago, Button, day, Dialog, moment, say } from './ui/ui.tsx';
+import { ago, Button, day, Dialog, moment, say, Switch } from './ui/ui.tsx';
 import { undoing } from './undo.ts';
 
 /** Stands for the text as it is, at the head of the versions. */
@@ -31,10 +30,9 @@ const NOW = 0;
 const COUNTED = 40;
 const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
 
-type Against = 'earlier' | 'now' | 'none';
 interface Text { doc: Y.Doc; node: ProseMirrorNode }
 interface Count { added: number; removed: number; edits: number }
-interface Shown { id: number; doc: Y.Doc; before: object | null; beforeTitle: string | null; edits: number }
+interface Shown { id: number; doc: Y.Doc; before: object | null; beforeTitle: string | null; places: number }
 
 export function History({ post, lang, onClose }: { post: Post; lang: string; onClose: () => void }) {
   const world = useWorld();
@@ -51,9 +49,9 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   const [picked, setPicked] = React.useState(NOW);
   /** What stood in a field, looked at in place of a text. */
   const [past, setPast] = React.useState<Past | null>(null);
-  const [against, setAgainst] = React.useState<Against>('earlier');
+  const [marked, setMarked] = React.useState(true);
   const [shown, setShown] = React.useState<Shown | null>(null);
-  const [edit, setEdit] = React.useState(0);
+  const [place, setPlace] = React.useState(0);
   /** By the version, and the one it is held against. */
   const [counts, setCounts] = React.useState(new Map<string, Count>());
   /** The spells of writing whose versions are all in sight, by the latest in each. */
@@ -105,23 +103,21 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
     if (!versions) return;
     let current = true;
     const version = versions.find(({ id }) => id === picked)!;
-    // What stands now has nothing to be held against but the version before.
-    const held = against === 'none' ? null : against === 'now' && picked !== NOW ? versions[0]! : base;
-    Promise.all([load(picked), held && load(held.id)]).then(
+    Promise.all([load(picked), base && load(base.id)]).then(
       ([text, before]) => {
         if (!current) return;
-        setEdit(0);
+        setPlace(0);
         setShown({
           id: picked, doc: text.doc,
           before: before ? before.node.toJSON() as object : null,
-          beforeTitle: held && held.title !== version.title ? held.title : null,
-          edits: before ? findEdits(before.node, text.node).length : 0,
+          beforeTitle: base && base.title !== version.title ? base.title : null,
+          places: before ? (placesOf(text.node, findEdits(before.node, text.node)).at(-1) ?? -1) + 1 : 0,
         });
       },
       () => { if (current) say(t('This version will not open'), { bad: true }); },
     );
     return () => { current = false; };
-  }, [picked, base, versions, against, load]);
+  }, [picked, base, versions, load]);
 
   // One after another, so that looking at one never waits for all of them.
   React.useEffect(() => {
@@ -162,7 +158,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   };
   const differs = ({ was }: Past) => Object.entries(known(world, was)).some(([key, value]) => JSON.stringify(value) !== JSON.stringify(post[key as keyof Post] ?? (key.includes(':') ? '' : null)));
   const restore = (id: number) => {
-    const failed = () => say(t('That did not work, try again'), { bad: true });
+    const failed = () => say(t('Failed, try again'), { bad: true });
     void api.restore(id).then(({ before }) => {
       const back = () => { if (before === null) return false; void api.restore(before).then(() => undefined, failed); return true; };
       const step = before === null ? null : sync.steps.add(back);
@@ -175,32 +171,19 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
     if (name.trim() === (versions?.find((version) => version.id === id)?.name ?? '')) return;
     void api.nameVersion(id === NOW ? still?.id ?? body : id, name).then(
       () => answers.invalidateQueries({ queryKey: ask.versions(body).queryKey }),
-      () => say(t('That did not work, try again'), { bad: true }),
+      () => say(t('Failed, try again'), { bad: true }),
     );
   };
   const mayWrite = allows(world, 'write', post);
-  const edits = shown?.edits ?? 0;
-  const go = (by: number) => setEdit((edit + by + edits) % edits);
+  const places = shown?.places ?? 0;
+  const go = (by: number) => setPlace((place + by + places) % places);
+  const offline = sync.status === 'offline';
 
   return (
     <Dialog label={t('Version history')} className="dialog-history" onClose={onClose}>
       <header className="history-top">
         <h2>{t('Version history')}</h2>
-        <div className="tabs" role="group" aria-label={t('Compare')}>
-          <button type="button" disabled={past !== null} aria-pressed={against === 'earlier' || (against === 'now' && picked === NOW)} onClick={() => setAgainst('earlier')}>{t('vs previous')}</button>
-          <button type="button" aria-pressed={against === 'now' && picked !== NOW} disabled={past !== null || picked === NOW} onClick={() => setAgainst('now')}>{t('vs current')}</button>
-          <button type="button" disabled={past !== null} aria-pressed={against === 'none'} onClick={() => setAgainst('none')}>{t('No marks')}</button>
-        </div>
-        <div>
-          {!past && shown?.before && (
-            <div className="history-steps">
-              {edits > 0 && <Button icon="down" className="history-back" label={t('Previous change')} onClick={() => go(-1)} />}
-              <span>{edits > 0 ? `${edit + 1} / ${edits}` : t('No changes')}</span>
-              {edits > 0 && <Button icon="down" label={t('Next change')} onClick={() => go(1)} />}
-            </div>
-          )}
-          <Button icon="close" label={t('Close')} onClick={onClose} />
-        </div>
+        <Button icon="close" label={t('Close')} onClick={onClose} />
       </header>
       <div className="history-text">
         <div ref={setScroller} className="scroll page">
@@ -208,13 +191,30 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
           {!past && shown && version && (
             <article className="column version">
               <p className="title" lang={lang}>
-                {shown.beforeTitle && <><del className="ed-cut">{shown.beforeTitle}</del> </>}
-                {shown.beforeTitle === null ? version.title || titleOf(post, lang) : <ins className="ed-put">{version.title}</ins>}
+                {shown.beforeTitle === null || !marked ? version.title || titleOf(post, lang) : <ins className="ed-put">{version.title}</ins>}
+                {marked && shown.beforeTitle && <del className="ed-cut">{shown.beforeTitle}</del>}
               </p>
-              <Writing key={shown.id} body={`version:${shown.id}`} doc={shown.doc} lang={lang} numbering={post.numbering} space={post.space} editable={false} scroller={scroller} before={shown.before} edit={edit} />
+              <Writing key={shown.id} body={`version:${shown.id}`} doc={shown.doc} lang={lang} numbering={post.numbering} space={post.space} editable={false} scroller={scroller} before={marked ? shown.before : null} edit={place} />
             </article>
           )}
         </div>
+        {(past || shown) && (
+          <div className="history-bar" role="toolbar" aria-label={t('Version')}>
+            {!past && shown?.before && <>
+              <label><Switch on={marked} onChange={setMarked} label={t('Highlights')} /><span aria-hidden="true">{t('Highlights')}</span></label>
+              <div className="history-steps" data-off={marked ? undefined : ''}>
+                <span>{places > 0 ? `${place + 1} / ${places}` : t('No changes')}</span>
+                {places > 0 && <>
+                  <Button icon="down" className="history-back" disabled={!marked} label={t('Previous change')} onClick={() => go(-1)} />
+                  <Button icon="down" disabled={!marked} label={t('Next change')} onClick={() => go(1)} />
+                </>}
+              </div>
+            </>}
+            {mayWrite && (past
+              ? <Button kind="main" disabled={!differs(past)} onClick={() => bringBack(past)}>{t('Restore')}</Button>
+              : <Button kind="main" disabled={offline || picked === NOW} onClick={() => restore(picked)}>{t('Restore')}</Button>)}
+          </div>
+        )}
       </div>
       <aside className="history-list scroll">
         {[...days].map(([name, list]) => (
@@ -228,18 +228,14 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
                     <time dateTime={at}>{id === NOW && !field ? t('Now') : !many || opened || clock.format(new Date(began)) === clock.format(new Date(at)) ? clock.format(new Date(at)) : `${clock.format(new Date(began))}–${clock.format(new Date(at))}`}</time>
                     {/* The first of them has nothing to be told apart from. */}
                     {(by || !first) && <span>
-                      {by && isMe(world, by) ? <b>{t('Me')}</b> : by === 'server' ? <b>{t('Conversion')}</b> : by === 'merge' ? <b>{t('Merged')}</b> : by && <><ByMark by={by} /><b>{nameOf(world, by)}</b></>}
+                      {by === 'server' ? <b>{t('Conversion')}</b> : by === 'merge' ? <b>{t('Merged')}</b> : by && <><ByMark by={by} /><b>{isMe(world, by) ? t('Me') : nameOf(world, by)}</b></>}
                       {field ? <span>{whatOf(field)}</span> : <Counted count={counts.get(`${id}:${base?.id}`)} />}
                     </span>}
                   </button>}
-                  {many && <button type="button" className="history-open" aria-expanded={opened} aria-label={opened ? t('Collapse') : t('Expand')} onClick={() => turn(id)}><Icon name="right" /></button>}
-                  {field && field === past && differs(field) && mayWrite && <Button kind="plain" onClick={() => bringBack(field)}>{t('Restore')}</Button>}
-                  {!field && !past && id === picked && id !== naming && mayWrite && (
-                    <span className="history-acts">
-                      <Button icon="pencil" label={name ? t('Rename') : t('Name this version')} disabled={sync.status === 'offline'} onClick={() => setNaming(id)} />
-                      {id !== NOW && <Button kind="plain" disabled={sync.status === 'offline'} onClick={() => restore(id)}>{t('Restore')}</Button>}
-                    </span>
-                  )}
+                  {!(id === naming && !field) && <span className="history-acts">
+                    {!field && !past && id === picked && mayWrite && <Button icon="pencil" label={name ? t('Rename') : t('Name this version')} disabled={offline} onClick={() => setNaming(id)} />}
+                    {many && <Button icon="right" className="history-open" aria-expanded={opened} label={opened ? t('Collapse') : t('Expand')} onClick={() => turn(id)} />}
+                  </span>}
                 </li>
               ))}
             </ul>
@@ -303,7 +299,7 @@ function Stood({ past, world, lang }: { past: Past; world: World; lang: string }
             {caption.length > 0 && <figcaption className="ed-caption"><Caption line={caption} /></figcaption>}
           </figure>
         )
-        : <><p className="past-name">{fieldName(past)}</p><p className="past-text" lang={lang}><del className="ed-cut">{words(was[field])}</del>{!isBlank(now[field]) && <ins className="ed-put">{words(now[field])}</ins>}</p></>}
+        : <><p className="past-name">{fieldName(past)}</p><p className="past-text" lang={lang}>{!isBlank(now[field]) && <ins className="ed-put">{words(now[field])}</ins>}<del className="ed-cut">{words(was[field])}</del></p></>}
     </article>
   );
 }
@@ -312,5 +308,5 @@ function Counted({ count }: { count?: Count }) {
   if (!count) return null;
   const { added, removed, edits } = count;
   if (!added && !removed) return edits ? t('{count} changes', { count: edits }) : t('No changes');
-  return <>{added > 0 && <span className="count-added">+{added}</span>}{removed > 0 && <span className="count-removed">−{removed}</span>}</>;
+  return <>{added > 0 && <span>+{added}</span>}{removed > 0 && <span>−{removed}</span>}</>;
 }

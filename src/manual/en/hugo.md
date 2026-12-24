@@ -80,6 +80,6 @@ When the address of a post changes, Hugo makes a page at the old one that leads 
 | Connected as **Another** instead of **Hugo** | There is no `hugo.toml` at the top of the repository. Choose it under **Change, Built with**. |
 | Somebody else wrote … | A file of that name was there before, or was changed there. Delete it in the repository, and publish again. |
 | The page has not changed yet | The commit is there, but the site was not built, or the post address is not where the post is. |
-| The repository does not know this key | The token has expired. Make a new one. |
+| Invalid or expired token | The token has expired. Make a new one. |
 
 More under [If it did not go live](publish.md#if-it-did-not-go-live).

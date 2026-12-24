@@ -8,7 +8,7 @@ What to know once Inkstone runs. How to get there is under [Installing Inkstone]
 
 A copy can be [gone back to](backups.md#go-back) from the settings. When Inkstone does not start any more, stop it, put the copy in the place of `inkstone.db`, delete `inkstone.db-wal` and `inkstone.db-shm` if they are there, and start it again.
 
-**On Cloudflare** the database can be taken back to any moment of the last 30 days.
+**On Cloudflare** nothing makes copies by itself. Download everything from time to time.
 
 On both, **Settings, Data** gives you everything as files. The data folder holds keys, so keep every copy of it to yourself.
 
@@ -21,9 +21,27 @@ docker compose up -d
 
 If the first line says that it was denied, there is no finished image yet, and Docker built yours from the source. Then it is `docker compose up -d --build` alone.
 
-On Cloudflare it is `git pull`, `bun install` and `bun run deploy`. Make a backup first.
+You get the newest 1.x. A 2.0 only comes when you ask for it, with `INKSTONE_VERSION=2` in `.env`.
+
+Before a new version touches the library, it is copied into `backups/` as it was, such as `2027-01-12-081500-from-1.2.0.db`. The last three of these stay. If there is no room for one, Inkstone does not start, and says so in `docker compose logs inkstone`.
+
+On Cloudflare it is `git pull`, `bun install` and `bun run deploy`. Download everything under **Settings, Data** first: nothing is copied there by itself.
 
 **Settings, Data** says at its end which version runs, and when a newer one is out. When you open that page, the server looks at the [releases](https://github.com/TuuHub/inkstone/releases) on GitHub, once a day at most, and tells them nothing of your library. `UPDATES=off` stops that. To hear of a new version by mail, choose **Watch, Custom, Releases** on GitHub.
+
+### Back to the version before
+
+With Docker, write the version you had into `.env`, such as `INKSTONE_VERSION=1.2.0`, and run `docker compose up -d`. Usually that is all, and nothing you wrote is lost. Take the line out again to go on with the newest.
+
+If the newer version put something into the library that the older one would damage, the older one does not start, and `docker compose logs inkstone` says so. Then go back to the copy from before the update:
+
+```sh
+docker compose stop
+docker compose run --rm inkstone bun build/server/back.js
+docker compose up -d
+```
+
+What you wrote since the update is not in it. It is kept in `backups/before.db`, and a newer Inkstone can open that. You can only go back to 1.0.0 or later.
 
 ## Move to another address
 

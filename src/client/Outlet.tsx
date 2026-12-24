@@ -10,7 +10,7 @@ import { showWhole } from './settings/parts.tsx';
 import { sure } from '#ui/Over.tsx';
 import { Button, say, Unfold } from './ui/ui.tsx';
 
-const failed = () => say(t('That did not work, try again'), { bad: true });
+const failed = () => say(t('Failed, try again'), { bad: true });
 const NAMES: Record<Generator, string> = { hugo: 'Hugo', hexo: 'Hexo', other: t('Another') };
 
 function Connect({ space, outlet, onDone, onLeave }: { space: string; outlet: Outlet | null; onDone: () => void; onLeave: () => void }) {
@@ -37,7 +37,7 @@ function Connect({ space, outlet, onDone, onLeave }: { space: string; outlet: Ou
     setTrouble(null);
     try {
       await api.connectOutlet(space, form);
-      say(t('Connected, posts go there now'));
+      say(t('Connected, posts are published there'));
       onDone();
     } catch (error) {
       const { field: at, error: said } = (error instanceof Refused && error.status === 400 ? error.data : {}) as { field?: string | null; error?: string };
@@ -63,7 +63,7 @@ function Connect({ space, outlet, onDone, onLeave }: { space: string; outlet: Ou
       )}
       <div>
         <Button type="button" disabled={busy} onClick={onLeave}>{t('Cancel')}</Button>
-        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Trying it') : outlet ? t('Save') : t('Connect@bucket')}</Button>
+        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Testing') : outlet ? t('Save') : t('Connect@bucket')}</Button>
       </div>
     </form>
   );
@@ -74,11 +74,11 @@ export function OutletRow({ space, outlet, onLinks }: { space: string; outlet: O
   const [sending, setSending] = React.useState(false);
   const send = async () => {
     setSending(true);
-    await api.sendAll(space).then(({ sent, error }) => (error ? say(relay(error), { bad: true }) : say(t('{n} post is there|{n} posts are there', { n: sent }))), failed);
+    await api.sendAll(space).then(({ sent, error }) => (error ? say(relay(error), { bad: true }) : say(t('{n} post sent|{n} posts sent', { n: sent }))), failed);
     setSending(false);
   };
   const leave = async () => {
-    if (await sure(t('Stop writing there?'), t('Stop'), t('Pages that are there stay'))) await api.leaveOutlet(space).then(onLinks, failed);
+    if (await sure(t('Disconnect the repository?'), t('Disconnect'), t('Files already there stay'))) await api.leaveOutlet(space).then(onLinks, failed);
   };
   return (
     <>
@@ -86,7 +86,7 @@ export function OutletRow({ space, outlet, onLinks }: { space: string; outlet: O
         {outlet && <span className="set-aside" title={outlet.address}>{outlet.address.replace(/^https?:\/\/(?:github\.com\/)?/u, '')}</span>}
         {!open && outlet && <Button disabled={sending} onClick={() => void send()}>{sending ? t('Sending') : t('Send all posts')}</Button>}
         {!open && <Button kind={outlet ? undefined : 'plain'} onClick={() => setOpen(true)}>{outlet ? t('Change@bucket') : t('Connect@bucket')}</Button>}
-        {!open && outlet && <Button icon="trash" label={t('Stop writing there?')} onClick={() => void leave()} />}
+        {!open && outlet && <Button icon="trash" label={t('Disconnect the repository?')} onClick={() => void leave()} />}
       </Row>
       <Unfold open={open}><Connect space={space} outlet={outlet} onDone={() => { setOpen(false); onLinks(); }} onLeave={() => setOpen(false)} /></Unfold>
     </>
