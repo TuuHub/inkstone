@@ -66,7 +66,7 @@ export const dayLines = (date: string, week = false): [string, string] => {
   const on = new Date(date);
   return [
     dates === 'words' ? String(on.getDate()) : dates === 'iso' ? dayOf(on).slice(5) : written(date, { month: 'numeric', day: 'numeric' }),
-    week ? written(date, { weekday: 'short' }) : written(date, dates === 'words' ? { month: 'short' } : { year: 'numeric' }),
+    week ? written(date, { weekday: 'short' }) : dates === 'words' ? written(date, { month: 'short' }) : String(on.getFullYear()),
   ];
 };
 /** How long ago, in few words. The day and the hour are behind it. */

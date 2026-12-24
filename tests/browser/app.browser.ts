@@ -1436,7 +1436,7 @@ test('all spaces lie side by side, are worked in there, and are the first page f
   await expect(room('Recipes')).toBeVisible();
   // A day is written as whoever is here likes it.
   await page.goto('/settings/look');
-  await page.getByRole('button', { name: 'Date format' }).click();
+  await page.locator('[data-name="Date format"]').getByRole('button').click();
   await page.getByRole('menuitemradio', { name: /^\d{4}-\d\d-\d\d$/u }).click();
   await page.goto('/spaces');
   await expect(room('Posts').locator('time').first()).toHaveText(/^\d{4}-\d\d-\d\d$/u);
