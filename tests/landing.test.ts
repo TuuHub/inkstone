@@ -8,30 +8,32 @@ import { serif, WORDS, type Tongue } from '../demo/landing/words.ts';
 const HERE = join(import.meta.dir, '../demo/landing');
 const front = await openFront({ index: async () => '<script type="module" src="/assets/index-1.js"></script>', file: async () => new Response('import("assets/main-2.js")') });
 const page = async (tongue: Tongue) => new TextDecoder().decode(Bun.gunzipSync(await (await front.page(tongue, '<title>Inkstone</title>')).bytes()));
-const pageOf = { zh: await page('zh'), en: await page('en') };
+const pageOf = { zh: await page('zh'), ja: await page('ja'), en: await page('en') };
 
 test('the serif has every letter that is set in it', () => {
   // Run `python demo/landing/letters.py` when this fails.
-  for (const [kind, text] of Object.entries(serif(WORDS.zh))) expect(readFileSync(join(HERE, `letters-${kind}.txt`), 'utf8').trim(), kind).toBe([...new Set(text)].filter((letter) => letter >= '\u2E80' || '“”'.includes(letter)).sort().join(''));
+  for (const tongue of ['zh', 'ja'] as const) for (const [kind, text] of Object.entries(serif(WORDS[tongue]))) expect(readFileSync(join(HERE, `letters-${kind}-${tongue}.txt`), 'utf8').trim(), `${kind}, ${tongue}`).toBe([...new Set(text)].filter((letter) => letter >= '\u2E80' || '“”'.includes(letter)).sort().join(''));
   for (const text of Object.values(serif(WORDS.en))) expect(text).toMatch(/^[\x20-\x7F\xA0·’]*$/u);
 });
 
 test('whoever writes over the headline has the letters for it', async () => {
-  const css = await front.file(pageOf.zh.match(/data-write="([^?"]+)/u)![1]!)!.text();
-  const has = [...css.matchAll(/unicode-range:([^;]+)/gu)].flatMap(([, range]) => range!.split(',').map((code) => String.fromCodePoint(parseInt(code.slice(2), 16))));
-  expect(has.length).toBeGreaterThan(6600);
-  for (const letter of '今天下雨了，我和淼淼炖一锅馄饨') expect(has.includes(letter) || serif(WORDS.zh).large.includes(letter), letter).toBe(true);
-  for (const [, address] of css.matchAll(/url\(([^?)]+)/gu)) expect(front.file(address!)?.status, address).toBe(200);
+  for (const [tongue, most, words] of [['zh', 6600, '今天下雨了，我和淼淼炖一锅馄饨'], ['ja', 3000, '今日は雨。ラーメンを食べて、猫と昼寝した「夢」の話']] as const) {
+    const css = await front.file(pageOf[tongue].match(/data-write="([^?"]+)/u)![1]!)!.text();
+    const has = [...css.matchAll(/unicode-range:([^;]+)/gu)].flatMap(([, range]) => range!.split(',').map((code) => String.fromCodePoint(parseInt(code.slice(2), 16))));
+    expect(has.length).toBeGreaterThan(most);
+    for (const letter of words) expect(has.includes(letter) || serif(WORDS[tongue]).large.includes(letter), letter).toBe(true);
+    for (const [, address] of css.matchAll(/url\(([^?)]+)/gu)) expect(front.file(address!)?.status, address).toBe(200);
+  }
 });
 
 test('the first page comes whole, in one answer that is small', async () => {
-  for (const tongue of ['zh', 'en'] as const) {
+  for (const tongue of ['zh', 'ja', 'en'] as const) {
     const html = pageOf[tongue];
     expect(html).toContain(`<html lang="${tongue}"`);
-    for (const line of [...WORDS[tongue].title, ...WORDS[tongue].kinds.title, WORDS[tongue].paper.title]) expect(html).toContain(line);
+    for (const line of [...WORDS[tongue].title, ...WORDS[tongue].kinds.title, WORDS[tongue].piece.title]) expect(html).toContain(line);
     // Nothing that it needs to be read is fetched, and what is seen first never changes its face: only the letters further down come later.
     expect(html).not.toContain('rel="stylesheet"');
-    for (const [, address] of html.matchAll(/src:url\(([^)]{1,60})/gu)) expect(address).toMatch(tongue === 'zh' ? /^(?:data:|\/welcome\/(?:(?:han|latin)-text|latin-large|math)\.)/u : /^(?:data:|\/welcome\/(?:latin-text|math)\.)/u);
+    for (const [, address] of html.matchAll(/src:url\(([^)]{1,60})/gu)) expect(address).toMatch(tongue !== 'en' ? /^(?:data:|\/welcome\/(?:text-(?:zh|ja)|latin-text|latin-large)\.)/u : /^(?:data:|\/welcome\/latin-text\.)/u);
     expect(Bun.gzipSync(html).byteLength).toBeLessThan(49_000);
     // What an image takes is known before it is there.
     for (const [image] of html.matchAll(/<img[^>]*>/gu)) expect(image).toMatch(/width="\d+" height="\d+"/u);

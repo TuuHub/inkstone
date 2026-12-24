@@ -14,7 +14,7 @@ export const WORDS = {
   zh: {
     /** Its first `stays` lines stay where they are when the writing begins. */
     title: ['随心记下', '随手发布'], stays: 1,
-    about: '和朋友、AI 一起写，发到你自己的网站',
+    about: '笔记和博客，叫上朋友和 AI 一起写',
     /** The headline and the line under it can be written over. Then the way in goes on with that. */
     empty: '写点什么', goOn: '接着写',
     go: '开始体验', going: '正在打开', further: '继续下滑', full: '现在人太多了，请稍后再试', failed: '无法打开，请重试',
@@ -53,21 +53,22 @@ export const WORDS = {
     you: '你', readers: ['墨尔本', '东京', '里斯本', '成都', '蒙特利尔'],
     publish: '发布', published: '已发布',
     site: { address: '你的网站.com', path: '/湖心亭看雪', name: '西湖小记', nav: ['文章', '关于'], by: ['张岱、船夫和金陵人', '刚刚'], excerpt: '天与云与山与水，上下一白。', about: '你的域名，你的主题', looks: { essay: '随笔', blog: '博客', photos: '摄影' }, photo: '雾里露出的一座山' },
-    kinds: { title: ['一条笔记', '一篇论文'], about: '博客、日记、作业、请柬，都在这里写' },
-    paper: {
-      title: '舟中究竟几人', by: '林妍 · 陈思远',
-      about: '张岱说自己“独往”，又说“舟中人两三粒”。到底几个人？',
-      leads: [['船长 '], ['L', 1], ['，每米坐 '], ['n', 1], [' 个人。一共是']] as [string, 1?][],
-      table: [['船上', '张岱', '船夫', '书童'], ['原文', '余', '舟子', '没写']],
+    kinds: { title: ['一条笔记', '一篇博客'], about: '随手记的，排好版就能发' },
+    /** What whoever is written about has to say to that, as a note and as a post. */
+    piece: {
+      title: '船上有三个人', by: '船夫 · 刚刚',
+      about: '张岱说他“独往”。船是我划的，我补充两句。',
+      table: [['张岱', '看雪'], ['书童', '喊冷'], ['我', '划船']],
+      says: '下船的时候我说了一句，他倒是记下来了：', quote: '莫说相公痴，更有痴似相公者！',
     },
     privacy: '隐私政策', maker: '由 {maker} 创造',
   },
   ja: {
     title: ['思うまま書く', 'そのまま届く'], stays: 1,
-    about: '仲間やAIと書いて、自分のサイトに公開',
+    about: '仲間やAIと一緒に書く、ノートとブログ',
     empty: '何か書く', goOn: '続きを書く',
     go: '試してみる', going: '開いています', further: 'さらにスクロール', full: 'ただいま混み合っています。しばらくしてからお試しください', failed: '開けませんでした。もう一度お試しください',
-    docs: '使い方', host: '自分のサーバーで使う',
+    docs: '使い方', host: 'セルフホスト',
     acts: {
       write: { title: ['思うまま書く'], about: 'すぐ書けて、オフラインでも消えない' },
       friends: { title: ['仲間と書く'], about: 'リンクを送れば、一緒に書ける' },
@@ -78,7 +79,7 @@ export const WORDS = {
     text: {
       title: '方丈記',
       lines: [
-        [['you', '日野山の奥に跡をかくし、方丈の庵に'], { wrong: 'ひとり', right: 'ふたり' }, ['you', '住む。']],
+        [['you', 'いま、'], { wrong: 'ひとり', right: 'ふたり' }, ['you', '日野山の奥に庵をむすぶ。']],
         [['you', '広さはわづかに方丈、高さは七尺がうちなり。']],
         [['you', '琵琶はつたなけれど、人に聞かせむとにはあらず。'], ['guest', '「ふもとまで聞こえておるぞ。」']],
         [['you', 'かしこに小童あり、ときどき来たりて友とす。'], ['mate', '「毎日なり。」']],
@@ -99,18 +100,19 @@ export const WORDS = {
     you: 'あなた', readers: ['メルボルン', '成都', 'リスボン', '京都', 'モントリオール'],
     publish: '公開', published: '公開済み',
     site: { address: 'あなたのサイト.jp', path: '/方丈記', name: '日野山だより', nav: ['記事', 'プロフィール'], by: ['鴨長明、小童、山守', 'たった今'], excerpt: 'ゆく河の流れは絶えずして、しかももとの水にあらず。', about: '自分のドメイン、自分のテーマ', looks: { essay: '随筆', blog: 'ブログ', photos: '写真' }, photo: '霧の中に姿を見せる山' },
-    kinds: { title: ['メモから', '論文まで'], about: 'ブログ、日記、宿題、招待状もここで' },
-    paper: {
-      title: '方丈の庵に何人いたか', by: '林 美咲・佐藤 健',
-      about: '長明は「ひとり」と書き、小童は「毎日」と書く。では、何人いたのか。',
-      leads: [['一辺'], ['L', 1], ['尺の庵に、1尺あたり'], ['n', 1], ['人。合わせて']] as [string, 1?][],
-      table: [['庵に', '長明', '小童', '山守'], ['齢', '六十', '十', '記載なし']],
+    kinds: { title: ['メモから', 'ブログへ'], about: '走り書きも、整えればそのまま公開' },
+    /** He writes of a boy of ten, and that the two of them have the same joy of it. */
+    piece: {
+      title: 'この庵、ふたりです', by: '小童・たった今',
+      about: '長明さんは「ひとり」と書くけれど、ぼくは毎日行っています。いくつか補足します。',
+      table: [['春', 'つばなを抜く'], ['秋', '落穂を拾う'], ['毎日', '琵琶を聴かされる']],
+      says: 'でも、ここはちゃんと書いてくれました。', quote: 'かれは十歳、これは六十。心をなぐさむること、これ同じ。',
     },
-    privacy: 'プライバシーポリシー', maker: '{maker}のオープンソースプロジェクト',
+    privacy: 'プライバシー', maker: '{maker}のオープンソースプロジェクト',
   },
   en: {
     title: ['Where writing', 'begins'], stays: 2,
-    about: 'Write with friends and AI agents. Publish to your own site.',
+    about: 'Notes and a blog, written with friends and AI',
     empty: 'Write something', goOn: 'Write on',
     go: 'Try it', going: 'Opening', further: 'Keep scrolling', full: 'Too many visitors right now, try again later', failed: 'Did not open, try again',
     docs: 'Docs', host: 'Host it yourself',
@@ -145,12 +147,12 @@ export const WORDS = {
     you: 'You', readers: ['Melbourne', 'Tokyo', 'Lisbon', 'Chengdu', 'Montréal'],
     publish: 'Publish', published: 'Published',
     site: { address: 'yoursite.com', path: '/walden', name: 'Notes from the Woods', nav: ['Posts', 'About'], by: ['Thoreau, Mom and Emerson', 'Just now'], excerpt: 'I went to the woods because I wished to live deliberately.', about: 'Your domain, your theme', looks: { essay: 'Essay', blog: 'Blog', photos: 'Photos' }, photo: 'A mountain that shows through the fog' },
-    kinds: { title: ['From a note', 'to a paper'], about: 'Posts, diaries, homework, invitations' },
-    paper: {
-      title: 'How Alone Was Thoreau?', by: 'Emma Park · Jack Reed',
-      about: 'He says that he lived alone, and that he had three chairs. How many people were there?',
-      leads: [['Along '], ['L', 1], [' miles of woods, with '], ['n', 1], [' people on each, there were']] as [string, 1?][],
-      table: [['Chairs', 'One', 'Two', 'Three'], ['For', 'solitude', 'friendship', 'society']],
+    kinds: { title: ['From a note', 'to a post'], about: 'Rough notes turn into finished posts' },
+    piece: {
+      title: 'He Was Not Alone', by: 'Mom · Just now',
+      about: 'Henry says that he lived alone in the woods. I have a few things to add.',
+      table: [['Monday', 'his shirts'], ['Wednesday', 'a pie'], ['Sunday', 'dinner at ours']],
+      says: 'The chairs, though, he counted right:', quote: 'One for solitude, two for friendship, three for society.',
     },
     privacy: 'Privacy policy', maker: 'An open-source project by {maker}',
   },
@@ -159,6 +161,6 @@ export type Words = (typeof WORDS)['zh'];
 
 /** What is set in the serifs, which come with only these letters in them: see letters.py. `large` comes inside the page, `text` after it. */
 export const serif = (of: Words): { large: string; text: string } => ({
-  large: [...of.title, ...Object.values(of.acts).flatMap(({ title }) => title), of.text.title, ...of.kinds.title, of.paper.title, of.go, of.going].join(''),
-  text: [of.site.excerpt, of.yours, of.text.title, ...of.text.lines.flat().map((part) => (Array.isArray(part) ? part[1] : part.wrong + part.right)), of.paper.by, of.paper.about, ...of.paper.leads.map(([said]) => said), ...of.paper.table.flat()].join(''),
+  large: [...of.title, ...Object.values(of.acts).flatMap(({ title }) => title), of.text.title, ...of.kinds.title, of.piece.title, of.go, of.going].join(''),
+  text: [of.site.excerpt, of.yours, of.text.title, ...of.text.lines.flat().map((part) => (Array.isArray(part) ? part[1] : part.wrong + part.right)), of.piece.by, of.piece.about, of.piece.says, of.piece.quote, ...of.piece.table.flat()].join(''),
 });

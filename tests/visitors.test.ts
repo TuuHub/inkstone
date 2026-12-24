@@ -202,7 +202,7 @@ test('what somebody writes on the first page is there when they are in, and it i
 });
 
 test('a line that somebody puts under the text of the first page stands there when they are in', async () => {
-  for (const [lang, before, line, after] of [['zh', '及下船，舟子喃喃曰：', '下次叫上我。', '这篇是写给你试的'], ['en', 'Washing and mending were done out of the house,', 'Next time, take *me*.', 'This page is yours to try.']] as const) {
+  for (const [lang, before, line, after] of [['zh', '及下船，舟子喃喃曰：', '下次叫上我。', '这篇是写给你试的'], ['en', 'Washing and mending were done out of the house,', 'Next time, take *me*.', 'This page is yours to try.'], ['ja', 'ときどき来たりて友とす。', '次は茶を持ってゆく。', 'このページは自由に試せます']] as const) {
     const one = browser(at);
     expect((await one.me({ lang, line: ` ${line}\n` }) as { demo: { first: string } }).demo.first).toBe('demo-lake');
     const said = await (await one.ask('GET', '/api/export/demo-lake?media=0')).text();

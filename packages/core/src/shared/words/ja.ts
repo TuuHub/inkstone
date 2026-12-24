@@ -6,14 +6,9 @@ import type { zh } from './zh.ts';
 
 export const ja = {
   'A demo takes no files': 'デモではファイルをアップロードできません',
-  'Where writing begins': '思うままに書き\nそのまま届ける',
-  'With friends, with AI agents, for the world': '仲間と、AIエージェントと、世界に向けて',
-  'Try it': '試してみる',
-  'Opening': '開いています',
   'Privacy policy': 'プライバシーポリシー',
   'Create your account': 'アカウントを作成',
   'Use a passkey instead': '代わりにパスキーを使う',
-  'Too many visitors right now, try again later': '現在アクセスが集中しています。しばらくしてからもう一度お試しください',
   'A copy of your own, deleted once you are away for {n} hour|A copy of your own, deleted once you are away for {n} hours': 'あなた専用のコピー。離れてから{n}時間で削除されます',
   'Start over': '最初からやり直す',
   'Start over?': '最初からやり直しますか？',

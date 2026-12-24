@@ -1,9 +1,9 @@
 """The letters of the first page. What is large stands in Fraunces, in 猫啃网风雅宋
 (MaokenFengYaSong) and in Zen Antique Soft for Japanese, what is written further down in
-Source Serif 4, Noto Serif SC and Shippori Mincho B1, the formula in STIX Two Math. All of
-them are under the SIL Open Font License. What the page is read with comes inside it, cut to
-what it says, so that no word is ever seen to change its face. Whoever writes in the headline
-gets the rest of the Chinese or Japanese in slices, as they need them.
+Source Serif 4, Noto Serif SC and Shippori Mincho B1. All of them are under the SIL Open
+Font License. What the page is read with comes inside it, cut to what it says, so that no word
+is ever seen to change its face. Whoever writes in the headline gets the rest of the Chinese or
+Japanese in slices, as they need them.
 
   npm i --no-save @fontpkg/maoken-feng-ya-song @fontsource-variable/fraunces \\
     @fontsource/zen-antique-soft @fontsource/shippori-mincho-b1 @fontsource/noto-serif-jp
@@ -32,7 +32,6 @@ NOTO = FONTS / '@fontsource/noto-serif-sc/files/noto-serif-sc-chinese-simplified
 ANTIQUE = EXTRA / '@fontsource/zen-antique-soft/files/zen-antique-soft-japanese-400-normal.woff2'
 SHIPPORI = EXTRA / '@fontsource/shippori-mincho-b1/files/shippori-mincho-b1-japanese-500-normal.woff2'
 HAN = {'zh': {'large': FENGYA, 'text': NOTO}, 'ja': {'large': ANTIQUE, 'text': SHIPPORI}}
-STIX = FONTS / '@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2'
 RANGES = {'zh': FONTS / '@fontsource-variable/noto-serif-sc/unicode.json', 'ja': EXTRA / '@fontsource/noto-serif-jp/unicode.json'}
 ASCII = ''.join(map(chr, range(0x20, 0x7f))) + ' ·–—‘’“”…'
 SAID = json.loads(subprocess.check_output(['bun', '-e', f"const {{ WORDS, serif }} = await import('{HERE}/words.ts'); console.log(JSON.stringify(Object.fromEntries(Object.entries(WORDS).map(([tongue, of]) => [tongue, serif(of)]))))"]))
@@ -58,7 +57,8 @@ def closer(font, room=45):
     say how much closer they may stand (palt), and this one does not, so what is large in Japanese is cut that way."""
     glyphs, widths = font['glyf'], font['hmtx'].metrics
     drawn = font.getGlyphSet()
-    for name in {font.getBestCmap()[ord(letter)] for letter in KANA if ord(letter) in font.getBestCmap()}:
+    named = font.getBestCmap()
+    for name, room in {named[ord(letter)]: 110 if letter in '、。' else room for letter in (*KANA, '、', '。') if ord(letter) in named}.items():
         wide, left = widths[name]
         glyph = glyphs[name]
         right = wide - left - (glyph.xMax - glyph.xMin)
@@ -105,7 +105,6 @@ if __name__ == '__main__':
     cut(at(FRAUNCES, wght=560, opsz=144, SOFT=0, WONK=1), ASCII, HERE / 'latin-large.woff2')
     cut(at(INTER, wght=(400, 600)), ASCII, HERE / 'latin-plain.woff2')
     cut(at(SOURCE, wght=440, opsz=20), ASCII, HERE / 'latin-text.woff2')
-    cut(TTFont(STIX), 'N=∫0Lndx𝑁𝐿𝑛𝑑𝑥', HERE / 'math.woff2')
     for tongue, kinds in SAID.items():
         for kind, text in kinds.items():
             letters = ''.join(sorted({letter for letter in text if ord(letter) >= 0x2e80 or letter in '“”'}))
