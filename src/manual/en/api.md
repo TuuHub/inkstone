@@ -65,8 +65,8 @@ That is all a list of contents needs. Hugo, Hexo and Astro make their own from t
 They arrive finished: the styles of each kind once, then the block, with what was filled in around it for whoever wants to do more with it.
 
 ```html
-<style>.ink-block.ink-eatery .eatery-title{…}</style>
-<div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}">…</div>
+<style>.ink-block.ink-eatery>.ink-in .eatery-title{…}</style>
+<div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}"><div class="ink-in">…</div></div>
 ```
 
 A site that has a look of its own for some of them gets those as they were written, `<p>[!eatery name="Ah Po" score=4]</p>`, and draws them itself. Name them under Settings, Sites, or in what you ask for:

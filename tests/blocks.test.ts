@@ -90,9 +90,9 @@ test('a template fills in, leaves out and repeats, and says where it is wrong', 
 
 test('a mark reads into its fields, and is checked like any other', () => {
   const { html, css, plain } = drawnFrom('[!eatery name="Ah <Po>" score=4 note="Noon only\nCome early" map=https://maps.example.com/1]');
-  expect(html).toBe('<div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah &lt;Po&gt;&quot;,&quot;score&quot;:&quot;4&quot;,&quot;note&quot;:&quot;Noon only\\nCome early&quot;,&quot;map&quot;:&quot;https://maps.example.com/1&quot;}">'
-    + '<h3 class="eatery-title">Ah &lt;Po&gt;</h3><span>★★★★</span><p>Noon only<br>Come early</p><a href="https://maps.example.com/1">maps.example.com</a></div>');
-  expect(css).toEndWith('.ink-block.ink-eatery .eatery-title{color:teal}');
+  expect(html).toBe('<div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah &lt;Po&gt;&quot;,&quot;score&quot;:&quot;4&quot;,&quot;note&quot;:&quot;Noon only\\nCome early&quot;,&quot;map&quot;:&quot;https://maps.example.com/1&quot;}"><div class="ink-in">'
+    + '<h3 class="eatery-title">Ah &lt;Po&gt;</h3><span>★★★★</span><p>Noon only<br>Come early</p><a href="https://maps.example.com/1">maps.example.com</a></div></div>');
+  expect(css).toEndWith('.ink-block.ink-eatery>.ink-in .eatery-title{color:teal}');
   expect(plain).toBe('<h3>Ah &lt;Po&gt;</h3>★★★★<p>Noon only<br>Come early</p><a href="https://maps.example.com/1">maps.example.com</a>');
   const says = (text: string) => { const check = checkDirective(text, blocks.grammar); return check.status === 'bad' ? check.message : check.status; };
   expect(['[!eatery]', '[!eatery name=a score=9]', '[!eatery name=a score=0]', '[!eatery name=a open=dawn]', '[!eatery name=a map=x]', '[!eatery nam=a]', '[!eatery name=a score=5]'].map(says))
@@ -142,7 +142,7 @@ test('a conversation is drawn in bubbles, and any block of lines may be', () => 
   expect(html).toContain('[a](javascript:1) <a href="https://a.b" rel="noopener">b</a>');
   expect(html.replace(/data-fields="[^"]*"/u, '')).not.toContain('javascript:x');
   expect(plain).toBe('<p><strong>Ada &lt;b&gt;</strong>: <strong>Hi</strong><br>&lt;img src=x onerror=1&gt;</p>\n<p><strong>Ada &lt;b&gt;</strong>: <code>code</code> 👍 2</p>\n<hr>\n<p><strong>me</strong>: [a](javascript:1) <a href="https://a.b">b</a></p>');
-  expect(css).toContain('@container (max-width: 519px){.ink-block.ink-conversation .conversation-conv-thread{');
+  expect(css).toContain('@container (max-width: 519px){.ink-block.ink-conversation>.ink-in .conversation-conv-thread{');
   const mine = { ...NEW_BLOCK, name: 'chat', form: 'lines' as const, line: '{who}: {text}', template: '<b>{{chat}}</b>' };
   expect(troubleIn(mine)).toEqual([]);
   expect(drawnFrom('```chat\na: \uE000chat\n```', blocksOf([mine], none)).html).toContain('<b><div class="chat-conv">');
@@ -286,11 +286,11 @@ test('what is out keeps its look until it is given the new one', async () => {
   expect(await tool('redraw_blocks', { block: 'poem' })).toEqual({ redrawn: 0 });
   expect(await tool('redraw_blocks')).toEqual({ redrawn: 1 });
   const { html } = await read('posts/out');
-  expect(html).toContain('<h2>Ah Po</h2></div>');
+  expect(html).toContain('<h2>Ah Po</h2></div></div>');
   // Also where it stands in another one.
-  expect(html).toContain('<h2>Inner</h2></div>');
+  expect(html).toContain('<h2>Inner</h2></div></div>');
   expect((await read('posts/out?plain')).html).toContain('<h2>Inner</h2>');
-  expect(html).toContain('.ink-block.ink-eatery h2{color:olive}');
+  expect(html).toContain('.ink-block.ink-eatery>.ink-in h2{color:olive}');
   expect(html).not.toContain('teal');
   expect(html).toContain('<p>Before</p><div');
   expect((await read('posts/out?draws=*')).html).toContain('<p>[!eatery name="Ah Po" score=4]</p>');
@@ -300,7 +300,7 @@ test('what is out keeps its look until it is given the new one', async () => {
   // One that is gone leaves what readers have alone.
   expect(await tool('delete', { block: 'eatery' })).toEqual({ deleted: true });
   expect(await tool('redraw_blocks')).toEqual({ redrawn: 0 });
-  expect((await read('posts/out')).html).toContain('<h2>Ah Po</h2></div>');
+  expect((await read('posts/out')).html).toContain('<h2>Ah Po</h2></div></div>');
 });
 
 test('a definition that will not work is not taken', async () => {

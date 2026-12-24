@@ -3,12 +3,10 @@
 // events.ts; here is where to, how often to try, and that the address wants it.
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
 
 import { hash } from './auth.ts';
 import type { Database } from './db.ts';
-import { isInside, leadsOut, namesAreElsewhere } from './face.ts';
+import { askOut } from './face.ts';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -45,26 +43,14 @@ export const isAddress = (value: unknown): value is string => {
   return url?.protocol === 'https:' && !url.username && !url.password && !url.hash;
 };
 
-/**
- * Out into the world only. The name is looked up here and the call goes to what
- * was found, so it cannot lead somewhere else between the two.
- */
+/** Out into the world only. */
 export const sendOut: Send = async (address, headers, body) => {
-  if (!(await leadsOut(address))) throw new HookError('connection_refused');
-  const url = new URL(address);
-  const name = url.hostname;
-  if (!namesAreElsewhere() && !isIP(name.replace(/^\[|\]$/gu, ''))) {
-    const found = await lookup(name).catch(() => null);
-    if (!found || isInside(found.address)) throw new HookError('connection_refused');
-    url.hostname = found.family === 6 ? `[${found.address}]` : found.address;
-  }
   try {
-    const response = await fetch(url, {
-      method: 'POST', redirect: 'manual', body, signal: AbortSignal.timeout(PATIENCE),
-      headers: { ...headers, Host: new URL(address).host }, tls: { serverName: name },
-    } as RequestInit);
+    const response = await askOut(address, { method: 'POST', body, signal: AbortSignal.timeout(PATIENCE), headers });
+    if (!response) throw new HookError('connection_refused');
     return { status: response.status, text: Number(response.headers.get('content-length') ?? 0) > LIMIT ? '' : (await response.text()).slice(0, LIMIT) };
   } catch (error) {
+    if (error instanceof HookError) throw error;
     const { name: kind, code = '' } = error as Error & { code?: string };
     throw new HookError(kind === 'TimeoutError' ? 'timeout' : /CERT|TLS|SSL/u.test(code) ? 'tls_error' : 'connection_refused');
   }

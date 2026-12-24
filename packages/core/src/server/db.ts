@@ -219,6 +219,8 @@ CREATE TABLE IF NOT EXISTS reminders (
   said TEXT NOT NULL
 ) STRICT;
 CREATE TABLE IF NOT EXISTS push_key (key TEXT NOT NULL) STRICT;
+/* Signs what a browser shows that was told the code of a link. */
+CREATE TABLE IF NOT EXISTS link_key (key TEXT NOT NULL) STRICT;
 /* What each of them knows of already, and where on earth they are. */
 CREATE TABLE IF NOT EXISTS reminded (
   person TEXT PRIMARY KEY,
@@ -470,6 +472,8 @@ CREATE TABLE IF NOT EXISTS wants (
   input TEXT NOT NULL,
   /* The one it is about, if it is about one. */
   post TEXT,
+  /* What the names in it stood for when it was asked for, by id. */
+  meant TEXT,
   at INTEGER NOT NULL,
   /* waits, doing, done, failed or no */
   state TEXT NOT NULL DEFAULT 'waits',
@@ -543,6 +547,7 @@ const SINCE: Record<string, Record<string, string>> = {
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
   people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT', places: 'TEXT', agents: 'INTEGER NOT NULL DEFAULT 0', met: 'INTEGER NOT NULL DEFAULT 1' },
   agents: { spaces: 'TEXT', without: 'TEXT', asks: 'TEXT' },
+  wants: { meant: 'TEXT' },
   // What it was for, in the agent's words.
   agent_edits: { why: "TEXT NOT NULL DEFAULT ''" },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
@@ -589,6 +594,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
+  db.exec('INSERT INTO link_key (key) SELECT lower(hex(randomblob(32))) WHERE NOT EXISTS (SELECT 1 FROM link_key)');
   db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug)');
   // Whatever was out before addresses were kept.
   db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
@@ -597,4 +603,4 @@ export function prepare<Of extends Database>(db: Of): Of {
 }
 
 /** What is this server's own. Copies go to other places, and keys and addresses that are as good as keys do not go along. */
-export const NOT_COPIED = ['speech_keys', 'locked_keys', 'ways', 'reminders', 'push_key'];
+export const NOT_COPIED = ['speech_keys', 'locked_keys', 'ways', 'reminders', 'push_key', 'link_key'];

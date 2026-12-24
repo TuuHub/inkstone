@@ -50,6 +50,41 @@ export async function leadsOut(address: string, find: typeof lookup = lookup): P
   }
 }
 
+/** At this address, whatever a name says a moment later. */
+export type Found = { address: string; family: number };
+export function calling(address: string, { address: ip, family }: Found): [URL, RequestInit] {
+  const url = new URL(address);
+  const { host, hostname: name } = url;
+  url.hostname = family === 6 ? `[${ip}]` : ip;
+  // Another name can be at the same address, and is not to get this one's line.
+  return [url, { headers: { Host: host }, keepalive: false, tls: { serverName: name.replace(/\.$/u, '') } } as RequestInit];
+}
+
+/**
+ * Asks for what is at one address out in the world, or null for one in here. The name is looked up once and the
+ * call goes to what was found, so it cannot lead somewhere else between the two. What it is sent on to is not
+ * gone after.
+ */
+export async function askOut(address: string, init: RequestInit): Promise<Response | null> {
+  let found: Found[] = [];
+  const isOut = await leadsOut(address, (async (name: string, options: { all: true }) => { found = await lookup(name, options); return found; }) as unknown as typeof lookup);
+  if (!isOut) return null;
+  // Written as a number, or a name that a proxy looks up.
+  if (!found.length || namesAreElsewhere()) return fetch(address, { ...init, redirect: 'manual' });
+  let trouble: unknown;
+  for (const one of found) {
+    const [url, call] = calling(address, one);
+    try {
+      return await fetch(url, { ...init, ...call, redirect: 'manual', headers: { ...init.headers as Record<string, string>, ...call.headers as Record<string, string> } });
+    } catch (error) {
+      trouble = error;
+      // It may have more than one, and this network not the way to each. What was sent is not sent twice.
+      if (init.signal?.aborted || (init.method ?? 'GET') !== 'GET') break;
+    }
+  }
+  throw trouble;
+}
+
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', mdash: '—', ndash: '–', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };
 export const plain = (text: string | null | undefined, most: number) => [...(text ?? '')
   .replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/giu, (whole, hex?: string, number?: string, name?: string) => {
@@ -117,8 +152,8 @@ export async function readFace(html: string, address: string): Promise<LinkFace>
 export async function fetchOut(address: string, signal: AbortSignal, headers: Record<string, string>): Promise<{ response: Response; at: string } | null> {
   let at = address;
   for (let hop = 0; hop < HOPS; hop += 1) {
-    if (!await leadsOut(at)) return null;
-    const response = await fetch(at, { redirect: 'manual', signal, headers: { 'User-Agent': AS, ...headers } });
+    const response = await askOut(at, { signal, headers: { 'User-Agent': AS, ...headers } });
+    if (!response) return null;
     const next = response.headers.get('location');
     if (response.status < 300 || response.status >= 400 || !next) return { response, at };
     await response.body?.cancel();

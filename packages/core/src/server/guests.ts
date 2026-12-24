@@ -2,6 +2,8 @@
 // and, where the owner lets them, say something in the margin under a name they
 // give. Nobody checks that name, so it is only ever shown as a guest's.
 
+import { createHmac } from 'node:crypto';
+
 import { ID, byPlace, isByHand, type Post, type Remark, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import type { GuestNote, GuestRemark } from '../shared/protocol.ts';
 import { findPlace, findWords, makePlace, type Quoted, type Range } from '../../../text/src/places.ts';
@@ -89,10 +91,13 @@ export class Guests {
     return { shared, all, space, pages, turn: markOf(JSON.stringify([shared, space?.name, pages])) };
   }
 
+  /** What a browser shows that was told the code. Whoever has the link knows its key, so it is signed: else they could make one for every code there is. */
+  private proofOf = (key: string, code: string) => createHmac('sha256', this.db.query<{ key: string }, []>('SELECT key FROM link_key').get()!.key).update(`${key} ${code}`).digest('hex');
+
   /** Whether a link asks nothing, or was told its code here before. Another code since then is asked for again. */
   opens({ key, code }: Shared, request: Request): boolean {
     if (!code) return true;
-    return request.headers.get('cookie')?.split(/;\s*/u).includes(`${opened(key)}=${hash(`${key} ${code}`)}`) ?? false;
+    return request.headers.get('cookie')?.split(/;\s*/u).includes(`${opened(key)}=${this.proofOf(key, code)}`) ?? false;
   }
 
   /** The cookie for the right code. So many wrong ones in a minute, and nobody new gets in until it is over. */
@@ -102,7 +107,7 @@ export class Guests {
       this.slow(`code ${key}`, PACE.code);
       return 'code';
     }
-    return `${opened(key)}=${hash(`${key} ${code}`)}; Path=/api/note; HttpOnly; SameSite=Lax; Max-Age=${YEAR_S}${this.secure ? '; Secure' : ''}`;
+    return `${opened(key)}=${this.proofOf(key, code)}; Path=/api/note; HttpOnly; SameSite=Lax; Max-Age=${YEAR_S}${this.secure ? '; Secure' : ''}`;
   }
 
   // --- Who it is --------------------------------------------------------------------

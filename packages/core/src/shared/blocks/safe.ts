@@ -138,30 +138,40 @@ export function safeHtml(source: string, prefix: string, slots: Record<string, s
 const BAD = /(?:url|image-set|src|element|paint)\s*\(|expression|javascript:|behavior|-moz-binding|@|[<>{}]|\\/iu;
 const GOOD_URL = /url\(\s*(?:"(https:\/\/[^"\\)]*|data:image\/[^"\\)]*)"|'(https:\/\/[^'\\)]*|data:image\/[^'\\)]*)'|(https:\/\/[^\s"'\\)]*|data:image\/[^\s"'\\)]*))\s*\)/giu;
 const isGood = (name: string, value: string) =>
-  /^(?:--[\w-]+|-?[a-z][a-z-]*)$/iu.test(name) && !BAD.test(value.replace(GOOD_URL, '').replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/gu, '')) && !(name.toLowerCase() === 'position' && /fixed|sticky/iu.test(value));
+  /^(?:--[\w-]+|-?[a-z][a-z-]*)$/iu.test(name) && !BAD.test(value.replace(GOOD_URL, '').replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/gu, '')) && (name.toLowerCase() !== 'position' || /^(?:static|relative|absolute)(?:\s*!\s*important)?$/iu.test(value));
 
-/** Splits at `mark` where it is not inside brackets or quotes. */
+const CLOSED: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+
+/**
+ * Splits at `mark` where it is not inside brackets or quotes, as a browser does: a bracket that closes nothing
+ * is nothing, and a quote ends with its line. What leaves something open is left out, or it would take in what
+ * comes after it.
+ */
 function split(text: string, mark: string): string[] {
   const parts: string[] = [];
-  let [depth, quote, from] = [0, '', 0];
+  const open: string[] = [];
+  let [quote, from, isTorn] = ['', 0, false];
+  const part = (to: number) => { if (!isTorn) parts.push(text.slice(from, to)); from = to + 1; isTorn = false; };
   for (let index = 0; index < text.length; index += 1) {
     const letter = text[index]!;
-    if (quote) { if (letter === '\\') index += 1; else if (letter === quote) quote = ''; }
+    if (quote) { if (letter === '\\') index += 1; else if (letter === quote) quote = ''; else if (/[\n\r\f]/u.test(letter)) { quote = ''; isTorn = true; } }
     else if (letter === '"' || letter === "'") quote = letter;
-    else if ('([{'.includes(letter)) depth += 1;
-    else if (')]}'.includes(letter)) depth -= 1;
-    else if (letter === mark && depth === 0) { parts.push(text.slice(from, index)); from = index + 1; }
+    else if (letter in CLOSED) open.push(CLOSED[letter]!);
+    else if (letter === open.at(-1)) open.pop();
+    else if (letter === mark && !open.length) part(index);
   }
-  return [...parts, text.slice(from)];
+  if (!quote && !open.length) part(text.length);
+  return parts;
 }
 
-function declarations(body: string): string {
-  return themed(split(body, ';').flatMap((one) => {
-    const colon = one.indexOf(':');
-    const [name, value] = [one.slice(0, colon).trim(), one.slice(colon + 1).trim()];
-    return colon > 0 && value && isGood(name, value) ? [`${name}:${value}`] : [];
-  }).join(';'));
-}
+const declared = (body: string): string[] => split(body.replace(/\/\*[\s\S]*?(?:\*\/|$)/gu, ' '), ';').flatMap((one) => {
+  const colon = one.indexOf(':');
+  const [name, value] = [one.slice(0, colon).trim(), one.slice(colon + 1).trim()];
+  return colon > 0 && value && isGood(name, value) ? [`${name}:${value}`] : [];
+});
+const declarations = (body: string): string => themed(declared(body).join(';'));
+/** Room around a block. Less than none would draw it over what is beside it. */
+const ROOM = /^margin(?:-[a-z-]+)?:(?:(?:auto|\d*\.?\d+(?:[a-z]+|%)?|var\(--ink-[\w-]+\))(?:\s+|(?=!|$))){1,4}(?:!\s*important)?$/iu;
 
 interface Rule { head: string; body: string; block: boolean }
 
@@ -204,14 +214,14 @@ function selector(one: string, root: string, prefix: string): string | null {
   return whole.includes(root) ? whole : null;
 }
 
-/** A sheet that touches nothing outside `root`. */
-export function safeCss(source: string, root: string, prefix: string): string {
+/** A sheet that touches nothing outside `root`. `box`: what is around that, and has its margins. */
+export function safeCss(source: string, root: string, prefix: string, box = ''): string {
   // A `<` is a comparison, or it could be the end of the sheet.
   const css = source.replace(/\/\*[\s\S]*?(?:\*\/|$)/gu, ' ').replace(/<(?![\s=\d])/gu, '');
   return rules(css).map(({ head, body, block }) => {
-    if (!block) return '';
+    if (!block || !split(head, ';').length) return '';
     if (/^@(?:media|supports|container)\b/iu.test(head)) {
-      const inner = /[<{}\\]|url\s*\(/iu.test(head.replace(/<=?/gu, '')) ? '' : safeCss(body, root, prefix);
+      const inner = /[<{}\\]|url\s*\(/iu.test(head.replace(/<=?/gu, '')) ? '' : safeCss(body, root, prefix, box);
       return inner && `${head}{${inner}}`;
     }
     if (/^@keyframes\s+[\w-]+$/iu.test(head)) {
@@ -222,12 +232,15 @@ export function safeCss(source: string, root: string, prefix: string): string {
     const heads = split(head, ',').flatMap((one) => selector(one, root, prefix) ?? []);
     if (!heads.length) return '';
     // Rules inside a rule stand after it, on their own.
+    const isRoot = Boolean(box) && heads.every((one) => one === root);
     const own = body.replace(/[^;{}]*\{[\s\S]*\}/u, '');
     const inner = own === body ? '' : rules(body).filter((rule) => rule.block)
-      .map((rule) => (rule.head.startsWith('@') ? safeCss(`${rule.head}{&{${rule.body}}}`, heads[0]!, prefix)
+      .map((rule) => (rule.head.startsWith('@') ? safeCss(`${rule.head}{&{${rule.body}}}`, heads[0]!, prefix, isRoot ? box : '')
         : safeCss(`${split(rule.head, ',').map((part) => (part.includes('&') ? part : `& ${part}`)).join(',')}{${rule.body}}`, heads.length > 1 ? `:is(${heads.join(',')})` : heads[0]!, prefix))).join('');
-    const said = declarations(own);
-    return `${said && `${heads.join(',')}{${said}}`}${inner}`;
+    const all = declared(own);
+    const room = isRoot ? themed(all.filter((one) => ROOM.test(one)).join(';')) : '';
+    const said = themed(all.filter((one) => !isRoot || !ROOM.test(one)).join(';'));
+    return `${room && `${box}{${room}}`}${said && `${heads.join(',')}{${said}}`}${inner}`;
   }).join('');
 }
 

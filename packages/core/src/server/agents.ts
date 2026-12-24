@@ -30,7 +30,7 @@ import type { Events } from './events.ts';
 import type { Exports } from './export.ts';
 import { isKind, KINDS } from './sheets/index.ts';
 import type { Guests } from './guests.ts';
-import { libraryTools, linkTo, nameOf, sees, spaceOf, type Own } from './library-tools.ts';
+import { libraryTools, linkTo, nameOf, sees, spaceNamed, spaceOf, tagNamed, type Own } from './library-tools.ts';
 import { Mistake, missing } from './mistake.ts';
 import type { Links } from './links.ts';
 import type { Notices } from './notices.ts';
@@ -1283,7 +1283,11 @@ export class Agents {
 
   /** Leaves it to the owner to say whether it is done. */
   private put(tool: Tool, input: Input, agent: Agent): Done {
-    const { text, bad, state } = this.wants.put(agent, tool.name, input, () => (input.post !== undefined ? this.post(input, agent).id : input.comment !== undefined ? this.thread(input.comment, agent).post : null));
+    const { text, bad, state } = this.wants.put(agent, tool.name, input, () => {
+      const post = input.post !== undefined ? this.post(input, agent).id : input.comment !== undefined ? this.thread(input.comment, agent).post : null;
+      const [space, tag] = [input.space === undefined ? null : spaceNamed(this.store, input.space, agent), input.tag === undefined ? null : tagNamed(this.store, input.tag)];
+      return { post, meant: { ...(space ? { space: space.id } : {}), ...(tag ? { tag: tag.id } : {}) } };
+    });
     return bad ? { wrong: text, why: state === 'no' ? 'refused' : 'invalid' } : { value: JSON.parse(text) as unknown, waits: state === 'waits' };
   }
 

@@ -139,7 +139,9 @@ export const fieldsOf = ({ given, title, by, lines }: BlockData): Record<string,
 export function draw(data: BlockData, block: BlockFields): Drawn {
   const { name } = block;
   // Both names, so that what a theme says of every link and picture does not go before it.
-  const root = `.ink-block.ink-${name}`;
+  const box = `.ink-block.ink-${name}`;
+  // What its author can say something of. The box around it is not theirs, and lets nothing out but a shadow.
+  const root = `${box}>.ink-in`;
   const values = valuesOf(block.fields, data.given);
   // Not found, or not asked for yet: Apple still knows it by its number.
   const song: Scope = name === 'music' ? { ...data.song, song: data.song?.title || (data.given.id ? 'Apple Music' : '♪'), url: data.song?.url || (data.given.id ? `https://music.apple.com/us/song/${data.given.id}` : '') } : {};
@@ -169,8 +171,8 @@ export function draw(data: BlockData, block: BlockFields): Drawn {
     plain = bare(from(block.plain || block.template, 'plain'));
   }
   return {
-    html: `<div class="ink-block ink-${name}" data-block="${name}" data-fields="${escapeHtml(JSON.stringify(fieldsOf(data)))}">${body.replace(/\s*\n\s*/gu, '\n').trim()}</div>`,
-    css: `${themed(`${root}{position:relative;margin:var(--ink-space) 0;font-family:var(--ink-font)}`)}${root},${root} *{box-sizing:border-box}${tight(safeCss(block.css, root, `${name}-`))}`,
+    html: `<div class="ink-block ink-${name}" data-block="${name}" data-fields="${escapeHtml(JSON.stringify(fieldsOf(data)))}"><div class="ink-in">${body.replace(/\s*\n\s*/gu, '\n').trim()}</div></div>`,
+    css: `${themed(`${box}{contain:paint;overflow-clip-margin:1rem;margin:var(--ink-space) 0;font-family:var(--ink-font)}`)}${box},${box} *{box-sizing:border-box}${root}{position:relative}${tight(safeCss(block.css, root, `${name}-`, box))}`,
     plain,
     ...(problem ? { problem } : {}),
   };

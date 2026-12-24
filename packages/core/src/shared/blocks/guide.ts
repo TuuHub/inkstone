@@ -80,7 +80,7 @@ Fields work in all three. Take \`mark\` unless there are several of something or
 ## Styles
 
 - They only reach this block. Plain selectors such as \`h3\` are fine; \`&\` is the box around it all, which already has room above and below.
-- \`@media\`, \`@container\` and \`@keyframes\` work. \`@import\`, \`@font-face\` and \`position: fixed\` do not.
+- \`@media\`, \`@container\` and \`@keyframes\` work. \`@import\`, \`@font-face\` and \`position: fixed\` do not. Nothing shows outside the box but a little of a shadow.
 - It stands in the middle of somebody's article, on a site you do not know: any typeface, light or dark, from 320 to 800 pixels wide. So:
   - Set no typeface. Give sizes in \`em\`.
   - Take colours and corners from the site: \`var(--ink-fill)\` behind a card, \`var(--ink-line)\` for lines, \`var(--ink-soft)\` for quieter words, \`var(--ink-accent)\` for the one thing that stands out, \`var(--ink-radius)\` for corners. Each follows the site's theme, light and dark, and stands in for itself where the site says nothing: write them just so, without a second value. Never put words on the accent.
