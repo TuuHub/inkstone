@@ -1047,7 +1047,7 @@ test('a note is read by whoever has its link, and guests speak under a name they
   expect((await at(first.key, '', { headers: { 'if-none-match': tag } })).status).toBe(304);
 
   // Where they saw it, or where those words are by now.
-  const { findPlace } = await import('#core/shared/text/places.ts');
+  const { findPlace } = await import('#text/places.ts');
   const place = { at: { from: 16, to: 20 }, quote: '带上钥匙' };
   expect(await (await say({ text: '车钥匙呢？', ...place })).json()).toEqual({ error: 'name' });
   const said = await say({ text: '车钥匙呢？', name: ' 小林\n', ...place });

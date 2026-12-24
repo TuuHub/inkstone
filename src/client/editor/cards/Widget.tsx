@@ -5,10 +5,10 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import type { Width } from '#core/shared/text/cards.ts';
+import type { Width } from '#text/cards.ts';
 import { widgetPrompt } from '#core/shared/text/widget-guide.ts';
-import { said, widgetName, WidgetNode } from '#core/shared/text/widgets.ts';
-import { t } from '#core/shared/words.ts';
+import { widgetName, WidgetNode } from '#core/shared/text/widgets.ts';
+import { said, t } from '#core/shared/words.ts';
 import { codeIn, hold, kindOf, roomFor, SANDBOX } from '#widgets/host.ts';
 import { api } from '../../api.ts';
 import { useWorld } from '../../library.tsx';

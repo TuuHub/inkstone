@@ -60,6 +60,8 @@ h3 { margin: 0; }
 
 There are three ways to write one: a line, `[!eatery …]`; a code block in its language, for one thing per line; and a quote that begins with `[!poem] Title`, for text with everything text can have.
 
+In a block of lines whose shape is `{who}: {text}`, `{{chat}}` draws them as the built-in conversation does, with sides, faces and reactions.
+
 A block cannot bring a script, reach outside its own box, or style anything but itself, so one from somebody else is safe to take in. To give yours away, choose **Export** in its menu.
 
 ## Widgets

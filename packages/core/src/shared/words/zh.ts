@@ -1015,6 +1015,8 @@ export const zh = {
   'Conversation': '对话',
   'Names': '名字',
   'Faces': '头像',
+  'Tinted bubbles': '气泡带颜色',
+  'Reactions': '回应',
   'Own side': '自己这边',
   'Poem': '诗',
   'Centred': '居中',

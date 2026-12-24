@@ -10,8 +10,8 @@ import type { App } from '#core/server/app.ts';
 import { OWNER } from '#core/server/auth.ts';
 import { takeBlock } from '#core/shared/blocks/file.ts';
 import { bodyId, dayOf, MAIN, NEW_REMARK, SETTINGS, type Post, type Writable } from '#core/shared/model.ts';
-import type { Picture } from '#core/shared/text/cards.ts';
-import { findWords, makePlace } from '#core/shared/text/places.ts';
+import type { Picture } from '#text/cards.ts';
+import { findWords, makePlace } from '#text/places.ts';
 import { linkTo } from '#core/shared/text/posts.ts';
 import { AGENT, AGENT_ASKS, AGENT_DOES, authorsHere, CLUB_SAYS, CONVENTIONS, fortyDays, FRIEND, GUEST, LISTENER, MORE_AGENTS, nameOf, OWNER_HERE, PLAYED, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, THREADS } from './library.ts';
 import { blockIn, chosenIn } from './blocks.ts';
@@ -122,6 +122,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
   // --- What stands around ------------------------------------------------------------
 
   for (const song of SONGS) store.db.query('INSERT INTO songs (key, song, at) VALUES (?, ?, ?)').run(`:${song.id}`, JSON.stringify(song), Date.now());
+  store.db.query('INSERT INTO films (id, film, at) VALUES (?, ?, ?)').run('aqz-KE-bpKQ', JSON.stringify({ title: 'Big Buck Bunny', channel: 'Blender', channelUrl: 'https://www.youtube.com/@BlenderOfficial' }), Date.now());
   put('settings', SETTINGS, { ...SETTINGS_HERE, languages: spoken === 'en' ? ['en', 'zh'] : ['zh', 'en'], authors: [...authorsHere(spoken), ...Object.entries(PLAYED).map(([person, one]) => ({ id: one.author, name: one[spoken], url: '', avatar: '', bio: '', person }))] }, 'update');
   auth.setPerson(OWNER, OWNER_HERE[spoken], OWNER_HERE.email, find(OWNER_HERE.avatar));
   for (const [person, { email, avatar }] of Object.entries(PLAYED)) store.db.query("INSERT INTO people (id, name, email, created_at, may, let_in, avatar) VALUES (?, ?, ?, ?, 'write', ?, ?)").run(person, nameOf(person, spoken), email, '2026-06-01T09:00:00+08:00', store.last(), avatar);

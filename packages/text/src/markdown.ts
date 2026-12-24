@@ -5,9 +5,9 @@ import type { JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import type { CalloutColor } from './cards.ts';
-import { CJK } from '../../../../tiptap/src/cjk.ts';
+import { CJK } from '../../tiptap/src/cjk.ts';
 import { placed, saidMaths } from './maths.ts';
-import { parseMusicDirective, type SongSource } from './music-input.ts';
+import { parseMusicDirective, type SongSource } from './songs.ts';
 import { REFERENCES } from './paper.ts';
 
 const wide = new RegExp(`[${CJK}]`, 'u');
@@ -143,8 +143,8 @@ function readDetails(source: string): { raw: string; summary: string; inside: st
  * One wave strikes words out as two do, but `3~5 天，7~9 元` has two that only say
  * from and to. A single one counts where there is no letter on its far side.
  *
- * And markup among the lines is kept whole, for `outside/text.ts` to read as the
- * blocks it stands for, where there is a browser to do it.
+ * And markup among the lines is kept whole, to be read as the blocks it stands
+ * for where there is a browser to do it.
  */
 export function teachMarkdown(marked: unknown): void {
   // Each paragraph asks where the next block of ours begins, and each few words where

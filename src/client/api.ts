@@ -8,7 +8,7 @@ import type { GuestNote } from '#core/shared/protocol.ts';
 import type { Says } from '#core/shared/says.ts';
 import type { Reading as Spoken, SpeechSettings } from '#core/shared/speech.ts';
 import type { Maker } from '#speech/voices.ts';
-import type { LinkFace } from '#core/shared/text/cards.ts';
+import type { LinkFace } from '#text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '#core/shared/text/grammar.ts';
 import type { WidgetWish } from '#core/shared/text/widget-guide.ts';
 import type { Sum, Use } from '#core/shared/usage.ts';

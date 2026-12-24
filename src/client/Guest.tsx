@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
 import { NEW_PREFS } from '#core/shared/prefs.ts';
-import { wordsIn } from '#core/shared/text/markdown.ts';
+import { wordsIn } from '#text/markdown.ts';
 import { t } from '#core/shared/words.ts';
 import { api, Refused } from './api.ts';
 import { placesOf } from './editor/remarks.ts';

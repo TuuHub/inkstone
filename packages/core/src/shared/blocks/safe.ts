@@ -3,7 +3,7 @@
 // holds no scripts, it cannot reach past its own box, and it is always whole,
 // whatever its author left open.
 
-import { themed } from './theme.ts';
+import { themed } from '../../../../text/src/theme.ts';
 
 const HTML = 'a abbr address article aside audio b bdi bdo blockquote br caption cite code col colgroup data dd del details dfn div dl dt em figcaption figure footer h2 h3 h4 h5 h6 header hr i img ins kbd li mark meter ol p picture pre progress q rp rt ruby s samp section small source span strong sub summary sup table tbody td tfoot th thead time tr u ul var video wbr';
 const DRAWN = 'circle defs ellipse g line lineargradient path polygon polyline radialgradient rect stop svg text tspan';
@@ -18,7 +18,7 @@ const SILENT = 'script style template textarea title noscript iframe object embe
 
 const ANYWHERE = new Set('class dir hidden lang role style title'.split(' '));
 const ON: Record<string, string> = {
-  a: 'href target rel', img: 'src alt width height loading decoding srcset sizes', source: 'src srcset sizes type media width height',
+  a: 'href target rel', img: 'src alt width height loading decoding srcset sizes referrerpolicy', source: 'src srcset sizes type media width height',
   video: 'src poster controls loop muted playsinline preload width height', audio: 'src controls loop preload', time: 'datetime', data: 'value', q: 'cite', blockquote: 'cite',
   ol: 'start type reversed', li: 'value', td: 'colspan rowspan', th: 'colspan rowspan scope', col: 'span', colgroup: 'span', details: 'open name', meter: 'value min max low high optimum', progress: 'value max',
 };

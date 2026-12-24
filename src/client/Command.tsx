@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import { isLent, MAIN, langsOf, postOfBody, type Post } from '#core/shared/model.ts';
-import { saidMaths } from '#core/shared/text/maths.ts';
+import { saidMaths } from '#text/maths.ts';
 import { t, titled } from '#core/shared/words.ts';
 import { seek } from './FindBar.tsx';
 import { newTitled } from './conventions.tsx';

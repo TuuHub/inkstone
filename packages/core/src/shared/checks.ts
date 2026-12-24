@@ -7,7 +7,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { BlockField } from './blocks/define.ts';
 import { answerTo, ownKey, whyNotAnswer } from './fields.ts';
 import { inLang, said, type Post } from './model.ts';
-import type { Picture } from './text/cards.ts';
+import type { Picture } from '../../../text/src/cards.ts';
 import type { DirectiveGrammar } from './text/grammar.ts';
 import { linkedIn } from './text/posts.ts';
 import { findProblems } from './text/problems.ts';

@@ -5,7 +5,7 @@
 import { defaultTreeAdapter as tree, html as names, parse, parseFragment, serialize, type DefaultTreeAdapterMap as Map5 } from 'parse5';
 
 import { codeHtml } from '../shared/text/code.ts';
-import { withFootnotes } from './body.ts';
+import { withFootnotes } from '../../../text/src/footnotes.ts';
 import { AS_IT_IS } from './reader.ts';
 
 type Node = Map5['node'];

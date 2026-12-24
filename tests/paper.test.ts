@@ -6,13 +6,14 @@ import { bodyOf } from '#core/server/body.ts';
 import { configFrom } from '#core/server/config.ts';
 import { openDatabase } from '#core/server/machine.ts';
 import { Sites } from '#core/server/sites.ts';
+import { Films } from '#core/server/films.ts';
 import { Songs } from '#core/server/songs.ts';
 import { Store } from '#core/server/store.ts';
 import { Texts } from '#core/server/text.ts';
 import { grammarFor } from '#core/shared/text/grammar.ts';
-import { isTex } from '#core/shared/text/maths.ts';
+import { isTex } from '#text/maths.ts';
 import { findProblems } from '#core/shared/text/problems.ts';
-import { lineOf, readBibtex } from '#core/shared/text/works.ts';
+import { lineOf, readBibtex } from '#text/works.ts';
 
 const texts = new Texts([]);
 const read = (markdown: string) => {
@@ -133,8 +134,33 @@ const shelfFor = (): Shelf => {
   const db = openDatabase(':memory:');
   const store = new Store(db);
   const config = configFrom({}, { ORIGIN: 'http://localhost:4680' });
-  return new Shelf(store, texts, config, new Songs(db, config, new Sites(store, config)));
+  return new Shelf(store, texts, config, new Songs(db, config, new Sites(store, config)), new Films(db));
 };
+
+test('a film whose name is known goes out as a card, and to feeds as the player', async () => {
+  const real = globalThis.fetch;
+  const asked: string[] = [];
+  let answer = () => new Response('', { status: 404 });
+  globalThis.fetch = Object.assign(async (address: string | URL | Request) => { asked.push(String(address)); return answer(); }, { preconnect: real.preconnect });
+  try {
+    const shelf = shelfFor();
+    const out = async (markdown: string) => { const doc = read(markdown); await shelf.ready([doc]); return shelf.finish(doc); };
+    const film = ':::embed {src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?start=9"}\nBelow it\n:::';
+    expect((await out(film)).html).not.toContain('srcdoc');
+    answer = () => Response.json({ title: 'Rain <1> "$&"', author_name: 'Ada', author_url: 'https://www.youtube.com/@ada' });
+    const { html, blocks } = await out(film);
+    expect(html).toContain('<iframe src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?start=9" srcdoc="');
+    expect(html).toContain('title="Rain &lt;1&gt; &quot;$&amp;&quot;"');
+    expect(html).toMatch(/<\/iframe><figcaption>Below it<\/figcaption>/u);
+    expect(html.match(/<iframe/gu)).toHaveLength(1);
+    expect(blocks.find(({ name }) => name === 'film')!.plain).not.toContain('srcdoc');
+    // Asked once, and never about anybody else's page.
+    await out(film);
+    expect((await out(':::embed {src="https://player.vimeo.com/video/1" title="A"}\n:::')).html).not.toContain('srcdoc');
+    expect(asked).toHaveLength(2);
+    expect((await out(film.replace('"}', '" title="Mine"}'))).html).toContain('title="Mine"');
+  } finally { globalThis.fetch = real; }
+});
 
 test('a heading that is referred to has a name, and is shown with its number', () => {
   const markdown = '## Limits {#sec:limits}\n\nWords.\n\n## Sums\n\nAs in [@sec:limits].';

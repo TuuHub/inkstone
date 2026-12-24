@@ -5,9 +5,9 @@ import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
 import { markOf, type DirectiveGrammar } from '#core/shared/text/grammar.ts';
-import { isTex } from '#core/shared/text/maths.ts';
-import { settle, teachMarkdown } from '#core/shared/text/markdown.ts';
-import { parseMusicDirective, type SongSource } from '#core/shared/text/music-input.ts';
+import { isTex } from '#text/maths.ts';
+import { settle, teachMarkdown } from '#text/markdown.ts';
+import { parseMusicDirective, type SongSource } from '#text/songs.ts';
 import { bring, settleHeadings } from '#import/bring.ts';
 import { pairedNotes } from '#import/notes.ts';
 import { settleOffice, takePasted } from '#import/office.ts';

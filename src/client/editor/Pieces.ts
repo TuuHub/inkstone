@@ -9,7 +9,7 @@ import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Editor
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
 import { blockIn, drawFound } from '#core/shared/blocks/draw.ts';
-import { pairsIn } from '#core/shared/blocks/read.ts';
+import { pairsIn } from '#text/directives.ts';
 import { checkDirective } from '#core/shared/text/directives.ts';
 import { changesShown } from '#tiptap/index.ts';
 import { rise } from '../keyboard.ts';

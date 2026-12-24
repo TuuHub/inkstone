@@ -8,7 +8,7 @@ import { BLOCK_CHECKS, BLOCK_NAME, FRAME, GIVEN, NEW_BLOCK, troubleIn, type Bloc
 import { blocksOf, drawFound, drawNode, exampleOf, type DrawnNode } from '#core/shared/blocks/draw.ts';
 import { readBlock, writeBlock, type FileTrouble } from '#core/shared/blocks/file.ts';
 import { promptFor } from '#core/shared/blocks/guide.ts';
-import { pairsIn, writeMark } from '#core/shared/blocks/read.ts';
+import { pairsIn, writeMark } from '#text/directives.ts';
 import { hostsIn } from '#core/shared/blocks/safe.ts';
 import { STARTS } from '#core/shared/blocks/starts.ts';
 import { checkDirective } from '#core/shared/text/directives.ts';

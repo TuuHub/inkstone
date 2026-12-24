@@ -2,22 +2,11 @@
 
 import type { JSONContent } from '@tiptap/core';
 
+import { pairsIn, type Given } from '../../../../text/src/directives.ts';
 import type { BlockField, BlockFields } from './define.ts';
 import type { Value } from './template.ts';
 
-export type Given = Record<string, string>;
 export interface Line { [name: string]: string | string[] | boolean }
-
-/** One value, so that it reads back as it is. */
-const quoted = (value: string) => (/^[^\s"'\]=“”]+$/u.test(value) ? value : value.includes('"') ? (value.includes("'") ? `"${value.replaceAll('"', '”')}"` : `'${value}'`) : `"${value}"`);
-export const writeMark = (name: string, given: Given): string => `[!${[name, ...Object.entries(given).filter(([, value]) => value !== '').map(([key, value]) => `${key}=${quoted(value)}`)].join(' ')}]`;
-
-const PAIR = /([a-z][a-z0-9-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+))/giu;
-/** The `key=value` pairs in some text, right or not. */
-export const pairsIn = (text: string): Given => Object.fromEntries([...text.matchAll(PAIR)].map(([, key, double, single, bare]) => [key!.toLowerCase(), double ?? single ?? bare ?? '']));
-
-/** Half way through a `[!mark key="…"]`, whose quotes have to stay as they are. */
-export const inMark = (before: string): boolean => /\[!?[^\]\n]*=$|\[![^\]\n]*$/u.test(before);
 
 /** Every field a template can ask for: what was given, or what stands there otherwise. */
 export function valuesOf(fields: BlockField[], given: Given): Record<string, Value> {
@@ -185,39 +174,6 @@ export function readQuote(node: JSONContent, block: Pick<BlockFields, 'fields'>)
 }
 
 // --- Addresses ----------------------------------------------------------------------
-
-const bare = (host: string) => host.replace(/^www\./u, '');
-
-/** What an address says about the fields, when it is of the kind the pattern describes. */
-export function fromAddress(address: string, pattern: string): Given | null {
-  // Braces are not letters an address may have.
-  const marks: string[] = [];
-  const shape = URL.parse(pattern.replace(/\{([a-z][a-z0-9-]*)\}/giu, (_, key: string) => `zz${marks.push(key.toLowerCase()) - 1}zz`));
-  const url = URL.parse(address.trim());
-  if (!shape || !url || !/^https?:$/u.test(url.protocol) || bare(shape.host) !== bare(url.host)) return null;
-  const given: Given = {};
-  const take = (wanted: string, there: string): boolean => {
-    const keys: string[] = [];
-    const source = wanted.split(/zz(\d+)zz/u).map((part, index) => {
-      if (index % 2) { keys.push(marks[Number(part)]!); return '([^/]+?)'; }
-      return part.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&');
-    }).join('');
-    const match = there.match(new RegExp(`^${source}$`, 'iu'));
-    if (!match) return false;
-    keys.forEach((key, index) => { given[key] = match[index + 1]!; });
-    return true;
-  };
-  let path: string;
-  try { path = decodeURIComponent(url.pathname); } catch { path = url.pathname; }
-  if (!take(shape.pathname.replace(/\/$/u, ''), path.replace(/\/$/u, ''))) return null;
-  for (const [key, wanted] of shape.searchParams) {
-    const there = url.searchParams.get(key);
-    // What may be left out may be left out there too.
-    if (there === null && /^zz\d+zz$/u.test(wanted) && shape.searchParams.size > 1) continue;
-    if (there === null || !take(wanted, there)) return null;
-  }
-  return marks.length === 0 || Object.keys(given).length ? given : null;
-}
 
 /** The frame's address with its blanks filled in. What was left empty is left out. */
 export function frameOf(pattern: string, values: Record<string, Value>): string | null {
