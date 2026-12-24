@@ -1134,7 +1134,7 @@ export class Sync {
     socket.onopen = () => void begun.then(() => this.recall()).then(() => {
       if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) return;
       const rev = [...this.meta.values()].reduce((last, meta) => Math.max(last, meta.rev), 0);
-      socket.send(JSON.stringify({ type: 'hello', sync: this.lastSync, db: this.db, blocks: BLOCKS, run: this.run, rev, reach: this.reach, many: true, ...this.known() }));
+      socket.send(JSON.stringify({ type: 'hello', ...(this.old ? { sync: 0, db: '' } : { sync: this.lastSync, db: this.db }), blocks: BLOCKS, run: this.run, rev, reach: this.reach, many: true, ...this.known() }));
     });
     socket.onmessage = ({ data }) => {
       if (this.socket !== socket) return;
@@ -1237,7 +1237,8 @@ export class Sync {
       case 'all':
         this.whole = null;
         void this.disk.set('whole', null);
-        if (this.db && this.db !== message.db) this.makeRoom();
+        // A server that takes this page is no newer than it: somebody went back to an earlier version.
+        if (this.old || (this.db && this.db !== message.db)) this.makeRoom();
         else if (message.gone) this.recover(message.records, new Set(message.gone), message.bodies);
         else this.missed(new Set(message.records.map(({ record }) => record.id)));
         this.takeAll(message);
@@ -1442,7 +1443,8 @@ export class Sync {
 
   /** Another library at the same address. Nothing kept here belongs to it, and nothing is thrown away either. */
   private makeRoom(): void {
-    void this.disk.setAside(this.db, Y.mergeUpdates).then(() => this.aside()).then((aside) => { if (aside) this.say({ what: 'aside' }); });
+    this.old = false;
+    void this.disk.setAside(this.db, Y.mergeUpdates, BLOCKS).then(() => this.aside()).then((aside) => { if (aside) this.say({ what: 'aside' }); });
     this.pending = [];
     this.meta.clear();
     this.stuck.clear();
@@ -1456,16 +1458,18 @@ export class Sync {
 
   /** What this browser still holds of a library that was here before. */
   async aside(): Promise<{ posts: number; at: string } | null> {
-    const asides = await this.disk.asides();
+    const asides = await this.usable();
     const posts = new Set(asides.flatMap(({ texts }) => texts.map(({ body }) => postOfBody(body))));
     return asides.length ? { posts: posts.size, at: asides.at(-1)!.at } : null;
   }
 
-  forgetAsides = (): Promise<void> => this.disk.dropAsides();
+  private usable = async () => (await this.disk.asides()).filter(({ blocks = 0 }) => blocks <= BLOCKS);
+
+  forgetAsides = (): Promise<void> => this.disk.dropAsides(BLOCKS);
 
   /** Puts it into this library, each thing that is not here already. */
   async bringBack(): Promise<void> {
-    for (const { records, pending, texts } of await this.disk.asides()) {
+    for (const { records, pending, texts } of await this.usable()) {
       const base = new Map(records.map(({ model, record }) => [`${model}/${record.id}`, { model, record: { ...record } }]));
       for (const { tx } of pending) {
         const key = `${tx.model}/${tx.record}`;
@@ -1492,10 +1496,10 @@ export class Sync {
       this.sendPending();
       for (const { body } of texts) if (has(body)) this.want(body);
     }
-    await this.disk.dropAsides();
+    await this.disk.dropAsides(BLOCKS);
     this.changed(...MODELS);
   }
-  leaveBehind = (): Promise<void> => this.disk.dropAsides();
+  leaveBehind = (): Promise<void> => this.disk.dropAsides(BLOCKS);
 
   private take(actions: SyncAction[], upTo = 0): void {
     // Deleted here on purpose, with all that lies under it.

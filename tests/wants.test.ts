@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ABILITIES, ASKABLE, LEVELS, levelIn, may, way, withLeave } from '#core/shared/may.ts';
-import type { FromServer, Want } from '#core/shared/protocol.ts';
+import { BLOCKS, type FromServer, type Want } from '#core/shared/protocol.ts';
 import { Place } from './fakes.ts';
 
 const at = new Place();
@@ -39,7 +39,7 @@ async function page(cookie = at.cookie) {
   const socket = new WebSocket(`${at.origin.replace('http', 'ws')}/sync`, { headers: { cookie, origin: at.origin } } as never);
   socket.onmessage = ({ data }) => { if (typeof data === 'string') heard.push(JSON.parse(data) as FromServer); };
   await new Promise((open) => { socket.onopen = open; });
-  socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: 99 }));
+  socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS }));
   const wants = () => heard.findLast((message) => message.type === 'wants')?.wants;
   await until(() => heard.some(({ type }) => type === 'agents'));
   return { wants, close: () => socket.close() };
