@@ -306,6 +306,22 @@ test('a block that is dragged lands on the half it is let go over, also from the
   await expect.poll(kinds).toBe('Two, Three, —, One, a b');
 });
 
+test('Escape closes the panel that published a post, though its button is gone', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await textOf(page).waitFor();
+  await page.keyboard.type('By hand');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('No mouse was used.');
+  await page.locator('.head').getByRole('button', { name: 'Publish', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Publish' });
+  await panel.getByRole('button', { name: 'Publish', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(panel.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+});
+
 test('a whole text pasted into the title of an empty post goes where it belongs', async ({ inside: page }) => {
   const title = page.getByRole('textbox', { name: 'Title', exact: true });
   const paste = async (words: string, html = '') => {

@@ -4,7 +4,7 @@
 export const slugify = (title: string) =>
   // An apostrophe is no gap between words, and the dot a Turkish İ leaves behind
   // no part of one. Thai and Lao write their am as one sign.
-  (title.toLowerCase().normalize('NFKC').replace(/(?<=\p{L})['’](?=\p{L})|\u0307/gu, '').replaceAll('\u0e4d\u0e32', '\u0e33').replaceAll('\u0ecd\u0eb2', '\u0eb3').match(/(?:[\p{Ll}\p{Lo}\p{N}]\p{M}*)+/gu) ?? []).join('-').slice(0, 120).replace(/-+$/u, '');
+  (title.normalize('NFKC').toLowerCase().normalize('NFKC').replace(/(?<=\p{L})['’](?=\p{L})|\u0307/gu, '').replaceAll('\u0e4d\u0e32', '\u0e33').replaceAll('\u0ecd\u0eb2', '\u0eb3').match(/(?:[\p{Ll}\p{Lo}\p{N}]\p{M}*)+/gu) ?? []).join('-').slice(0, 120).replace(/[\uD800-\uDBFF]$/, '').replace(/-+$/u, '');
 
 export const endingOf = (name: string): string => name.match(/\.(\w+)$/u)?.[1]?.toLowerCase() ?? '';
 
