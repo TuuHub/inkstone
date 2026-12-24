@@ -1,16 +1,16 @@
-# inkstone-ui
+# @tuuhub/inkstone/ui
 
 What [Inkstone](https://github.com/TuuHub/inkstone) looks like, for the app and for any page that wants to look the same: measures and colours as CSS custom properties, and parts for React. Calm, warm greys, light and dark, made for Chinese and Latin letters side by side. A menu that hangs on its button on a desk and on a tablet comes up from below on a phone.
 
 ```sh
-npm install inkstone-ui
+npm install @tuuhub/inkstone react react-dom
 ```
 
 `bun run gallery` in the root of the repository shows every measure and part on one page.
 
 ```tsx
-import { Button, Menu, Notes, Over, Pop, say, sure } from 'inkstone-ui';
-import 'inkstone-ui/style.css';
+import { Button, Menu, Notes, Over, Pop, say, sure } from '@tuuhub/inkstone/ui';
+import '@tuuhub/inkstone/ui/style.css';
 
 <Pop label="Menu" button={(props) => <Button icon="more" label="More" {...props} />}>
   {(close) => <Menu onDone={close} items={[
@@ -117,7 +117,7 @@ The height of a row, its letters, its icon and the room at its sides belong toge
 The parts say a few words by themselves, in English. In another language, say them once before anything is drawn:
 
 ```ts
-import { speak } from 'inkstone-ui';
+import { speak } from '@tuuhub/inkstone/ui';
 
 speak({ cancel: 'Annuler', none: 'Aucune' });
 ```
@@ -127,7 +127,7 @@ speak({ cancel: 'Annuler', none: 'Aucune' });
 The names stay, the values can be others:
 
 ```css
-@import 'inkstone-ui/style.css';
+@import '@tuuhub/inkstone/ui/style.css';
 
 :root {
   --accent: light-dark(#7a4a2b, #d9a582);

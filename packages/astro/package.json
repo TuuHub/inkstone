@@ -1,19 +1,7 @@
 {
-  "name": "inkstone-astro",
-  "version": "0.1.0",
-  "description": "Posts written in Inkstone, as a content collection of an Astro site",
-  "license": "MIT",
-  "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/astro#readme",
-  "repository": { "type": "git", "url": "git+https://github.com/TuuHub/inkstone.git", "directory": "packages/astro" },
-  "keywords": ["astro-loader", "withastro", "cms", "blog"],
-  "type": "module",
-  "exports": { ".": { "types": "./dist/types/packages/astro/src/index.d.ts", "default": "./dist/index.js" } },
-  "files": ["dist"],
-  "scripts": {
-    "check": "tsc",
-    "build": "bun build src/index.ts --outdir=dist --target=node && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
-    "prepublishOnly": "bun run check && bun run build"
-  },
-  "peerDependencies": { "astro": ">=6" },
-  "devDependencies": { "@types/bun": "^1.5.0", "astro": "^7.5.3", "typescript": "7.1.2" }
+  "private": true,
+  "description": "Only so that the types of Astro are here. What is published is packages/kit",
+  "devDependencies": {
+    "astro": "^7.5.3"
+  }
 }

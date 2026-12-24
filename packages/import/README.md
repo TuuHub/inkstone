@@ -1,16 +1,16 @@
-# inkstone-import
+# @tuuhub/inkstone/import
 
 Reads the posts out of what other places give you to leave with: an export of Ghost or
 WordPress, a feed, or a folder of files from Hugo, Hexo, Jekyll, Docusaurus, Obsidian,
-Notion or Medium. Whoever they came from, they all look alike afterwards. It has no
-dependencies and never writes or fetches anything.
+Notion or Medium. Whoever they came from, they all look alike afterwards. It needs
+nothing else, and never writes or fetches anything.
 
 ```sh
-npm install inkstone-import
+npm install @tuuhub/inkstone
 ```
 
 ```ts
-import { readShelf, settleHtml } from 'inkstone-import';
+import { readShelf, settleHtml } from '@tuuhub/inkstone/import';
 
 const { from, posts, files } = await readShelf([...input.files]);
 // from: ['WordPress']
@@ -41,7 +41,7 @@ in a map, by their path in the folder:
 ```ts
 import { readFile, readdir } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
-import { readShelf } from 'inkstone-import';
+import { readShelf } from '@tuuhub/inkstone/import';
 
 globalThis.DOMParser = new JSDOM('').window.DOMParser;
 
@@ -83,7 +83,7 @@ A link that names a file and not an address, such as `[[Rain]]` or Hugo's `ref`,
 `[Rain](<named:Rain>)` until you know where every post will be:
 
 ```ts
-import { fileFor, finderIn, relink } from 'inkstone-import';
+import { fileFor, finderIn, relink } from '@tuuhub/inkstone/import';
 
 const find = finderIn(posts);
 relink(post.markdown, (name) => {

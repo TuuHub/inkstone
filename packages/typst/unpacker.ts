@@ -1,6 +1,4 @@
 // Makes one file of `src/unpack.ts`, for a page.
-//
-//   bun unpacker.ts      into dist/unpack.js
 
 import { join } from 'node:path';
 
@@ -25,5 +23,3 @@ export async function unpacker(): Promise<Uint8Array<ArrayBuffer>> {
   });
   return new Uint8Array(await file!.arrayBuffer());
 }
-
-if (import.meta.main) await Bun.write(join(import.meta.dir, 'dist/unpack.js'), await unpacker());
