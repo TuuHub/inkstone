@@ -42,8 +42,11 @@ async function publish(folder: string, version: string): Promise<void> {
   const tag = tagFor(version, known?.['dist-tags'].latest);
   try {
     writeFileSync(file, `${JSON.stringify({ ...about, version }, null, 2)}\n`);
-    const { exitCode } = Bun.spawnSync(['npm', 'publish', '--tag', tag], { cwd: join(file, '..'), stdio: ['inherit', 'inherit', 'inherit'] });
-    if (exitCode) throw new Error(`${about.name}@${version} did not go up`);
+    // Not left to npm, which builds nothing where `ignore-scripts` is on.
+    for (const command of [['bun', 'run', 'ready'], ['npm', 'publish', '--tag', tag]]) {
+      const { exitCode } = Bun.spawnSync(command, { cwd: join(file, '..'), stdio: ['inherit', 'inherit', 'inherit'] });
+      if (exitCode) throw new Error(`${about.name}@${version} did not go up`);
+    }
   } finally {
     writeFileSync(file, before);
   }

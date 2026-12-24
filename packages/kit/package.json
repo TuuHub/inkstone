@@ -39,7 +39,7 @@
   "scripts": {
     "check": "tsc",
     "build": "bun build.ts && tsc -p tsconfig.dist.json",
-    "prepublishOnly": "bun install --cwd ../astro --frozen-lockfile && bun run check && bun run build"
+    "ready": "bun install --cwd ../astro --frozen-lockfile && bun run check && bun run build"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",

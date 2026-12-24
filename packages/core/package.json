@@ -15,6 +15,6 @@
   "scripts": {
     "check": "tsc",
     "build": "bun build.ts && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
-    "prepublishOnly": "bun run check && bun run build"
+    "ready": "bun run check && bun run build"
   }
 }
