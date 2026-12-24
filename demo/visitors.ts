@@ -12,7 +12,7 @@ import { hash, OWNER } from '#core/server/auth.ts';
 import { Backups } from '#core/server/backup.ts';
 import type { Config } from '#core/server/config.ts';
 import type { Coming } from '#core/server/files.ts';
-import { SETTINGS } from '#core/shared/model.ts';
+import { bodyId, MAIN, newLangs, SETTINGS } from '#core/shared/model.ts';
 import { carryOver, move } from '#core/server/live.ts';
 import { BODY } from '#core/shared/protocol.ts';
 import { Folder, openDatabase, sockets, type Peer } from '#core/server/machine.ts';
@@ -101,7 +101,7 @@ class Shelf extends Folder {
   has = (name: string) => existsSync(join(this.own, name));
 }
 
-interface Visitor { id: string; app: App; played: Company; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number; /** Whether they changed anything. */ wrote: boolean; /** What takes long: the last of it, and how many wait. */ last: Promise<unknown>; inLine: number; busy: { ms: number; at: number } }
+interface Visitor { id: string; app: App; /** What their demo says of itself, and which post it opens with. */ demo: NonNullable<Config['demo']>; played: Company; backups: Backups; db: { close(): void }; usedAt: number; /** Requests on their way. */ going: number; /** Whether they changed anything. */ wrote: boolean; /** What takes long: the last of it, and how many wait. */ last: Promise<unknown>; inLine: number; busy: { ms: number; at: number } }
 
 export class Visitors {
   private open = new Map<string, Visitor>();
@@ -123,6 +123,8 @@ export class Visitors {
       PRAGMA foreign_keys = ON;`);
     // When a post of somebody who is not here is to go out.
     if (!this.list.query("SELECT 1 FROM pragma_table_info('visitors') WHERE name = 'due'").get()) this.list.exec('ALTER TABLE visitors ADD COLUMN due INTEGER');
+    // The post they began on the first page.
+    if (!this.list.query("SELECT 1 FROM pragma_table_info('visitors') WHERE name = 'begun'").get()) this.list.exec('ALTER TABLE visitors ADD COLUMN begun TEXT');
     if (!this.list.query("SELECT 1 FROM pragma_table_info('visitors') WHERE name = 'wrote'").get()) this.list.exec('ALTER TABLE visitors ADD COLUMN wrote INTEGER NOT NULL DEFAULT 1');
   }
 
@@ -230,6 +232,25 @@ export class Visitors {
     this.learnLinks(visitor);
   }
 
+  /** What somebody wrote over the headline of the first page is a post by the time they are in, and the first one they see. */
+  private begin(id: string, { title, text }: { title?: unknown; text?: unknown }, lang: 'zh' | 'en'): void {
+    const [headline, opening] = [title, text].map((said) => (typeof said === 'string' ? said.replaceAll(/\s+/gu, ' ').trim().slice(0, 200) : ''));
+    if (!headline && !opening) return;
+    const visitor = this.visitor(id);
+    const { store, texts } = visitor.app;
+    const post = crypto.randomUUID();
+    const done = store.apply({ id: crypto.randomUUID(), model: 'post', record: post, op: 'create', set: { title: headline!, space: MAIN, ...newLangs(store.settings, lang) }, at: new Date(this.now()).toISOString() }, OWNER);
+    if ('refused' in done) return;
+    if (opening) {
+      const body = bodyId({ id: post, lang }, lang);
+      const change = texts.difference(store.doc(body), texts.schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: opening }] }] }));
+      if (change) store.write(body, change, OWNER);
+    }
+    visitor.demo.first = post;
+    this.list.query('UPDATE visitors SET begun = ? WHERE id = ?').run(post, id);
+    this.writes(visitor);
+  }
+
   private visitor(id: string): Visitor {
     let visitor = this.open.get(id);
     if (!visitor) {
@@ -242,7 +263,9 @@ export class Visitors {
       db.exec(`PRAGMA max_page_count = ${Math.floor(this.limits.writing / page)}`);
       const goBack = (path: string) => this.goBack(id, path);
       const backups = new Backups(db, join(this.home(id), 'backups'), BACKUPS, new PretendDrive(db, join(this.home(id), 'drive'), goBack), goBack);
-      const app = createApp(this.relay ? { ...this.config, unsplash: this.relay.reachedBy(id) } : this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages, backups, room: 1024 * 1024 });
+      const { wrote, begun } = this.list.query<{ wrote: number; begun: string | null }, [string]>('SELECT wrote, begun FROM visitors WHERE id = ?').get(id) ?? { wrote: 0, begun: null };
+      const demo = { ...this.config.demo!, ...(begun ? { first: begun } : {}) };
+      const app = createApp({ ...this.config, demo, ...(this.relay ? { unsplash: this.relay.reachedBy(id) } : {}) }, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages, backups, room: 1024 * 1024 });
       // Pictures, sound and film stay in the visitor's browser. A public server that takes them in holds anything.
       app.files.keep = () => Promise.resolve({ error: 'demo', status: 403 });
       // An address that opens for anybody comes without a cookie, so whose it is has to be known here.
@@ -251,8 +274,7 @@ export class Visitors {
       const file = app.drafts.file;
       app.drafts.file = (post, lang, as) => { const address = file(post, lang, as); this.keep(new URL(address).pathname.split('/')[2]!, id); return address; };
       app.resume();
-      const wrote = Boolean(this.list.query<{ wrote: number }, [string]>('SELECT wrote FROM visitors WHERE id = ?').get(id)?.wrote);
-      this.open.set(id, visitor = { id, app, played: new Company(app), backups, db, usedAt: 0, going: 0, wrote, last: Promise.resolve(), inLine: 0, busy: { ms: 0, at: 0 } });
+      this.open.set(id, visitor = { id, app, demo, played: new Company(app), backups, db, usedAt: 0, going: 0, wrote: Boolean(wrote), last: Promise.resolve(), inLine: 0, busy: { ms: 0, at: 0 } });
       if (wrote) this.backUp(visitor);
     }
     visitor.usedAt = this.now();
@@ -388,14 +410,15 @@ export class Visitors {
         return Response.json({ ok: true });
       }
       if (request.method !== 'POST') return Response.json({ error: '' }, { status: 405 });
-      // Another tab was faster.
-      if (id) return this.enter(request, id);
-      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown; lang?: unknown };
+      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown; lang?: unknown; title?: unknown; text?: unknown };
       const lang = said.lang === 'en' ? 'en' : 'zh';
+      // Another tab was faster, or they came back to the first page.
+      if (id) { this.begin(id, said, lang); return this.enter(request, id); }
       if (lang === 'en') await this.inEnglish();
       const token = this.make(from, lang);
       if (!token) return Response.json({ error: 'full' }, { status: 503 });
       this.introduce(hash(token), said, lang);
+      this.begin(hash(token), said, lang);
       return this.enter(request, hash(token), token);
     }
     if (id) {

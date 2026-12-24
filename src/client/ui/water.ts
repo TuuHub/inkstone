@@ -4,7 +4,7 @@
 const VERTEX = 'attribute vec2 corner; void main() { gl_Position = vec4(corner, 0., 1.); }';
 const FRAGMENT = `
 precision highp float;
-uniform vec3 place;uniform float rain,time,drop,much,mark_,night;uniform vec3 ink,stir;
+uniform vec3 place;uniform float rain,time,drop,much,mark_,night,full;uniform vec3 ink,stir;
 uniform vec3 taps[3];
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
@@ -61,6 +61,12 @@ void main(){
   float edge=smoothstep(.95,.1,far),threads=pow(1.-abs(body*2.-1.),3.2);
   float thick=edge*(.24+.62*smoothstep(.32,.72,body)+.6*threads)*(.62+.42*much);
   thick=clamp(thick,0.,.965)*smoothstep(0.,.04,much);
+  // Ink that rises from below until it is all there is, with a front as ink has it.
+  if(full>0.){
+    float climb=mix(-1.5,1.42,full),by=w.y+(cloud(w*1.6+curl*1.7+slow)-.5)*1.25*(1.-full*full*.6)+(noise(w*7.+bend*4.)-.5)*.07;
+    float under=smoothstep(climb+.02,climb-.2,by),haze=smoothstep(climb+.34,climb-.1,by);
+    thick=max(thick,max(under*.985,haze*haze*.5));
+  }
   float fall=clamp(age/.5,0.,1.);
   float bead=smoothstep(1.,.82,length(q)/mix(.17,.045,fall*fall))*smoothstep(0.,.25,age)*step(age,.5);
   water=pale*(1.-shade*.62)*.955;
@@ -102,13 +108,13 @@ const MOST_PIXELS = 1300 * 1300;
 /** Slower than this for a while, and it is drawn with fewer pixels. */
 const SLOW_MS = 24;
 const FEWEST = 0.45;
-const NAMES = ['rain', 'place', 'time', 'drop', 'much', 'mark_', 'night', 'ink', 'stir', 'taps'] as const;
+const NAMES = ['rain', 'place', 'time', 'drop', 'much', 'mark_', 'night', 'full', 'ink', 'stir', 'taps'] as const;
 const TAPS = 3;
 const LONG_AGO = -99;
 
-/** `ink`: how dark the water is to get, 0 to 1. `mark`: turn into the flat logo, since `turned`. `fell`: when the last drop did, by `clock`. */
-export interface Wanted { ink: number; mark: boolean; fell: number; turned: number; clock: () => number }
-export const wants = (ink: number, mark = false): Wanted => ({ ink, mark, fell: -9, turned: 0, clock: () => 0 });
+/** `ink`: how dark the water is to get, 0 to 1. `mark`: turn into the flat logo, since `turned`. `fell`: when the last drop did, by `clock`. `full`: how high ink has risen in it, 0 to 1. */
+export interface Wanted { ink: number; mark: boolean; fell: number; turned: number; full: number; clock: () => number }
+export const wants = (ink: number, mark = false): Wanted => ({ ink, mark, fell: -9, turned: 0, full: 0, clock: () => 0 });
 
 export interface How {
   /** Not to be seen now, so not drawn. */
@@ -160,7 +166,8 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, { rests = () =>
     const took = now - last;
     last = now;
     frame = requestAnimationFrame(draw);
-    if (rests()) return;
+    // Nobody sees how it gets there.
+    if (rests()) { if (goesOn) much = wanted.ink; return; }
     // Not counted while the page was away, nor for a single hiccup.
     slow = took > 250 ? 0 : slow * 0.94 + took * 0.06;
     if (slow > SLOW_MS && fine > FEWEST) { fine = Math.max(FEWEST, fine * 0.75); slow = 0; }
@@ -179,7 +186,7 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, { rests = () =>
     const [r = 0, g = 0, b = 0] = color.match(/[\d.]+/gu)?.map(Number) ?? [];
     const flatness = flat ? Math.min(1, Math.max(0, (now - turned - 400) / 500)) : 0;
     // Water that stands still is drawn when it is to look different, not all the time: without a graphics card that takes all the machine has.
-    const looks = [wide, high, x, y, reach, much, flatness, color, pointer.x, pointer.y, pointer.much.toFixed(3)].join();
+    const looks = [wide, high, x, y, reach, much, wanted.full, flatness, color, pointer.x, pointer.y, pointer.much.toFixed(3)].join();
     if (still && looks === shown) return;
     shown = looks;
     gl.uniform3f(at.place, x * dense, high - y * dense, reach * dense);
@@ -187,6 +194,7 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, { rests = () =>
     gl.uniform1f(at.time, still ? STILL_AT : wanted.clock());
     gl.uniform1f(at.drop, still ? -9 : fell);
     gl.uniform1f(at.much, much);
+    gl.uniform1f(at.full, wanted.full);
     gl.uniform1f(at.mark_, flatness);
     gl.uniform1f(at.night, r > 128 ? 1 : 0);
     gl.uniform3f(at.ink, r / 255, g / 255, b / 255);

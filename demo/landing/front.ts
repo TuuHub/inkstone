@@ -1,7 +1,7 @@
 // Gives the first page to whoever has no copy of the demo yet: one answer with
 // all of it inside, and the few files that it asks for afterwards.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Pages } from '#core/server/app.ts';
@@ -36,18 +36,30 @@ async function script(): Promise<string> {
 
 export async function openFront(pages: Pages): Promise<Front> {
   const files = new Map<string, { path: string; hash: string } | { text: string; hash: string }>();
-  for (const name of readdirSync(HERE).filter((one) => /\.webp$|-text-.*\.woff2$/u.test(one))) files.set(name, { path: join(HERE, name), hash: hash(readFileSync(join(HERE, name))) });
+  for (const name of (readdirSync(HERE, { recursive: true }) as string[]).filter((one) => /\.(?:webp|woff2)$/u.test(one))) files.set(name, { path: join(HERE, name), hash: hash(readFileSync(join(HERE, name))) });
   const client = await script();
   files.set('client.js', { text: client, hash: hash(client) });
   const asset = (name: string) => `/welcome/${name}?${files.get(name)?.hash.replaceAll(/\W/gu, '').slice(0, 10) ?? ''}`;
 
-  /** What is large comes in the page. What is written further down is there by the time somebody comes to it. */
-  const faces = (tongue: Tongue) => [['large', 300], ['text', 400]].flatMap(([kind, weight]) => ([['latin', 'U+0-1FFF,U+2010-201F'], ['han', 'U+3000-9FFF,U+FF00-FFEF']] as const).map(([script, range]) => {
-    const name = `${script}-${kind}-${tongue}.woff2`;
-    if (!existsSync(join(HERE, name))) return '';
-    const from = kind === 'large' ? `data:font/woff2;base64,${readFileSync(join(HERE, name)).toString('base64')}` : asset(name);
-    return `@font-face{font-family:'${kind} ${script}';font-weight:${weight};font-display:block;unicode-range:${range};src:url(${from}) format('woff2')}`;
-  })).join('');
+  const ranges = (letters: string) => [...letters].map((letter) => `U+${letter.codePointAt(0)!.toString(16)}`).join();
+  const read = (name: string) => readFileSync(join(HERE, name), 'utf8').trim();
+  const face = (family: string, from: string, range: string, weight = '400') => `@font-face{font-family:'${family}';font-weight:${weight};font-display:block;unicode-range:${range};src:url(${from}) format('woff2')}`;
+  /** What is seen first comes in the page. What is written further down is there by the time somebody comes to it. */
+  const faces = (tongue: Tongue) => {
+    const inside = (name: string) => `data:font/woff2;base64,${readFileSync(join(HERE, name)).toString('base64')}`;
+    const [latin, han] = ['U+0-1FFF,U+2010-206F', 'U+2E80-9FFF,U+FF00-FFEF'];
+    return [
+      face('plain latin', inside('latin-plain.woff2'), latin, '400 600'),
+      face('large latin', (tongue === 'en' ? inside : asset)('latin-large.woff2'), latin),
+      ...(tongue === 'zh' ? [face('large han', inside('han-large.woff2'), ranges(read('letters-large.txt'))), face('text han', asset('han-text.woff2'), han)] : []),
+      face('text latin', asset('latin-text.woff2'), latin),
+      face('formula', asset('math.woff2'), 'U+0-1FFFFF'),
+    ].join('');
+  };
+  // The rest of the large letters, for whoever writes over the headline.
+  const there = new Set(read('letters-large.txt'));
+  const write = (JSON.parse(read('write/letters.json')) as string[]).map((letters, at) => face('large han', asset(`write/${at}.woff2`), ranges([...letters].filter((letter) => !there.has(letter)).join('')))).join('');
+  files.set('write.css', { text: write, hash: hash(write) });
   const css = small(tokens) + small(readFileSync(join(HERE, 'landing.css'), 'utf8'));
   /** The files that the app begins with, which its first one names, so that they are there before somebody goes in. */
   const app = (async () => {
@@ -63,13 +75,13 @@ export async function openFront(pages: Pages): Promise<Front> {
     async page(tongue, head) {
       const body = drawn.get(tongue) ?? drawLanding({ tongue, words: WORDS[tongue], asset, docs: (id) => (tongue === 'zh' ? `/docs/zh/${id}` : `/docs/${id}`), privacy: `/privacy/${tongue}` });
       drawn.set(tongue, body);
-      const html = `<!doctype html><html lang="${tongue}" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${css}${faces(tongue)}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset('client.js')}" type="module"></script></body></html>`;
+      const html = `<!doctype html><html lang="${tongue}" data-theme="light" data-write="${asset('write.css')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${css}${faces(tongue)}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset('client.js')}" type="module"></script></body></html>`;
       return new Response(Bun.gzipSync(html), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache', Vary: 'Accept-Language, Cookie', 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
     },
     file(path) {
       const file = files.get(path.replace(/^\/welcome\//u, ''));
       if (!file) return null;
-      const [body, type] = 'text' in file ? [file.text, 'text/javascript; charset=utf-8'] : [Bun.file(file.path), path.endsWith('.woff2') ? 'font/woff2' : 'image/webp'];
+      const [body, type] = 'text' in file ? [file.text, `text/${path.endsWith('.css') ? 'css' : 'javascript'}; charset=utf-8`] : [Bun.file(file.path), path.endsWith('.woff2') ? 'font/woff2' : 'image/webp'];
       return new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': YEAR, 'X-Content-Type-Options': 'nosniff' } });
     },
   };

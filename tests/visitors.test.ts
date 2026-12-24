@@ -186,6 +186,21 @@ test('without a copy there is the demo to read, and nothing to change', async ()
   expect(visitors.count).toBe(before);
 });
 
+test('what somebody writes on the first page is there when they are in, and it is what opens', async () => {
+  const one = browser(at);
+  const first = await one.me({ lang: 'zh', title: '下雨天的\n汤 ', text: '写给妈妈的 *菜谱*' }) as { demo: { first: string } };
+  expect(first.demo.first).not.toBe('demo-fog');
+  expect((await one.library()).titles).toContain('下雨天的 汤');
+  expect(await (await one.ask('GET', `/api/export/${first.demo.first}?media=0`)).text()).toContain('写给妈妈的 \\*菜谱\\*');
+  // Nobody else has it, and whoever writes nothing begins where all begin.
+  const other = browser(at);
+  expect((await other.me({ lang: 'zh' }) as { demo: { first: string } }).demo.first).toBe('demo-fog');
+  expect((await other.library()).titles).not.toContain('下雨天的 汤');
+  // Back on the first page, they begin another.
+  expect((await one.me({ lang: 'zh', title: '第二锅' }) as { demo: { first: string } }).demo.first).not.toBe(first.demo.first);
+  expect((await one.library()).titles).toContain('第二锅');
+});
+
 test('one address gets only so many', async () => {
   for (let n = 0; n < 3; n++) expect((await browser(at, '2001:db8:1:2:3::1').me()).in).toBe(true);
   expect((await browser(at, '2001:db8:1:2:9::7').me()).error).toBe('full');
