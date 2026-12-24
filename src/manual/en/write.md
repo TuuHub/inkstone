@@ -113,7 +113,7 @@ Markdown has no way to write this, so an export says `:::center` and `:::right`.
 
 ## Find and replace
 
-`⌘F`, or the magnifier at the top right, looks for words in the text. On a phone it is in the `⋯` menu. `Enter` goes to the next place, `⇧Enter` back. The second line replaces them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. The arrow at the left folds the second line away. Press `⌘F` again for the browser's own search.
+`⌘F`, or **Find and replace** under `⋯` at the top right, looks for words in the text. `Enter` goes to the next place, `⇧Enter` back. The second line replaces them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. The arrow at the left folds the second line away. Press `⌘F` again for the browser's own search.
 
 ## Something to play with
 

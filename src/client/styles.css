@@ -265,7 +265,13 @@ svg.logo { border-radius: 0; color: var(--ink); }
 @container head (min-width: 860px) {
   .head:not(:has(.tabs > :nth-child(4))) > .head-now { position: absolute; left: 50%; max-width: calc(100% - 744px); transform: translateX(-50%); }
 }
-.head-end { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; }
+.head-end { display: flex; flex: none; align-items: center; gap: var(--space-1); margin-left: auto; }
+/* Around the page an icon stands without words, so it is larger than one beside them. */
+@media (min-width: 861px) {
+  :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button, .head .kept { --h: var(--size-l); --icon: 20px; }
+  :is(.head, .side-top, .side-keys) .icon { stroke-width: 1.2; }
+  .head > .button-icon + .kept { margin-left: calc(var(--space-1) * -1); }
+}
 .head-end:empty { display: none; }
 /* Whoever else is here takes room beside it. */
 @container head (max-width: 1120px) {
