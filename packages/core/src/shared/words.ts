@@ -63,6 +63,8 @@ export const sentence = (parts: string[]): string => parts.filter(Boolean).join(
 /** The name of a post in a sentence. */
 export const titled = (title: string) => t('“{title}”', { title });
 
+/** Why a release stopped that knew nothing of what came back from Ghost: the text as it is by now has to go out instead. */
+export const BROUGHT = 'It was changed in Ghost, and your text has that by now. Look at it and publish it again';
 /** What ends in something of Ghost's own. */
 const GHOSTS = [
   ['Ghost is at ', 'Ghost is at {address}', 'address'],

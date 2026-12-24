@@ -20,6 +20,9 @@ export interface OutletInput { /** `ghost`, or left out to go by the key. */ hos
 export type OutletField = RepoField | 'generator' | 'place' | 'front';
 export interface OutletRefusal { field: OutletField | null; error: string }
 
+/** Between one look at Ghost and the next. */
+const LOOK_MS = 2 * 60_000;
+
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 export class Outlets {
@@ -96,8 +99,12 @@ export class Outlets {
 
   /** Brings the pages of these posts to what is out now. Says what went wrong, or nothing. `asked`: for this very post, by somebody who hears what comes of it. */
   send(space: string, posts: string[], message: string, asked = false): Promise<string | null> {
-    // One after another: each builds on what the one before left.
-    const next = (this.last.get(space) ?? Promise.resolve()).then(() => this.write(space, posts, message, asked));
+    return this.inTurn(space, () => this.write(space, posts, message, asked));
+  }
+
+  /** One after another: each builds on what the one before left. */
+  private inTurn<Of>(space: string, work: () => Promise<Of>): Promise<Of> {
+    const next = (this.last.get(space) ?? Promise.resolve()).then(work, work);
     this.last.set(space, next);
     this.under += 1;
     return next.finally(() => { this.under -= 1; });
@@ -153,13 +160,25 @@ export class Outlets {
       const given = row && this.cards.give(JSON.parse(row.content) as Published);
       // Ghost lists every post it shows.
       if (given?.visibility === 'unlisted') hidden += 1;
-      return { post, out: given && given.visibility !== 'unlisted' ? this.outside(given) : null, whole: (lang: string) => this.outside(this.shelf.whole(given!.texts[lang]!), lang) };
+      return { post, out: given && given.visibility !== 'unlisted' ? this.outside(given) : null, whole: (lang: string) => this.outside(this.shelf.whole(given!.texts[lang]!), lang), blocks: (lang: string) => this.shelf.inBlocks(given!.texts[lang]!.markdown) };
     });
     try {
       return await this.ghosts.write(space, ghost, all, asked) ?? (hidden ? 'This site cannot hide posts from its lists' : null);
     } catch (error) {
       console.error('ghost', error);
       return 'Ghost could not be written to';
+    }
+  }
+
+  private looked = 0;
+  /** Brings back what was changed in Ghost, now and then. */
+  look(every = LOOK_MS): void {
+    if (Date.now() - this.looked < every) return;
+    this.looked = Date.now();
+    for (const { id } of this.store.list('space')) {
+      const outlet = this.sites.outlet(id);
+      if (outlet?.host !== 'ghost') continue;
+      void this.inTurn(id, () => this.ghosts.look(id, outlet)).catch((error: unknown) => { if (!(error instanceof GhostTrouble)) console.error('ghost', error); });
     }
   }
 

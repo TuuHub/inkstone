@@ -1081,6 +1081,7 @@ export const zh = {
   'Needs Ghost 5 or later': '需要 Ghost 5 或更高版本',
   'Ghost says: {what}': 'Ghost 提示：{what}',
   'It was changed in Ghost. Try again to replace that with this': '这篇在 Ghost 里被改过，没有覆盖。点重试会换成这里的版本',
+  'It was changed in Ghost, and your text has that by now. Look at it and publish it again': '这篇在 Ghost 里被改过，改动已经收回到正文。看过以后再发布一次',
   'Ghost has another post at this address. Try again to replace it with this': 'Ghost 里已有一篇用这个网址，没有覆盖。点重试会换成这一篇',
   'Ghost has another post at this address, and put this one at {address}': 'Ghost 里已有一篇用这个网址，这篇被放到了 {address}',
   'Ghost keeps pages apart from posts: delete it there first': 'Ghost 里页面和文章是分开的，先在那边删掉原来的',

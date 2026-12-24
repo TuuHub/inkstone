@@ -39,6 +39,7 @@ import { Newcomers } from './newcomers.ts';
 import { Ready } from './ready.ts';
 import { Releases } from './release.ts';
 import { Reminders } from './reminders.ts';
+import { Returns } from './returns.ts';
 import { Remarks } from './remarks.ts';
 import { Schedule } from './schedule.ts';
 import { Sites } from './sites.ts';
@@ -119,7 +120,8 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   const links = new Links(store, texts, config.origin, out, words);
   /** For readers: with the addresses they can use. `lang`: of a part of a post. */
   const outside = <Of>(content: Of, lang?: string, led?: Set<string>): Of => files.outside(links.outside(content, lang, led));
-  const outlets = new Outlets(store, sites, shelf, outside, cards, new Ghosts(db, files, config.origin));
+  const ghosts = new Ghosts(db, files, config.origin);
+  const outlets = new Outlets(store, sites, shelf, outside, cards, ghosts);
   const speech = new Speech(db, store, texts, files, config);
   const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, out, times);
   const notices = new Notices(db, store, (post) => outside(cards.give(post)), (id) => { const space = store.get('space', id); return space ? nameOf(store, space) : ''; });
@@ -285,6 +287,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
+  ghosts.returns = new Returns(store, texts, unread, remarks, config.origin);
   const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
   const reminders = new Reminders(db, store, auth, people, config.origin, (person) => prefs.of(person), () => wants.waiting(), lines, calls);
@@ -363,6 +366,8 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
     const { me, sight } = end;
     const answer = (reply: FromServer) => line.send(JSON.stringify(reply));
     if (message.type === 'hello') {
+      // Where nothing runs while nobody is here, this is the time for it.
+      outlets.look();
       // A page of a later version stays open when somebody goes back to this one.
       if (message.blocks !== BLOCKS) {
         answer({ type: 'old' });
@@ -491,7 +496,7 @@ export function createApp(config: Config, under: Under) {
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } letters.stop(); releases.stop(); events.stop(); },
     /** When a post is to go out or somebody is to be reminded, and doing so once that is come. */
     get next() { return schedule.next === null || reminders.next === null ? schedule.next ?? reminders.next : Math.min(schedule.next, reminders.next); },
-    keepTime: async () => { reminders.run(); await schedule.run(); },
+    keepTime: async () => { reminders.run(); outlets.look(); await schedule.run(); },
     /** Whether something is going on that no request waits for. */
     get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy || notices.busy || reminders.busy; },
   };

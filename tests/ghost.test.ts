@@ -12,10 +12,13 @@ copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
 const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
+const { BROUGHT } = await import('#core/shared/words.ts');
 const { ghostBody, isGhosts } = await import('#core/server/ghost.ts');
+const { blockOf, formOf, gather } = await import('#core/server/returns.ts');
 
 // --- Ghost, as far as its Admin API goes ---------------------------------------------------
 
+interface Lexical { type: string; children?: Lexical[]; text?: string; format?: number | string; [more: string]: unknown }
 interface Entry { id: string; slug: string; title: string; status: string; updated_at: string; published_at: string | null; url: string; lexical: string; [more: string]: unknown }
 const KEY = { id: 'a'.repeat(24), secret: 'b'.repeat(64) };
 const there = { posts: new Map<string, Entry>(), pages: new Map<string, Entry>() };
@@ -29,6 +32,11 @@ const signed = (header: string | null) => {
   const { aud, exp, iat } = JSON.parse(Buffer.from(body!, 'base64url').toString()) as { aud: string; exp: number; iat: number };
   return kid === KEY.id && aud === '/admin/' && exp - iat <= 300 && createHmac('sha256', Buffer.from(KEY.secret, 'hex')).update(`${head}.${body}`).digest('base64url') === mark;
 };
+/** What its converter makes of HTML, as far as these texts go. */
+const lexicalOf = (html: string) => JSON.stringify({ root: { children: [...html.matchAll(/<!--kg-card-begin: html-->\n([\s\S]*?)\n<!--kg-card-end: html-->|<(p|h2)[^>]*>([\s\S]*?)<\/\2>|<figure class="kg-card kg-image-card[\s\S]*?<\/figure>/gu)].map(([whole, card, tag, words = '']): Lexical => (
+  card !== undefined ? { type: 'html', version: 1, html: card }
+    : tag ? { type: tag === 'p' ? 'paragraph' : 'extended-heading', ...(tag === 'p' ? {} : { tag }), children: words.split(/<strong>([^<]*)<\/strong>/u).flatMap((text, index) => (text ? [{ type: 'extended-text', text, format: index % 2 } as Lexical] : [])) }
+      : { type: 'image', src: whole.match(/ src="([^"]*)"/u)![1], alt: whole.match(/ alt="([^"]*)"/u)?.[1] ?? '', caption: '' })) } });
 const refused = (status: number, message: string) => Response.json({ errors: [{ message }] }, { status });
 const host: Bun.Server<undefined> = Bun.serve({ port: 0, async fetch(request): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -37,7 +45,7 @@ const host: Bun.Server<undefined> = Bun.serve({ port: 0, async fetch(request): P
   const [, kind, ...path] = pathname.match(/^\/ghost\/api\/admin\/(posts|pages|images)\/(?:(slug|upload|[0-9a-f]{24})\/)?(?:([\w-]+)\/)?$/u) ?? [];
   if (!kind) {
     const post = [...there.posts.values(), ...there.pages.values()].find(({ slug, status }) => status === 'published' && pathname === `/${slug}/`);
-    return post ? new Response(post.lexical) : new Response('', { status: 404 });
+    return post ? new Response(String(post.html)) : new Response('', { status: 404 });
   }
   if (!signed(request.headers.get('authorization'))) return refused(401, 'Invalid token');
   if (kind === 'images') {
@@ -57,7 +65,7 @@ const host: Bun.Server<undefined> = Bun.serve({ port: 0, async fetch(request): P
   const id = found?.id ?? (made += 1).toString(16).padStart(24, '0');
   let free = fields.slug ?? found?.slug ?? '';
   while ([...there.posts.values(), ...there.pages.values()].some((one) => one.id !== id && one.slug === free)) free = `${free}-2`;
-  const entry: Entry = { title: '', status: 'draft', lexical: '', published_at: found?.published_at ?? new Date(clock).toISOString(), ...found, ...fields, ...(html === undefined ? {} : { lexical: html }), id, slug: free, url: `${web}/${free}/`, updated_at: new Date(clock += 1000).toISOString() };
+  const entry: Entry = { title: '', status: 'draft', lexical: '', published_at: found?.published_at ?? new Date(clock).toISOString(), ...found, ...fields, ...(html === undefined ? {} : { lexical: lexicalOf(html), html }), id, slug: free, url: `${web}/${free}/`, updated_at: new Date(clock += 1000).toISOString() };
   all.set(id, entry);
   return Response.json({ [kind]: [entry] }, { status: found ? 200 : 201 });
 } });
@@ -115,6 +123,35 @@ test('a text keeps its order, its notes and the mark of its release', () => {
   expect(ghostBody({ styles: {}, parts: [{ html: '<div>a<!--kg-card-end: html-->b</div>', markdown: null, plain: '' }], release: 'r1' })).toContain('<div>ab</div>');
 });
 
+test('what stands there is a block here again, where there is one', () => {
+  const block = (node: Lexical) => blockOf(node, (address) => address.replace('https://ghost.example', ''));
+  const text = (words: string, format = 0): Lexical => ({ type: 'extended-text', text: words, format });
+  expect(block({ type: 'paragraph', format: 'center', children: [text('a', 3), { type: 'linebreak' }, { type: 'link', url: 'https://ghost.example/b', children: [text('b')] }] })).toEqual({
+    type: 'paragraph', attrs: { align: 'center' }, content: [{ type: 'text', text: 'a', marks: [{ type: 'bold' }, { type: 'italic' }] }, { type: 'hardBreak' }, { type: 'text', text: 'b', marks: [{ type: 'link', attrs: { href: '/b' } }] }],
+  });
+  const point = (...children: Lexical[]): Lexical => ({ type: 'listitem', children });
+  expect(block({ type: 'list', listType: 'bullet', children: [point(text('one')), point({ type: 'list', listType: 'number', start: 3, children: [point(text('in it'))] })] })).toMatchObject({
+    type: 'bulletList', content: [{ content: [{ type: 'paragraph' }, { type: 'orderedList', attrs: { start: 3 } }] }],
+  });
+  expect(block({ type: 'image', src: 'https://ghost.example/a.png', alt: 'A', cardWidth: 'wide', caption: '<span style="white-space: pre-wrap;">Said &amp; </span><b><strong style="x">done</strong></b>' })).toMatchObject({
+    type: 'figure', attrs: { src: '/a.png', alt: 'A', width: 'wide' }, content: [{ text: 'Said & ' }, { text: 'done', marks: [{ type: 'bold' }] }],
+  });
+  expect(block({ type: 'product' })).toBe(null);
+  expect(block({ type: 'paragraph', children: [{ type: 'at-link' }] })).toBe(null);
+});
+
+test('a part that nobody touched keeps the words it was written in', () => {
+  const nodes: Lexical[] = ['a', 'b', 'c'].map((html) => ({ type: 'html', html }));
+  const sent = nodes.map((node) => ({ form: formOf(node), blocks: [`:::${String(node.html)}`] }));
+  const blocks = (now: Lexical[]) => { const { now: all, whole } = gather(sent, now, (node) => (node.type === 'paragraph' ? 'new' : node.type === 'html' ? 'as html' : null)); return [all.flatMap((one) => one.blocks), whole]; };
+  expect(blocks(nodes)).toEqual([[':::a', ':::b', ':::c'], true]);
+  expect(blocks([nodes[0]!, { type: 'paragraph' }, nodes[1]!, nodes[2]!])).toEqual([[':::a', 'new', ':::b', ':::c'], true]);
+  expect(blocks([nodes[2]!])).toEqual([[':::c'], true]);
+  // One changed as HTML is no block here any more, so the one here stays.
+  expect(blocks([nodes[0]!, { type: 'html', html: 'b!' }, nodes[2]!])).toEqual([[':::a', ':::b', ':::c'], false]);
+  expect(blocks([nodes[0]!, { type: 'product' }, { type: 'paragraph' }, nodes[2]!])).toEqual([[':::a', ':::b', 'new', ':::c'], false]);
+});
+
 // --- A site that Ghost runs -----------------------------------------------------------------------
 
 test('Ghost is tried before it is taken, and says where its posts are', async () => {
@@ -138,7 +175,7 @@ test('a post is one there, is seen live, and is a draft again when it is taken b
   expect(await publish(id)).toMatchObject({ state: 'live' });
   const post = bySlug('rain')!;
   expect(post).toMatchObject({ title: 'Rain', status: 'published' });
-  expect(post.lexical).toContain('<p>It <strong>rains</strong>.</p>');
+  expect(post.html).toContain('<p>It <strong>rains</strong>.</p>');
   // Nobody is sent a letter.
   expect(JSON.stringify(post)).not.toMatch(/newsletter|email/u);
   await tool('set_post', { post: id, title: 'More rain', slug: 'more-rain' });
@@ -152,21 +189,80 @@ test('a post is one there, is seen live, and is a draft again when it is taken b
   expect(there.posts.get(post.id)!.status).toBe('published');
 });
 
-test('what was changed there stays until somebody has heard of it', async () => {
-  const post = bySlug('more-rain')!;
-  change(post, { title: 'Changed there' });
+/** The nodes of a text there, changed by hand. */
+const edit = (slug: string, by: (nodes: Lexical[]) => Lexical[]) => {
+  const entry = bySlug(slug)!;
+  change(entry, { lexical: JSON.stringify({ root: { children: by((JSON.parse(entry.lexical) as { root: { children: Lexical[] } }).root.children) } }) });
+};
+const said = (text: string, format = 0): Lexical => ({ type: 'extended-text', text, format, detail: 0, mode: 'normal', style: '' });
+const read = async (post: string) => (await tool('read_post', { post })).markdown as string;
+const look = async () => { app.outlets.look(0); for (let n = 0; n < 200 && app.busy; n += 1) await Bun.sleep(5); };
+
+test('what was changed there comes into the text here, and goes out with it', async () => {
+  await tool('edit_post', { post: id, markdown: 'It **rains**.\n\nA ==bright== day.\n\n## Then\n\nThe last.' });
+  expect(await publish(id)).toMatchObject({ state: 'live' });
+  await look();
+  const before = await read(id);
+  // Opened and saved there, with nothing done to it.
+  edit('more-rain', (nodes) => nodes.map((node) => ({ ...node, direction: 'ltr' })));
+  await look();
+  expect(await read(id)).toBe(before);
+  expect(await outlet('POST')).toMatchObject({ error: null });
+
+  edit('more-rain', (nodes) => nodes.flatMap((node) => (node.type === 'paragraph' && JSON.stringify(node).includes('rains')
+    ? [{ ...node, children: [said('It '), said('pours', 2), { type: 'link', url: 'https://example.com/', children: [said(' there')] }] }, { type: 'extended-quote', children: [said('One more *line*')] }] : [node])));
+  change(bySlug('more-rain')!, { title: 'Rain in Ghost' });
+  // Meanwhile somebody writes at the end of it here.
+  await tool('edit_post', { post: id, edits: [{ find: 'The last.', replace: 'The very last.' }] });
+  await look();
+  const now = await read(id);
+  expect(now).toBe(before.replace('It **rains**.', 'It *pours* [there](https://example.com/)\n\n> One more \\*line\\*').replace('The last.', 'The very last.'));
+  expect(app.store.get('post', id)).toMatchObject({ title: 'Rain in Ghost', unread: { by: ['Ghost'] } });
+  // Once is enough.
+  await look();
+  expect(await read(id)).toBe(now);
+  change(bySlug('more-rain')!, { title: 'More rain in Ghost' });
+  await look();
+  expect(app.store.get('post', id)).toMatchObject({ title: 'More rain in Ghost' });
+  expect(await publish(id)).toMatchObject({ state: 'live' });
+  expect(bySlug('more-rain')!.html).toContain('very last');
+  expect(bySlug('more-rain')!.html).toContain('<em>pours</em>');
+});
+
+test('a post is looked at before it is written over, and what was sent earlier does not undo what came back', async () => {
+  edit('more-rain', (nodes) => nodes.map((node) => (JSON.stringify(node).includes('very last') ? { ...node, children: [said('Written there.')] } : node)));
+  const told = await publish(id);
+  expect(told).toMatchObject({ state: 'failed', error: BROUGHT });
+  expect(await read(id)).toContain('Written there.');
+  await owner('POST', `releases/${told.id}/retry`);
+  expect(await settled(id)).toMatchObject({ state: 'failed', error: BROUGHT });
+  expect(await publish(id)).toMatchObject({ state: 'live' });
+  expect(bySlug('more-rain')!.html).toContain('Written there.');
+});
+
+test('where both changed the same block, the one here stays and the other is laid beside it', async () => {
+  edit('more-rain', (nodes) => nodes.map((node) => (JSON.stringify(node).includes('Written there') ? { ...node, children: [said('Theirs.')] } : node)));
+  await tool('edit_post', { post: id, edits: [{ find: 'Written there.', replace: 'Mine.' }] });
+  await look();
+  expect(await read(id)).toContain('Mine.');
+  expect(app.store.by('remark', 'post', id).filter(({ by, edit: wanted }) => by === 'Ghost' && wanted)).toHaveLength(1);
+  expect(await publish(id)).toMatchObject({ state: 'live' });
+});
+
+test('what has no place here stays there until somebody has heard of it', async () => {
+  change(bySlug('more-rain')!, { feature_image: 'https://example.com/other.jpg' });
   // Sending all of them is not asking for this one.
   for (let n = 0; n < 2; n += 1) expect(await outlet('POST')).toMatchObject({ error: CHANGED });
   const told = await publish(id);
   expect(told).toMatchObject({ state: 'failed', error: CHANGED });
-  expect(bySlug('more-rain')!.title).toBe('Changed there');
   // It was changed once more in between, which nobody has heard of.
-  change(bySlug('more-rain')!, { title: 'And again' });
+  change(bySlug('more-rain')!, { feature_image: 'https://example.com/another.jpg' });
   await owner('POST', `releases/${told.id}/retry`);
   expect(await settled(id)).toMatchObject({ state: 'failed', error: CHANGED });
+  expect(bySlug('more-rain')!.feature_image).toBe('https://example.com/another.jpg');
   await owner('POST', `releases/${told.id}/retry`);
   expect(await settled(id)).toMatchObject({ state: 'live' });
-  expect(bySlug('more-rain')!.title).toBe('More rain');
+  expect(bySlug('more-rain')!.feature_image).toBe(null);
   expect(await outlet('POST')).toMatchObject({ status: 200, sent: 1, error: null } as object);
 });
 
@@ -197,9 +293,9 @@ test('pictures go along, and one that Ghost does not take is read from here', as
   const gif = await media('b.gif', 'image/gif', Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));
   const { id: shown } = await tool('create_post', { title: 'Shown', slug: 'shown', markdown: `![one](${png})\n\n![two](${gif})\n\n![three](${png})` });
   expect(await publish(shown)).toMatchObject({ state: 'live' });
-  const { lexical } = bySlug('shown')!;
-  expect(lexical.split(`${web}/content/images/`)).toHaveLength(3);
-  expect(lexical).toContain(`${origin}/media/`);
+  const html = String(bySlug('shown')!.html);
+  expect(html.split(`${web}/content/images/`)).toHaveLength(3);
+  expect(html).toContain(`${origin}/media/`);
   await tool('set_post', { post: shown, title: 'Shown again' });
   await publish(shown);
   // Once is enough.

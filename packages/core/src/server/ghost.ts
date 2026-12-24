@@ -8,10 +8,12 @@ import { patternOf } from '../../../import/src/feed.ts';
 import type { Incoming, Shelf as Import } from '../../../import/src/shelf.ts';
 import { withFootnotes } from '../../../text/src/footnotes.ts';
 import { underCover } from '../shared/caption.ts';
+import { BROUGHT } from '../shared/words.ts';
 import { linked, type Whole } from './body.ts';
 import type { Database } from './db.ts';
 import { IN_GHOST, type Files } from './files.ts';
 import type { Published } from './release.ts';
+import { formOf, gather, nodesOf, plainly, type Lexical, type Returns, type Said, type Sent } from './returns.ts';
 
 export interface Ghost {
   host: 'ghost';
@@ -44,7 +46,7 @@ function token(key: string): string {
 /** What Ghost calls the two kinds there are. */
 type Kind = 'posts' | 'pages';
 interface Entry { id: string; slug: string; title: string; url: string; status: string; updated_at: string; published_at: string | null; lexical?: string | null; mobiledoc?: string | null; html?: string | null; custom_excerpt?: string | null; feature_image?: string | null; feature_image_alt?: string | null; feature_image_caption?: string | null; featured?: boolean; canonical_url?: string | null; meta_title?: string | null; meta_description?: string | null; tags?: { name: string }[] }
-type Answer = { [kind in Kind]?: Entry[] } & { site?: { title: string; url: string; version: string }; images?: { url: string }[]; errors?: { message?: string; context?: string }[] };
+type Answer = { [kind in Kind]?: Entry[] } & { site?: { title: string; url: string; version: string }; images?: { url: string }[]; errors?: { message?: string; context?: string }[]; meta?: { pagination?: { next: number | null } } };
 
 async function ask({ api, key }: { api: string; key?: string }, method: string, path: string, body?: object): Promise<Answer | null> {
   let response: Response;
@@ -122,34 +124,58 @@ export function isGhosts(html: string, sought: Set<string>): boolean {
 const asCard = (html: string) => `<!--kg-card-begin: html-->\n${html.replace(/<!--\s*kg-card-(?:begin|end)[\s\S]*?-->/gu, '')}\n<!--kg-card-end: html-->`;
 const CUT = '\uE012';
 
-/** A text for Ghost: in its own editor's shapes where those say the same, and as HTML in between. */
-export function ghostBody({ styles, parts, release }: Pick<Whole, 'styles' | 'parts'> & { release: string }): string {
+/** A text for Ghost: in its own editor's shapes where those say the same, and as HTML in between. `of`: which part each is, null for what is there for the page. */
+export function ghostParts({ styles, parts, release }: Pick<Whole, 'styles' | 'parts'> & { release: string }): { html: string; of: number | null }[] {
   const whole = parts.map(({ html }) => html);
   const htmls = whole.some((html) => /\[\^[^\]<]+\]/u.test(html)) ? withFootnotes(whole.join(CUT)).split(CUT) : whole;
   const sought = new Set([...htmls.join('').matchAll(/\shref="#([^"]+)"/gu)].map(([, id]) => { try { return decodeURIComponent(id!); } catch { return id!; } }));
-  const lines = htmls.map((html, index) => {
-    if (!html.trim()) return '';
+  const lines = htmls.map((html, of) => {
+    if (!html.trim()) return { html: '', of };
     // By its own name for the heading, Ghost's script would shut what the reader opens.
-    if (parts[index]!.module || !isGhosts(html, sought)) return asCard(html.replaceAll('<summary class="kg-toggle-heading">', '<summary>'));
+    if (parts[of]!.module || !isGhosts(html, sought)) return { html: asCard(html.replaceAll('<summary class="kg-toggle-heading">', '<summary>')), of };
     // The still of a film is told to Ghost in a word of its own.
-    return html.replace(SIZE, '$1$2').replace(/^(\s*<figure class="kg-card kg-video-card[^>]*)>([\s\S]*?\sposter="([^"]+)")/u, '$1 data-kg-custom-thumbnail="$3">$2');
+    return { html: html.replace(SIZE, '$1$2').replace(/^(\s*<figure class="kg-card kg-video-card[^>]*)>([\s\S]*?\sposter="([^"]+)")/u, '$1 data-kg-custom-thumbnail="$3">$2'), of };
   });
   const sheet = linked(styles);
   // Which version this is: Inkstone looks for it in the page, whatever the theme.
-  return [sheet && asCard(sheet), ...lines, asCard(`<div hidden data-inkstone-release="${release}"></div>`)].filter(Boolean).join('\n');
+  return [{ html: sheet && asCard(sheet), of: null }, ...lines, { html: asCard(`<div hidden data-inkstone-release="${release}"></div>`), of: null }].filter(({ html }) => html);
+}
+export const ghostBody = (text: Parameters<typeof ghostParts>[0]): string => ghostParts(text).map(({ html }) => html).join('\n');
+
+/** Which of our blocks each node there was made of. Null when they cannot be told apart. */
+function partsOf(pieces: { of: number | null }[], { parts }: Whole, blocks: string[], nodes: Lexical[] | null): Sent[] | null {
+  // A line with nothing in it is no block in Markdown, and the reading of a text is none of its own.
+  const says = parts.map(({ html }) => !/^\s*(?:<figure class="ink-speech"[\s\S]*|<p[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>\s*)?$/u.test(html));
+  if (nodes?.length !== pieces.length || says.filter(Boolean).length !== blocks.length) return null;
+  const left = [...blocks];
+  const texts = says.map((one) => (one ? [left.shift()!] : []));
+  let from = 0;
+  // What went in with another, as a note does, belongs to the one before it.
+  return pieces.map(({ of }, index) => {
+    const next = pieces.slice(index + 1).find((one) => one.of !== null)?.of ?? parts.length;
+    const mine = of === null ? [] : texts.slice(from, next).flat();
+    if (of !== null) from = next;
+    return { form: formOf(nodes[index]!), blocks: mine };
+  });
 }
 
 // --- What is there ----------------------------------------------------------------------
 
 /** Of all that somebody can change there and that is written from here. */
 const printOf = (entry: Entry): string => createHash('sha1').update(JSON.stringify([
-  entry.title, entry.slug, entry.lexical ?? entry.mobiledoc ?? entry.html ?? '', entry.custom_excerpt ?? '', entry.feature_image ?? '', entry.feature_image_alt ?? '', entry.feature_image_caption ?? '',
-  Boolean(entry.featured), entry.canonical_url ?? '', entry.meta_title ?? '', entry.meta_description ?? '', entry.published_at, (entry.tags ?? []).map(({ name }) => name),
+  saidOf(entry), nodesOf(entry.lexical)?.map(formOf) ?? entry.mobiledoc ?? entry.html ?? '', restOf(entry),
 ])).digest('hex');
+const saidOf = (entry: Entry): Said => ({ title: entry.title, custom_excerpt: entry.custom_excerpt ?? '', meta_title: entry.meta_title ?? '', meta_description: entry.meta_description ?? '' });
+/** What is not brought back when it changes there. */
+const restOf = (entry: Entry): string => JSON.stringify([
+  entry.slug, entry.feature_image ?? '', entry.feature_image_alt ?? '', plainly(entry.feature_image_caption ?? ''), Boolean(entry.featured), entry.canonical_url ?? '', entry.published_at, (entry.tags ?? []).map(({ name }) => name),
+]);
+/** How it stood there when it was last looked at. `parts`: null when nobody can say which is which. `out`: the fields as they were here. */
+interface Stood { parts: Sent[] | null; said: Said; out: Said; rest: string }
 
-interface Row { post: string; lang: string; id: string; kind: Kind; print: string; seen: string | null }
+interface Row { post: string; lang: string; id: string; kind: Kind; print: string; seen: string | null; stood: string | null; brought: string | null; brought_at: string | null; apart: number }
 /** What a site is given at once. */
-export interface Given { post: string; /** Null when readers are to have it no longer. */ out: Published | null; whole: (lang: string) => Whole }
+export interface Given { post: string; /** Null when readers are to have it no longer. */ out: Published | null; whole: (lang: string) => Whole; /** The text in Markdown, block by block. */ blocks: (lang: string) => string[] }
 
 const CHANGED = 'It was changed in Ghost. Try again to replace that with this';
 const TAKEN = 'Ghost has another post at this address. Try again to replace it with this';
@@ -158,16 +184,19 @@ const FORMATS = 'formats=lexical,mobiledoc';
 export class Ghosts {
   constructor(private db: Database, private files: Files, private origin: string) {}
 
+  /** Who brings back what was changed there. */
+  returns: Returns | null = null;
+
   forget(space: string): void {
-    for (const table of ['ghosted', 'ghost_pictures']) this.db.query(`DELETE FROM ${table} WHERE space = ?`).run(space);
+    for (const table of ['ghosted', 'ghost_pictures', 'ghost_looks']) this.db.query(`DELETE FROM ${table} WHERE space = ?`).run(space);
   }
 
   private rows(space: string, post: string): Row[] {
-    return this.db.query<Row, [string, string]>('SELECT post, lang, id, kind, print, seen FROM ghosted WHERE space = ? AND post = ?').all(space, post);
+    return this.db.query<Row, [string, string]>('SELECT * FROM ghosted WHERE space = ? AND post = ?').all(space, post);
   }
 
-  private keep(space: string, { post, lang, id, kind, print, seen }: Row): void {
-    this.db.query('INSERT INTO ghosted (space, post, lang, id, kind, print, seen) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (space, post, lang) DO UPDATE SET id = excluded.id, kind = excluded.kind, print = excluded.print, seen = excluded.seen').run(space, post, lang, id, kind, print, seen);
+  private keep(space: string, { post, lang, id, kind, print, seen, stood, brought, brought_at, apart }: Row): void {
+    this.db.query('INSERT OR REPLACE INTO ghosted (space, post, lang, id, kind, print, seen, stood, brought, brought_at, apart) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(space, post, lang, id, kind, print, seen, stood, brought, brought_at, apart);
   }
 
   /**
@@ -177,10 +206,10 @@ export class Ghosts {
    */
   async write(space: string, ghost: Ghost, all: Given[], asked: boolean): Promise<string | null> {
     let trouble: string | null = null;
-    for (const { post, out, whole } of all) {
+    for (const { post, out, whole, blocks } of all) {
       const langs = out ? Object.keys(out.texts) : [];
       try {
-        for (const lang of langs) await this.put(space, ghost, out!, lang, whole(lang), asked);
+        for (const lang of langs) await this.put(space, ghost, out!, lang, whole(lang), blocks(lang), asked);
         for (const row of this.rows(space, post)) if (!langs.includes(row.lang) && row.print) await this.takeBack(ghost, row);
       } catch (error) {
         if (!(error instanceof GhostTrouble)) throw error;
@@ -209,29 +238,35 @@ export class Ghosts {
     return (id && /^[0-9a-f]{24}$/u.test(id) ? await at(kind, id) : null) ?? await at(kind, `slug/${encodeURIComponent(slug)}`) ?? await at(kind === 'posts' ? 'pages' : 'posts', `slug/${encodeURIComponent(slug)}`);
   }
 
-  private async put(space: string, ghost: Ghost, out: Published, lang: string, whole: Whole, asked: boolean): Promise<void> {
+  private async put(space: string, ghost: Ghost, out: Published, lang: string, whole: Whole, blocks: string[], asked: boolean): Promise<void> {
     const text = out.texts[lang]!;
     const own = lang === out.lang;
     const slug = own ? out.slug : `${out.slug}-${lang}`;
     const kind: Kind = out.visibility === 'page' ? 'pages' : 'posts';
-    const row = this.rows(space, out.id).find((one) => one.lang === lang);
+    let row = this.rows(space, out.id).find((one) => one.lang === lang);
     const there = await this.find(ghost, row, kind, own ? out.id : null, slug);
     if (there && there.kind !== kind) throw new GhostTrouble(null, 'Ghost keeps pages apart from posts: delete it there first');
     const mine = row !== undefined && row.id === there?.entry.id;
     // Deleted there: nobody but a person brings it back.
     if (!there && row?.print && !asked) throw new GhostTrouble(null, CHANGED);
     const now = there && printOf(there.entry);
-    if (now && !(mine && row.print === now) && !(asked && mine && row.seen === now)) {
-      if (asked) this.keep(space, { post: out.id, lang, id: there.entry.id, kind, print: mine ? row.print : '', seen: now });
-      throw new GhostTrouble(null, mine && row.print ? CHANGED : TAKEN);
+    if (now && !(mine && row!.print === now)) {
+      if (mine) row = this.bring(space, row!, there.entry);
+      const back = mine && row!.brought === now && !row!.apart;
+      // One that was put together before knows nothing of what came back.
+      if (back ? out.updatedAt <= row!.brought_at! : !(asked && mine && row!.seen === now)) {
+        if (asked) this.keep(space, { ...(mine ? row! : { stood: null, brought: null, brought_at: null, apart: 0, print: '' }), post: out.id, lang, id: there.entry.id, kind, seen: now });
+        throw new GhostTrouble(null, back ? BROUGHT : mine && row!.print ? CHANGED : TAKEN);
+      }
     }
+    const pieces = ghostParts({ ...whole, release: out.release });
     const { image } = text.seo;
     const cover = out.shareImage;
     // It does not let a post be of the future, and its clock may be a little behind.
     const fresh = !there && Date.now() - Date.parse(out.publishedAt) < 5 * 60_000;
     const said = {
       title: (text.title || out.titles[lang] || out.titles[out.lang] || out.slug).slice(0, 255), slug, status: 'published', ...(fresh ? {} : { published_at: out.publishedAt }),
-      html: ghostBody({ ...whole, release: out.release }),
+      html: pieces.map(({ html }) => html).join('\n'),
       custom_excerpt: text.excerpt.slice(0, 300) || null, featured: out.featured, canonical_url: out.canonical || null,
       feature_image: cover || null, feature_image_alt: (cover && out.shareImageAlt.slice(0, 191)) || null, feature_image_caption: (cover && underCover(out, lang)) || null,
       meta_title: text.seo.title.slice(0, 300) || null, meta_description: text.seo.description.slice(0, 500) || null, ...(image && image !== cover ? { og_image: image, twitter_image: image } : { og_image: null, twitter_image: null }),
@@ -242,9 +277,59 @@ export class Ghosts {
     const answer = await ask(ghost, there ? 'PUT' : 'POST', `${kind}/${there ? `${there.entry.id}/` : ''}?source=html&${FORMATS}${there ? '&save_revision=true' : ''}`, { [kind]: [{ ...given, ...(there ? { updated_at: there.entry.updated_at } : {}) }] });
     const entry = answer?.[kind]?.[0];
     if (!entry) throw new GhostTrouble(null, 'Ghost did not answer');
-    this.keep(space, { post: out.id, lang, id: entry.id, kind, print: printOf(entry), seen: null });
+    const stood: Stood = {
+      parts: partsOf(pieces, whole, blocks, nodesOf(entry.lexical)), said: saidOf(entry), rest: restOf(entry),
+      out: { title: text.title, custom_excerpt: text.excerpt, meta_title: text.seo.title, meta_description: text.seo.description },
+    };
+    this.keep(space, { post: out.id, lang, id: entry.id, kind, print: printOf(entry), seen: null, stood: JSON.stringify(stood), brought: null, brought_at: null, apart: 0 });
     // It puts a number behind one that is taken.
     if (entry.slug !== slug) throw new GhostTrouble(null, `Ghost has another post at this address, and put this one at ${entry.slug}`);
+  }
+
+  /** Brings what somebody changed in one there into the text here, once. */
+  private bring(space: string, row: Row, entry: Entry): Row {
+    const now = printOf(entry);
+    if (row.brought === now || row.print === now || !row.print || !this.returns) return row;
+    const post = this.returns.post(space, row.post);
+    const stood = row.stood && JSON.parse(row.stood) as Stood;
+    if (!post || !stood) return row;
+    const nodes = nodesOf(entry.lexical);
+    const home = this.homeOf(space);
+    const found = stood.parts && nodes && gather(stood.parts, nodes, (node) => this.returns!.asBlock(node, home));
+    if (found) this.returns.body(post, row.lang, stood.parts!.flatMap(({ blocks }) => blocks), found.now.flatMap(({ blocks }) => blocks));
+    const said = saidOf(entry);
+    const fields = this.returns.fields(post, row.lang, stood.said, said, stood.out);
+    const apart = !found?.whole || !fields || restOf(entry) !== stood.rest;
+    const next: Row = { ...row, stood: JSON.stringify({ ...stood, parts: found?.now ?? null, said } satisfies Stood), brought: now, brought_at: new Date().toISOString(), apart: row.apart || apart ? 1 : 0 };
+    this.keep(space, next);
+    return next;
+  }
+
+  /** Looks for what was changed there since the last time. */
+  async look(space: string, ghost: Ghost): Promise<void> {
+    const rows = new Map(this.db.query<Row, [string]>("SELECT * FROM ghosted WHERE space = ? AND print <> ''").all(space).map((row) => [row.id, row]));
+    if (!rows.size) return;
+    const since = this.db.query<{ until: string }, [string]>('SELECT until FROM ghost_looks WHERE space = ?').get(space)?.until;
+    let until = since ?? '';
+    for (const kind of ['posts', 'pages'] as const) {
+      for (let page = 1; page; ) {
+        const filter = since ? `&filter=${encodeURIComponent(`updated_at:>='${since.slice(0, 19).replace('T', ' ')}'`)}` : '';
+        const answer = await ask(ghost, 'GET', `${kind}/?${FORMATS}&limit=20&page=${page}&order=${encodeURIComponent('updated_at asc')}${filter}`);
+        for (const entry of answer?.[kind] ?? []) {
+          const row = rows.get(entry.id);
+          if (row?.kind === kind) this.bring(space, row, entry);
+          if (entry.updated_at > until) until = entry.updated_at;
+        }
+        page = answer?.meta?.pagination?.next ?? 0;
+      }
+    }
+    if (until && until !== since) this.db.query('INSERT OR REPLACE INTO ghost_looks (space, until) VALUES (?, ?)').run(space, until);
+  }
+
+  /** An address there as it is written in a text here. */
+  private homeOf(space: string): (address: string) => string {
+    const pictures = new Map(this.db.query<{ name: string; url: string }, [string]>('SELECT name, url FROM ghost_pictures WHERE space = ?').all(space).map(({ name, url }) => [url, `${this.origin}/media/${name}`]));
+    return (address) => pictures.get(address) ?? this.returns?.linkOf(address) ?? address;
   }
 
   /** With its pictures in Ghost, where they come in every size and stay when this server is off. One it does not take is read from here. */

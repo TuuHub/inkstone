@@ -249,8 +249,17 @@ CREATE TABLE IF NOT EXISTS ghosted (
   print TEXT NOT NULL,
   /* Of what somebody made of it since, as far as a person was told. */
   seen TEXT,
+  /* Its parts and fields as they stood there last, with the Markdown they were made of, as JSON. */
+  stood TEXT,
+  /* Of what somebody made of it since, as far as it was brought back here, and when. */
+  brought TEXT,
+  brought_at TEXT,
+  /* Whether some of that has no place here. */
+  apart INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (space, post, lang)
 ) STRICT;
+/* How far each Ghost was looked through for what changed there. */
+CREATE TABLE IF NOT EXISTS ghost_looks (space TEXT PRIMARY KEY, until TEXT NOT NULL) STRICT;
 /* Pictures from here that lie in Ghost too, and where. */
 CREATE TABLE IF NOT EXISTS ghost_pictures (
   space TEXT NOT NULL,
