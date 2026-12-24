@@ -54,6 +54,8 @@ const COMES = 0.95;
 /** The agents: one strikes it out and does the sum, the other looks it over. Then they wait for whoever reads this. */
 const [STRUCK, SUMS, TICKED, ASKS, WAITS, TAKEN, LAUGHS] = [[0.75, 1.05], [1.25, 2.45], [2.75, 3.1], 3.3, 3.7, 3.8, 4.3] as const;
 const [SHOWS, SET] = [1.5, 0.55] as const;
+/** How high the other phone is for how wide it is. */
+const TALL = 2.087;
 /** When whoever reads this may write a line too, and when the address of the site is there. */
 const [YOURS, LIVE] = [4.8, 1.3] as const;
 /** Who writes which letters of the way in, all at once. */
@@ -147,6 +149,16 @@ function tell(story: HTMLElement): void {
   const measure = () => {
     [wide, high] = [stage.clientWidth, stage.clientHeight];
     lies = stones.map((stone) => ({ x: stone.offsetLeft, y: stone.offsetTop, reach: stone.offsetWidth / 2 * FILLS }));
+    // The phone is seen whole where there is room for that. Where there is not, its lower end is well out of the window, and not just its corners.
+    const screen = one('.far-screen', device);
+    let from = high;
+    for (let on: Element | null = screen; on instanceof HTMLElement && on !== stage; on = on.offsetParent) from -= on.offsetTop;
+    from += parseFloat(device.style.getPropertyValue('--sinks') || '0');
+    const whole = (from - 28) / TALL;
+    const phone = whole > 206 ? Math.min(252, whole) : Math.max(206, Math.min(236, wide * 0.164));
+    device.style.setProperty('--phone', `${phone.toFixed(1)}px`);
+    device.style.setProperty('--sinks', `${whole > 206 ? 0 : Math.max(0, from - phone * (TALL - 0.24)).toFixed(1)}px`);
+    mark(device, 'short', from < 330);
   };
 
   /** Where they have scrolled to. */
@@ -362,7 +374,7 @@ function tell(story: HTMLElement): void {
     }
     if (now[0] === 'site') {
       const spots = small ? [[0.44, 0.6], [0.07, 0.7], [0.6, 0.4]] : [[0.58, 0.6], [0.45, 0.8], [0.7, 0.9], [0.78, 0.36], [0.89, 0.56]];
-      for (const [at, [x, y]] of (spots as [number, number][]).entries()) if (t > 0.6 + at * 0.16) out[`reader-${at}`] = { x: x * wide, y: y * high, says: at === 0 && t > 1.1 && t < 6 ? 'reads' : undefined };
+      for (const [at, [x, y]] of (spots as [number, number][]).entries()) if (t > 0.6 + at * 0.16) out[`reader-${at}`] = { x: x * wide, y: y * high };
     }
     if (now[0] === 'last' && t > 0.1) {
       const { x, y, reach } = lies[1]!;

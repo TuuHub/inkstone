@@ -45,12 +45,12 @@ export const WORDS = {
       taken: { mate: '这还差不多', claude: '改好了', chatgpt: '严谨' },
       left: { mate: '行，我不是人', claude: '听你的', chatgpt: '也对，他写的是心境' },
       barred: { mate: '不让我写？', guest: '那我看看', friend: '那我看看' }, friend: '我来了',
-      reads: '我这儿夏天，三十五度',
     },
     /** `follows` and `stands`: the other device, while there is a net and while there is none. */
     net: { name: '网络', on: '在线', off: '离线', kept: '{n} 个字存在本机', synced: '已同步', phone: '你的手机', laptop: '你的电脑', follows: '同步更新', stands: '停在断网前' },
     share: { open: '共享', me: '张岱' },
-    you: '你', readers: ['墨尔本', '东京', '里斯本', '成都', '蒙特利尔'],
+    /** Hangzhou is where the lake is. */
+    you: '你', readers: ['墨尔本', '杭州', '里斯本', '东京', '蒙特利尔'],
     publish: '发布', published: '已发布',
     site: { address: '你的网站.com', path: '/湖心亭看雪', name: '西湖小记', nav: ['文章', '关于'], by: ['张岱、船夫和金陵人', '刚刚'], excerpt: '天与云与山与水，上下一白。', about: '你的域名，你的主题', looks: { essay: '随笔', blog: '博客', photos: '摄影' }, photo: '雾里露出的一座山' },
     kinds: { title: ['一条笔记', '一篇博客'], about: '随手记的，排好版就能发' },
@@ -61,7 +61,8 @@ export const WORDS = {
       table: [['张岱', '看雪'], ['书童', '喊冷'], ['我', '划船']],
       says: '下船的时候我说了一句，他倒是记下来了：', quote: '莫说相公痴，更有痴似相公者！',
     },
-    privacy: '隐私政策', maker: '由 {maker} 创造',
+    privacy: '隐私政策', /** `{maker}` leads to who made it, and what else stands in braces to its source. */
+    maker: '由 {maker} 创造并{开源}',
   },
   ja: {
     title: ['思うまま書く', 'そのまま届く'], stays: 1,
@@ -93,11 +94,11 @@ export const WORDS = {
       taken: { mate: 'よろしい', claude: '直しました', chatgpt: '正確です' },
       left: { mate: 'もう遊んであげない', claude: 'おまかせします', chatgpt: '心はひとり、ですね' },
       barred: { mate: '書けないの？', guest: 'では、拝見', friend: '見てるね' }, friend: '来たよ',
-      reads: 'こっちは真夏、35度',
     },
     net: { name: 'ネットワーク', on: 'オンライン', off: 'オフライン', kept: '{n}文字を端末に保存', synced: '同期済み', phone: 'あなたのスマホ', laptop: 'あなたのパソコン', follows: 'すぐに同期', stands: '切れる前のまま' },
     share: { open: '共有', me: '鴨長明' },
-    you: 'あなた', readers: ['メルボルン', '成都', 'リスボン', '京都', 'モントリオール'],
+    /** Hino, where the hut stood, is in Kyoto. */
+    you: 'あなた', readers: ['メルボルン', '京都', 'リスボン', '成都', 'モントリオール'],
     publish: '公開', published: '公開済み',
     site: { address: 'あなたのサイト.jp', path: '/方丈記', name: '日野山だより', nav: ['記事', 'プロフィール'], by: ['鴨長明、小童、山守', 'たった今'], excerpt: 'ゆく河の流れは絶えずして、しかももとの水にあらず。', about: '自分のドメイン、自分のテーマ', looks: { essay: '随筆', blog: 'ブログ', photos: '写真' }, photo: '霧の中に姿を見せる山' },
     kinds: { title: ['メモから', 'ブログへ'], about: '走り書きも、整えればそのまま公開' },
@@ -108,7 +109,7 @@ export const WORDS = {
       table: [['春', 'つばなを抜く'], ['秋', '落穂を拾う'], ['毎日', '琵琶を聴かされる']],
       says: 'でも、ここはちゃんと書いてくれました。', quote: 'かれは十歳、これは六十。心をなぐさむること、これ同じ。',
     },
-    privacy: 'プライバシー', maker: '{maker}のオープンソースプロジェクト',
+    privacy: 'プライバシー', maker: '{maker}の{オープンソース}プロジェクト',
   },
   en: {
     title: ['Where writing', 'begins'], stays: 2,
@@ -140,11 +141,11 @@ export const WORDS = {
       taken: { mate: 'Thank you', claude: 'Fixed', chatgpt: 'More accurate' },
       left: { mate: 'Wash your own shirts', claude: 'Your call', chatgpt: 'He felt alone. Fair' },
       barred: { mate: 'I can’t write?', guest: 'Just looking, then', friend: 'Just looking, then' }, friend: 'I’m here',
-      reads: 'Is there Wi-Fi?',
     },
     net: { name: 'Network', on: 'Online', off: 'Offline', kept: '{n} letters saved', synced: 'Synced', phone: 'Your phone', laptop: 'Your laptop', follows: 'Up to date', stands: 'Waiting for the rest' },
     share: { open: 'Share', me: 'Thoreau' },
-    you: 'You', readers: ['Melbourne', 'Tokyo', 'Lisbon', 'Chengdu', 'Montréal'],
+    /** Concord is where the pond is. */
+    you: 'You', readers: ['Melbourne', 'Concord', 'Lisbon', 'Tokyo', 'Montréal'],
     publish: 'Publish', published: 'Published',
     site: { address: 'yoursite.com', path: '/walden', name: 'Notes from the Woods', nav: ['Posts', 'About'], by: ['Thoreau, Mom and Emerson', 'Just now'], excerpt: 'I went to the woods because I wished to live deliberately.', about: 'Your domain, your theme', looks: { essay: 'Essay', blog: 'Blog', photos: 'Photos' }, photo: 'A mountain that shows through the fog' },
     kinds: { title: ['From a note', 'to a post'], about: 'Rough notes turn into finished posts' },
@@ -154,7 +155,7 @@ export const WORDS = {
       table: [['Monday', 'his shirts'], ['Wednesday', 'a pie'], ['Sunday', 'dinner at ours']],
       says: 'The chairs, though, he counted right:', quote: 'One for solitude, two for friendship, three for society.',
     },
-    privacy: 'Privacy policy', maker: 'An open-source project by {maker}',
+    privacy: 'Privacy policy', maker: 'An {open-source} project by {maker}',
   },
 };
 export type Words = (typeof WORDS)['zh'];

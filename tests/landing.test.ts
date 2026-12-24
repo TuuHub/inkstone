@@ -34,7 +34,7 @@ test('the first page comes whole, in one answer that is small', async () => {
     // Nothing that it needs to be read is fetched, and what is seen first never changes its face: only the letters further down come later.
     expect(html).not.toContain('rel="stylesheet"');
     for (const [, address] of html.matchAll(/src:url\(([^)]{1,60})/gu)) expect(address).toMatch(tongue !== 'en' ? /^(?:data:|\/welcome\/(?:text-(?:zh|ja)|latin-text|latin-large)\.)/u : /^(?:data:|\/welcome\/latin-text\.)/u);
-    expect(Bun.gzipSync(html).byteLength).toBeLessThan(49_000);
+    expect(Bun.gzipSync(html).byteLength).toBeLessThan(50_000);
     // What an image takes is known before it is there.
     for (const [image] of html.matchAll(/<img[^>]*>/gu)) expect(image).toMatch(/width="\d+" height="\d+"/u);
   }

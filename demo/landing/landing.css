@@ -72,9 +72,8 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .own-caret[data-on] { opacity: 1; animation: blinks 1.15s steps(1) infinite; }
 @keyframes blinks { 50% { opacity: 0; } }
 
-.ways { position: relative; display: flex; align-items: center; gap: 24px; margin-top: calc(var(--size) * 0.5); }
-.ways a { display: flex; align-items: center; min-height: 44px; color: var(--ink-2); font-size: 17px; transition: color var(--base); }
-@media (hover: hover) { .ways a:hover, .landing nav a:hover, .maker:hover { color: var(--ink); } }
+.ways { position: relative; display: flex; align-items: center; gap: 12px; margin-top: calc(var(--size) * 0.5); }
+@media (hover: hover) { .landing nav a:hover { color: var(--ink); } .maker a:hover { text-decoration-color: currentColor; } }
 /* A button says how high it is, and all else follows (packages/ui): a quarter of that and 6 for its letters, half of it at its sides. */
 .go, .press, .chip, .one-of button { --h: 40px; display: flex; align-items: center; justify-content: center; width: fit-content; height: var(--h); padding: 0 calc(var(--h) / 2); border: 0; border-radius: calc(var(--h) / 2); font: 510 calc(var(--h) / 4 + 6px)/calc(var(--h) / 2) var(--sans); white-space: nowrap; cursor: pointer; }
 .go, .press { background: var(--ink); color: var(--page); box-shadow: 0 1px 2px var(--falls), inset 0 1px light-dark(rgb(255 255 255 / 0.14), #fff); }
@@ -155,9 +154,9 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .fill small { grid-row: 2; }
 
 .foot { display: flex; align-items: center; justify-content: space-between; margin: 0 var(--edge); padding: 24px 0 calc(20px + env(safe-area-inset-bottom)); font-size: 13px; }
-.maker { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink-2); transition: color var(--base); }
+.maker { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink-2); }
 .maker svg { width: 30px; height: 30px; }
-.maker b { color: var(--ink); font-weight: 550; }
+.maker a { color: var(--ink); font-weight: 550; text-decoration: underline color-mix(in srgb, currentColor 28%, transparent); text-underline-offset: 0.28em; transition: text-decoration-color var(--base); }
 .maker-dots { stroke-width: 0.5; stroke-linecap: round; opacity: 0; }
 .maker-frame { opacity: 0.5; }
 .maker-wave { stroke-width: 1.4; }
@@ -281,6 +280,8 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .chip span { display: flex; align-items: center; gap: 0.5em; }
 .chip:has(svg) { padding-left: calc(var(--h) * 0.42); }
 .chip svg { width: 1.15em; height: 1.15em; }
+.ways .chip { --h: 44px; }
+.ways .chip svg { width: 20px; height: 20px; fill: currentColor; }
 .address svg { width: 1.05em; height: 1.05em; }
 .chip:active { scale: 0.96; }
 @media (hover: hover) { .chip:hover, .chip[aria-expanded='true'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); } }
@@ -298,23 +299,38 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 [data-kept], .mends[data-waits] del { color: color-mix(in srgb, var(--ink) 46%, transparent); }
 [data-kept] { text-decoration: underline 1.5px dotted transparent; text-underline-offset: 0.36em; }
 [data-net='off'] [data-kept] { text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent); }
-.far { display: flex; justify-content: space-between; gap: 24px; width: min(100%, 30vw); margin-top: clamp(26px, 5.4vh, 56px); }
+.far { display: flex; justify-content: space-between; gap: 20px; width: min(100%, 30vw); margin-top: clamp(26px, 5.4vh, 56px); }
 .far > * { margin: 0 !important; }
-.far-name { flex: none; padding-top: 22px; color: var(--ink) !important; font: 500 14px/22px var(--sans); }
-.far-name b { display: flex; align-items: center; gap: 7px; font-weight: inherit; }
-.far-name svg { width: 16px; height: 16px; }
-.far-name b :is(svg:nth-of-type(2), span:nth-of-type(2)) { display: none; }
+.say .far-name { flex: none; padding-top: calc(var(--phone, 224px) * 0.06); color: var(--ink); font: 510 15px/22px var(--sans); }
+.far-name b { font-weight: inherit; }
+.far-name b span + span { display: none; }
 .far-how { display: grid; color: var(--ink-2); font-weight: 400; }
 .far-how span { grid-area: 1 / 1; transition: opacity 300ms; }
 [data-net='on'] .far-how span + span, [data-net='off'] .far-how span:first-child { opacity: 0; }
-.far-screen { position: relative; flex: none; width: clamp(196px, 15.6vw, 236px); height: 440px; padding: 46px 20px 0; border-radius: 38px; background: color-mix(in srgb, var(--raise) 88%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 30%, transparent), 0 30px 60px -30px var(--falls); overflow: hidden; }
-.far-screen::before { content: ''; position: absolute; top: 13px; left: 50%; width: 62px; height: 18px; margin-left: -31px; border-radius: 9px; background: light-dark(var(--ink), #000); }
-.say .far-screen strong { margin: 0 0 8px; font: 400 18px/26px var(--large); letter-spacing: 0; }
-.say .far-screen p { margin: 0; color: var(--ink); font: 500 12.5px/1.8 var(--written); }
-.say .far-screen p + p { margin-top: 6px; }
-:lang(en) .far-screen p { font-weight: 400 !important; font-size: 12.5px !important; line-height: 1.5 !important; }
-.far-screen > :not(:empty) { transition: opacity 500ms; }
-[data-net='off'] .far-screen > * { opacity: 0.38; }
+/* An iPhone, 434 points wide with its frame. One em is ten of them. */
+.far-screen { --metal: light-dark(#bdb9b1, #57544f); position: relative; isolation: isolate; flex: none; box-sizing: border-box; top: var(--sinks, 0); width: var(--phone, 224px); height: calc(var(--phone, 224px) * 2.087); padding: 1.05em; border: 0.55em solid transparent; border-radius: 7.7em; background: linear-gradient(#070707, #070707) padding-box, linear-gradient(100deg, light-dark(#8d8982, #86827b), light-dark(#e9e6e0, #45423e) 7%, light-dark(#cfcbc4, #393633) 50%, light-dark(#f1eee9, #4b4844) 93%, light-dark(#8d8982, #86827b)) border-box; box-shadow: 0 0 0 0.5px light-dark(#827e77, #000), 0 34px 64px -28px var(--falls), 0 10px 22px -14px var(--falls); font-size: calc(var(--phone, 224px) / 43.4); }
+/* What one presses at its sides. */
+.far-screen::before { content: ''; position: absolute; z-index: -1; inset: -0.55em -0.9em; background: linear-gradient(var(--metal) 0 0) 0 16.6em / 0.35em 3.2em, linear-gradient(var(--metal) 0 0) 0 23em / 0.35em 6.2em, linear-gradient(var(--metal) 0 0) 0 30.9em / 0.35em 6.2em, linear-gradient(var(--metal) 0 0) 100% 25.4em / 0.35em 9.8em; background-repeat: no-repeat; }
+.glass { position: relative; box-sizing: border-box; height: 100%; padding: 12.4em 2.2em 0; border-radius: 6.1em; background: var(--page); overflow: hidden; }
+[data-short] .glass { padding-top: 7em; }
+.glass::after { content: ''; position: absolute; bottom: 0.8em; left: 50%; width: 13.9em; height: 0.5em; margin-left: -6.95em; border-radius: 1em; background: var(--ink); }
+.status b, .status i, .status svg { position: absolute; }
+.status b { left: 0; top: 1.4em; width: 8.05em; font: 600 1.72em/1 -apple-system, BlinkMacSystemFont, var(--sans); text-align: center; }
+.status i { top: 1.4em; left: 50%; width: 12.5em; height: 3.7em; margin-left: -6.25em; border-radius: 2em; background: radial-gradient(circle at 10.6em 50%, #26304a 0 0.28em, #10131c 0.34em 0.62em, transparent 0.7em), #000; }
+.status svg { top: 2.6em; right: 3em; width: 7.8em; height: 1.3em; fill: currentColor; }
+/* What the app has at the top of a text on a phone. */
+.bar { position: absolute; top: 6em; left: 1.6em; right: 1.6em; display: flex; justify-content: space-between; }
+.bar i { display: flex; align-items: center; justify-content: center; gap: 2.4em; min-width: 4.4em; height: 4.4em; border-radius: 2.2em; background: var(--raise); box-shadow: 0 0 0 0.5px var(--edge-line), 0 0.6em 1.6em -0.6em var(--falls); }
+.bar i + i { min-width: 8.8em; }
+.bar svg { width: 1.9em; height: 1.9em; }
+.bar [data-of] { stroke-width: 2.4; }
+[data-short] .bar { display: none; }
+.say .glass strong { margin: 0 0 0.35em; font: 400 3.4em/1.4 var(--large); letter-spacing: 0; }
+.say .glass p { margin: 0; color: var(--ink); font: 500 2.3em/1.8 var(--written); }
+.say .glass p + p { margin-top: 0.5em; }
+:lang(en) .glass p { font-weight: 400 !important; line-height: 1.5 !important; }
+.glass > :is(strong, p) { transition: opacity 500ms; }
+[data-net='off'] .glass > :is(strong, p) { opacity: 0.38; }
 [data-far] span + span, [data-far-mend]:not([data-there]) { opacity: 0; }
 
 /* What shares it, as it is in the app. */
@@ -453,7 +469,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .tag [data-says-when] { position: absolute; top: calc(100% + 5px); border-radius: 5px 16px 16px; opacity: 0; scale: 0.6; transform-origin: 0 0; transition: opacity 160ms, scale 160ms ease-in; }
 .tag [data-on] { opacity: 1; scale: 1; transition: opacity 160ms, scale 380ms cubic-bezier(0.3, 1.5, 0.5, 1); }
 .hand[data-hand='you'] .tag b { background: var(--raise); color: var(--ink); box-shadow: 0 0 0 0.5px var(--edge-line), 0 6px 18px -6px var(--falls); }
-.hand[data-hand^='reader'] .tag b { background: color-mix(in srgb, var(--raise) 94%, transparent); color: var(--ink); }
+.hand[data-hand^='reader'] .tag b { background: light-dark(rgb(255 255 255 / 0.94), #2c2c2a); color: var(--ink); box-shadow: 0 0 0 0.5px var(--edge-line), 0 6px 18px -6px var(--falls); }
 .hand[data-hand^='friend'] { --whose: light-dark(#4c6480, #587292); }
 .pinned [data-kinds] .line { width: fit-content; cursor: pointer; }
 .pinned .stage[data-step='kinds'] [data-kinds] { pointer-events: auto; }
@@ -497,7 +513,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .hello > p { margin-top: 18px; font-size: min(16px, 4.05vw); }
   /* A phone comes closer to letters smaller than these. */
   .hello > p:focus { font-size: 16px; }
-  .ways { margin-top: 28px; gap: 22px; }
+  .ways { margin-top: 28px; }
   .pinned .stage > .sheet { left: var(--left); width: auto; right: var(--right); margin-top: calc(var(--size) * 1.22 + 112px); font-size: min(18px, calc((100vw - 56px) / 19.7)); line-height: 1.9; }
   :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 108px); font-size: 16px; line-height: 1.55; }
   :lang(ja).pinned .stage > .sheet { font-size: min(18px, calc((100vw - 56px) / 21.2)); }
@@ -511,13 +527,16 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   /* There it is the other way round: this is the phone, and the other one looks in from below. */
   .pinned .far { position: absolute; left: var(--left); right: var(--right); top: calc(100vh - var(--from) - 104px); top: calc(100svh - var(--from) - 104px - env(safe-area-inset-bottom)); right: auto; display: block; width: calc(100vw - 56px); margin: 0; }
   .state { font-size: 13px; }
-  .far-name { display: flex; justify-content: space-between; padding: 0 0 8px; font-size: 13px; line-height: 20px; }
-  .far-name b :is(svg, span):first-of-type { display: none; }
-  .far-name b :is(svg:nth-of-type(2), span:nth-of-type(2)) { display: block; }
+  .say .far-name { display: flex; justify-content: space-between; padding: 0 0 8px; font-size: 13px; line-height: 20px; }
+  .far-name b span:first-child { display: none; }
+  .far-name b span + span { display: block; }
   .far-how { justify-items: end; }
-  .far-screen { display: flex; flex-direction: column; justify-content: flex-end; width: auto; height: 76px; margin-bottom: -90px !important; padding: 14px 16px 8px; border-radius: 12px 12px 0 0; }
-  .far-screen::before, .far-screen strong, .far-screen [data-far] span + span { display: none; }
-  .far-screen p { flex: none; }
+  .far-screen { top: 0; width: auto; height: 82px; margin-bottom: -90px !important; padding: 5px 5px 0; border: 0; border-radius: 15px 15px 0 0; background: #070707; box-shadow: 0 0 0 1px light-dark(#a19d96, #55524d); font-size: 5px; }
+  .glass { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 12px 8px !important; border-radius: 10px 10px 0 0; }
+  .far-screen::before, .glass::after, .status :is(b, svg), .bar, .glass strong, .glass [data-far] span + span { display: none; }
+  /* The notch. */
+  .status i { top: 0; width: 58px; height: 9px; margin-left: -29px; border-radius: 0 0 6px 6px; background: #070707; }
+  .say .glass p { flex: none; font-size: 12.5px; }
   .lend { width: calc(100vw - 56px); min-width: 0; margin-top: 8px; }
   .lend-ask input { font-size: 16px; }
   .tries:has(.publish) { margin-top: 14px; }

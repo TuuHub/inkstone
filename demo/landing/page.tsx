@@ -16,7 +16,7 @@ import { Icon } from '#ui/icons.tsx';
 import { MakerSign } from '../../src/client/Maker.tsx';
 import { Ring } from '../../src/client/signs.tsx';
 import { TRY } from './hand.ts';
-import { CHATGPT, CLAUDE } from './marks.ts';
+import { CHATGPT, CLAUDE, GITHUB } from './marks.ts';
 import { STRUCK, SUM, TICK } from './pen.ts';
 import type { Part, Tongue, Words } from './words.ts';
 
@@ -48,8 +48,12 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
   const Far = ({ part }: { part: Part }) => (Array.isArray(part) ? part[0] === 'you' && <span data-far=""><span>{part[1]}</span><span /></span> : <span data-far-mend="">{part.wrong}</span>);
   const far = (
     <div className="far" aria-hidden="true">
-      <p className="far-name"><b><Icon name="phone" /><Icon name="device" /><span>{net.phone}</span><span>{net.laptop}</span></b><span className="far-how"><span>{net.follows}</span><span>{net.stands}</span></span></p>
-      <div className="far-screen"><strong><Far part={['you', text.title]} /></strong>{text.lines.map((line, at) => <p key={at}>{line.map((part, on) => <Far key={on} part={part} />)}</p>)}</div>
+      <p className="far-name"><b><span>{net.phone}</span><span>{net.laptop}</span></b><span className="far-how"><span>{net.follows}</span><span>{net.stands}</span></span></p>
+      <div className="far-screen"><div className="glass">
+        <div className="status"><b>9:41</b><i /><svg viewBox="0 0 78 13" width="78" height="13"><path d="M0 9.5a1 1 0 0 1 1-1h1.2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1ZM5.3 7.3a1 1 0 0 1 1-1h1.2a1 1 0 0 1 1 1v4.2a1 1 0 0 1-1 1H6.3a1 1 0 0 1-1-1ZM10.6 4.6a1 1 0 0 1 1-1h1.2a1 1 0 0 1 1 1v6.9a1 1 0 0 1-1 1h-1.2a1 1 0 0 1-1-1ZM15.9 1.5a1 1 0 0 1 1-1h1.2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-1.2a1 1 0 0 1-1-1ZM34.5 12.2l-2.2-2.3a3.2 3.2 0 0 1 4.4 0ZM54 2.5h17.5A2 2 0 0 1 73.5 4.5v4a2 2 0 0 1-2 2H54a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2ZM76 4.6c.9.3 1.5 1 1.5 1.9S76.9 8.1 76 8.4Z" /><path d="M29.9 7.5a6.7 6.7 0 0 1 9.2 0M27.2 4.7a10.6 10.6 0 0 1 14.6 0" fill="none" stroke="currentColor" strokeWidth="2.1" /><rect x="50.5" y="1" width="24.5" height="11" rx="3.6" fill="none" stroke="currentColor" opacity="0.4" /></svg></div>
+        <div className="bar"><i><Icon name="left" /></i><i><Icon name="up" /><Icon name="more" /></i></div>
+        <strong><Far part={['you', text.title]} /></strong>{text.lines.map((line, at) => <p key={at}>{line.map((part, on) => <Far key={on} part={part} />)}</p>)}
+      </div></div>
     </div>
   );
   /** What shares a text, as it is in the app: src/client/Share.tsx. */
@@ -91,7 +95,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
   const { says } = words;
   const hands = (
     <div className="hands" aria-hidden="true">
-      {words.readers.map((city, at) => <Hand key={city} who={`reader-${at}`} name={city} says={at ? {} : { reads: says.reads }} />)}
+      {words.readers.map((city, at) => <Hand key={city} who={`reader-${at}`} name={city} />)}
       <Hand who="mate" name={words.names.mate} says={{ begins: says.mate, barred: says.barred.mate, taken: says.taken.mate, left: says.left.mate }} />
       <Hand who="guest" name={words.names.guest} says={{ begins: says.guest, barred: says.barred.guest, press: says.press }} />
       {['friend-0', 'friend-1'].map((who) => <Hand key={who} who={who} name="" says={{ begins: says.friend, barred: says.barred.friend }} />)}
@@ -108,7 +112,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
   );
   /** As it was noted down, and as it is set. */
   const Set = ({ as: As = 'div', raw, children, className }: { as?: 'div' | 'h3' | 'p'; raw: React.ReactNode; children: React.ReactNode; className?: string }) => <As className={`set ${className ?? ''}`}><span className="raw" aria-hidden="true">{raw}</span><span className="done">{children}</span></As>;
-  const [before, after] = words.maker.split('{maker}');
+  const made = words.maker.split(/[{}]/u).map((said, at) => (at % 2 ? <a key={said} href={said === 'maker' ? 'https://tuuhub.com' : SOURCE}>{said === 'maker' ? 'TuuHub' : said}</a> : said));
 
   return renderToStaticMarkup(
     <div className="landing" data-tongue={tongue}>
@@ -123,7 +127,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
             <a href="/" className="brand"><Ring size={20} /><span>Inkstone</span></a>
             <nav>
               <a href={docs('start')}>{words.docs}</a>
-              <a href={SOURCE} className="wide-only">GitHub</a>
+              <a href={docs('install')} className="wide-only">{words.host}</a>
               {TONGUES.filter(([id]) => id !== tongue).map(([id, name]) => <a key={id} href={`/${id}`} hrefLang={id} lang={id}>{name}</a>)}
             </nav>
             <div className="top-go"><Go small /></div>
@@ -132,7 +136,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
           <section className="say hello">
             <h1 data-writes="title" data-empty={words.empty}><Lines of={words.title} stay={words.stays} /></h1>
             <p data-writes="about" data-empty={words.empty}>{words.about}</p>
-            <div className="ways"><Go /><a href={docs('install')}>{words.host}</a>{trouble}</div>
+            <div className="ways"><Go /><a className="chip" href={SOURCE}><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d={GITHUB} /></svg>GitHub</span></a>{trouble}</div>
           </section>
           {(['write', 'friends', 'agents', 'publish'] as const).map((id) => (
             <section key={id} className="say" data-act={id}>
@@ -186,7 +190,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
           </section>
           {hands}
           <footer className="foot">
-            <a href="https://tuuhub.com" className="maker"><MakerSign /><span>{before}<b>TuuHub</b>{after}</span></a>
+            <p className="maker"><MakerSign /><span>{made}</span></p>
             <nav><a href={docs('install')}>{words.host}</a><a href={SOURCE}>GitHub</a><a href={privacy}>{words.privacy}</a></nav>
           </footer>
         </div>
