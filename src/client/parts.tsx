@@ -9,7 +9,7 @@ import { listed, t } from '#core/shared/words.ts';
 import { mergeText } from '#merge/index.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
-import { Icon, type IconName } from '#ui/icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.tsx';
 import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
@@ -52,8 +52,8 @@ export function Names({ of }: { of: Author[] }) {
 }
 
 /** A name on the left, what can be set on the right. */
-export function Row({ icon, name, field, children }: { icon?: IconName; name: string; field?: string; children: React.ReactNode }) {
-  return <div className="prop" data-field={field}><span className="prop-name">{icon && <Icon name={icon} />}<span>{name}</span></span><div className="prop-value">{children}</div></div>;
+export function Row({ name, field, children }: { name: string; field?: string; children: React.ReactNode }) {
+  return <div className="prop" data-field={field}><span className="prop-name">{name}</span><div className="prop-value">{children}</div></div>;
 }
 
 export type Standing = Stage | 'deferred' | 'due' | 'live' | 'news' | 'going' | 'trouble' | 'archived';

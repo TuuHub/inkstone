@@ -448,8 +448,8 @@ function wishes(editor: Editor | null, threads: Thread[], draft: Draft | null, t
   }));
 }
 
-export function Margin(props: MarginProps & { shown: boolean }) {
-  const { post, editor, threads, active, onActive, draft, onDraft, shown } = props;
+export function Margin(props: MarginProps & { shown: boolean; /** What stands over it at the top. */ under?: number }) {
+  const { post, editor, threads, active, onActive, draft, onDraft, shown, under = 0 } = props;
   const world = useWorld();
   const may = useMay(post.id);
   const { ask, send } = useSend(props);
@@ -468,7 +468,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
     const at = new Map<string, number>();
     const chosen = Math.max(0, order.findIndex(({ id }) => id === (draft ? DRAFT : active)));
     // The one looked at stands level with its words, and the others make room.
-    const start = changes.length > 1 ? BAR : 0;
+    const start = under + (changes.length > 1 ? BAR : 0);
     let next = start;
     for (const card of order.slice(0, chosen)) { at.set(card.id, Math.max(next, card.wish)); next = at.get(card.id)! + card.height + GAP; }
     const picked = order[chosen];

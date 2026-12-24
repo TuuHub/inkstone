@@ -3,7 +3,6 @@
 
 import { dayOf, hasSteps, isDeferred, isLent, STAGES, type Post, type Stage } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { Icon } from '#ui/icons.tsx';
 import { allows, roomOf, useWorld, type World } from './library.tsx';
 import { Dot, stageName, untilWords, useSign, useStandingWords } from './parts.tsx';
 import { pickDay } from '#ui/Over.tsx';
@@ -63,7 +62,7 @@ function items(world: World, post: Post): MenuItem[] {
 }
 
 /** The word for how a draft stands, and behind it the others it could be. */
-export function StageWord({ post, fixed, className, more = false }: { post: Post; /** Only to be read here. */ fixed?: boolean; className?: string; /** Says that it opens. */ more?: boolean }) {
+export function StageWord({ post, fixed, className }: { post: Post; /** Only to be read here. */ fixed?: boolean; className?: string }) {
   const world = useWorld();
   const sign = useSign(post);
   const words = useStandingWords(post);
@@ -71,7 +70,7 @@ export function StageWord({ post, fixed, className, more = false }: { post: Post
   const shown = <>{(sign !== 'writing' || hasSteps(roomOf(world, post))) && <Dot state={sign} />}{words}</>;
   if (fixed) return <span className={className}>{shown}</span>;
   return (
-    <Pop label={t('Status')} button={(props) => <button type="button" className={className} {...props}>{shown}{more && <Icon name="down" small />}</button>}>
+    <Pop label={t('Status')} button={(props) => <button type="button" className={className} {...props}>{shown}</button>}>
       {(close) => <Menu items={items(world, post)} onDone={close} />}
     </Pop>
   );

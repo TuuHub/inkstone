@@ -47,6 +47,7 @@ import { useKept, useKeptAs } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { frameOf, onScroll, scrollOn } from './scroll.ts';
 import { swallowTap, useSheet } from '#ui/sheet.ts';
+import { Segments } from '#ui/Segments.tsx';
 import { Button, fadeOut, Menu, Hang, NARROW, Pop, say, Shade, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
 import { useTextHistory } from './undo.ts';
 
@@ -67,7 +68,11 @@ export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | nu
   return <Open post={post} lang={gone ? post.lang : lang ?? post.lang} sideOpen={sideOpen} />;
 }
 
-const ASIDE = { start: 312, least: 264, most: 480 };
+/** What can stand beside the text while it is written. What is done with a text once is under More. */
+type Side = 'panel' | 'margin' | 'speech';
+/** How high its tabs are, at most: `--strip` in styles.css. */
+const STRIP = 56;
+const ASIDE = { start: 320, least: 312, most: 480 };
 
 function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: boolean }) {
   const world = useWorld();
@@ -84,7 +89,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const opens = useKnows(text?.doc);
   // The page is for writing. Only who opens the properties themselves finds them open the next time.
   const [stays, setStays] = useKept('properties', false);
-  const [side, setSide] = React.useState<'panel' | 'speech' | 'margin' | 'none'>(stays ? 'panel' : 'none');
+  const [side, setSide] = React.useState<Side | 'none'>(stays ? 'panel' : 'none');
+  /** What was open there last, which is what opens again. */
+  const [tab, setTab] = React.useState<Side>('panel');
+  if (side !== 'none' && side !== tab) setTab(side);
   const [sheet, setSheet] = React.useState<'panel' | 'speech' | null>(null);
   /** What the column on the right holds, also while it goes. */
   const [column, setColumn] = React.useState<'panel' | 'speech'>('panel');
@@ -172,7 +180,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       return;
     }
     if (narrow) setSheet('panel');
-    else { setSide('panel'); setColumn('panel'); }
+    else { if (view) setView(null); setSide('panel'); setColumn('panel'); }
     setFocusField(field);
   };
   const showIssue = (issue: Issue) => {
@@ -192,17 +200,19 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); }, onFind: view === null || view === 'beside' || (view === 'paper' && wide) ? () => setFinding((n) => n + 1) : undefined };
-  const openPanel = () => {
-    if (narrow) { setSheet(panelOpen ? null : 'panel'); return; }
-    setSide(panelOpen ? 'none' : 'panel');
-    setColumn('panel');
-    setStays(!panelOpen);
-  };
-  const openSpeech = () => {
-    if (narrow) { setSheet(speechOpen ? null : 'speech'); return; }
+  const showSide = (next: Side) => {
+    // On a phone the comments are each with their words.
+    if (narrow) { if (next !== 'margin') setSheet(next); return; }
     if (view) setView(null);
-    setSide(speechOpen ? 'none' : 'speech');
-    setColumn('speech');
+    setSide(next);
+    if (next !== 'margin') setColumn(next);
+  };
+  const sideShown = side !== 'none' && !view;
+  /** The button for all of it. It opens where it was. */
+  const openSide = () => {
+    if (narrow) { setSheet(sheet ? null : 'panel'); return; }
+    if (sideShown) setSide('none'); else showSide(tab);
+    setStays(!sideShown);
   };
   usePageKeys(() => [
     ...postMenu(world, post, here),
@@ -212,8 +222,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     ...(!writes ? [] : [
       { id: 'preview', label: t('Preview'), keys: KEYS.preview, run: () => setView(view ? null : usual) },
     ]),
-    { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openPanel },
-    ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), run: openSpeech }] : []),
+    { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openSide },
+    ...(narrow ? [] : [{ id: 'comments', label: t('Comments@margin'), run: () => showSide('margin') }]),
+    ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), run: () => showSide('speech') }] : []),
     { id: 'write', label: t('Writing'), keys: KEYS.write, run: () => editor?.view.focus() },
     { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : leaveTo(list)) },
   ]);
@@ -264,11 +275,6 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const margin = { post, body, editor, threads, active, onActive: goTo, draft, onDraft: setDraft };
   const docked = narrow && (draft !== null || active !== null);
   const undock = () => { setActive(null); setDraft(null); };
-  const openMargin = () => {
-    if (!narrow) setSide(marginOpen ? 'none' : 'margin');
-    else if (docked) undock();
-    else goTo(threads[0]!.first.id);
-  };
 
   const info = reading.texts[lang];
   const length = count && info?.words ? lengthOf(info.words, lang) : null;
@@ -279,8 +285,13 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const changes = { post, lang, editor, called, onLook: setLooking, seeing };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
   useQuiet(`${sideOpen} ${side} ${view}`);
-  /** Whether it stands in the line above, and not under More: what somebody wants there, and comments once there are any. A note that others see always says so. */
-  const over = (id: BarButton) => !narrow && ((id === 'share' && note && out) || (!more.includes(id) && (id !== 'comments' || threads.length > 0 || marginOpen)));
+  /** Whether it stands in the line above, and not under More. A note that others see always says so. */
+  const over = (id: BarButton) => !narrow && ((id === 'share' && note && out) || !more.includes(id));
+  const sides: [Side, string][] = [
+    ['panel', t('Properties')],
+    ...(narrow ? [] : [['margin', `${t('Comments@margin')}${threads.length ? ` ${threads.length}` : ''}`]] satisfies [Side, string][]),
+    ...(writes && !post.keptAs ? [['speech', t('Speech')]] satisfies [Side, string][] : []),
+  ];
   /** What can be looked at stands together, and what is done with it at the end. */
   const publish = !note && publishes && !(narrow && view) && <Publish post={post} reading={reading} narrow={narrow} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />;
   return (
@@ -298,21 +309,18 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         end={(
           <>
             {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
-            {over('comments') && <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen} onClick={openMargin}>{threads.length || undefined}</Button>}
             {over('find') && here.onFind && <Button icon="search" label={t('Find and replace')} shortcut={KEYS.find} onClick={here.onFind} />}
             {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
             {writes && (narrow ? view : over('preview')) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
-            {writes && over('speech') && !post.keptAs && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
             {narrow && publish}
             <More post={post} here={here} narrow={narrow} over={over} first={[
-              { id: 'panel', label: t('Properties'), icon: 'panel', tile: true, keys: KEYS.properties, run: openPanel },
+              { id: 'panel', label: narrow ? t('Properties') : t('Side panel'), icon: 'panel', tile: true, keys: KEYS.properties, run: openSide },
               ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
-              ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), icon: 'wave', run: openSpeech }] satisfies MenuItem[] : []),
-              ...(threads.length > 0 || !narrow ? [{ id: 'comments', label: t('Comments@margin'), count: threads.length || undefined, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
+              ...(narrow && threads.length > 0 ? [{ id: 'comments', label: t('Comments@margin'), count: threads.length, icon: 'comment', tile: true, run: () => { if (!docked) goTo(threads[0]!.first.id); } }] satisfies MenuItem[] : []),
               // Elsewhere it shows over the title once somebody points there.
               ...(narrow && bare ? [{ id: 'cover', label: t('Add cover'), icon: 'image', run: () => setPicking(true) }] satisfies MenuItem[] : []),
             ]} />
-            {over('panel') && <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />}
+            {over('panel') && <Button icon="panel" label={sideShown ? t('Hide side panel') : t('Show side panel')} aria-pressed={sideShown} shortcut={KEYS.properties} onClick={openSide} />}
             {over('share') && !post.keptAs && <Share post={post} />}
             {!narrow && publish}
           </>
@@ -387,10 +395,11 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               />
             )}
           </article></div>
-          {!narrow && <Margin {...margin} shown={marginOpen} />}
+          {!narrow && <Margin {...margin} shown={marginOpen} under={STRIP} />}
         </div>
         {view && (view === 'paper' ? <Paper post={post} lang={lang} beside={split} /> : <Preview post={post} lang={lang} view={view} />)}
-        {!narrow && (panelOpen || speechOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={() => (panelOpen ? openPanel() : setSide('none'))} />}
+        {!narrow && (panelOpen || speechOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={openSide} />}
+        {!narrow && <div className="strip" inert={!sideShown}><Segments label={t('Side panel')} value={tab} options={sides} onChange={showSide} /></div>}
         {!narrow && <aside className="panel" aria-label={column === 'speech' ? t('Speech') : t('Properties')} inert={!panelOpen && !speechOpen}>{column === 'panel' ? panelNode : speechOpen && !view && <SpeechPanel key={body} post={post} lang={lang} editor={editor} />}</aside>}
         {!narrow && !view && length && <p className="length">{length}</p>}
       </div>
@@ -399,7 +408,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       {writes && !narrow && <Changes {...changes} />}
       {docked && <Dock {...margin} onClose={undock} />}
       {narrow && sheet && (
-        <Sheet of={sheet} label={sheet === 'speech' ? t('Speech') : t('Properties')} note={sheet === 'panel' ? length : null} onClose={() => setSheet(null)}>
+        <Sheet of={sheet} label={sheet === 'speech' ? t('Speech') : t('Properties')} top={sides.length > 1 && <Segments label={t('Side panel')} value={sheet} options={sides} onChange={showSide} />} note={sheet === 'panel' ? length : null} onClose={() => setSheet(null)}>
           {sheet === 'speech' ? <SpeechPanel key={body} post={post} lang={lang} editor={editor} /> : panelNode}
         </Sheet>
       )}
@@ -408,7 +417,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
 }
 
 /** On a phone the panel comes up from below. */
-function Sheet({ of, label, note, onClose, children }: { of: string; label: string; /** Small behind its name. */ note: string | null; onClose: () => void; children: React.ReactNode }) {
+function Sheet({ of, label, top, note, onClose, children }: { of: string; label: string; /** In place of its name, what else there is. */ top: React.ReactNode; /** Small behind it. */ note: string | null; onClose: () => void; children: React.ReactNode }) {
   const under = React.useRef<HTMLDivElement>(null);
   useSheet(under, onClose);
   React.useLayoutEffect(() => { const element = under.current!; return () => fadeOut(element); }, []);
@@ -416,7 +425,7 @@ function Sheet({ of, label, note, onClose, children }: { of: string; label: stri
     <Shade />
     <div ref={under} className="hang-way under" onPointerDown={(event) => { if (event.target === event.currentTarget) { swallowTap(); onClose(); } }}>
       <aside className="panel" data-of={of} aria-label={label}>
-        <div className="under-top"><h2>{label}{note && <small>{note}</small>}</h2><Button icon="close" label={t('Collapse')} onClick={onClose} /></div>
+        <div className="under-top">{top || <h2>{label}</h2>}{note && <small>{note}</small>}<Button icon="close" label={t('Collapse')} onClick={onClose} /></div>
         {children}
       </aside>
     </div>
@@ -542,10 +551,10 @@ function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; 
   );
 }
 
-/** The title is there to press, publishing has a button of its own, and the rest is in the properties. In a list all of it stays. */
-const NEARER = new Set(['name', 'pin', 'hide', 'show', 'publish']);
-/** What of a post's own menu belongs together there: the text, how it goes on, and its end. */
-const GOES_ON = new Set(['status', 'defer', 'move']);
+/** The title is there to press, publishing has a button of its own, and the rest is in the properties: the space too, unless its texts lie as somebody puts them. In a list all of it stays. */
+const NEARER = new Set(['name', 'pin', 'hide', 'show', 'publish', 'status', 'defer']);
+/** What of a post's own menu belongs together there: the text, where it lies, and its end. */
+const GOES_ON = new Set(['move']);
 const ENDS = new Set(['down', 'archive', 'back', 'delete']);
 const partOf = ({ id }: MenuItem) => (ENDS.has(id) ? 2 : GOES_ON.has(id) ? 1 : 0);
 
@@ -557,12 +566,11 @@ function More({ post, here, narrow, over, first }: { post: Post; here: Parameter
   const [open, setOpen] = React.useState<'menu' | 'share' | null>(null);
   const close = () => setOpen(null);
   // What is in the line above needs no second place.
-  // Reading a text aloud is another thing to make of it, so it follows the export.
-  const speech = over('speech') ? [] : first.filter(({ id }) => id === 'speech');
-  const rest = postMenu(world, post, here).filter(({ id }) => !NEARER.has(id) && (id !== 'find' || !over('find'))).flatMap((item) => (item.id === 'export' ? [item, ...speech] : [item]));
+  const byHand = isByHand(useRoom(post));
+  const rest = postMenu(world, post, here).filter(({ id }) => !NEARER.has(id) && (id !== 'find' || !over('find')) && (id !== 'move' || byHand));
   const share: MenuItem[] = shared.may ? [{ id: 'share', label: shared.word, icon: 'people', tile: true, run: () => setOpen('share') }] : [];
   // To find something is among the rest already.
-  const near = [...first.filter(({ id }) => id !== 'speech'), ...(narrow || !post.keptAs ? share : [])];
+  const near = [...first, ...(narrow || !post.keptAs ? share : [])];
   const under = narrow ? near : BAR.flatMap(([id]) => (over(id) ? [] : near.filter((item) => item.id === id)));
   const goesOn = narrow && first.some(({ tile }) => !tile);
   const items: MenuItem[] = [...under, ...rest.map((item, index, all) => ({ ...item, apart: index ? partOf(item) !== partOf(all[index - 1]!) : under.length > 0 && !goesOn && under.at(-1)!.id !== 'share' }))];

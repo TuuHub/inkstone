@@ -469,31 +469,29 @@ test('every list opens', async ({ inside: page }) => {
 
 test('what stands beside a post opens', async ({ inside: page }) => {
   const head = page.locator('.head');
-  // What is used now and then is under More.
-  const under = [
-    ['Share', page.getByRole('dialog', { name: 'Share' })],
-    ['Speech', page.getByRole('complementary', { name: 'Speech' })],
-    // Of these there are none yet.
-    ['Comments', page.getByRole('complementary', { name: 'Comments' })],
-  ] as const;
-  for (const [name, place] of under) {
-    await page.goto('/p/demo-start');
-    await expect(textOf(page)).not.toBeEmpty();
-    await expect(head.getByRole('button', { name })).toHaveCount(0);
-    await head.getByRole('button', { name: 'More' }).click();
-    await page.getByRole('menuitem', { name }).click();
-    await expect(place).toBeVisible();
+  // What is done with a text once is under More, and what stays beside it while it is written is in one panel.
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).not.toBeEmpty();
+  await head.getByRole('button', { name: 'More' }).click();
+  for (const name of ['Status', 'Defer', 'Move to', 'Speech', 'Comments']) await expect(page.getByRole('menuitem', { name })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Share' }).click();
+  await expect(page.getByRole('dialog', { name: 'Share' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  const tabs = page.getByRole('group', { name: 'Side panel' });
+  for (const name of ['Comments', 'Speech', 'Properties']) {
+    await tabs.getByRole('button', { name }).click();
+    await expect(page.getByRole('complementary', { name })).toBeVisible();
+    await expect(tabs.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
   }
-  const beside = [
-    ['Show properties', page.getByRole('complementary', { name: 'Properties' })],
-    ['Preview', page.locator('iframe[data-state=shown]')],
-  ] as const;
-  for (const [name, place] of beside) {
-    await page.goto('/p/demo-start');
-    await expect(textOf(page)).not.toBeEmpty();
-    await head.getByRole('button', { name }).click();
-    await expect(place).toBeVisible();
-  }
+  // It opens again where it was, and while a page is looked at it is out of the way.
+  await tabs.getByRole('button', { name: 'Speech' }).click();
+  await head.getByRole('button', { name: 'Hide side panel' }).click();
+  await expect(tabs).toBeHidden();
+  await head.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.locator('iframe[data-state=shown]')).toBeVisible();
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  await expect(page.getByRole('complementary', { name: 'Speech' })).toBeVisible();
 });
 
 test('a post begins as a template, and a part of it is kept and put in again', async ({ inside: page }) => {
@@ -1148,14 +1146,14 @@ test('a button over a text is under More instead, once it is unticked in the set
     await page.goto('/p/demo-start');
     await more.waitFor();
   };
-  // Three of them are there from the start.
-  await pick(['Preview', 'Comments', 'Properties'], '6 hidden');
+  // Two of them are there from the start.
+  await pick(['Preview', 'Side panel'], '4 hidden');
   await expect(bar.getByRole('button')).toHaveCount(2);
   await more.click();
   const items = page.getByRole('menuitem');
   await expect(items.first()).toHaveText(/Preview/u);
-  for (const name of [/^Share/u, /^Comments/u, /^Speech/u, /^Properties/u, /^Find/u]) await expect(items.filter({ hasText: name })).toHaveCount(1);
-  await items.filter({ hasText: /^Properties/u }).click();
+  for (const name of [/^Share/u, /^Side panel/u, /^Find/u]) await expect(items.filter({ hasText: name })).toHaveCount(1);
+  await items.filter({ hasText: /^Side panel/u }).click();
   await expect(page.locator('.desk')).toHaveAttribute('data-side', 'panel');
   // The way back is over the preview itself.
   await more.click();
@@ -1166,11 +1164,11 @@ test('a button over a text is under More instead, once it is unticked in the set
   await page.keyboard.press('ControlOrMeta+f');
   await expect(page.locator('.find input').first()).toBeFocused();
 
-  await pick(['Preview', 'Find and replace', 'Share', 'Comments', 'Speech', 'Properties'], 'All');
-  for (const name of ['Preview', 'Find and replace', 'Share', 'Speech', 'Hide properties']) await expect(bar.getByRole('button', { name })).toBeVisible();
+  await pick(['Preview', 'Side panel', 'Find and replace', 'Share'], 'All');
+  for (const name of ['Preview', 'Find and replace', 'Share', 'Hide side panel']) await expect(bar.getByRole('button', { name })).toBeVisible();
   // What is in sight on the page is not in the menu a second time.
   await more.click();
-  await expect(items.first()).toHaveText(/Comments/u);
+  await expect(items.first()).toHaveText(/Copy link/u);
   for (const name of [/^Find/u, /^Publish/u, /^Rename/u, /^Pin/u]) await expect(items.filter({ hasText: name })).toHaveCount(0);
 });
 
