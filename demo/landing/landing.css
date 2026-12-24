@@ -1,5 +1,5 @@
 /* The first page. Its colours are the app's own (tokens.css, before this), by day
-   only: paper and ink. All others belong to somebody, and say whose hand it was. */
+   and by night: paper and ink. All others belong to somebody, and say whose hand it was. */
 :root { --sans: 'plain latin', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
 *, ::before, ::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--page); }
@@ -8,16 +8,21 @@ h1, h2, h3, p, figure { margin: 0; font-weight: inherit; }
 a { color: inherit; text-decoration: none; }
 img, canvas, svg { display: block; }
 button { font: inherit; }
+.icon { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 :is(a, button):focus-visible { outline: 1.5px solid var(--ink); outline-offset: 4px; border-radius: var(--radius-xs); }
 button:focus-visible { border-radius: var(--radius-full); }
 
 .landing {
   --large: 'large latin', 'large han', 'Songti SC', 'Noto Serif CJK SC', serif;
   --written: 'text latin', 'text han', 'Songti SC', 'Noto Serif CJK SC', serif;
-  --mate: #47735c;
-  --guest: #75587f;
-  --claude: #c15f3c;
-  --chatgpt: #1d1d1c;
+  --mate: light-dark(#47735c, #8cbfa3);
+  --guest: light-dark(#75587f, #bd9dcb);
+  --claude: light-dark(#c15f3c, #df8059);
+  --chatgpt: light-dark(#1d1d1c, #e8e6e2);
+  /* A thin line around something, what lies under what is chosen, and the shade of what floats. */
+  --edge-line: color-mix(in srgb, var(--ink) 16%, transparent);
+  --under: color-mix(in srgb, var(--ink) 7%, transparent);
+  --falls: light-dark(rgb(38 37 35 / 0.24), rgb(0 0 0 / 0.6));
   /* One size for all that is large, one line down the left, and one height that every screen begins at. */
   --size: clamp(56px, min(6.25vw, 11.2vh), 124px);
   --left: max(40px, 8.333vw);
@@ -57,7 +62,7 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 :has([data-writes='about']:focus) h1::after { display: none !important; }
 /* The page draws it itself, so that it is the same once somebody writes: see caret.ts. */
 [data-drawn] { caret-color: transparent; }
-[data-writes] ::selection, [data-writes]::selection { background: rgb(38 37 35 / 0.13); }
+[data-writes] ::selection, [data-writes]::selection { background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .own-caret { position: absolute; left: 0; top: 0; background: var(--ink); opacity: 0; pointer-events: none; transition: translate 90ms ease-out; }
 .own-caret[data-on] { opacity: 1; animation: blinks 1.15s steps(1) infinite; }
 @keyframes blinks { 50% { opacity: 0; } }
@@ -68,7 +73,7 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .go { display: grid; place-items: center; height: 48px; padding: 0 28px; border: 0; border-radius: 24px; background: var(--ink); color: var(--page); font-size: 15px; font-weight: 500; letter-spacing: 0.02em; cursor: pointer; transition: background-color var(--base), scale 200ms var(--ease); }
 :lang(en) .go { letter-spacing: 0; }
 .go-small { height: 36px; padding: 0 18px; border-radius: 18px; font-size: 14px; }
-@media (hover: hover) { .go:hover { background: #000; } }
+@media (hover: hover) { .go:hover { background: light-dark(#000, #fff); } }
 .go:active { scale: 0.97; }
 .go span { grid-area: 1 / 1; transition: opacity var(--base), visibility var(--base); }
 [data-says='going'], [data-going] [data-says='ready'] { opacity: 0; visibility: hidden; }
@@ -165,7 +170,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage { position: sticky; top: 0; height: 100vh; height: 100lvh; min-height: 0; }
 .pinned .stage > * { position: absolute; }
 .pinned .with { display: none; }
-.pinned .water { display: block; inset: 0; width: 100%; height: 100%; opacity: 0; color: #262523; }
+.pinned .water { display: block; inset: 0; width: 100%; height: 100%; opacity: 0; color: var(--ink); }
 .pinned .stage[data-pours] .water { opacity: 1; }
 .pinned .stage[data-pours] .stone { visibility: hidden; transition: visibility 0s 400ms; }
 .pinned .stage:is([data-step='hello'], [data-step='dive']) .stone[data-stone='last'], .pinned .stage[data-step='last'] .stone[data-stone='hello'] { visibility: hidden; transition: none; }
@@ -191,9 +196,11 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage .say p { transition-delay: 60ms; }
 /* The first words stay where they are: one goes and the other comes at once. What somebody wrote there goes as all the others do. */
 .pinned .stage:not([data-theirs]) .hello h1, .pinned .stage:not([data-theirs]) .say[data-act='write'] h2 { translate: none !important; transition: none !important; }
-/* While the rim of the stone goes by under them, they are light on dark. */
-.pinned .stage[data-step='dive'] .hello { mix-blend-mode: difference; }
-.pinned .stage[data-step='dive'] .hello h1 { color: #d3d2d0; }
+/* While the rim of the stone goes by under them, they are light on dark. By night they are that anyway. */
+@media not (prefers-color-scheme: dark) {
+  .pinned .stage[data-step='dive'] .hello { mix-blend-mode: difference; }
+  .pinned .stage[data-step='dive'] .hello h1 { color: #d3d2d0; }
+}
 
 /* The bar: ways out at first and at last, the way in between. */
 .pinned .top-go { display: block; position: absolute; right: 0; }
@@ -211,7 +218,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage[data-step='friends'] .types:not([data-who='you']) [data-there] { background: color-mix(in srgb, var(--whose) 15%, transparent); color: var(--whose); }
 .pinned .types[data-now]:not([data-goes]) .caret::before { animation: blinks 1.15s steps(1) infinite; }
 /* Only what it is about now is black. */
-.pinned .stage[data-step='friends'] .types[data-who='you'], .pinned .stage[data-step='friends'] .mends, .pinned .stage[data-step='agents'] .sheet > :is(strong, p:not([data-mends])) { color: rgb(38 37 35 / 0.42); }
+.pinned .stage[data-step='friends'] .types[data-who='you'], .pinned .stage[data-step='friends'] .mends, .pinned .stage[data-step='agents'] .sheet > :is(strong, p:not([data-mends])) { color: color-mix(in srgb, var(--ink) 42%, transparent); }
 .pinned .mends { transition: color 600ms; }
 .pinned .mends:not([data-written]) { opacity: 0; }
 .pinned .mends del { display: block; transition: opacity 350ms; }
@@ -229,10 +236,10 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .sum mask path { stroke-width: 13; }
 .press { place-items: center; width: fit-content; height: 44px; padding: 0 26px; border: 0; border-radius: 22px; cursor: pointer; background: var(--ink); color: var(--page); font: 500 15px/20px var(--sans); transition: opacity 400ms, translate 600ms var(--ease), scale 160ms var(--ease), background-color 300ms, color 300ms; }
 .press span { grid-area: 1 / 1; display: flex; align-items: center; gap: 6px; transition: opacity 250ms, visibility 250ms; }
-.press svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.press svg { width: 14px; height: 14px; stroke-width: 1.8; }
 .press span + span, .press[data-done] span { opacity: 0; visibility: hidden; }
 .press[data-done] span + span { opacity: 1; visibility: inherit; }
-@media (hover: hover) { .press:not([data-done]):hover { background: #000; } }
+@media (hover: hover) { .press:not([data-done]):hover { background: light-dark(#000, #fff); } }
 .press:active { scale: 0.95; }
 .pinned .press { display: grid; }
 .pinned .press { visibility: hidden; pointer-events: none; }
@@ -245,15 +252,17 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .sum { flex-basis: 100%; max-width: calc(3.3em * 316 / 72); }
 .stage[data-step='publish'] .publish { visibility: visible !important; opacity: 1; translate: none; }
 .stage[data-step='publish'] .publish { pointer-events: auto !important; }
-.press[data-done] { background: rgb(38 37 35 / 0.07); color: var(--ink); }
-/* It waits to be pressed, and says so. */
-.pinned .press:not([data-done])::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid var(--ink); animation: asks 2.2s var(--ease) infinite; pointer-events: none; }
-@keyframes asks { 0% { opacity: 0.5; scale: 1; } 70%, 100% { opacity: 0; scale: 1.28 1.7; } }
+.press[data-done] { background: var(--under); color: var(--ink); }
 .tries:has(.publish) { height: 48px; margin-top: 30px; }
 
 .pinned .hill { inset: 0; opacity: 0; pointer-events: none; transition: opacity 900ms; }
 .pinned .hill img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 42%; transform-origin: 62% 46%; scale: 1.06; transition: scale 1600ms var(--ease); }
 .pinned .stage[data-step='site'] .hill { opacity: 1; }
+/* By night the moon is behind it. */
+@media (prefers-color-scheme: dark) {
+  .hill { isolation: isolate; background: radial-gradient(72vw 96vh at 74% 60%, #66686b, #545658 12%, #414244 27%, #303031 45%, #242423 64%, #1c1c1b 82%, transparent) var(--page); }
+  .hill img { mix-blend-mode: multiply; }
+}
 /* It lies at the bottom of the water, and the water shows it: pool.ts. */
 .pinned .stage[data-pools]:not([data-coarse]) .hill { opacity: 0; }
 .pinned .stage[data-pools]:not([data-coarse]) .hill img { scale: none; }
@@ -261,28 +270,87 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 
 /* What can be tried: a light one beside the dark ones that go on. */
 .tries { display: flex; align-items: center; gap: 14px; height: 40px; margin-top: 22px; font-size: 14px; white-space: nowrap; }
-.chip { display: grid; place-items: center; height: 40px; padding: 0 17px; border: 0; border-radius: 20px; background: rgb(255 255 255 / 0.8); box-shadow: inset 0 0 0 1px rgb(38 37 35 / 0.16); color: var(--ink); font: 500 14px/20px var(--sans); white-space: nowrap; cursor: pointer; transition: background-color var(--base), box-shadow var(--base), scale 160ms var(--ease); }
-.chip span { grid-area: 1 / 1; display: flex; align-items: center; gap: 8px; transition: opacity 250ms, visibility 250ms; }
-.chip svg, .state svg, .address svg { width: 15px; height: 15px; }
+.chip { display: grid; place-items: center; height: 40px; padding: 0 17px; border: 0; border-radius: 20px; background: color-mix(in srgb, var(--raise) 80%, transparent); box-shadow: inset 0 0 0 1px var(--edge-line); color: var(--ink); font: 500 14px/20px var(--sans); white-space: nowrap; cursor: pointer; transition: background-color var(--base), box-shadow var(--base), scale 160ms var(--ease); }
+.chip span { display: flex; align-items: center; gap: 8px; }
+.chip svg, .address svg { width: 15px; height: 15px; }
 .chip:active { scale: 0.96; }
-@media (hover: hover) { .chip:hover { box-shadow: inset 0 0 0 1px rgb(38 37 35 / 0.4); } }
-.chip span + span, [data-net='off'] .chip[data-net] span:first-child, .chip[data-done] span:first-child { opacity: 0; visibility: hidden; }
-[data-net='off'] .chip[data-net] span + span, .chip[data-done] span + span { opacity: 1; visibility: visible; }
-.state { display: grid; color: var(--ink-2); }
-.state span { grid-area: 1 / 1; display: flex; align-items: center; gap: 6px; opacity: 0; visibility: hidden; transition: opacity 300ms, visibility 300ms; }
-[data-net='off'] .state span:first-child, [data-net='back'] .state span + span { opacity: 1; visibility: visible; }
-.one-of { display: flex; padding: 3px; border-radius: 20px; background: rgb(38 37 35 / 0.06); }
-.one-of button { height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: none; color: var(--ink-2); font: 500 14px/20px var(--sans); cursor: pointer; transition: background-color var(--base), color var(--base); }
-.one-of [aria-pressed='true'] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgb(38 37 35 / 0.16); }
-.tries .one-of { opacity: 0; visibility: hidden; transition: opacity 300ms, visibility 300ms; }
-[data-shared] .tries .one-of { opacity: 1; visibility: visible; }
-.pinned .stage .say:is([data-act='write'], [data-act='friends']) :is(button, .one-of) { pointer-events: none; }
-.pinned .stage[data-step='write'] .say[data-act='write'] button, .pinned .stage[data-step='friends'] .say[data-act='friends'] :is(button, .one-of) { pointer-events: auto; }
-.pinned .stage:not([data-step='write']) [data-act='write'] .tries, .pinned .stage:not([data-step='friends']) [data-act='friends'] .tries, .pinned .stage:not([data-step='publish']) [data-act='publish'] .tries { visibility: hidden; transition: opacity 300ms, translate 500ms var(--ease), visibility 0s 300ms; }
-/* Without a net the water stands still, and what is written waits. */
+@media (hover: hover) { .chip:hover, .chip[aria-expanded='true'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); } }
+.state { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.one-of { display: flex; padding: 3px; border-radius: 20px; background: var(--under); }
+.one-of button { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: none; color: var(--ink-2); font: 500 14px/20px var(--sans); cursor: pointer; transition: background-color var(--base), color var(--base); }
+.one-of svg { width: 15px; height: 15px; }
+.one-of [aria-pressed='true'] { background: light-dark(#fff, #3a3937); color: var(--ink); box-shadow: 0 1px 3px light-dark(rgb(38 37 35 / 0.16), rgb(0 0 0 / 0.4)); }
+.pinned .stage .say:is([data-act='write'], [data-act='friends']) button { pointer-events: none; }
+.pinned .stage[data-step='write'] .say[data-act='write'] button, .pinned .stage[data-step='friends'] .say[data-act='friends'] button { pointer-events: auto; }
+.pinned .stage:not([data-step='write']) [data-act='write'] :is(.tries, .far), .pinned .stage:not([data-step='friends']) [data-act='friends'] .tries, .pinned .stage:not([data-step='publish']) [data-act='publish'] .tries { visibility: hidden; transition: opacity 300ms, translate 500ms var(--ease), visibility 0s 300ms; }
+
+/* Without a net the water stands still, what is written there waits in pencil, and the other device stays as it was. */
 [data-net='off'][data-step='write'] .pool { opacity: 0.25; transition-duration: 600ms; }
-.pinned .types[data-who='you'] [data-there] { text-decoration: underline 1.5px dotted transparent; text-underline-offset: 0.36em; transition: text-decoration-color 900ms; }
-.pinned [data-net='off'] .types[data-who='you'] [data-there] { text-decoration-color: rgb(38 37 35 / 0.36); transition-duration: 100ms; }
+[data-kept], .mends[data-waits] del { color: color-mix(in srgb, var(--ink) 46%, transparent); }
+[data-kept] { text-decoration: underline 1.5px dotted transparent; text-underline-offset: 0.36em; }
+[data-net='off'] [data-kept] { text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.far { display: flex; justify-content: space-between; gap: 24px; width: min(100%, 30vw); margin-top: clamp(26px, 5.4vh, 56px); }
+.far > * { margin: 0 !important; }
+.far-name { flex: none; padding-top: 22px; color: var(--ink) !important; font: 500 14px/22px var(--sans); }
+.far-name b { display: flex; align-items: center; gap: 7px; font-weight: inherit; }
+.far-name svg { width: 16px; height: 16px; }
+.far-name b :is(svg:nth-of-type(2), span:nth-of-type(2)) { display: none; }
+.far-how { display: grid; color: var(--ink-2); font-weight: 400; }
+.far-how span { grid-area: 1 / 1; transition: opacity 300ms; }
+[data-net='on'] .far-how span + span, [data-net='off'] .far-how span:first-child { opacity: 0; }
+.far-screen { position: relative; flex: none; width: clamp(196px, 15.6vw, 236px); height: 440px; padding: 46px 20px 0; border-radius: 38px; background: color-mix(in srgb, var(--raise) 88%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 30%, transparent), 0 30px 60px -30px var(--falls); overflow: hidden; }
+.far-screen::before { content: ''; position: absolute; top: 13px; left: 50%; width: 62px; height: 18px; margin-left: -31px; border-radius: 9px; background: light-dark(var(--ink), #000); }
+.say .far-screen strong { margin: 0 0 8px; font: 400 18px/26px var(--large); letter-spacing: 0; }
+.say .far-screen p { margin: 0; color: var(--ink); font: 500 12.5px/1.8 var(--written); }
+.say .far-screen p + p { margin-top: 6px; }
+:lang(en) .far-screen p { font-weight: 400 !important; font-size: 12.5px !important; line-height: 1.5 !important; }
+.far-screen > :not(:empty) { transition: opacity 500ms; }
+[data-net='off'] .far-screen > * { opacity: 0.38; }
+[data-far] span + span, [data-far-mend]:not([data-there]) { opacity: 0; }
+
+/* What shares it, as it is in the app. */
+.lend { position: relative; z-index: 1; width: min(372px, 28vw); min-width: 324px; margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); font-size: 14px; line-height: 20px; transform-origin: 32px 0; }
+.lend button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lend .menu, .lend-people { margin: 0; padding: 0; list-style: none; }
+.lend svg { flex: none; width: 15px; height: 15px; }
+.lend-ask { display: flex; align-items: center; height: 36px; padding: 0 4px 0 12px; border-radius: 9px; background: var(--hover); }
+.lend-ask:focus-within { background: var(--page); box-shadow: var(--shadow-focus); }
+.lend-ask input { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; user-select: text; }
+.lend-ask input::placeholder { color: var(--ink-3); opacity: 1; }
+.lend-ask input:placeholder-shown + button { display: none; }
+.lend-ask button { height: 28px; padding: 0 11px; border-radius: 7px; background: var(--ink); color: var(--page); font-weight: 500; }
+.lend-people { padding-top: 6px !important; }
+.lend-people li { height: 40px; overflow: hidden; transition: height 420ms var(--ease), opacity 420ms; }
+.lend-people [data-lent]:not([data-in]) { height: 0; opacity: 0; visibility: hidden; }
+.lend-one { display: flex; align-items: center; gap: 12px; height: 40px; }
+.lend-face { flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; clip-path: circle(50%); }
+.lend .lend-face svg { display: block; width: 100%; height: 100%; }
+.lend .lend-face .face-wash { overflow: visible; filter: blur(2.1px); }
+.lend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lend-name b { font-weight: 500; }
+.lend-name span { margin-left: 8px; color: var(--ink-3); transition: opacity 300ms; }
+[data-came] .lend-name span { opacity: 0; }
+.lend-fixed { padding-right: 4px; color: var(--ink-3); }
+.lend-may { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 8px; border-radius: 7px; color: var(--ink-2) !important; white-space: nowrap; }
+.lend .lend-may svg { width: 12px; height: 12px; color: var(--ink-3); }
+.lend-may[aria-expanded='true'] { background: var(--hover) !important; color: var(--ink) !important; }
+.lend-mark { display: grid; flex: none; place-items: center; width: 24px; color: var(--ink-2); }
+.lend .lend-mark svg { width: 18px; height: 18px; }
+.lend-foot { display: flex; justify-content: flex-end; margin: 6px -12px -4px; padding: 8px 12px 0; border-top: var(--hair) solid var(--line); transition: opacity 200ms; }
+.lend[data-unlinked] .lend-foot { display: none; }
+.lend-foot button { display: grid; margin-right: -4px; padding: 0 8px; height: 28px; border-radius: 7px; color: var(--ink-2) !important; }
+.lend-foot span { grid-area: 1 / 1; display: flex; align-items: center; justify-content: flex-end; gap: 7px; transition: opacity 200ms; }
+.lend-foot span + span, .lend-foot [data-done] span { opacity: 0; }
+.lend-foot [data-done] span + span { opacity: 1; }
+.lend .menu { position: absolute; z-index: 2; right: 12px; min-width: 168px; padding: 4px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); }
+.menu button { display: flex; align-items: center; gap: 9px; width: 100%; height: 32px; padding: 0 10px; border-radius: 8px; text-align: left; }
+.menu button:not([data-on], [data-set='gone']) svg { opacity: 0; }
+.menu li:has([data-set='gone']) { margin-top: 5px; padding-top: 4px; border-top: var(--hair) solid var(--line); }
+.menu [data-set='gone'] { color: var(--danger) !important; }
+@media (hover: hover) { .lend-may:hover, .lend-foot button:hover, .menu button:hover { background: var(--hover) !important; color: var(--ink); } }
+.pinned .stage .say .lend { opacity: 0; visibility: hidden; scale: 0.96; translate: none; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s 260ms; transition-delay: 0s; }
+.pinned .stage[data-step='friends'] .say .lend[data-open] { opacity: 1; visibility: visible; scale: none; pointer-events: auto; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s; }
+.say[data-act='friends'] { z-index: 3; }
 
 /* The last line is whoever's who reads this. */
 .yours { min-height: 2.1em; outline: none; cursor: text; caret-color: var(--ink); overflow-wrap: anywhere; }
@@ -299,14 +367,14 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .site-top b { font-weight: 550; }
 .site-top span { display: flex; gap: 32px; }
 .site-top i { color: var(--ink-2); font-style: normal; }
-.address { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: 50%; display: grid; place-items: center; min-width: min(380px, 31vw); height: 40px; padding: 0 20px; border-radius: 20px; background: rgb(255 255 255 / 0.72); box-shadow: inset 0 0 0 1px rgb(38 37 35 / 0.12), 0 8px 24px -14px rgb(38 37 35 / 0.3); font-size: 14px; white-space: nowrap; text-autospace: no-autospace; }
+.address { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: 50%; display: grid; place-items: center; min-width: min(380px, 31vw); height: 40px; padding: 0 20px; border-radius: 20px; background: color-mix(in srgb, var(--raise) 72%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent), 0 8px 24px -14px var(--falls); font-size: 14px; white-space: nowrap; text-autospace: no-autospace; }
 .address span { grid-area: 1 / 1; display: flex; align-items: center; gap: 7px; transition: opacity 400ms, translate 500ms var(--ease); }
 .address i { margin-left: -7px; color: var(--ink-3); font-style: normal; }
 .address span + span, [data-live] .address span:first-child { opacity: 0; translate: 0 8px; }
 [data-live] .address span:first-child { translate: 0 -8px; }
 /* It comes from the button that was pressed. */
 .pinned .address { transform: translate(-50%, 0); }
-.pinned .stage:not([data-step='site']) .address { translate: var(--away, 0 40px); background: var(--ink); color: #fff; }
+.pinned .stage:not([data-step='site']) .address { translate: var(--away, 0 40px); background: var(--ink); color: var(--page); }
 .pinned .stage[data-step='site'] .address { translate: none; transition: translate 900ms var(--ease), background-color 500ms 500ms, color 500ms 500ms; }
 [data-live] .address span + span { opacity: 1; translate: none; }
 .post { position: absolute; left: var(--left); top: var(--from); width: min(34vw, 33em); font: 500 clamp(15px, min(1.18vw, 2vh), 20px)/2 var(--written); }
@@ -318,10 +386,11 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .post .by { display: flex; gap: 14px; margin-block: 14px 30px; color: var(--ink-2); font: 400 15px/24px var(--sans); }
 .post .lead { color: var(--ink-2); }
 .post p + p { margin-top: 0.5em; }
-.post .is, [data-taken] .post .was, .post [data-out]:empty { display: none; }
+.post .is, [data-taken] .post .was, .post [data-out]:empty, [data-barred~='mate'] .post [data-said-by='mate'], [data-barred~='guest'] .post [data-said-by='guest'] { display: none; }
+[data-barred~='mate'] .types[data-who='mate'] .caret, [data-barred~='guest'] .types[data-who='guest'] .caret { visibility: hidden; }
 [data-taken] .post .is { display: inline; }
 .looks { position: absolute; left: var(--left); bottom: calc(40px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 18px; color: var(--ink-2); font-size: 14px; }
-.looks .one-of { background: rgb(38 37 35 / 0.07); backdrop-filter: blur(12px); }
+.looks .one-of { backdrop-filter: blur(12px); }
 /* Three of the themes that come with it, on the same text. */
 .post, .post * { transition: opacity 300ms; }
 [data-look='blog'] .post { font: 400 16px/1.85 var(--sans); width: min(34vw, 560px); }
@@ -336,7 +405,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 
 /* The note stands where the sheet stood, and the paper comes around it. */
 .pinned .thesis { --room: clamp(28px, 3.4vw, 60px); left: calc(var(--second) - var(--room)); top: 50%; width: calc(40vw + var(--room) * 1.6); padding: calc(var(--room) * 0.95) var(--room); translate: 0 -48%; opacity: 0; pointer-events: none; transition: opacity 500ms, translate 700ms var(--ease); }
-.pinned .thesis::before { content: ''; position: absolute; inset: 0; background: #fff; box-shadow: 0 0 0 0.5px rgb(38 37 35 / 0.16), 0 40px 80px -36px rgb(38 37 35 / 0.24); opacity: 0; scale: 0.985; transition: opacity 600ms, scale 900ms var(--ease); }
+.pinned .thesis::before { content: ''; position: absolute; inset: 0; background: var(--raise); box-shadow: 0 0 0 0.5px var(--edge-line), 0 40px 80px -36px var(--falls); opacity: 0; scale: 0.985; transition: opacity 600ms, scale 900ms var(--ease); }
 .pinned .stage[data-step='kinds'] .thesis { opacity: 1; translate: 0 -50%; transition-delay: 160ms; }
 .pinned .thesis[data-set]::before { opacity: 1; scale: 1; }
 .pinned .set { position: relative; }
@@ -351,28 +420,32 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .set:nth-child(1) { --at: 0; } .set:nth-child(2) { --at: 1; } .set:nth-child(3) { --at: 2; } .set:nth-child(4) { --at: 3; } .set:nth-child(5) { --at: 4; } .set:nth-child(6) { --at: 5; }
 /* Of the two lines, the one that is seen now. */
 .pinned [data-act='kinds'] .line { transition: color 700ms; }
-.pinned [data-act='kinds']:not(:has(~ [data-set])) .line + .line, .pinned [data-act='kinds']:has(~ [data-set]) .line:first-child { color: #c9c6c0; }
+.pinned [data-act='kinds']:not(:has(~ [data-set])) .line + .line, .pinned [data-act='kinds']:has(~ [data-set]) .line:first-child { color: light-dark(#c9c6c0, #55534e); }
 
 /* Whoever else is here: a pointer, a name, and now and then a word. */
 .pinned .hands { display: block; z-index: 7; inset: 0; pointer-events: none; }
+/* What is said on a colour is white, so by night it is hardly lighter than by day. ChatGPT's is black by day and white by night. */
+.hands { --mate: light-dark(#47735c, #4d7e65); --guest: light-dark(#75587f, #80618b); --claude: #c15f3c; }
+.hand:is([data-hand='chatgpt'], [data-hand^='reader']) .tag { color: var(--page); }
 .hand { --whose: var(--ink); position: absolute; left: 0; top: 0; visibility: hidden; transform-origin: 0 0; will-change: transform; }
 .hand[data-seen] { visibility: visible; }
 .hand[data-hand='mate'] { --whose: var(--mate); }
 .hand[data-hand='guest'] { --whose: var(--guest); }
 .hand[data-hand='claude'] { --whose: var(--claude); }
 .hand[data-hand='chatgpt'] { --whose: var(--chatgpt); }
-.arrow { position: absolute; left: -3px; top: -3px; overflow: visible; fill: var(--whose); stroke: #fff; stroke-width: 2; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 2px 5px rgb(38 37 35 / 0.22)); }
+.arrow { position: absolute; left: -3px; top: -3px; overflow: visible; fill: var(--whose); stroke: light-dark(#fff, #191918); stroke-width: 2; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 2px 5px var(--falls)); }
 .tag { position: absolute; left: 19px; top: 22px; display: grid; justify-items: start; gap: 5px; color: #fff; font: 500 15px/20px var(--sans); white-space: nowrap; }
 .tag b { transition: opacity 250ms; }
 [data-quiet] .tag b { opacity: 0; }
-.tag > * { padding: 6px 13px; border-radius: 16px; background: var(--whose); box-shadow: 0 6px 18px -6px rgb(38 37 35 / 0.3); }
+.tag > * { padding: 6px 13px; border-radius: 16px; background: var(--whose); box-shadow: 0 6px 18px -6px var(--falls); }
 .tag b { display: flex; align-items: center; gap: 7px; font-weight: 550; }
-.tag svg { fill: #fff; }
+.tag svg { fill: currentColor; }
 .tag b:has(svg) { padding: 8px 15px 8px 10px; border-radius: 18px; }
 .tag [data-says-when] { position: absolute; top: calc(100% + 5px); border-radius: 5px 16px 16px; opacity: 0; scale: 0.6; transform-origin: 0 0; transition: opacity 160ms, scale 160ms ease-in; }
 .tag [data-on] { opacity: 1; scale: 1; transition: opacity 160ms, scale 380ms cubic-bezier(0.3, 1.5, 0.5, 1); }
-.hand[data-hand='you'] .tag b { background: #fff; color: var(--ink); box-shadow: 0 0 0 0.5px rgb(38 37 35 / 0.16), 0 6px 18px -6px rgb(38 37 35 / 0.3); }
-.hand[data-hand^='reader'] .tag b { background: rgb(255 255 255 / 0.94); color: var(--ink); }
+.hand[data-hand='you'] .tag b { background: var(--raise); color: var(--ink); box-shadow: 0 0 0 0.5px var(--edge-line), 0 6px 18px -6px var(--falls); }
+.hand[data-hand^='reader'] .tag b { background: color-mix(in srgb, var(--raise) 94%, transparent); color: var(--ink); }
+.hand[data-hand^='friend'] { --whose: light-dark(#4c6480, #587292); }
 .pinned [data-kinds] .line { width: fit-content; cursor: pointer; }
 .pinned .stage[data-step='kinds'] [data-kinds] { pointer-events: auto; }
 @media (hover: hover) { .pinned .stage [data-kinds] .line:hover { color: var(--ink-3) !important; } }
@@ -388,7 +461,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .by-hand mask path, .sum mask path { fill: none; stroke: #fff; stroke-linecap: butt; stroke-linejoin: round; }
 .by-hand mask path { stroke-width: 42; }
 [data-going] .fill .by-hand { opacity: 0; }
-.fill small { margin-top: 0.4em; color: #b4b4b4; font-size: 15px; }
+.fill small { margin-top: 0.4em; color: light-dark(#b4b4b4, #f4f4f4); font-size: 15px; }
 [data-going] .fill small { opacity: 0; }
 .pinned .last .trouble { top: calc(0.36 * var(--last)); left: 0; width: calc(1.1 * var(--last)); margin: 0 !important; translate: -50% 0; color: #31acaf !important; text-align: center; text-wrap: balance; white-space: normal; }
 .last:has(.trouble:not(:empty)) small { opacity: 0; }
@@ -427,6 +500,18 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .pinned :is(.formula, .facts) .raw { font-size: 11.5px; }
   .tries { height: 38px; margin-top: 14px; gap: 10px; }
   .chip { height: 38px; padding: 0 14px; }
+  /* There it is the other way round: this is the phone, and the other one looks in from below. */
+  .pinned .far { position: absolute; left: var(--left); right: var(--right); top: calc(100vh - var(--from) - 104px); top: calc(100svh - var(--from) - 104px - env(safe-area-inset-bottom)); right: auto; display: block; width: calc(100vw - 56px); margin: 0; }
+  .state { font-size: 13px; }
+  .far-name { display: flex; justify-content: space-between; padding: 0 0 8px; font-size: 13px; line-height: 20px; }
+  .far-name b :is(svg, span):first-of-type { display: none; }
+  .far-name b :is(svg:nth-of-type(2), span:nth-of-type(2)) { display: block; }
+  .far-how { justify-items: end; }
+  .far-screen { display: flex; flex-direction: column; justify-content: flex-end; width: auto; height: 76px; margin-bottom: -90px !important; padding: 14px 16px 8px; border-radius: 12px 12px 0 0; }
+  .far-screen::before, .far-screen strong, .far-screen [data-far] span + span { display: none; }
+  .far-screen p { flex: none; }
+  .lend { width: calc(100vw - 56px); min-width: 0; margin-top: 8px; font-size: 15px; }
+  .lend-ask input { font-size: 16px; }
   .tries:has(.publish) { height: 38px; margin-top: 14px; }
   .publish { height: 38px; }
   .one-of button { height: 32px; padding: 0 12px; }
@@ -457,7 +542,9 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .set + .set { margin-top: 0.8em; }
   .formula .done { min-height: 4em; }
   .pinned .stage > .sheet { margin-top: calc(var(--size) * 1.22 + 108px); line-height: 1.75; }
-  :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 92px); font-size: 15px; line-height: 1.45; }
+  :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 104px); font-size: 15px; line-height: 1.45; }
+  /* All of the text and another device beside it are too much for it. */
+  :lang(en) .far { display: none !important; }
   .pinned .sheet p + p { margin-top: 0.5em; }
 }
 @media (max-width: 380px) { .one-of button { padding: 0 10px; } .tries { gap: 8px; } }

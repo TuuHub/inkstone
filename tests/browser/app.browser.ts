@@ -1,6 +1,6 @@
 // What people do most: write, find it again, put it out, look around.
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Editor } from '@tiptap/core';
 
 import { SECTIONS } from '../../src/client/route.ts';
@@ -72,41 +72,70 @@ test('the first page tells its story as far as somebody has scrolled, and nothin
   expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.02);
 });
 
-test('on the first page friends come to write, and what the agents found is up to whoever reads it', async ({ page }) => {
+/** The first page while it plays, and what can be done on it. */
+async function plays(page: Page) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/en');
   const stage = page.locator('.stage');
-  const to = (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens);
-  const hand = (who: string) => stage.locator(`[data-hand="${who}"]`);
-  const written = (who: string) => stage.locator(`.types[data-who="${who}"] [data-there]`);
   // Tried again and again, a click scrolls the page to have the button elsewhere, and here that is another scene.
-  const press = async (name: string) => { const button = stage.getByRole('button', { name, exact: true }); await expect(button).toBeVisible(FRONT); await button.click({ force: true }); };
-  // Without a net it goes on being written, and all of it is out once there is one again.
+  const press = async (button: Locator) => { await expect(button).toBeVisible(FRONT); await button.click({ force: true }); };
+  return {
+    stage, press,
+    to: (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens),
+    hand: (who: string) => stage.locator(`[data-hand="${who}"]`),
+    written: (who: string) => stage.locator(`.types[data-who="${who}"] [data-there]`),
+    button: (name: string) => stage.getByRole('button', { name, exact: true }),
+  };
+}
+
+test('without a net the text on the first page goes on being written, and the other device has it once there is one again', async ({ page }) => {
+  const { stage, press, to, written, button } = await plays(page);
+  const kept = stage.locator('.types[data-who="you"] [data-kept]').last();
+  const far = stage.locator('.far [data-far] > :first-child').last();
+  const last = 'Washing and mending were done out of the house,';
   await to(1);
-  await press('Go offline');
+  await press(button('Offline'));
   await expect(stage).toHaveAttribute('data-net', 'off');
-  await expect(written('you').last()).toHaveText('Washing and mending were done out of the house,', FRONT);
-  await press('Reconnect');
-  await expect(stage).toHaveAttribute('data-net', /back|on/u);
+  await expect(kept).toHaveText(last, FRONT);
+  await expect(far).toBeEmpty();
+  await press(button('Online'));
+  await expect(stage).toHaveAttribute('data-net', 'on');
+  await expect(far).toHaveText(last, FRONT);
+  await expect(written('you').last()).toHaveText(last);
+  await expect(kept).toBeEmpty();
+});
+
+test('on the first page friends come to write as far as they are let, and so does whoever is asked by name', async ({ page }) => {
+  const { stage, press, to, hand, written } = await plays(page);
   await to(1.6);
   for (const who of ['mate', 'guest']) await expect(hand(who)).toHaveAttribute('data-seen', '', FRONT);
   await expect(written('mate')).toHaveText('by me. You’re welcome.', FRONT);
-  // Who may only read has written nothing.
-  await press('Can read');
+  // Who may only read has written nothing, and the other has all the same.
+  const lent = (who: string) => stage.locator(`[data-lent="${who}"]`);
+  const lets = async (who: string, what: string) => { await press(lent(who).locator('button')); await press(stage.locator('.menu').getByRole('button', { name: what, exact: true })); };
+  await lets('mate', 'Read');
   await expect(written('mate')).toBeEmpty(FRONT);
-  await press('Can write');
+  await expect(written('guest')).toHaveText('on my land.', FRONT);
+  await lets('mate', 'Edit');
   await expect(written('mate')).toHaveText('by me. You’re welcome.', FRONT);
+  await stage.getByRole('textbox', { name: 'Name or email' }).fill('Melville');
+  await page.keyboard.press('Enter');
+  await expect(lent('friend-0')).toContainText('Melville');
+  await expect(hand('friend-0')).toHaveAttribute('data-seen', '', FRONT);
+});
+
+test('what the agents found on the first page is up to whoever reads it, and goes out as they left it', async ({ page }) => {
+  const { stage, press, to, hand, button } = await plays(page);
   await to(2.2);
-  for (const who of ['mate', 'guest']) await expect(hand(who)).not.toHaveAttribute('data-seen', '', FRONT);
   // They wait for a yes, and who it is about comes to hear it.
-  await press('Accept');
+  await press(button('Accept'));
   await expect(stage.locator('.mends')).toHaveAttribute('data-taken', '', FRONT);
   await expect(hand('mate')).toHaveAttribute('data-seen', '', FRONT);
   await to(2.8);
-  await press('Publish');
+  await press(button('Publish'));
   await expect(stage).toHaveAttribute('data-step', 'site', FRONT);
   await expect(stage.locator('.post').getByText('near Mom', { exact: true })).toBeVisible();
-  await press('Photos');
+  await press(button('Photos'));
   await expect(stage).toHaveAttribute('data-look', 'photos');
 });
 

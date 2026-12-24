@@ -10,6 +10,8 @@
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { drawFace } from '#core/shared/face/draw.ts';
+import { zh } from '#core/shared/words/zh.ts';
 import { Icon } from '#ui/icons.tsx';
 import { MakerSign } from '../../src/client/Maker.tsx';
 import { Ring } from '../../src/client/signs.tsx';
@@ -18,6 +20,8 @@ import { CHATGPT, CLAUDE } from './marks.ts';
 import { STRUCK, SUM, TICK } from './pen.ts';
 import type { Part, Tongue, Words } from './words.ts';
 
+/** Whose face is whose: the two who come are drawn as in the demo (library.ts). */
+const FACES = { me: 5, guest: 44, mate: 31, 'friend-0': 128, 'friend-1': 77 };
 const SOURCE = 'https://github.com/TuuHub/inkstone';
 const FORMULA = String.raw`$$ N = \int_0^L n \, dx $$`;
 /** The same, set by the browser itself. */
@@ -25,12 +29,14 @@ const SET = '<math display="block"><mi>N</mi><mo>=</mo><msubsup><mo largeop="tru
 
 export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: Tongue; words: Words; asset: (name: string) => string; docs: (id: string) => string; privacy: string }): string {
   const { acts, text, advice, site, kinds, paper, net, share } = words;
+  /** As the app itself says it. */
+  const app = (said: keyof typeof zh) => (tongue === 'zh' ? zh[said] : said.replace(/@.*$/u, ''));
   const Lines = ({ of, stay = 0 }: { of: string[]; stay?: number }) => of.map((line, at) => <span key={line} className="line" data-stays={at < stay ? '' : undefined}>{line}{at < of.length - 1 && ' '}</span>);
   const Go = ({ small }: { small?: boolean }) => <button type="button" className={small ? 'go go-small' : 'go'} data-go=""><span data-says="ready" data-on={words.goOn}>{words.go}</span><span data-says="going">{words.going}</span></button>;
   const trouble = <p className="trouble" role="alert" data-trouble="" data-full={words.full} data-failed={words.failed} />;
   /** All of it is there from the start, so that nothing moves while it is written. */
   const Written = ({ part }: { part: Part }) => (Array.isArray(part)
-    ? <span className="types" data-who={part[0]}><span data-there="">{part[1]}</span><i className="caret" aria-hidden="true" /><span data-to-come="" /></span>
+    ? <span className="types" data-who={part[0]}><span data-there="">{part[1]}</span>{part[0] === 'you' && <span data-kept="" />}<i className="caret" aria-hidden="true" /><span data-to-come="" /></span>
     : <span className="mends"><del>{part.wrong}<svg viewBox="0 0 60 60" preserveAspectRatio="none" aria-hidden="true"><path d={STRUCK.shape} /></svg></del><ins>{part.right}</ins></span>);
   /** What one of the agents writes beside it by hand, stroke by stroke, and the tick of the other. Whether it is taken is up to whoever reads this. */
   const correction = (
@@ -41,10 +47,41 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
       <div className="choice"><button type="button" className="press answer" data-take=""><span>{advice.take}</span><span><Icon name="check" small />{advice.taken}</span></button><button type="button" className="chip" data-leave="">{advice.leave}</button></div>
     </div>
   );
+  /** Another device of theirs with the same text: it has what has got through to it. */
+  const Far = ({ part }: { part: Part }) => (Array.isArray(part) ? part[0] === 'you' && <span data-far=""><span>{part[1]}</span><span /></span> : <span data-far-mend="">{part.wrong}</span>);
+  const far = (
+    <div className="far" aria-hidden="true">
+      <p className="far-name"><b><Icon name="phone" /><Icon name="device" /><span>{net.phone}</span><span>{net.laptop}</span></b><span className="far-how"><span>{net.follows}</span><span>{net.stands}</span></span></p>
+      <div className="far-screen"><strong><Far part={['you', text.title]} /></strong>{text.lines.map((line, at) => <p key={at}>{line.map((part, on) => <Far key={on} part={part} />)}</p>)}</div>
+    </div>
+  );
+  /** What shares a text, as it is in the app: src/client/Share.tsx. */
+  const May = ({ of, now }: { of: string; now: string }) => <button type="button" className="lend-may" aria-haspopup="true" aria-expanded="false" data-may-of={of}><span>{now}</span><Icon name="down" small /></button>;
+  const Lent = ({ who, name }: { who: keyof typeof FACES; name: string }) => (
+    <li data-lent={who === 'me' ? undefined : who}><div className="lend-one">
+      <span className="lend-face" dangerouslySetInnerHTML={{ __html: drawFace(FACES[who]) }} />
+      <span className="lend-name"><b>{name}</b>{who !== 'me' && <span>{app('Not here yet')}</span>}</span>
+      {who === 'me' ? <span className="lend-fixed">{app('Owner')}</span> : <May of={who} now={app('Edit@may')} />}
+    </div></li>
+  );
+  const Menu = ({ of, rows }: { of: string; rows: [id: string, name: string][] }) => <ul className="menu" data-menu={of} hidden>{rows.map(([id, name]) => <li key={id}><button type="button" data-set={id}><Icon name={id === 'gone' ? 'close' : 'check'} small /><span>{name}</span></button></li>)}</ul>;
+  const lend = (
+    <div className="lend" role="group" aria-label={share.open}>
+      <form className="lend-ask"><input placeholder={app('Invite by name or email')} aria-label={app('Name or email')} maxLength={24} autoComplete="off" autoCapitalize="off" spellCheck={false} /><button type="submit">{app('Invite')}</button></form>
+      <ul className="lend-people">
+        <Lent who="me" name={share.me} /><Lent who="guest" name={words.names.guest} /><Lent who="mate" name={words.names.mate} />
+        <Lent who="friend-0" name="" /><Lent who="friend-1" name="" />
+      </ul>
+      <div className="lend-one"><span className="lend-mark"><Icon name="link" /></span><span className="lend-name">{app('Anyone with the link@who')}</span><May of="link" now={app('Read@may')} /></div>
+      <div className="lend-foot"><button type="button" data-copy=""><span><Icon name="link" />{app('Copy link')}</span><span><Icon name="check" />{app('Copied')}</span></button></div>
+      <Menu of="who" rows={[['read', app('Read@may')], ['suggest', app('Comment@ability')], ['write', app('Edit@may')], ['gone', app('Remove')]]} />
+      <Menu of="link" rows={[['off', app('No access')], ['read', app('Read@may')], ['suggest', app('Comment@ability')]]} />
+    </div>
+  );
   /** What can be tried where it is said. */
   const tries: Partial<Record<keyof typeof acts, React.ReactNode>> = {
-    write: <div className="tries"><button type="button" className="chip" data-net=""><span><Icon name="cloud-off" small />{net.cut}</span><span><Icon name="cloud" small />{net.join}</span></button><span className="state" role="status"><span>{net.off}</span><span><Icon name="check" small />{net.back}</span></span></div>,
-    friends: <div className="tries"><button type="button" className="chip" data-share=""><span><Icon name="link" small />{share.copy}</span><span><Icon name="check" small />{share.copied}</span></button><div className="one-of" role="group" aria-label={share.copy}><button type="button" data-may="write" aria-pressed="true">{share.write}</button><button type="button" data-may="read" aria-pressed="false">{share.read}</button></div></div>,
+    write: <><div className="tries"><div className="one-of" role="group" aria-label={net.name}><button type="button" data-net-to="on" aria-pressed="true"><Icon name="cloud" small />{net.on}</button><button type="button" data-net-to="off" aria-pressed="false"><Icon name="cloud-off" small />{net.off}</button></div><span className="state" data-kept-as={net.kept} data-synced={net.synced} /></div>{far}</>,
+    friends: <><div className="tries"><button type="button" className="chip" data-share="" aria-expanded="false"><span><Icon name="people" small />{share.open}</span></button></div>{lend}</>,
     publish: <div className="tries"><button type="button" className="press publish" data-publish=""><span>{words.publish}</span><span><Icon name="check" small />{words.published}</span></button></div>,
   };
   /** Everybody who is on the page with them, each a pointer with a name on it. */
@@ -60,6 +97,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
       {words.readers.map((city, at) => <Hand key={city} who={`reader-${at}`} name={city} says={at ? {} : { reads: says.reads }} />)}
       <Hand who="mate" name={words.names.mate} says={{ begins: says.mate, barred: says.barred.mate, taken: says.taken.mate, left: says.left.mate }} />
       <Hand who="guest" name={words.names.guest} says={{ begins: says.guest, barred: says.barred.guest, press: says.press }} />
+      {['friend-0', 'friend-1'].map((who) => <Hand key={who} who={who} name="" says={{ begins: says.friend, barred: says.barred.friend }} />)}
       <Hand who="claude" name="Claude" mark={CLAUDE} says={{ begins: says.claude, taken: says.taken.claude, left: says.left.claude }} />
       <Hand who="chatgpt" name="ChatGPT" mark={CHATGPT} says={{ checked: says.chatgpt, taken: says.taken.chatgpt, left: says.left.chatgpt }} />
       <div className="hand" data-hand="you"><div className="tag"><b>{words.you}</b></div></div>
@@ -79,7 +117,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
     <div className="landing" data-tongue={tongue}>
       <main className="story" data-story="">
         <div className="stage" data-step="hello">
-          <div className="stone" data-stone="hello"><img src={asset('stone-day.webp')} alt="" width="1200" height="1200" fetchPriority="high" /></div>
+          <div className="stone" data-stone="hello"><picture><source media="(prefers-color-scheme: dark)" srcSet={asset('stone-night.webp')} /><img src={asset('stone-day.webp')} alt="" width="1200" height="1200" fetchPriority="high" /></picture></div>
           <div className="stone" data-stone="last"><img src={asset('stone-day.webp')} alt="" width="1200" height="1200" loading="lazy" decoding="async" /><i /></div>
           <canvas className="water" aria-hidden="true" />
           <div className="paper"><canvas className="pool" aria-hidden="true" /></div>
@@ -124,7 +162,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
               <strong>{text.title}</strong>
               <p className="by">{site.by.map((said) => <span key={said}>{said}</span>)}</p>
               <p className="lead">{site.excerpt}</p>
-              {text.lines.map((line, at) => <p key={at}>{line.map((part, on) => (Array.isArray(part) ? part[1] : <React.Fragment key={on}><span className="was">{part.wrong}</span><span className="is">{part.right}</span></React.Fragment>))}</p>)}
+              {text.lines.map((line, at) => <p key={at}>{line.map((part, on) => (Array.isArray(part) ? <span key={on} data-said-by={part[0] === 'you' ? undefined : part[0]}>{part[1]}</span> : <React.Fragment key={on}><span className="was">{part.wrong}</span><span className="is">{part.right}</span></React.Fragment>))}</p>)}
               <p data-out="" />
             </article>
             <div className="looks"><span>{site.about}</span><div className="one-of" role="group" aria-label={site.about}>{Object.entries(site.looks).map(([look, name], at) => <button key={look} type="button" data-look={look} aria-pressed={!at}>{name}</button>)}</div></div>

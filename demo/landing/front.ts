@@ -15,7 +15,15 @@ const BUILT = !import.meta.dir.endsWith('landing');
 const HERE = BUILT ? join(import.meta.dir, 'landing') : import.meta.dir;
 const YEAR = 'public, max-age=31536000, immutable';
 const hash = (what: string | Uint8Array) => new Bun.CryptoHasher('sha256').update(what).digest('base64');
-const small = (css: string) => css.replaceAll(/\/\*[\s\S]*?\*\//gu, '').replaceAll(/\s+/gu, ' ');
+const small = (css: string) => css.replaceAll(/\/\*[\s\S]*?\*\//gu, '').replaceAll(/\s+/gu, ' ').replaceAll(/(?<=[:;{},]) | (?=[{}])/gu, '');
+/** Of the measures and colours only those that are used here, or that one of those is made of. */
+function used(all: string, by: string): string {
+  const said = /(--[\w-]+):([^;{}]*);/gu;
+  const names = (css: string) => [...css.matchAll(/var\((--[\w-]+)/gu)].map(([, name]) => name!);
+  const wants = new Set(names(by));
+  for (const name of wants) for (const [, made, of] of all.matchAll(said)) if (made === name) for (const each of names(of!)) wants.add(each);
+  return all.replaceAll(said, (whole, name: string) => (wants.has(name) ? whole : ''));
+}
 
 /** Before the first paint: whether what is said on it may stay while somebody scrolls. */
 const FIRST = "if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&CSS.supports('position','sticky')&&'findLast' in Array.prototype)document.documentElement.classList.add('pinned')";
@@ -61,7 +69,8 @@ export async function openFront(pages: Pages): Promise<Front> {
   const there = new Set(read('letters-large.txt'));
   const write = (JSON.parse(read('write/letters.json')) as string[]).map((letters, at) => face('large han', asset(`write/${at}.woff2`), ranges([...letters].filter((letter) => !there.has(letter)).join('')))).join('');
   files.set('write.css', { text: write, hash: hash(write) });
-  const css = small(tokens) + small(readFileSync(join(HERE, 'landing.css'), 'utf8'));
+  const own = small(readFileSync(join(HERE, 'landing.css'), 'utf8'));
+  const css = used(small(tokens), own) + own;
   /** The files that the app begins with, which its first one names, so that they are there before somebody goes in. */
   const app = (async () => {
     const read = async (path: string) => (await pages.file(path, new Request(`http://localhost${path}`), {})).text();
@@ -76,7 +85,7 @@ export async function openFront(pages: Pages): Promise<Front> {
     async page(tongue, head) {
       const body = drawn.get(tongue) ?? drawLanding({ tongue, words: WORDS[tongue], asset, docs: (id) => (tongue === 'zh' ? `/docs/zh/${id}` : `/docs/${id}`), privacy: `/privacy/${tongue}` });
       drawn.set(tongue, body);
-      const html = `<!doctype html><html lang="${tongue}" data-theme="light" data-write="${asset('write.css')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${css}${faces(tongue)}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset('client.js')}" type="module"></script></body></html>`;
+      const html = `<!doctype html><html lang="${tongue}" data-write="${asset('write.css')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${css}${faces(tongue)}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset('client.js')}" type="module"></script></body></html>`;
       return new Response(Bun.gzipSync(html), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache', Vary: 'Accept-Language, Cookie', 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
     },
     file(path) {

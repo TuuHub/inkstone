@@ -4,9 +4,11 @@
 // water, and another for the waves on top of it, both on the graphics card.
 
 export interface Spot { x: number; y: number }
-/** How much red, green and blue it swallows. Two inks over each other mix as inks do. */
+/** How much red, green and blue it swallows, or by night, how much of the dark. Two inks over each other mix as inks do. */
 export type Ink = readonly [red: number, green: number, blue: number];
-export const inkOf = (colour: string): Ink => [1, 3, 5].map((at) => -Math.log(Math.max(0.03, Number.parseInt(colour.slice(at, at + 2), 16) / 255))) as unknown as Ink;
+export const inkOf = (colour: string, night = false): Ink => [1, 3, 5].map((at) => { const light = Number.parseInt(colour.slice(at, at + 2), 16) / 255; return -Math.log(Math.max(0.03, night ? 1 - light : light)); }) as unknown as Ink;
+/** The colour of the page, and whether it is dark, with light in it for ink. */
+export interface Ground { page: Ink; night: boolean }
 
 export interface View {
   /** How much of the picture under the water is to be seen, from 0 to 1, beginning at `from`. */
@@ -26,7 +28,7 @@ export interface Pool {
   /** Only the water moves. */
   tap: (at: Spot, hard?: number) => void;
   /** Says if it is drawn finely enough for a picture. */
-  draw: (took: number, deep: number, thins: number, read: Read, view?: View) => boolean;
+  draw: (took: number, deep: number, thins: number, read: Read, ground: Ground, view?: View) => boolean;
 }
 
 const HEAD = '#version 300 es\nprecision highp float;in vec2 uv;uniform vec2 cell;uniform float aspect;';
@@ -87,7 +89,7 @@ const SHADERS = {
     vec2 p=vec2((uv.x-.5)*aspect,uv.y-.5);
     vec2 v=vec2(-p.y,p.x)*1.1*exp(-dot(p,p)*3.)+(vec2(cloud(p*2.3+time),cloud(p*2.3+9.-time))-.47)*1.1;
     o=vec4(v,0.,1.);}`,
-  show: `${HEAD}uniform sampler2D ink,waves,view;uniform vec3 page;uniform float deep,shown,much;uniform vec2 from;uniform vec4 lies,read;out vec4 o;
+  show: `${HEAD}uniform sampler2D ink,waves,view;uniform vec3 page;uniform float deep,shown,much,night;uniform vec2 from;uniform vec4 lies,read;out vec4 o;
     ${NOISE}
     void main(){
     float h=texture(waves,uv).x,l=texture(waves,uv-vec2(cell.x,0.)).x,r=texture(waves,uv+vec2(cell.x,0.)).x,b=texture(waves,uv-vec2(0.,cell.y)).x,t=texture(waves,uv+vec2(0.,cell.y)).x;
@@ -103,12 +105,22 @@ const SHADERS = {
       float front=mix(-.7,1.5*length(vec2(aspect,1.)),shown),in_=smoothstep(front+.12,front-.34,far);
       vec2 v=(at-lies.xy)/lies.zw;
       vec3 seen=mix(page,texture(view,clamp(vec2(v.x,1.-v.y),0.,1.)).rgb,smoothstep(-.001,.12,1.-v.y));
+      // By night the moon is behind it, and lights the fog around it.
+      if(night>.5){
+        vec2 moon=(v-vec2(.72,.62))*vec2(1.5,1.);
+        moon+=(vec2(cloud(v*2.4+2.),cloud(v*2.4+9.))-.5)*.5;
+        float away=dot(moon,moon);
+        vec3 fog=mix(page,vec3(.47,.475,.48),(.55/(1.+away*26.)+.5*exp(-away*3.2))*(.72+.56*cloud(v*vec2(3.,5.)+4.)));
+        seen=fog*mix(vec3(1.),texture(view,clamp(vec2(v.x,1.-v.y),0.,1.)).rgb,smoothstep(-.001,.12,1.-v.y)*.94);
+      }
       ground=mix(page,seen,in_);
     }
     // Only what is grey keeps back, or nobody would be seen to come.
     vec3 dark=texture(ink,at).rgb;vec2 out_=max(abs(uv-read.xy)-read.zw,0.)*vec2(aspect,1.);
     float grey=min(dark.r,min(dark.g,dark.b));dark-=grey-grey/(1.+grey*3.4*much*smoothstep(.22,0.,length(out_)));
-    o=vec4(ground*mix(vec3(deep),vec3(1.),exp(-dark))+light,1.);}`,
+    vec3 left=mix(vec3(deep),vec3(1.),exp(-dark));
+    // In the dark one would see where one shade ends and the next begins.
+    o=vec4(night>.5?1.-(1.-ground)*left+light*.6+(hash(gl_FragCoord.xy*.013)-.5)*.008:ground*left+light,1.);}`,
 } as const;
 type Name = keyof typeof SHADERS;
 
@@ -124,7 +136,7 @@ const SLOW_MS = 26;
 const WAVE_MS = 1000 / 100;
 const FALLS = 1.2;
 
-export function fill(element: HTMLCanvasElement, page: Ink, most: number): Pool | null {
+export function fill(element: HTMLCanvasElement, most: number): Pool | null {
   const gl = element.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
   if (!gl || !(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'))) return null;
   const make = (kind: number, source: string) => { const shader = gl.createShader(kind)!; gl.shaderSource(shader, source); gl.compileShader(shader); return shader; };
@@ -239,7 +251,7 @@ export function fill(element: HTMLCanvasElement, page: Ink, most: number): Pool 
       run('seed', kept.ink.next, { it: kept.ink.now, time, much }); turn(kept.ink);
       run('sway', kept.flow.next, { it: kept.flow.now, time }); turn(kept.flow);
     },
-    draw: (seconds, deep, thins, read, view) => {
+    draw: (seconds, deep, thins, read, { page, night }, view) => {
       if (!measure() || !kept) return true;
       slow = seconds > 0.25 ? 0 : slow * 0.94 + seconds * 60;
       if (slow > SLOW_MS && fine > 0.4) { fine = Math.max(0.4, fine * 0.75); slow = 0; }
@@ -276,7 +288,7 @@ export function fill(element: HTMLCanvasElement, page: Ink, most: number): Pool 
       for (; waited >= WAVE_MS; waited -= WAVE_MS) { run('wave', waves.next, { it: waves.now }, taps); turn(waves); taps = []; }
       [pushes, tints] = [[], []];
       const at = view && picture ? view : { shown: 0, from: { x: 0, y: 0 }, left: 0, top: 0, wide: 1, high: 1 };
-      run('show', coarse, { ink: ink.now, waves: waves.now, ...(picture && { view: picture }), page, deep, much: read.much, read: [(read.left + read.wide / 2) / wide, 1 - (read.top + read.high / 2) / high, read.wide / 2 / wide, read.high / 2 / high], shown: at.shown, from: [at.from.x / wide, 1 - at.from.y / high], lies: [at.left / wide, 1 - (at.top + at.high) / high, at.wide / wide, at.high / high] });
+      run('show', coarse, { ink: ink.now, waves: waves.now, ...(picture && { view: picture }), page, night: Number(night), deep, much: read.much, read: [(read.left + read.wide / 2) / wide, 1 - (read.top + read.high / 2) / high, read.wide / 2 / wide, read.high / 2 / high], shown: at.shown, from: [at.from.x / wide, 1 - at.from.y / high], lies: [at.left / wide, 1 - (at.top + at.high) / high, at.wide / wide, at.high / high] });
       if (coarse) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, coarse.frame);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
