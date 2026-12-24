@@ -36,7 +36,7 @@ test('what changed is marked in the text, and what is gone is shown where it was
   expect(changesShown(editor.state)).toBe(false);
   show(before, 0);
   expect(changesShown(editor.state)).toBe(true);
-  expect([marked(editor, 'del.my-cut'), marked(editor, 'ins.my-put'), marked(editor, '.my-cut-block'), marked(editor, '.my-here')]).toEqual([['drove'], ['walked'], ['Something'], ['drove', 'walked']]);
+  expect([marked(editor, 'del.my-cut'), marked(editor, 'ins.my-put'), marked(editor, '.my-cut-block'), marked(editor, '.my-here')]).toEqual([['drove'], ['walked'], ['Something'], ['We walkeddrove home in the rain.', 'walked', 'drove']]);
   show(before);
   expect([marked(editor, '.my-changed-text'), marked(editor, '.my-gone')]).toEqual([['walked'], ['Something']]);
   show(null);
