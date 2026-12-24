@@ -1,8 +1,9 @@
 // What hands do that have written Markdown in a plain file.
 //
 // Tiptap has rules for most of it. Missing are a task written as `- [ ]`, a list
-// as `1)`, headings deeper than there are, a table as `| a | b |`, and the three
-// backticks that end a block of code.
+// as `1)`, headings deeper than there are, a table as `| a | b |`, a rule as `***`,
+// `***both***` marks at once, and the three backticks that end a block of code.
+// In code a new line begins as far in as the last one.
 
 import { Extension, InputRule, textblockTypeInputRule, wrappingInputRule, type Editor } from '@tiptap/core';
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -59,6 +60,26 @@ function endCode(editor: Editor): boolean {
   return true;
 }
 
+/** A line under this one in code, as far in, and further after an opening bracket. */
+function goOnInCode(editor: Editor): boolean {
+  const { state } = editor;
+  const { $from, $to } = state.selection;
+  const { parent } = $from;
+  const text = parent.textContent;
+  // Two empty lines at the end are the way out of it.
+  if (!parent.type.spec.code || !$from.sameParent($to) || (state.selection.empty && $from.parentOffset === text.length && text.endsWith('\n\n'))) return false;
+  const line = text.slice(text.lastIndexOf('\n', $from.parentOffset - 1) + 1, $from.parentOffset);
+  const far = /^[ \t]*/u.exec(line)![0];
+  if (!far && !/[{[(]$/u.test(line)) return false;
+  // Nothing was written that far in.
+  if (far === line && state.selection.empty) {
+    if (/^[ \t]*(?:\n|$)/u.test(text.slice($from.parentOffset))) { editor.view.dispatch(state.tr.insertText('\n', $from.pos - far.length, $to.pos).scrollIntoView()); return true; }
+  }
+  const step = /[{[(]$/u.test(line) ? (far.includes('\t') ? '\t' : '  ') : '';
+  editor.view.dispatch(state.tr.insertText(`\n${far}${step}`, $from.pos, $to.pos).scrollIntoView());
+  return true;
+}
+
 /** `| a | b |` and Enter: these are the names of the columns. */
 function beginTable(editor: Editor): boolean {
   const { state } = editor;
@@ -87,6 +108,21 @@ function beginTable(editor: Editor): boolean {
   return true;
 }
 
+/** `***` or `___` and Enter: a rule across the page. `---` is one already without it. */
+function drawRule(editor: Editor): boolean {
+  const { state } = editor;
+  const { horizontalRule, paragraph } = state.schema.nodes;
+  const { $from, empty } = state.selection;
+  if (!horizontalRule || !empty || $from.parent.type !== paragraph || $from.parentOffset !== $from.parent.content.size || !/^(?:\*{3,}|_{3,})$/u.test($from.parent.textContent)) return false;
+  if (!$from.node(-1).canReplaceWith($from.index(-1), $from.indexAfter(-1), horizontalRule)) return false;
+  const from = $from.before();
+  const { tr } = state;
+  tr.replaceWith(from, $from.after(), [horizontalRule.create(), paragraph.create()]);
+  tr.setSelection(TextSelection.create(tr.doc, from + 2));
+  editor.view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
 /** In code all of it is the code, and only then the whole text. */
 function chooseCode(editor: Editor): boolean {
   const { state } = editor;
@@ -104,8 +140,17 @@ export const MarkdownHabits = Extension.create({
 
   addInputRules() {
     const { orderedList, heading, taskList, taskItem } = this.editor.schema.nodes;
+    const { bold, italic } = this.editor.schema.marks;
     const levels = (this.editor.extensionManager.extensions.find(({ name }) => name === 'heading')?.options as { levels?: number[] } | undefined)?.levels ?? [1, 2, 3, 4, 5, 6];
     return [
+      ...(bold && italic ? [new InputRule({
+        find: /(?<![*\\\p{Script=Latin}\p{N}])\*\*\*([^*\s](?:[^*]*[^*\s])?)\*\*\*$/u,
+        handler: ({ state, range }) => {
+          const { tr } = state;
+          tr.addMark(range.from + 3, range.to - 3, bold.create()).addMark(range.from + 3, range.to - 3, italic.create());
+          tr.delete(range.to - 3, range.to).delete(range.from, range.from + 3).removeStoredMark(bold).removeStoredMark(italic);
+        },
+      })] : []),
       ...(orderedList ? [wrappingInputRule({ find: /^\s*(\d{1,9})[)）]\s$/u, type: orderedList, getAttributes: (match) => ({ start: Number(match[1]) }) })] : []),
       ...(heading && levels.length ? [textblockTypeInputRule({ find: /^(#{1,6})\s$/u, type: heading, getAttributes: (match) => ({ level: levels.find((level) => level >= match[1]!.length) ?? levels.at(-1)! }) })] : []),
       ...(taskList && taskItem ? [
@@ -126,7 +171,7 @@ export const MarkdownHabits = Extension.create({
 
   addKeyboardShortcuts() {
     return {
-      Enter: () => endCode(this.editor) || beginTable(this.editor),
+      Enter: () => endCode(this.editor) || goOnInCode(this.editor) || beginTable(this.editor) || drawRule(this.editor),
       'Mod-a': () => chooseCode(this.editor),
     };
   },
@@ -140,6 +185,14 @@ export const MarkdownHabits = Extension.create({
         handleTextInput(view, from, to, text) {
           const { state } = view;
           const $from = state.doc.resolve(from);
+          // A closing bracket goes back to where the opening one began.
+          if (from === to && $from.parent.type.spec.code && /^[}\])]$/u.test(text)) {
+            const line = $from.parent.textContent.slice(0, $from.parentOffset).split('\n').at(-1)!;
+            const back = /^[ \t]*(\t| {2})$/u.exec(line)?.[1];
+            if (!back) return false;
+            view.dispatch(state.tr.insertText(text, from - back.length, to).scrollIntoView());
+            return true;
+          }
           if (from === to || (text !== '`' && text !== '*') || !$from.sameParent(state.doc.resolve(to)) || $from.parent.type.spec.code) return false;
           if (!/[\p{L}\p{N}]/u.test(state.doc.textBetween(from, to))) return false;
           const all = (mark: typeof bold) => { let every = Boolean(mark); state.doc.nodesBetween(from, to, (node) => { if (node.isText && !mark!.isInSet(node.marks)) every = false; }); return every; };

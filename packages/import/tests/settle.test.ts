@@ -15,6 +15,8 @@ test('whoever wrote it, there is one way to write a thing', () => {
   expect(two('<figure><img src="1.jpg"><img src="2.jpg"></figure>')).toBe(gallery);
   // Lines, headings, notes, and a list as Word has it.
   expect(settleHtml('<h1>A</h1><p>one<br><br>two</p><p>&nbsp;</p>')).toBe('<h2>A</h2><p>one</p><p>two</p>');
+  expect(settleHtml('One<br>\n<br><a href="/x">Two</a><br>Three')).toBe('<p>One</p><p><a href="/x">Two</a><br>Three</p>');
+  expect(settleHtml('<p>one</p><p><br></p><p>two</p>')).toBe('<p>one</p><p>two</p>');
   expect(settleHtml('<p>x<sup><a href="#fn1" id="ref1">1</a></sup></p><ol><li id="fn1">One <a href="#ref1">↑</a></li></ol>')).toBe('<p>x[^1]</p><p>[^1]: One</p>');
   expect(settleHtml('<p class="MsoListParagraph" style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">·</span>Apples</p>')).toBe('<ul><li><p>Apples</p></li></ul>');
 });

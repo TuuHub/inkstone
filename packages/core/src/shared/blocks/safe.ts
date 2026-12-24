@@ -11,6 +11,8 @@ const TAGS = new Set(`${HTML} ${DRAWN}`.split(' '));
 /** SVG is particular about these. */
 const CASED: Record<string, string> = { lineargradient: 'linearGradient', radialgradient: 'radialGradient', viewbox: 'viewBox', preserveaspectratio: 'preserveAspectRatio', gradientunits: 'gradientUnits', gradienttransform: 'gradientTransform' };
 const VOID = new Set(['br', 'col', 'hr', 'img', 'source', 'wbr']);
+/** What only stands in a list or a table. Elsewhere a browser ends the item or the cell of the page that the block lies in. */
+const HOMES: Record<string, string[]> = { li: ['ul', 'ol'], ...Object.fromEntries('caption col colgroup tbody td tfoot th thead tr'.split(' ').map((tag) => [tag, ['table']])) };
 /** Taken out with all that is in them. Other tags that are not known leave their words behind. */
 const SILENT = 'script style template textarea title noscript iframe object embed select option math head';
 
@@ -87,7 +89,7 @@ const PAIR = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
  */
 export function safeHtml(source: string, prefix: string, slots: Record<string, string> = {}): string {
   const text = source.replace(/<!--[\s\S]*?(?:-->|$)/gu, '').replace(new RegExp(`<(${SILENT.replaceAll(' ', '|')})\\b[\\s\\S]*?(?:<\\/\\1\\s*>|$)`, 'giu'), '');
-  const open: string[] = [];
+  const open: { tag: string; written: string }[] = [];
   let out = '';
   let at = 0;
   const say = (words: string) => { out += again(words).replaceAll(BREAK, '<br>').replace(/[\uE000-\uE001]\w*/gu, (key) => slots[key] ?? ''); };
@@ -102,11 +104,13 @@ export function safeHtml(source: string, prefix: string, slots: Record<string, s
     at = end + 1;
     const tag = name[2]!.toLowerCase();
     if (!TAGS.has(tag)) continue;
-    const written = CASED[tag] ?? tag;
+    const isLost = Boolean(HOMES[tag]) && !open.some((one) => HOMES[tag]!.includes(one.tag));
+    if (isLost && VOID.has(tag)) continue;
+    const written = isLost ? 'div' : CASED[tag] ?? tag;
     if (name[1]) {
-      const depth = open.lastIndexOf(tag);
+      const depth = open.findLastIndex((one) => one.tag === tag);
       if (depth < 0) continue;
-      for (const inner of open.splice(depth).reverse()) out += `</${CASED[inner] ?? inner}>`;
+      for (const inner of open.splice(depth).reverse()) out += `</${inner.written}>`;
       continue;
     }
     const seen = new Set<string>();
@@ -121,10 +125,10 @@ export function safeHtml(source: string, prefix: string, slots: Record<string, s
     out += `<${[written, ...attributes.filter((one, index) => !one.startsWith('rel=') || index === attributes.length - 1)].join(' ')}>`;
     if (!VOID.has(tag)) {
       if (/\/\s*$/u.test(inside) && DRAWN.split(' ').includes(tag)) out += `</${written}>`;
-      else open.push(tag);
+      else open.push({ tag, written });
     }
   }
-  for (const tag of open.reverse()) out += `</${CASED[tag] ?? tag}>`;
+  for (const { written } of open.reverse()) out += `</${written}>`;
   return out;
 }
 

@@ -18,6 +18,7 @@ const CJK_ITALIC = new RegExp(span('\\*', '*'), 'u');
 const CJK_CODE = new RegExp(span('`', '`'), 'u');
 const CJK_STRIKE = new RegExp(span('~~', '~'), 'u');
 const MARKDOWN_LINK = /(?<!!)\[([^[\]]+)\]\((https?:\/\/[^\s()]+(?:\([^\s()]*\)[^\s()]*)*|\/[^\s()]*|mailto:[^\s()]+)\)$/u;
+const WIDE_LINK = /(?<![!！])【([^【】]+)】[（(](https?:\/\/[^\s()（）]+|mailto:[^\s()（）]+)[）)]$/u;
 
 /** Rules only for what the editor has. A heading begun with `#` or `＃` is of the first level it has from there on. */
 export const CjkTyping = Extension.create({
@@ -38,12 +39,12 @@ export const CjkTyping = Extension.create({
       ...(orderedList ? [wrappingInputRule({ find: /^\s*1[。．、]\s$/u, type: orderedList })] : []),
       ...(codeBlock ? [textblockTypeInputRule({ find: /^(?:···|｀｀｀)([a-z]*)\s$/u, type: codeBlock, getAttributes: (match) => ({ language: match[1] || null }) })] : []),
       ...(heading && levels.length ? [textblockTypeInputRule({ find: /^(#|＃{1,6})\s$/u, type: heading, getAttributes: (match) => ({ level: levelFor(match[1]!) }) })] : []),
-      ...(link ? [new InputRule({
-        find: MARKDOWN_LINK,
+      ...(link ? [MARKDOWN_LINK, WIDE_LINK].map((find) => new InputRule({
+        find,
         handler: ({ state, range, match }) => {
           state.tr.replaceWith(range.from, range.to, state.schema.text(match[1]!, [link.create({ href: match[2] })])).removeStoredMark(link);
         },
-      })] : []),
+      })) : []),
     ];
   },
 });

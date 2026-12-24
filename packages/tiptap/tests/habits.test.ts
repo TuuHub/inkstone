@@ -110,3 +110,25 @@ test('the name of a file is not an address', () => {
   expect(['https://a.md', 'www.a.md', 'a.md/b', 'a@b.com', 'mailto:a@b.md'].map(isAddress)).toEqual([true, true, true, true, true]);
   expect(['a.md', 'build.sh', '1.2.3.4', 'localhost'].map(isAddress)).toEqual([false, false, false, false]);
 });
+
+test('three stars are both marks at once, and alone on a line a rule', () => {
+  expect(typed('so ***it*** is')).toBe('<p>so <strong><em>it</em></strong> is</p>');
+  expect(typed('这是***重点***内容')).toBe('<p>这是<strong><em>重点</em></strong>内容</p>');
+  expect(typed('a\n***\nb')).toBe('<p>a</p><hr><p>b</p>');
+  expect(typed('___\nb')).toBe('<hr><p>b</p>');
+  expect(typed('2***3***4')).toBe('<p>2***3***4</p>');
+});
+
+test('a link is one with the brackets of a Chinese keyboard too', () => {
+  for (const keys of ['【雨】（https://e.com/a）了', '【雨】(https://e.com/a)了']) expect(typed(keys)).toBe('<p><a href="https://e.com/a">雨</a>了</p>');
+  expect(typed('【雨】（大）了')).toBe('<p>【雨】（大）了</p>');
+});
+
+test('a new line in code begins as far in as the last one', () => {
+  const code = (keys: string) => typed(`\`\`\`js \n${keys}`.replace(' \n', ' ')).match(/<code[^>]*>([^]*)<\/code>/u)?.[1];
+  expect(code('if (a) {\nb();\nc();\n}\nd();')).toBe('if (a) {\n  b();\n  c();\n}\nd();');
+  expect(code('  a\n\nb')).toBe('  a\n\nb');
+  expect(code('a\nb')).toBe('a\nb');
+  // Three times Enter still leaves it.
+  expect(typed('```js   a\n\n\nb')).toEndWith('</pre><p>b</p>');
+});

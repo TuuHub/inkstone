@@ -107,9 +107,15 @@ function readHuge(source: string): string | null {
   return (table.slice(0, second).split('|').length - 1) * table.split('\n').length > MOST_CELLS ? table : null;
 }
 
+const SIGNS: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 const attribute = (tag: string, name: string) => {
   const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'iu'));
-  return (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').replaceAll('&amp;', '&').replaceAll('&quot;', '"');
+  // Read once: `&amp;quot;` is the name of a sign, and not the sign.
+  return (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|(amp|lt|gt|quot|apos|nbsp));/giu, (whole, hex?: string, number?: string, called?: string) => {
+    if (called) return SIGNS[called.toLowerCase()]!;
+    const code = hex ? Number.parseInt(hex, 16) : Number(number);
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code < 0xe000) ? String.fromCodePoint(code) : whole;
+  });
 };
 
 /** `<details>` with whatever is in it, blank lines and all, up to the one that closes it. */
