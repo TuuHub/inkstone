@@ -69,9 +69,9 @@ export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | nu
 }
 
 /** What can stand beside the text while it is written. What is done with a text once is under More. */
-type Side = 'panel' | 'margin' | 'speech';
-/** How high its tabs are, at most: `--strip` in styles.css. */
-const STRIP = 56;
+type Side = 'panel' | 'speech';
+/** From here on the text keeps lines of a good length with the comments beside it: `--notes` in styles.css, and 600px of words. */
+const ROOM_FOR_NOTES = 996;
 const ASIDE = { start: 304, least: 292, most: 480 };
 
 function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: boolean }) {
@@ -90,15 +90,13 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // The page is for writing. Only who opens the properties themselves finds them open the next time.
   const [stays, setStays] = useKept('properties', false);
   const [side, setSide] = React.useState<Side | 'none'>(stays ? 'panel' : 'none');
-  /** What was open there last, which is what opens again. */
-  const [tab, setTab] = React.useState<Side>('panel');
-  if (side !== 'none' && side !== tab) setTab(side);
   const [sheet, setSheet] = React.useState<'panel' | 'speech' | null>(null);
-  /** What the column on the right holds, also while it goes. */
-  const [column, setColumn] = React.useState<'panel' | 'speech'>('panel');
+  /** What the column on the right holds, also while it goes, and what opens there again. */
+  const [column, setColumn] = React.useState<Side>('panel');
   const [beside, setBeside] = useKept('beside', false);
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const [scrolled, setScrolled] = React.useState(false);
+  const [desk, setDesk] = React.useState<HTMLDivElement | null>(null);
   const [editor, setEditor] = React.useState<Editor | null>(null);
   useTextHistory(editor, post.id);
   const [looking, setLooking] = React.useState<Looking | null>(null);
@@ -127,7 +125,6 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const list = post.keptAs ? to.templates() : to.shelf('all', post.space);
   const panelOpen = narrow ? sheet === 'panel' : side === 'panel';
   const speechOpen = writes && (narrow ? sheet === 'speech' : side === 'speech');
-  const marginOpen = !narrow && side === 'margin';
   const besideOpen = beside && !main && wide;
 
   React.useEffect(() => { callTab(titleOf(post, lang), name); }, [post, lang, name]);
@@ -199,19 +196,32 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     }, 60);
   };
 
+  // --- What is said about the text ---
+
+  const body = bodyId(post, lang);
+  const threads = useThreads(body);
+  const [active, setActive] = React.useState<string | null>(null);
+  const [draft, setDraft] = React.useState<Draft | null>(null);
+  /** Wanted beside the text, however little room that leaves it. */
+  const [asked, setAsked] = React.useState(false);
+  const sideShown = side !== 'none' && !view;
+  const fits = useFits(desk, ROOM_FOR_NOTES + (sideShown ? aside : 0));
+  /** Level with their words beside the text. Where there is no room for that, one at a time right under them. */
+  const notes = narrow || !(threads.length || draft) ? undefined : (fits || asked) && !split && !besideOpen ? 'beside' : 'over';
+  const showNotes = () => { if (view) setView(null); if (notes === 'over') { setSide('none'); setAsked(true); } };
+
   const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); }, onFind: view === null || view === 'beside' || (view === 'paper' && wide) ? () => setFinding((n) => n + 1) : undefined };
   const showSide = (next: Side) => {
-    // On a phone the comments are each with their words.
-    if (narrow) { if (next !== 'margin') setSheet(next); return; }
+    if (narrow) { setSheet(next); return; }
     if (view) setView(null);
     setSide(next);
-    if (next !== 'margin') setColumn(next);
+    setColumn(next);
+    setAsked(false);
   };
-  const sideShown = side !== 'none' && !view;
   /** The button for all of it. It opens where it was. */
   const openSide = () => {
     if (narrow) { setSheet(sheet ? null : 'panel'); return; }
-    if (sideShown) setSide('none'); else showSide(tab);
+    if (sideShown) setSide('none'); else showSide(column);
     setStays(!sideShown);
   };
   usePageKeys(() => [
@@ -223,7 +233,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       { id: 'preview', label: t('Preview'), keys: KEYS.preview, run: () => setView(view ? null : usual) },
     ]),
     { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openSide },
-    ...(narrow ? [] : [{ id: 'comments', label: t('Comments@margin'), run: () => showSide('margin') }]),
+    ...(notes ? [{ id: 'comments', label: t('Comments@margin'), run: showNotes }] : []),
     ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), run: () => showSide('speech') }] : []),
     { id: 'write', label: t('Writing'), keys: KEYS.write, run: () => editor?.view.focus() },
     { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : leaveTo(list)) },
@@ -231,7 +241,6 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
 
   // --- The margin ---
 
-  const body = bodyId(post, lang);
   const { others } = world;
   React.useEffect(() => others?.open(body), [others, body]);
   const worldNow = useLatest(() => world);
@@ -240,20 +249,13 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     subscribe: others.subscribe,
     move: (caret: Caret | undefined) => others.move(body, caret),
   } : undefined), [others, body, post.id, worldNow]);
-  const threads = useThreads(body);
   const { out } = useShared(post);
-  const [active, setActive] = React.useState<string | null>(null);
-  const [draft, setDraft] = React.useState<Draft | null>(null);
   const shown = useShown(threads, draft);
   React.useEffect(() => { setActive(null); setDraft(null); }, [body]);
-  const look = useLatest((id: string | null) => {
-    setActive(id);
-    if (id && !narrow) setSide('margin');
-  });
+  const look = useLatest((id: string | null) => setActive(id));
   const begin = useLatest((place: Draft) => {
     setActive(null);
     setDraft(place);
-    if (!narrow) setSide('margin');
   });
   const retake = useLatest((ids: string[], taken: boolean) => { for (const id of ids) sync.update('remark', id, { closed: taken ? 'taken' : null }, true); });
   /** Chosen beside the text, so the text comes to it. */
@@ -269,7 +271,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // Somebody came here for one of them. It is there once the text is.
   const [wanted, setWanted] = React.useState<string | null>(null);
   React.useEffect(() => { const remark = takeThread(post.id); if (remark) setWanted(remark); }, [post.id, body]);
-  const come = useLatest((remark: string) => { setWanted(null); if (!narrow) setSide('margin'); goTo(remark); });
+  const come = useLatest((remark: string) => { setWanted(null); goTo(remark); });
   React.useEffect(() => { if (wanted && editor && threads.some(({ first }) => first.id === wanted)) come(wanted); }, [wanted, editor, threads, come]);
   const seeing: Seeing = { publish: () => setPublishing(true), answer: (remark, at) => (at === body ? goTo(remark) : openAt(post, at, remark)), look: () => setCalled((n) => n + 1) };
   const margin = { post, body, editor, threads, active, onActive: goTo, draft, onDraft: setDraft };
@@ -289,7 +291,6 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const over = (id: BarButton) => !narrow && ((id === 'share' && note && out) || !more.includes(id));
   const sides: [Side, string][] = [
     ['panel', t('Properties')],
-    ...(narrow ? [] : [['margin', `${t('Comments@margin')}${threads.length ? ` ${threads.length}` : ''}`]] satisfies [Side, string][]),
     ...(writes && !post.keptAs ? [['speech', t('Speech')]] satisfies [Side, string][] : []),
   ];
   /** What can be looked at stands together, and what is done with it at the end. */
@@ -317,6 +318,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               { id: 'panel', label: narrow ? t('Properties') : t('Side panel'), icon: 'panel', tile: true, keys: KEYS.properties, run: openSide },
               ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
               ...(narrow && threads.length > 0 ? [{ id: 'comments', label: t('Comments@margin'), count: threads.length, icon: 'comment', tile: true, run: () => { if (!docked) goTo(threads[0]!.first.id); } }] satisfies MenuItem[] : []),
+              // Beside the text they are in sight, and else those are that have no words there.
+              ...(notes === 'over' && threads.length > 0 ? [{ id: 'comments', label: t('Comments@margin'), hint: String(threads.length), icon: 'comment', run: showNotes }] satisfies MenuItem[] : []),
               // Elsewhere it shows over the title once somebody points there.
               ...(narrow && bare ? [{ id: 'cover', label: t('Add cover'), icon: 'image', run: () => setPicking(true) }] satisfies MenuItem[] : []),
             ]} />
@@ -338,7 +341,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       </Head>
       {writes && narrow && <Changes {...changes} />}
       {view && !narrow && <Views post={post} view={view} wide={wide} note={note} onView={(next) => { if (next && !note) setLast(next); setView(next); }} onOpen={() => openPreview(post, lang)} onTake={() => void takePdf(post, lang)} />}
-      <div className="desk" data-side={narrow ? undefined : split ? 'none' : side} data-beside={(besideOpen && !split) || undefined} data-view={view === 'paper' ? (split ? 'beside' : 'page') : view ?? undefined}>
+      <div className="desk" ref={setDesk} data-side={narrow ? undefined : split ? 'none' : side} data-notes={notes} data-beside={(besideOpen && !split) || undefined} data-view={view === 'paper' ? (split ? 'beside' : 'page') : view ?? undefined}>
         {besideOpen && !split && <Original post={post} />}
         <div ref={setScroller} className="scroll spread">
           <div className="page">{finding > 0 && editor && scroller && <FindBar key={body} asked={finding} editor={editor} scroller={scroller} onClose={() => setFinding(0)} />}<article className="column">
@@ -395,11 +398,11 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               />
             )}
           </article></div>
-          {!narrow && <Margin {...margin} shown={marginOpen} under={STRIP} />}
+          {notes && <Margin {...margin} over={notes === 'over'} />}
         </div>
         {view && (view === 'paper' ? <Paper post={post} lang={lang} beside={split} /> : <Preview post={post} lang={lang} view={view} />)}
-        {!narrow && (panelOpen || speechOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={openSide} />}
-        {!narrow && <div className="strip" inert={!sideShown}><Segments label={t('Side panel')} value={tab} options={sides} onChange={showSide} /></div>}
+        {!narrow && (panelOpen || speechOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={openSide} />}
+        {!narrow && <div className="strip" inert={!sideShown}><Segments label={t('Side panel')} value={column} options={sides} onChange={showSide} /></div>}
         {!narrow && <aside className="panel" aria-label={column === 'speech' ? t('Speech') : t('Properties')} inert={!panelOpen && !speechOpen}>{column === 'panel' ? panelNode : speechOpen && !view && <SpeechPanel key={body} post={post} lang={lang} editor={editor} />}</aside>}
         {!narrow && !view && length && <p className="length">{length}</p>}
       </div>
@@ -414,6 +417,20 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       )}
     </>
   );
+}
+
+/** Whether it is at least so wide. */
+function useFits(element: HTMLElement | null, least: number): boolean {
+  const [fits, setFits] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (!element) return;
+    const read = () => setFits(element.clientWidth >= least);
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, [element, least]);
+  return fits;
 }
 
 /** On a phone the panel comes up from below. */
@@ -571,7 +588,7 @@ function More({ post, here, narrow, over, first }: { post: Post; here: Parameter
   const share: MenuItem[] = shared.may ? [{ id: 'share', label: shared.word, icon: 'people', tile: true, run: () => setOpen('share') }] : [];
   // To find something is among the rest already.
   const near = [...first, ...(narrow || !post.keptAs ? share : [])];
-  const under = narrow ? near : BAR.flatMap(([id]) => (over(id) ? [] : near.filter((item) => item.id === id)));
+  const under = narrow ? near : [...near.filter(({ id }) => id === 'comments'), ...BAR.flatMap(([id]) => (over(id) ? [] : near.filter((item) => item.id === id)))];
   const goesOn = narrow && first.some(({ tile }) => !tile);
   const items: MenuItem[] = [...under, ...rest.map((item, index, all) => ({ ...item, apart: index ? partOf(item) !== partOf(all[index - 1]!) : under.length > 0 && !goesOn && under.at(-1)!.id !== 'share' }))];
   return (

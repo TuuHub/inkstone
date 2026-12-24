@@ -13,6 +13,8 @@
   --words: calc(var(--text) * var(--system));
   /* The column on the right. */
   --aside: 312px;
+  /* A comment beside the text, and the room behind it. */
+  --notes: 284px;
   /* The one on the left. */
   --side: 248px;
 }
@@ -1092,10 +1094,12 @@ a.use:hover { background: var(--hover); }
 .desk:is([data-side='panel'], [data-side='speech']) { grid-template-columns: minmax(0, 1fr) var(--aside); }
 .desk[data-beside] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 0; }
 .desk[data-beside]:is([data-side='panel'], [data-side='speech']) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--aside); }
-/* The margin moves with the text, so it is inside what scrolls. It opens as the
-   panel closes and the text between them stays where it is. */
-.spread { display: grid; grid-template-columns: minmax(0, 1fr) 0; transition: grid-template-columns var(--slow) var(--ease); }
-.desk[data-side='margin'] > .spread { grid-template-columns: minmax(0, 1fr) var(--aside); }
+/* What is said about the text moves with it, so it is inside what scrolls, right behind the column of the text. */
+:is(.sheet, .guest) { --column: calc(var(--text) * var(--measure) + 112px); }
+.spread { display: grid; grid-template-columns: 100%; transition: grid-template-columns var(--slow) var(--ease); }
+/* The text stays in the middle where the page has room for them there, and else goes only as far as they need. */
+.desk[data-notes='beside'] > .spread { grid-template-columns: min(100%, max(100% - var(--notes), 200% - 2 * var(--notes) - var(--column))); }
+.spread > * { grid-area: 1 / 1; min-width: 0; }
 .page { position: relative; container: page / inline-size; }
 .version .title { margin-bottom: var(--space-6); }
 .past-name { margin-bottom: var(--space-3); color: var(--ink-3); }
@@ -1384,6 +1388,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 @container page (min-width: 960px) {
   .ed-wide { margin-inline: -80px; }
   .ed-full { margin-inline: calc((816px - 112px - 100cqi) / 2 + 24px); }
+  /* What is said about the text stands there. */
+  .desk[data-notes='beside'] :is(.ed-wide, .ed-full) { margin-right: calc(var(--space-6) * -1); }
 }
 
 /* One line under a cover, a picture, a gallery, a film: the same everywhere. */
@@ -1697,7 +1703,14 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .trait-is > .whose + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(button.trait-is:not(:disabled), .trait-is:has(> .line)):hover, .trait-is[aria-expanded='true'] { background: var(--hover); }
 .trait-is:has(> .line):focus-within { box-shadow: var(--shadow-focus); background: none; }
+:is(.trait-is, .speech-top > span) > .line { flex: 0 1 auto; }
+:is(.trait-is, .speech-top > span) > .line input { field-sizing: content; max-width: 100%; }
 .trait-is[data-blank] { color: var(--ink-3); }
+/* What opens a menu, and what is written in, say so before anybody points at them. The signs are `down` and `pencil` of the icons. */
+.trait-is[aria-haspopup] { --hint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E"); }
+:is(.trait-is, .speech-top > span):has(> .line), .prop-tall > .prop-name { --hint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.7 3.3a1.4 1.4 0 0 1 2 2L6 12l-2.7.7L4 10l6.7-6.7Z'/%3E%3C/svg%3E"); }
+.trait-is[aria-haspopup]:not(:disabled)::after, :is(.trait-is, .speech-top > span):has(> .line)::after, .prop-tall > .prop-name::after { content: ''; flex: none; width: var(--icon-small); height: var(--icon-small); margin-left: calc(var(--space-1) * -1); background: var(--ink-3); opacity: 0.55; mask: var(--hint) center / contain no-repeat; transition: opacity var(--quick); }
+.trait-is:is(:hover, :focus-within, [aria-expanded='true'])::after, .speech-top > span:is(:hover, :focus-within)::after, .prop-tall:is(:hover, :focus-within) > .prop-name::after { opacity: 1; }
 .trait > .prop-note { padding-left: calc(var(--icon) + var(--space-2)); }
 /* What a site asks beside that has a name only it knows. */
 .prop { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-half) 0; }
@@ -1716,7 +1729,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* The note has the next line to itself, and does not press the field to nothing. */
 .prop-value:has(> .prop-note) > .line { flex-basis: 100%; }
 .prop-tall { display: grid; gap: 0; }
-.prop-tall .prop-name { justify-content: space-between; width: auto; }
+.prop-tall .prop-name { width: auto; }
+.prop-tall .prop-name > .room { order: 1; margin-left: auto; }
 /* It reads like the text it is, and is a field once somebody comes near. */
 .panel-in .prop-tall > .field { width: calc(100% + 2 * var(--space-2)); min-height: var(--size-m); margin-inline: calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); background: none; }
 .panel-in .prop-tall > .field:hover:not(:focus-within) { background: var(--hover); }
@@ -1836,8 +1850,16 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .step-mark i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
 [data-state='now'] .step-mark i { width: 12px; height: 12px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); background: none; animation: turn 800ms linear infinite; }
 
-/* Under the text, not under what is open beside it. */
-.sheet:has(> .desk:not([data-view]):is([data-side='panel'], [data-side='speech'], [data-side='margin'])) { --taken: var(--aside); }
+/* Under the text, not under what is open beside it or stands there. `--mid` is the middle of the text. */
+.sheet:has(> .desk[data-notes='beside']) { --room: calc(100% - var(--taken, 0px)); --mid: max((var(--room) - var(--notes)) / 2, min(var(--room) / 2, var(--room) - var(--notes) - var(--column) / 2)); }
+.sheet:has(> .desk[data-notes='beside']) > .agent-bar { left: var(--mid); }
+/* In the corner where that is free, else before what is said and not over it. */
+.desk[data-notes='beside'] > .length {
+  --corner: calc(var(--taken, 0px) + var(--space-4));
+  --clear: calc(100% - min(2 * var(--mid), var(--mid) + var(--column) / 2) + var(--space-2));
+  right: calc(var(--clear) - clamp(0px, (var(--clear) - var(--corner) - var(--notes) - 96px) * 999, var(--clear) - var(--corner)));
+}
+.sheet:has(> .desk:not([data-view]):is([data-side='panel'], [data-side='speech'])) { --taken: var(--aside); }
 .agent-bar { position: absolute; z-index: 20; bottom: max(20px, var(--foot)); left: calc((100% - var(--taken, 0px)) / 2); display: flex; align-items: center; gap: var(--space-1); width: max-content; max-width: min(720px, calc(100% - var(--taken, 0px) - 24px)); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise var(--base) var(--ease); transition: left var(--slow) var(--ease), max-width var(--slow) var(--ease); }
 .agent-said { flex: 1; min-width: 0; margin: 0 var(--space-4) 0 var(--space-2); }
 .agent-said p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; font-weight: 550; }
@@ -1883,14 +1905,18 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* An item stands among the others, its dot on the green too. */
 :is(ul, ol) > .ed-come-block { margin: 0 calc(var(--space-3) * -1) var(--space-1) calc(var(--space-6) * -1); padding: var(--space-half) var(--space-3) var(--space-half) var(--space-6); }
 
-.margin { position: relative; min-width: 0; overflow: clip; }
-.margin-top { position: sticky; z-index: 2; top: var(--strip, 0px); display: flex; align-items: center; gap: var(--space-1); width: calc(var(--aside) - 1px); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5); background: var(--page); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.margin { --card: calc(var(--notes) - var(--space-5)); position: relative; z-index: 2; width: var(--notes); margin-left: min(100%, 50% + var(--column) / 2); animation: appear var(--slow) var(--ease); }
+/* Where there is no room beside the text, over it and under the words it is about. */
+.desk[data-notes='over'] .margin { width: 100%; margin-left: 0; pointer-events: none; }
+.desk[data-notes='over'] .margin-in > .remark { width: 320px; box-shadow: var(--shadow); background: var(--raise); pointer-events: auto; }
+.desk[data-notes='over'] :is(.margin-top, .margin-in > .remark:not([data-active])) { display: none; }
+.margin-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: var(--space-1); width: var(--card); padding: var(--space-2) 0; background: var(--page); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .margin-top span { flex: 1; }
-.margin-in { position: absolute; top: 0; left: 0; width: calc(var(--aside) - 1px); padding-bottom: 80px; }
-.margin-none { width: calc(var(--aside) - 1px); padding: calc(var(--strip, 48px) + var(--space-3)) var(--space-5); color: var(--ink-3); }
+.margin-in { position: absolute; top: 0; left: 0; width: 100%; padding-bottom: 80px; }
+.margin-none { width: var(--card); padding: var(--space-12) 0; color: var(--ink-3); }
 
 .remark { padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); outline: 0; }
-.margin-in > .remark { position: absolute; top: 0; left: var(--space-5); right: var(--space-5); box-shadow: var(--shadow-edge); background: var(--page); cursor: pointer; }
+.margin-in > .remark { position: absolute; top: 0; left: 0; width: var(--card); box-shadow: var(--shadow-edge); background: var(--page); cursor: pointer; }
 /* They glide when one makes room for another, and simply are where they are at first. */
 .margin-in > .remark[data-moves] { transition: translate var(--slow) var(--ease), box-shadow var(--quick); }
 .margin-in > .remark:hover { box-shadow: var(--shadow-edge-2); }
@@ -1920,6 +1946,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 @media (prefers-reduced-motion: reduce) { .remark-asked[data-state='busy'] span:not(.mark) { animation: none; background-position: 50% 0; } }
 .remark-field { display: grid; gap: var(--space-2); margin-top: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-radius: var(--radius-s); background: var(--hover); }
 .remark > .remark-field:first-child { margin-top: 0; }
+/* That one can answer is said before anybody presses it. */
+.margin .remark:not([data-active]) > .remark-field { margin-top: var(--space-1); padding: 0; background: none; }
 .remark-field textarea { width: 100%; max-height: 40vh; field-sizing: content; padding: 1px 0; line-height: 20px; resize: none; }
 .remark-send { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); }
 .remark-send input { flex: 1; min-width: 0; height: 26px; }
@@ -2458,7 +2486,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
 /* --- A note by its link ------------------------------------------------------------------------ */
 
-.guest { position: relative; display: flex; flex-direction: column; height: var(--tall); margin-top: var(--high); background: var(--page); --aside: 312px; }
+.guest { position: relative; display: flex; flex-direction: column; height: var(--tall); margin-top: var(--high); background: var(--page); }
 .guest .head-title { font-weight: 500; }
 .guest .column { padding-bottom: 120px; }
 .guest[data-pages] { display: grid; grid-template: auto minmax(0, 1fr) / 248px minmax(0, 1fr); }

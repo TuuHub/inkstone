@@ -112,11 +112,11 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
           <div className="traits">
             <Trait name={t('Date')} field="publishedAt"><When post={post} onChange={(publishedAt) => set({ publishedAt })} /></Trait>
             <Trait name={t('Address')} field="slug">
-              <span className="trait-is">
+              <label className="trait-is">
                 <Icon name="link" />
                 <Line label={t('Address')} value={post.slug} placeholder={offer || t('Address')} check={readSlug} onSave={(slug) => set({ slug })} />
                 {!post.slug && offer && <Button className="prop-use" onClick={() => set({ slug: offer })}>{t('Use this')}</Button>}
-              </span>
+              </label>
               {moved && <p className="prop-note">{t(own ? 'Old links will lead here' : 'The site has to redirect the old address')}</p>}
             </Trait>
             {!isLent(post.space) && (
@@ -242,7 +242,7 @@ function Status({ post, lang }: { post: Post; lang: string }) {
 /** Who the readers are told wrote it. */
 function Authors({ post, onChange }: { post: Post; onChange: (authors: string[]) => void }) {
   const settings = useSettings();
-  if (!settings.authors.length) return <button type="button" className="trait-is" data-blank="" onClick={() => go(to.settings('site'))}><Icon name="user" />{t('Author')}</button>;
+  if (!settings.authors.length) return <button type="button" className="trait-is" data-blank="" onClick={() => go(to.settings('site'))}><Icon name="user" />{t('Add author')}</button>;
   return <AuthorPick post={post} onChange={onChange} className="trait-is"><Names of={authorsOf(post, settings)} /></AuthorPick>;
 }
 
@@ -313,7 +313,7 @@ function Tongues({ post, others, settled, onChange }: { post: Post; others: stri
 function When({ post, onChange }: { post: Post; onChange: (date: string | null) => void }) {
   const local = post.publishedAt ? new Date(Date.parse(post.publishedAt) - new Date(post.publishedAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '';
   return (
-    <Pop label={t('Date')} button={(props) => <button type="button" className="trait-is" data-blank={post.publishedAt ? undefined : ''} {...props}><Icon name="clock" />{post.publishedAt ? moment(post.publishedAt) : t('Publish date')}</button>}>
+    <Pop label={t('Date')} button={(props) => <button type="button" className="trait-is" data-blank={post.publishedAt ? undefined : ''} {...props}><Icon name="clock" />{post.publishedAt ? moment(post.publishedAt) : t('Set publish date')}</button>}>
       {(close) => (
         <div className="when">
           <input
@@ -397,7 +397,7 @@ function Credits({ credits, onChange }: { credits: Credit[]; onChange: (credits:
           label={t('Add model')}
           className="hang-picker"
           onOpen={(open) => { setPicking(open); setQuery(''); }}
-          button={(props) => <button type="button" className="trait-is" data-blank="" aria-label={t('Add model')} {...props}><Icon name={credits.length ? 'plus' : 'bot'} />{credits.length ? t('Add model') : t('AI credits')}</button>}
+          button={(props) => <button type="button" className="trait-is" data-blank="" aria-label={t('Add model')} {...props}><Icon name={credits.length ? 'plus' : 'bot'} />{credits.length ? t('Add model') : t('Add AI credits')}</button>}
         >
           {(close) => (
             <Picker

@@ -479,7 +479,7 @@ test('what stands beside a post opens', async ({ inside: page }) => {
   await page.keyboard.press('Escape');
   await head.getByRole('button', { name: 'Show side panel' }).click();
   const tabs = page.getByRole('group', { name: 'Side panel' });
-  for (const name of ['Comments', 'Speech', 'Properties']) {
+  for (const name of ['Speech', 'Properties']) {
     await tabs.getByRole('button', { name }).click();
     await expect(page.getByRole('complementary', { name })).toBeVisible();
     await expect(tabs.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
@@ -492,6 +492,33 @@ test('what stands beside a post opens', async ({ inside: page }) => {
   await expect(page.locator('iframe[data-state=shown]')).toBeVisible();
   await head.getByRole('button', { name: 'Show side panel' }).click();
   await expect(page.getByRole('complementary', { name: 'Speech' })).toBeVisible();
+});
+
+test('what is said about a text stands beside it, and under its words where there is no room', async ({ inside: page }) => {
+  const head = page.locator('.head');
+  const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
+  const said = page.locator('.margin .remark', { hasText: 'Say how the ports are given out' });
+  await page.goto('/p/demo-build');
+  // Level with them, with a place to answer in before anybody presses it.
+  await expect(said.getByRole('textbox', { name: 'Reply' })).toBeVisible();
+  await expect.poll(async () => Math.abs((await said.boundingBox())!.y - (await words.boundingBox())!.y)).toBeLessThan(40);
+  // The panel takes the room, and the words are pressed to see it.
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  await expect(said).toBeHidden();
+  await words.click();
+  await expect(said).toBeVisible();
+  await expect.poll(async () => { const [card, line] = [(await said.boundingBox())!, (await words.boundingBox())!]; return card.y >= line.y + line.height && card.y < line.y + line.height + 20; }).toBe(true);
+  await said.getByRole('textbox', { name: 'Reply' }).fill('One port for each part.');
+  await said.getByRole('button', { name: 'Reply' }).click();
+  await expect(said).toContainText('One port for each part.');
+  await page.keyboard.press('Escape');
+  await expect(said).toBeHidden();
+  await expect(page.getByRole('complementary', { name: 'Properties' })).toBeVisible();
+  // All of them again, instead of the panel.
+  await head.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Comments' }).click();
+  await expect(said).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Properties' })).toBeHidden();
 });
 
 test('a post begins as a template, and a part of it is kept and put in again', async ({ inside: page }) => {

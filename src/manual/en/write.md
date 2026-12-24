@@ -1,6 +1,6 @@
 # Writing
 
-The page shows what you write: the text, its title, its cover and its authors. Tags, date, address and the rest are under **Properties** in the side panel, next to **Comments** and **Speech**. It is folded away until you press `⌘.`, and on a phone it opens from the `⋯` menu.
+The page shows what you write: the text, its title, its cover and its authors. Tags, date, address and the rest are under **Properties** in the side panel, next to **Speech**. It is folded away until you press `⌘.`, and on a phone it opens from the `⋯` menu.
 
 ## Put something in
 
@@ -163,6 +163,8 @@ Did somebody go on writing in it without knowing? Then it comes back by itself, 
 ## Comment in the margin
 
 Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. You can also put it to somebody who writes with you, and it stands under **For you** for them. Readers see none of this.
+
+A comment stands beside the words it is about. In a narrow window, or with the side panel open, it is out of the way: press the coloured words to see it, or **Comments** in the `⋯` menu for all of them.
 
 ## Look over what agents changed
 
