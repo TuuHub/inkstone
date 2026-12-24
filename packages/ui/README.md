@@ -54,6 +54,7 @@ The classes have short names (`button`, `menu`, `row`), so a page with classes o
 | `Group`, `SetRow`, `SwitchRow` | Settings: cards of rows with a name on the left. On a phone what does not fit beside its name goes under it |
 | `Pics`, `Pic`, `Slide` | Choosing by how something looks, and a number along a line |
 | `GlassBar` | A phone's bar at the foot of the page: a few places, and the one thing that is made most. It draws back while somebody reads on. Its lens can be dragged |
+| `Calendar`, `Clock`, `DayTime` | A day out of a month, a time, and both. The week begins as it does where the reader lives |
 | `Colour`, `Emojis` | Picking a colour or an emoji |
 | `Icon`, `Keys` | Some hundred signs drawn with one line, and keys as they stand on this keyboard |
 
@@ -105,7 +106,7 @@ The height of a row, its letters, its icon and the room at its sides belong toge
 
 ## Under the pointer
 
-- A control lights up at once and goes out over `--out`. That is said once for every button, link and field, so a new one needs nothing but its colour.
+- A control lights up at once and goes out over `--fade-out`. That is said once for every button, link and field, so a new one needs nothing but its colour.
 - Rows that lie close together go out at once too. With a trail behind the pointer it is not clear which one is meant.
 - On the way from a row to the menu beside it, the pointer may cross other rows: as long as it comes nearer, that menu stays. Whoever only passes by a row opens nothing.
 - What a button does is said after half a second, and on the one beside it at once. A key, a press or scrolling takes it away. No `title`: the browser's own comes late and looks like nothing else here. A name too long for its place (`.row-label`, or anything with `data-whole`) is said in full, and only then.

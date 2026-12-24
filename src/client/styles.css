@@ -170,7 +170,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* As large as the icon it is, and pressed a little around it. */
 .side-mark { position: relative; display: grid; flex: none; place-items: center; width: var(--icon); height: var(--icon); }
 .side-mark > * { position: relative; }
-.side-mark::before { content: ''; position: absolute; inset: -4px; border-radius: var(--radius-xs); transition: background-color var(--out); }
+.side-mark::before { content: ''; position: absolute; inset: -4px; border-radius: var(--radius-xs); transition: background-color var(--fade-out); }
 .side-mark:is(:hover, [aria-expanded='true'])::before { background: var(--press); transition-duration: 0ms; }
 .side-naming[data-bad] { position: relative; box-shadow: var(--shadow-wrong); }
 .side-naming .line-bad { left: 0; }
@@ -1142,7 +1142,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .cover-add + h1 { position: relative; }
 .cover-add + h1::before { content: ''; position: absolute; z-index: -1; inset: -44px 0 0; }
 @media (hover: hover) {
-  .cover-add { opacity: 0; transition: opacity var(--quick), background-color var(--out), color var(--out); }
+  .cover-add { opacity: 0; transition: opacity var(--quick), background-color var(--fade-out), color var(--fade-out); }
   .column:has(> .cover-add:is(:hover, :focus-visible), > .cover-add + h1:is(:hover, :focus-within)) > .cover-add { opacity: 1; }
 }
 /* In the corner, in the colour of the page for where the text comes close. */
@@ -1771,8 +1771,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .chip .icon { width: 0; opacity: 0; transition: width var(--quick), opacity var(--quick); }
 .chip:is(:hover, :focus-visible) .icon { width: var(--icon-small); margin-left: var(--space-1); opacity: 1; }
 .chip-add { --h: var(--size-s); }
-.when { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-2); }
-.when input { height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-s); background: var(--hover); }
+.publish-time .day-time { margin: var(--space-2) 0 var(--space-3); }
+.when { display: grid; gap: var(--space-2); }
+.when > .button { justify-self: start; margin-left: calc(var(--sides) * -1); }
 
 .credit > .trait-is > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .credit .button { margin-block: calc(var(--space-1) * -1); margin-right: calc(var(--space-1) * -1); }
@@ -1854,7 +1855,6 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .publish-url a:hover { color: var(--accent); }
 .publish-what { margin-bottom: var(--space-2); color: var(--ink-2); }
 .publish-held { margin: calc(var(--space-1) * -1) 0 var(--space-2); font: var(--font-note); color: var(--ink-3); }
-.publish-time input { width: 100%; height: 34px; margin-top: var(--space-1); padding: 0 var(--space-3); border-radius: var(--radius-s); background: var(--hover); }
 .publish-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
 .take-down { color: var(--ink-2); }
 .publish-foot > :first-child:not(:only-child) { margin: 0 auto 0 calc(var(--space-3) * -1); }
@@ -2030,7 +2030,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .voices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .set-token { display: flex; align-items: center; gap: 6px; }
 .set-token .field { width: 240px; }
-.voice { display: flex; align-items: center; min-width: 0; padding-left: 10px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow-edge); transition: box-shadow var(--out); }
+.voice { display: flex; align-items: center; min-width: 0; padding-left: 10px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow-edge); transition: box-shadow var(--fade-out); }
 .voice:hover { box-shadow: var(--shadow-edge-2); transition-duration: 0ms; }
 .voice[data-on] { box-shadow: var(--shadow-target); }
 .voice > button:last-child { flex: 1; display: grid; min-width: 0; padding: 9px 10px; border-radius: 12px; }
@@ -2328,7 +2328,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .publish-top > .ask { margin-block: calc(var(--space-2) * -1); }
   .publish-foot > .button.button { --h: var(--size-end); flex: 1; margin: 0; }
   .publish-foot > .button-quiet { background: var(--hover); }
-  .publish-time input { height: var(--size-end); padding-inline: var(--space-4); border-radius: calc(var(--size-end) / 2); }
   .under .panel { position: relative; }
   .under .panel::before { content: ''; position: absolute; z-index: 3; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); }
 
