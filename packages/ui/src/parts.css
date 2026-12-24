@@ -189,7 +189,7 @@
 .colour-hue { height: 12px; margin: 0 var(--space-2); background: linear-gradient(90deg in hsl longer hue, #f00, #f00); cursor: ew-resize; }
 .colour-hue::before { content: ''; position: absolute; z-index: -1; inset: 0 calc(var(--space-2) * -1); border-radius: var(--radius-full); background: #f00; }
 .colour-hue i { top: 50%; }
-.colour [role='slider']:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-xs); }
+.colour [role='slider']:focus-visible { outline: var(--ring); outline-offset: 3px; border-radius: var(--radius-xs); }
 .colour-foot { display: flex; align-items: center; gap: var(--space-2); height: var(--size-m); }
 .colour-now { flex: none; width: var(--size-m); height: var(--size-m); border-radius: var(--radius-s); outline: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); outline-offset: -1px; }
 .colour-foot input { flex: 1; width: 0; height: var(--size-m); padding: 0 var(--space-2); border-radius: var(--radius-s); background: var(--hover); font-variant-numeric: tabular-nums; }
@@ -225,8 +225,8 @@
 .slider::-webkit-slider-thumb { width: var(--thumb); height: var(--thumb); margin-top: calc((var(--space-1) - var(--thumb)) / 2); border-radius: 50%; appearance: none; outline: 1px solid var(--line-2); background: light-dark(#fff, #d6d3cc); box-shadow: var(--shadow-lift); }
 .slider::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; outline: 1px solid var(--line-2); background: light-dark(#fff, #d6d3cc); box-shadow: var(--shadow-lift); }
 .slider:focus-visible { outline: 0; }
-.slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); }
-.slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); }
+.slider:focus-visible::-webkit-slider-thumb { outline: var(--ring); }
+.slider:focus-visible::-moz-range-thumb { outline: var(--ring); }
 .slider-now { flex: none; width: 2.6em; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: end; }
 
 /* --- Cards of rows: a name, and what can be set --------------------------------------- */

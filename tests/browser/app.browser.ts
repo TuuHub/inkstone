@@ -467,6 +467,37 @@ test('every list opens', async ({ inside: page }) => {
   }
 });
 
+test('a post is shared with somebody by name, and by link with a code', async ({ inside: page }) => {
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Share' }).click();
+  const panel = page.getByRole('dialog', { name: 'Share' });
+  const who = panel.getByRole('textbox', { name: 'Name or email' });
+  // The rest of the question comes with a name to ask it about.
+  await expect(panel.getByRole('button', { name: 'Invite' })).toHaveCount(0);
+  await who.fill('Lin');
+  await panel.getByRole('button', { name: 'Permission' }).click();
+  await page.getByRole('menuitemradio', { name: 'Comment' }).click();
+  await panel.getByRole('button', { name: 'Invite' }).click();
+  await expect(panel.getByText('Send this link to Lin')).toBeInViewport();
+  await expect(panel.getByRole('button', { name: 'Lin Comment' })).toBeVisible();
+  await expect(who).toHaveValue('');
+
+  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toHaveCount(0);
+  const link = panel.getByRole('button', { name: /^Anyone with the link/u });
+  await link.click();
+  await page.getByRole('menuitemradio', { name: 'Read' }).click();
+  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toBeInViewport();
+  await link.click();
+  const code = page.getByRole('menuitemcheckbox', { name: 'Access code' });
+  await code.click();
+  await expect(code).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(panel.getByRole('button', { name: 'Copy Access code' })).toBeVisible();
+  await link.click();
+  await page.getByRole('menuitemradio', { name: 'No access' }).click();
+  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toHaveCount(0);
+});
+
 test('what stands beside a post opens', async ({ inside: page }) => {
   const head = page.locator('.head');
   // What is done with a text once is under More, and what stays beside it while it is written is in one panel.

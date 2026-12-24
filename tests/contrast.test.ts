@@ -19,6 +19,18 @@ test('the palest words are dark enough on every ground', async () => {
   }
 });
 
+test('the thin line around where one is can be seen', async () => {
+  const css = await Bun.file('packages/ui/src/tokens.css').text();
+  const much = Number(css.match(/--focus: color-mix\(in oklab, var\(--accent\) (\d+)%, transparent\)/u)![1]) / 100;
+  const parts = (hex: string) => (hex.length === 4 ? hex.slice(1).replace(/./gu, '$&$&') : hex.slice(1)).match(/../gu)!.map((part) => parseInt(part, 16));
+  const over = (hex: string, ground: string) => `#${parts(hex).map((part, at) => Math.round(part * much + parts(ground)[at]! * (1 - much)).toString(16).padStart(2, '0')).join('')}`;
+  // The accent is ink until a colour is picked, and that one is the line as it is.
+  for (const ground of ['ground', 'page', 'raise']) for (const at of [0, 1]) {
+    const paper = pair(css, ground)[at]!;
+    expect([ground, at, between(over(pair(css, 'ink')[at]!, paper), paper) >= 3]).toEqual([ground, at, true]);
+  }
+});
+
 test('a sign that says how something stands is seen on every ground', async () => {
   const css = await Bun.file('packages/ui/src/tokens.css').text();
   for (const sign of ['yellow', 'orange', 'green', 'blue', 'red']) for (const ground of ['ground', 'page', 'raise']) for (const at of [0, 1]) {
