@@ -479,7 +479,7 @@ export class Sync {
   }
 
   /** Notes how far a change is with the server. */
-  private gotThere({ tx, made }: SyncAction): void {
+  private gotThere({ tx, made }: SyncAction, over: string[]): void {
     if (!tx || !made) return;
     const [change, part] = [changeOf(tx), partOf(tx)];
     if (part < (this.there.get(change)?.part ?? 0)) return;
@@ -488,7 +488,7 @@ export class Sync {
     if (this.there.size > MANY) this.there.delete(this.there.keys().next().value!);
     const same = this.pending.filter((entry) => changeOf(entry.tx.id) === change);
     // Another tab went on with it, and that got there first.
-    for (const { tx: { id } } of same) if (partOf(id) <= part) this.settle(id);
+    for (const { tx: { id } } of same) if (partOf(id) <= part) this.settle(id, over);
     if (same.length) this.pending = this.pending.map(this.onward);
   }
   /** A change whose earlier part is with the server is made on top of that. */
@@ -539,13 +539,14 @@ export class Sync {
     this.expect();
   }
 
-  private settle(id: string): Tx | null {
+  /** `over`: takes its name, for whoever drops it from the disk together with what came of it. */
+  private settle(id: string, over?: string[]): Tx | null {
     this.inFlight.delete(id);
     this.stuck.delete(id);
     const entry = this.pending.find(({ tx }) => tx.id === id);
     if (!entry) return null;
     this.pending = this.pending.filter((other) => other !== entry);
-    void this.disk.dropPending(id);
+    if (over) over.push(id); else void this.disk.dropPending(id);
     return entry.tx;
   }
 
@@ -1514,11 +1515,12 @@ export class Sync {
     const wasMeant = (id: string, seen = new Set<string>()): boolean => meant.has(id) || (!seen.has(id) && Boolean(under.get(id)) && wasMeant(under.get(id)!, seen.add(id)));
     const revived: string[] = [];
     const touched = new Map<string, Snapshot | null>();
+    const over: string[] = [];
     // Deleted and brought back since the last word from there, so nothing of it has to go.
     const back = new Map(actions.flatMap(({ model, record, op, sync }) => (model === 'post' && op === 'create' ? [[record, sync]] : [])));
     for (const action of actions) {
-      const tx = action.tx ? this.settle(action.tx) : null;
-      this.gotThere(action);
+      const tx = action.tx ? this.settle(action.tx, over) : null;
+      this.gotThere(action, over);
       // Somebody was there first, so it has a number behind it now.
       if (tx?.model === 'post' && tx.set.slug && action.set.slug !== tx.set.slug && String(action.set.slug).startsWith(String(tx.set.slug))) this.say({ what: 'address', post: tx.record, slug: String(action.set.slug) });
       if (action.sync <= this.lastSync) continue;
@@ -1544,7 +1546,7 @@ export class Sync {
     this.lastSync = Math.max(this.lastSync, upTo);
     const put = [...touched.values()].filter((snapshot) => snapshot !== null);
     const gone = [...touched].filter(([, snapshot]) => snapshot === null).map(([key]) => key);
-    void this.disk.saveRecords(this.lastSync, put, gone, actions.some(({ made }) => made) ? { onward: this.onward } : {});
+    void this.disk.saveRecords(this.lastSync, put, gone, { over, ...(actions.some(({ made }) => made) && { onward: this.onward }) });
     this.changed(...MODELS);
     if (!revived.length) return;
     // Before the greeting, it sees to these itself.

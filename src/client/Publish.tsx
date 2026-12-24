@@ -117,8 +117,11 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
       setBusy(false);
     }
   };
-  /** What was typed a moment ago has to be there before it is sent out. */
-  const sent = async () => { for (let tries = 0; sync.status === 'sending' && tries < 40; tries += 1) await new Promise((resolve) => { window.setTimeout(resolve, 100); }); };
+  /** What was typed a moment ago has to be there before it is sent out. A page just opened sends nothing until the server greets it. */
+  const sent = async () => {
+    for (let tries = 0; ['starting', 'sending'].includes(sync.status) && tries < 40; tries += 1) await new Promise((resolve) => { window.setTimeout(resolve, 100); });
+    if (sync.status === 'starting' || sync.status === 'offline') throw new Error('The server did not answer');
+  };
   const publish = () => act(async () => {
     if (!post.slug) sync.update('post', post.id, { slug }, true);
     await sent();
