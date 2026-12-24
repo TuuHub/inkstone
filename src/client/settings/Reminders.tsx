@@ -21,8 +21,8 @@ const ICONS = { push: 'screen', bark: 'bell', hook: 'link' } as const;
 const saidOf = ({ kind, name, aside, here }: Way): [string, string] => {
   // A server of their own is what tells one Bark from another.
   if (kind !== 'push') return [aside || name, ''];
-  const [on = '', which = ''] = name.split(' · ');
-  return [on || t('Browser'), here ? t('This device') : which];
+  const [browser = '', on = ''] = name.split(' · ');
+  return [on || browser || t('Browser'), here ? t('This device') : on && browser];
 };
 const iconOf = ({ kind, name }: Way) => (kind === 'push' && MOVES.test(name) ? 'phone' : ICONS[kind]);
 const WHY: Record<string, string> = {
