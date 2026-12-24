@@ -19,7 +19,7 @@ import { lengthOf } from './parts.tsx';
 import type { Post } from '#core/shared/model.ts';
 import { callTab } from './tab.ts';
 import { frameOf, scrollOn } from './scroll.ts';
-import { ago, Button, NARROW, useLatest, useMedia } from './ui/ui.tsx';
+import { Ago, Button, NARROW, useLatest, useMedia } from './ui/ui.tsx';
 
 const addressOf = (key: string, page = '') => `/n/${key}${page && `/${page}`}`;
 /** The page of a link that the address asks for. */
@@ -111,7 +111,7 @@ function CodeDoor({ of: key, onIn }: { of: string; onIn: () => void }) {
     setBusy(true);
     api.openNote(key, code).then(onIn, (error: unknown) => {
       const said = error instanceof Refused ? error.data.error : null;
-      setWrong(said === 'code' ? t('Wrong access code') : said === 'pace' ? t('Too fast, wait a minute') : t('That did not work, try again'));
+      setWrong(said === 'code' ? t('Wrong access code') : said === 'pace' ? t('Too fast, wait a minute') : t('Failed, try again'));
     }).finally(() => setBusy(false));
   };
   return (
@@ -195,7 +195,7 @@ function Note({ onTurn }: { onTurn: Turn }) {
           <div className="page"><article className="column" onClick={follow}>
             {narrow && pages.length > 0 && <details className="guest-fold"><summary>{room.whole || t('Contents')}<Icon name="down" small /></summary><nav aria-label={t('Contents')}><PageList pages={pages} now={room.page} onTurn={onTurn} /></nav></details>}
             <h1 className="title" lang={note.lang}>{title}</h1>
-            <p className="meta"><span>{lengthOf(words, note.lang)}</span><span>{t('Edited {when}', { when: ago(note.updatedAt) })}</span></p>
+            <p className="meta"><span>{lengthOf(words, note.lang)}</span><Ago at={note.updatedAt} /></p>
             <Writing
               body={NOTE}
               doc={room.doc}

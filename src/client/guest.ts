@@ -21,10 +21,10 @@ export const NOTE = 'note';
 const LOST = '-';
 const TROUBLE: Record<string, string> = {
   pace: t('Too fast, wait a minute'),
-  place: t('The words here have changed'),
+  place: t('The text has changed'),
   closed: t('Comments are closed'),
-  full: t('There is no room for more comments'),
-  theirs: t('Somebody answered already'),
+  full: t('Comment limit reached'),
+  theirs: t('Already answered'),
 };
 
 export class GuestRoom {
@@ -170,7 +170,7 @@ export class GuestRoom {
       // Nothing written is lost to a bad line: it stays where it is until it is sent.
       if (again && !(error instanceof Refused && error.status === 400)) { say(known ?? t('Not sent'), { bad: true, action: { label: t('Try again'), run: again } }); return; }
       over?.();
-      say(known ?? t('That did not work, try again'), { bad: true });
+      say(known ?? t('Failed, try again'), { bad: true });
       this.told = '';
       await this.look();
     }

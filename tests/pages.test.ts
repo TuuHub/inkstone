@@ -210,7 +210,7 @@ test('a post is a page there, moves with its address, and goes when it does', as
 
   // It has none in Hexo, and better no page than one in every list.
   expect(await owner('PUT', { generator: 'hexo' })).toMatchObject({ outlet: { place: 'source/_posts/{slug}-{lang}.md' } });
-  expect(await owner('POST')).toMatchObject({ sent: 1, error: 'This site cannot keep a post out of its lists' });
+  expect(await owner('POST')).toMatchObject({ sent: 1, error: 'This site cannot hide posts from its lists' });
   expect(lies.has('content/posts/late-summer.md')).toBe(false);
   await tool('set_post', { post: id, visibility: 'public' });
   await tool('publish_post', { post: id });

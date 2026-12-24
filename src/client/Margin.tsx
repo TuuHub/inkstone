@@ -18,7 +18,7 @@ import { still } from '#ui/hooks.ts';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { FIELD_NAMES, useGrown } from './parts.tsx';
 import { frameOf, scrollerOf } from './scroll.ts';
-import { ago, Button, composing, fadeOut, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
+import { Ago, Button, composing, fadeOut, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
 import { remove, undoing } from './undo.ts';
 
 export interface Thread { first: Remark; answers: Remark[] }
@@ -82,7 +82,7 @@ function take(world: World, editor: Editor | null, all: Thread[]): void {
   const ids = threads.map(({ first }) => first.id).sort((a, b) => (at.get(b)?.from ?? 0) - (at.get(a)?.from ?? 0));
   const made = takeEdits(editor.view, ids);
   for (const id of made) sync.update('remark', id, { closed: 'taken' });
-  if (made.length < ids.length) say(made.length ? t('{n} was left, its words have changed|{n} were left, their words have changed', { n: ids.length - made.length }) : t('The words here have changed'), { bad: true });
+  if (made.length < ids.length) say(made.length ? t('{n} skipped, the text has changed', { n: ids.length - made.length }) : t('The text has changed'), { bad: true });
 }
 
 // --- One of them ----------------------------------------------------------------------------
@@ -112,7 +112,7 @@ function Who({ remark, face }: { remark: Remark; face?: number }) {
       <ByMark by={by} guest={guest?.name} size={face} />
       <b>{isMine(world, remark) ? t('Me') : guest?.name ?? nameOf(world, by)}</b>
       {guest && !world.guest && <span className="remark-guest">{t('Guest')}</span>}
-      <time dateTime={createdAt}>{ago(createdAt)}</time>
+      <Ago at={createdAt} />
     </span>
   );
 }
@@ -207,11 +207,11 @@ function Whom({ ask: { agents, beside, asks, toPerson, pick }, open, onOpen }: {
   if (!agents.length && !beside.length) return null;
   return (
     <Pop
-      label={t('Who to ask')}
+      label={t('Ask')}
       placement="bottom-start"
       open={open}
       onOpen={onOpen}
-      button={(props) => <Button className="remark-whom" {...props}>{asks ? <><ByMark by={asks} />{t('Ask {name}', { name: nameOf(world, asks) })}</> : t(toPerson ? 'Who to ask' : 'Ask nobody')}<Icon name="down" small /></Button>}
+      button={(props) => <Button className="remark-whom" {...props}>{asks ? <><ByMark by={asks} />{t('Ask {name}', { name: nameOf(world, asks) })}</> : t(toPerson ? 'Ask' : 'Ask nobody')}<Icon name="down" small /></Button>}
     >
       {(shut) => (
         <Menu
@@ -251,10 +251,10 @@ function Asked({ remark }: { remark: Remark }) {
       <AgentMark name={name} />
       <span>
         {state === 'busy' ? t('{by} is here', { by: name })
-          : state === 'heard' ? <>{t('{name} got it', { name })}<time dateTime={remark.heard!}>{ago(remark.heard!)}</time></>
+          : state === 'heard' ? <>{t('Seen by {name}', { name })}<Ago at={remark.heard!} /></>
             : state === 'soon' ? t('Waiting for {name}', { name }) : t('{name} is not listening', { name })}
       </span>
-      {state === 'away' && <Button onClick={(event) => { event.stopPropagation(); void navigator.clipboard.writeText(CALL).then(() => say(t('Copied, now send it to {name}', { name }))); }}>{t('Call it over')}</Button>}
+      {state === 'away' && <Button onClick={(event) => { event.stopPropagation(); void navigator.clipboard.writeText(CALL).then(() => say(t('Copied, now send it to {name}', { name }))); }}>{t('Copy prompt')}</Button>}
     </p>
   );
 }
@@ -362,7 +362,7 @@ function Talk({ thread, active, lost, whole = false, face, tools }: Seen & { thr
         {first.wish && <Other post={first.post} wish={first.wish} />}
         {!first.edit && !whole && lost && first.quote && <p className="remark-quote">{first.quote}</p>}
       </Entry>
-      {lost && <p className="remark-lost">{t('The words here have changed')}</p>}
+      {lost && <p className="remark-lost">{t('The text has changed')}</p>}
       {answers.map((remark) => <Entry key={remark.id} remark={remark} active={active} face={face} waits={waits === remark.id} />)}
     </>
   );
@@ -584,7 +584,7 @@ export function Margin(props: MarginProps & { /** No room beside the text: only 
           </section>
         )}
       </div>
-      {!threads.length && !draft && <p className="margin-none">{world.guest ? t('Select words to comment') : !may('suggest') ? t('No comments yet') : !may('write') ? t('Select words to comment') : t('Select words to comment, then ask an agent to look')}</p>}
+      {!threads.length && !draft && <p className="margin-none">{world.guest ? t('Select text to comment') : !may('suggest') ? t('No comments yet') : !may('write') ? t('Select text to comment') : t('Select text to comment, then ask an agent')}</p>}
     </aside>
   );
 }

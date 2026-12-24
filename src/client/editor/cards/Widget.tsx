@@ -81,7 +81,7 @@ function Box({ code = '', open = false, go = false, wrong = null, title, around,
     else if (library.asks) void work(() => designWidget(wish(), title), bad?.code ?? code);
     else copy();
   };
-  const verb = working ? t('Making it') : isCode && !mends ? (code ? t('Update') : t('Insert')) : !library.asks ? t('Copy for an agent') : bad ? t('Mend@block') : code ? t('Change@block') : t('Make@block');
+  const verb = working ? t('Generating') : isCode && !mends ? (code ? t('Update') : t('Insert')) : !library.asks ? t('Copy for an agent') : bad ? t('Fix') : code ? t('Change@block') : t('Generate');
   return (
     <div className="wish ed-make" contentEditable={false} data-working={working || undefined}>
       <textarea
@@ -90,8 +90,8 @@ function Box({ code = '', open = false, go = false, wrong = null, title, around,
         value={text}
         rows={2}
         readOnly={working}
-        placeholder={copied ? t('Paste the answer here') : code || bad ? t('What should change?') : t('Paste what Claude made, or say what you want')}
-        aria-label={t('Code, or what you want')}
+        placeholder={copied ? t('Paste the answer here') : code || bad ? t('Describe the change') : t('Paste code, or describe a widget')}
+        aria-label={t('Code or description')}
         spellCheck={false}
         autoCapitalize="off"
         onChange={(event) => { setText(event.target.value); setCopied(false); }}
@@ -119,7 +119,7 @@ function Box({ code = '', open = false, go = false, wrong = null, title, around,
       <div>
         {!code && <Button icon="upload" label={t('Choose a file')} onClick={() => files.current?.click()} />}
         <input ref={files} type="file" accept={TAKES} hidden onChange={(event) => { const [file] = event.target.files ?? []; event.target.value = ''; if (file) void file.text().then((written) => { setText(written); take(written); }); }} />
-        <span role="status">{copied && t('Copied, paste the answer back here')}</span>
+        <span role="status">{copied && t('Copied, paste the answer here')}</span>
         <Button onClick={onClose}>{t('Cancel')}</Button>
         {library.asks && (mends || !isCode) && <Button icon="copy" label={t('Copy for an agent')} disabled={nothing || working} onClick={copy} />}
         <Button kind="main" disabled={nothing || working} onClick={send}>{verb}</Button>
@@ -171,7 +171,7 @@ function WidgetView(props: NodeViewProps) {
     try {
       setBox({ code: await api.widgetCode(name!), open, wrong: about });
     } catch {
-      say(t('That did not work, try again'), { bad: true });
+      say(t('Failed, try again'), { bad: true });
     }
   };
 
@@ -201,9 +201,9 @@ function WidgetView(props: NodeViewProps) {
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
             <Numbered {...props} />
-            <Button icon="pencil" label={t('Change it')} onClick={() => void change(false)} />
+            <Button icon="pencil" label={t('Edit@verb')} onClick={() => void change(false)} />
             <Button icon="code" label={t('Code')} onClick={() => void change(true)} />
-            <Ask label={t('What it is, in a few words')} value={title} onSave={(next) => updateAttributes({ title: next })} button={(more) => <Button {...more} icon="tag" label={t('What it is')} />} />
+            <Ask label={t('Short description')} value={title} onSave={(next) => updateAttributes({ title: next })} button={(more) => <Button {...more} icon="tag" label={t('Name')} />} />
             {(fills || height) && <Ask label={t('Height in pixels')} value={height ? String(height) : ''} onSave={(next) => updateAttributes({ height: Number.parseInt(next, 10) || null })} check={(next) => (/^\d{2,4}$/u.test(next) ? null : t('Not a number'))} button={(more) => <Button {...more} icon="tall" label={t('Height')} />} />}
             <Button icon="out" label={t('Open')} onClick={() => window.open(`/widget/${name}`, '_blank', 'noopener,noreferrer')} />
           </Tools>
@@ -211,8 +211,8 @@ function WidgetView(props: NodeViewProps) {
       </div>
       {card.live && wrong && !box && (
         <div className="ed-broken" contentEditable={false}>
-          <p><strong>{t('It stopped')}</strong> {wrongLine(wrong)}</p>
-          <Button onClick={() => void change(false, wrong)}>{t('Mend it')}</Button>
+          <p><strong>{t('Widget error')}</strong> {wrongLine(wrong)}</p>
+          <Button onClick={() => void change(false, wrong)}>{t('Fix')}</Button>
         </div>
       )}
       {card.live && box && <Box key={`${box.open}`} {...box} title={title} around={around} onMade={made} onClose={() => { setBox(null); card.select(); }} />}

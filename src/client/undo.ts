@@ -44,7 +44,7 @@ export function remove(sync: Sync, model: Model, id: string, { along = [], last,
     if (held.back()) { shut(); back?.(); return true; }
     if (model === 'post') {
       if (sync.status === 'offline') return false;
-      void api.bringBack(id).then(() => back?.(), () => say(t('That did not work, try again'), { bad: true }));
+      void api.bringBack(id).then(() => back?.(), () => say(t('Failed, try again'), { bad: true }));
       return true;
     }
     if (!anew) return false;

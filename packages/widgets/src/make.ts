@@ -87,7 +87,7 @@ async function iconsFor(code: string, from: Libraries, notes: Note[]): Promise<s
     if (!node) gone.push(name);
     given[name] = node ?? [];
   }
-  if (gone.length) notes.push({ say: 'There is no icon {names}', with: { names: gone.join(', ') } });
+  if (gone.length) notes.push({ say: 'No icon called {names}', with: { names: gone.join(', ') } });
   return `{const{createElement:h,forwardRef:f}=window.__parts.react;const made={__esModule:true};for(const[name,node]of Object.entries(${inScript(JSON.stringify(given))}))made[name]=f(({size=24,color="currentColor",strokeWidth=2,absoluteStrokeWidth,className="",children,...rest},ref)=>h("svg",{ref,xmlns:"http://www.w3.org/2000/svg",width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:color,strokeWidth:absoluteStrokeWidth?strokeWidth*24/size:strokeWidth,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true,...rest,className:"lucide "+className},...node.map(([tag,of],index)=>h(tag,{...of,key:index})),children));window.__parts["lucide-react"]=made}`;
 }
 
@@ -123,7 +123,7 @@ async function componentPage(code: string, title: string, from: Libraries, notes
     if (/\.css$/u.test(name)) return '({})';
     if (name === 'lucide-react') { own.push(name); return `__require("${name}")`; }
     const [file, part] = Object.entries(index).find(([, { gives }]) => gives.includes(name)) ?? [];
-    if (!file) throw new WidgetError({ say: 'There is no library {name}. There are {names}', with: { name: asked, names: NAMES } }, lineOf(asked));
+    if (!file) throw new WidgetError({ say: 'No library {name}. Available: {names}', with: { name: asked, names: NAMES } }, lineOf(asked));
     for (const one of [...part!.needs, file]) files.add(one);
     return `__require("${name}")`;
   });
@@ -182,9 +182,9 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
 
   return async (said, title = '') => {
     const code = codeIn(said).replace(/\r\n?/gu, '\n').trim();
-    if (code.length > LARGEST) throw new WidgetError({ say: 'It is larger than 1 MB' });
+    if (code.length > LARGEST) throw new WidgetError({ say: 'Larger than 1 MB' });
     const kind = kindOf(code);
-    if (!kind) throw new WidgetError({ say: 'This is neither a component nor HTML' });
+    if (!kind) throw new WidgetError({ say: 'Not a component or HTML' });
     const called = title || titleOf(code);
     const notes: Note[] = [];
     const page = kind === 'jsx' ? await componentPage(code, called, libraries, notes) : await htmlPage(code, kind, called, { keep, ask }, notes);

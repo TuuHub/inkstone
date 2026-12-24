@@ -8,7 +8,7 @@ Inkstone 跑起来以后要知道的事。怎么装，见[安装](install.md)。
 
 在设置里就能[恢复](backups.md#恢复)一份副本。如果 Inkstone 已经无法启动，先停下它，用副本替换 `inkstone.db`，如果旁边有 `inkstone.db-wal` 和 `inkstone.db-shm`，一并删掉，再启动。
 
-**用 Cloudflare**，数据库可以退回到最近 30 天里的任何时刻。
+**用 Cloudflare**，不会自动备份，请定期把全部内容下载下来。
 
 两种方式都可以在**设置 › 数据**里把全部内容下载成文件。数据文件夹里有密钥，所有副本都不要给别人。
 
@@ -21,9 +21,27 @@ docker compose up -d
 
 第一行提示 denied，说明还没有现成的镜像，你用的是 Docker 从源码构建的。这时只运行 `docker compose up -d --build` 就行。
 
-Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。更新前先备份。
+拿到的是最新的 1.x。2.0 不会自己来，要在 `.env` 里写上 `INKSTONE_VERSION=2` 才会换。
+
+新版本动数据库之前，会先按原样复制一份到 `backups/`，名字像 `2027-01-12-081500-from-1.2.0.db`，保留最近三份。磁盘放不下时，Inkstone 不会启动，原因写在 `docker compose logs inkstone` 里。
+
+Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。那里不会自动复制，更新前先在**设置 › 数据**里把全部内容下载下来。
 
 **设置 › 数据**的最下面写着现在的版本，有新版本时也会显示在那里。打开这一页时，服务器会去 GitHub 看一眼[已发布的版本](https://github.com/TuuHub/inkstone/releases)，一天最多一次，不会带上你的任何内容。设置 `UPDATES=off` 就不再查看。想用邮件收到通知，在 GitHub 上依次选 **Watch › Custom › Releases**。
+
+### 退回上一个版本
+
+用 Docker 的话，在 `.env` 里写上原来的版本，例如 `INKSTONE_VERSION=1.2.0`，再运行 `docker compose up -d`。通常这样就够了，写过的内容都在。想继续用最新版，删掉这一行。
+
+如果新版在库里放了旧版会弄坏的东西，旧版就不会启动，`docker compose logs inkstone` 里会说明。这时退回更新前的那份副本：
+
+```sh
+docker compose stop
+docker compose run --rm inkstone bun build/server/back.js
+docker compose up -d
+```
+
+更新之后写的内容不在里面，它们留在 `backups/before.db`，新版还能打开。最早只能退回到 1.0.0。
 
 ## 换网址
 
