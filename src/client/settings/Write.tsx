@@ -119,7 +119,7 @@ function Status() {
   if (spaces.length === 1) return <SwitchRow name={name} icon="done" on={hasSteps(spaces[0]!)} onChange={(on) => set(spaces[0]!.id, on)} />;
   return (
     <Row name={name} icon="done">
-      <ChooseAny label={name} on={Object.fromEntries(spaces.map((space) => [space.id, hasSteps(space)]))} options={spaces.map((space) => [space.id, spaceName(space), <SpaceIcon key={space.id} space={space} />] as const)} onChange={set} />
+      <ChooseAny named label={name} on={Object.fromEntries(spaces.map((space) => [space.id, hasSteps(space)]))} options={spaces.map((space) => [space.id, spaceName(space), <SpaceIcon key={space.id} space={space} />] as const)} onChange={set} />
     </Row>
   );
 }

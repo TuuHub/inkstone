@@ -21,7 +21,7 @@ const POLL_MS = 1500;
 
 export const DRIVES: Record<DriveKind, string> = { dropbox: 'Dropbox', onedrive: 'OneDrive', google: 'Google Drive', webdav: 'WebDAV', s3: 'S3' };
 const TROUBLE: Record<DriveTrouble, string> = {
-  full: t('The drive is full'), denied: t('Signed out by the drive'), unreachable: t('Nothing answers at this address'), key: t('Wrong recovery key'), found: t('There are backups here, enter their recovery key'),
+  full: t('The drive is full'), denied: t('Signed out by the drive'), unreachable: t('No answer from this address'), key: t('Wrong recovery key'), found: t('There are backups here, enter their recovery key'),
   none: t('No backups in this folder'), damaged: t('Some backups are damaged'), busy: t('Try again in a moment'), code: t('Check this'), media: t('Pictures are stored here, choose another'), other: t('Last backup failed'),
 };
 const signsIn = (kind: DriveKind) => kind === 'dropbox' || kind === 'onedrive' || kind === 'google';
@@ -48,7 +48,7 @@ function Connect({ kind, folder = '', again, onDone, onLeave }: { kind: DriveKin
     const { trouble: what, field } = (error instanceof Refused ? error.data : {}) as { trouble?: DriveTrouble; field?: DriveField };
     if (!what) return failed();
     if (field === 'key' || field === 'folder') setMore(true);
-    setTrouble({ field, said: what === 'other' ? (field ? t('Check this') : t('That did not work, try again')) : TROUBLE[what] });
+    setTrouble({ field, said: what === 'other' ? (field ? t('Check this') : t('Failed, try again')) : TROUBLE[what] });
   };
   const connect = async (now = form) => {
     setBusy(true);
@@ -91,7 +91,7 @@ function Connect({ kind, folder = '', again, onDone, onLeave }: { kind: DriveKin
       {more && !again ? <>{field(['folder', t('Folder'), { placeholder: 'Inkstone' }])}{field(['key', t('Recovery key'), { placeholder: t('Only for backups that are there already') }])}</>
         : !again && <div><Button type="button" icon="down" onClick={() => setMore(true)}>{t('More options')}</Button></div>}
       <div>
-        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Trying it') : waits ? t('Sign in to {name}@drive', { name: DRIVES[kind] }) : t('Connect@bucket')}</Button>
+        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Testing') : waits ? t('Sign in to {name}@drive', { name: DRIVES[kind] }) : t('Connect@bucket')}</Button>
         <Button type="button" disabled={busy} onClick={onLeave}>{t('Cancel')}</Button>
       </div>
     </form>

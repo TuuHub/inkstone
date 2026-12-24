@@ -41,9 +41,9 @@ import { lookAtNew } from './widgets.ts';
 const REFUSED: Record<string, string> = {
   live: t('Unpublish first'),
   full: t('Empty the space first'),
-  under: t('It cannot go under itself'),
-  may: t('You may not do this'),
-  space: t('That space is gone'),
+  under: t('Cannot move under itself'),
+  may: t('No permission'),
+  space: t('Space not found'),
 };
 
 const SIDE = { start: 248, least: 200, most: 400 };
@@ -89,11 +89,11 @@ export function App() {
 
   React.useEffect(() => sync.onNews((turned) => {
     if (turned.what === 'aside') { void offerBack(world); return; }
-    if (turned.what === 'address') { say(t('That address was taken, this one is {slug}', { slug: turned.slug })); return; }
+    if (turned.what === 'address') { say(t('Address taken, changed to {slug}', { slug: turned.slug })); return; }
     if (turned.what === 'shut') { void handBack(world); return; }
     const id = turned.what === 'revived' ? turned.post : postOfBody(turned.body);
     const title = sync.posts.find((post) => post.id === id)?.title.trim() || t('Untitled');
-    say(turned.what === 'revived' ? t('{title} was deleted elsewhere. You wrote in it, so it is back', { title: titled(title) }) : t('{title} changed in the same place elsewhere. Both are in its versions', { title: titled(title) }), { action: { label: t('Open'), run: () => go(to.post(id)) } });
+    say(turned.what === 'revived' ? t('{title} was deleted elsewhere. Your new writing brought it back', { title: titled(title) }) : t('{title} was also changed elsewhere. Both are in the version history', { title: titled(title) }), { action: { label: t('Open'), run: () => go(to.post(id)) } });
   }), [sync]);
   // Asked again each time until there is an answer.
   React.useEffect(() => void offerBack(world).then(() => handBack(world)), [sync]);
@@ -241,7 +241,7 @@ async function offerBack({ sync, library }: World): Promise<void> {
   if (library.demo) return sync.forgetAsides();
   const aside = await sync.aside().catch(() => null);
   if (!aside) return;
-  const yes = await sure(t('This is another library'), t('Bring them in'), t('{n} post from the one before is still in this browser|{n} posts from the one before are still in this browser', { n: aside.posts }), t('Later'), 'main');
+  const yes = await sure(t('This is another library'), t('Import'), t('{n} post from the previous library is still in this browser|{n} posts from the previous library are still in this browser', { n: aside.posts }), t('Later'), 'main');
   if (yes) await sync.bringBack();
 }
 
@@ -249,7 +249,7 @@ async function offerBack({ sync, library }: World): Promise<void> {
 async function handBack({ sync, asMarkdown }: World): Promise<void> {
   const texts = await sync.shutTexts().catch(() => []);
   if (!texts.length) return;
-  const yes = await sure(t('You can no longer write there'), t('Save as a file'), t('{n} text was not sent in time and is only in this browser|{n} texts were not sent in time and are only in this browser', { n: texts.length }), t('Later'), 'main');
+  const yes = await sure(t('You can no longer edit there'), t('Save as file'), t('{n} unsent text is only in this browser|{n} unsent texts are only in this browser', { n: texts.length }), t('Later'), 'main');
   if (!yes) return;
   saveTexts(texts, asMarkdown);
   await sync.dropShut();
@@ -259,7 +259,7 @@ async function handBack({ sync, asMarkdown }: World): Promise<void> {
 export async function keepUnsent({ sync, library, asMarkdown }: World): Promise<void> {
   if (library.owner) return;
   const texts = await sync.unsentTexts().catch(() => []);
-  if (texts.length && await sure(t('Signed out'), t('Save as a file'), t('{n} text was not sent in time and is only in this browser|{n} texts were not sent in time and are only in this browser', { n: texts.length }), t('Later'), 'main')) saveTexts(texts, asMarkdown);
+  if (texts.length && await sure(t('Signed out'), t('Save as file'), t('{n} unsent text is only in this browser|{n} unsent texts are only in this browser', { n: texts.length }), t('Later'), 'main')) saveTexts(texts, asMarkdown);
 }
 
 function saveTexts(texts: { title: string; doc: Y.Doc }[], asMarkdown: World['asMarkdown']): void {

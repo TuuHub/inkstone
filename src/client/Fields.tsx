@@ -68,7 +68,7 @@ export function Field({ fields, field, given = [], keyName, showKey, onChange, o
               {!fixed && <label><span>{keyName}</span><Line
                 label={keyName}
                 value={key}
-                check={(next) => (next === key ? { good: key } : !FIELD_KEY.test(next) ? { bad: t('Small latin letters, digits and -') } : fields.some((other) => other.key === next) || given.includes(next) ? { bad: t('The name is taken') } : { good: next })}
+                check={(next) => (next === key ? { good: key } : !FIELD_KEY.test(next) ? { bad: t('Only lowercase letters, numbers and -') } : fields.some((other) => other.key === next) || given.includes(next) ? { bad: t('The name is taken') } : { good: next })}
                 onSave={(next) => swap({ ...field, key: next }, true)}
               /></label>}
               {type === 'choice' && <label data-tall=""><span>{t('Choices')}</span><Area className="field" lines label={t('Choices')} value={(field.options ?? []).join('\n')} onChange={(next) => set({ options: next.split('\n').slice(0, 50) })} onBlur={() => set({ options: [...new Set((field.options ?? []).map((one) => one.trim()).filter(Boolean))] }, true)} /></label>}

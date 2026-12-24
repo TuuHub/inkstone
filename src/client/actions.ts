@@ -18,7 +18,7 @@ import { sure } from '#ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
 import { canGoBack, goBackHere, remove, undoing } from './undo.ts';
 
-const failed = () => say(t('That did not work, try again'), { bad: true });
+const failed = () => say(t('Failed, try again'), { bad: true });
 
 /** One begun in a space, as whatever template is set for it. `set.space`: the first site when left out. `set.under`: the one it lies under there. */
 export function newPost(world: World, set: Partial<PostFields> = {}): void {
@@ -52,14 +52,14 @@ export async function copyUrl(world: World, post: Post, lang?: string): Promise<
 
 /** Readers lose the page the moment this is done, so it asks first. */
 export async function takeDown(post: Post): Promise<void> {
-  if (!await sure(t('Unpublish {title}?', { title: titled(titleOf(post)) }), t('Unpublish'), t('Readers can no longer open it. The post stays here as a draft'), t('Leave it up'))) return;
+  if (!await sure(t('Unpublish {title}?', { title: titled(titleOf(post)) }), t('Unpublish'), t('Readers can no longer open it. The post stays here as a draft'), t('Keep published'))) return;
   await api.unpublish(post.id).then(() => say(t('Unpublished')), failed);
 }
 
 export async function removePost(world: World, post: Post): Promise<void> {
   const { sync } = world;
   // The server keeps what readers can still see.
-  if (below(sync.posts, post.id).some(({ live }) => live)) { say(t('Unpublish what lies under it first'), { bad: true }); return; }
+  if (below(sync.posts, post.id).some(({ live }) => live)) { say(t('Unpublish its subpages first'), { bad: true }); return; }
   if (post.live) {
     // Readers lose the page at once. Undo brings the post back, as a draft.
     if (!await sure(t('Unpublish and delete {title}?', { title: titled(titleOf(post)) }), t('Delete'), t('Readers can no longer open it'))) return;

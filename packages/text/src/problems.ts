@@ -36,7 +36,7 @@ export function findProblems(doc: ProseMirrorNode, rules: Rules = songRule()): F
 
     const notes = scanFootnotes(text);
     if (notes.definition) {
-      if (defined.has(notes.definition)) found.push({ from, to, note: { say: 'Note {label} is there twice', with: { label: notes.definition } } });
+      if (defined.has(notes.definition)) found.push({ from, to, note: { say: 'Note {label} is repeated', with: { label: notes.definition } } });
       else defined.add(notes.definition);
     }
     for (const label of notes.references) waiting.push({ label, from, to });

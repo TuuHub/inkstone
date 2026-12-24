@@ -252,7 +252,7 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
           <Button
             icon="grip"
             className="ed-grip"
-            label={t('Drag to move, click for more')}
+            label={t('Drag to move, click for menu')}
             draggable
             onDragStart={drag}
             onDragEnd={() => { editor.view.dragging = null; editor.view.dom.dispatchEvent(new DragEvent('dragend')); if (place) editor.view.focus(); }}
