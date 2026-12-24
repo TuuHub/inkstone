@@ -32,7 +32,7 @@ export function deferItems(world: World, post: Post): MenuItem[] {
   return [
     ...days.filter(([, , on], index) => days.findIndex(([, , other]) => other === on) === index)
       .map(([id, label, on]): MenuItem => ({ id, label, hint: day(`${on}T00:00`), checked: on === until, run: () => defer(world, post, on) })),
-    { id: 'day', label: t('Pick a day…'), checked: false, run: () => void pickDay(t('Defer until'), t('Defer'), inDays(1), until && until !== 'someday' ? until : inDays(1)).then((on) => { if (on) defer(world, post, on); }) },
+    { id: 'day', label: t('Pick a day…'), checked: false, run: () => void pickDay(t('Defer until'), inDays(1), until && until !== 'someday' ? until : '').then((on) => { if (on) defer(world, post, on); }) },
     { id: 'someday', label: t('No date'), checked: until === 'someday', run: () => defer(world, post, 'someday') },
     ...(post.deferred ? [{ id: 'resume', label: t('Back to drafts'), icon: 'back', apart: true, run: () => world.sync.update('post', post.id, { deferred: '' }) }] satisfies MenuItem[] : []),
   ];
