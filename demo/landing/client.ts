@@ -508,7 +508,10 @@ function tell(story: HTMLElement): void {
     const lives = (moving || again.size > 0 || (pool !== null && covered() > 0)) && clock - touched < RESTS_AFTER;
     frame = JSON.stringify(is) === before && !going && !lives ? 0 : requestAnimationFrame(follow);
   };
-  const go = () => { touched = clock; if (!frame) { last = performance.now(); frame = requestAnimationFrame(follow); } };
+  /** When anybody last did anything, and whether it is long ago: water that nobody looks at need not cost a phone its battery. */
+  let stirred = performance.now();
+  const alone = () => performance.now() - stirred > RESTS_AFTER * 1000;
+  const go = () => { touched = clock; stirred = performance.now(); if (!frame) { last = performance.now(); frame = requestAnimationFrame(follow); } };
   const scrolled = () => {
     to = Math.max(0, -story.getBoundingClientRect().top / Math.max(1, high));
     if (to < FILL[0]) spent = false;
@@ -604,15 +607,19 @@ function tell(story: HTMLElement): void {
 
   let poured: ReturnType<typeof pour> = null;
   later(() => {
-    poured = pour(canvas, water, { place, most: FINEST, goesOn: true, calm: true, rests: () => document.hidden || (covered() === 1 && !going) });
+    poured = pour(canvas, water, { place, most: FINEST, goesOn: true, calm: true, rests: () => document.hidden || (!going && (covered() === 1 || alone())) });
     if (poured) requestAnimationFrame(() => { stage.dataset.pours = ''; });
     // Over the words as well as over the water.
     stage.addEventListener('pointermove', (event) => { if (event.pointerType !== 'touch') poured?.moves(event.clientX, event.clientY); });
-    pool = pondOf(pond, FINEST);
-    if (!pool) return;
-    stage.dataset.pools = '';
-    void hill.decode().then(() => { pool?.look(hill); go(); }, () => { delete stage.dataset.pools; });
-    go();
+    stage.addEventListener('input', () => go());
+    // By itself, or the page would stand still for both at once.
+    later(() => {
+      pool = pondOf(pond, FINEST);
+      if (!pool) return;
+      stage.dataset.pools = '';
+      void hill.decode().then(() => { pool?.look(hill); go(); }, () => { delete stage.dataset.pools; });
+      go();
+    });
   });
 }
 
