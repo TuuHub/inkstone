@@ -84,7 +84,8 @@ export class Schedule {
     try {
       for (const post of this.waiting().sort((a, b) => a.due.at.localeCompare(b.due.at))) {
         if (Date.parse(post.due.at) > now) break;
-        const wait = await this.send(post, now);
+        // The ones before it took their time, and it may be another by now.
+        const wait = await this.send(post.id, now);
         if (wait) soonest = now + wait;
       }
     } finally {
@@ -94,14 +95,20 @@ export class Schedule {
   }
 
   /** How long until it should be tried again, or 0. */
-  private async send({ id, space, due }: Post & { due: NonNullable<Post['due']> }, now: number): Promise<number> {
-    const fail = (trouble: 'changed' | 'issues' | 'right') => { this.store.set('post', id, { due: { ...due, trouble } }); return 0; };
-    if (!this.lets(due.by, space)) return fail('right');
+  private async send(id: string, now: number): Promise<number> {
+    const post = this.store.get('post', id);
+    const due = post?.due;
+    if (!due || due.trouble || Date.parse(due.at) > now) return 0;
+    /** Its time as it is now, unless that was taken back or somebody chose another. */
+    const same = () => { const is = this.store.get('post', id)?.due; return is?.at === due.at && is.by === due.by && !is.trouble ? is : null; };
+    const may = () => { const is = this.store.get('post', id); return Boolean(is && this.lets(due.by, is.space)); };
+    const fail = (trouble: 'changed' | 'issues' | 'right') => { const is = same(); if (is) this.store.set('post', id, { due: { ...is, trouble } }); return 0; };
+    if (!may()) return fail('right');
     if (due.held.length) return fail('changed');
     if (this.store.busy(id, '') && now - Date.parse(due.at) < PATIENCE_MS) return SOON_MS;
     try {
-      const went = await this.releases.publish(id, due.by);
-      if (!went) this.cancel(id);
+      const went = await this.releases.publish(id, due.by, {}, () => same() !== null && may());
+      if (!went) { if (!may()) return fail('right'); if (same()) this.cancel(id); }
       else if ('issues' in went) return fail('issues');
       return 0;
     } catch (error) {
