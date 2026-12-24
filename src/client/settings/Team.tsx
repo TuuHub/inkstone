@@ -19,7 +19,7 @@ import { Members } from '../People.tsx';
 import { Reach } from '../Reach.tsx';
 import { useSpaces } from '../spaces.tsx';
 import { sure } from '#ui/Over.tsx';
-import { ago, Button, say, Unfold } from '../ui/ui.tsx';
+import { Ago, Button, say, Unfold } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 
 // --- One of them ----------------------------------------------------------------------
@@ -48,7 +48,7 @@ function inShort({ write, publish, delete: removes, manage }: Rights): string {
   return write === 'do' ? t('Can edit') : write === 'suggest' ? t('Suggests only') : t('Reads only');
 }
 
-const EDITS: [Edits, string][] = [['do', t('Allow')], ['suggest', t('Suggest only')], ['no', t('Never')]];
+const EDITS: [Edits, string][] = [['do', t('Allow')], ['suggest', t('Suggest')], ['no', t('Never')]];
 const WAYS: [Way, string][] = [['do', t('Allow')], ['ask', t('Ask@way')], ['no', t('Never')]];
 const THINGS: [Asked, string, IconName][] = [['publish', t('Publish'), 'upload'], ['delete', t('Delete'), 'trash'], ['manage', t('Change settings'), 'gear']];
 
@@ -61,7 +61,7 @@ function One({ agent, listens, open, onOpen, onChange, onRemove }: { agent: Agen
     <li className="agent" data-open={open || undefined}>
       <button type="button" className="set-row set-tall" aria-expanded={open} aria-controls={inside} onClick={onOpen}>
         <span className="set-face"><AgentMark name={agent.name} /></span>
-        <span className="set-who"><b>{agent.name}</b><small>{listens ? t('Listening') : agent.seenAt ? t('Active {when}', { when: ago(agent.seenAt) }) : t('Not used yet')}</small></span>
+        <span className="set-who"><b>{agent.name}</b><small>{listens ? t('Listening') : agent.seenAt ? <Ago at={agent.seenAt} /> : t('Not used yet')}</small></span>
         <span className="set-aside">{inShort(rights)}</span>
         <Icon name="down" small />
       </button>
@@ -108,7 +108,7 @@ function Connect({ onAdded }: { onAdded: () => void }) {
       </Unfold>
       <Unfold open={key !== null}>
         <div className="set-key" ref={showWhole}>
-          <p>{t('The key is shown only once')}</p>
+          <p>{t('Shown only once')}</p>
           <Copied name={t('Key')} text={key ?? ''} />
           <div><Button kind="main" onClick={() => setKey(null)}>{t('Done')}</Button></div>
         </div>

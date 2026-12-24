@@ -106,7 +106,7 @@ export function takeKeys(name: KeyName, wanted: string): void {
   const own = prefs().keys;
   if (KEYS[name] === wanted) return;
   const trouble = keyTrouble(name, wanted);
-  if (trouble) { say(trouble === 'bare' ? t('Hold {a} or {b} with it', { a: keys('⌘').trim(), b: keys('⌥').trim() }) : t('{keys} cannot be used', { keys: keys(wanted) }), { bad: true }); return; }
+  if (trouble) { say(trouble === 'bare' ? t('Add {a} or {b}', { a: keys('⌘').trim(), b: keys('⌥').trim() }) : t('{keys} cannot be used', { keys: keys(wanted) }), { bad: true }); return; }
   const others = holders(name, wanted, own);
   if (!others.length) { prefer({ keys: { ...own, ...written({ [name]: wanted }) } }); return; }
   const swapped = { ...own, ...written({ [name]: wanted, ...Object.fromEntries(others.map((other) => [other, KEYS[name]])) }) };

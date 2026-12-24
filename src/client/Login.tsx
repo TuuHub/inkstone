@@ -202,10 +202,10 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       const said = error instanceof Refused ? error.data : {};
       const words = said.error === 'password' && step === 'in' ? t('Wrong email or password')
         : said.error === 'wait' ? t('Too many tries. Wait {n} second|Too many tries. Wait {n} seconds', { n: Number(said.seconds) })
-        : said.error === 'passkey' ? t('This passkey is not known here')
-        : said.error === 'full' ? t('Too many people are here right now. Come back in a while')
+        : said.error === 'passkey' ? t('Unknown passkey')
+        : said.error === 'full' ? t('Too many visitors right now, try again later')
         : said.error === 'email' ? t('Check the email address')
-        : t('That did not work, try again');
+        : t('Failed, try again');
       setWrong({ at: said.error === 'email' ? 'email' : 'all', words });
     }
   };
@@ -304,7 +304,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         )}
         {step === 'way' && (
           <>
-            <header><Title of={t('How will you sign in, {name}?', { name })} />{able && <p>{t('A passkey is your fingerprint or face, nothing to remember')}</p>}</header>
+            <header><Title of={t('How will you sign in, {name}?', { name })} />{able && <p>{t('Sign in with your fingerprint or face')}</p>}</header>
             {/* For the browser, so that it keeps the password under the address. */}
             <input hidden type="email" autoComplete="username" value={email} readOnly />
             {secret(t('Choose a password'), 'new-password', t('At least {n} characters', { n: LEAST_PASSWORD }))}

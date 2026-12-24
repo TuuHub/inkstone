@@ -22,7 +22,7 @@ export function readAddress(raw: string): { href: string } | { message: string }
     try {
       return { href: new URL(text).href };
     } catch {
-      return { message: t('Bad address') };
+      return { message: t('Invalid address') };
     }
   }
   if (/^(?:mailto:)?[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/iu.test(text)) return { href: text.startsWith('mailto:') ? text : `mailto:${text}` };

@@ -46,7 +46,7 @@ const pattern = (last: string, needs?: string) => (text: string): { good: string
   if (!text) return { good: '' };
   let url = /^https?:\/\//iu.test(text) ? text : `https://${text}`;
   if (!URL.canParse(url.replaceAll(/[{}]/gu, ''))) return { bad: t('Not an address') };
-  if (needs && !url.includes(needs)) return { bad: t('Say where the language goes, with {mark}', { mark: needs }) };
+  if (needs && !url.includes(needs)) return { bad: t('Mark the language with {mark}', { mark: needs }) };
   if (!url.includes(last)) url = `${url.replace(/\/$/u, '')}/${last}`;
   return { good: url };
 };
@@ -60,7 +60,7 @@ const placeOrSite = (text: string): { good: string } | { bad: string } => {
 /** An OGIS, or any service whose address says where the title goes. */
 const service = (text: string): { good: string } | { bad: string } => {
   const good = readCard(text);
-  return good !== null ? { good } : { bad: /\{\w+\}/u.test(text) && !text.includes('{title}') ? t('Say where the title goes, with {mark}', { mark: '{title}' }) : t('Not an address') };
+  return good !== null ? { good } : { bad: /\{\w+\}/u.test(text) && !text.includes('{title}') ? t('Mark the title with {mark}', { mark: '{title}' }) : t('Not an address') };
 };
 
 // --- What it is called --------------------------------------------------------------

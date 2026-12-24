@@ -16,7 +16,7 @@ import { FIELD_NAMES } from './parts.tsx';
 import { go, to } from './route.ts';
 import { BackBar } from './stage.tsx';
 import { Faces, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
-import { ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
+import { Ago, ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
 
 /** The text they are held against, and which of the changes is looked at. */
 export interface Looking { before: object; edit: number }
@@ -44,7 +44,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
 
   const run = (work: Promise<unknown>, done?: string) => {
     setBusy(true);
-    work.then(() => { if (done) say(done); }, () => say(t('That did not work, try again'), { bad: true })).finally(() => setBusy(false));
+    work.then(() => { if (done) say(done); }, () => say(t('Failed, try again'), { bad: true })).finally(() => setBusy(false));
   };
   const read = async (): Promise<Open> => {
     const parts = await api.parts(post.id);
@@ -133,7 +133,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
                   {part.added > 0 && <span className="count-added">+{part.added}</span>}
                   {part.removed > 0 && <span className="count-removed">−{part.removed}</span>}
                 </span>
-                <time dateTime={part.at}>{ago(part.at)}</time>
+                <Ago at={part.at} />
               </button>
               {several && (
                 <span className="part-do">

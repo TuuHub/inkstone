@@ -84,7 +84,7 @@ test('a template fills in, leaves out and repeats, and says where it is wrong', 
   expect(fill('{{#each list}}{{number}}{{it}}{{/each}}{{#each lines}}{{a}}{{b}}{{/each}}', { list: ['x', 'y'], lines: [{ a: 1 }, { a: 2, b: 3 }], b: 'o' })).toBe('1x2y1o23');
   const wrong = (source: string) => { try { readTemplate(source); return null; } catch (error) { return error instanceof TemplateError ? error.line : -1; } };
   expect(['a\n{{b', '{{#if a}}', '\n\n{{/if}}', '{{else}}', '{{#each a}}{{/if}}', '{{a b c}}', '{{#if a is b}}{{/if}}'].map(wrong)).toEqual([2, 1, 3, 1, 1, 1, 1]);
-  expect(troubleIn({ ...eatery, template: '{{nme}}\n{{#each stars}}{{it}}{{/each}}' }).map(({ message }) => message)).toEqual(['There is no {{nme}} to fill in', 'There is no {{stars}} to fill in']);
+  expect(troubleIn({ ...eatery, template: '{{nme}}\n{{#each stars}}{{it}}{{/each}}' }).map(({ message }) => message)).toEqual(['No field {{nme}}', 'No field {{stars}}']);
   for (const block of blocks.all.values()) expect([block.name, troubleIn(block)]).toEqual([block.name, []]);
 });
 
@@ -159,7 +159,7 @@ test('a line may stop early, and takes no longer the longer it is', () => {
   read(`${'a '.repeat(20_000)}`, { ...days, line: '{a} {b} {c} {d} {e} {f}! {g}' });
   read(`${'a '.repeat(20_000)}`, { ...days, line: '{a} {b}! {c}' });
   expect(performance.now() - began).toBeLessThan(400);
-  expect(troubleIn({ ...days, template: '<p></p>', example: '---\nnowhere' }).map(({ message }) => message)).toEqual(['“nowhere” does not read as {when} {where} — {note}']);
+  expect(troubleIn({ ...days, template: '<p></p>', example: '---\nnowhere' }).map(({ message }) => message)).toEqual(['“nowhere” does not match {when} {where} — {note}']);
 });
 
 test('a quote gives its title, its last line and all that is between', () => {
@@ -226,11 +226,11 @@ test('what is wrong in a file is said with its line', () => {
   const at = (text: string) => readBlock(text)?.trouble;
   expect(at('---\nblock: a\nabout: "open\n---\n<b>x</b>')).toMatchObject([{ line: 3 }]);
   expect(at('---\nblock: A b\ncolour: red\nfields:\n  - { key: x, type: image }\n---\n<b>x</b>')).toEqual([
-    { line: 3, message: 'There is no “colour” here' }, { line: 2, message: 'Small latin letters, digits and -' },
+    { line: 3, message: 'No field “colour”' }, { line: 2, message: 'Only lowercase letters, numbers and -' },
     { line: 4, message: 'x: “type” is one of text, long, number, choice, switch, picture, link, list' },
   ]);
   expect(at('---\nblock: a\n---\n\n<b>\n{{#if x}}</b>\n\n<style>\nb {}\n</style>\n\n<feed>\n<i>\n{{y}</i>\n</feed>\n')).toEqual([{ line: 6, message: '{{#if}} is not closed' }, { line: 14, message: '{{ is not closed' }]);
-  expect(at('---\nblock: a\n---\n')).toEqual([{ message: 'It needs HTML, or a frame' }]);
+  expect(at('---\nblock: a\n---\n')).toEqual([{ message: 'Needs HTML or a frame' }]);
 });
 
 test('any site gets a block finished, and one that draws it gets it as it was written', async () => {
@@ -307,9 +307,9 @@ test('a definition that will not work is not taken', async () => {
   const thing = { ...NEW_BLOCK, name: 'thing', label: 'thing', template: '<p>x</p>' };
   const save = (set: Partial<BlockFields>, more = {}) => tool('save_block', { file: writeBlock({ ...thing, ...set }), ...more });
   const wrong = async (set: Partial<BlockFields>) => (await save(set)).error;
-  expect(await wrong({ name: 'No Good' })).toBe('Line 2: Small latin letters, digits and -.');
+  expect(await wrong({ name: 'No Good' })).toBe('Line 2: Only lowercase letters, numbers and -.');
   expect(await wrong({ template: '<b>\n{{#if a}}' })).toBe('Line 8: {{#if}} is not closed.');
-  expect(await wrong({ template: '' })).toContain('HTML, or a frame');
+  expect(await wrong({ template: '' })).toContain('HTML or a frame');
   expect(await wrong({ frame: 'http://a.b' })).toContain('https://');
   expect(await wrong({ fields: [{ key: 'a', label: 'A', type: 'text' }, { key: 'a', label: 'B', type: 'text' }] })).toContain('a: The name is taken');
   expect((await tool('save_block', { file: '<p>x</p>' })).error).toContain('no block in this');

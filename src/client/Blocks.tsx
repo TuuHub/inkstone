@@ -29,7 +29,7 @@ import { sure } from '#ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say } from './ui/ui.tsx';
 import { remove as letGo, undoing } from './undo.ts';
 
-const failed = () => say(t('That did not work, try again'), { bad: true });
+const failed = () => say(t('Failed, try again'), { bad: true });
 const pageOf = (name: string) => to.settings('blocks', name);
 
 export const BlockIcon = ({ of: { icon } }: { of: Pick<BlockFields, 'icon'> }) => (icon ? <span className="emoji" aria-hidden="true">{icon}</span> : <Icon name="block" />);
@@ -87,7 +87,7 @@ function Wish({ file, placeholder, onMade, children }: { file?: string; placehol
     document.addEventListener('paste', paste);
     return () => document.removeEventListener('paste', paste);
   }, []);
-  const wanted: [string, string | undefined] = bad ? [`${t('Mend this')}\n${bad.trouble.map(lineOf).join('\n')}`, bad.file] : [wish, file];
+  const wanted: [string, string | undefined] = bad ? [`${t('Fix this')}\n${bad.trouble.map(lineOf).join('\n')}`, bad.file] : [wish, file];
   const copy = () => void navigator.clipboard.writeText(promptFor(library.origin || window.location.origin, ...wanted)).then(() => setCopied(true));
   const make = async () => {
     setWorking(true);
@@ -103,13 +103,13 @@ function Wish({ file, placeholder, onMade, children }: { file?: string; placehol
   const send = () => { if (nothing || working) return; if (library.asks) void make(); else copy(); };
   return (
     <div className="wish" data-working={working || undefined} onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); send(); } }}>
-      <Area lines label={t('What you want')} placeholder={placeholder} value={wish} onChange={(next) => { setWish(next); setCopied(false); }} />
+      <Area lines label={t('Description')} placeholder={placeholder} value={wish} onChange={(next) => { setWish(next); setCopied(false); }} />
       {bad?.trouble.slice(0, 3).map((one, index) => <p key={index} className="code-bad" role="status">{lineOf(one)}</p>)}
       <div>
         {children}
-        <span role="status">{copied && t('Copied, paste the answer back here')}</span>
+        <span role="status">{copied && t('Copied, paste the answer here')}</span>
         {library.asks && <Button icon="copy" label={t('Copy for an agent')} disabled={nothing} onClick={copy} />}
-        <Button kind="main" disabled={nothing || working} onClick={send}>{!library.asks ? t('Copy for an agent') : working ? t('Making it') : bad ? t('Mend@block') : file ? t('Change@block') : t('Make@block')}</Button>
+        <Button kind="main" disabled={nothing || working} onClick={send}>{!library.asks ? t('Copy for an agent') : working ? t('Generating') : bad ? t('Fix') : file ? t('Change@block') : t('Generate')}</Button>
       </div>
     </div>
   );
@@ -150,7 +150,7 @@ function List() {
     if (!file) return;
     const read = readBlock(await file.text());
     if (read?.block && !read.trouble.length) setTaking(read.block);
-    else say(read ? lineOf(read.trouble[0]!) : t('This is not a block'), { bad: true });
+    else say(read ? lineOf(read.trouble[0]!) : t('Not a block file'), { bad: true });
   };
   return (
     <div className="blocks" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void take(event.dataTransfer.files[0]); }}>
@@ -180,7 +180,7 @@ function Take({ block, onClose }: { block: BlockFields; onClose: () => void }) {
       <h2>{block.label || block.name}</h2>
       {drawn && <Board drawn={drawn} />}
       {hosts.length > 0 && <p>{t('Connects to {names}', { names: listed(hosts) })}</p>}
-      {there && <p>{t('You have a block of this name')}</p>}
+      {there && <p>{t('This name is taken by another block')}</p>}
       <div>
         <Button onClick={onClose}>{t('Cancel')}</Button>
         {there && <Button kind="plain" onClick={() => { onClose(); make(world, block); }}>{t('Keep both')}</Button>}
@@ -338,7 +338,7 @@ function One({ name }: { name: string }) {
   const [asCode, setAsCode] = useKept(VIEW, false);
   const [taking, setTaking] = React.useState<BlockFields | null>(null);
   const drawn = useDrawn(block ?? NEW_BLOCK);
-  if (!block) return <p className="set-note">{t('There is no such block')}</p>;
+  if (!block) return <p className="set-note">{t('Block not found')}</p>;
 
   const set = (news: Partial<BlockFields>) => {
     const next = { ...block, ...news };
@@ -401,7 +401,7 @@ function One({ name }: { name: string }) {
             />
           )}
         </Pop>
-        <Wish file={writeBlock(block)} placeholder={t('What should be different? Smaller corners, say, and the price on the right')} onMade={swap} />
+        <Wish file={writeBlock(block)} placeholder={t('Describe the change, such as smaller corners and the price on the right')} onMade={swap} />
       </header>
       {taking && <Take block={taking} onClose={() => setTaking(null)} />}
 
@@ -426,7 +426,7 @@ function One({ name }: { name: string }) {
         <div className="block-in">
           <File
             block={block}
-            check={(next) => (next === name ? null : fixed ? t('A built-in one keeps its name') : isTaken(next) ? t('The name is taken') : null)}
+            check={(next) => (next === name ? null : fixed ? t('Built-in blocks cannot be renamed') : isTaken(next) ? t('The name is taken') : null)}
             onRead={(next, left) => {
               if (next.name === name) { set(next); return; }
               // Letter by letter it would be another one each time.
@@ -443,11 +443,11 @@ function One({ name }: { name: string }) {
             <Row name={t('Name in the text')}><Line
               label={t('Name in the text')}
               value={name}
-              check={(next) => (next === name ? { good: name } : !BLOCK_NAME.test(next) ? { bad: t('Small latin letters, digits and -') } : isTaken(next) ? { bad: t('The name is taken') } : { good: next })}
+              check={(next) => (next === name ? { good: name } : !BLOCK_NAME.test(next) ? { bad: t('Only lowercase letters, numbers and -') } : isTaken(next) ? { bad: t('The name is taken') } : { good: next })}
               onSave={(next) => { if (!record) return; sync.update('block', record.id, called(block, next)); setHalf(null); go(pageOf(next), 'replace'); }}
             /></Row>
             <Row name={t('Icon')}><Line label={t('Icon')} placeholder="emoji" value={block.icon} onSave={(icon) => set({ icon: icon.slice(0, 16) })} /></Row>
-            {block.form === 'lines' && <Row name={t('How a line reads')}><Line label={t('How a line reads')} placeholder="{who}: {text}" value={block.line} check={(line) => (/\{[a-z][a-z0-9-]*\}/iu.test(line) ? { good: line } : { bad: t('A line needs a blank, such as {example}', { example: '{text}' }) })} onSave={(line) => set({ line })} /></Row>}
+            {block.form === 'lines' && <Row name={t('How a line reads')}><Line label={t('How a line reads')} placeholder="{who}: {text}" value={block.line} check={(line) => (/\{[a-z][a-z0-9-]*\}/iu.test(line) ? { good: line } : { bad: t('A line needs a field, such as {example}', { example: '{text}' }) })} onSave={(line) => set({ line })} /></Row>}
           </Group>
         )}
         {name !== 'music' && (

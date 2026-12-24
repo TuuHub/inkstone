@@ -13,7 +13,7 @@ import { titleOf, usePosts, useWorld } from './library.tsx';
 import { GIVEN_NAMES } from './names.ts';
 import { Link, to } from './route.ts';
 import { spaceName } from './spaces.tsx';
-import { ago, Button, say } from './ui/ui.tsx';
+import { ago, Button, moment, say } from './ui/ui.tsx';
 
 type World = ReturnType<typeof useWorld>;
 const NONE: Want[] = [];
@@ -101,7 +101,7 @@ function Row({ want }: { want: Want }) {
       const came = yes ? await api.sayYes(want.id) : void await api.sayNo(want.id);
       if (came && !came.done) say(sentence([t('That did not work'), relay(came.why)]), { bad: true });
     } catch {
-      say(t('That did not work, try again'), { bad: true });
+      say(t('Failed, try again'), { bad: true });
       setBusy(null);
     }
   };
@@ -111,7 +111,7 @@ function Row({ want }: { want: Want }) {
       <div className="want-text">
         <b>{post ? <Link to={to.post(post.id)}>{said}</Link> : said}</b>
         {rest.length > 0 && <dl>{rest.map(([name, value]) => <div key={name}><dt>{GIVEN_NAMES[name] ?? name}</dt><dd data-whole>{shown(value)}</dd></div>)}</dl>}
-        <small>{sentence([want.agent, ago(want.at)])}</small>
+        <small data-tip={moment(want.at)}>{sentence([want.agent, ago(want.at)])}</small>
       </div>
       <Button kind="plain" disabled={busy !== null} onClick={() => void answer(false)}>{t('Refuse')}</Button>
       <Button kind={danger ? 'danger' : 'main'} disabled={busy !== null} onClick={() => void answer(true)}>{danger ? t('Delete') : t('Allow')}</Button>

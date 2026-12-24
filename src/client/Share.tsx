@@ -18,7 +18,7 @@ import { overSpace, spaceName } from './spaces.tsx';
 import { sure } from '#ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say, Switch, type MenuItem } from './ui/ui.tsx';
 
-const failed = () => say(t('That did not work, try again'), { bad: true });
+const failed = () => say(t('Failed, try again'), { bad: true });
 /** People say what they think in words. Only agents suggest a change as such. */
 export const PERSON_MAY: Record<Level, string> = { ...MAY, suggest: t('Comment@ability') };
 export const calledOf = ({ name, email }: Pick<Member, 'name' | 'email'>): string => name || email;
@@ -28,7 +28,7 @@ export function Handed({ link }: { link: string }) {
   return (
     <>
       <Copied name={t('Link')} text={link} />
-      <p>{t('Works once, within 7 days, however you send it')}</p>
+      <p>{t('Works once, within 7 days')}</p>
     </>
   );
 }
@@ -45,7 +45,7 @@ export function LentLevel({ value, label, more = [], onChange }: { value: Permis
 /** Takes a place back from somebody. With nothing else of theirs here, they are out, so that is asked. */
 export async function takeBack(person: Member, place: string): Promise<void> {
   const last = person.spaces?.length === 0 && Object.keys(person.places).every((id) => id === place);
-  if (last && !await sure(t('Remove {name}?', { name: calledOf(person) }), t('Remove'), person.seenAt ? t('They are signed out at once. What they wrote stays') : undefined)) return;
+  if (last && !await sure(t('Remove {name}?', { name: calledOf(person) }), t('Remove'), person.seenAt ? t('They are signed out at once. Their writing stays') : undefined)) return;
   await api.lend(place, person.id, null).then(() => askAgain(ask.people), failed);
 }
 
@@ -74,7 +74,7 @@ function WithPeople({ place, space, sees }: { place: string; /** The one it stan
       setMade(link ? { id: person.id, link } : null);
       askAgain(ask.people);
       if (!link) say(t('Shared with {name}', { name: calledOf(person) }));
-    }, (error: unknown) => setWrong(error instanceof Refused && error.data.error === 'who' ? t('Check the name or email') : t('That did not work, try again'))).finally(() => setBusy(false));
+    }, (error: unknown) => setWrong(error instanceof Refused && error.data.error === 'who' ? t('Check the name or email') : t('Failed, try again'))).finally(() => setBusy(false));
   };
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -95,7 +95,7 @@ function WithPeople({ place, space, sees }: { place: string; /** The one it stan
       </form>
       {wrong && <p role="alert">{wrong}</p>}
       {others.length > 0 && (
-        <ul className="lend-known" aria-label={t('Already here')}>
+        <ul className="lend-known" aria-label={t('People')}>
           {others.slice(0, 4).map((person) => <li key={person.id}><button type="button" disabled={busy} onClick={() => invite(person.id)}><ByMark by={person.id} size={18} /><span>{calledOf(person)}</span></button></li>)}
         </ul>
       )}

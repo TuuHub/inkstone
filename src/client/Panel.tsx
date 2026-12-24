@@ -117,7 +117,7 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
                 <Line label={t('Address')} value={post.slug} placeholder={offer || t('Address')} check={readSlug} onSave={(slug) => set({ slug })} />
                 {!post.slug && offer && <Button className="prop-use" onClick={() => set({ slug: offer })}>{t('Use this')}</Button>}
               </label>
-              {moved && <p className="prop-note">{t(own ? 'Old links will lead here' : 'The site has to redirect the old address')}</p>}
+              {moved && <p className="prop-note">{t(own ? 'Old links redirect here' : 'The site has to redirect the old address')}</p>}
             </Trait>
             {!isLent(post.space) && (
               <Trait name={t('Who can read')} field="visibility">

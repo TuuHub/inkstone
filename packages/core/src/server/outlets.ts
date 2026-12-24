@@ -113,7 +113,7 @@ export class Outlets {
       return 'The repository could not be written to';
     }
     if (theirs.length) return `Somebody else wrote ${theirs[0]}: delete it there to have it from here`;
-    return hidden ? 'This site cannot keep a post out of its lists' : null;
+    return hidden ? 'This site cannot hide posts from its lists' : null;
   }
 
   /** Everything that is out, in one go. */

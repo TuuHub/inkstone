@@ -6,7 +6,7 @@ Pick where it is to run. Both ways give you the same Inkstone, and take about a 
 | --- | --- | --- |
 | You need | A machine that is always on, and a domain name | A Cloudflare account and [Bun](https://bun.sh) |
 | Your texts are | On that machine | In your Cloudflare account |
-| Backups | A copy a day, also to your [cloud drive](backups.md) | Any moment of the last 30 days |
+| Backups | A copy a day, also to your [cloud drive](backups.md) | By hand: download everything |
 
 To look at it first, do [the next step](#try-it-on-your-computer) and nothing else.
 

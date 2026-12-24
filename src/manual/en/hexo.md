@@ -75,8 +75,8 @@ Leave the line `disableNunjucks: true`. Without it Hexo tries to carry out text 
 | You see | What it is |
 | --- | --- |
 | The page has not changed yet, but the post is there | The post address is not where the post is: compare it with `permalink`, and **Time zone** with `timezone`. |
-| This site cannot keep a post out of its lists | Hexo has no unlisted posts, so Inkstone does not send them. |
+| This site cannot hide posts from its lists | Hexo has no unlisted posts, so Inkstone does not send them. |
 | Somebody else wrote … | A file of that name was there before, or was changed there. Delete it in the repository, and publish again. |
-| The repository does not know this key | The token has expired. Make a new one. |
+| Invalid or expired token | The token has expired. Make a new one. |
 
 More under [If it did not go live](publish.md#if-it-did-not-go-live).

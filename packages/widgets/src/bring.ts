@@ -66,7 +66,7 @@ export async function bring(html: string, keep: (script: Uint8Array) => Promise<
   const notes: Note[] = [];
   const places = new Map<string, Promise<string>>();
   const once = (tag: string, work: () => Promise<string>) => { if (!places.has(tag)) places.set(tag, work()); };
-  const without = (what: string, lines = '') => { notes.push({ say: 'Without {what}, which cannot be had', with: { what } }); return lines; };
+  const without = (what: string, lines = '') => { notes.push({ say: '{what} is unavailable, left out', with: { what } }); return lines; };
   // The lines stay where they are, so that an error names the right one.
   const lines = (tag: string) => tag.replace(/[^\n]/gu, '');
 
@@ -100,6 +100,6 @@ export async function bring(html: string, keep: (script: Uint8Array) => Promise<
 
   const found = new Map(await Promise.all([...places].map(async ([tag, place]) => [tag, await place] as const)));
   for (const [tag, instead] of found) html = html.replaceAll(tag, () => instead);
-  if (/\bfetch\s*\(\s*["'`]https?:|\bnew\s+(?:WebSocket|EventSource)\b|\bXMLHttpRequest\b|\bwindow\.claude\b/u.test(html)) notes.push({ say: 'It cannot ask other places for anything' });
+  if (/\bfetch\s*\(\s*["'`]https?:|\bnew\s+(?:WebSocket|EventSource)\b|\bXMLHttpRequest\b|\bwindow\.claude\b/u.test(html)) notes.push({ say: 'Widgets cannot load data, put it in the code' });
   return { html, notes: [...new Map(notes.map((note) => [JSON.stringify(note), note])).values()] };
 }

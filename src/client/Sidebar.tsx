@@ -351,7 +351,7 @@ function OwnCopy({ hours }: { hours: number }) {
       forgetPrefs();
       forgetPlaces();
       window.location.assign('/');
-    }, () => say(t('That did not work, try again'), { bad: true }));
+    }, () => say(t('Failed, try again'), { bad: true }));
   };
   return (
     <div className="side-demo">

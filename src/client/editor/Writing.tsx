@@ -291,7 +291,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     keep: (name) => {
       const content = picked(editor);
       if (content) void keepSnippet(world, name, sync.posts.find(({ id }) => id === own), content);
-      else say(t('That did not work, try again'), { bad: true });
+      else say(t('Failed, try again'), { bad: true });
     },
   } : undefined), [keepsHere, editor, world, sync, own]);
   const askName = React.useCallback(() => toolbar.current?.keepSnippet(), []);
@@ -365,7 +365,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
           many
           onClose={() => setPicking(null)}
           onFiles={(picked) => {
-            if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble(t('The picture will not open')));
+            if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble(t('Cannot open the picture')));
             else void insertFiles(editor.view, picked, files).then(() => editor.view.focus());
           }}
           onAddress={(one) => (picking === 'gallery' ? insertGallery({ alt: '', ...one }) : insertPicture({ type: 'figure', attrs: { alt: '', ...one, width: 'regular' } }))}

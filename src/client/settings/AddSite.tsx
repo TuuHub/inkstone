@@ -49,7 +49,7 @@ export function SiteKey({ siteKey, instead = false, onDone }: { siteKey: string;
   const { library } = useWorld();
   return (
     <div className="set-key" ref={showWhole}>
-      <p>{t('The key is shown only once')}{instead && <><br />{t('The old one goes on until a day after the site has this one')}</>}</p>
+      <p>{t('Shown only once')}{instead && <><br />{t('The old key works until a day after the site uses this one')}</>}</p>
       <Copied name={t('Address@link')} text={library.origin} />
       <Copied name={t('Key')} text={siteKey} />
       <div><Button kind="main" onClick={onDone}>{t('Done')}</Button></div>
@@ -165,7 +165,7 @@ export function AddSite() {
         {demo && !found && !looking ? (
           <button type="button" className="set-row set-tall" onClick={(event) => { event.currentTarget.form!.querySelector('input')!.focus(); setText(demo.site); }}>
             <Icon src="" name={demo.site} />
-            <span className="set-who"><b>{demo.site}</b><small>{t('The demo only reaches this old blog')}</small></span>
+            <span className="set-who"><b>{demo.site}</b><small>{t('The demo can only connect to this blog')}</small></span>
           </button>
         ) : url && (
           <div className="set-row set-tall" role="status">
@@ -174,7 +174,7 @@ export function AddSite() {
               <b>{looking ? url.host : name}</b>
               <small>{repository ? t('Repository') : looking ? t('Reading') : found
                 ? sentence([...(found.generator ? [found.generator] : []), ...(counting ? [t('Counting posts')] : all?.posts.length ? [t('{n} post|{n} posts', { n: all.posts.length })] : [])]) || url.host
-                : t('Nothing answers at this address')}</small>
+                : t('No answer from this address')}</small>
             </span>
           </div>
         )}
@@ -185,12 +185,12 @@ export function AddSite() {
           </label>
         )}
         {(count > 0 || counting) && !repository && <SwitchRow name={counting ? t('Import posts') : t('Import {n} post|Import {n} posts', { n: count })} on={takes} onChange={setTakes} />}
-        {read.data && !read.data.all && next !== null && <p className="set-note">{t('The site stopped answering, so older posts may be missing')}</p>}
+        {read.data && !read.data.all && next !== null && <p className="set-note">{t('The site stopped answering, older posts may be missing')}</p>}
         {heard && 'wrong' in heard && <p className="set-note set-wrong">{saidWrong(heard.wrong)}</p>}
         {bad && <p className="set-note set-wrong" role="alert">{bad}</p>}
         <div className="set-row site-end">
           <Button disabled={step !== null && !repository} onClick={leave}>{t('Cancel')}</Button>
-          <Button kind="main" type="submit" disabled={!url || looking || step !== null || (Boolean(repository) && !key.trim())}>{step === null ? t('Connect@bucket') : step || t('Trying it')}</Button>
+          <Button kind="main" type="submit" disabled={!url || looking || step !== null || (Boolean(repository) && !key.trim())}>{step === null ? t('Connect@bucket') : step || t('Testing')}</Button>
         </div>
       </form>
     </Group>

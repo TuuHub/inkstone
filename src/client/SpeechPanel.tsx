@@ -21,7 +21,7 @@ import { go, to } from './route.ts';
 import { money, PlayButton, troubleOf } from './Speech.tsx';
 import { Button, say, useLatest } from './ui/ui.tsx';
 
-const failed = () => say(t('That did not work, try again'), { bad: true });
+const failed = () => say(t('Failed, try again'), { bad: true });
 type Change = Parameters<typeof api.changeReading>[1];
 const CUE_NAMES: [Cue, string][] = [['pause', t('Pause@cue')], ['whisper', t('Whisper')], ['sigh', t('Sigh')], ['laugh', t('Laugh')]];
 /** When the text here is ahead of the server's, it is on its way there. */

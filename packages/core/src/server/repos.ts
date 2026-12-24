@@ -55,9 +55,9 @@ async function ask<T = Record<string, unknown>>({ host, api, key }: Pick<Repo, '
 
 /** Anything but the expected, in words. */
 function wrong({ status }: Answer<unknown>): RepoTrouble {
-  if (status === 401) return new RepoTrouble('key', 'The repository does not know this key');
-  if (status === 403) return new RepoTrouble('key', 'This key may not write to the repository');
-  if (status === 404) return new RepoTrouble('address', 'There is no such repository, or this key may not see it');
+  if (status === 401) return new RepoTrouble('key', 'Invalid or expired token');
+  if (status === 403) return new RepoTrouble('key', 'This token cannot write to the repository');
+  if (status === 404) return new RepoTrouble('address', 'Repository not found, or hidden from this token');
   return new RepoTrouble(null, `The repository answered ${status}`);
 }
 const need = <T>(answer: Answer<T>): T => { if (!answer.ok) throw wrong(answer); return answer.data; };
@@ -66,8 +66,8 @@ const need = <T>(answer: Answer<T>): T => { if (!answer.ok) throw wrong(answer);
 export async function openRepo({ address, branch, key }: { address: string; branch?: string; key: string }): Promise<Repo> {
   const url = URL.parse(/^[a-z]+:\/\//iu.test(address) ? address.trim() : `https://${address.trim()}`);
   const parts = url?.pathname.replace(/\.git\/?$/u, '').split('/').filter(Boolean) ?? [];
-  if (!url || !/^https?:$/u.test(url.protocol) || url.username || parts.length < 2) throw new RepoTrouble('address', 'Not the address of a repository');
-  if (!key) throw new RepoTrouble('key', 'A key is needed to write there');
+  if (!url || !/^https?:$/u.test(url.protocol) || url.username || parts.length < 2) throw new RepoTrouble('address', 'Not a repository address');
+  if (!key) throw new RepoTrouble('key', 'Needs a token to write');
   const github = /^(?:www\.)?github\.com$/iu.test(url.hostname);
   if (/(?:^|\.)gitlab\./iu.test(url.hostname)) throw new RepoTrouble('address', 'Only GitHub, Gitea and Forgejo so far');
   // Gitea may live in a folder of its host.
@@ -76,7 +76,7 @@ export async function openRepo({ address, branch, key }: { address: string; bran
   const place = { host: github ? 'github' as const : 'gitea' as const, api: github ? 'https://api.github.com' : `${url.origin}${under}/api/v1`, key };
   const found = need(await ask<{ default_branch?: string; html_url?: string; permissions?: { push?: boolean }; archived?: boolean; empty?: boolean }>(place, 'GET', `repos/${name}`));
   if (!found.default_branch) throw new RepoTrouble('address', 'Only GitHub, Gitea and Forgejo so far');
-  if (found.archived || found.permissions?.push === false) throw new RepoTrouble('key', 'This key may not write to the repository');
+  if (found.archived || found.permissions?.push === false) throw new RepoTrouble('key', 'This token cannot write to the repository');
   const repo: Repo = { ...place, name, web: found.html_url ?? url.href, branch: branch?.trim() || found.default_branch };
   await tipOf(repo);
   // Reading is one permission and writing another. A loose piece that nothing points to tells, and is swept up in time.
@@ -87,7 +87,7 @@ export async function openRepo({ address, branch, key }: { address: string; bran
 /** The commit a branch is at. */
 async function tipOf(repo: Repo): Promise<string> {
   const answer = await ask<{ commit?: { sha?: string; id?: string } }>(repo, 'GET', `repos/${repo.name}/branches/${inPath(repo.branch)}`);
-  if (answer.status === 404 || answer.status === 409) throw new RepoTrouble('branch', 'There is no such branch');
+  if (answer.status === 404 || answer.status === 409) throw new RepoTrouble('branch', 'Branch not found');
   const { commit } = need(answer);
   return commit?.sha ?? commit?.id ?? '';
 }
