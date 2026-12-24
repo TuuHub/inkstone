@@ -6,12 +6,15 @@ import type { Editor } from '@tiptap/core';
 import { SECTIONS } from '../../src/client/route.ts';
 import { expect, test, textOf } from './page.ts';
 
+// The door's water is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes.
+const DOOR = { timeout: 40_000 };
+
 test('somebody comes in by the door', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Your name').fill('Ada');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(textOf(page)).toContainText('Something is wrong with Neil');
+  await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
 });
 
 test('a finger comes in by the door at the first tap', async ({ browser, baseURL }) => {
@@ -32,7 +35,7 @@ test('a finger comes in by the door at the first tap', async ({ browser, baseURL
   const { x, y, width, height } = (await on.boundingBox())!;
   await page.touchscreen.tap(x + width / 2, y + height / 2);
   await page.clock.resume();
-  await expect(textOf(page)).toContainText('Something is wrong with Neil');
+  await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
   await context.close();
 });
 
