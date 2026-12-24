@@ -111,7 +111,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
     return (
       <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
         <Faces of={now.by} size={34} />
-        <div className="agent-said"><p>{narrow ? touched(unread) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p><p>{[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}</p></div>
+        <div className="agent-said" title={[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}><p>{narrow ? touched(unread) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p></div>
         <Button disabled={busy || !editor} aria-expanded={false} onClick={show}>{t('Show changes')}</Button>
         {decide}
         {more}

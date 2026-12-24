@@ -30,9 +30,9 @@ With a custom service, the style is sent as `instructions`. Not every service fo
 
 ## Read a post out
 
-Press **Speech** at the top of a post. The column lists its paragraphs.
+Open the side panel at the right of a post and choose **Speech**. It lists the paragraphs. On a phone, choose **Properties** under `⋯` first.
 
-- Press play beside a paragraph to generate and hear only that one.
+- Point at a paragraph and press play to generate and hear only that one. On a phone, open the paragraph first.
 - Press **Generate** at the bottom for the rest. Beside it stands how many paragraphs are left, how long they are and about what they cost.
 - Click a paragraph to change what is said without changing the post, to add a pause or a whisper, to give it a style of its own, or to skip it.
 - The button at the top right sets a style for this post.

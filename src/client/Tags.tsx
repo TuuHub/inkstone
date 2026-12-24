@@ -107,9 +107,9 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
             onSave={(text) => sync.update('tag', tag.id, { name: text, ...(tag.slug ? {} : { slug: slugify(text) }) })}
           />
           <div className="tag-fields">
-            <Row icon="link" name={t('Address')}><Line label={t('Address')} placeholder={t('Add')} value={tag.slug} check={readSlug} onSave={(slug) => sync.update('tag', tag.id, { slug })} /></Row>
+            <Row name={t('Address')}><Line label={t('Address')} placeholder={t('Add')} value={tag.slug} check={readSlug} onSave={(slug) => sync.update('tag', tag.id, { slug })} /></Row>
             {others.map((lang) => (
-              <Row key={lang} icon="tongue" name={languageName(lang)}>
+              <Row key={lang} name={languageName(lang)}>
                 <Line label={languageName(lang)} lang={lang} placeholder={t('Add')} value={tag[`name:${lang}`] ?? ''} onSave={(text) => sync.update('tag', tag.id, { [`name:${lang}`]: text })} />
               </Row>
             ))}

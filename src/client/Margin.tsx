@@ -405,7 +405,7 @@ function Card({ thread, editor, active, lost }: { thread: Thread; editor: Editor
   return (
     <>
       <Talk thread={thread} active={active} lost={lost} tools={tools} />
-      {active && <Reply thread={thread} />}
+      {(active || !offers(thread)) && <Reply thread={thread} />}
     </>
   );
 }
@@ -448,13 +448,17 @@ function wishes(editor: Editor | null, threads: Thread[], draft: Draft | null, t
   }));
 }
 
-export function Margin(props: MarginProps & { shown: boolean }) {
-  const { post, editor, threads, active, onActive, draft, onDraft, shown } = props;
+/** How far from the edge of the page and from its words one stands that lies over the text. */
+const OFF = 16;
+const UNDER = 8;
+
+export function Margin(props: MarginProps & { /** No room beside the text: only the one looked at, under its words. */ over?: boolean }) {
+  const { post, editor, threads, active, onActive, draft, onDraft, over = false } = props;
   const world = useWorld();
   const may = useMay(post.id);
   const { ask, send } = useSend(props);
   const column = React.useRef<HTMLDivElement>(null);
-  const [tops, setTops] = React.useState<{ at: ReadonlyMap<string, number>; lost: ReadonlySet<string>; height: number } | null>(null);
+  const [tops, setTops] = React.useState<{ at: ReadonlyMap<string, number>; lost: ReadonlySet<string>; height: number; left?: number } | null>(null);
   const changes = threads.filter(offers);
 
   const settle = useLatest(() => {
@@ -463,12 +467,26 @@ export function Margin(props: MarginProps & { shown: boolean }) {
     const wish = wishes(editor, threads, draft, box.getBoundingClientRect().top, box.closest('.scroll')?.querySelector('.title'));
     const cards = [...box.querySelectorAll<HTMLElement>(':scope > .remark')].map((card) => ({ id: card.dataset.id!, height: card.offsetHeight }));
     const lost = new Set(threads.filter(({ first }) => first.start && !wish.has(first.id)).map(({ first }) => first.id));
+    if (over) {
+      const id = draft ? DRAFT : active;
+      const card = id === null ? null : box.querySelector<HTMLElement>(`:scope > .remark[data-id="${CSS.escape(id)}"]`);
+      if (!card) return;
+      const frame = box.getBoundingClientRect();
+      const words = editor && !editor.isDestroyed ? placesOf(editor.view).get(id!) : undefined;
+      // What has no words in the text stands at the top of what is seen of it.
+      const from = words ? editor!.view.coordsAtPos(words.from) : { left: frame.left, bottom: Math.max(frame.top, box.closest('.scroll')?.getBoundingClientRect().top ?? 0) };
+      const to = words ? editor!.view.coordsAtPos(words.to, -1) : from;
+      const top = to.bottom - frame.top + UNDER;
+      const left = Math.max(OFF, Math.min(Math.min(from.left, to.left) - frame.left, frame.width - card.offsetWidth - OFF));
+      setTops((now) => (now && now.at.size === 1 && Math.abs((now.at.get(id!) ?? NaN) - top) < 1 && Math.abs((now.left ?? NaN) - left) < 1 ? now : { at: new Map([[id!, top]]), lost, height: 0, left }));
+      return;
+    }
     // What is about the whole comes first, what has lost its words last.
     const order = cards.map((card) => ({ ...card, wish: wish.get(card.id) ?? (lost.has(card.id) ? Infinity : 0) })).sort((a, b) => a.wish - b.wish);
     const at = new Map<string, number>();
     const chosen = Math.max(0, order.findIndex(({ id }) => id === (draft ? DRAFT : active)));
     // The one looked at stands level with its words, and the others make room.
-    const start = changes.length > 1 ? BAR : 0;
+    const start = changes.length > 1 ? BAR : OFF;
     let next = start;
     for (const card of order.slice(0, chosen)) { at.set(card.id, Math.max(next, card.wish)); next = at.get(card.id)! + card.height + GAP; }
     const picked = order[chosen];
@@ -484,31 +502,55 @@ export function Margin(props: MarginProps & { shown: boolean }) {
       for (const card of order.slice(chosen)) { at.set(card.id, Number.isFinite(card.wish) ? Math.max(next, card.wish) : next); next = at.get(card.id)! + card.height + GAP; }
     }
     setTops((now) => {
-      const same = now && now.height === next && now.at.size === at.size && [...at].every(([id, top]) => Math.abs((now.at.get(id) ?? NaN) - top) < 1) && now.lost.size === lost.size && [...lost].every((id) => now.lost.has(id));
+      const same = now && now.left === undefined && now.height === next && now.at.size === at.size && [...at].every(([id, top]) => Math.abs((now.at.get(id) ?? NaN) - top) < 1) && now.lost.size === lost.size && [...lost].every((id) => now.lost.has(id));
       return same ? now : { at, lost, height: next };
     });
   });
 
-  React.useLayoutEffect(() => { if (shown) settle(); });
+  React.useLayoutEffect(() => { settle(); });
   React.useEffect(() => {
-    if (!shown || !editor) return;
+    if (!editor) return;
     let frame = 0;
     const soon = () => { frame ||= requestAnimationFrame(() => { frame = 0; settle(); }); };
-    // The text grows, pictures come in, a card opens.
+    // The text grows or moves, pictures come in, a card opens.
     const watch = new ResizeObserver(soon);
     watch.observe(editor.view.dom);
+    watch.observe(column.current!.parentElement!);
     for (const card of column.current!.children) watch.observe(card);
     editor.on('transaction', soon);
     return () => { cancelAnimationFrame(frame); watch.disconnect(); editor.off('transaction', soon); };
-  }, [shown, editor, settle, threads, draft]);
+  }, [editor, settle, threads, draft]);
+  // Whoever presses words at the foot of the page is to see what is said about them.
+  const open = over ? (draft ? DRAFT : active) : null;
+  const stands = open !== null && tops?.at.has(open);
+  React.useEffect(() => { if (stands) column.current?.querySelector(':scope > [data-active]')?.scrollIntoView({ block: 'nearest' }); }, [open, stands]);
+  // One that lies over the text goes as a menu does. What is being written in it is given up first.
+  const away = useLatest(() => onActive(null));
+  React.useEffect(() => {
+    if (!over || draft || active === null) return;
+    const down = ({ target }: PointerEvent) => { if (target instanceof Element && target.closest('.scroll') && !target.closest('.remark, [data-remark]')) away(); };
+    const press = (event: KeyboardEvent) => {
+      const { target } = event;
+      if (event.key !== 'Escape' || event.isComposing || document.querySelector('dialog[open], .hang')) return;
+      const inside = target instanceof Node && column.current!.contains(target);
+      if (inside && target instanceof HTMLTextAreaElement && target.value.trim()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      away();
+      if (inside) editor?.view.focus();
+    };
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('keydown', press, true);
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', press, true); };
+  }, [over, draft, active, editor, away]);
 
   const place = (id: string): React.CSSProperties => {
     const top = tops?.at.get(id);
     // Out of sight, but there: a hidden field takes no focus.
-    return top === undefined ? { opacity: 0 } : { translate: `0 ${Math.round(top)}px` };
+    return top === undefined ? { opacity: 0 } : { translate: `${Math.round(tops!.left ?? 0)}px ${Math.round(top)}px` };
   };
   return (
-    <aside className="margin" aria-label={t('Comments@margin')} inert={!shown}>
+    <aside className="margin" aria-label={t('Comments@margin')}>
       {changes.length > 1 && may('write') && (
         <div className="margin-top">
           <span>{t('{n} change|{n} changes', { n: changes.length })}</span>
@@ -529,6 +571,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
               style={place(id)}
               tabIndex={-1}
               onClick={() => { if (id !== active) onActive(id); }}
+              onFocus={(event) => { if (id !== active && event.target instanceof HTMLTextAreaElement) onActive(id); }}
               onKeyDown={(event) => { if (event.key === 'Escape' && !composing(event)) onActive(null); }}
             >
               <Card thread={thread} editor={editor} active={id === active} lost={tops?.lost.has(id) ?? false} />

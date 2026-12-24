@@ -152,7 +152,7 @@ export function Answer({ post, field, onChange }: { post: Post; field: BlockFiel
     <Row name={label} field={ownKey(key)}>
       {type === 'switch' ? <Switch label={label} on={(value || start) === 'on'} onChange={(on) => onChange(on === (start === 'on') ? '' : on ? 'on' : 'off')} />
         : type === 'choice' ? (
-          <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={label} data-blank={value || start ? undefined : ''} {...props}>{value || start || t('Add')}<Icon name="down" small /></button>}>
+          <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={label} data-blank={value || start ? undefined : ''} {...props}>{value || start || t('Add')}</button>}>
             {(close) => <Menu onDone={close} items={[...(required || start || !value ? [] : [{ id: 'none', label: t('None@choice'), run: () => onChange('') }]), ...options.map((option) => ({ id: `is-${option}`, label: option, checked: option === (value || start), run: () => onChange(option) }))]} />}
           </Pop>
         )

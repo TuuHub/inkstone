@@ -25,10 +25,10 @@ const SAID: Record<Kept, { word: string; icon: IconName }> = {
 };
 
 export const toldOf = (kept: Kept): string => (kept === 'stuck' || kept === 'unkept' ? TROUBLE[kept]() : {
-  saving: t('On its way to the server'),
-  saved: t('All of it is on the server'),
-  offline: t('What you wrote before is saved. New writing stays in this browser and is sent once connected'),
-  here: t('It is in this browser, and is sent once connected'),
+  saving: t('Saving to the server'),
+  saved: t('Saved to the server'),
+  offline: t('New writing is saved in this browser and sent once connected'),
+  here: t('Saved in this browser, and sent once connected'),
 }[kept]);
 
 /** Between two letters all is saved again. It is said once the writer rests. */

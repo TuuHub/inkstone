@@ -1,6 +1,6 @@
 # Writing
 
-The page shows what you write: the text, its title, its cover and its authors. Tags, date, address and the rest are in the **Properties** on the right, folded away until you press `⌘.`, or open them from the `⋯` menu on a phone.
+The page shows what you write: the text, its title, its cover and its authors. Tags, date, address and the rest are under **Properties** in the side panel, next to **Speech**. It is folded away until you press `⌘.`, and on a phone it opens from the `⋯` menu.
 
 ## Put something in
 
@@ -113,7 +113,7 @@ Markdown has no way to write this, so an export says `:::center` and `:::right`.
 
 ## Find and replace
 
-`⌘F`, or the magnifier at the top right, looks for words in the text. On a phone it is in the `⋯` menu. `Enter` goes to the next place, `⇧Enter` back. The second line replaces them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. The arrow at the left folds the second line away. Press `⌘F` again for the browser's own search.
+`⌘F`, or **Find and replace** under `⋯` at the top right, looks for words in the text. `Enter` goes to the next place, `⇧Enter` back. The second line replaces them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. The arrow at the left folds the second line away. Press `⌘F` again for the browser's own search.
 
 ## Something to play with
 
@@ -150,7 +150,7 @@ Open a post again and the caret is where you last edited it, with the page scrol
 
 ## Go back to an earlier version
 
-`⌘Z` takes a step back, `⌘⇧Z` takes it again: in the text, and also for the cover, tags, properties, spaces, settings and what was deleted, in the order you did it. On a phone, **Undo** is in the menu at the top. To go further back, open **Version history** by clicking the time of the last edit under the title: Inkstone keeps a version every two minutes while you write, and one before anybody else changes the text or much of it is deleted. What you wrote in one go is one entry; the arrow beside it opens the versions in it. After a day, those made every two minutes are thinned out to one in ten. To keep one for good, pick it and press the pencil to name it; that works for the text as it is now too. It also lists covers, titles, tags and other properties that were removed or changed. Compare any version with the current one, and restore it if you like.
+`⌘Z` takes a step back, `⌘⇧Z` takes it again: in the text, and also for the cover, tags, properties, spaces, settings and what was deleted, in the order you did it. On a phone, **Undo** is in the menu at the top. To go further back, press the cloud at the top left and open **Version history**: Inkstone keeps a version every two minutes while you write, and one before anybody else changes the text or much of it is deleted. What you wrote in one go is one entry; the arrow beside it opens the versions in it. After a day, those made every two minutes are thinned out to one in ten. To keep one for good, pick it and press the pencil to name it; that works for the text as it is now too. It also lists covers, titles, tags and other properties that were removed or changed. Compare any version with the current one, and restore it if you like.
 
 ## Bring back what you deleted
 
@@ -163,6 +163,8 @@ Did somebody go on writing in it without knowing? Then it comes back by itself, 
 ## Comment in the margin
 
 Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. You can also put it to somebody who writes with you, and it stands under **For you** for them. Readers see none of this.
+
+A comment stands beside the words it is about. In a narrow window, or with the side panel open, it is out of the way: press the coloured words to see it, or **Comments** in the `⋯` menu for all of them.
 
 ## Look over what agents changed
 
