@@ -8,7 +8,7 @@ Under the title a draft says **Idea**, **Writing**, **Revising** or **Ready**. P
 
 **Defer**, or `D`, takes a draft out of the way until a day you choose, or with no date. On its day it is back among the drafts and in **For you**. Its status stays as it was.
 
-A space can do without these steps, see [Spaces](notes.md#space-settings). Its drafts are just drafts then, and can still be deferred.
+To do without these steps, press the word and choose **Turn off status**. That goes for the whole space, whose drafts are just drafts then and can still be deferred. To have them back, go to **Settings** › **Writing**, or to the [settings of the space](notes.md#space-settings).
 
 Once a post is out, the word tells how it stands with your site, and nobody has to set it.
 

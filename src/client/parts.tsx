@@ -114,7 +114,8 @@ export function useSign(post: Post): Standing | 'back' {
 }
 export function PostDot({ post }: { post: Post }) {
   const sign = useSign(post);
-  return tellsState(useRoom(post)) ? <Dot state={sign} /> : <Icon name="posts" />;
+  const room = useRoom(post);
+  return tellsState(room) && !(sign === 'writing' && !hasSteps(room)) ? <Dot state={sign} /> : <Icon name="posts" />;
 }
 
 /** The same in a word. Only a draft whose day has come says so. */

@@ -56,6 +56,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['write', t('Focus mode'), 'focus zhuanzhu sentence paragraph typewriter scroll center daziji gundong 句子 段落 打字机 居中'],
   ['write', t('Floating tools'), 'formatting bar toolbar bubble plus insert handle drag fudong gongjulan 工具栏 格式 加号 拖动', t('Show@list')],
   ['write', t('Word count'), 'word count characters zishu 字符', t('Show@list')],
+  ['write', t('Writing status'), 'status stage draft idea revising ready zhuangtai jindu 状态 进度 草稿'],
   ['write', t('Spell check'), 'spell check pinxie 语法', t('Typing aids')],
   ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号', t('Typing aids')],
   ['write', t('Language'), 'language writing yuyan xiezuo 语言'],

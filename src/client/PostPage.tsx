@@ -3,7 +3,7 @@ import { Selection } from '@tiptap/pm/state';
 import * as React from 'react';
 
 import type { Issue } from '#core/shared/checks.ts';
-import { authorsOf, bodyId, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
 import type { Caret } from '#core/shared/protocol.ts';
 import { listed, t } from '#core/shared/words.ts';
 import { openAt, postMenu, takePdf, takePublishing, takeThread, takeTitling } from './actions.ts';
@@ -25,7 +25,7 @@ import { Facts } from './Facts.tsx';
 import { FindBar, isSought, useSought } from './FindBar.tsx';
 import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
-import { Area, lengthOf, Names } from './parts.tsx';
+import { Area, lengthOf, Names, useSign } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
 import { useQuiet } from './quiet.ts';
 import { Paper } from './paper/Paper.tsx';
@@ -33,7 +33,7 @@ import { Setup } from './paper/Setup.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
-import { go, Link, to } from './route.ts';
+import { go, leaveTo, Link, to } from './route.ts';
 import { Share, Sharers, useShared } from './Share.tsx';
 import { SpeechPanel } from './SpeechPanel.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
@@ -47,7 +47,7 @@ import { useKept, useKeptAs } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { frameOf, onScroll, scrollOn } from './scroll.ts';
 import { swallowTap, useSheet } from '#ui/sheet.ts';
-import { ago, Button, fadeOut, Menu, Hang, NARROW, Pop, say, Shade, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
+import { Button, fadeOut, Menu, Hang, NARROW, Pop, say, Shade, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
 import { useTextHistory } from './undo.ts';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
@@ -111,6 +111,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // A note has no readers, so there is nothing to put out or to look at.
   const room = useRoom(post);
   const note = room.kind === 'notes';
+  const sign = useSign(post);
   /** As it was last looked at, where there is room for that. A note is on no site, so what there is to see is how it lies on paper. */
   const usual: View = note ? 'paper' : narrow || (last === 'beside' && !wide) ? 'page' : last;
   const speaksFor = useSpeaksFor(post);
@@ -198,7 +199,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openPanel },
     ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), run: openSpeech }] : []),
     { id: 'write', label: t('Writing'), keys: KEYS.write, run: () => editor?.view.focus() },
-    { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : go(list)) },
+    { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : leaveTo(list)) },
   ]);
 
   // --- The margin ---
@@ -253,6 +254,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const info = reading.texts[lang];
+  const length = count && info?.words ? lengthOf(info.words, lang) : null;
+  /** A cover could stand over it. */
+  const bare = !note && writes && !post.shareImage;
   const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(opens) && Boolean(info?.empty || templateOf(world, post));
   // On a phone it stands over the text, and not on it.
   const changes = { post, lang, editor, called, onLook: setLooking, seeing };
@@ -264,7 +268,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     <>
       <Head
         sideOpen={sideOpen}
-        back={narrow ? list : undefined}
+        back={list}
         // There is room for its name, and small under it how it is kept and who else is here.
         middle={(
           <div className="head-post" data-named={scrolled || undefined}>
@@ -285,6 +289,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
               ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), icon: 'wave', apart: true, run: openSpeech }] satisfies MenuItem[] : []),
               ...(threads.length > 0 || !narrow ? [{ id: 'comments', label: t('Comments@margin'), count: threads.length || undefined, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
+              // Elsewhere it shows over the title once somebody points there.
+              ...(narrow && bare ? [{ id: 'cover', label: t('Add cover'), icon: 'image', run: () => setPicking(true) }] satisfies MenuItem[] : []),
             ]} />
             {over('comments') && <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen} onClick={openMargin}>{threads.length || undefined}</Button>}
             {writes && over('speech') && !post.keptAs && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
@@ -309,6 +315,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         <div ref={setScroller} className="scroll spread">
           <div className="page">{finding > 0 && editor && scroller && <FindBar key={body} asked={finding} editor={editor} scroller={scroller} onClose={() => setFinding(0)} />}<article className="column">
             <Cover post={post} fixed={!writes} onChange={() => setPicking(true)} onDown={() => title.current?.focus()} />
+            {bare && !narrow && <Button icon="image" kind="quiet" className="cover-add" onClick={() => setPicking(true)}>{t('Add cover')}</Button>}
             <h1><Area
               ref={title}
               className="title"
@@ -323,12 +330,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             <p className="meta">
               {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}
               {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
-              {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} className="meta-state" />}
-              {count && <span>{lengthOf(info?.words ?? 0, lang)}</span>}
+              {!post.live && tellsState(room) && (hasSteps(room) || sign !== 'writing') && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} className="meta-state" />}
               {speaksFor.length > 0 && <span className="meta-for"><Icon name="bot" />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
-              {!narrow && <Saved post={post} onHistory={() => setHistory(true)} />}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
-              {!note && writes && !post.shareImage && <button type="button" aria-label={t('Add cover')} onClick={() => setPicking(true)}><Icon name="image" />{!narrow && t('Add cover')}</button>}
               {begins && <Follows post={post} bare={narrow} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
               {post.keptAs && <span className="meta-for">{post.keptAs === 'template' ? t('{n}, {date} and {author} are filled in when used') : t('{date} and {author} are filled in when used')}</span>}
             </p>
@@ -366,13 +370,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {view && (view === 'paper' ? <Paper post={post} lang={lang} beside={split} /> : <Preview post={post} lang={lang} view={view} />)}
         {!narrow && (panelOpen || speechOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={() => (panelOpen ? openPanel() : setSide('none'))} />}
         {!narrow && <aside className="panel" aria-label={column === 'speech' ? t('Speech') : t('Properties')} inert={!panelOpen && !speechOpen}>{column === 'panel' ? panelNode : speechOpen && !view && <SpeechPanel key={body} post={post} lang={lang} editor={editor} />}</aside>}
+        {!narrow && !view && length && <p className="length">{length}</p>}
       </div>
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
       {writes && !narrow && <Changes {...changes} />}
       {docked && <Dock {...margin} onClose={undock} />}
       {narrow && sheet && (
-        <Sheet of={sheet} label={sheet === 'speech' ? t('Speech') : t('Properties')} onClose={() => setSheet(null)}>
+        <Sheet of={sheet} label={sheet === 'speech' ? t('Speech') : t('Properties')} note={sheet === 'panel' ? length : null} onClose={() => setSheet(null)}>
           {sheet === 'speech' ? <SpeechPanel key={body} post={post} lang={lang} editor={editor} /> : panelNode}
         </Sheet>
       )}
@@ -381,7 +386,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
 }
 
 /** On a phone the panel comes up from below. */
-function Sheet({ of, label, onClose, children }: { of: string; label: string; onClose: () => void; children: React.ReactNode }) {
+function Sheet({ of, label, note, onClose, children }: { of: string; label: string; /** Small behind its name. */ note: string | null; onClose: () => void; children: React.ReactNode }) {
   const under = React.useRef<HTMLDivElement>(null);
   useSheet(under, onClose);
   React.useLayoutEffect(() => { const element = under.current!; return () => fadeOut(element); }, []);
@@ -389,7 +394,7 @@ function Sheet({ of, label, onClose, children }: { of: string; label: string; on
     <Shade />
     <div ref={under} className="hang-way under" onPointerDown={(event) => { if (event.target === event.currentTarget) { swallowTap(); onClose(); } }}>
       <aside className="panel" data-of={of} aria-label={label}>
-        <div className="under-top"><h2>{label}</h2><Button icon="close" label={t('Collapse')} onClick={onClose} /></div>
+        <div className="under-top"><h2>{label}{note && <small>{note}</small>}</h2><Button icon="close" label={t('Collapse')} onClick={onClose} /></div>
         {children}
       </aside>
     </div>
@@ -437,14 +442,6 @@ function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixe
       {names}
     </AuthorPick>
   );
-}
-
-/** When it was last touched. Behind it is every version there was. */
-function Saved({ post, onHistory }: { post: Post; onHistory: () => void }) {
-  const [, again] = React.useReducer((count: number) => count + 1, 0);
-  React.useEffect(() => { const timer = window.setInterval(again, 30_000); return () => window.clearInterval(timer); }, []);
-  const { props, tip } = useTip(t('Version history'), KEYS.history);
-  return <><button type="button" onClick={onHistory} {...props}>{t('Edited {when}', { when: ago(post.updatedAt) })}</button>{tip}</>;
 }
 
 /** How wide to look at it, and where. */

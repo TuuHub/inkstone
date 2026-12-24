@@ -4,7 +4,7 @@
 import { dayOf, hasSteps, isDeferred, isLent, STAGES, type Post, type Stage } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
-import { roomOf, useWorld, type World } from './library.tsx';
+import { allows, roomOf, useWorld, type World } from './library.tsx';
 import { Dot, stageName, untilWords, useSign, useStandingWords } from './parts.tsx';
 import { pickDay } from '#ui/Over.tsx';
 import { Button, day, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
@@ -49,7 +49,17 @@ export const stageItems = (world: World, post: Post): MenuItem[] =>
 function items(world: World, post: Post): MenuItem[] {
   const room = roomOf(world, post);
   if (!hasSteps(room)) return deferItems(world, post);
-  return [...stageItems(world, post), ...(room.kind === 'site' && !isLent(post.space) ? [{ id: 'defer', label: t('Defer'), icon: <Dot state="deferred" />, apart: true, more: deferItems(world, post) }] satisfies MenuItem[] : [])];
+  const { sync } = world;
+  const off = () => {
+    sync.update('space', post.space, { steps: false });
+    say(t('Writing status is off'), { action: undoing(sync, () => sync.update('space', post.space, { steps: true })) });
+  };
+  return [
+    ...stageItems(world, post),
+    ...(room.kind === 'site' && !isLent(post.space) ? [{ id: 'defer', label: t('Defer'), icon: <Dot state="deferred" />, apart: true, more: deferItems(world, post) }] satisfies MenuItem[] : []),
+    // For all that is in the same space. The switch to have it back is in the settings.
+    ...(!isLent(post.space) && allows(world, 'manage', 'all') ? [{ id: 'off', label: t('Turn off status'), icon: 'close', apart: true, run: off }] satisfies MenuItem[] : []),
+  ];
 }
 
 /** The word for how a draft stands, and behind it the others it could be. */
@@ -57,7 +67,8 @@ export function StageWord({ post, fixed, className, more = false }: { post: Post
   const world = useWorld();
   const sign = useSign(post);
   const words = useStandingWords(post);
-  const shown = <><Dot state={sign} />{words}</>;
+  // Where nobody says how far along a draft is, it has no sign of it either.
+  const shown = <>{(sign !== 'writing' || hasSteps(roomOf(world, post))) && <Dot state={sign} />}{words}</>;
   if (fixed) return <span className={className}>{shown}</span>;
   return (
     <Pop label={t('Status')} button={(props) => <button type="button" className={className} {...props}>{shown}{more && <Icon name="down" small />}</button>}>

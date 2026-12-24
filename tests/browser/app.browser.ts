@@ -1149,3 +1149,36 @@ test('a paper from Typst comes in, and an SVG in it is drawn on its page', async
   });
   await expect.poll(dark, { timeout: 30_000 }).toBeGreaterThan(3000);
 });
+
+test('over a text there is a way back, and under its title only who and how far', async ({ inside: page }) => {
+  await page.locator('.side').getByRole('link', { name: 'Drafts' }).first().click();
+  await expect(page).toHaveURL(/\/drafts$/u);
+  await page.locator('.entry', { hasText: 'roof' }).first().click();
+  await expect(textOf(page)).toBeVisible();
+  // How long it is stands in the corner, and what adds a cover comes with the pointer.
+  await expect(page.locator('.length')).toHaveText(/^[\d,]+ words$/u);
+  await expect(page.locator('.meta')).not.toContainText(/words|Edited|cover/u);
+  const add = page.getByRole('button', { name: 'Add cover' });
+  await page.mouse.move(5, 5);
+  await expect(add).toHaveCSS('opacity', '0');
+  await page.getByRole('textbox', { name: 'Title', exact: true }).hover();
+  await expect(add).toHaveCSS('opacity', '1');
+  await add.click();
+  await expect(page.getByRole('dialog', { name: 'Choose a cover' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // To the list it was opened from, not to all of them.
+  await page.locator('.head').getByRole('button', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/drafts$/u);
+});
+
+test('drafts can do without saying how far along they are, and say it again', async ({ inside: page }) => {
+  await page.goto('/p/demo-letter');
+  await page.locator('.meta-state').click();
+  await page.getByRole('menuitem', { name: 'Turn off status' }).click();
+  await expect(page.locator('.meta-state')).toHaveCount(0);
+  await page.goto('/settings/write');
+  await page.locator('[data-name="Writing status"]').getByRole('button').click();
+  await page.getByRole('menuitemcheckbox', { name: 'Posts' }).click();
+  await page.goto('/p/demo-letter');
+  await expect(page.locator('.meta-state')).toBeVisible();
+});
