@@ -1,17 +1,17 @@
-# inkstone-tiptap
+# @tuuhub/inkstone/tiptap
 
 Extensions for [Tiptap 3](https://tiptap.dev), made for
 [Inkstone](https://github.com/TuuHub/inkstone) and useful in any other editor. Take
 the ones you want.
 
 ```sh
-npm install inkstone-tiptap
+npm install @tuuhub/inkstone @tiptap/core @tiptap/pm
 ```
 
 ```ts
 import { Editor } from '@tiptap/core';
 import { StarterKit } from '@tiptap/starter-kit';
-import { CjkTyping, SmartPunctuation } from 'inkstone-tiptap';
+import { CjkTyping, SmartPunctuation } from '@tuuhub/inkstone/tiptap';
 
 new Editor({ element, extensions: [StarterKit, CjkTyping, SmartPunctuation] });
 ```
@@ -128,7 +128,7 @@ It finds what the text scrolls with by itself. Where a bar lies over the text, s
 Holds the text against an earlier version.
 
 ```ts
-import { Changes, countEdits, findEdits, showChanges } from 'inkstone-tiptap';
+import { Changes, countEdits, findEdits, showChanges } from '@tuuhub/inkstone/tiptap';
 
 const before = editor.schema.nodeFromJSON(earlier);
 const { key, meta } = showChanges(before, 0);
@@ -151,7 +151,7 @@ and `ed-cut-block` for blocks, `ed-touched` for a line with edits in it, `ed-her
 The comparison itself needs no editor and no page:
 
 ```ts
-import { applyHunk, diff, splitHunk } from 'inkstone-tiptap/diff';
+import { applyHunk, diff, splitHunk } from '@tuuhub/inkstone/tiptap/diff';
 
 const hunks = diff(before, after); // two ProseMirror documents
 ```

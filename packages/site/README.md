@@ -1,17 +1,17 @@
-# inkstone-site
+# @tuuhub/inkstone/site
 
 Posts written in [Inkstone](https://github.com/TuuHub/inkstone), for a site made
 with Next.js or anything else that runs JavaScript on a server or when it is
 built. From nothing to a published post with Next.js:
 [English](https://inkstone.tuuhub.com/docs/nextjs), [中文](https://inkstone.tuuhub.com/docs/zh/nextjs). For Astro
-there is [a package of its own](https://github.com/TuuHub/inkstone/tree/main/packages/astro).
+there is [`@tuuhub/inkstone/astro`](https://github.com/TuuHub/inkstone/tree/main/packages/astro).
 
 ```sh
-npm install inkstone-site
+npm install @tuuhub/inkstone
 ```
 
 ```ts
-import { inkstone } from 'inkstone-site';
+import { inkstone } from '@tuuhub/inkstone/site';
 
 const ink = inkstone({ url: 'https://your-inkstone', key: process.env.INKSTONE_KEY });
 

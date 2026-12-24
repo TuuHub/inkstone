@@ -28,11 +28,10 @@ jobs:
       - run: bun test --path-ignore-patterns tests/drive.test.ts
       - name: Packages
         run: |
-          for package in packages/astro packages/client packages/site packages/theme; do
-            (cd "$package" && bun install --frozen-lockfile && bun run check && bun run build)
-          done
-          # Made of the libraries the app has.
-          for package in packages/core packages/import packages/merge packages/speech packages/text packages/tiptap packages/typst packages/ui packages/widgets; do
+          (cd packages/theme && bun install --frozen-lockfile && bun run check && bun run build)
+          # Made of the libraries the app has, and of Astro's types.
+          (cd packages/astro && bun install --frozen-lockfile)
+          for package in packages/core packages/kit; do
             (cd "$package" && bun run check && bun run build)
           done
 

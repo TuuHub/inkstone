@@ -10,6 +10,8 @@ import { inPage, kit } from './page.ts';
 
 inPage();
 
+const COMMAND = /Mac/u.test(navigator.platform) ? 'metaKey' : 'ctrlKey';
+
 const all = (): Extensions => [
   kit({ link: { defaultProtocol: 'https', shouldAutoLink: isAddress, HTMLAttributes: { target: null, rel: null } } }), TaskList, TaskItem.configure({ nested: true }),
   Table.configure({ View: null }), TableRow, TableHeader, TableCell, CjkTyping, MarkdownHabits, LinkTyping,
@@ -21,7 +23,7 @@ function type(editor: Editor, keys: string): void {
   for (const key of keys) {
     const { from, to, $from } = view.state.selection;
     const name = { '\n': 'Enter', '⇥': 'Tab', 'Ⓐ': 'a' }[key];
-    if (name) { view.someProp('handleKeyDown', (take) => take(view, new window.KeyboardEvent('keydown', { key: name, ctrlKey: key === 'Ⓐ' }))); continue; }
+    if (name) { view.someProp('handleKeyDown', (take) => take(view, new window.KeyboardEvent('keydown', { key: name, [COMMAND]: key === 'Ⓐ' }))); continue; }
     if (key === '⇤') { editor.commands.setTextSelection({ from: $from.start(), to: from }); continue; }
     if (!view.someProp('handleTextInput', (take) => take(view, from, to, key, () => view.state.tr.insertText(key, from, to)))) view.dispatch(view.state.tr.insertText(key, from, to));
   }

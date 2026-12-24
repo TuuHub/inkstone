@@ -492,6 +492,6 @@ export const ButtonNode = Node.create({
 });
 
 export const cardNodes = (files: Partial<FileOptions> = {}) => [GalleryNode, VideoNode, AudioNode, FileNode.configure(files), BookmarkNode, EmbedNode, CalloutNode, ToggleNode, ButtonNode];
-/** Blocks whose content is the line under or in them. Enter leaves one, and none of them is an empty line. A `widget` is a block for what inkstone-widgets makes, which is yours to bring. */
+/** Blocks whose content is the line under or in them. Enter leaves one, and none of them is an empty line. A `widget` is a block for what @tuuhub/inkstone/widgets makes, which is yours to bring. */
 export const LINED = new Set(['figure', 'gallery', 'video', 'audio', 'file', 'bookmark', 'embed', 'widget', 'callout', 'button']);
 export const CAPTIONED = new Set(['figure', 'gallery', 'video', 'bookmark', 'embed', 'widget']);

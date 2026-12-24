@@ -1,5 +1,5 @@
 // What operations answer is told in the OpenAPI document and in the types of
-// inkstone-client, both written from the code by packages/client/make.ts.
+// @tuuhub/inkstone/client, both written from the code by packages/client/make.ts.
 
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
