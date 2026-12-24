@@ -246,15 +246,16 @@ function Authors({ post, onChange }: { post: Post; onChange: (authors: string[])
   return <AuthorPick post={post} onChange={onChange} className="trait-is"><Names of={authorsOf(post, settings)} /></AuthorPick>;
 }
 
-export function AuthorPick({ post, onChange, className, title, children }: { post: Post; onChange: (authors: string[]) => void; className?: string; title?: string; children: React.ReactNode }) {
+export function AuthorPick({ post, onChange, className, children }: { post: Post; onChange: (authors: string[]) => void; className?: string; children: React.ReactNode }) {
   const settings = useSettings();
   const them = authorsOf(post, settings);
   const now = them.map(({ id }) => id);
   const label = [t('Author'), them.map(({ name }) => name || t('Untitled')).join(', ')].filter(Boolean).join(': ');
   return (
-    <Pop label={t('Author')} button={(props) => <button type="button" className={className} title={title} aria-label={label} {...props}>{children}</button>}>
+    <Pop label={t('Author')} button={(props) => <button type="button" className={className} aria-label={label} {...props}>{children}</button>}>
       {(close) => (
         <Menu
+          many
           onDone={close}
           items={[
             ...settings.authors.map((author) => ({
@@ -300,6 +301,7 @@ function Tongues({ post, others, settled, onChange }: { post: Post; others: stri
               id: `also-${code}`,
               label: t('{language} version', { language: languageName(code) }),
               checked: post.langs.includes(code),
+              many: true,
               apart: !settled && index === 0,
               run: () => onChange({ langs: post.langs.includes(code) ? post.langs.filter((other) => other !== code) : [...post.langs, code] }),
             })),

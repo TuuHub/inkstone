@@ -1115,10 +1115,10 @@ a.use:hover { background: var(--hover); }
 :root:not([data-font='sans']) .title, :root:not([data-font='sans']) .prose h2 { letter-spacing: 0; }
 textarea.title::placeholder { opacity: 0.45; }
 .column > h1:has(> .title) { margin-bottom: var(--space-6); }
-/* Small and grey, close to the title and well away from the text. */
-.meta { margin: calc(var(--space-2) - var(--space-6)) 0 var(--space-8); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* Close to the title and well away from the text. What can be changed is a capsule, and the sign in the first, not its edge, stands under the title. */
+.meta { --h: var(--size-m); --icon: 14px; --sides: calc(var(--h) * 3 / 8); margin: calc(var(--space-3) - var(--space-6)) calc(var(--sides) * -1) var(--space-8); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .meta:empty { display: none; }
-.title + .meta { margin-top: var(--space-2); }
+.title + .meta { margin-top: var(--space-3); }
 .facts { margin: calc(var(--space-3) - var(--space-6)) 0 var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); font: var(--font-ui); }
 .meta:not(:empty) + .facts { margin-top: calc(var(--space-4) - var(--space-8)); }
 .facts li { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; max-width: 100%; }
@@ -1158,15 +1158,13 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-grip:active { cursor: grabbing; }
 .ed-insert .button:is(:hover, [aria-expanded='true']) { color: var(--ink); }
 
-.meta button { display: inline-flex; align-items: center; gap: var(--space-1); margin: calc(var(--space-half) * -1) calc(var(--space-2) * -1); padding: var(--space-half) var(--space-2); border-radius: calc(var(--size-s) / 4); color: var(--ink-2); }
-.meta-for { display: inline-flex; align-items: center; gap: var(--space-1); }
-.meta-by { --near: calc(var(--size-s) / 4); display: inline-flex; align-items: center; gap: var(--near); min-width: 0; color: var(--ink-2); }
-.meta-by > * { display: inline-flex; align-items: center; gap: var(--near); min-width: 0; }
-.meta-by > button { margin: calc(var(--space-half) * -1) calc(var(--near) / -2); padding: var(--space-half) calc(var(--near) / 2); }
-.meta-by > :not(.meta-state):first-child { translate: -0.5px; }
-.meta-by .whose { --face: 14px; --over: 4px; }
-.meta-by .whose > .face { width: var(--face) !important; height: var(--face) !important; translate: none; }
-.meta button:hover { background: var(--hover); color: var(--ink); }
+.meta > * { display: inline-flex; align-items: center; gap: calc(var(--h) / 4); min-width: 0; max-width: 100%; min-height: var(--h); padding: 0 calc(var(--sides) + var(--space-half)) 0 var(--sides); }
+.meta > button { border-radius: calc(var(--h) / 2); background: var(--raise); box-shadow: var(--shadow-edge); color: var(--ink-2); white-space: nowrap; transition: background-color var(--quick), color var(--quick); }
+.meta > button:is(:hover, [aria-expanded='true']) { background: linear-gradient(var(--hover), var(--hover)) var(--raise); color: var(--ink); transition-duration: 0ms; }
+.meta > span + span { padding-inline-start: 0; }
+.meta .whose { --face: var(--icon); --over: 4px; }
+.meta .whose > .face { width: var(--face) !important; height: var(--face) !important; translate: none; }
+.meta .whose + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
 :root[data-font='mono'] .prose { font-size: calc(var(--words) - 1px); }
 .prose > * { margin: 0 0 0.9em; }
@@ -2414,7 +2412,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   :is(input, textarea):not(.title, .tag-page > .line > *, .block-page > header .line > *) { font-size: max(16px, calc(15px * var(--type))) !important; }
   /* So what stands beside such a field over a text goes with it. */
   :is(.meta, .facts) { font: var(--font-touch-second); }
-  .meta-by .whose { --face: 16px; }
+  .meta { --h: var(--size-l); --icon: 16px; }
   :is(.dialog-block .button, .want > .button, .fill-picture .button) { --h: var(--size-finger); }
   .sites { --h: var(--size-finger); --round: calc(var(--h) / 2); --sides: var(--space-4); }
   /* What scrolls is as high as a finger needs, over the edges of what is seen of it. */
@@ -2453,9 +2451,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .ed-bar form button { padding: 0 10px; }
   .ed-bar-kind .icon:last-child { display: none; }
   .ed-bar-line { margin: 0 2px; }
-  .meta { column-gap: var(--space-3); }
-  .meta button { position: relative; }
-  .meta button::before { content: ''; position: absolute; inset: -6px 0; }
+  .meta > button { position: relative; }
+  .meta > button::before { content: ''; position: absolute; inset: -6px 0; }
   /* Nothing hovers here, so what waits for a pointer cannot. */
   .credit .button { opacity: 1; }
   .cover .ed-tools { opacity: 1; visibility: visible; }

@@ -1347,9 +1347,15 @@ test('over a text there is a way back, and under its title only who and how far'
   await expect(textOf(page)).toBeVisible();
   // How long it is stands in the corner, and what adds a cover comes with the pointer.
   await expect(page.locator('.length')).toHaveText(/^[\d,]+ words$/u);
-  // A face and a word: whose it is, and how far along.
-  await expect(page.locator('.meta')).toHaveText('Revising');
-  await expect(page.locator('.meta').getByRole('button', { name: 'Author: Ada' })).toBeVisible();
+  // Whose it is, and how far along.
+  await expect(page.locator('.meta > *')).toHaveText(['Ada', 'Revising']);
+  // Several can have written it: the menu waits for the next one.
+  await page.locator('.meta').getByRole('button', { name: 'Author: Ada' }).click();
+  for (const name of ['Wren', 'Bea']) await page.getByRole('menuitemcheckbox', { name }).click();
+  await expect(page.getByRole('menuitemcheckbox', { checked: true })).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(page.locator('.meta > *').first()).toHaveText('Ada, Wren, and Bea');
   const add = page.getByRole('button', { name: 'Add cover' });
   await page.mouse.move(5, 5);
   await expect(add).toHaveCSS('opacity', '0');

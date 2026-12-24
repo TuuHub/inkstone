@@ -62,12 +62,12 @@ function items(world: World, post: Post): MenuItem[] {
 }
 
 /** The word for how a draft stands, and behind it the others it could be. */
-export function StageWord({ post, fixed, className, plain, bare }: { post: Post; /** Only to be read here. */ fixed?: boolean; className?: string; /** In place of its sign, where it has none. */ plain?: React.ReactNode; /** Only the word. */ bare?: boolean }) {
+export function StageWord({ post, fixed, className, plain }: { post: Post; /** Only to be read here. */ fixed?: boolean; className?: string; /** In place of its sign, where it has none. */ plain?: React.ReactNode }) {
   const world = useWorld();
   const sign = useSign(post);
   const words = useStandingWords(post);
   // Where nobody says how far along a draft is, it has no sign of it either.
-  const shown = <>{bare ? null : sign !== 'writing' || hasSteps(roomOf(world, post)) ? <Dot state={sign} /> : plain}{words}</>;
+  const shown = <>{sign !== 'writing' || hasSteps(roomOf(world, post)) ? <Dot state={sign} /> : plain}{words}</>;
   if (fixed) return <span className={className}>{shown}</span>;
   return (
     <Pop label={t('Status')} button={(props) => <button type="button" className={className} {...props}>{shown}</button>}>

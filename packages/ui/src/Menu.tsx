@@ -23,6 +23,8 @@ export interface MenuItem {
   more?: MenuItem[];
   /** One of the few that are used most: on a phone a button over the rest. */
   tile?: boolean;
+  /** Others can be checked as well, so the menu stays open for them. */
+  many?: boolean;
   /** How many of them there are. */
   count?: number;
   run?: () => void;
@@ -53,7 +55,7 @@ function Beside({ row, name, items, onDone, onBack }: { row: HTMLElement; name: 
   );
 }
 
-/** `many`: more than one of them can be checked. */
+/** `many`: more than one of them can be checked, and it stays open meanwhile. */
 export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () => void; many?: boolean }) {
   const root = React.useRef<HTMLDivElement>(null);
   const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
@@ -70,7 +72,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
       key={item.id}
       data-id={item.id}
       type="button"
-      role={item.checked === undefined ? 'menuitem' : many ? 'menuitemcheckbox' : 'menuitemradio'}
+      role={item.checked === undefined ? 'menuitem' : item.many ?? many ? 'menuitemcheckbox' : 'menuitemradio'}
       aria-checked={item.checked}
       aria-haspopup={item.more ? 'menu' : undefined}
       aria-expanded={item.more ? beside?.id === item.id : undefined}
@@ -89,7 +91,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
       }}
       onClick={(event) => {
         if (item.more) { setBeside({ id: item.id, row: event.currentTarget }); return; }
-        onDone();
+        if (item.checked === undefined || !(item.many ?? many)) onDone();
         item.run?.();
       }}
     >

@@ -25,7 +25,7 @@ import { Facts } from './Facts.tsx';
 import { FindBar, isSought, useSought } from './FindBar.tsx';
 import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
-import { Area, Face, lengthOf, useSign } from './parts.tsx';
+import { Area, lengthOf, Names, useSign } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
 import { useQuiet } from './quiet.ts';
 import { Paper } from './paper/Paper.tsx';
@@ -361,10 +361,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             <p className="meta">
               <Byline post={post} fixed={!writes} />
               {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}
-              {speaksFor.length > 0 && <span className="meta-for"><Icon name="bot" />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
+              {speaksFor.length > 0 && <span><Icon name="bot" />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
               {begins && <Follows post={post} bare={narrow} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
-              {post.keptAs && <span className="meta-for">{post.keptAs === 'template' ? t('{n}, {date} and {author} are filled in when used') : t('{date} and {author} are filled in when used')}</span>}
+              {post.keptAs && <span>{post.keptAs === 'template' ? t('{n}, {date} and {author} are filled in when used') : t('{date} and {author} are filled in when used')}</span>}
             </p>
             <Facts post={post} fixed={!writes} onDown={toText} />
             {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
@@ -475,7 +475,7 @@ function Path({ post }: { post: Post }) {
   );
 }
 
-/** Whose it is, as a face, and how far along: the panel is not always open. Without a word for that the name stands there. */
+/** Whose it is, and how far along: the panel is not always open. */
 function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixed: boolean }) {
   const { sync } = useWorld();
   const settings = useSettings();
@@ -483,16 +483,14 @@ function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixe
   const sign = useSign(post);
   const authors = room.kind === 'notes' ? [] : authorsOf(post, settings);
   const says = !post.live && tellsState(room) && (hasSteps(room) || sign !== 'writing');
-  const names = listed(authors.map(({ name }) => name || t('Untitled')));
-  const faces = <><span className="whose">{authors.map((author) => <Face key={author.id} of={author} size={16} />)}</span>{!says && names}</>;
-  if (!authors.length && !says) return null;
+  const whose = <Names of={authors} />;
   return (
-    <span className="meta-by">
+    <>
       {authors.length > 0 && (fixed || (!post.authors.length && isLent(post.space))
-        ? <span title={names}>{faces}</span>
-        : <AuthorPick post={post} onChange={(ids) => sync.update('post', post.id, { authors: ids })} title={names}>{faces}</AuthorPick>)}
-      {says && <StageWord post={post} fixed={fixed || Boolean(post.archivedAt)} bare className="meta-state" />}
-    </span>
+        ? <span>{whose}</span>
+        : <AuthorPick post={post} onChange={(ids) => sync.update('post', post.id, { authors: ids })}>{whose}</AuthorPick>)}
+      {says && <StageWord post={post} fixed={fixed || Boolean(post.archivedAt)} className="meta-state" />}
+    </>
   );
 }
 
@@ -549,7 +547,7 @@ function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; 
   if (all.length < 2) return null;
   if (narrow) {
     return (
-      <Pop label={t('Language')} button={(props) => <button type="button" aria-label={`${t('Language')} ${ownName(lang)}`} {...props}><Icon name="tongue" /><span lang={lang}>{ownName(lang)}</span><Icon name="down" small /></button>}>
+      <Pop label={t('Language')} button={(props) => <button type="button" aria-label={`${t('Language')} ${ownName(lang)}`} {...props}><Icon name="tongue" /><span lang={lang}>{ownName(lang)}</span></button>}>
         {(close) => <Menu onDone={close} items={all.map((code) => ({ id: code, label: ownName(code), checked: code === lang, run: () => go(to.text(post, code)) }))} />}
       </Pop>
     );
