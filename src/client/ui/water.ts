@@ -209,7 +209,9 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, { rests = () =>
   const begun = performance.now();
   // As if it had been lying there a while.
   const since = goesOn ? STILL_AT : 4;
-  wanted.clock = () => (performance.now() - begun) / 1000 + since;
+  // Time stands still while it rests, or it would jump when it goes on.
+  let rested = 0;
+  wanted.clock = () => (performance.now() - begun - rested) / 1000 + since;
   wanted.fell = goesOn ? LONG_AGO : wanted.clock() + 0.25;
   const pointer = { x: 0, y: 0, push: 0, much: 0 };
   let [frame, last, much, fine, slow] = [0, begun, still || goesOn ? wanted.ink : 0, 1, 0];
@@ -220,7 +222,7 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, { rests = () =>
     last = now;
     frame = requestAnimationFrame(draw);
     // Nobody sees how it gets there.
-    if (rests()) { if (goesOn) much = wanted.ink; return; }
+    if (rests()) { if (goesOn) { much = wanted.ink; rested += took; } return; }
     // Not counted while the page was away, nor for a single hiccup.
     slow = took > 250 ? 0 : slow * 0.94 + took * 0.06;
     if (slow > SLOW_MS && fine > FEWEST) { fine = Math.max(FEWEST, fine * 0.75); slow = 0; }
