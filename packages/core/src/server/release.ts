@@ -9,12 +9,11 @@ import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { fieldsFor, fieldsOf, type FieldValue } from '../shared/fields.ts';
 import { authorLook } from '../shared/face/address.ts';
 import { addressOf, authorsOf, bodyId, byPlace, hasNews, inLang, isByHand, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
-import { former, lead } from './addresses.ts';
 import type { Audio } from '../shared/speech.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Heading } from './headings.ts';
-import type { Links } from './links.ts';
+import type { Out } from './out.ts';
 import type { Outlets } from './outlets.ts';
 import { looksIn } from './people.ts';
 import type { Sites } from './sites.ts';
@@ -113,7 +112,7 @@ export class Releases {
     private sites: Sites,
     private outlets: Outlets,
     private speech: Speech,
-    private links: Links,
+    readonly out: Out,
     private times = { every: 4_000, late: 12 * 60_000 },
   ) {}
 
@@ -145,7 +144,7 @@ export class Releases {
       const post = this.store.get('post', id);
       if (!post?.live || Object.values(content.texts).every(({ blocks }) => blocks) || hasNews(post, revisions)) continue;
       await this.ready(post);
-      this.store.db.query('UPDATE published SET content = ? WHERE post = ? AND content = ?').run(JSON.stringify(this.compose(post, content.release, content.updatedAt)), id, was);
+      if (JSON.stringify(this.out.whole(id)) === was) this.out.change(id, this.compose(post, content.release, content.updatedAt));
     }
   }
 
@@ -208,7 +207,7 @@ export class Releases {
     this.done.set(id, turn);
     const { release, url } = this.record(post, texts, by);
     this.begin(release, { post: id, space: post.space, kind: 'publish', by, url, before, ...(asker && asker !== by ? { asker } : {}) });
-    if (this.addresses(id) !== stood) this.tell(this.links.to(id));
+    if (this.addresses(id) !== stood) this.tell(this.out.leadingTo(id));
     this.speech.followUp(post, by, () => { void this.sound(id); });
     return { release };
   }
@@ -277,11 +276,8 @@ export class Releases {
     const { publishedAt } = content;
     const out = { ...post, publishedAt };
     const url = content.texts[post.lang]!.url;
-    this.store.db.query('INSERT INTO published (post, space, release, slug, content, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (post) DO UPDATE SET space = excluded.space, release = excluded.release, slug = excluded.slug, content = excluded.content, at = excluded.at')
-      .run(id, post.space, release, post.slug, JSON.stringify(content), now);
-    lead(this.store.db, post.space, post.slug, id);
-    const revisions = this.store.revisions();
-    const bodies = Object.fromEntries(Object.entries(revisions).filter(([body]) => body === id || body.startsWith(`${id}:`)));
+    this.out.put(post.space, content);
+    const bodies = this.store.newest(id);
     for (const { lang, rev } of texts) if (bodies[bodyId(post, lang)]) bodies[bodyId(post, lang)] = rev;
     this.store.set('post', id, {
       // Should it ever be a draft again, it is one like any other.
@@ -305,7 +301,7 @@ export class Releases {
   redraw(only?: string): string[] {
     const all = this.outdated(only);
     this.store.db.transaction(() => {
-      for (const { row, content } of all) this.store.db.query('UPDATE published SET content = ? WHERE post = ?').run(JSON.stringify(content), row.post);
+      for (const { row, content } of all) this.out.change(row.post, content);
     })();
     this.tell(all.map(({ row, content }) => ({ ...row, slug: content.slug })));
     return all.map(({ row }) => row.post);
@@ -313,8 +309,8 @@ export class Releases {
 
   /** Where readers find a post, in all its languages. */
   private addresses(id: string): string {
-    const row = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(id);
-    return row ? Object.entries((JSON.parse(row.content) as Published).texts).map(([lang, { url }]) => `${lang} ${url}`).sort().join('\n') : '';
+    const out = this.out.get(id);
+    return out ? Object.entries(out.texts).map(([lang, { url }]) => `${lang} ${url}`).sort().join('\n') : '';
   }
 
   /** Their sites hear that these look different, though nobody published them again. */
@@ -338,7 +334,7 @@ export class Releases {
     const row = post.live && this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(post.id);
     const text = row ? (JSON.parse(row.content) as Published).texts[lang] : null;
     const body = bodyId(post, lang);
-    if (!text || (this.store.revisions()[body] ?? 0) !== (post.live!.bodies[body] ?? 0) || inLang(post, 'title', lang) !== text.title) return null;
+    if (!text || this.store.revOf(body) !== (post.live!.bodies[body] ?? 0) || inLang(post, 'title', lang) !== text.title) return null;
     const now = this.speech.audio(post, lang, this.texts.read(this.store.doc(body)));
     return !now ? 'none' : now.url === text.audio?.url ? 'same' : 'other';
   }
@@ -360,7 +356,7 @@ export class Releases {
       return [lang, node ? withAudio(text, this.speech.audio(out.post, lang, node), lang, shown) : text];
     })) };
     if (JSON.stringify(next) === row.content) return false;
-    this.store.db.query('UPDATE published SET content = ? WHERE post = ?').run(JSON.stringify(next), id);
+    this.out.change(id, next);
     const trouble = await this.outlets.send(row.space, [id], `Read out: ${out.post.title || out.post.slug}`) ?? await this.call(row.space, { event: 'speech', posts: [{ id, slug: content.slug }] });
     if (trouble) console.error('speech', trouble);
     return true;
@@ -371,10 +367,10 @@ export class Releases {
     const post = this.store.get('post', id);
     if (!post?.live) return null;
     const release = newId();
-    this.store.db.query('DELETE FROM published WHERE post = ?').run(id);
+    this.out.drop(id);
     this.store.set('post', id, { status: 'draft', live: null, asked: null, due: null }, by);
     this.begin(release, { post: id, space: post.space, kind: 'unpublish', by, url: post.live.url, before: isListed(post) });
-    this.tell(this.links.to(id));
+    this.tell(this.out.leadingTo(id));
     return { release };
   }
 
@@ -398,8 +394,8 @@ export class Releases {
 
   private begin(id: string, fields: Pick<Release, 'post' | 'space' | 'kind' | 'by' | 'url' | 'before' | 'asker'>): void {
     let { before } = fields;
-    for (const earlier of this.store.list('release')) {
-      if (earlier.post !== fields.post || earlier.state === 'live' || earlier.state === 'replaced') continue;
+    for (const earlier of this.store.by('release', 'post', fields.post)) {
+      if (earlier.state === 'live' || earlier.state === 'replaced') continue;
       // That one never got there, so readers have what they had before it.
       if (earlier.before !== undefined) before = earlier.before;
       this.settle(earlier.id, 'replaced', null);
@@ -495,9 +491,13 @@ export class Releases {
 
   /** The latest first, or in the order they were put in, each right before what lies under it. */
   published(space = MAIN): Published[] {
-    const all = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE space = ?').all(space)
-      .map((row) => this.withFormer(space, JSON.parse(row.content) as Published))
-      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+    return this.listed(space).map((post) => ({ ...post, ...this.whole(post.id, space)!, ...('under' in post ? { under: post.under } : {}) }));
+  }
+  /** The same without their words. */
+  listed(space = MAIN): Published[] {
+    const all = this.out.in(space)
+      .map((post) => this.withFormer(space, post))
+      .sort((a, b) => (a.publishedAt === b.publishedAt ? 0 : b.publishedAt.localeCompare(a.publishedAt)));
     const kept = this.store.get('space', space);
     if (!kept || !isByHand(kept)) return all;
     const out = new Map(all.map((post) => [post.id, post]));
@@ -511,14 +511,17 @@ export class Releases {
   }
 
   private withFormer(space: string, post: Published): Published {
-    return { ...post, former: former(this.store.db, space, post) };
+    return { ...post, former: this.out.former(space, post) };
+  }
+  whole(id: string, space: string): Published | null {
+    const post = this.out.whole(id);
+    return post && this.withFormer(space, post);
   }
 
   /** By its id or its address, or one that it had: whoever asks sees by its `slug` that it has moved. */
   publishedAs(name: string, space = MAIN): Published | null {
-    const row = this.store.db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE space = ?1 AND (post = ?2 OR slug = ?2) ORDER BY post = ?2 DESC').get(space, name)
-      ?? this.store.db.query<{ content: string }, [string, string]>('SELECT content FROM published JOIN addresses USING (space, post) WHERE space = ?1 AND addresses.slug = ?2').get(space, name);
-    return row ? this.withFormer(space, JSON.parse(row.content) as Published) : null;
+    const id = this.out.whose(name, space);
+    return id === null ? null : this.whole(id, space);
   }
 }
 

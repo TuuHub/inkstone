@@ -11,7 +11,7 @@ import { PAPERS } from '../shared/attachments.ts';
 import { TRASH_DAYS } from '../shared/model.ts';
 import type { Kind } from '../shared/usage.ts';
 import type { Part } from '../shared/crop.ts';
-import type { Database } from './db.ts';
+import { watch, type Database, type Watched } from './db.ts';
 import { bucketFrom, BucketTrouble, hosted, S3, type Bucket, type BucketField, type BucketInput } from './s3.ts';
 
 const TYPES: Record<string, string> = {
@@ -173,7 +173,17 @@ export class Files {
   /** Files on their way out. The same one can come in again only once it is gone. */
   private dropping: Promise<unknown> = Promise.resolve();
 
-  constructor(private db: Database, private ground: Ground, private fixed: Bucket | null, private origin: string) {}
+  private db: Watched;
+  constructor(db: Database, private ground: Ground, private fixed: Bucket | null, private origin: string) { this.db = watch(db); }
+
+  /** Another word whenever an address that readers are given may be another one. */
+  changed(): string {
+    const buckets = this.db.turn('buckets');
+    if (this.reach.turn !== buckets) this.reach = { turn: buckets, any: Boolean(this.fixed?.public) || this.db.query("SELECT 1 FROM buckets WHERE public IS NOT NULL AND public <> ''").get() !== null };
+    // Only then does it say where each of them lies.
+    return this.reach.any ? `${buckets}:${this.db.turn('files')}` : `${buckets}`;
+  }
+  private reach = { turn: -1, any: false };
 
   // --- Where they lie ------------------------------------------------------------
 

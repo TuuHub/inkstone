@@ -26,6 +26,8 @@ bun run test:models    # what may happen in any order, and what holds for all th
 
 What goes wrong only in one order out of many, or for one input out of all, has a model or a proof in `tests/model`; `tests/models.ts` says of what kinds. Each says at its top what it covers and what it does not. Each also has a mistake in a `*.mistakes.ts` that it has to find, so that nobody trusts one that cannot fail. What is wrong in the code today stands there under `known`, and in the tests as `test.failing`: whoever mends it is told to take it out.
 
+`bun tests/load/fill.ts <folder> 10000` makes a library of ten thousand posts, and `bun tests/load/ask.ts <folder>` starts a server on a copy of it and says what readers, sites, browsers and agents cost it. Compare with `--cwd <another checkout>` before and after a change to what many ask for. It takes [wrk](https://github.com/wg/wrk).
+
 ## Adding a package
 
 - First look whether the browser, Bun or something already in `package.json` does it. A few lines of our own are better than a package for a few lines.

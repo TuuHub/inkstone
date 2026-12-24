@@ -12,11 +12,12 @@ import { Browser, line, Place, plain, state, swap, until, words, write, type Tab
 /** The same storm for the same seed, as far as the timing allows. */
 const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 
-export async function storm(seed: number, steps = 220): Promise<{ words: number; deleted: number; versions: number; restarts: number; beside: number; aside: number; thrown: number }> {
+export async function storm(seed: number, steps = 220): Promise<{ words: number; deleted: number; versions: number; restarts: number; beside: number; aside: number; thrown: number; trusted: number }> {
   const random = dice(seed);
   const pick = <T>(from: T[]): T => from[Math.floor(random() * from.length)]!;
   const place = await new Place().start();
-  const browsers = [new Browser(place), new Browser(place), new Browser(place)];
+  const device = () => new Browser(place, undefined, true);
+  const browsers = [device(), device(), device()];
   for (const browser of browsers) await browser.open();
   const first = [...browsers[0]!.tabs][0]!;
   const posts = [first.sync.createPost({ title: 'A' })];
@@ -31,8 +32,13 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
   let count = 0;
   let restarts = 0;
   let thrown = 0;
+  const late: Tab[] = [];
   /** Its own, so that all else is as it was before anything was thrown out. */
   const fate = dice(seed + 7777);
+  /** Whether a text is written in where somebody looks at it, or by a tab that shows another. */
+  const eyes = dice(seed + 4242);
+  /** When somebody comes with a new device. */
+  const comers = dice(seed + 1313);
   try {
     for (let step = 0; step < steps; step += 1) {
       const browser = pick(browsers);
@@ -42,7 +48,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       const roll = random();
       if (roll < 0.62 && known.length) {
         const post = pick(known);
-        const doc = await tab.text(post);
+        const doc = await tab.text(post, eyes() < 0.6);
         const fragment = doc.getXmlFragment('default');
         // All as long as each other, so that none is found inside another.
         const word = `w${String(count += 1).padStart(3, '0')}`;
@@ -75,7 +81,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
           }
         }
       } else if (roll < 0.68 && known.length) {
-        const doc = await tab.text(pick(known));
+        const doc = await tab.text(pick(known), eyes() < 0.6);
         const fragment = doc.getXmlFragment('default');
         if (fragment.length > 1) {
           const at = Math.floor(random() * fragment.length);
@@ -119,6 +125,11 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
         const there = sync.posts.filter(({ id }) => homes.has(id));
         if (there.length) { sync.remove('post', there[Math.floor(fate() * there.length)]!.id); thrown += 1; }
       } else if (end < 0.06 && place.up) for (const { id } of place.store.trash()) place.store.restore(id, 'owner');
+      if (comers() < 0.02 && browsers.length < 6) {
+        const next = device();
+        browsers.push(next);
+        await next.open();
+      }
       if (random() < 0.5) await Bun.sleep(random() * 40);
     }
     if (!place.up) await place.start();
@@ -135,19 +146,30 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
     try {
       if (place.store.trash().length || thrown) await quiet();
       for (const { id } of place.store.trash()) place.store.restore(id, 'owner');
-      for (const tab of tabs()) for (const body of bodies) void tab.text(body);
+      for (const tab of tabs()) for (const body of bodies) void tab.text(body, false);
       await quiet();
     } catch (error) {
       throw new Error(`Seed ${seed}: ${String(error)}\n${state(...tabs())}`);
     } finally { clearInterval(nudge); }
+    // One that comes last has all of it on its disk without opening anything.
+    late.push(await device().open());
+    const { sync: last } = late[0]!;
+    await until(() => last.status === 'synced' && last.lacks === 0, 'the last to have it all', 15_000);
+    const isOnDisk = async ({ sync }: Tab, body: string, whose: string) => {
+      const [doc, now] = [new Y.Doc(), place.text(body)];
+      for (const update of (await (sync as unknown as { disk: { text(body: string): Promise<{ updates: Uint8Array[] }> } }).disk.text(body)).updates) Y.applyUpdate(doc, update);
+      if (words(doc) !== now) throw new Error(`Seed ${seed}: ${whose} and the server disagree about ${body}\n${words(doc)}\n${now}`);
+    };
     let versions = 0;
     let aside = 0;
     const missing: string[] = [];
     for (const body of bodies) {
       const now = place.text(body);
+      await isOnDisk(late[0]!, body, 'a new browser');
       for (const tab of tabs()) {
-        const there = words(await tab.text(body));
-        if (there !== now) throw new Error(`Seed ${seed}: a browser and the server disagree about ${body}\n${there}\n${now}`);
+        const there = await tab.text(body, false);
+        // Whoever does not look at it hears of it a moment later.
+        await until(() => words(there) === now).catch(() => { throw new Error(`Seed ${seed}: a browser and the server disagree about ${body}\n${words(there)}\n${now}`); });
       }
       const kept = place.store.versions(body).map(({ id }: { id: number }) => words(place.store.docFrom(place.store.version(id).state)));
       versions += kept.length;
@@ -165,9 +187,18 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
     for (const [tag, is] of tags) if (record.tags.includes(tag) !== (is === 'on')) missing.push(`${tag} is not ${is}`);
     for (const { sync } of tabs()) if (sync.posts.find(({ id }) => id === posts[0])?.title !== record.title) throw new Error(`Seed ${seed}: a browser and the server disagree about the title`);
     if (missing.length) throw new Error(`Seed ${seed}: lost ${missing.join(', ')}\n${record.title}\n${margin.join('\n')}`);
-    return { words: written.size, deleted: deleted.size, versions, restarts, beside: margin.length, aside, thrown };
+    // Each that was there all along has it on its disk too, whatever it was told on coming back, and once more after that.
+    let trusted = 0;
+    for (const browser of browsers) for (let twice = 0; twice < 2; twice += 1) {
+      for (const tab of [...browser.tabs]) tab.kill();
+      const tab = await browser.open();
+      await until(() => tab.sync.status === 'synced' && tab.sync.lacks === 0, 'one that comes back to have it all', 15_000);
+      if (tab.told.some(({ type, whole }) => type === 'since' && whole)) trusted += 1;
+      for (const body of bodies) await isOnDisk(tab, body, 'one that came back');
+    }
+    return { words: written.size, deleted: deleted.size, versions, restarts, beside: margin.length, aside, thrown, trusted };
   } finally {
-    for (const browser of browsers) for (const tab of [...browser.tabs]) tab.kill();
+    for (const tab of [...browsers.flatMap(({ tabs }) => [...tabs]), ...late]) tab.kill();
     place.stop();
   }
 }

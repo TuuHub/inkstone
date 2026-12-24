@@ -47,11 +47,7 @@ jobs:
       - run: bun install --frozen-lockfile
       # The same as in the image.
       - name: restic and rclone
-        run: |
-          for tool in restic:/usr/bin/restic rclone:/usr/local/bin/rclone; do
-            image=$(awk -v name="${tool%%:*}" '$1 == "FROM" && $4 == name { print $2 }' Dockerfile)
-            sudo docker cp "$(docker create "$image"):${tool#*:}" /usr/local/bin/
-          done
+        run: sudo docker build --target drives --output /usr/local .
       # Signing in to a drive needs this one, which any connection of the machine could be given.
       - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=53682
       - run: bun test tests/drive.test.ts

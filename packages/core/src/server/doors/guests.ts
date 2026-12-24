@@ -3,7 +3,6 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
 import type { House } from '../app.ts';
-import { hash } from '../auth.ts';
 import type { Lent } from '../guests.ts';
 import { Sight } from '../people.ts';
 import { done, json, no, sent } from './door.ts';
@@ -12,7 +11,7 @@ interface GuestEnv { Variables: { note: Lent } }
 /** Said too quickly after the last one, or not said well. */
 const wrong = (what: string) => no(what === 'pace' ? 429 : 400, what);
 
-export const guests = ({ config, store, songs, guests: visitors, whoIs }: House) => {
+export const guests = ({ config, store, songs, guests: visitors, ready, whoIs }: House) => {
   const shared: MiddlewareHandler<GuestEnv, '/:key'> = async (c, next) => {
     const note = visitors.lent(c.req.param('key'), c.req.query('page'));
     if (!note) return no(404, 'gone');
@@ -27,15 +26,19 @@ export const guests = ({ config, store, songs, guests: visitors, whoIs }: House)
   return new Hono<GuestEnv>()
     .get('/:key', shared, (c) => {
       const note = c.get('note');
-      const answer = JSON.stringify({
-        ...visitors.read(note, visitors.guestOf(c.req.raw)),
-        library: { directives: config.directives, code: config.code, blocks: store.list('block'), songSources: config.songSources.map(({ key, label, address }) => ({ key, label, address: address.source })) },
-        // Somebody who writes here finds the way back.
-        ...(writesHere(c) ? { own: note.post.id } : {}),
+      const guest = visitors.guestOf(c.req.raw);
+      const own = writesHere(c);
+      return ready.give(c.req.raw, `note ${note.shared.key} ${note.post.id} ${own} ${guest?.id ?? ''}`, (led) => visitors.turn(note, led), () => {
+        const led = new Set<string>();
+        const body = JSON.stringify({
+          ...visitors.read(note, guest, led),
+          library: { directives: config.directives, code: config.code, blocks: store.list('block'), songSources: config.songSources.map(({ key, label, address }) => ({ key, label, address: address.source })) },
+          // Somebody who writes here finds the way back.
+          ...(own ? { own: note.post.id } : {}),
+        });
+        const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-cache', 'X-Robots-Tag': 'noindex' };
+        return { headers, body, of: [...led], isTheirs: guest !== null };
       });
-      const tag = `"${hash(answer).slice(0, 24)}"`;
-      const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-cache', ETag: tag, 'X-Robots-Tag': 'noindex' };
-      return c.req.header('if-none-match')?.replace(/^W\//u, '') === tag ? new Response(null, { status: 304, headers }) : new Response(answer, { headers });
     })
     .post('/:key/open', shared, async (c) => {
       const said = visitors.tryCode(c.get('note').shared, (await sent<{ code: unknown }>(c)).code);

@@ -382,11 +382,13 @@ export class Auth {
     const key = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/iu)?.[1];
     if (!key) return null;
     const now = new Date();
-    const row = this.db.query<AgentRow, [string, string, string, number]>(
-      `UPDATE agents SET seen_at = ?1 WHERE hash = ?2
-        OR id = (SELECT agent FROM oauth_tokens WHERE hash = ?3 AND kind = 'access' AND expires_at > ?4)
-      RETURNING ${COLUMNS}`,
-    ).get(now.toISOString(), hash(key), hash(key), now.getTime());
-    return row && toAgent(row);
+    const row = this.db.query<AgentRow, [string, number]>(
+      `SELECT ${COLUMNS} FROM agents WHERE hash = ?1 OR id = (SELECT agent FROM oauth_tokens WHERE hash = ?1 AND kind = 'access' AND expires_at > ?2)`,
+    ).get(hash(key), now.getTime());
+    if (!row) return null;
+    const seenAt = now.toISOString();
+    // One that asks a hundred things is not written down a hundred times.
+    if (!row.seenAt || now.getTime() - Date.parse(row.seenAt) > NOTED_MS) this.db.query('UPDATE agents SET seen_at = ? WHERE id = ?').run(seenAt, row.id);
+    return toAgent({ ...row, seenAt });
   }
 }

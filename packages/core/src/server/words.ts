@@ -1,0 +1,109 @@
+// What the texts say in plain words, and which posts they lead to. Worked out
+// once for each time a text was changed and kept beside it, so that whoever
+// looks for something does not open every text there is.
+
+import type { Node } from '@tiptap/pm/model';
+
+import { postOfBody } from '../shared/model.ts';
+import { linkedIn } from '../shared/text/posts.ts';
+import type { Store } from './store.ts';
+import type { Texts } from './text.ts';
+
+/** To be counted up when the words of a text are found in another way. All of them are read anew then. */
+const HOW = 1;
+/** Of more than so many that nobody read yet it is not worth waiting for. */
+const FEW = 50;
+/** So long somebody who looks for a word waits for texts that were read before and changed since. */
+const A_WHILE_MS = 100;
+
+export class Words {
+  /** Which revision of each text was read. */
+  private read = { turn: -1, revs: new Map<string, number>() };
+  private left: string[] = [];
+  /** Those that may have been changed since they were read, of all that were written until `rev`. */
+  private behind = { heads: {}, revs: {}, rev: -1, bodies: new Set<string>() };
+
+  constructor(private store: Store, private texts: Texts, private origin: string) {}
+
+  private revs(): Map<string, number> {
+    const { db } = this.store;
+    if (this.read.turn !== db.turn('words')) {
+      const how = `${HOW} ${this.origin}`;
+      if (db.query<{ words: string | null }, []>('SELECT words FROM about').get()!.words !== how) {
+        db.transaction(() => {
+          for (const table of ['words', 'leads']) db.query(`DELETE FROM ${table}`).run();
+          db.query('UPDATE about SET words = ?').run(how);
+        })();
+      }
+      const all = db.query<{ body: string; rev: number }, []>('SELECT body, rev FROM words').all();
+      this.read = { turn: db.turn('words'), revs: new Map(all.map(({ body, rev }) => [body, rev])) };
+    }
+    return this.read.revs;
+  }
+  private isRead(body: string): boolean { return this.read.revs.get(body) === this.store.heads.all.get(body); }
+  /** Those that were changed since. */
+  private old(): string[] {
+    const { store } = this;
+    const [heads, revs] = [store.heads.all, this.revs()];
+    // Either was read anew, so nothing is known of what was written meanwhile.
+    if (this.behind.heads !== heads || this.behind.revs !== revs) this.behind = { heads, revs, rev: -1, bodies: new Set() };
+    const { bodies } = this.behind;
+    for (const body of store.heads.since(this.behind.rev)) {
+      bodies.add(body);
+      this.behind.rev = heads.get(body)!;
+    }
+    // One in the trash may come back.
+    for (const body of bodies) if (this.isRead(body)) bodies.delete(body);
+    return [...bodies].filter((body) => store.has('post', postOfBody(body)));
+  }
+
+  /** Null for one that nobody can make out. It is not to keep anybody from finding the others. */
+  private nodeOf(state: Uint8Array): Node | null {
+    const doc = this.store.docFrom(state);
+    try { return this.texts.read(doc); } catch { return null; } finally { doc.destroy(); }
+  }
+
+  /** `until`: when to stop, if they are not all read by then. Gives those that are left. */
+  private look(bodies: string[], until = Infinity): string[] {
+    if (!bodies.length) return bodies;
+    const { db } = this.store;
+    const revs = this.revs();
+    let at = 0;
+    db.transaction(() => {
+      for (; at < bodies.length && performance.now() < until; at += 1) {
+        const body = bodies[at]!;
+        if (this.isRead(body) || !this.store.has('post', postOfBody(body))) continue;
+        const { rev, state } = this.store.body(body);
+        const node = this.nodeOf(state);
+        db.query('INSERT OR REPLACE INTO words (body, rev, text) VALUES (?, ?, ?)').run(body, rev, node?.textContent.toLowerCase() ?? '');
+        db.query('DELETE FROM leads WHERE body = ?').run(body);
+        if (node) for (const post of linkedIn(node, this.origin).keys()) db.query('INSERT INTO leads (post, body) VALUES (?, ?)').run(post, body);
+        revs.set(body, rev);
+      }
+    })();
+    this.read = { turn: db.turn('words'), revs };
+    return bodies.slice(at);
+  }
+
+  /** Texts with this in them, which is given in small letters. */
+  holding(word: string): Set<string> {
+    const revs = this.revs();
+    const old = this.old();
+    this.look(old.filter((body) => !revs.has(body)));
+    // While very many write, one of these may be found by what it said a moment ago.
+    this.look(old.filter((body) => revs.has(body)), performance.now() + A_WHILE_MS);
+    return new Set(this.store.db.query<{ body: string }, [string]>('SELECT body FROM words WHERE instr(text, ?) > 0').all(word).map(({ body }) => body));
+  }
+
+  /** Texts that lead to this post. `unread`: any of these may as well, as too many were not read. */
+  leadingTo(post: string): { known: string[]; unread: string[] } {
+    const old = this.old();
+    const unread = new Set(old.length > FEW ? old : this.look(old));
+    return { known: this.store.db.query<{ body: string }, [string]>('SELECT body FROM leads WHERE post = ?').all(post).flatMap(({ body }) => (unread.has(body) ? [] : [body])), unread: [...unread] };
+  }
+
+  /** Reads on for a moment, so that nobody has to wait for it later. */
+  readOn(ms: number): void { this.left = this.look(this.left, performance.now() + ms); }
+  /** What was written since has its turn as well. */
+  again(): void { if (!this.left.length) this.left = this.old(); }
+}
