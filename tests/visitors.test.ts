@@ -66,7 +66,19 @@ function browser(at: string, address: string = crypto.randomUUID()) {
       }
     };
   });
-  return { ask, me, library, jar };
+  /** What an agent would call the site. */
+  const asked = () => new Promise<unknown>((resolve, reject) => {
+    const socket = new RealSocket(`${at.replace('http', 'ws')}/sync`, { headers: { cookie: cookie() } } as unknown as string[]);
+    socket.onerror = () => reject(new Error('refused'));
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: 0, db: null, blocks: BLOCKS }));
+    socket.onmessage = ({ data }) => {
+      const message = typeof data === 'string' ? JSON.parse(data) : {};
+      if (message.type !== 'wants') return;
+      socket.close();
+      resolve((message.wants as { what: string; given: { name: string } }[]).find(({ what }) => what === 'set_settings')?.given.name);
+    };
+  });
+  return { ask, me, library, asked, jar };
 }
 const png = (size: number, first = 1) => new Blob([new Uint8Array(size).fill(first)], { type: 'image/png' });
 
@@ -111,8 +123,10 @@ test('what they say at the door is what it goes by', async () => {
   expect(await (await other.ask('GET', '/read/')).text()).toContain('<html lang="en"');
   expect((await other.library()).tags).toContain('Travel');
   expect((await one.library()).tags).toContain('旅行');
+  // The agent has thought of a name for this site.
+  expect([await one.asked(), await other.asked()]).toEqual(['漏雨的地方周刊', 'Leaks Weekly']);
   // Whatever else is sent does no harm.
-  expect(await browser(at).me({ site: { a: 1 }, name: null, avatar: 'x', lang: 'xx' })).toMatchObject({ in: true, name: 'Rain Check' });
+  expect(await browser(at).me({ site: { a: 1 }, name: null, avatar: 'x', lang: 'xx' })).toMatchObject({ in: true, name: 'Inkstone' });
 });
 
 test('the demo has its files once for all, and takes none', async () => {

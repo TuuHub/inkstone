@@ -115,7 +115,7 @@ const headOf = ({ title, about, at, more }: Told, origin: string) => [
 ].map(([kind, name, content]) => `<meta ${kind}="${name}" content="${quote(content!)}" />`).join('') + (at ? `<link rel="canonical" href="${at}" />` : '') + more;
 
 /** The language somebody reads, English where they do not say. */
-const tongueOf = (request: Request): Tongue => (/\b(?:zh|en)\b/iu.exec(request.headers.get('accept-language') ?? '')?.[0].toLowerCase() === 'zh' ? 'zh' : 'en');
+export const tongueOf = (request: Request): Tongue => (/\b(?:zh|en)\b/iu.exec(request.headers.get('accept-language') ?? '')?.[0].toLowerCase() === 'zh' ? 'zh' : 'en');
 
 const robots = (origin: string) => `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
 const sitemap = (origin: string) => {

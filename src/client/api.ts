@@ -181,7 +181,7 @@ export const api = {
   loginOptions: () => post<never>('login/options'),
   login: (answer: unknown) => post('login/passkey', answer),
   loginWith: (email: string, password: string) => post('login/password', { email, password }),
-  saveAccount: (said: { site?: string; name: string; email: string; avatar?: string }) => post<{ person: Person }>('account', said).then(({ person }) => person),
+  saveAccount: (said: { site?: string; name: string; email: string; avatar?: string; lang?: string }) => post<{ person: Person }>('account', said).then(({ person }) => person),
   keepFace: async (picture: Blob): Promise<string> => {
     const response = await fetch('/api/account/picture', { method: 'POST', headers: { 'Content-Type': picture.type }, body: picture });
     const data = await response.json().catch(() => ({})) as { url: string };

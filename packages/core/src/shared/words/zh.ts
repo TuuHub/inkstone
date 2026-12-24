@@ -3,7 +3,8 @@
 export const zh = {
   'A demo takes no files': '演示里不能上传文件',
   'Too many visitors right now, try again later': '当前访问人数较多，请稍后再试',
-  'Inkstone is a writing app that runs serverless or on your own server. This is a demo, so put in anything, only you will see it': 'Inkstone 是写作工具，可以无服务器部署，也可以装在自己的服务器上。这里是演示，随意填写，仅你可见',
+  'Inkstone is a writing app that runs serverless or on your own server': 'Inkstone 是写作工具，可以无服务器部署，也可以装在自己的服务器上',
+  'This is a demo, so put in anything, only you will see it': '这里是演示，随意填写，仅你可见',
   'Your name goes on posts. A demo needs no email and no password': '名字会显示在文章上。演示无需邮箱和密码',
   'Making an Inkstone of your own': '正在创建你的专属实例',
   'It is deleted once you are away for {n} hour|It is deleted once you are away for {n} hours': '离开 {n} 小时后会自动删除',
@@ -71,6 +72,7 @@ export const zh = {
   'Site name': '网站名称',
   'Continue': '继续',
   'Who writes {name}?': '{name}的作者',
+  'Who is writing?': '文章作者',
   'Your name goes on posts': '名字会显示在文章上',
   'Email': '邮箱',
   'Only to sign in with. Nothing is sent to it': '仅用于登录，不会发送邮件',

@@ -11,7 +11,12 @@ const DOOR = { timeout: 40_000 };
 
 test('somebody comes in by the door', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  // It has a name already, which the first letter typed would take the place of.
+  const site = page.getByLabel('Site name');
+  await expect(site).toHaveValue('Inkstone');
+  await expect(site).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Who is writing?' })).toBeVisible();
   await page.getByLabel('Your name').fill('Ada');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
@@ -397,7 +402,7 @@ test('a whole text pasted into the title of an empty post goes where it belongs'
 test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
-  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang: 'en' } });
   await page.goto('/p/demo-invite');
   await textOf(page).getByText('Saturday, 15 May 2027').dblclick({ position: { x: 170, y: 12 } });
   const bar = page.getByRole('toolbar', { name: 'Formatting' });
@@ -439,7 +444,7 @@ test('what is not filled in yet stays as it is when somebody opens the text, and
 });
 
 test('a text that is still on its way does not look like an empty one', async ({ page, baseURL }) => {
-  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang: 'en' } });
   // The texts come in frames of bytes, and all else in words.
   let come = () => { /* once there is something to let through */ };
   const late = new Promise<void>((done) => { come = done; });

@@ -2,7 +2,8 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import * as React from 'react';
 
 import { newLook } from '#core/shared/face/address.ts';
-import { chooseTongue, t, tongue, TONGUES } from '#core/shared/words.ts';
+import { NEW_SETTINGS } from '#core/shared/model.ts';
+import { chooseTongue, chosenTongue, t, tongue, TONGUES } from '#core/shared/words.ts';
 import { api, patiently, Refused, type Me } from './api.ts';
 import { FacePicker, Portrait } from './face/FacePicker.tsx';
 import { calmly, glides } from './keyboard.ts';
@@ -122,7 +123,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   React.useEffect(() => sessionStorage.removeItem(KEPT), []);
   const [went, setWent] = React.useState<Step | null>(me.in || me.demo ? before.went ?? null : null);
   const step = went ?? firstStep(me);
-  const [site, setSite] = React.useState(before.site ?? (me.demo ? me.name : ''));
+  const [site, setSite] = React.useState(before.site ?? (me.named ? '' : me.name));
   const [name, setName] = React.useState(before.name || (me.person?.name ?? ''));
   const [email, setEmail] = React.useState(me.person?.email || (before.email ?? ''));
   const [picked, setPicked] = React.useState(before.avatar);
@@ -167,6 +168,9 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (window.matchMedia('(min-width: 861px)').matches || document.documentElement.hasAttribute('data-keys')) {
       const input = [...form.current!.querySelectorAll('input')].find((one) => !one.value && !one.hidden);
       if (input) return input.focus({ preventScroll: true });
+      // A name that is there already goes with the first letter typed, or is taken with Enter.
+      const given = step === 'site' && form.current!.querySelector<HTMLInputElement>('input[name=site]');
+      if (given) { given.focus({ preventScroll: true }); return given.select(); }
     }
     if (!first_) form.current!.querySelector('h1')?.focus({ preventScroll: true });
   }, [step, busy, open]);
@@ -235,7 +239,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     });
     void attempt(async () => {
       if (step === 'you') {
-        await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, avatar });
+        await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, avatar, ...(chosenTongue() ? { lang: tongue } : {}) });
         setBusy(false);
         if (me.ways || !me.owner) onIn(); else turn('way');
         return;
@@ -259,6 +263,8 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const less = (words: string, does: () => void, more?: React.AriaAttributes) => <Button className="door-less" aria-disabled={busy || undefined} onClick={() => { if (!busy) does(); }} {...more}>{words}</Button>;
   const back = (to: Step) => less(t('Back'), () => turn(to));
   const called = site.trim() || me.name;
+  // Nobody writes Inkstone: it is what a site is called until it has a name of its own.
+  const whose = called === NEW_SETTINGS.name ? t('Who is writing?') : t('Who writes {name}?', { name: called });
   const host = me.people?.owner;
   // How far they may go in the one thing they were invited to.
   const reads = me.invited ? Object.values(me.places ?? {}).every(({ may }) => may !== 'write') : me.may === 'read' || me.may === 'suggest';
@@ -277,10 +283,10 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         ))}
       </div>
       <div className="door-well" ref={well} aria-hidden="true"><Stone ink={INK[step]} mark={open} /></div>
-      <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" key={step}>
+      <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" data-step={step} key={step}>
         {step === 'site' && (
           <>
-            <header><Title of={t('What is your site called?')} /><p>{me.demo ? t('Inkstone is a writing app that runs serverless or on your own server. This is a demo, so put in anything, only you will see it') : t('Readers see this. You can change it later')}</p></header>
+            <header><Title of={t('What is your site called?')} />{me.demo ? <><p>{t('Inkstone is a writing app that runs serverless or on your own server')}</p><p>{t('This is a demo, so put in anything, only you will see it')}</p></> : <p>{t('Readers see this. You can change it later')}</p>}</header>
             <Field label={t('Site name')} wrong={at('site')} name="site" maxLength={80} autoComplete="off" {...NO_SECRET} autoCapitalize="on" value={site} onChange={typing(setSite)} />
             <footer>{main(t('Continue'))}</footer>
           </>
@@ -288,7 +294,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         {step === 'you' && (
           <>
             {me.demo || me.owner
-              ? <header><Title of={t('Who writes {name}?', { name: called })} /><p>{me.demo ? t('Your name goes on posts. A demo needs no email and no password') : t('Your name goes on posts')}</p></header>
+              ? <header><Title of={whose} /><p>{me.demo ? t('Your name goes on posts. A demo needs no email and no password') : t('Your name goes on posts')}</p></header>
               : <header><p className="door-host">{host && <Portrait look={me.faces?.owner} size={24} />}{!host ? t('You are invited') : reads ? t('{name} shared this with you', { name: host }) : t('{name} invites you to write', { name: host })}</p><Title of={what}><Large>{what}</Large></Title></header>}
             <div className="door-you">
               <FacePicker look={avatar} size={FACE_PX} files={me.in} onChange={setPicked} />
