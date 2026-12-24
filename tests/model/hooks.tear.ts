@@ -44,8 +44,8 @@ function open() {
         () => undefined,
         () => undefined,
         (_url, headers, body) => {
-          const said = JSON.parse(body) as { type?: string; challenge?: string; eventId: string };
-          if (said.type) return Promise.resolve({ status: 200, text: body });
+          const said = JSON.parse(String(body)) as { type?: string; challenge?: string; eventId: string };
+          if (said.type) return Promise.resolve({ status: 200, text: String(body) });
           return new Promise((resolve) => {
             const at = Number(world.numbers.get(said.eventId));
             const tries = (world.tries.get(at) ?? 0) + 1;

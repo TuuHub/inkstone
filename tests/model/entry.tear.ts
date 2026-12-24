@@ -101,7 +101,7 @@ async function perform(world: World, act: Act): Promise<void> {
       await app.fetch(new Request(`${ORIGIN}/sync`, { headers: { cookie } }), { upgrade: (name) => { session = name; return new Response(); }, wait: () => undefined });
       if (!session) return;
       const line = {
-        id: crypto.randomUUID(), session, ready: false, many: false, here: null, closed: false, heard: [] as string[], cookie,
+        id: crypto.randomUUID(), session, ready: false, many: false, awake: 0, here: null, closed: false, heard: [] as string[], cookie,
         send(message: string | Uint8Array) { if (!this.closed && typeof message === 'string') this.heard.push(message); },
         close() { this.closed = true; app.leave(this); },
       };

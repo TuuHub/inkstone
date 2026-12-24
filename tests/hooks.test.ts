@@ -22,7 +22,7 @@ function place(waits = [1, 1]) {
   const calls: { name: string; answer: (status: number) => void }[] = [];
   const reached: number[] = [];
   const send: Send = (_url, headers, body) => {
-    if ((JSON.parse(body) as { type?: string }).type) return Promise.resolve({ status: 200, text: body });
+    if ((JSON.parse(String(body)) as { type?: string }).type) return Promise.resolve({ status: 200, text: String(body) });
     return new Promise((resolve) => { calls.push({ name: headers['webhook-id']!, answer: (status) => resolve({ status, text: '' }) }); });
   };
   const it = {
