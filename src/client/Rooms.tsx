@@ -1,14 +1,14 @@
 // Every space at once, laid out beside one another. It is the sidebar unfolded:
 // each group of it becomes a sheet, and folds up again when something is opened.
 // A space shows itself the way it is kept: posts by how far along they are, a
-// manual by its numbers, a diary by its days. Only notes and days say how they
+// manual by its numbers, and each with its day. Only notes and a diary say how they
 // begin, as their titles say little. The cover of a post is for the pointer.
 
 import { attachHoverCover } from '@bunizao/blocks/hover-cover';
 import * as React from 'react';
 
 import { authorsOf, bodyId, hasSteps, isByHand, isLent, tellsState, type Post, type Space } from '#core/shared/model.ts';
-import { t } from '#core/shared/words.ts';
+import { locale, t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { openMenu } from '#ui/Over.tsx';
 import { newPost, postMenu } from './actions.ts';
@@ -16,7 +16,7 @@ import { Portrait } from './face/FacePicker.tsx';
 import { Head, useLarge } from './Head.tsx';
 import { allows, titleOf, useGlimpses, usePosts, useSettings, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
-import { byDay, Dot, Face, inOrder, useSign } from './parts.tsx';
+import { byDay, dateOf, Dot, Face, inOrder, useSign } from './parts.tsx';
 import { prefer, turn, usePrefs } from './prefs.ts';
 import { go, Link, to } from './route.ts';
 import { useShell } from './shell.ts';
@@ -26,7 +26,7 @@ import { newLabel, spaceMenu } from './SpaceMenu.ts';
 import { arrange, byHeight, carriedPost, drag, dragSpace, moveTo, nameSpace, notesIn, place, SpaceIcon, spaceName, useDrop, useNamed, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
 import { inSmall } from './ui/Img.tsx';
-import { Button, Keys, Menu, moment, NARROW, Pop, useMedia } from './ui/ui.tsx';
+import { Button, Keys, Menu, NARROW, Pop, useMedia } from './ui/ui.tsx';
 
 /** What a space is turned by from what is usual for its kind: only notes say how they begin, under their title. */
 const turnOf = ({ kind, id }: Space) => `says:${kind}:${id}`;
@@ -35,6 +35,12 @@ const mostOf = ({ space, tells }: Kept) => (tells && space.kind === 'notes' ? 6 
 /** Sheets are never narrower than this, in px, and this far apart. */
 const LEAST = 280;
 const GAP = 16;
+
+// As short as it can be said: the day of this year, and of another one the month. A diary has its weekdays, as in its list.
+const inDay = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
+const inDiary = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', weekday: 'short' });
+const inYear = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short' });
+const dayIn = (at: string, diary: boolean) => { const date = new Date(at); return (date.getFullYear() !== new Date().getFullYear() ? inYear : diary ? inDiary : inDay).format(date).replace('日周', '日 周'); };
 
 interface Kept { space: Space; posts: Post[]; tells: boolean; lent?: boolean }
 
@@ -186,6 +192,7 @@ function Row({ post, space, tells, nth, lands }: { post: Post; space: Space; tel
     return byHeight(event);
   });
   const diary = space.kind === 'notes' && !isByHand(space) && !isLent(space.id);
+  const at = diary ? post.createdAt : dateOf(post);
   const stands = tellsState(space) && !(sign === 'writing' && !hasSteps(space));
   const under = byHand ? notesIn(posts, space.id, post.id) : [];
   const opening = under.length ? under.map((one) => titleOf(one)).join(' · ') : post.excerpt || glimpse?.opening || '';
@@ -197,12 +204,15 @@ function Row({ post, space, tells, nth, lands }: { post: Post; space: Space; tel
   const state = stands && !(numbered && sign === 'live') && <Dot state={sign} />;
   return (
     <li className="room-row" data-cover={cover ? inSmall(cover) : undefined} draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop} data-drop={drop['data-drop'] ?? lands}>
-      {numbered ? <span className="room-mark">{nth}</span> : diary ? <time className="room-mark" dateTime={post.createdAt} data-tip={moment(post.createdAt)}>{new Date(post.createdAt).getDate()}</time> : space.kind === 'site' ? <span className="room-mark">{state}</span> : null}
+      {numbered ? <span className="room-mark">{nth}</span> : space.kind === 'site' ? <span className="room-mark">{state}</span> : null}
       <div className="room-text">
-        <h3><Link data-over data-whole to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link></h3>
+        <div className="room-line">
+          <h3><Link data-over data-whole to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link></h3>
+          {numbered && state}
+          <time dateTime={at}>{dayIn(at, diary)}</time>
+        </div>
         {tells && (opening || unread) && <p data-unread={unread || undefined} lang={post.lang}>{opening}</p>}
       </div>
-      {numbered && state}
     </li>
   );
 }

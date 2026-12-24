@@ -1248,6 +1248,8 @@ test('all spaces lie side by side, are worked in there, and are the first page f
   await expect(page.locator('.side')).toBeHidden();
   // The names of the spaces are where the sidebar has them, and nothing is wider than the window.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // Each has its day.
+  await expect(room('Diary').locator('.room-row time')).toHaveCount(await room('Diary').getByRole('listitem').count());
   // The cover of a post is there for the pointer, and in nobody's way.
   await expect(page.locator('.hover-cover.is-visible')).toHaveCount(0);
   await room('Posts').locator('[data-cover]').first().hover();

@@ -19,7 +19,7 @@
 .room[data-sort]::after { content: ''; position: absolute; inset: calc(var(--space-2) * -1) var(--space-2) auto; height: 1px; background: var(--focus); }
 .room[data-sort='after']::after { inset-block: auto calc(var(--space-2) * -1); }
 
-/* Icon, sign, number and day stand in one column, and all names in the next. */
+/* Icon, sign and number stand in one column, and all names in the next. */
 .room-head, .room-row, .room-new { --mark: 20px; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-s); }
 .room-head { position: relative; height: var(--size-finger); }
 .room-head h2 { flex: 1; min-width: 0; font: var(--font-row); font-weight: 600; color: var(--ink); }
@@ -49,6 +49,10 @@
 .room-row[data-drop='in'] { background: var(--press); box-shadow: var(--shadow-focus); }
 .room-mark { display: grid; flex: none; place-content: center; width: var(--mark); height: 20px; font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .room-row .dot { --icon: 14px; flex: none; }
+.room-line { display: flex; gap: var(--space-2); }
+.room-line h3 { flex: 1; min-width: 0; }
+.room-line .dot { height: 20px; }
+.room-line time { flex: none; font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .room-text { flex: 1; min-width: 0; }
 .room-text h3 { font: var(--font-row); color: var(--ink); }
 .room-text h3 > a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -58,14 +62,12 @@
 .room-text p[data-unread] { opacity: 0; }
 .room-text :is(a, p) { unicode-bidi: plaintext; text-align: match-parent; }
 .room-list[data-tells] .room-row { align-items: flex-start; padding-block: 6px; }
-/* Level with the title, whose line is 20px high. */
-.room-list[data-tells] .room-row > .dot { height: 20px; }
 .room-others a { display: flex; align-items: center; height: var(--size-l); padding: 0 var(--space-2) 0 calc(20px + var(--space-4)); border-radius: var(--radius-s); font: var(--font-ui); color: var(--ink-3); }
 /* A note has nothing before its name, so that it begins under the sign of its space. */
 .room-list:not(:has(.room-mark)) .room-others a { padding-left: var(--space-2); }
 
 /* The outline of a sheet that is not there yet: as large as an empty one, which takes its place. */
-.room-new { position: relative; width: 100%; height: calc(var(--size-finger) + 2 * var(--space-2)); padding: 0 var(--space-4); border-radius: var(--radius-l); font: var(--font-ui); color: var(--ink-3); }
+.room-new { position: relative; width: 100%; height: calc(var(--size-finger) + 2 * var(--space-2)); padding: 0 var(--space-4); border-radius: var(--radius-l); font: var(--font-row); font-weight: 600; color: var(--ink-3); }
 .room-new > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--line-2); stroke-width: 1px; stroke-dasharray: 5 4; stroke-linecap: round; }
 .room-new > .icon { width: var(--mark); }
 @media (hover: hover) { .room-new:hover { color: var(--ink); } .room-new:hover > svg:first-child { fill: var(--hover); stroke: var(--ink-3); } }
