@@ -11,10 +11,11 @@ import { plainText } from '../../../../text/src/markdown.ts';
 import type { SongSource } from '../../../../text/src/songs.ts';
 import { t } from '../words.ts';
 import { builtIn } from './builtin.ts';
+import { chatOf, plainChatOf } from './chat.ts';
 import type { BlockFields } from './define.ts';
 import { frameOf, readLines, readQuote, valuesOf, type Line } from './read.ts';
 import { escapeHtml, safeCss, safeHtml } from './safe.ts';
-import { fill, TemplateError, type Scope } from './template.ts';
+import { CHAT, fill, TemplateError, type Scope } from './template.ts';
 import { themed } from '../../../../text/src/theme.ts';
 
 // --- What there is ------------------------------------------------------------------
@@ -142,12 +143,14 @@ export function draw(data: BlockData, block: BlockFields): Drawn {
   const values = valuesOf(block.fields, data.given);
   // Not found, or not asked for yet: Apple still knows it by its number.
   const song: Scope = name === 'music' ? { ...data.song, song: data.song?.title || (data.given.id ? 'Apple Music' : '♪'), url: data.song?.url || (data.given.id ? `https://music.apple.com/us/song/${data.given.id}` : '') } : {};
-  const scope: Scope = { ...values, ...song, ...(block.form === 'lines' ? { lines: data.lines ?? [] } : {}), ...(block.form === 'quote' ? { title: data.title ?? '', by: data.by ?? '', content: CONTENT } : {}) };
+  const scope: Scope = { ...(block.form === 'lines' ? { chat: CHAT } : {}), ...values, ...song, ...(block.form === 'lines' ? { lines: data.lines ?? [] } : {}), ...(block.form === 'quote' ? { title: data.title ?? '', by: data.by ?? '', content: CONTENT } : {}) };
   const label = block.label || name;
   let problem: string | undefined;
   const from = (template: string, as: 'html' | 'plain' = 'html') => {
     try {
-      return safeHtml(fill(template, scope), `${name}-`, { [CONTENT]: inside(data, as) });
+      const filled = fill(template, scope);
+      const chat = !filled.includes(CHAT) ? '' : as === 'plain' ? plainChatOf(data.lines ?? []) : chatOf(data.lines ?? [], values);
+      return safeHtml(filled, `${name}-`, { [CONTENT]: inside(data, as), [CHAT]: safeHtml(chat, `${name}-`) });
     } catch (error) {
       if (!(error instanceof TemplateError)) throw error;
       problem = t('Line {line}: {message}', { line: error.line, message: error.message });

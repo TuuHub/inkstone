@@ -130,6 +130,26 @@ test('lines know who speaks, what goes on and what is put on them', () => {
   expect(drawnFrom('```years\n2012 Began at a desk\n2019 Moved\n```', blocksOf([years], none)).html).toContain('<p>2012|Began at a desk</p><p>2019|Moved</p>');
 });
 
+test('a conversation is drawn in bubbles, and any block of lines may be', () => {
+  const { html, plain, css } = drawnFrom('```conversation\n@conversation tints=off\n@ada [Ada <b>] accent=#4e7a5e avatar=javascript:x\nada: **Hi**\n  <img src=x onerror=1>\nada: `code`\n+ 👍×2\n---\nme: [a](javascript:1) [b](https://a.b)\n```');
+  expect(html).toContain('class="conversation-conv-thread" data-avatars="on" data-names="on" data-tints="off"');
+  // Two in a row from one person are one run, with the name once.
+  expect(html.match(/conv-name">Ada &lt;b&gt;</gu)).toHaveLength(1);
+  expect(html).toContain('<strong>Hi</strong><br>&lt;img src=x onerror=1&gt;');
+  expect(html).toContain('--conv-accent:#4e7a5e');
+  expect(html).toContain('>A&lt;</div>');
+  expect(html).toContain('<span class="conversation-conv-react-count">2</span>');
+  expect(html).toContain('[a](javascript:1) <a href="https://a.b" rel="noopener">b</a>');
+  expect(html.replace(/data-fields="[^"]*"/u, '')).not.toContain('javascript:x');
+  expect(plain).toBe('<p><strong>Ada &lt;b&gt;</strong>: <strong>Hi</strong><br>&lt;img src=x onerror=1&gt;</p>\n<p><strong>Ada &lt;b&gt;</strong>: <code>code</code> 👍 2</p>\n<hr>\n<p><strong>me</strong>: [a](javascript:1) <a href="https://a.b">b</a></p>');
+  expect(css).toContain('@container (max-width: 519px){.ink-block.ink-conversation .conversation-conv-thread{');
+  const mine = { ...NEW_BLOCK, name: 'chat', form: 'lines' as const, line: '{who}: {text}', template: '<b>{{chat}}</b>' };
+  expect(troubleIn(mine)).toEqual([]);
+  expect(drawnFrom('```chat\na: \uE000chat\n```', blocksOf([mine], none)).html).toContain('<b><div class="chat-conv">');
+  // Whoever has a field of that name gets what was filled in.
+  expect(drawnFrom('```chat\n@chat chat=x\na: 1\n```', blocksOf([{ ...mine, fields: [{ key: 'chat', label: 'Chat', type: 'text' }] }], none)).html).toContain('<b>x</b>');
+});
+
 test('a line may stop early, and takes no longer the longer it is', () => {
   const days = { ...NEW_BLOCK, name: 'days', form: 'lines' as const, line: '{when} {where} — {note}' };
   const read = (source: string, block = days) => readLines(source, block).lines;
@@ -144,7 +164,7 @@ test('a line may stop early, and takes no longer the longer it is', () => {
 
 test('a quote gives its title, its last line and all that is between', () => {
   const { html, plain } = drawnFrom('> [!poem] Quiet night [center]\n> Moon**light**\n> frost\n>\n> home\n> — Li Bai');
-  expect(html).toContain('<div class="poem-poem poem-center">\n<p class="poem-title">Quiet night</p>\n<div class="poem-verse"><p>Moon<strong>light</strong><br/>frost</p><p>home</p></div>\n<p class="poem-by">— Li Bai</p>');
+  expect(html).toContain('<blockquote class="poem-poem poem-poem--center"><p class="poem-poem__title">Quiet night</p><p>Moon<strong>light</strong><br/>frost</p><p>home</p><cite class="poem-poem__by">— Li Bai</cite></blockquote>');
   expect(plain).toBe('<p><strong>Quiet night</strong></p><p>Moon<strong>light</strong><br/>frost</p><p>home</p><p>— Li Bai</p>');
   const note = { ...NEW_BLOCK, name: 'aside', form: 'quote' as const, fields: [{ key: 'kind', label: 'Kind', type: 'choice' as const, options: ['tip', 'care'] }], template: '<div class="{{kind}}">{{title}}{{content}}</div>' };
   expect(drawnFrom('> [!aside kind=care] Mind\n>\n> - one\n> - two', blocksOf([note], none)).html).toContain('<div class="aside-care">Mind<ul><li><p>one</p></li><li><p>two</p></li></ul></div>');

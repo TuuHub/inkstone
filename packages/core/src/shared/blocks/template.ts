@@ -8,12 +8,16 @@
 //   {{#if who in me}}  {{#if size = large}}  {{#if not photo}}  {{#if face is address}}
 //   {{#each lines}} … {{/each}}       within it, the names of one line; {{it}} for a plain list
 //   {{content}}                       the text the block holds
+//   {{chat}}                          its lines as a conversation, in bubbles
 
 import { t } from '../words.ts';
 import { BREAK, escapeHtml } from './safe.ts';
 
 export type Value = string | number | boolean | null | undefined | Value[] | { [name: string]: Value };
 export type Scope = { [name: string]: Value };
+
+/** Holds the place of `{{chat}}` until `safeHtml` puts it in. */
+export const CHAT = '\uE000chat';
 
 type Term = { name: string } | { word: string };
 interface Test { not: boolean; left: string; op: '' | '=' | '!=' | 'in' | 'is'; right: Term | null }
@@ -129,6 +133,7 @@ export function fill(source: string, scope: Scope): string {
     if (part.kind === 'blank') {
       const value = find(scopes, part.name);
       if (part.name === 'content' && !part.helper) return typeof value === 'string' ? value : '';
+      if (value === CHAT) return CHAT;
       return escapeHtml(part.helper ? HELPERS[part.helper]!(value) : said(value)).replace(/[\uE000-\uE01F]/gu, '').replace(/\r?\n/gu, BREAK);
     }
     if (part.kind === 'if') return draw(holds(part.test, scopes) ? part.then : part.other, scopes);
