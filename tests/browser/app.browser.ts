@@ -1,6 +1,7 @@
 // What people do most: write, find it again, put it out, look around.
 
 import type { Page } from '@playwright/test';
+import type { Editor } from '@tiptap/core';
 
 import { SECTIONS } from '../../src/client/route.ts';
 import { expect, test, textOf } from './page.ts';
@@ -389,6 +390,28 @@ test('what is not filled in yet stays as it is when somebody opens the text, and
   await expect(film.first()).toBeFocused();
 });
 
+test('of two blocks alike, the one just put in asks, in a text that was opened again too', async ({ inside: page }) => {
+  await page.goto('/p/demo-letter');
+  await expect(textOf(page)).toContainText('Flat 402');
+  // Left empty by hand it would be gone, so it is put in as somebody else would.
+  await textOf(page).evaluate((text) => {
+    const { view, schema } = (text as unknown as { editor: Editor }).editor;
+    const { paragraph, video } = schema.nodes;
+    view.dispatch(view.state.tr.insert(0, [paragraph!.create(), video!.createAndFill()!, paragraph!.create()]));
+  });
+  await expect(page.locator('.head')).toContainText('Saved');
+  await page.reload();
+  const film = page.getByRole('textbox', { name: 'Paste a video address' });
+  await expect(film).toBeVisible();
+  await expect(textOf(page)).toContainText('Flat 402');
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/video');
+  await page.keyboard.press('Enter');
+  await expect(film).toHaveCount(2);
+  await expect(film.first()).toBeFocused();
+});
+
 test('every page of the settings opens', async ({ inside: page }) => {
   for (const section of SECTIONS) {
     await page.goto(`/settings/${section}`);
@@ -543,6 +566,8 @@ test('all that a space is like is in one place', async ({ inside: page }) => {
   await open('Notes');
   // It stays open for the next one, and nothing in it moves.
   const status = panel.getByRole('switch', { name: 'Writing status' });
+  await expect(status).toBeVisible();
+  await panel.evaluate(async (of) => { await Promise.all(of.getAnimations().map(({ finished }) => finished)); });
   const at = await status.boundingBox();
   await expect(panel.getByRole('button', { name: 'Site settings' })).toHaveCount(0);
   await panel.getByText('Publish to site').click();
