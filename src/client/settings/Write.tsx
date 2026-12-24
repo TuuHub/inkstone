@@ -97,7 +97,7 @@ function Languages() {
       <Row name={t('Translations')} icon="swap">
         <span className="chips">
           {others.map((code) => (
-            <button key={code} type="button" className="chip" title={t('Remove {name}', { name: languageName(code) })} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" small /></button>
+            <button key={code} type="button" className="chip" data-tip={t('Remove {name}', { name: languageName(code) })} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" small /></button>
           ))}
           <Pop label={t('Add translation')} className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" label={t('Add translation')} {...props} />}>
             {(close) => <PickLanguage without={languages} onPick={(code) => { sync.set({ languages: [...languages, code] }); close(); }} />}

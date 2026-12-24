@@ -151,7 +151,7 @@ export function FacePicker({ look, size = 46, files = true, onChange }: { look: 
 
   return (
     <>
-      <button ref={own} type="button" className="face-own" style={{ width: size, height: size }} aria-label={t('Choose a face')} title={t('Choose a face')} aria-busy={busy || undefined}
+      <button ref={own} type="button" className="face-own" style={{ width: size, height: size }} aria-label={t('Choose a face')} data-tip={t('Choose a face')} aria-busy={busy || undefined}
         onDragOver={(event) => { if (files) event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); take(event.dataTransfer.files[0]); }}
         aria-expanded={out === 'yes'} onKeyDown={out === 'yes' ? onKeyDown : undefined} {...pointer}>
         <Portrait key={look} look={look} size={size} />
@@ -172,7 +172,7 @@ export function FacePicker({ look, size = 46, files = true, onChange }: { look: 
               <Drawn face={offer[index]!} size={44} />
             </button>
           ))}
-          {files && <button type="button" data-at="file" aria-label={t('Your own picture')} title={t('Your own picture')} data-folded={folded || undefined} style={spotAt(FILE_ANGLE, side, ANGLES.length)} {...pointer}><Icon name="image" /></button>}
+          {files && <button type="button" data-at="file" aria-label={t('Your own picture')} data-tip={t('Your own picture')} data-folded={folded || undefined} style={spotAt(FILE_ANGLE, side, ANGLES.length)} {...pointer}><Icon name="image" /></button>}
           <button type="button" data-at="more" aria-label={t('More faces')} style={{ '--turn': turn } as React.CSSProperties} {...pointer}><Icon name="again" /></button>
         </div>,
         own.current?.closest('dialog') ?? document.body,

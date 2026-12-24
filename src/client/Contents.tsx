@@ -14,7 +14,7 @@ import { Link, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { byHeight, drag, notesIn, place, useDrop } from './spaces.tsx';
 import { openMenu } from '#ui/Over.tsx';
-import { Button, Menu, Pop } from './ui/ui.tsx';
+import { Button, Menu, Pop, signOf } from './ui/ui.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
 
 export function Contents({ space, under = '', number = '', depth = 0 }: { space: Space; under?: string; number?: string; depth?: number }) {
@@ -45,10 +45,10 @@ function Chapter({ post, space, number, depth }: { post: Post; space: Space; num
     <div className="entry chapter" style={{ '--depth': depth } as CSSProperties} {...drop} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
       <span className="chapter-number">{number}</span>
       <h3 className="entry-title">
-        <Link to={to.post(post.id)} lang={post.lang} onDragStart={(event) => drag(event, post)}>{titleOf(post)}</Link>
-        {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" /></span>}
-        {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" /></span>}
-        {post.shared && <span className="entry-mark" title={t('Shared')}><Icon name="link" /></span>}
+        <Link data-over data-whole to={to.post(post.id)} lang={post.lang} onDragStart={(event) => drag(event, post)}>{titleOf(post)}</Link>
+        {post.visibility === 'page' && <span className="entry-mark" {...signOf(t('Page'))}><Icon name="file" /></span>}
+        {post.visibility === 'unlisted' && <span className="entry-mark" {...signOf(t('Unlisted'))}><Icon name="hidden" /></span>}
+        {post.shared && <span className="entry-mark" {...signOf(t('Shared'))}><Icon name="link" /></span>}
       </h3>
       <div className="entry-foot">
         <Waiting post={post} needs={needs} known={standing === 'news'} />

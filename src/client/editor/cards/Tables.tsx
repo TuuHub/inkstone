@@ -12,7 +12,7 @@ import { composing, Hang, Menu, useLatest, type MenuItem } from '../../ui/ui.tsx
 import { nameFor, paperOf } from '../maths.ts';
 
 interface Box { left: number; top: number; width: number; height: number }
-interface Spot { table: HTMLElement; row: number; col: number; box: Box; cell: Box; lastRow: boolean; lastCol: boolean }
+interface Spot { table: HTMLElement; on: HTMLElement; row: number; col: number; box: Box; cell: Box; lastRow: boolean; lastCol: boolean }
 
 const AWAY_MS = 180;
 
@@ -55,11 +55,13 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
     return null;
   };
 
+  const leave = () => { setSpot(null); setMenu(null); };
+
   const look = useLatest((cell: HTMLElement | null) => {
     if (asking) return;
     const table = cell?.closest<HTMLElement>('table');
     const grid = table && host.current && editor.view.dom.contains(table) ? gridOf(table) : null;
-    if (!cell || !table || !grid) { setSpot(null); return; }
+    if (!cell || !table || !grid) { leave(); return; }
     const at = editor.view.posAtDOM(cell, 0);
     const $cell = editor.state.doc.resolve(at);
     let depth = $cell.depth;
@@ -68,13 +70,19 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
     const place = grid.map.findCell($cell.before(depth) - grid.start);
     const home = host.current!.getBoundingClientRect();
     const boxOf = (element: Element): Box => { const { left, top, width, height } = element.getBoundingClientRect(); return { left: left - home.left, top: top - home.top, width, height }; };
-    setSpot({ table, row: place.top, col: place.left, box: boxOf(table), cell: boxOf(cell), lastRow: place.bottom === grid.map.height, lastCol: place.right === grid.map.width });
+    // The caption stands in the table's own box, over the rows.
+    const [whole, first] = [boxOf(table), boxOf(table.querySelector('tr')!)];
+    setSpot({ table, on: cell, row: place.top, col: place.left, box: { ...whole, top: first.top, height: whole.top + whole.height - first.top }, cell: boxOf(cell), lastRow: place.bottom === grid.map.height, lastCol: place.right === grid.map.width });
   });
+
+  /** The pointer is over another cell, or over none. An open menu stays with the one it was opened for. */
+  const point = useLatest((cell: HTMLElement | null) => { if (!menu) look(cell); });
 
   // A finger has no hovering: the cell being written in, then.
   const written = useLatest(() => {
-    if (menu || asking) return;
-    if (!matchMedia('(pointer: coarse)').matches) { setSpot((now) => (now && !now.table.isConnected ? null : now)); return; }
+    if (asking) return;
+    // Somebody else may be writing above it.
+    if (menu || !matchMedia('(pointer: coarse)').matches) { if (spot) look(spot.on.isConnected ? spot.on : null); return; }
     const { node } = editor.view.domAtPos(editor.state.selection.from);
     look(editor.isFocused ? (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('td, th') ?? null : null);
   });
@@ -86,11 +94,11 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
       const target = event.target as Element;
       if (target.closest('.ed-table-tools')) { window.clearTimeout(away.current); return; }
       const cell = target.closest<HTMLElement>('.prose td, .prose th');
-      if (cell) { window.clearTimeout(away.current); look(cell); return; }
+      if (cell) { window.clearTimeout(away.current); point(cell); return; }
       window.clearTimeout(away.current);
-      away.current = window.setTimeout(() => look(null), AWAY_MS);
+      away.current = window.setTimeout(() => point(null), AWAY_MS);
     };
-    const leave = (event: PointerEvent) => { if (event.pointerType !== 'mouse') return; window.clearTimeout(away.current); away.current = window.setTimeout(() => look(null), AWAY_MS); };
+    const out = (event: PointerEvent) => { if (event.pointerType !== 'mouse') return; window.clearTimeout(away.current); away.current = window.setTimeout(() => point(null), AWAY_MS); };
     // What stands over a table is no part of any cell.
     const press = (event: MouseEvent) => {
       const table = event.target as HTMLElement;
@@ -100,7 +108,7 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
     };
     element.addEventListener('click', press);
     element.addEventListener('pointermove', over);
-    element.addEventListener('pointerleave', leave);
+    element.addEventListener('pointerleave', out);
     editor.on('selectionUpdate', written);
     editor.on('update', written);
     editor.on('focus', written);
@@ -108,12 +116,12 @@ export function Tables({ editor, host }: { editor: Editor; host: React.RefObject
       window.clearTimeout(away.current);
       element.removeEventListener('click', press);
       element.removeEventListener('pointermove', over);
-      element.removeEventListener('pointerleave', leave);
+      element.removeEventListener('pointerleave', out);
       editor.off('selectionUpdate', written);
       editor.off('update', written);
       editor.off('focus', written);
     };
-  }, [editor, host, look, written]);
+  }, [editor, host, look, point, written]);
 
   if (!spot || !spot.table.isConnected) return null;
   const grid = gridOf(spot.table);
