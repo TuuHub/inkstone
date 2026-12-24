@@ -18,7 +18,9 @@ export const test = base.extend<{ inside: Page }>({
   inside: async ({ page, baseURL }, use) => {
     // Not through the door: its water is drawn with WebGL, which takes a machine without a graphics card half a minute for four at once.
     const { origin } = new URL(baseURL!);
-    const made = await page.request.post('/api/demo', { headers: { origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+    // An address of its own, as strangers have: one address may only begin so many copies in an hour.
+    const from = `test-${crypto.randomUUID()}`;
+    const made = await page.request.post('/api/demo', { headers: { origin, 'x-test-from': from }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
     expect(made.status(), await made.text()).toBe(200);
     await page.goto('/p/demo-start');
     await expect(textOf(page)).toContainText('Inkstone is a writing app');
