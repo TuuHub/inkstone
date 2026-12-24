@@ -11,7 +11,8 @@ test('somebody comes in by the door', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Your name').fill('Ada');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(textOf(page)).toContainText('Something is wrong with Neil');
+  // The first of all, and the longest text: with everything else starting beside it, that took CI between 5 and 16 seconds.
+  await expect(textOf(page)).toContainText('Something is wrong with Neil', { timeout: 40_000 });
 });
 
 test('a finger comes in by the door at the first tap', async ({ browser, baseURL }) => {
