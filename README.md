@@ -7,7 +7,7 @@
 
 <p align="center"><b>Where writing begins</b></p>
 
-<p align="center">TuuHub Inkstone is an open source app for writing posts, papers and notes, together with people and agents, online or offline. Publish to the site you already have, and run it serverless on Cloudflare or on a server of your own.</p>
+<p align="center">TuuHub Inkstone is where you write your notes and your blog. Friends and AI can join in, and it publishes straight to your own site. Open source, on Cloudflare or a server of your own.</p>
 
 <p align="center">
   <a href="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml/badge.svg?branch=main"></a>
