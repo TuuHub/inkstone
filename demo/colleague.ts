@@ -30,6 +30,10 @@ const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
     [TRAVELLER]: [[{ after: '见余，大喜曰：', type: '“湖中焉得更有此人！”' }]],
     [FERRYMAN]: [[{ after: '舟子喃喃曰：', type: '“莫说相公痴，更有痴似相公者！”', wait: 6000 }]],
   },
+  [`${FIRST}:ja`]: {
+    [TRAVELLER]: [[{ after: '人に聞かせむとにはあらず。', type: '「ふもとまで聞こえておるぞ。」' }]],
+    [FERRYMAN]: [[{ after: 'ときどき来たりて友とす。', type: '「毎日なり。」', wait: 6000 }]],
+  },
   [`${FIRST}:en`]: {
     [TRAVELLER]: [[{ after: 'by squatter’s right,', type: ' on my land.' }]],
     [FERRYMAN]: [[{ after: 'done out of the house,', type: ' by me. You’re welcome.', wait: 6000 }]],

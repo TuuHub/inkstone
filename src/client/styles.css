@@ -2,7 +2,9 @@
    ink until the owner picks a colour (look.ts puts it in --own). */
 
 :root {
-  --serif: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', serif;
+  --serif-zh: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', serif;
+  --serif-ja: 'Source Serif 4 Variable', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', 'Noto Serif JP', 'Yu Mincho', serif;
+  --serif: var(--serif-zh);
   --kai: 'LXGW WenKai', 'Kaiti SC', KaiTi, serif;
   --writing: var(--sans);
   /* What a text is set with, until whoever is here says how they like it (look.ts). */
@@ -26,9 +28,13 @@
 :root { --liked: 1; --system: 1; --type: calc(var(--liked) * var(--system)); }
 :root[data-scale='small'] { --liked: 0.93; }
 :root[data-scale='large'] { --liked: 1.13; }
-:root[data-font='serif'] { --writing: var(--serif); }
-:root[data-font='kai'] { --writing: var(--kai); }
-:root[data-font='mono'] { --writing: var(--code), var(--sans); }
+:root:lang(ja) { --serif: var(--serif-ja); }
+/* A text has the letters of its own language, whichever the interface is in. */
+:is(.title, .prose) { --sans: var(--sans-zh); --serif: var(--serif-zh); --writing: var(--sans); }
+:is(.title, .prose):lang(ja) { --sans: var(--sans-ja); --serif: var(--serif-ja); }
+:root[data-font='serif'], :root[data-font='serif'] :is(.title, .prose) { --writing: var(--serif); }
+:root[data-font='kai'], :root[data-font='kai'] :is(.title, .prose) { --writing: var(--kai); }
+:root[data-font='mono'], :root[data-font='mono'] :is(.title, .prose) { --writing: var(--code), var(--sans); }
 /* Whatever is picked, light enough on the dark page and dark enough on the light one. */
 :root[data-own] {
   --accent: light-dark(oklch(from var(--own) clamp(0.38, l, 0.55) c h), oklch(from var(--own) clamp(0.72, l, 0.84) min(c, 0.13) h));
@@ -993,6 +999,7 @@ a.use:hover { background: var(--hover); }
 /* The name large, and what is to be done with it small over it. */
 .door-ask h1:has(b) { color: var(--ink-2); font: 450 15px/22px var(--sans); }
 .door-ask h1 b { display: block; padding-top: 4px; color: var(--ink); font-family: 'Source Serif 4 Variable', 'Noto Serif SC Variable', 'Songti SC', serif; font-weight: 500; line-height: 1.3; }
+.door-ask h1:lang(ja), .door-ask h1:lang(ja) b { font-family: var(--serif-ja); }
 .door-ask p { color: var(--ink-2); text-wrap: pretty; }
 .door-field { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .door-field label { justify-self: start; padding-bottom: 6px; color: var(--ink-2); font-size: 13px; }
@@ -1194,6 +1201,15 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
 :root[data-font='mono'] .prose:not(.doc) { font-size: calc(var(--words) - 1px); }
 .prose > * { margin: 0 0 0.9em; }
+/* The letters of a Japanese title are close already ('palt'), and lines under a link would touch them. */
+.title:lang(ja) { font-feature-settings: 'palt'; }
+:is(.title, .prose h2, .doc h1):lang(ja) { letter-spacing: 0; }
+:is(.prose, .doc) :is(a, u):lang(ja) { text-underline-offset: 0.3em; }
+/* Between phrases, where nobody is typing. Elsewhere lines would move under the hand. */
+.doc :is(h1, h2, h3):lang(ja) { word-break: auto-phrase; text-wrap: balance; }
+.doc :is(p, li):lang(ja) { hanging-punctuation: allow-end; text-wrap: pretty; }
+/* Safari's own way of pretty gives a Japanese paragraph lines it does not need (WebKit 332074). */
+@supports (hanging-punctuation: first) { .doc :is(p, li):lang(ja) { text-wrap: wrap; } }
 /* One on its way: where its lines will be. */
 .coming p { display: grid; }
 .coming i { height: 0.7em; margin-block: calc((1lh - 0.7em) / 2); border-radius: var(--radius-xs); background: var(--hover); }

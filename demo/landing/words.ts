@@ -3,14 +3,15 @@
 // does not add up, and it goes out. It is the one that the demo opens with
 // (posts/lake.md, colleague.ts), so whoever comes in goes on where this ends.
 
-export type Tongue = 'en' | 'zh';
+import type { Tongue } from '#core/shared/words.ts';
+
+export type { Tongue };
 export type Who = 'you' | 'mate' | 'guest';
 /** What is written in one go, and by whom. `wrong` is what the agent finds, and `right` what it puts there. */
 export type Part = [who: Who, words: string] | { wrong: string; right: string };
 
 export const WORDS = {
   zh: {
-    other: ['en', 'English'],
     /** Its first `stays` lines stay where they are when the writing begins. */
     title: ['随心记下', '随手发布'], stays: 1,
     about: '笔记和博客，叫上朋友和 AI 一起写',
@@ -63,8 +64,54 @@ export const WORDS = {
     privacy: '隐私政策', /** `{maker}` leads to who made it, and what else stands in braces to its source. */
     maker: '由 {maker} 创造并{开源}',
   },
+  ja: {
+    title: ['思うまま書く', 'そのまま届く'], stays: 1,
+    about: '仲間やAIと一緒に書く、ノートとブログ',
+    empty: '何か書く', goOn: '続きを書く',
+    go: '試してみる', going: '開いています', further: 'さらにスクロール', full: 'ただいま混み合っています。しばらくしてからお試しください', failed: '開けませんでした。もう一度お試しください',
+    docs: '使い方', host: 'セルフホスト',
+    acts: {
+      write: { title: ['思うまま書く'], about: 'すぐ書けて、オフラインでも消えない' },
+      friends: { title: ['仲間と書く'], about: 'リンクを送れば、一緒に書ける' },
+      agents: { title: ['AIと書く'], about: '提案はAI、決めるのはあなた' },
+      publish: { title: ['そのまま届く'], about: 'ひと押しで、自分のサイトに公開' },
+    },
+    /** From 鴨長明, 方丈記. He plays and sings alone in his hut, he says, and the boy from the foot of the hill is his friend. */
+    text: {
+      title: '方丈記',
+      lines: [
+        [['you', 'いま、'], { wrong: 'ひとり', right: 'ふたり' }, ['you', '日野山の奥に庵をむすぶ。']],
+        [['you', '広さはわづかに方丈、高さは七尺がうちなり。']],
+        [['you', '琵琶はつたなけれど、人に聞かせむとにはあらず。'], ['guest', '「ふもとまで聞こえておるぞ。」']],
+        [['you', 'かしこに小童あり、ときどき来たりて友とす。'], ['mate', '「毎日なり。」']],
+      ] as Part[][],
+    },
+    yours: 'あなたも一言',
+    names: { mate: '小童', guest: '山守' },
+    advice: { who: 'Claude', why: '小童が毎日来ているので、ひとりではありません', take: '承認', taken: '承認済み', leave: 'このまま' },
+    says: {
+      mate: 'ひとり？ぼくは？', guest: '差し入れ、持ってきた', claude: '「ひとり」は変かも', chatgpt: '小童も1人に数えます', press: '早く押して！',
+      taken: { mate: 'よろしい', claude: '直しました', chatgpt: '正確です' },
+      left: { mate: 'もう遊んであげない', claude: 'おまかせします', chatgpt: '心はひとり、ですね' },
+      barred: { mate: '書けないの？', guest: 'では、拝見', friend: '見てるね' }, friend: '来たよ',
+    },
+    net: { name: 'ネットワーク', on: 'オンライン', off: 'オフライン', kept: '{n}文字を端末に保存', synced: '同期済み', phone: 'あなたのスマホ', laptop: 'あなたのパソコン', follows: 'すぐに同期', stands: '切れる前のまま' },
+    share: { open: '共有', me: '鴨長明' },
+    /** Hino, where the hut stood, is in Kyoto. */
+    you: 'あなた', readers: ['メルボルン', '京都', 'リスボン', '成都', 'モントリオール'],
+    publish: '公開', published: '公開済み',
+    site: { address: 'あなたのサイト.jp', path: '/方丈記', name: '日野山だより', nav: ['記事', 'プロフィール'], by: ['鴨長明、小童、山守', 'たった今'], excerpt: 'ゆく河の流れは絶えずして、しかももとの水にあらず。', about: '自分のドメイン、自分のテーマ', looks: { essay: '随筆', blog: 'ブログ', photos: '写真' }, photo: '霧の中に姿を見せる山' },
+    kinds: { title: ['メモから', 'ブログへ'], about: '走り書きも、整えればそのまま公開' },
+    /** He writes of a boy of ten, and that the two of them have the same joy of it. */
+    piece: {
+      title: 'この庵、ふたりです', by: '小童・たった今',
+      about: '長明さんは「ひとり」と書くけれど、ぼくは毎日行っています。いくつか補足します。',
+      table: [['春', 'つばなを抜く'], ['秋', '落穂を拾う'], ['毎日', '琵琶を聴かされる']],
+      says: 'でも、ここはちゃんと書いてくれました。', quote: 'かれは十歳、これは六十。心をなぐさむること、これ同じ。',
+    },
+    privacy: 'プライバシー', maker: '{maker}の{オープンソース}プロジェクト',
+  },
   en: {
-    other: ['zh', '中文'],
     title: ['Where writing', 'begins'], stays: 2,
     about: 'Notes and a blog, written with friends and AI',
     empty: 'Write something', goOn: 'Write on',

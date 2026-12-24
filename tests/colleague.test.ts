@@ -25,7 +25,7 @@ const { BLOCKS } = await import('#core/shared/protocol.ts');
 
 const config = configFrom({}, { ORIGIN: 'http://localhost:4682', SPEECH_INSIDE: SPEECH_HERE.address });
 const ground = new Folder(join(folder, 'media'));
-const made = async (lang: 'zh' | 'en') => {
+const made = async (lang: 'zh' | 'en' | 'ja') => {
   const db = openDatabase(':memory:');
   const app = createApp(config, { db, ground, pages: pagesFrom(dist) });
   await fill(app, lang);
@@ -39,15 +39,16 @@ let leave: () => void;
 /** The visitor is in a text, as a browser says it. */
 const goTo = (body: string | null) => { app.hear(mine, JSON.stringify({ type: 'here', body })); company.look(); };
 let mine: Parameters<App['hear']>[0];
-beforeEach(async () => {
-  app = await made('zh');
+const begin = async (lang: 'zh' | 'ja') => {
+  app = await made(lang);
   company = new Company(app, 0);
   const cookie = app.auth.startSession(new Request(config.origin), OWNER).split(';')[0]!;
   mine = { id: 'mine', session: app.auth.sessionOf(new Request(config.origin, { headers: { cookie } }))!, ready: false, many: false, here: null, awake: 0, send: () => undefined, close: () => undefined };
   app.lines.add(mine);
   app.hear(mine, JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS }));
   leave = () => { app.leave(mine); company.look(); };
-});
+};
+beforeEach(() => begin('zh'));
 afterEach(() => { company.go(); app.close(); });
 process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
 
@@ -59,9 +60,10 @@ const thread = () => app.store.list('remark').find(({ by, parent, body, text }) 
 
 const names = () => others().map(({ session }) => app.auth.personIn(session)!).sort();
 
-test('the first text goes on as it does on the page before it', async () => {
+test.each(['zh', 'ja'] as const)('the first text goes on as it does on the page before it: %s', async (lang) => {
+  if (lang !== 'zh') { company.go(); app.close(); await begin(lang); }
   goTo(FIRST);
-  const { text: { lines }, advice } = WORDS.zh;
+  const { text: { lines }, advice } = WORDS[lang];
   await until(() => lines.every((line) => said(FIRST).includes(line.map((part) => (Array.isArray(part) ? part[1] : part.wrong)).join(''))));
   // And the mistake in it is found by the same reckoning.
   expect(app.store.list('remark').filter(({ post }) => post === FIRST).map(({ text }) => text)).toContain(advice.why);

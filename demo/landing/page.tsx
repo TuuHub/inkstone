@@ -11,7 +11,7 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { drawFace } from '#core/shared/face/draw.ts';
-import { zh } from '#core/shared/words/zh.ts';
+import { tellIn, TONGUES, type Words as Said } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { MakerSign } from '../../src/client/Maker.tsx';
 import { Ring } from '../../src/client/signs.tsx';
@@ -27,7 +27,7 @@ const SOURCE = 'https://github.com/TuuHub/inkstone';
 export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: Tongue; words: Words; asset: (name: string) => string; docs: (id: string) => string; privacy: string }): string {
   const { acts, text, advice, site, kinds, piece, net, share } = words;
   /** As the app itself says it. */
-  const app = (said: keyof typeof zh) => (tongue === 'zh' ? zh[said] : said.replace(/@.*$/u, ''));
+  const app = (said: Said) => tellIn(tongue)(said);
   const Lines = ({ of, stay = 0 }: { of: string[]; stay?: number }) => of.map((line, at) => <span key={line} className="line" data-stays={at < stay ? '' : undefined}>{line}{at < of.length - 1 && ' '}</span>);
   const Go = ({ small }: { small?: boolean }) => <button type="button" className={small ? 'go go-small' : 'go'} data-go=""><span data-says="ready" data-on={words.goOn}>{words.go}</span><span data-says="going">{words.going}</span></button>;
   const trouble = <p className="trouble" role="alert" data-trouble="" data-full={words.full} data-failed={words.failed} />;
@@ -128,7 +128,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
             <nav>
               <a href={docs('start')}>{words.docs}</a>
               <a href={docs('install')} className="wide-only">{words.host}</a>
-              <a href={`/${words.other[0]}`} hrefLang={words.other[0]} lang={words.other[0]}>{words.other[1]}</a>
+              {TONGUES.filter(([id]) => id !== tongue).map(([id, name]) => <a key={id} href={`/${id}`} hrefLang={id} lang={id}>{name}</a>)}
             </nav>
             <div className="top-go"><Go small /></div>
           </header>

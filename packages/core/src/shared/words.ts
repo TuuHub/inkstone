@@ -1,18 +1,20 @@
 // What the interface says, in the language of whoever reads it. The words in
-// the code are English; words/zh.ts holds the same in Chinese, and leaving one
-// out there does not compile. To add a language, add a file like it.
+// the code are English; words/zh.ts holds the same in Chinese and words/ja.ts in
+// Japanese, and leaving one out there does not compile. To add a language, add a
+// file like them and name it in BOOKS and TONGUES.
 //
 //   t('Delete')                        a word
 //   t('{n} post|{n} posts', { n })     one and many
 //   t('Open@state')                    same word, other meaning: what follows @ is not shown
 
+import { ja } from './words/ja.ts';
 import { zh } from './words/zh.ts';
 
 export type Words = keyof typeof zh;
-export type Tongue = 'en' | 'zh';
-const BOOKS: Record<Exclude<Tongue, 'en'>, Record<Words, string>> = { zh };
+export type Tongue = 'en' | 'zh' | 'ja';
+const BOOKS: Record<Exclude<Tongue, 'en'>, Record<Words, string>> = { zh, ja };
 /** Each by its own name. */
-export const TONGUES: [Tongue, string][] = [['en', 'English'], ['zh', '中文']];
+export const TONGUES: [Tongue, string][] = [['en', 'English'], ['zh', '中文'], ['ja', '日本語']];
 
 const KEPT = 'tongue';
 const inBrowser = typeof document !== 'undefined';
@@ -26,8 +28,13 @@ export const chosenTongue = (): Tongue | null => {
 /** A page of the manual has an address in each language, for a link that says which. */
 export const spoken: Tongue | null = (inBrowser && TONGUES.find(([id]) => window.location?.pathname.startsWith(`/docs/${id}/`))?.[0]) || null;
 
+/** The first of these there are words in, English where there is none. */
+export function firstOf(langs: readonly string[]): Tongue {
+  const codes = langs.map((lang) => lang.toLowerCase().split('-')[0]);
+  return codes.find((code): code is Tongue => TONGUES.some(([id]) => id === code)) ?? 'en';
+}
 /** Read once: words are taken all over the app as it loads, so a new choice loads it again. */
-export const tongue: Tongue = spoken ?? chosenTongue() ?? (inBrowser && navigator.languages.find((lang) => /^(?:zh|en)\b/iu.test(lang))?.toLowerCase().startsWith('zh') ? 'zh' : 'en');
+export const tongue: Tongue = spoken ?? chosenTongue() ?? (inBrowser ? firstOf(navigator.languages) : 'en');
 
 export function chooseTongue(next: Tongue | null): void {
   if (next) localStorage.setItem(KEPT, next);
@@ -59,7 +66,7 @@ export const listed = (names: string[]): string => (tongue === 'zh' ? names.join
 export const said = (note: { say: Words; with?: Record<string, string | string[]> }): string =>
   t(note.say, Object.fromEntries(Object.entries(note.with ?? {}).map(([name, value]) => [name, typeof value === 'string' ? value : listed(value)])));
 /** One thing after another, as in a sentence. */
-export const sentence = (parts: string[]): string => parts.filter(Boolean).join(tongue === 'zh' ? '，' : ', ');
+export const sentence = (parts: string[]): string => parts.filter(Boolean).join({ en: ', ', zh: '，', ja: '、' }[tongue]);
 /** The name of a post in a sentence. */
 export const titled = (title: string) => t('“{title}”', { title });
 

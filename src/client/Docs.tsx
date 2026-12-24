@@ -3,10 +3,10 @@
 
 import * as React from 'react';
 
-import { relay, t, tongue } from '#core/shared/words.ts';
+import { relay, t, tellIn, type Words } from '#core/shared/words.ts';
 import { copyOf, swapCopy, useHasCopy, useTurn } from './copies.ts';
 import type { Desk } from './Desk.tsx';
-import { placeOf, readDoc, SHELF, type Doc } from './docs.ts';
+import { placeOf, readDoc, SHELF, toldIn, type Doc } from './docs.ts';
 import { DocEnd, DocFace, Shelf, type DocLink, type Entry } from './DocsParts.tsx';
 import { Head, Hide } from './Head.tsx';
 import { Icon } from '#ui/icons.tsx';
@@ -22,7 +22,7 @@ import { scrollerOf } from './scroll.ts';
 import { Button, composing, fadeOut, keys, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
 
 const FILES = import.meta.glob<string>('../manual/{en,zh}/*.md', { query: '?raw', import: 'default' });
-const fileOf = (id: string) => FILES[`../manual/${tongue}/${id}.md`] ?? FILES[`../manual/en/${id}.md`];
+const fileOf = (id: string) => FILES[`../manual/${toldIn}/${id}.md`];
 
 const GROUPS = SHELF.map(({ name, docs }) => ({ name: t(name), docs: docs.filter(([id]) => fileOf(id)).map(([id, name, icon]): Entry => [id, relay(name), icon]) })).filter(({ docs }) => docs.length);
 export const DOCS = GROUPS.flatMap(({ docs }) => docs);
@@ -60,7 +60,7 @@ let scrolled = 0;
 /** The text may have come with the page, and need not be asked for again. */
 function takeOver(id: string): void {
   const text = document.querySelector<HTMLElement>('#root .doc[data-of]');
-  if (text?.dataset.of !== `${tongue}/${id}`) return;
+  if (text?.dataset.of !== `${toldIn}/${id}`) return;
   here.set(id, { title: text.querySelector('h1')?.textContent ?? '', html: text.innerHTML, parts: [] });
   scrolled = scrollerOf(text).scrollTop;
 }
@@ -103,6 +103,7 @@ function Text({ id, at, onGo, onWrite }: { id: string; at: string; onGo: (id: st
     <article
       ref={box}
       className="doc"
+      lang={toldIn}
       // Written in this repository and put in when it was built.
       dangerouslySetInnerHTML={{ __html: doc.html }}
       // By the time the button comes up, much of the editor is there.
@@ -132,11 +133,11 @@ export function openDoc(id: string, at = ''): void {
 }
 
 /** The question mark. Nothing where there is no page to open, or for somebody who wants none. */
-export function Ask({ of, at, onOpen }: { of: string; at?: string; onOpen?: () => void }) {
+export function Ask({ of, at, onOpen }: { of: string; /** The heading to begin with. */ at?: Words; onOpen?: () => void }) {
   const shown = React.useSyncExternalStore(subscribe, () => open?.id === of);
   const { asks } = usePrefs();
   if (!asks || !docTitle(of)) return null;
-  return <Button icon="help" className="ask" label={t('Help')} aria-pressed={shown} onClick={() => { if (shown) set(null); else openDoc(of, at); onOpen?.(); }} />;
+  return <Button icon="help" className="ask" label={t('Help')} aria-pressed={shown} onClick={() => { if (shown) set(null); else openDoc(of, at && tellIn(toldIn)(at)); onOpen?.(); }} />;
 }
 
 export function DocPanel() {

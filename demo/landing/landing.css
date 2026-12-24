@@ -1,6 +1,7 @@
 /* The first page. Its colours are the app's own (tokens.css, before this), by day
    and by night: paper and ink. All others belong to somebody, and say whose hand it was. */
 :root { --sans: 'plain latin', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+:root:lang(ja) { --sans: 'plain latin', 'Japanese Gothic', -apple-system, 'Hiragino Sans', 'Noto Sans CJK JP', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, sans-serif; }
 *, ::before, ::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--page); }
 body { margin: 0; background: var(--page); color: var(--ink); font: 400 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-autospace: normal; text-spacing-trim: trim-start; }
@@ -41,6 +42,7 @@ button:focus-visible { border-radius: var(--radius-full); }
   /* Where what is written begins, and the paper under it. */
   --second: calc(100vw - var(--right) - 40vw);
 }
+.landing:lang(ja) { --large: 'large latin', 'large han', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif; --written: 'text latin', 'text han', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif; }
 @supports (height: 1svh) { .landing { --from: 27svh; --mid-y: 107svh; --reach: min(83svh, 52vw); } }
 
 /* --- What is large --- */
@@ -50,6 +52,9 @@ button:focus-visible { border-radius: var(--radius-full); }
 .line { display: block; }
 .say p { margin-top: calc(var(--size) * 0.3); color: var(--ink-2); font-size: clamp(16px, 1.3vw, 21px); }
 
+/* A line of Japanese ends where a phrase does, and not in the middle of a word. The large kana are cut as wide as they are drawn: letters.py. */
+:lang(ja) :is(.say p, .sheet > p, .piece :is(h3, p, q), .post :is(strong, p)):not([data-free], .yours) { word-break: auto-phrase; hanging-punctuation: allow-end; }
+:lang(ja) :is(.say :is(h1, h2, strong), .post strong) { letter-spacing: 0; }
 /* Both can be written over: the caret says so before anybody has tried. */
 [data-writes] { width: fit-content; min-width: 2em; max-width: var(--most); outline: none; cursor: text; caret-color: var(--ink); }
 h1[data-writes] { min-height: 1.02em; }
@@ -103,6 +108,7 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 /* As wide as the longest of its clauses that belong together. */
 .sheet { --wide: 19.7em; font: 500 clamp(17px, min(1.6vw, 2.7vh), 29px)/2.1 var(--written); }
 :lang(en) .sheet { --wide: 25em; font-size: clamp(17px, min(1.46vw, 2.4vh), 27px); font-weight: 400; line-height: 1.72; }
+:lang(ja) .sheet { --wide: 21.2em; }
 .sheet strong { display: block; margin-bottom: 0.55em; font: 400 1.7em/1.4 var(--large); }
 :lang(en) .sheet strong { letter-spacing: -0.005em; word-spacing: 0.04em; font-size: 1.75em; line-height: 1.3; }
 .sheet > p + p, .correction + p { margin-top: 0.75em; }
@@ -119,6 +125,7 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .mends del { position: relative; display: none; }
 .mends svg { position: absolute; left: 50%; top: 50%; width: 1.5em; height: 1.5em; margin: -0.72em 0 0 -0.75em; overflow: visible; fill: var(--claude); clip-path: inset(-20% calc(110% - 130% * var(--struck, 0)) -20% -20%); }
 :lang(en) .mends svg { width: 2.5em; margin-left: -1.25em; }
+:lang(ja) .mends svg { width: 3.4em; margin-left: -1.7em; }
 .correction, .press, .hands, .by-hand { display: none; }
 .with { display: flex; align-items: center; gap: 8px; color: var(--ink) !important; font-weight: 500; }
 .with svg { width: 22px; fill: currentColor; }
@@ -509,6 +516,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .ways { margin-top: 28px; }
   .pinned .stage > .sheet { left: var(--left); width: auto; right: var(--right); margin-top: calc(var(--size) * 1.22 + 112px); font-size: min(18px, calc((100vw - 56px) / 19.7)); line-height: 1.9; }
   :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 108px); font-size: 16px; line-height: 1.55; }
+  :lang(ja).pinned .stage > .sheet { font-size: min(18px, calc((100vw - 56px) / 21.2)); }
   .pinned .hill img { position: absolute; top: calc(var(--from) + 10vh); left: -88vw; width: 214vw; height: auto; }
   .pinned .piece { --room: 20px; left: 14px; right: 14px; top: calc(var(--from) + var(--size) * 2.44 + 62px); width: auto; padding: 24px 18px; translate: 0 14px; font-size: 13.5px; line-height: 1.7; }
   .pinned .stage[data-step='kinds'] .piece { translate: none; }

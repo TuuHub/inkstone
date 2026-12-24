@@ -10,6 +10,7 @@ import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { asLast } from '../prefs.ts';
 import { KEYS } from '../shortcuts.ts';
+import { matchItems } from './matches.ts';
 import { setAlign, SIDES } from './align.ts';
 import { insertBlock } from './blocks.ts';
 import { addReferences } from './cite.ts';
@@ -175,28 +176,11 @@ function readTrigger(state: EditorState): Omit<SlashState, 'open'> | null {
   if ($from.marks().some((mark) => mark.type.name === 'code')) return null;
   const text = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc');
   // 、 is a comma in the middle of a sentence; only on an empty line is it a slash.
-  const match = text.match(/(?:^|[\s\u3000-\u303F\u4E00-\u9FFF\uFF00-\uFFEF\ufffc])(\/((?!\s)[^/\n]{0,24}))$/u)
+  const match = text.match(/(?:^|[\s\u3000-\u30FF\u4E00-\u9FFF\uFF00-\uFFEF\ufffc])([/／]((?!\s)[^/／\n]{0,24}))$/u)
     ?? text.match(/^(、((?!\s)[^、，。\n]{0,24}))$/u);
   if (!match) return null;
   const to = $from.pos;
   return { from: to - match[1]!.length, to, query: match[2]! };
-}
-
-export function matchItems(items: SlashItem[], raw: string): SlashItem[] {
-  // An input method shows pinyin with spaces or apostrophes between syllables.
-  const query = raw.toLowerCase().replace(/[\s\u2006'’]/gu, '');
-  if (!query) return items.filter(({ rest }) => !rest);
-  const score = (item: SlashItem) => {
-    const names = [item.label.toLowerCase().replace(/\s/gu, ''), ...item.words];
-    if (names.some((name) => name === query)) return 0;
-    if (names.some((name) => name.startsWith(query))) return 1;
-    return names.some((name) => name.length > 2 && name.includes(query)) ? 2 : 3;
-  };
-  return items
-    .map((item, index) => ({ item, index, rank: score(item) }))
-    .filter((entry) => entry.rank < 3)
-    .sort((a, b) => a.rank - b.rank || Number(b.item.own ?? false) - Number(a.item.own ?? false) || a.index - b.index)
-    .map((entry) => entry.item);
 }
 
 /** Those used last come first, in the order they always have: they would change places with every use otherwise. */

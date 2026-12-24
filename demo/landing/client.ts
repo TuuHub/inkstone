@@ -649,8 +649,8 @@ function write(): void {
   const tell = () => {
     for (const place of places) if (!place.textContent!.trim() && place.childNodes.length) place.replaceChildren();
     const [large, small] = [said(title), said(about)];
-    const lang = page.lang === 'zh' ? '，' : ' ';
-    if (large && large !== as.get(title)) wrote.title = large.split('\n').map((line) => line.trim()).filter(Boolean).join(lang); else delete wrote.title;
+    const between = { zh: '，', ja: '、' }[page.lang] ?? ' ';
+    if (large && large !== as.get(title)) wrote.title = large.split('\n').map((line) => line.trim()).filter(Boolean).join(between); else delete wrote.title;
     if (small && small !== as.get(about)) wrote.text = small; else delete wrote.text;
     const theirs = Boolean(wrote.title ?? wrote.text);
     mark(one('.stage'), 'theirs', theirs);
@@ -746,7 +746,7 @@ async function enter(): Promise<void> {
     went?.out();
     if (went) await rest(180);
     // Whoever followed a link goes where it leads.
-    if (/^\/(?:en|zh)?\/?$/u.test(location.pathname)) location.assign('/'); else location.reload();
+    if (/^\/(?:en|zh|ja)?\/?$/u.test(location.pathname)) location.assign('/'); else location.reload();
   } catch (error) {
     delete page.dataset.going;
     went?.back();

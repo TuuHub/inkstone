@@ -55,7 +55,7 @@ export function drawCaret(places: HTMLElement[]): void {
     const own = place.getBoundingClientRect();
     const at = beside(chosen.focusNode, chosen.focusOffset) ?? { x: own.left, top: own.top + (parseFloat(lineHeight) - tall) / 2, last: false };
     const large = place.tagName === 'H1';
-    const { high, under, after } = large ? (document.documentElement.lang === 'zh' ? HAN : FONT.h1) : FONT.small;
+    const { high, under, after } = large ? (document.documentElement.lang !== 'en' ? HAN : FONT.h1) : FONT.small;
     const thick = large ? Math.max(2, size * 0.032) : 1.5;
     const from = around.getBoundingClientRect();
     const x = at.x + (at.last ? size * after : -thick / 2) - from.left;

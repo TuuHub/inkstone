@@ -1810,3 +1810,42 @@ test('the count of the words is one line in its corner, over neither the text no
     }, `at ${width}`).toBe(true);
   }
 });
+
+test.describe('in Japanese', () => {
+  test.use({ locale: 'ja-JP' });
+
+  test('the first page is in it, and so is the text that somebody goes on with', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/思うまま書く\s+そのまま届く/u);
+    for (const [name, to] of [['English', '/en'], ['中文', '/zh']]) await expect(page.locator('.top').getByRole('link', { name, exact: true })).toHaveAttribute('href', to!);
+    await page.getByRole('button', { name: '試してみる' }).first().click();
+    await expect(page.getByRole('textbox', { name: '本文', exact: true })).toContainText('日野山の奥に庵をむすぶ', FRONT);
+    await expect(page).toHaveURL(/\/p\/demo-lake$/u);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  });
+
+  test('the app speaks it from the door on, and the manual stays in English', async ({ page, baseURL }) => {
+    const { origin } = new URL(baseURL!);
+    const made = await page.request.post('/api/demo', { headers: { origin, 'x-test-from': `test-${crypto.randomUUID()}` }, data: { site: 'Inkstone', name: '葵', avatar: '', lang: 'ja' } });
+    expect(made.status(), await made.text()).toBe(200);
+    await page.goto('/settings/look');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.getByRole('heading', { name: '外観' })).toBeVisible();
+    // All but the first of the posts are the English ones.
+    await page.goto('/p/demo-start');
+    await expect(page.getByRole('textbox', { name: '本文', exact: true })).toContainText('Inkstone is a writing app');
+    await page.goto('/settings/keys');
+    await page.getByRole('button', { name: 'ヘルプ' }).first().click();
+    const manual = page.locator('.doc-beside article');
+    await expect(manual).toHaveAttribute('lang', 'en');
+    // At the heading that is asked about, and not at the top.
+    await expect(manual.getByRole('heading', { name: 'Shortcuts', exact: true })).toBeInViewport();
+  });
+
+  test('the privacy policy is there in it', async ({ page }) => {
+    await page.goto('/privacy');
+    await expect(page).toHaveTitle('プライバシーポリシー - Inkstone');
+    await expect(page.getByRole('link', { name: '日本語' })).toHaveAttribute('aria-current', 'page');
+  });
+});

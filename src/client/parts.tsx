@@ -278,7 +278,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
       readOnly={fixed}
       placeholder={placeholder}
       aria-label={label}
-      spellCheck={prefs().spell && !lang?.startsWith('zh')}
+      spellCheck={prefs().spell && !/^(?:zh|ja)/u.test(lang ?? '')}
       // Half-typed pinyin is nobody else's business yet.
       onCompositionStart={(event) => { composing.current = true; from.current = value; setDraft(event.currentTarget.value); }}
       onCompositionEnd={(event) => {

@@ -15,6 +15,7 @@ import type { Coming } from '#core/server/files.ts';
 import { bodyId, MAIN, newLangs, SETTINGS } from '#core/shared/model.ts';
 import { carryOver, move } from '#core/server/live.ts';
 import { BODY } from '#core/shared/protocol.ts';
+import type { Tongue } from '#core/shared/words.ts';
 import { Folder, openDatabase, sockets, type Peer } from '#core/server/machine.ts';
 import { Company } from './colleague.ts';
 import { PretendDrive } from './drive.ts';
@@ -141,18 +142,20 @@ export class Visitors {
     return all;
   }
   private demo!: App;
-  /** The same for those who read English, whose notes are in English too: made when the first of them comes, so that the server is up sooner. */
-  private inEnglish(): Promise<void> {
-    return this.english ??= (async () => {
+  /** The same for those who read English or Japanese, whose notes are in that too: made when the first of them comes, so that the server is up sooner. */
+  private inTongue(lang: 'en' | 'ja'): Promise<void> {
+    const begun = this.others.get(lang) ?? (async () => {
       const db = openDatabase(':memory:');
       const app = createApp(this.config, { db, ground: this.shared, pages: this.pages });
-      try { await fill(app, 'en'); await this.setAside(db, 'en', app); }
+      try { await fill(app, lang); await this.setAside(db, lang, app); }
       finally { app.close(); db.close(); }
-    })().catch((error: unknown) => { this.english = null; throw error; });
+    })().catch((error: unknown) => { this.others.delete(lang); throw error; });
+    this.others.set(lang, begun);
+    return begun;
   }
-  private english: Promise<void> | null = null;
-  private pattern = (lang: 'zh' | 'en') => join(this.folder, `demo-${lang}.db`);
-  private async setAside(db: ReturnType<typeof openDatabase>, lang: 'zh' | 'en', app = this.demo): Promise<void> {
+  private others = new Map<Tongue, Promise<void>>();
+  private pattern = (lang: Tongue) => join(this.folder, `demo-${lang}.db`);
+  private async setAside(db: ReturnType<typeof openDatabase>, lang: Tongue, app = this.demo): Promise<void> {
     // With a way to sign in, the app does not ask for one. Nobody knows it, and nobody needs to.
     await app.auth.setPassword(OWNER, randomBytes(24).toString('base64url'));
     rmSync(this.pattern(lang), { force: true });
@@ -194,7 +197,7 @@ export class Visitors {
   }
 
   /** Gives what the browser has to keep, or null when there is no room. */
-  private make(from: string, lang: 'zh' | 'en'): string | null {
+  private make(from: string, lang: Tongue): string | null {
     if (!this.room(from)) return null;
     this.came.set(from, [...(this.came.get(from) ?? []), this.now()]);
     if (this.full) { const old = this.oldest(); if (old) this.remove(old); }
@@ -213,7 +216,7 @@ export class Visitors {
   }
 
   /** What the visitor said at the door: the site goes by it, and they are who wrote the posts. */
-  private introduce(id: string, { site, name, avatar }: { site?: unknown; name?: unknown; avatar?: unknown }, lang: 'zh' | 'en'): void {
+  private introduce(id: string, { site, name, avatar }: { site?: unknown; name?: unknown; avatar?: unknown }, lang: Tongue): void {
     const visitor = this.visitor(id);
     const { auth, store } = visitor.app;
     const words = (said: unknown) => String(typeof said === 'string' ? said : '').trim().slice(0, 80);
@@ -226,7 +229,7 @@ export class Visitors {
       ...(called !== before.name ? { authors: [{ ...first!, name: called, avatar: '', bio: '' }, ...others] } : {}),
     }, OWNER);
     // The agent has thought of a name for this site, not for another.
-    visitor.app.store.db.query("UPDATE wants SET input = json_set(input, '$.name', ?) WHERE tool = 'set_settings'").run(weekly(store.settings.name, lang));
+    visitor.app.store.db.query("UPDATE wants SET input = json_set(input, '$.name', ?) WHERE tool = 'set_settings'").run(weekly(store.settings.name, lang === 'zh' ? 'zh' : 'en'));
     // What the demo shares already has a link of its own in each copy.
     for (const { id: post, shared } of store.list('post')) if (shared) store.set('post', post, { shared: { ...shared, key: randomBytes(15).toString('base64url') } }, OWNER);
     this.learnLinks(visitor);
@@ -236,13 +239,14 @@ export class Visitors {
    * What somebody wrote over the headline of the first page is a post by the time they are in, and the first one they see.
    * The `line` they put under the text there stands in the same place here: before what the page says of itself.
    */
-  private begin(id: string, { title, text, line }: { title?: unknown; text?: unknown; line?: unknown }, lang: 'zh' | 'en'): void {
+  private begin(id: string, { title, text, line }: { title?: unknown; text?: unknown; line?: unknown }, lang: Tongue): void {
     const [headline, opening, last] = [title, text, line].map((said) => (typeof said === 'string' ? said.replaceAll(/\s+/gu, ' ').trim().slice(0, 200) : ''));
     if (!headline && !opening && !last) return;
     const visitor = this.visitor(id);
     const { store, texts } = visitor.app;
     if (last) {
-      const body = bodyId(store.get('post', FIRST)!, lang);
+      const first = store.get('post', FIRST)!;
+      const body = bodyId(first, first.lang);
       const { schema } = texts;
       const all = texts.read(store.doc(body));
       const blocks = Array.from({ length: all.childCount }, (_, at) => all.child(at));
@@ -425,10 +429,10 @@ export class Visitors {
       }
       if (request.method !== 'POST') return Response.json({ error: '' }, { status: 405 });
       const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown; lang?: unknown; title?: unknown; text?: unknown };
-      const lang = said.lang === 'en' ? 'en' : 'zh';
+      const lang = said.lang === 'en' || said.lang === 'ja' ? said.lang : 'zh';
       // Another tab was faster, or they came back to the first page.
       if (id) { this.begin(id, said, lang); return this.enter(request, id); }
-      if (lang === 'en') await this.inEnglish();
+      if (lang !== 'zh') await this.inTongue(lang);
       const token = this.make(from, lang);
       if (!token) return Response.json({ error: 'full' }, { status: 503 });
       this.introduce(hash(token), said, lang);
@@ -646,10 +650,13 @@ async function isHeavy(request: Request): Promise<boolean> {
 
 /** It looks again by itself, and lets them in once somebody has left. */
 function full(request: Request): Response {
-  const zh = tongueOf(request) === 'zh';
-  const [said, more, manual] = zh ? ['现在来的人太多了，过一会儿再来', '留着这一页，有了空位会自动进去。', '先看看手册']
-    : ['Too many visitors right now, try again later', 'Or leave this page open. It lets you in once there is room.', 'Read the manual meanwhile'];
-  return new Response(`<!doctype html><html lang="${zh ? 'zh' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="45"><title>${said}</title><style>:root{color-scheme:light dark}body{display:grid;place-content:center;min-height:100svh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}p{margin:0 0 4px}p+p{opacity:.65}a{color:inherit;margin-top:20px;text-underline-offset:4px}</style><p>${said}</p><p>${more}</p><a href="/docs">${manual}</a></html>`, {
+  const tongue = tongueOf(request);
+  const [said, more, manual] = {
+    zh: ['现在来的人太多了，过一会儿再来', '留着这一页，有了空位会自动进去。', '先看看手册'],
+    ja: ['現在アクセスが集中しています。しばらくしてからもう一度お試しください', 'このページを開いたままにすると、空きができしだい自動で入れます。', '待つ間にマニュアルを読む'],
+    en: ['Too many visitors right now, try again later', 'Or leave this page open. It lets you in once there is room.', 'Read the manual meanwhile'],
+  }[tongue];
+  return new Response(`<!doctype html><html lang="${tongue}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="45"><title>${said}</title><style>:root{color-scheme:light dark}body{display:grid;place-content:center;min-height:100svh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}p{margin:0 0 4px}p+p{opacity:.65}a{color:inherit;margin-top:20px;text-underline-offset:4px}</style><p>${said}</p><p>${more}</p><a href="/docs">${manual}</a></html>`, {
     status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '45' },
   });
 }

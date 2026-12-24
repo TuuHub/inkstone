@@ -3,11 +3,11 @@
 
 import * as React from 'react';
 
-import { tongue } from '#core/shared/words.ts';
+import { toldIn } from './docs.ts';
 
 export interface Copy { title: string; /** The text, as the editor holds it. */ text: object }
 
-const keyOf = (doc: string) => `doc:${tongue}:${doc}`;
+const keyOf = (doc: string) => `doc:${toldIn}:${doc}`;
 const listeners = new Set<() => void>();
 const tell = () => { for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };

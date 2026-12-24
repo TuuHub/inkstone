@@ -10,10 +10,10 @@ import * as React from 'react';
 import * as Y from 'yjs';
 
 import { NEW_SETTINGS } from '#core/shared/model.ts';
-import { t, tongue } from '#core/shared/words.ts';
+import { t } from '#core/shared/words.ts';
 import { answers } from './answers.ts';
 import { copyOf, keepCopy, turnOf } from './copies.ts';
-import type { Doc } from './docs.ts';
+import { toldIn, type Doc } from './docs.ts';
 import type { Spot } from './Docs.tsx';
 import { Writing } from './editor/Writing.tsx';
 import { makeReader, WorldProvider, type World } from './library.tsx';
@@ -110,8 +110,8 @@ export function Desk({ id, original, spot, begun, scroller }: { id: string; orig
     <QueryClientProvider client={answers}>
       <WorldProvider value={world}>
         <div className="doc-desk">
-          <Area ref={titled} className="doc-title" label={t('Title')} placeholder={t('Title')} lang={tongue} value={title} onChange={rename} onDown={() => editor?.commands.focus('start')} />
-          <Writing bare body={`doc:${id}`} doc={doc} lang={tongue} scroller={scroller} onTop={() => titled.current?.focus()} onEditor={setEditor} />
+          <Area ref={titled} className="doc-title" label={t('Title')} placeholder={t('Title')} lang={toldIn} value={title} onChange={rename} onDown={() => editor?.commands.focus('start')} />
+          <Writing bare body={`doc:${id}`} doc={doc} lang={toldIn} scroller={scroller} onTop={() => titled.current?.focus()} onEditor={setEditor} />
         </div>
       </WorldProvider>
     </QueryClientProvider>

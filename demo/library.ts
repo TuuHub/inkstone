@@ -4,6 +4,7 @@
 import { NEW_SETTINGS, type SettingsFields, type SpaceFields, type TagFields } from '#core/shared/model.ts';
 import type { Song } from '#core/shared/outside.ts';
 import type { Says } from '#core/shared/says.ts';
+import type { Tongue } from '#core/shared/words.ts';
 
 /** Those who write along in the public demo: colleague.ts. Wren in the paper, the three friends in the case, and two out of the text that everybody begins with. */
 export const WREN = 'p_0e4a7c52-6b1d-4f38-9c27-5a8e13d0b964';
@@ -13,15 +14,16 @@ export const KATE = 'p_b57d0e2c-9a83-4c16-8f4e-60c9d1b3a7f2';
 export const FERRYMAN = 'p_cf3f9b60-1de6-4de5-ac62-353023375349';
 export const TRAVELLER = 'p_003f3e98-25c6-4f24-9796-92c56b8a769a';
 /** Their names say it wherever they stand: at the caret, in the margin, on the face. */
-export const PLAYED: Record<string, { author: string; zh: string; en: string; email: string; avatar: string }> = {
+export const PLAYED: Record<string, { author: string; zh: string; en: string; ja?: string; email: string; avatar: string }> = {
   [WREN]: { author: 'demo-wren', zh: 'Wren', en: 'Wren', email: 'wren@example.com', avatar: '/face/7.svg' },
   [EMMA]: { author: 'demo-emma', zh: '小雅', en: 'Emma', email: 'emma@example.com', avatar: '/face/18.svg' },
   [GRACE]: { author: 'demo-grace', zh: '嘉宁', en: 'Grace', email: 'grace@example.com', avatar: '/face/66.svg' },
   [KATE]: { author: 'demo-kate', zh: '晓琳', en: 'Kate', email: 'kate@example.com', avatar: '/face/72.svg' },
-  [FERRYMAN]: { author: 'demo-ferryman', zh: '船夫', en: 'Mom', email: 'ferryman@example.com', avatar: '/face/31.svg' },
-  [TRAVELLER]: { author: 'demo-traveller', zh: '金陵人', en: 'Emerson', email: 'traveller@example.com', avatar: '/face/44.svg' },
+  [FERRYMAN]: { author: 'demo-ferryman', zh: '船夫', en: 'Mom', ja: '小童', email: 'ferryman@example.com', avatar: '/face/31.svg' },
+  [TRAVELLER]: { author: 'demo-traveller', zh: '金陵人', en: 'Emerson', ja: '山守', email: 'traveller@example.com', avatar: '/face/44.svg' },
 };
-export const nameOf = (id: string, lang: 'zh' | 'en'): string => (lang === 'zh' ? `${PLAYED[id]!.zh}（演示）` : `${PLAYED[id]!.en} (demo)`);
+export const calledIn = (id: string, lang: Tongue): string => PLAYED[id]![lang] ?? PLAYED[id]!.en;
+export const nameOf = (id: string, lang: Tongue): string => calledIn(id, lang) + { zh: '（演示）', en: ' (demo)', ja: '（デモ）' }[lang];
 
 export const SETTINGS_HERE: Partial<SettingsFields> = { name: NEW_SETTINGS.name, languages: ['zh', 'en'], music: true, credits: true, comments: true };
 export const authorsHere = (lang: 'zh' | 'en'): SettingsFields['authors'] => [
@@ -98,7 +100,7 @@ export const AGENT = 'Drizzle';
 /** Others that work on the same texts, so that there is a crowd somewhere. */
 export const MORE_AGENTS = ['Puddle', 'Barometer', 'Eaves'];
 /** `spoken`: only where whoever comes in reads that. */
-export const AGENT_DOES: { by?: string; spoken?: 'zh' | 'en'; name: string; arguments: Record<string, unknown> }[] = [
+export const AGENT_DOES: { by?: string; spoken?: Tongue; name: string; arguments: Record<string, unknown> }[] = [
   // Out already, and changed since by somebody else than the owner.
   { name: 'edit_post', arguments: { post: 'demo-recipe', lang: 'zh', edits: [{ find: '小火炖一个半小时。', replace: '小火炖一个半小时，中途不要开盖。' }] } },
   { name: 'edit_post', arguments: { post: 'demo-recipe', lang: 'en', edits: [{ find: 'simmer for an hour and a half.', replace: 'simmer for an hour and a half with the lid on.' }] } },
@@ -124,6 +126,7 @@ export const AGENT_DOES: { by?: string; spoken?: 'zh' | 'en'; name: string; argu
   { spoken: 'en', name: 'suggest_edits', arguments: { post: CASE, edits: [{ find: 'Neil is a hundred and twenty per cent cheating.', replace: 'Neil is hiding something from Emma.', why: 'So far the evidence shows that he lies, not that he cheats' }] } },
   { spoken: 'zh', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '独往湖心亭', replace: '同往湖心亭', why: '舟中人有两三粒，不止他一个' }] } },
   { spoken: 'en', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'I lived alone', replace: 'I lived near Mom', why: 'His washing was done out of the house, so somebody did it' }] } },
+  { spoken: 'ja', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'ひとり日野山', replace: 'ふたり日野山', why: '小童が毎日来ているので、ひとりではありません' }] } },
   { spoken: 'zh', name: 'publish_post', arguments: { post: 'demo-build', note: '有两处小建议，看过就可以发。' } },
   { spoken: 'en', name: 'publish_post', arguments: { post: 'demo-build', note: 'Two small suggestions. Otherwise ready.' } },
 ];
@@ -135,9 +138,10 @@ export const AGENT_ASKS = [
   { name: 'delete', arguments: { post: 'demo-archived' } },
 ];
 /** What was said in the margin before the visitor came: who, and what the others answered. */
-export const THREADS: { post: string; spoken: 'zh' | 'en'; on: string; says: [first: [by: string, text: string], ...answers: [by: string, text: string][]] }[] = [
+export const THREADS: { post: string; spoken: Tongue; on: string; says: [first: [by: string, text: string], ...answers: [by: string, text: string][]] }[] = [
   { post: FIRST, spoken: 'zh', on: '舟中人两三粒', says: [[FERRYMAN, '两三粒，哪一粒是我？'], [TRAVELLER, '在划船的那粒。']] },
   { post: FIRST, spoken: 'en', on: 'three for society', says: [[FERRYMAN, 'Three chairs, and I always stood.'], [TRAVELLER, 'I was in the third one. Sorry.']] },
+  { post: FIRST, spoken: 'ja', on: '広さはわづかに方丈', says: [[FERRYMAN, '三人入るとせまい。'], [TRAVELLER, 'おまえが走りまわるからだ。']] },
   { post: CASE, spoken: 'zh', on: '只有葱油味', says: [[EMMA, '他说过他对葱过敏。'], [GRACE, '可能是隔壁工位的葱。'], [KATE, '嘉宁，你怎么总帮他说话？']] },
   { post: CASE, spoken: 'zh', on: '二十六年前的事', says: [[KATE, '老周今年二十八。二十六年前他两岁，能有什么事？'], [GRACE, '早熟。']] },
   { post: CASE, spoken: 'zh', on: '戴的人是嘉宁。', says: [[KATE, '这一行是谁划掉的？']] },
