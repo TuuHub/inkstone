@@ -50,7 +50,7 @@ const STEPS: Record<string, (day: string, first: number) => string> = {
 };
 
 /** A day out of a month. Its name leads to the months of the year, for what is far away. */
-export function Calendar({ value, min, max, onPick, label, autoFocus = false }: {
+export function Calendar({ value, min, max, onPick, label, autoFocus = false, wide = false }: {
   /** `2026-12-25`, or empty. */
   value: string;
   min?: string;
@@ -58,6 +58,8 @@ export function Calendar({ value, min, max, onPick, label, autoFocus = false }: 
   onPick: (day: string) => void;
   label: string;
   autoFocus?: boolean;
+  /** Two months side by side, so that the next one is in sight at the end of this one. */
+  wide?: boolean;
 }) {
   const now = today();
   // Where the keys are.
@@ -74,6 +76,7 @@ export function Calendar({ value, min, max, onPick, label, autoFocus = false }: 
   });
   const show = (day: string) => {
     const next = day.slice(0, 7);
+    if (wide && next === addMonths(`${month}-01`, 1).slice(0, 7)) return;
     if (next !== month) setWay(next > month ? 'on' : 'back');
     setMonth(next);
   };
@@ -84,9 +87,12 @@ export function Calendar({ value, min, max, onPick, label, autoFocus = false }: 
   const { locale } = words;
   const first = firstOfWeek(locale);
   const say = (options: Intl.DateTimeFormatOptions) => { const format = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }); return (day: string) => format.format(dateOf(day)); };
-  const [whole, name, letter, weekday, short, year] = [say({ dateStyle: 'full' }), say({ year: 'numeric', month: 'long' }), say({ weekday: 'narrow' }), say({ weekday: 'long' }), say({ month: 'short' }), say({ year: 'numeric' })];
+  const [whole, name, letter, brief, weekday, short, year] = [say({ dateStyle: 'full' }), say({ year: 'numeric', month: 'long' }), say({ weekday: 'narrow' }), say({ weekday: 'short' }), say({ weekday: 'long' }), say({ month: 'short' }), say({ year: 'numeric' })];
   const start = `${month}-01`;
-  const weeks = weeksOf(month, first);
+  const shown = wide ? [month, addMonths(start, 1).slice(0, 7)] : [month];
+  /** `Mo`, and one sign where that is a word. */
+  const head = (day: string) => (/^\p{Script=Latin}/u.test(brief(day)) ? brief(day).slice(0, 2) : letter(day));
+  const isWeekend = (day: string) => dateOf(day).getUTCDay() % 6 === 0;
   const months = Array.from({ length: 12 }, (_, index) => `${month.slice(0, 4)}-${two(index + 1)}`);
   /** Whether nothing in that month can be chosen. */
   const shut = (one: string) => Boolean((min && one < min.slice(0, 7)) || (max && one > max.slice(0, 7)));
@@ -94,63 +100,73 @@ export function Calendar({ value, min, max, onPick, label, autoFocus = false }: 
   const [before, after] = [addMonths(start, -step), addMonths(start, step)];
   const ends = far
     ? [Boolean(min && before.slice(0, 4) < min.slice(0, 4)), Boolean(max && after.slice(0, 4) > max.slice(0, 4))]
-    : [shut(before.slice(0, 7)), shut(after.slice(0, 7))];
+    : [shut(before.slice(0, 7)), shut(addMonths(`${shown.at(-1)!}-01`, 1).slice(0, 7))];
   const turn = (to: string) => { const day = within(to, min, max); show(day); setAt(day); };
-  const title = far ? year(start) : name(start);
+  const pass = (to: string) => { const next = to.slice(0, 7); setWay(next > month ? 'on' : 'back'); setMonth(next); setAt(within(to, min, max)); };
   // The keys always have somewhere to be, also after the month was turned.
-  const stop = weeks.flat().includes(at) ? at : within(start, min, max);
+  const stop = shown.includes(at.slice(0, 7)) ? at : within(start, min, max);
+  const arrows = (
+    <span className="cal-turn">
+      <Button icon="left" aria-label={words.before} disabled={ends[0]} onClick={() => pass(before)} />
+      <Button icon="right" aria-label={words.after} disabled={ends[1]} onClick={() => pass(after)} />
+    </span>
+  );
 
   return (
-    <div className="cal" role="group" aria-label={label}>
-      <div className="cal-head">
-        <button type="button" className="cal-name" aria-expanded={far} aria-live="polite" onClick={() => setFar(!far)}>{title}<Icon name="down" small /></button>
-        <Button icon="left" aria-label={words.before} disabled={ends[0]} onClick={() => turn(before)} />
-        <Button icon="right" aria-label={words.after} disabled={ends[1]} onClick={() => turn(after)} />
-      </div>
+    <div
+      ref={grid}
+      className="cal"
+      role="group"
+      aria-label={label}
+      data-wide={wide || undefined}
+      onKeyDown={(event) => {
+        const to = STEPS[event.key];
+        if (!to || event.metaKey || event.ctrlKey || event.altKey || !(event.target as Element).closest('[role="gridcell"]')) return;
+        event.preventDefault();
+        wanted.current = true;
+        turn(to(stop, first));
+      }}
+    >
       {far ? (
-        <div className="cal-months">
-          {months.map((one) => (
-            <button key={one} type="button" disabled={shut(one)} aria-pressed={one === value.slice(0, 7)} data-now={one === now.slice(0, 7) ? '' : undefined} onClick={() => { wanted.current = true; turn(`${one}-01`); setFar(false); }}>{short(`${one}-01`)}</button>
-          ))}
+        <div className="cal-month">
+          <div className="cal-head"><button type="button" className="cal-name" aria-expanded onClick={() => setFar(false)}>{year(start)}<Icon name="down" small /></button>{arrows}</div>
+          <div className="cal-months">
+            {months.map((one) => (
+              <button key={one} type="button" disabled={shut(one)} aria-pressed={one === value.slice(0, 7)} data-now={one === now.slice(0, 7) ? '' : undefined} onClick={() => { wanted.current = true; turn(`${one}-01`); setFar(false); }}><span>{short(`${one}-01`)}</span></button>
+            ))}
+          </div>
         </div>
-      ) : (
-        <div
-          ref={grid}
-          key={month}
-          className="cal-days"
-          role="grid"
-          aria-label={title}
-          data-way={way || undefined}
-          onKeyDown={(event) => {
-            const to = STEPS[event.key];
-            if (!to || event.metaKey || event.ctrlKey || event.altKey) return;
-            event.preventDefault();
-            wanted.current = true;
-            turn(to(stop, first));
-          }}
-        >
-          <div role="row">{weeks[0]!.map((day) => <span key={day} role="columnheader" aria-label={weekday(day)}>{letter(day)}</span>)}</div>
-          {weeks.map((week) => (
-            <div key={week[0]} role="row">
-              {week.map((day) => (
-                <span key={day} role="gridcell" aria-selected={day === value}>
-                  <button
-                    type="button"
-                    tabIndex={day === stop ? 0 : -1}
-                    disabled={Boolean((min && day < min) || (max && day > max))}
-                    aria-label={whole(day)}
-                    aria-current={day === now ? 'date' : undefined}
-                    data-out={day.startsWith(month) ? undefined : ''}
-                    onClick={() => { setAt(day); show(day); onPick(day); }}
-                  >
-                    {dateOf(day).getUTCDate()}
-                  </button>
-                </span>
-              ))}
-            </div>
-          ))}
+      ) : shown.map((one, index) => (
+        <div key={index} className="cal-month">
+          <div className="cal-head" aria-live="polite">
+            {wide ? <span className="cal-name">{name(`${one}-01`)}</span> : <button type="button" className="cal-name" aria-expanded={false} onClick={() => setFar(true)}>{name(`${one}-01`)}<Icon name="down" small /></button>}
+            {index === shown.length - 1 && arrows}
+          </div>
+          <div key={one} className="cal-days" role="grid" aria-label={name(`${one}-01`)} data-way={way || undefined}>
+            <div role="row">{weeksOf(one, first)[0]!.map((day) => <span key={day} role="columnheader" aria-label={weekday(day)}>{head(day)}</span>)}</div>
+            {weeksOf(one, first).map((week) => (
+              <div key={week[0]} role="row">
+                {week.map((day) => (day.startsWith(one) ? (
+                  <span key={day} role="gridcell" aria-selected={day === value}>
+                    <button
+                      type="button"
+                      tabIndex={day === stop ? 0 : -1}
+                      disabled={Boolean((min && day < min) || (max && day > max))}
+                      aria-label={whole(day)}
+                      aria-current={day === now ? 'date' : undefined}
+                      data-rest={isWeekend(day) ? '' : undefined}
+                      onClick={() => { setAt(day); onPick(day); }}
+                    >
+                      {dateOf(day).getUTCDate()}
+                    </button>
+                  </span>
+                // Of the month before and after. It has a place of its own there.
+                ) : <span key={day} role="gridcell" className="cal-out" aria-hidden="true">{dateOf(day).getUTCDate()}</span>))}
+              </div>
+            ))}
+          </div>
         </div>
-      )}
+      ))}
     </div>
   );
 }

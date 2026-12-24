@@ -27,7 +27,7 @@ test('what cannot be chosen cannot be pressed, and one day has the keys', () => 
   expect(html).toContain('December 2026');
   expect(html.match(/aria-selected="true"/gu)).toHaveLength(1);
   expect(html.match(/tabindex="0"/giu)).toHaveLength(1);
-  // 29 November to 23 December, and the way back.
+  // 1 to 23 December, and the way back.
   expect(html.match(/<button[^>]* disabled=""/gu)!.length).toBeGreaterThanOrEqual(24);
   for (const part of ['value="09"', 'value="30"']) expect(html).toContain(part);
 });

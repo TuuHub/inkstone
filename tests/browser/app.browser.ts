@@ -1410,16 +1410,21 @@ test('a day is chosen from a calendar of our own, by hand and by keys', async ({
   await expect(schedule).toBeEnabled();
   await page.getByRole('spinbutton', { name: 'Hour' }).fill('09');
   await expect(schedule).toBeDisabled();
+  // What is far away is found by its month.
+  await page.getByRole('button', { name: 'December 2026', exact: true }).click();
+  await page.getByRole('button', { name: 'Later' }).click();
+  await page.getByRole('button', { name: 'Mar', exact: true }).click();
+  await expect(page.getByRole('grid', { name: 'March 2027' })).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // Put off: the day that is pressed is the answer. What is far away is found by its month.
+  // Put off: two months lie side by side, and the day that is pressed is the answer.
   await page.locator('.meta').getByRole('button', { name: /Ready/u }).click();
   await page.getByRole('menuitem', { name: 'Defer' }).click();
   await page.getByRole('menuitemradio', { name: 'Pick a day…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Defer until' });
-  await dialog.getByRole('button', { name: 'December 2026' }).click();
+  await expect(dialog.getByRole('grid', { name: 'January 2027' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Later' }).click();
-  await dialog.getByRole('button', { name: 'Mar', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Later' }).click();
   await day('Tuesday, March 9, 2027').click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('.meta')).toContainText('March 9');

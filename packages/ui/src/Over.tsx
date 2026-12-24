@@ -7,8 +7,10 @@ import { Button } from './Button.tsx';
 import { Calendar } from './Calendar.tsx';
 import { Dialog } from './Dialog.tsx';
 import { Hang } from './Hang.tsx';
+import { useMedia } from './hooks.ts';
 import type { Spot } from './home.ts';
 import { Menu, type MenuItem } from './Menu.tsx';
+import { SHEET } from './sheet.ts';
 import { words } from './words.ts';
 
 interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null }
@@ -44,10 +46,11 @@ export const pickDay = (title: string, from: string, day = ''): Promise<string |
 });
 
 function PickDay({ title, from, day, answer }: DayQuestion) {
+  const wide = !useMedia(SHEET);
   return (
     <Dialog label={title} className="dialog-day" onClose={() => answer(null)}>
       <header><h2>{title}</h2><Button icon="close" aria-label={words.cancel} onClick={() => answer(null)} /></header>
-      <Calendar label={title} value={day} min={from} autoFocus onPick={answer} />
+      <Calendar label={title} value={day} min={from} autoFocus wide={wide} onPick={answer} />
     </Dialog>
   );
 }
