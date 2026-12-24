@@ -25,17 +25,12 @@ import { newLabel, spaceMenu } from './SpaceMenu.ts';
 import { arrange, byHeight, drag, dragSpace, moveTo, nameSpace, notesIn, place, SpaceIcon, spaceName, useDrop, useNamed, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
 import { useTrash } from './Trash.tsx';
-import { Segments } from '#ui/Segments.tsx';
 import { Img, inSmall } from './ui/Img.tsx';
 import { Button, Keys, Menu, moment, NARROW, Pop, useMedia } from './ui/ui.tsx';
 import { Faces, inShort, useNeeds } from './Waiting.tsx';
 
-/** PREVIEW ONLY: three ways to lay them out, until one is chosen. */
-type Lay = 'sheets' | 'lanes' | 'index';
-const LAYS: [Lay, string][] = [['sheets', '错落'], ['lanes', '并排'], ['index', '目录']];
-
 /** How many a space shows, and the rest a click away. One more is shown rather than said. */
-const MOST: Record<Lay, number> = { sheets: 8, lanes: 24, index: 9 };
+const MOST = 8;
 /** Sheets are never narrower than this, in px, and this far apart. */
 const LEAST = 280;
 const GAP = 16;
@@ -57,7 +52,6 @@ export function Rooms() {
   const narrow = useMedia(NARROW);
   const { tabs, openCommand, openSide } = useShell();
   const settings = useSettings();
-  const [lay, setLay] = React.useState<Lay>(() => (localStorage.getItem('lay') as Lay | null) ?? 'sheets');
   const [middle, large] = useLarge(t('All spaces'));
   const whole: Kept[] = spaces.filter(({ id }) => !isLent(id) && !prefs.hidden.includes(id)).map((space) => ({ space, posts: lying(space, posts) }));
   const lent = posts.filter((post) => isLent(post.space) && spaces.some(({ id }) => id === post.space)).toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -69,7 +63,7 @@ export function Rooms() {
   const more = (
     <Pop label={t('All spaces')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
       {(close) => <Menu onDone={close} items={[
-        { id: 'home', label: t('Open at start'), icon: 'home', checked: prefs.opens === 'spaces', run: () => prefer({ opens: prefs.opens === 'spaces' ? 'last' : 'spaces' }) },
+        { id: 'home', label: t('Open at start'), icon: 'home', many: true, checked: prefs.opens === 'spaces', run: () => prefer({ opens: prefs.opens === 'spaces' ? 'last' : 'spaces' }) },
         { id: 'settings', label: t('Settings'), icon: 'gear', keys: KEYS.settings, run: () => go(to.settings()) },
       ]} />}
     </Pop>
@@ -87,14 +81,11 @@ export function Rooms() {
           <button type="button" className="side-search rooms-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of={KEYS.commands} /></button>
         </Head>
       )}
-      <div className="scroll rooms" data-lay={lay} data-list={prefs.list}>
+      <div className="scroll rooms" data-list={prefs.list}>
         {narrow ? <h1 ref={large} className="shelf">{t('All spaces')}</h1> : <h1 className="unseen">{t('All spaces')}</h1>}
-        {lay === 'sheets' ? <Sheets rooms={whole} list={prefs.list} last={runs && kept} /> : (
-          <div className="rooms-row">{whole.map((room) => <Room key={room.space.id} {...room} lay={lay} />)}{runs && kept}</div>
-        )}
+        <Sheets rooms={whole} list={prefs.list} last={runs && kept} />
         <Rest />
       </div>
-      <div className="lay-pick"><Segments label="摊法" value={lay} options={LAYS} onChange={(next) => { localStorage.setItem('lay', next); setLay(next); }} /></div>
     </>
   );
 }
@@ -115,7 +106,7 @@ function Rest() {
 }
 
 /** About how high one will be, to tell which column is the shortest. Nothing is measured, so nothing moves once it is there. */
-const heightOf = ({ posts, space }: Kept, list: Prefs['list']) => 60 + Math.min(posts.length, MOST.sheets + 1) * (list === 'full' && !(isByHand(space) && space.kind === 'site') ? 54 : 32);
+const heightOf = ({ posts, space }: Kept, list: Prefs['list']) => 60 + Math.min(posts.length, MOST + 1) * (list === 'full' && !(isByHand(space) && space.kind === 'site') ? 54 : 32);
 
 /** In as many columns as there is room for, each one under the shortest. The first stand in the first row, from the left. */
 function Sheets({ rooms, list, last }: { rooms: Kept[]; list: Prefs['list']; last: React.ReactNode }) {
@@ -128,18 +119,26 @@ function Sheets({ rooms, list, last }: { rooms: Kept[]; list: Prefs['list']; las
     watch.observe(box.current!);
     return () => watch.disconnect();
   }, []);
+  // Each stays in its column while there is work in it, also when what is in it gets more or less: somebody may be writing its name.
+  const [highs] = React.useState(() => new Map<string, number>());
+  const high = (room: Kept) => {
+    if (!rooms.some(({ posts }) => posts.length)) return heightOf(room, list);
+    const key = `${list} ${room.lent ? 'lent' : room.space.id}`;
+    if (!highs.has(key)) highs.set(key, heightOf(room, list));
+    return highs.get(key)!;
+  };
   const columns = Array.from({ length: fit }, () => ({ high: 0, rooms: [] as Kept[] }));
   const shortest = () => columns.reduce((least, column) => (column.high < least.high ? column : least), columns[0]!);
-  for (const room of fit ? rooms : []) { const column = shortest(); column.rooms.push(room); column.high += heightOf(room, list) + GAP; }
+  for (const room of fit ? rooms : []) { const column = shortest(); column.rooms.push(room); column.high += high(room) + GAP; }
   const end = fit ? shortest() : null;
   return (
     <div ref={box} className="rooms-row">
-      {columns.map((column, at) => <div key={at} className="rooms-column">{column.rooms.map((room) => <Room key={room.space.id} {...room} lay="sheets" />)}{column === end && last}</div>)}
+      {columns.map((column, at) => <div key={at} className="rooms-column">{column.rooms.map((room) => <Room key={room.space.id} {...room} />)}{column === end && last}</div>)}
     </div>
   );
 }
 
-function Room({ space, posts, lent, lay }: Kept & { lay: Lay }) {
+function Room({ space, posts, lent }: Kept) {
   const world = useWorld();
   const all = usePosts();
   const naming = useNamed() === space.id;
@@ -147,13 +146,12 @@ function Room({ space, posts, lent, lay }: Kept & { lay: Lay }) {
   const runs = allows(world, 'manage', 'all') && !lent;
   const writes = allows(world, 'write', space.id) && !lent;
   const drop = useDrop((id) => { const post = all.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, (_, id) => (lent || all.find((post) => post.id === id)?.space === space.id ? null : 'in'));
-  const sort = useDrop((id, where) => { if (where !== 'in') arrange(world, id, space.id, where); }, ({ currentTarget, clientX, clientY }, id) => {
+  const sort = useDrop((id, where) => { if (where !== 'in') arrange(world, id, space.id, where); }, ({ currentTarget, clientY }, id) => {
     if (id === space.id || lent) return null;
-    const { left, top, width, height } = currentTarget.getBoundingClientRect();
-    return (lay === 'lanes' ? clientX - left < width / 2 : clientY - top < height / 2) ? 'before' : 'after';
+    const { top, height } = currentTarget.getBoundingClientRect();
+    return clientY - top < height / 2 ? 'before' : 'after';
   }, 'space');
-  const most = MOST[lay];
-  const shown = posts.slice(0, posts.length === most + 1 ? most + 1 : most);
+  const shown = posts.slice(0, posts.length === MOST + 1 ? MOST + 1 : MOST);
   const name = lent ? t('Shared with you') : spaceName(space);
   return (
     <section className="room" aria-label={name} data-sort={sort['data-drop']} {...drop} style={{ '--room': `room-${lent ? 'lent' : space.id}` } as React.CSSProperties}>
@@ -213,7 +211,7 @@ function Row({ post, space, nth }: { post: Post; space: Space; nth: number }) {
         </div>
         {(opening || unread) && !numbered && <p data-unread={unread || undefined} lang={post.lang}>{opening}</p>}
       </div>
-      {cover && <Img className="room-cover" src={inSmall(cover)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} />}
+      {cover && <Img className="room-cover" src={inSmall(cover)} width={60} height={40} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} />}
     </li>
   );
 }

@@ -20,7 +20,11 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 | Published | What readers can open |
 | Any other space | What you [opened it for](notes.md): notes, a book, a diary, another site |
 
-The arrow in front of a name shows the titles in it, right in the sidebar. What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**.
+The arrow in front of a name shows the titles in it, right in the sidebar.
+
+To see everything at once, unfold the sidebar with the button at its top, or press `G` and then `H`. Each space becomes a sheet with what is in it, and posts and spaces are dragged there as they are in the sidebar. `Esc` folds it up again.
+
+What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**. All spaces can be your front page that way.
 
 Drag a space to where you want it, for everybody who writes here.
 

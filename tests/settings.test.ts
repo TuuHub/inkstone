@@ -51,6 +51,7 @@ async function agent(name: string, leave: object) {
 
 test('only what is known and good is taken in', () => {
   expect(prefsTrouble({ size: 18, leading: 1.4, font: null, accent: '#4c62b8', opens: 'new', author: null })).toBeNull();
+  expect(prefsTrouble({ opens: 'spaces' })).toBeNull();
   for (const [name, value] of [['size', 40], ['size', '18'], ['size', Number.NaN], ['leading', 1], ['font', 'comic'], ['accent', 'red'], ['opens', 'settings'], ['list', 1], ['dense', true], ['author', ''], ['colour', 'x'], ['constructor', true]] as const) {
     expect([name, prefsTrouble({ [name]: value })]).toEqual([name, expect.stringContaining(name)]);
   }
