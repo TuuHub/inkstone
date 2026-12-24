@@ -231,6 +231,8 @@ test('the version history shows what one version changed, line by line, and brin
   await page.keyboard.press('Enter');
   await page.keyboard.type('Nobody was on the bus.');
   const id = new URL(page.url()).pathname.split('/').at(-1)!;
+  // A version is of what has reached the server, so all of it has to.
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   // A name puts the text by at once, where writing alone would take minutes.
   await expect.poll(async () => (await page.request.put(`/api/versions/${id}`, { headers: { origin: new URL(page.url()).origin }, data: { name: 'First draft' } })).status()).toBe(200);
   await expect.poll(async () => (await page.request.get(`/api/versions/${id}`)).text()).toContain('First draft');
