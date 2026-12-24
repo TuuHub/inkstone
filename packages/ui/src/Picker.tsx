@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { useMore } from './hooks.ts';
+import { moved, useMore } from './hooks.ts';
 import { Icon } from './icons.tsx';
 import { composing } from './keys.ts';
 import { Keys } from './Tip.tsx';
@@ -74,7 +74,7 @@ export function Picker({ choices, query, onQuery, onPick, placeholder, note, onB
                 aria-selected={index === at}
                 className="row"
                 // Not enter: a list that opens under a resting mouse keeps its own highlight.
-                onPointerMove={() => setActive(index)}
+                onPointerMove={(event) => { if (moved(event)) setActive(index); }}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onPick(choice.id)}
               >

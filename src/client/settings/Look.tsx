@@ -23,9 +23,9 @@ export function Accents({ label, value, onChange }: { label: string; value: stri
   return (
     <div className="swatches" role="group" aria-label={label}>
       {ACCENTS.map(([colour, name]) => (
-        <button key={name} type="button" className="swatch" title={name} aria-label={name} aria-pressed={value === colour} style={colour ? { background: colour } : undefined} onClick={() => onChange(colour)} />
+        <button key={name} type="button" className="swatch" data-tip={name} aria-label={name} aria-pressed={value === colour} style={colour ? { background: colour } : undefined} onClick={() => onChange(colour)} />
       ))}
-      <Pop label={t('Custom')} placement="bottom-end" button={(props) => <button type="button" className="swatch swatch-own" title={t('Custom')} aria-label={t('Custom')} data-on={own || undefined} style={own ? { background: value } : undefined} {...props} />}>
+      <Pop label={t('Custom')} placement="bottom-end" button={(props) => <button type="button" className="swatch swatch-own" data-tip={t('Custom')} aria-label={t('Custom')} data-on={own || undefined} style={own ? { background: value } : undefined} {...props} />}>
         {() => <Colour value={value || '#4c62b8'} onChange={onChange} />}
       </Pop>
     </div>

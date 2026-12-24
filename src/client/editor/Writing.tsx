@@ -49,6 +49,7 @@ import { useHost } from './host.ts';
 import { holdHere } from './here.ts';
 import { Insert } from './Insert.tsx';
 import { Keys, Leave } from './keys.ts';
+import { Lead } from './Lead.tsx';
 import { Lint } from './Lint.ts';
 import { countAgain, Equation, Maths, Numbers } from './maths.ts';
 import { Music } from './Music.tsx';
@@ -170,7 +171,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const editor = useEditor({
     editable,
     extensions: React.useMemo(() => [
-      ...textNodes({ code: false, todo: t('To-do'), isAddress, starter: { dropcursor: { color: false, class: 'ed-dropcursor', width: 2 } } }),
+      ...textNodes({ code: false, todo: t('To-do'), isAddress, starter: { dropcursor: { color: false, class: 'ed-dropcursor', width: 1 } } }),
       Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()), onLanguage: (code) => { if (!bare) prefer({ code }); } }),
       CodeColours,
       Shared.configure({ document: doc }),
@@ -350,6 +351,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       )}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
+      {ready && editable && <Lead editor={editor} targets={targets} lang={lang} />}
       {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}

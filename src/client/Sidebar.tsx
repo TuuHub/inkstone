@@ -26,7 +26,7 @@ import { arrange, byHeight, drag, dragSpace, moveTo, nameSpace, nameTrouble, not
 import { useTrash } from './Trash.tsx';
 import { Emojis } from '#ui/Emojis.tsx';
 import { openMenu, sure } from '#ui/Over.tsx';
-import { Button, composing, Keys, Menu, NARROW, Pop, say, Unfold, useMedia, useTip } from './ui/ui.tsx';
+import { Button, composing, Keys, Menu, NARROW, Pop, say, signOf, tip, Unfold, useMedia } from './ui/ui.tsx';
 
 const Row = ({ to: place, icon, name, count, current }: { to: Place; icon?: IconName; name: string; count?: number; current?: boolean }) => (
   <Link to={place} className="side-row" aria-current={current ? 'page' : undefined}>
@@ -50,7 +50,7 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
     <Link to={to.post(post.id)} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
       {children}
       <span className="row-label">{titleOf(post)}</span>
-      {needs.has(post.id) && <span className="side-dot" title={needs.get(post.id)!.map(inShort).join('\n')} />}
+      {needs.has(post.id) && <span className="side-dot" {...signOf(needs.get(post.id)!.map(inShort).join('\n'))} />}
       {post.shared && <Icon name="link" small />}
     </Link>
   );
@@ -344,7 +344,6 @@ function Library({ onHide }: { onHide: () => void }) {
 /** Of a demo, which every visitor has to themselves. */
 function OwnCopy({ hours }: { hours: number }) {
   const { sync } = useWorld();
-  const { props, tip } = useTip(t('A copy of your own, deleted once you are away for {n} hour|A copy of your own, deleted once you are away for {n} hours', { n: hours }));
   const again = async () => {
     if (!await sure(t('Start over?'), t('Start over'), t('What you wrote here will be deleted'))) return;
     await api.dropDemo().then(() => sync.signOut()).then(() => {
@@ -357,7 +356,7 @@ function OwnCopy({ hours }: { hours: number }) {
   return (
     <div className="side-demo">
       <Icon name="clock" />
-      <p {...props}>{t('Demo, kept {n} hour|Demo, kept {n} hours', { n: hours })}</p>{tip}
+      <p {...tip(t('A copy of your own, deleted once you are away for {n} hour|A copy of your own, deleted once you are away for {n} hours', { n: hours }))}>{t('Demo, kept {n} hour|Demo, kept {n} hours', { n: hours })}</p>
       <Button icon="again" label={t('Start over')} onClick={() => void again()} />
     </div>
   );

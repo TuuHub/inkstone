@@ -109,7 +109,7 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
           {(spaces.length > 1 || !whole) && <SetRow name={t('Spaces')} icon="grid"><Reach kind="plain" rooms={spaces} value={person.spaces} none={lent > 0} onChange={(some) => onChange({ spaces: some })} /></SetRow>}
           <SetRow name={t('Sign-in link')} icon="link"><Button kind="plain" onClick={again}>{t('Create')}</Button></SetRow>
           {link && <div className="agent-link" ref={showWhole}><Handed link={link} /></div>}
-          <div className="set-row set-end"><Button className="set-off" onClick={onRemove}>{t('Remove')}</Button>{person.name && person.email && person.seenAt && <span className="set-aside" title={moment(person.seenAt)}>{t('Active {when}', { when: ago(person.seenAt) })}</span>}</div>
+          <div className="set-row set-end"><Button className="set-off" onClick={onRemove}>{t('Remove')}</Button>{person.name && person.email && person.seenAt && <span className="set-aside" data-tip={moment(person.seenAt)}>{t('Active {when}', { when: ago(person.seenAt) })}</span>}</div>
         </div>
       </Unfold>
     </li>

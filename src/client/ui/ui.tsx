@@ -37,4 +37,4 @@ export const day = (date: string) => new Intl.DateTimeFormat(locale, {
 }).format(new Date(date));
 export const moment = (date: string) => new Intl.DateTimeFormat(locale, { ...year(date), month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(date));
 /** How long ago, in few words. The day and the hour are behind it. */
-export const Ago = ({ at }: { at: string }) => <time dateTime={at} title={moment(at)}>{ago(at)}</time>;
+export const Ago = ({ at }: { at: string }) => <time dateTime={at} data-tip={moment(at)}>{ago(at)}</time>;

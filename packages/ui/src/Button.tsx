@@ -1,9 +1,9 @@
 import * as React from 'react';
 
 import { Icon, type IconName } from './icons.tsx';
-import { useTip } from './Tip.tsx';
+import { tip } from './Tip.tsx';
 
-export function Button({ icon, label, shortcut, kind = 'quiet', children, className = '', onPointerEnter, onPointerLeave, onPointerDown, ...rest }: {
+export function Button({ icon, label, shortcut, kind = 'quiet', children, className = '', ...rest }: {
   icon?: IconName;
   /** For a button that is only an icon: what it does, read out and on hover. */
   label?: string;
@@ -11,23 +11,11 @@ export function Button({ icon, label, shortcut, kind = 'quiet', children, classN
   shortcut?: string;
   kind?: 'quiet' | 'plain' | 'main' | 'danger';
 } & React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> }) {
-  const { props, tip } = useTip(children ? undefined : label, shortcut);
   return (
-    <>
-      <button
-        type="button"
-        className={`button button-${kind} ${children ? '' : 'button-icon'} ${className}`}
-        aria-label={label}
-        onPointerEnter={(event) => { props.onPointerEnter?.(event); onPointerEnter?.(event); }}
-        onPointerLeave={(event) => { props.onPointerLeave?.(); onPointerLeave?.(event); }}
-        onPointerDown={(event) => { props.onPointerDown?.(); onPointerDown?.(event); }}
-        {...rest}
-      >
-        {icon && <Icon name={icon} />}
-        {children}
-      </button>
-      {tip}
-    </>
+    <button type="button" className={`button button-${kind} ${children ? '' : 'button-icon'} ${className}`} aria-label={label} {...tip(children ? undefined : label, shortcut)} {...rest}>
+      {icon && <Icon name={icon} />}
+      {children}
+    </button>
   );
 }
 

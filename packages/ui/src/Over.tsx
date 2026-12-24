@@ -1,5 +1,6 @@
 // What opens over the page from anywhere in it: the menu under the right
-// button, and the question before something that cannot be taken back.
+// button, the question before something that cannot be taken back, and what a
+// button does while the pointer rests on it.
 
 import * as React from 'react';
 
@@ -11,9 +12,10 @@ import { useMedia } from './hooks.ts';
 import type { Spot } from './home.ts';
 import { Menu, type MenuItem } from './Menu.tsx';
 import { SHEET } from './sheet.ts';
+import { Tips } from './Tip.tsx';
 import { words } from './words.ts';
 
-interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null }
+interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null; /** What the menu is about. */ about: HTMLElement | null }
 interface DayQuestion { title: string; from: string; day: string; answer: (day: string | null) => void }
 interface Question { title: string; text?: string; action: string; back: string; kind: 'danger' | 'main'; answer: (yes: boolean) => void }
 
@@ -26,11 +28,15 @@ const nothing = () => null;
 const tell = () => { for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
 
-/** Opens a menu where the pointer is. With Shift the browser's own one opens. */
-export function openMenu(event: { clientX: number; clientY: number; shiftKey?: boolean; preventDefault: () => void }, items: MenuItem[], label = words.actions): void {
+/** Opens a menu where the pointer is. With Shift the browser's own one opens. What was pressed is marked with `data-opened` as long as it is open, so that it is seen what the menu is about. */
+export function openMenu(event: { clientX: number; clientY: number; shiftKey?: boolean; currentTarget?: EventTarget | null; preventDefault: () => void }, items: MenuItem[], label = words.actions): void {
   if (event.shiftKey || !items.length) return;
   event.preventDefault();
-  menu = { spot: { x: event.clientX, y: event.clientY }, items, label, back: document.activeElement as HTMLElement | null };
+  menu?.about?.removeAttribute('data-opened');
+  // Never in a text, which would take the mark for something written.
+  const about = event.currentTarget instanceof HTMLElement && !event.currentTarget.isContentEditable ? event.currentTarget : null;
+  about?.setAttribute('data-opened', '');
+  menu = { spot: { x: event.clientX, y: event.clientY }, items, label, back: document.activeElement as HTMLElement | null, about };
   tell();
 }
 
@@ -61,12 +67,14 @@ export function Over() {
   const asksDay = React.useSyncExternalStore(subscribe, () => days, nothing);
   const close = () => {
     const back = menu?.back;
+    menu?.about?.removeAttribute('data-opened');
     menu = null;
     tell();
     if (back?.isConnected) back.focus({ preventScroll: true });
   };
   return (
     <>
+      <Tips />
       {shown && (
         <Hang key={`${shown.spot.x}:${shown.spot.y}`} anchor={shown.spot} label={shown.label} gap={2} onClose={close}>
           <Menu items={shown.items} onDone={close} />

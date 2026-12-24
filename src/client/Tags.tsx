@@ -33,7 +33,7 @@ export function Tags({ sideOpen }: { sideOpen: boolean }) {
             {tags.map((tag) => (
               <li key={tag.id} {...rowKeys(() => tagMenu(world, tag), tag.name)} onContextMenu={(event) => openMenu(event, tagMenu(world, tag), tag.name)}>
                 <Link to={to.tag(tag.id)}>{tag.name}</Link>
-                <span className="tag-count" title={t('{n} post|{n} posts', { n: counts.get(tag.id) ?? 0 })}>{counts.get(tag.id) ?? 0}</span>
+                <span className="tag-count" data-tip={t('{n} post|{n} posts', { n: counts.get(tag.id) ?? 0 })}>{counts.get(tag.id) ?? 0}</span>
                 <Pop label={tag.name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
                   {(close) => <Menu items={tagMenu(world, tag)} onDone={close} />}
                 </Pop>

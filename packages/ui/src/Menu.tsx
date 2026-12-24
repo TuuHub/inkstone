@@ -1,11 +1,27 @@
 import { computePosition, flip, offset, shift } from '@floating-ui/dom';
 import * as React from 'react';
 
-import { useMedia, useMore } from './hooks.ts';
+import { moved, useMedia, useMore } from './hooks.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { isKeys, ofMenu } from './keys.ts';
 import { isSheet, SHEET } from './sheet.ts';
 import { Keys } from './Tip.tsx';
+
+/** As long as the pointer has to stay on a row before what it leads to opens: whoever only passes by sees nothing flash up. */
+const OPEN_AFTER_MS = 70;
+/** And as long as it may stand still on its way over there. */
+const REST_MS = 260;
+interface At { x: number; y: number }
+/** On which side of the line from a to b a point lies, and how far. */
+const side = (a: At, b: At, { x, y }: At) => (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+/** Whether the pointer lies in the triangle between where it left its row and the near edge of the menu beside it. */
+export function isOnWay(from: At, now: At, menu: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>): boolean {
+  const near = menu.left >= from.x ? menu.left : menu.right;
+  // A little higher and lower than the menu is: no hand draws a straight line.
+  const [upper, lower] = [{ x: near, y: menu.top - 12 }, { x: near, y: menu.bottom + 12 }];
+  const sides = [side(from, upper, now), side(upper, lower, now), side(lower, from, now)];
+  return sides.every((one) => one >= 0) || sides.every((one) => one <= 0);
+}
 
 export interface MenuItem {
   id: string;
@@ -59,6 +75,20 @@ function Beside({ row, name, items, onDone, onBack }: { row: HTMLElement; name: 
 export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () => void; many?: boolean }) {
   const root = React.useRef<HTMLDivElement>(null);
   const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
+  /** Where the pointer last was on the row whose menu is open beside it, and how near to that menu it has come since. */
+  const left = React.useRef<(At & { away: number }) | null>(null);
+  const last = React.useRef<At>({ x: 0, y: 0 });
+  const passed = React.useRef<{ item: MenuItem; row: HTMLElement } | null>(null);
+  const timer = React.useRef(0);
+  React.useEffect(() => () => window.clearTimeout(timer.current), []);
+  /** The row under the pointer is the one that is meant. */
+  const mean = (item: MenuItem, row: HTMLElement) => {
+    window.clearTimeout(timer.current);
+    left.current = null;
+    row.focus({ preventScroll: true });
+    if (item.more) timer.current = window.setTimeout(() => { left.current = { ...last.current, away: Infinity }; setBeside({ id: item.id, row }); }, OPEN_AFTER_MS);
+    else setBeside(null);
+  };
   const sheet = useMedia(SHEET);
   useMore(root);
   // On a phone the menu itself: a row lit before anything was touched looks chosen.
@@ -84,12 +114,29 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
         // A finger on its way down the list means none of the rows it passes.
         if (event.pointerType === 'touch') return;
         const row = event.currentTarget;
-        if (beside?.id === item.id) return;
-        row.focus({ preventScroll: true });
-        if (item.more) setBeside({ id: item.id, row });
-        else if (beside) setBeside(null);
+        const now = { x: event.clientX, y: event.clientY };
+        if (beside?.id === item.id) {
+          window.clearTimeout(timer.current);
+          left.current = { ...now, away: Infinity };
+          return;
+        }
+        if (!moved(event)) return;
+        last.current = now;
+        // On the way over to the menu beside it, a hand crosses the rows between. As long as it comes nearer, they are not meant.
+        const box = left.current && root.current!.parentElement!.querySelector('.menu-beside')?.getBoundingClientRect();
+        if (box && isOnWay(left.current!, now, box)) {
+          passed.current = { item, row };
+          const away = Math.max(box.left - now.x, now.x - box.right);
+          if (away >= left.current!.away) return;
+          left.current!.away = away;
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => mean(passed.current!.item, passed.current!.row), REST_MS);
+          return;
+        }
+        if (document.activeElement !== row) mean(item, row);
       }}
       onClick={(event) => {
+        window.clearTimeout(timer.current);
         if (item.more) { setBeside({ id: item.id, row: event.currentTarget }); return; }
         if (item.checked === undefined || !(item.many ?? many)) onDone();
         item.run?.();
@@ -108,6 +155,8 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
     <>
       <div
         ref={root}
+        // Over there, or gone altogether: whatever was passed on the way is not meant any more.
+        onPointerLeave={() => { window.clearTimeout(timer.current); left.current = null; }}
         role="menu"
         tabIndex={-1}
         className="menu"
