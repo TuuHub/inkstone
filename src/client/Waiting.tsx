@@ -8,7 +8,7 @@ import { listed, t } from '#core/shared/words.ts';
 import { openAt, openPublishing } from './actions.ts';
 import { allows, isMe, nameOf, usePosts, useToday, useWorld } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
-import { countOf, gather, type Caller, type Need } from './needs.ts';
+import { countOf, gather, type Caller, type Need } from '#core/shared/needs.ts';
 import { Dot, FIELD_NAMES, untilWords } from './parts.tsx';
 import { go, to } from './route.ts';
 import { ago, Menu, Pop, type MenuItem } from './ui/ui.tsx';

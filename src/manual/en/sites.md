@@ -89,7 +89,7 @@ Under **Notifications**, **Add address** takes the webhook of whoever is to hear
 - **Slack, Discord, Feishu, Lark:** the channel gets the title and the link of each new post. Changes to it are not announced. If the Feishu or Lark bot asks for a keyword, it has to be in every title, so choose another of its safety settings. Its signature is not supported.
 - **Anything else**, such as Zapier, n8n or a program of your own: a [signed event](api.md#events) for each new, changed and unpublished post.
 
-**Send a test** in the menu of an address shows whether it works. Unlisted posts are never announced.
+**Send test** in the menu of an address shows whether it works. Unlisted posts are never announced.
 
 The **Deploy hook** is something else: it is called right away, so that the site is built.
 

@@ -98,7 +98,7 @@ function Service({ settings: { choice, keys, owner, models: { lines, fixed } } }
         <Row icon="link" name="Base URL">
           <Line
             label="Base URL" placeholder="https://example.com/v1" value={address}
-            check={(text) => { const url = text && !/^https?:/iu.test(text) ? `https://${text}` : text; return !url || URL.canParse(url) ? { good: url } : { bad: t('Not an address') }; }}
+            check={(text) => { const url = text && !/^https?:/iu.test(text) ? `https://${text}` : text; return !url || URL.canParse(url) ? { good: url } : { bad: t('Invalid address') }; }}
             onSave={(next) => void choose({ address: next })}
           />
         </Row>

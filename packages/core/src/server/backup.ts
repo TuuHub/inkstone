@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } fr
 import { join } from 'node:path';
 
 import { BLOCKS } from '../shared/protocol.ts';
-import { lastRun, type Database } from './db.ts';
+import { lastRun, NOT_COPIED, type Database } from './db.ts';
 import type { Away } from './drive.ts';
 import { DATA } from './machine.ts';
 
@@ -30,7 +30,7 @@ export function withoutKeys(path: string): void {
   try {
     copy.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON;');
     // One made by an earlier version may lack a table.
-    for (const table of ['speech_keys', 'locked_keys']) if (copy.query("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(table)) copy.exec(`DELETE FROM ${table}`);
+    for (const table of NOT_COPIED) if (copy.query("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(table)) copy.exec(`DELETE FROM ${table}`);
   } finally { copy.close(); }
 }
 

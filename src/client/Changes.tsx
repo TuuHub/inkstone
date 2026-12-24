@@ -11,7 +11,7 @@ import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
 import { api } from './api.ts';
 import { useTags } from './library.tsx';
 import { ByMark } from './Marks.tsx';
-import { countOf } from './needs.ts';
+import { countOf } from '#core/shared/needs.ts';
 import { FIELD_NAMES } from './parts.tsx';
 import { go, to } from './route.ts';
 import { BackBar } from './stage.tsx';

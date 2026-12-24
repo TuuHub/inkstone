@@ -10,12 +10,12 @@ import { isNarrow } from './ui/ui.tsx';
 
 /** Whose each setting is: this person's, or everybody's who writes here. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
-  { name: t('Personal'), sections: [['account', t('Account'), 'user'], ['look', t('Appearance'), 'brush'], ['write', t('Writing'), 'pencil'], ['keys', t('Shortcuts'), 'keyboard']] },
+  { name: t('Personal'), sections: [['account', t('Account'), 'user'], ['look', t('Appearance'), 'brush'], ['write', t('Writing'), 'pencil'], ['keys', t('Shortcuts'), 'keyboard'], ['remind', t('Reminders'), 'bell']] },
   { name: t('Workspace'), sections: [['site', t('Sites'), 'globe'], ['blocks', t('Blocks'), 'block'], ['speech', t('Speech'), 'wave'], ['team', t('Members and agents'), 'people'], ['data', t('Data'), 'disk']] },
 ];
 /** The pages somebody may use: their own always, the library's with what it takes, and who gets in only as its owner. */
 export function opensTo(world: World, section: Section): boolean {
-  if (section === 'account' || section === 'look' || section === 'write') return true;
+  if (section === 'account' || section === 'look' || section === 'write' || section === 'remind') return true;
   // There are none to press on a phone.
   if (section === 'keys') return KIND === 'desk' || !isNarrow();
   if (section === 'team') return world.library.owner;
@@ -66,6 +66,10 @@ const ROWS: [Section, string, string, string?][] = [
   ['keys', t('Shortcuts'), 'shortcuts keyboard hotkey keys kuaijiejian jianpan anjian 键盘 热键 按键'],
   // The one that opens their list is called as all of them are.
   ...PARTS.flatMap(({ list }) => list).filter(({ label, of }) => of.some(isOwn) && label !== t('Shortcuts')).map(({ label, words = '' }): [Section, string, string] => ['keys', label, words]),
+  ['remind', t('Reminders'), 'reminder notification notify push browser bark webhook slack discord feishu lark tixing tongzhi tuisong liulanqi 通知 推送 浏览器 飞书', t('Drafts due')],
+  ['remind', t('Drafts due'), 'draft deferred due date reminder caogao daoqi gezhi 到期 搁置'],
+  ['remind', t('New comments'), 'comment reply reminder pizhu huifu 批注 回复'],
+  ['remind', t('Agent requests'), 'agent approval request reminder qingqiu pizhun 批准 同意'],
   ['site', t('Name@site'), 'site name title mingcheng 名称 名字'],
   ['site', t('Icon'), 'logo icon mark tubiao 标志'],
   ['site', t('Colour'), 'accent color colour yanse 颜色 强调色'],

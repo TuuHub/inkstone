@@ -448,7 +448,7 @@ test('somebody hears of a post, and a repository is given it', async () => {
   expect(await (await one.ask('POST', `/api/sites/${given.space}/outlet`)).json()).toEqual({ sent: 1, error: null });
   // Any other is not asked.
   const other = await (await one.ask('POST', `/api/sites/${told.space}/notices`, { url: 'http://169.254.169.254/' })).json() as { id: string };
-  expect(await (await one.ask('POST', `/api/sites/${told.space}/notices/${other.id}/test`)).json()).toEqual({ trouble: 'It did not answer' });
+  expect(await (await one.ask('POST', `/api/sites/${told.space}/notices/${other.id}/test`)).json()).toEqual({ trouble: 'No response' });
 });
 
 test('a program signs in to the copy of whoever says yes', async () => {

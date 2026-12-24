@@ -27,6 +27,25 @@ self.addEventListener('fetch', (event) => {
   else event.respondWith(other(request));
 });
 
+// A reminder, as the server writes it in the form that Safari shows by itself.
+self.addEventListener('push', (event) => {
+  const { title, body, navigate, tag } = event.data?.json()?.notification ?? {};
+  if (title) event.waitUntil(self.registration.showNotification(title, { body, tag, renotify: true, icon: '/icon-180.png', data: { navigate } }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(open(event.notification.data?.navigate ?? '/'));
+});
+/** In a window that is open already, where there is one: what somebody was at there stays as it is until the app itself goes on. */
+async function open(address) {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  // Pages for readers, and those lent to a guest, are not the app.
+  const app = windows.find((client) => !/^\/(?:read|n|draft|widget|oauth)(?:\/|$)/u.test(new URL(client.url).pathname));
+  if (!app) return self.clients.openWindow(address);
+  app.postMessage({ go: address });
+  await app.focus();
+}
+
 /** As the server has it, or as it was here: a network that takes the question and never answers must not keep the page shut. */
 const other = async (request) => unless(request, await caches.match(request));
 

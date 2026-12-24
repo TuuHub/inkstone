@@ -118,6 +118,20 @@ They are signed as [Standard Webhooks](https://www.standardwebhooks.com) has it,
 
 Answer with any 2xx within ten seconds. Otherwise it is tried four more times over about ten minutes, with the same `webhook-id`: take that to tell one you had already.
 
+### Reminders
+
+An address under [Reminders](remind.md) is told what waits for one person, signed and tried again in the same way:
+
+```json
+{
+  "type": "reminder",
+  "timestamp": "2026-05-01T01:00:03.000Z",
+  "data": { "kind": "comment", "title": "“First rain”", "body": "New comment from Ada", "url": "https://write.example.com/p/…" }
+}
+```
+
+`kind` is `due`, `comment`, `agent`, `late` for a scheduled post that did not go out, or `test`. `title` and `body` are in the language that person uses Inkstone in.
+
 ## Speech
 
 A post that can be listened to has `audio` in each text that is read out:
