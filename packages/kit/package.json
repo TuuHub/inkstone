@@ -1,6 +1,7 @@
 {
   "name": "@tuuhub/inkstone",
-  "version": "0.1.0",
+  "version": "0.0.0",
+  "private": true,
   "description": "What Inkstone is made of, for any site, script or editor: posts, Markdown, Tiptap extensions, merging, imports, speech, widgets, PDF by Typst, and a calm design system",
   "license": "MIT",
   "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/kit#readme",

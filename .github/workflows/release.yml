@@ -1,6 +1,7 @@
 name: Release
 
-# A tag such as v1.2.0 puts the image up that compose.yaml asks for.
+# A tag such as v1.2.0 puts up the image that compose.yaml asks for, and the packages for
+# npm, which knows this file by its name as a trusted publisher. So no token is kept here.
 on:
   push:
     tags: ['v[0-9]*']
@@ -43,9 +44,25 @@ jobs:
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=$version"
 
-  # Running ones look for this to say that a newer version is out, so it comes after the image.
+  npm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version-file: package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, registry-url: 'https://registry.npmjs.org', package-manager-cache: false }
+      - run: bun install --frozen-lockfile
+      - run: bun packages/publish.ts
+
+  # Running ones look for this to say that a newer version is out, so it comes after the rest.
   notes:
-    needs: image
+    needs: [image, npm]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

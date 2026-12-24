@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { tagFor } from '../../publish.ts';
 import { Texts } from '../../text/src/index.ts';
 import kit from '../package.json';
 
@@ -31,4 +32,13 @@ test('a post and the interface can stand on one page', () => {
   const used = new Set([...html.matchAll(/class="([^"]*)"/gu)].flatMap(([, names]) => names!.split(/\s+/u)));
   const drawn = `${read('ui/src/base.css')}${read('ui/src/parts.css')}`.replace(/\/\*[\s\S]*?\*\//gu, '');
   expect([...drawn.matchAll(/\.([a-z][\w-]*)/giu)].map(([, name]) => name!).filter((name) => used.has(name))).toEqual([]);
+});
+
+test('npm install gives the last stable version, and until there is one the last of all', () => {
+  expect(tagFor('1.0.0-beta.3')).toBe('latest');
+  expect(tagFor('1.0.0-beta.10', '1.0.0-beta.9')).toBe('latest');
+  expect(tagFor('1.0.0', '1.0.0-beta.10')).toBe('latest');
+  expect(tagFor('1.1.0-beta.1', '1.0.0')).toBe('beta');
+  expect(tagFor('1.10.0', '1.9.0')).toBe('latest');
+  expect(tagFor('1.2.4', '1.3.0')).toBe('earlier');
 });
