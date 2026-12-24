@@ -61,9 +61,12 @@ first text and the case, and Wren in the paper, are played by `demo/colleague.ts
 and say so.
 
 Before that they see what Inkstone is: the page in `demo/landing`, at `/` until they
-have a copy, and always at `/en` and `/zh`. It is one answer of about 25 KB with its
-letters and styles inside, so nothing on it waits or moves. Its words are in `words.ts`;
-after a change to one that is set in the serif, run `letters.py`. Only the demo has
+have a copy, and always at `/en` and `/zh`. It is one answer of about 20 KB with the
+styles and the large letters inside, so it can be read at once and nothing jumps. How far
+somebody has scrolled is how far its story is, and nothing in it moves without that. Its
+words are in `words.ts`; after a change to one that is set in the serif, run `letters.py`.
+The paper on it is `paper.md`, written and typeset in Inkstone, and `paper-*.webp` is a
+picture of its PDF. Only the demo has
 this page. Whoever runs Inkstone comes to their own sign-in.
 
 ```sh

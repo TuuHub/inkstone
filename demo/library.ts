@@ -119,7 +119,7 @@ export const AGENT_DOES: { by?: string; spoken?: 'zh' | 'en'; name: string; argu
   { spoken: 'zh', name: 'suggest_edits', arguments: { post: CASE, edits: [{ find: '老周百分之一百二十出轨了。', replace: '老周有事瞒着桃子。', why: '现有证据只能证明他说谎，还不能证明出轨' }] } },
   { spoken: 'en', name: 'suggest_edits', arguments: { post: CASE, edits: [{ find: 'Neil is a hundred and twenty per cent cheating.', replace: 'Neil is hiding something from Bea.', why: 'So far the evidence shows that he lies, not that he cheats' }] } },
   { spoken: 'zh', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '一共五公里', replace: '一共六公里', why: '去三公里，回三公里，加起来是六公里' }] } },
-  { spoken: 'en', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'five in all', replace: 'six in all', why: 'Three up and three back make six' }] } },
+  { spoken: 'en', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'Five kilometres in all', replace: 'Six kilometres in all', why: 'Three up and three back make six' }] } },
   { spoken: 'zh', name: 'publish_post', arguments: { post: 'demo-build', note: '有两处小建议，看过就可以发。' } },
   { spoken: 'en', name: 'publish_post', arguments: { post: 'demo-build', note: 'Two small suggestions. Otherwise ready.' } },
 ];

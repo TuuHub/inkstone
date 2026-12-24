@@ -4,7 +4,7 @@
 const VERTEX = 'attribute vec2 corner; void main() { gl_Position = vec4(corner, 0., 1.); }';
 const FRAGMENT = `
 precision highp float;
-uniform vec2 size;uniform float rain,time,drop,much,mark_,night;uniform vec3 ink,stir;
+uniform vec3 place;uniform float rain,time,drop,much,mark_,night;uniform vec3 ink,stir;
 uniform vec3 taps[3];
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
@@ -17,10 +17,12 @@ vec2 wake(vec2 q,vec2 from,float t,float speed,float dies){
   return to/max(d,.02)*cos(x*46.)*exp(-x*x*150.)*exp(-t*dies)*smoothstep(0.,.06,t);
 }
 void main(){
-  vec2 p=(gl_FragCoord.xy*2.-size)/size.y/.84;
-  float px=2./size.y/.84;
+  vec2 p=(gl_FragCoord.xy-place.xy)/place.z;
+  float px=1./place.z;
   vec2 c=vec2(.086,.179);float r=.686;
   float d=length(p);vec2 q=(p-c)/r;float e=length(q);
+  // Beyond its shadow there is nothing to work out.
+  if(d>1.21){gl_FragColor=vec4(0.);return;}
   float disc=smoothstep(1.+px,1.-px,d),pool=smoothstep(1.+px/r,1.-px/r,e);
   // The stone: slate, ground smooth, lit from the upper left.
   vec3 L=normalize(vec3(-.5,.68,.72));
@@ -32,6 +34,8 @@ void main(){
   vec3 slate=mix(vec3(.175,.172,.166),vec3(.25,.245,.236),night);
   vec3 stone=slate*(.42+1.02*lit)*(.86+.34*g)+shine*.14+(fine-.5)*.022;
   // The well: clear water over a pale ground, in the shade of its own lip.
+  vec3 water=vec3(0.);
+  if(pool>0.){
   vec3 pale=mix(vec3(.955,.947,.93),vec3(.8,.79,.765),night);
   float shade=smoothstep(.8,1.12,length(q+vec2(-.075,.1)))*.55+smoothstep(.9,1.,e)*.16;
   // Fine rain, and the drop that comes with an answer: how the surface leans.
@@ -59,7 +63,7 @@ void main(){
   thick=clamp(thick,0.,.965)*smoothstep(0.,.04,much);
   float fall=clamp(age/.5,0.,1.);
   float bead=smoothstep(1.,.82,length(q)/mix(.17,.045,fall*fall))*smoothstep(0.,.25,age)*step(age,.5);
-  vec3 water=pale*(1.-shade*.62)*.955;
+  water=pale*(1.-shade*.62)*.955;
   water=mix(water,vec3(.06,.059,.057),max(thick,bead));
   // The room in it: a tall window, the wall around it, the lip of the stone.
   vec2 at=q+lean*.5;
@@ -79,6 +83,7 @@ void main(){
   float arc=smoothstep(.03,0.,abs(e-.955))*smoothstep(.55,1.,dot(q/max(e,.01),normalize(vec2(.62,-.72))));
   water+=arc*(.2+.2*thick);
   water*=1.-.5*smoothstep(.975,1.,e);
+  }
   vec3 col=mix(stone,water,pool);
   float under=length(p-vec2(.045,-.085));
   float shadow=(smoothstep(1.095,.84,under)*.36+smoothstep(1.05,.95,length(p-vec2(.012,-.022)))*.25)*mix(1.,1.5,night);
@@ -92,12 +97,12 @@ void main(){
 /** How much of the canvas the stone fills; its shadow needs the rest. */
 export const FILLS = 0.84;
 /** The well, in the stone's own radius: where it lies and how wide it is. Both as in the logo. */
-const WELL = { x: 0.086, y: 0.179, wide: 0.686 };
-const MOST_PIXELS = 1300;
+export const WELL = { x: 0.086, y: 0.179, wide: 0.686 };
+const MOST_PIXELS = 1300 * 1300;
 /** Slower than this for a while, and it is drawn with fewer pixels. */
 const SLOW_MS = 24;
 const FEWEST = 0.45;
-const NAMES = ['rain', 'size', 'time', 'drop', 'much', 'mark_', 'night', 'ink', 'stir', 'taps'] as const;
+const NAMES = ['rain', 'place', 'time', 'drop', 'much', 'mark_', 'night', 'ink', 'stir', 'taps'] as const;
 const TAPS = 3;
 const LONG_AGO = -99;
 
@@ -105,8 +110,21 @@ const LONG_AGO = -99;
 export interface Wanted { ink: number; mark: boolean; fell: number; turned: number; clock: () => number }
 export const wants = (ink: number, mark = false): Wanted => ({ ink, mark, fell: -9, turned: 0, clock: () => 0 });
 
-/** Draws it until what comes back is called, or gives null where there is no graphics card to ask. `rests`: not to be seen now, so not drawn. */
-export function pour(element: HTMLCanvasElement, wanted: Wanted, rests: () => boolean = () => false): (() => void) | null {
+export interface How {
+  /** Not to be seen now, so not drawn. */
+  rests?: () => boolean;
+  /** Where the middle of the stone is on the canvas and how far it reaches, in CSS pixels. Without it, it fills the canvas. */
+  place?: () => { x: number; y: number; reach: number };
+  most?: number;
+  /** Goes on from the picture of it that stood there before: what `still` draws. */
+  goesOn?: boolean;
+}
+
+/** What it is drawn as where nothing may move, and in the pictures of it. */
+const STILL_AT = 9;
+
+/** Draws it until what comes back is called, or gives null where there is no graphics card to ask. */
+export function pour(element: HTMLCanvasElement, wanted: Wanted, { rests = () => false, most = MOST_PIXELS, goesOn = false, place = () => ({ x: element.clientWidth / 2, y: element.clientHeight / 2, reach: element.clientHeight / 2 * FILLS }) }: How = {}): (() => void) | null {
   const gl = element.getContext('webgl', { premultipliedAlpha: true, antialias: false });
   const program = gl?.createProgram();
   if (!gl || !program) return null;
@@ -131,10 +149,11 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, rests: () => bo
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const begun = performance.now();
   // As if it had been lying there a while.
-  wanted.clock = () => (performance.now() - begun) / 1000 + 4;
-  wanted.fell = wanted.clock() + 0.25;
+  const since = goesOn ? STILL_AT : 4;
+  wanted.clock = () => (performance.now() - begun) / 1000 + since;
+  wanted.fell = goesOn ? LONG_AGO : wanted.clock() + 0.25;
   const pointer = { x: 0, y: 0, push: 0, much: 0 };
-  let [frame, last, much, fine, slow] = [0, begun, still ? wanted.ink : 0, 1, 0];
+  let [frame, last, much, fine, slow] = [0, begun, still || goesOn ? wanted.ink : 0, 1, 0];
   let shown = '';
   const draw = () => {
     const now = performance.now();
@@ -145,9 +164,12 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, rests: () => bo
     // Not counted while the page was away, nor for a single hiccup.
     slow = took > 250 ? 0 : slow * 0.94 + took * 0.06;
     if (slow > SLOW_MS && fine > FEWEST) { fine = Math.max(FEWEST, fine * 0.75); slow = 0; }
-    const wide = Math.round(Math.min(MOST_PIXELS, element.clientWidth * Math.min(window.devicePixelRatio, 2)) * fine);
-    if (element.width !== wide) { element.width = wide; element.height = wide; }
-    gl.viewport(0, 0, wide, wide);
+    const { clientWidth, clientHeight } = element;
+    const dense = Math.min(window.devicePixelRatio, 2, Math.sqrt(most / Math.max(1, clientWidth * clientHeight))) * fine;
+    const [wide, high] = [Math.round(clientWidth * dense), Math.round(clientHeight * dense)];
+    if (element.width !== wide || element.height !== high) { element.width = wide; element.height = high; }
+    gl.viewport(0, 0, wide, high);
+    const { x, y, reach } = place();
     const { ink: goal, fell, mark: flat, turned } = wanted;
     if (still) much = goal;
     else if (wanted.clock() > fell + 0.5) much += (goal - much) * (1 - Math.exp(-Math.min(took, 100) * 0.0011));
@@ -157,12 +179,12 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, rests: () => bo
     const [r = 0, g = 0, b = 0] = color.match(/[\d.]+/gu)?.map(Number) ?? [];
     const flatness = flat ? Math.min(1, Math.max(0, (now - turned - 400) / 500)) : 0;
     // Water that stands still is drawn when it is to look different, not all the time: without a graphics card that takes all the machine has.
-    const looks = [wide, much, flatness, color, pointer.x, pointer.y, pointer.much.toFixed(3)].join();
+    const looks = [wide, high, x, y, reach, much, flatness, color, pointer.x, pointer.y, pointer.much.toFixed(3)].join();
     if (still && looks === shown) return;
     shown = looks;
-    gl.uniform2f(at.size, wide, wide);
+    gl.uniform3f(at.place, x * dense, high - y * dense, reach * dense);
     gl.uniform1f(at.rain, still ? 0 : 1);
-    gl.uniform1f(at.time, still ? 9 : wanted.clock());
+    gl.uniform1f(at.time, still ? STILL_AT : wanted.clock());
     gl.uniform1f(at.drop, still ? -9 : fell);
     gl.uniform1f(at.much, much);
     gl.uniform1f(at.mark_, flatness);
@@ -174,9 +196,10 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, rests: () => bo
   };
   draw();
   const move = (event: PointerEvent) => {
-    const { left, top, width, height } = element.getBoundingClientRect();
-    pointer.x = (((event.clientX - left) * 2 / width - 1) / FILLS - WELL.x) / WELL.wide;
-    pointer.y = ((1 - (event.clientY - top) * 2 / height) / FILLS - WELL.y) / WELL.wide;
+    const { left, top } = element.getBoundingClientRect();
+    const { x, y, reach } = place();
+    pointer.x = ((event.clientX - left - x) / reach - WELL.x) / WELL.wide;
+    pointer.y = ((y + top - event.clientY) / reach - WELL.y) / WELL.wide;
     pointer.push = Math.max(-1.4, Math.min(1.4, pointer.push + event.movementX * 0.012));
   };
   // Every letter that is typed beside it falls into the water.

@@ -17,8 +17,8 @@ const YEAR = 'public, max-age=31536000, immutable';
 const hash = (what: string | Uint8Array) => new Bun.CryptoHasher('sha256').update(what).digest('base64');
 const small = (css: string) => css.replaceAll(/\/\*[\s\S]*?\*\//gu, '').replaceAll(/\s+/gu, ' ');
 
-/** The theme somebody chose in the app, before the first paint. */
-const FIRST = "document.documentElement.classList.add('js');try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}";
+/** Before the first paint: whether what is said on it may stay while somebody scrolls. */
+const FIRST = "if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&CSS.supports('position','sticky')&&'findLast' in Array.prototype)document.documentElement.classList.add('pinned')";
 
 export interface Front {
   /** `head`: what search engines and chats are told. */
@@ -36,12 +36,18 @@ async function script(): Promise<string> {
 
 export async function openFront(pages: Pages): Promise<Front> {
   const files = new Map<string, { path: string; hash: string } | { text: string; hash: string }>();
-  for (const name of readdirSync(HERE).filter((one) => one.endsWith('.webp'))) files.set(name, { path: join(HERE, name), hash: hash(readFileSync(join(HERE, name))) });
+  for (const name of readdirSync(HERE).filter((one) => /\.webp$|-text-.*\.woff2$/u.test(one))) files.set(name, { path: join(HERE, name), hash: hash(readFileSync(join(HERE, name))) });
   const client = await script();
   files.set('client.js', { text: client, hash: hash(client) });
   const asset = (name: string) => `/welcome/${name}?${files.get(name)?.hash.replaceAll(/\W/gu, '').slice(0, 10) ?? ''}`;
 
-  const face = (family: string, name: string, range: string) => (existsSync(join(HERE, name)) ? `@font-face{font-family:'${family}';font-weight:500;unicode-range:${range};src:url(data:font/woff2;base64,${readFileSync(join(HERE, name)).toString('base64')}) format('woff2')}` : '');
+  /** What is large comes in the page. What is written further down is there by the time somebody comes to it. */
+  const faces = (tongue: Tongue) => [['large', 300], ['text', 400]].flatMap(([kind, weight]) => ([['latin', 'U+0-1FFF,U+2010-201F'], ['han', 'U+3000-9FFF,U+FF00-FFEF']] as const).map(([script, range]) => {
+    const name = `${script}-${kind}-${tongue}.woff2`;
+    if (!existsSync(join(HERE, name))) return '';
+    const from = kind === 'large' ? `data:font/woff2;base64,${readFileSync(join(HERE, name)).toString('base64')}` : asset(name);
+    return `@font-face{font-family:'${kind} ${script}';font-weight:${weight};font-display:block;unicode-range:${range};src:url(${from}) format('woff2')}`;
+  })).join('');
   const css = small(tokens) + small(readFileSync(join(HERE, 'landing.css'), 'utf8'));
   /** The files that the app begins with, which its first one names, so that they are there before somebody goes in. */
   const app = (async () => {
@@ -51,19 +57,19 @@ export async function openFront(pages: Pages): Promise<Front> {
     return [...new Set([...first, ...named])];
   })();
   const drawn = new Map<Tongue, string>();
-  const policy = `default-src 'none'; script-src 'self' 'sha256-${hash(FIRST)}'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; font-src data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+  const policy = `default-src 'none'; script-src 'self' 'sha256-${hash(FIRST)}'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
   return {
     async page(tongue, head) {
       const body = drawn.get(tongue) ?? drawLanding({ tongue, words: WORDS[tongue], asset, docs: (id) => (tongue === 'zh' ? `/docs/zh/${id}` : `/docs/${id}`), privacy: `/privacy/${tongue}` });
       drawn.set(tongue, body);
-      const html = `<!doctype html><html lang="${tongue}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${css}${face('Page Latin', `latin-${tongue}.woff2`, 'U+0-1FFF,U+2010-201F')}${face('Page Han', `han-${tongue}.woff2`, 'U+3000-9FFF,U+FF00-FFEF')}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset('client.js')}" type="module"></script></body></html>`;
+      const html = `<!doctype html><html lang="${tongue}" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${css}${faces(tongue)}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset('client.js')}" type="module"></script></body></html>`;
       return new Response(Bun.gzipSync(html), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache', Vary: 'Accept-Language, Cookie', 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
     },
     file(path) {
       const file = files.get(path.replace(/^\/welcome\//u, ''));
       if (!file) return null;
-      const [body, type] = 'text' in file ? [file.text, 'text/javascript; charset=utf-8'] : [Bun.file(file.path), 'image/webp'];
+      const [body, type] = 'text' in file ? [file.text, 'text/javascript; charset=utf-8'] : [Bun.file(file.path), path.endsWith('.woff2') ? 'font/woff2' : 'image/webp'];
       return new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': YEAR, 'X-Content-Type-Options': 'nosniff' } });
     },
   };

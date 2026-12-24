@@ -27,11 +27,11 @@ type Step =
 const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
   // What they write on the first page too: demo/landing/words.ts.
   [`${FIRST}:zh`]: {
-    [BEA]: [[{ after: '只听见松针在脚下响。', type: '走到半山腰，像走进一张还没干的画。' }]],
+    [BEA]: [[{ after: '下山的时候，', type: '雾散了，原来山一直都在。' }]],
     [DOT]: [[{ after: '年糕喝了两碗。', type: '其实是三碗。', wait: 6000 }]],
   },
   [`${FIRST}:en`]: {
-    [BEA]: [[{ after: 'only pine needles underfoot.', type: ' Halfway up, it was like walking into a painting that had not dried.' }]],
+    [BEA]: [[{ after: 'By the time we came down,', type: ' the fog was gone. And there was the mountain.' }]],
     [DOT]: [[{ after: 'Mags had two bowls.', type: ' Three, in fact.', wait: 6000 }]],
   },
   [`${CASE}:zh`]: {

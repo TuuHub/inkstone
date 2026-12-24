@@ -6,11 +6,11 @@ instead: true
 
 Six in the morning, and the fog had not lifted. We followed the stream up without a word, only pine needles underfoot.
 
-It was three kilometres up and the same way back, five in all.
+Five kilometres in all, three up and the same way back.
 
 A stall at the top sells hot soy milk. Mags had two bowls.
 
-By the time we came down, the fog was gone.
+By the time we came down,
 
 ---
 

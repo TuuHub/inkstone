@@ -61,11 +61,10 @@ const names = () => others().map(({ session }) => app.auth.personIn(session)!).s
 
 test('the first text goes on as it does on the page before it', async () => {
   goTo(FIRST);
-  const { text: { lines }, friends, agents } = WORDS.zh;
-  await until(() => lines.flat().every((part) => said(FIRST).includes(typeof part === 'string' ? part : part[1])));
-  const remarks = app.store.list('remark').filter(({ post }) => post === FIRST);
-  for (const [, words] of friends.says) expect(remarks.map(({ text }) => text)).toContain(words);
-  expect(remarks.map(({ text }) => text)).toContain(agents.why);
+  const { text: { lines }, advice } = WORDS.zh;
+  await until(() => lines.every((line) => said(FIRST).includes(line.map((part) => (Array.isArray(part) ? part[1] : part.wrong)).join(''))));
+  // And the mistake in it is found by the same reckoning.
+  expect(app.store.list('remark').filter(({ post }) => post === FIRST).map(({ text }) => text)).toContain(advice.why);
 });
 
 test('they come with the visitor, write once, and leave with them', async () => {

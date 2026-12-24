@@ -1,7 +1,9 @@
 // The first page of the public demo: what Inkstone is, before anything of it is
-// loaded. It is whole without a script and without a second request, its letters
-// and styles inside it. Only the demo has it; whoever runs Inkstone for
-// themselves comes to their own door.
+// loaded. The way in is a stone with ink in it. Whoever goes on goes into its
+// water, which turns into a sheet of paper, and on that one sheet a small text is
+// written, put right and put out. It can be read without a script and without a
+// second request. Only the demo has it; whoever runs Inkstone for themselves
+// comes to their own door.
 
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -9,131 +11,84 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Icon } from '#ui/icons.tsx';
 import { MakerSign } from '../../src/client/Maker.tsx';
 import { Ring } from '../../src/client/signs.tsx';
-import { FACES, type Friend, type Line, type Tongue, type Words } from './words.ts';
+import type { Part, Tongue, Words } from './words.ts';
 
 const SOURCE = 'https://github.com/TuuHub/inkstone';
 
 export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: Tongue; words: Words; asset: (name: string) => string; docs: (id: string) => string; privacy: string }): string {
-  const { friends, agents, world, kinds, yours, text } = words;
-  const Face = ({ of }: { of: keyof typeof FACES }) => <img className="face" src={FACES[of].face} alt="" width="28" height="28" />;
-  const Stone = ({ kind }: { kind: 'day' | 'night' }) => (
-    <div className="stone" data-stone={kind} aria-hidden="true">
-      <img src={asset(`stone-${kind}.webp`)} alt="" width="640" height="640" {...(kind === 'night' ? { loading: 'lazy' as const } : { fetchPriority: 'high' as const })} />
-      <canvas />
+  const { acts, text, advice, site, kinds, yours } = words;
+  const Lines = ({ of, stay = 0 }: { of: string[]; stay?: number }) => of.map((line, at) => <React.Fragment key={line}>{at > 0 && ' '}<span className="line" data-stays={at < stay ? '' : undefined}>{line}</span></React.Fragment>);
+  const Go = ({ small }: { small?: boolean }) => <button type="button" className={small ? 'go go-small' : 'go'} data-go=""><span data-says="ready">{words.go}</span><span data-says="going">{words.going}</span></button>;
+  const Ways = () => (
+    <div className="ways">
+      <Go /><a href={docs('install')}>{words.host}</a>
+      <p className="trouble" role="alert" data-trouble="" data-full={words.full} data-failed={words.failed} />
     </div>
   );
-  const Go = () => <button type="button" className="go" data-go=""><span data-says="ready">{words.go}</span><span data-says="going">{words.going}</span></button>;
-  const Ways = () => (
-    <>
-      <div className="ways"><Go /><a href={docs('install')}>{words.host}</a></div>
-      <p className="trouble" role="alert" data-trouble="" data-full={words.full} data-failed={words.failed} />
-    </>
-  );
-  const Picture = ({ name, alt, wide, high, sizes }: { name: string; alt: string; wide: number; high: number; sizes: string }) => (
-    <img src={asset(`${name}-${wide}.webp`)} srcSet={`${asset(`${name}-${wide / 2}.webp`)} ${wide / 2}w, ${asset(`${name}-${wide}.webp`)} ${wide}w`} sizes={sizes} alt={alt} width={wide} height={high} loading="lazy" decoding="async" />
-  );
   /** All of it is there from the start, so that nothing moves while it is written. */
-  const Written = ({ line }: { line: Line }) => (
-    <p>{line.map((part, at) => (typeof part === 'string' ? part : (
-      <span key={at} className="types" data-types="" style={{ '--hue': FACES[part[0]].hue } as React.CSSProperties}>
-        <span data-there="" /><i className="caret" aria-hidden="true"><b>{words.names[part[0]]}</b></i><span data-to-come="">{part[1]}</span>
-      </span>
-    )))}</p>
-  );
-  const Act = ({ id, title, about, children }: { id: string; title: string; about: string; children: React.ReactNode }) => (
-    <section className={`act act-${id}`} aria-labelledby={id}>
-      <header><h2 id={id}>{title}</h2><p>{about}</p></header>
-      {children}
-    </section>
-  );
+  const Written = ({ part }: { part: Part }) => (Array.isArray(part)
+    ? <span className="types" data-who={part[0]}><span data-there="">{part[1]}</span><i className="caret" aria-hidden="true">{part[0] !== 'you' && <b>{words.names[part[0]]}</b>}</i><span data-to-come="" /></span>
+    : <span className="mends"><del>{part.wrong}</del><ins>{part.right}</ins></span>);
   const [before, after] = words.maker.split('{maker}');
 
   return renderToStaticMarkup(
     <div className="landing" data-tongue={tongue}>
-      <header className="top">
-        <a href="/" className="brand"><Ring size={22} />Inkstone</a>
-        <nav>
-          <a href={docs('start')}>{words.docs}</a>
-          <a href={SOURCE} className="wide-only">GitHub</a>
-          <a href={`/${words.other[0]}`} hrefLang={words.other[0]} lang={words.other[0]}>{words.other[1]}</a>
-        </nav>
-      </header>
       <main>
-        <section className="hello">
-          <h1>{words.title}</h1>
-          <p>{words.about}</p>
-          <Ways />
-          <div className="desk">
-            <div className="window" data-plays="">
-              <div className="bar" aria-hidden="true">
-                <span className="faces"><Face of="you" /><Face of="bea" /><Face of="dot" /></span>
-                <span className="publish">{words.publish}</span>
-              </div>
-              <div className="text">
-                <div className="cover"><Picture name="fog" alt={text.photo} wide={1520} high={608} sizes="(max-width: 860px) 100vw, 760px" /></div>
-                <strong className="name">{text.title}</strong>
-                {text.lines.map((line, at) => <Written key={at} line={line} />)}
-              </div>
-            </div>
-            <Stone kind="day" />
-          </div>
-        </section>
+        <div className="story" data-story="">
+          <div className="stage" data-step="hello">
+            <div className="stone" data-stone=""><img src={asset('stone-day.webp')} alt="" width="1500" height="1500" fetchPriority="high" /></div>
+            <canvas className="water" aria-hidden="true" />
+            <div className="paper" />
 
-        <Act id="friends" title={friends.title} about={friends.about}>
-          <div className="close" data-shows="">
-            <p className="large">{friends.line.map((part, at) => (typeof part === 'string' ? part : <mark key={at}>{part.on}</mark>))}</p>
-            <ul className="thread">
-              {friends.says.map(([who, said]: [Friend, string], at) => <li key={at} style={{ '--at': at } as React.CSSProperties}><Face of={who} /><div><b>{words.names[who]}</b><span>{said}</span></div></li>)}
-            </ul>
-          </div>
-        </Act>
+            <header className="top">
+              <a href="/" className="brand"><Ring size={20} /><span>Inkstone</span></a>
+              <nav>
+                <a href={docs('start')}>{words.docs}</a>
+                <a href={SOURCE} className="wide-only">GitHub</a>
+                <a href={`/${words.other[0]}`} hrefLang={words.other[0]} lang={words.other[0]}>{words.other[1]}</a>
+              </nav>
+              <div className="top-go"><Go small /></div>
+            </header>
+            <div className="site-top" aria-hidden="true"><b>{site.address}</b><span>{site.nav.map((name) => <i key={name}>{name}</i>)}</span></div>
 
-        <Act id="agents" title={agents.title} about={agents.about}>
-          <div className="close" data-shows="" data-suggests="">
-            <p className="large">{agents.before}<span className="change"><del>{agents.wrong}</del><ins>{agents.right}</ins></span>{agents.after}</p>
-            <div className="advice">
-              <div className="advice-words"><b>{agents.agent}</b><span>{agents.why}</span></div>
-              <div className="advice-ends">
-                <button type="button" className="small" data-takes="yes">{agents.yes}</button>
-                <button type="button" className="small quiet" data-takes="no">{agents.no}</button>
-                <p role="status" data-yes={agents.done} data-no={agents.left} />
-              </div>
-            </div>
-          </div>
-        </Act>
+            <section className="say hello">
+              <h1><Lines of={words.title} stay={words.stays} /></h1>
+              <p>{words.about}</p>
+              <Ways />
+            </section>
+            {(['write', 'friends', 'agents', 'publish'] as const).map((id) => (
+              <section key={id} className="say" data-act={id}>
+                <h2 aria-hidden={id === 'write' || undefined}><Lines of={acts[id].title} /></h2>
+                <p>{acts[id].about}</p>
+              </section>
+            ))}
 
-        <Act id="world" title={world.title} about={world.about}>
-          <div className="site" data-shows="">
-            <div className="site-bar" aria-hidden="true"><i /><i /><i /><span>{world.site}</span><em><Icon name="check" small />{words.live}</em></div>
-            <article aria-hidden="true">
-              <Picture name="fog" alt="" wide={1520} high={608} sizes="(max-width: 860px) 100vw, 1040px" />
-              <div>
-                <strong>{text.title}</strong>
-                {text.lines.map((line, at) => <p key={at}>{line.map((part) => (typeof part === 'string' ? part : part[1])).join('')}</p>)}
+            <article className="sheet">
+              <strong><Written part={['you', text.title]} /></strong>
+              {text.lines.map((line, at) => <p key={at} data-mends={line.some((part) => !Array.isArray(part)) ? '' : undefined}>{line.map((part, on) => <Written key={on} part={part} />)}</p>)}
+              <div className="aside">
+                <p className="advice"><b>{advice.who}</b><span>{advice.why}</span><em><Icon name="check" small />{advice.taken}</em></p>
+                <div className="press" aria-hidden="true"><span>{words.publish}</span><span>{words.published}</span></div>
               </div>
             </article>
+            <figure className="hill"><img src={asset('hill-2400.webp')} srcSet={`${asset('hill-1200.webp')} 1200w, ${asset('hill-2400.webp')} 2400w`} sizes="(max-width: 760px) 214vw, 100vw" alt={site.photo} width="2400" height="1590" loading="lazy" decoding="async" /></figure>
+            <div className="say" data-act="site" aria-hidden="true"><strong>{text.title}</strong><p>{site.by}</p></div>
           </div>
-        </Act>
-
-        <Act id="kinds" title={kinds.title} about={kinds.about}>
-          <div className="sheets" data-shows="">
-            <div className="sheet-note"><strong>{kinds.note.title}</strong><ul>{kinds.note.items.map((item, at) => <li key={item} data-done={at < 2 || undefined}>{item}</li>)}</ul></div>
-            <div className="sheet-paper"><img src={asset(`paper-${tongue}.webp`)} alt={kinds.paper} width="860" height="1216" loading="lazy" decoding="async" /></div>
-            <div className="sheet-post"><Picture name="falls" alt="" wide={800} high={600} sizes="400px" /><div><strong>{kinds.post.title}</strong><p>{kinds.post.about}</p></div></div>
-          </div>
-        </Act>
-      </main>
-      <footer className="end">
-        <Stone kind="night" />
-        <section aria-labelledby="yours">
-          <h2 id="yours">{yours.title}</h2>
-          <p>{yours.about}</p>
-          <Ways />
-        </section>
-        <div className="foot">
-          <a href="https://tuuhub.com" className="maker"><MakerSign /><span>{before}<b>TuuHub</b>{after}</span></a>
-          <nav><a href={docs('start')}>{words.docs}</a><a href={SOURCE}>GitHub</a><a href={privacy}>{words.privacy}</a></nav>
         </div>
+
+        <section className="part kinds" aria-labelledby="kinds">
+          <div className="words"><h2 id="kinds"><Lines of={kinds.title} /></h2><p>{kinds.about}</p></div>
+          <figure className="page"><img src={asset(`paper-${tongue}.webp`)} alt={kinds.paper} width="1240" height="1753" loading="lazy" decoding="async" /></figure>
+        </section>
+
+        <section className="part yours" aria-labelledby="yours">
+          <div className="words"><h2 id="yours"><Lines of={yours.title} /></h2><p>{yours.about}</p><Ways /></div>
+          <div className="stone" data-stone=""><img src={asset('stone-full.webp')} alt="" width="1000" height="1000" loading="lazy" decoding="async" /><canvas aria-hidden="true" /></div>
+        </section>
+      </main>
+      <footer className="foot">
+        <a href="https://tuuhub.com" className="maker"><MakerSign /><span>{before}<b>TuuHub</b>{after}</span></a>
+        <nav><a href={docs('start')}>{words.docs}</a><a href={SOURCE}>GitHub</a><a href={privacy}>{words.privacy}</a></nav>
       </footer>
     </div>,
   );

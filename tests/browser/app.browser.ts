@@ -22,12 +22,12 @@ test('the first page can be read without a script, and is as wide as a phone', a
   const context = await browser.newContext({ baseURL, locale: 'zh-CN', viewport: { width: 360, height: 640 }, javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('/');
-  for (const name of ['和喜欢的人写', '和 AI Agent 写', '写给全世界', '写下的，都是你的']) await expect(page.getByRole('heading', { name })).toBeVisible();
+  for (const name of ['和喜欢的人写', '和 AI Agent 写', '一条笔记', '写下的']) await expect(page.getByRole('heading', { name })).toBeVisible();
   await expect(page.getByText('其实是三碗。').first()).toBeVisible();
   await context.close();
 });
 
-test('nothing on the first page moves by itself', async ({ page }) => {
+test('the first page tells its story as far as somebody has scrolled, and nothing on it jumps', async ({ page }) => {
   await page.addInitScript(() => {
     const all = window as unknown as { moved: number };
     all.moved = 0;
@@ -35,7 +35,14 @@ test('nothing on the first page moves by itself', async ({ page }) => {
   });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/zh');
-  for (const act of ['friends', 'agents', 'world', 'kinds', 'yours']) { await page.locator(`#${act}`).scrollIntoViewIfNeeded(); await page.waitForTimeout(700); }
+  const stage = page.locator('.stage');
+  const to = (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens);
+  for (const [screens, step] of [[0, 'hello'], [0.5, 'dive'], [1.6, 'write'], [2.95, 'friends'], [3.9, 'agents'], [4.6, 'publish'], [5.5, 'site']] as const) { await to(screens); await expect(stage).toHaveAttribute('data-step', step, FRONT); }
+  // The mistake is put right on the way, and is there again on the way back.
+  await expect(stage.locator('.mends')).toHaveAttribute('data-taken', '');
+  await to(3.5);
+  await expect(stage.locator('.mends')).not.toHaveAttribute('data-taken', '', FRONT);
+  for (const id of ['kinds', 'yours']) { await page.locator(`#${id}`).scrollIntoViewIfNeeded(); await page.waitForTimeout(700); }
   expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.02);
 });
 
