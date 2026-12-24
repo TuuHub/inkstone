@@ -1169,7 +1169,7 @@ test('a button over a text is under More instead, once it is unticked in the set
   // What is in sight on the page is not in the menu a second time.
   await more.click();
   await expect(items.first()).toHaveText(/Copy link/u);
-  for (const name of [/^Find/u, /^Publish/u, /^Rename/u, /^Pin/u]) await expect(items.filter({ hasText: name })).toHaveCount(0);
+  for (const name of [/^Find/u, /^Publish/u, /^Rename/u, /^Defer/u]) await expect(items.filter({ hasText: name })).toHaveCount(0);
 });
 
 test('what was used last is near, and what was folded stays folded, in every browser', async ({ inside: page }) => {

@@ -72,7 +72,7 @@ export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | nu
 type Side = 'panel' | 'margin' | 'speech';
 /** How high its tabs are, at most: `--strip` in styles.css. */
 const STRIP = 56;
-const ASIDE = { start: 320, least: 312, most: 480 };
+const ASIDE = { start: 304, least: 292, most: 480 };
 
 function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: boolean }) {
   const world = useWorld();
@@ -552,7 +552,7 @@ function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; 
 }
 
 /** The title is there to press, publishing has a button of its own, and the rest is in the properties: the space too, unless its texts lie as somebody puts them. In a list all of it stays. */
-const NEARER = new Set(['name', 'pin', 'hide', 'show', 'publish', 'status', 'defer']);
+const NEARER = new Set(['name', 'hide', 'show', 'publish', 'status', 'defer']);
 /** What of a post's own menu belongs together there: the text, where it lies, and its end. */
 const GOES_ON = new Set(['move']);
 const ENDS = new Set(['down', 'archive', 'back', 'delete']);

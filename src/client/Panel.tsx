@@ -3,20 +3,28 @@ import * as React from 'react';
 
 import { ownKey } from '#core/shared/fields.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isLent, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '#core/shared/model.ts';
-import { t, titled } from '#core/shared/words.ts';
+import { listed, t, titled } from '#core/shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
 import { Answer } from './Fields.tsx';
-import { Icon } from '#ui/icons.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
 import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, titleOf, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
-import { Area, Dot, Face, Line, Names, PostDot, Row, STATE_NAMES, useStanding } from './parts.tsx';
+import { Area, Dot, Face, Line, Names, PostDot, STATE_NAMES, useStanding } from './parts.tsx';
 import { turn, useTurned } from './prefs.ts';
 import { go, Link, to } from './route.ts';
 import { moveTo, openTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
 import { StageWord } from './stage.tsx';
-import { Button, Menu, moment, Picker, Pop, Switch, Unfold } from './ui/ui.tsx';
+import { Button, Menu, moment, Picker, Pop, Unfold } from './ui/ui.tsx';
+
+/**
+ * One thing about it: its sign, and what it is, without its name. What nobody has said yet, or is as it always is, stands
+ * back in grey.
+ */
+function Trait({ name, field, children }: { name: string; field?: string; children: React.ReactNode }) {
+  return <div className="trait" data-field={field} title={name}>{children}</div>;
+}
 
 function Section({ name, id, count, shut = false, force = false, children }: {
   name: string;
@@ -34,7 +42,7 @@ function Section({ name, id, count, shut = false, force = false, children }: {
   const open = useTurned(key) === shut || forced;
   return (
     <section className="prop-section">
-      <h2><button type="button" aria-expanded={open} onClick={() => { setForced(false); turn([key], open !== shut); }}>{name}{count !== undefined && <small>{count}</small>}<Icon name="right" small /></button></h2>
+      <h2><button type="button" aria-expanded={open} onClick={() => { setForced(false); turn([key], open !== shut); }}>{name}{count !== undefined && <small>{count}</small>}<Icon name="down" small /></button></h2>
       <Unfold open={open} className="prop-fold">{children}</Unfold>
     </section>
   );
@@ -92,61 +100,58 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
   return (
     <div ref={root} className="panel-in">
       {/* What it is, and then what its readers get of it. */}
-      <div className="props">
+      <div className="traits">
         {(!note || hasSteps(room)) && <Status post={post} lang={lang} />}
         <Place post={post} />
-        {!note && <Row name={t('Author')} field="authors"><Authors post={post} onChange={(authors) => set({ authors })} /></Row>}
-        <Row name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
-        {note && <Row name={t('Created')}><span className="prop-text">{moment(post.createdAt)}</span></Row>}
+        {!note && <Trait name={t('Author')} field="authors"><Authors post={post} onChange={(authors) => set({ authors })} /></Trait>}
+        <Trait name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Trait>
+        {note && <Trait name={t('Created')}><span className="trait-is"><Icon name="clock" />{moment(post.createdAt)}</span></Trait>}
       </div>
       {!note && (
         <>
-          <div className="props">
-            <Row name={t('Address')} field="slug">
-              <Line label={t('Address')} value={post.slug} placeholder={offer || 'my-post'} check={readSlug} onSave={(slug) => set({ slug })} />
-              {!post.slug && offer && <Button className="prop-use" onClick={() => set({ slug: offer })}>{t('Use this')}</Button>}
+          <div className="traits">
+            <Trait name={t('Date')} field="publishedAt"><When post={post} onChange={(publishedAt) => set({ publishedAt })} /></Trait>
+            <Trait name={t('Address')} field="slug">
+              <span className="trait-is">
+                <Icon name="link" />
+                <Line label={t('Address')} value={post.slug} placeholder={offer || t('Address')} check={readSlug} onSave={(slug) => set({ slug })} />
+                {!post.slug && offer && <Button className="prop-use" onClick={() => set({ slug: offer })}>{t('Use this')}</Button>}
+              </span>
               {moved && <p className="prop-note">{t(own ? 'Old links will lead here' : 'The site has to redirect the old address')}</p>}
-            </Row>
-            <Row name={t('Date')} field="publishedAt"><When post={post} onChange={(publishedAt) => set({ publishedAt })} /></Row>
-            {!isLent(post.space) && <Row name={t('Visibility')} field="visibility">
-              <Choose
-                label={t('Who can read')}
-                value={post.visibility}
-                options={[{ id: 'public', label: t('Everyone') }, { id: 'page', label: t('Page'), hint: t('In no list') }, { id: 'unlisted', label: t('Unlisted'), hint: t('Anyone with the link') }]}
-                onChange={(visibility) => set({ visibility })}
-              />
-            </Row>}
+            </Trait>
+            {!isLent(post.space) && (
+              <Trait name={t('Who can read')} field="visibility">
+                <Choose
+                  label={t('Who can read')}
+                  value={post.visibility}
+                  usual="public"
+                  options={[
+                    { id: 'public', label: t('Everyone'), said: t('Everyone can read'), icon: 'globe' },
+                    { id: 'page', label: t('Page'), hint: t('In no list'), icon: 'file' },
+                    { id: 'unlisted', label: t('Unlisted'), hint: t('Anyone with the link'), icon: 'hidden' },
+                  ]}
+                  onChange={(visibility) => set({ visibility })}
+                />
+              </Trait>
+            )}
             {comments && (
-              <Row name={t('Comments')} field="comments">
+              <Trait name={t('Who can comment')} field="comments">
                 <Choose
                   label={t('Who can comment')}
                   value={post.comments}
-                  options={[{ id: 'open', label: t('Everyone') }, { id: 'verified', label: t('Verified people') }, { id: 'closed', label: t('Close') }]}
+                  usual="open"
+                  options={[
+                    { id: 'open', label: t('Everyone'), said: t('Everyone can comment'), icon: 'comment' },
+                    { id: 'verified', label: t('Verified people'), said: t('Verified people can comment'), icon: 'comment' },
+                    { id: 'closed', label: t('Close'), said: t('Nobody can comment'), icon: 'comment' },
+                  ]}
                   onChange={(value) => set({ comments: value })}
                 />
-              </Row>
+              </Trait>
             )}
-            {!isLent(post.space) && <Row name={t('Pin')} field="featured"><Switch label={t('Pin')} on={post.featured} onChange={(featured) => set({ featured })} /></Row>}
+            {others.length > 0 && <Trait name={t('Language')} field="lang"><Tongues post={post} others={others} settled={settled} onChange={set} /></Trait>}
+            {(credits || post.credits.length > 0) && <Credits credits={post.credits} onChange={(value) => set({ credits: value })} />}
           </div>
-          {others.length > 0 && (
-            <div className="props">
-              {!settled && (
-                <Row name={t('Language')} field="lang">
-                  <Choose
-                    label={t('Language')}
-                    value={post.lang}
-                    options={[post.lang, ...others].map((code) => ({ id: code, label: languageName(code) }))}
-                    onChange={(code) => set({ lang: code, langs: post.langs.map((other) => (other === code ? post.lang : other)) })}
-                  />
-                </Row>
-              )}
-              {others.map((code) => (
-                <Row key={code} name={t('{language} version', { language: languageName(code) })} field="langs">
-                  <Switch label={t('{language} version', { language: languageName(code) })} on={post.langs.includes(code)} onChange={(on) => set({ langs: on ? [...post.langs, code] : post.langs.filter((other) => other !== code) })} />
-                </Row>
-              ))}
-            </div>
-          )}
           <div className="prop prop-tall" data-field="excerpt">
             <span className="prop-name">{t('Excerpt')}</span>
             <Area
@@ -158,7 +163,6 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
               onChange={(text) => set({ [langField(post, 'excerpt', lang)]: text })}
             />
           </div>
-          {(credits || post.credits.length > 0) && <Credits credits={post.credits} onChange={(value) => set({ credits: value })} />}
           {fields.length > 0 && (
             <Section name={t('Fields')} id="own" force={focus?.startsWith('own:')}>
               {fields.map((field) => <Answer key={field.key} post={post} field={field} onChange={(answer) => set({ [ownKey(field.key)]: answer })} />)}
@@ -203,11 +207,11 @@ function Place({ post }: { post: Post }) {
   const spaces = openTo(world);
   if (!space || !spaces.some(({ id }) => id !== space.id)) return null;
   return (
-    <Row name={t('Space')} field="space">
-      <Pop label={t('Space')} button={(props) => <button type="button" className="prop-button" disabled={Boolean(post.live) || isLent(post.space)} title={post.live ? t('Unpublish first') : undefined} {...props}>{spaceName(space)}</button>}>
+    <Trait name={t('Space')} field="space">
+      <Pop label={t('Space')} button={(props) => <button type="button" className="trait-is" disabled={Boolean(post.live) || isLent(post.space)} title={post.live ? t('Unpublish first') : undefined} {...props}><SpaceIcon space={space} />{spaceName(space)}</button>}>
         {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === post.space, run: () => void moveTo(world, post, other) }))} />}
       </Pop>
-    </Row>
+    </Trait>
   );
 }
 
@@ -217,9 +221,9 @@ function Status({ post, lang }: { post: Post; lang: string }) {
   const standing = useStanding(post);
   const status = useStatus();
   return (
-    <Row name={t('Status')} field="status">
+    <Trait name={t('Status')} field="status">
       {post.live ? (
-        <Pop label={t('Status')} button={(props) => <button type="button" className="prop-button prop-state" {...props}><Dot state={standing} />{STATE_NAMES[standing]}</button>}>
+        <Pop label={t('Status')} button={(props) => <button type="button" className="trait-is" {...props}><Dot state={standing} />{STATE_NAMES[standing]}</button>}>
           {(close) => (
             <Menu
               onDone={close}
@@ -230,16 +234,16 @@ function Status({ post, lang }: { post: Post; lang: string }) {
             />
           )}
         </Pop>
-      ) : <StageWord post={post} fixed={standing === 'archived'} className={standing === 'archived' ? 'prop-state' : 'prop-button prop-state'} />}
-    </Row>
+      ) : <StageWord post={post} fixed={standing === 'archived'} className="trait-is" plain={<Icon name="draft" />} />}
+    </Trait>
   );
 }
 
 /** Who the readers are told wrote it. */
 function Authors({ post, onChange }: { post: Post; onChange: (authors: string[]) => void }) {
   const settings = useSettings();
-  if (!settings.authors.length) return <button type="button" className="prop-button" data-blank="" onClick={() => go(to.settings('site'))}>{t('Add')}</button>;
-  return <AuthorPick post={post} onChange={onChange} className="prop-button"><Names of={authorsOf(post, settings)} /></AuthorPick>;
+  if (!settings.authors.length) return <button type="button" className="trait-is" data-blank="" onClick={() => go(to.settings('site'))}><Icon name="user" />{t('Author')}</button>;
+  return <AuthorPick post={post} onChange={onChange} className="trait-is"><Names of={authorsOf(post, settings)} /></AuthorPick>;
 }
 
 export function AuthorPick({ post, onChange, className, children }: { post: Post; onChange: (authors: string[]) => void; className?: string; children: React.ReactNode }) {
@@ -266,11 +270,42 @@ export function AuthorPick({ post, onChange, className, children }: { post: Post
   );
 }
 
-function Choose<Id extends string>({ label, value, options, onChange }: { label: string; value: Id; options: { id: Id; label: string; hint?: string }[]; onChange: (id: Id) => void }) {
-  const now = options.find((option) => option.id === value)?.label ?? value;
+/** `said`: how it reads by itself. `usual`: what it is unless somebody says otherwise. */
+function Choose<Id extends string>({ label, value, usual, options, onChange }: { label: string; value: Id; usual: Id; options: { id: Id; label: string; said?: string; hint?: string; icon: IconName }[]; onChange: (id: Id) => void }) {
+  const now = options.find((option) => option.id === value);
   return (
-    <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={`${label}: ${now}`} {...props}>{now}</button>}>
-      {(close) => <Menu onDone={close} items={options.map((option) => ({ ...option, checked: option.id === value, run: () => onChange(option.id) }))} />}
+    <Pop label={label} button={(props) => <button type="button" className="trait-is" aria-label={`${label}: ${now?.label ?? value}`} data-blank={value === usual ? '' : undefined} {...props}>{now && <Icon name={now.icon} />}{now?.said ?? now?.label ?? value}</button>}>
+      {(close) => <Menu onDone={close} items={options.map(({ id, label, hint }) => ({ id, label, hint, checked: id === value, run: () => onChange(id) }))} />}
+    </Pop>
+  );
+}
+
+/** The language it is written in, and those it can be read in too. */
+function Tongues({ post, others, settled, onChange }: { post: Post; others: string[]; settled: boolean; onChange: (fields: Partial<PostFields>) => void }) {
+  const label = t('Language');
+  const now = listed([post.lang, ...post.langs].map(languageName));
+  return (
+    <Pop label={label} button={(props) => <button type="button" className="trait-is" aria-label={`${label}: ${now}`} data-blank={post.langs.length ? undefined : ''} {...props}><Icon name="tongue" />{now}</button>}>
+      {(close) => (
+        <Menu
+          onDone={close}
+          items={[
+            ...(settled ? [] : [post.lang, ...others].map((code) => ({
+              id: code,
+              label: languageName(code),
+              checked: code === post.lang,
+              run: () => onChange({ lang: code, langs: post.langs.map((other) => (other === code ? post.lang : other)) }),
+            }))),
+            ...others.map((code, index) => ({
+              id: `also-${code}`,
+              label: t('{language} version', { language: languageName(code) }),
+              checked: post.langs.includes(code),
+              apart: !settled && index === 0,
+              run: () => onChange({ langs: post.langs.includes(code) ? post.langs.filter((other) => other !== code) : [...post.langs, code] }),
+            })),
+          ]}
+        />
+      )}
     </Pop>
   );
 }
@@ -278,7 +313,7 @@ function Choose<Id extends string>({ label, value, options, onChange }: { label:
 function When({ post, onChange }: { post: Post; onChange: (date: string | null) => void }) {
   const local = post.publishedAt ? new Date(Date.parse(post.publishedAt) - new Date(post.publishedAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '';
   return (
-    <Pop label={t('Date')} button={(props) => <button type="button" className="prop-button" data-blank={post.publishedAt ? undefined : ''} {...props}>{post.publishedAt ? moment(post.publishedAt) : t('When published')}</button>}>
+    <Pop label={t('Date')} button={(props) => <button type="button" className="trait-is" data-blank={post.publishedAt ? undefined : ''} {...props}><Icon name="clock" />{post.publishedAt ? moment(post.publishedAt) : t('Publish date')}</button>}>
       {(close) => (
         <div className="when">
           <input
@@ -303,29 +338,35 @@ function Tags({ post, onChange }: { post: Post; onChange: (tags: string[]) => vo
   const words = query.trim().toLowerCase();
   const found = tags.filter((tag) => !words || Object.entries(tag).some(([key, value]) => (key.startsWith('name') || key === 'slug') && String(value).toLowerCase().includes(words)));
   const exact = tags.some((tag) => tag.name.toLowerCase() === words);
+  const pick = (button: React.ComponentProps<typeof Pop>['button']) => (
+    <Pop label={t('Add tag')} className="hang-picker" onOpen={() => setQuery('')} button={button}>
+      {() => (
+        <Picker
+          placeholder={t('Search or create')}
+          query={query}
+          onQuery={setQuery}
+          choices={[
+            ...found.map((tag) => ({ id: tag.id, label: tag.name, hint: tag['name:en'], checked: post.tags.includes(tag.id) })),
+            ...(words && !exact ? [{ id: 'new', label: t('Create {name}', { name: titled(query.trim()) }) }] : []),
+          ]}
+          onPick={(id) => {
+            const tag = id === 'new' ? sync.createTag({ name: query.trim(), slug: slugify(query) }) : id;
+            onChange(post.tags.includes(tag) ? post.tags.filter((other) => other !== tag) : [...post.tags, tag]);
+            setQuery('');
+          }}
+        />
+      )}
+    </Pop>
+  );
   return (
     <span className="chips">
+      {mine.length > 0 && <Icon name="tag" />}
       {mine.map((tag) => (
         <button key={tag.id} type="button" className="chip" title={t('Remove {name}', { name: tag.name })} onClick={() => onChange(post.tags.filter((id) => id !== tag.id))}>{tag.name}<Icon name="close" small /></button>
       ))}
-      <Pop label={t('Add tag')} className="hang-picker" onOpen={() => setQuery('')} button={(props) => (mine.length ? <Button icon="plus" label={t('Add tag')} className="chip-add" {...props} /> : <button type="button" className="prop-button" data-blank="" {...props}>{t('Add')}</button>)}>
-        {() => (
-          <Picker
-            placeholder={t('Search or create')}
-            query={query}
-            onQuery={setQuery}
-            choices={[
-              ...found.map((tag) => ({ id: tag.id, label: tag.name, hint: tag['name:en'], checked: post.tags.includes(tag.id) })),
-              ...(words && !exact ? [{ id: 'new', label: t('Create {name}', { name: titled(query.trim()) }) }] : []),
-            ]}
-            onPick={(id) => {
-              const tag = id === 'new' ? sync.createTag({ name: query.trim(), slug: slugify(query) }) : id;
-              onChange(post.tags.includes(tag) ? post.tags.filter((other) => other !== tag) : [...post.tags, tag]);
-              setQuery('');
-            }}
-          />
-        )}
-      </Pop>
+      {pick((props) => (mine.length
+        ? <Button icon="plus" label={t('Add tag')} className="chip-add" {...props} />
+        : <button type="button" className="trait-is" data-blank="" {...props}><Icon name="tag" />{t('Add tag')}</button>))}
     </span>
   );
 }
@@ -337,12 +378,26 @@ function Credits({ credits, onChange }: { credits: Credit[]; onChange: (credits:
   const { data: found = [], isSuccess, isError } = useQuery({ ...ask.models(useSettled(query.trim(), 120)), enabled: picking });
   return (
     <div className="credits" data-field="credits">
-      <Row name={t('AI credits')}>
+      {credits.map((credit, index) => {
+        const model = models[index]?.data;
+        const name = model?.name ?? credit.ai.split('/').at(-1)!;
+        return (
+          <div className="trait credit" key={credit.ai} data-bad={model === null || undefined}>
+            <div className="trait-is">
+              <Mark provider={credit.ai.split('/')[0]!} name={name} />
+              <span title={model === null ? t('Unknown model') : credit.ai}>{name}</span>
+              <Button icon="close" label={t('Remove {name}', { name })} onClick={() => onChange(credits.filter((_, at) => at !== index))} />
+            </div>
+            <Area label={t('What {name} helped with', { name })} placeholder={t('What it helped with')} value={credit.note} onChange={(text) => onChange(credits.map((other, at) => (at === index ? { ...other, note: text.slice(0, 500) } : other)))} />
+          </div>
+        );
+      })}
+      <Trait name={t('AI credits')}>
         <Pop
           label={t('Add model')}
           className="hang-picker"
           onOpen={(open) => { setPicking(open); setQuery(''); }}
-          button={(props) => <button type="button" className="prop-button" data-blank="" aria-label={t('Add model')} {...props}>{t('Add')}</button>}
+          button={(props) => <button type="button" className="trait-is" data-blank="" aria-label={t('Add model')} {...props}><Icon name={credits.length ? 'plus' : 'bot'} />{credits.length ? t('Add model') : t('AI credits')}</button>}
         >
           {(close) => (
             <Picker
@@ -361,21 +416,7 @@ function Credits({ credits, onChange }: { credits: Credit[]; onChange: (credits:
             />
           )}
         </Pop>
-      </Row>
-      {credits.map((credit, index) => {
-        const model = models[index]?.data;
-        const name = model?.name ?? credit.ai.split('/').at(-1)!;
-        return (
-          <div className="credit" key={credit.ai} data-bad={model === null || undefined}>
-            <div className="credit-top">
-              <Mark provider={credit.ai.split('/')[0]!} name={name} />
-              <span title={model === null ? t('Unknown model') : credit.ai}>{name}</span>
-              <Button icon="close" label={t('Remove {name}', { name })} onClick={() => onChange(credits.filter((_, at) => at !== index))} />
-            </div>
-            <Area label={t('What {name} helped with', { name })} placeholder={t('What it helped with')} value={credit.note} onChange={(text) => onChange(credits.map((other, at) => (at === index ? { ...other, note: text.slice(0, 500) } : other)))} />
-          </div>
-        );
-      })}
+      </Trait>
     </div>
   );
 }

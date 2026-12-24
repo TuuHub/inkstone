@@ -662,7 +662,6 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .tag-fields { max-width: 420px; padding-bottom: 12px; }
 /* On a page there is so much room that an answer stays by its name. */
 .tag-fields .prop-name { width: 7em; }
-.tag-fields .prop-value { justify-content: flex-start; text-align: start; }
 .tag-none { padding: 28px 0; border-top: 1px solid var(--line); color: var(--ink-3); }
 
 .sets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); max-width: 688px; margin: 0 auto; padding: var(--space-3) var(--space-6) calc(var(--space-12) * 2); font: var(--font-row); }
@@ -1677,63 +1676,75 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .strip { position: absolute; z-index: 3; top: 0; right: 0; width: 0; height: calc(var(--strip) + var(--space-3)); overflow: hidden; background: linear-gradient(var(--page) var(--strip), transparent); pointer-events: none; transition: width var(--slow) var(--ease), opacity var(--quick) var(--ease); }
 .desk:not([data-side='none']) > .strip { width: calc(var(--aside) - 1px); }
 .desk[data-side='none'] > .strip { visibility: hidden; transition: width var(--slow) var(--ease), visibility 0s var(--slow); }
-.strip > .segments { width: calc(var(--aside) - 1px - 2 * var(--space-5)); margin: var(--space-2) var(--space-5); pointer-events: auto; }
-.strip > .segments button { padding-inline: 0; }
+/* Words begin where the signs under them do, and the one that is open has a ground like the row that is pointed at. */
+.strip > .segments { --pad: 0px; --in: calc(var(--space-2) + var(--space-half)); display: flex; gap: var(--space-half); width: calc(var(--aside) - 1px - 2 * (var(--space-5) - var(--in))); max-width: none; margin: var(--space-2) calc(var(--space-5) - var(--in)); outline: 0; background: none; pointer-events: auto; }
+.strip > .segments::before { display: none; }
+.strip > .segments button { flex: 0 1 auto; height: var(--size-m); margin-block: calc((var(--size-l) - var(--size-m)) / 2); padding-inline: var(--in); border-radius: var(--radius-full); transition: background-color var(--quick), color var(--quick); }
+.strip > .segments button[aria-pressed='true'] { background: var(--hover); }
 @media (pointer: coarse) { .desk:has(> .strip) { --strip: calc(var(--size-finger) + var(--space-5)); } }
-.desk > .panel { padding-top: var(--strip); border-left: 1px solid transparent; }
-.desk:is([data-side='panel'], [data-side='speech']) > .panel { border-color: var(--line); }
-.panel-in { width: calc(var(--aside) - 1px); height: 100%; padding: var(--space-2) var(--space-5) var(--space-12); overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
-/* What belongs together stands together, and the room between says so. Names at the left, answers at the right. */
+.desk > .panel { padding-top: var(--strip); }
+.panel-in { width: calc(var(--aside) - 1px); height: 100%; padding: 0 var(--space-5) var(--space-12); overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .panel-in > * + * { margin-top: var(--space-5); }
+.panel-in > .traits + .traits { margin-top: var(--space-3); }
 .panel-in > .prop-section + .prop-section { margin-top: 0; }
-.prop { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); padding: var(--space-half) 0; }
-.prop-name { display: flex; flex: none; align-items: center; gap: var(--space-2); max-width: 60%; min-height: 28px; line-height: 18px; color: var(--ink-3); }
-.prop-value { position: relative; display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: flex-end; min-width: 0; min-height: 28px; text-align: end; }
-.prop-value .line input { text-align: inherit; }
-.prop-state { display: flex; align-items: center; gap: var(--space-2); }
-.prop-value > .line { height: 28px; margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: calc(var(--size-m) / 4); }
+/* A sign and what it is. The sign says which of them it is, so its name is not there. */
+.trait { min-width: 0; }
+.trait-is { display: flex; align-items: center; gap: var(--space-2); width: calc(100% + 2 * var(--space-2)); min-width: 0; min-height: var(--size-l); margin-inline: calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); text-align: start; overflow-wrap: anywhere; }
+.trait-is > .icon { color: var(--ink-3); }
+.trait-is > .whose { --face: var(--icon); }
+/* A drawn one says its own size. */
+.trait-is > .whose > .face { width: var(--face) !important; height: var(--face) !important; }
+.trait-is > .whose + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(button.trait-is:not(:disabled), .trait-is:has(> .line)):hover, .trait-is[aria-expanded='true'] { background: var(--hover); }
+.trait-is:has(> .line):focus-within { box-shadow: var(--shadow-focus); background: none; }
+.trait-is[data-blank] { color: var(--ink-3); }
+.trait > .prop-note { padding-left: calc(var(--icon) + var(--space-2)); }
+/* What a site asks beside that has a name only it knows. */
+.prop { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-half) 0; }
+.prop-name { display: flex; flex: none; align-items: center; gap: var(--space-2); width: 40%; min-height: 28px; line-height: 18px; color: var(--ink-3); }
+.prop-value { position: relative; display: flex; flex: 1; flex-wrap: wrap; align-items: center; min-width: 0; min-height: 28px; }
+.prop:has(> .prop-value > .switch) > .prop-name { flex: 1; width: auto; }
+.prop:has(> .prop-value > .switch) > .prop-value { flex: none; }
+.prop-value > .line { height: 28px; margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--radius-s); }
 .prop-value > .line:hover { background: var(--hover); }
-.prop-value > .line:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 60%, transparent); background: none; }
+.prop-value > .line:focus-within { box-shadow: var(--shadow-focus); background: none; }
 .prop-use { margin-right: calc(var(--space-2) * -1); color: var(--accent); }
-.prop-button { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-half) var(--space-2); min-height: 28px; margin-inline: calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border-radius: calc(var(--size-m) / 4); }
+.prop-button { min-height: 28px; margin-inline: calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); text-align: start; }
 .prop-button:hover, .prop-button[aria-expanded='true'] { background: var(--hover); }
 .prop-button[data-blank] { color: var(--ink-3); }
-/* The faces stay whole, the names end where the room does. */
-.prop-button:has(> .whose) { flex-wrap: nowrap; max-width: calc(100% + 2 * var(--space-2)); }
-.prop-button > .whose + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prop-note { width: 100%; padding: var(--space-half) 0 var(--space-1); font: var(--font-note); color: var(--ink-3); }
 /* The note has the next line to itself, and does not press the field to nothing. */
 .prop-value:has(> .prop-note) > .line { flex-basis: 100%; }
-.prop-tall { display: grid; justify-content: stretch; gap: var(--space-1); }
-.prop-tall .prop-name { justify-content: space-between; max-width: none; min-height: 24px; }
-.prop-tall .field:is(textarea) { padding: var(--space-1) var(--space-3); }
-.prop-section h2 button { display: flex; align-items: center; gap: var(--space-2); width: 100%; height: var(--size-l); color: var(--ink-3); }
+.prop-tall { display: grid; gap: 0; }
+.prop-tall .prop-name { justify-content: space-between; width: auto; }
+/* It reads like the text it is, and is a field once somebody comes near. */
+.panel-in .prop-tall > .field { width: calc(100% + 2 * var(--space-2)); min-height: var(--size-m); margin-inline: calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); background: none; }
+.panel-in .prop-tall > .field:hover:not(:focus-within) { background: var(--hover); }
+.prop-section h2 button { display: flex; align-items: center; gap: var(--space-1); height: var(--size-l); color: var(--ink-3); }
 .prop-section h2 button:hover { color: var(--ink); }
-.prop-section h2 .icon { margin-left: auto; transition: rotate var(--quick) var(--ease); }
-.prop-section h2 small { margin-left: auto; font: inherit; color: var(--ink); font-variant-numeric: tabular-nums; }
-.prop-section h2 small + .icon { margin-left: 0; }
-.prop-section [aria-expanded='true'] .icon { rotate: 90deg; }
+.prop-section h2 .icon { transition: rotate var(--quick) var(--ease); }
+.prop-section h2 small { font: inherit; font-variant-numeric: tabular-nums; }
+.prop-section [aria-expanded='false'] .icon { rotate: -90deg; }
+.prop-section .prop-fold:not([hidden]) { padding-bottom: var(--space-2); }
 .prop-links a { display: flex; align-items: center; gap: var(--space-2); min-height: 28px; margin-inline: calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border-radius: calc(var(--size-m) / 4); }
 .prop-links a:hover { background: var(--hover); }
 .prop-links span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room { font: var(--font-note); color: var(--ink-3); }
 .room[data-over] { color: var(--warn); }
 
-.chips { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-1); }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-height: var(--size-l); }
+.chips > .icon:first-child { margin-right: var(--space-1); color: var(--ink-3); }
 .chip { display: flex; align-items: center; gap: 0; background: var(--hover); }
 .chip .icon { width: 0; opacity: 0; transition: width var(--quick), opacity var(--quick); }
 .chip:is(:hover, :focus-visible) .icon { width: var(--icon-small); margin-left: var(--space-1); opacity: 1; }
 .chip-add { --h: var(--size-s); }
-.prop-value .chip-add { margin-right: calc((var(--icon) - var(--h)) / 2); }
 .when { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-2); }
 .when input { height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-s); background: var(--hover); }
 
-.credits { display: grid; gap: var(--space-2); }
-.credit { padding: var(--space-1) var(--space-1) var(--space-2) var(--space-3); border-radius: var(--radius-s); background: var(--hover); }
-.credit-top { display: flex; align-items: center; gap: var(--space-2); min-height: 28px; }
-.credit-top > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
-.credit .area { padding: var(--space-half) var(--space-2) var(--space-half) 0; line-height: 20px; color: var(--ink-2); }
-.credit[data-bad] .credit-top > span { color: var(--danger); }
+.credit > .trait-is > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.credit .button { margin-block: calc(var(--space-1) * -1); margin-right: calc(var(--space-1) * -1); }
+.credit > .area { margin: calc(var(--space-1) * -1) 0 var(--space-1); padding-left: calc(var(--icon) + var(--space-2)); color: var(--ink-2); }
+.credit[data-bad] > .trait-is > span { color: var(--danger); }
 .credit .button { opacity: 0; }
 .credit:is(:hover, :focus-within) .button { opacity: 1; }
 .mark { position: relative; display: grid; flex: none; place-items: center; width: var(--icon); height: var(--icon); }
@@ -1995,28 +2006,38 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .say > .button { --h: var(--size-l); margin-right: calc(var(--space-1) * -1); }
 
 .speech { display: flex; flex-direction: column; width: calc(var(--aside) - 1px); height: 100%; }
-.speech-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); }
-.speech-top > label { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding-left: var(--space-3); }
-.speech-top > label > span { flex: none; color: var(--ink-3); }
+.speech-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--size-l); margin-bottom: var(--space-1); padding: 0 calc(var(--space-5) - var(--space-2)) 0 var(--space-5); }
+.speech-top > :first-child { display: flex; flex: 1; align-items: center; gap: var(--space-2); min-width: 0; }
+.speech-top > :first-child > .icon { color: var(--ink-3); }
+/* It was given a manner of its own. */
 .speech-top [data-set]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .speech-style { padding: 0 var(--space-5) var(--space-3); }
 .speech-style .field { min-height: 72px; }
-.speech-parts { flex: 1; min-height: 0; padding: 0 var(--space-3) var(--space-3); overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
-.speech-parts li { border-radius: 10px; }
-.speech-parts li + li { margin-top: 2px; }
-.speech-parts li[data-open] { background: var(--raise); box-shadow: var(--shadow-edge-2); }
-.speech-row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 10px; }
+.speech-parts { flex: 1; min-height: 0; padding: 0 var(--space-3) var(--space-5); mask-image: linear-gradient(#000 calc(100% - var(--space-5)), transparent); overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.speech-parts li { border-radius: var(--radius-s); }
+.speech-parts li[data-open] { margin-block: var(--space-1); background: var(--raise); box-shadow: var(--shadow-edge-2); }
+/* It reads like the text itself. What plays a paragraph comes to whoever points at it. */
+.speech-row { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-half) var(--space-2); border-radius: var(--radius-s); }
 li:not([data-open]) > .speech-row:hover { background: var(--hover); }
-.speech-row .round { width: 28px; height: 28px; }
-.speech-text { flex: 1; min-width: 0; padding: 4px 0; }
+.speech-text { flex: 1; min-width: 0; padding: var(--space-1) 0; }
 .speech-text span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-[data-stand='none'] .speech-text { color: var(--ink-2); }
+[data-stand='none']:not([data-on]) .speech-text { color: var(--ink-2); }
 [data-skip] .speech-text { color: var(--ink-3); text-decoration: line-through; }
-.speech-row small { flex: none; padding-top: 4px; font-size: 12px; line-height: 20px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.speech-more { display: grid; gap: 8px; padding: 2px 10px 10px; }
+.speech-end { display: grid; flex: none; align-items: center; justify-items: end; min-width: var(--size-m); }
+.speech-end > * { grid-area: 1 / 1; transition: opacity var(--quick); }
+.speech-end small { font: var(--font-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.speech-end .round { width: var(--size-m); height: var(--size-m); }
+.speech-end .round:not([data-on]) { background: none; }
+.speech-end .round:hover:not(:disabled, [data-on]) { background: var(--press); }
+.speech-row:not(:hover, :focus-within) .round:not([data-on], [data-busy]) { opacity: 0; }
+.speech-row:is(:hover, :focus-within) small, .speech-end:has(> [data-on]) small { opacity: 0; }
+/* Its words are in the field under it now, whole. */
+[data-open] .speech-text { color: var(--ink-3); }
+[data-open] .speech-text span { -webkit-line-clamp: 1; }
+.speech-more { display: grid; gap: var(--space-2); padding: var(--space-half) var(--space-2) var(--space-2); }
 .speech-behind { color: var(--warn); }
 .speech-do { display: flex; justify-content: flex-end; gap: 6px; }
-.speech-foot { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-5) calc(var(--space-4) + var(--foot)); border-top: 1px solid var(--line); }
+.speech-foot { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-5) calc(var(--space-4) + var(--foot)); }
 .speech-foot:empty { display: none; }
 .speech-all { display: flex; align-items: center; gap: 12px; }
 .speech-all > span { flex: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -2037,7 +2058,17 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .under .panel[data-of='speech'] { display: flex; flex-direction: column; height: calc(0.82 * var(--tall)); overflow: hidden; }
   .under .speech { flex: 1; width: auto; min-height: 0; }
 }
-@media (pointer: coarse) { .round, .speech-row .round { width: 40px; height: 40px; } .speech-text, .speech-row small { padding-top: 10px; } .slide { height: 36px; } }
+@media (pointer: coarse) {
+  .round, .speech-end .round { width: 40px; height: 40px; }
+  .speech-text { padding-block: 10px; }
+  .slide { height: 36px; }
+  /* Nobody points here: it is there for what can be heard, and else in what is open. */
+  .speech-end small { opacity: 1 !important; }
+  .speech-end:has(> .round) { grid-auto-flow: column; }
+  .speech-end > * { grid-area: auto; }
+  li:not([data-open], [data-stand='made']) .speech-end .round:not([data-on], [data-busy]) { display: none; }
+  .speech-row .round { opacity: 1 !important; }
+}
 
 @media (min-width: 861px) { .tint { display: none; } }
 
@@ -2360,7 +2391,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .still { max-height: calc(5.5 * var(--size-touch)); }
   .dialog-sure :is(form, .dialog-in) input:not([type='checkbox']) { height: 40px; padding-inline: var(--space-4); border-radius: 20px; }
   .show-text { border-radius: var(--radius-card); }
-  .prop-tall .field:is(textarea) { padding: var(--space-2) var(--space-4); }
   .looks-by .line input { height: var(--size-finger); padding-inline: var(--space-4); border-radius: calc(var(--size-finger) / 2); }
   .dialog-link .dialog-foot { align-self: stretch; }
   :is(.dialog-password > div, .invite-end) { margin-inline: calc(var(--space-2) * -1); }
@@ -2377,10 +2407,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .side-fold { left: calc(var(--space-2) + var(--icon) / 2 - 18px); top: calc(50% - 18px); width: 36px; height: 36px; }
   :is(.side-list > .side-row, .side-others) { padding-left: calc(var(--space-2) + var(--icon) + var(--space-3)); }
   .prop-value, .prop-button, .prop-value > .line, .prop-links a { min-height: var(--size-finger); }
+  .trait-is, .chips { min-height: var(--size-touch); }
+  /* What can be written in has letters of this size here, and so has what stands beside it. */
+  :is(.panel-in, .speech) { font: var(--font-touch-row); }
+  .prop-section h2 button { height: var(--size-touch); }
   .prop-name { min-height: var(--size-finger); }
-  :is(.prop-button, .prop-value > .line, .prop-links a) { border-radius: calc(var(--size-finger) / 4); }
   .prop-value > .line { height: auto; }
-  .prop-tall .prop-name { min-height: 26px; }
   /* All of them in one row on the narrowest phone: each is a little narrower, and what opens a menu goes without its arrow. */
   .ed-bar button { min-width: min(40px, calc((100vw - 64px) / 11)); height: 40px; padding: 0; }
   .ed-bar form button { padding: 0 10px; }
