@@ -165,7 +165,7 @@ const dragging = (what: 'post' | 'space') => (dragged?.what === what ? dragged.i
 window.addEventListener('dragend', () => { dragged = null; });
 // It is a link, and would be one in a text it is dropped on.
 const keepOut = (event: DragEvent) => {
-  if (dragged?.what !== 'space' || event.composedPath().some((over) => over instanceof Element && over.matches('.side-group'))) return;
+  if (dragged?.what !== 'space' || event.composedPath().some((over) => over instanceof Element && over.matches('.side-group, .room'))) return;
   event.preventDefault();
   event.stopPropagation();
   event.dataTransfer!.dropEffect = 'none';

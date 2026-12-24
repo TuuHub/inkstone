@@ -13,10 +13,11 @@ import { Alarm } from './Kept.tsx';
 import { nameOf, useSettings, useWorld, type World } from './library.tsx';
 import { useLook } from './look.ts';
 import { PostPage } from './PostPage.tsx';
+import { Rooms } from './Rooms.tsx';
 import { usePrefs } from './prefs.ts';
 import { Posts } from './Posts.tsx';
 import { cameBy, pass } from './pass.ts';
-import { go, leaveDocs, leaveSettings, openPost, pages, root, router, stepsIn, to, useRoute, type Shelf } from './route.ts';
+import { go, leaveDocs, leaveSettings, leaveTo, openPost, pages, root, router, stepsIn, to, useRoute, type Shelf } from './route.ts';
 import { Settings } from './Settings.tsx';
 import { opensTo } from './settings.ts';
 import { ShellContext, useShell, type Shell } from './shell.ts';
@@ -77,6 +78,8 @@ export function App() {
     return () => window.clearTimeout(gone);
   }, [drawer, theme, night]);
   const [side, setSide] = useKept('side', true);
+  /** The sidebar is unfolded to the whole window, and not there beside it. */
+  const laid = !narrow && route.page === 'spaces';
   const [width, setWidth] = useWidth('side', SIDE);
   const [peek, setPeek] = React.useState(false);
   const [command, setCommand] = React.useState(false);
@@ -125,7 +128,8 @@ export function App() {
     { keys: KEYS.guide, run: turnShortcuts },
     { keys: KEYS.search, run: () => setCommand(true) },
     { keys: KEYS.help, always: true, run: () => setHelp((open) => !open) },
-    { keys: KEYS.side, run: () => (narrow ? setDrawer(!drawer) : setSide(!side)) },
+    { keys: KEYS.side, run: () => { if (narrow) setDrawer(!drawer); else if (laid) shell.openSide(); else setSide(!side); } },
+    { keys: KEYS.spaces, run: () => go(to.spaces()) },
     { keys: KEYS.create, run: () => { const rooms = openTo(world); const room = rooms.find(({ id }) => id === at) ?? rooms[0]; if (room) newPost(world, { space: room.id }); } },
     { keys: KEYS.all, run: () => go(to.shelf()) },
     { keys: KEYS.waiting, run: () => go(to.shelf('waiting')) },
@@ -133,7 +137,7 @@ export function App() {
     { keys: KEYS.published, run: () => go(to.shelf('published')) },
     { keys: KEYS.tags, run: () => go(to.tags()) },
     { keys: KEYS.settings, run: () => go(to.settings()) },
-    { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'docs') leaveDocs(); else if (route.page === 'tag') go(to.tags()); } },
+    { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'docs') leaveDocs(); else if (route.page === 'tag') go(to.tags()); else if (laid) shell.openSide(); } },
   ];
   useUndoKeys();
   useShortcuts(does, ({ element, label }, items) => {
@@ -157,23 +161,23 @@ export function App() {
     return () => { window.clearTimeout(first); window.clearInterval(again); };
   }, []);
 
-  const sideOpen = narrow ? drawer : side;
+  const sideOpen = narrow ? drawer : side && !laid;
   const shell = React.useMemo<Shell>(() => ({
     sideOpen,
     tabs,
     back: under ? () => router.history.back() : undefined,
-    openSide: () => (narrow ? setDrawer(true) : setSide(true)),
+    openSide: () => { if (narrow) setDrawer(true); else { setSide(true); if (laid) leaveTo(to.shelf()); } },
     openCommand: () => setCommand(true),
     openHelp: () => setHelp(true),
-  }), [narrow, sideOpen, setSide, tabs, under, here]);
+  }), [narrow, laid, sideOpen, setSide, tabs, under, here]);
 
   return (
     <ShellContext.Provider value={shell}>
       <Tab />
       <button type="button" className="button button-main skip" onClick={() => (sheet.current!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? sheet.current!).focus()}>{t('Skip to content')}</button>
-      <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
+      <div className="app" data-side={sideOpen || undefined} data-laid={laid || undefined} data-peek={peek || undefined}>
         {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{(drawer || tinted) && <Tint />}</div>}
-        {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
+        {!narrow && !side && !peek && !laid && <Peek onPeek={() => setPeek(true)} />}
         <div
           className="side"
           inert={!sideOpen && !peek}
@@ -183,7 +187,7 @@ export function App() {
         >
           <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
         </div>
-        {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
+        {!narrow && side && !laid && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
         <main ref={sheet} className="sheet" tabIndex={-1}><Alarm /><Outlet /></main>
       </div>
       {tabs && <Tabs side={drawer} searching={command} onSide={(open) => { if (open && under && here.step === over.step + 1) router.history.back(); else setDrawer(open); }} onSearch={() => setCommand(true)} />}
@@ -212,6 +216,7 @@ pages.post.update({
     return <PostPage key={id} id={id} lang={lang} sideOpen={useSide()} />;
   },
 });
+pages.spaces.update({ component: () => <Rooms /> });
 pages.tags.update({ component: () => <Tags sideOpen={useSide()} /> });
 pages.tag.update({
   component: () => {

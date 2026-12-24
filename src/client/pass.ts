@@ -36,11 +36,22 @@ export const isPassing = (): boolean => CAN && document.documentElement.matches(
 const bare = /^\/(?:p|docs)\//u;
 const list = /^\/(?:$|s\/[^/]+|(?:all|waiting|drafts|deferred|published|pages|unlisted|archived)$)/u;
 
+/** Groups that are not whole in the sidebar go no way of their own: they would lie over what is below it. It is as wide as ever while it is not seen. */
+function setApart(): void {
+  const box = document.querySelector('.side-scroll')?.getBoundingClientRect();
+  for (const group of box ? document.querySelectorAll('.side-group') : []) {
+    const { top, bottom } = group.getBoundingClientRect();
+    group.toggleAttribute('data-apart', top < box!.top - 4 || bottom > box!.bottom);
+  }
+}
+
 /** What the router asks before it shows another page. */
 export const passes = CAN && {
   types: ({ fromLocation, toLocation, pathChanged }: { fromLocation?: { pathname: string }; toLocation: { pathname: string }; pathChanged: boolean }): string[] | false => {
-    if (!fromLocation || !pathChanged || !way || seen || !isNarrow() || still()) return false;
+    if (!fromLocation || !pathChanged || !way || seen || still()) return false;
     const [from, to] = [fromLocation.pathname, toLocation.pathname];
+    // On a desk only the sidebar moves: it unfolds to all spaces at once, and folds up again.
+    if (!isNarrow()) return from !== to && [from, to].includes('/spaces') ? (setApart(), ['unfold']) : false;
     // The same text in another language, and another part of the same list.
     if (from.startsWith('/p/') && from.split('/')[2] === to.split('/')[2]) return ['over'];
     if (way === 'in' && list.test(from) && list.test(to) && !document.querySelector('.app[data-side]')) return ['over'];

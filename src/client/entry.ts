@@ -8,6 +8,7 @@ import './fonts/font-maths.css';
 import '#ui/style.css';
 import './styles.css';
 import './ui/pass.css';
+import './ui/rooms.css';
 
 if (/^\/docs(?:\/|$)/u.test(window.location.pathname)) void import('./reader.tsx');
 else void import('./main.tsx');

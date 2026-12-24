@@ -2694,6 +2694,7 @@
       "all",
       "last",
       "new",
+      "spaces",
       "waiting"
      ]
     },
@@ -3023,6 +3024,12 @@
        ]
       },
       "side": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "spaces": {
        "type": [
         "string",
         "null"

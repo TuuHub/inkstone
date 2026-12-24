@@ -1,0 +1,123 @@
+/* Every space at once: see Rooms.tsx. What is true of all ways to lay them out comes first. */
+
+/* The sheets lie on the ground the sidebar has, and there is no frame around them. */
+.app[data-laid] > .sheet { margin: 0; border: 0; border-radius: 0; background: var(--ground); }
+.app[data-laid] > .sheet > .head { height: 58px; padding: var(--space-2) var(--space-6) 0 var(--space-5); }
+.app[data-laid] > .sheet > .head::after { background: linear-gradient(var(--ground), transparent); }
+.rooms-name { flex: none; max-width: 30%; }
+.app[data-laid] .rooms-search { position: absolute; left: 50%; width: min(320px, 34%); margin: 0; translate: -50%; }
+.rooms-me { display: grid; flex: none; place-items: center; width: var(--size-l); height: var(--size-l); border-radius: 50%; }
+
+.rooms { --edge: var(--space-6); padding: var(--space-4) 0 var(--space-16); }
+.rooms-row { display: flex; align-items: flex-start; gap: var(--space-4); padding: 0 var(--edge); }
+.rooms-column { display: flex; flex: 1 1 0; flex-direction: column; gap: var(--space-4); min-width: 0; }
+
+.room { position: relative; min-width: 0; }
+.room-sheet { position: relative; padding: var(--space-2); border-radius: var(--radius-l); background: var(--page); box-shadow: var(--shadow-edge); }
+.room[data-drop='in'] > .room-sheet { box-shadow: var(--shadow-focus); }
+/* Where a space that is carried would go. */
+.room[data-sort]::after { content: ''; position: absolute; inset: calc(var(--space-2) * -1) var(--space-2) auto; height: 1px; background: var(--focus); }
+.room[data-sort='after']::after { inset-block: auto calc(var(--space-2) * -1); }
+
+/* Icon, sign, number and day stand in one column, and all names in the next. */
+.room-head, .room-row { --mark: 20px; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-s); }
+.room-head { position: relative; height: var(--size-finger); }
+.room-head h2 { min-width: 0; font: var(--font-row); font-weight: 600; color: var(--ink); }
+.room-head h2 > a { display: flex; align-items: center; gap: var(--space-2); }
+.room-head h2 > a > .row-label { flex: 0 1 auto; }
+.room-head h2 > a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.room-head h2 > a:focus-visible { outline: 0; }
+.room-head :is(.icon, .emoji):first-child { flex: none; width: var(--mark); text-align: center; }
+.room-head h2 .icon { height: var(--icon); color: var(--ink-2); }
+.room-count { color: var(--ink-3); font: var(--font-ui); font-variant-numeric: tabular-nums; }
+.room-does { position: relative; z-index: 1; display: flex; margin-left: auto; margin-right: calc(var(--space-1) * -1); }
+.room-does .button { color: var(--ink-3); }
+.room-does .button:is(:hover, [aria-expanded='true']) { color: var(--ink); }
+/* The field lies over the whole line, its sign and letters where they will stay. */
+.room-head > .side-naming { flex: 1; gap: var(--space-2); width: auto; height: var(--size-l); margin: 0 calc(var(--space-1) * -1); padding: 0 var(--space-1); }
+.room-head > .side-naming .side-mark { width: var(--mark); }
+
+.room-row { position: relative; align-items: flex-start; padding-block: 6px; }
+.room-line { display: flex; align-items: center; gap: var(--space-2); }
+.room-line > h3 { flex: 1; min-width: 0; }
+@media (hover: hover) {
+  :root:not([data-keyed]) :is(.room-row, .room-head:not(:has(.side-naming))):hover, .room-others a:hover, .room-new:hover { background: var(--hover); }
+  .room-does [aria-haspopup] { opacity: 0; }
+  .room-head:is(:hover, :focus-within) .room-does [aria-haspopup], .room-does [aria-expanded='true'] { opacity: 1; }
+}
+:is(.room-row, .room-head):is([data-opened], :has(a:focus-visible, [aria-expanded='true'])) { background: var(--hover); }
+.room-row:active { background: var(--press); }
+.room-row[data-drop='in'] { background: var(--press); box-shadow: var(--shadow-focus); }
+.room-mark { display: grid; flex: none; justify-items: center; width: var(--mark); min-height: 20px; align-content: center; font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.room-row .dot { --icon: 14px; }
+.room-text { flex: 1; min-width: 0; }
+.room-text h3 { font: var(--font-row); color: var(--ink); }
+.room-text h3 > a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-text h3 > a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.room-text h3 > a:focus-visible { outline: 0; }
+.room-text p { overflow: hidden; font: var(--font-ui); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
+.room-text p { min-height: 20px; transition: opacity var(--slow); }
+.room-text p[data-unread] { opacity: 0; }
+.room-text :is(a, p) { unicode-bidi: plaintext; text-align: match-parent; }
+.room-needs { position: relative; z-index: 1; display: flex; flex: none; align-items: center; height: 20px; }
+.room-cover { --round: var(--radius-s); flex: none; width: 60px; height: 40px; border-radius: 6px; background: var(--hover); object-fit: cover; outline: var(--hair) solid var(--line); outline-offset: calc(var(--hair) * -1); }
+/* A note has nothing before its name, so that it begins under the sign of its space. */
+.room-others a, .room-new { display: flex; align-items: center; height: var(--size-l); border-radius: var(--radius-s); font: var(--font-ui); color: var(--ink-3); }
+.room-others a { padding: 0 var(--space-2) 0 calc(20px + var(--space-4)); }
+.room-list:not(:has(.room-mark)) .room-others a { padding-left: var(--space-2); }
+.room-new { gap: var(--space-2); padding: 0 var(--space-4); }
+.room-new > .icon { width: 20px; }
+.rooms[data-list='titles'] :is(.room-text p, .room-cover), .rooms[data-list='compact'] .room-cover { display: none; }
+
+.rooms-rest { display: flex; gap: var(--space-5); padding: var(--space-8) calc(var(--edge) + var(--space-4)) 0; font: var(--font-ui); color: var(--ink-3); }
+.rooms-rest a:hover { color: var(--ink); }
+
+/* --- Side by side, each as high as the window --- */
+.rooms[data-lay='lanes'] { display: flex; flex-direction: column; overflow: auto hidden; padding-bottom: 0; }
+.rooms[data-lay='lanes'] .rooms-row { flex: 1; align-items: stretch; min-height: 0; width: max-content; padding-bottom: var(--space-6); }
+.rooms[data-lay='lanes'] .room { display: flex; width: 320px; min-height: 0; }
+.rooms[data-lay='lanes'] .room-sheet { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.rooms[data-lay='lanes'] .room-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.rooms[data-lay='lanes'] .rooms-rest { display: none; }
+.rooms[data-lay='lanes'] .room[data-sort]::after { inset: var(--space-2) auto var(--space-2) calc(var(--space-2) * -1); width: 1px; height: auto; }
+.rooms[data-lay='lanes'] .room[data-sort='after']::after { left: auto; right: calc(var(--space-2) * -1); }
+
+/* --- A table of contents: a line for each, the name before it --- */
+.rooms[data-lay='index'] .rooms-row { flex-direction: column; align-items: stretch; gap: 0; max-width: 1200px; margin: 0 auto; }
+.rooms[data-lay='index'] .room-sheet { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: var(--space-6); padding: var(--space-5) 0; border-radius: 0; background: none; box-shadow: var(--shadow-over); }
+.rooms[data-lay='index'] .room:first-child > .room-sheet { box-shadow: none; }
+.rooms[data-lay='index'] .room-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 var(--space-4); }
+.rooms[data-lay='index'] :is(.room-text p, .room-cover) { display: none; }
+.rooms[data-lay='index'] .room-row { align-items: center; }
+.rooms[data-lay='index'] .room-head { height: var(--size-l); }
+.rooms[data-lay='index'] .room-new { margin: var(--space-3) 0; padding: 0 var(--space-2); }
+.rooms[data-lay='index'] .rooms-rest { max-width: 1200px; margin: 0 auto; padding-inline: calc(var(--edge) + var(--space-2)); }
+
+/* PREVIEW ONLY */
+.lay-pick { position: fixed; z-index: var(--z-stick); bottom: var(--space-6); left: 50%; padding: var(--space-half); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; }
+
+@media (max-width: 860px) {
+  .rooms { --edge: var(--space-4); padding-top: 0; }
+  .rooms[data-lay='index'] .room-sheet { display: block; }
+}
+
+/* --- The sidebar unfolds --- */
+@media (min-width: 861px) {
+  :root:active-view-transition-type(unfold) {
+    & :is(.app, .sheet) { transition: none; }
+    & :is(.app[data-side] .side-group:not([data-apart]), .room) { view-transition-name: var(--room); view-transition-class: room; }
+    & :is(.app[data-side] .side .side-name, .rooms-name) { view-transition-name: rooms-name; }
+    & :is(.app[data-side] .side .side-search, .rooms-search) { view-transition-name: rooms-search; view-transition-class: room; }
+    &::view-transition { pointer-events: none; }
+    &::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: var(--pass); }
+    &::view-transition-old(root) { animation: rooms-off 120ms ease-out both; }
+    &::view-transition-new(root) { animation: rooms-on 240ms ease-out both; }
+    &::view-transition-image-pair(.room) { overflow: clip; border-radius: var(--radius-l); }
+    &::view-transition-old(.room) { width: auto; height: auto; animation: rooms-off 160ms ease-out both; }
+    &::view-transition-new(.room) { width: auto; height: auto; animation: rooms-on 180ms ease-out both; }
+    &::view-transition-old(rooms-name) { display: none; }
+    &::view-transition-new(rooms-name) { width: auto; height: auto; animation: none; }
+  }
+  @keyframes rooms-off { to { opacity: 0; } }
+  @keyframes rooms-on { from { opacity: 0; } }
+}

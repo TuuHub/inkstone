@@ -12,7 +12,7 @@ export interface Prefs {
   /** Null as the library has it, empty for ink. */
   accent: string | null;
   /** What is there when Inkstone is opened anew. */
-  opens: 'last' | 'all' | 'waiting' | 'new';
+  opens: 'last' | 'spaces' | 'all' | 'waiting' | 'new';
 
   /** What is left out of the sidebar: rows by their names, spaces by their ids. */
   hidden: string[];
@@ -103,7 +103,7 @@ const screen: Check = {
 };
 export const PREFS: Record<keyof Prefs, Check> = {
   accent: { is: '#rrggbb, empty for ink, or null for the library\'s', good: (value) => value === null || value === '' || /^#[\da-f]{6}$/u.test(String(value)) },
-  opens: one('last', 'all', 'waiting', 'new'),
+  opens: one('last', 'spaces', 'all', 'waiting', 'new'),
   hidden: names(200), out: names(200, 128), more: names(20),
   list: one('full', 'compact', 'titles'),
   font: one(null, 'sans', 'serif', 'kai', 'mono'),

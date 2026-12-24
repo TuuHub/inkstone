@@ -38,7 +38,7 @@ const Small = ({ light }: { light: 'light' | 'dark' }) => (
 );
 const THEMES: [Theme, string, ('light' | 'dark')[]][] = [['system', t('System'), ['light', 'dark']], ['light', t('Light'), ['light']], ['dark', t('Dark'), ['dark']]];
 const SCALES: [Scale, string][] = [['small', t('Small')], ['regular', t('Regular')], ['large', t('Large')]];
-const OPENS: [Prefs['opens'], string][] = [['last', t('Where I left off')], ['all', t('All posts')], ['waiting', t('For you')], ['new', t('New post')]];
+const OPENS: [Prefs['opens'], string][] = [['last', t('Where I left off')], ['spaces', t('All spaces')], ['all', t('All posts')], ['waiting', t('For you')], ['new', t('New post')]];
 
 const LISTS: [Prefs['list'], string][] = [['full', t('Full')], ['compact', t('Compact')], ['titles', t('Titles only')]];
 
