@@ -20,6 +20,11 @@ const USUAL: Record<string, string> = {
   'angle.l': '\\langle', 'angle.r': '\\rangle', 'chevron.l': '\\langle', 'chevron.r': '\\rangle', bar: '|', 'bar.v': '|', 'bar.v.double': '\\|', 'paren.l': '(', 'paren.r': ')', 'bracket.l': '[', 'bracket.r': ']', 'brace.l': '\\{', 'brace.r': '\\}', comma: ',', colon: ':', semi: ';', slash: '/', 'plus.minus': '\\pm', 'minus.plus': '\\mp',
   oo: '\\infty', infinity: '\\infty', diff: '\\partial', partial: '\\partial', nothing: '\\emptyset', emptyset: '\\emptyset', without: '\\setminus', approx: '\\approx', prop: '\\propto', degree: '^\\circ', percent: '\\%', dif: '\\mathrm{d}', Dif: '\\mathrm{D}', prime: "'", hash: '\\#', dollar: '\\$', planck: '\\hbar', 'planck.reduce': '\\hbar', union: '\\cup', sect: '\\cap', inter: '\\cap', 'union.big': '\\bigcup', 'sect.big': '\\bigcap', 'inter.big': '\\bigcap', tilde: '\\sim', 'tilde.op': '\\sim', ell: '\\ell',
   integral: '\\int', 'integral.double': '\\iint', 'integral.triple': '\\iiint', 'integral.cont': '\\oint', sum: '\\sum', product: '\\prod', mod: '\\bmod', quad: '\\quad', wide: '\\qquad', thin: '\\,', med: '\\:', thick: '\\;', space: '\\ ', limsup: '\\limsup', liminf: '\\liminf',
+  prod: '\\prod', top: '\\top', gradient: '\\nabla', laplace: '\\Delta', 'planck.bar': '\\hbar', aleph: '\\aleph', beth: '\\beth', 'kappa.alt': '\\varkappa', ohm: '\\Omega', angstrom: '\\AA',
+  'plus.circle': '\\oplus', 'plus.o': '\\oplus', 'minus.o': '\\ominus', 'times.o': '\\otimes', 'times.circle': '\\otimes', 'dot.o': '\\odot', 'dot.circle': '\\odot', ast: '\\ast', 'ast.op': '\\ast', star: '\\star', 'star.op': '\\star', compose: '\\circ', convolve: '\\ast', xor: '\\oplus', tack: '\\vdash',
+  'angle.right': '∟', square: '\\square', 'square.stroked': '\\square', 'square.filled': '\\blacksquare', 'circle.stroked': '\\bigcirc', 'circle.filled': '●', 'circle.stroked.tiny': '\\circ', 'triangle.filled.t': '\\blacktriangle', 'diamond.stroked': '\\Diamond', 'diamond.filled': '◆', 'star.stroked': '☆', 'star.filled': '\\bigstar', lozenge: '\\lozenge',
+  'equiv.not': '\\not\\equiv', 'approx.not': '\\not\\approx', 'tilde.eq.not': '\\not\\simeq', 'in.rev.not': '\\not\\ni', 'arrow.r.double.bar': '⤇', 'arrow.t.bar': '↥', 'arrow.b.bar': '↧', 'arrow.r.dashed': '\\dashrightarrow', 'arrow.l.dashed': '\\dashleftarrow', 'arrow.ccw': '↺', 'arrow.cw': '↻', 'arrow.r.open': '⇾',
+  'dots.up': '⋰', 'dots.l': '\\ldots', excl: '!', quest: '?', amp: '\\&', at: '@', hyph: '\\text{-}', 'dash.en': '\\text{–}', 'dash.em': '\\text{—}',
 };
 const OPERATORS = /^(?:arccos|arcsin|arctan|arg|cosh?|coth?|csc|deg|det|dim|exp|gcd|hom|inf|ker|lg|lim|liminf|limsup|ln|log|max|min|Pr|sec|sinh?|sup|tanh?)$/u;
 const OTHER_OPERATORS = /^(?:lcm|id|im|tr|sech|csch|sinc|ctg|tg)$/u;
@@ -70,6 +75,10 @@ class Maths {
       if (this.takes(/\\(?=\s|$)/uy) !== null) { all.push('\\\\'); continue; }
       if (this.takes(/&/uy) !== null) { all.push('&'); continue; }
       const isText = this.next === '"';
+      const isDif = /(?:dif|Dif)(?![\p{L}\p{N}.])/uy;
+      isDif.lastIndex = this.at;
+      // It stands a little apart from what comes before it.
+      if (all.length && all.at(-1) !== '&' && isDif.test(this.text)) all.push('\\,');
       part = this.whole(ends);
       // Words keep the space around them.
       if (isText && part.tex.startsWith('\\text{')) part.tex = `\\text{${gap && all.length ? ' ' : ''}${part.tex.slice(6, -1)}${/^\s+(?=[^\s])/u.test(this.text.slice(this.at)) ? ' ' : ''}}`;
@@ -202,6 +211,9 @@ class Maths {
     if (!(name in ONE)) return null;
     const { all } = this.given();
     const said = all.map((row) => row.join(', ')).join('; ');
+    // LaTeX has one word for both, in either order.
+    const both = name === 'upright' ? /^\\boldsymbol\{([^{}]*)\}$/u.exec(said) : name === 'bold' ? /^\\mathrm\{([^{}]*)\}$/u.exec(said) : null;
+    if (both) return `\\mathbf{${both[1]}}`;
     return ONE[name] ? `${ONE[name]}{${said}}` : said;
   }
   private other(text: string): string { return new Maths(text, this.know).row(); }

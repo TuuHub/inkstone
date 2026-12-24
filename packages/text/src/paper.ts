@@ -176,6 +176,13 @@ export const numbered = (html: string, paper: Paper): string =>
 const texIn = (element: Element): string => element.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim() || element.getAttribute('data-tex') || (element.matches('math') ? element.getAttribute('alttext') ?? '' : '');
 const nothing = (element: globalThis.Node): HTMLElement => element.ownerDocument!.createElement('div');
 
+/**
+ * What a formula was written as, where that was Typst. `tex` always says the
+ * same in LaTeX, and is what everything but the editor reads. Where the two no
+ * longer agree, because somebody changed the LaTeX, only that counts.
+ */
+const inTypst = (typst: unknown) => (typeof typst === 'string' ? { 'data-typst': typst } : {});
+
 export const MathNode = Node.create({
   name: 'math',
   group: 'inline',
@@ -183,14 +190,14 @@ export const MathNode = Node.create({
   atom: true,
   selectable: true,
 
-  addAttributes: () => ({ tex: own('') }),
+  addAttributes: () => ({ tex: own(''), typst: own(null as string | null) }),
   parseHTML: () => [
-    { tag: 'span[data-tex]', priority: 90, getAttrs: (element) => ({ tex: element.getAttribute('data-tex') }) },
+    { tag: 'span[data-tex]', priority: 90, getAttrs: (element) => ({ tex: element.getAttribute('data-tex'), typst: element.getAttribute('data-typst') }) },
     ...['span.math', 'span.katex', 'span.mwe-math-element', 'mjx-container', 'math'].map((tag) => ({
       tag, priority: 85, getAttrs: (element: HTMLElement) => { const tex = texIn(element); return tex ? { tex } : false; },
     })),
   ],
-  renderHTML: ({ node }) => ['span', { class: 'math', 'data-tex': String(node.attrs.tex) }, `$${String(node.attrs.tex)}$`],
+  renderHTML: ({ node }) => ['span', { class: 'math', 'data-tex': String(node.attrs.tex), ...inTypst(node.attrs.typst) }, `$${String(node.attrs.tex)}$`],
   renderText: ({ node }) => `$${String(node.attrs.tex)}$`,
 
   markdownTokenName: 'math',
@@ -214,14 +221,14 @@ export const EquationNode = Node.create({
   selectable: true,
   draggable: true,
 
-  addAttributes: () => ({ tex: own(''), /** Its name here. With one it has a number. */ label: own('') }),
+  addAttributes: () => ({ tex: own(''), typst: own(null as string | null), /** Its name here. With one it has a number. */ label: own('') }),
   parseHTML: () => [
-    { tag: 'div[data-tex]', priority: 90, getAttrs: (element) => ({ tex: element.getAttribute('data-tex'), label: string(element.getAttribute('data-label')) }) },
+    { tag: 'div[data-tex]', priority: 90, getAttrs: (element) => ({ tex: element.getAttribute('data-tex'), typst: element.getAttribute('data-typst'), label: string(element.getAttribute('data-label')) }) },
     ...['div.math', 'span.katex-display', 'mjx-container[display="true"]', 'math[display="block"]'].map((tag) => ({
       tag, priority: 88, contentElement: nothing, getAttrs: (element: HTMLElement) => { const tex = texIn(element); return tex ? { tex, label: kindOf(element.id) ? element.id : '' } : false; },
     })),
   ],
-  renderHTML: ({ node }) => ['div', { class: 'math', 'data-tex': String(node.attrs.tex), ...(node.attrs.label ? { 'data-label': String(node.attrs.label) } : {}) }, `$$${String(node.attrs.tex)}$$`],
+  renderHTML: ({ node }) => ['div', { class: 'math', 'data-tex': String(node.attrs.tex), ...inTypst(node.attrs.typst), ...(node.attrs.label ? { 'data-label': String(node.attrs.label) } : {}) }, `$$${String(node.attrs.tex)}$$`],
   renderText: ({ node }) => `$$\n${String(node.attrs.tex)}\n$$`,
 
   markdownTokenName: 'equation',

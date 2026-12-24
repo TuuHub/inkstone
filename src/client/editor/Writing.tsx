@@ -51,7 +51,7 @@ import { Insert } from './Insert.tsx';
 import { Keys, Leave } from './keys.ts';
 import { Lead } from './Lead.tsx';
 import { Lint } from './Lint.ts';
-import { countAgain, Equation, Maths, Numbers } from './maths.ts';
+import { countAgain, Equation, MathKeys, Maths, Numbers } from './maths.ts';
 import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
@@ -188,7 +188,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       CjkTyping, MarkdownHabits, LinkTyping,
       ...(editable ? inHand(lang) : []),
       HtmlBlock,
-      Maths, Equation, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
+      Maths, Equation, MathKeys, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
       Lint.configure({ grammar: grammarNow }),
       Changes.configure({ deletedBlock: () => t('Deleted block') }),
       PlainCopy.configure({ about: saidBeside }),
