@@ -86,33 +86,33 @@
   --radius-card: var(--radius-m);
   --radius-sheet: var(--radius-xl);
 
-  /* Where one is: a line as thin as the screen can draw, and for that dark enough to be seen at 3 to 1
-     (tests/contrast.test.ts). Around a button the keys have come to it is a little wider. */
+  /* Every line is as thin as the screen can draw. Where one is, it is dark enough to be seen at 3 to 1
+     (tests/contrast.test.ts), and a little wider around a button the keys have come to. */
   --hair: 1px;
   --focus: color-mix(in oklab, var(--accent) 80%, transparent);
-  --ring: 1.5px solid var(--focus);
+  --ring: 1px solid var(--focus);
 
   /* An edge, what can be moved, and what floats. */
-  --shadow-edge: 0 0 0 1px var(--line);
-  --shadow-edge-2: 0 0 0 1px var(--line-2);
+  --shadow-edge: 0 0 0 var(--hair) var(--line);
+  --shadow-edge-2: 0 0 0 var(--hair) var(--line-2);
   /* The line between two that stand on one card. It belongs to the lower one. */
-  --shadow-over: inset 0 1px 0 var(--line);
+  --shadow-over: inset 0 var(--hair) 0 var(--line);
   /* What is chosen among pictures and colours. */
-  --shadow-picked: 0 0 0 2px var(--page), 0 0 0 4px var(--accent);
+  --shadow-picked: 0 0 0 2px var(--page), 0 0 0 3px var(--accent);
   /* Where the keys are among those, and where what is dragged would go. */
-  --shadow-keys: 0 0 0 2px var(--page), 0 0 0 4px var(--ink-3);
-  --shadow-target: 0 0 0 2px var(--accent);
+  --shadow-keys: 0 0 0 2px var(--page), 0 0 0 3px var(--ink-3);
+  --shadow-target: 0 0 0 1px var(--accent);
   /* Around a field that is written in, and one that cannot stay as it is. */
   --shadow-focus: 0 0 0 var(--hair) var(--focus);
   --shadow-wrong: 0 0 0 var(--hair) color-mix(in oklab, var(--danger) 80%, transparent);
   --shadow-lift: 0 0 0 0.5px light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.06)), 0 1px 3px light-dark(rgb(38 37 35 / 0.12), rgb(0 0 0 / 0.35));
-  --shadow: 0 0 0 1px light-dark(rgb(38 37 35 / 0.07), rgb(255 253 249 / 0.08)), 0 2px 5px light-dark(rgb(38 37 35 / 0.04), rgb(0 0 0 / 0.3)), 0 12px 32px light-dark(rgb(38 37 35 / 0.09), rgb(0 0 0 / 0.45));
+  --shadow: 0 0 0 var(--hair) light-dark(rgb(38 37 35 / 0.1), rgb(255 253 249 / 0.13)), 0 2px 5px light-dark(rgb(38 37 35 / 0.04), rgb(0 0 0 / 0.3)), 0 12px 32px light-dark(rgb(38 37 35 / 0.09), rgb(0 0 0 / 0.45));
 
   /* Glass: the shadow it casts, and light at its upper edge and dark at its lower. In a bar it floats higher, and what a finger holds in it is clear. */
   --glass-rim: 0 1px 2px light-dark(rgb(38 37 35 / 0.05), rgb(0 0 0 / 0.3)), inset 0 -6px 12px -8px light-dark(rgb(38 37 35 / 0.09), rgb(255 253 249 / 0.07)), inset 0 6px 12px -8px light-dark(#fff, rgb(255 253 249 / 0.13));
   --shadow-glass: var(--glass-rim), 0 4px 16px light-dark(rgb(38 37 35 / 0.08), rgb(0 0 0 / 0.28));
   --shadow-glass-bar: var(--glass-rim), 0 10px 30px light-dark(rgb(38 37 35 / 0.13), rgb(0 0 0 / 0.42));
-  --shadow-glass-held: 0 4px 16px light-dark(rgb(38 37 35 / 0.2), rgb(0 0 0 / 0.35)), inset 0 0 0 1px light-dark(rgb(38 37 35 / 0.12), rgb(255 253 249 / 0.2));
+  --shadow-glass-held: 0 4px 16px light-dark(rgb(38 37 35 / 0.2), rgb(0 0 0 / 0.35)), inset 0 0 0 var(--hair) light-dark(rgb(38 37 35 / 0.12), rgb(255 253 249 / 0.2));
 
   /* Of a page that lies over the one it was opened from, at its left. */
   --shadow-page: -8px 0 32px light-dark(rgb(38 37 35 / 0.1), rgb(0 0 0 / 0.5));
@@ -173,7 +173,8 @@
   --pass: cubic-bezier(0.28, 0.41, 0.07, 1);
 }
 
-@media (min-resolution: 2dppx) { :root { --hair: 0.5px; } }
+/* Half as wide, a line between two things needs a little more ink to be seen as before. */
+@media (min-resolution: 2dppx) { :root { --hair: 0.5px; --line: light-dark(rgb(38 37 35 / 0.12), rgb(255 253 249 / 0.12)); --line-2: light-dark(rgb(38 37 35 / 0.2), rgb(255 253 249 / 0.2)); } }
 /* By finger a control is a capsule, and grows with the letters in it. What lies around it is rounder by the room between the two:
    a button 36 high is 18, a card of rows 8 further out 26, and a sheet 8 around such cards 34. */
 @media (pointer: coarse) {

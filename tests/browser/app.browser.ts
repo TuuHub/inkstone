@@ -287,7 +287,11 @@ test('a block that is dragged lands on the half it is let go over, also from the
     await page.mouse.down();
     const to = (await onto.boundingBox())!;
     await page.mouse.move(to.x + beside, to.y + to.height * part, { steps: 8 });
+    // A thin line where it would go, and what is dragged pales behind it without a frame.
+    await expect(page.locator('html')).toHaveAttribute('data-carried', 'away');
+    expect(await page.locator('.ed-dropcursor').evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(1);
     await page.mouse.up();
+    await expect(page.locator('html')).not.toHaveAttribute('data-carried');
   };
   // Straight up from the handle, which stands in the margin.
   await drag('Three', line('One'), 0.2, -30);
