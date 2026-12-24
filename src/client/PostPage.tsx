@@ -369,7 +369,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             <Facts post={post} fixed={!writes} onDown={toText} />
             {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
             {!text && <Coming />}
-            {text && !opens && <p className="blank">{t('This text needs a newer version of the page')}</p>}
+            {text && !opens && <p className="blank">{t('This page is outdated. Go online and reload')}</p>}
             {text && opens && (
               <Writing
                 key={bodyId(post, lang)}

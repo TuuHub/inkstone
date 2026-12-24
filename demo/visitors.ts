@@ -604,7 +604,7 @@ async function isHeavy(request: Request): Promise<boolean> {
 function full(request: Request): Response {
   const zh = request.headers.get('accept-language')?.toLowerCase().startsWith('zh');
   const [said, more, manual] = zh ? ['现在来的人太多了，过一会儿再来', '留着这一页，有了空位会自动进去。', '先看看手册']
-    : ['Too many people are here right now. Come back in a while', 'Or leave this page open. It lets you in once there is room.', 'Read the manual meanwhile'];
+    : ['Too many visitors right now, try again later', 'Or leave this page open. It lets you in once there is room.', 'Read the manual meanwhile'];
   return new Response(`<!doctype html><html lang="${zh ? 'zh' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="45"><title>${said}</title><style>:root{color-scheme:light dark}body{display:grid;place-content:center;min-height:100svh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}p{margin:0 0 4px}p+p{opacity:.65}a{color:inherit;margin-top:20px;text-underline-offset:4px}</style><p>${said}</p><p>${more}</p><a href="/docs">${manual}</a></html>`, {
     status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '45' },
   });

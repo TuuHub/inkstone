@@ -25,12 +25,12 @@ export function readSays(text: string, at: string): Heard {
     const needs = NEEDS[name];
     if (needs) {
       const address = String(value).replace(/^\/(?!\/)/u, `${origin}/`);
-      if (URL.parse(address.replaceAll(/[{}]/gu, ''))?.origin !== origin) return wrong(name, 'Has to be at this site');
+      if (URL.parse(address.replaceAll(/[{}]/gu, ''))?.origin !== origin) return wrong(name, 'Must be on this site');
       const mark = needs.find((one) => !address.includes(one));
       if (mark) return wrong(name, `Needs ${mark}`);
       set[field] = address;
     } else set[field] = value;
-    if ('bad' in readFields('space', { [field]: set[field] })) return wrong(name, name === 'fields' ? whyNot('fields', value) ?? '' : 'This will not do');
+    if ('bad' in readFields('space', { [field]: set[field] })) return wrong(name, name === 'fields' ? whyNot('fields', value) ?? '' : 'Not allowed');
   }
   return { says: { at, ...set }, name: typeof file.name === 'string' ? file.name.replace(/\s+/gu, ' ').trim().slice(0, 80) : '' };
 }

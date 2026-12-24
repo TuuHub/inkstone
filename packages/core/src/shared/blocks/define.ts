@@ -103,7 +103,7 @@ export const BLOCK_CHECKS: Record<keyof BlockFields, (value: unknown) => boolean
 /** Why a part may not be that, in words somebody can go by. Null when it may. */
 export function whyNot(part: keyof BlockFields, value: unknown): string | null {
   if (BLOCK_CHECKS[part](value)) return null;
-  const small = t('Small latin letters, digits and -');
+  const small = t('Only lowercase letters, numbers and -');
   if (part === 'name') return small;
   if (part === 'frame' || part === 'from') return t('Begins with https://');
   if (part === 'form') return t('“{name}” is one of {choices}', { name: part, choices: BLOCK_FORMS.join(', ') });
@@ -117,11 +117,11 @@ export function whyNot(part: keyof BlockFields, value: unknown): string | null {
       if (!FIELD_TYPES.includes(field.type!)) return `${name}: ${t('“{name}” is one of {choices}', { name: 'type', choices: FIELD_TYPES.join(', ') })}`;
       const { key: _k, label: _l, type: _t, required: _r, options: _o, min: _n, max: _m, start: _s, ...more } = field;
       const [extra] = Object.keys(more);
-      if (extra) return `${name}: ${t('There is no “{name}” here', { name: extra })}`;
-      if (!isField(field)) return `${name}: ${t('“{name}” will not do', { name: 'field' })}`;
+      if (extra) return `${name}: ${t('No field “{name}”', { name: extra })}`;
+      if (!isField(field)) return `${name}: ${t('“{name}” is not valid', { name: 'field' })}`;
     }
   }
-  return t('“{name}” will not do', { name: part });
+  return t('“{name}” is not valid', { name: part });
 }
 
 export interface BlockTrouble { part: 'template' | 'plain' | 'frame' | 'line' | 'example'; line?: number; message: string }
@@ -134,17 +134,17 @@ export function troubleIn(block: BlockFields): BlockTrouble[] {
     if (!block[part]) continue;
     try {
       readTemplate(block[part]);
-      for (const name of namesIn(block[part])) if (!known.has(name) && block.name !== 'music') found.push({ part, message: t('There is no {name} to fill in', { name: `{{${name}}}` }) });
+      for (const name of namesIn(block[part])) if (!known.has(name) && block.name !== 'music') found.push({ part, message: t('No field {name}', { name: `{{${name}}}` }) });
     } catch (error) {
       if (!(error instanceof TemplateError)) throw error;
       found.push({ part, line: error.line, message: error.message });
     }
   }
-  for (const [, name] of block.frame.matchAll(/\{([^}]*)\}/gu)) if (!known.has(name!)) found.push({ part: 'frame', message: t('There is no {name} to fill in', { name: `{${name}}` }) });
-  if (block.form === 'lines' && block.line && !/\{[a-z][a-z0-9-]*\}/iu.test(block.line)) found.push({ part: 'line', message: t('A line needs a blank, such as {example}', { example: '{text}' }) });
+  for (const [, name] of block.frame.matchAll(/\{([^}]*)\}/gu)) if (!known.has(name!)) found.push({ part: 'frame', message: t('No field {name}', { name: `{${name}}` }) });
+  if (block.form === 'lines' && block.line && !/\{[a-z][a-z0-9-]*\}/iu.test(block.line)) found.push({ part: 'line', message: t('A line needs a field, such as {example}', { example: '{text}' }) });
   else if (block.form === 'lines') {
     const first = block.example.split('\n').find((line) => line.trim() && !/^\s*(?:@|-{3})/u.test(line));
-    if (first && !fitsLine(first, block)) found.push({ part: 'example', message: t('“{line}” does not read as {shape}', { line: first.trim().slice(0, 40), shape: block.line }) });
+    if (first && !fitsLine(first, block)) found.push({ part: 'example', message: t('“{line}” does not match {shape}', { line: first.trim().slice(0, 40), shape: block.line }) });
   }
   return found;
 }

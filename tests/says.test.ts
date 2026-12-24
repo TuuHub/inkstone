@@ -29,12 +29,12 @@ test('what will not do is named, and nothing of it is taken', () => {
   for (const elsewhere of ['https://evil.example/{key}', '//evil.example/{key}', 'http://rain.example/{key}', 'https://rain.example:8443/{key}', 'https://rain.example@evil.example/{key}', '/\\evil.example/{key}', 'javascript:{key}', 'draft/{key}', 7]) {
     const heard = read({ drafts: elsewhere });
     if ('says' in heard) expect(new URL(heard.says.draft!.replaceAll(/[{}]/gu, '')).host).toBe('rain.example');
-    else expect(heard.wrong).toEqual({ name: 'drafts', why: 'Has to be at this site' });
+    else expect(heard.wrong).toEqual({ name: 'drafts', why: 'Must be on this site' });
   }
   expect(wrong({ posts: '/blog/' })).toBe('posts: Needs {slug}');
   expect(wrong({ posts: '/blog/{slug}', translations: '/en/{slug}' })).toBe('translations: Needs {lang}');
-  expect(wrong({ time_zone: 'Mars/Olympus' })).toBe('time_zone: This will not do');
-  expect(wrong({ draws: 'quiz' })).toBe('draws: This will not do');
+  expect(wrong({ time_zone: 'Mars/Olympus' })).toBe('time_zone: Not allowed');
+  expect(wrong({ draws: 'quiz' })).toBe('draws: Not allowed');
   expect(wrong({ fields: [{ key: 'Rating', label: '', type: 'number' }] })).toContain('fields: Rating');
 });
 
@@ -148,7 +148,7 @@ test('an agent ties a site to here by its address', async () => {
   said = null;
   expect(await set('site', { site: SITE })).toContain(SAYS_AT);
   said = '{"posts":"https://evil.example/{slug}"}';
-  expect(await set('site', { site: SITE })).toContain('posts: Has to be at this site');
+  expect(await set('site', { site: SITE })).toContain('posts: Must be on this site');
   said = JSON.stringify({ posts: '/blog/{slug}', draws: ['quiz'], fields: [{ key: 'rating', label: 'Rating', type: 'number' }] });
   expect(await set('site', { site: '93.184.216.34', new_key: true })).toMatchObject({ draws: ['quiz'], address: `${SITE}/blog/{slug}`, fields: [{ key: 'rating' }], new_key: expect.stringMatching(/^site_/u) });
   // What is set here goes before it, and is said so.

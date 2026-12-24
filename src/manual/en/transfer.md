@@ -30,7 +30,7 @@ WordPress and Ghost leave pictures and attached files out of their exports, so I
 
 ## Published posts
 
-With **Keep published ones published**, posts that were out are marked as published here too. Nothing is sent to your site. Without it they come in as drafts.
+With **Keep published status**, posts that were out are marked as published here too. Nothing is sent to your site. Without it they come in as drafts.
 
 Posts for members, private ones and ones with a password always come in as drafts.
 

@@ -11,7 +11,7 @@ import { Rich } from './ui/Rich.tsx';
 
 const PROBLEMS: Record<Problem['problem'], string> = {
   app: t('Unknown app'),
-  address: t('The app wants to return to an address it did not register'),
+  address: t('The app’s return address is not registered'),
   request: t('Incomplete request from the app'),
   name: t('Choose another name'),
 };
@@ -34,7 +34,7 @@ export function Authorize({ me }: { me: { name: string; logo: string; logoInk: b
       setName(answer.name);
       if (answer.may) setLevel(answer.may);
       setSpaces(answer.spaces);
-    }, () => setProblem(t('That did not work, reload and try again')));
+    }, () => setProblem(t('Failed, reload and try again')));
   }, [asked]);
 
   const say = async (may: Permission | null) => {
@@ -50,7 +50,7 @@ export function Authorize({ me }: { me: { name: string; logo: string; logoInk: b
       window.setTimeout(() => setState('done'), 1200);
     } catch {
       setState('asking');
-      setProblem(t('That did not work, try again'));
+      setProblem(t('Failed, try again'));
     }
   };
 

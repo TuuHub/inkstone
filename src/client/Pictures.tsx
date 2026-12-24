@@ -73,7 +73,7 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
       of="To search Unsplash, {add} an Access Key"
       with={{ add: <button type="button" onClick={() => { leave(); openSetting({ section: 'data', row: 'Access Key' }); }}>{t('add@key')}</button> }}
     />
-  ) : trouble === 'limit' ? t('Unsplash has had enough for now, try later')
+  ) : trouble === 'limit' ? t('Unsplash limit reached, try later')
     : trouble && <>{t('Cannot reach Unsplash')} <button type="button" onClick={() => void (photos.length ? found.fetchNextPage() : found.refetch())}>{t('Try again')}</button></>;
   const upload = <Button icon="upload" kind="plain" onClick={() => files.current?.click()}>{t('Upload')}</Button>;
 
@@ -181,7 +181,7 @@ function UsedOnes({ all, scroller, onUp, onPick }: { all: Photo[]; scroller: Rea
   const pick = async ({ src, alt, w, h }: Photo) => {
     const size = w && h ? { w, h } : await measured(src).catch(() => null);
     if (size) onPick({ src, alt, ...size });
-    else say(t('The picture will not open'), { bad: true });
+    else say(t('Cannot open the picture'), { bad: true });
   };
   return (
     <>
@@ -198,7 +198,7 @@ function Address({ src, onPick }: { src: string; onPick: (picture: { src: string
   const good = size?.src === src ? size : null;
   return (
     <div className="pictures-address">
-      {bad === src ? <p>{t('The picture will not open')}</p>
+      {bad === src ? <p>{t('Cannot open the picture')}</p>
         : <img src={src} alt="" referrerPolicy="no-referrer" onLoad={({ currentTarget: image }) => setSize({ src, w: image.naturalWidth, h: image.naturalHeight })} onError={() => setBad(src)} />}
       {good && <p>{good.w} × {good.h}<Button kind="main" onClick={() => onPick(good)}>{t('Use')}</Button></p>}
     </div>

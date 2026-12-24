@@ -158,7 +158,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   };
   const differs = ({ was }: Past) => Object.entries(known(world, was)).some(([key, value]) => JSON.stringify(value) !== JSON.stringify(post[key as keyof Post] ?? (key.includes(':') ? '' : null)));
   const restore = (id: number) => {
-    const failed = () => say(t('That did not work, try again'), { bad: true });
+    const failed = () => say(t('Failed, try again'), { bad: true });
     void api.restore(id).then(({ before }) => {
       const back = () => { if (before === null) return false; void api.restore(before).then(() => undefined, failed); return true; };
       const step = before === null ? null : sync.steps.add(back);
@@ -171,7 +171,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
     if (name.trim() === (versions?.find((version) => version.id === id)?.name ?? '')) return;
     void api.nameVersion(id === NOW ? still?.id ?? body : id, name).then(
       () => answers.invalidateQueries({ queryKey: ask.versions(body).queryKey }),
-      () => say(t('That did not work, try again'), { bad: true }),
+      () => say(t('Failed, try again'), { bad: true }),
     );
   };
   const mayWrite = allows(world, 'write', post);

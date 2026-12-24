@@ -64,8 +64,8 @@ function BookmarkView(props: NodeViewProps) {
         {card.live && (
           <Tools>
             <Button ref={setAnchor} icon="pencil" label={t('Edit@verb')} aria-expanded={editing} onClick={() => setEditing(!editing)} />
-            <Button icon="loop" label={t('Read again')} disabled={busy} onClick={() => void look(url)} />
-            <Button icon="link" label={t('Turn into a plain link')} onClick={() => card.become({ type: 'paragraph', content: [{ type: 'text', text: face.title || url, marks: [{ type: 'link', attrs: { href: url } }] }] })} />
+            <Button icon="loop" label={t('Reload')} disabled={busy} onClick={() => void look(url)} />
+            <Button icon="link" label={t('Convert to link')} onClick={() => card.become({ type: 'paragraph', content: [{ type: 'text', text: face.title || url, marks: [{ type: 'link', attrs: { href: url } }] }] })} />
             <Button icon="out" label={t('Open')} onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} />
           </Tools>
         )}

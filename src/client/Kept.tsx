@@ -27,8 +27,8 @@ const SAID: Record<Kept, { word: string; icon: IconName }> = {
 export const toldOf = (kept: Kept): string => (kept === 'stuck' || kept === 'unkept' ? TROUBLE[kept]() : {
   saving: t('Saving to the server'),
   saved: t('Saved to the server'),
-  offline: t('New writing is saved in this browser and sent once connected'),
-  here: t('Saved in this browser, and sent once connected'),
+  offline: t('New writing is saved here and synced once online'),
+  here: t('Saved in this browser, synced once online'),
 }[kept]);
 
 /** Between two letters all is saved again. It is said once the writer rests. */
@@ -54,7 +54,7 @@ export function KeptAt({ onHistory }: { onHistory: () => void }) {
   const said = useSaid();
   const { word, icon } = SAID[said];
   return (
-    <Pop label={t('Where your writing is')} placement="bottom-start" className="kept-told" button={(props) => (
+    <Pop label={t('Save status')} placement="bottom-start" className="kept-told" button={(props) => (
       <button type="button" className="button kept" data-at={said} aria-label={word} {...props}>
         <span key={said}><Icon name={icon} /><span className="kept-word">{word.split(/(?=[,，])/u).map((part) => <span key={part}>{part}</span>)}</span></span>
       </button>
@@ -87,7 +87,7 @@ export function Alarm() {
       <div>
         <Icon name="warn" />
         <p>{TROUBLE[alarm]()}</p>
-        {alarm === 'unkept' && post && <Button onClick={() => void asFile()}>{t('Save as a file')}</Button>}
+        {alarm === 'unkept' && post && <Button onClick={() => void asFile()}>{t('Save as file')}</Button>}
       </div>
     </div>
   );

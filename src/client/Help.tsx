@@ -88,7 +88,7 @@ export function Help({ onClose }: { onClose: () => void }) {
         <input
           ref={input}
           value={query}
-          placeholder={library.asks ? t('Search, or ask how to write something') : t('Search')}
+          placeholder={library.asks ? t('Search or ask') : t('Search')}
           aria-label={t('Search')}
           spellCheck={false}
           autoComplete="off" data-1p-ignore=""

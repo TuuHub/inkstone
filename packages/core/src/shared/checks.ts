@@ -75,7 +75,7 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
     const bare: { from: number; to: number }[] = [];
     node.descendants((child, pos) => {
       const at = { from: pos, to: pos + child.nodeSize };
-      if (child.type.name === 'music' && !child.attrs.id) add('stop', lang, name(t('A song is not chosen yet')), { at });
+      if (child.type.name === 'music' && !child.attrs.id) add('stop', lang, name(t('A song is not chosen')), { at });
       const { name: type } = child.type;
       const pictures = type === 'gallery' ? child.attrs.pictures as Picture[] : type === 'figure' ? [child.attrs as Picture] : [];
       if ([child.attrs.src, child.attrs.poster, child.attrs.cover, child.attrs.image, ...pictures.map(({ src }) => src)].some((src) => /^(?:blob|data|local):/u.test(String(src ?? '')))) add('stop', lang, name(t('A file is still uploading')), { at });
