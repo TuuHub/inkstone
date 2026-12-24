@@ -17,7 +17,7 @@ test('a post put in the trash is gone from the lists and brought back whole', as
   await owner.goto('/trash');
   await expect(owner.getByRole('main')).toContainText('Thrown out');
   await owner.getByRole('main').getByRole('button', { name: 'Restore' }).click();
-  await expect(owner.getByText('Nothing in the trash')).toBeVisible();
+  await expect(owner.getByText('Trash is empty')).toBeVisible();
   await owner.goto('/drafts');
   await expect(listed.first()).toBeVisible();
   await listed.first().click();
@@ -46,8 +46,6 @@ test('an older version is looked at and brought back', async ({ owner }) => {
 
   await open();
   await history.getByRole('button', { name: /First way/u }).click();
-  // Without the marks of what was changed in it, which show the words that went as well.
-  await history.getByRole('button', { name: 'No marks' }).click();
   // Looked at, it changes nothing yet.
   await expect(history.locator('.version')).toContainText('The first way of saying it.');
   await history.getByRole('button', { name: 'Restore' }).click();

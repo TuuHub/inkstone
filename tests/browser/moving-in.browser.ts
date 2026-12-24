@@ -15,7 +15,8 @@ async function bring(owner: Page, from: 'Ghost' | 'WordPress', path: string) {
   // Ghost does not say where it was, and its links need that.
   if (from === 'Ghost') await owner.getByLabel('Old site').fill('https://old.example');
   // Its pictures are at a site that nobody here can reach.
-  await owner.getByRole('switch', { name: 'Bring pictures and media over' }).click();
+  // The export further down has a switch of the same name.
+  await owner.getByRole('switch', { name: 'Include pictures and media' }).first().click();
   await owner.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(owner.getByRole('status').filter({ hasText: /^Imported \d+ posts/u })).toBeVisible();
 }

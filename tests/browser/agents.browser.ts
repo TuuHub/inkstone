@@ -16,7 +16,7 @@ async function agent(house: House, owner: Page) {
 /** A post of the owner's that has its address, so that nothing but leave is wanting. */
 async function ready(owner: Page) {
   const path = await write(owner, 'Ready to go', 'Written by Ada, to be sent by Wren.');
-  await owner.getByRole('button', { name: 'Show properties' }).click();
+  await owner.getByRole('button', { name: 'Show side panel' }).click();
   await owner.getByRole('button', { name: 'Use this' }).click();
   await expect(owner.getByRole('textbox', { name: 'Address' })).toHaveValue('ready-to-go');
   await expect(owner.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();

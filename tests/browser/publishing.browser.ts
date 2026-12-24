@@ -47,7 +47,11 @@ test('a post is given a time to go out, and the time is taken back', async ({ ho
   const dialog = owner.getByRole('dialog', { name: 'Publish' });
   await head.getByRole('button', { name: 'Publish', exact: true }).click();
   await dialog.getByRole('button', { name: 'Schedule' }).click();
-  await dialog.getByLabel('Time').fill('2099-05-01T09:30');
+  // Tomorrow is chosen already, and this is a week after.
+  await owner.keyboard.press('ArrowDown');
+  await owner.keyboard.press('Enter');
+  await dialog.getByRole('spinbutton', { name: 'Hour' }).fill('09');
+  await dialog.getByRole('spinbutton', { name: 'Minute' }).fill('30');
   await dialog.getByRole('button', { name: 'Schedule' }).click();
   await expect(dialog).toContainText(/Goes out .*9:30/u);
   await head.getByRole('button', { name: 'Scheduled' }).click();

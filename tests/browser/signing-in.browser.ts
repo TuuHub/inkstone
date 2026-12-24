@@ -14,27 +14,25 @@ async function authenticator(page: Page): Promise<{ keys: () => Promise<number> 
   return { keys: async () => (await session.send('WebAuthn.getCredentials', { authenticatorId })).credentials.length };
 }
 
-async function signOut(page: Page) {
+async function signOut(page: Page, from: string) {
   await page.goto('/settings/account');
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in to Rain Check' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Sign in to ${from}` })).toBeVisible();
 }
 
 test('somebody makes an account with a passkey, and comes back with nothing else', async ({ house }) => {
   const page = await house.visitor();
   const device = await authenticator(page);
   await page.goto(house.link);
-  await page.getByLabel('Site name').fill('Rain Check');
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Your name').fill('Ada');
   await page.getByLabel('Email').fill('ada@example.com');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Add a passkey' }).click();
+  await page.getByRole('button', { name: 'Use a passkey instead' }).click();
   await expect(page.getByRole('main')).toBeVisible();
   await expect(page.locator('.door')).toHaveCount(0);
   expect(await device.keys()).toBe(1);
 
-  await signOut(page);
+  // Nobody has said what this place is called.
+  await signOut(page, 'Inkstone');
   // No password was ever chosen, so none is asked for.
   await expect(page.getByLabel('Password')).toHaveCount(0);
   expect((await house.ask(page, 'GET', 'people')).status).toBe(401);
@@ -46,7 +44,7 @@ test('somebody makes an account with a passkey, and comes back with nothing else
 test('a wrong password is said at its field, and the right one then lets in', async ({ house }) => {
   const page = await house.visitor({ viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true });
   await house.settle(page);
-  await signOut(page);
+  await signOut(page, 'Rain Check');
   await page.getByLabel('Email').fill('ada@example.com');
   const password = page.getByLabel('Password', { exact: true });
   await password.fill('not the right one');

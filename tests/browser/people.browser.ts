@@ -72,7 +72,7 @@ test('an address that is let in already is refused at its field, and another is 
   const email = dialog.getByLabel('Email');
   await email.fill('ben@example.com');
   await dialog.getByRole('button', { name: 'Create link' }).click();
-  await expect(dialog.getByRole('alert')).toHaveText('Already here');
+  await expect(dialog.getByRole('alert')).toHaveText('Already a member');
   await expect(email).toHaveAttribute('aria-invalid', 'true');
   await expect(email).toHaveValue('ben@example.com');
   await expect(dialog.locator('code')).toHaveCount(0);
