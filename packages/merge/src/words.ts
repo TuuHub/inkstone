@@ -23,7 +23,7 @@ function spots(was: string[], now: string[], mine: boolean): Spot[] {
 export const LETTER = /[\p{L}\p{N}\p{M}]/u;
 /** Whether two that end and begin at one spot would run into each other there, and make a word nobody wrote. */
 const runInto = (was: string[], left: Spot, right: Spot) =>
-  left.to === right.from && LETTER.test((left.put.at(-1) ?? was[left.to - 1] ?? '').slice(-1)) && LETTER.test((right.put[0] ?? was[right.from] ?? '').slice(0, 1));
+  left.to === right.from && LETTER.test([...left.put.at(-1) ?? was[left.to - 1] ?? ''].at(-1) ?? '') && LETTER.test([...right.put[0] ?? was[right.from] ?? ''][0] ?? '');
 
 /** `beside`: whole lines, where two may both put something in at one spot. */
 function mixed(was: string[], mine: string[], now: string[], beside: boolean): string | null {
@@ -45,9 +45,17 @@ function mixed(was: string[], mine: string[], now: string[], beside: boolean): s
   return [...out, ...was.slice(at)].join('');
 }
 
-/** Words where a script has spaces, single letters where it has none. */
-const inWords = (text: string) => text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[\p{L}\p{N}\p{M}'’_]+|\s+|[\s\S]/gu) ?? [];
+/** Words where a script has spaces, single letters where it has none. A flag or a family is one sign made of several. */
+const inWords = (text: string) => text.match(/\p{RI}{2}|\p{Extended_Pictographic}[\p{EMod}\uFE0F]*(?:\u200D\p{Extended_Pictographic}[\p{EMod}\uFE0F]*)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[\p{L}\p{N}\p{M}'’_]+|\s+|[\s\S]/gu) ?? [];
 const inLines = (text: string) => text.match(/[^\n]*\n|[^\n]+$/gu) ?? [];
+
+/** Every line has its end while they are put together, or two behind the last one would run into each other. */
+function mixedLines(was: string, mine: string, theirs: string): string | null {
+  const isOpen = (text: string) => text !== '' && !text.endsWith('\n');
+  const closed = (text: string) => inLines(isOpen(text) ? `${text}\n` : text);
+  const both = mixed(closed(was), closed(mine), closed(theirs), true);
+  return both !== null && isOpen(isOpen(mine) === isOpen(was) ? theirs : mine) ? both.replace(/\n$/u, '') : both;
+}
 
 /**
  * What two made of the same words, or null where both rewrote the same ones.
@@ -56,7 +64,7 @@ const inLines = (text: string) => text.match(/[^\n]*\n|[^\n]+$/gu) ?? [];
 export function mergeText(was: string, mine: string, theirs: string, { lines = false }: { lines?: boolean } = {}): string | null {
   if (mine === theirs || was === mine) return theirs;
   if (was === theirs) return mine;
-  return (lines ? mixed(inLines(was), inLines(mine), inLines(theirs), true) : null) ?? mixed(inWords(was), inWords(mine), inWords(theirs), false);
+  return (lines ? mixedLines(was, mine, theirs) : null) ?? mixed(inWords(was), inWords(mine), inWords(theirs), false);
 }
 
 /** Whether all of `part` is in there, in its order. */

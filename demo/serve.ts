@@ -18,9 +18,9 @@ mkdirSync(folder, { recursive: true });
 const { ORIGIN, PORT, ADDRESS_HEADER } = process.env;
 const key = unsplashKey(process.env);
 const config = configFrom({}, { ORIGIN, PORT });
-// Songs, the names of models, what is behind a DOI, and pictures.
+// Songs, the names of models, what is behind a DOI, pictures, and what films are called.
 let visitors: Visitors | null = null;
-onlyTo(['itunes.apple.com', 'models.dev', 'doi.org', 'api.crossref.org', 'data.crosscite.org', 'api.unsplash.com'], elsewhere, async (address) => await visitors?.look(address) ?? null);
+onlyTo(['itunes.apple.com', 'models.dev', 'doi.org', 'api.crossref.org', 'data.crosscite.org', 'api.unsplash.com', 'www.youtube.com'], elsewhere, async (address) => await visitors?.look(address) ?? null);
 visitors = await Visitors.start(folder, config, shared(pagesFrom(join(import.meta.dir, '../dist')), config.origin), { addressIn: ADDRESS_HEADER || null }, Date.now, key ? new Relay(key) : null);
 const server = visitors.serve(config.port);
 setInterval(() => visitors.sweep(), 5 * 60_000);

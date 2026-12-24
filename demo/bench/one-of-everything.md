@@ -377,12 +377,14 @@ Ada: Rain
 
 ```conversation
 @conversation avatars=off
+@ada accent=#4e7a5e
 Ada: Names, but no faces
 Ben: Three of us now
 Ben: I say a lot. So much that it does not fit on one line and has to go on over the next one, and perhaps the one after it
 me: 👍
 ---
-me: https://example.com/ and **not bold**
+me: https://example.com/ and **bold**
++ ❤️ 👍×2
 ```
 
 > [!poem]

@@ -321,6 +321,11 @@ CREATE TABLE IF NOT EXISTS speech_spent (
 CREATE INDEX IF NOT EXISTS speech_spent_at ON speech_spent (at);
 
 /* Songs that were looked up, so that a post can go out while their catalogue is away. */
+CREATE TABLE IF NOT EXISTS films (
+  id TEXT PRIMARY KEY,
+  film TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS songs (
   key TEXT PRIMARY KEY,
   song TEXT NOT NULL,

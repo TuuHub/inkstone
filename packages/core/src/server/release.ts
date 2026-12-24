@@ -100,7 +100,9 @@ export class Releases {
   onLive: (release: Release) => void = () => undefined;
   /** Hears of each that did, or did not, or not yet though it should have. */
   onSettled: (release: Release) => void = () => undefined;
-  get busy(): boolean { return this.watching.size > 0; }
+  get busy(): boolean { return this.watching.size > 0 || this.under > 0; }
+  /** What `alone` has under way, such as telling a site of a post that looks different. */
+  private under = 0;
 
   constructor(
     private store: Store,
@@ -130,7 +132,8 @@ export class Releases {
 
   /** Nobody waits for it. What goes wrong is said, and takes nothing else with it. */
   private alone(work: Promise<unknown>): void {
-    void work.catch((error: unknown) => { if (!this.over) console.error('release', error); });
+    this.under += 1;
+    void work.catch((error: unknown) => { if (!this.over) console.error('release', error); }).finally(() => { this.under -= 1; });
   }
 
   /** What went out before blocks were finished here, as far as nobody has written on since. */

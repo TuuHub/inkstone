@@ -40,6 +40,7 @@ import { Releases } from './release.ts';
 import { Remarks } from './remarks.ts';
 import { Schedule } from './schedule.ts';
 import { Sites } from './sites.ts';
+import { Films } from './films.ts';
 import { Songs } from './songs.ts';
 import { Speech } from './speech/index.ts';
 import { Store } from './store.ts';
@@ -107,7 +108,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
   const sites = new Sites(store, config);
   const cards = new Cards(store, config);
   const songs = new Songs(db, config, sites);
-  const shelf = new Shelf(store, texts, config, songs);
+  const shelf = new Shelf(store, texts, config, songs, new Films(db));
   const files = new Files(db, ground, config.bucket, config.origin);
   const out = new Out(db, config.origin);
   const words = new Words(store, texts, config.origin);
@@ -125,7 +126,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, backups
   /** Another word whenever these posts of a space, or without any its lists, are not given to readers and sites as they were. */
   const given = (space: string, posts?: string[]): string => {
     const kept = posts ? null : store.get('space', space);
-    return `${db.turn('sites', 'songs', 'widgets')}.${files.changed()}.${store.changed('settings', 'space', 'block')}.${out.changed(...posts ?? [])}.${kept && isByHand(kept) ? store.changed('place') : ''}`;
+    return `${db.turn('sites', 'songs', 'films', 'widgets')}.${files.changed()}.${store.changed('settings', 'space', 'block')}.${out.changed(...posts ?? [])}.${kept && isByHand(kept) ? store.changed('place') : ''}`;
   };
   const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config, files);

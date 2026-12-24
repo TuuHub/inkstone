@@ -151,3 +151,24 @@ test('what a post left behind is free once it is gone for good', async () => {
   app.store.forget('post-rain');
   expect(app.store.db.query('SELECT 1 FROM addresses WHERE post = ?').all('post-rain')).toEqual([]);
 });
+
+test('a page that is held ready has the card of a film from when it goes out with its name', async () => {
+  const real = globalThis.fetch;
+  let known = false;
+  globalThis.fetch = Object.assign((async (input: string | URL | Request, init?: RequestInit) => {
+    if (!String(input).startsWith('https://www.youtube.com/oembed')) return real(input, init);
+    return known ? Response.json({ title: 'Rain on a roof', author_name: 'Ada', author_url: 'https://www.youtube.com/@ada' }) : new Response('', { status: 404 });
+  }) as typeof fetch, { preconnect: real.preconnect });
+  try {
+    apply('create', 'post-film', { title: 'A film', slug: 'film', lang: 'en' });
+    say('post-film', 'Listen.\n\n:::embed {src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ"}\n:::');
+    await out('post-film');
+    const before = await get('/read/film');
+    expect(await before.text()).not.toContain('srcdoc');
+    known = true;
+    await out('post-film');
+    const after = await get('/read/film', { 'if-none-match': before.headers.get('etag')! });
+    expect(after.status).toBe(200);
+    expect(await after.text()).toContain('title="Rain on a roof"');
+  } finally { globalThis.fetch = real; }
+});

@@ -241,8 +241,14 @@ export class Store {
     // Written offline long before what stands here now, it gives way.
     const older = (field: string) => { const { at } = this.lastWord(tx.model, tx.record, field) ?? {}; return Boolean(at) && Date.parse(tx.at) + AT_ONCE_MS < Date.parse(at!); };
     const both = mergeRecord(tx.was, mine, record, older);
-    // Two that will do can make one that is too long.
-    for (let read = readFields(tx.model, both.set); 'bad' in read; read = readFields(tx.model, both.set)) both.set[read.bad] = mine[read.bad];
+    // Two that will do can make one that is too long. Then one of them stands, and the other is not gone.
+    for (let read = readFields(tx.model, both.set); 'bad' in read; read = readFields(tx.model, both.set)) {
+      const { bad } = read;
+      const yields = both.set[bad] !== record[bad] && older(bad);
+      const lost = yields ? mine[bad] : record[bad];
+      both.set[bad] = yields ? record[bad] : mine[bad];
+      if (typeof lost === 'string' && lost.trim() && !contains(String(both.set[bad]), lost)) both.over[bad] = { words: lost, mine: yields };
+    }
     return both;
   }
 
@@ -343,7 +349,7 @@ export class Store {
       const space = String(set.space ?? (record as Partial<Post>).space);
       if (typeof set.slug === 'string') set.slug = this.freeSlug(tx.model, tx.record, set.slug, space);
       // Said before the change is, or whose words those were is not to be found any more.
-      if (tx.model === 'post') for (const [field, { words, mine }] of Object.entries(over)) along.push(...this.layBeside(tx.record, field, words, mine ? by : this.lastWord('post', tx.record, field)?.by ?? by));
+      if (tx.model === 'post') for (const [field, { words, mine }] of Object.entries(over)) if (!Array.isArray(set[field])) along.push(...this.layBeside(tx.record, field, words, mine ? by : this.lastWord('post', tx.record, field)?.by ?? by));
       for (const key of Object.keys(sent)) if (JSON.stringify(sent[key]) === JSON.stringify(set[key])) delete sent[key];
       if (tx.model === 'post' && (record as Post).keptAs === 'template') along.push(...this.follow(record as Post, { ...record, ...set } as Post));
       return this.change(tx.model, tx.record, set, by, tx.id, { sent, had: tx.op === 'update' ? had : {} });
