@@ -26,7 +26,7 @@ export default {
 
     // What was had before the wait, taken again after it: half of one and half of the next.
     { model: 'release.tear.ts', file: RELEASE, right: 'await this.ready(post, texts);\n    // While', wrong: 'await this.ready(post, texts);\n    texts.splice(0, texts.length, ...this.read(post));\n    // While', finds: 'readers-have-one-whole-version' },
-    { model: 'release.tear.ts', file: RELEASE, right: "this.store.db.query('DELETE FROM published WHERE post = ?').run(id);", wrong: '', finds: 'the-post-says-what-readers-have' },
+    { model: 'release.tear.ts', file: RELEASE, right: "    this.out.drop(id);\n    this.store.set", wrong: '    this.store.set', finds: 'the-post-says-what-readers-have' },
     { model: 'release.tear.ts', file: RELEASE, right: "this.settle(earlier.id, 'replaced', null);", wrong: '', finds: 'one-at-a-time-is-on-its-way' },
 
     // What went wrong once, each by itself.

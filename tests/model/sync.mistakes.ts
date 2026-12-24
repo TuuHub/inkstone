@@ -15,7 +15,7 @@ export default {
     // Not a mistake: the journey with an answer that was lost, and the change sent again, is among those visited.
     { model: 'outbox.tla.ts', file: OUTBOX, right: '// Reached:', wrong: 'export const nothingIsEverSentAgain = () => !again;', finds: 'nothingIsEverSentAgain' },
     // What was on its way when the line was cut is taken to be on its way still.
-    { model: 'sync.tear.ts', file: SYNC, right: '    this.inFlight.clear();\n    this.behind = [];', wrong: '    this.behind = [];', finds: 'all-gets-sent' },
+    { model: 'sync.tear.ts', file: SYNC, right: '    this.inFlight.clear();\n    this.behind.clear();', wrong: '    this.behind.clear();', finds: 'all-gets-sent' },
     // What was written while away goes back only where the server has something new.
     { model: 'sync.tear.ts', file: SYNC, right: 'if (missing.length > 2 && (', wrong: 'if ((frame.data.length > 2 || !frame.rev) && missing.length > 2 && (', finds: 'nothing-is-lost' },
     // Whoever sees a post is let write in it.
