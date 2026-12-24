@@ -3,7 +3,7 @@
 export const zh = {
   'A demo takes no files': '演示里不能上传文件',
   'Where writing begins': '随心记下\n随手发布',
-  'Your blog and knowledge base in one': '博客与知识库，合而为一',
+  'With friends, with AI agents, for the world': '和喜欢的人写，和 AI Agent 写，写给全世界',
   'Try it': '开始体验',
   'Opening': '正在打开',
   'A demo that only you see, deleted once you are away for {n} hour|A demo that only you see, deleted once you are away for {n} hours': '演示仅你可见，离开 {n} 小时后自动删除',

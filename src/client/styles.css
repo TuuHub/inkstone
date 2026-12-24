@@ -1069,7 +1069,7 @@ a.use:hover { background: var(--hover); }
   /* All of it stands on the line the stone is on, and what can be typed in or pressed is as wide as the rest. */
   .door-ask { --field: var(--size-end); width: min(420px, 100%); margin-left: 0; text-align: center; }
   .door-ask header { justify-items: center; }
-  .door-hello p { font: var(--font-touch-second); }
+  .door-hello p { font: var(--font-touch-second); text-wrap: balance; }
   .door-box input { padding: 0 var(--space-4); border-radius: calc(var(--size-end) / 2); font-size: 16px; }
   /* A label begins where the words in its field do, and so does what is said under it. */
   .door-field { text-align: start; }

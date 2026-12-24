@@ -282,7 +282,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
           <>
             <header className="door-hello">
               <Title of={t('Where writing begins')} />
-              <p>{t('Your blog and knowledge base in one')}</p>
+              <p>{t('With friends, with AI agents, for the world')}</p>
             </header>
             {whoIs(t('Optional'))}
             <Mistake>{at('all')}</Mistake>
