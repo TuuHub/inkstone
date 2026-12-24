@@ -4,7 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { LENDS, seesPost, seesSpace, type Permission } from '#core/shared/may.ts';
+import { LENDS, levelIn, seesPost, seesSpace, type Permission } from '#core/shared/may.ts';
 import { below, isByHand, isLent, OWNER, type Post, type Shared, type ShareHow, type Space } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { ask, askAgain, useAskAgain } from './answers.ts';
@@ -50,7 +50,7 @@ export async function takeBack(person: Member, place: string): Promise<void> {
 }
 
 /** Who sees it, and one more. For the owner alone, as only they let anybody in. */
-function WithPeople({ place, isIn, sees }: { place: string; /** Whether they see the whole space it is in. */ isIn: (person: Member) => boolean; sees: (person: Member) => boolean }) {
+function WithPeople({ place, space, sees }: { place: string; /** The one it stands in. */ space: string; sees: (person: Member) => boolean }) {
   const { library } = useWorld();
   const people = useQuery(ask.people);
   // Heard of as soon as somebody comes in, or calls themselves something else.
@@ -108,13 +108,13 @@ function WithPeople({ place, isIn, sees }: { place: string; /** Whether they see
             ...(person.seenAt ? [] : [{ id: 'link', label: t('New link'), icon: 'link' as const, apart: true, run: () => again(person) }]),
             { id: 'off', label: t('Remove'), icon: 'close', danger: true, apart: Boolean(person.seenAt), run: () => void takeBack(person, place) },
           ];
-          const note = person.seenAt ? (isIn(person) ? t('Sees the whole space') : '') : person.waits ? t('Not here yet') : t('Link expired');
+          const note = person.seenAt ? '' : person.waits ? t('Not here yet') : t('Link expired');
           return (
             <li key={person.id}>
-              <div className="lend-one">
+              <div className="lend-one" title={place !== space && seesSpace(person, space) ? t('Sees the whole space') : undefined}>
                 <ByMark by={person.id} size={24} />
                 <span className="lend-name">{calledOf(person)}{note && <span>{note}</span>}</span>
-                {lent ? <LentLevel value={lent.may} label={calledOf(person)} more={more} onChange={(may) => change(person, may)} /> : <span className="lend-fixed">{person.without.length ? t('Custom@may') : PERSON_MAY[person.may]}</span>}
+                {lent ? <LentLevel value={lent.may} label={calledOf(person)} more={more} onChange={(may) => change(person, may)} /> : <span className="lend-fixed">{person.without.length && person.spaces?.length !== 0 ? t('Custom@may') : PERSON_MAY[levelIn(person, space)]}</span>}
               </div>
               {made?.id === person.id && !person.seenAt && <div className="lend-made"><b>{t('Send this link to {name}', { name: calledOf(person) })}</b><Handed link={made.link} /></div>}
             </li>
@@ -192,7 +192,7 @@ export function Sharers({ post, onHelp }: { post: Post; onHelp: () => void }) {
   const posts = usePosts();
   return (
     <>
-      {library.owner && <WithPeople place={post.id} isIn={(person) => seesSpace(person, post.space)} sees={(person) => seesPost(person, post)} />}
+      {library.owner && <WithPeople place={post.id} space={post.space} sees={(person) => seesPost(person, post)} />}
       <WithLink shared={post.shared} onSend={(how) => api.share(post.id, how)} under={post.shared?.under === true || below(posts, post.id).length > 0} onHelp={onHelp} />
     </>
   );
@@ -210,7 +210,7 @@ function ShareSpace({ space, onClose }: { space: Space; onClose: () => void }) {
     <Dialog onClose={onClose} className="dialog-sure dialog-lend" label={t('Share')}>
       <h2>{t('Share {name}', { name: spaceName(space) })}</h2>
       <div className="lend-all">
-        <WithPeople place={space.id} isIn={() => false} sees={(person) => seesSpace(person, space.id)} />
+        <WithPeople place={space.id} space={space.id} sees={(person) => seesSpace(person, space.id)} />
         {(isByHand(space) || space.shared) && <WithLink shared={space.shared ?? null} onSend={(how) => api.shareAll(space.id, how)} onHelp={onClose} />}
       </div>
     </Dialog>

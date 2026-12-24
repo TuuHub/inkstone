@@ -175,7 +175,7 @@ export function Write() {
         <Row name={t('Line height')} icon="leading"><Slide label={t('Line height')} value={prefs.leading} {...LEADINGS} onChange={(leading) => prefer({ leading })} /></Row>
         <Row name={t('Line width')} icon="measure"><Tabs label={t('Line width')} value={prefs.width} options={WIDTHS} onChange={(width) => prefer({ width })} /></Row>
         <SwitchRow name={t('First-line indent')} icon="indent" on={prefs.indent} onChange={(indent) => prefer({ indent })} />
-        <SwitchRow name={t('Space between Chinese and Latin')} icon="between" on={prefs.spaced} onChange={(spaced) => prefer({ spaced })} />
+        <SwitchRow name={t('Chinese–Latin spacing')} icon="between" on={prefs.spaced} onChange={(spaced) => prefer({ spaced })} />
       </Group>
       <Group name={t('Editing')}>
         <Row name={t('Focus mode')} icon="focus"><Choose label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>

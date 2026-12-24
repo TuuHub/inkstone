@@ -206,4 +206,5 @@ const DARK = 'background:30 3% 12%;foreground:45 10% 94%;card:30 3% 14%;card-for
 const named = (list: string) => list.split(';').map((one) => `--${one}`).join(';');
 export const TOKENS = [...new Set(LIGHT.split(';').map((one) => one.split(':')[0]!))];
 export const APP = `${GIVEN}:root{--radius:.5rem;${named(LIGHT)}}[data-theme="dark"]{${named(DARK)}}
-body{font-family:var(--font-sans)}`;
+body{font-family:var(--font-sans)}
+:where(input){accent-color:hsl(var(--primary))}`;

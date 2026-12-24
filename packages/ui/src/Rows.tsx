@@ -8,10 +8,10 @@ import { Icon, type IconName } from './icons.tsx';
 import { Menu, type MenuItem } from './Menu.tsx';
 import { Switch } from './Switch.tsx';
 
-/** A card of rows under its name, and only the name while there are none. `tail`: what can be done with all of them. `bare`: what is in it has an edge of its own. */
-export const Group = ({ name, tail, bare, children }: { name?: string; tail?: React.ReactNode; bare?: boolean; children?: React.ReactNode }) => (
+/** A card of rows under its name, and only the name while there are none. `tail`: what can be done with all of them. `about`: a sign beside the name that explains it. `bare`: what is in it has an edge of its own. */
+export const Group = ({ name, about, tail, bare, children }: { name?: string; about?: React.ReactNode; tail?: React.ReactNode; bare?: boolean; children?: React.ReactNode }) => (
   <section className="set" data-name={name}>
-    {(name || tail) && <div className="set-over"><h2>{name}</h2>{tail}</div>}
+    {(name || tail) && <div className="set-over"><h2>{name}{about}</h2>{tail}</div>}
     {bare ? children : <div className="set-box">{children}</div>}
   </section>
 );

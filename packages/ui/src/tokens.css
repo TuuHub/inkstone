@@ -29,6 +29,12 @@
   --danger: light-dark(#a8402f, #e29283);
   --danger-soft: light-dark(rgb(168 64 47 / 0.07), rgb(226 146 131 / 0.1));
   --warn: light-dark(#85641f, #cbaa66);
+  /* How something stands, for signs and never for words. Each stands out at 3 to 1 on `ground`, `page` and `raise`, and a sign in one of them differs by its shape as well. */
+  --yellow: light-dark(#bd8300, #f0c543);
+  --orange: light-dark(#e06200, #f98f3a);
+  --green: light-dark(#279f50, #51c672);
+  --blue: light-dark(#2279dc, #5ea5f3);
+  --red: light-dark(#d73431, #f3625d);
   /* Words over the page say it the other way round. */
   --tip: light-dark(#2c2b29, #e8e6e2);
   --on-tip: light-dark(#f4f2ef, #1d1c1b);
@@ -59,7 +65,6 @@
   --size-end: var(--size-touch);
   /* In the letters of the place it stands in, so that an icon is as tall as the words beside it at any size. */
   --icon: round(1.25em, 1px);
-  --dot: round(1.077em, 1px);
   --icon-small: round(0.92em, 1px);
 
   /* The bars of a phone, as Apple measures its own. Above a page: one button high, and room under it. */

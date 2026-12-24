@@ -180,6 +180,48 @@ test('hands that know Markdown get what they mean', async ({ inside: page }) => 
   await expect(text.locator('ul[data-type="taskList"]')).toHaveCount(0);
 });
 
+test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/poem');
+  await page.keyboard.press('Enter');
+  const quote = textOf(page).locator('blockquote').filter({ hasText: '[!poem]' });
+  await expect(quote).toContainText('[!poem] Quiet night');
+  await expect(page.getByRole('toolbar', { name: 'Formatting' })).toHaveCount(0);
+  await page.keyboard.type('Rain');
+  await expect(quote).toHaveText('[!poem] Rain');
+});
+
+test('what somebody else puts in beside the caret does not take it', async ({ inside: page }) => {
+  await textOf(page).locator('h2').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Mine');
+  const other = await page.context().newPage();
+  await other.goto('/p/demo-start');
+  await textOf(other).locator('p', { hasText: /^Mine$/u }).click();
+  await other.keyboard.press('Home');
+  await other.keyboard.press('Enter');
+  await other.keyboard.press('ArrowUp');
+  await other.keyboard.type('/embed');
+  await other.keyboard.press('Enter');
+  await expect(other.locator('.ed-embed input')).toBeFocused();
+  await page.bringToFront();
+  await expect(page.locator('.ed-embed input')).toBeVisible();
+  await page.keyboard.type(' and nobody else’s');
+  await expect(textOf(page).locator('p', { hasText: /^Mine and nobody else’s$/u })).toBeVisible();
+});
+
+test('what the page of a post can do is found by its name', async ({ inside: page }) => {
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('export');
+  await expect(page.getByRole('option', { name: 'Export › Word' })).toBeVisible();
+  await page.getByRole('combobox').fill('version history');
+  await page.getByRole('option').filter({ has: page.getByText('Version history', { exact: true }) }).click();
+  await expect(page.getByRole('dialog', { name: 'Version history' })).toBeVisible();
+});
+
 test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
@@ -441,12 +483,54 @@ test('a post is kept as a template with its text, though that has yet to come', 
   await expect(textOf(page)).not.toHaveText('');
 });
 
+test.describe('on a tablet', () => {
+  test.use({ viewport: { width: 834, height: 1112 }, hasTouch: true, isMobile: true });
+
+  test('a menu hangs on its button, over the page and over the properties', async ({ inside: page }) => {
+    const more = page.locator('.head').getByRole('button', { name: 'More' });
+    await more.tap();
+    const menu = page.locator('.hang');
+    await expect(page.getByRole('menuitem', { name: 'Version history' })).toBeVisible();
+    const [button, box] = [(await more.boundingBox())!, (await menu.boundingBox())!];
+    expect(box.width).toBeLessThan(320);
+    expect(Math.abs(box.y - button.y - button.height)).toBeLessThan(16);
+    await expect(page.locator('.shade')).toBeHidden();
+    await page.touchscreen.tap(200, 900);
+    await expect(menu).toHaveCount(0);
+    await more.tap();
+    await page.getByRole('menuitem', { name: 'Properties' }).tap();
+    const under = page.locator('.under .panel');
+    await under.getByRole('button', { name: 'Ready' }).tap();
+    await page.getByRole('menuitemradio', { name: 'Writing' }).tap();
+    await expect(under.getByRole('button', { name: 'Writing' })).toBeVisible();
+  });
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true });
   test('a post opens and can be written in', async ({ inside: page }) => {
     await textOf(page).locator('p').first().tap();
     await page.keyboard.type('Hello. ');
     await expect(textOf(page)).toContainText('Hello.');
+  });
+
+  test('a row of the list says who waits with a face, and how far along a post is with a sign behind its title', async ({ inside: page }) => {
+    await page.goto('/all');
+    const row = page.locator('.entry').filter({ hasText: 'Four Books I Read Again This Year' });
+    await expect(row.locator('.entry-need .entry-words')).toHaveText('Waiting for you');
+    await expect(row.locator('.entry-need .whose > *')).toHaveCount(1);
+    // Who it is, and all that waits, is there for whoever asks or listens.
+    await expect(row.locator('.entry-need')).toHaveAccessibleName(/ waits for an answer/u);
+    await expect(row.locator('.entry-mark')).toHaveAttribute('title', 'Ready');
+    // The title takes two lines here, and the sign is on the second.
+    const [behind, lines] = await row.locator('.entry-title').evaluate((title) => {
+      const words = [...title.querySelector('a')!.getClientRects()];
+      const sign = title.querySelector('.entry-mark')!.getBoundingClientRect();
+      return [sign.left - words.at(-1)!.right, words.length] as const;
+    });
+    expect(lines).toBe(2);
+    expect(behind).toBeGreaterThan(0);
+    expect(behind).toBeLessThan(16);
   });
 
   test('in Safari a tap under a text goes on writing above the keyboard', async ({ inside: page }) => {

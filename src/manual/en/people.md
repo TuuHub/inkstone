@@ -24,7 +24,7 @@ To let somebody into several spaces or all of them, press **Invite** under **Set
 - **Read**: posts, comments and versions.
 - **Comment**: also write in the margin.
 - **Edit**: also write, begin drafts, and ask an agent for something.
-- **Everything**: also publish and delete. With all spaces, change the settings too.
+- **Full**: also publish and delete. With all spaces, change the settings too.
 
 Each can be switched by itself. A space they do not see is not even named to them.
 

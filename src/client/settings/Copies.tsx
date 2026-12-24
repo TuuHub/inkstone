@@ -158,7 +158,7 @@ export function Backups() {
   const part = busy && busy.part !== null ? ` ${Math.floor(busy.part * 100)}%` : '';
   const still = working || Boolean(busy) || going !== null;
   return (
-    <Group name={t('Backups')} tail={<Ask of="backups" />}>
+    <Group name={t('Backups')} about={<Ask of="backups" />}>
       <Row name={t('Back up')} icon="loop"><Tabs label={t('Back up')} value={every} options={EVERY} onChange={(next) => plan({ every: next })} /></Row>
       <Row name={t('Keep@copies')} icon="archive">
         <Choose
