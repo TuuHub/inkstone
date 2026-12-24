@@ -5,7 +5,8 @@ import * as sqlite from 'bun:sqlite';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Database } from './db.ts';
+import { BLOCKS } from '../shared/protocol.ts';
+import { lastRun, type Database } from './db.ts';
 import type { Away } from './drive.ts';
 import { DATA } from './machine.ts';
 
@@ -22,6 +23,22 @@ export interface Copy { name: string; bytes: number; at: string }
 const USUAL: Plan = { every: 'day', keep: 14 };
 const isPlan = ({ every, keep }: Partial<Plan>): boolean =>
   ['day', 'week', 'off'].includes(every!) && (keep === null || (Number.isInteger(keep) && keep! >= 1 && keep! <= 3650));
+
+/** Copies go to other places, and a key that costs money does not go along. What was there is written over. */
+export function withoutKeys(path: string): void {
+  const copy = new sqlite.Database(path);
+  try {
+    copy.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON;');
+    // One made by an earlier version may lack a table.
+    for (const table of ['speech_keys', 'locked_keys']) if (copy.query("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(table)) copy.exec(`DELETE FROM ${table}`);
+  } finally { copy.close(); }
+}
+
+/** Whether this version may have it. */
+function canOpen(path: string): boolean {
+  const db = new sqlite.Database(path);
+  try { return (lastRun(db as unknown as Database)?.needs ?? 0) <= BLOCKS; } finally { db.close(); }
+}
 
 export class Backups {
   private clock?: Timer;
@@ -65,6 +82,8 @@ export class Backups {
     if (!this.takeBack || !this.names().includes(name) || this.drive?.state().busy) return false;
     const path = join(this.folder, 'back.db');
     copyFileSync(join(this.folder, name), path);
+    // Made by a later version, for one.
+    if (!canOpen(path)) { rmSync(path); return false; }
     setTimeout(() => { try { this.takeBack!(path); } catch (error) { console.error('Going back failed:', error); } }, 100);
     return true;
   }
@@ -78,9 +97,7 @@ export class Backups {
     const path = join(this.folder, `${today}.db`);
     mkdirSync(this.folder, { recursive: true });
     this.db.query('VACUUM INTO ?').run(path);
-    // Copies go to other places, and a key that costs money does not go along. What was there is written over.
-    const copy = new sqlite.Database(path);
-    try { copy.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON; DELETE FROM speech_keys; DELETE FROM locked_keys;'); } finally { copy.close(); }
+    withoutKeys(path);
     const stay = Math.min(keep ?? Infinity, this.most);
     if (stay !== Infinity) for (const old of this.names().slice(0, -stay)) rmSync(join(this.folder, old));
     return path;

@@ -2,7 +2,8 @@
 # ORIGIN=https://write.example.com
 services:
   inkstone:
-    image: ghcr.io/tuuhub/inkstone:latest
+    # 1 is the newest 1.x. INKSTONE_VERSION=1.2.0 in .env stays with that one, or goes back to it.
+    image: ghcr.io/tuuhub/inkstone:${INKSTONE_VERSION:-1}
     # Where there is no image to be had, it is built from the source.
     build: https://github.com/TuuHub/inkstone.git
     restart: unless-stopped
