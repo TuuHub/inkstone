@@ -983,12 +983,14 @@ a.use:hover { background: var(--hover); }
 .door-well { display: grid; place-items: center; }
 .stone-flat { display: grid; place-items: center; }
 .stone { display: block; width: max(0px, min(52vw, var(--tall) - 150px, 760px)); aspect-ratio: 1; color: var(--ink); touch-action: pan-y; }
-.door-ask { display: grid; gap: 16px; width: min(304px, 100% - 48px); margin-left: clamp(0px, 4vw, 72px); font-size: 14px; line-height: 20px; animation: door-ask 500ms var(--ease) backwards; }
+.door-ask { --field: 40px; display: grid; gap: 16px; width: min(304px, 100% - 48px); margin-left: clamp(0px, 4vw, 72px); font-size: 14px; line-height: 20px; animation: door-ask 500ms var(--ease) backwards; }
 @keyframes door-ask { from { opacity: 0; translate: 0 8px; } }
 .door-ask header { display: grid; gap: 8px; margin-bottom: 10px; }
 .door-ask header .logo { margin-bottom: 10px; }
 .door-ask h1 { font: 500 34px/46px 'Source Serif 4 Variable', 'Noto Serif SC Variable', 'Songti SC', serif; overflow-wrap: anywhere; text-wrap: balance; text-autospace: normal; transition: opacity 300ms; }
 .door-ask h1:not([data-here]) { opacity: 0; }
+/* The first words anybody reads: large, and broken where they are said to be. */
+.door-hello h1 { font-size: var(--size-hello); line-height: 1.24; max-width: 8em; text-wrap: wrap; white-space: pre-line; }
 .door-ask h1:focus { outline: none; }
 /* The name large, and what is to be done with it small over it. */
 .door-ask h1:has(b) { color: var(--ink-2); font: 450 15px/22px var(--sans); }
@@ -1000,7 +1002,7 @@ a.use:hover { background: var(--hover); }
 .door-field > p[data-wrong] { color: var(--danger); }
 .door-box { position: relative; display: flex; align-items: center; }
 .door-box input {
-  flex: 1; height: 40px; padding: 0 12px; border: var(--hair) solid var(--edge); border-radius: 10px; background: light-dark(#fff, #1c1c1b); color: var(--ink); font-size: 15px;
+  flex: 1; height: var(--field); padding: 0 12px; border: var(--hair) solid var(--edge); border-radius: 10px; background: light-dark(#fff, #1c1c1b); color: var(--ink); font-size: 15px;
   box-shadow: 0 1px 2px light-dark(rgb(38 37 35 / 0.05), rgb(0 0 0 / 0.3)); transition: border-color 180ms, box-shadow 180ms, background-color 180ms;
 }
 .door-box input::placeholder { color: light-dark(#74716b, #96938c); opacity: 1; }
@@ -1011,10 +1013,12 @@ a.use:hover { background: var(--hover); }
 .door-box input:has(+ .button) { padding-right: 42px; }
 .door-box .button { --h: var(--size-l); position: absolute; right: var(--space-1); }
 .door-ask .door-mistake p { padding-top: 6px; color: var(--danger); font-size: 13px; }
-.door-you { display: flex; align-items: flex-start; gap: 12px; }
-/* Beside the field, under the line its label takes. */
-.door-you > :first-child { margin-top: 26px; }
-.door-you > .door-field { flex: 1; }
+/* The face is in the field, where a password has its button: beside it, it would push the field out of line with the rest. */
+.door-you { --face: 30px; --in: calc((var(--field) - var(--face)) / 2); position: relative; }
+.door-you > :first-child { position: absolute; z-index: 1; top: calc(26px + var(--in)); right: var(--in); }
+/* As much to press as the field is high. */
+.door-you > :first-child::after { content: ''; position: absolute; inset: calc(-1 * var(--in)); border-radius: 50%; }
+.door-you .door-box input { padding-right: calc(var(--field) + var(--space-1)); }
 /* Some faces are as pale as the page. */
 .door-you .face-own { outline: var(--hair) solid var(--edge); }
 .door-host { display: flex; align-items: center; gap: 8px; }
@@ -1062,13 +1066,20 @@ a.use:hover { background: var(--hover); }
   :root[data-keys] .door-well { height: 0; place-items: start center; opacity: 0; scale: 0.9; }
   :root[data-keys] .door .maker { display: none; }
   :root[data-keys] .door { padding-bottom: 12px; }
-  .door-ask { width: min(420px, 100%); margin-left: 0; }
-  .door-box input { height: var(--size-end); padding: 0 var(--space-4); border-radius: calc(var(--size-end) / 2); font-size: 16px; }
-  .door-you > :first-child { margin-top: 29px; }
+  /* All of it stands on the line the stone is on, and what can be typed in or pressed is as wide as the rest. */
+  .door-ask { --field: var(--size-end); width: min(420px, 100%); margin-left: 0; text-align: center; }
+  .door-ask header { justify-items: center; }
+  .door-hello p { font: var(--font-touch-second); }
+  .door-box input { padding: 0 var(--space-4); border-radius: calc(var(--size-end) / 2); font-size: 16px; }
+  /* A label begins where the words in its field do, and so does what is said under it. */
+  .door-field { text-align: start; }
+  .door-field :is(label, p) { padding-inline: var(--space-4); }
   .door-ask footer > .button { --h: var(--size-end); }
   /* As round as the fields. */
   .door-ask footer > :is(.button-main, .door-other) { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); corner-shape: round; }
-  .maker { grid-row: 4; justify-self: stretch; margin: 24px 0 0; }
+  .door-ask footer > .button-main { flex: 1 0 100%; margin: 0; }
+  .door-ask footer > .door-less { margin-inline: auto; }
+  .maker { grid-row: 4; justify-self: stretch; justify-content: center; margin: 24px 0 0; }
   .maker p { display: none; }
   /* For a finger. */
   .door-ask footer > .door-less, .door-ask footer > .door-less:hover, .door .door-tongue button { height: var(--size-touch); }

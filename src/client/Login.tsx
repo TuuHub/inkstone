@@ -22,8 +22,8 @@ const INK: Record<Step, number> = { link: 0.3, in: 0.95, you: 0.3, demo: 0.16 };
 const INK_SENT = 0.95;
 const LEAST_PASSWORD = 8;
 const LANDED_IN_DOCS = window.location.pathname.startsWith('/docs');
-/** As high as a field, beside which it stands. */
-const FACE_PX = 40;
+/** In the field, so with a little room round it: `--face` in the styles. */
+const FACE_PX = 30;
 /** For a title in its own letters. After that the machine's own will do. */
 const TITLE_WAIT_MS = 600;
 const TITLE_FACE = '500 34px "Source Serif 4 Variable", "Noto Serif SC Variable"';
@@ -280,9 +280,9 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" key={step}>
         {step === 'demo' && (
           <>
-            <header>
+            <header className="door-hello">
               <Title of={t('Where writing begins')} />
-              <p>{t('Keep a knowledge base, publish a blog. On your own, or with others and AI')}</p>
+              <p>{t('Your blog and knowledge base in one')}</p>
             </header>
             {whoIs(t('Optional'))}
             <Mistake>{at('all')}</Mistake>

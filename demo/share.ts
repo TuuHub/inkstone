@@ -20,12 +20,12 @@ const MAKER = { '@type': 'Organization', name: 'TuuHub', url: 'https://tuuhub.co
 const SAYS: Record<Tongue, { title: string; about: string; docs: string }> = {
   en: {
     title: 'Inkstone - Writing app for notes, blogs and papers',
-    about: 'Where writing begins. Keep a knowledge base and publish posts and papers to your own site, on your own or with others and AI agents, also offline. Serverless on Cloudflare or on your own server.',
+    about: 'Where writing begins. Your blog and knowledge base in one: write notes, posts and papers, and publish them to your own site. Write alone, or with others and AI agents, also offline. Serverless on Cloudflare or on your own server.',
     docs: 'Inkstone docs',
   },
   zh: {
     title: 'Inkstone - 笔记、博客与论文写作工具',
-    about: '笔记与文章，同出一砚。可存为知识库，也可把文章和论文发布到自己的网站。支持与他人、AI 协作，离线也能写。可以无服务器部署在 Cloudflare，也可以放在自己的服务器上。',
+    about: '随心记下，随手发布。博客与知识库，合而为一：写笔记、文章和论文，发布到自己的网站。独自写，也可与他人、AI 同写，离线也能写。可以无服务器部署在 Cloudflare，也可以放在自己的服务器上。',
     docs: 'Inkstone 文档',
   },
 };
