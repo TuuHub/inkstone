@@ -1,16 +1,16 @@
-# inkstone-core
+# @tuuhub/inkstone-core
 
 [Inkstone](https://github.com/TuuHub/inkstone) without its interface: posts, notes,
 versions, releases, files and agents in one folder, for a program, an agent or an
 interface of your own. It is what Inkstone itself runs on. Needs [Bun](https://bun.sh) 1.5.
 
 ```sh
-bun add inkstone-core inkstone-client
+bun add @tuuhub/inkstone-core @tuuhub/inkstone
 ```
 
 ```ts
-import { inkstone } from 'inkstone-core';
-import { inkstone as connect } from 'inkstone-client';
+import { inkstone } from '@tuuhub/inkstone-core';
+import { inkstone as connect } from '@tuuhub/inkstone/client';
 
 const core = inkstone({ data: 'data', origin: 'http://localhost:4680' });
 
@@ -23,7 +23,7 @@ await ink.publish_post({ post: 'field-notes' });
 
 | | |
 | --- | --- |
-| `/v1` | [Every operation over HTTP](https://inkstone.tuuhub.com/docs/agents#from-a-script), with types in [inkstone-client](https://github.com/TuuHub/inkstone/tree/main/packages/client) |
+| `/v1` | [Every operation over HTTP](https://inkstone.tuuhub.com/docs/agents#from-a-script), with types in [@tuuhub/inkstone/client](https://github.com/TuuHub/inkstone/tree/main/packages/client) |
 | `/mcp` | The same for agents |
 | `/api/site` | [What is published](https://inkstone.tuuhub.com/docs/api), for your site |
 | `/media` | Pictures, films and sounds |
@@ -52,5 +52,5 @@ Each folder belongs to one program at a time. `core.close()` lets go of it.
 
 The [TuuHub License](https://github.com/TuuHub/inkstone/blob/main/LICENSE), as for
 Inkstone: use it, change it and share it freely, but not for commercial use without
-permission. The work of others in it is listed in `dist/licences.txt`. `inkstone-client`
-and the packages for sites are MIT.
+permission. The work of others in it is listed in `dist/licences.txt`. `@tuuhub/inkstone`
+is MIT.

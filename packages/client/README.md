@@ -1,16 +1,16 @@
-# inkstone-client
+# @tuuhub/inkstone/client
 
 Write, publish and look after what is in [Inkstone](https://github.com/TuuHub/inkstone)
 from a script: everything an agent can do there, with types for what each
 operation takes and answers. For a site that shows posts there is
-[inkstone-site](https://github.com/TuuHub/inkstone/tree/main/packages/site).
+[@tuuhub/inkstone/site](https://github.com/TuuHub/inkstone/tree/main/packages/site).
 
 ```sh
-npm install inkstone-client
+npm install @tuuhub/inkstone
 ```
 
 ```ts
-import { inkstone } from 'inkstone-client';
+import { inkstone } from '@tuuhub/inkstone/client';
 
 const ink = inkstone({ url: 'https://write.example.com', key: process.env.INKSTONE_KEY! });
 
@@ -25,7 +25,7 @@ own, with only the abilities and spaces it needs.
 
 The names are those of the [HTTP interface](https://inkstone.tuuhub.com/docs/agents#from-a-script),
 so `ink.read_post({ post })` is `POST /v1/read_post`. Your editor lists them all, each
-with what it is for. No dependencies, and it runs wherever there is `fetch`: Node, Bun,
+with what it is for. It needs nothing else and runs wherever there is `fetch`: Node, Bun,
 Deno, a worker. Not in the page of another site, where everybody could read the key.
 
 ## When it is not done
@@ -34,7 +34,7 @@ What was not done is thrown as an `InkstoneError`, with a `code` for the script 
 a `message` for people.
 
 ```ts
-import { InkstoneError } from 'inkstone-client';
+import { InkstoneError } from '@tuuhub/inkstone/client';
 
 try {
   await ink.publish_post({ post: 'field-notes' });

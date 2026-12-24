@@ -69,6 +69,25 @@ test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await expect(page.locator('body')).toContainText('And a quotation.');
 });
 
+test('a new post goes out though the page has yet to hear from the server', async ({ inside: page }) => {
+  await page.goto('/');
+  await page.getByRole('main').waitFor();
+  await page.keyboard.press('c');
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('An early one');
+  await textOf(page).click();
+  await page.keyboard.type('Some words.');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  let on = (): void => undefined;
+  const pressed = new Promise<void>((resolve) => { on = resolve; });
+  await page.routeWebSocket(/./u, async (line) => { await pressed; line.connectToServer(); });
+  await page.reload();
+  await page.locator('.head').getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForTimeout(500);
+  on();
+  await expect(page.locator('.head').getByRole('button', { name: 'Live' })).toBeVisible();
+});
+
 test('lines stand in the middle, and words are found and replaced', async ({ inside: page }) => {
   await page.goto('/drafts');
   await page.getByRole('main').waitFor();

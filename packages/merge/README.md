@@ -1,4 +1,4 @@
-# inkstone-merge
+# @tuuhub/inkstone/merge
 
 Two people change the same thing, and neither has seen what the other did. This
 brings both together, and tells you what could not stand, so that you can show it.
@@ -6,16 +6,17 @@ Made for writing, in any language: words count whole, and Chinese and Japanese a
 read sign by sign.
 
 It has two halves. One is for records, such as a post with its title and tags, and
-has no dependencies. The other is for texts that are [Yjs](https://yjs.dev) documents.
+needs nothing else. The other is for texts that are [Yjs](https://yjs.dev) documents, and
+needs `yjs`.
 
 ```sh
-npm install inkstone-merge
+npm install @tuuhub/inkstone
 ```
 
 ## Records
 
 ```ts
-import { createMerge } from 'inkstone-merge';
+import { createMerge } from '@tuuhub/inkstone/merge';
 
 const { mergeRecord } = createMerge({
   kindOf: (field) => (field === 'tags' ? 'list' : field === 'title' ? 'text' : undefined),
@@ -44,7 +45,7 @@ For a single text there is `mergeText(was, mine, theirs)`. It answers `null` whe
 rewrote the same words:
 
 ```ts
-import { mergeText } from 'inkstone-merge';
+import { mergeText } from '@tuuhub/inkstone/merge';
 
 mergeText('怎么煮面', '我怎么煮面', '怎么煮好面'); // '我怎么煮好面'
 mergeText('Soup', 'Broth', 'Stew'); // null
@@ -55,7 +56,7 @@ that a comment or a recording stays with its own. For each one now there is the 
 before, or `null` where it is new:
 
 ```ts
-import { follow } from 'inkstone-merge';
+import { follow } from '@tuuhub/inkstone/merge';
 
 follow(['The rain falls on the town', 'x'], ['New here', 'x', 'The rain fell on the old town']); // [null, 1, 0]
 ```
@@ -69,7 +70,7 @@ in one another.
 
 ```ts
 import * as Y from 'yjs';
-import { overruledBy, reconcile } from 'inkstone-merge/yjs';
+import { overruledBy, reconcile } from '@tuuhub/inkstone/merge/yjs';
 ```
 
 **Something was lost.** Apply an update through `overruledBy` and it says whether

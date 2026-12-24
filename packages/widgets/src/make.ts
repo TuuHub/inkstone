@@ -15,7 +15,7 @@ import { SANDBOX } from './room.ts';
 export interface MakerOptions {
   /** Takes in a library, as a script, and gives the address it is loaded from. Without this it goes into the page. */
   keep?: (script: Uint8Array) => Promise<string>;
-  /** Gives one of the files of `inkstone-widgets/parts`. */
+  /** Gives one of the files of `@tuuhub/inkstone/widgets/parts`. */
   read: (file: string) => Promise<Uint8Array>;
   /** Asks for the libraries and the letters some HTML names, at the addresses it has for them. */
   fetch?: Ask;

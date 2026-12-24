@@ -1,4 +1,4 @@
-# inkstone-speech
+# @tuuhub/inkstone/speech
 
 Reads a long text out, such as a blog post, and gives you one MP3. Gemini reads, or
 OpenAI, or any service of your own that speaks OpenAI's protocol, such as
@@ -6,12 +6,12 @@ OpenAI, or any service of your own that speaks OpenAI's protocol, such as
 only `fetch` and `WebSocket`, and runs in Node 22 and later, in Bun and on Cloudflare.
 
 ```sh
-npm install inkstone-speech
+npm install @tuuhub/inkstone
 ```
 
 ```ts
 import { writeFile } from 'node:fs/promises';
-import { readAloud } from 'inkstone-speech';
+import { readAloud } from '@tuuhub/inkstone/speech';
 
 const { mp3, seconds, parts } = await readAloud(text, {
   key: process.env.GEMINI_API_KEY,
@@ -53,7 +53,7 @@ it says is held against the text, and read again where it strayed.
 the pieces, and an edit costs one paragraph:
 
 ```ts
-import { joinMp3, speak } from 'inkstone-speech';
+import { joinMp3, speak } from '@tuuhub/inkstone/speech';
 
 const sounds = [];
 for (const text of paragraphs) {

@@ -19,7 +19,7 @@ cd blog
 ## Put in the package
 
 ```sh
-npm install inkstone-site
+npm install @tuuhub/inkstone
 ```
 
 ## Say where Inkstone is
@@ -35,7 +35,7 @@ In `lib/inkstone.ts`:
 
 ```ts
 import { cacheLife, cacheTag } from 'next/cache';
-import { inkstone } from 'inkstone-site';
+import { inkstone } from '@tuuhub/inkstone/site';
 
 export const ink = inkstone({
   url: process.env.INKSTONE_URL!,
