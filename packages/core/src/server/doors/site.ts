@@ -1,7 +1,5 @@
 // The site's requests: what is published, and how it went.
 
-import { createHash } from 'node:crypto';
-
 import { Hono, type Context } from 'hono';
 
 import type { House } from '../app.ts';
@@ -11,26 +9,33 @@ import { done, json, no, sent } from './door.ts';
 /** What a list needs: everything but the words. */
 const withoutTexts = (post: Published) => ({ ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, { title, excerpt, seo, words, url }]) => [lang, { title, excerpt, seo, words, url }])) });
 
-async function marked(known: string | undefined, answer: Response): Promise<Response> {
-  const body = await answer.text();
-  const mark = `"${createHash('sha256').update(body).digest('base64url').slice(0, 27)}"`;
-  const headers = new Headers(answer.headers);
-  headers.set('ETag', mark);
-  headers.set('Cache-Control', 'no-cache');
-  // A server in front may have made it a weak one when it compressed the answer.
-  const same = known?.split(',').some((one) => one.trim().replace(/^W\//u, '') === mark);
-  return same ? new Response(null, { status: 304, headers: { ETag: mark, 'Cache-Control': 'no-cache' } }) : new Response(body, { status: answer.status, headers });
-}
-
 interface SiteEnv { Variables: { space: string } }
 
-export const site = ({ sites, shelf, cards, outside, releases, drafts }: House) => {
+const JSON_TEXT = { 'Content-Type': 'application/json;charset=utf-8' };
+
+export const site = ({ sites, shelf, cards, outside, releases, ready, given, drafts }: House) => {
   /** Made ready for whoever asks. A site says what it draws itself, or somebody set that up for it. */
   const readyFor = (c: Context<SiteEnv>) => {
     const { draws, plain, parts } = c.req.query();
     const way = { draws: draws === undefined ? shelf.drawnBy(c.get('space')) : new Set(draws.split(',').map((name) => name.trim())), plain: plain !== undefined, parts: parts !== undefined };
-    return (post: Published) => cards.give(shelf.give(post, way));
+    return { way: JSON.stringify([...way.draws, way.plain, way.parts]), give: (post: Published) => cards.give(shelf.give(post, way)) };
   };
+
+  /** Each post of a list by itself, so that one more does not cost the work of all. */
+  const lines = new Map<string, Map<string, { turn: string; text: string; of: string[] }>>();
+  function listOf(space: string): string {
+    const known = lines.get(space);
+    const next = new Map(releases.listed(space).map((post) => {
+      const there = known?.get(post.id);
+      const turn = (of: string[]) => `${given(space, of)} ${post.under ?? ''}`;
+      if (there && there.turn === turn(there.of)) return [post.id, there];
+      const led = new Set([post.id]);
+      const text = JSON.stringify(outside(withoutTexts(cards.give(post)), undefined, led));
+      return [post.id, { turn: turn([...led]), text, of: [...led] }];
+    }));
+    lines.set(space, next);
+    return `{"posts":[${[...next.values()].map(({ text }) => text).join(',')}]}`;
+  }
 
   return new Hono<SiteEnv>()
     .use(async (c, next) => {
@@ -41,17 +46,25 @@ export const site = ({ sites, shelf, cards, outside, releases, drafts }: House) 
     })
     // A site that asks again and again is told when nothing is new, with its own `If-None-Match`.
     .get('/posts', (c) => {
-      const brief = c.req.query('brief') !== undefined;
-      const posts = releases.published(c.get('space')).map(readyFor(c)).map((post) => (brief ? withoutTexts(post) : post));
-      return marked(c.req.header('if-none-match'), json(outside({ posts })));
+      const [space, headers] = [c.get('space'), { ...JSON_TEXT, 'Cache-Control': 'no-cache' }];
+      if (c.req.query('brief') !== undefined) return ready.give(c.req.raw, `list ${space}`, () => given(space), () => ({ headers, body: listOf(space) }));
+      const { way, give } = readyFor(c);
+      return ready.give(c.req.raw, `list ${space} ${way}`, () => given(space), () => ({ headers, body: JSON.stringify(outside({ posts: releases.published(space).map(give) })) }));
     })
     .get('/posts/:slug', (c) => {
-      const post = releases.publishedAs(c.req.param('slug'), c.get('space'));
-      return post ? json(outside({ post: readyFor(c)(post) })) : no(404);
+      const space = c.get('space');
+      const id = releases.out.whose(c.req.param('slug'), space);
+      if (id === null) return no(404);
+      const { way, give } = readyFor(c);
+      return ready.give(c.req.raw, `one ${id} ${way}`, (of) => given(space, of ?? []), () => {
+        const led = new Set([id]);
+        const body = JSON.stringify(outside({ post: give(releases.whole(id, space)!) }, undefined, led));
+        return { headers: { ...JSON_TEXT, 'Cache-Control': 'no-store' }, body, of: [...led] };
+      });
     })
     .get('/drafts/:key', async (c) => {
       const post = await drafts.read(c.req.param('key'), c.get('space'));
-      return post ? json(outside({ post: readyFor(c)(post) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
+      return post ? json(outside({ post: readyFor(c).give(post) }), 200, { 'X-Robots-Tag': 'noindex' }) : no(404);
     })
     .post('/releases/:id', async (c) => {
       const { state, error } = await sent<{ state: string; error: string }>(c);

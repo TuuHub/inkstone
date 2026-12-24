@@ -170,12 +170,14 @@ export class Inkstone {
   private line(socket: EdgeSocket): Line {
     const there = this.known.get(socket);
     if (there) return there;
-    const kept = () => socket.deserializeAttachment() as Pick<Line, 'session' | 'id' | 'ready' | 'here'>;
+    const kept = () => socket.deserializeAttachment() as Pick<Line, 'session' | 'id' | 'ready' | 'many' | 'here'>;
     const line: Line = {
       session: kept().session,
       id: kept().id,
       get ready() { return kept().ready; },
       set ready(ready) { socket.serializeAttachment({ ...kept(), ready }); },
+      get many() { return kept().many; },
+      set many(many) { socket.serializeAttachment({ ...kept(), many }); },
       get here() { return kept().here; },
       set here(here) { socket.serializeAttachment({ ...kept(), here }); },
       // One that is on its way out has nothing to say to the others.
@@ -194,7 +196,7 @@ export class Inkstone {
       upgrade: (session) => {
         if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return null;
         const { 0: browser, 1: socket } = new WebSocketPair();
-        socket.serializeAttachment({ session, id: crypto.randomUUID(), ready: false, here: null });
+        socket.serializeAttachment({ session, id: crypto.randomUUID(), ready: false, many: false, here: null });
         this.state.acceptWebSocket(socket);
         this.line(socket);
         return new Response(null, { status: 101, webSocket: browser } as ResponseInit);

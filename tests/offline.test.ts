@@ -162,6 +162,28 @@ test('a title changed right after another tab was heard keeps the word that one 
   expect(at.store.get('post', id).title).toBe('Mine One theirs');
 });
 
+test('a tab whose line comes up while it reads the disk does not take what another has sent for unsent', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  await settled(one, two);
+  mine.goOffline();
+  await until(() => [one, two].every(({ sync }) => sync.status === 'offline'));
+  // It reads what the other has just done, and is slow about it.
+  const { disk } = two.sync as unknown as { disk: { pending(): Promise<unknown[]> } };
+  const { promise: end, resolve: go } = Promise.withResolvers<void>();
+  let read: unknown[] = [];
+  disk.pending = async function once(this: object) { delete (disk as { pending?: unknown }).pending; read = await disk.pending(); await end; return read; };
+  const id = one.sync.createPost({ title: 'One' });
+  await until(() => read.length === 1, 'the disk to be read');
+  mine.goOnline();
+  await until(() => two.sync.posts.length === 1);
+  await settled(one, two);
+  go();
+  await quiet();
+  expect([two.sync.status, two.sync.posts.map((post) => post.id)]).toEqual(['synced', [id]]);
+});
+
 test('a post that was deleted and brought back while its text is open is all there without a line', async () => {
   const at = await place();
   const mine = browser(at);
@@ -536,6 +558,32 @@ test('a text others wrote in is not taken for an empty one before it is here', a
   theirs.goOnline();
   await until(() => !again.sync.awaits(id), 'the text');
   expect(words(text)).toContain('first');
+});
+
+test('nor by a new browser that has the posts, and lost its line before it said what there is', async () => {
+  const at = await place();
+  const id = await begin(await browser(at).open());
+  // What a new browser is given to begin with is made now and then. After this it has the post in it.
+  at.stop();
+  await at.start();
+  const theirs = browser(at);
+  const tab = await theirs.open();
+  (tab.sync as unknown as { hear: () => void }).hear = () => undefined;
+  await until(() => tab.sync.posts.length === 1, 'the post');
+  await tab.text(id);
+  expect(tab.sync.awaits(id)).toBe(true);
+  theirs.goOffline();
+  await until(() => tab.sync.status === 'offline', 'the line to go');
+  expect(tab.sync.awaits(id)).toBe(true);
+  await quiet();
+  tab.kill();
+  const again = await theirs.open();
+  const text = await again.text(id);
+  await until(() => again.sync.status === 'offline', 'it to see that there is none');
+  expect(again.sync.awaits(id)).toBe(true);
+  theirs.goOnline();
+  await until(() => !again.sync.awaits(id), 'the text');
+  expect(words(text)).toBe('first');
 });
 
 test('a text the server cannot take holds up no other', async () => {

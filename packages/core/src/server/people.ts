@@ -2,12 +2,16 @@
 // may do, and what of the library reaches them. Levels, abilities and spaces
 // are the ones agents have, so that both are given the same way.
 
+import { createHash } from 'node:crypto';
+
 import { authorsOf, ID, isPerson, LENT, MAIN, NEW_SPACE, OWNER, SETTINGS, newPerson, postOfBody, type Author, type Post, type Remark, type Settings, type Tag, type Writable } from '../shared/model.ts';
 import type { AgentState, Snapshot, SyncAction, Thrown, Tx } from '../shared/protocol.ts';
 import { drawnAt, newLook } from '../shared/face/address.ts';
 import { isFace } from '../shared/face/number.ts';
 import { ABILITIES, LENDS, mayAt, mayIn, maySome, seesPost, seesSpace, type Lent, type Reach, type There } from '../shared/may.ts';
 import { cleanEmail, isLeave, may, type Ability, type Agent, type Auth, type Leave, type Permission } from './auth.ts';
+import type { Database } from './db.ts';
+import { Kept } from './held.ts';
 import { Mistake } from './mistake.ts';
 import type { Store } from './store.ts';
 
@@ -50,7 +54,7 @@ const COLUMNS = `id, name, email, may, without, spaces, places, agents, let_in, 
 export type Voice = { by: string } | { by: 'person'; name: string; /** What they may do here themselves, which is as far as their word goes. */ may: Ability[] };
 
 /** What each looks like, those who left too: they may still be who a post is by. */
-export const looksIn = (db: Store['db']): Record<string, string> =>
+export const looksIn = (db: Database): Record<string, string> =>
   Object.fromEntries(db.query<{ id: string; avatar: string }, []>('SELECT id, avatar FROM people WHERE avatar IS NOT NULL').all().map(({ id, avatar }) => [id, avatar]));
 
 /** Of a post, what only those who see the space around it may change. */
@@ -100,22 +104,26 @@ export class People {
 
   /** What each goes by whom this one is to know of, and what they look like. Of those who left too: the log still speaks of them. */
   known(me: Member): { people: Record<string, string>; faces: Record<string, string> } {
-    const rows = this.store.db.query<{ id: string; name: string; avatar: string | null }, []>('SELECT id, name, avatar FROM people').all();
-    const who = this.around(me);
-    const theirs = who ? rows.filter(({ id }) => who.has(id)) : rows;
+    const { store, looks } = this;
+    const turn = String(store.db.turn('people'));
+    const rows = looks.of('', turn, () => store.db.query<{ id: string; name: string; avatar: string | null }, []>('SELECT id, name, avatar FROM people').all());
+    const who = me.spaces === null ? null : this.near.of(JSON.stringify([me.spaces, me.places]), `${turn}.${store.changed('place', 'space', 'remark')}`, () => this.around(me));
+    const theirs = who ? rows.filter(({ id }) => id === me.id || who.has(id)) : rows;
     return {
       people: Object.fromEntries(theirs.filter(({ name }) => name).map(({ id, name }) => [id, name])),
       faces: Object.fromEntries(theirs.flatMap(({ id, avatar }) => (avatar ? [[id, avatar]] : []))),
     };
   }
+  private looks = new Kept<{ id: string; name: string; avatar: string | null }[]>(1);
+  private near = new Kept<Set<string>>();
 
-  /** Those who see something of what this one sees, and whoever said something there. Null for everybody. */
-  private around(me: Member): Set<string> | null {
-    if (me.spaces === null) return null;
+  /** Those who see something of what this one sees, and whoever said something there. */
+  private around(me: Pick<Member, 'spaces' | 'places'>): Set<string> {
     const mine = this.store.list('post').filter((post) => seesPost(me, post));
     const posts = new Set(mine.map(({ id }) => id));
-    const shares = (other: Member) => other.spaces === null || this.store.list('space').some(({ id }) => seesSpace(me, id) && seesSpace(other, id)) || mine.some((post) => seesPost(other, post));
-    return new Set([OWNER, me.id, ...this.all().filter(shares).map(({ id }) => id), ...mine.flatMap((post) => (seesSpace(me, post.space) ? post.madeBy ?? [] : [])), ...this.store.list('remark').filter(({ post }) => posts.has(post)).map(({ by }) => by)]);
+    const spaces = [...new Set([...this.store.list('space').map(({ id }) => id).filter((id) => seesSpace(me, id)), ...mine.map(({ space }) => space)])];
+    const shares = (other: Member) => other.spaces === null || spaces.some((space) => seesSpace(other, space)) || Object.keys(other.places).some((id) => posts.has(id));
+    return new Set([OWNER, ...this.all().filter(shares).map(({ id }) => id), ...mine.flatMap((post) => (seesSpace(me, post.space) ? post.madeBy ?? [] : [])), ...this.store.list('remark').filter(({ post }) => posts.has(post)).map(({ by }) => by)]);
   }
 
   /** Whether there is somebody who does not see everything, and so has to hear when that changes. */
@@ -239,7 +247,7 @@ export class People {
   // --- What they may change -------------------------------------------------------
 
   /** Deleted posts they could have back: those that were where they may write. */
-  trash = (member: Reach, need: Permission | Ability = 'write'): Thrown[] => this.store.trash().filter(({ space }) => mayIn(member, need, space));
+  trash = (member: Reach, need: Permission | Ability = 'write', all = this.store.trash()): Thrown[] => all.filter(({ space }) => mayIn(member, need, space));
 
   /** Why they may not send this change, or null when they may. The store then looks at the change itself. */
   trouble(member: Member, tx: Tx): string | null {
@@ -287,9 +295,12 @@ export class People {
     }
   }
 
-  /** Whether what they have, as far as the log was then, is still what they may see. */
-  current(member: Member, sync: number): boolean {
-    return member.spaces === null && member.id === OWNER || sync > (this.row(member.id)?.let_in ?? Infinity);
+  /** What of the library is theirs, as a word that a new browser is given with it and says again on its line. */
+  reach({ spaces, places }: Member): string { return spaces === null ? 'all' : createHash('sha256').update(JSON.stringify([spaces, places])).digest('base64url').slice(0, 16); }
+
+  /** Whether what they have, as far as the log was then, is still what they may see. `reach`: what it was made for, where the page knows. */
+  current(member: Member, sync: number, reach?: string): boolean {
+    return member.spaces === null && member.id === OWNER || reach === this.reach(member) || sync > (this.row(member.id)?.let_in ?? Infinity);
   }
 
   /** Whether they may write in this text, or might where it was before it was deleted. */
@@ -308,6 +319,9 @@ export class People {
 }
 
 // --- What reaches them -----------------------------------------------------------------
+
+/** After the server was away everybody comes back at once. */
+const revisions = new WeakMap<Store, Kept<string>>();
 
 /** Said of a post that was shared alone: nothing of what is around it, or of what goes on between the owner and agents. */
 const ALONE = { under: '', order: 0, deferred: '', asked: null, unread: null, shared: null, madeBy: null } as const;
@@ -384,13 +398,15 @@ export class Sight {
   private posts = (): Post[] => this.store.list('post').flatMap((post) => this.shown(post) ?? []);
 
   /** Whether they know a tag: it is on something of theirs, or they made it. */
-  tag(id: string, posts = this.all ? [] : this.posts()): boolean {
-    return this.all || posts.some(({ tags }) => tags.includes(id)) || this.store.db.query("SELECT 1 FROM log WHERE model = 'tag' AND record = ? AND op = 'create' AND by = ?").get(id, this.me.id) !== null;
+  tag(id: string, used = this.used()): boolean {
+    return this.all || used.has(id) || this.store.db.query("SELECT 1 FROM log WHERE model = 'tag' AND record = ? AND op = 'create' AND by = ?").get(id, this.me.id) !== null;
   }
   tags(): Tag[] {
-    const posts = this.posts();
-    return this.store.list('tag').filter(({ id }) => this.tag(id, posts));
+    const used = this.used();
+    return this.store.list('tag').filter(({ id }) => this.tag(id, used));
   }
+  /** The tags that are on something of theirs. */
+  private used = (): Set<string> => new Set(this.all ? [] : this.posts().flatMap(({ tags }) => tags));
 
   /** Whether there is a space they see all of. */
   private get inside(): boolean { return this.all || this.store.list('space').some(({ id }) => this.space(id)); }
@@ -425,15 +441,23 @@ export class Sight {
     ];
   }
 
-  revisions(): Record<string, number> {
-    const all = this.store.revisions();
-    return this.all ? all : Object.fromEntries(Object.entries(all).filter(([body]) => this.post(postOfBody(body))));
+  /**
+   * The newest revision of each text of theirs, as JSON. `known`: only those that somebody cannot know of who has all others
+   * as they were at that revision, as they were written in since, or came to them with the posts that are `new`.
+   */
+  revisions(known?: { whole: number; lacks: ReadonlySet<string>; new: ReadonlySet<string> }): string {
+    const { store, me } = this;
+    if (known) return store.saidRevisions(this.all ? undefined : (post) => this.post(post), new Set([...store.heads.since(known.whole), ...known.lacks, ...[...known.new].flatMap((post) => store.heads.of(post))]));
+    const there = revisions.get(store) ?? new Kept<string>(8);
+    revisions.set(store, there);
+    const turn = `${store.db.turn('bodies', 'body_updates', 'trash')}.${store.changed('place')}`;
+    return this.all ? there.of('', turn, () => store.saidRevisions()) : there.of(JSON.stringify([me.spaces, me.places]), turn, () => store.saidRevisions((post) => this.post(post)));
   }
 
   /** Those they may put a word to, and no more of where these are let in than they know of. */
   agents(all: AgentState[]): AgentState[] {
     if (this.all) return all;
-    const alone = this.store.list('post').filter((post) => seesPost(this.me, post) && !this.space(post.space));
+    const alone = Object.keys(this.me.places).flatMap((id) => this.store.get('post', id) ?? []).filter((post) => !this.space(post.space));
     return all.filter((agent) => hearsOf(this.me, agent)).map((agent) => ({
       ...agent,
       spaces: agent.spaces && [...new Set(agent.spaces.flatMap((space) => (this.space(space) ? [space] : alone.filter((post) => post.space === space).map((post) => LENT[this.store.kindOf(post)]))))],
@@ -442,10 +466,29 @@ export class Sight {
 
   /**
    * What happened, as far as they are to know. A post that is brought into
-   * their sight begins there, and one that is taken out of it is gone.
+   * their sight begins there, and one that is taken out of it is gone. The same list when all of it is theirs as it is.
    */
   actions(all: SyncAction[]): SyncAction[] {
-    return (this.all ? all : all.flatMap((action) => this.seen(action))).map(({ made, ...action }) => (made && action.by === this.me.id ? { ...action, made } : action));
+    const seen = this.all ? all : all.flatMap((action) => this.seen(action));
+    if (seen.some(({ made, by }) => made && by !== this.me.id)) return seen.map(({ made, ...action }) => (made && action.by === this.me.id ? { ...action, made } : action));
+    return seen.length === all.length && seen.every((action, index) => action === all[index]) ? all : seen;
+  }
+
+  /**
+   * What somebody who was away since then has to hear, as JSON. Their own changes come first, for a page that does not know
+   * yet that they got here. What came of them is in the rest, so they have the number of something that it has. `begun`: the
+   * posts that were not there before.
+   */
+  missed(since: number): { said: string; begun: Set<string> } {
+    const missed = this.store.missed(since);
+    const own = this.actions(this.store.acted(missed.sentBy(this.me.id))).flatMap((action) => (action.tx ? [{ ...action, sync: since }] : []));
+    const all = missed.actions;
+    const theirs = this.actions(all);
+    const said = theirs === all ? missed.said : JSON.stringify(theirs);
+    return {
+      said: own.length ? `${JSON.stringify(own).slice(0, -1)}${theirs.length ? ',' : ''}${said.slice(1)}` : said,
+      begun: new Set(theirs.flatMap(({ model, op, record }) => (model === 'post' && op === 'create' ? [record] : []))),
+    };
   }
 
   /** Between this number and the one before it, as a browser takes each number once. */
@@ -464,7 +507,7 @@ export class Sight {
     if (op === 'delete') return this.lost(model, record) ? [action] : [];
     if (model === 'space') return this.space(record) ? [action] : 'kind' in set && op === 'update' ? this.turned(action) : [];
     if (model === 'tag') return this.tag(record) ? [action] : [];
-    if (model === 'settings') return [Array.isArray(set.authors) ? { ...action, set: { ...set, authors: this.authors(set.authors as Author[]) } } : action];
+    if (model === 'settings') return [Array.isArray(set.authors) && !this.inside ? { ...action, set: { ...set, authors: this.authors(set.authors as Author[]) } } : action];
     if (model === 'remark') {
       const remark = this.store.get('remark', record);
       return remark && this.post(remark.post) ? [action] : [];
@@ -476,7 +519,7 @@ export class Sight {
     if (!post) return [];
     const shown = this.shown(post);
     const moves = op === 'update' && 'space' in set;
-    const remarks = moves ? this.store.list('remark').filter((remark) => remark.post === record) : [];
+    const remarks = moves ? this.store.by('remark', 'post', record) : [];
     if (!shown) return moves ? this.inSteps(action, [...remarks.map(({ id }): Step => ({ model: 'remark', record: id, op: 'delete', set: {} })), { model, record, op: 'delete', set: {} }]) : [];
     const steps: Step[] = [];
     if (shown !== post && (moves || op === 'create')) steps.push(this.lent(post));
@@ -484,6 +527,7 @@ export class Sight {
     if (moves || Array.isArray(set.tags)) for (const tag of this.store.list('tag')) if (post.tags.includes(tag.id)) steps.push({ model: 'tag', record: tag.id, op: 'create', set: whole(tag) });
     if ((moves || Array.isArray(set.authors)) && !this.inside) steps.push({ model: 'settings', record: SETTINGS, op: 'update', set: { authors: this.settings().authors } });
     if (moves) return this.inSteps(action, [...steps, ...remarks.map((remark): Step => ({ model: 'remark', record: remark.id, op: 'create', set: whole(remark) })), { model, record, op: 'create', set: whole(shown) }]);
+    if (shown === post && !steps.length) return [action];
     const { id: _, ...told } = shown === post ? { id: '', ...set } : { id: '', ...this.alone(post, set) };
     return this.inSteps(action, [...steps, { model, record, op, set: told }]);
   }

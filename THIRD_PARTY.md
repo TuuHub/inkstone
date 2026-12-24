@@ -31,14 +31,14 @@ The sound of speech is written as MP3 by [lamejs](https://github.com/shijinyu/la
 
 ## Beside it in the image
 
-Two programs come with the Docker image, unchanged, and run on their own when a backup goes to a drive:
+Two programs come with the Docker image and run on their own when a backup goes to a drive. They are built from their own sources, without the drives and commands that Inkstone has no use for:
 
 | What | Whose | Licence |
 | --- | --- | --- |
 | [restic](https://github.com/restic/restic) | Copyright (c) 2014, Alexander Neumann | BSD 2-Clause |
 | [rclone](https://github.com/rclone/rclone) | Copyright (C) 2019 by Nick Craig-Wood | MIT |
 
-The libraries in them are under the MIT, BSD, ISC, Apache 2.0 and Mozilla Public 2.0 licences, and one in rclone, [sddl](https://github.com/cloudsoda/sddl), is under the GNU Lesser General Public License 3.0. Their sources are at the addresses above, under the versions named in the `Dockerfile`.
+The libraries in them are under the MIT, BSD, ISC, Apache 2.0, Mozilla Public 2.0 and CC0 licences. The image has all of these word for word in `/usr/local/share/licences`. The sources are at the addresses above, under the versions named in `drives`, which also says what is left out.
 
 The BSD 2-Clause licence of restic:
 

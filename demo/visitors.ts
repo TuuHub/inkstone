@@ -239,7 +239,7 @@ export class Visitors {
       db.exec(`PRAGMA max_page_count = ${Math.floor(this.limits.writing / page)}`);
       const goBack = (path: string) => this.goBack(id, path);
       const backups = new Backups(db, join(this.home(id), 'backups'), BACKUPS, new PretendDrive(db, join(this.home(id), 'drive'), goBack), goBack);
-      const app = createApp(this.relay ? { ...this.config, unsplash: this.relay.reachedBy(id) } : this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages, backups });
+      const app = createApp(this.relay ? { ...this.config, unsplash: this.relay.reachedBy(id) } : this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages, backups, room: 1024 * 1024 });
       // Pictures, sound and film stay in the visitor's browser. A public server that takes them in holds anything.
       app.files.keep = () => Promise.resolve({ error: 'demo', status: 403 });
       // An address that opens for anybody comes without a cookie, so whose it is has to be known here.
@@ -519,7 +519,7 @@ export class Visitors {
     const visitor = this.visitor(id);
     const { app } = visitor;
     // Writing keeps it, a page that is only left open does not.
-    const to: Peer['to'] = { lines: app.lines, leave: (line) => { app.leave(line); visitor.played.look(); }, hear: (line, message) => {
+    const to: Peer['to'] = { lines: app.lines, together: app.together, leave: (line) => { app.leave(line); visitor.played.look(); }, hear: (line, message) => {
       if (message !== '{"type":"ping"}') visitor.usedAt = this.now();
       if (typeof message === 'string' ? message.startsWith('{"type":"tx"') : message[0] !== BODY.ask) this.writes(visitor);
       const { busy } = visitor;

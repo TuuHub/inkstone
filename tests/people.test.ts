@@ -162,7 +162,7 @@ test('they are told of their own spaces and nothing of the others', () => {
   for (const word of ['post-secret', 'space-secret', '日记', 'post-site-1']) expect(told).not.toContain(word);
   store.write('post-secret', new Uint8Array([0, 0]));
   store.write('post-shared', new Uint8Array([0, 0]));
-  expect(Object.keys(sight.revisions())).toEqual(['post-shared']);
+  expect(Object.keys(JSON.parse(sight.revisions()) as object)).toEqual(['post-shared']);
   expect(sight.agents([{ name: 'A', spaces: ['space-secret'], listens: true }, { name: 'B', spaces: ['space-secret', 'space-shared'], listens: true }])).toEqual([{ name: 'B', spaces: ['space-shared'], listens: true }]);
 
   const heard: SyncAction[] = [];
@@ -287,18 +287,27 @@ test('who has a post open is told to those who may see it, and to nobody else', 
   const here = (who: typeof one) => who.heard.filter((message) => message.type === 'here');
   const say = (who: typeof one, what: object) => who.socket.send(JSON.stringify({ type: 'here', ...what }));
   say(one, { body: 'post-shared', caret: ['a', 'b'] });
-  const heard = await until(() => here(two)[0]);
-  expect(heard).toMatchObject({ by: one.id, body: 'post-shared', caret: ['a', 'b'] });
   // A post they may not see is not a place to be, and a caret is two short strings.
   say(far, { body: 'post-shared' });
   say(two, { body: 'post-shared', caret: ['x'.repeat(500), 'y'] });
   expect(await until(() => here(one)[0])).toEqual({ type: 'here', line: expect.any(String) as never, by: two.id, body: 'post-shared' });
-  // Whoever comes later is told of those who are there.
+  // Whoever comes later is told of those who are there, and from then on where in it they are.
+  const heard = await until(() => here(two)[0]) as FromServer & { line: string };
+  expect(heard).toEqual({ type: 'here', line: expect.any(String) as never, by: one.id, body: 'post-shared', caret: ['a', 'b'] });
+  say(one, { body: 'post-shared', caret: ['b', 'c'] });
+  expect(await until(() => here(two)[1]) as object).toEqual({ ...heard, caret: ['b', 'c'] });
+  // Somebody who goes elsewhere hears no more of it, and neither side thinks the other is still there.
   const late = await come('late@example.com', ['space-shared']);
+  say(late, { body: 'post-shared' });
   await until(() => here(late).length === 2);
+  await until(() => here(two).length === 3);
+  say(late, { body: null });
+  const gone = await until(() => here(late).length === 4 && here(late).slice(2)) as unknown as { body: string | null }[];
+  expect(gone.map(({ body }) => body)).toEqual([null, null]);
+  expect(await until(() => here(two)[3])).toMatchObject({ by: late.id, body: null });
   one.socket.close();
-  expect(await until(() => here(two)[1])).toEqual({ type: 'here', line: (heard as { line: string }).line, by: one.id, body: null });
-  expect(here(far)).toEqual([]);
+  expect(await until(() => here(two)[4])).toEqual({ type: 'here', line: heard.line, by: one.id, body: null });
+  expect([here(far).length, here(late).length]).toEqual([0, 4]);
   for (const { socket } of [two, far, late]) socket.close();
 });
 

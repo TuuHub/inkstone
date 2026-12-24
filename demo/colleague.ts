@@ -155,7 +155,7 @@ export class Colleague {
     const { auth, config } = this.app;
     const cookie = auth.startSession(new Request(config.origin), this.who).split(';')[0]!;
     const session = auth.sessionOf(new Request(config.origin, { headers: { cookie } }))!;
-    const line: Line = { id: crypto.randomUUID(), session, ready: false, here: null, send: () => undefined, close: () => { if (this.line === line) this.go(); } };
+    const line: Line = { id: crypto.randomUUID(), session, ready: false, many: false, here: null, send: () => undefined, close: () => { if (this.line === line) this.go(); } };
     this.line = line;
     played.add(line);
     this.app.lines.add(line);

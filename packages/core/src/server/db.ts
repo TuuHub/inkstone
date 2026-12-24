@@ -14,6 +14,42 @@ export interface Database {
   exec(sql: string): unknown;
 }
 
+/** A database that tells when something in it was changed, so that what was made of it can be kept until then. */
+export interface Watched extends Database {
+  /** Goes up with every change to one of these tables, and may go up without one. */
+  turn(...tables: string[]): number;
+}
+
+const CHANGES = /\b(?:INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+(\w+)/giu;
+const watched = new WeakMap<Database, Watched>();
+/** The same for the same database, or one would not hear of what the other changes. */
+export function watch(db: Database): Watched {
+  const known = 'turn' in db ? db as Watched : watched.get(db);
+  if (known) return known;
+  const turns = new Map<string, number>();
+  const changed = new Map<string, string[]>();
+  // What was undone, or may be anything.
+  let all = 0;
+  const it: Watched = {
+    query<Row, Given extends unknown[]>(sql: string): Query<Row, Given> {
+      const query = db.query<Row, Given>(sql);
+      let tables = changed.get(sql);
+      if (!tables) changed.set(sql, tables = [...sql.matchAll(CHANGES)].map(([, table]) => table!.toLowerCase()));
+      if (!tables.length) return query;
+      const note = () => { for (const table of tables) turns.set(table, (turns.get(table) ?? 0) + 1); };
+      return { all: (...given) => { note(); return query.all(...given); }, get: (...given) => { note(); return query.get(...given); }, run: (...given) => { note(); return query.run(...given); } };
+    },
+    transaction: (work) => {
+      const make = db.transaction(work);
+      return () => { try { return make(); } catch (error) { all += 1; throw error; } };
+    },
+    exec: (sql) => { all += 1; return db.exec(sql); },
+    turn: (...tables) => tables.reduce((sum, table) => sum + (turns.get(table) ?? 0), all),
+  };
+  watched.set(db, it);
+  return it;
+}
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS records (
   model TEXT NOT NULL,
@@ -59,6 +95,18 @@ CREATE TABLE IF NOT EXISTS bodies (
   rev INTEGER NOT NULL,
   state BLOB NOT NULL
 ) STRICT;
+
+CREATE TABLE IF NOT EXISTS words (
+  body TEXT PRIMARY KEY,
+  rev INTEGER NOT NULL,
+  text TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS leads (
+  post TEXT NOT NULL,
+  body TEXT NOT NULL,
+  PRIMARY KEY (post, body)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS leads_body ON leads (body);
 
 CREATE TABLE IF NOT EXISTS versions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -424,7 +472,8 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 /** What a table made by an earlier version lacks. */
 const SINCE: Record<string, Record<string, string>> = {
   // How often the whole of it is copied, and how many copies stay.
-  about: { home: 'TEXT', copies: 'TEXT' },
+  // words: how the texts were read for the words in them.
+  about: { home: 'TEXT', copies: 'TEXT', words: 'TEXT' },
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
@@ -455,6 +504,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
+  db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug)');
   // Whatever was out before addresses were kept.
   db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
   return db;
