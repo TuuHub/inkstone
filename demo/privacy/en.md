@@ -1,8 +1,8 @@
-# Privacy
+# Privacy policy
 
 Updated 24 December 2026
 
-We do not track you, and we do not use what you write. There are no ads and no analytics, and nothing here trains an AI.
+We respect your privacy. There are no ads and no analytics here. What you write is used only to run the demo, never to train AI.
 
 ## This demo
 

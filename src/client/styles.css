@@ -1039,8 +1039,8 @@ a.use:hover { background: var(--hover); }
 .door-ask footer > .door-other { order: 2; border: var(--hair) solid var(--edge); color: var(--ink); font-weight: 500; }
 .door-ask footer > .door-less, .door-ask footer > .door-less:hover { height: 32px; padding: 0; background: none; font-size: 13px; }
 .door-ask footer > :is(p, div) { flex: 1 0 100%; order: 3; }
-.door-ask footer a { display: inline-block; margin-left: var(--space-1); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
-.door-ask footer a:hover { text-decoration-color: currentColor; }
+.door-policy { display: flex; align-items: center; height: 32px; color: var(--ink-2); font: var(--font-ui); }
+.door-policy:hover { color: var(--ink); }
 .door-less:hover { text-decoration: underline; text-underline-offset: 4px; }
 .door-ask [aria-disabled] { opacity: 0.55; cursor: default; }
 .door-ask :is(button, a):focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
@@ -1080,12 +1080,13 @@ a.use:hover { background: var(--hover); }
   /* As round as the fields. */
   .door-ask footer > :is(.button-main, .door-other) { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); corner-shape: round; }
   .door-ask footer > .button-main { flex: 1 0 100%; margin: 0; }
-  .door-ask footer > .door-less { margin-inline: auto; }
+  .door-ask footer > :is(.door-less, .door-policy) { order: 2; margin-inline: auto; }
   .maker { grid-row: 4; justify-self: stretch; justify-content: center; margin: 24px 0 0; }
   .maker p { display: none; }
   /* For a finger. */
-  .door-ask footer > .door-less, .door-ask footer > .door-less:hover, .door .door-tongue button { height: var(--size-touch); }
+  .door-ask footer > .door-less, .door-ask footer > .door-less:hover, .door-policy, .door .door-tongue button { height: var(--size-touch); }
   .door-box .button { --h: var(--size-end); }
+  .door-policy { font: var(--font-touch-second); }
 }
 @media (prefers-reduced-motion: reduce) { .door-ask { animation: none; } }
 .login { display: grid; gap: 14px; justify-items: center; align-content: center; min-height: var(--tall); padding: 24px; color: var(--ink-2); text-align: center; }

@@ -287,7 +287,7 @@ test('a search engine finds the first page and the manual in both languages, and
   const policy = await read('/privacy', { 'accept-language': 'zh-CN' });
   expect(policy).toMatchObject({ left: false, lang: 'zh', title: '隐私政策 - Inkstone', at: `${site}/privacy/zh` });
   expect(policy.page).not.toMatch(/type="module"|id="root"/u);
-  expect(await read('/privacy/en', { 'accept-language': 'zh-CN' })).toMatchObject({ lang: 'en', title: 'Privacy - Inkstone', at: `${site}/privacy/en` });
+  expect(await read('/privacy/en', { 'accept-language': 'zh-CN' })).toMatchObject({ lang: 'en', title: 'Privacy policy - Inkstone', at: `${site}/privacy/en` });
   for (const path of ['/p/any', '/settings', '/docs/none', '/read/']) expect([path, (await read(path)).left]).toEqual([path, true]);
 
   expect(await (await crawler.ask('GET', '/robots.txt')).text()).toContain(`Sitemap: ${site}/sitemap.xml`);

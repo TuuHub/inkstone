@@ -13,7 +13,7 @@ test('somebody comes in by the door', async ({ page }) => {
   await page.goto('/');
   // One page and one press. A name can be given, and nobody has to.
   await expect(page.getByLabel('Your name')).toBeFocused();
-  await expect(page.getByRole('link', { name: 'Privacy', exact: true })).toHaveAttribute('href', '/privacy/en');
+  await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy/en');
   await page.getByRole('button', { name: 'Try it' }).click();
   await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
 });
