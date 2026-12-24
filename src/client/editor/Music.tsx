@@ -144,7 +144,7 @@ function SongField({ hasSong, onPick, onLeave }: {
       </div>
       {message && <p className="song-note" role="status">{message}</p>}
       {open && (
-        <ul ref={list} className="menu ed-floating song-results" id={listId} role="listbox" aria-label={t('Songs found')}>
+        <ul ref={list} className="menu ed-floating song-results" id={listId} role="listbox" aria-label={t('Songs')}>
           {results!.map((song, index) => (
             <li
               key={song.id}

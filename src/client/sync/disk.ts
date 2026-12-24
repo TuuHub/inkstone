@@ -23,7 +23,7 @@ export interface Keep { id: string; body: string; data: Uint8Array }
 /** Every text is here as it was at this revision of a life of the server, or newer. `at`: when all of them were last looked at one by one. */
 export interface Whole { run: string; rev: number; at: number }
 /** What this browser held of another library, put by when this one took its place. */
-export interface Aside { db: string; at: string; records: Snapshot[]; pending: PendingTx[]; texts: { body: string; data: Uint8Array }[] }
+export interface Aside { /** What a page has to know to take it back, where that is more than this one does. */ blocks?: number; db: string; at: string; records: Snapshot[]; pending: PendingTx[]; texts: { body: string; data: Uint8Array }[] }
 
 export const isDirty = (meta: BodyMeta | undefined): boolean => Boolean(meta && Object.keys(meta.open).length);
 /** Rows from before `open` only said whether there was anything. */
@@ -366,17 +366,19 @@ export class Disk {
     });
   }
 
-  /** Makes room for another library. What was there goes aside in the same stroke, or stays. */
-  async setAside(db: string, merge: (updates: Uint8Array[]) => Uint8Array): Promise<void> {
+  /** Makes room for another library, or for the same as an earlier version has it. What was there goes aside in the same stroke, or stays. `blocks`: what this page knows. */
+  async setAside(db: string, merge: (updates: Uint8Array[]) => Uint8Array, blocks: number): Promise<void> {
     await this.write([...STORES], (tx) => {
       const [meta, records, pending, updates] = (['meta', 'records', 'pending', 'updates'] as const).map((name) => tx.objectStore(name)) as [IDBObjectStore, IDBObjectStore, IDBObjectStore, IDBObjectStore];
-      const [before, had, waits, now, texts] = [meta.get(ASIDE), records.getAll(), pending.getAll(), meta.get('db'), updates.getAll()];
+      // The texts come last: by then all the others are there.
+      const [before, had, waits, now, known, texts] = [meta.get(ASIDE), records.getAll(), pending.getAll(), meta.get('db'), meta.get('blocks'), updates.getAll()];
       texts.onsuccess = () => {
         // Another tab was here first.
         if (now.result && now.result !== db) return;
+        const needs = Number(known.result) || 0;
         const each = Map.groupBy(texts.result as { body: string; data: Uint8Array }[], ({ body }) => body);
         const put: Aside = {
-          db, at: new Date().toISOString(), records: had.result as Snapshot[], pending: waits.result as PendingTx[],
+          ...(needs > blocks && { blocks: needs }), db, at: new Date().toISOString(), records: had.result as Snapshot[], pending: waits.result as PendingTx[],
           texts: [...each].flatMap(([body, rows]) => {
             // One damaged change must not hold up all the rest.
             try { return [{ body, data: rows.length === 1 ? rows[0]!.data : merge(rows.map(({ data }) => data)) }]; } catch { return rows; }
@@ -386,11 +388,20 @@ export class Disk {
         for (const store of STORES) tx.objectStore(store).clear();
         if (put.texts.length || put.pending.length) all.push(put);
         if (all.length) meta.put(all, ASIDE);
+        meta.put(blocks, 'blocks');
       };
     });
   }
   asides = async (): Promise<Aside[]> => (await this.get<Aside[]>(ASIDE)) ?? [];
-  dropAsides = (): Promise<void> => this.write(['meta'], (tx) => { tx.objectStore('meta').delete(ASIDE); });
+  /** Those that a page which knows `blocks` can take back. The others wait for a later version. */
+  dropAsides = (known: number): Promise<void> => this.write(['meta'], (tx) => {
+    const meta = tx.objectStore('meta');
+    const all = meta.get(ASIDE);
+    all.onsuccess = () => {
+      const rest = ((all.result as Aside[] | undefined) ?? []).filter(({ blocks = 0 }) => blocks > known);
+      if (rest.length) meta.put(rest, ASIDE); else meta.delete(ASIDE);
+    };
+  });
 
   /** Takes texts nobody here may write in any more out of the library. Those with something unsent go aside in the same stroke. */
   putAway(texts: { body: string; title: string; keeps: Keep[] }[], merge: (updates: Uint8Array[]) => Uint8Array): Promise<void> {

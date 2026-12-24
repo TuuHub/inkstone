@@ -89,7 +89,7 @@ export function Crop({ src, keep, onCut, onClose }: {
       onCut(cut);
     } catch (error) {
       setBusy(false);
-      say(error instanceof Error && error.name === 'Said' ? error.message : t('This picture cannot be cropped'), { bad: true });
+      say(error instanceof Error && error.name === 'Said' ? error.message : t('Cannot crop this picture'), { bad: true });
     }
   };
 
@@ -100,7 +100,7 @@ export function Crop({ src, keep, onCut, onClose }: {
   return (
     <Dialog label={t('Crop')} className="dialog-crop" onClose={onClose}>
       <div className="crop-stage" data-held={held || undefined} style={size ? { '--whole': whole } as React.CSSProperties : undefined}>
-        {bad || !url ? <p>{t('The picture will not open')}</p> : (
+        {bad || !url ? <p>{t('Cannot open the picture')}</p> : (
           <div ref={picture} className="crop-picture" data-ready={size ? '' : undefined}>
             <img
               src={url}

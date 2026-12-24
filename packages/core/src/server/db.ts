@@ -1,6 +1,9 @@
 // The tables, and the little that the rest asks of a database. Whether that is
 // a file on a machine or the storage of an object at the edge is not its business.
 
+import about from '../../../../package.json' with { type: 'json' };
+import { BLOCKS } from '../shared/protocol.ts';
+
 export interface Query<Row, Given extends unknown[]> {
   all(...given: Given): Row[];
   get(...given: Given): Row | null;
@@ -503,7 +506,8 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 const SINCE: Record<string, Record<string, string>> = {
   // How often the whole of it is copied, and how many copies stay.
   // words: how the texts were read for the words in them.
-  about: { home: 'TEXT', copies: 'TEXT', words: 'TEXT' },
+  // ran: the version that opened it last. needs: the BLOCKS of the newest that ever did.
+  about: { home: 'TEXT', copies: 'TEXT', words: 'TEXT', ran: 'TEXT', needs: 'INTEGER' },
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
@@ -527,8 +531,29 @@ const SINCE: Record<string, Record<string, string>> = {
   versions: { timed: 'INTEGER', wrote: 'TEXT', packed: 'INTEGER', rev: 'INTEGER', name: 'TEXT' },
 };
 
+/** Changes with every release, and with the tables between two of them. */
+export const BUILD = `${about.version} ${[...SCHEMA + JSON.stringify(SINCE)].reduce((sum, letter) => (Math.imul(sum, 31) + letter.charCodeAt(0)) >>> 0, BLOCKS).toString(36)}`;
+
+/** Which version opened a library last, as it stands before this one has touched it. */
+export function lastRun(db: Database): { build: string | null; version: string | null; needs: number } | null {
+  const has = db.query<{ name: string }, []>("SELECT name FROM pragma_table_info('about')").all().map(({ name }) => name);
+  if (!has.length) return null;
+  if (!has.includes('needs')) return { build: null, version: null, needs: 0 };
+  const kept = db.query<{ ran: string | null; needs: number | null }, []>('SELECT ran, needs FROM about').get();
+  return { build: kept?.ran ?? null, version: kept?.ran?.split(' ')[0] ?? null, needs: kept?.needs ?? 0 };
+}
+
+/** A later version put something into this library that this one would take for damage and delete. */
+export class TooNew extends Error {
+  constructor(readonly version: string | null) {
+    super(`This library was last opened by Inkstone ${version ?? 'of a later version'}. This is ${about.version}, which would damage what is new in it, so it was left as it is.`);
+  }
+}
+
 /** Makes what is not there yet. */
 export function prepare<Of extends Database>(db: Of): Of {
+  const last = lastRun(db);
+  if (last && last.needs > BLOCKS) throw new TooNew(last.version);
   db.exec(SCHEMA);
   for (const [table, columns] of Object.entries(SINCE)) {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
@@ -537,8 +562,9 @@ export function prepare<Of extends Database>(db: Of): Of {
   db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug)');
   // Whatever was out before addresses were kept.
   db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
+  if (last?.build !== BUILD || last.needs !== BLOCKS) db.query('UPDATE about SET ran = ?, needs = ?').run(BUILD, BLOCKS);
   return db;
 }
 
 /** What is this server's own. Copies go to other places, and keys and addresses that are as good as keys do not go along. */
-export const NOT_COPIED = 'DELETE FROM speech_keys; DELETE FROM locked_keys; DELETE FROM ways; DELETE FROM reminders; DELETE FROM push_key;';
+export const NOT_COPIED = ['speech_keys', 'locked_keys', 'ways', 'reminders', 'push_key'];

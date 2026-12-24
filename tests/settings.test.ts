@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { feedAt, nextOf, readSite, siteAt } from '#core/server/face.ts';
-import type { FromServer } from '#core/shared/protocol.ts';
+import { BLOCKS, type FromServer } from '#core/shared/protocol.ts';
 import { NEW_PREFS, prefsTrouble, readPrefs, textSize, type Prefs } from '#core/shared/prefs.ts';
 import { GIVEN_NAMES } from '../src/client/names.ts';
 import { Place } from './fakes.ts';
@@ -26,7 +26,7 @@ async function page(cookie = at.cookie) {
   const socket = new WebSocket(`${at.origin.replace('http', 'ws')}/sync`, { headers: { cookie, origin: at.origin } } as never);
   socket.onmessage = ({ data }) => { if (typeof data === 'string') heard.push(JSON.parse(data) as FromServer); };
   await new Promise((open) => { socket.onopen = open; });
-  socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: 99 }));
+  socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS }));
   const likes = () => heard.findLast((message) => message.type === 'prefs')?.prefs;
   await until(likes);
   return { likes, close: () => socket.close() };

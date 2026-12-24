@@ -38,7 +38,7 @@ function VideoView(props: NodeViewProps) {
         <AddressField
           icon={<Icon name="video" />}
           placeholder={t('Paste a video address')}
-          upload={{ accept: 'video/*', onFile: (picked) => void takeOwn(picked).then(updateAttributes, () => onTrouble(t('The video will not open'))) }}
+          upload={{ accept: 'video/*', onFile: (picked) => void takeOwn(picked).then(updateAttributes, () => onTrouble(t('Cannot open the video'))) }}
           onCancel={card.drop}
           onDone={(address) => {
             const known = embedOf(address);
@@ -126,7 +126,7 @@ function AudioView(props: NodeViewProps) {
         <AddressField
           icon={<Icon name="audio" />}
           placeholder={t('Paste an audio address')}
-          upload={{ accept: 'audio/*', onFile: (picked) => void takeOwn(picked).then(updateAttributes, () => onTrouble(t('The audio will not open'))) }}
+          upload={{ accept: 'audio/*', onFile: (picked) => void takeOwn(picked).then(updateAttributes, () => onTrouble(t('Cannot open the audio'))) }}
           onCancel={card.drop}
           onDone={(address) => {
             const song = musicFromAddress(address);
@@ -170,7 +170,7 @@ function AudioView(props: NodeViewProps) {
             style={{ '--at': `${(now.at / (now.all || 1)) * 100 || 0}%` } as React.CSSProperties}
             onChange={(event) => { player.current!.currentTime = Number(event.target.value); look(); }}
           />
-          <span>{bad ? t('Will not open') : file.trouble ?? file.waiting ?? `${clock(now.at)} / ${clock(now.all)}`}</span>
+          <span>{bad ? t('Cannot open') : file.trouble ?? file.waiting ?? `${clock(now.at)} / ${clock(now.all)}`}</span>
         </div>
       </div>
       {file.url && <audio ref={player} src={file.url} preload="metadata" onLoadedMetadata={look} onDurationChange={look} onTimeUpdate={look} onPlay={look} onPause={look} onEnded={look} onError={() => setBad(true)} />}

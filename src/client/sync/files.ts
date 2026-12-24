@@ -84,7 +84,7 @@ export const isPicture = (file: Pick<File, 'name' | 'type'>): boolean => file.ty
 export const PICTURES = 'GestureEvent' in window ? 'image/*' : 'image/*,.heic,.heif,.hif';
 /** Why it could not be taken in. */
 export const whyNot = ({ name, type }: File, called: string): string => (isHeic({ name, type })
-  ? t('{name} is HEIC, which this browser does not open. Use JPEG', { name: name || called }) : t('{name} will not open', { name: name || called }));
+  ? t('This browser cannot open HEIC. Use JPEG for {name}', { name: name || called }) : t('Cannot open {name}', { name: name || called }));
 
 /** Keeps a file here, shows it at once and sends it when it can. */
 export async function keep(blob: Blob, body: string): Promise<string> {

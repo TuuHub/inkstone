@@ -75,7 +75,7 @@ export function Authors() {
           onDone={close}
           items={[
             ...here.map((one) => ({ id: one.id, label: one.name, icon: <Portrait look={library.faces?.[one.id]} size={18} />, run: () => add(one) })),
-            { id: 'new', label: t('Somebody else'), icon: 'plus' as const, apart: true, run: () => add() },
+            { id: 'new', label: t('Someone else'), icon: 'plus' as const, apart: true, run: () => add() },
           ]}
         />
       )}

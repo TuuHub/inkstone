@@ -112,7 +112,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
       await work();
     } catch (error) {
       const status = error instanceof Refused ? error.status : 0;
-      say(status === 409 ? t('Not published, somebody just wrote in it. Look it over first') : status === 422 ? t('Not published, something needs fixing') : t('Not published, the server did not answer'), { bad: true });
+      say(status === 409 ? t('Not published, it was just edited. Review it first') : status === 422 ? t('Not published, something needs fixing') : t('Not published, the server did not answer'), { bad: true });
     } finally {
       setBusy(false);
     }
@@ -175,7 +175,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
           ) : due ? (
             <>
               <p className="publish-what">{due.trouble ? t('Did not go out on time') : t('Goes out {when}', { when: moment(due.at) })}</p>
-              {(due.trouble === 'right' || due.held.length > 0) && <p className="publish-held">{due.trouble === 'right' ? t('Whoever chose the time may no longer publish') : due.trouble ? t('{by} changed it', { by: listed(due.held.map((by) => nameOf(world, by))) }) : t('{by} changed it, choose the time again to agree', { by: listed(due.held.map((by) => nameOf(world, by))) })}</p>}
+              {(due.trouble === 'right' || due.held.length > 0) && <p className="publish-held">{due.trouble === 'right' ? t('Whoever chose the time may no longer publish') : due.trouble ? t('{by} changed it', { by: listed(due.held.map((by) => nameOf(world, by))) }) : t('{by} changed it, choose the time again to confirm', { by: listed(due.held.map((by) => nameOf(world, by))) })}</p>}
               {issues.length > 0 && <Issues issues={issues} onIssue={onIssue} />}
               <div className="publish-foot">
                 <Button disabled={busy || status === 'offline'} onClick={() => void act(() => api.unschedule(post.id))}>{t('Unschedule')}</Button>

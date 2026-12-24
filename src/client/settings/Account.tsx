@@ -18,7 +18,7 @@ import { forgetOffline } from '../sync/offline.ts';
 import { filesWaiting } from '../sync/files.ts';
 import { late } from '../sync/renew.ts';
 import { sure } from '#ui/Over.tsx';
-import { ago, Button, Dialog, Menu, Pop, say } from '../ui/ui.tsx';
+import { Ago, ago, Button, Dialog, Menu, Pop, say } from '../ui/ui.tsx';
 import { linkCheck, newAuthor } from './Authors.tsx';
 import { forgetHere } from '../reminders.ts';
 import { failed } from './parts.tsx';
@@ -124,7 +124,7 @@ export function Account() {
   const end = (gone: Device[]) => void Promise.all(gone.map(({ id }) => api.signOutDevice(id))).then(() => { load(); say(t('Signed out')); }, failed);
   const leave = async () => {
     const waits = sync.status !== 'synced' || (await Promise.all([sync.unsent(), filesWaiting()]).catch(() => [true])).some(Boolean);
-    if (waits && !await sure(t('Sign out?'), t('Sign out'), t('Some changes are not synced yet and will be lost'))) return;
+    if (waits && !await sure(t('Sign out?'), t('Sign out'), t('Unsynced changes will be lost'))) return;
     // Invited by a link that is good once, and with nothing to come back with.
     if (person && seen && !person.password && !passkeys.length && !await sure(t('Sign out?'), t('Sign out'), t('You have no way to sign in yet, so you would need a new link'))) return;
     // While they still are who they are: whoever comes next in this browser is somebody else.
@@ -169,7 +169,7 @@ export function Account() {
         {shown.map((device) => (
           <div key={device.id} className="set-row set-tall">
             <Icon name={isPhone(device) ? 'phone' : 'screen'} />
-            <span className="set-who"><b>{nameOf(device) || t('Unknown device')}</b><small>{device.here ? t('This device') : device.seenAt ? t('Active {when}', { when: ago(device.seenAt) }) : ''}</small></span>
+            <span className="set-who"><b>{nameOf(device) || t('Unknown device')}</b><small>{device.here ? t('This device') : device.seenAt && <Ago at={device.seenAt} />}</small></span>
             <Button kind="plain" onClick={() => (device.here ? void leave() : end([device]))}>{t('Sign out@other')}</Button>
           </div>
         ))}

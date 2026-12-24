@@ -86,7 +86,7 @@ export function BackBar({ post }: { post: Post }) {
       <Pop label={t('Defer again')} placement="top-end" button={(props) => <Button {...props}>{t('Defer again')}</Button>}>
         {(close) => <Menu items={deferItems(world, post).filter(({ id }) => id !== 'resume')} onDone={close} />}
       </Pop>
-      <Button kind="plain" onClick={() => world.sync.update('post', post.id, { deferred: '' })}>{t('Go on with it')}</Button>
+      <Button kind="plain" onClick={() => world.sync.update('post', post.id, { deferred: '' })}>{t('Resume')}</Button>
     </div>
   );
 }

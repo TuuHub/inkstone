@@ -15,20 +15,20 @@ import { Area, Choose, ChooseAny, Group, Line, NoAnswer, SetRow as Row } from '.
 import { Button, Pic, Pics, say, SwitchRow } from './ui/ui.tsx';
 import { KeyRow } from './settings/parts.tsx';
 
-const failed = () => say(t('That did not work, try again'), { bad: true });
+const failed = () => say(t('Failed, try again'), { bad: true });
 const FEW = 6;
 
 /** In words, with what the service itself said about it. */
 export function troubleOf({ kind, said }: Trouble): string {
   const words = {
     key: t('The service rejected the API token'), missing: t('No speech service is set up'), limit: t('The monthly limit is reached'), busy: t('The service is busy. Try again later'),
-    inside: t('This address is inside the server’s own network'), unreachable: t('The speech service does not answer'), strayed: t('The reading differs from the text. Try again'), demo: t('The demo only has readings made in advance. With a speech service of your own, any text can be read'), other: t('The speech could not be generated'),
+    inside: t('This address is inside the server’s own network'), unreachable: t('The speech service does not answer'), strayed: t('The reading differs from the text. Try again'), demo: t('The demo only plays ready-made readings. Connect a speech service to read any text'), other: t('The speech could not be generated'),
   }[kind];
   return said ? t('{what}: {why}', { what: words, why: said }) : words;
 }
 export function refusalOf(error: unknown): string {
   const trouble = error instanceof Refused ? (error.data as { trouble?: Trouble }).trouble : undefined;
-  return trouble ? troubleOf(trouble) : t('That did not work, try again');
+  return trouble ? troubleOf(trouble) : t('Failed, try again');
 }
 
 const GEMINI = 'M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z';
@@ -57,7 +57,7 @@ function choose(set: Partial<{ [Key in keyof Choice]: Choice[Key] extends Record
     return { ...known, choice: { ...choice, ...set, models: { ...choice.models, ...set.models }, voices: { ...choice.voices, ...set.voices }, reads: { ...choice.reads, ...set.reads } } as Choice };
   });
   const mine: Promise<boolean> = sending.then(() => api.chooseSpeech(set)).then((next) => { if (sending === mine) void heard(ask.speech, next); return true; }, (error: unknown) => {
-    say(error instanceof Refused && error.data.error === 'inside' ? troubleOf({ kind: 'inside' }) : t('That did not work, try again'), { bad: true });
+    say(error instanceof Refused && error.data.error === 'inside' ? troubleOf({ kind: 'inside' }) : t('Failed, try again'), { bad: true });
     void answers.invalidateQueries({ queryKey: ask.speech.queryKey });
     return false;
   });

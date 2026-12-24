@@ -62,10 +62,10 @@ test('what is wrong with it is said, with its line', async () => {
   const make = widgetMaker({ read: async (file) => new TextEncoder().encode(FILES[file]) });
   expect(await wrong(make('import { useState } from "react";\nexport default () => {\n  return <p>{</p>;\n}'))).toMatchObject({ name: 'WidgetError', line: 3 });
   const missing = await wrong(make('import React from "react";\nimport { Map } from "mapbox-gl";\nexport default () => <Map />;'));
-  expect(missing.message).toStartWith('There is no library mapbox-gl. There are react, ');
+  expect(missing.message).toStartWith('No library mapbox-gl. Available: react, ');
   expect(missing).toMatchObject({ line: 2, note: { with: { name: 'mapbox-gl' } } });
-  expect((await wrong(makeWidget('Hello'))).message).toBe('This is neither a component nor HTML');
-  expect((await make(COUNTER.replace('Heart,', 'Heart, Teapot,'))).notes).toEqual([{ say: 'There is no icon {names}', with: { names: 'Teapot' } }]);
+  expect((await wrong(makeWidget('Hello'))).message).toBe('Not a component or HTML');
+  expect((await make(COUNTER.replace('Heart,', 'Heart, Teapot,'))).notes).toEqual([{ say: 'No icon called {names}', with: { names: 'Teapot' } }]);
 });
 
 test('a page made long ago speaks the way of today', async () => {
@@ -105,7 +105,7 @@ test('HTML has its libraries and letters brought in once', async () => {
   expect(made.split('\n').findIndex((line) => line === '<p>水</p>')).toBe(6);
   // One that cannot be had now is left for the reader's browser; one from anywhere else is not let in, and that is said.
   expect(made).toContain('https://cdnjs.cloudflare.com/gone.js');
-  expect(notes).toEqual([{ say: 'Without {what}, which cannot be had', with: { what: 'tracker.example' } }]);
+  expect(notes).toEqual([{ say: '{what} is unavailable, left out', with: { what: 'tracker.example' } }]);
   expect(asked.some((address) => address.includes('tracker'))).toBe(false);
   expect(new URL(asked.find((address) => address.includes('googleapis'))!).searchParams.get('text')).toContain('水');
 });

@@ -2,12 +2,12 @@
 // from what they are filled with, so that they can be said in another language.
 
 export type Saying =
-  | 'It is larger than 1 MB'
-  | 'This is neither a component nor HTML'
-  | 'There is no library {name}. There are {names}'
-  | 'There is no icon {names}'
-  | 'Without {what}, which cannot be had'
-  | 'It cannot ask other places for anything';
+  | 'Larger than 1 MB'
+  | 'Not a component or HTML'
+  | 'No library {name}. Available: {names}'
+  | 'No icon called {names}'
+  | '{what} is unavailable, left out'
+  | 'Widgets cannot load data, put it in the code';
 export interface Note { say: Saying; with?: Record<string, string> }
 
 /** In English. */

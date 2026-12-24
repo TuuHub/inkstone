@@ -51,7 +51,7 @@ Your site often needs a minute or two to build. Inkstone keeps reading the publi
 | The page has not changed yet | The site was told, but the page was still the old one after 12 minutes. See whether the site's build went through. |
 | The site reported a failure | The build failed. The reason is in your site's own log. |
 | The site answered 404, or another number | The deploy hook is not right. Look at it under Settings, Sites. |
-| The repository does not know this key | The repository's access token is no longer good. Give another under Settings, Sites, Repository. |
+| Invalid or expired token | The repository's access token is no longer good. Give another under Settings, Sites, Repository. |
 
 **Try again** tells the site once more. Your text is safe either way.
 

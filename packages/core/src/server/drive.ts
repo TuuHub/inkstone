@@ -3,12 +3,12 @@
 // before it leaves, and sends only what is new. rclone brings them there. Both
 // are programs beside this one, so what they made can be read without Inkstone.
 
-import * as sqlite from 'bun:sqlite';
 import { randomBytes } from 'node:crypto';
 import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { NOT_COPIED, type Database } from './db.ts';
+import { withoutKeys } from './backup.ts';
+import type { Database } from './db.ts';
 import { DriveRefusal } from './refusal.ts';
 import { bucketFrom } from './s3.ts';
 
@@ -532,6 +532,5 @@ export function copyDatabase(db: Database, to: string): void {
   const whole = from && db.query<{ busy: number }, []>('PRAGMA wal_checkpoint(TRUNCATE)').get()?.busy === 0;
   if (whole) copyFileSync(from, to, constants.COPYFILE_FICLONE);
   else db.query('VACUUM INTO ?').run(to);
-  const copy = new sqlite.Database(to);
-  try { copy.exec(`PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON; ${NOT_COPIED}`); } finally { copy.close(); }
+  withoutKeys(to);
 }

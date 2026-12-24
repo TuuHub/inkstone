@@ -17,7 +17,7 @@ const ICONS = { push: 'screen', bark: 'bell', hook: 'link' } as const;
 const nameOf = ({ kind, name }: Way) => (kind === 'push' ? sentence(name.split(' · ').reverse()) || t('Browser') : name);
 const iconOf = ({ kind, name }: Way) => (kind === 'push' && /iPhone|iPad|Android/u.test(name) ? 'phone' : ICONS[kind]);
 const WHY: Record<string, string> = {
-  demo: t('The demo sends no reminders'), inside: t('Only the owner can use this address'), there: t('It is there already'), many: t('There is no room for more'), url: t('Not an address'),
+  demo: t('The demo sends no reminders'), inside: t('Only the owner can use this address'), there: t('Already added'), many: t('Limit reached'), url: t('Not an address'),
 };
 const refused = (error: unknown) => {
   const why = error instanceof Refused ? WHY[error.message] : undefined;
@@ -43,7 +43,7 @@ export function Reminders() {
   const addHere = () => {
     if (wantsHome()) { say(t('Add Inkstone to your Home Screen first')); return; }
     void remindHere(asked.data?.key ?? '').then((made) => {
-      if (typeof made === 'string') { say(made === 'blocked' ? t('Notifications are blocked in this browser') : t('This browser cannot reach its push service'), { bad: true }); return; }
+      if (typeof made === 'string') { say(made === 'blocked' ? t('Notifications are blocked') : t('Push service unreachable'), { bad: true }); return; }
       setStill(true);
       load();
     }, refused);
@@ -56,7 +56,7 @@ export function Reminders() {
       load();
     } catch (error) { refused(error); }
   };
-  const test = ({ id }: Way) => void api.testWay(id).then(({ trouble }) => { say(trouble ? relay(trouble) : t('It got there'), { bad: Boolean(trouble) }); load(); }, failed);
+  const test = ({ id }: Way) => void api.testWay(id).then(({ trouble }) => { say(trouble ? relay(trouble) : t('Delivered'), { bad: Boolean(trouble) }); load(); }, failed);
   const drop = (way: Way) => void (way.here ? forgetHere().catch(() => undefined) : Promise.resolve()).then(() => api.dropWay(way.id)).then(load, failed);
 
   const offersHere = asked.data && (canPush() || wantsHome()) && !(here && still);
@@ -116,7 +116,7 @@ export function Reminders() {
         </Unfold>
         <Unfold open={secret !== null}>
           <div className="set-key" ref={showWhole}>
-            <p>{t('The key is shown only once')}</p>
+            <p>{t('Shown only once')}</p>
             <Copied name={t('Key')} text={secret ?? ''} />
             <div><Button kind="main" onClick={() => setSecret(null)}>{t('Done')}</Button></div>
           </div>

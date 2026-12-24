@@ -362,7 +362,8 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
     const { me, sight } = end;
     const answer = (reply: FromServer) => line.send(JSON.stringify(reply));
     if (message.type === 'hello') {
-      if (!(message.blocks >= BLOCKS)) {
+      // A page of a later version stays open when somebody goes back to this one.
+      if (message.blocks !== BLOCKS) {
         answer({ type: 'old' });
         line.close(4426, 'old');
         return;

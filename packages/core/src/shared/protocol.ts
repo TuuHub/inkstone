@@ -19,7 +19,9 @@ import type { Prefs } from './prefs.ts';
  * Raised whenever a text may hold something it could not before, or the log
  * may speak of a record a page has not heard of. An editor
  * takes what it does not know for damage and deletes it, so a page from before
- * then is sent for the new one instead of being given a text.
+ * then is sent for the new one instead of being given a text. A library keeps
+ * the highest that opened it, and a server that knows less leaves it alone: raise
+ * this as well for any change to the tables that an earlier server would damage.
  */
 export const BLOCKS = 11;
 
