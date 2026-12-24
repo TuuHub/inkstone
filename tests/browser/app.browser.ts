@@ -60,8 +60,9 @@ test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await page.reload();
   await expect(textOf(page)).toContainText('Some words.');
 
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await page.getByRole('button', { name: 'Publish', exact: true }).last().click();
+  await page.locator('.head').getByRole('button', { name: 'Publish', exact: true }).click();
+  // In the panel: until its own button is ready the one above is the only one of that name, and closes it.
+  await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.locator('.head').getByRole('button', { name: 'Live' })).toBeVisible();
   await page.goto('/read');
   await page.getByRole('link', { name: 'A quiet title' }).first().click();
@@ -330,7 +331,11 @@ test('a block that is dragged lands on the half it is let go over, also from the
     await page.mouse.down();
     const to = (await onto.boundingBox())!;
     await page.mouse.move(to.x + beside, to.y + to.height * part, { steps: 8 });
+    // A thin line where it would go, and what is dragged pales behind it without a frame.
+    await expect(page.locator('html')).toHaveAttribute('data-carried', 'away');
+    expect(await page.locator('.ed-dropcursor').evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(1);
     await page.mouse.up();
+    await expect(page.locator('html')).not.toHaveAttribute('data-carried');
   };
   // Straight up from the handle, which stands in the margin.
   await drag('Three', line('One'), 0.2, -30);
@@ -508,6 +513,37 @@ test('every list opens', async ({ inside: page }) => {
     await page.goto(at);
     await expect(page.getByRole('main')).not.toBeEmpty();
   }
+});
+
+test('a post is shared with somebody by name, and by link with a code', async ({ inside: page }) => {
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Share' }).click();
+  const panel = page.getByRole('dialog', { name: 'Share' });
+  const who = panel.getByRole('textbox', { name: 'Name or email' });
+  // The rest of the question comes with a name to ask it about.
+  await expect(panel.getByRole('button', { name: 'Invite' })).toHaveCount(0);
+  await who.fill('Lin');
+  await panel.getByRole('button', { name: 'Permission' }).click();
+  await page.getByRole('menuitemradio', { name: 'Comment' }).click();
+  await panel.getByRole('button', { name: 'Invite' }).click();
+  await expect(panel.getByText('Send this link to Lin')).toBeInViewport();
+  await expect(panel.getByRole('button', { name: 'Lin Comment' })).toBeVisible();
+  await expect(who).toHaveValue('');
+
+  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toHaveCount(0);
+  const link = panel.getByRole('button', { name: /^Anyone with the link/u });
+  await link.click();
+  await page.getByRole('menuitemradio', { name: 'Read' }).click();
+  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toBeInViewport();
+  await link.click();
+  const code = page.getByRole('menuitemcheckbox', { name: 'Access code' });
+  await code.click();
+  await expect(code).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(panel.getByRole('button', { name: 'Copy Access code' })).toBeVisible();
+  await link.click();
+  await page.getByRole('menuitemradio', { name: 'No access' }).click();
+  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toHaveCount(0);
 });
 
 test('what stands beside a post opens', async ({ inside: page }) => {

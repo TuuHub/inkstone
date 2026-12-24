@@ -171,7 +171,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const editor = useEditor({
     editable,
     extensions: React.useMemo(() => [
-      ...textNodes({ code: false, todo: t('To-do'), isAddress, starter: { dropcursor: { color: false, class: 'ed-dropcursor', width: 2 } } }),
+      ...textNodes({ code: false, todo: t('To-do'), isAddress, starter: { dropcursor: { color: false, class: 'ed-dropcursor', width: 1 } } }),
       Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()), onLanguage: (code) => { if (!bare) prefer({ code }); } }),
       CodeColours,
       Shared.configure({ document: doc }),
