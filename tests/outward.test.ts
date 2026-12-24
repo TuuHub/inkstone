@@ -7,6 +7,7 @@ import * as dns from 'node:dns/promises';
 
 import { fetchOut, isInside, leadsOut } from '#core/server/face.ts';
 import { sendOut } from '#core/server/hooks.ts';
+import { onlyTo } from '../demo/elsewhere.ts';
 
 const PROXIES = ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'];
 const kept = PROXIES.map((name) => [name, process.env[name]] as const);
@@ -133,6 +134,16 @@ describe('a name that changes what it says', () => {
       await expect(sendOut('https://two.test/', {}, '{}')).rejects.toThrow();
       expect(asked).toHaveLength(3);
     } finally { names.mockRestore(); out.mockRestore(); }
+  });
+
+  test('is known to the demo by the name, and not by the number that is called', async () => {
+    const names = answer('93.184.216.34');
+    const real = globalThis.fetch;
+    onlyTo([], async ({ href, host }) => (host === 'known.test' ? new Response(href) : null));
+    try {
+      expect(await (await fetchOut('https://known.test/feed?page=2', AbortSignal.timeout(3000), {}))?.response.text()).toBe('https://known.test/feed?page=2');
+      await expect(fetchOut('https://other.test/', AbortSignal.timeout(3000), {})).rejects.toThrow('does not ask other.test');
+    } finally { globalThis.fetch = real; names.mockRestore(); }
   });
 
   // `localhost.` stands for a name that says 93.184.216.34 first and 127.0.0.1 then. Link cards, `add_file`
