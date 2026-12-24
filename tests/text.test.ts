@@ -6,6 +6,7 @@ import { picturesIn, pictureIn, usedBefore, type Glimpse } from '../src/client/g
 import { codeInfo, withLanguage, withName } from '#text/info.ts';
 import { withFootnotes } from '#text/footnotes.ts';
 import { Texts } from '#core/server/text.ts';
+import { saidMaths } from '#text/maths.ts';
 
 const texts = new Texts([]);
 const blank = () => texts.read(new Y.Doc());
@@ -154,6 +155,11 @@ test('marks are not part of what a text says', () => {
   expect(texts.opening(node)).toBe('正文从这里开始');
   expect(texts.words(through('[!mood id=12]\n\n四个字啊').node)).toBe(4);
   expect(texts.opening(through('第一句。\n\n第二句。\n\nThird one.\n\nFourth.').node)).toBe('第一句。第二句。Third one. Fourth.');
+});
+
+test('a formula is said in the first lines too, in plain signs', () => {
+  expect(texts.opening(through('直径为 $d$ 的球，$mg = \\tfrac{1}{2} \\rho_a C_d A v^2$。得\n\n$$\nv = \\sqrt{2gh}\n$$\n\n取 $d = 2$ 毫米。').node)).toBe('直径为 d 的球，mg = 1/2 ρₐ C_d A v²。得 v = √(2gh) 取 d = 2 毫米。');
+  for (const [tex, said] of [['O(n^2 \\log n)', 'O(n² log n)'], ['x_{i+1} = x_i', 'xᵢ₊₁ = xᵢ'], ['d_{\\text{model}}', 'd_model'], ['\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)', '(QK^T/√dₖ)'], ['90^\\circ', '90°'], ['\\{a\\} \\subset \\mathbb{R}^n', '{a} ⊂ Rⁿ'], ['\\begin{matrix}1&2\\end{matrix}', '…'], ['\\unknown{x}', '…']]) expect(saidMaths(tex!)).toBe(said!);
 });
 
 test('footnotes are numbered by where they are first used, once there is a note', () => {

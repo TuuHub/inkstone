@@ -52,7 +52,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['write', t('Line height'), 'line height leading hangju 行高'],
   ['write', t('Line width'), 'line width measure hangkuan 版心'],
   ['write', t('First-line indent'), 'indent paragraph suojin 段落'],
-  ['write', t('Space between Chinese and Latin'), 'space pangu cjk latin jianju 盘古之白 空格'],
+  ['write', t('Chinese–Latin spacing'), 'space pangu cjk latin jianju 盘古之白 空格'],
   ['write', t('Focus mode'), 'focus zhuanzhu sentence paragraph typewriter scroll center daziji gundong 句子 段落 打字机 居中'],
   ['write', t('Floating tools'), 'formatting bar toolbar bubble plus insert handle drag fudong gongjulan 工具栏 格式 加号 拖动', t('Show@list')],
   ['write', t('Word count'), 'word count characters zishu 字符', t('Show@list')],

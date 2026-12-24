@@ -5,7 +5,6 @@ import { bodyId, MAIN, type Post } from '#core/shared/model.ts';
 import { builtIns, calledIn } from '#core/shared/templates.ts';
 import { t } from '#core/shared/words.ts';
 import { postMenu } from './actions.ts';
-import { Icon } from '#ui/icons.tsx';
 import { Head, useLarge } from './Head.tsx';
 import { titleOf, useGlimpses, useKeptPosts, useSettings, useStatus, useWorld } from './library.tsx';
 import { Link, to } from './route.ts';
@@ -63,7 +62,6 @@ function Part({ name, posts }: { name?: string; posts: Post[] }) {
       <ul className="tag-list">
         {posts.map((post) => (
           <li key={post.id} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
-            <Icon name={post.keptAs!} />
             <Link to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link>
             <span className="tag-slug" lang={post.lang}>{glimpses[bodyId(post, post.lang)]?.opening}</span>
             <Pop label={titleOf(post)} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>

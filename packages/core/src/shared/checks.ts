@@ -57,6 +57,8 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
     if (message) add('stop', post.lang, message, { field: ownKey(field.key) });
   }
 
+  // A translation leads to the same posts, and what is said of them once is enough.
+  const told = new Set<string>();
   for (const { lang, node, opening } of texts) {
     const main = lang === post.lang;
     const empty = isEmpty(node);
@@ -87,7 +89,8 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
     });
     if (bare.length) add('warn', lang, name(t('{n} picture has no alt text|{n} pictures have no alt text', { n: bare.length })), { at: bare[0] });
 
-    const waiting = library ? [...linkedIn(node, library.origin)].filter(([id]) => { const other = id === post.id ? undefined : library.posts(id); return other !== undefined && !other?.live; }) : [];
+    const waiting = library ? [...linkedIn(node, library.origin)].filter(([id]) => { const other = id === post.id ? undefined : library.posts(id); return !told.has(id) && other !== undefined && !other?.live; }) : [];
+    for (const [id] of waiting) told.add(id);
     if (waiting.length) add('warn', lang, name(t('{n} linked post is not published|{n} linked posts are not published', { n: waiting.length })), { at: waiting[0]![1] });
 
     if (post.visibility !== 'unlisted' && !post.noindex) {

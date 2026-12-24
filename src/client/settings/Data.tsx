@@ -15,7 +15,7 @@ import type { Imported, Shelf } from '../outside/import.ts';
 import { Group, SetRow as Row } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { late } from '../sync/renew.ts';
-import { Button, Menu, Pic, Pics, Pop, say, SwitchRow } from '../ui/ui.tsx';
+import { Button, Menu, NARROW, Pic, Pics, Pop, say, SwitchRow, useMedia } from '../ui/ui.tsx';
 import { bring } from './bring.ts';
 import { Backups } from './Copies.tsx';
 import { PhotoKey } from './PhotoKey.tsx';
@@ -98,6 +98,7 @@ const resultOf = (done: Imported, left: Shelf['left']): string => sentence([
 ]);
 
 function Import() {
+  const narrow = useMedia(NARROW);
   const files = React.useRef<HTMLInputElement>(null);
   const [shelf, setShelf] = React.useState<Shelf | null>(null);
   const [reading, setReading] = React.useState(false);
@@ -119,10 +120,10 @@ function Import() {
   };
   const pick = (accept: string, folder = false) => { const input = files.current!; input.accept = accept; input.webkitdirectory = folder; input.click(); };
   return (
-    <Group name={t('Import')} bare tail={<Ask of="transfer" />}>
+    <Group name={t('Import')} bare about={<Ask of="transfer" />}>
       <input ref={files} type="file" multiple hidden onChange={(event) => { const picked = [...event.target.files ?? []]; event.target.value = ''; void look(picked); }} />
       {shelf ? <Found shelf={shelf} onDone={(done) => { setSaid(resultOf(done, shelf.left)); setShelf(null); }} onLeave={() => setShelf(null)} /> : (
-        <Pics label={t('Import from')} inRow={4} tall={72}>
+        <Pics label={t('Import from')} inRow={narrow ? 3 : 5} tall={72}>
           {PLACES.map(([name, accept, path, folders]) => {
             const tile = (onPick: () => void, opens?: object) => <Pic
               key={name}
@@ -169,7 +170,7 @@ function Export() {
 function Runs() {
   const { data } = useQuery(ask.runs);
   return data && (
-    <Group name={t('Version')} tail={<Ask of="server" at={t('Update')} />}>
+    <Group name={t('Version')} about={<Ask of="server" at={t('Update')} />}>
       <Row name={data.now} icon="tag">
         {data.newer
           ? <Button kind="plain" onClick={() => void window.open(data.newer!.url, '_blank', 'noopener')}>{t('{version} is out', { version: data.newer.version })}<Icon name="out" /></Button>

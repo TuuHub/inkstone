@@ -49,6 +49,8 @@ export const seesPost = (reach: Pick<Reach, 'spaces' | 'places'>, { id, space }:
 
 const lends = ({ places }: Reach, id: string, need: Permission | Ability) => Object.hasOwn(places, id) && may({ may: places[id]!.may, without: [] }, need);
 export const mayIn = (reach: Reach, need: Permission | Ability, space: string): boolean => (within(reach, space) && may(reach, need)) || lends(reach, space, need);
+/** The most they may do in a space, by their level or by what was shared of it. */
+export const levelIn = (reach: Reach, space: string): Permission => LEVELS.findLast((level) => mayIn(reach, level, space)) ?? 'read';
 export const mayAt = (reach: Reach, need: Permission | Ability, { id, space }: There): boolean => mayIn(reach, need, space) || lends(reach, id, need);
 /** Whether there is any place where they may. */
 export const maySome = (reach: Reach, need: Permission | Ability): boolean =>

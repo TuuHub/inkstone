@@ -6,7 +6,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import type { CalloutColor } from './cards.ts';
 import { CJK } from '../../tiptap/src/cjk.ts';
-import { placed } from './maths.ts';
+import { placed, saidMaths } from './maths.ts';
 import { parseMusicDirective, type SongSource } from './songs.ts';
 import { REFERENCES } from './paper.ts';
 
@@ -373,12 +373,16 @@ export function countWords(text: string): number {
   return text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}])+(?:['’.-](?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}])+)*/gu)?.length ?? 0;
 }
 
+const withMaths = (node: JSONContent): JSONContent => (node.type === 'math' ? { type: 'text', text: saidMaths(String(node.attrs?.tex ?? '')) } : node.content ? { ...node, content: node.content.map(withMaths) } : node);
 /** The first lines a reader gets, for lists and search results. */
 export function openingOf(node: ProseMirrorNode, length = 120): string {
   let text = '';
   node.forEach((block) => {
-    if (text.length >= length || block.type.name !== 'paragraph') return;
-    const line = plainText(block.toJSON() as JSONContent);
+    if (text.length >= length) return;
+    // Between two lines that are said, the formula they speak of.
+    if (block.type.name === 'equation' && text) text += `${saidMaths(String(block.attrs.tex))} `;
+    if (block.type.name !== 'paragraph') return;
+    const line = plainText(withMaths(block.toJSON() as JSONContent));
     // Notes and marks are not where a text begins, nor do references say anything here.
     if (!/^\s*\[(?:\^[^\]]+\]:|![a-z][\s\S]*\]\s*$)/iu.test(line)) text += `${line.replace(/\[\^[^\]]+\]/gu, '')} `;
   });

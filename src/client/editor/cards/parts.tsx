@@ -11,7 +11,7 @@ import { t } from '#core/shared/words.ts';
 import { isLocal, picturePart, pictureTrouble, pictureUrl, subscribeFiles } from '../../sync/files.ts';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { nameFor, paperOf } from '../maths.ts';
-import { isReturned } from '../place.ts';
+import { isUntouched } from '../place.ts';
 
 /** Where to show a file from, and what is the matter with it. */
 export function useFile(src: string): { url: string | null; waiting: string | null; trouble: string | null } {
@@ -150,7 +150,7 @@ function isNew(field: HTMLElement): boolean {
   const text = field.closest('.ProseMirror');
   if (!text || document.activeElement !== text) return !text;
   // The caret was only put back where it was, which may well be here.
-  if (isReturned(text)) return false;
+  if (isUntouched(text)) return false;
   const { anchorNode, anchorOffset = 0 } = window.getSelection() ?? {};
   const blocks = [...text.children];
   const caret = anchorNode === text ? anchorOffset : blocks.findIndex((block) => block.contains(anchorNode ?? null));
@@ -158,7 +158,9 @@ function isNew(field: HTMLElement): boolean {
 }
 /** What is new asks to be filled in at once. What was there before must not lead whoever opens the text into it, or go away when they leave it. */
 export function useAtOnce(field: React.RefObject<HTMLElement | null>, always = false): void {
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
+    // Somebody else put it in. Asked at once: with the next letter written here it could no longer be told.
+    if (!always && isUntouched(field.current?.closest('.ProseMirror') ?? null)) return undefined;
     // A frame later: the text takes the focus back while the menu closes.
     const frame = requestAnimationFrame(() => { if (field.current && (always || isNew(field.current))) field.current.focus({ preventScroll: true }); });
     return () => cancelAnimationFrame(frame);

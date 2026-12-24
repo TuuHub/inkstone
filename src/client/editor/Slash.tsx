@@ -15,7 +15,7 @@ import { insertBlock } from './blocks.ts';
 import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
 import { useMore } from '../ui/ui.tsx';
-import { useFloating } from './floating.ts';
+import { TO_WRITE_OVER, useFloating } from './floating.ts';
 
 // The insert menu. Own plugin rather than a stock suggestion because of what a
 // Chinese keyboard does: `/` arrives as 、, the query arrives as half-typed
@@ -77,6 +77,18 @@ function ownItems({ all, grammar, code }: Blocks): SlashItem[] {
       id: `mark-${name}`, own: true, label, words: [name, ...words], icon: mark(name),
       run: (editor) => {
         const { paragraph, blockquote } = editor.schema.nodes;
+        // A quote says nothing of what goes into it, so it begins as its example, and the first letter typed takes the place of that.
+        const shown = kind === 'inline' && !needs.length ? block?.example?.match(/^(\[![^\]\n]*\] ?)([^]+)/u) : null;
+        if (shown) {
+          const { hardBreak } = editor.schema.nodes;
+          const lines = shown[2]!.trim().split('\n').flatMap((said, index) => [...(index ? [hardBreak!.create()] : []), ...(said ? [editor.schema.text(said)] : [])]);
+          editor.chain().command(insertBlock(blockquote!.create(null, paragraph!.create(null, [editor.schema.text(shown[1]!), ...lines])))).command(({ tr }) => {
+            const { $from } = tr.selection;
+            tr.setSelection(TextSelection.create(tr.doc, $from.start() + shown[1]!.length, $from.end())).setMeta(TO_WRITE_OVER, true);
+            return true;
+          }).run();
+          return;
+        }
         const line = paragraph!.create(null, editor.schema.text(`${opening}${asks ? '' : needs.slice(1).join('')}]`));
         const node = kind === 'inline' ? blockquote!.create(null, line) : line;
         editor.chain().command(insertBlock(node)).command(({ tr }) => {

@@ -3,6 +3,9 @@
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
 import * as React from 'react';
 
+/** On a transaction whose selection is an example: the next letter takes its place, and no bar comes for it. */
+export const TO_WRITE_OVER = 'toWriteOver';
+
 export interface FloatingOptions {
   open: boolean;
   /** Where to point, in viewport coordinates. Read again on every scroll and resize. */

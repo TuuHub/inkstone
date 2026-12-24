@@ -11,7 +11,7 @@ Settings, Blocks. Say what you would like, "a book with its cover, author and a 
 - **A coding agent** can keep it as a skill: `/api/blocks/skill` on your Inkstone is the file.
 - **In Inkstone itself**, when it has a model to ask ([`ASK_URL`](server.md#settings-from-outside)).
 
-To make one yourself, press **By hand** and choose how it is written. A file from somebody else goes in with **Import from a file**, or pasted on this page.
+To make one yourself, press **Blank** and choose how it is written. A file from somebody else goes in with **Import**, or pasted on this page.
 
 ## Change a block
 

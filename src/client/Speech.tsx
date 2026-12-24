@@ -44,7 +44,7 @@ export const READ_NAMES: Record<(typeof READS)[number], [string, IconName]> = {
 const MANNERS: [string, string][] = [
   [t('Calm@style'), t('Calm in tone and unhurried, with short pauses between sentences.')],
   [t('Friendly@style'), t('Warm and natural at a moderate pace, as if talking with a friend.')],
-  [t('Storytelling@style'), t('In a low, gentle voice, the way a story is told.')],
+  [t('Story@style'), t('In a low, gentle voice, the way a story is told.')],
   [t('News@style'), t('Clearly articulated, slightly fast, neutral in tone.')],
 ];
 
@@ -116,7 +116,7 @@ function Service({ settings: { choice, keys, owner, models: { lines, fixed } } }
 }
 
 const Key = ({ maker, there }: { maker: Maker; there: boolean }) => (
-  <KeyRow name="API Token" there={there ? t('Set@key') : null} placeholder={maker === 'custom' ? t('Optional@key') : t('Enter API token')} onSave={(key) => api.setSpeechKey(maker, key).then((now) => heard(ask.speech, now))} />
+  <KeyRow name="API Token" there={there ? t('Set@key') : null} placeholder={maker === 'custom' ? t('Optional@key') : t('Paste here')} onSave={(key) => api.setSpeechKey(maker, key).then((now) => heard(ask.speech, now))} />
 );
 
 // --- How it sounds -----------------------------------------------------------------------
