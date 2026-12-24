@@ -31,6 +31,7 @@ test('a text is found by its words, with the title helping', () => {
   expect(hit('half stew late', over)?.text?.words).toBe('half');
   expect(hit('winter', over)).toEqual({ named: false, rank: 3 });
   expect(hit('o', over)).toBeNull();
+  expect(hit('雨', { names: '出门', text: '早上下了一场雨。' })?.text?.words).toBe('雨');
   // Written as it is in the text, and not as it was typed.
   expect(hit('cook half', over)?.text?.words).toBe('Cook half');
 });
@@ -40,6 +41,11 @@ test('what is around a find has no half words', () => {
   expect(aroundOf(text, text.indexOf('tomatoes'), 8)).toBe('…depends on the tomatoes, and those of December are not like those of…');
   const words = '早上下了一场雨，到中午才停，我们把伞收起来，沿着河走到了桥的另一头，又回来。';
   expect(aroundOf(words, words.indexOf('桥'), 1)).toContain('桥的另一头');
+});
+
+test('what is around a find has nothing in it that is only for a block', () => {
+  expect(aroundOf('[!map at="121.560,31.328"] 下雨照常', 27, 1)).toBe('…下雨照常');
+  expect(aroundOf('回屋烤火 --- 07:30 被雨声吵醒 --- 11:20', 18, 1)).toBe('…烤火 07:30 被雨声吵醒 11:20');
 });
 
 test('a large library is looked through quickly', () => {

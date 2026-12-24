@@ -19,14 +19,12 @@ export const PLAYED: Record<string, { author: string; zh: string; en: string; em
 };
 export const nameOf = (id: string, lang: 'zh' | 'en'): string => (lang === 'zh' ? `${PLAYED[id]!.zh}（演示）` : `${PLAYED[id]!.en} (demo)`);
 
-export const SETTINGS_HERE: Partial<SettingsFields> = {
-  name: 'Rain Check', languages: ['zh', 'en'], music: true, credits: true, comments: true,
-  authors: [
-    { id: 'demo-yan', name: '阿檐', url: '', avatar: '', bio: '写去过的地方和做过的菜。', person: 'owner' },
-    { id: 'demo-moss', name: 'Moss Keller', url: 'https://example.com/moss', avatar: '', bio: 'Runs on Wednesdays.' },
-  ],
-};
-export const OWNER_HERE = { name: '阿檐', email: 'yan@example.com', avatar: 'cat-face.jpg' };
+export const SETTINGS_HERE: Partial<SettingsFields> = { name: 'Rain Check', languages: ['zh', 'en'], music: true, credits: true, comments: true };
+export const authorsHere = (lang: 'zh' | 'en'): SettingsFields['authors'] => [
+  { id: 'demo-yan', name: OWNER_HERE[lang], url: '', avatar: '', bio: lang === 'zh' ? '写去过的地方和做过的菜。' : 'Writes about places and dinners.', person: 'owner' },
+  { id: 'demo-moss', name: 'Moss Keller', url: 'https://example.com/moss', avatar: '', bio: lang === 'zh' ? '每周三跑步。' : 'Runs on Wednesdays.' },
+];
+export const OWNER_HERE = { zh: '阿檐', en: 'Yan', email: 'yan@example.com', avatar: 'cat-face.jpg' };
 
 /** By the folder their posts are in. `en`: its name for whoever reads English. */
 export const SPACES: Record<string, { id: string; en?: string; set: Partial<SpaceFields> }> = {

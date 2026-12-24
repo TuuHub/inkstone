@@ -9,7 +9,7 @@ import { t } from '#core/shared/words.ts';
 import { postMenu } from './actions.ts';
 import { Icon } from '#ui/icons.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';
-import { Dot, useStanding, useStandingWords } from './parts.tsx';
+import { StandingMark, useStanding } from './parts.tsx';
 import { Link, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { byHeight, drag, notesIn, place, useDrop } from './spaces.tsx';
@@ -39,7 +39,6 @@ export function Contents({ space, under = '', number = '', depth = 0 }: { space:
 function Chapter({ post, space, number, depth }: { post: Post; space: Space; number: string; depth: number }) {
   const world = useWorld();
   const standing = useStanding(post);
-  const words = useStandingWords(post);
   const needs = useNeeds().get(post.id) ?? [];
   const drop = useDrop((id, where) => place(world, id, post, where), byHeight);
   return (
@@ -47,14 +46,13 @@ function Chapter({ post, space, number, depth }: { post: Post; space: Space; num
       <span className="chapter-number">{number}</span>
       <h3 className="entry-title">
         <Link to={to.post(post.id)} lang={post.lang} onDragStart={(event) => drag(event, post)}>{titleOf(post)}</Link>
-        {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" small /></span>}
-        {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" small /></span>}
-        {post.shared && <span className="entry-mark" title={t('Shared')}><Icon name="link" small /></span>}
+        {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" /></span>}
+        {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" /></span>}
+        {post.shared && <span className="entry-mark" title={t('Shared')}><Icon name="link" /></span>}
       </h3>
       <div className="entry-foot">
         <Waiting post={post} needs={needs} known={standing === 'news'} />
-        {/* Out and settled is how it should be, and its mark says enough. */}
-        {tellsState(space) && <span className="entry-state" data-state={standing} title={words}><Dot state={standing} />{standing !== 'live' && <span>{words}</span>}</span>}
+        {tellsState(space) && <StandingMark post={post} known={standing === 'live'} />}
       </div>
       <span className="entry-more">
         <Pop label={titleOf(post)} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>

@@ -9,7 +9,7 @@ import type { House } from '../app.ts';
 import { borrow, WEAR, type Said } from '../borrow.ts';
 import { feedOf, latest, mapOf } from '../feed.ts';
 import { shownBy } from '../pages.ts';
-import { scriptsFor, FOLLOW, renderList, renderPost } from '../reader.ts';
+import { scriptsFor, FOLLOW, renderList, renderNothing, renderPost } from '../reader.ts';
 import type { Published } from '../release.ts';
 import { isKind } from '../sheets/index.ts';
 import { asSheet } from './posts.ts';
@@ -30,7 +30,7 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
   const PAGE = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   const XML = (type: string) => ({ 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
   const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, { status, headers: { ...PAGE, ...headers } });
-  const nothing = () => html('<!doctype html><title>404</title>404', 404);
+  const nothing = (settings = store.settings, home = `${config.origin}/read`) => html(renderNothing(settings, home), 404);
   /** `led`: takes the ids of the posts it leads to. */
   const whole = (published: Published, led?: Set<string>) => outside(cards.give(shelf.give(published, { draws: new Set() })), undefined, led);
   function show(published: Published, lang: string): Response {
@@ -73,10 +73,10 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
     if (slug === MAP) return list(MAP, XML('application/xml'), () => mapOf(releases.listed(id)));
     const whose = out.whose(slug, id);
     const post = whose === null ? null : out.get(whose)!;
-    if (!post) return nothing();
+    if (!post) return nothing(settings(), home);
     if (post.slug !== slug) return new Response(null, { status: 301, headers: { Location: `${home}/${encodeURIComponent(post.slug)}${lang ? `/${encodeURIComponent(lang)}` : ''}`, 'Cache-Control': 'no-cache' } });
     const said = lang ?? post.lang;
-    if (!Object.hasOwn(post.texts, said)) return nothing();
+    if (!Object.hasOwn(post.texts, said)) return nothing(settings(), home);
     return ready.open(request, `post ${post.id} ${said}`, (posts) => given(id, posts ?? []), () => {
       const led = new Set([post.id]);
       const shown = whole(releases.whole(post.id, id)!, led);
@@ -88,6 +88,7 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
     // Sites other than the first stand under a name of their own.
     .get('/read/:space{~[^/]+}/:slug?/:lang?', ({ req }) => read(req.raw, req.param('space').slice(1), req.param('slug'), req.param('lang')))
     .get('/read/:slug?/:lang?', ({ req }) => read(req.raw, MAIN, req.param('slug'), req.param('lang')))
+    .get('/read/*', () => nothing())
     // A post by the key to it, as the reader will show it once it is out.
     .get('/draft/:key/:lang?', async ({ req }) => {
       const as = req.query('as');

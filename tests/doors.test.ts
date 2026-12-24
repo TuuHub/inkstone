@@ -82,7 +82,12 @@ test('an address that is not there, and one that is asked in a way it does not k
   expect((await ask('/api/nothing', 'POST', {})).status).toBe(404);
   const wrong = await ask('/api/storage', 'PATCH', {});
   expect([wrong.status, wrong.headers.get('allow')]).toEqual([405, 'GET, HEAD, PUT, DELETE']);
-  expect((await ask('/read/no-such-post')).status).toBe(404);
+  // A reader who is lost gets the way back.
+  for (const path of ['/read/no-such-post', '/read/a/b/c', '/read/~nowhere']) {
+    const lost = await ask(path);
+    expect([path, lost.status, lost.headers.get('cache-control')]).toEqual([path, 404, 'no-store']);
+    expect(await lost.text()).toMatch(/<h1>404<\/h1><p class="meta"><a href="[^"]+\/read">/u);
+  }
   expect((await ask('/p/abc')).status).toBe(200);
   // Nobody who wants a picture is helped by the app's page.
   for (const path of ['/media', '/media/none.png', '/media/a/b.png', '/widget', '/draft', '/n']) expect([path, (await ask(path)).status]).toEqual([path, 404]);

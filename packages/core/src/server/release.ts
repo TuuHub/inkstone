@@ -92,6 +92,9 @@ const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node
 
 export class Releases {
   private watching = new Map<string, AbortController>();
+  /** Counts what is asked for, and holds for each post which of it was done last. */
+  private asked = 0;
+  private done = new Map<string, number>();
   private over = false;
   /** Hears of each release that has reached readers. */
   onLive: (release: Release) => void = () => undefined;
@@ -177,8 +180,10 @@ export class Releases {
    * What goes out is what whoever asked for it had before them, and not the
    * half of a sentence somebody else is at. Null for a note: those stay in.
    * `behind`: what they had is too old to be told, so they have to look again.
+   * `still`: whether it is wanted yet, once everything for it is there.
    */
-  async publish(id: string, by: string, seen: Sighting = {}): Promise<{ release: string } | { issues: Issue[] } | { behind: true } | null> {
+  async publish(id: string, by: string, seen: Sighting = {}, still = () => true): Promise<{ release: string } | { issues: Issue[] } | { behind: true } | null> {
+    const turn = this.asked += 1;
     const now = this.outgoing(id);
     const post = now && seen.fields ? { ...now, ...Object.fromEntries(Object.entries(seen.fields).filter(([key]) => isField('post', key))) }
       : now && seen.sync !== undefined ? this.store.then('post', id, seen.sync) : now;
@@ -187,12 +192,16 @@ export class Releases {
     if (texts.some(({ gone }) => gone)) return { behind: true };
     await this.ready(post, texts);
     // While others were asked it may have been moved to where nothing goes out from.
-    if (!this.outgoing(id)) return null;
+    const here = this.outgoing(id);
+    if (!here || !still()) return null;
+    // What was asked for after this and is done already has the last word. Null when that was to take it back.
+    if ((this.done.get(id) ?? 0) > turn) return here.live && { release: here.live.release };
     const issues = checkPost(post, texts, this.shelf.now.grammar, this.fields(post)).filter((issue) => issue.level === 'stop');
     if (issues.length) return { issues };
     const before = isListed(now);
     const stood = this.addresses(id);
     const asker = this.store.get('post', id)!.asked?.by;
+    this.done.set(id, turn);
     const { release, url } = this.record(post, texts, by);
     this.begin(release, { post: id, space: post.space, kind: 'publish', by, url, before, ...(asker && asker !== by ? { asker } : {}) });
     if (this.addresses(id) !== stood) this.tell(this.out.leadingTo(id));
@@ -351,6 +360,7 @@ export class Releases {
   }
 
   unpublish(id: string, by: string): { release: string } | null {
+    this.done.set(id, this.asked += 1);
     const post = this.store.get('post', id);
     if (!post?.live) return null;
     const release = newId();
@@ -435,6 +445,8 @@ export class Releases {
     const site = this.siteOf(release);
     const name = post?.title || post?.slug || release.post;
     const trouble = await this.outlets.send(site, [release.post], `${release.kind === 'publish' ? 'Publish' : 'Unpublish'}: ${name}`) ?? await this.call(site, { event: release.kind, release: release.id, post: { id: release.post, slug: post?.slug ?? '', url: release.url } });
+    // Another took its place while the site was told, and says how it goes from here.
+    if (this.store.get('release', release.id)?.state === 'replaced') return;
     if (trouble) this.settle(release.id, 'failed', trouble);
     else await this.watch(release);
   }

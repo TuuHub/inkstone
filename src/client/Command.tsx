@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { isLent, MAIN, langsOf, postOfBody, type Post } from '#core/shared/model.ts';
+import { saidMaths } from '#core/shared/text/maths.ts';
 import { t, titled } from '#core/shared/words.ts';
 import { seek } from './FindBar.tsx';
 import { newTitled } from './conventions.tsx';
@@ -29,6 +30,12 @@ interface Act extends Choice { words: string; name: IconName; run: () => void }
 
 /** What is on the panel of a space. The first site always goes out. */
 const MANNERS = [t('Publish to site'), t('Manual order'), t('Writing status'), t('Start from template'), t('Writing conventions')];
+
+/** What the page of a post can do too. It has buttons for it, so it is only there for whoever asks by name. */
+const ON_POST: [id: string, icon: IconName, words: string][] = [
+  ['publish', 'upload', 'publish fabu'], ['preview', 'eye', 'preview yulan'], ['export', 'down-tray', 'export download daochu xiazai 下载'],
+  ['history', 'clock', 'versions history banben lishi'], ['panel', 'panel', 'properties fields shuxing ziduan 字段'], ['speech', 'wave', 'speech listen langdu'],
+];
 
 export function Command({ onClose }: { onClose: () => void }) {
   const world = useWorld();
@@ -60,6 +67,11 @@ export function Command({ onClose }: { onClose: () => void }) {
           },
         })),
       ...(find ? [{ id: 'find', keys: KEYS.find, name: 'search', label: writes ? t('Find and replace') : find.label, words: 'find search replace chazhao tihuan sousuo 查找 替换', run: () => find.run?.() } satisfies Act] : []),
+      ...(!words ? [] : ON_POST.flatMap(([id, name, also]): Act[] => {
+        const item = onPage(id);
+        if (!item || item.disabled) return [];
+        return (item.more ?? [item]).map((one) => ({ id: `post-${id}-${one.id}`, name, keys: one.keys, label: one === item ? item.label : `${item.label} › ${one.label}`, words: also, run: () => one.run?.() }));
+      })),
       ...(!placed ? [] : [{ id: 'copy', keys: KEYS.copy, name: 'copy', label: t('Copy link'), words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act]),
       ...(!writes || !placed ? [] : [{ id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
       { id: 'list', keys: KEYS.unlisted, name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : here.visibility === 'page' ? t('Make a post') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,
@@ -100,7 +112,7 @@ export function Command({ onClose }: { onClose: () => void }) {
         // Only what is new: with a thousand of them, reading all for each that comes in would never end.
         if (rev !== null && seen.current.get(body)?.rev === rev) continue;
         // A space where a block ends, or two words would be one.
-        const text = await sync.glance(body, (doc) => { const node = read(doc); return node.textBetween(0, node.content.size, ' ', ' '); });
+        const text = await sync.glance(body, (doc) => { const node = read(doc); return node.textBetween(0, node.content.size, ' ', (leaf) => (leaf.type.name === 'math' ? saidMaths(String(leaf.attrs.tex)) : ' ')); });
         seen.current.set(body, { rev, text });
         if (!current) return;
       }
@@ -134,8 +146,8 @@ export function Command({ onClose }: { onClose: () => void }) {
   const make = room && words.length > 1 && !inTitle.length && !beginsAs(world, room.id) ? { id: 'make', icon: <Icon name="compose" />, label: t('New post: {title}', { title: query.trim() }), group: t('Actions') } satisfies Choice : null;
   const actions = acts.filter((act) => !words || `${act.label} ${act.words}`.toLowerCase().includes(words));
   const choices: Choice[] = [
-    ...(words ? [] : actions.slice(0, here ? 5 : 1).map((act) => ({ ...act, group: here ? titleOf(here) : t('Actions') }))),
-    ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: post.slug, group: t('Posts') })),
+    ...(words ? [] : actions.slice(0, here ? 5 : 1).map((act) => ({ ...act, ...(here && { group: titleOf(here) }) }))),
+    ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: words && !titleOf(post).toLowerCase().includes(words) ? post.slug : undefined, group: t('Posts') })),
     ...inText.slice(0, 12).map(({ post, hit: { text } }) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: text?.around ?? post.slug, group: t('Text') })),
     ...(words ? actions : actions.slice(here ? 5 : 1)).map((act) => ({ ...act, group: t('Actions') })),
     ...(make ? [make] : []),

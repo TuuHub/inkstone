@@ -72,6 +72,15 @@ test('the worker shows what offline mode kept, and asks the network where there 
   expect(await (await near.ask('https://images.unsplash.com/photo-1?w=48', { destination: 'image' }))!.text()).toBe('from there');
 });
 
+test('without a line a small picture is the whole one, where that is here', async () => {
+  const kept = worker({ offline: { '/media/a.jpg': 'whole' } });
+  expect(await (await kept.ask('https://here.example/media/a.jpg?w=480'))!.text()).toBe('whole');
+  const seen = worker();
+  seen.shelves.get('media')!.set('/media/b.jpg', new Response('seen'));
+  expect(await (await seen.ask('https://here.example/media/b.jpg?w=480'))!.text()).toBe('seen');
+  await expect(seen.ask('https://here.example/media/c.jpg?w=480')).rejects.toThrow('no line');
+});
+
 test('a new page is kept once all its code is, and until then the one before it stays', async () => {
   let line = 1;
   const page = '<div id="root"></div><script src="/assets/new-1.js"></script><link rel="later" href="/assets/new-2.js">';

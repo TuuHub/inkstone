@@ -406,7 +406,14 @@ export function start(config: Config, { folder = DATA, db = openDatabase(join(fo
     }),
     websocket: sockets,
   });
-  app.resume();
+  try {
+    app.resume();
+  } catch (error) {
+    // Whoever starts another in its place needs the port.
+    app.close();
+    void server.stop(true);
+    throw error;
+  }
   const clock = setInterval(() => void app.keepTime().catch((error: unknown) => console.error('schedule', error)), 1000);
   // Texts are read for their words while nobody waits for them, and those that were written in every now and then.
   const reader = setInterval(() => app.words.readOn(READ_MS), READ_EVERY_MS);

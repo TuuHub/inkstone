@@ -89,7 +89,7 @@ $$ {#eq:rate}
 
 : WMT 2014 的 BLEU 分数，越高越好 {#tbl:bleu}
 
-如 [@tbl:bleu] 所示，大模型在两项任务上都超过了此前的单个模型。
+如[@tbl:bleu] 所示，大模型在两项任务上都超过了此前的单个模型。
 
 ```bibtex references
 @inproceedings{vaswani2017,
