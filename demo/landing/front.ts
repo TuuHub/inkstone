@@ -47,7 +47,8 @@ export async function openFront(pages: Pages): Promise<Front> {
   /** What is seen first comes in the page. What is written further down is there by the time somebody comes to it. */
   const faces = (tongue: Tongue) => {
     const inside = (name: string) => `data:font/woff2;base64,${readFileSync(join(HERE, name)).toString('base64')}`;
-    const [latin, han] = ['U+0-1FFF,U+2010-206F', 'U+2E80-9FFF,U+FF00-FFEF'];
+    // Marks of quotation are as wide as a letter in Chinese.
+    const [latin, han] = [tongue === 'zh' ? 'U+0-1FFF,U+2010-201B,U+201E-206F' : 'U+0-1FFF,U+2010-206F', 'U+201C-201D,U+2E80-9FFF,U+FF00-FFEF'];
     return [
       face('plain latin', inside('latin-plain.woff2'), latin, '400 600'),
       face('large latin', (tongue === 'en' ? inside : asset)('latin-large.woff2'), latin),

@@ -1,10 +1,10 @@
 // What the first page says. One small text runs through all of it: somebody
-// writes it, friends finish it, an agent finds the mistake in it, and it goes
-// out. It is the one that the demo opens with (posts/fog.md, colleague.ts), so
-// whoever comes in goes on where this ends.
+// writes it, those who are in it come and say their own lines, an agent finds what
+// does not add up, and it goes out. It is the one that the demo opens with
+// (posts/lake.md, colleague.ts), so whoever comes in goes on where this ends.
 
 export type Tongue = 'en' | 'zh';
-export type Who = 'you' | 'bea' | 'dot';
+export type Who = 'you' | 'mate' | 'guest';
 /** What is written in one go, and by whom. `wrong` is what the agent finds, and `right` what it puts there. */
 export type Part = [who: Who, words: string] | { wrong: string; right: string };
 
@@ -19,34 +19,44 @@ export const WORDS = {
     go: '开始体验', going: '正在打开', further: '继续下滑', full: '现在人太多了，请稍后再试', failed: '无法打开，请重试',
     docs: '文档', host: '自己部署',
     acts: {
-      write: { title: ['随心记下'], about: '打开就能写，断网也能写' },
-      friends: { title: ['和喜欢的人写'], about: '你起个头，朋友接着写' },
+      write: { title: ['随心记下'], about: '打开就能写，断网也不丢字' },
+      friends: { title: ['和喜欢的人写'], about: '发个链接，就能一起写' },
       agents: { title: ['和 AI Agent 写'], about: '它提建议，改不改由你决定' },
       publish: { title: ['随手发布'], about: '按一下，就在你自己的网站上' },
     },
+    /** From 張岱, 陶庵夢憶. He went alone, he says, and there are two or three in the boat. */
     text: {
-      title: '进山的第一天',
+      title: '湖心亭看雪',
       lines: [
-        [['you', '早上六点，雾还没散。我们沿着溪水上山，谁都没说话，只听见松针在脚下响。']],
-        [['you', '单程三公里，原路返回，一共'], { wrong: '五', right: '六' }, ['you', '公里。']],
-        [['you', '山顶有一家小店，卖热豆浆，烫得拿不住。年糕喝了两碗。'], ['dot', '其实是三碗。']],
-        [['you', '下山的时候，'], ['bea', '雾散了，原来山一直都在。']],
+        [['you', '大雪三日，湖中人鸟声俱绝。余拏一小舟，'], { wrong: '独', right: '同' }, ['you', '往湖心亭看雪。']],
+        [['you', '湖上影子，惟长堤一痕、湖心亭一点，与余舟一芥、舟中人两三粒而已。']],
+        [['you', '到亭上，有两人铺毡对坐，见余，大喜曰：'], ['guest', '“湖中焉得更有此人！”']],
+        [['you', '及下船，舟子喃喃曰：'], ['mate', '“莫说相公痴，更有痴似相公者！”']],
       ] as Part[][],
     },
-    names: { bea: '桃子', dot: '可乐' },
-    advice: { who: 'Claude', why: '去三公里，回三公里，加起来是六公里', take: '接受', taken: '已接受' },
-    /** What they say beside their hands: at first, and once the mistake is mended. */
-    says: { bea: '结尾我来写', dot: '两碗？不止吧', claude: '这里算错了', chatgpt: '我也算了，是六', first: '我先看出来的', too: '我也看出来了', press: '快按！' },
+    /** What whoever reads this may put under it. */
+    yours: '你也写一句',
+    names: { mate: '船夫', guest: '金陵人' },
+    advice: { who: 'Claude', why: '舟中人有两三粒，不止他一个', take: '接受', taken: '已接受', leave: '不改' },
+    /** What they say beside their hands: when they come, and once it is settled. */
+    says: {
+      mate: '独往？那我呢？', guest: '来，喝一杯', claude: '“独往”好像不对', chatgpt: '船夫也算一个人', press: '快按！',
+      taken: { mate: '这还差不多', claude: '改好了', chatgpt: '严谨' },
+      left: { mate: '行，我不是人', claude: '听你的', chatgpt: '也对，他写的是心境' },
+      barred: { mate: '不让我写？', guest: '那我看看' },
+      reads: '我这儿夏天，三十五度',
+    },
+    net: { cut: '断网试试', off: '已断网，照样写', join: '连上网络', back: '已同步' },
+    share: { copy: '共享', copied: '链接已复制', write: '能写', read: '只能看' },
     you: '你', readers: ['墨尔本', '东京', '里斯本', '成都', '蒙特利尔'],
     publish: '发布', published: '已发布',
-    site: { address: '你的网站.com', nav: ['文章', '关于'], by: '阿檐、桃子和可乐', photo: '雾里露出的一座山' },
+    site: { address: '你的网站.com', path: '/湖心亭看雪', name: '西湖小记', nav: ['文章', '关于'], by: ['张岱、船夫和金陵人', '刚刚'], excerpt: '天与云与山与水，上下一白。', about: '你的域名，你的主题', looks: { essay: '随笔', blog: '博客', photos: '摄影' }, photo: '雾里露出的一座山' },
     kinds: { title: ['一条笔记', '一篇论文'], about: '博客、日记、作业、请柬，都在这里写' },
-    /** 1360 J for each cubic metre, to evaporate it, and 50 W on each square metre. */
     paper: {
-      title: '山谷里的雾什么时候散', by: '阿檐 · Wren',
-      about: '夜里的雾，要等太阳把山谷晒暖了才散。雾越厚，等得越久。',
-      leads: [['雾厚 '], ['h', 1], ['，每立方米要 '], ['Q', 1], [' 的热才散，阳光每秒带来 '], ['F', 1], ['。要等的时间是']] as [string, 1?][],
-      table: [['雾的厚度', '50 m', '100 m', '200 m'], ['要等多久', '23 分钟', '45 分钟', '91 分钟']],
+      title: '舟中究竟几人', by: '林妍 · 陈思远',
+      about: '张岱说自己“独往”，又说“舟中人两三粒”。到底几个人？',
+      leads: [['船长 '], ['L', 1], ['，每米坐 '], ['n', 1], [' 个人。一共是']] as [string, 1?][],
+      table: [['船上', '张岱', '船夫', '书童'], ['原文', '余', '舟子', '没写']],
     },
     privacy: '隐私政策', maker: '由 {maker} 创造',
   },
@@ -58,32 +68,42 @@ export const WORDS = {
     go: 'Try it', going: 'Opening', further: 'Keep scrolling', full: 'Too many visitors right now, try again later', failed: 'Did not open, try again',
     docs: 'Docs', host: 'Host it yourself',
     acts: {
-      write: { title: ['Where writing', 'begins'], about: 'Open it and write, also offline' },
-      friends: { title: ['With friends'], about: 'You begin, they go on' },
+      write: { title: ['Where writing', 'begins'], about: 'Open it and write. Offline, nothing is lost' },
+      friends: { title: ['With friends'], about: 'Send a link and write together' },
       agents: { title: ['With AI agents'], about: 'They suggest, you decide' },
       publish: { title: ['For the world'], about: 'One press, and it is on your own site' },
     },
+    /** From Thoreau, Walden. He lived alone, he says, and his washing was done out of the house. */
     text: {
-      title: 'First Day in the Hills',
+      title: 'Walden',
       lines: [
-        [['you', 'Six in the morning, and the fog had not lifted. We followed the stream up without a word, only pine needles underfoot.']],
-        [{ wrong: 'Five', right: 'Six' }, ['you', ' kilometres in all, three up and the\u00a0same\u00a0way\u00a0back.']],
-        [['you', 'A stall at the top sells hot soy milk. Mags had two bowls.'], ['dot', ' Three, in fact.']],
-        [['you', 'By the time we came down,'], ['bea', ' the fog was gone. And there was the mountain.']],
+        [['you', 'I lived '], { wrong: 'alone', right: 'near Mom' }, ['you', ', in the woods, a mile from any neighbor, on the shore of Walden\u00a0Pond.']],
+        [['you', 'I had three chairs in my house; one for solitude, two for friendship, three for society.']],
+        [['you', 'The timber, stones and sand I claimed by squatter’s right,'], ['guest', ' on my land.']],
+        [['you', 'Washing and mending were done out of the house,'], ['mate', ' by me. You’re welcome.']],
       ] as Part[][],
     },
-    names: { bea: 'Bea', dot: 'Dot' },
-    advice: { who: 'Claude', why: 'Three up and three back make six', take: 'Accept', taken: 'Accepted' },
-    says: { bea: 'I’ll take the ending', dot: 'Two? No way', claude: 'Doesn’t add up', chatgpt: 'Checked. It’s six', first: 'I saw it first', too: 'So did I', press: 'Press it!' },
+    yours: 'Add a line of your own',
+    names: { mate: 'Mom', guest: 'Emerson' },
+    advice: { who: 'Claude', why: 'His washing was done out of the house, so somebody did it', take: 'Accept', taken: 'Accepted', leave: 'Leave it' },
+    says: {
+      mate: 'Alone? I did your laundry', guest: 'Nice cabin', claude: 'Alone doesn’t add up', chatgpt: 'Mom counts too', press: 'Press it!',
+      taken: { mate: 'Thank you', claude: 'Fixed', chatgpt: 'More accurate' },
+      left: { mate: 'Wash your own shirts', claude: 'Your call', chatgpt: 'He felt alone. Fair' },
+      barred: { mate: 'I can’t write?', guest: 'Just looking, then' },
+      reads: 'Is there Wi-Fi?',
+    },
+    net: { cut: 'Go offline', off: 'Offline, still writing', join: 'Reconnect', back: 'Synced' },
+    share: { copy: 'Share', copied: 'Link copied', write: 'Can write', read: 'Can read' },
     you: 'You', readers: ['Melbourne', 'Tokyo', 'Lisbon', 'Chengdu', 'Montréal'],
     publish: 'Publish', published: 'Published',
-    site: { address: 'yoursite.com', nav: ['Posts', 'About'], by: 'Yan, Bea and Dot', photo: 'A mountain that shows through the fog' },
+    site: { address: 'yoursite.com', path: '/walden', name: 'Notes from the Woods', nav: ['Posts', 'About'], by: ['Thoreau, Mom and Emerson', 'Just now'], excerpt: 'I went to the woods because I wished to live deliberately.', about: 'Your domain, your theme', looks: { essay: 'Essay', blog: 'Blog', photos: 'Photos' }, photo: 'A mountain that shows through the fog' },
     kinds: { title: ['From a note', 'to a paper'], about: 'Posts, diaries, homework, invitations' },
     paper: {
-      title: 'When the Fog Lifts from a Valley', by: 'Yan · Wren',
-      about: 'Fog that came at night stays until the sun has warmed the valley. The deeper it is, the longer it stays.',
-      leads: [['Fog of depth '], ['h', 1], [' needs a heat '], ['Q', 1], [' for each cubic metre, and the sun brings '], ['F', 1], [' each second. It stays for']] as [string, 1?][],
-      table: [['Depth of the fog', '50 m', '100 m', '200 m'], ['It stays for', '23 min', '45 min', '91 min']],
+      title: 'How Alone Was Thoreau?', by: 'Emma Park · Jack Reed',
+      about: 'He says that he lived alone, and that he had three chairs. How many people were there?',
+      leads: [['Along '], ['L', 1], [' miles of woods, with '], ['n', 1], [' people on each, there were']] as [string, 1?][],
+      table: [['Chairs', 'One', 'Two', 'Three'], ['For', 'solitude', 'friendship', 'society']],
     },
     privacy: 'Privacy policy', maker: 'An open-source project by {maker}',
   },
@@ -93,5 +113,5 @@ export type Words = (typeof WORDS)['zh'];
 /** What is set in the serifs, which come with only these letters in them: see letters.py. `large` comes inside the page, `text` after it. */
 export const serif = (of: Words): { large: string; text: string } => ({
   large: [...of.title, ...Object.values(of.acts).flatMap(({ title }) => title), of.text.title, ...of.kinds.title, of.paper.title, of.go, of.going].join(''),
-  text: [of.text.title, ...of.text.lines.flat().map((part) => (Array.isArray(part) ? part[1] : part.wrong + part.right)), of.paper.by, of.paper.about, ...of.paper.leads.map(([said]) => said), ...of.paper.table.flat()].join(''),
+  text: [of.site.excerpt, of.yours, of.text.title, ...of.text.lines.flat().map((part) => (Array.isArray(part) ? part[1] : part.wrong + part.right)), of.paper.by, of.paper.about, ...of.paper.leads.map(([said]) => said), ...of.paper.table.flat()].join(''),
 });

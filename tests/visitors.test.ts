@@ -86,7 +86,7 @@ const { visitors, at, home, stop } = await place({ each: 3, code: 1500 });
 
 test('whoever comes is in at once, in a library of their own', async () => {
   const [one, other] = [browser(at), browser(at)];
-  expect(await one.me()).toMatchObject({ in: true, demo: { hours: 24, first: 'demo-fog' }, person: { password: true } });
+  expect(await one.me()).toMatchObject({ in: true, demo: { hours: 24, first: 'demo-lake' }, person: { password: true } });
   expect((await other.me()).in).toBe(true);
   const { key } = await (await one.ask('POST', '/api/agents', { name: 'Writer', may: 'publish' })).json() as { key: string };
   const wrote = await one.ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_post', arguments: { title: 'Only mine', markdown: 'Words' } } }, { authorization: `Bearer ${key}`, cookie: '' });
@@ -112,7 +112,7 @@ test('whoever comes is in at once, in a library of their own', async () => {
 
 test('whoever has no copy yet sees what it is, at whatever address of the app they come to', async () => {
   const [one, page] = [browser(at), { accept: 'text/html', 'accept-language': 'zh-CN,zh' }];
-  for (const path of ['/', '/p/demo-fog', '/settings']) {
+  for (const path of ['/', '/p/demo-lake', '/settings']) {
     const answer = await one.ask('GET', path, undefined, page);
     expect([answer.status, await answer.text()]).toEqual([200, expect.stringContaining('开始体验')]);
   }
@@ -189,16 +189,27 @@ test('without a copy there is the demo to read, and nothing to change', async ()
 test('what somebody writes on the first page is there when they are in, and it is what opens', async () => {
   const one = browser(at);
   const first = await one.me({ lang: 'zh', title: '下雨天的\n汤 ', text: '写给妈妈的 *菜谱*' }) as { demo: { first: string } };
-  expect(first.demo.first).not.toBe('demo-fog');
+  expect(first.demo.first).not.toBe('demo-lake');
   expect((await one.library()).titles).toContain('下雨天的 汤');
   expect(await (await one.ask('GET', `/api/export/${first.demo.first}?media=0`)).text()).toContain('写给妈妈的 \\*菜谱\\*');
   // Nobody else has it, and whoever writes nothing begins where all begin.
   const other = browser(at);
-  expect((await other.me({ lang: 'zh' }) as { demo: { first: string } }).demo.first).toBe('demo-fog');
+  expect((await other.me({ lang: 'zh' }) as { demo: { first: string } }).demo.first).toBe('demo-lake');
   expect((await other.library()).titles).not.toContain('下雨天的 汤');
   // Back on the first page, they begin another.
   expect((await one.me({ lang: 'zh', title: '第二锅' }) as { demo: { first: string } }).demo.first).not.toBe(first.demo.first);
   expect((await one.library()).titles).toContain('第二锅');
+});
+
+test('a line that somebody puts under the text of the first page stands there when they are in', async () => {
+  for (const [lang, before, line, after] of [['zh', '及下船，舟子喃喃曰：', '下次叫上我。', '这篇是写给你试的'], ['en', 'Washing and mending were done out of the house,', 'Next time, take *me*.', 'This page is yours to try.']] as const) {
+    const one = browser(at);
+    expect((await one.me({ lang, line: ` ${line}\n` }) as { demo: { first: string } }).demo.first).toBe('demo-lake');
+    const said = await (await one.ask('GET', '/api/export/demo-lake?media=0')).text();
+    const places = [before, line.replaceAll('*', '\\*'), after].map((words) => said.indexOf(words));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual(places.toSorted((a, b) => a - b));
+  }
 });
 
 test('one address gets only so many', async () => {

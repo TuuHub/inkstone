@@ -14,8 +14,8 @@ button:focus-visible { border-radius: var(--radius-full); }
 .landing {
   --large: 'large latin', 'large han', 'Songti SC', 'Noto Serif CJK SC', serif;
   --written: 'text latin', 'text han', 'Songti SC', 'Noto Serif CJK SC', serif;
-  --bea: #47735c;
-  --dot: #75587f;
+  --mate: #47735c;
+  --guest: #75587f;
   --claude: #c15f3c;
   --chatgpt: #1d1d1c;
   /* One size for all that is large, one line down the left, and one height that every screen begins at. */
@@ -77,7 +77,7 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .trouble { position: absolute; top: 100%; left: 0; margin: 10px 0 0 !important; color: var(--danger) !important; font-size: 14px !important; line-height: 20px; white-space: nowrap; }
 
 /* --- The bar --- */
-.top, .site-top { position: absolute; z-index: 6; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 44px; margin: calc(20px + env(safe-area-inset-top)) var(--edge) 0; font-size: 14px; }
+.top { position: absolute; z-index: 6; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 44px; margin: calc(20px + env(safe-area-inset-top)) var(--edge) 0; font-size: 14px; }
 .brand { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 15px; font-weight: 550; letter-spacing: -0.006em; }
 .landing nav { display: flex; gap: 32px; }
 .landing nav a { display: flex; align-items: center; min-height: 44px; color: var(--ink-2); transition: color var(--base); }
@@ -102,8 +102,8 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .types { transition: color 600ms; }
 .caret { position: relative; display: none; font-style: normal; }
 .caret::before { content: ''; position: absolute; bottom: -0.1em; left: 0; width: 2px; height: 1.36em; background: currentColor; }
-[data-who='bea'] { --whose: var(--bea); }
-[data-who='dot'] { --whose: var(--dot); }
+[data-who='mate'] { --whose: var(--mate); }
+[data-who='guest'] { --whose: var(--guest); }
 /* A mistake is struck out and put right above it, as a teacher does. */
 .mends { position: relative; display: inline-grid; line-height: 1; }
 .mends > * { grid-area: 1 / 1; text-decoration: none; }
@@ -150,7 +150,7 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .maker-wave { stroke-width: 1.4; }
 
 /* Without a script, and for whoever wants nothing to move: one below the other. */
-html:not(.pinned) :is(.site-top, .top-go, .say[data-act='write'], .say[data-act='site'], .fill small, .stone[data-stone='last']) { display: none; }
+html:not(.pinned) :is(.site, .tries, .yours, .top-go, .say[data-act='write'], .fill small, .stone[data-stone='last']) { display: none; }
 html:not(.pinned) .paper { position: absolute; inset: 100vh 0 0; background: var(--page); }
 html:not(.pinned) :is(.say[data-act], .sheet, .thesis, .last) { position: relative; padding-top: clamp(96px, 16vh, 200px); }
 html:not(.pinned) :is(.sheet, .thesis) { max-width: 760px; padding-inline: var(--left) var(--right); box-sizing: content-box; }
@@ -187,8 +187,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage[data-step='friends'] .say[data-act='friends'] > *,
 .pinned .stage[data-step='agents'] .say[data-act='agents'] > *,
 .pinned .stage[data-step='publish'] .say[data-act='publish'] > *,
-.pinned .stage[data-step='kinds'] .say[data-act='kinds'] > *,
-.pinned .stage[data-step='site'] .say[data-act='site'] > * { opacity: 1; translate: none; transition-delay: 160ms; }
+.pinned .stage[data-step='kinds'] .say[data-act='kinds'] > * { opacity: 1; translate: none; transition-delay: 160ms; }
 .pinned .stage .say p { transition-delay: 60ms; }
 /* The first words stay where they are: one goes and the other comes at once. What somebody wrote there goes as all the others do. */
 .pinned .stage:not([data-theirs]) .hello h1, .pinned .stage:not([data-theirs]) .say[data-act='write'] h2 { translate: none !important; transition: none !important; }
@@ -196,19 +195,14 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage[data-step='dive'] .hello { mix-blend-mode: difference; }
 .pinned .stage[data-step='dive'] .hello h1 { color: #d3d2d0; }
 
-/* The bar: ways out at first and at last, the way in between, and on the site it is that of the site. */
+/* The bar: ways out at first and at last, the way in between. */
 .pinned .top-go { display: block; position: absolute; right: 0; }
-.pinned .top :is(.brand, nav, .top-go), .pinned .site-top { opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
-.pinned .stage:is([data-step='hello'], [data-step='last']) .top :is(.brand, nav), .pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish'], [data-step='kinds']) .top :is(.brand, .top-go), .pinned .stage[data-step='site'] .site-top { opacity: 1; visibility: visible; transition: opacity 500ms 100ms, visibility 0s; }
-.site-top b { font-size: 15px; font-weight: 550; text-autospace: no-autospace; }
-.site-top span { display: flex; gap: 32px; }
-.site-top i { color: var(--ink-2); font-style: normal; }
-
+.pinned .top :is(.brand, nav, .top-go) { opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
+.pinned .stage:is([data-step='hello'], [data-step='last']) .top :is(.brand, nav), .pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish'], [data-step='kinds']) .top :is(.brand, .top-go) { opacity: 1; visibility: visible; transition: opacity 500ms 100ms, visibility 0s; }
 /* Its title stands on the line that the large words stand on. */
 .pinned .stage > .sheet { left: var(--second); width: min(40vw, var(--wide)); margin-top: calc(var(--size) * 0.99 - 1.7em); opacity: 0; transition: opacity 600ms, translate 900ms var(--ease); }
 :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 0.8 - 1.68em); }
 .pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish']) > .sheet { opacity: 1; }
-.pinned .stage[data-step='site'] > .sheet { translate: 0 -24px; }
 .pinned [data-to-come] { opacity: 0; }
 .pinned .types[data-now] .caret { display: inline; }
 /* What a friend writes is theirs to see: in their colour, and marked as with a wide pen. */
@@ -221,10 +215,10 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .mends { transition: color 600ms; }
 .pinned .mends:not([data-written]) { opacity: 0; }
 .pinned .mends del { display: block; transition: opacity 350ms; }
-.pinned .mends ins { color: var(--claude); opacity: 0; translate: 0 -1.16em; transition: opacity 400ms, translate 600ms var(--ease), color 500ms 300ms; }
+.pinned .mends ins { position: absolute; left: 50%; bottom: 0; white-space: nowrap; color: var(--claude); opacity: 0; transform: translateX(-50%); translate: 0 -1.16em; transition: opacity 400ms, translate 600ms var(--ease), color 500ms 300ms; }
 .pinned .mends[data-found] ins { opacity: 1; }
 .pinned .mends[data-taken] del { position: absolute; opacity: 0; }
-.pinned .mends[data-taken] ins { color: inherit; translate: none; }
+.pinned .mends[data-taken] ins { position: static; color: inherit; transform: none; translate: none; }
 
 /* What comes after makes room for the red pen. */
 .pinned .stage[data-step='agents'] .correction ~ p { opacity: 0; }
@@ -242,15 +236,20 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .press:active { scale: 0.95; }
 .pinned .press { display: grid; }
 .pinned .press { visibility: hidden; pointer-events: none; }
-.answer { position: relative; margin-top: 1.9em; opacity: 0; translate: 0 8px; }
-.sum { flex-basis: 100%; max-width: calc(3.3em * 356 / 72); }
-.stage[data-step='agents'] .answer[data-asks], .stage[data-step='publish'] .publish { visibility: visible !important; opacity: 1; translate: none; }
-.stage[data-step='agents'] .answer[data-asks]:not([data-done]), .stage[data-step='publish'] .publish { pointer-events: auto !important; }
+.choice { display: flex; align-items: center; gap: 12px; margin-top: 1.9em; opacity: 0; visibility: hidden; translate: 0 8px; transition: opacity 400ms, translate 600ms var(--ease), visibility 0s 400ms; }
+.stage[data-step='agents'][data-asks] .choice { opacity: 1; visibility: visible; translate: none; transition-delay: 0s; }
+.answer { position: relative; }
+.stage[data-step='agents'][data-asks] .choice button { visibility: visible !important; pointer-events: auto !important; }
+.stage[data-left] .correction { opacity: 0 !important; transition: opacity 500ms !important; }
+.stage[data-left] .mends :is(ins, svg) { opacity: 0 !important; transition: opacity 300ms !important; }
+.sum { flex-basis: 100%; max-width: calc(3.3em * 316 / 72); }
+.stage[data-step='publish'] .publish { visibility: visible !important; opacity: 1; translate: none; }
+.stage[data-step='publish'] .publish { pointer-events: auto !important; }
 .press[data-done] { background: rgb(38 37 35 / 0.07); color: var(--ink); }
 /* It waits to be pressed, and says so. */
 .pinned .press:not([data-done])::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid var(--ink); animation: asks 2.2s var(--ease) infinite; pointer-events: none; }
 @keyframes asks { 0% { opacity: 0.5; scale: 1; } 70%, 100% { opacity: 0; scale: 1.28 1.7; } }
-.pinned .publish { position: absolute; margin-top: 2.2em; opacity: 0; translate: 0 8px; }
+.tries:has(.publish) { height: 48px; margin-top: 30px; }
 
 .pinned .hill { inset: 0; opacity: 0; pointer-events: none; transition: opacity 900ms; }
 .pinned .hill img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 42%; transform-origin: 62% 46%; scale: 1.06; transition: scale 1600ms var(--ease); }
@@ -259,6 +258,81 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage[data-pools]:not([data-coarse]) .hill { opacity: 0; }
 .pinned .stage[data-pools]:not([data-coarse]) .hill img { scale: none; }
 .pinned .stage[data-step='site'] .hill img { scale: 1; }
+
+/* What can be tried: a light one beside the dark ones that go on. */
+.tries { display: flex; align-items: center; gap: 14px; height: 40px; margin-top: 22px; font-size: 14px; white-space: nowrap; }
+.chip { display: grid; place-items: center; height: 40px; padding: 0 17px; border: 0; border-radius: 20px; background: rgb(255 255 255 / 0.8); box-shadow: inset 0 0 0 1px rgb(38 37 35 / 0.16); color: var(--ink); font: 500 14px/20px var(--sans); white-space: nowrap; cursor: pointer; transition: background-color var(--base), box-shadow var(--base), scale 160ms var(--ease); }
+.chip span { grid-area: 1 / 1; display: flex; align-items: center; gap: 8px; transition: opacity 250ms, visibility 250ms; }
+.chip svg, .state svg, .address svg { width: 15px; height: 15px; }
+.chip:active { scale: 0.96; }
+@media (hover: hover) { .chip:hover { box-shadow: inset 0 0 0 1px rgb(38 37 35 / 0.4); } }
+.chip span + span, [data-net='off'] .chip[data-net] span:first-child, .chip[data-done] span:first-child { opacity: 0; visibility: hidden; }
+[data-net='off'] .chip[data-net] span + span, .chip[data-done] span + span { opacity: 1; visibility: visible; }
+.state { display: grid; color: var(--ink-2); }
+.state span { grid-area: 1 / 1; display: flex; align-items: center; gap: 6px; opacity: 0; visibility: hidden; transition: opacity 300ms, visibility 300ms; }
+[data-net='off'] .state span:first-child, [data-net='back'] .state span + span { opacity: 1; visibility: visible; }
+.one-of { display: flex; padding: 3px; border-radius: 20px; background: rgb(38 37 35 / 0.06); }
+.one-of button { height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: none; color: var(--ink-2); font: 500 14px/20px var(--sans); cursor: pointer; transition: background-color var(--base), color var(--base); }
+.one-of [aria-pressed='true'] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgb(38 37 35 / 0.16); }
+.tries .one-of { opacity: 0; visibility: hidden; transition: opacity 300ms, visibility 300ms; }
+[data-shared] .tries .one-of { opacity: 1; visibility: visible; }
+.pinned .stage .say:is([data-act='write'], [data-act='friends']) :is(button, .one-of) { pointer-events: none; }
+.pinned .stage[data-step='write'] .say[data-act='write'] button, .pinned .stage[data-step='friends'] .say[data-act='friends'] :is(button, .one-of) { pointer-events: auto; }
+.pinned .stage:not([data-step='write']) [data-act='write'] .tries, .pinned .stage:not([data-step='friends']) [data-act='friends'] .tries, .pinned .stage:not([data-step='publish']) [data-act='publish'] .tries { visibility: hidden; transition: opacity 300ms, translate 500ms var(--ease), visibility 0s 300ms; }
+/* Without a net the water stands still, and what is written waits. */
+[data-net='off'][data-step='write'] .pool { opacity: 0.25; transition-duration: 600ms; }
+.pinned .types[data-who='you'] [data-there] { text-decoration: underline 1.5px dotted transparent; text-underline-offset: 0.36em; transition: text-decoration-color 900ms; }
+.pinned [data-net='off'] .types[data-who='you'] [data-there] { text-decoration-color: rgb(38 37 35 / 0.36); transition-duration: 100ms; }
+
+/* The last line is whoever's who reads this. */
+.yours { min-height: 2.1em; outline: none; cursor: text; caret-color: var(--ink); overflow-wrap: anywhere; }
+.yours:empty::before { content: attr(data-empty); opacity: 0.36; }
+.yours:empty:not(:focus)::after { content: ''; display: inline-block; width: 2px; height: 1.2em; margin-left: 0.12em; vertical-align: -0.22em; background: currentColor; animation: blinks 1.15s steps(1) infinite; }
+.pinned .yours { opacity: 0; visibility: hidden; }
+.pinned .stage:is([data-step='friends'], [data-step='publish']) .yours[data-on] { opacity: 1; visibility: visible; pointer-events: auto; }
+.pinned .stage[data-step='publish'] .yours:empty:not(:focus) { opacity: 0.6; }
+
+/* The site: its own name and address, and the mountain behind all of it. */
+.pinned .site { inset: 0; z-index: 5; opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
+.pinned .stage[data-step='site'] .site { opacity: 1; visibility: visible; transition: opacity 600ms 100ms, visibility 0s; }
+.site-top { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 44px; margin: calc(20px + env(safe-area-inset-top)) var(--left) 0; font-size: 15px; }
+.site-top b { font-weight: 550; }
+.site-top span { display: flex; gap: 32px; }
+.site-top i { color: var(--ink-2); font-style: normal; }
+.address { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: 50%; display: grid; place-items: center; min-width: min(380px, 31vw); height: 40px; padding: 0 20px; border-radius: 20px; background: rgb(255 255 255 / 0.72); box-shadow: inset 0 0 0 1px rgb(38 37 35 / 0.12), 0 8px 24px -14px rgb(38 37 35 / 0.3); font-size: 14px; white-space: nowrap; text-autospace: no-autospace; }
+.address span { grid-area: 1 / 1; display: flex; align-items: center; gap: 7px; transition: opacity 400ms, translate 500ms var(--ease); }
+.address i { margin-left: -7px; color: var(--ink-3); font-style: normal; }
+.address span + span, [data-live] .address span:first-child { opacity: 0; translate: 0 8px; }
+[data-live] .address span:first-child { translate: 0 -8px; }
+/* It comes from the button that was pressed. */
+.pinned .address { transform: translate(-50%, 0); }
+.pinned .stage:not([data-step='site']) .address { translate: var(--away, 0 40px); background: var(--ink); color: #fff; }
+.pinned .stage[data-step='site'] .address { translate: none; transition: translate 900ms var(--ease), background-color 500ms 500ms, color 500ms 500ms; }
+[data-live] .address span + span { opacity: 1; translate: none; }
+.post { position: absolute; left: var(--left); top: var(--from); width: min(34vw, 33em); font: 500 clamp(15px, min(1.18vw, 2vh), 20px)/2 var(--written); }
+:lang(en) .post { font-weight: 400; line-height: 1.7; }
+/* What does not fit goes on further down, as on any page. */
+.pinned .post { box-sizing: border-box; max-height: calc(100vh - var(--from) - 96px); max-height: calc(100svh - var(--from) - 96px - env(safe-area-inset-bottom)); padding-bottom: 40px; overflow: hidden; -webkit-mask: linear-gradient(#000 calc(100% - 56px), transparent calc(100% - 8px)); mask: linear-gradient(#000 calc(100% - 56px), transparent calc(100% - 8px)); }
+.post strong { display: block; margin-left: -0.03em; font: 400 var(--size)/1.22 var(--large); letter-spacing: 0.01em; white-space: nowrap; }
+:lang(en) .post strong { line-height: 1.02; letter-spacing: -0.022em; }
+.post .by { display: flex; gap: 14px; margin-block: 14px 30px; color: var(--ink-2); font: 400 15px/24px var(--sans); }
+.post .lead { color: var(--ink-2); }
+.post p + p { margin-top: 0.5em; }
+.post .is, [data-taken] .post .was, .post [data-out]:empty { display: none; }
+[data-taken] .post .is { display: inline; }
+.looks { position: absolute; left: var(--left); bottom: calc(40px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 18px; color: var(--ink-2); font-size: 14px; }
+.looks .one-of { background: rgb(38 37 35 / 0.07); backdrop-filter: blur(12px); }
+/* Three of the themes that come with it, on the same text. */
+.post, .post * { transition: opacity 300ms; }
+[data-look='blog'] .post { font: 400 16px/1.85 var(--sans); width: min(34vw, 560px); }
+[data-look='blog'] .post strong { margin: 0; font: 600 34px/1.35 var(--sans); letter-spacing: -0.012em; }
+[data-look='blog'] .post .by { margin-block: 8px 26px; font-size: 14px; }
+[data-look='blog'] .post .lead { display: none; }
+[data-look='blog'] .post p + p + p + p { margin-top: 1em; }
+[data-look='photos'] .post { font: 400 14.5px/1.8 var(--sans); width: 236px; }
+[data-look='photos'] .post strong { margin: 0; font: 600 20px/30px var(--sans); letter-spacing: 0; white-space: normal; }
+[data-look='photos'] .post .by { flex-direction: column; gap: 0; margin-block: 6px 20px; font-size: 14px; line-height: 22px; }
+[data-look='photos'] .post p:not(.by, .lead, [data-out]) { display: none; }
 
 /* The note stands where the sheet stood, and the paper comes around it. */
 .pinned .thesis { --room: clamp(28px, 3.4vw, 60px); left: calc(var(--second) - var(--room)); top: 50%; width: calc(40vw + var(--room) * 1.6); padding: calc(var(--room) * 0.95) var(--room); translate: 0 -48%; opacity: 0; pointer-events: none; transition: opacity 500ms, translate 700ms var(--ease); }
@@ -283,8 +357,8 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .hands { display: block; z-index: 7; inset: 0; pointer-events: none; }
 .hand { --whose: var(--ink); position: absolute; left: 0; top: 0; visibility: hidden; transform-origin: 0 0; will-change: transform; }
 .hand[data-seen] { visibility: visible; }
-.hand[data-hand='bea'] { --whose: var(--bea); }
-.hand[data-hand='dot'] { --whose: var(--dot); }
+.hand[data-hand='mate'] { --whose: var(--mate); }
+.hand[data-hand='guest'] { --whose: var(--guest); }
 .hand[data-hand='claude'] { --whose: var(--claude); }
 .hand[data-hand='chatgpt'] { --whose: var(--chatgpt); }
 .arrow { position: absolute; left: -3px; top: -3px; overflow: visible; fill: var(--whose); stroke: #fff; stroke-width: 2; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 2px 5px rgb(38 37 35 / 0.22)); }
@@ -335,16 +409,15 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .tag > * { padding: 4px 10px; }
   .tag b:has(svg) { padding: 5px 11px 5px 7px; gap: 5px; }
   .tag b svg { width: 17px; height: 17px; }
-  .top, .site-top { margin-top: calc(14px + env(safe-area-inset-top)); }
+  .top { margin-top: calc(14px + env(safe-area-inset-top)); }
   .landing .top nav { gap: 26px; }
   .say p { margin-top: 14px; font-size: 16px; }
   .hello > p { margin-top: 18px; font-size: min(16px, 4.05vw); }
   /* A phone comes closer to letters smaller than these. */
   .hello > p:focus { font-size: 16px; }
   .ways { margin-top: 28px; gap: 22px; }
-  .pinned .stage > .sheet { left: var(--left); width: auto; right: var(--right); margin-top: calc(var(--size) * 1.22 + 78px); font-size: min(18px, calc((100vw - 56px) / 19.7)); line-height: 2.05; }
-  :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 60px); font-size: 17px; line-height: 1.6; }
-  .say[data-act='site'] strong { white-space: normal; text-wrap: balance; }
+  .pinned .stage > .sheet { left: var(--left); width: auto; right: var(--right); margin-top: calc(var(--size) * 1.22 + 112px); font-size: min(18px, calc((100vw - 56px) / 19.7)); line-height: 1.9; }
+  :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 108px); font-size: 16px; line-height: 1.55; }
   .pinned .hill img { position: absolute; top: calc(var(--from) + 10vh); left: -88vw; width: 214vw; height: auto; }
   .pinned .thesis { --room: 20px; left: 14px; right: 14px; top: calc(var(--from) + var(--size) * 2.44 + 62px); width: auto; padding: 24px 18px; translate: 0 14px; font-size: 13.5px; line-height: 1.7; }
   .pinned .stage[data-step='kinds'] .thesis { translate: none; }
@@ -352,19 +425,44 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .pinned .raw { font-size: 13px; line-height: 1.65; }
   .pinned h3 .raw { font-size: 17px; }
   .pinned :is(.formula, .facts) .raw { font-size: 11.5px; }
+  .tries { height: 38px; margin-top: 14px; gap: 10px; }
+  .chip { height: 38px; padding: 0 14px; }
+  .tries:has(.publish) { height: 38px; margin-top: 14px; }
+  .publish { height: 38px; }
+  .one-of button { height: 32px; padding: 0 12px; }
+  .yours { min-height: 0; font-size: max(16px, 1em); }
+  .site-top { margin-top: calc(14px + env(safe-area-inset-top)); }
+  .site-top span { gap: 22px; }
+  /* As in a phone's own browser, the address is at the bottom. */
+  .address { top: auto; bottom: calc(20px + env(safe-area-inset-bottom)); min-width: calc(100vw - 56px); height: 44px; border-radius: 22px; }
+  .looks { left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom)); flex-direction: column; gap: 10px; }
+  .looks > span { display: none; }
+  .post { width: auto; right: var(--right); font-size: 15px; }
+  .post .by { margin-block: 8px 14px; font-size: 14px; }
+  .post p:not(.by, .lead, [data-out]) { display: none; }
+  [data-look='blog'] .post { width: auto; font-size: 15px; }
+  [data-look='blog'] .post strong { font-size: 28px; }
+  [data-look='blog'] .post p:nth-of-type(3) { display: block; }
   .foot { flex-direction: column; gap: 2px; padding-top: 0; }
   .landing .foot nav { gap: 26px; }
 }
 /* With the bars of a browser around it, or a small phone. */
 @media (max-width: 760px) and (max-height: 700px) {
-  .landing { --from: calc(88px + env(safe-area-inset-top)); --mid-y: max(100vh, 380px + 91vw); }
+  .landing { --from: calc(84px + env(safe-area-inset-top)); --mid-y: max(100vh, 380px + 91vw); }
   .hello > p { margin-top: 14px; }
   .ways { margin-top: 24px; }
-  .pinned .publish { margin-top: 1.3em; }
   .pinned .thesis { padding-block: 18px; font-size: 13px; line-height: 1.6; }
   .thesis .about { display: none; }
   .thesis h3 { font-size: 1.5em; }
   .set + .set { margin-top: 0.8em; }
   .formula .done { min-height: 4em; }
-  :lang(en).pinned .stage > .sheet { font-size: 15.5px; line-height: 1.52; }
+  .pinned .stage > .sheet { margin-top: calc(var(--size) * 1.22 + 108px); line-height: 1.75; }
+  :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 92px); font-size: 15px; line-height: 1.45; }
+  .pinned .sheet p + p { margin-top: 0.5em; }
+}
+@media (max-width: 380px) { .one-of button { padding: 0 10px; } .tries { gap: 8px; } }
+/* A low window: whoever writes a line there sees it on the site. */
+@media (min-width: 761px) and (max-height: 760px) {
+  .landing { --from: 22vh; }
+  .post:has([data-out]:not(:empty)) p:is(:nth-of-type(4), :nth-of-type(5)) { display: none; }
 }

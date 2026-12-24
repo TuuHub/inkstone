@@ -72,10 +72,10 @@ if __name__ == '__main__':
     cut(at(FRAUNCES, wght=560, opsz=144, SOFT=0, WONK=1), ASCII, HERE / 'latin-large.woff2')
     cut(at(INTER, wght=(400, 600)), ASCII, HERE / 'latin-plain.woff2')
     cut(at(SOURCE, wght=440, opsz=20), ASCII, HERE / 'latin-text.woff2')
-    cut(TTFont(STIX), 'T=1F∫0hQdz𝑇𝐹ℎ𝑄𝑑𝑧', HERE / 'math.woff2')
+    cut(TTFont(STIX), 'N=∫0Lndx𝑁𝐿𝑛𝑑𝑥', HERE / 'math.woff2')
     for tongue, kinds in SAID.items():
         for kind, text in kinds.items():
-            letters = ''.join(sorted({letter for letter in text if ord(letter) >= 0x2e80}))
+            letters = ''.join(sorted({letter for letter in text if ord(letter) >= 0x2e80 or letter in '“”'}))
             if letters: cut(TTFont(FENGYA if kind == 'large' else NOTO), letters, HERE / f'han-{kind}.woff2')
             if letters: (HERE / f'letters-{kind}.txt').write_text(letters + '\n')
     if '--write' in sys.argv or not (HERE / 'write').exists():

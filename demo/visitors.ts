@@ -232,12 +232,26 @@ export class Visitors {
     this.learnLinks(visitor);
   }
 
-  /** What somebody wrote over the headline of the first page is a post by the time they are in, and the first one they see. */
-  private begin(id: string, { title, text }: { title?: unknown; text?: unknown }, lang: 'zh' | 'en'): void {
-    const [headline, opening] = [title, text].map((said) => (typeof said === 'string' ? said.replaceAll(/\s+/gu, ' ').trim().slice(0, 200) : ''));
-    if (!headline && !opening) return;
+  /**
+   * What somebody wrote over the headline of the first page is a post by the time they are in, and the first one they see.
+   * The `line` they put under the text there stands in the same place here: before what the page says of itself.
+   */
+  private begin(id: string, { title, text, line }: { title?: unknown; text?: unknown; line?: unknown }, lang: 'zh' | 'en'): void {
+    const [headline, opening, last] = [title, text, line].map((said) => (typeof said === 'string' ? said.replaceAll(/\s+/gu, ' ').trim().slice(0, 200) : ''));
+    if (!headline && !opening && !last) return;
     const visitor = this.visitor(id);
     const { store, texts } = visitor.app;
+    if (last) {
+      const body = bodyId(store.get('post', FIRST)!, lang);
+      const { schema } = texts;
+      const all = texts.read(store.doc(body));
+      const blocks = Array.from({ length: all.childCount }, (_, at) => all.child(at));
+      const end = blocks.findIndex((block) => block.type.name === 'horizontalRule');
+      blocks.splice(end < 0 ? blocks.length : end, 0, schema.node('paragraph', null, [schema.text(last)]));
+      const change = texts.difference(store.doc(body), schema.node('doc', all.attrs, blocks));
+      if (change) store.write(body, change, OWNER);
+    }
+    if (!headline && !opening) { this.writes(visitor); return; }
     const post = crypto.randomUUID();
     const done = store.apply({ id: crypto.randomUUID(), model: 'post', record: post, op: 'create', set: { title: headline!, space: MAIN, ...newLangs(store.settings, lang) }, at: new Date(this.now()).toISOString() }, OWNER);
     if ('refused' in done) return;

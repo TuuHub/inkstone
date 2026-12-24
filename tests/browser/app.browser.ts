@@ -14,8 +14,8 @@ test('somebody comes in from the first page and goes on with its text', async ({
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Where writing\s+begins/u);
   await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy/en');
   await page.getByRole('button', { name: 'Try it' }).first().click();
-  await expect(textOf(page)).toContainText('Six in the morning, and the fog had not lifted.', FRONT);
-  await expect(page).toHaveURL(/\/p\/demo-fog$/u);
+  await expect(textOf(page)).toContainText('in the woods, a mile from any neighbor', FRONT);
+  await expect(page).toHaveURL(/\/p\/demo-lake$/u);
 });
 
 test('what somebody writes over the headline is the post they go on with', async ({ page }) => {
@@ -43,15 +43,15 @@ test('scrolling on at the end of the first page leads in', async ({ page }) => {
   await page.waitForTimeout(1500);
   await expect(page).toHaveURL(/\/en$/u);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  await expect(textOf(page)).toContainText('Six in the morning, and the fog had not lifted.', FRONT);
+  await expect(textOf(page)).toContainText('in the woods, a mile from any neighbor', FRONT);
 });
 
 test('the first page can be read without a script, and is as wide as a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'zh-CN', viewport: { width: 360, height: 640 }, javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('/');
-  for (const name of ['和喜欢的人写', '和 AI Agent 写', '一条笔记', '山谷里的雾什么时候散']) await expect(page.getByRole('heading', { name })).toBeVisible();
-  await expect(page.getByText('其实是三碗。').first()).toBeVisible();
+  for (const name of ['和喜欢的人写', '和 AI Agent 写', '一条笔记', '舟中究竟几人']) await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.getByText('湖中焉得更有此人').first()).toBeVisible();
   await context.close();
 });
 
@@ -66,10 +66,9 @@ test('the first page tells its story as far as somebody has scrolled, and nothin
   const stage = page.locator('.stage');
   const to = (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens);
   for (const [screens, step] of [[0, 'hello'], [0.4, 'dive'], [1, 'write'], [1.6, 'friends'], [2.2, 'agents'], [2.8, 'publish'], [3.3, 'site'], [3.9, 'kinds'], [4.5, 'last']] as const) { await to(screens); await expect(stage).toHaveAttribute('data-step', step, FRONT); }
-  // The mistake is put right on the way, and is there again on the way back.
-  await expect(stage.locator('.mends')).toHaveAttribute('data-taken', '');
-  await to(1.6);
-  await expect(stage.locator('.mends')).not.toHaveAttribute('data-taken', '', FRONT);
+  // Whoever scrolls past what an agent suggests has not said yes to it.
+  await expect(stage).toHaveAttribute('data-left', '');
+  await expect(stage.locator('.mends')).not.toHaveAttribute('data-taken', '');
   expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.02);
 });
 
@@ -79,19 +78,57 @@ test('on the first page friends come to write, and what the agents found is up t
   const stage = page.locator('.stage');
   const to = (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens);
   const hand = (who: string) => stage.locator(`[data-hand="${who}"]`);
-  await to(1.6);
-  for (const who of ['bea', 'dot']) await expect(hand(who)).toHaveAttribute('data-seen', '', FRONT);
-  await expect(stage.locator('.types[data-who="bea"] [data-there]')).toHaveText('the fog was gone. And there was the mountain.', FRONT);
-  await to(2.2);
-  for (const who of ['bea', 'dot']) await expect(hand(who)).not.toHaveAttribute('data-seen', '', FRONT);
+  const written = (who: string) => stage.locator(`.types[data-who="${who}"] [data-there]`);
   // Tried again and again, a click scrolls the page to have the button elsewhere, and here that is another scene.
   const press = async (name: string) => { const button = stage.getByRole('button', { name, exact: true }); await expect(button).toBeVisible(FRONT); await button.click({ force: true }); };
-  // They wait for a yes.
+  // Without a net it goes on being written, and all of it is out once there is one again.
+  await to(1);
+  await press('Go offline');
+  await expect(stage).toHaveAttribute('data-net', 'off');
+  await expect(written('you').last()).toHaveText('Washing and mending were done out of the house,', FRONT);
+  await press('Reconnect');
+  await expect(stage).toHaveAttribute('data-net', /back|on/u);
+  await to(1.6);
+  for (const who of ['mate', 'guest']) await expect(hand(who)).toHaveAttribute('data-seen', '', FRONT);
+  await expect(written('mate')).toHaveText('by me. You’re welcome.', FRONT);
+  // Who may only read has written nothing.
+  await press('Can read');
+  await expect(written('mate')).toBeEmpty(FRONT);
+  await press('Can write');
+  await expect(written('mate')).toHaveText('by me. You’re welcome.', FRONT);
+  await to(2.2);
+  for (const who of ['mate', 'guest']) await expect(hand(who)).not.toHaveAttribute('data-seen', '', FRONT);
+  // They wait for a yes, and who it is about comes to hear it.
   await press('Accept');
   await expect(stage.locator('.mends')).toHaveAttribute('data-taken', '', FRONT);
+  await expect(hand('mate')).toHaveAttribute('data-seen', '', FRONT);
   await to(2.8);
   await press('Publish');
   await expect(stage).toHaveAttribute('data-step', 'site', FRONT);
+  await expect(stage.locator('.post').getByText('near Mom', { exact: true })).toBeVisible();
+  await press('Photos');
+  await expect(stage).toHaveAttribute('data-look', 'photos');
+});
+
+test('a line that somebody puts under the text of the first page goes out with it, and is there when they are in', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/en');
+  const stage = page.locator('.stage');
+  const to = (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens);
+  await to(1.6);
+  const line = stage.getByRole('textbox', { name: 'Add a line of your own' });
+  await expect(line).toBeVisible(FRONT);
+  await line.click({ force: true });
+  await page.keyboard.type('Room for one more?');
+  await page.keyboard.press('Enter');
+  await to(3.3);
+  await expect(stage).toHaveAttribute('data-step', 'site', FRONT);
+  await expect(stage.locator('.post')).toContainText('Room for one more?');
+  await to(3.9);
+  await expect(stage).toHaveAttribute('data-step', 'kinds', FRONT);
+  await page.locator('.top').getByRole('button').first().click({ force: true });
+  await expect(textOf(page)).toContainText('Room for one more?', FRONT);
+  await expect(page).toHaveURL(/\/p\/demo-lake$/u);
 });
 
 test('the headline has one caret, before and after somebody puts it there', async ({ page }) => {
@@ -1544,11 +1581,11 @@ test('over a text there is a way back, and under its title only who and how far'
   await expect(page.locator('.meta > *')).toHaveText(['Ada', 'Revising']);
   // Several can have written it: the menu waits for the next one.
   await page.locator('.meta').getByRole('button', { name: 'Author: Ada' }).click();
-  for (const name of ['Wren', 'Bea']) await page.getByRole('menuitemcheckbox', { name }).click();
+  for (const name of ['Wren', 'Emma']) await page.getByRole('menuitemcheckbox', { name }).click();
   await expect(page.getByRole('menuitemcheckbox', { checked: true })).toHaveCount(3);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
-  await expect(page.locator('.meta > *').first()).toHaveText('Ada, Wren, and Bea');
+  await expect(page.locator('.meta > *').first()).toHaveText('Ada, Wren, and Emma');
   const add = page.getByRole('button', { name: 'Add cover' });
   await page.mouse.move(5, 5);
   await expect(add).toHaveCSS('opacity', '0');

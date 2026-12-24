@@ -10,6 +10,16 @@ float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
 float cloud(vec2 p){float s=0.,m=.5;for(int i=0;i<5;i++){s+=m*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;m*=.5;}return s;}
 float box(vec2 p,vec2 half_,float soft){vec2 d=smoothstep(half_+soft,half_-soft,abs(p));return d.x*d.y;}
+// One dent or grain to a cell, some of the cells, none of them round: which way it slopes, and how deep it is there.
+vec3 dent(vec2 p,float many){
+  vec2 i=floor(p),to=fract(p)-.5-(vec2(hash(i+3.7),hash(i+19.3))-.5)*.56;
+  float size=.21*smoothstep(1.-many,1.,hash(i+7.9))*(.75+.5*noise(p*4.3+11.));
+  if(size<.02)return vec3(0.);
+  float turn_=6.28*hash(i+41.1);to=mat2(cos(turn_),-sin(turn_),sin(turn_),cos(turn_))*to*vec2(1.,1.+.8*hash(i+23.));
+  float x=length(to)/size,in_=smoothstep(1.,.45,x);
+  to=mat2(cos(turn_),sin(turn_),-sin(turn_),cos(turn_))*to;
+  return vec3(to/size*smoothstep(1.15,.8,x)*smoothstep(0.,.5,x),in_);
+}
 // A ring that runs out from where a drop fell, and dies away.
 vec2 wake(vec2 q,vec2 from,float t,float speed,float dies){
   if(t<=0.||t>4.5)return vec2(0.);
@@ -24,7 +34,7 @@ void main(){
   // Beyond its shadow there is nothing to work out.
   if(d>1.21){gl_FragColor=vec4(0.);return;}
   // Found and ground by hand: never quite round, and worn where it was held.
-  float cut=.992+(noise(p*1.7+4.)-.5)*.05+(noise(p*5.3)-.5)*.013+(noise(p*22.)-.5)*.0035;
+  float cut=.992+(noise(p*1.7+4.)-.5)*.05+(noise(p*5.3)-.5)*.013+(noise(p*22.)-.5)*.0035-.011*smoothstep(.7,.88,noise(p*12.+3.));
   float disc=smoothstep(cut+px,cut-px,d),pool=smoothstep(1.+px/r,1.-px/r,e);
   // The stone: slate with a rim around it, and within the rim a floor to grind on that leads down to the ink. Matt, lit from the upper left.
   vec3 stone=vec3(0.);
@@ -42,6 +52,9 @@ void main(){
   tilt-=out_way*.2*smoothstep(1.3,1.02,e)*floor_;
   tilt+=(vec2(noise(p*5.),noise(p*5.+9.))-.5)*.16+(vec2(noise(p*31.),noise(p*31.+9.))-.5)*.1;
   tilt+=(vec2(fine,finer)-.5)*.34;
+  // Chips and holes of three sizes, and hard grains that stand out where the softer stone has gone.
+  vec3 chip=dent(p*7.3+2.6,.34),hole=dent(p*19.+5.1,.42),small=dent(p*47.+1.3,.5),grit=dent(p*29.+8.4,.5),sand=dent(p*70.+3.3,.42);
+  tilt+=(grit.xy*.85+sand.xy*.55)*(1.-chip.z)-chip.xy*.6-hole.xy*.85-small.xy*.6;
   vec3 n=normalize(vec3(tilt,1.));
   // It was mud once, and lies in layers; and it has cracked and healed.
   vec2 lies=mat2(.86,.51,-.51,.86)*p;
@@ -57,6 +70,7 @@ void main(){
   gold=max(gold,smoothstep(.0034+px*.7,.0034-px*.7,abs(second))*step(0.,off_));
   vec3 slate=mix(vec3(.205,.205,.204),vec3(.27,.268,.262),night);
   slate*=.8+.42*g+(layers-.5)*.42-brow*.2;
+  slate*=1.-.34*chip.z-.5*hole.z-.4*small.z+.42*grit.z+.3*sand.z;
   float lit=max(dot(n,L),0.);
   stone=slate*(.34+1.18*lit)+pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),7.)*.05;
   // Ground, not polished: it is full of small lights and small holes.

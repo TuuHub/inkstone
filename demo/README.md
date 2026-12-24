@@ -7,9 +7,9 @@ away and makes it again; it comes out the same for everybody.
 Every post is an example of somebody using Inkstone for something, and together
 they show all it does:
 
-- **进山的第一天 / First Day in the Hills** is where visitors begin: the short text of
-  the first page (below), which two friends finish while a visitor looks, with a
-  mistake in it that an agent has found.
+- **湖心亭看雪 / Walden** is where visitors begin: the short text of the first page
+  (below). Two who are in it say their own lines while a visitor looks, and an agent
+  has found what does not add up in it. The rest is Zhang Dai's and Thoreau's, cut short.
 - **老周出轨证据汇编 / The Case Against Neil** is a case file that three
   friends write together, live, for a PDF with a cover, contents and numbered
   exhibits. Comments, suggestions, references and the version history are part of
@@ -61,14 +61,14 @@ first text and the case, and Wren in the paper, are played by `demo/colleague.ts
 and say so.
 
 Before that they see what Inkstone is: the page in `demo/landing`, at `/` until they
-have a copy, and always at `/en` and `/zh`. It is one answer of about 45 KB with the
+have a copy, and always at `/en` and `/zh`. It is one answer of about 50 KB with the
 styles and the first letters inside, so it can be read at once and nothing jumps. All of it
 is one screen: scrolling goes down into the water of the stone, turns what is on it, and at
 the end fills the stone with ink, which is the way in. The stone is `ui/water.ts` in `src`,
 as on the sign-in; the water all around is `pool.ts`, and who comes flying in is `hands.ts`.
 `stone-day.webp` is a picture of the first, for the moment before it is drawn: take it anew
-after a change to the stone. Its headline can be written over, and that is then the post they go on with
-(`begin` in `visitors.ts`). Its words are in `words.ts`; after a change to one that is set in
+after a change to the stone. Its headline can be written over, and that is then the post they go on with;
+a line can be put under its text, and stands there in theirs (`begin` in `visitors.ts`). Its words are in `words.ts`; after a change to one that is set in
 a serif, run `letters.py`. Only the demo has
 this page. Whoever runs Inkstone comes to their own sign-in.
 

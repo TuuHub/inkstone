@@ -12,8 +12,8 @@ const pageOf = { zh: await page('zh'), en: await page('en') };
 
 test('the serif has every letter that is set in it', () => {
   // Run `python demo/landing/letters.py` when this fails.
-  for (const [kind, text] of Object.entries(serif(WORDS.zh))) expect(readFileSync(join(HERE, `letters-${kind}.txt`), 'utf8').trim(), kind).toBe([...new Set(text)].filter((letter) => letter >= '\u2E80').sort().join(''));
-  for (const text of Object.values(serif(WORDS.en))) expect(text).toMatch(/^[\x20-\x7F\xA0·]*$/u);
+  for (const [kind, text] of Object.entries(serif(WORDS.zh))) expect(readFileSync(join(HERE, `letters-${kind}.txt`), 'utf8').trim(), kind).toBe([...new Set(text)].filter((letter) => letter >= '\u2E80' || '“”'.includes(letter)).sort().join(''));
+  for (const text of Object.values(serif(WORDS.en))) expect(text).toMatch(/^[\x20-\x7F\xA0·’]*$/u);
 });
 
 test('whoever writes over the headline has the letters for it', async () => {
@@ -32,7 +32,7 @@ test('the first page comes whole, in one answer that is small', async () => {
     // Nothing that it needs to be read is fetched, and what is seen first never changes its face: only the letters further down come later.
     expect(html).not.toContain('rel="stylesheet"');
     for (const [, address] of html.matchAll(/src:url\(([^)]{1,60})/gu)) expect(address).toMatch(tongue === 'zh' ? /^(?:data:|\/welcome\/(?:(?:han|latin)-text|latin-large|math)\.)/u : /^(?:data:|\/welcome\/(?:latin-text|math)\.)/u);
-    expect(Bun.gzipSync(html).byteLength).toBeLessThan(46_000);
+    expect(Bun.gzipSync(html).byteLength).toBeLessThan(48_000);
     // What an image takes is known before it is there.
     for (const [image] of html.matchAll(/<img[^>]*>/gu)) expect(image).toMatch(/width="\d+" height="\d+"/u);
   }

@@ -15,7 +15,7 @@ for (const name of ['react', 'recharts']) writeFileSync(join(dist, `parts/${name
 const { ASKS, Company } = await import('../demo/colleague.ts');
 const { fill } = await import('../demo/fill.ts');
 const { WORDS } = await import('../demo/landing/words.ts');
-const { AGENT, BEA, CASE, DOT, FIRST, MAGS, SPEECH_HERE, WREN } = await import('../demo/library.ts');
+const { AGENT, EMMA, CASE, GRACE, FIRST, KATE, SPEECH_HERE, WREN } = await import('../demo/library.ts');
 const { createApp } = await import('#core/server/app.ts');
 const { OWNER } = await import('#core/server/auth.ts');
 const { configFrom } = await import('#core/server/config.ts');
@@ -70,8 +70,8 @@ test('the first text goes on as it does on the page before it', async () => {
 test('they come with the visitor, write once, and leave with them', async () => {
   expect(others()).toEqual([]);
   goTo(CASE);
-  await until(() => said(CASE).includes('说：“你饿不饿？我煮碗面给你吃。”') && said(CASE).includes('是我。桃子，我是你姐姐。'));
-  expect(names()).toEqual([BEA, DOT, MAGS].sort());
+  await until(() => said(CASE).includes('说：“你饿不饿？我煮碗面给你吃。”') && said(CASE).includes('是我。小雅，我是你姐姐。'));
+  expect(names()).toEqual([EMMA, GRACE, KATE].sort());
   expect(new Set(others().map((line) => line.here?.body))).toEqual(new Set([CASE]));
   leave();
   expect(others()).toEqual([]);
@@ -79,18 +79,18 @@ test('they come with the visitor, write once, and leave with them', async () => 
   goTo(CASE);
   await until(() => others().length === 3);
   await Bun.sleep(50);
-  for (const words of ['说，空气。', '是我。桃子', '打印机坏了']) expect([words, times(CASE, words)]).toEqual([words, 1]);
+  for (const words of ['说，空气。', '是我。小雅', '打印机坏了']) expect([words, times(CASE, words)]).toEqual([words, 1]);
   // In a text of the visitor's own nobody turns up.
   goTo('demo-note-lines');
   expect(others()).toEqual([]);
 });
 
 test('one says something in the margin and the others answer, once', async () => {
-  const thread = () => app.store.list('remark').filter(({ by, text }) => by === MAGS && text.includes('23:14'));
+  const thread = () => app.store.list('remark').filter(({ by, text }) => by === KATE && text.includes('23:14'));
   const answers = () => app.store.list('remark').filter(({ parent }) => parent === thread()[0]?.id).map(({ by }) => by);
   goTo(CASE);
   await until(() => answers().length === 2);
-  expect(answers().sort()).toEqual([DOT, BEA].sort());
+  expect(answers().sort()).toEqual([GRACE, EMMA].sort());
   goTo(null);
   goTo(CASE);
   await until(() => others().length === 3);

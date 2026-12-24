@@ -145,11 +145,11 @@ export function fill(element: HTMLCanvasElement, page: Ink, most: number): Pool 
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-  const sheet = (wide: number, high: number, inside: number, format: number): Sheet => {
+  const sheet = (wide: number, high: number, inside: number, format: number, kind: number = gl.HALF_FLOAT): Sheet => {
     const [texture, frame] = [gl.createTexture(), gl.createFramebuffer()];
     gl.bindTexture(gl.TEXTURE_2D, texture);
     for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
-    gl.texImage2D(gl.TEXTURE_2D, 0, inside, wide, high, 0, format, gl.HALF_FLOAT, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, inside, wide, high, 0, format, kind, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     gl.clearColor(0, 0, 0, 1);
@@ -206,6 +206,7 @@ export function fill(element: HTMLCanvasElement, page: Ink, most: number): Pool 
 
   let picture: WebGLTexture | null = null;
   let [fine, slow, waited] = [1, 0, 0];
+  let coarse: Sheet | null = null;
   let [pushes, tints, taps]: [Way[], Way[], Way[]] = [[], [], []];
   const falling: { at: Spot; ink: Ink; large: number; much: number; age: number }[] = [];
   /** From CSS pixels, down from the top, to heights of the window, up from the bottom. */
@@ -242,9 +243,13 @@ export function fill(element: HTMLCanvasElement, page: Ink, most: number): Pool 
       if (!measure() || !kept) return true;
       slow = seconds > 0.25 ? 0 : slow * 0.94 + seconds * 60;
       if (slow > SLOW_MS && fine > 0.4) { fine = Math.max(0.4, fine * 0.75); slow = 0; }
-      const dense = Math.min(window.devicePixelRatio, 2, Math.sqrt(most / (wide * high))) * fine;
+      const dense = Math.min(window.devicePixelRatio, 2, Math.sqrt(most / (wide * high)));
       const [across, down] = [Math.round(wide * dense), Math.round(high * dense)];
       if (element.width !== across || element.height !== down) { element.width = across; element.height = down; }
+      // The canvas stays as large as it is: WebKit shows a black one for a moment whenever its size changes.
+      const [less, lower] = [Math.round(across * fine), Math.round(down * fine)];
+      if (coarse && (fine === 1 || coarse.wide !== less || coarse.high !== lower)) { drop(coarse); coarse = null; }
+      if (fine < 1) coarse ??= sheet(less, lower, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
       const took = Math.min(seconds, 1 / 30);
       const { flow, pressed, gaps, ink, between, waves } = kept;
 
@@ -271,7 +276,12 @@ export function fill(element: HTMLCanvasElement, page: Ink, most: number): Pool 
       for (; waited >= WAVE_MS; waited -= WAVE_MS) { run('wave', waves.next, { it: waves.now }, taps); turn(waves); taps = []; }
       [pushes, tints] = [[], []];
       const at = view && picture ? view : { shown: 0, from: { x: 0, y: 0 }, left: 0, top: 0, wide: 1, high: 1 };
-      run('show', null, { ink: ink.now, waves: waves.now, ...(picture && { view: picture }), page, deep, much: read.much, read: [(read.left + read.wide / 2) / wide, 1 - (read.top + read.high / 2) / high, read.wide / 2 / wide, read.high / 2 / high], shown: at.shown, from: [at.from.x / wide, 1 - at.from.y / high], lies: [at.left / wide, 1 - (at.top + at.high) / high, at.wide / wide, at.high / high] });
+      run('show', coarse, { ink: ink.now, waves: waves.now, ...(picture && { view: picture }), page, deep, much: read.much, read: [(read.left + read.wide / 2) / wide, 1 - (read.top + read.high / 2) / high, read.wide / 2 / wide, read.high / 2 / high], shown: at.shown, from: [at.from.x / wide, 1 - at.from.y / high], lies: [at.left / wide, 1 - (at.top + at.high) / high, at.wide / wide, at.high / high] });
+      if (coarse) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, coarse.frame);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        gl.blitFramebuffer(0, 0, coarse.wide, coarse.high, 0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+      }
       return fine > 0.7;
     },
   };

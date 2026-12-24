@@ -49,18 +49,20 @@ export function stroke(points: Point[], pressing = 1): Stroke {
   };
 }
 
-const three = (x: number, y: number, by = 0): Point[] => ([[4, 14], [12, 4 + by], [24, 3], [29, 12], [23, 23], [11, 28 + by], [24, 30], [33, 40], [27, 55], [12, 60 + by], [0, 53]] as Point[]).map(([across, down]) => [across + x, down + y]);
-/** 3 + 3 = 6, in 272 by 72 from -4. */
+const some = (points: Point[], x: number, y = 0): Point[] => points.map(([across, down]) => [across + x, down + y]);
+const one: Point[] = [[2, 16], [13, 4], [12, 30], [10, 60]];
+const two: Point[] = [[1, 17], [8, 5], [20, 3], [27, 13], [21, 29], [9, 45], [1, 58], [14, 56], [33, 55]];
+/** 1 + 1 = 2, in 236 by 72 from -4. */
 export const SUM: Stroke[] = [
-  three(4, 4),
-  [[57, 40], [72, 38.5], [90, 36]],
-  [[75, 20], [74, 38], [72, 57]],
-  three(112, 1, 1.5),
-  [[170, 31], [184, 29], [202, 28]],
-  [[168, 46], [184, 45], [203, 43]],
-  [[262, 0], [246, 8], [232, 26], [227, 46], [235, 60], [249, 60], [259, 49], [256, 36], [244, 32], [232, 41], [228, 50]],
+  some(one, 4, 2),
+  [[40, 38], [55, 36.5], [73, 34]],
+  [[58, 18], [57, 36], [55, 55]],
+  some(one, 96),
+  [[134, 30], [148, 28], [166, 27]],
+  [[132, 45], [148, 44], [167, 42]],
+  some(two, 196, -1),
 ].map((points) => stroke(points as Point[]));
 /** And whoever looks it over agrees. */
-export const TICK: Stroke = stroke([[298, 34], [312, 54], [326, 34], [350, 4]], 1.25);
+export const TICK: Stroke = stroke([[258, 34], [272, 54], [286, 34], [310, 4]], 1.25);
 /** Through a letter, in 60 by 60. */
 export const STRUCK: Stroke = stroke([[1, 41], [16, 33], [38, 27], [59, 14]], 1.7);
