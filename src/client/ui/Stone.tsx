@@ -145,10 +145,12 @@ export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
     wanted.current.fell = clock.current() + 0.25;
     const pointer = { x: 0, y: 0, push: 0, much: 0 };
     let [frame, last, much, fine, slow] = [0, begun, still ? wanted.current.ink : 0, 1, 0];
+    let shown = '';
     const draw = () => {
       const now = performance.now();
       const took = now - last;
       last = now;
+      frame = requestAnimationFrame(draw);
       // Not counted while the page was away, nor for a single hiccup.
       slow = took > 250 ? 0 : slow * 0.94 + took * 0.06;
       if (slow > SLOW_MS && fine > FEWEST) { fine = Math.max(FEWEST, fine * 0.75); slow = 0; }
@@ -160,19 +162,24 @@ export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
       else if (clock.current() > fell + 0.5) much += (goal - much) * (1 - Math.exp(-Math.min(took, 100) * 0.0011));
       pointer.much += (pointer.push - pointer.much) * 0.05;
       pointer.push *= 0.97;
-      const [r = 0, g = 0, b = 0] = getComputedStyle(element).color.match(/[\d.]+/gu)?.map(Number) ?? [];
+      const { color } = getComputedStyle(element);
+      const [r = 0, g = 0, b = 0] = color.match(/[\d.]+/gu)?.map(Number) ?? [];
+      const flatness = flat ? Math.min(1, Math.max(0, (now - turned - 400) / 500)) : 0;
+      // Water that stands still is drawn when it is to look different, not all the time: without a graphics card that takes all the machine has.
+      const looks = [wide, much, flatness, color, pointer.x, pointer.y, pointer.much.toFixed(3)].join();
+      if (still && looks === shown) return;
+      shown = looks;
       gl.uniform2f(at.size, wide, wide);
       gl.uniform1f(at.rain, still ? 0 : 1);
       gl.uniform1f(at.time, still ? 9 : clock.current());
       gl.uniform1f(at.drop, still ? -9 : fell);
       gl.uniform1f(at.much, much);
-      gl.uniform1f(at.mark_, flat ? Math.min(1, Math.max(0, (now - turned - 400) / 500)) : 0);
+      gl.uniform1f(at.mark_, flatness);
       gl.uniform1f(at.night, r > 128 ? 1 : 0);
       gl.uniform3f(at.ink, r / 255, g / 255, b / 255);
       gl.uniform3f(at.stir, pointer.x, pointer.y, pointer.much);
       gl.uniform3fv(at.taps, taps.flat());
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      frame = requestAnimationFrame(draw);
     };
     draw();
     const move = (event: PointerEvent) => {

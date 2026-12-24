@@ -11,7 +11,7 @@ import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import { builtIns } from '../shared/templates.ts';
 import type { LinkFace } from '../../../text/src/cards.ts';
 import { USUAL } from '../shared/keys.ts';
-import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
+import { LEADINGS, REMINDS, SIZES, type Prefs } from '../shared/prefs.ts';
 import { drawsWith, fieldsWith, placesOf, SAID, SAYS_AT } from '../shared/says.ts';
 import type { Version } from '../shared/version.ts';
 import type { Agent } from './auth.ts';
@@ -114,6 +114,7 @@ const LIKES = {
   spelling: ['spell', flag('Marks words the browser does not know.')],
   smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],
   floating_tools: ['tools', flag('The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them.')],
+  reminders: ['remind', { type: 'array', items: { type: 'string', enum: [...REMINDS] }, description: 'What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders.' }],
   shortcuts: ['keys', { type: 'object', additionalProperties: { type: ['string', 'null'] }, description: `Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: ${Object.entries(USUAL).map(([name, keys]) => `${name} ${keys}`).join(', ')}.` }],
   author: ['author', orNone('The id of who a new post is by, or null for the first of them.')],
 } satisfies Named<Prefs>;

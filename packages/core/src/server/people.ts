@@ -238,7 +238,7 @@ export class People {
     if (id === OWNER || !this.row(id)) return false;
     const { db } = this.store;
     db.transaction(() => {
-      for (const table of ['sessions', 'links', 'passkeys']) db.query(`DELETE FROM ${table} WHERE person = ?`).run(id);
+      for (const table of ['sessions', 'links', 'passkeys', 'ways', 'reminded']) db.query(`DELETE FROM ${table} WHERE person = ?`).run(id);
       db.query('UPDATE people SET left_at = ?, email = id, password = NULL WHERE id = ?').run(new Date().toISOString(), id);
     })();
     return true;

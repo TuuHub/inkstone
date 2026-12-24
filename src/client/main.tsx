@@ -17,6 +17,7 @@ import { isNew, Login } from './Login.tsx';
 import { catchStray } from './stray.ts';
 import { forgetPrefs, hearPrefs, prefer, prefs, turn } from './prefs.ts';
 import { KIND, onChosen, remember } from './screen.ts';
+import { watchHere } from './reminders.ts';
 import { root, router, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
 import { startFiles } from './sync/files.ts';
@@ -50,6 +51,7 @@ async function openWorld(library: Library, entered = false): Promise<World> {
   sync.onPrefs(hearPrefs);
   startFiles(sync);
   startOffline(sync);
+  watchHere(sync);
   const world = makeWorld(library, sync, reader);
   // Markup kept from an import becomes blocks as soon as there are blocks for it.
   void import('./outside/turn.ts').then(({ keepTurning }) => keepTurning(world));

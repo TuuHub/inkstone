@@ -46,7 +46,7 @@ Browsers that still hold newer texts ask whether to bring them in.
 2. Under **Settings, Data**, add the same drive. Open **More options** and type in the recovery key, and the folder if you had chosen one.
 3. Choose a time and press **Restore**.
 
-Keys for speech and Unsplash are in no backup. Enter them again.
+Keys for speech and Unsplash, and the addresses of [reminders](remind.md), are in no backup. Enter them again.
 
 Without a drive, [take the data folder along](server.md#move-to-another-server).
 

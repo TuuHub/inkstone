@@ -600,6 +600,28 @@ test('what is said about a text stands beside it, and under its words where ther
   await expect(page.getByRole('complementary', { name: 'Properties' })).toBeHidden();
 });
 
+test('what somebody is reminded of is their choice, a demo reminds nobody, and a reminder leads to its comment', async ({ inside: page }) => {
+  const { id, post } = await page.evaluate(async () => {
+    const { records } = await (await fetch('/api/library?for=owner')).json() as { records: { model: string; record: { id: string; post: string; text: string; parent: string | null } }[] };
+    return records.find(({ model, record }) => model === 'remark' && record.parent === null && record.text.startsWith('Say how the ports'))!.record;
+  });
+  await page.goto(`/p/${post}#comment-${id}`);
+  await expect(page.locator('.margin .remark', { hasText: 'Say how the ports are given out' }).getByRole('textbox', { name: 'Reply' })).toBeInViewport();
+  // The next one can lead to the same place again.
+  await expect(page).toHaveURL(`/p/${post}`);
+
+  await page.goto('/settings/remind');
+  const comments = page.getByRole('switch', { name: 'New comments' });
+  await expect(comments).toBeChecked();
+  await comments.click();
+  await expect(comments).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Drafts due' })).toBeChecked();
+  await page.getByRole('button', { name: 'Add Webhook' }).click();
+  await page.getByRole('textbox', { name: 'Address' }).fill('https://example.com/hook');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('The demo sends no reminders')).toBeVisible();
+});
+
 test('a post begins as a template, and a part of it is kept and put in again', async ({ inside: page }) => {
   await page.goto('/');
   await page.getByRole('main').waitFor();

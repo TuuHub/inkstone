@@ -38,16 +38,20 @@ export function chooseTongue(next: Tongue | null): void {
 /** For dates and numbers. */
 export const locale: string = tongue === 'en' && inBrowser ? navigator.languages.find((lang) => lang.startsWith('en')) ?? 'en' : tongue;
 
-const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/gu, (whole, key: string) => {
+const fill = (text: string, values: Record<string, string | number>, numbers: string) => text.replace(/\{(\w+)\}/gu, (whole, key: string) => {
   const value = values[key];
-  return value === undefined ? whole : typeof value === 'number' ? value.toLocaleString(locale) : value;
+  return value === undefined ? whole : typeof value === 'number' ? value.toLocaleString(numbers) : value;
 });
 
-export function t(words: Words, values: Record<string, string | number> = {}): string {
-  const text = tongue === 'en' ? words.replace(/@\w+$/u, '') : BOOKS[tongue][words];
+type Values = Record<string, string | number>;
+const say = (to: Tongue, numbers: string, words: Words, values: Values): string => {
+  const text = to === 'en' ? words.replace(/@\w+$/u, '') : BOOKS[to][words];
   const [one, many] = text.split('|') as [string, string | undefined];
-  return fill(many !== undefined && values.n !== 1 ? many : one, values);
-}
+  return fill(many !== undefined && values.n !== 1 ? many : one, values, numbers);
+};
+export const t = (words: Words, values: Values = {}): string => say(tongue, locale, words, values);
+/** The same for somebody who is not looking: the server writes to each in their own. */
+export const tellIn = (to: Tongue) => (words: Words, values: Values = {}): string => say(to, to, words, values);
 
 const lists = new Intl.ListFormat(locale, { type: 'conjunction' });
 export const listed = (names: string[]): string => (tongue === 'zh' ? names.join('、') : lists.format(names));
@@ -65,8 +69,10 @@ export function relay(text: string): string {
   if (status) return t('The site answered {status}', { status });
   const mark = text.match(/^Needs (\{\w+\})$/u)?.[1];
   if (mark) return t('Needs {mark}', { mark });
-  const said = text.match(/^It answered (.+)$/u)?.[1];
-  if (said) return t('It answered {what}', { what: said });
+  // An earlier version wrote the longer ones.
+  if (text === 'It did not answer') return t('No response');
+  const said = text.match(/^(?:Error|It answered) (.+)$/u)?.[1];
+  if (said) return t('Error {what}', { what: said });
   const path = text.match(/^Somebody else wrote (.+): delete it there to have it from here$/u)?.[1];
   if (path) return t('Somebody else wrote {path}: delete it there to have it from here', { path });
   return Object.hasOwn(zh, text) ? t(text as Words) : text;

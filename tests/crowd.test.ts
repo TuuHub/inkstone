@@ -28,7 +28,7 @@ function crowd() {
   const join = () => {
     const [copy, revs] = [new Y.Doc(), [] as number[]];
     const made: Line = {
-      id: crypto.randomUUID(), session: '', ready: true, many: false, here: null, close: () => undefined,
+      id: crypto.randomUUID(), session: '', ready: true, many: false, here: null, awake: 0, close: () => undefined,
       send: (frame) => { const { kind, rev, data } = readBody(frame as Uint8Array); expect(kind).toBe(BODY.update); revs.push(rev); Y.applyUpdate(copy, data); },
     };
     lines.add(made);

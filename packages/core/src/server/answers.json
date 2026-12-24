@@ -2780,6 +2780,17 @@
     "floating_tools": {
      "type": "boolean"
     },
+    "reminders": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "agents",
+       "comments",
+       "due"
+      ]
+     }
+    },
     "shortcuts": {
      "type": "object",
      "properties": {
@@ -3093,6 +3104,7 @@
     "spelling",
     "smart_punctuation",
     "floating_tools",
+    "reminders",
     "shortcuts",
     "author"
    ]

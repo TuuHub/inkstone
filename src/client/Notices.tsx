@@ -35,7 +35,7 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
               <Menu
                 onDone={close}
                 items={[
-                  { id: 'test', label: t('Send a test'), icon: 'out', run: () => test(listener) },
+                  { id: 'test', label: t('Send test'), icon: 'send', run: () => test(listener) },
                   { id: 'gone', label: t('Delete'), icon: 'trash', danger: true, run: () => void api.dropListener(space.id, listener.id).then(onLinks, failed) },
                 ]}
               />
@@ -50,7 +50,7 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
             placeholder="https://"
             value=""
             autoFocus
-            check={(text) => (!text || (/^https?:\/\//iu.test(text) && URL.canParse(text)) ? { good: text } : { bad: t('Not an address') })}
+            check={(text) => (!text || (/^https?:\/\//iu.test(text) && URL.canParse(text)) ? { good: text } : { bad: t('Invalid address') })}
             onSave={(url) => void add(url)}
             onLeave={() => setAdding(false)}
           />

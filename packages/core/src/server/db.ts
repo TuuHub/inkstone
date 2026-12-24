@@ -198,6 +198,36 @@ CREATE TABLE IF NOT EXISTS notices (
   said TEXT NOT NULL
 ) STRICT;
 
+/* Where each person hears of what waits for them, and what is on its way there. Left out of every copy, with the key that browsers know this server by. */
+CREATE TABLE IF NOT EXISTS ways (
+  id TEXT PRIMARY KEY,
+  person TEXT NOT NULL,
+  /* push, bark or hook. */
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  url TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  /* Of a browser: where it is signed in. */
+  session TEXT,
+  owned INTEGER NOT NULL DEFAULT 0,
+  told_at TEXT,
+  trouble TEXT
+) STRICT;
+CREATE TABLE IF NOT EXISTS reminders (
+  id TEXT PRIMARY KEY,
+  way TEXT NOT NULL,
+  said TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS push_key (key TEXT NOT NULL) STRICT;
+/* What each of them knows of already, and where on earth they are. */
+CREATE TABLE IF NOT EXISTS reminded (
+  person TEXT PRIMARY KEY,
+  zone TEXT NOT NULL,
+  tongue TEXT NOT NULL,
+  /* Null for whoever is only to hear of what comes from now on. */
+  known TEXT
+) STRICT;
+
 /* The pages a site built from files was given, each by the post it shows. */
 CREATE TABLE IF NOT EXISTS filed (
   space TEXT NOT NULL,
@@ -535,3 +565,6 @@ export function prepare<Of extends Database>(db: Of): Of {
   if (last?.build !== BUILD || last.needs !== BLOCKS) db.query('UPDATE about SET ran = ?, needs = ?').run(BUILD, BLOCKS);
   return db;
 }
+
+/** What is this server's own. Copies go to other places, and keys and addresses that are as good as keys do not go along. */
+export const NOT_COPIED = ['speech_keys', 'locked_keys', 'ways', 'reminders', 'push_key'];
