@@ -1166,7 +1166,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .meta .whose > .face { width: var(--face) !important; height: var(--face) !important; translate: none; }
 .meta .whose + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
-:root[data-font='mono'] .prose { font-size: calc(var(--words) - 1px); }
+:root[data-font='mono'] .prose:not(.doc) { font-size: calc(var(--words) - 1px); }
 .prose > * { margin: 0 0 0.9em; }
 /* One on its way: where its lines will be. */
 .coming p { display: grid; }
@@ -1758,8 +1758,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .chip .icon { width: 0; opacity: 0; transition: width var(--quick), opacity var(--quick); }
 .chip:is(:hover, :focus-visible) .icon { width: var(--icon-small); margin-left: var(--space-1); opacity: 1; }
 .chip-add { --h: var(--size-s); }
-.when { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-2); }
-.when input { height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-s); background: var(--hover); }
+.publish-time .day-time { margin: var(--space-2) 0 var(--space-3); }
+.when { display: grid; gap: var(--space-2); }
+.when > .button { justify-self: start; margin-left: calc(var(--sides) * -1); }
 
 .credit > .trait-is > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .credit .button { margin-block: calc(var(--space-1) * -1); margin-right: calc(var(--space-1) * -1); }
@@ -1841,7 +1842,6 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .publish-url a:hover { color: var(--accent); }
 .publish-what { margin-bottom: var(--space-2); color: var(--ink-2); }
 .publish-held { margin: calc(var(--space-1) * -1) 0 var(--space-2); font: var(--font-note); color: var(--ink-3); }
-.publish-time input { width: 100%; height: 34px; margin-top: var(--space-1); padding: 0 var(--space-3); border-radius: var(--radius-s); background: var(--hover); }
 .publish-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
 .take-down { color: var(--ink-2); }
 .publish-foot > :first-child:not(:only-child) { margin: 0 auto 0 calc(var(--space-3) * -1); }
@@ -2306,6 +2306,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .under .speech-foot { padding-inline: 20px; }
   .doc-page.doc-page { padding-inline: 20px; }
   .doc.doc { font: var(--font-touch); line-height: 1.6; }
+  .doc.doc h2 { font-size: calc(18px * var(--type)); }
   .ed-put-block::before, .ed-cut-block::before { left: -11px; }
 
   /* The panel lies there. It is not fixed by itself, so Safari takes its colour from here. */
@@ -2314,7 +2315,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .publish-top > .ask { margin-block: calc(var(--space-2) * -1); }
   .publish-foot > .button.button { --h: var(--size-end); flex: 1; margin: 0; }
   .publish-foot > .button-quiet { background: var(--hover); }
-  .publish-time input { height: var(--size-end); padding-inline: var(--space-4); border-radius: calc(var(--size-end) / 2); }
   .under .panel { position: relative; }
   .under .panel::before { content: ''; position: absolute; z-index: 3; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); }
 
@@ -2409,7 +2409,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
 @media (pointer: coarse) {
   /* Under 16px, iOS zooms the page into a field when it takes focus. */
-  :is(input, textarea):not(.title, .tag-page > .line > *, .block-page > header .line > *) { font-size: max(16px, calc(15px * var(--type))) !important; }
+  :is(input, textarea):not(.title, .doc-title, .tag-page > .line > *, .block-page > header .line > *) { font-size: max(16px, calc(15px * var(--type))) !important; }
   /* So what stands beside such a field over a text goes with it. */
   :is(.meta, .facts) { font: var(--font-touch-second); }
   .meta { --h: var(--size-l); --icon: 16px; }
@@ -2546,9 +2546,10 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
 .lend-what { display: flex; align-items: center; gap: 2px; }
 
-.doc { font-size: 14px; line-height: 1.7; color: var(--ink); overflow-wrap: break-word; }
+.doc { font-family: inherit; font-size: 14px; font-weight: inherit; line-height: 1.7; color: var(--ink); overflow-wrap: break-word; }
 .doc h1 { margin-bottom: 14px; font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: -0.01em; }
 .doc h2 { margin: 32px 0 8px; font-size: 15px; font-weight: 600; line-height: 24px; scroll-margin-top: 16px; }
+.doc h3 { margin: 24px 0 8px; font-size: 1em; font-weight: 600; line-height: inherit; }
 .doc :is(p, ul, ol, pre, .doc-table) { margin: 0 0 12px; }
 .doc ul { padding-left: 18px; list-style: disc; }
 .doc ol { padding-left: 20px; list-style: decimal; }
@@ -2587,14 +2588,13 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .doc-mine { padding: 0 6px; color: var(--ink-3); white-space: nowrap; }
 .doc-title { margin-bottom: 14px; color: var(--ink); font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: -0.01em; }
 
-.prose.doc { font-family: inherit; font-size: 14px; font-weight: inherit; line-height: 1.7; }
 .prose.doc :is(li, td, th) > p { margin: 0; }
 .prose.doc pre { font: inherit; white-space: pre; }
 .prose.doc > :has(> .ed-code) { margin: 0 0 12px; }
 .prose.doc .ed-code { margin: 0; }
 .prose.doc .ed-code pre { margin: 0; padding: var(--space-1) var(--space-4) var(--space-3); background: none; }
 .prose.doc .ed-code-lines { display: none; }
-.prose.doc table { margin: 0 0 12px; font-size: 14px; line-height: inherit; }
+.prose.doc table { margin: 0 0 12px; font-size: inherit; line-height: inherit; }
 .prose.doc :is(td, th) { min-width: 0; padding: 8px 16px 8px 0; border-bottom-color: var(--line); }
 .prose.doc td:first-child { min-width: 7em; }
 .prose.doc th { font-size: 12px; font-weight: 500; }

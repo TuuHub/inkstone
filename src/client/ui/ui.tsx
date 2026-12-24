@@ -6,8 +6,10 @@ import { speak } from '#ui/index.ts';
 export * from '#ui/index.ts';
 
 speak({
+  locale,
   then: t('then'), cancel: t('Cancel'), actions: t('Actions'),
   icon: t('Icon'), emoji: t('Another emoji'), none: t('None'),
+  time: t('Time'), hour: t('Hour'), minute: t('Minute'), before: t('Earlier'), after: t('Later@dates'),
   shade: t('Shade'), hue: t('Hue'), hex: t('Hex'), dropper: t('Pick from the screen'),
   strength: (s, v) => t('Saturation {s}, brightness {v}', { s, v }),
 });
@@ -27,6 +29,8 @@ export function ago(date: string, now = Date.now()): string {
   if (days > -7) return RELATIVE.format(days, 'day');
   return day(date);
 }
+/** A moment as `DayTime` has it, by the clock of this device. */
+export const asLocal = (date: Date): string => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const year = (date: string) => (new Date(date).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' } as const);
 export const day = (date: string) => new Intl.DateTimeFormat(locale, {
   ...year(date), month: 'long', day: 'numeric',
