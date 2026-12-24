@@ -61,10 +61,13 @@ first text and the case, and Wren in the paper, are played by `demo/colleague.ts
 and say so.
 
 Before that they see what Inkstone is: the page in `demo/landing`, at `/` until they
-have a copy, and always at `/en` and `/zh`. It is one answer of about 40 KB with the
+have a copy, and always at `/en` and `/zh`. It is one answer of about 45 KB with the
 styles and the first letters inside, so it can be read at once and nothing jumps. All of it
-is one screen: scrolling turns what is on it, and at the end fills the stone with ink, which
-is the way in. Its headline can be written over, and that is then the post they go on with
+is one screen: scrolling goes down into the water of the stone, turns what is on it, and at
+the end fills the stone with ink, which is the way in. The stone is `ui/water.ts` in `src`,
+as on the sign-in; the water all around is `pool.ts`, and who comes flying in is `hands.ts`.
+`stone-day.webp` is a picture of the first, for the moment before it is drawn: take it anew
+after a change to the stone. Its headline can be written over, and that is then the post they go on with
 (`begin` in `visitors.ts`). Its words are in `words.ts`; after a change to one that is set in
 a serif, run `letters.py`. Only the demo has
 this page. Whoever runs Inkstone comes to their own sign-in.

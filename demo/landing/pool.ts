@@ -14,6 +14,8 @@ export interface View {
   /** Where the picture lies, in CSS pixels. */
   left: number; top: number; wide: number; high: number;
 }
+/** Where somebody reads, in CSS pixels, and how much: the ink keeps back there. */
+export interface Read { left: number; top: number; wide: number; high: number; much: number }
 export interface Pool {
   /** Somebody goes from one place to another. `much`: how much ink they leave. */
   stir: (from: Spot, to: Spot, ink: Ink, much: number, reach?: number) => void;
@@ -24,7 +26,7 @@ export interface Pool {
   /** Only the water moves. */
   tap: (at: Spot, hard?: number) => void;
   /** Says if it is drawn finely enough for a picture. */
-  draw: (took: number, deep: number, thins: number, view?: View) => boolean;
+  draw: (took: number, deep: number, thins: number, read: Read, view?: View) => boolean;
 }
 
 const HEAD = '#version 300 es\nprecision highp float;in vec2 uv;uniform vec2 cell;uniform float aspect;';
@@ -85,7 +87,7 @@ const SHADERS = {
     vec2 p=vec2((uv.x-.5)*aspect,uv.y-.5);
     vec2 v=vec2(-p.y,p.x)*1.1*exp(-dot(p,p)*3.)+(vec2(cloud(p*2.3+time),cloud(p*2.3+9.-time))-.47)*1.1;
     o=vec4(v,0.,1.);}`,
-  show: `${HEAD}uniform sampler2D ink,waves,view;uniform vec3 page;uniform float deep,shown;uniform vec2 from;uniform vec4 lies;out vec4 o;
+  show: `${HEAD}uniform sampler2D ink,waves,view;uniform vec3 page;uniform float deep,shown,much;uniform vec2 from;uniform vec4 lies,read;out vec4 o;
     ${NOISE}
     void main(){
     float h=texture(waves,uv).x,l=texture(waves,uv-vec2(cell.x,0.)).x,r=texture(waves,uv+vec2(cell.x,0.)).x,b=texture(waves,uv-vec2(0.,cell.y)).x,t=texture(waves,uv+vec2(0.,cell.y)).x;
@@ -103,7 +105,10 @@ const SHADERS = {
       vec3 seen=mix(page,texture(view,clamp(vec2(v.x,1.-v.y),0.,1.)).rgb,smoothstep(-.001,.12,1.-v.y));
       ground=mix(page,seen,in_);
     }
-    o=vec4(ground*mix(vec3(deep),vec3(1.),exp(-texture(ink,at).rgb))+light,1.);}`,
+    // Only what is grey keeps back, or nobody would be seen to come.
+    vec3 dark=texture(ink,at).rgb;vec2 out_=max(abs(uv-read.xy)-read.zw,0.)*vec2(aspect,1.);
+    float grey=min(dark.r,min(dark.g,dark.b));dark-=grey-grey/(1.+grey*3.4*much*smoothstep(.22,0.,length(out_)));
+    o=vec4(ground*mix(vec3(deep),vec3(1.),exp(-dark))+light,1.);}`,
 } as const;
 type Name = keyof typeof SHADERS;
 
@@ -233,7 +238,7 @@ export function fill(element: HTMLCanvasElement, page: Ink, most: number): Pool 
       run('seed', kept.ink.next, { it: kept.ink.now, time, much }); turn(kept.ink);
       run('sway', kept.flow.next, { it: kept.flow.now, time }); turn(kept.flow);
     },
-    draw: (seconds, deep, thins, view) => {
+    draw: (seconds, deep, thins, read, view) => {
       if (!measure() || !kept) return true;
       slow = seconds > 0.25 ? 0 : slow * 0.94 + seconds * 60;
       if (slow > SLOW_MS && fine > 0.4) { fine = Math.max(0.4, fine * 0.75); slow = 0; }
@@ -266,7 +271,7 @@ export function fill(element: HTMLCanvasElement, page: Ink, most: number): Pool 
       for (; waited >= WAVE_MS; waited -= WAVE_MS) { run('wave', waves.next, { it: waves.now }, taps); turn(waves); taps = []; }
       [pushes, tints] = [[], []];
       const at = view && picture ? view : { shown: 0, from: { x: 0, y: 0 }, left: 0, top: 0, wide: 1, high: 1 };
-      run('show', null, { ink: ink.now, waves: waves.now, ...(picture && { view: picture }), page, deep, shown: at.shown, from: [at.from.x / wide, 1 - at.from.y / high], lies: [at.left / wide, 1 - (at.top + at.high) / high, at.wide / wide, at.high / high] });
+      run('show', null, { ink: ink.now, waves: waves.now, ...(picture && { view: picture }), page, deep, much: read.much, read: [(read.left + read.wide / 2) / wide, 1 - (read.top + read.high / 2) / high, read.wide / 2 / wide, read.high / 2 / high], shown: at.shown, from: [at.from.x / wide, 1 - at.from.y / high], lies: [at.left / wide, 1 - (at.top + at.high) / high, at.wide / wide, at.high / high] });
       return fine > 0.7;
     },
   };

@@ -13,7 +13,7 @@ export const WORDS = {
     other: ['en', 'English'],
     /** Its first `stays` lines stay where they are when the writing begins. */
     title: ['随心记下', '随手发布'], stays: 1,
-    about: '和喜欢的人写，和 AI Agent 写，写给全世界',
+    about: '和朋友、AI 一起写，发到你自己的网站',
     /** The headline and the line under it can be written over. Then the way in goes on with that. */
     empty: '写点什么', goOn: '接着写',
     go: '开始体验', going: '正在打开', further: '继续下滑', full: '现在人太多了，请稍后再试', failed: '无法打开，请重试',
@@ -53,7 +53,7 @@ export const WORDS = {
   en: {
     other: ['zh', '中文'],
     title: ['Where writing', 'begins'], stays: 2,
-    about: 'With friends, with AI agents, for the world',
+    about: 'Write with friends and AI agents. Publish to your own site.',
     empty: 'Write something', goOn: 'Write on',
     go: 'Try it', going: 'Opening', further: 'Keep scrolling', full: 'Too many visitors right now, try again later', failed: 'Did not open, try again',
     docs: 'Docs', host: 'Host it yourself',

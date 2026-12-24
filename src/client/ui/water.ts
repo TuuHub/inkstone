@@ -23,21 +23,53 @@ void main(){
   float d=length(p);vec2 q=(p-c)/r;float e=length(q);
   // Beyond its shadow there is nothing to work out.
   if(d>1.21){gl_FragColor=vec4(0.);return;}
-  float disc=smoothstep(1.+px,1.-px,d),pool=smoothstep(1.+px/r,1.-px/r,e);
-  // The stone: slate, ground smooth, lit from the upper left.
-  vec3 L=normalize(vec3(-.5,.68,.72));
-  float g=cloud(p*9.),fine=noise(p*vec2(150.,170.));
-  vec2 tilt=normalize(p+1e-4)*pow(smoothstep(.8,1.,d),2.)*1.5-normalize(q+1e-4)*pow(smoothstep(1.13,1.,e),1.6)*1.25;
-  tilt+=(vec2(noise(p*34.),noise(p*34.+9.))-.5)*.07;
+  // Found and ground by hand: never quite round, and worn where it was held.
+  float cut=.992+(noise(p*1.7+4.)-.5)*.05+(noise(p*5.3)-.5)*.013+(noise(p*22.)-.5)*.0035;
+  float disc=smoothstep(cut+px,cut-px,d),pool=smoothstep(1.+px/r,1.-px/r,e);
+  // The stone: slate with a rim around it, and within the rim a floor to grind on that leads down to the ink. Matt, lit from the upper left.
+  vec3 stone=vec3(0.);
+  // How wide the floor is there, and how far it goes on under the water.
+  vec2 out_way=q/max(e,.001);
+  float floor_=smoothstep(-.5,1.,-dot(out_way,normalize(c)));
+  float beach=mix(.035,.3,floor_);
+  if(e>1.-beach-.12){
+  vec3 L=normalize(vec3(-.5,.66,.62));
+  float grain=clamp(.42/px,90.,330.);
+  float g=cloud(p*3.1+4.),fine=noise(p*grain),finer=noise(p.yx*grain*1.9+7.);
+  vec2 way=p/max(d,.001);
+  float worn=smoothstep(.3,.62,noise(p*1.9+13.)),rim=cut-.05-.022*noise(p*3.1+2.);
+  vec2 tilt=way*pow(smoothstep(cut-.05,cut,d),1.6)*1.3-way*(1.-smoothstep(0.,mix(.05,.02,worn),abs(d-rim)))*mix(.12,.62,worn);
+  tilt-=out_way*.2*smoothstep(1.3,1.02,e)*floor_;
+  tilt+=(vec2(noise(p*5.),noise(p*5.+9.))-.5)*.16+(vec2(noise(p*31.),noise(p*31.+9.))-.5)*.1;
+  tilt+=(vec2(fine,finer)-.5)*.34;
   vec3 n=normalize(vec3(tilt,1.));
-  float lit=max(dot(n,L),0.),shine=pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),38.);
-  vec3 slate=mix(vec3(.175,.172,.166),vec3(.25,.245,.236),night);
-  vec3 stone=slate*(.42+1.02*lit)*(.86+.34*g)+shine*.14+(fine-.5)*.022;
+  // It was mud once, and lies in layers; and it has cracked and healed.
+  vec2 lies=mat2(.86,.51,-.51,.86)*p;
+  float bent=lies.y+(cloud(lies*vec2(1.1,1.9)+2.)-.5)*.62;
+  float layers=noise(vec2(lies.x*1.7,bent*34.))*.6+noise(vec2(lies.x*3.,bent*95.))*.4;
+  float brow=smoothstep(.56,.8,noise(vec2(lies.x*1.3+5.,bent*9.)));
+  // Once it broke, and was mended with gold.
+  vec2 seam=mat2(.181,.983,-.983,.181)*(p-vec2(-.74,.65));
+  float along=seam.x,off_=seam.y-(noise(vec2(along*2.6,1.))-.5)*.24-(noise(vec2(along*8.,5.))-.5)*.06-(noise(vec2(along*24.,8.))-.5)*.012;
+  float thick_=.0042+.0062*noise(vec2(along*9.,2.))*noise(vec2(along*23.,6.));
+  float gold=smoothstep(thick_+px*.7,thick_-px*.7,abs(off_));
+  float second=seam.x-.62-off_*.5-(noise(vec2(off_*7.,3.))-.5)*.1;
+  gold=max(gold,smoothstep(.0034+px*.7,.0034-px*.7,abs(second))*step(0.,off_));
+  vec3 slate=mix(vec3(.205,.205,.204),vec3(.27,.268,.262),night);
+  slate*=.8+.42*g+(layers-.5)*.42-brow*.2;
+  float lit=max(dot(n,L),0.);
+  stone=slate*(.34+1.18*lit)+pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),7.)*.05;
+  // Ground, not polished: it is full of small lights and small holes.
+  stone*=1.+(fine-.5)*.3+(finer-.5)*.2;
+  stone=mix(stone,vec3(.7,.56,.34)*(.4+.85*lit)*(.84+.32*finer),gold*.9);
+  // Under the rim, on the side of the light, it lies in its shade.
+  stone*=1.-.3*worn*smoothstep(rim-.09,rim-.004,d)*smoothstep(rim+.012,rim-.006,d)*smoothstep(-.1,.9,dot(way,normalize(vec2(-.6,.75))));
+  }
   // The well: clear water over a pale ground, in the shade of its own lip.
   vec3 water=vec3(0.);
   if(pool>0.){
   vec3 pale=mix(vec3(.955,.947,.93),vec3(.8,.79,.765),night);
-  float shade=smoothstep(.8,1.12,length(q+vec2(-.075,.1)))*.55+smoothstep(.9,1.,e)*.16;
+  float shade=smoothstep(.8,1.12,length(q+vec2(-.075,.1)))*.5;
   // Fine rain, and the drop that comes with an answer: how the surface leans.
   float age=time-drop;
   vec2 lean=wake(q,vec2(0.),age-.5,.62,1.5)*2.2;
@@ -70,6 +102,9 @@ void main(){
   float fall=clamp(age/.5,0.,1.);
   float bead=smoothstep(1.,.82,length(q)/mix(.17,.045,fall*fall))*smoothstep(0.,.25,age)*step(age,.5);
   water=pale*(1.-shade*.62)*.955;
+  // The floor goes on under it, wet and dark, until it is too deep to be seen.
+  float wet=smoothstep(1.-beach-.1,1.-beach*.25,e+(cloud(w*2.6+3.)-.5)*.2*floor_);
+  water=mix(water,stone*.62,wet);
   water=mix(water,vec3(.06,.059,.057),max(thick,bead));
   // The room in it: a tall window, the wall around it, the lip of the stone.
   vec2 at=q+lean*.5;
@@ -87,7 +122,7 @@ void main(){
   water+=glint*mix(.5,.75,thick)*smoothstep(1.,.93,e);
   water-=clamp(-dot(lean,vec2(-.6,.8)),0.,1.)*.2*(1.-thick);
   float arc=smoothstep(.03,0.,abs(e-.955))*smoothstep(.55,1.,dot(q/max(e,.01),normalize(vec2(.62,-.72))));
-  water+=arc*(.2+.2*thick);
+  water+=arc*(.05+.12*thick);
   water*=1.-.5*smoothstep(.975,1.,e);
   }
   vec3 col=mix(stone,water,pool);

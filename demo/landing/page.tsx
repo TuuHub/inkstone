@@ -72,8 +72,8 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
     <div className="landing" data-tongue={tongue}>
       <main className="story" data-story="">
         <div className="stage" data-step="hello">
-          <div className="stone" data-stone="hello"><img src={asset('stone-day.webp')} alt="" width="1500" height="1500" fetchPriority="high" /></div>
-          <div className="stone" data-stone="last"><img src={asset('stone-day.webp')} alt="" width="1500" height="1500" loading="lazy" decoding="async" /><i /></div>
+          <div className="stone" data-stone="hello"><img src={asset('stone-day.webp')} alt="" width="1200" height="1200" fetchPriority="high" /></div>
+          <div className="stone" data-stone="last"><img src={asset('stone-day.webp')} alt="" width="1200" height="1200" loading="lazy" decoding="async" /><i /></div>
           <canvas className="water" aria-hidden="true" />
           <div className="paper"><canvas className="pool" aria-hidden="true" /></div>
 

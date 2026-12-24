@@ -54,7 +54,7 @@ const FINEST = matchMedia('(pointer: coarse)').matches ? 1_600_000 : 2_600_000;
 /** With nobody there for so long, all of it comes to rest. */
 const RESTS_AFTER = 40;
 
-const COLOURS: Record<string, Ink> = { you: inkOf('#262523'), bea: inkOf('#2f7d53'), dot: inkOf('#8a4a9e'), claude: inkOf('#d97757'), chatgpt: inkOf('#1d1d1c') };
+const COLOURS: Record<string, Ink> = { you: inkOf('#262523'), bea: inkOf('#3f6b55'), dot: inkOf('#6b4c77'), claude: inkOf('#c96a48'), chatgpt: inkOf('#1d1d1c') };
 const LEFT = new Set(['bea', 'claude', 'reader-1', 'reader-2']);
 const FOUR = ['bea', 'dot', 'claude', 'chatgpt'] as const;
 
@@ -262,7 +262,7 @@ function tell(story: HTMLElement): void {
       const near = Object.entries(out).filter(([, aim]) => aim && !aim.firm).map(([who]) => hands.get(who)!).filter(({ seen }) => seen).toSorted((one_, other) => Math.hypot(one_.x - called!.x, one_.y - called!.y) - Math.hypot(other.x - called!.x, other.y - called!.y))[0];
       if (near && (called.who ??= near.who)) out[called.who] = { ...out[called.who]!, x: called.x + 34, y: called.y - 30 };
     }
-    if (mine.mouse && mine.there && ['friends', 'agents', 'publish'].includes(now[0])) out.you = { x: mine.x, y: mine.y, firm: true };
+    if (!small && mine.mouse && mine.there && ['friends', 'agents', 'publish'].includes(now[0])) out.you = { x: mine.x, y: mine.y, firm: true };
     return out;
   };
   const leaves = (hand: Hand, from: Spot, took: number) => {
@@ -299,6 +299,8 @@ function tell(story: HTMLElement): void {
     return { shown: 1 - (1 - shown) ** 1.6, from: seed, left: box.left + (box.wide - w) * 0.62 - lean.x * 26, top: box.top + (box.high - h) * 0.42 - lean.y * 16, wide: w, high: h };
   };
   const lean = { x: 0, y: 0 };
+  /** The sheet that is read, while somebody can read it. */
+  const reads = () => ({ left: sheet.offsetLeft, top: sheet.offsetTop, wide: sheet.offsetWidth, high: sheet.offsetHeight, much: Math.min(within(is.told, 0, 0.6), 1 - within(is.told, BEGINS.site, BEGINS.site + 0.4)) });
   /** Where somebody pressed to send it out. */
   let seed: Spot = { x: 0, y: 0 };
   let rains = 0;
@@ -310,7 +312,7 @@ function tell(story: HTMLElement): void {
     const since = clock - under;
     if (mine.there && mine.was && !atEnd()) pool.stir(mine.was, mine, COLOURS.you!, 0.5);
     if (clock > rains) { rains = clock + 3.5 + Math.random() * 3; pool.tap({ x: Math.random() * wide, y: Math.random() * high }, 0.3); }
-    const finely = pool.draw(took, 0.16 + 0.42 * within(since, 0.3, 2), 0.9 + 0.9 * within(since, 0.5, 1) * (1 - within(since, 2.4, 3.2)), view());
+    const finely = pool.draw(took, 0.16 + 0.42 * within(since, 0.3, 2), 0.9 + 0.9 * within(since, 0.5, 1) * (1 - within(since, 2.4, 3.2)), reads(), view());
     mark(stage, 'coarse', !finely);
   };
 

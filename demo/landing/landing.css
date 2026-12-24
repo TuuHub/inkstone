@@ -14,8 +14,8 @@ button:focus-visible { border-radius: var(--radius-full); }
 .landing {
   --large: 'large latin', 'large han', 'Songti SC', 'Noto Serif CJK SC', serif;
   --written: 'text latin', 'text han', 'Songti SC', 'Noto Serif CJK SC', serif;
-  --bea: #2f7d53;
-  --dot: #8a4a9e;
+  --bea: #47735c;
+  --dot: #75587f;
   --claude: #c15f3c;
   --chatgpt: #1d1d1c;
   /* One size for all that is large, one line down the left, and one height that every screen begins at. */
@@ -48,7 +48,7 @@ button:focus-visible { border-radius: var(--radius-full); }
 /* Both can be written over: the caret says so before anybody has tried. */
 [data-writes] { width: fit-content; min-width: 2em; max-width: var(--most); outline: none; cursor: text; caret-color: var(--ink); }
 h1[data-writes] { min-height: 1.02em; }
-.hello > p { max-width: max(var(--most), 24em); }
+.hello > p { max-width: max(var(--most), 24em); text-wrap: balance; }
 [data-writes][data-free] { white-space: pre-wrap; overflow-wrap: anywhere; }
 h1[data-free] { width: var(--most); text-wrap: balance; }
 [data-writes]:empty::before { content: attr(data-empty); opacity: 0.28; }
@@ -217,7 +217,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage[data-step='friends'] .types:not([data-who='you']) [data-there] { background: color-mix(in srgb, var(--whose) 15%, transparent); color: var(--whose); }
 .pinned .types[data-now]:not([data-goes]) .caret::before { animation: blinks 1.15s steps(1) infinite; }
 /* Only what it is about now is black. */
-.pinned .stage[data-step='friends'] .types[data-who='you'], .pinned .stage[data-step='friends'] .mends, .pinned .stage[data-step='agents'] .sheet > :is(strong, p:not([data-mends])) { color: #aeaba4; }
+.pinned .stage[data-step='friends'] .types[data-who='you'], .pinned .stage[data-step='friends'] .mends, .pinned .stage[data-step='agents'] .sheet > :is(strong, p:not([data-mends])) { color: rgb(38 37 35 / 0.42); }
 .pinned .mends { transition: color 600ms; }
 .pinned .mends:not([data-written]) { opacity: 0; }
 .pinned .mends del { display: block; transition: opacity 350ms; }
