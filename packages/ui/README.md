@@ -1,6 +1,6 @@
 # inkstone-ui
 
-What [Inkstone](https://github.com/TuuHub/inkstone) looks like, for the app and for any page that wants to look the same: measures and colours as CSS custom properties, and parts for React. Calm, warm greys, light and dark, made for Chinese and Latin letters side by side. A menu that hangs on its button on a desk comes up from below on a phone.
+What [Inkstone](https://github.com/TuuHub/inkstone) looks like, for the app and for any page that wants to look the same: measures and colours as CSS custom properties, and parts for React. Calm, warm greys, light and dark, made for Chinese and Latin letters side by side. A menu that hangs on its button on a desk and on a tablet comes up from below on a phone.
 
 ```sh
 npm install inkstone-ui
@@ -67,9 +67,11 @@ Safari bends no light behind an element, so the glass is blur, colour and a lit 
 1. **Say a value once.** Colours, room, corners, letters, shadows, layers and time are in `tokens.css`. A part takes them by name.
 2. **Room goes in steps of 4.** 2px is only for inside a control.
 3. **Corners inside corners.** What lies inside is less round, by just the room between them. Put `.nest` on what holds the others, set `--round` and `--pad`, and the rest is worked out.
-4. **One part for every screen.** A menu hangs on its button on a desk and comes up from below on a phone. What can be pressed on a phone is at least `--size-touch` high.
-5. **An icon follows the words beside it.** It takes `--icon`, a quarter larger than their letters, and an arrow or a sign after a name (`small`) takes `--icon-small`. No icon has a size of its own. Where one stands alone, its place sets `--icon`.
-6. **Look for a part before drawing one.** When none fits, add it here first.
+4. **One part for every screen.** A menu hangs on its button on a desk and on a tablet, and comes up from below on a phone (`SHEET`, up to 640px). What can be pressed on a phone is at least `--size-touch` high.
+5. **An icon follows the words beside it.** It takes `--icon`, a quarter larger than their letters, and an arrow after a name (`small`) takes `--icon-small`. No icon has a size of its own. Where one stands alone, its place sets `--icon`.
+6. **Say it once, and with a sign where a sign is enough.** A word takes several times the room of an icon. In a row of a list a face stands for a name, a sign for a state, and what the heading over it says is left out. The words are in the `title` and for whoever listens (`.unseen`).
+7. **Colour is for how something stands.** `--yellow` and `--orange` are under way, `--green` is ready or done, `--blue` is on its way out, `--red` went wrong, and grey asks for nothing. They are for signs, not for words, and never the only difference: each sign has a shape of its own.
+8. **Look for a part before drawing one.** When none fits, add it here first.
 
 ## Buttons and other controls
 
@@ -85,7 +87,7 @@ A button, a field, a chip or a row of segments says only how high it is, `--h`. 
 The letters and sides are those of [Adobe Spectrum](https://github.com/adobe/spectrum-design-data) (20, 24, 32, 40 and 48 high with letters of 11, 12, 14, 16 and 18), and the last column has the 44 and 17 that Apple gives a finger. Corners differ from system to system; a quarter is what a row inside a menu has already.
 
 - What lies inside something round is less round by the room between them, whatever its height.
-- A capsule (`.pill`) has half its height at the sides, so that words begin where the curve ends.
+- A capsule (`.pill`, and a tag, `.chip`) has half its height at the sides, so that words begin where the curve ends.
 - On a desk a button is 28 high, and 32 beside a setting or at the end of a dialog. By finger it is 36 in a row, and 44 at the end of a sheet.
 - To change the size of a button set `--h` where it stands, and never its height, letters or padding.
 

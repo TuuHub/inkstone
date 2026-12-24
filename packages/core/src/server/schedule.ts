@@ -16,6 +16,8 @@ export class Schedule {
   /** When there is something to do, if ever. Whoever keeps the time looks here. */
   next: number | null = null;
   private running = false;
+  /** Those a time is being chosen for right now, and who changed them meanwhile. */
+  private choosing = new Set<{ post: string; by: Set<string> }>();
 
   /** `lets`: whether somebody may publish what is in this space, as things are now. */
   constructor(private store: Store, private releases: Releases, private lets: (by: string, space: string) => boolean) {
@@ -23,13 +25,20 @@ export class Schedule {
       const mine = actions.filter(({ model, op, set }) => model === 'post' && (op === 'delete' || Object.keys(set).length));
       for (const { record, set, by } of mine) {
         const post = store.get('post', record);
+        if (post && Object.keys(set).some((field) => field in outward(post))) this.noted(record, by);
         if (!post?.due || 'due' in set) continue;
         if (post.archivedAt || store.kindOf(post) !== 'site') this.cancel(record);
         else if (Object.keys(set).some((field) => field in outward(post))) this.touched(post, by);
       }
       if (mine.some(({ op, set }) => op === 'delete' || 'due' in set)) this.count();
+      // A tag goes out with a post, by the name it has then.
+      for (const { model, record, op, set, by } of actions) {
+        if (model !== 'tag' || op !== 'update' || !Object.keys(set).some((field) => /^(?:name|slug)(?::|$)/u.test(field))) continue;
+        for (const post of store.list('post')) if (post.tags.includes(record)) { this.noted(post.id, by); if (post.due) this.touched(post, by); }
+      }
     });
     store.onBody(({ body, by }) => {
+      this.noted(postOfBody(body), by);
       const post = store.get('post', postOfBody(body));
       if (post?.due) this.touched(post, by);
     });
@@ -39,6 +48,7 @@ export class Schedule {
   private waiting(): (Post & { due: NonNullable<Post['due']> })[] {
     return this.store.list('post').filter((post): post is Post & { due: NonNullable<Post['due']> } => Boolean(post.due && !post.due.trouble));
   }
+  private noted(post: string, by: string): void { for (const one of this.choosing) if (one.post === post) one.by.add(by); }
   private count(soonest = 0): void {
     const all = this.waiting().map(({ due }) => Date.parse(due.at));
     this.next = all.length ? Math.max(soonest, Math.min(...all)) : null;
@@ -56,12 +66,15 @@ export class Schedule {
     const time = Date.parse(at);
     if (!before) return null;
     if (!(time > Date.now()) || time > Date.UTC(9999, 0)) return { past: true };
-    await this.releases.ready(before);
+    // Whoever chooses has not seen what is written from here on.
+    const meanwhile = { post: id, by: new Set<string>() };
+    this.choosing.add(meanwhile);
+    try { await this.releases.ready(before); } finally { this.choosing.delete(meanwhile); }
     const post = this.store.get('post', id);
     if (!post || post.archivedAt || this.store.kindOf(post) !== 'site') return null;
     const issues = this.releases.check(post).filter(({ level }) => level === 'stop');
     if (issues.length) return { issues };
-    const due = { at: new Date(time).toISOString(), by, held: [], trouble: null };
+    const due = { at: new Date(time).toISOString(), by, held: [...meanwhile.by].filter((one) => one !== 'server' && !this.lets(one, post.space)), trouble: null };
     this.store.set('post', id, { due, asked: null, deferred: '' }, by);
     return { at: due.at };
   }
@@ -84,7 +97,8 @@ export class Schedule {
     try {
       for (const post of this.waiting().sort((a, b) => a.due.at.localeCompare(b.due.at))) {
         if (Date.parse(post.due.at) > now) break;
-        const wait = await this.send(post, now);
+        // The ones before it took their time, and it may be another by now.
+        const wait = await this.send(post.id, now);
         if (wait) soonest = now + wait;
       }
     } finally {
@@ -94,14 +108,20 @@ export class Schedule {
   }
 
   /** How long until it should be tried again, or 0. */
-  private async send({ id, space, due }: Post & { due: NonNullable<Post['due']> }, now: number): Promise<number> {
-    const fail = (trouble: 'changed' | 'issues' | 'right') => { this.store.set('post', id, { due: { ...due, trouble } }); return 0; };
-    if (!this.lets(due.by, space)) return fail('right');
+  private async send(id: string, now: number): Promise<number> {
+    const post = this.store.get('post', id);
+    const due = post?.due;
+    if (!due || due.trouble || Date.parse(due.at) > now) return 0;
+    /** Its time as it is now, unless that was taken back or somebody chose another. */
+    const same = () => { const is = this.store.get('post', id)?.due; return is?.at === due.at && is.by === due.by && !is.trouble ? is : null; };
+    const may = () => { const is = this.store.get('post', id); return Boolean(is && this.lets(due.by, is.space)); };
+    const fail = (trouble: 'changed' | 'issues' | 'right') => { const is = same(); if (is) this.store.set('post', id, { due: { ...is, trouble } }); return 0; };
+    if (!may()) return fail('right');
     if (due.held.length) return fail('changed');
     if (this.store.busy(id, '') && now - Date.parse(due.at) < PATIENCE_MS) return SOON_MS;
     try {
-      const went = await this.releases.publish(id, due.by);
-      if (!went) this.cancel(id);
+      const went = await this.releases.publish(id, due.by, {}, () => same() !== null && may());
+      if (!went) { if (!may()) return fail('right'); if (same()) this.cancel(id); }
       else if ('issues' in went) return fail('issues');
       return 0;
     } catch (error) {

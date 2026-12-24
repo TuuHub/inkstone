@@ -95,6 +95,8 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
   const slug = post.slug || post.live?.fields.slug || (post.title.trim() ? slugFor(post, posts) : '');
   const issues = reading.issues.filter(({ field }) => field !== 'slug');
   const stops = issues.filter((issue) => issue.level === 'stop');
+  // Nobody puts out what they have not seen.
+  const held = busy || stops.length > 0 || !reading.whole;
   const langs = Object.entries(reading.texts).filter(([lang, text]) => lang === post.lang || !text.empty).map(([lang]) => lang);
 
   // The moment it is really out there deserves a word, wherever the eye is by then.
@@ -179,8 +181,8 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
               {issues.length > 0 && <Issues issues={issues} onIssue={onIssue} />}
               <div className="publish-foot">
                 <Button disabled={busy || status === 'offline'} onClick={() => void act(() => api.unschedule(post.id))}>{t('Unschedule')}</Button>
-                <Button kind="plain" disabled={busy || stops.length > 0} onClick={() => setAt(asLocal(due.trouble ? nextMorning() : new Date(due.at)))}>{t('Change time')}</Button>
-                <Button kind={due.trouble ? 'main' : 'plain'} disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => void publish()}>{t('Publish now')}</Button>
+                <Button kind="plain" disabled={held} onClick={() => setAt(asLocal(due.trouble ? nextMorning() : new Date(due.at)))}>{t('Change time')}</Button>
+                <Button kind={due.trouble ? 'main' : 'plain'} disabled={held || status === 'offline'} onClick={() => void publish()}>{t('Publish now')}</Button>
               </div>
             </>
           ) : canSend ? (
@@ -190,8 +192,8 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
               <Still post={post} seeing={seeing} onDone={close} />
               <div className="publish-foot">
                 {post.live && <Button className="take-down" disabled={busy || status === 'offline'} onClick={() => { close(); void takeDown(post); }}>{t('Unpublish')}</Button>}
-                <Button kind="plain" disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => setAt(asLocal(nextMorning()))}>{t('Schedule')}</Button>
-                <Button kind="main" disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => void publish()}>
+                <Button kind="plain" disabled={held || status === 'offline'} onClick={() => setAt(asLocal(nextMorning()))}>{t('Schedule')}</Button>
+                <Button kind="main" disabled={held || status === 'offline'} onClick={() => void publish()}>
                   {status === 'offline' ? t('Offline') : stops.length ? t('{n} thing to fix|{n} things to fix', { n: stops.length }) : post.live ? t('Update') : t('Publish')}
                 </Button>
               </div>

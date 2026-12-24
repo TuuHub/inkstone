@@ -47,8 +47,8 @@ export const opened = ({ tagName, attrs }: Element, more: Record<string, string>
 };
 export const whole = (element: Element): string => serialize({ nodeName: '#document-fragment', childNodes: [element] } as never);
 
-/** A file that is kept here has no name but its kind. */
-const bare = (address: string) => { const url = URL.parse(address); const [, kind] = url?.pathname.match(/\/media\/[a-f0-9]{32}\.(\w+)$/u) ?? []; return kind ? kind.toUpperCase() : url ? `${url.hostname.replace(/^www\./u, '')}${url.pathname.replace(/\/$/u, '')}` : address; };
+/** Where it is, for whoever reads it. A name that is only a number is none, but its ending says what it is. */
+const bare = (address: string) => { const url = URL.parse(address); const [, kind] = url?.pathname.match(/\/[a-f\d]{32,}\.(\w+)$/u) ?? []; return kind ? kind.toUpperCase() : url ? `${url.hostname.replace(/^www\./u, '')}${url.pathname.replace(/\/$/u, '')}` : address; };
 export const link = (href: string, words: string): string => (/^https?:/u.test(href) ? `<a href="${escape(href)}">${escape(words || bare(href))}</a>` : escape(words));
 
 /** What an embedded page is as one that can be opened. */
@@ -57,13 +57,11 @@ const pageOf = (src: string): string => {
   return film ? `https://www.youtube.com/watch?v=${film}` : src;
 };
 
-/** There from the start, and not once somebody comes near. */
-const now = (element: Element): Element => ({ ...element, attrs: element.attrs.filter(({ name }) => name !== 'loading') });
+/** There from the start, and not once somebody comes near: all of it has to be there when it is printed. */
+export const now = (element: Element): Element => ({ ...element, attrs: element.attrs.filter(({ name }) => name !== 'loading') });
 
-/** What cannot be on paper. `runs`: widgets stay, for a browser that draws them before it prints. */
-export const still = (runs: boolean): Turn => (element, inside) => {
-  // How a text is read out.
-  if (element.attrs.some(({ name }) => name === 'data-speech')) return '';
+/** What cannot be on paper. */
+export const still: Turn = (element, inside) => {
   switch (element.tagName) {
     case 'video': {
       const poster = attr(element, 'poster');
@@ -73,12 +71,10 @@ export const still = (runs: boolean): Turn => (element, inside) => {
     }
     case 'audio': return '';
     case 'iframe': {
-      if (attr(element, 'data-widget') && runs) return `${opened(now(element))}</iframe>`;
       const src = attr(element, 'src');
       return src ? `<p class="leads">${link(pageOf(src), attr(element, 'title'))}</p>` : '';
     }
     case 'details': return `${opened(element, { open: '' })}${inside()}</details>`;
-    // All of them have to be there when it is printed.
     case 'img': return opened(now(element));
     case 'div':
       if (has(element, 'kg-audio-card')) {

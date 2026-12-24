@@ -7,10 +7,10 @@ import { AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, Lin
 import { htmlToContent, type HtmlImage } from 'docx/html';
 
 import { dirOf, type Fact, type SettingsFields } from '../../shared/model.ts';
-import { MARGINS, PAPERS, placesOf, settled, type PageSetup } from '../../shared/sheet.ts';
-import { withFootnotes } from '../body.ts';
+import { withFootnotes } from '../../../../text/src/footnotes.ts';
 import { coloured } from '../coloured.ts';
-import { attr, byClass, byTag, escape, find, has, isElement, link, opened, still, turned, whole, wordsOf, type Element, type Turn } from './plain.ts';
+import { attr, byClass, byTag, escape, find, has, isElement, link, opened, still, turned, whole, wordsOf, type Element, type Turn } from '../../../../typst/src/html.ts';
+import { MARGINS, PAPERS, placesOf, settled, type PageSetup } from '../../../../typst/src/setup.ts';
 
 /** What stands in a file, whichever kind it is. */
 export interface Sheet {
@@ -153,7 +153,7 @@ const STYLES = { p: 'Text', caption: 'Caption', '.caption': 'Caption', '.picture
 export async function asWord(sheet: Sheet, font: Face, get: (src: string) => Promise<Picture | null>): Promise<Uint8Array> {
   const { lang, cover, title } = sheet;
   const set = settled(sheet.setup);
-  const html = coloured(withFootnotes(turned(sheet.html, still(false))));
+  const html = coloured(withFootnotes(turned(sheet.html, still)));
   const kept = new Map<string, Picture>();
   const wanted = new Set([...(cover ? [cover.src] : []), ...[...html.matchAll(/<img [^>]*?src="([^"]+)"/gu)].map(([, src]) => src!.replaceAll('&amp;', '&'))]);
   await Promise.all([...wanted].map(async (src) => { const picture = await get(src); if (picture) kept.set(src, picture); }));

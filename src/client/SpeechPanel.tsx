@@ -160,7 +160,7 @@ export function SpeechPanel({ post, lang, editor }: { post: Post; lang: string; 
         {trouble && !making && <p className="speech-bad" role="alert">{troubleOf(trouble)}{trouble.kind === 'missing' || trouble.kind === 'key' || trouble.kind === 'limit' ? manages && <button type="button" onClick={() => go(to.settings('speech'))}>{t('Open settings')}</button> : null}</p>}
         {(left.parts > 0 || making > 0) && (
           <div className="speech-left">
-            <span>{making ? t('Generating, {n} left', { n: Math.max(making, left.parts) }) : <>{t('{n} paragraph|{n} paragraphs', { n: left.parts })}{t(', about {time}', { time: left.seconds < 60 ? t('{n} s', { n: Math.max(1, Math.round(left.seconds)) }) : t('{n} min', { n: Math.round(left.seconds / 6) / 10 }) })}{left.cost !== null && t(', {cost}', { cost: money(left.cost) })}</>}</span>
+            <span>{making ? t('Generating, {n} left', { n: Math.max(making, left.parts) }) : <>{t('About {time}', { time: left.seconds < 60 ? t('{n} s', { n: Math.max(1, Math.round(left.seconds)) }) : t('{n} min', { n: Math.round(left.seconds / 30) / 2 }) })}{left.cost !== null && t(', {cost}', { cost: money(left.cost) })}</>}</span>
             {makes && ready && <Button kind="main" icon="wave" disabled={making > 0} onClick={() => void make()}>{making ? t('Generating') : t('Generate')}</Button>}
           </div>
         )}
@@ -196,7 +196,7 @@ function Piece({ part, lang, open, on, awaited, makes, onOpen, onPlay, onMake, o
   const field = React.useRef<HTMLTextAreaElement>(null);
   React.useEffect(() => { if (on) row.current?.scrollIntoView({ block: 'nearest' }); }, [on]);
   const busy = stand === 'making' || awaited;
-  const state = skip ? t('Skipped') : busy ? t('Generating') : stand === 'made' ? clock(Math.max(1, Math.round(seconds))) : stand === 'old' ? t('Outdated') : t('Not generated');
+  const state = skip ? t('Skipped') : busy ? t('Generating') : stand === 'made' ? clock(Math.max(1, Math.round(seconds))) : stand === 'old' ? t('Outdated') : null;
   const put = (cue: Cue) => {
     const element = field.current!;
     const word = `[${CUES[cue][tongue === 'zh' || lang.startsWith('zh') ? 0 : 1]}]`;
@@ -211,7 +211,7 @@ function Piece({ part, lang, open, on, awaited, makes, onOpen, onPlay, onMake, o
       <div className="speech-row">
         <PlayButton on={on} busy={busy} disabled={!url && !makes} label={url ? t('Play') : t('Generate and play')} onPress={onPlay} />
         <button type="button" className="speech-text" lang={lang} aria-expanded={open} onClick={onOpen}><span>{own ?? source}</span></button>
-        <small>{state}</small>
+        {state && <small>{state}</small>}
       </div>
       {open && (
         <div className="speech-more">

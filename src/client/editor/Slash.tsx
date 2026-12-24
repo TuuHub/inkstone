@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import type { Blocks } from '#core/shared/blocks/draw.ts';
-import { LINED } from '#core/shared/text/cards.ts';
+import { LINED } from '#text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { asLast } from '../prefs.ts';
@@ -15,7 +15,8 @@ import { insertBlock } from './blocks.ts';
 import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
 import { useMore } from '../ui/ui.tsx';
-import { useFloating } from './floating.ts';
+import { TO_WRITE_OVER, useFloating } from './floating.ts';
+import { beginNote } from './Lint.ts';
 
 // The insert menu. Own plugin rather than a stock suggestion because of what a
 // Chinese keyboard does: `/` arrives as 、, the query arrives as half-typed
@@ -49,10 +50,14 @@ function addFootnote(editor: Editor): void {
   const used = new Set([...editor.state.doc.textContent.matchAll(/\[\^([^\]]+)\]/gu)].map((match) => match[1]));
   let label = 1;
   while (used.has(String(label))) label += 1;
-  editor.chain().insertContent(`[^${label}]`).command(({ tr, state }) => {
+  // The blank before the slash was for the menu: the number stands right behind the word.
+  const { from, $from } = editor.state.selection;
+  const blank = /\S\s$/u.test($from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc')) ? 1 : 0;
+  editor.chain().insertContentAt({ from: from - blank, to: from }, `[^${label}]`).command(({ tr, state }) => {
     tr.insert(tr.doc.content.size, state.schema.nodes.paragraph!.create(null, state.schema.text(`[^${label}]: `)));
     return true;
   }).focus('end').run();
+  beginNote(editor, String(label));
 }
 
 /** Every kind of block that has a name: the library's, the ones built in and the site's own. */
@@ -77,6 +82,18 @@ function ownItems({ all, grammar, code }: Blocks): SlashItem[] {
       id: `mark-${name}`, own: true, label, words: [name, ...words], icon: mark(name),
       run: (editor) => {
         const { paragraph, blockquote } = editor.schema.nodes;
+        // A quote says nothing of what goes into it, so it begins as its example, and the first letter typed takes the place of that.
+        const shown = kind === 'inline' && !needs.length ? block?.example?.match(/^(\[![^\]\n]*\] ?)([^]+)/u) : null;
+        if (shown) {
+          const { hardBreak } = editor.schema.nodes;
+          const lines = shown[2]!.trim().split('\n').flatMap((said, index) => [...(index ? [hardBreak!.create()] : []), ...(said ? [editor.schema.text(said)] : [])]);
+          editor.chain().command(insertBlock(blockquote!.create(null, paragraph!.create(null, [editor.schema.text(shown[1]!), ...lines])))).command(({ tr }) => {
+            const { $from } = tr.selection;
+            tr.setSelection(TextSelection.create(tr.doc, $from.start() + shown[1]!.length, $from.end())).setMeta(TO_WRITE_OVER, true);
+            return true;
+          }).run();
+          return;
+        }
         const line = paragraph!.create(null, editor.schema.text(`${opening}${asks ? '' : needs.slice(1).join('')}]`));
         const node = kind === 'inline' ? blockquote!.create(null, line) : line;
         editor.chain().command(insertBlock(node)).command(({ tr }) => {

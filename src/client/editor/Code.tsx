@@ -9,9 +9,9 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap
 import * as React from 'react';
 
 import type { Part } from '#core/shared/text/code.ts';
-import { codeInfo, withLanguage, withName } from '#core/shared/text/info.ts';
+import { codeInfo, withLanguage, withName } from '#text/info.ts';
 import { languageOf, LANGUAGES, languageTitle } from '#core/shared/text/languages.ts';
-import { CodeNode } from '#core/shared/text/nodes.ts';
+import { CodeNode } from '#text/nodes.ts';
 import { t } from '#core/shared/words.ts';
 import { Button, Picker, Pop, say } from '../ui/ui.tsx';
 

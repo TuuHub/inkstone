@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 
 import { workAt } from '#core/server/works.ts';
-import { keyFor, placeOf, readBibtex, withWork } from '#core/shared/text/works.ts';
+import { keyFor, placeOf, readBibtex, withWork } from '#text/works.ts';
 
 const at = (pages: Record<string, [type: string, text: string, end?: string]>) => {
   const asked: string[] = [];

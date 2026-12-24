@@ -5,9 +5,9 @@ import type { JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import type { CalloutColor } from './cards.ts';
-import { CJK } from '../../../../tiptap/src/cjk.ts';
-import { placed } from './maths.ts';
-import { parseMusicDirective, type SongSource } from './music-input.ts';
+import { CJK } from '../../tiptap/src/cjk.ts';
+import { placed, saidMaths } from './maths.ts';
+import { parseMusicDirective, type SongSource } from './songs.ts';
 import { REFERENCES } from './paper.ts';
 
 const wide = new RegExp(`[${CJK}]`, 'u');
@@ -107,9 +107,15 @@ function readHuge(source: string): string | null {
   return (table.slice(0, second).split('|').length - 1) * table.split('\n').length > MOST_CELLS ? table : null;
 }
 
+const SIGNS: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 const attribute = (tag: string, name: string) => {
   const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'iu'));
-  return (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').replaceAll('&amp;', '&').replaceAll('&quot;', '"');
+  // Read once: `&amp;quot;` is the name of a sign, and not the sign.
+  return (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|(amp|lt|gt|quot|apos|nbsp));/giu, (whole, hex?: string, number?: string, called?: string) => {
+    if (called) return SIGNS[called.toLowerCase()]!;
+    const code = hex ? Number.parseInt(hex, 16) : Number(number);
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code < 0xe000) ? String.fromCodePoint(code) : whole;
+  });
 };
 
 /** `<details>` with whatever is in it, blank lines and all, up to the one that closes it. */
@@ -137,8 +143,8 @@ function readDetails(source: string): { raw: string; summary: string; inside: st
  * One wave strikes words out as two do, but `3~5 天，7~9 元` has two that only say
  * from and to. A single one counts where there is no letter on its far side.
  *
- * And markup among the lines is kept whole, for `outside/text.ts` to read as the
- * blocks it stands for, where there is a browser to do it.
+ * And markup among the lines is kept whole, to be read as the blocks it stands
+ * for where there is a browser to do it.
  */
 export function teachMarkdown(marked: unknown): void {
   // Each paragraph asks where the next block of ours begins, and each few words where
@@ -373,12 +379,16 @@ export function countWords(text: string): number {
   return text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}])+(?:['’.-](?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}])+)*/gu)?.length ?? 0;
 }
 
+const withMaths = (node: JSONContent): JSONContent => (node.type === 'math' ? { type: 'text', text: saidMaths(String(node.attrs?.tex ?? '')) } : node.content ? { ...node, content: node.content.map(withMaths) } : node);
 /** The first lines a reader gets, for lists and search results. */
 export function openingOf(node: ProseMirrorNode, length = 120): string {
   let text = '';
   node.forEach((block) => {
-    if (text.length >= length || block.type.name !== 'paragraph') return;
-    const line = plainText(block.toJSON() as JSONContent);
+    if (text.length >= length) return;
+    // Between two lines that are said, the formula they speak of.
+    if (block.type.name === 'equation' && text) text += `${saidMaths(String(block.attrs.tex))} `;
+    if (block.type.name !== 'paragraph') return;
+    const line = plainText(withMaths(block.toJSON() as JSONContent));
     // Notes and marks are not where a text begins, nor do references say anything here.
     if (!/^\s*\[(?:\^[^\]]+\]:|![a-z][\s\S]*\]\s*$)/iu.test(line)) text += `${line.replace(/\[\^[^\]]+\]/gu, '')} `;
   });

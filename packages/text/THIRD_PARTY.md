@@ -1,0 +1,37 @@
+# Work by others
+
+The styles for formulas in `cardStyles` are from [Temml](https://github.com/ronkok/Temml), copyright (c) 2020 Ron Kok, under the MIT licence:
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## In what is built from it
+
+`bun run build` puts the libraries named in `package.json` into the app, and their licences, word for word, into `dist/licences.txt`. A running Inkstone shows that file at `/licences.txt`. The typefaces Inter, Geist Mono, Noto Sans SC, Noto Serif SC, Source Serif 4, STIX Two Math and LXGW WenKai stay under the SIL Open Font License 1.1.
+
+Pages are laid out by [Typst](https://github.com/typst/typst), copyright (c) The Typst Project Developers, under the Apache License 2.0, as built for browsers by [typst.ts](https://github.com/Myriad-Dreamin/typst.ts).
+
+The sound of speech is written as MP3 by [lamejs](https://github.com/shijinyu/lamejs), a port of [LAME](https://lame.sourceforge.io), under the GNU Lesser General Public License 3.0. It is used unchanged from the package `@breezystack/lamejs`. To run Inkstone with another version of it, change that line in `package.json` and build again. The texts of the LGPL and the GPL are in `src/parts/licences`.
+
+## Beside it in the image
+
+Two programs come with the Docker image, unchanged, and run on their own when a backup goes to a drive:
+
+| What | Whose | Licence |
+| --- | --- | --- |
+| [restic](https://github.com/restic/restic) | Copyright (c) 2014, Alexander Neumann | BSD 2-Clause |
+| [rclone](https://github.com/rclone/rclone) | Copyright (C) 2019 by Nick Craig-Wood | MIT |
+
+The libraries in them are under the MIT, BSD, ISC, Apache 2.0 and Mozilla Public 2.0 licences, and one in rclone, [sddl](https://github.com/cloudsoda/sddl), is under the GNU Lesser General Public License 3.0. Their sources are at the addresses above, under the versions named in the `Dockerfile`.
+
+The BSD 2-Clause licence of restic:
+
+> Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+>
+> 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+> 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

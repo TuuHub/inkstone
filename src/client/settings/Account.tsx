@@ -43,7 +43,7 @@ function LinkDialog({ onClose }: { onClose: () => void }) {
       <h2>{t('Sign in on another device')}</h2>
       <div className="link-code">{code && <img src={code} alt={t('QR code of the sign-in link')} />}</div>
       <p>{t('Scan with the other device within 10 minutes')}</p>
-      <div>
+      <div className="dialog-foot">
         <Button onClick={onClose}>{t('Done')}</Button>
         <Button kind="plain" icon="copy" disabled={!link} onClick={() => void navigator.clipboard.writeText(link).then(() => say(t('Copied')))}>{t('Copy link')}</Button>
       </div>
@@ -165,17 +165,14 @@ export function Account() {
       )}
       <Group name={t('Devices')} tail={others.length > 1 && <Button onClick={() => end(others)}>{t('Sign out others')}</Button>}>
         {shown.map((device) => (
-          <div key={device.id} className="set-row">
+          <div key={device.id} className="set-row set-tall">
             <Icon name={isPhone(device) ? 'phone' : 'screen'} />
-            <span className="set-long">{nameOf(device) || t('Unknown device')}</span>
-            <div>
-              <span className="set-aside">{device.here ? t('This device') : device.seenAt ? ago(device.seenAt) : ''}</span>
-              <Button kind="plain" onClick={() => (device.here ? void leave() : end([device]))}>{t('Sign out@other')}</Button>
-            </div>
+            <span className="set-who"><b>{nameOf(device) || t('Unknown device')}</b><small>{device.here ? t('This device') : device.seenAt ? t('Active {when}', { when: ago(device.seenAt) }) : ''}</small></span>
+            <Button kind="plain" onClick={() => (device.here ? void leave() : end([device]))}>{t('Sign out@other')}</Button>
           </div>
         ))}
         {shown.length < sorted.length && <button type="button" className="set-row" onClick={() => setAll(true)}><Icon name="more" /><span>{t('{n} more', { n: sorted.length - shown.length })}</span></button>}
-        <Row name={t('Sign in on another device')} icon="grid"><Button kind="plain" onClick={() => setDialog('link')}>{t('Show QR code')}</Button></Row>
+        <Row name={t('New device')} icon="grid"><Button kind="plain" onClick={() => setDialog('link')}>{t('Show QR code')}</Button></Row>
       </Group>
       {dialog === 'link' && <LinkDialog onClose={close} />}
       {dialog === 'password' && person && <PasswordDialog person={person} onClose={() => setDialog(null)} onDone={() => { setDialog(null); askAgain(ask.me); }} />}

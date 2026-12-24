@@ -9,15 +9,15 @@ import * as Y from 'yjs';
 import { feedOf } from '#core/server/feed.ts';
 import { renderList } from '#core/server/reader.ts';
 import type { Published } from '#core/server/release.ts';
-import { escape as plain } from '#core/server/sheets/plain.ts';
-import { asTypst } from '#core/server/sheets/typst.ts';
 import { Texts } from '#core/server/text.ts';
 import { escapeHtml } from '#core/shared/blocks/safe.ts';
 import { htmlOf } from '#core/shared/caption.ts';
 import { NEW_SETTINGS } from '#core/shared/model.ts';
 import { codeHtml } from '#core/shared/text/code.ts';
-import { readAttributes, writeAttributes } from '#core/shared/text/containers.ts';
-import { lineHtml } from '#core/shared/text/paper.ts';
+import { readAttributes, writeAttributes } from '#text/containers.ts';
+import { lineHtml } from '#text/paper.ts';
+import { escape as plain } from '#typst/html.ts';
+import { toTypst } from '#typst/write.ts';
 import { widgetMaker } from '#widgets/make.ts';
 
 type Node = DefaultTreeAdapterMap['node'];
@@ -43,7 +43,7 @@ const kept = (text: string) => !/[\u0000\r\u000b\ufffe]/u.test(text);
 
 /** Each must come out as one value and as words, with nothing left that would end either. */
 const ESCAPES: [name: string, write: (text: string) => string, singles: boolean][] = [
-  ['sheets/plain.ts', plain, false],
+  ['typst/src/html.ts', plain, false],
   ['blocks/safe.ts', escapeHtml, true],
 ];
 
@@ -147,7 +147,7 @@ function string(source: string, from: number): [said: string, end: number] {
 describe('a text written for Typst', () => {
   test('a title is one string, and only its spaces are made one', () => {
     for (const title of every()) {
-      const { main } = asTypst({ title, about: '', date: '', authors: [], description: '', lang: 'en', cover: null, html: '<p>x</p>', setup: null }, 'sans');
+      const { main } = toTypst({ title, html: '<p>x</p>' });
       const [said, end] = string(main, main.indexOf('title: ') + 'title: '.length);
       expect([title, said, main[end]]).toEqual([title, title.replace(/\s+/gu, ' '), ')']);
     }
@@ -164,10 +164,8 @@ describe('what a container says of itself', () => {
 });
 
 describe('a picture written as a tag among the words', () => {
-  // Should be so: its description is read once, as HTML reads it. markdown.ts
-  // takes `&amp;` first and then `&quot;`, so `&amp;quot;` becomes a quote, and it
-  // knows no other reference.
-  test.failing('says what its description says', () => {
+  // Read once, as HTML reads it.
+  test('says what its description says', () => {
     const texts = new Texts([]);
     const described = (alt: string) => texts.fromMarkdown(`see <img src="https://a.test/x.png" alt="${alt}"> here`, texts.read(new Y.Doc())).child(1).attrs.alt as string;
     expect([described('a &amp;quot; b'), described('x &lt;y&gt; &#39;z')]).toEqual(['a &quot; b', "x <y> 'z"]);

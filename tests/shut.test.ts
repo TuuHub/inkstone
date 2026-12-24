@@ -170,3 +170,28 @@ test('a server that stopped asks its database nothing any more', async () => {
   place.stop();
   for (const does of later) expect(does).not.toThrow();
 });
+
+test('a title and a remark come back too, where only those were not sent', async () => {
+  const { at, shared, post, mei, hers, tab } = await two();
+  hers.goOffline();
+  tab.sync.update('post', post, { title: 'Plan B', excerpt: 'In short' });
+  await mei.allow({ may: 'read', without: [], spaces: [shared] });
+  hers.goOnline();
+  for (let i = 0; i < 100 && !(await shut(tab)).length; i += 1) await Bun.sleep(20);
+  expect(await shut(tab)).toEqual(['Plan B: In short']);
+  await until(() => tab.sync.status === 'synced' && tab.sync.posts[0]!.title === 'Plan', 'peace');
+  expect(at.store.get('post', post).title).toBe('Plan');
+});
+
+test('a title comes back once, with a space that was closed', async () => {
+  const { other, post, mei, hers, tab, shared } = await two();
+  hers.goOffline();
+  tab.sync.update('post', post, { title: 'Plan B' });
+  tab.sync.update('post', post, { featured: true });
+  tab.sync.createPost({ title: 'Only a title', space: shared });
+  await mei.allow({ may: 'write', without: [], spaces: [other] });
+  hers.goOnline();
+  for (let i = 0; i < 100 && (await shut(tab)).length < 2; i += 1) await Bun.sleep(20);
+  await Bun.sleep(100);
+  expect((await shut(tab)).sort()).toEqual(['Only a title: ', 'Plan B: ']);
+});

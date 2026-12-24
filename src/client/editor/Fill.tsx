@@ -8,7 +8,7 @@ import * as React from 'react';
 
 import type { BlockField, BlockFields } from '#core/shared/blocks/define.ts';
 import type { Blocks } from '#core/shared/blocks/draw.ts';
-import { pairsIn, writeMark, type Given } from '#core/shared/blocks/read.ts';
+import { pairsIn, writeMark, type Given } from '#text/directives.ts';
 import { checkDirective } from '#core/shared/text/directives.ts';
 import { t } from '#core/shared/words.ts';
 import { Area, Tabs } from '../parts.tsx';

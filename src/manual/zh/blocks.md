@@ -11,7 +11,7 @@
 - **写代码的 agent**：可以存成 Skill，文件在你的 Inkstone 的 `/api/blocks/skill`，装上以后直接说就行。
 - **Inkstone 自己**：设好了可以提问的模型（[`ASK_URL`](server.md#在外面设置)）就能直接做。
 
-也可以自己动手：点**空白模块**，选一种写法开始。别人给的文件用**从文件导入**，或者直接贴到这一页。
+也可以自己动手：点**空白**，选一种写法开始。别人给的文件点**导入**，或者直接贴到这一页。
 
 ## 修改模块
 
@@ -59,6 +59,8 @@ h3 { margin: 0; }
 不写 HTML，写 `frame: https://maps.example.com/embed/{id}`，就会放进一个网页，适合需要脚本的内容。加上 `from: [https://maps.example.com/at/{id}]`，粘贴这样的网址会自动变成模块。其余写法在 [guide.ts](https://github.com/TuuHub/inkstone/blob/main/packages/core/src/shared/blocks/guide.ts)，agent 读的也是这一份。
 
 模块有三种写法：单独一行 `[!eatery …]`；以模块名为语言的代码块，适合一行一项的内容；以 `[!poem] 标题` 开头的引用，适合正文里能有的都要能写的内容。
+
+一行一项、形如 `{who}: {text}` 的模块，可以用 `{{chat}}` 画成和内置对话一样的气泡，左右两边、头像和回应都有。
 
 模块不能带脚本，不能碰到自己范围以外的东西，也不能改别处的样式，所以别人给的模块可以放心用。想把自己的给别人，在模块的菜单里点**导出**。
 

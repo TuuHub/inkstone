@@ -1,10 +1,11 @@
 // Enter and Backspace in the one line a card has, and at the end of a toggle.
+// And letters while a card is chosen: they go under it, not in its place.
 
 import { Extension } from '@tiptap/core';
-import { Plugin, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
-import { LINED } from '#core/shared/text/cards.ts';
+import { LINED } from '#text/cards.ts';
 
 export const CardKeys = Extension.create({
   name: 'cardKeys',
@@ -48,6 +49,22 @@ export const CardKeys = Extension.create({
   addProseMirrorPlugins() {
     return [new Plugin({
       props: {
+        handleKeyDown(view, event) {
+          const { selection, schema, tr } = view.state;
+          if (!(selection instanceof NodeSelection) || !selection.node.isBlock || !(selection.node.isAtom || selection.node.type.name === 'figure')) return false;
+          // With a keyboard for Chinese the key is not known yet, only where it is.
+          const writes = event.key.length === 1 || (event.key === 'Process' && /^(?:Key|Digit)/u.test(event.code));
+          if (!view.editable || !writes || event.metaKey || (event.ctrlKey !== event.altKey)) return false;
+          const paragraph = schema.nodes.paragraph!;
+          const { $to, to } = selection;
+          const next = $to.nodeAfter;
+          if (next?.type !== paragraph || next.content.size) {
+            if (!$to.parent.canReplaceWith($to.index(), $to.index(), paragraph)) return false;
+            tr.insert(to, paragraph.create());
+          }
+          view.dispatch(tr.setSelection(TextSelection.create(tr.doc, to + 1)).scrollIntoView());
+          return false;
+        },
         // Tells the card that the caret is in its line.
         decorations({ doc, selection: { $from, empty } }) {
           return empty && LINED.has($from.parent.type.name) ? DecorationSet.create(doc, [Decoration.node($from.before(), $from.after(), { class: 'ed-inside' })]) : null;

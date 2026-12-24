@@ -4,14 +4,10 @@
 import { Node } from '@tiptap/core';
 
 import { roomFor, SANDBOX } from '../../../../widgets/src/room.ts';
-import type { Note } from '../../../../widgets/src/notes.ts';
-import { t } from '../words.ts';
-import { captionOf, container, idOf, labelIn, labelled, own, widthClass, widthOf, classes, type Width } from './cards.ts';
+import { captionOf, container, idOf, labelIn, labelled, own, widthClass, widthOf, classes, type Width } from '../../../../text/src/cards.ts';
 
 const SOURCE = /\/(?:media|widget)\/([a-f0-9]{32}\.(?:jsx|html))(?:[?#].*)?$/u;
 export const widgetName = (src: string): string | null => src.match(SOURCE)?.[1] ?? null;
-/** What a widget does without, or what is wrong with it: said by the server and read by a person, each in their own language. */
-export const said = (note: Note) => t(note.say, note.with);
 /** Where it runs. */
 export const widgetPage = (src: string): string => src.replace(/\/media\/(?=[^/]+$)/u, '/widget/');
 

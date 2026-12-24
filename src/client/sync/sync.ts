@@ -30,6 +30,8 @@ type AnyRecord = Fields & { id: string };
  * newer version, whose texts this page would damage.
  */
 export type Trouble = 'unkept' | 'old' | 'stuck';
+/** Fields that hold what somebody wrote, rather than chose. */
+const HANDED = /^(?:title|excerpt|seoTitle|seoDescription|shareImageAlt|shareImageCaption|own|text)(?::|$)/u;
 /** Something happened to writing that its writer should hear of. */
 export type Turned = { what: 'revived'; post: string } | { what: 'both'; body: string } | { what: 'aside' } | { what: 'address'; post: string; slug: string } | { what: 'shut' };
 /** Makes a text that two sides wrote fit together again, inside the change that brought them together. `lost`: not without leaving something out. */
@@ -146,6 +148,8 @@ export class Sync {
   private kept = new Map<string, Keep>();
   private keptFirst: Promise<void> = Promise.resolve();
   private epochs = new Map<string, number>();
+  /** The texts the server had, the last time it said so, and this browser did not. */
+  private unseen = new Set<string>();
   private stuck = new Set<string>();
   private old = false;
   private shut = false;
@@ -159,6 +163,8 @@ export class Sync {
 
   private socket: WebSocket | null = null;
   private greeted = false;
+  /** Whether the server has said since this page opened what it has. */
+  private heard = false;
   private heardAt = 0;
   private buffered = 0;
   private pinged = false;
@@ -175,8 +181,9 @@ export class Sync {
   static async start(url: string, mend: Mend = () => ({ mended: false, lost: false }), person?: string): Promise<Sync> {
     const sync = new Sync(await Disk.open(person), url, mend, person);
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
-    const [records, pending, bodies, last, db, known] = await Promise.all([
+    const [records, pending, bodies, last, db, known, unseen] = await Promise.all([
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'),
+      sync.disk.get<string[]>('unseen'),
     ]);
     // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
     // say that it was put back.
@@ -191,6 +198,7 @@ export class Sync {
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
     for (const meta of bodies) sync.meta.set(meta.body, meta);
     sync.lastSync = last ?? 0;
+    sync.unseen = new Set(unseen);
     sync.disk.onTrouble = () => sync.changed();
     // With a line it is the server's word that counts.
     sync.disk.onWriting = () => { if (!sync.greeted) sync.changed(); };
@@ -530,6 +538,18 @@ export class Sync {
         this.letGo(body);
       },
     };
+  }
+
+  /**
+   * Whether an open text only looks empty: others wrote in it, and none of that has come yet. Until the server says
+   * what it has, that holds for one it had more of the last time, and for any whose post it knows and this browser never read.
+   */
+  awaits(body: string): boolean {
+    const text = this.texts.get(body);
+    const meta = this.meta.get(body);
+    if (!text?.ready || text.level || meta?.rev || isDirty(meta) || text.doc.store.clients.size) return false;
+    if (this.revisions[body] || (!this.heard && this.unseen.has(body))) return true;
+    return this.status === 'starting' && !meta && this.base.post.has(postOfBody(body));
   }
 
   /** The texts this browser has, each with the revision it stands at; null while it is ahead of the server. */
@@ -1118,6 +1138,7 @@ export class Sync {
         }
         if (late?.model === 'post' && late.op === 'create' && ['gone', 'may', 'space'].includes(message.reason)) this.shutPosts([late.record]);
         const tx = this.settle(message.tx);
+        if (tx && message.reason === 'may' && (tx.op === 'update' || tx.model === 'remark')) this.handBack(tx);
         if (tx) this.without(tx, message.reason);
         this.changed(...MODELS);
         if (tx) for (const listener of this.refusals) listener(message.reason, tx);
@@ -1167,6 +1188,7 @@ export class Sync {
   private greet(bodies: Record<string, number>): void {
     this.revisions = bodies;
     this.greeted = true;
+    this.heard = true;
     this.tries = 0;
     if (this.status === 'starting') this.status = 'synced';
     this.sendPending();
@@ -1181,6 +1203,9 @@ export class Sync {
     const stale = new Set(Object.entries(bodies).filter(([body, rev]) => (this.meta.get(body)?.rev ?? 0) < rev).map(([body]) => body));
     for (const meta of this.meta.values()) if (isDirty(meta)) stale.add(meta.body);
     this.behind = [...stale].filter((body) => !this.texts.has(body));
+    const unseen = [...stale].filter((body) => !this.meta.get(body)?.rev);
+    if (unseen.length || this.unseen.size) void this.disk.set('unseen', unseen);
+    this.unseen = new Set(unseen);
     this.catchUp();
     this.changed(...MODELS);
   }
@@ -1405,6 +1430,9 @@ export class Sync {
     if (!posts.length) return;
     const all = new Set(posts);
     const titles = new Map(this.posts.map(({ id, title }) => [id, title]));
+    // The title goes with the text, and by itself where that was sent.
+    const dirty = new Set([...this.meta.values()].filter(isDirty).map(({ body }) => postOfBody(body)));
+    for (const { tx } of this.pending) if (tx.op !== 'delete' && (tx.model === 'remark' ? all.has(String(tx.set.post)) : all.has(tx.record) && !dirty.has(tx.record))) this.handBack(tx);
     // Before the changes to them go, which hold the newest title.
     this.shutOut([...new Set([...this.meta.keys(), ...this.texts.keys()])].filter((body) => all.has(postOfBody(body))), titles);
     for (const { tx } of this.pending.filter(({ tx }) => all.has(tx.record) || all.has(String(tx.set.post)))) this.settle(tx.id);
@@ -1431,6 +1459,23 @@ export class Sync {
     }
     this.changed();
   }
+  /** A title or a remark that was written where nothing may be written any more. */
+  private handBack({ model, record, set }: Tx): void {
+    if (model !== 'post' && model !== 'remark') return;
+    const said = Object.entries(set).filter((entry): entry is [string, string] => HANDED.test(entry[0]) && typeof entry[1] === 'string' && Boolean(entry[1].trim()));
+    if (!said.length) return;
+    const title = said.find(([key]) => /^title(?::|$)/u.test(key));
+    const post = model === 'post' ? record : String(set.post ?? this.remarks.find(({ id }) => id === record)?.post ?? '');
+    const doc = new Y.Doc();
+    const lines = said.filter((one) => one !== title).flatMap(([, words]) => words.split('\n')).map((words) => {
+      const line = new Y.XmlElement('paragraph');
+      line.insert(0, [new Y.XmlText(words)]);
+      return line;
+    });
+    doc.getXmlFragment('default').insert(0, lines);
+    void this.disk.putBeside({ body: post ?? record, title: title?.[1].trim() ?? this.posts.find(({ id }) => id === post)?.title ?? '', at: new Date().toISOString(), data: Y.encodeStateAsUpdate(doc) }).then(() => this.say({ what: 'shut' }));
+  }
+
   /** Goes up when a text has to be opened anew. */
   epoch = (body: string): number => this.epochs.get(body) ?? 0;
 

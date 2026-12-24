@@ -6,7 +6,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
 import { SAYS_AT } from '../shared/says.ts';
-import type { LinkFace } from '../shared/text/cards.ts';
+import type { LinkFace } from '../../../text/src/cards.ts';
 import { readSays, type Heard } from './says.ts';
 
 const TIMEOUT = 6_000;
@@ -24,9 +24,9 @@ export function isInside(address: string): boolean {
     if (/^::(?:ffff:)?[\da-f]{1,4}:[\da-f]{1,4}$/u.test(text)) return true;
     return text === '::' || text === '::1' || /^f[cdef]/u.test(text) || text.startsWith('64:ff9b:') || text.startsWith('2002:');
   }
-  const [a = 0, b = 0] = address.split('.').map(Number);
+  const [a = 0, b = 0, c = 0] = address.split('.').map(Number);
   return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254)
-    || (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || b === 0)) || (a === 198 && (b === 18 || b === 19));
+    || (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || (b === 0 && (c === 0 || c === 2)))) || (a === 198 && (b === 18 || b === 19));
 }
 
 /**

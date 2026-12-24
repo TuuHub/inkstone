@@ -38,6 +38,8 @@ A page with a light and a dark look can take the editor's: the frame's `window.n
 
 Blocks go out under the class names Ghost uses, which many themes style: `kg-image-card`, `kg-gallery-card`, `kg-video-card`, `kg-audio-card`, `kg-file-card`, `kg-bookmark-card`, `kg-embed-card`, `kg-callout-card`, `kg-toggle-card` (a `<details>`), `kg-button-card`, with `kg-width-wide` and `kg-width-full`. Lists of things to do are `contains-task-list`, as on GitHub. The styles of the built-in reader, `packages/core/src/server/reader.ts`, are a short start to copy.
 
+A YouTube film whose title is known goes out as a card: its picture and title, in a frame that turns into the player when it is pressed. Until then the reader's browser asks YouTube for the picture alone. Inkstone's own server looks up the title when the post goes out. Feeds, and a site that `draws` `film`, get the player as before.
+
 ## Links between posts
 
 A link to another post has that post's public address in `html` and `markdown`, in the language of the text when there is one. A post that is not published is not linked: the words stand there alone. When its address changes, ask again: the texts that lead to it are different, and so is their `ETag`.

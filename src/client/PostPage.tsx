@@ -25,7 +25,7 @@ import { Facts } from './Facts.tsx';
 import { FindBar, isSought, useSought } from './FindBar.tsx';
 import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
-import { Area, Face, lengthOf } from './parts.tsx';
+import { Area, lengthOf, Names } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
 import { useQuiet } from './quiet.ts';
 import { Paper } from './paper/Paper.tsx';
@@ -149,6 +149,22 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     editor.view.dispatch(editor.state.tr.setSelection(Selection.atStart(editor.state.doc)).scrollIntoView());
     editor.view.focus();
   };
+  /** A whole text pasted into the title of an empty post: its first line is the title, and the rest goes where it belongs. */
+  const takeWhole = (pasted: DataTransfer) => {
+    const [, first = '', rest = ''] = pasted.getData('text/plain').replace(/\r\n?/gu, '\n').match(/^\s*([^\n]*\S)[^\S\n]*\n([^]*)$/u) ?? [];
+    if (!editor || !rest.trim() || first.length > 200 || /^(?:-{3}|\+{3}|`{3})/u.test(first) || editor.state.doc.childCount > 1 || editor.state.doc.firstChild?.type.name !== 'paragraph' || editor.state.doc.textContent) return null;
+    const page = new DOMParser().parseFromString(pasted.getData('text/html'), 'text/html');
+    const same = (words: string | null) => words?.replace(/\s+/gu, ' ').trim() === first.replace(/\s+/gu, ' ').trim();
+    const top = [...page.body.querySelectorAll('h1, h2, h3, h4, h5, h6, p, div')].find((element) => same(element.textContent));
+    top?.remove();
+    const left = new DataTransfer();
+    left.setData('text/plain', rest.trim());
+    if (top) left.setData('text/html', page.body.innerHTML);
+    toText();
+    const event = new ClipboardEvent('paste', { clipboardData: left });
+    if (top) editor.view.pasteHTML(page.body.innerHTML, event); else editor.view.pasteText(rest.trim(), event);
+    return first.trim().replace(/^#\s+/u, '');
+  };
   const openField = (field: string) => {
     if (field === 'title') {
       title.current?.focus();
@@ -253,7 +269,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const info = reading.texts[lang];
-  const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(opens) && Boolean(info?.empty || templateOf(world, post));
+  const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(text && opens) && Boolean(info?.empty || templateOf(world, post));
   // On a phone it stands over the text, and not on it.
   const changes = { post, lang, editor, called, onLook: setLooking, seeing };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
@@ -319,21 +335,23 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               value={inLang(post, 'title', lang)}
               onChange={(value) => sync.update('post', post.id, { [langField(post, 'title', lang)]: value })}
               onDown={toText}
+              onMore={takeWhole}
             /></h1>
             <p className="meta">
               {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}
               {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
               {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} className="meta-state" />}
-              {count && <span>{lengthOf(info?.words ?? 0, lang)}</span>}
+              {count && <span className={info ? undefined : 'unsaid'} aria-hidden={!info || undefined}>{lengthOf(info?.words ?? 100, lang)}</span>}
               {speaksFor.length > 0 && <span className="meta-for"><Icon name="bot" />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
               {!narrow && <Saved post={post} onHistory={() => setHistory(true)} />}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
-              {!note && writes && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" />{t('Add cover')}</button>}
-              {begins && <Follows post={post} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
+              {!note && writes && !post.shareImage && <button type="button" aria-label={t('Add cover')} onClick={() => setPicking(true)}><Icon name="image" />{!narrow && t('Add cover')}</button>}
+              {begins && <Follows post={post} bare={narrow} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
               {post.keptAs && <span className="meta-for">{post.keptAs === 'template' ? t('{n}, {date} and {author} are filled in when used') : t('{date} and {author} are filled in when used')}</span>}
             </p>
             <Facts post={post} fixed={!writes} onDown={toText} />
             {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
+            {!text && <Coming />}
             {text && !opens && <p className="blank">{t('This text needs a newer version of the page')}</p>}
             {text && opens && (
               <Writing
@@ -397,12 +415,12 @@ function Sheet({ of, label, onClose, children }: { of: string; label: string; on
 }
 
 /** What it begins as while nothing is written in it, and what it follows from then on. */
-function Follows({ post, onBegun }: { post: Post; onBegun: () => void }) {
+function Follows({ post, bare, onBegun }: { post: Post; /** Only its sign, where there is little room. */ bare: boolean; onBegun: () => void }) {
   const world = useWorld();
   useKeptPosts('template');
   const now = templateOf(world, post);
   return (
-    <Pop label={t('Template')} button={(props) => <button type="button" {...props}><Icon name={now ? iconOf(now) : 'template'} />{now ? titleIn(now) : t('Template')}</button>}>
+    <Pop label={t('Template')} button={(props) => <button type="button" aria-label={now ? undefined : t('Template')} {...props}><Icon name={now ? iconOf(now) : 'template'} />{now ? titleIn(now) : !bare && t('Template')}</button>}>
       {(close) => <Menu onDone={close} items={[...templateItems(world, post, now ? undefined : onBegun), { id: 'manage', label: t('Manage'), icon: 'gear', apart: true, run: () => go(to.templates()) }]} />}
     </Pop>
   );
@@ -429,8 +447,8 @@ function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixe
   const { sync } = useWorld();
   const settings = useSettings();
   const authors = authorsOf(post, settings);
-  const names = authors.map((author) => <span key={author.id}><Face of={author} size={18} />{author.name || t('Untitled')}</span>);
-  if (fixed) return names.length ? <span className="meta-by">{names}</span> : null;
+  const names = <Names of={authors} />;
+  if (fixed) return authors.length ? <span className="meta-by">{names}</span> : null;
   if (!authors.length) return <button type="button" onClick={() => go(to.settings('site'))}><Icon name="user" />{t('Add author')}</button>;
   return (
     <AuthorPick post={post} onChange={(ids) => sync.update('post', post.id, { authors: ids })} className="meta-by">
@@ -513,7 +531,7 @@ function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; 
           type="button"
           lang={code}
           aria-pressed={code === lang}
-          data-blank={(code !== post.lang && (reading.texts[code]?.empty ?? true)) || undefined}
+          data-blank={(code !== post.lang && reading.texts[code]?.empty) || undefined}
           onClick={() => go(to.text(post, code))}
         >
           {ownName(code)}
@@ -563,10 +581,17 @@ function Original({ post }: { post: Post }) {
       <article className="column">
         <p className="title" lang={post.lang}>{titleOf(post)}</p>
         <p className="meta"><span>{ownName(post.lang)}</span></p>
+        {!text && <Coming />}
         {text && <Writing key={post.id} body={post.id} doc={text.doc} lang={post.lang} numbering={post.numbering} space={post.space} editable={false} scroller={scroller} />}
       </article>
     </div>
   );
+}
+
+/** Where a text will be that others wrote and that is still on its way: it is not to be taken for an empty one. */
+function Coming() {
+  if (useStatus() === 'offline') return <p className="blank" data-late="">{t('Offline, not available')}</p>;
+  return <div className="prose coming" role="status" aria-label={t('Downloading')}><p><i /><i /><i /><i /></p><p><i /><i /><i /></p></div>;
 }
 
 function Translate({ post, lang, editor }: { post: Post; lang: string; editor: Editor | null }) {

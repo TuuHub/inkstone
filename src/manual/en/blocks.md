@@ -11,7 +11,7 @@ Settings, Blocks. Say what you would like, "a book with its cover, author and a 
 - **A coding agent** can keep it as a skill: `/api/blocks/skill` on your Inkstone is the file.
 - **In Inkstone itself**, when it has a model to ask ([`ASK_URL`](server.md#settings-from-outside)).
 
-To make one yourself, press **By hand** and choose how it is written. A file from somebody else goes in with **Import from a file**, or pasted on this page.
+To make one yourself, press **Blank** and choose how it is written. A file from somebody else goes in with **Import**, or pasted on this page.
 
 ## Change a block
 
@@ -59,6 +59,8 @@ h3 { margin: 0; }
 `frame: https://maps.example.com/embed/{id}` instead of HTML puts a page there, for what needs scripts. `from: [https://maps.example.com/at/{id}]` turns such an address into the block when it is pasted. The rest is in [guide.ts](https://github.com/TuuHub/inkstone/blob/main/packages/core/src/shared/blocks/guide.ts), which is what agents are given.
 
 There are three ways to write one: a line, `[!eatery …]`; a code block in its language, for one thing per line; and a quote that begins with `[!poem] Title`, for text with everything text can have.
+
+In a block of lines whose shape is `{who}: {text}`, `{{chat}}` draws them as the built-in conversation does, with sides, faces and reactions.
 
 A block cannot bring a script, reach outside its own box, or style anything but itself, so one from somebody else is safe to take in. To give yours away, choose **Export** in its menu.
 

@@ -2,7 +2,7 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import { bareUrl, BookmarkNode, EmbedNode, frameStyle, type LinkFace, type Width } from '#core/shared/text/cards.ts';
+import { bareUrl, BookmarkNode, EmbedNode, frameStyle, type LinkFace, type Width } from '#text/cards.ts';
 import { embedOf, isFrameable } from '#import/embeds.ts';
 import { t } from '#core/shared/words.ts';
 import { api } from '../../api.ts';
@@ -118,7 +118,7 @@ function EmbedView(props: NodeViewProps) {
   if (!src) {
     return (
       <NodeViewWrapper className="ed-block ed-card ed-embed" data-selected={selected ? '' : undefined}>
-        <AddressField icon={<Icon name="frame" />} placeholder={t('Paste an address from YouTube, Bilibili and others')} onCancel={card.drop} onDone={(address) => { const wrong = take(address); if (!wrong) window.setTimeout(card.leave, 0); return wrong; }} />
+        <AddressField icon={<Icon name="frame" />} placeholder={t('Paste a link to embed')} onCancel={card.drop} onDone={(address) => { const wrong = take(address); if (!wrong) window.setTimeout(card.leave, 0); return wrong; }} />
       </NodeViewWrapper>
     );
   }

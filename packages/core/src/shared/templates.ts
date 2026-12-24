@@ -7,7 +7,7 @@
 import type { JSONContent } from '@tiptap/core';
 
 import { authorsOf, BY_LANGUAGE, isField, NEW_POST, type Fact, type Post, type PostFields, type SettingsFields } from './model.ts';
-import { setUp, settled } from './sheet.ts';
+import { setUp, settled } from '../../../typst/src/setup.ts';
 
 /** What is written in where it is used: `{date}` and `{author}`, and in a title `{n}`, see `counted`. */
 export interface Blanks { date: string; author: string }

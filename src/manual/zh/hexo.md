@@ -48,7 +48,7 @@ git push -u origin main
 
 ## 连接仓库
 
-在**设置 › 网站**里点**连接仓库**，填上仓库地址，比如 `https://github.com/ada/blog`，还有令牌。Inkstone 会先试一下，认出这是 Hexo。
+在**设置 › 网站**里点**仓库**旁边的**连接**，填上仓库地址，比如 `https://github.com/ada/blog`，还有令牌。Inkstone 会先试一下，认出这是 Hexo。
 
 在同一个地方填**文章地址**，也就是文章在网站上的位置：
 

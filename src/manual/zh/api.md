@@ -38,6 +38,8 @@ parent.postMessage('inkstone:ready', editor);
 
 模块用的是 Ghost 的类名，很多主题都有它们的样式：`kg-image-card`、`kg-gallery-card`、`kg-video-card`、`kg-audio-card`、`kg-file-card`、`kg-bookmark-card`、`kg-embed-card`、`kg-callout-card`、`kg-toggle-card`（一个 `<details>`）、`kg-button-card`，还有 `kg-width-wide` 和 `kg-width-full`。待办列表和 GitHub 一样，是 `contains-task-list`。自带阅读页的样式在 `packages/core/src/server/reader.ts`，不长，可以抄来开头。
 
+查得到标题的 YouTube 视频发布出去是一张卡片：画面和标题放在一个框里，按下去才变成播放器。在那之前，读者的浏览器只向 YouTube 要画面。标题由 Inkstone 的服务器在发布时去查。订阅源，以及在 `draws` 里写了 `film` 的站点，拿到的仍是播放器。
+
 ## 文章之间的链接
 
 指向另一篇文章的链接，在 `html` 和 `markdown` 里都是那篇文章的公开网址，有对应语言时用正文的语言。还没发布的文章不加链接，只有文字。它的网址变了以后，再取一次就行：链接到它的正文和 `ETag` 都会跟着变。

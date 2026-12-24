@@ -2,7 +2,7 @@
 
 import type * as React from 'react';
 
-import { LOOKS, type Look } from '#core/shared/sheet.ts';
+import { LOOKS, type Look } from '#typst/setup.ts';
 import { t } from '#core/shared/words.ts';
 
 export const LOOK_NAMES: Record<Look, string> = { plain: t('Plain@look'), academic: t('Academic@look'), worksheet: t('Worksheet@look'), book: t('Book@look') };

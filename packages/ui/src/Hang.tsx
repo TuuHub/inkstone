@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { homeOf, type Spot } from './home.ts';
 import { still, useLatest } from './hooks.ts';
 import { composing } from './keys.ts';
-import { isNarrow, swallowTap, useSheet } from './sheet.ts';
+import { isNarrow, isSheet, swallowTap, useSheet } from './sheet.ts';
 import { sprung } from './spring.ts';
 
 /** What stood there fades away after it is gone, so that nothing waits for it. */
@@ -54,7 +54,7 @@ export const Tint = () => <><i className="tint" aria-hidden="true" /><i classNam
 /** On a phone, what darkens the page under a sheet. It stands right before the box the sheet lies in. */
 export function Shade() {
   const shade = React.useRef<HTMLDivElement>(null);
-  React.useLayoutEffect(() => { const element = shade.current!; return () => { if (isNarrow()) fadeOut(element); }; }, []);
+  React.useLayoutEffect(() => { const element = shade.current!; return () => { if (element.getClientRects().length) fadeOut(element); }; }, []);
   return <div ref={shade} className="shade"><Tint /></div>;
 }
 
@@ -74,13 +74,13 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
   useSheet(way, close);
   React.useLayoutEffect(() => {
     const [element, box] = [panel.current!, way.current!];
-    return () => fadeOut(isNarrow() ? box : element);
+    return () => fadeOut(isSheet() ? box : element);
   }, []);
   React.useLayoutEffect(() => {
     const element = panel.current;
     if (!element || !anchor) return;
     // There it comes from below, whatever it belongs to.
-    if (isNarrow()) { element.dataset.side = 'bottom'; element.dataset.placed = ''; return; }
+    if (isSheet()) { element.dataset.side = 'bottom'; element.dataset.placed = ''; return; }
     const at = anchor instanceof HTMLElement ? anchor : { getBoundingClientRect: () => new DOMRect(anchor.x, anchor.y, 0, 0) };
     return autoUpdate(at, element, () => {
       void computePosition(at, element, {
@@ -104,6 +104,17 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
     const at = document.activeElement;
     if (at === document.body || (at === anchor && at?.matches(':focus-visible'))) panel.current?.focus({ preventScroll: true });
   }, []);
+  // A button that goes once it is pressed takes the focus with it, and nothing in here hears a key then.
+  React.useEffect(() => {
+    const adrift = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.activeElement !== document.body || [...document.querySelectorAll('.hang')].at(-1) !== panel.current) return;
+      event.preventDefault();
+      close();
+      if (anchor instanceof HTMLElement) anchor.focus({ preventScroll: true });
+    };
+    document.addEventListener('keydown', adrift);
+    return () => document.removeEventListener('keydown', adrift);
+  }, [anchor, close]);
   // And comes back to where they were, unless what they chose has taken them elsewhere. A hand on the mouse wants no ring there.
   React.useLayoutEffect(() => {
     if (!(anchor instanceof HTMLElement) || !anchor.matches(':focus-visible')) return;

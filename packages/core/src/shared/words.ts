@@ -51,6 +51,9 @@ export function t(words: Words, values: Record<string, string | number> = {}): s
 
 const lists = new Intl.ListFormat(locale, { type: 'conjunction' });
 export const listed = (names: string[]): string => (tongue === 'zh' ? names.join('、') : lists.format(names));
+/** What one of the packages has to say. Its words stay apart from what they are filled with, so each reader is told in their own language. */
+export const said = (note: { say: Words; with?: Record<string, string | string[]> }): string =>
+  t(note.say, Object.fromEntries(Object.entries(note.with ?? {}).map(([name, value]) => [name, typeof value === 'string' ? value : listed(value)])));
 /** One thing after another, as in a sentence. */
 export const sentence = (parts: string[]): string => parts.filter(Boolean).join(tongue === 'zh' ? '，' : ', ');
 /** The name of a post in a sentence. */

@@ -4,7 +4,7 @@
 
 import { underCover } from '../shared/caption.ts';
 import { dirOf, type SettingsFields } from '../shared/model.ts';
-import { withFootnotes } from './body.ts';
+import { withFootnotes } from '../../../text/src/footnotes.ts';
 import { coloured } from './coloured.ts';
 import type { Config } from './config.ts';
 import { WIDTHS } from './files.ts';
@@ -130,6 +130,10 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>`}${others}`;
   return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
 }
+
+/** Said in figures, for a reader of any language, with the way back. */
+export const renderNothing = (settings: SettingsFields, home: string): string =>
+  page(settings.languages[0]!, settings, `<title>404 · ${escape(settings.name)}</title><meta name="robots" content="noindex">`, `<h1>404</h1><p class="meta"><a href="${escape(home)}">${escape(settings.name)}</a></p>`);
 
 export function renderList(posts: Published[], settings: SettingsFields, feed: string): string {
   const { name, languages } = settings;

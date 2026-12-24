@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { CARDS } from '#core/shared/blocks/cards.ts';
+import { CARDS } from '#core/shared/blocks/draw.ts';
 import { CARD_SERVICE, hasThemes, readCard } from '#core/shared/card.ts';
 import { isDated, isZone, MAIN, type SettingsFields, type Space } from '#core/shared/model.ts';
 import { placesOf } from '#core/shared/says.ts';
