@@ -945,7 +945,7 @@ a.use:hover { background: var(--hover); }
   .block-in { grid-area: auto; }
 }
 .set-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4); scroll-margin: 24px; }
-.set-key > div { display: flex; gap: 6px; }
+.set-key > div:not(.segments) { display: flex; gap: 6px; }
 .set-key > div:last-child { justify-content: flex-end; }
 .set-key > div:not(:last-child) > .button { margin-left: -10px; }
 .set-more { display: grid; gap: var(--space-4); }

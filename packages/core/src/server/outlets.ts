@@ -1,20 +1,22 @@
 // Sites that are built from files get theirs here: each post as a page in the
-// site's repository, taken away again when the post is. What was written is
+// site's repository, taken away again when the post is. One that Ghost runs has
+// them as Ghost's own posts (`ghost.ts`). What was written is
 // remembered, so that a post at a new address does not leave its old page
 // behind, and nothing is touched that somebody else put there.
 
-import { MAIN } from '../shared/model.ts';
+import { MAIN, type SpaceFields } from '../shared/model.ts';
 import { former } from './addresses.ts';
 import type { Shelf } from './blocks.ts';
 import type { Cards } from './cards.ts';
+import { Ghosts, GhostTrouble, isGhostKey, openGhost, type Ghost } from './ghost.ts';
 import { canHide, frontTrouble, GENERATORS, isApart, isPlace, pagesOf, PROFILES, recognise, type Form, type Generator } from './pages.ts';
 import type { Published } from './release.ts';
 import { commit, listed, nameOf, openRepo, RepoTrouble, type Changes, type Repo, type RepoField } from './repos.ts';
 import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';
 
-export type Outlet = Repo & Form;
-export interface OutletInput { address?: string; branch?: string; key?: string; generator?: string; place?: string; front?: string }
+export type Outlet = (Repo & Form) | Ghost;
+export interface OutletInput { /** `ghost`, or left out to go by the key. */ host?: string; address?: string; branch?: string; key?: string; generator?: string; place?: string; front?: string }
 export type OutletField = RepoField | 'generator' | 'place' | 'front';
 export interface OutletRefusal { field: OutletField | null; error: string }
 
@@ -25,11 +27,13 @@ export class Outlets {
   private under = 0;
   get busy(): boolean { return this.under > 0; }
 
-  constructor(private store: Store, private sites: Sites, private shelf: Shelf, private outside: <Of>(content: Of, lang?: string) => Of, private cards: Cards) {}
+  constructor(private store: Store, private sites: Sites, private shelf: Shelf, private outside: <Of>(content: Of, lang?: string) => Of, private cards: Cards, private ghosts: Ghosts) {}
 
   /** Tries it before it is kept. What is left out is found out, or stays as it was. */
   async connect(space: string, input: OutletInput): Promise<OutletRefusal | null> {
-    const was = this.sites.outlet(space);
+    const before = this.sites.outlet(space);
+    if (input.host === 'ghost' || isGhostKey(text(input.key)) || (!input.host && before?.host === 'ghost' && text(input.address).trim() === before.web)) return this.haunt(space, input, before);
+    const was = before?.host === 'ghost' ? null : before;
     try {
       const address = text(input.address).trim() || was?.web || '';
       const repo = await openRepo({ address, branch: text(input.branch) || (was?.web === address ? was.branch : ''), key: text(input.key).trim() || (was?.web === address ? was.key : '') });
@@ -43,7 +47,7 @@ export class Outlets {
       const trouble = frontTrouble(front);
       if (trouble) return { field: 'front', error: 'blank' in trouble ? `There is no {${trouble.blank}}` : trouble.yaml };
       // Another repository has none of what the one before was given.
-      if (was && !same) this.store.db.query('DELETE FROM filed WHERE space = ?').run(space);
+      if (before && !same) this.forget(space);
       this.sites.setOutlet(space, { ...repo, generator, place, front });
       return null;
     } catch (error) {
@@ -52,10 +56,35 @@ export class Outlets {
     }
   }
 
+  /** The same for Ghost, which says itself where its posts are. */
+  private async haunt(space: string, input: OutletInput, before: Outlet | null): Promise<OutletRefusal | null> {
+    const was = before?.host === 'ghost' ? before : null;
+    const address = text(input.address).trim() || was?.web || '';
+    try {
+      const { ghost, places } = await openGhost({ address, key: text(input.key).trim() || (was?.web === address ? was.key : '') });
+      if (before && was?.api !== ghost.api) this.forget(space);
+      this.sites.setOutlet(space, ghost);
+      const now = this.sites.places(space);
+      // What was set here is left alone: its readers may be somewhere else than Ghost.
+      const free = !now.address || now.address === places.address;
+      const said: Partial<SpaceFields> = free ? Object.fromEntries(Object.entries(places).filter(([name]) => !now[name as keyof typeof places])) : {};
+      if (Object.keys(said).length) this.store.set('space', space, said);
+      return null;
+    } catch (error) {
+      if (error instanceof GhostTrouble) return { field: error.field, error: error.message };
+      throw error;
+    }
+  }
+
   /** The pages stay where they are: they are the site's. */
   leave(space: string): void {
     this.sites.setOutlet(space, null);
+    this.forget(space);
+  }
+
+  private forget(space: string): void {
     this.store.db.query('DELETE FROM filed WHERE space = ?').run(space);
+    this.ghosts.forget(space);
   }
 
   private async placeIn(repo: Repo, generator: Generator): Promise<string> {
@@ -65,18 +94,19 @@ export class Outlets {
     return place.replace(`/${folders.names[0]}/`, `/${folders.names.find((name) => there.has(name)) ?? folders.names[0]}/`);
   }
 
-  /** Brings the pages of these posts to what is out now. Says what went wrong, or nothing. */
-  send(space: string, posts: string[], message: string): Promise<string | null> {
+  /** Brings the pages of these posts to what is out now. Says what went wrong, or nothing. `asked`: for this very post, by somebody who hears what comes of it. */
+  send(space: string, posts: string[], message: string, asked = false): Promise<string | null> {
     // One after another: each builds on what the one before left.
-    const next = (this.last.get(space) ?? Promise.resolve()).then(() => this.write(space, posts, message));
+    const next = (this.last.get(space) ?? Promise.resolve()).then(() => this.write(space, posts, message, asked));
     this.last.set(space, next);
     this.under += 1;
     return next.finally(() => { this.under -= 1; });
   }
 
-  private async write(space: string, posts: string[], message: string): Promise<string | null> {
+  private async write(space: string, posts: string[], message: string, asked: boolean): Promise<string | null> {
     const outlet = this.sites.outlet(space);
     if (!outlet) return null;
+    if (outlet.host === 'ghost') return this.writeGhost(space, outlet, posts, asked);
     const { db } = this.store;
     const usual = this.store.settings.languages[0]!;
     const own = PROFILES[outlet.generator].files ?? [];
@@ -114,6 +144,23 @@ export class Outlets {
     }
     if (theirs.length) return `Somebody else wrote ${theirs[0]}: delete it there to have it from here`;
     return hidden ? 'This site cannot hide posts from its lists' : null;
+  }
+
+  private async writeGhost(space: string, ghost: Ghost, posts: string[], asked: boolean): Promise<string | null> {
+    let hidden = 0;
+    const all = posts.map((post) => {
+      const row = this.store.db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE post = ? AND space = ?').get(post, space);
+      const given = row && this.cards.give(JSON.parse(row.content) as Published);
+      // Ghost lists every post it shows.
+      if (given?.visibility === 'unlisted') hidden += 1;
+      return { post, out: given && given.visibility !== 'unlisted' ? this.outside(given) : null, whole: (lang: string) => this.outside(this.shelf.whole(given!.texts[lang]!), lang) };
+    });
+    try {
+      return await this.ghosts.write(space, ghost, all, asked) ?? (hidden ? 'This site cannot hide posts from its lists' : null);
+    } catch (error) {
+      console.error('ghost', error);
+      return 'Ghost could not be written to';
+    }
   }
 
   /** Everything that is out, in one go. */

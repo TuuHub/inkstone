@@ -63,6 +63,13 @@ export const sentence = (parts: string[]): string => parts.filter(Boolean).join(
 /** The name of a post in a sentence. */
 export const titled = (title: string) => t('“{title}”', { title });
 
+/** What ends in something of Ghost's own. */
+const GHOSTS = [
+  ['Ghost is at ', 'Ghost is at {address}', 'address'],
+  ['Ghost says: ', 'Ghost says: {what}', 'what'],
+  ['Ghost has another post at this address, and put this one at ', 'Ghost has another post at this address, and put this one at {address}', 'address'],
+] as const;
+
 /** What the server wrote down in English, in the reader's words where there are any. */
 export function relay(text: string): string {
   const status = text.match(/^The site answered (\d+)$/u)?.[1];
@@ -75,5 +82,6 @@ export function relay(text: string): string {
   if (said) return t('Error {what}', { what: said });
   const path = text.match(/^Somebody else wrote (.+): delete it there to have it from here$/u)?.[1];
   if (path) return t('Somebody else wrote {path}: delete it there to have it from here', { path });
+  for (const [begins, words, name] of GHOSTS) if (text.startsWith(begins)) return t(words, { [name]: text.slice(begins.length) });
   return Object.hasOwn(zh, text) ? t(text as Words) : text;
 }

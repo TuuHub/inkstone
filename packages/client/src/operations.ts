@@ -123,6 +123,7 @@ export interface Space {
   hook?: string | null;
   key?: boolean;
   repository?: { place: string; front: string; generator: string; address: string; branch: string } | null;
+  ghost?: string | null;
   notifies?: { id: string; name: string; address: string; trouble?: string }[];
   holds: number;
   template: string;
@@ -234,9 +235,9 @@ export interface Operations {
     site?: string;
     /** A deploy hook or any address that takes a POST. Empty for none. */
     hook?: string;
-    /** Address of the site's repository at GitHub, Gitea or Forgejo, such as https://github.com/ada/blog. Empty to stop writing there; the pages stay. */
+    /** Address of the site's repository at GitHub, Gitea or Forgejo, such as https://github.com/ada/blog, or of its Ghost. Empty to stop writing there; what is there stays. */
     repository?: string;
-    /** An access token that may write there. Can be left out to change something else about the same repository. */
+    /** An access token that may write there, or an Admin API key of Ghost. Can be left out to change something else about the same one. */
     repository_key?: string;
     /** The usual one of the repository when left out. */
     branch?: string;
@@ -246,7 +247,7 @@ export interface Operations {
     place?: string;
     /** The lines on top of a page, in YAML, as the site's theme wants them. Blanks: {title} {slug} {lang} {date} {updated} {description} {excerpt} {tags} {authors} {cover} {cover_alt} {cover_caption} {share_image} {canonical} {featured} {noindex} {unlisted} {list} {comments} {words} {former}, and {fields.rating} for a field of the site's own, which goes in under its name when it is not placed. A line with nothing to say is left out. */
     front?: string;
-    /** Writes every published post to the repository, in one commit. For after connecting it or changing how pages are written. */
+    /** Writes every published post there. For after connecting it or changing how pages are written. */
     send_all?: boolean;
     /** An address that is told when a post is out, and unlike the hook only once readers have it: a Slack, Discord, Feishu or Lark webhook gets a line for each new post, any other a signed event for each new, changed or unpublished one. Its secret is given this once. Those there stay. */
     notify?: string;

@@ -238,6 +238,27 @@ CREATE TABLE IF NOT EXISTS filed (
   PRIMARY KEY (space, path)
 ) STRICT;
 
+/* What Ghost was given of a post, a row for each language, and its id there. */
+CREATE TABLE IF NOT EXISTS ghosted (
+  space TEXT NOT NULL,
+  post TEXT NOT NULL,
+  lang TEXT NOT NULL,
+  id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  /* Of what was put there, to tell when somebody else has changed it. */
+  print TEXT NOT NULL,
+  /* Of what somebody made of it since, as far as a person was told. */
+  seen TEXT,
+  PRIMARY KEY (space, post, lang)
+) STRICT;
+/* Pictures from here that lie in Ghost too, and where. */
+CREATE TABLE IF NOT EXISTS ghost_pictures (
+  space TEXT NOT NULL,
+  name TEXT NOT NULL,
+  url TEXT NOT NULL,
+  PRIMARY KEY (space, name)
+) STRICT;
+
 /* Buckets that files lie in, or did. New ones go to the one in use, if any. */
 CREATE TABLE IF NOT EXISTS buckets (
   id TEXT PRIMARY KEY,

@@ -20,6 +20,7 @@ import { Events } from './events.ts';
 import { Exports } from './export.ts';
 import { Sheets } from './sheets/index.ts';
 import { Files, type Ground } from './files.ts';
+import { Ghosts } from './ghost.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
 import { Letters, Lines, type Letter, type Line } from './lines.ts';
@@ -118,7 +119,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   const links = new Links(store, texts, config.origin, out, words);
   /** For readers: with the addresses they can use. `lang`: of a part of a post. */
   const outside = <Of>(content: Of, lang?: string, led?: Set<string>): Of => files.outside(links.outside(content, lang, led));
-  const outlets = new Outlets(store, sites, shelf, outside, cards);
+  const outlets = new Outlets(store, sites, shelf, outside, cards, new Ghosts(db, files, config.origin));
   const speech = new Speech(db, store, texts, files, config);
   const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, out, times);
   const notices = new Notices(db, store, (post) => outside(cards.give(post)), (id) => { const space = store.get('space', id); return space ? nameOf(store, space) : ''; });

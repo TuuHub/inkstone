@@ -72,7 +72,7 @@ export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string; wrote: string | null; name: string | null; still: boolean }
 
 /** How a site is told of a post, and whether it can read them. */
-export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null; notices: Listener[] }
+export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null; /** Where its Ghost is. */ ghost: string | null; notices: Listener[] }
 /** Whoever is told when a post is out. */
 export interface Listener { id: string; name: string; address: string; chat: boolean; at: string | null; trouble: string | null }
 /** Where somebody hears of what waits for them. `aside`: what tells it from another one. `here`: this browser. */
@@ -247,7 +247,7 @@ export const api = {
   newSiteKey: (space: string) => post<{ key: string }>(`sites/${space}/key`).then(({ key }) => key),
   dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
 
-  connectOutlet: (space: string, form: OutletForm) => ask<SiteLinks>('PUT', `sites/${space}/outlet`, form),
+  connectOutlet: (space: string, form: OutletForm & { host: 'repository' | 'ghost' }) => ask<SiteLinks>('PUT', `sites/${space}/outlet`, form),
   leaveOutlet: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/outlet`),
   /** Everything that is out, once more. */
   sendAll: (space: string) => post<{ sent: number; error: string | null }>(`sites/${space}/outlet`),

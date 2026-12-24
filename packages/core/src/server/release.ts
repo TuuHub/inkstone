@@ -447,7 +447,7 @@ export class Releases {
     const post = this.store.get('post', release.post);
     const site = this.siteOf(release);
     const name = post?.title || post?.slug || release.post;
-    const trouble = await this.outlets.send(site, [release.post], `${release.kind === 'publish' ? 'Publish' : 'Unpublish'}: ${name}`) ?? await this.call(site, { event: release.kind, release: release.id, post: { id: release.post, slug: post?.slug ?? '', url: release.url } });
+    const trouble = await this.outlets.send(site, [release.post], `${release.kind === 'publish' ? 'Publish' : 'Unpublish'}: ${name}`, true) ?? await this.call(site, { event: release.kind, release: release.id, post: { id: release.post, slug: post?.slug ?? '', url: release.url } });
     // Another took its place while the site was told, and says how it goes from here.
     if (this.store.get('release', release.id)?.state === 'replaced') return;
     if (trouble) this.settle(release.id, 'failed', trouble);

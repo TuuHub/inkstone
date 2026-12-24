@@ -28,6 +28,8 @@ export const MEDIA_LIMIT = 500 * 1024 * 1024;
 export const PREVIEW_LIMIT = 4096;
 /** A picture is looked through as a whole. A larger one is kept unread. */
 const PICTURE_LIMIT = 64 * 1024 * 1024;
+/** Pictures that Ghost takes. */
+export const IN_GHOST = /\.(?:jpe?g|png|gif|webp|svg)$/u;
 /** How wide the smaller ones of a picture are, for whoever has a small screen. */
 export const WIDTHS = [480, 800, 1320];
 /** What each kind starts with. No SVG: that one can be drawn small as it is. */
@@ -577,6 +579,11 @@ export class Files {
     })();
     await this.dropping;
     this.forget();
+  }
+
+  /** What it is now, whatever its name says. */
+  typeOf(name: string): string {
+    return typeIn({ name, lean: this.db.query<Pick<FileRow, 'lean'>, [string]>('SELECT lean FROM files WHERE name = ?').get(name)?.lean ?? null });
   }
 
   /** What to call a copy of it, by what it is now. */
