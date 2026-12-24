@@ -26,7 +26,7 @@ function used(all: string, by: string): string {
 }
 
 /** Without the rules and letters that are for the other languages alone. */
-const forTongue = (css: string, tongue: Tongue) => css.replaceAll(/([^{}]+)\{[^{}]*\}/gu, (rule, whose: string) => (tongue !== 'ja' && rule.includes("@font-face{font-family:'Japanese") || whose.split(/,(?![^(]*\))/u).every((one) => { const lang = /:lang\((\w+)\)/u.exec(one)?.[1]; return lang && lang !== tongue; }) ? '' : rule));
+const forTongue = (css: string, tongue: Tongue) => css.replaceAll(/([^{}]+)\{[^{}]*\}/gu, (rule, whose: string) => (tongue !== 'ja' && rule.includes("@font-face{font-family:'Japanese") || whose.split(/,(?![^(]*\))/u).every((one) => { const lang = /(?::lang\(|\[lang\|=')(\w+)/u.exec(one)?.[1]; return lang && lang !== tongue; }) ? '' : rule));
 
 /** Before the first paint: whether what is said on it may stay while somebody scrolls. */
 const FIRST = "if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&CSS.supports('position','sticky')&&'findLast' in Array.prototype)document.documentElement.classList.add('pinned')";
@@ -76,7 +76,10 @@ export async function openFront(pages: Pages): Promise<Front> {
   rest('zh');
   rest('ja');
   const own = small(readFileSync(join(HERE, 'landing.css'), 'utf8'));
-  const css = used(small(tokens), own) + own;
+  const styles = (tongue: Tongue) => {
+    const [all, by] = [forTongue(small(tokens), tongue), forTongue(own, tongue)];
+    return used(all, by) + by + faces(tongue);
+  };
   /** The files that the app begins with, which its first one names, so that they are there before somebody goes in. */
   const app = (async () => {
     const read = async (path: string) => (await pages.file(path, new Request(`http://localhost${path}`), {})).text();
@@ -91,7 +94,7 @@ export async function openFront(pages: Pages): Promise<Front> {
     async page(tongue, head) {
       const body = drawn.get(tongue) ?? drawLanding({ tongue, words: WORDS[tongue], asset, docs: (id) => (tongue === 'zh' ? `/docs/zh/${id}` : `/docs/${id}`), privacy: `/privacy/${tongue}` });
       drawn.set(tongue, body);
-      const html = `<!doctype html><html lang="${tongue}" data-write="${asset(`write-${tongue === 'ja' ? 'ja' : 'zh'}.css`)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${forTongue(css, tongue)}${faces(tongue)}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset('client.js')}" type="module"></script></body></html>`;
+      const html = `<!doctype html><html lang="${tongue}" data-write="${asset(`write-${tongue === 'ja' ? 'ja' : 'zh'}.css`)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${styles(tongue)}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset('client.js')}" type="module"></script></body></html>`;
       return new Response(Bun.gzipSync(html), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache', Vary: 'Accept-Language, Cookie', 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
     },
     file(path) {
