@@ -1171,6 +1171,20 @@ test('a formula is written in LaTeX or in Typst, and the keys lead in and out of
   await page.reload();
   await text.locator('.ed-equation').click();
   await expect(typst).toHaveValue('a/sqrt(b) + x_(1)');
+  // One of several lines goes there too, and a copy is what it was copied from.
+  await page.getByRole('button', { name: 'Typst', exact: true }).click();
+  await tex.fill("\\begin{aligned}\nf''(x) &= a \\\\\n &= b\n\\end{aligned}");
+  await page.getByRole('button', { name: 'TeX', exact: true }).click();
+  await expect(typst).toHaveValue("f'' (x) &= a \\\n&= b");
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(text.locator('.ed-equation')).toHaveCount(2);
+  await text.locator('.ed-equation').last().click();
+  await expect(typst).toHaveValue("f'' (x) &= a \\\n&= b");
 });
 
 test('a new block of code begins in the language chosen last', async ({ inside: page }) => {

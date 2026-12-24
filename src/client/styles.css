@@ -2027,7 +2027,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .remark-who { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .remark-who b { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .remark-who time { flex: none; color: var(--ink-3); }
-.remark-text { overflow-wrap: anywhere; white-space: pre-wrap; text-wrap: pretty; line-height: 21px; }
+.remark-text { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 21px; }
 .remark-text a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .remark-text code { padding: 1px var(--space-1); border-radius: var(--radius-xs); background: var(--hover); font: 12px var(--code); }
 .remark-entry + .remark-entry { margin-top: var(--space-2); }

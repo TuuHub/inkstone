@@ -40,8 +40,8 @@ const MARKDOWN_SIGNS = [
 ];
 export const looksLikeMarkdown = (text: string) => MARKDOWN_SIGNS.some((sign) => sign.test(text));
 
-/** HTML with structure of its own beats guessing; a code editor's coloured spans do not count. */
-const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|img|figure|pre|iframe)\b/iu.test(html);
+/** HTML with structure of its own beats guessing; a code editor's coloured spans do not count. The words beside it do not say what is in Typst. */
+const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|img|figure|pre|iframe)\b|\bdata-typst=/iu.test(html);
 
 /** Ends a step in the history here, so that one undo gives back what came before. */
 export const endStep = (view: EditorView) =>

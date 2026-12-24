@@ -6,7 +6,7 @@ import { NodeSelection, Selection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 
-import { isMaths, plainTex } from '#text/maths.ts';
+import { drawMaths, isMaths, plainTex } from '#text/maths.ts';
 import { t } from '#core/shared/words.ts';
 import { prefer, prefs } from '../prefs.ts';
 import { Button, composing, Hang, useLatest } from '../ui/ui.tsx';
@@ -22,6 +22,9 @@ const EXAMPLES: Record<Written, [inLine: string, alone: string]> = {
   tex: ['e^{i\\pi} + 1 = 0', '\\sum_{i=1}^{n} x_i'],
   typst: ['e^(i pi) + 1 = 0', 'sum_(i=1)^n x_i'],
 };
+
+/** The letters and figures of a formula, which are the same in either way of writing it. */
+const lettersOf = (tex: string) => (drawMaths(tex, true) ?? '').replace(/<annotation[\s\S]*?<\/annotation>|<[^>]*>|&#?\w+;/gu, '').replace(/[^\p{L}\p{N}]/gu, '');
 
 /** Through the browser, so that ⌘Z in the field takes it back. */
 function edit(area: HTMLTextAreaElement, { from, to, put, start, end }: Edit): void {
@@ -95,7 +98,7 @@ function Field({ editor, asked }: { editor: Editor; asked: Asked }) {
       else {
         const typed = isMaths(whole) ? reads.typstOf(whole) : null;
         // Not everything can be said there.
-        if (typed === null || !isMaths(reads.texOf(typed))) { setTrouble(t('This formula cannot be written in Typst')); field.current.focus(); return; }
+        if (typed === null || lettersOf(reads.texOf(typed)) !== lettersOf(whole)) { setTrouble(t('This formula cannot be written in Typst')); field.current.focus(); return; }
         said = display ? typed.replace(/ \\ /gu, ' \\\n') : typed;
       }
       setDraft(said);

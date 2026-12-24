@@ -44,6 +44,12 @@ test('formulas go from LaTeX to Typst and back', () => {
     ['\\sum_{i=1}^n x_i', 'sum_(i = 1)^n x_i', '\\sum_{i = 1}^n x_i'],
     ['\\prod_{k} \\alpha_k \\otimes \\beta', 'product_k alpha_k times.circle beta', '\\prod_k \\alpha_k \\otimes \\beta'],
     ['x \\notin \\mathbb{Q}', 'x in.not QQ', 'x \\notin \\mathbb{Q}'],
+    ['\\begin{aligned}\na &= b \\\\\n &= c\n\\end{aligned}', 'a &= b \\ &= c', '\\begin{aligned} a & = b \\\\ & = c \\end{aligned}'],
+    ['\\int\\limits_0^1 f', 'limits(integral)_0^1 f', '\\int\\limits_0^1 f'],
+    ["f''(x) + x'^2", "f'' (x) + x'^2", "f'' (x) + x'^2"], ['x^10', 'x^1 0', 'x^1 0'], ['x^{10}', 'x^10', 'x^{10}'],
+    ['\\left\\langle x, y \\right\\rangle', 'lr(chevron.l x, y chevron.r)', '\\left\\langle x , y \\right\\rangle'],
+    ['\\left. x \\right|_0', 'lr(x|)_0', '\\left. x \\right|_0'],
+    ['\\sum_{\\substack{i < n \\\\ j < m}} a', 'sum_(i < n \\ j < m) a', '\\sum_{\\substack{i < n \\\\ j < m}} a'],
   ] as const) {
     expect(typstOf(tex)).toBe(typst);
     expect(texOf(typst)).toBe(back);

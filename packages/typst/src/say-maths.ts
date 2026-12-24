@@ -11,10 +11,14 @@ const isKnown = (word: string) => (known ??= new Set([...FUNCTIONS, ...[...symbo
 export function typstOf(tex: string): string | null {
   if (tex.includes('"')) return null;
   try {
-    const said = tex2typst(tex.replace(/\\(begin|end)\{gathered\}/gu, '\\$1{aligned}').replace(/\\[lr]Vert\b/gu, '\\|').replace(/\\[lr]vert\b/gu, '|')).trim();
-    const words = said.replace(/"(?:\\.|[^"\\])*"/gu, ' ').replace(/#(?:none|left|center|right|\d+)/gu, ' ').match(/\p{L}[\p{L}.]*\p{L}/gu) ?? [];
+    // Lines and blanks say nothing in LaTeX, `x^10` raises only the 1 there, and `limits` goes around a sign and not behind it.
+    const said = tex2typst(tex.replace(/(?<!\\)%.*$/gmu, '').replace(/\s+/gu, ' ').replace(/([_^]) ?(\d)(?=\d)/gu, '$1$2 ').replace(/\\(begin|end)\{(?:gathered|split)\}/gu, '\\$1{aligned}').replace(/\\[lr]Vert\b/gu, '\\|').replace(/\\[lr]vert\b/gu, '|')).trim().replace(/(\S+) limits(?=[_^])/gu, 'limits($1)').replace(/(\S+) nolimits(?=[_^])/gu, 'scripts($1)')
+      .replace(/\bmiddle (\S+)/gu, 'mid($1)')
+      // `f''` and `x'^2`, as one writes them.
+      .replace(/\^\(((?:'\s?)+)([\p{L}\d]*)\)/gu, (_, primes: string, more: string) => primes.replace(/\s/gu, '') + (more && `^${more}`));
+    const words = said.replace(/"(?:\\.|[^"\\])*"/gu, ' ').replace(/#(?:none|true|left|center|right|\d+)/gu, ' ').match(/\p{L}[\p{L}.]*\p{L}/gu) ?? [];
     // What is quoted stays as it is, and the rest may not leave the formula, or hang on nothing.
-    return said && !/^[_^&]/u.test(said) && words.every(isKnown) && !/[$\n](?<!\\\$)|\/\/|\/\*|\\$|#(?!none|left|center|right|\d)(?<!\\#)/u.test(said.replace(/"(?:\\.|[^"\\])*"/gu, '')) ? said : null;
+    return said && !/^[_^&]/u.test(said) && words.every(isKnown) && !/[$\n](?<!\\\$)|\/\/|\/\*|\\$|#(?!none|true|left|center|right|\d)(?<!\\#)/u.test(said.replace(/"(?:\\.|[^"\\])*"/gu, '')) ? said : null;
   } catch {
     return null;
   }
