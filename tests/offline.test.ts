@@ -162,6 +162,28 @@ test('a title changed right after another tab was heard keeps the word that one 
   expect(at.store.get('post', id).title).toBe('Mine One theirs');
 });
 
+test('a tab whose line comes up while it reads the disk does not take what another has sent for unsent', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  await settled(one, two);
+  mine.goOffline();
+  await until(() => [one, two].every(({ sync }) => sync.status === 'offline'));
+  // It reads what the other has just done, and is slow about it.
+  const { disk } = two.sync as unknown as { disk: { pending(): Promise<unknown[]> } };
+  const { promise: end, resolve: go } = Promise.withResolvers<void>();
+  let read: unknown[] = [];
+  disk.pending = async function once(this: object) { delete (disk as { pending?: unknown }).pending; read = await disk.pending(); await end; return read; };
+  const id = one.sync.createPost({ title: 'One' });
+  await until(() => read.length === 1, 'the disk to be read');
+  mine.goOnline();
+  await until(() => two.sync.posts.length === 1);
+  await settled(one, two);
+  go();
+  await quiet();
+  expect([two.sync.status, two.sync.posts.map((post) => post.id)]).toEqual(['synced', [id]]);
+});
+
 test('a post that was deleted and brought back while its text is open is all there without a line', async () => {
   const at = await place();
   const mine = browser(at);

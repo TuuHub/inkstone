@@ -747,16 +747,18 @@ export class Sync {
       };
       if (text) void text.loaded.then(() => { if (text.composing) text.late.push({ online: false, run: hear }); else hear(); });
     } else if (!this.greeted) {
-      // With a line, the server tells of it soon enough.
+      // With a line, the server tells of it soon enough. It may have by the time the disk is read, and does not tell twice.
       void this.recall();
     }
   }
 
-  /** What the disk has to say about work not sent yet. Another tab may have done some, and be gone. */
-  private async recall(): Promise<void> {
+  /** What the disk has to say about work not sent yet. Another tab may have done some, and be gone. `late`: also with a line, by who sends it at once. */
+  private async recall(late = false): Promise<void> {
+    const holds = () => late || !this.greeted;
     const [bodies, pending] = await Promise.all([this.disk.bodies(), this.disk.pending()]).catch(() => [null, null]);
     if (!bodies || !pending) return;
     for (const meta of bodies) {
+      if (!holds()) return;
       const text = this.texts.get(meta.body);
       const news = Object.entries(meta.open).some(([tab, number]) => tab !== this.tab && this.meta.get(meta.body)?.open[tab] !== number);
       // To know of a change and not have it would be to call it sent when it is not.
@@ -764,6 +766,7 @@ export class Sync {
       if (text && news) await this.fill(meta.body, text).catch(() => undefined);
       else if (!text) this.learn(meta);
     }
+    if (!holds()) return;
     const later = new Map(pending.map(({ tx }) => [changeOf(tx.id), tx.id]));
     const known = new Set(this.pending.map(({ tx }) => tx.id));
     // One that is not there any more has gone out from another tab. It stays on this screen until the server
@@ -791,7 +794,7 @@ export class Sync {
     const orphans = [...left].filter(([key]) => this.left.has(key));
     this.left = new Set(left.keys());
     if (!orphans.length) return;
-    await this.recall();
+    await this.recall(true);
     if (!this.greeted) return;
     this.sendPending();
     for (const body of new Set(orphans.flatMap(([, body]) => body ?? []))) this.want(body);
