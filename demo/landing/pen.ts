@@ -39,12 +39,12 @@ export function stroke(points: Point[], pressing = 1): Stroke {
     const here = (THIN + (WIDE - THIN) * Math.abs(Math.sin(way - NIB)) ** 1.3) * pressed * pressing;
     wide = on ? wide * 0.8 + here * 0.2 : here;
     return [[x - Math.sin(way) * wide / 2, y + Math.cos(way) * wide / 2], [x + Math.sin(way) * wide / 2, y - Math.cos(way) * wide / 2]] as [Point, Point];
-  }).filter((_, on) => on % 4 === 0 || on === last);
+  }).filter((_, on) => on % 7 === 0 || on === last);
   const around = [...sides.map(([left]) => left), ...sides.map(([, right]) => right).toReversed()];
   const middle = (one: Point, other: Point): Point => [(one[0] + other[0]) / 2, (one[1] + other[1]) / 2];
   return {
     shape: `M${at(around[0]!)}${around.slice(1).map((point, on) => `Q${at(point)} ${at(middle(point, around[(on + 2) % around.length]!))}`).join('')}Z`,
-    line: `M${line.filter((_, on) => on % 8 === 0 || on === last).map(at).join('L')}`,
+    line: `M${line.filter((_, on) => on % 11 === 0 || on === last).map(at).join('L')}`,
     long: Math.ceil(long) + 2,
   };
 }
@@ -60,5 +60,7 @@ export const SUM: Stroke[] = [
   [[168, 46], [184, 45], [203, 43]],
   [[262, 0], [246, 8], [232, 26], [227, 46], [235, 60], [249, 60], [259, 49], [256, 36], [244, 32], [232, 41], [228, 50]],
 ].map((points) => stroke(points as Point[]));
+/** And whoever looks it over agrees. */
+export const TICK: Stroke = stroke([[298, 34], [312, 54], [326, 34], [350, 4]], 1.25);
 /** Through a letter, in 60 by 60. */
 export const STRUCK: Stroke = stroke([[1, 41], [16, 33], [38, 27], [59, 14]], 1.7);

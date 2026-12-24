@@ -73,6 +73,39 @@ test('the first page tells its story as far as somebody has scrolled, and nothin
   expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.02);
 });
 
+test('on the first page friends come to write, and what the agents found is up to whoever reads it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/en');
+  const stage = page.locator('.stage');
+  const to = (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens);
+  const hand = (who: string) => stage.locator(`[data-hand="${who}"]`);
+  await to(1.6);
+  for (const who of ['bea', 'dot']) await expect(hand(who)).toHaveAttribute('data-seen', '', FRONT);
+  await expect(stage.locator('.types[data-who="bea"] [data-there]')).toHaveText('the fog was gone. And there was the mountain.', FRONT);
+  await to(2.2);
+  for (const who of ['bea', 'dot']) await expect(hand(who)).not.toHaveAttribute('data-seen', '', FRONT);
+  // Tried again and again, a click scrolls the page to have the button elsewhere, and here that is another scene.
+  const press = async (name: string) => { const button = stage.getByRole('button', { name, exact: true }); await expect(button).toBeVisible(FRONT); await button.click({ force: true }); };
+  // They wait for a yes.
+  await press('Accept');
+  await expect(stage.locator('.mends')).toHaveAttribute('data-taken', '', FRONT);
+  await to(2.8);
+  await press('Publish');
+  await expect(stage).toHaveAttribute('data-step', 'site', FRONT);
+});
+
+test('the headline has one caret, before and after somebody puts it there', async ({ page }) => {
+  await page.goto('/en');
+  const title = page.getByRole('heading', { level: 1 });
+  const printed = await title.evaluate((element) => { const { width, height } = getComputedStyle(element.querySelector('.line:last-child')!, '::after'); return [width, height].map(parseFloat); });
+  await title.click();
+  await page.keyboard.press('End');
+  const drawn = page.locator('.own-caret[data-on]');
+  await expect(drawn).toBeAttached();
+  const size = await drawn.evaluate((element) => { const { width, height } = getComputedStyle(element); return [width, height].map(parseFloat); });
+  for (const at of [0, 1]) expect(Math.abs(size[at]! - printed[at]!)).toBeLessThan(0.6);
+});
+
 test('a copy that is gone leads back to the first page', async ({ inside: page }) => {
   await page.context().clearCookies();
   await page.goto('/p/demo-start');

@@ -1,9 +1,14 @@
 // What moves on the first page, and the way in. The page is whole without it.
 // It is one screen, and scrolling turns what is on it: at each place a scene
-// begins, plays by itself, and stays as it ends. Only two things follow the hand:
-// the way down into the water, and the ink that rises in the stone at the end.
+// begins, plays by itself, and stays as it ends. The way down into the water follows
+// the hand, and so does the ink that rises in the stone at the end. In between all of
+// it is water: whoever moves over it leaves ink there, and the others who are in it
+// come, write, and get out of the way.
 
 import { FILLS, pour, wants, WELL } from '../../src/client/ui/water.ts';
+import { drawCaret } from './caret.ts';
+import { type Aim, fly, gather, type Hand } from './hands.ts';
+import { fill as pondOf, type Ink, inkOf, type Pool, type Spot, type View } from './pool.ts';
 
 const page = document.documentElement;
 const still = !page.classList.contains('pinned');
@@ -24,32 +29,76 @@ const later = (does: () => void) => { if ('requestIdleCallback' in window) reque
 // --- The scenes ------------------------------------------------------------------------------
 
 /** Where each begins, in heights of the window, and how many seconds it plays. As high as all of it is, landing.css says. */
-const SCENES = [['write', 0.8, 2.6], ['friends', 1.4, 1.7], ['agents', 2, 3.4], ['publish', 2.65, 1.1], ['site', 3.1, 0.1], ['kinds', 3.65, 0.8], ['last', 4.35, 0.7]] as const;
+const SCENES = [['write', 0.8, 2.2], ['friends', 1.4, 3.6], ['agents', 2, 5.6], ['publish', 2.65, 0.8], ['site', 3.1, 1.5], ['kinds', 3.65, 0.8], ['last', 4.35, 2.4]] as const;
 type Name = typeof SCENES[number][0];
 const BEGINS = Object.fromEntries(SCENES.map(([name], at) => [name, SCENES.slice(0, at).reduce((sum, [, , plays]) => sum + plays, 0)])) as Record<Name, number>;
-/** Down to the water, and the paper that it turns into. */
+/** Down to the water, and into it. */
 const DIVE = [0, 0.8] as const;
-const PAPER = [0.62, 0.96] as const;
+const IN = [0.6, 0.94] as const;
 /** Ink rises between the two. At the second the page ends. */
 const FILL = [4.75, 5.47] as const;
 /** In seconds from where the scene begins. */
-const WRITES = { you: ['write', 0.1, 2.5], bea: ['friends', 0.2, 1.4], dot: ['friends', 0.7, 1.5] } as const;
-const [STRUCK, SUMS, SEALED, TAKEN] = [[0.3, 0.6], [0.8, 2.1], 2.3, 3.1] as const;
-const [PRESSED, SET] = [0.7, 0.55] as const;
+const WRITES = { you: ['write', 0.1, 2.1], dot: ['friends', 1.05, 1.75], bea: ['friends', 1.7, 3.3] } as const;
+/** The agents: one strikes it out and does the sum, the other looks it over. Then they wait for whoever reads this. */
+const [STRUCK, SUMS, TICKED, ASKS, WAITS, TAKEN, LAUGHS] = [[0.75, 1.05], [1.25, 2.45], [2.75, 3.1], 3.3, 3.7, 3.8, 4.3] as const;
+const [SHOWS, SET] = [1.5, 0.55] as const;
+/** Who writes which letters of the way in, all at once. */
+const LETTERS = [['bea', [0], 1.15], ['dot', [1], 1.5], ['claude', [2], 1.4], ['chatgpt', [3, 4], 1.6]] as const;
+const LETTERS_FROM = 0.5;
 /** What was passed over is made up for in this time. */
 const CATCHES_UP = 0.35;
 /** What a wheel does in jumps is followed in this time. */
 const FOLLOWS = 0.07;
 /** As many points as the water is drawn with: a phone has a finer screen than anybody can see on smoke. */
 const FINEST = matchMedia('(pointer: coarse)').matches ? 1_600_000 : 2_600_000;
+/** With nobody there for so long, all of it comes to rest. */
+const RESTS_AFTER = 40;
+
+const COLOURS: Record<string, Ink> = { you: inkOf('#262523'), bea: inkOf('#2f7d53'), dot: inkOf('#8a4a9e'), claude: inkOf('#d97757'), chatgpt: inkOf('#1d1d1c') };
+const LEFT = new Set(['bea', 'claude', 'reader-1', 'reader-2']);
+const FOUR = ['bea', 'dot', 'claude', 'chatgpt'] as const;
 
 /** What `enter` says to the scenes. */
 let went: { into: () => Promise<void>; out: () => void; back: () => void } | null = null;
 
+/** Lines that are drawn one after the other, each in the time that its length takes, and where the pen is meanwhile. */
+function plan(group: SVGGElement[], from: number, to: number) {
+  const strokes = group.flatMap((each) => all('[data-stroke]', each as unknown as HTMLElement).map((element) => {
+    const points = element.getAttribute('d')!.slice(1).split('L').map((point) => point.split(' ').map(Number) as [number, number]);
+    const { a, b, c, d, e, f } = each.transform.baseVal.consolidate()?.matrix ?? { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+    return { element, long: Number(element.dataset.stroke), points: points.map(([x, y]) => [a * x + c * y + e, b * x + d * y + f] as const), from: 0, to: 0 };
+  }));
+  /** In between it lifts. */
+  const lift = 26;
+  const drawn = strokes.reduce((sum, { long }) => sum + long + lift, -lift);
+  let line = 0;
+  const at = () => from + (to - from) * line / drawn;
+  for (const stroke of strokes) { stroke.from = at(); line += stroke.long; stroke.to = at(); line += lift; }
+  const svg = group[0]!.ownerSVGElement!;
+  return {
+    from, to,
+    draw: (told: number) => { for (const { element, long, from: begins, to: until } of strokes) element.style.strokeDashoffset = String(long * (1 - within(told, begins, until))); },
+    pen: (told: number): Spot => {
+      const now = strokes.findLast((stroke) => told >= stroke.from) ?? strokes[0]!;
+      const next = strokes[strokes.indexOf(now) + 1];
+      const along = within(told, now.from, now.to) * (now.points.length - 1);
+      const [one, two] = [now.points[Math.floor(along)]!, now.points[Math.ceil(along)]!];
+      const rest = along % 1;
+      let [x, y] = [one[0] + (two[0] - one[0]) * rest, one[1] + (two[1] - one[1]) * rest];
+      if (next && told > now.to) { const way = within(told, now.to, next.from); x += (next.points[0]![0] - x) * way; y += (next.points[0]![1] - y) * way; }
+      const { left, top, width } = svg.getBoundingClientRect();
+      const box = svg.viewBox.baseVal;
+      return { x: left + (x - box.x) * width / box.width, y: top + (y - box.y) * width / box.width };
+    },
+  };
+}
+
 function tell(story: HTMLElement): void {
   const stage = one('.stage', story);
-  const [paper, canvas, mends, correction, publish, thesis] = [one('.paper', stage), one<HTMLCanvasElement>('.water', stage), one('.mends', stage), one('.correction', stage), one('.publish', stage), one('.thesis', stage)];
-  const [stones, fill] = [all('[data-stone]', stage), one('.fill', stage)];
+  const [paper, canvas, mends, correction, sheet, answer, publish, thesis, stoneAtEnd] = [one('.paper', stage), one<HTMLCanvasElement>('.water', stage), one('.mends', stage), one('.correction', stage), one('.sheet', stage), one<HTMLButtonElement>('.answer', stage), one<HTMLButtonElement>('.publish', stage), one('.thesis', stage), one('[data-stone="last"]', stage)];
+  const [stones, fill, hill] = [all('[data-stone]', stage), one('.fill', stage), one<HTMLImageElement>('.hill img', stage)];
+  const pond = one<HTMLCanvasElement>('.pool', stage);
+  const hands = gather(stage);
 
   // Who writes what, and when each of it begins and ends.
   const pieces = all('.types', stage).map((element) => ({ element, letters: [...one('[data-there]', element).textContent!], who: element.dataset.who as keyof typeof WRITES, from: 0, to: 0, shown: -1 }));
@@ -62,15 +111,10 @@ function tell(story: HTMLElement): void {
   }
   /** What stands right after the mistake: once it is begun, so is that. */
   const afterwards = pieces.find(({ element }) => element.previousElementSibling === mends)!;
-
-  // The pen is as long on its way as each stroke is long, and lifts in between.
-  const strokes = all('[data-stroke]', correction).map((element) => ({ element, long: Number(element.dataset.stroke), from: 0, to: 0 }));
-  const drawn = strokes.reduce((sum, { long }) => sum + long + 26, 0);
-  let line = 0;
-  for (const stroke of strokes) {
-    const at = () => BEGINS.agents + SUMS[0] + (SUMS[1] - SUMS[0]) * line / drawn;
-    stroke.from = at(); line += stroke.long; stroke.to = at(); line += 26;
-  }
+  const by = (who: string) => all(`[data-by="${who}"]`, correction) as unknown as SVGGElement[];
+  const sum = plan(by('claude'), BEGINS.agents + SUMS[0], BEGINS.agents + SUMS[1]);
+  const tick = plan(by('chatgpt'), BEGINS.agents + TICKED[0], BEGINS.agents + TICKED[1]);
+  const letters = new Map(LETTERS.map(([who, which, until]) => [who as string, plan(which.map((at) => one(`[data-letter="${at}"]`, stage) as unknown as SVGGElement), BEGINS.last + LETTERS_FROM, BEGINS.last + LETTERS_FROM + until)]));
 
   let [wide, high] = [0, 0];
   let lies = stones.map(() => ({ x: 0, y: 0, reach: 1 }));
@@ -83,14 +127,17 @@ function tell(story: HTMLElement): void {
   let to = 0;
   /** What is seen now. `far`: into the water. `told`: seconds of the scenes. `full`, `sunk`, `gone`: the ink, into it, and out of it onto the paper of the app. */
   const is = { far: 0, told: 0, full: 0, sunk: 0, gone: 0 };
-  let [going, spent, frame, last] = [false, false, 0, 0];
+  let [going, spent, frame, last, clock, touched] = [false, false, 0, 0, 0, 0];
   let arrived: (() => void)[] = [];
+  /** Whether the agents may, which of the two is on the paper, and since when somebody is under water. */
+  let [taken, kind, under]: [boolean, 'note' | 'paper' | null, number] = [false, null, -1];
+  let pool: Pool | null = null;
 
   const scene = () => SCENES.findLast(([, from]) => to >= from);
-  const ends = () => { const now = scene(); return now ? BEGINS[now[0]] + now[2] : 0; };
-  /** The paper hides which of the two stones is under it. */
+  const ends = () => { const now = scene(); return now ? BEGINS[now[0]] + (now[0] === 'agents' && !taken ? WAITS : now[2]) : 0; };
+  /** The water that covers all hides which of the two stones is under it. */
   const atEnd = () => is.told > BEGINS.last;
-  const covered = () => (atEnd() ? 1 - within(is.told, BEGINS.last + 0.05, BEGINS.last + 0.7) : within(is.far, ...PAPER));
+  const covered = () => (atEnd() ? 1 - within(is.told, BEGINS.last + 0.05, BEGINS.last + 0.7) : within(is.far, ...IN));
 
   /** From where the stone lies to where its water is all there is. */
   const place = () => {
@@ -104,15 +151,15 @@ function tell(story: HTMLElement): void {
 
   const draw = () => {
     const now = scene();
-    stage.dataset.step = is.far < PAPER[1] || !now ? (is.far > 0.03 ? 'dive' : 'hello') : now[0];
+    stage.dataset.step = is.far < IN[1] || !now ? (is.far > 0.03 ? 'dive' : 'hello') : now[0];
     paper.style.opacity = String(Math.max(covered(), is.gone));
     for (const piece of pieces) {
-      const { element, letters, from } = piece;
-      const count = Math.round(within(is.told, from, piece.to) * letters.length);
+      const { element, letters: said, from } = piece;
+      const count = Math.round(within(is.told, from, piece.to) * said.length);
       if (count !== piece.shown) {
         piece.shown = count;
-        one('[data-there]', element).textContent = letters.slice(0, count).join('');
-        one('[data-to-come]', element).textContent = letters.slice(count).join('');
+        one('[data-there]', element).textContent = said.slice(0, count).join('');
+        one('[data-to-come]', element).textContent = said.slice(count).join('');
       }
     }
     // One caret for each: where they are, or where they were last.
@@ -121,22 +168,150 @@ function tell(story: HTMLElement): void {
       const here = theirs.findLast(({ from }) => is.told > from) ?? theirs[0]!;
       for (const piece of theirs) { mark(piece.element, 'now', now?.[0] === where && piece === here); mark(piece.element, 'goes', piece.shown > 0 && piece.shown < piece.letters.length); }
     }
+    const mended = is.told >= BEGINS.agents + TAKEN;
     mark(mends, 'written', is.told >= afterwards.from);
     mends.style.setProperty('--struck', String(within(is.told, BEGINS.agents + STRUCK[0], BEGINS.agents + STRUCK[1])));
     mark(mends, 'found', is.told >= BEGINS.agents + STRUCK[1]);
-    mark(mends, 'taken', is.told >= BEGINS.agents + TAKEN + 0.1);
-    for (const { element, long, from, to: until } of strokes) element.style.strokeDashoffset = String(long * (1 - within(is.told, from, until)));
-    mark(correction, 'sealed', is.told >= BEGINS.agents + SEALED);
-    const answer = one('.answer', correction);
-    mark(answer, 'down', is.told >= BEGINS.agents + TAKEN && is.told < BEGINS.agents + TAKEN + 0.1);
-    mark(answer, 'done', is.told >= BEGINS.agents + TAKEN + 0.1);
-    mark(publish, 'down', is.told >= BEGINS.publish + PRESSED && is.told < BEGINS.publish + PRESSED + 0.1);
-    mark(publish, 'done', is.told >= BEGINS.publish + PRESSED + 0.1);
-    mark(thesis, 'set', is.told >= BEGINS.kinds + SET);
+    mark(mends, 'taken', mended);
+    sum.draw(is.told); tick.draw(is.told);
+    for (const letter of letters.values()) letter.draw(is.told);
+    mark(answer, 'asks', is.told >= BEGINS.agents + ASKS);
+    mark(answer, 'done', mended);
+    mark(publish, 'done', is.told > BEGINS.site);
+    if (now?.[0] !== 'kinds') kind = null;
+    mark(thesis, 'set', kind ? kind === 'paper' : is.told >= BEGINS.kinds + SET);
     water.full = is.full;
     water.ink = atEnd() ? 0 : going ? 1 : ink;
-    stones[1]!.style.setProperty('--full', String(is.full));
+    stoneAtEnd.style.setProperty('--full', String(is.full));
     fill.style.setProperty('--sunk', String(is.sunk));
+  };
+
+  // --- Everybody who is there ---
+
+  /** Where the hand of whoever looks at this is, and where it was a frame ago. */
+  const mine = { x: 0, y: 0, was: null as Spot | null, there: false, mouse: false };
+  /** One of them comes to where somebody pressed. */
+  let called: Spot & { until: number; who?: string } | null = null;
+  const middle = ({ left, top, width, height }: DOMRect): Spot => ({ x: left + width / 2, y: top + height / 2 });
+  /** Changes now and then, and for each at another time. */
+  const turn = (who: string, among: Spot[]) => among[Math.floor((clock + (hands.get(who)?.seed ?? 0) * 1.3) / 9) % among.length]!;
+  /** Who is where, by now. */
+  const aims = (): Partial<Record<string, Aim>> => {
+    const now = is.far < IN[1] && is.told === 0 ? undefined : scene();
+    if (!now) return {};
+    const t = is.told - BEGINS[now[0]];
+    const small = wide <= 760;
+    const page = sheet.getBoundingClientRect();
+    const out: Partial<Record<string, Aim>> = {};
+    if (now[0] === 'friends') {
+      for (const who of ['bea', 'dot'] as const) {
+        const [, from, until] = WRITES[who];
+        if (t < from - 0.95) continue;
+        const caret = one('.types[data-now] .caret', stage.querySelector<HTMLElement>(`.types[data-who="${who}"]`)!.parentElement!).getBoundingClientRect();
+        const pen = { x: caret.left + 5, y: caret.bottom - caret.height * 0.1 };
+        const seats = who === 'bea'
+          ? [{ x: pen.x + 8, y: pen.y + 8 }, small ? { x: page.left + 10, y: page.bottom + 46 } : { x: page.left - 150, y: page.top + page.height * 0.62 }]
+          : [small ? { x: page.right - 110, y: page.bottom + 20 } : { x: page.right + 14, y: caret.top }, small ? { x: page.right - 130, y: page.bottom + 70 } : { x: page.right + 20, y: page.top + 12 }];
+        const writes = t >= from - 0.12 && t < until + 0.25;
+        out[who] = { ...(t < until + 0.25 ? pen : t < until + 1.2 ? seats[0]! : turn(who, seats)), firm: writes, says: t < until + 0.2 ? 'begins' : undefined };
+      }
+    }
+    if (now[0] === 'agents') {
+      const [wrong, line] = [mends.getBoundingClientRect(), one('.sum', stage).getBoundingClientRect()];
+      const struck = within(t, ...STRUCK);
+      const right = line.left + line.width;
+      const seat = { claude: small ? { x: page.left + 4, y: line.bottom + 92 } : { x: page.left - 176, y: line.top + 8 }, chatgpt: small ? { x: page.left + 110, y: line.bottom + 78 } : { x: right + 18, y: line.top + line.height * 0.35 } };
+      const says = is.told >= BEGINS.agents + LAUGHS ? 'mended' : undefined;
+      // Both are glad, and fly around it once.
+      const glad = within(t, TAKEN + 0.05, LAUGHS + 0.5);
+      const around = (from: number): Spot => { const at = middle(wrong); const way = from + glad * Math.PI * 2; return { x: at.x + Math.cos(way) * 84, y: at.y + Math.sin(way) * 58 }; };
+      out.claude = glad > 0 && glad < 1 ? around(Math.PI)
+        : t < SUMS[0] ? { x: wrong.left - 4 + (wrong.width + 8) * struck, y: wrong.top + wrong.height * (0.72 - 0.4 * struck), firm: t > STRUCK[0] - 0.1, says: 'begins' }
+          : t < SUMS[1] + 0.1 ? { ...sum.pen(is.told), firm: true, says: 'begins' } : { ...seat.claude, says };
+      // It reads along until the sum is there.
+      const reads = within(t, 0.7, TICKED[0] - 0.35);
+      if (t > 0.25) {
+        out.chatgpt = glad > 0 && glad < 1 ? around(0)
+          : t < TICKED[0] - 0.3 ? { x: page.left + page.width * (0.95 - 0.55 * Math.sin(reads * Math.PI)), y: page.top + (wrong.top - page.top) * (0.2 + 0.55 * reads) }
+            : t < TICKED[1] + 0.1 ? { ...tick.pen(is.told), firm: t > TICKED[0] - 0.1 } : { ...seat.chatgpt, says: says ?? 'checked' };
+      }
+    }
+    if (now[0] === 'publish') {
+      const { right, top } = publish.getBoundingClientRect();
+      Object.assign(out, small
+        ? { dot: { x: right + 16, y: top - 2, says: 'press' } }
+        : { dot: { x: right + 16, y: top - 14, says: 'press' }, bea: { x: wide * 0.2, y: high * 0.62 }, claude: { x: wide * 0.34, y: high * 0.82 }, chatgpt: { x: Math.min(wide - 150, page.right + 24), y: page.top + page.height * 0.3 } });
+    }
+    if (now[0] === 'site') {
+      const spots = small ? [[0.44, 0.63], [0.07, 0.72], [0.56, 0.87]] : [[0.58, 0.6], [0.12, 0.68], [0.36, 0.84], [0.74, 0.86], [0.85, 0.46]];
+      for (const [at, [x, y]] of (spots as [number, number][]).entries()) if (t > 0.6 + at * 0.16) out[`reader-${at}`] = { x: x * wide, y: y * high };
+    }
+    if (now[0] === 'last' && t > 0.1) {
+      const { x, y, reach } = lies[1]!;
+      const seats: Record<string, Spot> = small
+        ? { bea: { x: x - reach * 0.98, y: y - reach * 1.22 }, dot: { x: x + reach * 0.42, y: y - reach * 1.3 }, claude: { x: x - reach * 0.9, y: y + reach * 1.02 }, chatgpt: { x: x + reach * 0.2, y: y + reach * 1.1 } }
+        : { bea: { x: x - reach * 1.42, y: y - reach * 0.55 }, dot: { x: x + reach * 1.12, y: y - reach * 0.62 }, claude: { x: x - reach * 1.5, y: y + reach * 0.38 }, chatgpt: { x: x + reach * 1.14, y: y + reach * 0.32 } };
+      // Four hands so close together write without their names. Whoever goes in goes alone.
+      if (!going) for (const who of FOUR) {
+        const letter = letters.get(who)!;
+        out[who] = is.told < letter.to + 0.08 ? { ...letter.pen(is.told), firm: is.told > letter.from - 0.12, quiet: true } : seats[who]!;
+      }
+    }
+    if (called && clock < called.until) {
+      // Only the one who is nearest: all of them at once are a crowd.
+      const near = Object.entries(out).filter(([, aim]) => aim && !aim.firm).map(([who]) => hands.get(who)!).filter(({ seen }) => seen).toSorted((one_, other) => Math.hypot(one_.x - called!.x, one_.y - called!.y) - Math.hypot(other.x - called!.x, other.y - called!.y))[0];
+      if (near && (called.who ??= near.who)) out[called.who] = { ...out[called.who]!, x: called.x + 34, y: called.y - 30 };
+    }
+    if (mine.mouse && mine.there && ['friends', 'agents', 'publish'].includes(now[0])) out.you = { x: mine.x, y: mine.y, firm: true };
+    return out;
+  };
+  const leaves = (hand: Hand, from: Spot, took: number) => {
+    const far = Math.hypot(hand.x - from.x, hand.y - from.y);
+    if (!pool || far / took < 50 || hand.who === 'you') return;
+    const ink = COLOURS[hand.who];
+    if (ink) pool.stir(from, hand, ink, 0.7);
+  };
+  /** Says if anybody still moves. */
+  const live = (took: number): boolean => {
+    const wanted = aims();
+    let moving = false;
+    for (const [who, hand] of hands) {
+      const you = who === 'you';
+      const home = you ? { x: mine.x, y: mine.y } : { x: LEFT.has(who) ? -190 : wide + 40, y: high * (0.3 + 0.4 * (Math.sin(hand.seed * 5) * 0.5 + 0.5)) };
+      moving = fly(hand, wanted[who], { home, wide, took, clock, near: mine.there ? mine : undefined, moved: (one_, from) => leaves(one_, from, took) }) || moving;
+    }
+    return moving;
+  };
+
+  // --- The water all around ---
+
+  /** How the picture lies in it: as the page would lay it. */
+  const view = (): View | undefined => {
+    const t = is.told - BEGINS.site;
+    const now = scene()?.[0];
+    const shown = now === 'site' || t < SHOWS ? within(t, 0, SHOWS) : 1 - within(t, SHOWS, SHOWS + 0.45);
+    if (shown <= 0) return undefined;
+    const box = { left: hill.offsetLeft, top: hill.offsetTop, wide: hill.offsetWidth, high: hill.offsetHeight };
+    const large = Math.max(box.wide / hill.naturalWidth, box.high / hill.naturalHeight) * (wide <= 760 ? 1 : 1.05);
+    const [w, h] = [hill.naturalWidth * large, hill.naturalHeight * large];
+    const [x, y] = mine.there ? [mine.x / wide - 0.5, mine.y / high - 0.5] : [0, 0];
+    lean.x += (x - lean.x) * 0.05; lean.y += (y - lean.y) * 0.05;
+    return { shown: 1 - (1 - shown) ** 1.6, from: seed, left: box.left + (box.wide - w) * 0.62 - lean.x * 26, top: box.top + (box.high - h) * 0.42 - lean.y * 16, wide: w, high: h };
+  };
+  const lean = { x: 0, y: 0 };
+  /** Where somebody pressed to send it out. */
+  let seed: Spot = { x: 0, y: 0 };
+  let rains = 0;
+  const flows = (took: number) => {
+    if (!pool) return;
+    if (covered() === 0) { under = -1; return; }
+    // The ink that was in the stone comes along, and thins out.
+    if (under < 0) { under = clock; if (!atEnd() && is.told < 1) pool.begin(water.clock(), ink); }
+    const since = clock - under;
+    if (mine.there && mine.was && !atEnd()) pool.stir(mine.was, mine, COLOURS.you!, 0.5);
+    if (clock > rains) { rains = clock + 3.5 + Math.random() * 3; pool.tap({ x: Math.random() * wide, y: Math.random() * high }, 0.3); }
+    const finely = pool.draw(took, 0.16 + 0.42 * within(since, 0.3, 2), 0.9 + 0.9 * within(since, 0.5, 1) * (1 - within(since, 2.4, 3.2)), view());
+    mark(stage, 'coarse', !finely);
   };
 
   /** One step of all of them, each at its own pace and in its own turn. */
@@ -145,12 +320,15 @@ function tell(story: HTMLElement): void {
     const eased = (now: number, wanted: number) => { const next = now + (wanted - now) * (1 - Math.exp(-took / FOLLOWS)); return Math.abs(wanted - next) < 0.001 ? wanted : next; };
     // Down before a scene begins, and up once none is left.
     is.far = eased(is.far, is.told > 0 ? 1 : within(to, ...DIVE));
-    if (is.far >= PAPER[1] || is.told > 0) {
+    if (is.far >= IN[1] || is.told > 0) {
       const [end, now] = [ends(), scene()];
       const begins = now ? BEGINS[now[0]] : 0;
       const behind = is.told < begins ? begins - is.told : is.told > end ? is.told - end : 0;
       is.told = behind ? towards(is.told, is.told < begins ? begins : end, Math.max(behind / CATCHES_UP, 6)) : towards(is.told, end, 1);
     }
+    // Whoever goes on has said yes, and whoever goes back is asked again.
+    if (is.told >= BEGINS.publish) taken = true;
+    if (is.told < BEGINS.agents + ASKS) taken = false;
     const wanted = going ? 1 : spent || is.told < BEGINS.last + 0.6 ? 0 : within(to, ...FILL);
     is.full = going ? towards(is.full, 1, 2.4) : towards(is.full, eased(is.full, wanted), 1.5, 3);
     is.sunk = towards(is.sunk, going && is.full > 0.6 ? 1 : 0, 1.7, 3);
@@ -162,12 +340,17 @@ function tell(story: HTMLElement): void {
     // A frame can have begun before it was asked for.
     const took = Math.max(1, Math.min(200, time - last)) / 1000;
     last = time;
+    clock += took;
     const before = JSON.stringify(is);
     step(took);
     draw();
-    frame = JSON.stringify(is) === before && !going ? 0 : requestAnimationFrame(follow);
+    const moving = live(Math.min(took, 0.05));
+    flows(took);
+    mine.was = mine.there ? { x: mine.x, y: mine.y } : null;
+    const lives = (moving || (pool !== null && covered() > 0)) && clock - touched < RESTS_AFTER;
+    frame = JSON.stringify(is) === before && !going && !lives ? 0 : requestAnimationFrame(follow);
   };
-  const go = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(follow); } };
+  const go = () => { touched = clock; if (!frame) { last = performance.now(); frame = requestAnimationFrame(follow); } };
   const scrolled = () => {
     to = Math.max(0, -story.getBoundingClientRect().top / Math.max(1, high));
     if (to < FILL[0]) spent = false;
@@ -176,6 +359,7 @@ function tell(story: HTMLElement): void {
 
   // As it is where they left it, and not on its way in by itself.
   measure();
+  seed = { x: wide * 0.6, y: high * 0.7 };
   to = Math.max(0, -story.getBoundingClientRect().top / Math.max(1, high));
   spent = to >= FILL[0];
   is.far = within(to, ...DIVE);
@@ -185,15 +369,43 @@ function tell(story: HTMLElement): void {
   new ResizeObserver(() => { measure(); scrolled(); draw(); }).observe(stage);
   went = {
     into: () => new Promise((resolve) => { going = true; if (covered() === 1) resolve(); else { arrived.push(resolve); go(); } }),
-    out: () => { paper.style.transition = 'opacity 180ms'; paper.style.background = 'var(--ground)'; is.gone = 1; draw(); },
-    back: () => { going = false; spent = to >= FILL[0]; is.gone = 0; paper.style.transition = paper.style.background = ''; go(); },
+    out: () => { pond.hidden = true; paper.style.transition = 'opacity 180ms'; paper.style.background = 'var(--ground)'; is.gone = 1; draw(); },
+    back: () => { going = false; spent = to >= FILL[0]; is.gone = 0; pond.hidden = false; paper.style.transition = paper.style.background = ''; go(); },
   };
 
-  later(() => {
-    if (pour(canvas, water, { place, most: FINEST, goesOn: true, rests: () => document.hidden || (covered() === 1 && !going) })) requestAnimationFrame(() => { stage.dataset.pours = ''; });
+  answer.addEventListener('click', () => { taken = true; go(); });
+  publish.addEventListener('click', () => { seed = middle(publish.getBoundingClientRect()); const [, from] = SCENES.find(([name]) => name === 'site')!; scrollTo({ top: story.offsetTop + (from + 0.12) * high, behavior: 'instant' }); });
+  all('[data-kinds] .line', stage).forEach((line, at) => line.addEventListener('click', () => { kind = at ? 'paper' : 'note'; go(); }));
+
+  // Whoever moves or presses anywhere moves the water there.
+  const moves = (x: number, y: number, mouse: boolean) => { if (!mine.there) mine.was = { x, y }; Object.assign(mine, { x, y, there: true, mouse }); go(); };
+  stage.addEventListener('pointermove', (event) => { if (event.pointerType !== 'touch') moves(event.clientX, event.clientY, true); });
+  stage.addEventListener('pointerleave', () => { if (mine.mouse) mine.there = false; });
+  // A finger that scrolls is no pointer any more, but still a finger.
+  for (const name of ['touchstart', 'touchmove'] as const) stage.addEventListener(name, ({ touches: [touch] }) => { if (touch) { if (name === 'touchstart') mine.there = false; moves(touch.clientX, touch.clientY, false); poured?.moves(touch.clientX, touch.clientY); } }, { passive: true });
+  for (const name of ['touchend', 'touchcancel'] as const) stage.addEventListener(name, () => { mine.there = false; }, { passive: true });
+  stage.addEventListener('click', (event) => {
+    const { clientX: x, clientY: y } = event;
+    if (!x && !y) return;
+    if (covered() < 1 || atEnd()) { poured?.taps(x, y); return; }
+    if ((event.target as Element).closest('button, a, .line')) return;
+    pool?.drop({ x, y }, COLOURS.you!, 1.15, 0.9);
+    called = { x, y, until: clock + 1.1 };
+    go();
   });
-  // The hand is over the words as well as over the water.
-  stage.addEventListener('pointermove', (event) => { if (event.target !== canvas) canvas.dispatchEvent(new PointerEvent('pointermove', event)); });
+
+  let poured: ReturnType<typeof pour> = null;
+  later(() => {
+    poured = pour(canvas, water, { place, most: FINEST, goesOn: true, calm: true, rests: () => document.hidden || (covered() === 1 && !going) });
+    if (poured) requestAnimationFrame(() => { stage.dataset.pours = ''; });
+    // Over the words as well as over the water.
+    stage.addEventListener('pointermove', (event) => { if (event.pointerType !== 'touch') poured?.moves(event.clientX, event.clientY); });
+    pool = pondOf(pond, [0.996, 0.996, 0.992], FINEST);
+    if (!pool) return;
+    stage.dataset.pools = '';
+    void hill.decode().then(() => { pool!.look(hill); go(); }, () => { delete stage.dataset.pools; });
+    go();
+  });
 }
 
 // --- The headline, to be written over ----------------------------------------------------------------
@@ -270,6 +482,7 @@ function write(): void {
   });
   if (!still) addEventListener('scroll', () => { if (scrollY > innerHeight * 0.3) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-writes]')?.blur(); }, { passive: true });
   addEventListener('resize', fit);
+  drawCaret(places);
   // Letters that came later are not as wide as those that stood in for them.
   document.fonts.addEventListener('loadingdone', fit);
 }

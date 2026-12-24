@@ -17,9 +17,9 @@ export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
   React.useEffect(() => { wanted.current.ink = ink; wanted.current.fell = wanted.current.clock(); }, [ink]);
   React.useEffect(() => { wanted.current.mark = mark; if (mark) wanted.current.turned = performance.now(); }, [mark]);
   React.useEffect(() => {
-    const stop = pour(canvas.current!, wanted.current);
-    if (!stop) return setNone(true);
-    return stop;
+    const poured = pour(canvas.current!, wanted.current);
+    if (!poured) return setNone(true);
+    return poured.stop;
   }, []);
 
   if (none) return <div className="stone stone-flat"><Logo of={{ logo: '', logoInk: false }} size={220} /></div>;

@@ -5,14 +5,14 @@ const VERTEX = 'attribute vec2 corner; void main() { gl_Position = vec4(corner, 
 const FRAGMENT = `
 precision highp float;
 uniform vec3 place;uniform float rain,time,drop,much,mark_,night,full;uniform vec3 ink,stir;
-uniform vec3 taps[3];
+uniform vec3 taps[8];
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
 float cloud(vec2 p){float s=0.,m=.5;for(int i=0;i<5;i++){s+=m*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;m*=.5;}return s;}
 float box(vec2 p,vec2 half_,float soft){vec2 d=smoothstep(half_+soft,half_-soft,abs(p));return d.x*d.y;}
 // A ring that runs out from where a drop fell, and dies away.
 vec2 wake(vec2 q,vec2 from,float t,float speed,float dies){
-  if(t<=0.)return vec2(0.);
+  if(t<=0.||t>4.5)return vec2(0.);
   vec2 to=q-from;float d=length(to),x=d-t*speed;
   return to/max(d,.02)*cos(x*46.)*exp(-x*x*150.)*exp(-t*dies)*smoothstep(0.,.06,t);
 }
@@ -46,7 +46,7 @@ void main(){
     float way=6.2832*hash(vec2(n_,o)),off=.88*sqrt(hash(vec2(o+.5,n_)));
     lean+=rain*wake(q,vec2(cos(way),sin(way))*off,fract(turn_)*every,.34,1.7)*(.45+.55*hash(vec2(n_+.3,o)));
   }
-  for(int i=0;i<3;i++)lean+=wake(q,taps[i].xy,time-taps[i].z,.42,2.2)*.5;
+  for(int i=0;i<8;i++)lean+=wake(q,taps[i].xy,time-taps[i].z,.42,2.2)*.5;
   // It never lies quite still.
   lean+=(vec2(noise(q*3.2+time*.22),noise(q*3.2+7.-time*.19))-.5)*.1*rain;
   // What is under it is seen bent.
@@ -109,7 +109,7 @@ const MOST_PIXELS = 1300 * 1300;
 const SLOW_MS = 24;
 const FEWEST = 0.45;
 const NAMES = ['rain', 'place', 'time', 'drop', 'much', 'mark_', 'night', 'full', 'ink', 'stir', 'taps'] as const;
-const TAPS = 3;
+const TAPS = 8;
 const LONG_AGO = -99;
 
 /** `ink`: how dark the water is to get, 0 to 1. `mark`: turn into the flat logo, since `turned`. `fell`: when the last drop did, by `clock`. `full`: how high ink has risen in it, 0 to 1. */
@@ -124,13 +124,17 @@ export interface How {
   most?: number;
   /** Goes on from the picture of it that stood there before: what `still` draws. */
   goesOn?: boolean;
+  /** Hardly a drop falls into it, and only whoever moves over it stirs the ink. */
+  calm?: boolean;
 }
+/** `stop` it. And where somebody moves or presses, in CSS pixels of the window. */
+export interface Poured { stop: () => void; moves: (x: number, y: number) => void; taps: (x: number, y: number) => void }
 
 /** What it is drawn as where nothing may move, and in the pictures of it. */
 const STILL_AT = 9;
 
 /** Draws it until what comes back is called, or gives null where there is no graphics card to ask. */
-export function pour(element: HTMLCanvasElement, wanted: Wanted, { rests = () => false, most = MOST_PIXELS, goesOn = false, place = () => ({ x: element.clientWidth / 2, y: element.clientHeight / 2, reach: element.clientHeight / 2 * FILLS }) }: How = {}): (() => void) | null {
+export function pour(element: HTMLCanvasElement, wanted: Wanted, { rests = () => false, most = MOST_PIXELS, goesOn = false, calm = false, place = () => ({ x: element.clientWidth / 2, y: element.clientHeight / 2, reach: element.clientHeight / 2 * FILLS }) }: How = {}): Poured | null {
   const gl = element.getContext('webgl', { premultipliedAlpha: true, antialias: false });
   const program = gl?.createProgram();
   if (!gl || !program) return null;
@@ -190,7 +194,7 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, { rests = () =>
     if (still && looks === shown) return;
     shown = looks;
     gl.uniform3f(at.place, x * dense, high - y * dense, reach * dense);
-    gl.uniform1f(at.rain, still ? 0 : 1);
+    gl.uniform1f(at.rain, still ? 0 : calm ? 0.4 : 1);
     gl.uniform1f(at.time, still ? STILL_AT : wanted.clock());
     gl.uniform1f(at.drop, still ? -9 : fell);
     gl.uniform1f(at.much, much);
@@ -203,16 +207,25 @@ export function pour(element: HTMLCanvasElement, wanted: Wanted, { rests = () =>
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   draw();
-  const move = (event: PointerEvent) => {
+  /** In the well, where 1 is its rim. */
+  const inside = (x: number, y: number) => {
     const { left, top } = element.getBoundingClientRect();
-    const { x, y, reach } = place();
-    pointer.x = ((event.clientX - left - x) / reach - WELL.x) / WELL.wide;
-    pointer.y = ((y + top - event.clientY) / reach - WELL.y) / WELL.wide;
-    pointer.push = Math.max(-1.4, Math.min(1.4, pointer.push + event.movementX * 0.012));
+    const { x: middle, y: height, reach } = place();
+    return [((x - left - middle) / reach - WELL.x) / WELL.wide, ((height + top - y) / reach - WELL.y) / WELL.wide] as const;
   };
+  const tap = (x: number, y: number) => { taps.shift(); taps.push([x, y, still ? LONG_AGO : wanted.clock()]); };
+  const moves = (x: number, y: number) => {
+    const [across, up] = inside(x, y);
+    if (calm) pointer.push = Math.max(-1, Math.min(1, pointer.push + (across - pointer.x) * 1.5));
+    [pointer.x, pointer.y] = [across, up];
+  };
+  const move = (event: PointerEvent) => { moves(event.clientX, event.clientY); pointer.push = Math.max(-1.4, Math.min(1.4, pointer.push + event.movementX * 0.012)); };
   // Every letter that is typed beside it falls into the water.
-  const type = () => { taps.shift(); taps.push([Math.random() - 0.5, Math.random() - 0.5, still ? LONG_AGO : wanted.clock()]); };
-  element.addEventListener('pointermove', move);
-  window.addEventListener('input', type);
-  return () => { cancelAnimationFrame(frame); element.removeEventListener('pointermove', move); window.removeEventListener('input', type); };
+  const type = () => tap(Math.random() - 0.5, Math.random() - 0.5);
+  if (!calm) { element.addEventListener('pointermove', move); window.addEventListener('input', type); }
+  return {
+    stop: () => { cancelAnimationFrame(frame); element.removeEventListener('pointermove', move); window.removeEventListener('input', type); },
+    moves,
+    taps: (x, y) => { const [across, up] = inside(x, y); if (Math.hypot(across, up) < 1) { tap(across, up); pointer.push = 1; } },
+  };
 }

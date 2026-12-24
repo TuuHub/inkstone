@@ -35,6 +35,9 @@ export const WORDS = {
     },
     names: { bea: '桃子', dot: '可乐' },
     advice: { who: 'Claude', why: '去三公里，回三公里，加起来是六公里', take: '接受', taken: '已接受' },
+    /** What they say beside their hands: at first, and once the mistake is mended. */
+    says: { bea: '结尾我来写', dot: '两碗？不止吧', claude: '这里算错了', chatgpt: '我也算了，是六', first: '我先看出来的', too: '我也看出来了', press: '快按！' },
+    you: '你', readers: ['墨尔本', '东京', '里斯本', '成都', '蒙特利尔'],
     publish: '发布', published: '已发布',
     site: { address: '你的网站.com', nav: ['文章', '关于'], by: '阿檐、桃子和可乐', photo: '雾里露出的一座山' },
     kinds: { title: ['一条笔记', '一篇论文'], about: '博客、日记、作业、请柬，都在这里写' },
@@ -71,6 +74,8 @@ export const WORDS = {
     },
     names: { bea: 'Bea', dot: 'Dot' },
     advice: { who: 'Claude', why: 'Three up and three back make six', take: 'Accept', taken: 'Accepted' },
+    says: { bea: 'I’ll take the ending', dot: 'Two? No way', claude: 'Doesn’t add up', chatgpt: 'Checked. It’s six', first: 'I saw it first', too: 'So did I', press: 'Press it!' },
+    you: 'You', readers: ['Melbourne', 'Tokyo', 'Lisbon', 'Chengdu', 'Montréal'],
     publish: 'Publish', published: 'Published',
     site: { address: 'yoursite.com', nav: ['Posts', 'About'], by: 'Yan, Bea and Dot', photo: 'A mountain that shows through the fog' },
     kinds: { title: ['From a note', 'to a paper'], about: 'Posts, diaries, homework, invitations' },
