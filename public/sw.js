@@ -20,7 +20,7 @@ self.addEventListener('fetch', (event) => {
     if (request.destination === 'image' && origin.startsWith('https:')) event.respondWith(elsewhere(request));
     return;
   }
-  if (/^\/(?:api|mcp|sync|read|n|draft|widget|widgets\.js|health|oauth|\.well-known)(?:\/|$)/u.test(pathname)) return;
+  if (/^\/(?:api|mcp|sync|read|n|draft|privacy|widget|widgets\.js|health|oauth|\.well-known)(?:\/|$)/u.test(pathname)) return;
   if (request.mode === 'navigate') event.respondWith(page(event));
   else if (pathname.startsWith('/assets/')) event.respondWith(kept(APP, request));
   else if (pathname.startsWith('/media/')) event.respondWith(kept(MEDIA, request));
@@ -40,7 +40,7 @@ self.addEventListener('notificationclick', (event) => {
 async function open(address) {
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   // Pages for readers, and those lent to a guest, are not the app.
-  const app = windows.find((client) => !/^\/(?:read|n|draft|widget|oauth)(?:\/|$)/u.test(new URL(client.url).pathname));
+  const app = windows.find((client) => !/^\/(?:read|n|draft|privacy|widget|oauth)(?:\/|$)/u.test(new URL(client.url).pathname));
   if (!app) return self.clients.openWindow(address);
   app.postMessage({ go: address });
   await app.focus();

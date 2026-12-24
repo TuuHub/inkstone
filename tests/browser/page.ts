@@ -20,7 +20,7 @@ export const test = base.extend<{ inside: Page }>({
     const { origin } = new URL(baseURL!);
     // An address of its own, as strangers have: one address may only begin so many copies in an hour.
     const from = `test-${crypto.randomUUID()}`;
-    const made = await page.request.post('/api/demo', { headers: { origin, 'x-test-from': from }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+    const made = await page.request.post('/api/demo', { headers: { origin, 'x-test-from': from }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang: 'en' } });
     expect(made.status(), await made.text()).toBe(200);
     await page.goto('/p/demo-start');
     await expect(textOf(page)).toContainText('Inkstone is a writing app');

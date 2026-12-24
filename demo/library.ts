@@ -1,7 +1,7 @@
 // What stands around the demo's posts: who writes, where things are kept, and
 // what an agent and a guest have said. The posts themselves are in `posts`.
 
-import type { SettingsFields, SpaceFields, TagFields } from '#core/shared/model.ts';
+import { NEW_SETTINGS, type SettingsFields, type SpaceFields, type TagFields } from '#core/shared/model.ts';
 import type { Song } from '#core/shared/outside.ts';
 import type { Says } from '#core/shared/says.ts';
 
@@ -19,7 +19,7 @@ export const PLAYED: Record<string, { author: string; zh: string; en: string; em
 };
 export const nameOf = (id: string, lang: 'zh' | 'en'): string => (lang === 'zh' ? `${PLAYED[id]!.zh}（演示）` : `${PLAYED[id]!.en} (demo)`);
 
-export const SETTINGS_HERE: Partial<SettingsFields> = { name: 'Rain Check', languages: ['zh', 'en'], music: true, credits: true, comments: true };
+export const SETTINGS_HERE: Partial<SettingsFields> = { name: NEW_SETTINGS.name, languages: ['zh', 'en'], music: true, credits: true, comments: true };
 export const authorsHere = (lang: 'zh' | 'en'): SettingsFields['authors'] => [
   { id: 'demo-yan', name: OWNER_HERE[lang], url: '', avatar: '', bio: lang === 'zh' ? '写去过的地方和做过的菜。' : 'Writes about places and dinners.', person: 'owner' },
   { id: 'demo-moss', name: 'Moss Keller', url: 'https://example.com/moss', avatar: '', bio: lang === 'zh' ? '每周三跑步。' : 'Runs on Wednesdays.' },
@@ -73,8 +73,8 @@ export const READINGS: { post: string; lang: string; voice?: string; out?: true 
 /** What the settings offer to try a voice with, in both languages. */
 export const TRIED = ['你饿不饿？我煮碗面给你吃。', 'Are you hungry? I will make you some noodles.'];
 /** A place that hears of each post, and a repository that is given each. Neither is there: demo/elsewhere.ts answers for both. */
-export const LISTENER = 'https://hooks.example.com/rain-check';
-export const REPOSITORY = { address: 'https://git.example.com/rain-check/site', key: 'demo' };
+export const LISTENER = 'https://hooks.example.com/new-post';
+export const REPOSITORY = { address: 'https://git.example.com/inkstone/site', key: 'demo' };
 
 /** What Apple's catalogue says of it, so that nobody has to be asked. */
 export const SONGS: Song[] = [{
@@ -119,9 +119,11 @@ export const AGENT_DOES: { by?: string; spoken?: 'zh' | 'en'; name: string; argu
   { spoken: 'zh', name: 'publish_post', arguments: { post: 'demo-build', note: '有两处小建议，看过就可以发。' } },
   { spoken: 'en', name: 'publish_post', arguments: { post: 'demo-build', note: 'Two small suggestions. Otherwise ready.' } },
 ];
+/** Another name for the site, made of the one it has. */
+export const weekly = (site: string, lang: 'zh' | 'en'): string => (lang === 'zh' ? `${site}周刊` : `${site} Weekly`);
 /** What it asks the owner for: these two are done only once somebody says yes. */
 export const AGENT_ASKS = [
-  { name: 'set_settings', arguments: { name: 'Rain Check Weekly' } },
+  { name: 'set_settings', arguments: { name: weekly(NEW_SETTINGS.name, 'en') } },
   { name: 'delete', arguments: { post: 'demo-archived' } },
 ];
 /** What was said in the margin before the visitor came: who, and what the others answered. */
