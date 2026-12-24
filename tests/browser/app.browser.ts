@@ -736,7 +736,7 @@ test.describe('on a phone', () => {
     await expect(row.locator('.entry-need .whose > *')).toHaveCount(1);
     // Who it is, and all that waits, is there for whoever asks or listens.
     await expect(row.locator('.entry-need')).toHaveAccessibleName(/ waits for an answer/u);
-    await expect(row.locator('.entry-mark')).toHaveAttribute('title', 'Ready');
+    await expect(row.locator('.entry-mark')).toHaveAttribute('data-tip', 'Ready');
     // The title takes two lines here, and the sign is on the second.
     const [behind, lines] = await row.locator('.entry-title').evaluate((title) => {
       const words = [...title.querySelector('a')!.getClientRects()];
