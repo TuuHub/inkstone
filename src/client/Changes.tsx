@@ -92,7 +92,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
     return (
       <div className="agent-bar" role="region" aria-label={t('For you')}>
         <Faces of={now.by} size={34} />
-        <div className="agent-said"><p>{t('{by} asks to publish', { by: asked!.by })}</p>{asked!.note && <p title={asked!.note}>{asked!.note}</p>}</div>
+        <div className="agent-said"><p>{t('{by} asks to publish', { by: asked!.by })}</p>{asked!.note && <p data-whole>{asked!.note}</p>}</div>
         {narrow ? <Button icon="close" label={t('Dismiss')} disabled={busy} onClick={() => run(api.dismiss(post.id))} /> : <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>}
         <Button kind="plain" disabled={busy} onClick={seeing.publish}>{t('View')}</Button>
         {more}
@@ -111,7 +111,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
     return (
       <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
         <Faces of={now.by} size={34} />
-        <div className="agent-said" title={[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}><p>{narrow ? touched(unread) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p></div>
+        <div className="agent-said" data-tip={[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}><p>{narrow ? touched(unread) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p></div>
         <Button disabled={busy || !editor} aria-expanded={false} onClick={show}>{t('Show changes')}</Button>
         {decide}
         {more}

@@ -48,7 +48,7 @@ export function Face({ of, size = 20 }: { of: Pick<Author, 'id' | 'person' | 'av
 /** One or several authors: their faces, one before the other, and then their names. */
 export function Names({ of }: { of: Author[] }) {
   const names = listed(of.map(({ name }) => name || t('Untitled')));
-  return <><span className="whose">{of.map((author) => <Face key={author.id} of={author} size={18} />)}</span><span title={of.length > 1 ? names : undefined}>{names}</span></>;
+  return <><span className="whose">{of.map((author) => <Face key={author.id} of={author} size={18} />)}</span><span data-whole={of.length > 1 || undefined}>{names}</span></>;
 }
 
 /** A name on the left, what can be set on the right. */
@@ -139,7 +139,7 @@ export function StandingMark({ post, known = false }: { post: Post; known?: bool
   const until = (sign === 'back' || sign === 'deferred') && post.deferred !== 'someday' ? post.deferred : '';
   const said = sign === 'trouble' ? words : post.due ? moment(post.due.at) : until && (until === dayOf() ? t('Today') : day(`${until}T00:00`));
   if (!said && (known || sign === 'archived' || (sign === 'writing' && !hasSteps(room)))) return null;
-  return <span className="entry-mark" data-state={sign} title={words}><Dot state={sign} />{said && <span aria-hidden="true">{said}</span>}<span className="unseen">{words}</span></span>;
+  return <span className="entry-mark" data-state={sign} data-tip={words}><Dot state={sign} />{said && <span aria-hidden="true">{said}</span>}<span className="unseen">{words}</span></span>;
 }
 
 /** A one-line field that keeps what is typed to itself until it is done. */

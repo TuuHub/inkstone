@@ -50,7 +50,7 @@ function Row({ job, onLeave }: { job: Whole; onLeave: () => void }) {
       <span className="want-mark"><ByMark by={by} size={34} /></span>
       <div className="want-text">
         <b>{why || t('{by} changed {n} post|{by} changed {n} posts', { by, n })}</b>
-        <small title={moment(at)}>{sentence([why && t('{by} changed {n} post|{by} changed {n} posts', { by, n }), ago(at)])}</small>
+        <small data-tip={moment(at)}>{sentence([why && t('{by} changed {n} post|{by} changed {n} posts', { by, n }), ago(at)])}</small>
       </div>
       <Pop label={why || by} placement="bottom-end" button={(props) => <Button disabled={busy} {...props}>{t('View')}</Button>}>
         {(close) => <Menu items={posts.map((post) => ({ id: post.id, label: titleOf(post), run: () => go(to.post(post.id)) }))} onDone={close} />}

@@ -223,7 +223,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
             <ul>
               {list.map(({ id, name, at, by, first, base, began, many, opened, inner, past: field }) => (
                 <li key={field ? `${field.field}:${id}` : id} className={inner ? 'history-inner' : undefined}>
-                  {!field && id === naming ? <NameField name={name ?? ''} onDone={(next) => call(id, next)} onLeave={() => setNaming(null)} /> : <button type="button" aria-pressed={field ? field === past : !past && id === picked} title={ago(at)} onClick={() => { setPast(field); if (!field) setPicked(id); }}>
+                  {!field && id === naming ? <NameField name={name ?? ''} onDone={(next) => call(id, next)} onLeave={() => setNaming(null)} /> : <button type="button" aria-pressed={field ? field === past : !past && id === picked} data-tip={ago(at)} onClick={() => { setPast(field); if (!field) setPicked(id); }}>
                     {name && <b className="history-name">{name}</b>}
                     <time dateTime={at}>{id === NOW && !field ? t('Now') : !many || opened || clock.format(new Date(began)) === clock.format(new Date(at)) ? clock.format(new Date(at)) : `${clock.format(new Date(began))}–${clock.format(new Date(at))}`}</time>
                     {/* The first of them has nothing to be told apart from. */}

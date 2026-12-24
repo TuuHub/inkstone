@@ -71,7 +71,7 @@ export function Cover({ post, fixed, onChange, onDown }: { post: Post; fixed: bo
   return (
     <figure ref={box} className="cover" data-touched={touched || undefined}>
       {bad === src
-        ? <p className="cover-bad" title={src}>{t('Cannot open the cover')}</p>
+        ? <p className="cover-bad" data-tip={src}>{t('Cannot open the cover')}</p>
         : <Img src={atWidth(src, 1600)} alt={post.shareImageAlt} referrerPolicy="no-referrer" onError={() => setBad(src)} onClick={() => setTouched(!touched)} />}
       {!fixed && <div className="ed-tools">
         <Alt value={post.shareImageAlt} onSave={(shareImageAlt) => sync.update('post', post.id, { shareImageAlt })} />

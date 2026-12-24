@@ -779,7 +779,7 @@ test.describe('on a phone', () => {
     await expect(row.locator('.entry-need .whose > *')).toHaveCount(1);
     // Who it is, and all that waits, is there for whoever asks or listens.
     await expect(row.locator('.entry-need')).toHaveAccessibleName(/ waits for an answer/u);
-    await expect(row.locator('.entry-mark')).toHaveAttribute('title', 'Ready');
+    await expect(row.locator('.entry-mark')).toHaveAttribute('data-tip', 'Ready');
     // The title takes two lines here, and the sign is on the second.
     const [behind, lines] = await row.locator('.entry-title').evaluate((title) => {
       const words = [...title.querySelector('a')!.getClientRects()];
@@ -1422,6 +1422,56 @@ test('drafts can do without saying how far along they are, and say it again', as
   await page.getByRole('menuitemcheckbox', { name: 'Posts' }).click();
   await page.goto('/p/demo-letter');
   await expect(page.locator('.meta-state')).toBeVisible();
+});
+
+test('a pointer on its way to the menu beside a row does not lose it', async ({ inside: page }) => {
+  await page.goto('/all');
+  const entry = page.locator('.entry').nth(1);
+  await entry.click({ button: 'right', position: { x: 300, y: 30 } });
+  // It is seen what the menu is about, though the pointer is in there.
+  await expect(entry).toHaveAttribute('data-opened', '');
+  const row = page.getByRole('menuitem', { name: 'Status' });
+  await row.hover();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  const [from, over] = [(await row.boundingBox())!, (await page.locator('.menu-beside .row').last().boundingBox())!];
+  const [x, y, toX, toY] = [from.x + 40, from.y + 16, over.x + 30, over.y + 16];
+  await page.mouse.move(x, y);
+  for (let step = 1; step <= 20; step += 1) await page.mouse.move(x + ((toX - x) * step) / 20, y + ((toY - y) * step) / 20);
+  await expect(page.locator('.menu-beside .row').last()).toBeFocused();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  // Up or down the list it is let go at once.
+  await page.mouse.move(x, y);
+  await page.getByRole('menuitem', { name: 'Rename' }).hover();
+  await expect(page.locator('.menu-beside')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(entry).not.toHaveAttribute('data-opened');
+});
+
+test('what a sign means is said beside it, and the next one at once', async ({ inside: page }) => {
+  await page.goto('/all');
+  const tip = page.getByRole('tooltip');
+  // The link to the post lies over the whole row, and over its signs.
+  const mark = (await page.locator('.entry-mark').first().boundingBox())!;
+  await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
+  await expect(tip).not.toBeEmpty();
+  await page.locator('.entry-opening').first().hover({ force: true });
+  await expect(tip).toHaveCount(0);
+  await page.getByRole('button', { name: 'Help' }).first().hover();
+  await expect(tip).toContainText('Help');
+  await page.getByRole('button', { name: 'Settings' }).hover();
+  await expect(tip).toHaveText('Settings');
+  await page.keyboard.press('Shift');
+  await expect(tip).toHaveCount(0);
+});
+
+test('a link in a text says where it leads, and what it says leads there', async ({ inside: page }) => {
+  await textOf(page).locator('a[href*="/p/demo-case"]').first().hover();
+  const lead = page.locator('.lead');
+  await expect(lead).toContainText('The Case Against Neil');
+  await lead.hover();
+  await lead.click();
+  await expect(page).toHaveURL(/\/p\/demo-case/u);
+  await expect(lead).toHaveCount(0);
 });
 
 test('a day is chosen from a calendar of our own, by hand and by keys', async ({ inside: page }) => {

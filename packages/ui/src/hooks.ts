@@ -42,3 +42,15 @@ export function useMore(list: React.RefObject<HTMLElement | null>, shown = true)
 
 /** Whoever wants nothing to move. */
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let at = '';
+const rested = new WeakSet<Event>();
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointermove', (event) => {
+    const now = `${event.screenX}:${event.screenY}`;
+    if (now === at) rested.add(event);
+    at = now;
+  }, { capture: true, passive: true });
+}
+/** Whether the pointer itself has moved. What scrolls by under a resting one, or opens there, is told of a movement too, and is not meant. */
+export const moved = ({ nativeEvent }: { nativeEvent: Event }): boolean => !rested.has(nativeEvent);
