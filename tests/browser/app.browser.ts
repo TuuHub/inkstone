@@ -60,8 +60,9 @@ test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await page.reload();
   await expect(textOf(page)).toContainText('Some words.');
 
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await page.getByRole('button', { name: 'Publish', exact: true }).last().click();
+  await page.locator('.head').getByRole('button', { name: 'Publish', exact: true }).click();
+  // In the panel: until its own button is ready the one above is the only one of that name, and closes it.
+  await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.locator('.head').getByRole('button', { name: 'Live' })).toBeVisible();
   await page.goto('/read');
   await page.getByRole('link', { name: 'A quiet title' }).first().click();
