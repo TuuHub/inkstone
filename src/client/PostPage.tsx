@@ -48,7 +48,7 @@ import { Edge, useWidth } from './ui/Edge.tsx';
 import { frameOf, onScroll, scrollOn } from './scroll.ts';
 import { swallowTap, useSheet } from '#ui/sheet.ts';
 import { Segments } from '#ui/Segments.tsx';
-import { Button, fadeOut, Menu, Hang, NARROW, Pop, say, Shade, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
+import { Button, fadeOut, Menu, Hang, NARROW, Pop, say, Shade, signOf, useLatest, useMedia, type MenuItem } from './ui/ui.tsx';
 import { useTextHistory } from './undo.ts';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
@@ -538,8 +538,7 @@ function Around({ post, narrow }: { post: Post; narrow: boolean }) {
 
 /** Somebody else who has it open, in the colour of their caret. */
 function Here({ by, name, hue }: { by: string; name: string; hue: number }) {
-  const { props, tip } = useTip(t('{by} is here', { by: name }));
-  return <><span className="around-one" role="img" aria-label={t('{by} is here', { by: name })} style={{ '--hue': hue } as React.CSSProperties} {...props}><ByMark by={by} size={22} /></span>{tip}</>;
+  return <span className="around-one" {...signOf(t('{by} is here', { by: name }))} style={{ '--hue': hue } as React.CSSProperties}><ByMark by={by} size={22} /></span>;
 }
 
 function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; reading: Reading; narrow: boolean }) {

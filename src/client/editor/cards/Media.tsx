@@ -225,7 +225,7 @@ function PaperView(props: NodeViewProps) {
         <NodeViewContent className="ed-paper-title" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={card.live ? t('Title') : ''} />
         <span className="ed-paper-about" contentEditable={false} data-bad={file.trouble ? '' : undefined}>{file.trouble ?? file.waiting ?? aboutFile(face)}</span>
       </div>
-      {file.url && <a className="button button-icon" contentEditable={false} href={withName(file.url, face.name)} download={face.name} target="_blank" rel="noopener noreferrer" aria-label={t('Download')} title={t('Download')}><Icon name="down-tray" /></a>}
+      {file.url && <a className="button button-icon" contentEditable={false} href={withName(file.url, face.name)} download={face.name} target="_blank" rel="noopener noreferrer" aria-label={t('Download')} data-tip={t('Download')}><Icon name="down-tray" /></a>}
     </NodeViewWrapper>
   );
 }

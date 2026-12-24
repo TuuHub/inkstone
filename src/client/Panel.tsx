@@ -23,7 +23,7 @@ import { Button, Menu, moment, Picker, Pop, Unfold } from './ui/ui.tsx';
  * back in grey.
  */
 function Trait({ name, field, children }: { name: string; field?: string; children: React.ReactNode }) {
-  return <div className="trait" data-field={field} title={name}>{children}</div>;
+  return <div className="trait" data-field={field} data-tip={name} data-tip-side="left">{children}</div>;
 }
 
 function Section({ name, id, count, shut = false, force = false, children }: {
@@ -208,7 +208,7 @@ function Place({ post }: { post: Post }) {
   if (!space || !spaces.some(({ id }) => id !== space.id)) return null;
   return (
     <Trait name={t('Space')} field="space">
-      <Pop label={t('Space')} button={(props) => <button type="button" className="trait-is" disabled={Boolean(post.live) || isLent(post.space)} title={post.live ? t('Unpublish first') : undefined} {...props}><SpaceIcon space={space} />{spaceName(space)}</button>}>
+      <Pop label={t('Space')} button={(props) => <button type="button" className="trait-is" disabled={Boolean(post.live) || isLent(post.space)} data-tip={post.live ? t('Unpublish first') : undefined} {...props}><SpaceIcon space={space} />{spaceName(space)}</button>}>
         {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === post.space, run: () => void moveTo(world, post, other) }))} />}
       </Pop>
     </Trait>
@@ -364,7 +364,7 @@ function Tags({ post, onChange }: { post: Post; onChange: (tags: string[]) => vo
     <span className="chips">
       {mine.length > 0 && <Icon name="tag" />}
       {mine.map((tag) => (
-        <button key={tag.id} type="button" className="chip" title={t('Remove {name}', { name: tag.name })} onClick={() => onChange(post.tags.filter((id) => id !== tag.id))}>{tag.name}<Icon name="close" small /></button>
+        <button key={tag.id} type="button" className="chip" data-tip={t('Remove {name}', { name: tag.name })} onClick={() => onChange(post.tags.filter((id) => id !== tag.id))}>{tag.name}<Icon name="close" small /></button>
       ))}
       {pick((props) => (mine.length
         ? <Button icon="plus" label={t('Add tag')} className="chip-add" {...props} />
@@ -387,7 +387,7 @@ function Credits({ credits, onChange }: { credits: Credit[]; onChange: (credits:
           <div className="trait credit" key={credit.ai} data-bad={model === null || undefined}>
             <div className="trait-is">
               <Mark provider={credit.ai.split('/')[0]!} name={name} />
-              <span title={model === null ? t('Unknown model') : credit.ai}>{name}</span>
+              <span data-tip={model === null ? t('Unknown model') : credit.ai}>{name}</span>
               <Button icon="close" label={t('Remove {name}', { name })} onClick={() => onChange(credits.filter((_, at) => at !== index))} />
             </div>
             <Area label={t('What {name} helped with', { name })} placeholder={t('What it helped with')} value={credit.note} onChange={(text) => onChange(credits.map((other, at) => (at === index ? { ...other, note: text.slice(0, 500) } : other)))} />

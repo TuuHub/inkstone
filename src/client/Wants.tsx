@@ -110,7 +110,7 @@ function Row({ want }: { want: Want }) {
       <span className="want-mark"><Icon name={icon} /></span>
       <div className="want-text">
         <b>{post ? <Link to={to.post(post.id)}>{said}</Link> : said}</b>
-        {rest.length > 0 && <dl>{rest.map(([name, value]) => <div key={name}><dt>{GIVEN_NAMES[name] ?? name}</dt><dd title={shown(value)}>{shown(value)}</dd></div>)}</dl>}
+        {rest.length > 0 && <dl>{rest.map(([name, value]) => <div key={name}><dt>{GIVEN_NAMES[name] ?? name}</dt><dd data-whole>{shown(value)}</dd></div>)}</dl>}
         <small>{sentence([want.agent, ago(want.at)])}</small>
       </div>
       <Button kind="plain" disabled={busy !== null} onClick={() => void answer(false)}>{t('Refuse')}</Button>

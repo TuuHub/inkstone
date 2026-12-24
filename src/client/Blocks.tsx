@@ -257,7 +257,7 @@ function Code({ label, value, onChange, trouble, blanks, placeholder }: { label:
         <Area ref={field} lines label={label} placeholder={placeholder} value={value} onChange={onChange} />
       </div>
       {trouble?.map(({ line, message }, index) => <p key={index} className="code-bad" role="status">{line ? t('Line {line}: {message}', { line, message }) : message}</p>)}
-      {blanks && blanks.length > 0 && <div className="code-blanks">{blanks.map(([text, name]) => <button key={text} type="button" title={text} onMouseDown={(event) => event.preventDefault()} onClick={() => put(text)}>{name}</button>)}</div>}
+      {blanks && blanks.length > 0 && <div className="code-blanks">{blanks.map(([text, name]) => <button key={text} type="button" data-tip={text} onMouseDown={(event) => event.preventDefault()} onClick={() => put(text)}>{name}</button>)}</div>}
     </>
   );
 }

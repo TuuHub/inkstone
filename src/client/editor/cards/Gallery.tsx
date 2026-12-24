@@ -52,7 +52,7 @@ function Cell({ picture, live, moving, mark, onDown, onAlt, onSaid, onCrop, onRe
           onLoad={({ currentTarget: { naturalWidth: w, naturalHeight: h } }) => { if (!picture.w && w && h) setSize(w / h); }}
           onError={() => setBad(file.url)}
         />
-      ) : <span className="ed-cell-bad" title={picture.src} onPointerDown={onDown}>{file.trouble ?? t('The picture will not open')}</span>}
+      ) : <span className="ed-cell-bad" data-tip={picture.src} onPointerDown={onDown}>{file.trouble ?? t('The picture will not open')}</span>}
       <State of={file} />
       {live && (
         <span className="ed-cell-tools" onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); }}>

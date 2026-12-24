@@ -241,7 +241,7 @@ function Draws({ space, onChange }: { space: Space; onChange: (draws: string[]) 
     <span className="chips">
       {fixed.map((name) => <span key={name} className="chip">{nameOf(name)}</span>)}
       {draws.filter((name) => !fixed.includes(name)).map((name) => (
-        <button key={name} type="button" className="chip" title={t('Remove {name}', { name: nameOf(name) })} onClick={() => onChange(draws.filter((other) => other !== name))}>{nameOf(name)}<Icon name="close" small /></button>
+        <button key={name} type="button" className="chip" data-tip={t('Remove {name}', { name: nameOf(name) })} onClick={() => onChange(draws.filter((other) => other !== name))}>{nameOf(name)}<Icon name="close" small /></button>
       ))}
       <Pop label={t('Drawn by the site')} placement="bottom-end" button={(props) => <Button icon="plus" label={t('Add')} {...props} />}>
         {(close) => <Menu many onDone={close} items={others.map((name) => ({ id: name, label: nameOf(name), checked: draws.includes(name), run: () => onChange(draws.includes(name) ? draws.filter((other) => other !== name) : [...draws, name]) }))} />}
@@ -309,7 +309,7 @@ export function Site({ item }: { item?: string }) {
     <>
       <nav className="sites" aria-label={t('Sites')}>
         <div ref={row}>{sites.map((site) => <Link key={site.id} to={to.settings('site', site.id === MAIN ? undefined : site.id)} aria-current={site === space ? 'page' : undefined}>{site.id === MAIN ? settings.name : spaceName(site)}</Link>)}</div>
-        <Link to={to.settings('site', NEW)} aria-label={t('Add site')} title={t('Add site')} aria-current={space ? undefined : 'page'}><Icon name="plus" /></Link>
+        <Link to={to.settings('site', NEW)} aria-label={t('Add site')} data-tip={t('Add site')} aria-current={space ? undefined : 'page'}><Icon name="plus" /></Link>
       </nav>
       <NoAnswer to={links} />
       {space ? <One key={space.id} space={space} links={links.data?.find((link) => link.space === space.id)} /> : <AddSite />}
