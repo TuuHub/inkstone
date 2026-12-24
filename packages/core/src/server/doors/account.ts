@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import type { House } from '../app.ts';
 import { OWNER } from '../auth.ts';
 import { SETTINGS } from '../../shared/model.ts';
+import { TONGUES } from '../../shared/words.ts';
 import { deviceOf } from '../device.ts';
 import { leadsOut } from '../face.ts';
 import type { Whence } from '../reminders.ts';
@@ -16,7 +17,7 @@ export const account = ({ store, auth, files, introduce, hangUp, prefs, prefer, 
   // From the owner at first what the site is called as well.
   .post('/account', reads, async (c) => {
     const me = c.get('me');
-    const { site, name, email, avatar } = await sent<{ site: string; name: string; email: string; avatar: string }>(c);
+    const { site, name, email, avatar, lang } = await sent<{ site: string; name: string; email: string; avatar: string; lang: string }>(c);
     const first = !auth.person(me.id);
     const wrong = auth.setPerson(me.id, String(name ?? ''), String(email ?? ''), avatar);
     if (wrong) return no(400, wrong);
@@ -26,7 +27,10 @@ export const account = ({ store, auth, files, introduce, hangUp, prefs, prefer, 
     const called = typeof site === 'string' ? site.trim().slice(0, 80) : '';
     // Whoever sets it up is most likely who writes.
     const authors = first && !store.settings.authors.length ? { authors: [{ id: crypto.randomUUID(), name: person.name, url: '', avatar: '', bio: '', person: OWNER }] } : {};
-    if (called || 'authors' in authors) store.set('settings', SETTINGS, { ...(called ? { name: called } : {}), ...authors }, 'owner');
+    // A language chosen at the door says more than the browser did as the link was opened.
+    const languages = first && TONGUES.some(([id]) => id === lang) ? { languages: [lang!] } : {};
+    const set = { ...(called ? { name: called } : {}), ...authors, ...languages };
+    if (Object.keys(set).length) store.set('settings', SETTINGS, set, 'owner');
     return json({ person });
   })
   // A picture of themselves, from whoever is let in, also where they may not write.

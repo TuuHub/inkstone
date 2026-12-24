@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-<p align="center"><b>Keep your site. Change where you write.</b></p>
+<p align="center"><b>Where writing begins</b></p>
 
 <p align="center">TuuHub Inkstone is an open source app for writing posts, papers and notes, together with people and agents, online or offline. Publish to the site you already have, and run it serverless on Cloudflare or on a server of your own.</p>
 

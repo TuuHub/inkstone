@@ -11,9 +11,10 @@ const DOOR = { timeout: 40_000 };
 
 test('somebody comes in by the door', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByLabel('Your name').fill('Ada');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  // One page and one press. A name can be given, and nobody has to.
+  await expect(page.getByLabel('Your name')).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy/en');
+  await page.getByRole('button', { name: 'Try it' }).click();
   await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
 });
 
@@ -23,8 +24,7 @@ test('a finger comes in by the door at the first tap', async ({ browser, baseURL
   const page = await context.newPage();
   await page.clock.install();
   await page.goto('/');
-  const on = page.getByRole('button', { name: 'Continue' });
-  await on.tap();
+  const on = page.getByRole('button', { name: 'Try it' });
   const name = page.getByLabel('Your name');
   await name.waitFor();
   // The keyboard is waited for only so long. Here time stands still, however slow the machine is.
@@ -416,7 +416,7 @@ test('a whole text pasted into the title of an empty post goes where it belongs'
 test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
-  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang: 'en' } });
   await page.goto('/p/demo-invite');
   await textOf(page).getByText('Saturday, 15 May 2027').dblclick({ position: { x: 170, y: 12 } });
   const bar = page.getByRole('toolbar', { name: 'Formatting' });
@@ -458,7 +458,7 @@ test('what is not filled in yet stays as it is when somebody opens the text, and
 });
 
 test('a text that is still on its way does not look like an empty one', async ({ page, baseURL }) => {
-  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang: 'en' } });
   // The texts come in frames of bytes, and all else in words.
   let come = () => { /* once there is something to let through */ };
   const late = new Promise<void>((done) => { come = done; });
@@ -1499,6 +1499,20 @@ test('drafts can do without saying how far along they are, and say it again', as
   await page.getByRole('menuitemcheckbox', { name: 'Posts' }).click();
   await page.goto('/p/demo-letter');
   await expect(page.locator('.meta-state')).toBeVisible();
+});
+
+test('a change made in the moment of leaving is kept, on a slow machine and with no line', async ({ inside: page }) => {
+  await page.routeWebSocket(/sync/u, () => undefined);
+  await page.goto('/settings/write');
+  const kinds = page.locator('[data-name="Writing status"]').getByRole('button');
+  await kinds.waitFor();
+  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await kinds.click();
+  const posts = page.getByRole('menuitemcheckbox', { name: 'Posts' });
+  await expect(posts).toHaveAttribute('aria-checked', 'true');
+  await Promise.all([page.waitForEvent('load'), posts.evaluate((row: HTMLElement) => { row.click(); location.reload(); })]);
+  await kinds.click();
+  await expect(posts).toHaveAttribute('aria-checked', 'false');
 });
 
 test('a pointer on its way to the menu beside a row does not lose it', async ({ inside: page }) => {
