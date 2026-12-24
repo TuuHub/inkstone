@@ -54,6 +54,15 @@ test('a new version copies the library before it touches it, also on a day that 
   expect(it.copies()).toHaveLength(1);
 });
 
+test('a link to sign in, asked for before the new server ran, copies as well', () => {
+  const it = new Home().start().stop().as(past('1.1.0'));
+  const { exitCode, stdout } = Bun.spawnSync([process.execPath, join(import.meta.dir, '../src/server/link.ts')], { env: { ...process.env, DATA_DIR: it.folder, ORIGIN: 'http://localhost:4681' } });
+  expect([exitCode, stdout.toString()]).toEqual([0, expect.stringContaining('http://localhost:4681/')]);
+  expect(it.copies()).toEqual([expect.stringMatching(/-from-1\.1\.0\.db$/u)]);
+  it.start().stop();
+  expect(it.copies()).toHaveLength(1);
+});
+
 test('a new library is not copied, and three copies stay', () => {
   const it = new Home().start().stop();
   expect(it.copies()).toEqual([]);
@@ -91,9 +100,7 @@ test('an earlier version leaves a later library alone, and goes back to the copy
   const it = new Home().start().write('Before').stop();
   expect(() => goBackBefore(it.folder)).toThrow('can open the library as it is');
   // What the later one did when it came.
-  it.as(past('1.1.0'));
-  keepBefore(it.folder)();
-  it.start().write('After').stop();
+  it.as(past('1.1.0')).start().write('After').stop();
   it.as(`${future}; INSERT INTO speech_keys VALUES ('one', 'secret')`);
   const before = readFileSync(it.file);
   expect(() => it.start()).toThrow(TooNew);
