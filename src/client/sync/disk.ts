@@ -367,6 +367,14 @@ export class Disk {
       before.onsuccess = () => { if (shut.length) meta.put([...(before.result as Shut[] | undefined ?? []), ...shut], SHUT); };
     });
   }
+  /** Words that were in no text, such as a title. */
+  putBeside(words: Shut): Promise<void> {
+    return this.write(['meta'], (tx) => {
+      const meta = tx.objectStore('meta');
+      const before = meta.get(SHUT);
+      before.onsuccess = () => { meta.put([...(before.result as Shut[] | undefined ?? []), words], SHUT); };
+    });
+  }
   shut = async (): Promise<Shut[]> => (await this.get<Shut[]>(SHUT)) ?? [];
   dropShut = (): Promise<void> => this.write(['meta'], (tx) => { tx.objectStore('meta').delete(SHUT); });
 

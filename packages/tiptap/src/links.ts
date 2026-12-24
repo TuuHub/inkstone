@@ -44,7 +44,8 @@ function leftBehind(old: EditorState, state: EditorState): { from: number; to: n
   const text = $at.parent.textBetween(0, $at.parentOffset, undefined, '\ufffc');
   const words = entered || ENDS.test(text) ? text.match(ADDRESS)?.[0] : undefined;
   const address = words && addressIn(words);
-  if (!address) return null;
+  // `【words】（address）` is about to be one link.
+  if (!address || (/】[（(]$/u.test(text.slice(0, -words.length)) && words.endsWith('）'))) return null;
   const from = $at.pos - words.length;
   const to = from + address.length;
   return to <= state.doc.content.size && state.doc.textBetween(from, to, '\n', '\ufffc') === address ? { from, to, address } : null;

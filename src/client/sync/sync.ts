@@ -30,6 +30,8 @@ type AnyRecord = Fields & { id: string };
  * newer version, whose texts this page would damage.
  */
 export type Trouble = 'unkept' | 'old' | 'stuck';
+/** Fields that hold what somebody wrote, rather than chose. */
+const HANDED = /^(?:title|excerpt|seoTitle|seoDescription|shareImageAlt|shareImageCaption|own|text)(?::|$)/u;
 /** Something happened to writing that its writer should hear of. */
 export type Turned = { what: 'revived'; post: string } | { what: 'both'; body: string } | { what: 'aside' } | { what: 'address'; post: string; slug: string } | { what: 'shut' };
 /** Makes a text that two sides wrote fit together again, inside the change that brought them together. `lost`: not without leaving something out. */
@@ -1136,6 +1138,7 @@ export class Sync {
         }
         if (late?.model === 'post' && late.op === 'create' && ['gone', 'may', 'space'].includes(message.reason)) this.shutPosts([late.record]);
         const tx = this.settle(message.tx);
+        if (tx && message.reason === 'may' && (tx.op === 'update' || tx.model === 'remark')) this.handBack(tx);
         if (tx) this.without(tx, message.reason);
         this.changed(...MODELS);
         if (tx) for (const listener of this.refusals) listener(message.reason, tx);
@@ -1427,6 +1430,9 @@ export class Sync {
     if (!posts.length) return;
     const all = new Set(posts);
     const titles = new Map(this.posts.map(({ id, title }) => [id, title]));
+    // The title goes with the text, and by itself where that was sent.
+    const dirty = new Set([...this.meta.values()].filter(isDirty).map(({ body }) => postOfBody(body)));
+    for (const { tx } of this.pending) if (tx.op !== 'delete' && (tx.model === 'remark' ? all.has(String(tx.set.post)) : all.has(tx.record) && !dirty.has(tx.record))) this.handBack(tx);
     // Before the changes to them go, which hold the newest title.
     this.shutOut([...new Set([...this.meta.keys(), ...this.texts.keys()])].filter((body) => all.has(postOfBody(body))), titles);
     for (const { tx } of this.pending.filter(({ tx }) => all.has(tx.record) || all.has(String(tx.set.post)))) this.settle(tx.id);
@@ -1453,6 +1459,23 @@ export class Sync {
     }
     this.changed();
   }
+  /** A title or a remark that was written where nothing may be written any more. */
+  private handBack({ model, record, set }: Tx): void {
+    if (model !== 'post' && model !== 'remark') return;
+    const said = Object.entries(set).filter((entry): entry is [string, string] => HANDED.test(entry[0]) && typeof entry[1] === 'string' && Boolean(entry[1].trim()));
+    if (!said.length) return;
+    const title = said.find(([key]) => /^title(?::|$)/u.test(key));
+    const post = model === 'post' ? record : String(set.post ?? this.remarks.find(({ id }) => id === record)?.post ?? '');
+    const doc = new Y.Doc();
+    const lines = said.filter((one) => one !== title).flatMap(([, words]) => words.split('\n')).map((words) => {
+      const line = new Y.XmlElement('paragraph');
+      line.insert(0, [new Y.XmlText(words)]);
+      return line;
+    });
+    doc.getXmlFragment('default').insert(0, lines);
+    void this.disk.putBeside({ body: post ?? record, title: title?.[1].trim() ?? this.posts.find(({ id }) => id === post)?.title ?? '', at: new Date().toISOString(), data: Y.encodeStateAsUpdate(doc) }).then(() => this.say({ what: 'shut' }));
+  }
+
   /** Goes up when a text has to be opened anew. */
   epoch = (body: string): number => this.epochs.get(body) ?? 0;
 
