@@ -2,7 +2,9 @@
    ink until the owner picks a colour (look.ts puts it in --own). */
 
 :root {
-  --serif: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', serif;
+  --serif-zh: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', serif;
+  --serif-ja: 'Source Serif 4 Variable', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', 'Noto Serif JP', 'Yu Mincho', serif;
+  --serif: var(--serif-zh);
   --kai: 'LXGW WenKai', 'Kaiti SC', KaiTi, serif;
   --writing: var(--sans);
   /* What a text is set with, until whoever is here says how they like it (look.ts). */
@@ -26,9 +28,13 @@
 :root { --liked: 1; --system: 1; --type: calc(var(--liked) * var(--system)); }
 :root[data-scale='small'] { --liked: 0.93; }
 :root[data-scale='large'] { --liked: 1.13; }
-:root[data-font='serif'] { --writing: var(--serif); }
-:root[data-font='kai'] { --writing: var(--kai); }
-:root[data-font='mono'] { --writing: var(--code), var(--sans); }
+:root:lang(ja) { --serif: var(--serif-ja); }
+/* A text has the letters of its own language, whichever the interface is in. */
+:is(.title, .prose) { --sans: var(--sans-zh); --serif: var(--serif-zh); --writing: var(--sans); }
+:is(.title, .prose):lang(ja) { --sans: var(--sans-ja); --serif: var(--serif-ja); }
+:root[data-font='serif'], :root[data-font='serif'] :is(.title, .prose) { --writing: var(--serif); }
+:root[data-font='kai'], :root[data-font='kai'] :is(.title, .prose) { --writing: var(--kai); }
+:root[data-font='mono'], :root[data-font='mono'] :is(.title, .prose) { --writing: var(--code), var(--sans); }
 /* Whatever is picked, light enough on the dark page and dark enough on the light one. */
 :root[data-own] {
   --accent: light-dark(oklch(from var(--own) clamp(0.38, l, 0.55) c h), oklch(from var(--own) clamp(0.72, l, 0.84) min(c, 0.13) h));
@@ -949,7 +955,7 @@ a.use:hover { background: var(--hover); }
   .block-in { grid-area: auto; }
 }
 .set-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4); scroll-margin: 24px; }
-.set-key > div { display: flex; gap: 6px; }
+.set-key > div:not(.segments) { display: flex; gap: 6px; }
 .set-key > div:last-child { justify-content: flex-end; }
 .set-key > div:not(:last-child) > .button { margin-left: -10px; }
 .set-more { display: grid; gap: var(--space-4); }
@@ -993,12 +999,11 @@ a.use:hover { background: var(--hover); }
 .door-ask header .logo { margin-bottom: 10px; }
 .door-ask h1 { font: 500 34px/46px 'Source Serif 4 Variable', 'Noto Serif SC Variable', 'Songti SC', serif; overflow-wrap: anywhere; text-wrap: balance; text-autospace: normal; transition: opacity 300ms; }
 .door-ask h1:not([data-here]) { opacity: 0; }
-/* The first words anybody reads: large, and broken where they are said to be. */
-.door-hello h1 { font-size: var(--size-hello); line-height: 1.24; max-width: 8em; text-wrap: wrap; white-space: pre-line; }
 .door-ask h1:focus { outline: none; }
 /* The name large, and what is to be done with it small over it. */
 .door-ask h1:has(b) { color: var(--ink-2); font: 450 15px/22px var(--sans); }
 .door-ask h1 b { display: block; padding-top: 4px; color: var(--ink); font-family: 'Source Serif 4 Variable', 'Noto Serif SC Variable', 'Songti SC', serif; font-weight: 500; line-height: 1.3; }
+.door-ask h1:lang(ja), .door-ask h1:lang(ja) b { font-family: var(--serif-ja); }
 .door-ask p { color: var(--ink-2); text-wrap: pretty; }
 .door-field { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .door-field label { justify-self: start; padding-bottom: 6px; color: var(--ink-2); font-size: 13px; }
@@ -1043,8 +1048,6 @@ a.use:hover { background: var(--hover); }
 .door-ask footer > .door-other { order: 2; border: var(--hair) solid var(--edge); color: var(--ink); font-weight: 500; }
 .door-ask footer > .door-less, .door-ask footer > .door-less:hover { height: 32px; padding: 0; background: none; font-size: 13px; }
 .door-ask footer > :is(p, div) { flex: 1 0 100%; order: 3; }
-.door-policy { display: flex; align-items: center; height: 32px; color: var(--ink-2); font: var(--font-ui); }
-.door-policy:hover { color: var(--ink); }
 .door-less:hover { text-decoration: underline; text-underline-offset: 4px; }
 .door-ask [aria-disabled] { opacity: 0.55; cursor: default; }
 .door-ask :is(button, a):focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
@@ -1075,7 +1078,6 @@ a.use:hover { background: var(--hover); }
   /* All of it stands on the line the stone is on, and what can be typed in or pressed is as wide as the rest. */
   .door-ask { --field: var(--size-end); width: min(420px, 100%); margin-left: 0; text-align: center; }
   .door-ask header { justify-items: center; }
-  .door-hello p { font: var(--font-touch-second); text-wrap: balance; }
   .door-box input { padding: 0 var(--space-4); border-radius: calc(var(--size-end) / 2); font-size: 16px; }
   /* A label begins where the words in its field do, and so does what is said under it. */
   .door-field { text-align: start; }
@@ -1084,14 +1086,13 @@ a.use:hover { background: var(--hover); }
   /* As round as the fields. */
   .door-ask footer > :is(.button-main, .door-other) { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); corner-shape: round; }
   .door-ask footer > .button-main { flex: 1 0 100%; margin: 0; }
-  .door-ask footer > :is(.door-less, .door-policy) { order: 2; margin-inline: auto; }
+  .door-ask footer > .door-less { order: 2; margin-inline: auto; }
   .maker { grid-row: 4; justify-self: stretch; justify-content: center; margin: 24px 0 0; }
   .maker p { display: none; }
   /* For a finger. */
-  .door-ask footer > .door-less, .door-ask footer > .door-less:hover, .door-policy, .door .door-tongue button { height: var(--size-touch); }
+  .door-ask footer > .door-less, .door-ask footer > .door-less:hover, .door .door-tongue button { height: var(--size-touch); }
   .door-box .button { --h: var(--size-end); }
-  .door-policy { font: var(--font-touch-second); }
-}
+  }
 @media (prefers-reduced-motion: reduce) { .door-ask { animation: none; } }
 .login { display: grid; gap: 14px; justify-items: center; align-content: center; min-height: var(--tall); padding: 24px; color: var(--ink-2); text-align: center; }
 .login h1 { font-size: 20px; font-weight: 600; color: var(--ink); }
@@ -1204,6 +1205,15 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
 :root[data-font='mono'] .prose:not(.doc) { font-size: calc(var(--words) - 1px); }
 .prose > * { margin: 0 0 0.9em; }
+/* The letters of a Japanese title are close already ('palt'), and lines under a link would touch them. */
+.title:lang(ja) { font-feature-settings: 'palt'; }
+:is(.title, .prose h2, .doc h1):lang(ja) { letter-spacing: 0; }
+:is(.prose, .doc) :is(a, u):lang(ja) { text-underline-offset: 0.3em; }
+/* Between phrases, where nobody is typing. Elsewhere lines would move under the hand. */
+.doc :is(h1, h2, h3):lang(ja) { word-break: auto-phrase; text-wrap: balance; }
+.doc :is(p, li):lang(ja) { hanging-punctuation: allow-end; text-wrap: pretty; }
+/* Safari's own way of pretty gives a Japanese paragraph lines it does not need (WebKit 332074). */
+@supports (hanging-punctuation: first) { .doc :is(p, li):lang(ja) { text-wrap: wrap; } }
 /* One on its way: where its lines will be. */
 .coming p { display: grid; }
 .coming i { height: 0.7em; margin-block: calc((1lh - 0.7em) / 2); border-radius: var(--radius-xs); background: var(--hover); }

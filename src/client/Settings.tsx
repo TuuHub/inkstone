@@ -4,7 +4,7 @@
 import * as React from 'react';
 
 import { authorsOf } from '#core/shared/model.ts';
-import { t } from '#core/shared/words.ts';
+import { t, type Words } from '#core/shared/words.ts';
 import { Ask } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon } from '#ui/icons.tsx';
@@ -31,7 +31,7 @@ const Blocks = React.lazy(() => late(() => import('./Blocks.tsx')).then((page) =
 
 const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { account: Account, look: Look, write: Write, keys: Shortcuts, remind: Reminders, site: Site, blocks: Blocks, speech: SpeechPage, team: Team, data: Data };
 /** The page of the manual that tells of it, and the part of that page where there is more on it. One with several has them at its groups. */
-const TOLD: Partial<Record<Section, { of: string; at?: string }>> = { account: { of: 'account' }, write: { of: 'write', at: t('The way you like it') }, keys: { of: 'write', at: t('Shortcuts') }, remind: { of: 'remind' }, site: { of: 'sites' }, blocks: { of: 'blocks' }, speech: { of: 'speech' }, team: { of: 'people' } };
+const TOLD: Partial<Record<Section, { of: string; at?: Words }>> = { account: { of: 'account' }, write: { of: 'write', at: 'The way you like it' }, keys: { of: 'write', at: 'Shortcuts' }, remind: { of: 'remind' }, site: { of: 'sites' }, blocks: { of: 'blocks' }, speech: { of: 'speech' }, team: { of: 'people' } };
 
 export function Settings({ section, item, sideOpen }: { section: Section | null; item?: string; sideOpen: boolean }) {
   const narrow = useMedia(NARROW);

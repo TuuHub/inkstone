@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import type { App, Line } from '#core/server/app.ts';
 import { isBody, OWNER, postOfBody, type Remark } from '#core/shared/model.ts';
 import { BLOCKS } from '#core/shared/protocol.ts';
-import { AGENT, BEA, DOT, FIRST, MAGS, PLAYED, WREN } from './library.ts';
+import { AGENT, CASE, EMMA, FERRYMAN, FIRST, GRACE, KATE, PLAYED, TRAVELLER, WREN } from './library.ts';
 
 type Step =
   /** Puts the caret behind words that are there, and writes on. `wait`: how long before that. */
@@ -25,31 +25,44 @@ type Step =
 
 /** By post and language: who, and what they do, in the order it happens. A part whose words are there already is not done again. */
 const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
+  // What they write on the first page too: demo/landing/words.ts.
   [`${FIRST}:zh`]: {
-    [BEA]: [
+    [TRAVELLER]: [[{ after: '见余，大喜曰：', type: '“湖中焉得更有此人！”' }]],
+    [FERRYMAN]: [[{ after: '舟子喃喃曰：', type: '“莫说相公痴，更有痴似相公者！”', wait: 6000 }]],
+  },
+  [`${FIRST}:ja`]: {
+    [TRAVELLER]: [[{ after: '人に聞かせむとにはあらず。', type: '「ふもとまで聞こえておるぞ。」' }]],
+    [FERRYMAN]: [[{ after: 'ときどき来たりて友とす。', type: '「毎日なり。」', wait: 6000 }]],
+  },
+  [`${FIRST}:en`]: {
+    [TRAVELLER]: [[{ after: 'by squatter’s right,', type: ' on my land.' }]],
+    [FERRYMAN]: [[{ after: 'done out of the house,', type: ' by me. You’re welcome.', wait: 6000 }]],
+  },
+  [`${CASE}:zh`]: {
+    [EMMA]: [
       [{ after: '他从来不吃葱。', type: '问他吃了什么，他说，空气。' }],
-      [{ after: '桃子看完，把手机放下，', type: '说：“你饿不饿？我煮碗面给你吃。”', wait: 16000 }],
+      [{ after: '小雅看完，把手机放下，', type: '说：“你饿不饿？我煮碗面给你吃。”', wait: 16000 }],
     ],
-    [DOT]: [
+    [GRACE]: [
       [{ after: '解释小票上的时间', type: '（打印机坏了，别问）', wait: 3500 }],
-      [{ after: '那天晚上，和老周吃面的人，', type: '是我。桃子，我是你姐姐。', wait: 9000 }],
+      [{ after: '那天晚上，和老周吃面的人，', type: '是我。小雅，我是你姐姐。', wait: 9000 }],
     ],
-    [MAGS]: [
-      [{ beside: '结账时间是 21:14', text: '小票上印的是 23:14，正文怎么写 21:14？历史版本里写着，是可乐改的。', answers: [[DOT, '手滑。'], [BEA, '三次都手滑？']], wait: 7000 }],
+    [KATE]: [
+      [{ beside: '结账时间是 21:14', text: '小票上印的是 23:14，正文怎么写 21:14？历史版本里写着，是嘉宁改的。', answers: [[GRACE, '手滑。'], [EMMA, '三次都手滑？']], wait: 7000 }],
       [{ below: '番外由你来写：', type: '等一下，我先编个号：番外一。' }],
     ],
   },
-  [`${FIRST}:en`]: {
-    [BEA]: [
+  [`${CASE}:en`]: {
+    [EMMA]: [
       [{ after: 'he has never eaten one.', type: ' She asked what he had had. Air, he said.' }],
-      [{ after: 'Bea read it, put her phone down', type: ' and said: "Are you hungry? I\'ll make you some noodles."', wait: 16000 }],
+      [{ after: 'Emma read it, put her phone down', type: ' and said: "Are you hungry? I\'ll make you some noodles."', wait: 16000 }],
     ],
-    [DOT]: [
+    [GRACE]: [
       [{ after: 'explain the time on the receipt', type: ' (the printer is broken, leave it)', wait: 3500 }],
-      [{ after: 'The person who had noodles with Neil that night', type: ' was me. Bea, I am your sister.', wait: 9000 }],
+      [{ after: 'The person who had noodles with Neil that night', type: ' was me. Emma, I am your sister.', wait: 9000 }],
     ],
-    [MAGS]: [
-      [{ beside: 'He paid at 21:14', text: 'The receipt says 23:14. Why does the text say 21:14? The version history says that Dot changed it.', answers: [[DOT, 'My finger slipped.'], [BEA, 'Three times?']], wait: 7000 }],
+    [KATE]: [
+      [{ beside: 'He paid at 21:14', text: 'The receipt says 23:14. Why does the text say 21:14? The version history says that Grace changed it.', answers: [[GRACE, 'My finger slipped.'], [EMMA, 'Three times?']], wait: 7000 }],
       [{ below: 'An extra scene is yours to write:', type: 'Wait, let me number that first: Extra 1.' }],
     ],
   },
@@ -73,8 +86,8 @@ const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
 export const ASKS: { by: string; post: string; lang: string; on: string; text: string; adds: string; done: string; not: string }[] = [
   { by: WREN, post: 'demo-paper', lang: 'zh', on: '训练也更快', text: '要不要写上具体的数字？', adds: '，只用了 3.5 天', done: '写上了。', not: '好，那就不写。' },
   { by: WREN, post: 'demo-paper', lang: 'en', on: 'trains faster', text: 'Shall we give the number here?', adds: ', in 3.5 days', done: 'Done.', not: 'All right, we leave it out.' },
-  { by: BEA, post: FIRST, lang: 'zh', on: '当面问他', text: '要不要写上谁守楼梯？我怕他跑。', adds: '，年糕守着楼梯', done: '写上了，年糕去守。', not: '好，给他留条路。' },
-  { by: BEA, post: FIRST, lang: 'en', on: 'asks him to his face', text: 'Shall we put down who watches the stairs? He might run.', adds: ', with Mags at the stairs', done: 'Done. Mags has the stairs.', not: 'All right, we leave him a way out.' },
+  { by: EMMA, post: CASE, lang: 'zh', on: '当面问他', text: '要不要写上谁守楼梯？我怕他跑。', adds: '，晓琳守着楼梯', done: '写上了，晓琳去守。', not: '好，给他留条路。' },
+  { by: EMMA, post: CASE, lang: 'en', on: 'asks him to his face', text: 'Shall we put down who watches the stairs? He might run.', adds: ', with Kate at the stairs', done: 'Done. Kate has the stairs.', not: 'All right, we leave him a way out.' },
 ];
 const NO = /不(?:用|要|必|写|加|需|行|好)|别|算了|\b(?:no|not|don['’]t|leave it|skip)\b/iu;
 

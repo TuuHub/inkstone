@@ -5,16 +5,20 @@
 
 import { Marked, type Tokens } from 'marked';
 
-import type { Words } from '#core/shared/words.ts';
+import { tongue, type Tongue, type Words } from '#core/shared/words.ts';
 import type { IconName } from '#ui/icons.tsx';
 
 /** What there may be, in the order it is read. Those without a file are left out. */
-export const SHELF: { name: Words; docs: [id: string, name: Words | 'Next.js' | 'Astro' | 'Hugo' | 'Hexo', icon: IconName][] }[] = [
+export const SHELF: { name: Words; docs: [id: string, name: Words | 'Next.js' | 'Astro' | 'Hugo' | 'Hexo' | 'Ghost', icon: IconName][] }[] = [
   { name: 'Writing', docs: [['start', 'Getting started', 'home'], ['write', 'Writing', 'pencil'], ['publish', 'Publishing', 'upload'], ['notes', 'Spaces', 'book']] },
-  { name: 'Your site', docs: [['nextjs', 'Next.js', 'globe'], ['astro', 'Astro', 'globe'], ['hugo', 'Hugo', 'globe'], ['hexo', 'Hexo', 'globe'], ['api', 'Any other site', 'code']] },
+  { name: 'Your site', docs: [['nextjs', 'Next.js', 'globe'], ['astro', 'Astro', 'globe'], ['hugo', 'Hugo', 'globe'], ['hexo', 'Hexo', 'globe'], ['ghost', 'Ghost', 'globe'], ['api', 'Any other site', 'code']] },
   { name: 'Settings', docs: [['account', 'Account', 'user'], ['remind', 'Reminders', 'bell'], ['sites', 'Sites', 'globe'], ['blocks', 'Blocks', 'block'], ['speech', 'Speech', 'wave'], ['people', 'Members', 'people'], ['agents', 'Agents', 'bot'], ['storage', 'Storage', 'disk'], ['backups', 'Backups', 'archive'], ['transfer', 'Import and export', 'swap']] },
   { name: 'Server', docs: [['install', 'Installing it', 'lower'], ['server', 'Running it', 'device']] },
 ];
+
+/** What it is written in. Whoever reads the interface in another language gets the English one. */
+export const TOLD: readonly Tongue[] = ['en', 'zh'];
+export const toldIn: Tongue = TOLD.includes(tongue) ? tongue : 'en';
 
 export interface Doc { title: string; html: string; parts: { /** Where on the page, none for its top. */ at: string; name: string; text: string }[] }
 

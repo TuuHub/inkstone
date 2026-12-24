@@ -7,7 +7,8 @@ import { linkTo, readPostLink } from '#core/shared/text/posts.ts';
 import { t } from '#core/shared/words.ts';
 import { titleOf, type World } from '../library.tsx';
 import { roomName } from '../Reach.tsx';
-import { icon, matchItems, type SlashItem } from './Slash.tsx';
+import { matchItems } from './matches.ts';
+import { icon, type SlashItem } from './Slash.tsx';
 
 /** `address`: what a link to it is written with. */
 export interface Target { id: string; title: string; hint: string; address: string; words: string[] }

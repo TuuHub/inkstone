@@ -110,7 +110,7 @@ export function AddSite() {
       if (repository) {
         id = made.current ??= spaceNow({ name: repository.split('/')[1]!, address: '' });
         await untilSynced(world, PATIENCE_MS);
-        await api.connectOutlet(id, { address: url.href, key, branch: '', generator: '', place: '', front: '' });
+        await api.connectOutlet(id, { host: 'repository', address: url.href, key, branch: '', generator: '', place: '', front: '' });
       } else {
         // What it says itself need not be set here too.
         const address = says?.address ? '' : (feed && patternOf(feed)) || `${found?.address ?? url.origin}/{slug}`;

@@ -7,10 +7,13 @@ away and makes it again; it comes out the same for everybody.
 Every post is an example of somebody using Inkstone for something, and together
 they show all it does:
 
-- **老周出轨证据汇编 / The Case Against Neil** is where visitors begin: a case file
-  that three friends write together, live, for a PDF with a cover, contents and
-  numbered exhibits. Comments, suggestions, references and the version history are
-  part of the plot.
+- **湖心亭看雪 / Walden** is where visitors begin: the short text of the first page
+  (below). Two who are in it say their own lines while a visitor looks, and an agent
+  has found what does not add up in it. The rest is Zhang Dai's and Thoreau's, cut short.
+- **老周出轨证据汇编 / The Case Against Neil** is a case file that three
+  friends write together, live, for a PDF with a cover, contents and numbered
+  exhibits. Comments, suggestions, references and the version history are part of
+  the plot.
 - **写在这里，发到你自己的网站 / Write here** says what Inkstone does.
 - **Attention Is All You Need** is a paper: formulas, works cited, numbers, the
   academic look, and somebody who writes along.
@@ -53,8 +56,22 @@ are those of Kokoro 1.1, a free model (Apache 2.0).
 ## Open to everybody
 
 `demo/compose.yaml` runs the demo as a public server. Each visitor gets a copy of
-their own, which is deleted a day after they were last there. The three friends in
-the case and Wren in the paper are played by `demo/colleague.ts`, and say so.
+their own, which is deleted a day after they were last there. The friends in the
+first text and the case, and Wren in the paper, are played by `demo/colleague.ts`,
+and say so.
+
+Before that they see what Inkstone is: the page in `demo/landing`, at `/` until they
+have a copy, and always at `/en` and `/zh`. It is one answer of about 50 KB with the
+styles and the first letters inside, so it can be read at once and nothing jumps. All of it
+is one screen: scrolling goes down into the water of the stone, turns what is on it, and at
+the end fills the stone with ink, which is the way in. The stone is `ui/water.ts` in `src`,
+as on the sign-in; the water all around is `pool.ts`, and who comes flying in is `hands.ts`.
+`stone-day.webp` and `stone-night.webp` are pictures of the first, for the moment before it is
+drawn: take them anew after a change to the stone. The panel that shares a text is drawn after
+`Share.tsx`: when that changes, so should this. Its headline can be written over, and that is then the post they go on with;
+a line can be put under its text, and stands there in theirs (`begin` in `visitors.ts`). Its words are in `words.ts`; after a change to one that is set in
+a serif, run `letters.py`. Only the demo has
+this page. Whoever runs Inkstone comes to their own sign-in.
 
 ```sh
 ORIGIN=https://demo.example.com docker compose -f demo/compose.yaml up -d --build

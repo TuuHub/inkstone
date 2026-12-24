@@ -3,7 +3,7 @@ import * as React from 'react';
 
 import { newLook } from '#core/shared/face/address.ts';
 import { chooseTongue, chosenTongue, t, tongue, TONGUES } from '#core/shared/words.ts';
-import { api, patiently, Refused, type Me } from './api.ts';
+import { api, Refused, type Me } from './api.ts';
 import { FacePicker, Portrait } from './face/FacePicker.tsx';
 import { calmly, glides } from './keyboard.ts';
 import { Maker } from './Maker.tsx';
@@ -15,26 +15,21 @@ import { FILLS, Stone } from './ui/Stone.tsx';
 import { Button, Unfold } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
 
-/** What the door asks, on one page: `link` waits for the one the server printed, `in` is for whoever has an account, `you` makes one, and `demo` lets anybody in. */
-type Step = 'link' | 'in' | 'you' | 'demo';
+/** What the door asks, on one page: `link` waits for the one the server printed, `in` is for whoever has an account and `you` makes one. */
+type Step = 'link' | 'in' | 'you';
 /** How dark the water is, and once it is sent. */
-const INK: Record<Step, number> = { link: 0.3, in: 0.95, you: 0.3, demo: 0.16 };
+const INK: Record<Step, number> = { link: 0.3, in: 0.95, you: 0.3 };
 const INK_SENT = 0.95;
 const LEAST_PASSWORD = 8;
-const LANDED_IN_DOCS = window.location.pathname.startsWith('/docs');
 /** In the field, so with a little room round it: `--face` in the styles. */
 const FACE_PX = 30;
 /** For a title in its own letters. After that the machine's own will do. */
 const TITLE_WAIT_MS = 600;
-const TITLE_FACE = '500 34px "Source Serif 4 Variable", "Noto Serif SC Variable"';
+const TITLE_FACE = `500 34px "Source Serif 4 Variable"${tongue === 'ja' ? '' : ', "Noto Serif SC Variable"'}`;
 /** The size of a name in the title: up to so many letters, of which a Chinese one is as wide as two. */
 const SIZES = [[14, 40], [24, 32], [Infinity, 26]] as const;
 const LEAVES_MS = 1500;
 const GLIDES = { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
-/** A copy is made in no time. This is for the ink to spread. */
-const MAKING_MS = 900;
-/** For so long an update of the demo may keep it from being made. */
-const MAKING_MOST_MS = 30_000;
 /** The ring in the logo's drawing, as a part of its width. */
 const RING = 28 / 32;
 const COMMAND = <code>bun run link</code>;
@@ -47,7 +42,6 @@ const isReady = (me: Me) => (me.in && !me.owner && !me.demo ? !me.person?.isNew 
 export const isNew = (me: Me) => me.in && !isReady(me);
 
 function firstStep(me: Me): Step {
-  if (!me.in && me.demo) return 'demo';
   if (!me.in) return me.passkeys > 0 || me.passwords ? 'in' : 'link';
   return 'you';
 }
@@ -145,8 +139,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     api.useLink(secret).then(onIn, () => { setBusy(false); setWrong({ at: 'all', words: <Rich of="The link has expired. Ask for a new one, or run {command}" with={{ command: COMMAND }} /> }); });
   }, [onIn]);
 
-  // A demo is found by what Inkstone is, so its title stays as it came.
-  React.useEffect(() => { if (open) return; markTab(me); if (me.demo) callTab(LANDED_IN_DOCS ? 'Inkstone' : ''); else callTab(me.in ? '' : t('Sign in'), me.name); }, [me, open]);
+  React.useEffect(() => { if (open) return; markTab(me); callTab(me.in ? '' : t('Sign in'), me.name); }, [me, open]);
 
   // A keyboard comes or goes: what is asked glides to its new place.
   React.useEffect(() => glides(form, GLIDES), []);
@@ -197,7 +190,6 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       const words = said.error === 'password' && step === 'in' ? t('Wrong email or password')
         : said.error === 'wait' ? t('Too many tries. Wait {n} second|Too many tries. Wait {n} seconds', { n: Number(said.seconds) })
         : said.error === 'passkey' ? t('Unknown passkey')
-        : said.error === 'full' ? t('Too many visitors right now, try again later')
         : said.error === 'email' ? t('Check the email address')
         : t('Failed, try again');
       setWrong({ at: said.error === 'email' ? 'email' : 'all', words });
@@ -218,9 +210,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     const first_ = missing();
     if (first_) return setWrong(first_);
     void attempt(async () => {
-      if (step === 'demo') {
-        await Promise.all([patiently(() => api.makeDemo({ name, avatar, lang: tongue }), MAKING_MOST_MS), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
-      } else if (step === 'you') {
+      if (step === 'you') {
         await saveMe();
         if (asksWay) await api.setPassword(password);
       } else {
@@ -248,10 +238,10 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const typing = (on: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement>) => { setWrong(null); on(event.target.value); };
   const at = (field: Wrong['at']) => (wrong?.at === field ? wrong.words : null);
   const secret = (label: string, use: string, hint?: string) => <Field label={label} hint={hint} wrong={at('password')} type="password" name="password" autoComplete={use} value={password} onChange={typing(setPassword)} />;
-  const whoIs = (instead?: string) => (
+  const whoIs = () => (
     <div className="door-you">
       <FacePicker look={avatar} size={FACE_PX} files={me.in} onChange={setPicked} />
-      <Field label={t('Your name')} wrong={at('name')} name="name" maxLength={80} autoComplete="name" {...NO_SECRET} autoCapitalize="words" value={name} onChange={typing(setName)} {...(instead ? { required: false, placeholder: instead } : {})} />
+      <Field label={t('Your name')} wrong={at('name')} name="name" maxLength={80} autoComplete="name" {...NO_SECRET} autoCapitalize="words" value={name} onChange={typing(setName)} />
     </div>
   );
   const address = (hint?: string) => <Field label={t('Email')} hint={hint} wrong={at('email')} type="email" name="email" placeholder="name@example.com" inputMode="email" autoComplete="username" value={email} onChange={typing(setEmail)} />;
@@ -278,17 +268,6 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       </div>
       <div className="door-well" ref={well} aria-hidden="true"><Stone ink={busy && step !== 'link' ? INK_SENT : INK[step]} mark={open} /></div>
       <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" key={step}>
-        {step === 'demo' && (
-          <>
-            <header className="door-hello">
-              <Title of={t('Where writing begins')} />
-              <p>{t('With friends, with AI agents, for the world')}</p>
-            </header>
-            {whoIs(t('Optional'))}
-            <Mistake>{at('all')}</Mistake>
-            <footer>{main(busy ? t('Opening') : t('Try it'))}<a className="door-policy" href={`/privacy/${tongue}`} target="_blank" rel="noopener">{t('Privacy policy')}</a></footer>
-          </>
-        )}
         {step === 'you' && (
           <>
             {me.owner

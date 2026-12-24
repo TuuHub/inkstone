@@ -94,7 +94,7 @@ export function Conventions() {
   return (
     <Group
       name={t('Writing conventions')}
-      about={<Ask of="agents" at={t('Writing conventions')} />}
+      about={<Ask of="agents" at="Writing conventions" />}
       tail={without.length > 0 && (
         <Pop label={t('Writing conventions')} className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" {...props}>{t('Add')}</Button>}>
           {(close) => <Add spaces={without} onDone={close} />}

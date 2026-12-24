@@ -7,4 +7,5 @@ data
 *.log
 tests
 demo/serve.js
+demo/landing/client.js
 .wrangler
