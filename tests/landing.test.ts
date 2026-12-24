@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { openFront } from '../demo/landing/front.ts';
@@ -44,7 +44,7 @@ test('every file it names is there', async () => {
   // And none lies there that is not named.
   for (const name of readdirSync(HERE).filter((one) => one.endsWith('.webp'))) expect(named.has(name), name).toBe(true);
   expect(front.file('/welcome/words.ts')).toBeNull();
-  for (const name of named) if (name !== 'write.css') expect(statSync(join(HERE, name)).size, name).toBeLessThan(120_000);
+  for (const name of named) expect((await front.file(`/welcome/${name}`)!.bytes()).byteLength, name).toBeLessThan(120_000);
 });
 
 test('nobody who runs Inkstone for themselves gets it', async () => {
