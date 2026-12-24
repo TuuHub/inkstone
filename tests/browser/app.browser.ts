@@ -282,7 +282,7 @@ test('a text that is still on its way does not look like an empty one', async ({
   const coming = article.getByRole('status', { name: 'Downloading' });
   await expect(coming).toBeVisible();
   await expect(textOf(page)).toHaveCount(0);
-  await expect(article.getByText('0 words', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.length')).toHaveCount(0);
   await expect(article.getByRole('button', { name: 'Template' })).toHaveCount(0);
   await page.context().setOffline(true);
   await expect(article.getByText('Offline, not available')).toBeVisible();
@@ -291,7 +291,7 @@ test('a text that is still on its way does not look like an empty one', async ({
   come();
   await expect(textOf(page)).toContainText('Flat 402');
   await expect(coming).toHaveCount(0);
-  await expect(article).toContainText('311 words');
+  await expect(page.locator('.length')).toHaveText('311 words');
 });
 
 test('of two blocks alike, the one just put in asks, in a text that was opened again too', async ({ inside: page }) => {
