@@ -2,8 +2,8 @@
 
 export const zh = {
   'A demo takes no files': '演示里不能上传文件',
-  'One inkstone, many hands': '一方砚，一起写',
-  'Write together with people and AI, then publish to your own site': '与他人、AI 同写一篇，写完发布到自己的网站',
+  'Where writing begins': '笔记与文章，同出一砚',
+  'Keep a knowledge base, publish a blog. On your own, or with others and AI': '可存为知识库，也可发布到自己的网站，支持与他人、AI 协作',
   'Try it': '开始体验',
   'Opening': '正在打开',
   'A demo that only you see, deleted once you are away for {n} hour|A demo that only you see, deleted once you are away for {n} hours': '演示仅你可见，离开 {n} 小时后自动删除',
