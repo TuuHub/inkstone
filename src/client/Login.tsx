@@ -281,8 +281,8 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         {step === 'demo' && (
           <>
             <header>
-              <Title of={t('Keep your site. Change where you write')} />
-              <p>{t('Write with others and with AI, also offline. Runs serverless or on your own server')}</p>
+              <Title of={t('One inkstone, many hands')} />
+              <p>{t('Write together with people and AI, then publish to your own site')}</p>
             </header>
             {whoIs(t('Optional'))}
             <Mistake>{at('all')}</Mistake>

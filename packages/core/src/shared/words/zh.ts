@@ -2,8 +2,8 @@
 
 export const zh = {
   'A demo takes no files': '演示里不能上传文件',
-  'Keep your site. Change where you write': '换个地方写，网站不用换',
-  'Write with others and with AI, also offline. Runs serverless or on your own server': '可与他人、AI 一起写作，离线也能写。支持无服务器部署，也可装在自己的服务器上',
+  'One inkstone, many hands': '一方砚，一起写',
+  'Write together with people and AI, then publish to your own site': '与他人、AI 同写一篇，写完发布到自己的网站',
   'Try it': '开始体验',
   'Opening': '正在打开',
   'A demo that only you see, deleted once you are away for {n} hour|A demo that only you see, deleted once you are away for {n} hours': '演示仅你可见，离开 {n} 小时后自动删除',
