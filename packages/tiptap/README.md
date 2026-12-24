@@ -137,11 +137,13 @@ editor.view.dispatch(editor.state.tr.setMeta(key, meta));
 countEdits(editor.state.doc, findEdits(before, editor.state.doc)); // { added: 7, removed: 2 }
 ```
 
-With a number, every edit is shown word by word, with what was taken out, and that one is
-picked. Without one, only the blocks that changed are marked. `showChanges(null)` ends it.
+With a number, every edit is shown word by word, with what was taken out behind what came in
+its place, and one place is picked: a line with everything edited in it, or a block that came
+or went. `placesOf(doc, edits)` says which edit is in which, for going from one to the next.
+Without a number, only the blocks that changed are marked. `showChanges(null)` ends it.
 
 The classes are yours to style: `ed-put`, `ed-cut` and `ed-restyled` for words, `ed-put-block`
-and `ed-cut-block` for blocks, `ed-here` for the picked one, and `ed-changed`,
+and `ed-cut-block` for blocks, `ed-touched` for a line with edits in it, `ed-here` for the picked place, and `ed-changed`,
 `ed-changed-text` and `ed-gone` without a number. `prefix` changes `ed-`.
 
 ### On a server
