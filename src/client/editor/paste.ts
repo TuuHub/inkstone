@@ -11,6 +11,7 @@ import { parseMusicDirective, type SongSource } from '#core/shared/text/music-in
 import { bring, settleHeadings } from '#import/bring.ts';
 import { pairedNotes } from '#import/notes.ts';
 import { settleOffice, takePasted } from '#import/office.ts';
+import { closeGaps } from '#import/settle.ts';
 import { kindOf, runs } from '#widgets/code.ts';
 import { plainAs } from '../outside/plain.ts';
 import { settleMarkdown, shownAs } from '../outside/text.ts';
@@ -26,7 +27,7 @@ const MARKDOWN_SIGNS = [
   /^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/mu,
   /\*\*[^*\s][^*]*\*\*/u,
   /(?<!`)`[^`\n]+`(?!`)/u,
-  /\[[^\]\n]+\]\((?:https?:|\/|mailto:)[^)\s]+\)/u,
+  /(?:!\[[^\]\n]*|\[[^\]\n]+)\]\((?:https?:|\/|mailto:)[^)\s]+(?:\s+"[^"\n]*")?\)/u,
   /^\s*\[(?:!|\^)[^\]]+\]/mu,
   // Formulas, and what a paper written in LaTeX has.
   /^\s*(?:\$\$|\\\[|\\begin\{(?:equation|align|gather|multline))/mu,
@@ -43,6 +44,23 @@ const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|
 /** Ends a step in the history here, so that one undo gives back what came before. */
 export const endStep = (view: EditorView) =>
   (yUndoPluginKey.getState(view.state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
+
+/** A list pasted into a list goes on there: in place of an empty item, or under one whose end the caret is at. */
+function goOn(view: EditorView, { type, content = [] }: JSONContent): boolean {
+  const { selection: { $from, empty }, schema, tr } = view.state;
+  const item = $from.depth > 2 ? $from.node(-1) : null;
+  if (!empty || !/^(?:bullet|ordered|task)List$/u.test(type ?? '') || !item || !/^(?:list|task)Item$/u.test(item.type.name) || item.childCount !== 1 || $from.parentOffset !== $from.parent.content.size) return false;
+  const items = content.map((one) => {
+    const { content: said, attrs } = schema.nodeFromJSON(one);
+    return item.type.create(item.type.name === 'taskItem' ? { checked: Boolean(attrs.checked) } : null, said);
+  });
+  if (!items.every((one) => item.type.validContent(one.content))) return false;
+  const from = $from.parent.content.size ? $from.after(-1) : $from.before(-1);
+  tr.replaceWith(from, $from.after(-1), items);
+  const end = from + items.reduce((size, { nodeSize }) => size + nodeSize, 0);
+  view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(end - 1), -1)).setMeta('paste', true).scrollIntoView());
+  return true;
+}
 
 export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
   name: 'markdownPaste',
@@ -69,6 +87,15 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
           const { tr } = state;
           tr.delete(range.from, range.to);
           insertBlock(state.schema.nodes.music!.create(ref))({ tr, dispatch: () => undefined } as never);
+        },
+      }),
+      // `![what it shows](address)` alone on its line. The quotes around a caption are curly by then.
+      new InputRule({
+        find: /^[!！][[【]([^\]】\n]*)[\]】][(（](https?:\/\/[^\s)）]+|\/[^\s)）]+)(?:\s+["“]([^"“”]*)["”])?[)）]$/u,
+        handler: ({ state, range, match }) => {
+          const { tr, schema } = state;
+          tr.delete(range.from, range.to);
+          insertBlock(schema.nodes.figure!.create({ src: match[2], alt: match[1] }, match[3] ? schema.text(match[3]) : null))({ tr, dispatch: () => undefined } as never);
         },
       }),
       // `$…$` at its second sign.
@@ -111,6 +138,7 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
             // A note that comes along does not take the name of one that is here.
             pairedNotes(page.body, page, view.state.doc.textContent.matchAll(/\[\^([^\]]+)\]/gu).map(([, name]) => name!));
             bring(page.body, { mark: (address) => markOf(address, grammar()) });
+            closeGaps(page.body);
             settleHeadings(page.body, page);
             return page.body.innerHTML;
           },
@@ -181,6 +209,7 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
               return false;
             }
             if (!content.length) return true;
+            if (content.length === 1 && goOn(view, content[0]!)) return true;
             const inline = content.length === 1 && content[0]!.type === 'paragraph';
             return editor.chain()
               .insertContent(inline ? content[0]!.content ?? [] : content)

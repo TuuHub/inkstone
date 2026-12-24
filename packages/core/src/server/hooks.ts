@@ -191,7 +191,7 @@ export class Hooks {
         const next = this.next(hook);
         if (!next) { this.end(hook, REVOKED); return; }
         if (next.event && await this.deliver(hook, next.event)) this.reached(hook, next.at);
-        if (next.at > hook.told) this.db.query('UPDATE hooks SET told = ? WHERE id = ?').run(next.at, id);
+        if (next.at > hook.told) this.db.query('UPDATE hooks SET told = ?1 WHERE id = ?2 AND told < ?1').run(next.at, id);
         if (!next.event) return;
       }
     } catch (error) {

@@ -52,15 +52,17 @@ export function createMerge({ kindOf, nameOf = ({ id, key }) => (id ?? key) as s
     return all;
   }
 
-  /** `gave`: whether something of mine in there gave way to theirs. */
-  function mixLists(before: readonly unknown[], my: readonly unknown[], there: readonly unknown[], gives: () => boolean): { list: unknown[]; gave: boolean } {
+  /** `gave`: whether something of mine in there gave way to theirs. `lost`: the words that had to. */
+  function mixLists(before: readonly unknown[], my: readonly unknown[], there: readonly unknown[], gives: () => boolean): { list: unknown[]; gave: boolean; lost: string[] } {
     const [was, mine, theirs] = [named(before), named(my), named(there)];
     let gave = false;
+    const lost: string[] = [];
     const stay = (name: string) => {
       if (!was.has(name)) return mine.has(name) || theirs.has(name);
       if (mine.has(name) === theirs.has(name)) return mine.has(name);
       // Thrown out by one, while the other was at work on it.
-      if (same(was.get(name), (mine.has(name) ? mine : theirs).get(name)) || !gives()) return false;
+      if (same(was.get(name), (mine.has(name) ? mine : theirs).get(name))) return false;
+      if (!gives()) return mine.has(name);
       gave = true;
       return theirs.has(name);
     };
@@ -81,12 +83,15 @@ export function createMerge({ kindOf, nameOf = ({ id, key }) => (id ?? key) as s
     const list = order.map((name) => {
       const [first, second, third] = [was.get(name), mine.get(name), theirs.get(name)];
       if (third === undefined) return second;
-      if (second === undefined || first === undefined || typeof third !== 'object') return third;
-      const { set, kept } = mergeRecord(first as Fields, second as Fields, third as Fields, gives);
-      if (kept.some((key) => !same((second as Fields)[key], (first as Fields)[key]))) gave = true;
+      if (second === undefined || typeof third !== 'object') return third;
+      // Where both put in one of this name, neither had anything before them.
+      const before = (first ?? Object.fromEntries(Object.keys(second as Fields).map((key) => [key, undefined]))) as Fields;
+      const { set, over, kept } = mergeRecord(before, second as Fields, third as Fields, gives);
+      if (kept.some((key) => !same((second as Fields)[key], before[key]))) gave = true;
+      lost.push(...Object.values(over).map(({ words }) => words));
       return { ...third, ...set };
     });
-    return { list, gave };
+    return { list, gave, lost };
   }
 
   function mergeRecord(was: Fields, mine: Fields, theirs: Fields, gives: (field: string) => boolean = () => false): Merged {
@@ -100,9 +105,10 @@ export function createMerge({ kindOf, nameOf = ({ id, key }) => (id ?? key) as s
       if (same(my, before)) { set[key] = there; kept.push(key); continue; }
       const kind = kindOf(key);
       if (kind === 'list' && [before ?? [], my, there ?? []].every(Array.isArray)) {
-        const { list, gave } = mixLists((before ?? []) as unknown[], my as unknown[], (there ?? []) as unknown[], () => gives(key));
+        const { list, gave, lost } = mixLists((before ?? []) as unknown[], my as unknown[], (there ?? []) as unknown[], () => gives(key));
         set[key] = list;
         if (gave) kept.push(key);
+        if (lost.length) over[key] = { words: lost.join('\n'), mine: gives(key) };
         continue;
       }
       const written = kind === 'text' || kind === 'lines';
