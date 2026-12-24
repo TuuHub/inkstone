@@ -1,0 +1,34 @@
+# Privacy
+
+Updated 24 December 2026
+
+We do not track you, and we do not use what you write. There are no ads and no analytics, and nothing here trains an AI.
+
+## This demo
+
+- **What you write** is kept on our server in a copy of your own. Nobody else can open it unless you share a link. It is deleted 24 hours after you leave, or earlier when the demo is full. **Start over** in the sidebar deletes it at once.
+- **Your name** is optional. We do not ask for your email.
+- **Your browser** keeps a copy too, so that you can write offline. **Start over**, or clearing the site's data, removes it.
+- **Two cookies** find your copy again. They last 30 and 90 days, and beside them stands the kind of browser, such as Chrome on a Mac. If you comment on a page somebody shared, one more remembers you for a year.
+- **Your IP address** is held in memory for about an hour, only to limit how many copies one address can make.
+- **The people and agents you meet** follow a script. Nothing you write is sent to an AI model.
+
+## Who else is involved
+
+- **Cloudflare** delivers this site, so it sees each request and the IP address it comes from.
+- **Unsplash** gets the words of a picture search, but not who searched. The pictures load from Unsplash itself.
+- **Links you paste** to YouTube, Apple Music or a paper are looked up by our server. A video, song or picture on another site loads from that site.
+- **An agent you connect** gets what you let it read. Its maker's policy applies there.
+
+## On your own server
+
+Everything stays with you. Inkstone sends us nothing, neither statistics nor error reports.
+
+- When you open the data settings, your server asks GitHub whether there is a newer version. `UPDATES=off` stops that.
+- What you connect yourself, such as a bucket, a drive or a voice service, gets what it needs for its work.
+
+## Questions
+
+Write to [privacy@tuuhub.com](mailto:privacy@tuuhub.com). A copy in the demo has no email address on it, so we cannot tell which one is yours.
+
+Changes to this page are [public on GitHub](https://github.com/TuuHub/inkstone/commits/main/demo/privacy).

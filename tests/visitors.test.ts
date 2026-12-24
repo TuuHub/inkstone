@@ -283,6 +283,11 @@ test('a search engine finds the first page and the manual in both languages, and
   expect((await read('/docs/start')).page).toContain('<kbd>Ctrl K</kbd>');
   expect((await read('/docs/start', { 'user-agent': 'Mozilla/5.0 (Macintosh)' })).page).toContain('<kbd>⌘K</kbd>');
   expect((await read('/docs')).at).toBe(`${site}/docs/start`);
+  // The policy speaks the reader's language, and runs none of the app.
+  const policy = await read('/privacy', { 'accept-language': 'zh-CN' });
+  expect(policy).toMatchObject({ left: false, lang: 'zh', title: '隐私政策 - Inkstone', at: `${site}/privacy/zh` });
+  expect(policy.page).not.toMatch(/type="module"|id="root"/u);
+  expect(await read('/privacy/en', { 'accept-language': 'zh-CN' })).toMatchObject({ lang: 'en', title: 'Privacy - Inkstone', at: `${site}/privacy/en` });
   for (const path of ['/p/any', '/settings', '/docs/none', '/read/']) expect([path, (await read(path)).left]).toEqual([path, true]);
 
   expect(await (await crawler.ask('GET', '/robots.txt')).text()).toContain(`Sitemap: ${site}/sitemap.xml`);

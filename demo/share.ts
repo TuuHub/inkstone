@@ -11,7 +11,7 @@ import { readDoc, SHELF, type Doc } from '../src/client/docs.ts';
 import { AS_IT_IS } from '#core/server/reader.ts';
 import { keysOn } from '#ui/keys.ts';
 import { zh } from '#core/shared/words/zh.ts';
-import { drawDoc } from './page.tsx';
+import { drawDoc, drawPolicy } from './page.tsx';
 
 type Tongue = 'en' | 'zh';
 const PICTURE = '/share.png';
@@ -51,6 +51,12 @@ function openingOf({ title, parts }: Doc, tongue: Tongue): string {
   return said.replace(/[:：]$/u, '');
 }
 
+// --- The privacy policy -------------------------------------------------------------------
+
+/** Of this site alone: whoever runs Inkstone for themselves has their own to say. */
+const POLICY = /^\/privacy(?:\/(en|zh))?\/?$/u;
+const policyOf = (tongue: string) => `/privacy/${tongue}`;
+
 // --- What each page says ----------------------------------------------------------------
 
 interface Told { tongue: Tongue; title: string; about: string; /** Where it is found, null where it is not to be. */ at: string | null; more: string; body: string }
@@ -67,6 +73,16 @@ function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) =
   const site = { '@type': 'WebSite', '@id': `${origin}/#site`, name: NAME, url: `${origin}/`, inLanguage: ['en', 'zh'], publisher: MAKER };
 
   return (path, usual, mac) => {
+    const policy = POLICY.exec(path);
+    if (policy) {
+      const tongue = (policy[1] as Tongue | undefined) ?? usual;
+      const doc = readDoc(readFileSync(join(import.meta.dir, 'privacy', `${tongue}.md`), 'utf8'), { origin });
+      return {
+        tongue, title: `${doc.title} - ${NAME}`, about: (tongue === 'zh' ? 'Inkstone 演示站保存什么、保存多久，以及涉及哪些服务。' : 'What the Inkstone demo keeps, for how long, and which services are involved.'), at: `${origin}${policyOf(tongue)}`,
+        more: `${(['en', 'zh'] as const).map((one) => `<link rel="alternate" hreflang="${one}" href="${origin}${policyOf(one)}" />`).join('')}<link rel="alternate" hreflang="x-default" href="${origin}/privacy" />`,
+        body: drawPolicy({ tongue, doc, pathOf: policyOf, words: { language: named('Interface language', tongue), maker: named('An open-source project by {maker}', tongue), year: named('© {year} TuuHub', tongue).replace('{year}', '2026') } }),
+      };
+    }
     const [, asked, name = 'start'] = /^\/docs(?:\/(en|zh)(?=\/))?(?:\/([\w-]+))?\/?$/u.exec(path) ?? [];
     const tongue = (asked as Tongue | undefined) ?? usual;
     const { docs } = SAYS[tongue];
@@ -120,13 +136,15 @@ export const tongueOf = (request: Request): Tongue => (/\b(?:zh|en)\b/iu.exec(re
 const robots = (origin: string) => `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
 const sitemap = (origin: string) => {
   const page = (id: string, tongue: Tongue) => `<url><loc>${origin}${pathOf(id, tongue)}</loc>${(['en', 'zh'] as const).map((one) => `<xhtml:link rel="alternate" hreflang="${one}" href="${origin}${pathOf(id, one)}"/>`).join('')}</url>`;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${origin}/</loc></url>${IDS.flatMap((id) => [page(id, 'en'), page(id, 'zh')]).join('')}</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${origin}/</loc></url>${(['en', 'zh'] as const).map((one) => `<url><loc>${origin}${policyOf(one)}</loc></url>`).join('')}${IDS.flatMap((id) => [page(id, 'en'), page(id, 'zh')]).join('')}</urlset>\n`;
 };
 /** The manual takes a small part of the app, which is asked for at once. The rest is not, and is none of a reader's business. */
 const forReading = (page: string) => {
   const reader = /"(\/assets\/reader-[\w-]+\.js)"/u.exec(page)?.[1];
   return page.replace(/<link rel="(?:prefetch|later)"[^>]*>\s*/gu, '').replace('</head>', reader ? `<link rel="modulepreload" crossorigin href="${reader}" /></head>` : '</head>');
 };
+/** The policy runs nothing but what tells dark from light. */
+const forLooking = (page: string) => page.replace(/<script type="module"[^>]*><\/script>\s*|<link rel="(?:prefetch|later|modulepreload|manifest)"[^>]*>\s*/gu, '');
 /** For language models, which rather read a list than a page. */
 const llms = (origin: string, tell: (path: string, tongue: Tongue) => Told) => `# ${NAME}\n\n> ${SAYS.en.about}\n\n## Docs\n\n${IDS.map((id) => { const { title, about } = tell(pathOf(id, 'en'), 'en'); return `- [${title.replace(` - ${SAYS.en.docs}`, '')}](${origin}${pathOf(id, 'en')}): ${about}`; }).join('\n')}\n`;
 
@@ -144,11 +162,12 @@ export function shared(pages: Pages, origin: string): Pages {
       if (path === PICTURE) return new Response(Bun.file(join(import.meta.dir, 'share.png')), { headers: { ...headers, 'Cache-Control': 'public, max-age=86400' } });
       const file = plain[path];
       if (file) return new Response(file[1](), { headers: { ...headers, 'Content-Type': `${file[0]}; charset=utf-8`, 'Cache-Control': 'public, max-age=3600' } });
-      const answer = await pages.file(path, request, headers);
+      const policy = POLICY.test(path);
+      const answer = await pages.file(policy ? '/' : path, request, headers);
       if (!answer.ok || !answer.headers.get('content-type')?.startsWith('text/html')) return answer;
       const told = tell(path, tongueOf(request), /Mac|iPhone|iPad/u.test(request.headers.get('user-agent') ?? ''));
       const index = await pages.index();
-      const page = (path.startsWith('/docs') && told.at ? forReading(index) : index)
+      const page = (policy ? forLooking(index) : path.startsWith('/docs') && told.at ? forReading(index) : index)
         .replace(/<html lang="[^"]*"/u, `<html lang="${told.tongue}"`)
         .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(told.title)}</title>`)
         .replace(/<meta name="robots"[^>]*>/u, (tag) => (told.at ? '<meta name="robots" content="index, follow, max-image-preview:large" />' : tag))

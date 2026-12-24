@@ -286,7 +286,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
             </header>
             {whoIs(t('Optional'))}
             <Mistake>{at('all')}</Mistake>
-            <footer>{main(busy ? t('Opening') : t('Try it'))}<p>{t('A demo that only you see, deleted once you are away for {n} hour|A demo that only you see, deleted once you are away for {n} hours', { n: me.demo!.hours })}</p></footer>
+            <footer>{main(busy ? t('Opening') : t('Try it'))}<p>{t('No tracking. Your words stay yours')} <a href={`/privacy/${tongue}`} target="_blank" rel="noopener">{t('Privacy')}</a></p></footer>
           </>
         )}
         {step === 'you' && (

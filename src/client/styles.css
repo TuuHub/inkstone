@@ -1039,6 +1039,8 @@ a.use:hover { background: var(--hover); }
 .door-ask footer > .door-other { order: 2; border: var(--hair) solid var(--edge); color: var(--ink); font-weight: 500; }
 .door-ask footer > .door-less, .door-ask footer > .door-less:hover { height: 32px; padding: 0; background: none; font-size: 13px; }
 .door-ask footer > :is(p, div) { flex: 1 0 100%; order: 3; }
+.door-ask footer a { display: inline-block; margin-left: var(--space-1); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.door-ask footer a:hover { text-decoration-color: currentColor; }
 .door-less:hover { text-decoration: underline; text-underline-offset: 4px; }
 .door-ask [aria-disabled] { opacity: 0.55; cursor: default; }
 .door-ask :is(button, a):focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
