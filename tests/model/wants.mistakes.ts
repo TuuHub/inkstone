@@ -26,7 +26,7 @@ export default {
     { model: 'hooks.tear.ts', file: HOOKS, right: 'if (next.at > hook.told) this.db', wrong: 'if (next.at > hook.told && !next.event) this.db', finds: 'told-once' },
     { model: 'hooks.tear.ts', file: HOOKS, right: 'if (tries >= this.waits.length) return false;', wrong: 'if (tries > this.waits.length) return false;', finds: 'tried-as-often-as-it-says' },
 
-    { model: 'goback.tear.ts', file: LIVE, right: '      move(before, this.file);\n', wrong: '', finds: 'a-broken-copy-leaves-the-library' },
+    { model: 'goback.tear.ts', file: LIVE, right: '      move(this.before, this.file);\n', wrong: '', finds: 'a-broken-copy-leaves-the-library' },
     { model: 'goback.tear.ts', file: LIVE, right: '    carryOver(this.file, path);\n', wrong: '', finds: 'it-goes-by-a-new-name' },
   ],
 } satisfies Mistakes;
