@@ -194,17 +194,19 @@ export class Disk {
 
   /**
    * Records and the number they are true as of, together or not at all. `onward` fits what waits here to them, where
-   * they have an earlier part of it.
+   * they have an earlier part of it. `over`: what waited here and is in them now. Dropped by itself, a page that closes
+   * just then would open again as if it had never been made.
    */
-  saveRecords(sync: number, put: Snapshot[], gone: string[], { all = false, onward }: { all?: boolean; onward?: (entry: PendingTx) => PendingTx } = {}): Promise<void> {
+  saveRecords(sync: number, put: Snapshot[], gone: string[], { all = false, over = [], onward }: { all?: boolean; over?: string[]; onward?: (entry: PendingTx) => PendingTx } = {}): Promise<void> {
     return this.write(['records', 'meta', 'pending'], (tx) => {
       const records = tx.objectStore('records');
       if (all) records.clear();
       for (const snapshot of put) records.put(snapshot, `${snapshot.model}/${snapshot.record.id}`);
       for (const key of gone) records.delete(key);
       tx.objectStore('meta').put(sync, 'sync');
-      if (!onward) return;
       const pending = tx.objectStore('pending');
+      for (const id of over) pending.delete(id);
+      if (!onward) return;
       const waits = pending.getAll();
       waits.onsuccess = () => {
         for (const entry of waits.result as PendingTx[]) {

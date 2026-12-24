@@ -607,6 +607,28 @@ test('a text the server cannot take holds up no other', async () => {
   await settled(tab);
 });
 
+test('a page that closes just as the server has taken a change opens again with it', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const tab = await mine.open();
+  const id = await begin(tab);
+  await quiet();
+  // It is gone before it could put by what came of it.
+  let came = false;
+  const { disk } = tab.sync as unknown as { disk: { saveRecords: () => Promise<void> } };
+  disk.saveRecords = () => { came = true; return new Promise(() => undefined); };
+  tab.sync.update('post', id, { title: 'Two' });
+  await until(() => came, 'the answer');
+  await quiet();
+  mine.goOffline();
+  tab.kill();
+  const again = await mine.open();
+  expect(again.sync.posts.find((post) => post.id === id)!.title).toBe('Two');
+  mine.goOnline();
+  await settled(again);
+  expect(at.store.get('post', id).title).toBe('Two');
+});
+
 test('a line that died without a word is given up on', async () => {
   const at = await place();
   const mine = browser(at);
