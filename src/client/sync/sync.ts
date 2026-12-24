@@ -170,6 +170,8 @@ export class Sync {
   private kept = new Map<string, Keep>();
   private keptFirst: Promise<void> = Promise.resolve();
   private epochs = new Map<string, number>();
+  /** The texts the server had, the last time it said so, and this browser did not. */
+  private unseen = new Set<string>();
   private stuck = new Set<string>();
   private old = false;
   private shut = false;
@@ -183,6 +185,8 @@ export class Sync {
 
   private socket: WebSocket | null = null;
   private greeted = false;
+  /** Whether the server has said since this page opened what it has. */
+  private heard = false;
   private heardAt = 0;
   private buffered = 0;
   private pinged = false;
@@ -201,8 +205,9 @@ export class Sync {
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
     // Before the texts that it speaks of, as those may only become more.
     const whole = await sync.disk.get<Whole | null>('whole');
-    const [records, pending, bodies, last, db, known] = await Promise.all([
+    const [records, pending, bodies, last, db, known, unseen] = await Promise.all([
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'),
+      sync.disk.get<string[]>('unseen'),
     ]);
     // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
     // say that it was put back.
@@ -218,6 +223,7 @@ export class Sync {
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
     for (const meta of bodies) { sync.meta.set(meta.body, meta); sync.disk.trust(meta); }
     sync.lastSync = last ?? 0;
+    sync.unseen = new Set(unseen);
     sync.disk.onTrouble = () => sync.changed();
     // With a line it is the server's word that counts.
     sync.disk.onWriting = () => { if (!sync.greeted) sync.changed(); };
@@ -557,6 +563,18 @@ export class Sync {
         this.letGo(body);
       },
     };
+  }
+
+  /**
+   * Whether an open text only looks empty: others wrote in it, and none of that has come yet. Until the server says
+   * what it has, that holds for one it had more of the last time, and for any whose post it knows and this browser never read.
+   */
+  awaits(body: string): boolean {
+    const text = this.texts.get(body);
+    const meta = this.meta.get(body);
+    if (!text?.ready || text.level || meta?.rev || isDirty(meta) || text.doc.store.clients.size) return false;
+    if (this.revisions[body] || (!this.heard && this.unseen.has(body))) return true;
+    return this.status === 'starting' && !meta && this.base.post.has(postOfBody(body));
   }
 
   /** The texts this browser has, each with the revision it stands at; null while it is ahead of the server. */
@@ -1026,11 +1044,13 @@ export class Sync {
     this.upTo = 0;
     void this.disk.saveWhole(whole, () => this.whole === whole);
   }
+  /** Each text that a post could have. */
+  private bodies = (): string[] => [...this.base.post.values()].flatMap((post) => langsOf(post as unknown as Post).map((lang) => bodyId(post as unknown as Post, lang)));
   /** What the server is told of that. Now and then it has to say all, whatever is thought to be here. */
   private known(): { whole: number; lacks: string[] } | null {
     const { whole } = this;
     if (whole?.run !== this.run || !(Math.abs(Date.now() - whole.at) < DAY_MS)) return null;
-    const lacks = [...this.base.post.values()].flatMap((post) => langsOf(post as unknown as Post).map((lang) => bodyId(post as unknown as Post, lang))).filter((body) => !this.meta.get(body)?.rev);
+    const lacks = this.bodies().filter((body) => !this.meta.get(body)?.rev);
     return lacks.length > LACKS ? null : { whole: whole.rev, lacks };
   }
 
@@ -1047,6 +1067,9 @@ export class Sync {
         if (!library || this.db || this.lastSync || this.old || this.shut) return;
         this.reach = library.reach;
         this.takeAll(library);
+        // Which of them have a text only the line says.
+        this.unseen = new Set(this.bodies());
+        void this.disk.set('unseen', [...this.unseen]);
         this.changed(...MODELS);
       }).catch(() => undefined).finally(() => { this.beginning = null; });
   }
@@ -1301,6 +1324,7 @@ export class Sync {
     this.revisions = whole ? { ...Object.fromEntries([...this.meta.values()].flatMap(({ body, rev }) => (rev ? [[body, rev]] : []))), ...bodies } : bodies;
     this.upTo = Object.values(bodies).reduce((last, rev) => Math.max(last, rev), whole);
     this.greeted = true;
+    this.heard = true;
     // What they may see may change from now on, and the server knows what this page was told of that.
     this.reach = undefined;
     this.tries = 0;
@@ -1317,6 +1341,9 @@ export class Sync {
     const stale = new Set(Object.entries(bodies).filter(([body, rev]) => (this.meta.get(body)?.rev ?? 0) < rev).map(([body]) => body));
     for (const meta of this.meta.values()) if (isDirty(meta)) stale.add(meta.body);
     this.behind = new Set([...stale].filter((body) => !this.texts.has(body)));
+    const unseen = [...stale].filter((body) => !this.meta.get(body)?.rev);
+    if (unseen.length || this.unseen.size) void this.disk.set('unseen', unseen);
+    this.unseen = new Set(unseen);
     this.asked.clear();
     const unpacking = this.unpacking = {};
     void this.unpack().catch(() => undefined).finally(() => {
