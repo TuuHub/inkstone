@@ -1,5 +1,5 @@
 ---
-title: Bea and Neil Are Getting Married
+title: Emma and Neil Are Getting Married
 excerpt: When, where, and who sits next to whom. Only people with the address see this page.
 instead: true
 ---
@@ -22,11 +22,11 @@ No hotel, just one long table on the grass. We want you there. **Please bring no
 
 | Seat | Who | Note |
 | --- | --- | --- |
-| The middle | Bea and Neil | Phones are with Mags |
-| Next to Bea | Dot | Kept free for twenty-six years. Nobody else sits here |
+| The middle | Emma and Neil | Phones are with Kate |
+| Next to Emma | Grace | Kept free for twenty-six years. Nobody else sits here |
 | Next to Neil | His brother | Mask on, please, or we toast the wrong one |
 | By the kitchen | Both mothers | They will want to make noodles |
-| On the aisle | Mags | Does the crying. Brings her own tissues |
+| On the aisle | Kate | Does the crying. Brings her own tissues |
 | Under the table | The witness | Fish only |
 
 ## Getting there

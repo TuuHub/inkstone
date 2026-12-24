@@ -5,17 +5,21 @@ import { NEW_SETTINGS, type SettingsFields, type SpaceFields, type TagFields } f
 import type { Song } from '#core/shared/outside.ts';
 import type { Says } from '#core/shared/says.ts';
 
-/** Those who write along in the public demo: colleague.ts. Wren in the paper, the three friends in the case. */
+/** Those who write along in the public demo: colleague.ts. Wren in the paper, the three friends in the case, and two out of the text that everybody begins with. */
 export const WREN = 'p_0e4a7c52-6b1d-4f38-9c27-5a8e13d0b964';
-export const BEA = 'p_3c1f9a40-7d25-4e8b-a6f1-92b7e04d5c18';
-export const DOT = 'p_8e62b7d1-05f4-4a39-b8c0-1d73f6a2e945';
-export const MAGS = 'p_b57d0e2c-9a83-4c16-8f4e-60c9d1b3a7f2';
+export const EMMA = 'p_3c1f9a40-7d25-4e8b-a6f1-92b7e04d5c18';
+export const GRACE = 'p_8e62b7d1-05f4-4a39-b8c0-1d73f6a2e945';
+export const KATE = 'p_b57d0e2c-9a83-4c16-8f4e-60c9d1b3a7f2';
+export const FERRYMAN = 'p_cf3f9b60-1de6-4de5-ac62-353023375349';
+export const TRAVELLER = 'p_003f3e98-25c6-4f24-9796-92c56b8a769a';
 /** Their names say it wherever they stand: at the caret, in the margin, on the face. */
 export const PLAYED: Record<string, { author: string; zh: string; en: string; email: string; avatar: string }> = {
   [WREN]: { author: 'demo-wren', zh: 'Wren', en: 'Wren', email: 'wren@example.com', avatar: '/face/7.svg' },
-  [BEA]: { author: 'demo-bea', zh: '桃子', en: 'Bea', email: 'bea@example.com', avatar: '/face/18.svg' },
-  [DOT]: { author: 'demo-dot', zh: '可乐', en: 'Dot', email: 'dot@example.com', avatar: '/face/66.svg' },
-  [MAGS]: { author: 'demo-mags', zh: '年糕', en: 'Mags', email: 'mags@example.com', avatar: '/face/72.svg' },
+  [EMMA]: { author: 'demo-emma', zh: '小雅', en: 'Emma', email: 'emma@example.com', avatar: '/face/18.svg' },
+  [GRACE]: { author: 'demo-grace', zh: '嘉宁', en: 'Grace', email: 'grace@example.com', avatar: '/face/66.svg' },
+  [KATE]: { author: 'demo-kate', zh: '晓琳', en: 'Kate', email: 'kate@example.com', avatar: '/face/72.svg' },
+  [FERRYMAN]: { author: 'demo-ferryman', zh: '船夫', en: 'Mom', email: 'ferryman@example.com', avatar: '/face/31.svg' },
+  [TRAVELLER]: { author: 'demo-traveller', zh: '金陵人', en: 'Emerson', email: 'traveller@example.com', avatar: '/face/44.svg' },
 };
 export const nameOf = (id: string, lang: 'zh' | 'en'): string => (lang === 'zh' ? `${PLAYED[id]!.zh}（演示）` : `${PLAYED[id]!.en} (demo)`);
 
@@ -24,7 +28,7 @@ export const authorsHere = (lang: 'zh' | 'en'): SettingsFields['authors'] => [
   { id: 'demo-yan', name: OWNER_HERE[lang], url: '', avatar: '', bio: lang === 'zh' ? '写去过的地方和做过的菜。' : 'Writes about places and dinners.', person: 'owner' },
   { id: 'demo-moss', name: 'Moss Keller', url: 'https://example.com/moss', avatar: '', bio: lang === 'zh' ? '每周三跑步。' : 'Runs on Wednesdays.' },
 ];
-export const OWNER_HERE = { zh: '阿檐', en: 'Yan', email: 'yan@example.com', avatar: 'cat-face.jpg' };
+export const OWNER_HERE = { zh: '林妍', en: 'Yan', email: 'yan@example.com', avatar: 'cat-face.jpg' };
 
 /** By the folder their posts are in. `en`: its name for whoever reads English. */
 export const SPACES: Record<string, { id: string; en?: string; set: Partial<SpaceFields> }> = {
@@ -84,8 +88,10 @@ export const SONGS: Song[] = [{
   url: 'https://music.apple.com/us/album/24-pr%C3%A9ludes-op-28-no-15-in-d-flat-major-sostenuto-raindrop/1481992380?i=1481992568',
 }];
 
-/** Whoever comes in for the first time begins in this one, with three others writing in it. `demo-start` says what Inkstone does. */
-export const FIRST = 'demo-case';
+/** Whoever comes in for the first time begins in this one, which they know from the first page (demo/landing/words.ts). `demo-start` says what Inkstone does. */
+export const FIRST = 'demo-lake';
+/** The longest one, with three others writing in it. */
+export const CASE = 'demo-case';
 
 /** What an agent does once everything is there, as it would over MCP. */
 export const AGENT = 'Drizzle';
@@ -114,8 +120,10 @@ export const AGENT_DOES: { by?: string; spoken?: 'zh' | 'en'; name: string; argu
     { find: 'It was the install.', replace: 'It was the install, which took half of the time.', why: 'The chart has the number, and it is worth saying once' },
     { find: 'The same machine, median of ten runs', replace: 'The same machine, median of ten runs before and ten after' },
   ] } },
-  { spoken: 'zh', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '老周百分之一百二十出轨了。', replace: '老周有事瞒着桃子。', why: '现有证据只能证明他说谎，还不能证明出轨' }] } },
-  { spoken: 'en', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'Neil is a hundred and twenty per cent cheating.', replace: 'Neil is hiding something from Bea.', why: 'So far the evidence shows that he lies, not that he cheats' }] } },
+  { spoken: 'zh', name: 'suggest_edits', arguments: { post: CASE, edits: [{ find: '老周百分之一百二十出轨了。', replace: '老周有事瞒着小雅。', why: '现有证据只能证明他说谎，还不能证明出轨' }] } },
+  { spoken: 'en', name: 'suggest_edits', arguments: { post: CASE, edits: [{ find: 'Neil is a hundred and twenty per cent cheating.', replace: 'Neil is hiding something from Emma.', why: 'So far the evidence shows that he lies, not that he cheats' }] } },
+  { spoken: 'zh', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '独往湖心亭', replace: '同往湖心亭', why: '舟中人有两三粒，不止他一个' }] } },
+  { spoken: 'en', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'I lived alone', replace: 'I lived near Mom', why: 'His washing was done out of the house, so somebody did it' }] } },
   { spoken: 'zh', name: 'publish_post', arguments: { post: 'demo-build', note: '有两处小建议，看过就可以发。' } },
   { spoken: 'en', name: 'publish_post', arguments: { post: 'demo-build', note: 'Two small suggestions. Otherwise ready.' } },
 ];
@@ -128,22 +136,24 @@ export const AGENT_ASKS = [
 ];
 /** What was said in the margin before the visitor came: who, and what the others answered. */
 export const THREADS: { post: string; spoken: 'zh' | 'en'; on: string; says: [first: [by: string, text: string], ...answers: [by: string, text: string][]] }[] = [
-  { post: FIRST, spoken: 'zh', on: '只有葱油味', says: [[BEA, '他说过他对葱过敏。'], [DOT, '可能是隔壁工位的葱。'], [MAGS, '可乐，你怎么总帮他说话？']] },
-  { post: FIRST, spoken: 'zh', on: '二十六年前的事', says: [[MAGS, '老周今年二十八。二十六年前他两岁，能有什么事？'], [DOT, '早熟。']] },
-  { post: FIRST, spoken: 'zh', on: '戴的人是可乐。', says: [[MAGS, '这一行是谁划掉的？']] },
-  { post: FIRST, spoken: 'en', on: 'He smells of spring onions.', says: [[BEA, 'He told me he was allergic.'], [DOT, 'It could be the person at the next desk.'], [MAGS, 'Dot, why do you always take his side?']] },
-  { post: FIRST, spoken: 'en', on: 'What happened twenty-six years ago', says: [[MAGS, 'Neil is twenty-eight. He was two. What can have happened?'], [DOT, 'He was an early developer.']] },
-  { post: FIRST, spoken: 'en', on: 'It was Dot.', says: [[MAGS, 'Who struck this out?']] },
-  { post: FIRST, spoken: 'zh', on: '因为他平时戴口罩', says: [[MAGS, '两个月，没认出自己的脸？'], [DOT, '面太好吃，他没抬过头。']] },
-  { post: FIRST, spoken: 'en', on: 'because of the mask', says: [[MAGS, 'Two months, and he did not know his own face?'], [DOT, 'The noodles are that good. He never looked up.']] },
-  { post: 'demo-letter', spoken: 'zh', on: '不开门，也不肯签名', says: [[MAGS, '302 很可疑。我申请立案。'], [BEA, '你先把上一个案子的面吃完。']] },
-  { post: 'demo-letter', spoken: 'zh', on: '字迹比较用力', says: [[BEA, '八次。他说他在加班。']] },
-  { post: 'demo-letter', spoken: 'en', on: "Won't open the door, won't sign", says: [[MAGS, '302 looks suspicious. I want to open a case.'], [BEA, 'Finish the noodles from the last one first.']] },
-  { post: 'demo-letter', spoken: 'en', on: 'She pressed rather hard.', says: [[BEA, 'Eight times. He told me he was working late.']] },
-  { post: 'demo-invite', spoken: 'zh', on: '负责哭，纸巾自备', says: [[MAGS, '为什么我坐过道，猫坐桌子底下？它离鱼更近。'], [BEA, '它按过爪印，你没有。']] },
-  { post: 'demo-invite', spoken: 'zh', on: '空了二十六年，谁也不许坐', says: [[DOT, '我先去煮碗面。'], [MAGS, '她又哭了。']] },
-  { post: 'demo-invite', spoken: 'en', on: 'Does the crying. Brings her own tissues', says: [[MAGS, 'Why am I on the aisle and the cat under the table? It is closer to the fish.'], [BEA, 'The cat signed. You did not.']] },
-  { post: 'demo-invite', spoken: 'en', on: 'Kept free for twenty-six years. Nobody else sits here', says: [[DOT, 'I have to go and make some noodles.'], [MAGS, 'She is crying again.']] },
+  { post: FIRST, spoken: 'zh', on: '舟中人两三粒', says: [[FERRYMAN, '两三粒，哪一粒是我？'], [TRAVELLER, '在划船的那粒。']] },
+  { post: FIRST, spoken: 'en', on: 'three for society', says: [[FERRYMAN, 'Three chairs, and I always stood.'], [TRAVELLER, 'I was in the third one. Sorry.']] },
+  { post: CASE, spoken: 'zh', on: '只有葱油味', says: [[EMMA, '他说过他对葱过敏。'], [GRACE, '可能是隔壁工位的葱。'], [KATE, '嘉宁，你怎么总帮他说话？']] },
+  { post: CASE, spoken: 'zh', on: '二十六年前的事', says: [[KATE, '老周今年二十八。二十六年前他两岁，能有什么事？'], [GRACE, '早熟。']] },
+  { post: CASE, spoken: 'zh', on: '戴的人是嘉宁。', says: [[KATE, '这一行是谁划掉的？']] },
+  { post: CASE, spoken: 'en', on: 'He smells of spring onions.', says: [[EMMA, 'He told me he was allergic.'], [GRACE, 'It could be the person at the next desk.'], [KATE, 'Grace, why do you always take his side?']] },
+  { post: CASE, spoken: 'en', on: 'What happened twenty-six years ago', says: [[KATE, 'Neil is twenty-eight. He was two. What can have happened?'], [GRACE, 'He was an early developer.']] },
+  { post: CASE, spoken: 'en', on: 'It was Grace.', says: [[KATE, 'Who struck this out?']] },
+  { post: CASE, spoken: 'zh', on: '因为他平时戴口罩', says: [[KATE, '两个月，没认出自己的脸？'], [GRACE, '面太好吃，他没抬过头。']] },
+  { post: CASE, spoken: 'en', on: 'because of the mask', says: [[KATE, 'Two months, and he did not know his own face?'], [GRACE, 'The noodles are that good. He never looked up.']] },
+  { post: 'demo-letter', spoken: 'zh', on: '不开门，也不肯签名', says: [[KATE, '302 很可疑。我申请立案。'], [EMMA, '你先把上一个案子的面吃完。']] },
+  { post: 'demo-letter', spoken: 'zh', on: '字迹比较用力', says: [[EMMA, '八次。他说他在加班。']] },
+  { post: 'demo-letter', spoken: 'en', on: "Won't open the door, won't sign", says: [[KATE, '302 looks suspicious. I want to open a case.'], [EMMA, 'Finish the noodles from the last one first.']] },
+  { post: 'demo-letter', spoken: 'en', on: 'She pressed rather hard.', says: [[EMMA, 'Eight times. He told me he was working late.']] },
+  { post: 'demo-invite', spoken: 'zh', on: '负责哭，纸巾自备', says: [[KATE, '为什么我坐过道，猫坐桌子底下？它离鱼更近。'], [EMMA, '它按过爪印，你没有。']] },
+  { post: 'demo-invite', spoken: 'zh', on: '空了二十六年，谁也不许坐', says: [[GRACE, '我先去煮碗面。'], [KATE, '她又哭了。']] },
+  { post: 'demo-invite', spoken: 'en', on: 'Does the crying. Brings her own tissues', says: [[KATE, 'Why am I on the aisle and the cat under the table? It is closer to the fish.'], [EMMA, 'The cat signed. You did not.']] },
+  { post: 'demo-invite', spoken: 'en', on: 'Kept free for twenty-six years. Nobody else sits here', says: [[GRACE, 'I have to go and make some noodles.'], [KATE, 'She is crying again.']] },
 ];
 export const GUEST = {
   post: 'demo-note-lines',

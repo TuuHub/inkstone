@@ -7,7 +7,7 @@ at: 2026-12-16T11:00:00+08:00
 follows: meeting
 facts:
   - { name: 时间, value: 2026 年 12 月 16 日 }
-  - { name: 出席, value: 阿檐、Moss、Wren }
+  - { name: 出席, value: 林妍、Moss、Wren }
 ---
 
 ## 议题
@@ -24,4 +24,4 @@ facts:
 
 - [x] Wren：把旧地址列成一张表
 - [ ] Moss：手机上的字号，周五前
-- [ ] 阿檐：写更新说明
+- [ ] 林妍：写更新说明
