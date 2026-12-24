@@ -52,7 +52,7 @@ const config = JSON.parse(readFileSync(join(folder, 'config.json'), 'utf8')) as 
 writeFileSync(join(folder, 'config.json'), JSON.stringify({ ...config, preview: `http://localhost:${site.port}/preview` }));
 const { app, server } = start(
   readConfig({ PORT: String(port), ORIGIN: origin, SITE_HOOK: `http://localhost:${site.port}/hook`, SITE_TOKEN: 'secret', UNSPLASH_ACCESS_KEY: 'photo-key', UNSPLASH_ADDRESS: `http://localhost:${site.port}/unsplash` }, folder),
-  { db: openDatabase(':memory:'), dist, times: { every: 40, late: 400 }, reach: { waits: [20, 20], send: async (url, headers, body) => { ears.push({ url, headers, body }); return ear(url, body); } } },
+  { db: openDatabase(':memory:'), dist, times: { every: 40, late: 400 }, reach: { waits: [20, 20], send: async (url, headers, body) => { ears.push({ url, headers, body: String(body) }); return ear(url, String(body)); } } },
 );
 let cookie = '';
 

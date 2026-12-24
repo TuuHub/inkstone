@@ -19,6 +19,8 @@ export interface Line {
   many: boolean;
   /** Which text is open there. */
   here: Whereabouts | null;
+  /** Until when somebody is taken to be looking at it. */
+  awake: number;
   /** `later`: it may wait a moment for more to go with it. Nothing that is sent after it comes before it. */
   send(message: string | Uint8Array, later?: boolean): void;
   close(code: number, reason?: string): void;

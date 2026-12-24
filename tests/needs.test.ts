@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from 'bun:test';
 
-import { byNeed, countOf, gather, wholes, type Among } from '../src/client/needs.ts';
+import { byNeed, countOf, gather, wholes, type Among } from '#core/shared/needs.ts';
 import { dayOf, hasNews, isBack, isDeferred, NEW, NEW_POST, outward, readFields, type Post, type Remark } from '#core/shared/model.ts';
 
 const post = (id: string, set: Partial<Post> = {}) => ({ ...NEW.post, id, createdAt: '2026-05-01T00:00:00Z', updatedAt: '2026-05-01T00:00:00Z', ...set }) as Post;

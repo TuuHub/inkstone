@@ -6,7 +6,7 @@ Press **Publish** at the top right, or `⌘⇧P`. Until then nobody else can rea
 
 Under the title a draft says **Idea**, **Writing**, **Revising** or **Ready**. Press the word to change it, or press `S` on a post in a list. **Drafts** is sorted by it, with what is ready on top.
 
-**Defer**, or `D`, takes a draft out of the way until a day you choose, or with no date. On its day it is back among the drafts and in **For you**. Its status stays as it was.
+**Defer**, or `D`, takes a draft out of the way until a day you choose, or with no date. On its day it is back among the drafts and in **For you**, and you can be [reminded](remind.md). Its status stays as it was.
 
 To do without these steps, press the word and choose **Turn off status**. That goes for the whole space, whose drafts are just drafts then and can still be deferred. To have them back, go to **Settings** › **Writing**, or to the [settings of the space](notes.md#space-settings).
 

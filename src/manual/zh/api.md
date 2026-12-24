@@ -118,6 +118,20 @@ parent.postMessage('inkstone:ready', editor);
 
 请在十秒内返回任意 2xx。否则会在大约十分钟里再试四次，`webhook-id` 不变，可以用它认出已经收到过的事件。
 
+### 提醒
+
+[提醒](remind.md)里的地址，收到的是在等某个人处理的事，签名和重试的办法相同：
+
+```json
+{
+  "type": "reminder",
+  "timestamp": "2026-05-01T01:00:03.000Z",
+  "data": { "kind": "comment", "title": "《初雨》", "body": "Ada 的新批注", "url": "https://write.example.com/p/…" }
+}
+```
+
+`kind` 是 `due`、`comment`、`agent`、`late`（定时发布没能发出去）或 `test`。`title` 和 `body` 用那个人在 Inkstone 里选的语言写。
+
 ## 朗读
 
 能听的文章，每种有朗读的语言都带着 `audio`：

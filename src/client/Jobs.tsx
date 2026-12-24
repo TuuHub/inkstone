@@ -7,7 +7,7 @@ import { sentence, t } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { titleOf } from './library.tsx';
 import { ByMark } from './Marks.tsx';
-import type { Whole } from './needs.ts';
+import type { Whole } from '#core/shared/needs.ts';
 import { go, to } from './route.ts';
 import { ago, Button, Menu, Pop, say } from './ui/ui.tsx';
 

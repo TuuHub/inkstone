@@ -313,6 +313,12 @@ export class Sync {
   /** Where this page is. Told again when the line is back. */
   tellHere(here: Whereabouts): void { if (this.greeted) this.send(JSON.stringify({ type: 'here', ...here })); }
 
+  /** Whether somebody looks at this page. False when there is no line to say it by. */
+  tellAwake(here: { is: boolean; zone: string; tongue: string }): boolean {
+    if (this.greeted) this.send(JSON.stringify({ type: 'awake', ...here }));
+    return this.greeted;
+  }
+
   private say(turned: Turned): void { for (const listener of this.news) listener(turned); }
 
   /** Somebody else changed a text. */

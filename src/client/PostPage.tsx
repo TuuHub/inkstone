@@ -33,7 +33,7 @@ import { Setup } from './paper/Setup.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
-import { go, leaveTo, Link, to } from './route.ts';
+import { go, leaveTo, Link, to, useHash } from './route.ts';
 import { Share, Sharers, useShared } from './Share.tsx';
 import { SpeechPanel } from './SpeechPanel.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
@@ -270,6 +270,13 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // Somebody came here for one of them. It is there once the text is.
   const [wanted, setWanted] = React.useState<string | null>(null);
   React.useEffect(() => { const remark = takeThread(post.id); if (remark) setWanted(remark); }, [post.id, body]);
+  // Or by the address in a reminder, which then goes, so that it can lead here again.
+  const hash = useHash();
+  React.useEffect(() => {
+    if (!hash.startsWith('comment-')) return;
+    setWanted(hash.slice(8));
+    go(to.text(post, lang), 'replace');
+  }, [hash]);
   const come = useLatest((remark: string) => { setWanted(null); goTo(remark); });
   React.useEffect(() => { if (wanted && editor && threads.some(({ first }) => first.id === wanted)) come(wanted); }, [wanted, editor, threads, come]);
   const seeing: Seeing = { publish: () => setPublishing(true), answer: (remark, at) => (at === body ? goTo(remark) : openAt(post, at, remark)), look: () => setCalled((n) => n + 1) };

@@ -20,6 +20,7 @@ import { late } from '../sync/renew.ts';
 import { sure } from '#ui/Over.tsx';
 import { ago, Button, Dialog, Menu, Pop, say } from '../ui/ui.tsx';
 import { linkCheck, newAuthor } from './Authors.tsx';
+import { forgetHere } from '../reminders.ts';
 import { failed } from './parts.tsx';
 
 const LEAST_PASSWORD = 8;
@@ -126,7 +127,8 @@ export function Account() {
     if (waits && !await sure(t('Sign out?'), t('Sign out'), t('Some changes are not synced yet and will be lost'))) return;
     // Invited by a link that is good once, and with nothing to come back with.
     if (person && seen && !person.password && !passkeys.length && !await sure(t('Sign out?'), t('Sign out'), t('You have no way to sign in yet, so you would need a new link'))) return;
-    void api.logout().catch(() => undefined).then(() => sync.signOut()).then(() => {
+    // While they still are who they are: whoever comes next in this browser is somebody else.
+    void forgetHere().catch(() => undefined).then(api.logout).catch(() => undefined).then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
       forgetPrefs();
       forgetPlaces();

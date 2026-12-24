@@ -9,7 +9,7 @@ import type { Glimpse } from './glimpses.ts';
 import { Icon } from '#ui/icons.tsx';
 import { Jobs } from './Jobs.tsx';
 import { allows, titleOf, useGlimpses, usePosts, useTags, useToday, useWorld } from './library.tsx';
-import { byNeed, wholes, type Need } from './needs.ts';
+import { byNeed, wholes, type Need } from '#core/shared/needs.ts';
 import { Head, useLarge } from './Head.tsx';
 import { byDay, dateOf, Dot, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, StandingMark, useStanding } from './parts.tsx';
 import { usePrefs } from './prefs.ts';

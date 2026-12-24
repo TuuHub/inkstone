@@ -133,6 +133,8 @@ export type FromClient =
   | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number; reach?: string; whole?: number; lacks?: string[]; many?: boolean }
   | { type: 'ping' }
   | ({ type: 'here' } & Whereabouts)
+  /** Whether somebody looks at the page, said again while they do, and by which clock and in which language they live. */
+  | { type: 'awake'; is: boolean; zone: string; tongue: string }
   | { type: 'tx'; tx: Tx };
 
 /** All there is at once. `gone` is there when this library was put back to an older copy of itself: what was deleted on purpose. */

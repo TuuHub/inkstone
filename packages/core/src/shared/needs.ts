@@ -1,7 +1,8 @@
-// What waits for a yes, an answer or a look, by post. How it is said is in Waiting.tsx.
+// What waits for a yes, an answer or a look, by post. For the page that shows it and for
+// the server that reminds of it: they must not differ. How it is said is in Waiting.tsx.
 
-import type { Permission } from '#core/shared/may.ts';
-import { isBack, isPerson, type Job, type Post, type Remark, type Unread } from '#core/shared/model.ts';
+import type { Permission } from './may.ts';
+import { isBack, isPerson, type Job, type Post, type Remark, type Unread } from './model.ts';
 
 /** An agent, a guest who goes by any name they like, or somebody else who writes here. `by`: as the log has them. */
 export interface Caller { by: string; name: string; guest: boolean }

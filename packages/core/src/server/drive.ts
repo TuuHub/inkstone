@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import type { Database } from './db.ts';
+import { NOT_COPIED, type Database } from './db.ts';
 import { DriveRefusal } from './refusal.ts';
 import { bucketFrom } from './s3.ts';
 
@@ -533,5 +533,5 @@ export function copyDatabase(db: Database, to: string): void {
   if (whole) copyFileSync(from, to, constants.COPYFILE_FICLONE);
   else db.query('VACUUM INTO ?').run(to);
   const copy = new sqlite.Database(to);
-  try { copy.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON; DELETE FROM speech_keys; DELETE FROM locked_keys;'); } finally { copy.close(); }
+  try { copy.exec(`PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON; ${NOT_COPIED}`); } finally { copy.close(); }
 }
