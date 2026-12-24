@@ -9,8 +9,8 @@
 .rooms-me { display: grid; flex: none; place-items: center; width: var(--size-l); height: var(--size-l); border-radius: 50%; }
 
 .rooms { --edge: var(--space-6); padding: var(--space-4) 0 var(--space-16); }
-.rooms-row { display: flex; align-items: flex-start; gap: var(--space-4); padding: 0 var(--edge); }
-.rooms-column { display: flex; flex: 1 1 0; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.rooms-row { display: flex; align-items: flex-start; justify-content: center; gap: var(--space-4); padding: 0 var(--edge); }
+.rooms-column { display: flex; flex: 1 1 0; flex-direction: column; gap: var(--space-4); min-width: 0; max-width: 420px; }
 
 .room { position: relative; min-width: 0; }
 .room-sheet { position: relative; padding: var(--space-2); border-radius: var(--radius-l); background: var(--page); box-shadow: var(--shadow-edge); }
@@ -20,59 +20,61 @@
 .room[data-sort='after']::after { inset-block: auto calc(var(--space-2) * -1); }
 
 /* Icon, sign, number and day stand in one column, and all names in the next. */
-.room-head, .room-row { --mark: 20px; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-s); }
+.room-head, .room-row, .room-new { --mark: 20px; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-s); }
 .room-head { position: relative; height: var(--size-finger); }
-.room-head h2 { min-width: 0; font: var(--font-row); font-weight: 600; color: var(--ink); }
+.room-head h2 { flex: 1; min-width: 0; font: var(--font-row); font-weight: 600; color: var(--ink); }
 .room-head h2 > a { display: flex; align-items: center; gap: var(--space-2); }
 .room-head h2 > a > .row-label { flex: 0 1 auto; }
 .room-head h2 > a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .room-head h2 > a:focus-visible { outline: 0; }
 .room-head :is(.icon, .emoji):first-child { flex: none; width: var(--mark); text-align: center; }
 .room-head h2 .icon { height: var(--icon); color: var(--ink-2); }
-.room-count { color: var(--ink-3); font: var(--font-ui); font-variant-numeric: tabular-nums; }
-.room-does { position: relative; z-index: 1; display: flex; margin-left: auto; margin-right: calc(var(--space-1) * -1); }
+.room-does { position: relative; z-index: 1; display: flex; margin-right: calc(var(--space-1) * -1); }
 .room-does .button { color: var(--ink-3); }
 .room-does .button:is(:hover, [aria-expanded='true']) { color: var(--ink); }
 /* The field lies over the whole line, its sign and letters where they will stay. */
 .room-head > .side-naming { flex: 1; gap: var(--space-2); width: auto; height: var(--size-l); margin: 0 calc(var(--space-1) * -1); padding: 0 var(--space-1); }
 .room-head > .side-naming .side-mark { width: var(--mark); }
 
-.room-row { position: relative; align-items: flex-start; padding-block: 6px; }
-.room-line { display: flex; align-items: center; gap: var(--space-2); }
-.room-line > h3 { flex: 1; min-width: 0; }
+.room-row { position: relative; min-height: var(--size-l); }
+@media (hover: none) { .room-row { min-height: var(--size-finger); } .room-list[data-tells] .room-row { padding-block: var(--space-2); } }
 @media (hover: hover) {
-  :root:not([data-keyed]) :is(.room-row, .room-head:not(:has(.side-naming))):hover, .room-others a:hover, .room-new:hover { background: var(--hover); }
-  .room-does [aria-haspopup] { opacity: 0; }
-  .room-head:is(:hover, :focus-within) .room-does [aria-haspopup], .room-does [aria-expanded='true'] { opacity: 1; }
+  :root:not([data-keyed]) :is(.room-row, .room-head:not(:has(.side-naming))):hover, .room-others a:hover { background: var(--hover); }
+  /* What can be done with a space is there for whoever comes to it. */
+  .room-does { opacity: 0; }
+  .room:is(:hover, :focus-within) .room-does, .room-does:has([aria-expanded='true']) { opacity: 1; }
 }
 :is(.room-row, .room-head):is([data-opened], :has(a:focus-visible, [aria-expanded='true'])) { background: var(--hover); }
 .room-row:active { background: var(--press); }
 .room-row[data-drop='in'] { background: var(--press); box-shadow: var(--shadow-focus); }
-.room-mark { display: grid; flex: none; justify-items: center; width: var(--mark); min-height: 20px; align-content: center; font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.room-row .dot { --icon: 14px; }
+.room-mark { display: grid; flex: none; place-content: center; width: var(--mark); height: 20px; font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.room-row .dot { --icon: 14px; flex: none; }
 .room-text { flex: 1; min-width: 0; }
 .room-text h3 { font: var(--font-row); color: var(--ink); }
 .room-text h3 > a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room-text h3 > a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .room-text h3 > a:focus-visible { outline: 0; }
-.room-text p { overflow: hidden; font: var(--font-ui); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; min-height: 20px; transition: opacity var(--slow); }
+.room-text p { overflow: hidden; min-height: 20px; font: var(--font-ui); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; transition: opacity var(--slow); }
 .room-text p[data-unread] { opacity: 0; }
 .room-text :is(a, p) { unicode-bidi: plaintext; text-align: match-parent; }
-.room-needs { position: relative; z-index: 1; display: flex; flex: none; align-items: center; height: 20px; }
-.room-cover { --round: var(--radius-s); flex: none; width: 60px; height: 40px; border-radius: 6px; background: var(--hover); object-fit: cover; outline: var(--hair) solid var(--line); outline-offset: calc(var(--hair) * -1); }
+.room-list[data-tells] .room-row { align-items: flex-start; padding-block: 6px; }
+.room-others a { display: flex; align-items: center; height: var(--size-l); padding: 0 var(--space-2) 0 calc(20px + var(--space-4)); border-radius: var(--radius-s); font: var(--font-ui); color: var(--ink-3); }
 /* A note has nothing before its name, so that it begins under the sign of its space. */
-.room-others a, .room-new { display: flex; align-items: center; height: var(--size-l); border-radius: var(--radius-s); font: var(--font-ui); color: var(--ink-3); }
-.room-others a { padding: 0 var(--space-2) 0 calc(20px + var(--space-4)); }
 .room-list:not(:has(.room-mark)) .room-others a { padding-left: var(--space-2); }
-.room-new { gap: var(--space-2); padding: 0 var(--space-4); }
-.room-new > .icon { width: 20px; }
-.rooms[data-list='titles'] :is(.room-text p, .room-cover), .rooms[data-list='compact'] .room-cover { display: none; }
 
-.rooms-rest { display: flex; gap: var(--space-5); padding: var(--space-8) calc(var(--edge) + var(--space-4)) 0; font: var(--font-ui); color: var(--ink-3); }
-.rooms-rest a:hover { color: var(--ink); }
+/* The outline of a sheet that is not there yet: as large as an empty one, which takes its place. */
+.room-new { position: relative; width: 100%; height: calc(var(--size-finger) + 2 * var(--space-2)); padding: 0 var(--space-4); border-radius: var(--radius-l); font: var(--font-ui); color: var(--ink-3); }
+.room-new > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--line-2); stroke-width: 1px; stroke-dasharray: 5 4; stroke-linecap: round; }
+.room-new > .icon { width: var(--mark); }
+@media (hover: hover) { .room-new:hover { color: var(--ink); } .room-new:hover > svg:first-child { fill: var(--hover); stroke: var(--ink-3); } }
+.room-new[aria-expanded='true'] { color: var(--ink); }
+.room-new[aria-expanded='true'] > svg:first-child { fill: var(--hover); stroke: var(--ink-3); }
+
+.hover-cover { --cover-radius: var(--radius-m); --cover-ground: var(--raise); --cover-edge: var(--line); --cover-shadow: var(--shadow); --cover-ease: var(--ease); --cover-in: var(--slow); z-index: var(--z-stick); }
 
 @media (max-width: 860px) {
   .rooms { --edge: var(--space-4); padding-top: 0; }
+  .rooms-column { max-width: none; }
 }
 
 /* --- The sidebar unfolds --- */

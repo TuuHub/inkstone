@@ -1382,6 +1382,7 @@ export const zh = {
   'Typing aids': '输入辅助',
   'Oil@look': '油画',
   'Open at start': '启动时打开',
+  'Use as home': '设为首页',
   'Other files': '其他',
   'Paragraph': '段落',
   'Personal': '个人',

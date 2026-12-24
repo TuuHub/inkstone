@@ -1248,9 +1248,19 @@ test('all spaces lie side by side, are worked in there, and are the first page f
   await expect(page.locator('.side')).toBeHidden();
   // The names of the spaces are where the sidebar has them, and nothing is wider than the window.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  // A note goes into another space by hand.
+  // The cover of a post is there for the pointer, and in nobody's way.
+  await expect(page.locator('.hover-cover.is-visible')).toHaveCount(0);
+  await room('Posts').locator('[data-cover]').first().hover();
+  await expect(page.locator('.hover-cover.is-visible')).toBeVisible();
+  // A note goes into another space by hand, and it is shown where it will lie.
   const [moved] = await titles('Notes');
-  await room('Notes').getByRole('listitem').first().dragTo(room('Diary').getByRole('heading', { level: 2 }));
+  await room('Notes').getByRole('listitem').first().hover();
+  await expect(page.locator('.hover-cover.is-visible')).toHaveCount(0);
+  await page.mouse.down();
+  await room('Diary').getByRole('heading', { level: 2 }).hover();
+  await room('Diary').getByRole('heading', { level: 2 }).hover();
+  await expect(room('Diary').locator('.room-row[data-drop]')).toHaveCount(1);
+  await page.mouse.up();
   await expect.poll(() => titles('Diary')).toContain(moved!);
   expect(await titles('Notes')).not.toContain(moved!);
   // Escape folds it up, and the keys unfold it again.
@@ -1267,8 +1277,8 @@ test('all spaces lie side by side, are worked in there, and are the first page f
   await page.keyboard.press('Enter');
   await expect(room('Recipes')).toBeVisible();
   // From now on it is what Inkstone opens with.
-  await page.locator('.head').getByRole('button', { name: 'More' }).click();
-  await page.getByRole('menuitemcheckbox', { name: 'Open at start' }).click();
+  await page.locator('.head').getByRole('button', { name: 'Ada' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Use as home' }).click();
   await page.goto('about:blank');
   await page.goto('/');
   await expect(page).toHaveURL(/\/spaces$/u);

@@ -1,19 +1,20 @@
 // Every space at once, laid out beside one another. It is the sidebar unfolded:
 // each group of it becomes a sheet, and folds up again when something is opened.
 // A space shows itself the way it is kept: posts by how far along they are, a
-// manual by its numbers, a diary by its days.
+// manual by its numbers, a diary by its days. Only notes and days say how they
+// begin, as their titles say little. The cover of a post is for the pointer.
 
+import { attachHoverCover } from '@bunizao/blocks/hover-cover';
 import * as React from 'react';
 
 import { authorsOf, bodyId, hasSteps, isByHand, isLent, tellsState, type Post, type Space } from '#core/shared/model.ts';
-import type { Prefs } from '#core/shared/prefs.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { openMenu } from '#ui/Over.tsx';
 import { newPost, postMenu } from './actions.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { Head, useLarge } from './Head.tsx';
-import { allows, titleOf, useGlimpses, useKeptPosts, usePosts, useSettings, useWorld } from './library.tsx';
+import { allows, titleOf, useGlimpses, usePosts, useSettings, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { byDay, Dot, Face, inOrder, useSign } from './parts.tsx';
 import { prefer, usePrefs } from './prefs.ts';
@@ -22,15 +23,15 @@ import { useShell } from './shell.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { Naming, NewSpace } from './Sidebar.tsx';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
-import { arrange, byHeight, drag, dragSpace, moveTo, nameSpace, notesIn, place, SpaceIcon, spaceName, useDrop, useNamed, useSpaces } from './spaces.tsx';
+import { arrange, byHeight, carriedPost, drag, dragSpace, moveTo, nameSpace, notesIn, place, SpaceIcon, spaceName, useDrop, useNamed, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
-import { useTrash } from './Trash.tsx';
-import { Img, inSmall } from './ui/Img.tsx';
+import { inSmall } from './ui/Img.tsx';
 import { Button, Keys, Menu, moment, NARROW, Pop, useMedia } from './ui/ui.tsx';
-import { Faces, inShort, useNeeds } from './Waiting.tsx';
 
+/** Says how it begins, under its title. */
+const tells = (space: Space) => space.kind === 'notes';
 /** How many a space shows, and the rest a click away. One more is shown rather than said. */
-const MOST = 8;
+const mostOf = (space: Space) => (tells(space) ? 6 : 10);
 /** Sheets are never narrower than this, in px, and this far apart. */
 const LEAST = 280;
 const GAP = 16;
@@ -53,6 +54,8 @@ export function Rooms() {
   const { tabs, openCommand, openSide } = useShell();
   const settings = useSettings();
   const [middle, large] = useLarge(t('All spaces'));
+  const covers = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => attachHoverCover(covers.current!, { row: '.room-row', beside: (row) => row.closest('.room')!, gap: 8, referrerPolicy: 'no-referrer' }), []);
   const whole: Kept[] = spaces.filter(({ id }) => !isLent(id) && !prefs.hidden.includes(id)).map((space) => ({ space, posts: lying(space, posts) }));
   const lent = posts.filter((post) => isLent(post.space) && spaces.some(({ id }) => id === post.space)).toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   if (lent.length) whole.unshift({ space: spaces.find(({ id }) => id === lent[0]!.space)!, posts: lent, lent: true });
@@ -60,56 +63,42 @@ export function Rooms() {
   const { person } = world.library;
   const [first] = authorsOf({ authors: [] }, settings);
   const me = person ?? first;
+  // One button for all that is not in a space.
   const more = (
-    <Pop label={t('All spaces')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+    <Pop label={t('More')} placement="bottom-end" button={(props) => (narrow || !me ? <Button icon="more" label={t('More')} {...props} /> : (
+      <button type="button" className="rooms-me" aria-label={me.name} data-tip={me.name} {...props}>{person ? <Portrait look={world.library.faces?.[person.id] ?? person.avatar} size={24} /> : <Face of={first!} size={24} />}</button>
+    ))}>
       {(close) => <Menu onDone={close} items={[
-        { id: 'home', label: t('Open at start'), icon: 'home', many: true, checked: prefs.opens === 'spaces', run: () => prefer({ opens: prefs.opens === 'spaces' ? 'last' : 'spaces' }) },
+        { id: 'home', label: t('Use as home'), icon: 'home', many: true, checked: prefs.opens === 'spaces', run: () => prefer({ opens: prefs.opens === 'spaces' ? 'last' : 'spaces' }) },
+        { id: 'docs', label: t('Docs'), icon: 'book', apart: true, run: () => go(to.doc()) },
         { id: 'settings', label: t('Settings'), icon: 'gear', keys: KEYS.settings, run: () => go(to.settings()) },
       ]} />}
     </Pop>
   );
-  const kept = <NewSpace button={(props) => <button type="button" className="room-new" {...props}><Icon name="plus" /><span>{t('New space')}</span></button>} />;
+  // Drawn, so that its strokes are as long as we want them, and the same in every browser.
+  const kept = <NewSpace button={(props) => <button type="button" className="room-new" {...props}><svg aria-hidden="true"><rect width="100%" height="100%" rx="12" /></svg><Icon name="plus" /><span>{t('New space')}</span></button>} />;
   return (
     <>
       {narrow ? <Head sideOpen={false} middle={middle} end={<>{!tabs && <Button icon="search" label={t('Search')} onClick={openCommand} />}{more}</>} /> : (
-        <Head sideOpen end={<>
-          {more}
-          {me && <Link to={to.settings('account')} className="rooms-me" aria-label={me.name} data-tip={me.name}>{person ? <Portrait look={world.library.faces?.[person.id] ?? person.avatar} size={24} /> : <Face of={first!} size={24} />}</Link>}
-        </>}>
+        <Head sideOpen end={more}>
           <Link to={to.spaces()} className="side-name rooms-name"><Logo of={settings} /><span>{settings.name}</span></Link>
           <Button icon="sidebar" label={t('Open sidebar')} shortcut={KEYS.side} onClick={openSide} />
           <button type="button" className="side-search rooms-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of={KEYS.commands} /></button>
         </Head>
       )}
-      <div className="scroll rooms" data-list={prefs.list}>
+      <div ref={covers} className="scroll rooms">
         {narrow ? <h1 ref={large} className="shelf">{t('All spaces')}</h1> : <h1 className="unseen">{t('All spaces')}</h1>}
-        <Sheets rooms={whole} list={prefs.list} last={runs && kept} />
-        <Rest />
+        <Sheets rooms={whole} last={runs && kept} />
       </div>
     </>
   );
 }
 
-/** What is in no space. */
-function Rest() {
-  const { hidden } = usePrefs();
-  const trash = useTrash();
-  const kept = [useKeptPosts('template'), useKeptPosts('snippet')].flat();
-  const shows = (id: string) => !hidden.includes(id);
-  return (
-    <nav className="rooms-rest" aria-label={t('More')}>
-      {shows('tags') && <Link to={to.tags()}>{t('Tags')}</Link>}
-      {shows('templates') && kept.length > 0 && <Link to={to.templates()}>{t('Templates')}</Link>}
-      {shows('trash') && trash.length > 0 && <Link to={to.trash()}>{t('Trash')}</Link>}
-    </nav>
-  );
-}
-
 /** About how high one will be, to tell which column is the shortest. Nothing is measured, so nothing moves once it is there. */
-const heightOf = ({ posts, space }: Kept, list: Prefs['list']) => 60 + Math.min(posts.length, MOST + 1) * (list === 'full' && !(isByHand(space) && space.kind === 'site') ? 54 : 32);
+const heightOf = ({ posts, space }: Kept) => 52 + Math.min(posts.length, mostOf(space) + 1) * (tells(space) ? 52 : 32);
 
 /** In as many columns as there is room for, each one under the shortest. The first stand in the first row, from the left. */
-function Sheets({ rooms, list, last }: { rooms: Kept[]; list: Prefs['list']; last: React.ReactNode }) {
+function Sheets({ rooms, last }: { rooms: Kept[]; last: React.ReactNode }) {
   const box = React.useRef<HTMLDivElement>(null);
   const [fit, setFit] = React.useState(0);
   React.useLayoutEffect(() => {
@@ -122,15 +111,16 @@ function Sheets({ rooms, list, last }: { rooms: Kept[]; list: Prefs['list']; las
   // Each stays in its column while there is work in it, also when what is in it gets more or less: somebody may be writing its name.
   const [highs] = React.useState(() => new Map<string, number>());
   const high = (room: Kept) => {
-    if (!rooms.some(({ posts }) => posts.length)) return heightOf(room, list);
-    const key = `${list} ${room.lent ? 'lent' : room.space.id}`;
-    if (!highs.has(key)) highs.set(key, heightOf(room, list));
+    if (!rooms.some(({ posts }) => posts.length)) return heightOf(room);
+    const key = room.lent ? 'lent' : room.space.id;
+    if (!highs.has(key)) highs.set(key, heightOf(room));
     return highs.get(key)!;
   };
-  const columns = Array.from({ length: fit }, () => ({ high: 0, rooms: [] as Kept[] }));
+  // No more of them than there is something for.
+  const columns = Array.from({ length: Math.min(fit, rooms.length + (last ? 1 : 0)) }, () => ({ high: 0, rooms: [] as Kept[] }));
   const shortest = () => columns.reduce((least, column) => (column.high < least.high ? column : least), columns[0]!);
   for (const room of fit ? rooms : []) { const column = shortest(); column.rooms.push(room); column.high += high(room) + GAP; }
-  const end = fit ? shortest() : null;
+  const end = columns.length ? shortest() : null;
   return (
     <div ref={box} className="rooms-row">
       {columns.map((column, at) => <div key={at} className="rooms-column">{column.rooms.map((room) => <Room key={room.space.id} {...room} />)}{column === end && last}</div>)}
@@ -151,7 +141,11 @@ function Room({ space, posts, lent }: Kept) {
     const { top, height } = currentTarget.getBoundingClientRect();
     return clientY - top < height / 2 ? 'before' : 'after';
   }, 'space');
-  const shown = posts.slice(0, posts.length === MOST + 1 ? MOST + 1 : MOST);
+  const most = mostOf(space);
+  const shown = posts.slice(0, posts.length === most + 1 ? most + 1 : most);
+  // Where it will lie is not for whoever drops it to say, except by hand: so it is shown.
+  const comes = drop['data-drop'] ? all.find(({ id }) => id === carriedPost()) : undefined;
+  const at = comes ? lying(space, [...all.filter((post) => post !== comes), { ...comes, space: space.id, under: '', order: Infinity }]).findIndex(({ id }) => id === comes.id) : -1;
   const name = lent ? t('Shared with you') : spaceName(space);
   return (
     <section className="room" aria-label={name} data-sort={sort['data-drop']} {...drop} style={{ '--room': `room-${lent ? 'lent' : space.id}` } as React.CSSProperties}>
@@ -161,7 +155,6 @@ function Room({ space, posts, lent }: Kept) {
           {naming ? <Naming space={space} onDone={() => nameSpace(null)} /> : (
             <>
               <h2><Link data-whole to={to.shelf('all', space.id)} draggable={runs} onDragStart={(event) => dragSpace(event, space)}>{lent ? <Icon name="people" /> : <SpaceIcon space={space} />}<span className="row-label">{name}</span></Link></h2>
-              {posts.length > 0 && <span className="room-count">{posts.length}</span>}
               <span className="room-does">
                 {items.length > 0 && <Pop label={name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>{(close) => <Menu items={items} onDone={close} />}</Pop>}
                 {writes && <Button icon="plus" label={newLabel(space)} onClick={() => newPost(world, { space: space.id })} />}
@@ -169,8 +162,8 @@ function Room({ space, posts, lent }: Kept) {
             </>
           )}
         </header>
-        <ul className="room-list">
-          {shown.map((post, index) => <Row key={post.id} post={post} space={space} nth={index + 1} />)}
+        <ul className="room-list" data-tells={tells(space) || undefined}>
+          {shown.map((post, index) => <Row key={post.id} post={post} space={space} nth={index + 1} lands={at === index ? 'before' : at >= shown.length && index === shown.length - 1 ? 'after' : undefined} />)}
           {posts.length > shown.length && <li className="room-others"><Link to={to.shelf('all', space.id)}>{t('{n} more', { n: posts.length - shown.length })}</Link></li>}
         </ul>
       </div>
@@ -178,12 +171,11 @@ function Room({ space, posts, lent }: Kept) {
   );
 }
 
-function Row({ post, space, nth }: { post: Post; space: Space; nth: number }) {
+function Row({ post, space, nth, lands }: { post: Post; space: Space; nth: number; /** What is dragged over the space will lie beside it. */ lands: 'before' | 'after' | undefined }) {
   const world = useWorld();
   const posts = usePosts();
   const sign = useSign(post);
   const glimpse = useGlimpses()[bodyId(post, post.lang)];
-  const needs = (useNeeds().get(post.id) ?? []).filter(({ kind }) => kind !== 'back' && kind !== 'late');
   const byHand = isByHand(space) && !isLent(space.id);
   const drop = useDrop((id, where) => void place(world, id, post, where), (event, id) => {
     if (!byHand || id === post.id) return null;
@@ -191,27 +183,23 @@ function Row({ post, space, nth }: { post: Post; space: Space; nth: number }) {
     return byHeight(event);
   });
   const diary = space.kind === 'notes' && !isByHand(space) && !isLent(space.id);
-  const tells = tellsState(space) && !(sign === 'writing' && !hasSteps(space)) && sign !== 'live';
+  const stands = tellsState(space) && !(sign === 'writing' && !hasSteps(space));
   const under = byHand ? notesIn(posts, space.id, post.id) : [];
   const opening = under.length ? under.map((one) => titleOf(one)).join(' · ') : post.excerpt || glimpse?.opening || '';
   // Its text is still on the way here: the line is kept free for how it begins.
   const unread = !opening && !glimpse;
-  const cover = byHand ? '' : pictureUrl(post.shareImage || glimpse?.picture || '');
+  const cover = pictureUrl(post.shareImage || glimpse?.picture || '');
   // A manual says where it stands, and only then how far along it is.
   const numbered = byHand && tellsState(space);
-  const state = tells && <Dot state={sign} />;
+  const state = stands && !(numbered && sign === 'live') && <Dot state={sign} />;
   return (
-    <li className="room-row" draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop}>
-      {numbered ? <span className="room-mark room-number">{nth}</span> : diary ? <time className="room-mark room-day" dateTime={post.createdAt} data-tip={moment(post.createdAt)}>{new Date(post.createdAt).getDate()}</time> : space.kind === 'site' ? <span className="room-mark">{state}</span> : null}
+    <li className="room-row" data-cover={cover ? inSmall(cover) : undefined} draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop} data-drop={drop['data-drop'] ?? lands}>
+      {numbered ? <span className="room-mark">{nth}</span> : diary ? <time className="room-mark" dateTime={post.createdAt} data-tip={moment(post.createdAt)}>{new Date(post.createdAt).getDate()}</time> : space.kind === 'site' ? <span className="room-mark">{state}</span> : null}
       <div className="room-text">
-        <div className="room-line">
-          <h3><Link data-over data-whole to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link></h3>
-          {numbered && state}
-          {needs[0] && <span className="room-needs" data-tip={needs.map(inShort).join('\n')}><Faces of={needs[0].by} /><span className="unseen">{needs.map(inShort).join(', ')}</span></span>}
-        </div>
-        {(opening || unread) && !numbered && <p data-unread={unread || undefined} lang={post.lang}>{opening}</p>}
+        <h3><Link data-over data-whole to={to.post(post.id)} lang={post.lang}>{titleOf(post)}</Link></h3>
+        {tells(space) && (opening || unread) && <p data-unread={unread || undefined} lang={post.lang}>{opening}</p>}
       </div>
-      {cover && <Img className="room-cover" src={inSmall(cover)} width={60} height={40} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} />}
+      {numbered && state}
     </li>
   );
 }

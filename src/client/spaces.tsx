@@ -156,13 +156,35 @@ export async function moveTo(world: World, post: Post, space: Space): Promise<vo
 
 /** The browser hides what is dragged until it is dropped, so it is kept here. */
 let dragged: { what: 'post' | 'space'; id: string } | null = null;
-export const drag = (event: React.DragEvent, post: Post) => { dragged = { what: 'post', id: post.id }; event.dataTransfer.effectAllowed = 'copyMove'; };
-export const dragSpace = (event: React.DragEvent, { id }: Space) => {
-  dragged = { what: 'space', id };
-  event.dataTransfer.effectAllowed = 'move';
+/** Under the pointer goes its name on a slip of paper, and where it lay it pales. */
+function carry(event: React.DragEvent, name: string): void {
+  const from = event.currentTarget as HTMLElement;
+  const slip = document.createElement('div');
+  slip.className = 'slip';
+  slip.textContent = name;
+  document.body.append(slip);
+  event.dataTransfer.setDragImage(slip, 20, 16);
+  // The browser takes its picture once this is over.
+  window.setTimeout(() => { slip.remove(); if (dragged) from.dataset.carrying = ''; });
+}
+export const drag = (event: React.DragEvent, post: Post) => {
+  dragged = { what: 'post', id: post.id };
+  event.dataTransfer.effectAllowed = 'copyMove';
+  carry(event, titled(titleOf(post)));
 };
+export const dragSpace = (event: React.DragEvent, space: Space) => {
+  dragged = { what: 'space', id: space.id };
+  event.dataTransfer.effectAllowed = 'move';
+  carry(event, roomName(space));
+};
+/** Which post is being dragged. */
+export const carriedPost = (): string | null => dragging('post');
 const dragging = (what: 'post' | 'space') => (dragged?.what === what ? dragged.id : null);
-window.addEventListener('dragend', () => { dragged = null; });
+const letGo = () => {
+  dragged = null;
+  for (const from of document.querySelectorAll('[data-carrying]')) from.removeAttribute('data-carrying');
+};
+window.addEventListener('dragend', letGo);
 // It is a link, and would be one in a text it is dropped on.
 const keepOut = (event: DragEvent) => {
   if (dragged?.what !== 'space' || event.composedPath().some((over) => over instanceof Element && over.matches('.side-group, .room'))) return;
@@ -171,7 +193,7 @@ const keepOut = (event: DragEvent) => {
   event.dataTransfer!.dropEffect = 'none';
 };
 for (const name of ['dragenter', 'dragover', 'drop'] as const) window.addEventListener(name, keepOut, true);
-window.addEventListener('drop', () => { dragged = null; });
+window.addEventListener('drop', letGo);
 
 /** What is being dragged can go here: `whereAt` says how, if it may. */
 export function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (event: React.DragEvent, id: string) => Where | null, what: 'post' | 'space' = 'post') {
