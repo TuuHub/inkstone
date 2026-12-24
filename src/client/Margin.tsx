@@ -7,7 +7,7 @@ import * as React from 'react';
 
 import type { Ability, Permission } from '#core/shared/may.ts';
 import { isPerson, type Edit, type Post, type Remark, type Wish } from '#core/shared/model.ts';
-import type { Quoted } from '#core/shared/text/places.ts';
+import type { Quoted } from '#text/places.ts';
 import { t } from '#core/shared/words.ts';
 import { ask as answers, useAskAgain } from './answers.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';

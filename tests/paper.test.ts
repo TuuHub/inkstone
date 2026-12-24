@@ -11,9 +11,9 @@ import { Songs } from '#core/server/songs.ts';
 import { Store } from '#core/server/store.ts';
 import { Texts } from '#core/server/text.ts';
 import { grammarFor } from '#core/shared/text/grammar.ts';
-import { isTex } from '#core/shared/text/maths.ts';
+import { isTex } from '#text/maths.ts';
 import { findProblems } from '#core/shared/text/problems.ts';
-import { lineOf, readBibtex } from '#core/shared/text/works.ts';
+import { lineOf, readBibtex } from '#text/works.ts';
 
 const texts = new Texts([]);
 const read = (markdown: string) => {

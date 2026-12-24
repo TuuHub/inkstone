@@ -568,7 +568,7 @@ test('what is new in a space starts as the template chosen for it', async ({ ins
   await page.getByRole('menuitem', { name: 'None', exact: true }).click();
   await expect(title).toHaveValue('');
   await expect(heads).toHaveCount(0);
-  await page.locator('.notes').getByRole('button', { name: 'Undo' }).click();
+  await page.locator('.said').getByRole('button', { name: 'Undo' }).click();
   await expect(title).toHaveValue('Meeting notes');
   await expect(heads).toHaveCount(3);
   // What was written stays.

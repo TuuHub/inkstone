@@ -5,7 +5,7 @@ import { Extension } from '@tiptap/core';
 import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
-import { LINED } from '#core/shared/text/cards.ts';
+import { LINED } from '#text/cards.ts';
 
 export const CardKeys = Extension.create({
   name: 'cardKeys',

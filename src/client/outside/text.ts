@@ -8,8 +8,8 @@ import type * as Y from 'yjs';
 import type { Credit, PostFields } from '#core/shared/model.ts';
 import { checkDirective } from '#core/shared/text/directives.ts';
 import { markOf, type DirectiveGrammar } from '#core/shared/text/grammar.ts';
-import { plainText } from '#core/shared/text/markdown.ts';
-import { musicFromAddress } from '#core/shared/text/music-input.ts';
+import { plainText } from '#text/markdown.ts';
+import { musicFromAddress } from '#text/songs.ts';
 import { embedOf } from '#import/embeds.ts';
 import { settle } from '#import/settle.ts';
 

@@ -5,7 +5,7 @@ import { Extension, type Editor } from '@tiptap/core';
 import type { ResolvedPos } from '@tiptap/pm/model';
 import { Plugin, type EditorState } from '@tiptap/pm/state';
 
-import { ALIGNED, isAlign, type Align as Side } from '#core/shared/text/align.ts';
+import { ALIGNED, isAlign, type Align as Side } from '#text/align.ts';
 import { t } from '#core/shared/words.ts';
 import type { IconName } from '#ui/icons.tsx';
 

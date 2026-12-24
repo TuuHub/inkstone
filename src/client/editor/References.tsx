@@ -4,8 +4,8 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState } from '@tiptap/react';
 import * as React from 'react';
 
-import { ReferencesNode } from '#core/shared/text/paper.ts';
-import { lineOf, placeOf, readBibtex, withWork, type Work } from '#core/shared/text/works.ts';
+import { ReferencesNode } from '#text/paper.ts';
+import { lineOf, placeOf, readBibtex, withWork, type Work } from '#text/works.ts';
 import { t } from '#core/shared/words.ts';
 import { api } from '../api.ts';
 import { Button, composing } from '../ui/ui.tsx';

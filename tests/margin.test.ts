@@ -4,7 +4,7 @@ import * as Y from 'yjs';
 
 import { Texts } from '#core/server/text.ts';
 import { applyHunk, diff, diffLine } from '#tiptap/diff.ts';
-import { findPlace, makePlace } from '#core/shared/text/places.ts';
+import { findPlace, makePlace } from '#text/places.ts';
 
 const texts = new Texts([]);
 const write = (markdown: string) => {

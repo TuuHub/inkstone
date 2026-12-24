@@ -3,7 +3,7 @@
 // holds no scripts, it cannot reach past its own box, and it is always whole,
 // whatever its author left open.
 
-import { themed } from './theme.ts';
+import { themed } from '../../../../text/src/theme.ts';
 
 const HTML = 'a abbr address article aside audio b bdi bdo blockquote br caption cite code col colgroup data dd del details dfn div dl dt em figcaption figure footer h2 h3 h4 h5 h6 header hr i img ins kbd li mark meter ol p picture pre progress q rp rt ruby s samp section small source span strong sub summary sup table tbody td tfoot th thead time tr u ul var video wbr';
 const DRAWN = 'circle defs ellipse g line lineargradient path polygon polyline radialgradient rect stop svg text tspan';

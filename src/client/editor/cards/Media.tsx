@@ -3,9 +3,10 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap
 import * as React from 'react';
 
 import { aboutFile, nameAt, PAPER_ENDINGS, titleFrom, withName } from '#core/shared/attachments.ts';
-import { AudioNode, FileNode, VideoNode, type FileFace, type Width } from '#core/shared/text/cards.ts';
+import { FILES } from '#core/shared/text/nodes.ts';
+import { AudioNode, FileNode, VideoNode, type FileFace, type FileOptions, type Width } from '#text/cards.ts';
 import { embedOf } from '#import/embeds.ts';
-import { musicFromAddress } from '#core/shared/text/music-input.ts';
+import { musicFromAddress } from '#text/songs.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { Pictures } from '../../Pictures.tsx';
@@ -229,7 +230,7 @@ function PaperView(props: NodeViewProps) {
   );
 }
 
-export const Paper = FileNode.extend<PaperOptions>({
-  addOptions: () => ({ takePaper: nowhere, onTrouble: () => undefined }),
+export const Paper = FileNode.extend<PaperOptions & FileOptions>({
+  addOptions: () => ({ ...FILES, takePaper: nowhere, onTrouble: () => undefined }),
   addNodeView: () => ReactNodeViewRenderer(PaperView),
 });

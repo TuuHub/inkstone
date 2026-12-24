@@ -2,7 +2,7 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import { HtmlBlockNode } from '#core/shared/text/nodes.ts';
+import { HtmlBlockNode } from '#text/nodes.ts';
 import { t } from '#core/shared/words.ts';
 import { Button, composing } from '../ui/ui.tsx';
 import { Tools, useCard } from './cards/parts.tsx';

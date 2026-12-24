@@ -4,7 +4,8 @@
 import * as React from 'react';
 
 import type { WidgetWish } from '#core/shared/text/widget-guide.ts';
-import { said, widgetName } from '#core/shared/text/widgets.ts';
+import { widgetName } from '#core/shared/text/widgets.ts';
+import { said } from '#core/shared/words.ts';
 import { measure } from '#widgets/host.ts';
 import type { Note } from '#widgets/notes.ts';
 import { api, Refused } from './api.ts';

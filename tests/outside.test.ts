@@ -7,7 +7,7 @@ import { MarkdownManager } from '@tiptap/markdown';
 import { JSDOM } from 'jsdom';
 
 import { grammarFor } from '#core/shared/text/grammar.ts';
-import { ALERTS, settle, teachMarkdown } from '#core/shared/text/markdown.ts';
+import { ALERTS, settle, teachMarkdown } from '#text/markdown.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
 
 const window = new JSDOM('').window;

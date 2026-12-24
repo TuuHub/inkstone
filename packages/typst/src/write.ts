@@ -1,20 +1,42 @@
-// A text as Typst, which lays it out on pages: in the browser of whoever
-// writes, and for whoever takes the source away with them. So it is written
-// the way somebody would write it, and what it needs beside is said on top.
+// The HTML of a text as Typst, which lays it out on pages. Somebody may take the
+// source away and go on in it, so it is written the way they would write it, and
+// what it needs beside is said on top.
 
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 
-import type { SettingsFields } from '../../shared/model.ts';
-import { MARGINS, PAPERS, placesOf, settled } from '../../shared/sheet.ts';
-import { wordsAround } from '../../shared/text/numbering.ts';
-import { withFootnotes } from '../body.ts';
-import { attr, byClass, byTag, find, has, isElement, still, turned, whole, wordsOf, type Element } from './plain.ts';
-import { mathsOf } from './typst-maths.ts';
+import { withFootnotes } from '../../text/src/footnotes.ts';
+import { wordsAround } from '../../text/src/numbering.ts';
+import { attr, byClass, byTag, find, has, isElement, still, turned, whole, wordsOf, type Element } from './html.ts';
 import { LOOKED } from './looks.ts';
-import type { Sheet } from './word.ts';
+import { MARGINS, PAPERS, placesOf, settled, type Font, type PageSetup } from './setup.ts';
+import { mathsOf } from './write-maths.ts';
 
 type Node = DefaultTreeAdapterMap['childNode'];
-export interface Typst { main: string; /** What its pictures are called in it, and where they are. */ pictures: Record<string, string> }
+
+/** Something a text says of itself, such as which course it is for. */
+export interface Fact { name: string; value: string }
+export interface Page {
+  title: string;
+  /** What is in it, as HTML. */
+  html: string;
+  /** A language as HTML has it. English where nothing is said. */
+  lang?: string;
+  authors?: string[];
+  /** The day, in words. */
+  date?: string;
+  /** The line under the title. Who wrote it and when, where it is left out. */
+  about?: string;
+  description?: string;
+  /** The picture above the title. Its caption is HTML. */
+  cover?: { src: string; alt?: string; caption?: string } | null;
+  setup?: PageSetup | null;
+  /** What stands under the title instead of `about`. */
+  facts?: Fact[];
+  /** How its headings count: `sections`, `questions`, or words with `{n}` in them. */
+  numbering?: string;
+}
+/** A text in Typst. */
+export interface Source { main: string; /** What its pictures are called in it, and where they are. */ pictures: Record<string, string> }
 
 const quoted = (text: string) => `"${text.replace(/[\\"]/gu, '\\$&').replace(/\s+/gu, ' ')}"`;
 /** Words that are only words. */
@@ -33,10 +55,11 @@ const TINTS: Record<string, string> = { grey: '#f3f2f0', white: '#ffffff', blue:
 const BLOCKS = /^(?:p|h[1-6]|ul|ol|pre|blockquote|figure|table|div|details|hr|section|article)$/u;
 /** Typst counts by itself. */
 const isNumber = (node: Node) => isElement(node) && node.attrs.some(({ name }) => name === 'data-number');
+/** One in a box, a quote or a list is counted by nobody. */
+const counts = (heading: Element): boolean => { for (let at = heading.parentNode; at; at = 'parentNode' in at ? at.parentNode : null) if ('tagName' in at && (/^(?:blockquote|details|table|li|aside)$/u.test(at.tagName) || has(at, 'kg-callout-card'))) return false; return true; };
 const isBlock = (node: Node) => isElement(node) && BLOCKS.test(node.tagName);
 
-const LATIN: Record<SettingsFields['font'], string[]> = { sans: ['Inter', 'Noto Sans SC', 'Noto Sans CJK SC'], serif: ['Source Serif 4', 'Noto Serif SC', 'Noto Serif CJK SC'], kai: ['Source Serif 4', 'LXGW WenKai', 'Noto Serif SC', 'Noto Serif CJK SC'], mono: ['Geist Mono', 'Noto Sans SC', 'Noto Sans CJK SC'] };
-/** Marks that both have are those of the text around them. */
+const LATIN: Record<Font, string[]> = { sans: ['Inter', 'Noto Sans SC', 'Noto Sans CJK SC'], serif: ['Source Serif 4', 'Noto Serif SC', 'Noto Serif CJK SC'], kai: ['Source Serif 4', 'LXGW WenKai', 'Noto Serif SC', 'Noto Serif CJK SC'], mono: ['Geist Mono', 'Noto Sans SC', 'Noto Sans CJK SC'] };
 /** Quotation marks are as wide as a letter in Chinese and Japanese, and belong to the words elsewhere. */
 const faces = ([latin, ...others]: string[], wide: boolean) => `(${wide ? `(name: ${quoted(latin!)}, covers: "latin-in-cjk")` : quoted(latin!)}, ${others.map(quoted).join(', ')})`;
 
@@ -51,8 +74,10 @@ function counting(numbering: string, lang: string): string {
 }`;
 }
 
-export function asTypst({ title, about, date, authors, description, lang, cover, html, setup, facts, numbering }: Sheet, font: SettingsFields['font']): Typst {
+/** Its pages, in Typst. `font` is for one that does not say which. */
+export function toTypst({ title, html, lang = 'en', authors = [], date = '', about = [...authors, date].filter(Boolean).join(' · '), description = '', cover = null, setup = null, facts = [], numbering = '' }: Page, { font: usual = 'sans' }: { font?: Font } = {}): Source {
   const set = settled(setup);
+  const font = set.font ?? usual;
   const [across, down] = PAPERS[set.paper];
   const edge = MARGINS[set.margins];
   /** What a picture may take, in points. */
@@ -107,7 +132,8 @@ export function asTypst({ title, about, date, authors, description, lang, cover,
         if (!note) return `#super[${inside()}]`;
         if (said.has(name)) return `#footnote(<${name}>)`;
         said.add(name);
-        return `#footnote[${inline(note.childNodes.filter((one) => !isElement(one) || !attr(one, 'aria-label'))).trim()}] <${name}>`;
+        // A gap before its name would be one in the line.
+        return `#footnote[${inline(note.childNodes.filter((one) => !isElement(one) || !attr(one, 'aria-label'))).trim()}]<${name}>`;
       }
       case 'code': { const text = wordsOf(node); return !text ? '' : /^`|`$|^\s|\s$/u.test(text) || text.includes('`') ? `#raw(${JSON.stringify(text)})` : `\`${text}\``; }
       case 'br': return ' \\\n';
@@ -116,7 +142,7 @@ export function asTypst({ title, about, date, authors, description, lang, cover,
         const drawn = whole({ ...node, attrs: node.attrs.some(({ name }) => name === 'xmlns') ? node.attrs : [...node.attrs, { name: 'xmlns', value: 'http://www.w3.org/2000/svg' }] });
         return `#box(${picture({ tagName: 'img', attrs: [{ name: 'src', value: `data:image/svg+xml,${encodeURIComponent(drawn)}` }, ...node.attrs.filter(({ name }) => /^(?:width|height)$/u.test(name))], childNodes: [] } as unknown as Element)})`;
       }
-      case 'math': return `$${mathsOf(node)}$`;
+      case 'math': return attr(node, 'display') === 'block' ? `$ ${mathsOf(node)} $` : `$${mathsOf(node)}$`;
       case 'a': {
         const href = attr(node, 'href');
         if (/^#(?:fig|tbl|eq):/u.test(href)) { const name = decodeURI(href.slice(1)); return `#ref(${label(name)})`; }
@@ -126,7 +152,8 @@ export function asTypst({ title, about, date, authors, description, lang, cover,
         return words.trim() ? wordsOf(node) === href ? `#link(${quoted(href)})` : `#link(${quoted(href)})[${words}]` : '';
       }
       case 'input': case 'style': case 'script': case 'template': return '';
-      default: return inside();
+      // KaTeX says each formula twice.
+      default: return has(node, 'katex-html') ? '' : inside();
     }
   }));
 
@@ -195,8 +222,7 @@ export function asTypst({ title, about, date, authors, description, lang, cover,
       const id = attr(element, 'id');
       const own = childNodes.filter((one) => !isNumber(one));
       const [level, words, name] = [Math.max(1, Number(tagName[1]) - highest + 1), inline(own).trim(), id.startsWith('sec:') ? ` ${label(id)}` : ''];
-      // One in a box or a quote is counted by nobody.
-      return numbering && own.length === childNodes.length ? `#heading(level: ${level}, numbering: none)[${words}]${name}` : `${'='.repeat(level)} ${words}${name}`;
+      return numbering && !(marked.length ? own.length < childNodes.length : counts(element)) ? `#heading(level: ${level}, numbering: none)[${words}]${name}` : `${'='.repeat(level)} ${words}${name}`;
     }
     if (tagName === 'p' && has(element, 'leads')) return leads(element);
     if (tagName === 'p') {
@@ -299,13 +325,15 @@ export function asTypst({ title, about, date, authors, description, lang, cover,
     return all.filter(Boolean).join('\n\n');
   }
 
-  const root = parseFragment(withFootnotes(turned(html, still(false))));
+  /** Headings that have their number already say with it which of them count. */
+  const marked = [...html.matchAll(/<h([1-6])\b[^>]*><span data-number>/gu)].map(([, level]) => Number(level));
+  /** Where nothing counts, a heading that begins further down stays there. */
+  const highest = marked.length ? Math.min(...marked) : /<h1\b/u.test(html) ? 1 : 2;
+  const root = parseFragment(withFootnotes(turned(html, still)));
   const end = root.childNodes.filter(isElement).find((one) => has(one, 'notes'));
   for (const note of end?.childNodes.filter(isElement) ?? []) notes.set(attr(note, 'id'), note);
   if (cover) uses.add('cover');
-  const top = cover ? figure(picture({ tagName: 'img', attrs: [{ name: 'src', value: cover.src }, { name: 'alt', value: cover.alt }], childNodes: [] } as unknown as Element).replace(/^image/u, 'cover'), cover.caption ? { childNodes: parseFragment(cover.caption).childNodes } as Element : null, '') : '';
-  /** Where nothing counts, a heading that begins further down stays there. */
-  const highest = Math.min(...[...html.matchAll(/<h([2-6])\b[^>]*><span data-number>/gu)].map(([, level]) => Number(level)), numbering ? 6 : 2);
+  const top = cover ? figure(picture({ tagName: 'img', attrs: [{ name: 'src', value: cover.src }, { name: 'alt', value: cover.alt ?? '' }], childNodes: [] } as unknown as Element).replace(/^image/u, 'cover'), cover.caption ? { childNodes: parseFragment(cover.caption).childNodes } as Element : null, '') : '';
   const body = blocks(root.childNodes);
 
   const [code = 'en', place = ''] = lang.toLowerCase().split('-');
@@ -340,13 +368,13 @@ export function asTypst({ title, about, date, authors, description, lang, cover,
   };
   // On the page with the title it would say the same twice.
   const header = edgeOf(set.header);
-  const told = (facts ?? []).filter(({ value }) => value.trim()).map(({ name, value }) => ({ name: plain(name), value: plain(value) }));
+  const told = facts.filter(({ value }) => value.trim()).map(({ name, value }) => ({ name: plain(name), value: plain(value) }));
   const look = LOOKED[set.look]({ title: plain(title), about: plain(about), authors: authors.map(plain), date: about && plain(date), description: plain(description), facts: told, picture: top, wide, size: set.size, isAsking: Boolean(numbering && wordsAround(numbering, lang) !== null) });
   const opening = set.cover ? `${look.cover}\n#pagebreak()` : [set.indent && '#set par(first-line-indent: 0pt)', look.opening].filter(Boolean).join('\n\n');
   // Over both columns.
   const over = set.cover ? opening : set.columns === 1 ? (set.indent ? `#block(width: 100%)[\n${opening}\n]` : opening) : `#place(top, scope: "parent", float: true, clearance: 1.6em, block(width: 100%)[\n${opening}\n])`;
   // For whatever reads it again: all above it is told here, and the text begins below.
-  const itself = [set.look !== 'plain' && `look: ${quoted(set.look)}`, facts?.length && `facts: (${facts.map(({ name, value }) => `(${quoted(name)}, ${quoted(value)}), `).join('').trimEnd()})`].filter(Boolean).join(', ');
+  const itself = [set.look !== 'plain' && `look: ${quoted(set.look)}`, facts.length > 0 && `facts: (${facts.map(({ name, value }) => `(${quoted(name)}, ${quoted(value)}), `).join('').trimEnd()})`].filter(Boolean).join(', ');
   const main = `#set document(title: ${quoted(title)}${authors.length ? `, author: ${list_(authors)}` : ''}${description ? `, description: ${quoted(description)}` : ''})
 #set page(paper: ${quoted(CALLED[set.paper])}, margin: (${look.beside ? `left: ${edge + look.beside}mm, right: ${edge}mm` : `x: ${edge}mm`}, y: ${edge + 2}mm)${set.columns === 2 ? ', columns: 2' : ''}, header: ${header === 'none' ? header : header.replace('context {', 'context if counter(page).get().first() > 1 {')}, footer: ${edgeOf(set.footer)})${set.columns === 2 ? '\n#set columns(gutter: 18pt)' : ''}
 #set text(font: ${faces(LATIN[font], wide)}, size: ${set.size}pt, lang: ${quoted(code)}${region ? `, region: ${quoted(region)}` : ''})

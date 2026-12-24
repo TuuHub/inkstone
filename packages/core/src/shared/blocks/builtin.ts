@@ -5,7 +5,7 @@
 
 import * as sheets from '@bunizao/blocks/styles';
 
-import type { SongSource } from '../text/music-input.ts';
+import type { SongSource } from '../../../../text/src/songs.ts';
 import { t } from '../words.ts';
 import { NEW_BLOCK, type BlockFields } from './define.ts';
 

@@ -1,0 +1,46 @@
+{
+  "name": "inkstone-typst",
+  "version": "0.1.0",
+  "description": "HTML to Typst and back to Markdown, with a page setup people understand, and PDF made in the browser with only the letters a text needs, also Chinese",
+  "license": "MIT",
+  "homepage": "https://github.com/TuuHub/inkstone/tree/main/packages/typst#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/TuuHub/inkstone.git", "directory": "packages/typst" },
+  "keywords": ["typst", "pdf", "html", "markdown", "latex", "mathml", "cjk", "converter", "print", "paper"],
+  "type": "module",
+  "sideEffects": ["./src/worker.ts", "./src/bin.ts", "./dist/worker.js", "./dist/bin.js"],
+  "bin": { "inkstone-typst": "dist/bin.js" },
+  "exports": {
+    ".": { "types": "./dist/types/packages/typst/src/index.d.ts", "default": "./dist/index.js" },
+    "./browser": { "types": "./dist/types/packages/typst/src/browser.d.ts", "default": "./dist/browser.js" },
+    "./worker": "./dist/worker.js"
+  },
+  "files": ["dist/*.js", "dist/types/packages/typst/src", "THIRD_PARTY.md", "APACHE-2.0.txt"],
+  "scripts": {
+    "check": "tsc",
+    "build": "rm -rf dist && bun build src/index.ts src/browser.ts --outdir=dist --packages=external && bun build src/worker.ts --outdir=dist && bun unpacker.ts && bun build src/bin.ts --outdir=dist --target=node --packages=external && tsc --noEmit false --emitDeclarationOnly --outDir dist/types",
+    "prepublishOnly": "bun run check && bun run build"
+  },
+  "dependencies": { "parse5": "^8.1.1", "tex2typst": "^0.6.2" },
+  "peerDependencies": {
+    "@fontsource/geist-mono": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/noto-sans-sc": "^5.3.0",
+    "@fontsource/noto-serif-sc": "^5.3.0",
+    "@fontsource/source-serif-4": "^5.3.0",
+    "@fontsource/stix-two-math": "^5.3.0",
+    "@myriaddreamin/typst-ts-renderer": "0.7.0",
+    "@myriaddreamin/typst-ts-web-compiler": "0.7.0",
+    "lxgw-wenkai-webfont": "^1.7.0"
+  },
+  "peerDependenciesMeta": {
+    "@fontsource/geist-mono": { "optional": true },
+    "@fontsource/inter": { "optional": true },
+    "@fontsource/noto-sans-sc": { "optional": true },
+    "@fontsource/noto-serif-sc": { "optional": true },
+    "@fontsource/source-serif-4": { "optional": true },
+    "@fontsource/stix-two-math": { "optional": true },
+    "@myriaddreamin/typst-ts-renderer": { "optional": true },
+    "@myriaddreamin/typst-ts-web-compiler": { "optional": true },
+    "lxgw-wenkai-webfont": { "optional": true }
+  }
+}

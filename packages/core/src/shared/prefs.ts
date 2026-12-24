@@ -3,7 +3,7 @@
 
 import { ownKeysTrouble, type OwnKeys } from './keys.ts';
 import type { Font } from './model.ts';
-import { isSetup, type PageSetup } from './sheet.ts';
+import { isSetup, type PageSetup } from '../../../typst/src/setup.ts';
 
 export interface Prefs {
   /** Null as the library has it, empty for ink. */

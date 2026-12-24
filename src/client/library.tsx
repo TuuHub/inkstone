@@ -15,10 +15,10 @@ import { checkPost, languageName, type CheckedText, type Issue } from '#core/sha
 import { addressOf, bodyId, dayOf, hasNews, inLang, isLent, isPerson, langsOf, MAIN, NEW_SPACE, OWNER, type Block, type KeptAs, type Post, type Release, type SettingsFields, type Space, type SpaceFields, type Tag } from '#core/shared/model.ts';
 import { may, mayAt, mayIn, maySome, type Ability, type Permission } from '#core/shared/may.ts';
 import type { AgentState } from '#core/shared/protocol.ts';
-import { markupOf } from '#core/shared/text/html.ts';
-import { openingOf, settle, teachMarkdown, wordsIn } from '#core/shared/text/markdown.ts';
+import { markupOf } from '#text/html.ts';
+import { openingOf, settle, teachMarkdown, wordsIn } from '#text/markdown.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
-import { keepWords } from '#core/shared/text/spell.ts';
+import { keepWords } from '#text/spell.ts';
 import { calledIn } from '#core/shared/templates.ts';
 import { locale, t } from '#core/shared/words.ts';
 import type { Library } from './api.ts';

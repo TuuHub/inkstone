@@ -1,10 +1,10 @@
 // The looks a text can have on pages, for Typst: what stands on top of the
 // first one, and how headings and quotes are set. Few, each of them whole.
 //
-// `letters.ts` in the browser fetches bold letters by where it finds them, so
+// `letters.ts` fetches bold letters by where it finds them, so
 // words in bold are written `weight: "bold")[…]` or `*…*` here.
 
-import type { Look } from '../../shared/sheet.ts';
+import type { Look } from './setup.ts';
 
 /** All as Typst reads it. */
 interface Given {

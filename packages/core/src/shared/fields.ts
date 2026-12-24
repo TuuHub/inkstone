@@ -4,7 +4,8 @@
 
 import type { BlockField } from './blocks/define.ts';
 import { ruleOf } from './blocks/draw.ts';
-import { typedOf, writeMark } from './blocks/read.ts';
+import { writeMark } from '../../../text/src/directives.ts';
+import { typedOf } from './blocks/read.ts';
 import type { Post, Space } from './model.ts';
 import { fieldsWith } from './says.ts';
 import { checkDirective } from './text/directives.ts';

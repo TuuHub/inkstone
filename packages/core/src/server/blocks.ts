@@ -5,15 +5,15 @@
 import type { JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
-import { cardStyles, CARDS } from '../shared/blocks/cards.ts';
+import { cardStyles } from '../../../text/src/styles.ts';
 import type { BlockFields } from '../shared/blocks/define.ts';
-import { betweenHeld, blocksOf, drawData, drawNode, exampleOf, held, fieldsOf, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
+import { betweenHeld, blocksOf, CARDS, drawData, drawNode, exampleOf, held, fieldsOf, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
 import { typedOf } from '../shared/blocks/read.ts';
 import { escapeHtml } from '../shared/blocks/safe.ts';
 import { MAIN } from '../shared/model.ts';
 import { drawsWith } from '../shared/says.ts';
-import { untrailed, type Markup } from '../shared/text/html.ts';
-import { readPaper } from '../shared/text/paper.ts';
+import { untrailed, type Markup } from '../../../text/src/html.ts';
+import { readPaper } from '../../../text/src/paper.ts';
 import { widgetPage, withRoom } from '../shared/text/widgets.ts';
 import type { Part, Whole } from './body.ts';
 import type { Config } from './config.ts';
