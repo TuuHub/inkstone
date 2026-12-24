@@ -25,7 +25,7 @@ export function PhotoKey() {
     if (key) say(t('Saved'));
   };
   return (
-    <Group name="Unsplash" about={<Ask of="server" at={t('Pictures from Unsplash')} />}>
+    <Group name="Unsplash" about={<Ask of="server" at="Pictures from Unsplash" />}>
       {data.enters ? (
         <KeyRow
           name="Access Key"

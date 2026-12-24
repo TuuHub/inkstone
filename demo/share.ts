@@ -7,13 +7,16 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Pages } from '#core/server/app.ts';
-import { readDoc, SHELF, type Doc } from '../src/client/docs.ts';
+import { readDoc, SHELF, TOLD, type Doc } from '../src/client/docs.ts';
 import { AS_IT_IS } from '#core/server/reader.ts';
 import { keysOn } from '#ui/keys.ts';
 import { zh } from '#core/shared/words/zh.ts';
+import { firstOf, tellIn, TONGUES, type Tongue, type Words } from '#core/shared/words.ts';
+import { openFront } from './landing/front.ts';
 import { drawDoc, drawPolicy } from './page.tsx';
 
-type Tongue = 'en' | 'zh';
+/** Where the app draws itself. */
+const ROOT = '<div id="root"></div>';
 const PICTURE = '/share.png';
 const NAME = 'Inkstone';
 const MAKER = { '@type': 'Organization', name: 'TuuHub', url: 'https://tuuhub.com' };
@@ -28,10 +31,16 @@ const SAYS: Record<Tongue, { title: string; about: string; docs: string }> = {
     about: '随心记下，随手发布。写笔记、文章和论文，存为知识库，或发布到自己的网站。和喜欢的人写，和 AI Agent 写，写给全世界，离线也能写。可以无服务器部署在 Cloudflare，也可以放在自己的服务器上。',
     docs: 'Inkstone 文档',
   },
+  ja: {
+    title: 'Inkstone - ノート、ブログ、論文のための執筆アプリ',
+    about: '思うままに書き、そのまま届ける。ノート、記事、論文を書いて、自分のサイトやナレッジベースに。仲間とも、AIエージェントとも一緒に書けて、オフラインでも使えます。Cloudflareでサーバーレスに、または自分のサーバーで。',
+    docs: 'Inkstoneドキュメント',
+  },
 };
 
 const quote = (text: string) => text.replace(/[&<>"]/gu, (letter) => `&#${letter.charCodeAt(0)};`);
-const named = (name: string, tongue: Tongue) => (tongue === 'zh' && Object.hasOwn(zh, name) ? zh[name as keyof typeof zh] : name).replace(/@\w+$/u, '');
+/** A name of the interface, or one that is the same everywhere, such as Astro. */
+const named = (name: string, tongue: Tongue) => (Object.hasOwn(zh, name) ? tellIn(tongue)(name as Words) : name);
 
 // --- The manual ---------------------------------------------------------------------
 
@@ -54,8 +63,13 @@ function openingOf({ title, parts }: Doc, tongue: Tongue): string {
 // --- The privacy policy -------------------------------------------------------------------
 
 /** Of this site alone: whoever runs Inkstone for themselves has their own to say. */
-const POLICY = /^\/privacy(?:\/(en|zh))?\/?$/u;
+const POLICY = /^\/privacy(?:\/(en|zh|ja))?\/?$/u;
 const policyOf = (tongue: string) => `/privacy/${tongue}`;
+const ABOUT_POLICY: Record<Tongue, string> = {
+  en: 'What the Inkstone demo keeps, for how long, and which services are involved.',
+  zh: 'Inkstone 演示站保存什么、保存多久，以及涉及哪些服务。',
+  ja: 'Inkstoneのデモが保存する内容、保存期間、関係する外部サービスについて。',
+};
 
 // --- What each page says ----------------------------------------------------------------
 
@@ -70,7 +84,7 @@ function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) =
     return doc;
   };
   const facts = (...all: object[]) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': all }).replaceAll('<', '\\u003c')}</script>`;
-  const site = { '@type': 'WebSite', '@id': `${origin}/#site`, name: NAME, url: `${origin}/`, inLanguage: ['en', 'zh'], publisher: MAKER };
+  const site = { '@type': 'WebSite', '@id': `${origin}/#site`, name: NAME, url: `${origin}/`, inLanguage: TONGUES.map(([id]) => id), publisher: MAKER };
 
   return (path, usual, mac) => {
     const policy = POLICY.exec(path);
@@ -78,13 +92,15 @@ function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) =
       const tongue = (policy[1] as Tongue | undefined) ?? usual;
       const doc = readDoc(readFileSync(join(import.meta.dir, 'privacy', `${tongue}.md`), 'utf8'), { origin });
       return {
-        tongue, title: `${doc.title} - ${NAME}`, about: (tongue === 'zh' ? 'Inkstone 演示站保存什么、保存多久，以及涉及哪些服务。' : 'What the Inkstone demo keeps, for how long, and which services are involved.'), at: `${origin}${policyOf(tongue)}`,
-        more: `${(['en', 'zh'] as const).map((one) => `<link rel="alternate" hreflang="${one}" href="${origin}${policyOf(one)}" />`).join('')}<link rel="alternate" hreflang="x-default" href="${origin}/privacy" />`,
+        tongue, title: `${doc.title} - ${NAME}`, about: ABOUT_POLICY[tongue], at: `${origin}${policyOf(tongue)}`,
+        more: `${TONGUES.map(([one]) => `<link rel="alternate" hreflang="${one}" href="${origin}${policyOf(one)}" />`).join('')}<link rel="alternate" hreflang="x-default" href="${origin}/privacy" />`,
         body: drawPolicy({ tongue, doc, pathOf: policyOf, words: { language: named('Interface language', tongue), maker: named('An open-source project by {maker}', tongue), year: named('© {year} TuuHub', tongue).replace('{year}', '2026') } }),
       };
     }
     const [, asked, name = 'start'] = /^\/docs(?:\/(en|zh)(?=\/))?(?:\/([\w-]+))?\/?$/u.exec(path) ?? [];
-    const tongue = (asked as Tongue | undefined) ?? usual;
+    // The manual, and what leads to it, is in English for whoever reads a language it isn't in.
+    const manual = TOLD.includes(usual) ? usual : 'en';
+    const tongue = (asked as Tongue | undefined) ?? (path.startsWith('/docs') ? manual : usual);
     const { docs } = SAYS[tongue];
     if (path.startsWith('/docs') && IDS.includes(name)) {
       const doc = docOf(name, tongue, mac);
@@ -103,16 +119,19 @@ function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) =
         })}</div>`,
       };
     }
+    const own = FRONT.exec(path)?.[1] as Tongue | undefined;
+    if (own || path === '/') {
+      const { title, about } = SAYS[own ?? usual];
+      return {
+        tongue: own ?? usual, title, about, at: `${origin}${path}`, body: ROOT,
+        more: `${TONGUES.map(([one]) => `<link rel="alternate" hreflang="${one}" href="${origin}/${one}" />`).join('')}<link rel="alternate" hreflang="x-default" href="${origin}/" />${facts(site, {
+          '@type': 'WebApplication', name: NAME, url: `${origin}/`, description: about, image: `${origin}${PICTURE}`, applicationCategory: 'Writing app', operatingSystem: 'Any', browserRequirements: 'JavaScript',
+          offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, publisher: MAKER,
+        })}`,
+      };
+    }
     const { title, about } = SAYS[tongue];
-    const links = IDS.map((id) => `<li><a href="${pathOf(id, tongue)}">${quote(docOf(id, tongue).title)}</a></li>`).join('');
-    return {
-      tongue, title, about, at: path === '/' ? `${origin}/` : null,
-      more: path === '/' ? facts(site, {
-        '@type': 'WebApplication', name: NAME, url: `${origin}/`, description: about, image: `${origin}${PICTURE}`, applicationCategory: 'Writing app', operatingSystem: 'Any', browserRequirements: 'JavaScript',
-        offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, publisher: MAKER,
-      }) : '',
-      body: `<div id="root"></div>${path === '/' ? `<noscript><h1>${quote(title)}</h1><p>${quote(about)}</p><ul>${links}</ul></noscript>` : ''}`,
-    };
+    return { tongue, title, about, at: null, more: '', body: ROOT };
   };
 }
 
@@ -131,12 +150,12 @@ const headOf = ({ title, about, at, more }: Told, origin: string) => [
 ].map(([kind, name, content]) => `<meta ${kind}="${name}" content="${quote(content!)}" />`).join('') + (at ? `<link rel="canonical" href="${at}" />` : '') + more;
 
 /** The language somebody reads, English where they do not say. */
-export const tongueOf = (request: Request): Tongue => (/\b(?:zh|en)\b/iu.exec(request.headers.get('accept-language') ?? '')?.[0].toLowerCase() === 'zh' ? 'zh' : 'en');
+export const tongueOf = (request: Request): Tongue => firstOf((request.headers.get('accept-language') ?? '').split(',').map((lang) => lang.trim().split(';')[0]!));
 
 const robots = (origin: string) => `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
 const sitemap = (origin: string) => {
   const page = (id: string, tongue: Tongue) => `<url><loc>${origin}${pathOf(id, tongue)}</loc>${(['en', 'zh'] as const).map((one) => `<xhtml:link rel="alternate" hreflang="${one}" href="${origin}${pathOf(id, one)}"/>`).join('')}</url>`;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${origin}/</loc></url>${(['en', 'zh'] as const).map((one) => `<url><loc>${origin}${policyOf(one)}</loc></url>`).join('')}${IDS.flatMap((id) => [page(id, 'en'), page(id, 'zh')]).join('')}</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${origin}/</loc></url>${TONGUES.map(([one]) => `<url><loc>${origin}/${one}</loc></url><url><loc>${origin}${policyOf(one)}</loc></url>`).join('')}${IDS.flatMap((id) => [page(id, 'en'), page(id, 'zh')]).join('')}</urlset>\n`;
 };
 /** The manual takes a small part of the app, which is asked for at once. The rest is not, and is none of a reader's business. */
 const forReading = (page: string) => {
@@ -148,9 +167,17 @@ const forLooking = (page: string) => page.replace(/<script type="module"[^>]*><\
 /** For language models, which rather read a list than a page. */
 const llms = (origin: string, tell: (path: string, tongue: Tongue) => Told) => `# ${NAME}\n\n> ${SAYS.en.about}\n\n## Docs\n\n${IDS.map((id) => { const { title, about } = tell(pathOf(id, 'en'), 'en'); return `- [${title.replace(` - ${SAYS.en.docs}`, '')}](${origin}${pathOf(id, 'en')}): ${about}`; }).join('\n')}\n`;
 
+/** `/` is in the language of whoever asks, and these are in one. */
+const FRONT = /^\/(en|zh|ja)\/?$/u;
+export interface Shared extends Pages {
+  /** What Inkstone is, for whoever is not in the demo yet, and its files. Null for an address that is neither. */
+  front: (request: Request, asked?: boolean) => Promise<Response | null>;
+}
+
 /** The pages with that said in them. A note that is handed on says its own, and is not touched. */
-export function shared(pages: Pages, origin: string): Pages {
+export function shared(pages: Pages, origin: string): Shared {
   const tell = teller(origin);
+  const front = openFront(pages);
   const plain: Record<string, [type: string, () => string]> = {
     '/robots.txt': ['text/plain', () => robots(origin)],
     '/sitemap.xml': ['application/xml', () => sitemap(origin)],
@@ -158,6 +185,15 @@ export function shared(pages: Pages, origin: string): Pages {
   };
   return {
     index: () => pages.index(),
+    async front(request, asked = false) {
+      const { pathname } = new URL(request.url);
+      if (pathname.startsWith('/welcome/')) return (await front).file(pathname);
+      const tongue = FRONT.exec(pathname)?.[1] as Tongue | undefined;
+      if (!tongue && !asked) return null;
+      const told = tell(tongue ? `/${tongue}` : '/', tongue ?? tongueOf(request));
+      const mayBeFound = tongue || pathname === '/';
+      return (await front).page(told.tongue, `<title>${quote(told.title)}</title><meta name="robots" content="${mayBeFound ? 'index, follow, max-image-preview:large' : 'noindex'}" />${headOf(told, origin)}`);
+    },
     async file(path, request, headers) {
       if (path === PICTURE) return new Response(Bun.file(join(import.meta.dir, 'share.png')), { headers: { ...headers, 'Cache-Control': 'public, max-age=86400' } });
       const file = plain[path];
@@ -174,7 +210,7 @@ export function shared(pages: Pages, origin: string): Pages {
         // Cloudflare would otherwise load them itself, later: the theme then comes after the first paint.
         .replaceAll('<script', `<script ${AS_IT_IS}`)
         .replace('</head>', () => `${headOf(told, origin)}</head>`)
-        .replace('<div id="root"></div>', () => told.body);
+        .replace(ROOT, () => told.body);
       const out = new Headers(answer.headers);
       out.append('Vary', 'Accept-Language');
       return new Response(answer.headers.has('content-encoding') ? Bun.gzipSync(page) : page, { headers: out });

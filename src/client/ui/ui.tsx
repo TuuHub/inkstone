@@ -17,8 +17,8 @@ speak({
 // --- Time, said the way people say it ------------------------------------------------
 
 const RELATIVE_FORMAT = new Intl.RelativeTimeFormat(tongue, { numeric: 'auto', style: 'short' });
-// “5 min ago”: without the full stop American English puts after it. A thin line of air between figures and Han, as in the rest of the interface.
-const RELATIVE = { format: (n: number, unit: Intl.RelativeTimeFormatUnit) => RELATIVE_FORMAT.format(n, unit).replace('.', '').replace(/(\d)(?=\p{Script=Han})/gu, '$1 ') };
+// “5 min ago”: without the full stop American English puts after it. In Chinese there is a blank between figures and Han, as in the rest of the interface, and in Japanese none.
+const RELATIVE = { format: (n: number, unit: Intl.RelativeTimeFormatUnit) => RELATIVE_FORMAT.format(n, unit).replace('.', '').replace(/(\d)\s*(?=\p{Script=Han})/gu, tongue === 'ja' ? '$1' : '$1 ') };
 export function ago(date: string, now = Date.now()): string {
   const minutes = Math.trunc((Date.parse(date) - now) / 60_000);
   if (minutes > -1) return t('just now');

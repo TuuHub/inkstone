@@ -14,7 +14,8 @@ for (const name of ['react', 'recharts']) writeFileSync(join(dist, `parts/${name
 
 const { ASKS, Company } = await import('../demo/colleague.ts');
 const { fill } = await import('../demo/fill.ts');
-const { AGENT, BEA, DOT, FIRST, MAGS, SPEECH_HERE, WREN } = await import('../demo/library.ts');
+const { WORDS } = await import('../demo/landing/words.ts');
+const { AGENT, EMMA, CASE, GRACE, FIRST, KATE, SPEECH_HERE, WREN } = await import('../demo/library.ts');
 const { createApp } = await import('#core/server/app.ts');
 const { OWNER } = await import('#core/server/auth.ts');
 const { configFrom } = await import('#core/server/config.ts');
@@ -24,7 +25,7 @@ const { BLOCKS } = await import('#core/shared/protocol.ts');
 
 const config = configFrom({}, { ORIGIN: 'http://localhost:4682', SPEECH_INSIDE: SPEECH_HERE.address });
 const ground = new Folder(join(folder, 'media'));
-const made = async (lang: 'zh' | 'en') => {
+const made = async (lang: 'zh' | 'en' | 'ja') => {
   const db = openDatabase(':memory:');
   const app = createApp(config, { db, ground, pages: pagesFrom(dist) });
   await fill(app, lang);
@@ -38,15 +39,16 @@ let leave: () => void;
 /** The visitor is in a text, as a browser says it. */
 const goTo = (body: string | null) => { app.hear(mine, JSON.stringify({ type: 'here', body })); company.look(); };
 let mine: Parameters<App['hear']>[0];
-beforeEach(async () => {
-  app = await made('zh');
+const begin = async (lang: 'zh' | 'ja') => {
+  app = await made(lang);
   company = new Company(app, 0);
   const cookie = app.auth.startSession(new Request(config.origin), OWNER).split(';')[0]!;
   mine = { id: 'mine', session: app.auth.sessionOf(new Request(config.origin, { headers: { cookie } }))!, ready: false, many: false, here: null, awake: 0, send: () => undefined, close: () => undefined };
   app.lines.add(mine);
   app.hear(mine, JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS }));
   leave = () => { app.leave(mine); company.look(); };
-});
+};
+beforeEach(() => begin('zh'));
 afterEach(() => { company.go(); app.close(); });
 process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
 
@@ -58,32 +60,41 @@ const thread = () => app.store.list('remark').find(({ by, parent, body, text }) 
 
 const names = () => others().map(({ session }) => app.auth.personIn(session)!).sort();
 
+test.each(['zh', 'ja'] as const)('the first text goes on as it does on the page before it: %s', async (lang) => {
+  if (lang !== 'zh') { company.go(); app.close(); await begin(lang); }
+  goTo(FIRST);
+  const { text: { lines }, advice } = WORDS[lang];
+  await until(() => lines.every((line) => said(FIRST).includes(line.map((part) => (Array.isArray(part) ? part[1] : part.wrong)).join(''))));
+  // And the mistake in it is found by the same reckoning.
+  expect(app.store.list('remark').filter(({ post }) => post === FIRST).map(({ text }) => text)).toContain(advice.why);
+});
+
 test('they come with the visitor, write once, and leave with them', async () => {
   expect(others()).toEqual([]);
-  goTo(FIRST);
-  await until(() => said(FIRST).includes('说：“你饿不饿？我煮碗面给你吃。”') && said(FIRST).includes('是我。桃子，我是你姐姐。'));
-  expect(names()).toEqual([BEA, DOT, MAGS].sort());
-  expect(new Set(others().map((line) => line.here?.body))).toEqual(new Set([FIRST]));
+  goTo(CASE);
+  await until(() => said(CASE).includes('说：“你饿不饿？我煮碗面给你吃。”') && said(CASE).includes('是我。小雅，我是你姐姐。'));
+  expect(names()).toEqual([EMMA, GRACE, KATE].sort());
+  expect(new Set(others().map((line) => line.here?.body))).toEqual(new Set([CASE]));
   leave();
   expect(others()).toEqual([]);
   app.lines.add(mine);
-  goTo(FIRST);
+  goTo(CASE);
   await until(() => others().length === 3);
   await Bun.sleep(50);
-  for (const words of ['说，空气。', '是我。桃子', '打印机坏了']) expect([words, times(FIRST, words)]).toEqual([words, 1]);
+  for (const words of ['说，空气。', '是我。小雅', '打印机坏了']) expect([words, times(CASE, words)]).toEqual([words, 1]);
   // In a text of the visitor's own nobody turns up.
   goTo('demo-note-lines');
   expect(others()).toEqual([]);
 });
 
 test('one says something in the margin and the others answer, once', async () => {
-  const thread = () => app.store.list('remark').filter(({ by, text }) => by === MAGS && text.includes('23:14'));
+  const thread = () => app.store.list('remark').filter(({ by, text }) => by === KATE && text.includes('23:14'));
   const answers = () => app.store.list('remark').filter(({ parent }) => parent === thread()[0]?.id).map(({ by }) => by);
-  goTo(FIRST);
+  goTo(CASE);
   await until(() => answers().length === 2);
-  expect(answers().sort()).toEqual([DOT, BEA].sort());
+  expect(answers().sort()).toEqual([GRACE, EMMA].sort());
   goTo(null);
-  goTo(FIRST);
+  goTo(CASE);
   await until(() => others().length === 3);
   await Bun.sleep(50);
   expect(thread()).toHaveLength(1);
@@ -91,12 +102,12 @@ test('one says something in the margin and the others answer, once', async () =>
 
 test('one goes on below once the visitor has written there, not before', async () => {
   const more = '等一下，我先编个号：番外一。';
-  goTo(FIRST);
-  await until(() => said(FIRST).includes('我煮碗面给你吃'));
+  goTo(CASE);
+  await until(() => said(CASE).includes('我煮碗面给你吃'));
   await Bun.sleep(50);
-  expect(said(FIRST)).not.toContain(more);
+  expect(said(CASE)).not.toContain(more);
   // The visitor's own copy of the text, changed as a browser would: a paragraph after the line that asks for one.
-  const theirs = app.store.doc(FIRST);
+  const theirs = app.store.doc(CASE);
   const before = Y.encodeStateVector(theirs);
   const all = app.texts.fragment(theirs);
   const at = all.toArray().findIndex((node) => node.toString().includes('番外由你来写'));
@@ -104,18 +115,18 @@ test('one goes on below once the visitor has written there, not before', async (
   mineNow.insert(0, [words]);
   all.insert(at + 1, [mineNow]);
   words.insert(0, '目击者开口了。');
-  app.store.write(FIRST, Y.encodeStateAsUpdate(theirs, before), OWNER);
-  await until(() => said(FIRST).includes(more));
-  expect(said(FIRST)).toContain(`番外由你来写：目击者开口了。${more}`);
+  app.store.write(CASE, Y.encodeStateAsUpdate(theirs, before), OWNER);
+  await until(() => said(CASE).includes(more));
+  expect(said(CASE)).toContain(`番外由你来写：目击者开口了。${more}`);
 });
 
 test('they leave in the middle of a word, and nothing is written after that', async () => {
-  goTo(FIRST);
-  await until(() => said(FIRST).includes('他说'));
+  goTo(CASE);
+  await until(() => said(CASE).includes('他说'));
   goTo(null);
-  const before = said(FIRST);
+  const before = said(CASE);
   await Bun.sleep(50);
-  expect(said(FIRST)).toBe(before);
+  expect(said(CASE)).toBe(before);
 });
 
 test('an agent finds the mistake, and the colleague goes on once it is settled', async () => {
@@ -150,7 +161,7 @@ test('whoever reads English finds the notes, spaces and tags in English', async 
   const all = [...names, ...notes.flatMap(({ id, title }) => [title, other.texts.read(other.store.doc(id)).textContent])];
   expect(all.filter((words) => !words || /\p{Script=Han}/u.test(words))).toEqual([]);
   // And in the margin only what is said in English.
-  expect(other.store.list('remark').filter(({ post, edit }) => post === FIRST && edit)).toHaveLength(1);
+  expect(other.store.list('remark').filter(({ post, edit }) => post === CASE && edit)).toHaveLength(1);
   // What has both languages begins with English.
   expect(other.store.list('post').filter(({ title }) => /^\p{Script=Han}/u.test(title)).map(({ id }) => id)).toEqual([]);
   expect(other.texts.read(other.store.doc('demo-start:zh')).textContent).toContain('点任何一处都能修改');

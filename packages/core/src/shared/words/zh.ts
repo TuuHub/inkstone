@@ -2,14 +2,9 @@
 
 export const zh = {
   'A demo takes no files': '演示里不能上传文件',
-  'Where writing begins': '随心记下\n随手发布',
-  'With friends, with AI agents, for the world': '和喜欢的人写，和 AI Agent 写，写给全世界',
-  'Try it': '开始体验',
-  'Opening': '正在打开',
   'Privacy policy': '隐私政策',
   'Create your account': '创建账户',
   'Use a passkey instead': '改用通行密钥',
-  'Too many visitors right now, try again later': '当前访问人数较多，请稍后再试',
   'A copy of your own, deleted once you are away for {n} hour|A copy of your own, deleted once you are away for {n} hours': '你的副本，离开 {n} 小时后删除',
   'Start over': '重新开始',
   'Start over?': '重新开始？',

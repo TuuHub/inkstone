@@ -2,7 +2,9 @@
    ink until the owner picks a colour (look.ts puts it in --own). */
 
 :root {
-  --serif: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', serif;
+  --serif-zh: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', serif;
+  --serif-ja: 'Source Serif 4 Variable', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', 'Noto Serif JP', 'Yu Mincho', serif;
+  --serif: var(--serif-zh);
   --kai: 'LXGW WenKai', 'Kaiti SC', KaiTi, serif;
   --writing: var(--sans);
   /* What a text is set with, until whoever is here says how they like it (look.ts). */
@@ -26,9 +28,13 @@
 :root { --liked: 1; --system: 1; --type: calc(var(--liked) * var(--system)); }
 :root[data-scale='small'] { --liked: 0.93; }
 :root[data-scale='large'] { --liked: 1.13; }
-:root[data-font='serif'] { --writing: var(--serif); }
-:root[data-font='kai'] { --writing: var(--kai); }
-:root[data-font='mono'] { --writing: var(--code), var(--sans); }
+:root:lang(ja) { --serif: var(--serif-ja); }
+/* A text has the letters of its own language, whichever the interface is in. */
+:is(.title, .prose) { --sans: var(--sans-zh); --serif: var(--serif-zh); --writing: var(--sans); }
+:is(.title, .prose):lang(ja) { --sans: var(--sans-ja); --serif: var(--serif-ja); }
+:root[data-font='serif'], :root[data-font='serif'] :is(.title, .prose) { --writing: var(--serif); }
+:root[data-font='kai'], :root[data-font='kai'] :is(.title, .prose) { --writing: var(--kai); }
+:root[data-font='mono'], :root[data-font='mono'] :is(.title, .prose) { --writing: var(--code), var(--sans); }
 /* Whatever is picked, light enough on the dark page and dark enough on the light one. */
 :root[data-own] {
   --accent: light-dark(oklch(from var(--own) clamp(0.38, l, 0.55) c h), oklch(from var(--own) clamp(0.72, l, 0.84) min(c, 0.13) h));
@@ -690,7 +696,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .trash-list li { height: auto; min-height: 48px; }
 .trash-what { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-width: 0; padding: 8px 0; }
 .trash-what b { min-width: 0; font-size: 15px; font-weight: 550; overflow-wrap: anywhere; }
-.trash-what small { color: var(--ink-3); font-size: 13px; }
+.trash-what small { color: var(--ink-3); font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
 .trash-list li > .button:last-child { opacity: 1; }
 .tag-list .trash-days { color: var(--ink-3); font-size: 13px; }
 .tag-list .trash-days:hover { background: none; }
@@ -989,12 +995,11 @@ a.use:hover { background: var(--hover); }
 .door-ask header .logo { margin-bottom: 10px; }
 .door-ask h1 { font: 500 34px/46px 'Source Serif 4 Variable', 'Noto Serif SC Variable', 'Songti SC', serif; overflow-wrap: anywhere; text-wrap: balance; text-autospace: normal; transition: opacity 300ms; }
 .door-ask h1:not([data-here]) { opacity: 0; }
-/* The first words anybody reads: large, and broken where they are said to be. */
-.door-hello h1 { font-size: var(--size-hello); line-height: 1.24; max-width: 8em; text-wrap: wrap; white-space: pre-line; }
 .door-ask h1:focus { outline: none; }
 /* The name large, and what is to be done with it small over it. */
 .door-ask h1:has(b) { color: var(--ink-2); font: 450 15px/22px var(--sans); }
 .door-ask h1 b { display: block; padding-top: 4px; color: var(--ink); font-family: 'Source Serif 4 Variable', 'Noto Serif SC Variable', 'Songti SC', serif; font-weight: 500; line-height: 1.3; }
+.door-ask h1:lang(ja), .door-ask h1:lang(ja) b { font-family: var(--serif-ja); }
 .door-ask p { color: var(--ink-2); text-wrap: pretty; }
 .door-field { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .door-field label { justify-self: start; padding-bottom: 6px; color: var(--ink-2); font-size: 13px; }
@@ -1039,8 +1044,6 @@ a.use:hover { background: var(--hover); }
 .door-ask footer > .door-other { order: 2; border: var(--hair) solid var(--edge); color: var(--ink); font-weight: 500; }
 .door-ask footer > .door-less, .door-ask footer > .door-less:hover { height: 32px; padding: 0; background: none; font-size: 13px; }
 .door-ask footer > :is(p, div) { flex: 1 0 100%; order: 3; }
-.door-policy { display: flex; align-items: center; height: 32px; color: var(--ink-2); font: var(--font-ui); }
-.door-policy:hover { color: var(--ink); }
 .door-less:hover { text-decoration: underline; text-underline-offset: 4px; }
 .door-ask [aria-disabled] { opacity: 0.55; cursor: default; }
 .door-ask :is(button, a):focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
@@ -1071,7 +1074,6 @@ a.use:hover { background: var(--hover); }
   /* All of it stands on the line the stone is on, and what can be typed in or pressed is as wide as the rest. */
   .door-ask { --field: var(--size-end); width: min(420px, 100%); margin-left: 0; text-align: center; }
   .door-ask header { justify-items: center; }
-  .door-hello p { font: var(--font-touch-second); text-wrap: balance; }
   .door-box input { padding: 0 var(--space-4); border-radius: calc(var(--size-end) / 2); font-size: 16px; }
   /* A label begins where the words in its field do, and so does what is said under it. */
   .door-field { text-align: start; }
@@ -1080,14 +1082,13 @@ a.use:hover { background: var(--hover); }
   /* As round as the fields. */
   .door-ask footer > :is(.button-main, .door-other) { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); corner-shape: round; }
   .door-ask footer > .button-main { flex: 1 0 100%; margin: 0; }
-  .door-ask footer > :is(.door-less, .door-policy) { order: 2; margin-inline: auto; }
+  .door-ask footer > .door-less { order: 2; margin-inline: auto; }
   .maker { grid-row: 4; justify-self: stretch; justify-content: center; margin: 24px 0 0; }
   .maker p { display: none; }
   /* For a finger. */
-  .door-ask footer > .door-less, .door-ask footer > .door-less:hover, .door-policy, .door .door-tongue button { height: var(--size-touch); }
+  .door-ask footer > .door-less, .door-ask footer > .door-less:hover, .door .door-tongue button { height: var(--size-touch); }
   .door-box .button { --h: var(--size-end); }
-  .door-policy { font: var(--font-touch-second); }
-}
+  }
 @media (prefers-reduced-motion: reduce) { .door-ask { animation: none; } }
 .login { display: grid; gap: 14px; justify-items: center; align-content: center; min-height: var(--tall); padding: 24px; color: var(--ink-2); text-align: center; }
 .login h1 { font-size: 20px; font-weight: 600; color: var(--ink); }
@@ -1176,7 +1177,7 @@ textarea.title::placeholder { opacity: 0.45; }
   .column:has(> .cover-add:is(:hover, :focus-visible), > .cover-add + h1:is(:hover, :focus-within)) > .cover-add { opacity: 1; }
 }
 /* In the corner, in the colour of the page for where the text comes close. */
-.length { position: absolute; z-index: 2; right: calc(var(--taken, 0px) + var(--space-4)); bottom: var(--space-3); padding: var(--space-half) var(--space-1); border-radius: var(--radius-xs); background: var(--page); color: var(--ink-3); font: var(--font-note); font-variant-numeric: tabular-nums; pointer-events: none; transition: right var(--slow) var(--ease), opacity var(--quick) var(--ease); }
+.length { position: absolute; z-index: 3; right: calc(var(--taken, 0px) + var(--space-4)); bottom: var(--space-3); padding: var(--space-half) var(--space-1); border-radius: var(--radius-xs); background: var(--page); color: var(--ink-3); font: var(--font-note); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; transition: right var(--slow) var(--ease), opacity var(--quick) var(--ease); }
 .cover img { --round: var(--radius-s); display: block; width: 100%; aspect-ratio: 2.35; border-radius: var(--round); background: var(--hover); object-fit: cover; }
 .cover-bad { padding: var(--space-5); border-radius: var(--radius-s); background: var(--hover); color: var(--ink-2); overflow-wrap: anywhere; }
 
@@ -1200,6 +1201,15 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
 :root[data-font='mono'] .prose:not(.doc) { font-size: calc(var(--words) - 1px); }
 .prose > * { margin: 0 0 0.9em; }
+/* The letters of a Japanese title are close already ('palt'), and lines under a link would touch them. */
+.title:lang(ja) { font-feature-settings: 'palt'; }
+:is(.title, .prose h2, .doc h1):lang(ja) { letter-spacing: 0; }
+:is(.prose, .doc) :is(a, u):lang(ja) { text-underline-offset: 0.3em; }
+/* Between phrases, where nobody is typing. Elsewhere lines would move under the hand. */
+.doc :is(h1, h2, h3):lang(ja) { word-break: auto-phrase; text-wrap: balance; }
+.doc :is(p, li):lang(ja) { hanging-punctuation: allow-end; text-wrap: pretty; }
+/* Safari's own way of pretty gives a Japanese paragraph lines it does not need (WebKit 332074). */
+@supports (hanging-punctuation: first) { .doc :is(p, li):lang(ja) { text-wrap: wrap; } }
 /* One on its way: where its lines will be. */
 .coming p { display: grid; }
 .coming i { height: 0.7em; margin-block: calc((1lh - 0.7em) / 2); border-radius: var(--radius-xs); background: var(--hover); }
@@ -1217,7 +1227,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose[data-now].ProseMirror-focused > :not(p, h2, h3, h4, ul, ol, blockquote, .now, :has(.now)) { opacity: 0.4; }
 /* What is around the text is not to be seen while somebody types, see quiet.ts. What is not saved is told all the same. */
 :root:not([data-focus='off']) :is(.side > nav, .head, .panel, .outline) { transition: opacity var(--quick) var(--ease); }
-:root[data-quiet] :is(.side > nav, .head:not(:has([data-at='stuck'], [data-at='unkept'])), .panel, .strip, .agent-bar, .outline, .length, .cover-add, .ed-insert, .ed-tools) { opacity: 0; pointer-events: none; animation: none; transition: opacity calc(var(--slow) * 3) var(--ease) var(--base); }
+:root[data-quiet] :is(.side > nav, .head:not(:has([data-at='stuck'], [data-at='unkept'])), .panel, .strip, .agent-bar, .outline, .length, .cover-add, .ed-insert, .ed-tools), :root[data-quiet] .desk::after { opacity: 0; pointer-events: none; animation: none; transition: opacity calc(var(--slow) * 3) var(--ease) var(--base); }
 .prose :is(h2, h3, h4) { scroll-margin-top: 24px; font-weight: 600; line-height: 1.45; }
 .prose h2 { margin: 1.75em 0 0.5em; font-size: calc(var(--words) * 1.375); letter-spacing: -0.008em; }
 .prose h3 { margin: 1.6em 0 0.5em; font-size: calc(var(--words) * 1.125); }
@@ -1512,7 +1522,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-video .ed-media:has([data-tall]) { width: fit-content; margin-inline: auto; }
 /* Things from elsewhere and things to press are sheets with an edge. A ground of its own is for words that are set apart. */
 .ed-audio, .ed-paper, .song, .ed-link-card { border-radius: var(--radius-m); background: var(--page); box-shadow: inset 0 0 0 var(--hair) var(--line-2); font-family: var(--sans); transition: background-color var(--quick); }
-.ed-audio { width: min(480px, 100%); display: flex; align-items: center; gap: var(--space-4); min-height: 72px; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3); }
+.ed-audio { container: audio / inline-size; width: min(480px, 100%); display: flex; align-items: center; gap: var(--space-4); min-height: 72px; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3); }
 .ed-audio:has(> .song-field) { display: block; min-height: 0; padding: 0; background: none; box-shadow: none; }
 .ed-audio .song-art img { width: 100%; height: 100%; object-fit: cover; }
 .ed-audio-text { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-half) var(--space-4); min-width: 0; }
@@ -1522,6 +1532,12 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-audio-line { display: contents; }
 .ed-audio-line > span { grid-area: 1 / 2; font-size: 12px; line-height: 20px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .ed-audio-line input { grid-column: 1 / -1; width: 100%; height: 20px; margin: 0; appearance: none; background: linear-gradient(to right, var(--ink-2) var(--at), var(--line-2) var(--at)) center / 100% 2.5px no-repeat; cursor: pointer; }
+/* Where that leaves the title little room, it has the first line to itself. */
+@container audio (max-width: 400px) {
+  .ed-audio-title { grid-column: 1 / -1; }
+  .ed-audio-line > span { grid-area: 2 / 2; }
+  .ed-audio-line input { grid-area: 2 / 1; }
+}
 .ed-audio-line input::-webkit-slider-thumb { appearance: none; width: 11px; height: 11px; border-radius: 50%; background: var(--ink); opacity: 0; transition: opacity var(--quick); }
 .ed-audio:hover .ed-audio-line input:enabled::-webkit-slider-thumb, .ed-audio-line input:focus-visible::-webkit-slider-thumb { opacity: 1; }
 .ed-audio-line input::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--ink); }
@@ -1920,14 +1936,20 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* Under the text, not under what is open beside it or stands there. `--mid` is the middle of the text. */
 .sheet:has(> .desk[data-notes='beside']) { --room: calc(100% - var(--taken, 0px)); --mid: max((var(--room) - var(--notes)) / 2, min(var(--room) / 2, var(--room) - var(--notes) - var(--column) / 2)); }
 .sheet:has(> .desk[data-notes='beside']) > .agent-bar { left: var(--mid); }
-/* In the corner where that is free, else between the text and what is said, in two lines, and over neither. */
-.desk[data-notes='beside'] > .length {
+/* What is said beside the text fades out above the count, unless there is room for that beside it. */
+.desk[data-notes='beside']:has(> .length)::after {
   --corner: calc(var(--taken, 0px) + var(--space-4));
-  --clear: calc(100% - min(2 * var(--mid), var(--mid) + var(--column) / 2) + var(--space-2));
-  right: calc(var(--clear) - clamp(0px, (var(--clear) - var(--corner) - var(--notes) - 96px) * 999, var(--clear) - var(--corner)));
-  min-width: min-content;
-  max-width: clamp(0px, (var(--clear) - var(--corner) - var(--notes) - 96px) * 999, 100%);
-  text-align: center;
+  --clear: calc(100% - min(2 * var(--mid), var(--mid) + var(--column) / 2) + var(--space-1));
+  content: '';
+  position: absolute;
+  z-index: 2;
+  right: var(--corner);
+  bottom: 0;
+  width: clamp(0px, (var(--corner) + var(--notes) + 96px - var(--clear)) * 999, var(--clear) - var(--corner));
+  height: var(--space-16);
+  background: linear-gradient(transparent, var(--page) 55%);
+  pointer-events: none;
+  transition: right var(--slow) var(--ease), opacity var(--quick) var(--ease);
 }
 .sheet:has(> .desk:not([data-view]):is([data-side='panel'], [data-side='speech'])) { --taken: var(--aside); }
 .agent-bar { position: absolute; z-index: 20; bottom: max(20px, var(--foot)); left: calc((100% - var(--taken, 0px)) / 2); display: flex; align-items: center; gap: var(--space-1); width: max-content; max-width: min(720px, calc(100% - var(--taken, 0px) - 24px)); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise var(--base) var(--ease); transition: left var(--slow) var(--ease), max-width var(--slow) var(--ease); }
@@ -1997,7 +2019,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .remark-who { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .remark-who b { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .remark-who time { flex: none; color: var(--ink-3); }
-.remark-text { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 21px; }
+.remark-text { overflow-wrap: anywhere; white-space: pre-wrap; text-wrap: pretty; line-height: 21px; }
 .remark-text a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .remark-text code { padding: 1px var(--space-1); border-radius: var(--radius-xs); background: var(--hover); font: 12px var(--code); }
 .remark-entry + .remark-entry { margin-top: var(--space-2); }

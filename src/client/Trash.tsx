@@ -62,7 +62,7 @@ export function Trash({ sideOpen }: { sideOpen: boolean }) {
                   {space && <SpaceIcon space={space} />}
                   <div className="trash-what">
                     <b>{nameIn(one)}</b>
-                    <small data-tip={moment(one.at)}>{sentence([one.along ? t('With {n} page under it|With {n} pages under it', { n: one.along }) : '', nameOf(world, one.by), ago(one.at)])}</small>
+                    <small data-tip={moment(one.at)}>{sentence([one.along ? t('With {n} page under it|With {n} pages under it', { n: one.along }) : '', nameOf(world, one.by), ago(one.at).replaceAll(' ', '\u00a0')])}</small>
                   </div>
                   {clears(one) && <Button icon="trash" label={t('Delete for good')} disabled={offline} onClick={() => void deleteForGood(one)} />}
                   <Button kind="plain" disabled={offline} onClick={() => void restore(one)}>{t('Restore')}</Button>
