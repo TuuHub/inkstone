@@ -67,6 +67,8 @@ const CATCHES_UP = 0.35;
 const FOLLOWS = 0.07;
 /** As many points as the water is drawn with: a phone has a finer screen than anybody can see on smoke. */
 const FINEST = matchMedia('(pointer: coarse)').matches ? 1_600_000 : 2_600_000;
+/** In seconds a frame. */
+const GIVES_UP = 0.14;
 /** With nobody there for so long, all of it comes to rest. */
 const RESTS_AFTER = 40;
 
@@ -423,6 +425,8 @@ function tell(story: HTMLElement): void {
   /** Where somebody pressed to send it out. */
   let seed: Spot = { x: 0, y: 0 };
   let rains = 0;
+  /** How long a frame of it takes by now, once it is drawn as roughly as it can be. */
+  let drags = 0;
   /** How far the ink is on its way to the other device. */
   let runs = 0;
   const flows = (took: number) => {
@@ -444,6 +448,9 @@ function tell(story: HTMLElement): void {
     } else runs = 0;
     const finely = pool.draw(took, night.matches ? 0.5 + 0.24 * within(since, 0.3, 2) : 0.16 + 0.42 * within(since, 0.3, 2), 0.9 + 0.9 * within(since, 0.5, 1) * (1 - within(since, 2.4, 3.2)), reads(), ground, view());
     mark(stage, 'coarse', !finely);
+    // A machine that cannot draw it even so has the page without it.
+    if (!finely) drags += (Math.min(took, 0.2) - drags) * 0.25;
+    if (drags > GIVES_UP) { pool = null; delete stage.dataset.pools; mark(stage, 'coarse', false); }
   };
 
   /** One step of all of them, each at its own pace and in its own turn. */
@@ -475,13 +482,13 @@ function tell(story: HTMLElement): void {
   };
   const follow = (time: number) => {
     // A frame can have begun before it was asked for.
-    const took = Math.max(1, Math.min(200, time - last)) / 1000;
+    const took = Math.max(1, Math.min(600, time - last)) / 1000;
     last = time;
     clock += took;
     const before = JSON.stringify(is);
     step(took);
     draw();
-    const moving = live(Math.min(took, 0.05));
+    const moving = live(Math.min(took, 0.3));
     flows(took);
     mine.was = mine.there ? { x: mine.x, y: mine.y } : null;
     const lives = (moving || again.size > 0 || (pool !== null && covered() > 0)) && clock - touched < RESTS_AFTER;
@@ -590,7 +597,7 @@ function tell(story: HTMLElement): void {
     pool = pondOf(pond, FINEST);
     if (!pool) return;
     stage.dataset.pools = '';
-    void hill.decode().then(() => { pool!.look(hill); go(); }, () => { delete stage.dataset.pools; });
+    void hill.decode().then(() => { pool?.look(hill); go(); }, () => { delete stage.dataset.pools; });
     go();
   });
 }
