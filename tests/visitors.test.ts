@@ -86,7 +86,7 @@ const { visitors, at, home, stop } = await place({ each: 3, code: 1500 });
 
 test('whoever comes is in at once, in a library of their own', async () => {
   const [one, other] = [browser(at), browser(at)];
-  expect(await one.me()).toMatchObject({ in: true, demo: { hours: 24, first: 'demo-case' }, person: { password: true } });
+  expect(await one.me()).toMatchObject({ in: true, demo: { hours: 24, first: 'demo-fog' }, person: { password: true } });
   expect((await other.me()).in).toBe(true);
   const { key } = await (await one.ask('POST', '/api/agents', { name: 'Writer', may: 'publish' })).json() as { key: string };
   const wrote = await one.ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_post', arguments: { title: 'Only mine', markdown: 'Words' } } }, { authorization: `Bearer ${key}`, cookie: '' });
@@ -108,6 +108,24 @@ test('whoever comes is in at once, in a library of their own', async () => {
   await one.ask('POST', '/api/logout');
   expect(await (await one.ask('GET', '/api/me')).json()).toMatchObject({ in: true });
   expect((await one.library()).db).toBe(mine.db);
+});
+
+test('whoever has no copy yet sees what it is, at whatever address of the app they come to', async () => {
+  const [one, page] = [browser(at), { accept: 'text/html', 'accept-language': 'zh-CN,zh' }];
+  for (const path of ['/', '/p/demo-fog', '/settings']) {
+    const answer = await one.ask('GET', path, undefined, page);
+    expect([answer.status, await answer.text()]).toEqual([200, expect.stringContaining('开始体验')]);
+  }
+  expect(await (await one.ask('GET', '/en', undefined, page)).text()).toContain('Try it');
+  // What is not the app is as it was.
+  expect(await (await one.ask('GET', '/docs/zh/start', undefined, page)).text()).not.toContain('data-go');
+  expect((await one.ask('GET', '/api/me')).headers.get('content-type')).toContain('json');
+  // Once they are in, it is the app at the same address, and the first page keeps one of its own.
+  await one.me();
+  const inside = await (await one.ask('GET', '/', undefined, page)).text();
+  expect(inside).toContain('<div id="root"></div>');
+  expect(inside).not.toContain('data-go');
+  expect(await (await one.ask('GET', '/zh', undefined, page)).text()).toContain('data-go');
 });
 
 test('what they say at the door is what it goes by', async () => {

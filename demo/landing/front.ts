@@ -1,0 +1,70 @@
+// Gives the first page to whoever has no copy of the demo yet: one answer with
+// all of it inside, and the few files that it asks for afterwards.
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { Pages } from '#core/server/app.ts';
+import { AS_IT_IS } from '#core/server/reader.ts';
+import tokens from '../../packages/ui/src/tokens.css' with { type: 'text' };
+import { drawLanding } from './page.tsx';
+import { WORDS, type Tongue } from './words.ts';
+
+/** Once it is built, all of the server is one file beside this folder. */
+const BUILT = !import.meta.dir.endsWith('landing');
+const HERE = BUILT ? join(import.meta.dir, 'landing') : import.meta.dir;
+const YEAR = 'public, max-age=31536000, immutable';
+const hash = (what: string | Uint8Array) => new Bun.CryptoHasher('sha256').update(what).digest('base64');
+const small = (css: string) => css.replaceAll(/\/\*[\s\S]*?\*\//gu, '').replaceAll(/\s+/gu, ' ');
+
+/** The theme somebody chose in the app, before the first paint. */
+const FIRST = "document.documentElement.classList.add('js');try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}";
+
+export interface Front {
+  /** `head`: what search engines and chats are told. */
+  page: (tongue: Tongue, head: string) => Promise<Response>;
+  /** Null for what is no file of this page. */
+  file: (path: string) => Response | null;
+}
+
+/** What moves on it. It is built with the demo, and for whoever works on it when it is asked for. */
+async function script(): Promise<string> {
+  if (BUILT) return readFileSync(join(HERE, 'client.js'), 'utf8');
+  const { outputs } = await Bun.build({ entrypoints: [join(HERE, 'client.ts')], target: 'browser', minify: true });
+  return outputs[0]!.text();
+}
+
+export async function openFront(pages: Pages): Promise<Front> {
+  const files = new Map<string, { path: string; hash: string } | { text: string; hash: string }>();
+  for (const name of readdirSync(HERE).filter((one) => one.endsWith('.webp'))) files.set(name, { path: join(HERE, name), hash: hash(readFileSync(join(HERE, name))) });
+  const client = await script();
+  files.set('client.js', { text: client, hash: hash(client) });
+  const asset = (name: string) => `/welcome/${name}?${files.get(name)?.hash.replaceAll(/\W/gu, '').slice(0, 10) ?? ''}`;
+
+  const face = (family: string, name: string, range: string) => (existsSync(join(HERE, name)) ? `@font-face{font-family:'${family}';font-weight:500;unicode-range:${range};src:url(data:font/woff2;base64,${readFileSync(join(HERE, name)).toString('base64')}) format('woff2')}` : '');
+  const css = small(tokens) + small(readFileSync(join(HERE, 'landing.css'), 'utf8'));
+  /** The files that the app begins with, which its first one names, so that they are there before somebody goes in. */
+  const app = (async () => {
+    const read = async (path: string) => (await pages.file(path, new Request(`http://localhost${path}`), {})).text();
+    const first = [...(await pages.index()).matchAll(/<(?:script|link rel="stylesheet")[^>]*(?:src|href)="(\/assets\/[^"]+)"/gu)].map(([, path]) => path!);
+    const named = (await Promise.all(first.filter((path) => path.endsWith('.js')).map(read))).flatMap((code) => [...code.matchAll(/assets\/[\w.-]+\.(?:js|css)/gu)].map(([path]) => `/${path}`));
+    return [...new Set([...first, ...named])];
+  })();
+  const drawn = new Map<Tongue, string>();
+  const policy = `default-src 'none'; script-src 'self' 'sha256-${hash(FIRST)}'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; font-src data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+
+  return {
+    async page(tongue, head) {
+      const body = drawn.get(tongue) ?? drawLanding({ tongue, words: WORDS[tongue], asset, docs: (id) => (tongue === 'zh' ? `/docs/zh/${id}` : `/docs/${id}`), privacy: `/privacy/${tongue}` });
+      drawn.set(tongue, body);
+      const html = `<!doctype html><html lang="${tongue}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${css}${face('Page Latin', `latin-${tongue}.woff2`, 'U+0-1FFF,U+2010-201F')}${face('Page Han', `han-${tongue}.woff2`, 'U+3000-9FFF,U+FF00-FFEF')}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset('client.js')}" type="module"></script></body></html>`;
+      return new Response(Bun.gzipSync(html), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache', Vary: 'Accept-Language, Cookie', 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
+    },
+    file(path) {
+      const file = files.get(path.replace(/^\/welcome\//u, ''));
+      if (!file) return null;
+      const [body, type] = 'text' in file ? [file.text, 'text/javascript; charset=utf-8'] : [Bun.file(file.path), 'image/webp'];
+      return new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': YEAR, 'X-Content-Type-Options': 'nosniff' } });
+    },
+  };
+}

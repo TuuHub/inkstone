@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import type { App, Line } from '#core/server/app.ts';
 import { isBody, OWNER, postOfBody, type Remark } from '#core/shared/model.ts';
 import { BLOCKS } from '#core/shared/protocol.ts';
-import { AGENT, BEA, DOT, FIRST, MAGS, PLAYED, WREN } from './library.ts';
+import { AGENT, BEA, CASE, DOT, FIRST, MAGS, PLAYED, WREN } from './library.ts';
 
 type Step =
   /** Puts the caret behind words that are there, and writes on. `wait`: how long before that. */
@@ -25,7 +25,16 @@ type Step =
 
 /** By post and language: who, and what they do, in the order it happens. A part whose words are there already is not done again. */
 const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
+  // What they write on the first page too: demo/landing/words.ts.
   [`${FIRST}:zh`]: {
+    [BEA]: [[{ after: '只听见松针在脚下响。', type: '走到半山腰，像走进一张还没干的画。' }]],
+    [DOT]: [[{ after: '年糕喝了两碗。', type: '其实是三碗。', wait: 6000 }]],
+  },
+  [`${FIRST}:en`]: {
+    [BEA]: [[{ after: 'only pine needles underfoot.', type: ' Halfway up, it was like walking into a painting that had not dried.' }]],
+    [DOT]: [[{ after: 'Mags had two bowls.', type: ' Three, in fact.', wait: 6000 }]],
+  },
+  [`${CASE}:zh`]: {
     [BEA]: [
       [{ after: '他从来不吃葱。', type: '问他吃了什么，他说，空气。' }],
       [{ after: '桃子看完，把手机放下，', type: '说：“你饿不饿？我煮碗面给你吃。”', wait: 16000 }],
@@ -39,7 +48,7 @@ const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
       [{ below: '番外由你来写：', type: '等一下，我先编个号：番外一。' }],
     ],
   },
-  [`${FIRST}:en`]: {
+  [`${CASE}:en`]: {
     [BEA]: [
       [{ after: 'he has never eaten one.', type: ' She asked what he had had. Air, he said.' }],
       [{ after: 'Bea read it, put her phone down', type: ' and said: "Are you hungry? I\'ll make you some noodles."', wait: 16000 }],
@@ -73,8 +82,8 @@ const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
 export const ASKS: { by: string; post: string; lang: string; on: string; text: string; adds: string; done: string; not: string }[] = [
   { by: WREN, post: 'demo-paper', lang: 'zh', on: '训练也更快', text: '要不要写上具体的数字？', adds: '，只用了 3.5 天', done: '写上了。', not: '好，那就不写。' },
   { by: WREN, post: 'demo-paper', lang: 'en', on: 'trains faster', text: 'Shall we give the number here?', adds: ', in 3.5 days', done: 'Done.', not: 'All right, we leave it out.' },
-  { by: BEA, post: FIRST, lang: 'zh', on: '当面问他', text: '要不要写上谁守楼梯？我怕他跑。', adds: '，年糕守着楼梯', done: '写上了，年糕去守。', not: '好，给他留条路。' },
-  { by: BEA, post: FIRST, lang: 'en', on: 'asks him to his face', text: 'Shall we put down who watches the stairs? He might run.', adds: ', with Mags at the stairs', done: 'Done. Mags has the stairs.', not: 'All right, we leave him a way out.' },
+  { by: BEA, post: CASE, lang: 'zh', on: '当面问他', text: '要不要写上谁守楼梯？我怕他跑。', adds: '，年糕守着楼梯', done: '写上了，年糕去守。', not: '好，给他留条路。' },
+  { by: BEA, post: CASE, lang: 'en', on: 'asks him to his face', text: 'Shall we put down who watches the stairs? He might run.', adds: ', with Mags at the stairs', done: 'Done. Mags has the stairs.', not: 'All right, we leave him a way out.' },
 ];
 const NO = /不(?:用|要|必|写|加|需|行|好)|别|算了|\b(?:no|not|don['’]t|leave it|skip)\b/iu;
 

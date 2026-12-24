@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { createApp, type App, type Pages } from '#core/server/app.ts';
+import { createApp, type App } from '#core/server/app.ts';
 import { hash, OWNER } from '#core/server/auth.ts';
 import { Backups } from '#core/server/backup.ts';
 import type { Config } from '#core/server/config.ts';
@@ -23,7 +23,7 @@ import { FIRST, weekly } from './library.ts';
 import { OLD_BLOG } from './old-blog.ts';
 import { readyHere } from './ready.ts';
 import type { Relay } from './relay.ts';
-import { tongueOf } from './share.ts';
+import { tongueOf, type Shared } from './share.ts';
 
 const MB = 1024 * 1024;
 const HOUR = 60 * 60_000;
@@ -112,7 +112,7 @@ export class Visitors {
   private shared: Folder;
   private limits: Limits;
 
-  private constructor(private folder: string, private config: Config, private pages: Pages, limits: Partial<Limits>, private now: () => number, private relay: Relay | null) {
+  private constructor(private folder: string, private config: Config, private pages: Shared, limits: Partial<Limits>, private now: () => number, private relay: Relay | null) {
     this.limits = { ...LIMITS, ...limits };
     this.config = { ...config, demo: { hours: this.limits.hours, first: FIRST, site: OLD_BLOG } };
     this.shared = new Folder(join(folder, 'media'));
@@ -127,7 +127,7 @@ export class Visitors {
   }
 
   /** Makes the demo anew each time, so that it is always the one this code comes with. */
-  static async start(folder: string, config: Config, pages: Pages, limits: Partial<Limits> = {}, now = Date.now, relay: Relay | null = null): Promise<Visitors> {
+  static async start(folder: string, config: Config, pages: Shared, limits: Partial<Limits> = {}, now = Date.now, relay: Relay | null = null): Promise<Visitors> {
     mkdirSync(join(folder, 'visitors'), { recursive: true });
     const media = new Map<string, string>();
     const all = new Visitors(folder, { ...config, ready: readyHere((name) => media.get(name)!) }, pages, limits, now, relay);
@@ -353,6 +353,7 @@ export class Visitors {
   async fetch(request: Request, server: Bun.Server<Peer>): Promise<Response | undefined> {
     const { pathname } = new URL(request.url);
     const [, area, ...rest] = pathname.split('/');
+    if (request.method === 'GET' || request.method === 'HEAD') { const front = await this.pages.front(request); if (front) return front; }
     if (area === 'oauth' || area === '.well-known') return this.signIn(request, rest[0], this.from(request, server));
     const theirs = area === 'draft' && !this.of(request) ? this.behind(rest[0]) : undefined;
     if (theirs) return this.pass(request, theirs, server);
@@ -406,6 +407,9 @@ export class Visitors {
 
     if (request.method !== 'GET' && request.method !== 'HEAD' || area === 'sync') return Response.json({ error: 'login' }, { status: 401 });
     if (request.headers.get('sec-fetch-dest') === 'document' && !/^(?:docs|read|draft|n|widget|media|face)$/u.test(area ?? '') && !this.room(this.from(request, server))) return full(request);
+    // Whatever of the app they asked for, first they see what it is. From there they go on to it.
+    const opens = pathname === '/' || (request.headers.get('accept') ?? '').includes('text/html');
+    if (opens && !/^(?:api|docs|privacy|read|draft|n|widget|media|face|assets)$/u.test(area ?? '') && !/\.\w+$/u.test(pathname)) return (await this.pages.front(request, true))!;
     const answer = await this.demo.fetch(request, { upgrade: () => null, wait: () => undefined }) as Response;
     // Posts nobody wrote are not for a search engine. What is, share.ts says.
     if (area === 'read' || area === 'draft') answer.headers.set('X-Robots-Tag', 'noindex');

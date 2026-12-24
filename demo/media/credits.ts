@@ -23,6 +23,8 @@ export const CREDITS: Record<string, Credit> = {
   'cloud.jpg': unsplash('Sebastian Herrmann', 'grey-rain-cloud-over-the-sea-Q6tWpl-46fU', 1600, 1068),
   'eaves.jpg': unsplash('一只猫的橘', 'a-view-of-the-roof-of-a-building-in-the-rain-xqPuk3ykRGk', 1600, 1068),
   'forest.jpg': unsplash('Artem', 'a-foggy-forest-path-with-tall-trees-and-stones-a2H3497tbpY', 1100, 1466),
+  // The same path, cut wide.
+  'fog.jpg': unsplash('Artem', 'a-foggy-forest-path-with-tall-trees-and-stones-a2H3497tbpY', 1100, 440),
   'gutter.jpg': unsplash('Hussan Amir', 'a-close-up-view-of-rain-falling-from-a-roof-37mo3VIO4Es', 1600, 1066),
   'leaves.jpg': unsplash('Raelle Cameron', 'green-leaves-glistening-with-water-droplets-after-rain-alIlx_mBUoE', 1100, 1650),
   'rings.jpg': unsplash('Vino Li', 'a-group-of-circles-of-raindrops-floating-on-top-of-a-body-of-water-X-pKHad6rFc', 1100, 1650),

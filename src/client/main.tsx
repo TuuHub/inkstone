@@ -131,9 +131,15 @@ function Root() {
   return (
     <>
       {(!door || door.open) && (owner ? <Authorize me={owner} /> : world && <WorldProvider value={world}><App /></WorldProvider>)}
-      {door && <Login me={door.me} open={door.open} onIn={enter} onGone={leave} />}
+      {door && (door.me.demo && !door.me.in ? <Away /> : <Login me={door.me} open={door.open} onIn={enter} onGone={leave} />)}
     </>
   );
+}
+
+/** Nobody has a copy of the demo here, or not any more: back to where one is made (demo/landing). */
+function Away() {
+  React.useEffect(() => window.location.replace(`/${tongue}`), []);
+  return null;
 }
 
 /** What this page loaded before the worker was there to keep it. */

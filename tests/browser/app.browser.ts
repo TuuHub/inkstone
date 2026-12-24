@@ -6,37 +6,43 @@ import type { Editor } from '@tiptap/core';
 import { SECTIONS } from '../../src/client/route.ts';
 import { expect, test, textOf } from './page.ts';
 
-// The door's water is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes.
-const DOOR = { timeout: 40_000 };
+// The water on the first page is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes.
+const FRONT = { timeout: 40_000 };
 
-test('somebody comes in by the door', async ({ page }) => {
+test('somebody comes in from the first page and goes on with its text', async ({ page }) => {
   await page.goto('/');
-  // One page and one press. A name can be given, and nobody has to.
-  await expect(page.getByLabel('Your name')).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Where writing\s+begins/u);
   await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy/en');
-  await page.getByRole('button', { name: 'Try it' }).click();
-  await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
+  await page.getByRole('button', { name: 'Try it' }).first().click();
+  await expect(textOf(page)).toContainText('Six in the morning, and the fog had not lifted.', FRONT);
+  await expect(page).toHaveURL(/\/p\/demo-fog$/u);
 });
 
-test('a finger comes in by the door at the first tap', async ({ browser, baseURL }) => {
-  // Once a field is chosen the page makes room for a keyboard, and takes that back if none comes: not under the finger.
-  const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 393, height: 659 }, isMobile: true, hasTouch: true });
+test('the first page can be read without a script, and is as wide as a phone', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, locale: 'zh-CN', viewport: { width: 360, height: 640 }, javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.clock.install();
   await page.goto('/');
-  const on = page.getByRole('button', { name: 'Try it' });
-  const name = page.getByLabel('Your name');
-  await name.waitFor();
-  // The keyboard is waited for only so long. Here time stands still, however slow the machine is.
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
-  await name.tap();
-  await name.fill('Ada');
-  await expect(page.locator('html')).toHaveAttribute('data-keys', '');
-  const { x, y, width, height } = (await on.boundingBox())!;
-  await page.touchscreen.tap(x + width / 2, y + height / 2);
-  await page.clock.resume();
-  await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
+  for (const name of ['和喜欢的人写', '和 AI Agent 写', '写给全世界', '写下的，都是你的']) await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.getByText('其实是三碗。').first()).toBeVisible();
   await context.close();
+});
+
+test('nothing on the first page moves by itself', async ({ page }) => {
+  await page.addInitScript(() => {
+    const all = window as unknown as { moved: number };
+    all.moved = 0;
+    new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number })[]) all.moved += entry.value; }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/zh');
+  for (const act of ['friends', 'agents', 'world', 'kinds', 'yours']) { await page.locator(`#${act}`).scrollIntoViewIfNeeded(); await page.waitForTimeout(700); }
+  expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.02);
+});
+
+test('a copy that is gone leads back to the first page', async ({ inside: page }) => {
+  await page.context().clearCookies();
+  await page.goto('/p/demo-start');
+  await expect(page.getByRole('button', { name: 'Try it' }).first()).toBeVisible(FRONT);
 });
 
 test('a post is written, kept, put out and read', async ({ inside: page }) => {

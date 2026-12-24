@@ -84,8 +84,10 @@ export const SONGS: Song[] = [{
   url: 'https://music.apple.com/us/album/24-pr%C3%A9ludes-op-28-no-15-in-d-flat-major-sostenuto-raindrop/1481992380?i=1481992568',
 }];
 
-/** Whoever comes in for the first time begins in this one, with three others writing in it. `demo-start` says what Inkstone does. */
-export const FIRST = 'demo-case';
+/** Whoever comes in for the first time begins in this one, which they know from the first page (demo/landing/words.ts). `demo-start` says what Inkstone does. */
+export const FIRST = 'demo-fog';
+/** The longest one, with three others writing in it. */
+export const CASE = 'demo-case';
 
 /** What an agent does once everything is there, as it would over MCP. */
 export const AGENT = 'Drizzle';
@@ -114,8 +116,10 @@ export const AGENT_DOES: { by?: string; spoken?: 'zh' | 'en'; name: string; argu
     { find: 'It was the install.', replace: 'It was the install, which took half of the time.', why: 'The chart has the number, and it is worth saying once' },
     { find: 'The same machine, median of ten runs', replace: 'The same machine, median of ten runs before and ten after' },
   ] } },
-  { spoken: 'zh', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '老周百分之一百二十出轨了。', replace: '老周有事瞒着桃子。', why: '现有证据只能证明他说谎，还不能证明出轨' }] } },
-  { spoken: 'en', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'Neil is a hundred and twenty per cent cheating.', replace: 'Neil is hiding something from Bea.', why: 'So far the evidence shows that he lies, not that he cheats' }] } },
+  { spoken: 'zh', name: 'suggest_edits', arguments: { post: CASE, edits: [{ find: '老周百分之一百二十出轨了。', replace: '老周有事瞒着桃子。', why: '现有证据只能证明他说谎，还不能证明出轨' }] } },
+  { spoken: 'en', name: 'suggest_edits', arguments: { post: CASE, edits: [{ find: 'Neil is a hundred and twenty per cent cheating.', replace: 'Neil is hiding something from Bea.', why: 'So far the evidence shows that he lies, not that he cheats' }] } },
+  { spoken: 'zh', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '一共五公里', replace: '一共六公里', why: '去三公里，回三公里，加起来是六公里' }] } },
+  { spoken: 'en', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'five in all', replace: 'six in all', why: 'Three up and three back make six' }] } },
   { spoken: 'zh', name: 'publish_post', arguments: { post: 'demo-build', note: '有两处小建议，看过就可以发。' } },
   { spoken: 'en', name: 'publish_post', arguments: { post: 'demo-build', note: 'Two small suggestions. Otherwise ready.' } },
 ];
@@ -128,14 +132,16 @@ export const AGENT_ASKS = [
 ];
 /** What was said in the margin before the visitor came: who, and what the others answered. */
 export const THREADS: { post: string; spoken: 'zh' | 'en'; on: string; says: [first: [by: string, text: string], ...answers: [by: string, text: string][]] }[] = [
-  { post: FIRST, spoken: 'zh', on: '只有葱油味', says: [[BEA, '他说过他对葱过敏。'], [DOT, '可能是隔壁工位的葱。'], [MAGS, '可乐，你怎么总帮他说话？']] },
-  { post: FIRST, spoken: 'zh', on: '二十六年前的事', says: [[MAGS, '老周今年二十八。二十六年前他两岁，能有什么事？'], [DOT, '早熟。']] },
-  { post: FIRST, spoken: 'zh', on: '戴的人是可乐。', says: [[MAGS, '这一行是谁划掉的？']] },
-  { post: FIRST, spoken: 'en', on: 'He smells of spring onions.', says: [[BEA, 'He told me he was allergic.'], [DOT, 'It could be the person at the next desk.'], [MAGS, 'Dot, why do you always take his side?']] },
-  { post: FIRST, spoken: 'en', on: 'What happened twenty-six years ago', says: [[MAGS, 'Neil is twenty-eight. He was two. What can have happened?'], [DOT, 'He was an early developer.']] },
-  { post: FIRST, spoken: 'en', on: 'It was Dot.', says: [[MAGS, 'Who struck this out?']] },
-  { post: FIRST, spoken: 'zh', on: '因为他平时戴口罩', says: [[MAGS, '两个月，没认出自己的脸？'], [DOT, '面太好吃，他没抬过头。']] },
-  { post: FIRST, spoken: 'en', on: 'because of the mask', says: [[MAGS, 'Two months, and he did not know his own face?'], [DOT, 'The noodles are that good. He never looked up.']] },
+  { post: FIRST, spoken: 'zh', on: '年糕喝了两碗。', says: [[DOT, '三碗，我数过。'], [MAGS, '第三碗是替你喝的。'], [BEA, '你们俩都别改了，留着。']] },
+  { post: FIRST, spoken: 'en', on: 'Mags had two bowls.', says: [[DOT, 'Three. I counted.'], [MAGS, 'The third one was for you.'], [BEA, 'Leave it in, both of you.']] },
+  { post: CASE, spoken: 'zh', on: '只有葱油味', says: [[BEA, '他说过他对葱过敏。'], [DOT, '可能是隔壁工位的葱。'], [MAGS, '可乐，你怎么总帮他说话？']] },
+  { post: CASE, spoken: 'zh', on: '二十六年前的事', says: [[MAGS, '老周今年二十八。二十六年前他两岁，能有什么事？'], [DOT, '早熟。']] },
+  { post: CASE, spoken: 'zh', on: '戴的人是可乐。', says: [[MAGS, '这一行是谁划掉的？']] },
+  { post: CASE, spoken: 'en', on: 'He smells of spring onions.', says: [[BEA, 'He told me he was allergic.'], [DOT, 'It could be the person at the next desk.'], [MAGS, 'Dot, why do you always take his side?']] },
+  { post: CASE, spoken: 'en', on: 'What happened twenty-six years ago', says: [[MAGS, 'Neil is twenty-eight. He was two. What can have happened?'], [DOT, 'He was an early developer.']] },
+  { post: CASE, spoken: 'en', on: 'It was Dot.', says: [[MAGS, 'Who struck this out?']] },
+  { post: CASE, spoken: 'zh', on: '因为他平时戴口罩', says: [[MAGS, '两个月，没认出自己的脸？'], [DOT, '面太好吃，他没抬过头。']] },
+  { post: CASE, spoken: 'en', on: 'because of the mask', says: [[MAGS, 'Two months, and he did not know his own face?'], [DOT, 'The noodles are that good. He never looked up.']] },
   { post: 'demo-letter', spoken: 'zh', on: '不开门，也不肯签名', says: [[MAGS, '302 很可疑。我申请立案。'], [BEA, '你先把上一个案子的面吃完。']] },
   { post: 'demo-letter', spoken: 'zh', on: '字迹比较用力', says: [[BEA, '八次。他说他在加班。']] },
   { post: 'demo-letter', spoken: 'en', on: "Won't open the door, won't sign", says: [[MAGS, '302 looks suspicious. I want to open a case.'], [BEA, 'Finish the noodles from the last one first.']] },
