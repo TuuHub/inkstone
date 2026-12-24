@@ -4,10 +4,11 @@
 
 import { createHash } from 'node:crypto';
 
+import { isFace } from '@bunizao/blocks/face';
+
 import { authorsOf, ID, isPerson, LENT, MAIN, NEW_SPACE, OWNER, SETTINGS, newPerson, postOfBody, type Author, type Post, type Remark, type Settings, type Tag, type Writable } from '../shared/model.ts';
 import type { AgentState, Snapshot, SyncAction, Thrown, Tx } from '../shared/protocol.ts';
 import { drawnAt, newLook } from '../shared/face/address.ts';
-import { isFace } from '../shared/face/number.ts';
 import { ABILITIES, LENDS, mayAt, mayIn, maySome, seesPost, seesSpace, type Lent, type Reach, type There } from '../shared/may.ts';
 import { cleanEmail, isLeave, may, type Ability, type Agent, type Auth, type Leave, type Permission } from './auth.ts';
 import type { Database } from './db.ts';

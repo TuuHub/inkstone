@@ -204,30 +204,14 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-keys > .button:is(:hover, [aria-expanded='true']) { color: var(--ink); }
 .side-me { flex: 1; min-width: 0; height: var(--size-l); margin-right: var(--space-1); padding-left: var(--space-1); gap: var(--space-2); color: var(--ink); }
 .face { flex: none; border-radius: 50%; background: var(--press); object-fit: cover; }
-/* A drawn one: face/draw.ts makes hard shapes, and a wash is softened here, by the same part of its size everywhere. */
-.face-drawn { display: block; overflow: hidden; background: none; clip-path: circle(50%); }
-.face-drawn svg { display: block; width: 100%; height: 100%; }
-.face-wash { overflow: visible; filter: blur(calc(var(--face, 24px) * 0.088)); }
-.face-own { flex: none; border-radius: 50%; touch-action: none; user-select: none; -webkit-touch-callout: none; transition: scale 160ms var(--ease); }
-.face-own:is(:active, [aria-expanded='true']) { scale: 0.88; }
+/* The drawn ones and the fan are @bunizao/blocks/face.css; here is what they are made of. */
+.face.drawn-face { background: none; clip-path: circle(50%); }
+.face-choose, .face-fan { --face-ink: var(--ink); --face-ground: var(--raise); --face-shadow: var(--shadow); --face-icon: 18px; --face-ease: var(--ease); --face-spring: var(--spring); }
+:is(.face-choose, .face-fan-item):focus-visible { outline: var(--ring); }
+.face-own { flex: none; border-radius: 50%; }
 .face-own[aria-busy] { opacity: 0.5; }
-.face-own .face { display: block; animation: face-lands 360ms var(--spring); }
-@keyframes face-lands { from { opacity: 0.3; scale: 0.6; } }
-/* No size of its own: it stands on the middle of the face it came from, and they go out from there. */
-.face-fan { position: fixed; z-index: 90; inset: auto; width: 0; height: 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; pointer-events: none; }
-/* What lies under them goes soft, with no edge to see where that ends. */
-.face-fan::before {
-  content: ''; position: absolute; top: -170px; left: -110px; width: 300px; height: 340px; opacity: 0; backdrop-filter: blur(10px); transition: opacity 180ms;
-  mask-image: radial-gradient(ellipse 110px 140px at 150px 172px, #000 50%, transparent), radial-gradient(circle 84px at 128px 82px, #000 25%, transparent), radial-gradient(ellipse 96px 72px at 206px 128px, #000 20%, transparent), radial-gradient(circle 66px at 92px 196px, #000 30%, transparent), radial-gradient(ellipse 80px 70px at 168px 256px, #000 25%, transparent), radial-gradient(circle 58px at 222px 214px, #000 15%, transparent);
-}
-.face-fan[data-left]::before { transform-origin: 110px; scale: -1 1; }
-.face-fan[data-out]::before { opacity: 1; }
-.face-fan button { --icon: 18px; position: absolute; top: -22px; left: -22px; width: 44px; height: 44px; border-radius: 50%; pointer-events: auto; touch-action: none; user-select: none; -webkit-touch-callout: none; transform: translate(var(--x, 0), var(--y, 0)); transition: transform 380ms var(--spring) calc(var(--i, 0) * 28ms), scale 140ms var(--ease), opacity 140ms calc(var(--i, 0) * 28ms); }
-.face-fan button:hover { scale: 1.1; }
-.face-fan button:active { scale: 0.92; }
-.face-fan button[data-folded], .face-fan:not([data-out]) button { transform: none; scale: 0.4; opacity: 0; transition: transform 180ms ease-in, scale 180ms ease-in, opacity 140ms; }
-.face-fan :is([data-at='more'], [data-at='file']) { display: grid; place-items: center; background: var(--raise); box-shadow: var(--shadow); color: var(--ink); }
-.face-fan [data-at='more'] .icon { rotate: calc(var(--turn) * 360deg); transition: rotate 460ms var(--ease); }
+.face-own .face { display: block; }
+.face-own > img { animation: face-lands 360ms var(--spring); }
 
 .dot { flex: none; width: var(--icon); height: var(--icon); fill: none; stroke: var(--sign, var(--ink-3)); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .dot[data-state='writing'] { --sign: var(--yellow); }
@@ -584,7 +568,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .whose > :not(:last-child) { margin-inline-end: calc(var(--over) * -1); mask: radial-gradient(circle at calc(var(--face) * 1.5 - var(--over)) 50%, #0000 calc(var(--face) / 2 + var(--edge)), #000 calc(var(--face) / 2 + var(--edge) + 0.5px)); }
 .whose > :hover { translate: 0 -3px; }
 .whose > :has(+ :hover), .whose > :hover + * { translate: 0 -1px; }
-.whose:has(> :nth-child(2)) > :is(.mark, .face:not(.face-drawn)) { border-radius: 50%; background: color-mix(in oklab, var(--ink) 13%, transparent); }
+.whose:has(> :nth-child(2)) > :is(.mark, .face:not(.drawn-face)) { border-radius: 50%; background: color-mix(in oklab, var(--ink) 13%, transparent); }
 .whose:has(> :nth-child(2)) > .mark i { width: calc(var(--face) * 0.62); height: calc(var(--face) * 0.62); }
 /* A letter stands in the middle of what is left of its circle. */
 .whose > .mark:not(:last-child) { padding-inline-end: calc(var(--over) - 1px); }
@@ -1020,7 +1004,7 @@ a.use:hover { background: var(--hover); }
 .door-you > :first-child::after { content: ''; position: absolute; inset: calc(-1 * var(--in)); border-radius: 50%; }
 .door-you .door-box input { padding-right: calc(var(--field) + var(--space-1)); }
 /* Some faces are as pale as the page. */
-.door-you .face-own { outline: var(--hair) solid var(--edge); }
+.door-you .face-own:not(:focus-visible) { outline: var(--hair) solid var(--edge); }
 .door-host { display: flex; align-items: center; gap: 8px; }
 /* On at the right, back at the left, and what else there is under them. */
 .door-ask footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 16px; margin-top: 6px; }
