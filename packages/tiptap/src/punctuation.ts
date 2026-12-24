@@ -23,10 +23,17 @@ function side(before: string, [open, close]: [string, string]): string {
 export function smarten(line: string, skip: (before: string) => boolean = () => false): { goes: string; comes: string } | null {
   const typed = line.at(-1);
   const before = line.slice(0, -1);
+  // Between backticks it will be code.
+  if (before.split('`').length % 2 === 0) return null;
   if (typed === '"' || typed === "'") return skip(before) ? null : { goes: typed, comes: side(before, typed === '"' ? ['\u201c', '\u201d'] : ['\u2018', '\u2019']) };
   // Three at the start of a line are a rule across the page, and two are half of one.
-  const dash = /([^\s|!<-])(\s?)--$/u.exec(line);
+  const dash = /([^\s|!<-])--$/u.exec(line);
   if (dash) return { goes: '--', comes: HAN.test(dash[1]!) ? '\u2014\u2014' : '\u2014' };
+  // After a blank only with another one behind it: `run --help` is no dash.
+  const alone = /([^\s|!<-])\s(---?\s)$/u.exec(line);
+  if (alone) return { goes: alone[2]!, comes: `${HAN.test(alone[1]!) ? '\u2014\u2014' : '\u2014'}${typed}` };
+  // Many write three.
+  if (/\S\u2014-$/u.test(line)) return { goes: '\u2014-', comes: '\u2014' };
   const dots = /(^|[^.])\.\.\.$/u.exec(line);
   if (dots) return { goes: '...', comes: HAN.test(dots[1]!) ? '\u2026\u2026' : '\u2026' };
   return /(?:^|[^。])。。。$/u.test(line) ? { goes: '。。。', comes: '\u2026\u2026' } : null;

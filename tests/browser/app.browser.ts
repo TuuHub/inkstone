@@ -222,6 +222,113 @@ test('what the page of a post can do is found by its name', async ({ inside: pag
   await expect(page.getByRole('dialog', { name: 'Version history' })).toBeVisible();
 });
 
+test('up in a list stays in it, and letters go under a picture and not in its place', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const words of ['- one', 'two', 'three']) { await page.keyboard.type(words); await page.keyboard.press('Enter'); }
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.type('!');
+  await expect(text.locator('li').nth(1)).toContainText('!');
+  // From the first of them it goes on to the title.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused();
+
+  await page.goto('/p/demo-trip');
+  const pictures = text.locator('figure');
+  await expect(pictures.first()).toBeVisible();
+  const all = await pictures.count();
+  await pictures.first().locator('img').click();
+  await page.keyboard.type('Under it');
+  await expect(text.locator('p', { hasText: /^Under it$/u })).toHaveCount(1);
+  await expect(pictures).toHaveCount(all);
+});
+
+test('a footnote stands right behind its word, and Enter leads back to it', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rains /footnote');
+  await page.getByRole('option', { name: 'Footnote' }).click();
+  await page.keyboard.type('Since May.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(', and rains.');
+  await expect(text.locator('p').first()).toHaveText('It rains[^1], and rains.');
+  await expect(text.locator('p').last()).toHaveText('[^1]: Since May.');
+  // Whoever comes to the end later is there to write on.
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('More');
+  await expect(text.locator('p').last()).toHaveText('More');
+});
+
+test('a block that is dragged lands on the half it is let go over, also from the margin', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['One', 'Two', 'Three', '---', '- a']) {
+    await page.keyboard.type(line);
+    if (line !== '---') await page.keyboard.press('Enter');
+  }
+  await page.keyboard.type('b');
+  const line = (words: string) => text.locator('p', { hasText: new RegExp(`^${words}$`, 'u') });
+  const kinds = () => text.evaluate((element) => [...element.children].map((block) => (block as HTMLElement).innerText.trim().replace(/\s+/gu, ' ') || '—').join(', '));
+  await expect.poll(kinds).toBe('One, Two, Three, —, a b');
+  const drag = async (words: string, onto: import('@playwright/test').Locator, part: number, beside: number) => {
+    const from = (await line(words).boundingBox())!;
+    await page.mouse.move(from.x + 10, from.y + from.height / 2);
+    const grip = page.locator('.ed-grip');
+    await expect.poll(async () => { const box = await grip.boundingBox(); return box && box.y < from.y + from.height && box.y + box.height > from.y; }).toBe(true);
+    await grip.hover();
+    await page.mouse.down();
+    const to = (await onto.boundingBox())!;
+    await page.mouse.move(to.x + beside, to.y + to.height * part, { steps: 8 });
+    await page.mouse.up();
+  };
+  // Straight up from the handle, which stands in the margin.
+  await drag('Three', line('One'), 0.2, -30);
+  await expect.poll(kinds).toBe('Three, One, Two, —, a b');
+  await drag('Three', line('Two'), 0.8, 2);
+  await expect.poll(kinds).toBe('One, Two, Three, —, a b');
+  await drag('One', text.locator('hr'), 6, 200);
+  await expect.poll(kinds).toBe('Two, Three, —, One, a b');
+  await drag('Two', line('b'), 0.9, -30);
+  await expect.poll(kinds).toBe('Three, —, One, a b, Two');
+  // Put back where it was, it has not moved: what is undone is the move before.
+  await page.waitForTimeout(600);
+  await drag('One', line('One'), 0.8, -30);
+  await page.waitForTimeout(100);
+  await expect(page.locator('.ed-dropcursor')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(kinds).toBe('Two, Three, —, One, a b');
+});
+
+test('a whole text pasted into the title of an empty post goes where it belongs', async ({ inside: page }) => {
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  const paste = async (words: string, html = '') => {
+    await page.getByRole('button', { name: 'New post' }).first().click();
+    await expect(title).toHaveValue('');
+    await expect(textOf(page)).toHaveText('');
+    await title.evaluate((at, [plain, rich]) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', plain!);
+      if (rich) data.setData('text/html', rich);
+      at.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, [words, html]);
+  };
+  await paste('# Rain\n\nIt **rains**.\n\n- one\n- two\n');
+  await expect(title).toHaveValue('Rain');
+  await expect(textOf(page).locator('strong')).toHaveText('rains');
+  await expect(textOf(page).locator('li')).toHaveCount(2);
+  await paste('Rain\n\nIt rains.', '<h1>Rain</h1><p>It <em>rains</em>.</p>');
+  await expect(title).toHaveValue('Rain');
+  await expect(textOf(page).locator('em')).toHaveText('rains');
+  await expect(textOf(page).locator('h2')).toHaveCount(0);
+});
+
 test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();

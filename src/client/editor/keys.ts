@@ -1,4 +1,5 @@
 import { Extension, type Editor } from '@tiptap/core';
+import type { ResolvedPos } from '@tiptap/pm/model';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 
 import type { TextKeyName } from '#core/shared/keys.ts';
@@ -37,6 +38,12 @@ const DOES: Record<Exclude<TextKeyName, 'link' | 'comment'>, (editor: Editor) =>
   raise: (editor) => editor.commands.command(moveBlock(-1)),
   lower: (editor) => editor.commands.command(moveBlock(1)),
 };
+
+/** Whether nothing stands above this line: in a list only its first item, in a table any cell of the first row. */
+function isFirstLine($at: ResolvedPos): boolean {
+  for (let depth = 0; depth < $at.depth; depth += 1) if ($at.node(depth).type.name !== 'tableRow' && $at.index(depth) > 0) return false;
+  return true;
+}
 
 export const Keys = Extension.create<KeysOptions>({
   name: 'keys',
@@ -101,7 +108,7 @@ export const Keys = Extension.create<KeysOptions>({
             }
             const { selection } = view.state;
             if (event.key === 'ArrowUp' && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && !view.composing
-              && selection.empty && selection.$from.index(0) === 0 && view.endOfTextblock('up')) {
+              && selection.empty && isFirstLine(selection.$from) && view.endOfTextblock('up')) {
               onTop();
               return true;
             }
