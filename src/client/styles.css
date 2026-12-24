@@ -1280,7 +1280,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-block[data-selected]:is(.ed-callout, .ed-audio, .ed-paper), .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card) { outline-offset: -1px; }
 .ed-widget[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)) { border-radius: var(--radius-s); outline-offset: 6px; }
 /* A tall picture leaves room beside it, which the line does not go around. */
-.ed-figure[data-selected] > .ed-media:has(> img) { outline-color: transparent; }
+.ed-block.ed-figure[data-selected] > .ed-media:has(> img) { outline: 0; }
 .ed-figure[data-selected] > .ed-media > img { outline: var(--hair) solid var(--focus); outline-offset: 2px; }
 /* Where what is dragged would go: a thin line that begins with a ring, so that it is not taken for one of the text. */
 .ed-dropcursor { background: var(--focus); }
@@ -1436,7 +1436,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-card:is(:hover, [data-selected]) .ed-caption[data-empty]::before, .cover:is(:hover, :focus-within) .ed-caption[data-empty]::before, .ed-inside .ed-caption[data-empty]::before { opacity: var(--numbered, 0.75); }
 
 /* What can be done with a card. Waits a moment, so that passing over is not asking. */
-.ed-tools { position: absolute; z-index: 3; top: 10px; right: 10px; display: flex; gap: 1px; padding: var(--space-1); border-radius: var(--radius-s); background: var(--raise); box-shadow: var(--shadow); font-family: var(--sans); opacity: 0; visibility: hidden; transition: opacity 40ms, visibility 0s 40ms; }
+.ed-tools { position: absolute; z-index: 3; top: 10px; right: calc(10px + var(--beside, 0px)); display: flex; gap: 1px; padding: var(--space-1); border-radius: var(--radius-s); background: var(--raise); box-shadow: var(--shadow); font-family: var(--sans); opacity: 0; visibility: hidden; transition: opacity 40ms, visibility 0s 40ms; }
 :is(.ed-card, .ed-music, .cover):is(:hover, :focus-within, [data-selected]) .ed-tools, .ed-tools:has([aria-expanded='true']) { opacity: 1; visibility: visible; transition: opacity 60ms 100ms, visibility 0s var(--quick); }
 /* Over a picture there is room for them. A sheet of one line they would cover, so they stand on top of it. */
 :is(.ed-audio, .ed-music, .ed-media:has(> .ed-link-card[data-small])) > .ed-tools { top: auto; right: 0; bottom: calc(100% + 5px); }
@@ -1451,14 +1451,15 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-ask { width: min(320px, calc(100vw - 16px)); padding: var(--space-1); }
 .ed-ask input { width: 100%; height: 32px; padding: 0 var(--space-3); font-size: 13px; }
 .ed-ask p { padding: 0 var(--space-3) var(--space-1); font-size: 12px; color: var(--danger); }
-.ed-state { position: absolute; z-index: 2; top: 10px; left: 10px; padding: var(--space-1) var(--space-2); border-radius: 99px; background: rgb(0 0 0 / 0.6); font: 12px/18px var(--sans); color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
+.ed-state { position: absolute; z-index: 2; top: 10px; left: calc(10px + var(--beside, 0px)); padding: var(--space-1) var(--space-2); border-radius: 99px; background: rgb(0 0 0 / 0.6); font: 12px/18px var(--sans); color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
 .ed-state[data-bad] { background: var(--danger); color: var(--page); }
 
 .ed-figure .ed-media { display: grid; justify-items: center; }
 .ed-figure img { display: block; border-radius: var(--radius-s); }
 .ed-figure.ed-regular img { max-height: 78vh; object-fit: contain; }
-/* As wide as it is seen, or its corners lie in the empty room beside it. */
-.ed-figure.ed-regular img[style*='--ratio'] { width: min(100%, var(--w), 78vh * var(--ratio)); }
+/* As wide as it is seen, or its corners lie in the empty room beside it. What lies on it stays on it, as far as there is room. */
+.ed-figure.ed-regular .ed-media[style] { --seen: min(100%, var(--w), 78vh * var(--ratio)); --beside: clamp(0px, (100% - var(--seen)) / 2, 100% - 380px); }
+.ed-figure.ed-regular .ed-media[style] > img { width: var(--seen); }
 
 .ed-gallery .ed-media { display: grid; gap: var(--space-2); }
 .ed-gallery .ed-media[data-over] { border-radius: var(--radius-s); outline: 1px solid var(--focus); outline-offset: 5px; }
