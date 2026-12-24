@@ -31,7 +31,7 @@ function FigureView(props: NodeViewProps) {
 
   return (
     <NodeViewWrapper as="figure" className={`ed-block ed-card ed-figure ed-${width}`} data-selected={selected ? '' : undefined}>
-      <div className="ed-media" contentEditable={false}>
+      <div className="ed-media" contentEditable={false} style={w && h ? { '--w': `${w}px`, '--ratio': w / h } as React.CSSProperties : undefined}>
         {!file.url || broken === file.url
           ? <div className="ed-broken" onMouseDown={card.select}><p><strong>{file.trouble ?? (src ? t('Cannot open the picture') : t('No picture'))}</strong>{file.waiting ? '' : ` ${src}`}</p></div>
           : (
@@ -40,7 +40,6 @@ function FigureView(props: NodeViewProps) {
               alt={alt}
               width={w ?? undefined}
               height={h ?? undefined}
-              style={w && h ? { '--w': `${w}px`, '--ratio': w / h } as React.CSSProperties : undefined}
               referrerPolicy="no-referrer"
               draggable={false}
               onError={() => setBroken(file.url)}
