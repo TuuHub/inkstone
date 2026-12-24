@@ -111,9 +111,9 @@ export const zh = {
   'Allow': '允许',
   'Open sidebar': '打开侧栏',
   'Idea': '想法',
-  'Writing@stage': '在写',
-  'Revising': '在改',
-  'Ready': '准备发布',
+  'Writing@stage': '写作中',
+  'Revising': '修改中',
+  'Ready': '待发布',
   'Deferred': '搁置',
   'Deferred until {day}': '搁置到 {day}',
   'Deferred until today': '搁置到今天',
@@ -846,7 +846,7 @@ export const zh = {
   'Writing status': '写作状态',
   'Writing status is off': '写作状态已关闭',
   'Turn off status': '关闭写作状态',
-  'Done@stage': '写完',
+  'Done@stage': '已完成',
   'Draft': '草稿',
 
   // A note by its link
