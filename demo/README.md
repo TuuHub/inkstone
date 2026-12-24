@@ -66,8 +66,9 @@ styles and the first letters inside, so it can be read at once and nothing jumps
 is one screen: scrolling goes down into the water of the stone, turns what is on it, and at
 the end fills the stone with ink, which is the way in. The stone is `ui/water.ts` in `src`,
 as on the sign-in; the water all around is `pool.ts`, and who comes flying in is `hands.ts`.
-`stone-day.webp` is a picture of the first, for the moment before it is drawn: take it anew
-after a change to the stone. Its headline can be written over, and that is then the post they go on with;
+`stone-day.webp` and `stone-night.webp` are pictures of the first, for the moment before it is
+drawn: take them anew after a change to the stone. The panel that shares a text is drawn after
+`Share.tsx`: when that changes, so should this. Its headline can be written over, and that is then the post they go on with;
 a line can be put under its text, and stands there in theirs (`begin` in `visitors.ts`). Its words are in `words.ts`; after a change to one that is set in
 a serif, run `letters.py`. Only the demo has
 this page. Whoever runs Inkstone comes to their own sign-in.
