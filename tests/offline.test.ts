@@ -507,6 +507,37 @@ test('it says where the writing is, and never that it is saved before it is', as
   expect(at.text(id)).toContain('without one');
 }, 10_000);
 
+test('a text others wrote in is not taken for an empty one before it is here', async () => {
+  const at = await place();
+  const mine = await browser(at).open();
+  const id = await begin(mine);
+  const blank = mine.sync.createPost({ title: 'Nothing yet' });
+  await settled(mine);
+
+  const theirs = browser(at);
+  const tab = await theirs.open();
+  // A slow line: what there is has been said, and the texts are still to come.
+  const inside = tab.sync as unknown as { hearBody: (frame: unknown) => void };
+  inside.hearBody = () => undefined;
+  await until(() => tab.sync.posts.length === 2, 'the posts');
+  await Promise.all([tab.text(id), tab.text(blank)]);
+  expect([tab.sync.awaits(id), tab.sync.awaits(blank)]).toEqual([true, false]);
+
+  // Nor after the page was opened again, with no line at all.
+  theirs.goOffline();
+  await until(() => tab.sync.status === 'offline', 'the line to go');
+  expect([tab.sync.awaits(id), tab.sync.awaits(blank)]).toEqual([true, false]);
+  tab.kill();
+  const again = await theirs.open();
+  const [text] = await Promise.all([again.text(id), again.text(blank)]);
+  await until(() => again.sync.status === 'offline', 'it to see that there is none');
+  expect([again.sync.awaits(id), again.sync.awaits(blank)]).toEqual([true, false]);
+
+  theirs.goOnline();
+  await until(() => !again.sync.awaits(id), 'the text');
+  expect(words(text)).toContain('first');
+});
+
 test('a text the server cannot take holds up no other', async () => {
   const at = await place();
   const mine = browser(at);

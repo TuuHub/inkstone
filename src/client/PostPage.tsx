@@ -253,7 +253,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const info = reading.texts[lang];
-  const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(opens) && Boolean(info?.empty || templateOf(world, post));
+  const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(text && opens) && Boolean(info?.empty || templateOf(world, post));
   // On a phone it stands over the text, and not on it.
   const changes = { post, lang, editor, called, onLook: setLooking, seeing };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
@@ -324,7 +324,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}
               {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
               {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} className="meta-state" />}
-              {count && <span>{lengthOf(info?.words ?? 0, lang)}</span>}
+              {count && <span className={info ? undefined : 'unsaid'} aria-hidden={!info || undefined}>{lengthOf(info?.words ?? 100, lang)}</span>}
               {speaksFor.length > 0 && <span className="meta-for"><Icon name="bot" />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
               {!narrow && <Saved post={post} onHistory={() => setHistory(true)} />}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
@@ -334,6 +334,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             </p>
             <Facts post={post} fixed={!writes} onDown={toText} />
             {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
+            {!text && <Coming />}
             {text && !opens && <p className="blank">{t('This text needs a newer version of the page')}</p>}
             {text && opens && (
               <Writing
@@ -513,7 +514,7 @@ function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; 
           type="button"
           lang={code}
           aria-pressed={code === lang}
-          data-blank={(code !== post.lang && (reading.texts[code]?.empty ?? true)) || undefined}
+          data-blank={(code !== post.lang && reading.texts[code]?.empty) || undefined}
           onClick={() => go(to.text(post, code))}
         >
           {ownName(code)}
@@ -563,10 +564,17 @@ function Original({ post }: { post: Post }) {
       <article className="column">
         <p className="title" lang={post.lang}>{titleOf(post)}</p>
         <p className="meta"><span>{ownName(post.lang)}</span></p>
+        {!text && <Coming />}
         {text && <Writing key={post.id} body={post.id} doc={text.doc} lang={post.lang} numbering={post.numbering} space={post.space} editable={false} scroller={scroller} />}
       </article>
     </div>
   );
+}
+
+/** Where a text will be that others wrote and that is still on its way: it is not to be taken for an empty one. */
+function Coming() {
+  if (useStatus() === 'offline') return <p className="blank" data-late="">{t('Offline, not available')}</p>;
+  return <div className="prose coming" role="status" aria-label={t('Downloading')}><p><i /><i /><i /><i /></p><p><i /><i /><i /></p></div>;
 }
 
 function Translate({ post, lang, editor }: { post: Post; lang: string; editor: Editor | null }) {

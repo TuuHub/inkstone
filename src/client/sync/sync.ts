@@ -146,6 +146,8 @@ export class Sync {
   private kept = new Map<string, Keep>();
   private keptFirst: Promise<void> = Promise.resolve();
   private epochs = new Map<string, number>();
+  /** The texts the server had, the last time it said so, and this browser did not. */
+  private unseen = new Set<string>();
   private stuck = new Set<string>();
   private old = false;
   private shut = false;
@@ -159,6 +161,8 @@ export class Sync {
 
   private socket: WebSocket | null = null;
   private greeted = false;
+  /** Whether the server has said since this page opened what it has. */
+  private heard = false;
   private heardAt = 0;
   private buffered = 0;
   private pinged = false;
@@ -175,8 +179,9 @@ export class Sync {
   static async start(url: string, mend: Mend = () => ({ mended: false, lost: false }), person?: string): Promise<Sync> {
     const sync = new Sync(await Disk.open(person), url, mend, person);
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
-    const [records, pending, bodies, last, db, known] = await Promise.all([
+    const [records, pending, bodies, last, db, known, unseen] = await Promise.all([
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'),
+      sync.disk.get<string[]>('unseen'),
     ]);
     // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
     // say that it was put back.
@@ -191,6 +196,7 @@ export class Sync {
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
     for (const meta of bodies) sync.meta.set(meta.body, meta);
     sync.lastSync = last ?? 0;
+    sync.unseen = new Set(unseen);
     sync.disk.onTrouble = () => sync.changed();
     // With a line it is the server's word that counts.
     sync.disk.onWriting = () => { if (!sync.greeted) sync.changed(); };
@@ -530,6 +536,18 @@ export class Sync {
         this.letGo(body);
       },
     };
+  }
+
+  /**
+   * Whether an open text only looks empty: others wrote in it, and none of that has come yet. Until the server says
+   * what it has, that holds for one it had more of the last time, and for any whose post it knows and this browser never read.
+   */
+  awaits(body: string): boolean {
+    const text = this.texts.get(body);
+    const meta = this.meta.get(body);
+    if (!text?.ready || text.level || meta?.rev || isDirty(meta) || text.doc.store.clients.size) return false;
+    if (this.revisions[body] || (!this.heard && this.unseen.has(body))) return true;
+    return this.status === 'starting' && !meta && this.base.post.has(postOfBody(body));
   }
 
   /** The texts this browser has, each with the revision it stands at; null while it is ahead of the server. */
@@ -1167,6 +1185,7 @@ export class Sync {
   private greet(bodies: Record<string, number>): void {
     this.revisions = bodies;
     this.greeted = true;
+    this.heard = true;
     this.tries = 0;
     if (this.status === 'starting') this.status = 'synced';
     this.sendPending();
@@ -1181,6 +1200,9 @@ export class Sync {
     const stale = new Set(Object.entries(bodies).filter(([body, rev]) => (this.meta.get(body)?.rev ?? 0) < rev).map(([body]) => body));
     for (const meta of this.meta.values()) if (isDirty(meta)) stale.add(meta.body);
     this.behind = [...stale].filter((body) => !this.texts.has(body));
+    const unseen = [...stale].filter((body) => !this.meta.get(body)?.rev);
+    if (unseen.length || this.unseen.size) void this.disk.set('unseen', unseen);
+    this.unseen = new Set(unseen);
     this.catchUp();
     this.changed(...MODELS);
   }
