@@ -1875,11 +1875,14 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* Under the text, not under what is open beside it or stands there. `--mid` is the middle of the text. */
 .sheet:has(> .desk[data-notes='beside']) { --room: calc(100% - var(--taken, 0px)); --mid: max((var(--room) - var(--notes)) / 2, min(var(--room) / 2, var(--room) - var(--notes) - var(--column) / 2)); }
 .sheet:has(> .desk[data-notes='beside']) > .agent-bar { left: var(--mid); }
-/* In the corner where that is free, else before what is said and not over it. */
+/* In the corner where that is free, else between the text and what is said, in two lines, and over neither. */
 .desk[data-notes='beside'] > .length {
   --corner: calc(var(--taken, 0px) + var(--space-4));
   --clear: calc(100% - min(2 * var(--mid), var(--mid) + var(--column) / 2) + var(--space-2));
   right: calc(var(--clear) - clamp(0px, (var(--clear) - var(--corner) - var(--notes) - 96px) * 999, var(--clear) - var(--corner)));
+  min-width: min-content;
+  max-width: clamp(0px, (var(--clear) - var(--corner) - var(--notes) - 96px) * 999, 100%);
+  text-align: center;
 }
 .sheet:has(> .desk:not([data-view]):is([data-side='panel'], [data-side='speech'])) { --taken: var(--aside); }
 .agent-bar { position: absolute; z-index: 20; bottom: max(20px, var(--foot)); left: calc((100% - var(--taken, 0px)) / 2); display: flex; align-items: center; gap: var(--space-1); width: max-content; max-width: min(720px, calc(100% - var(--taken, 0px) - 24px)); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise var(--base) var(--ease); transition: left var(--slow) var(--ease), max-width var(--slow) var(--ease); }

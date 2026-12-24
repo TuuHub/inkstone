@@ -6,12 +6,15 @@ import type { Editor } from '@tiptap/core';
 import { SECTIONS } from '../../src/client/route.ts';
 import { expect, test, textOf } from './page.ts';
 
+// The door's water is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes.
+const DOOR = { timeout: 40_000 };
+
 test('somebody comes in by the door', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Your name').fill('Ada');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(textOf(page)).toContainText('Something is wrong with Neil');
+  await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
 });
 
 test('a finger comes in by the door at the first tap', async ({ browser, baseURL }) => {
@@ -32,7 +35,7 @@ test('a finger comes in by the door at the first tap', async ({ browser, baseURL
   const { x, y, width, height } = (await on.boundingBox())!;
   await page.touchscreen.tap(x + width / 2, y + height / 2);
   await page.clock.resume();
-  await expect(textOf(page)).toContainText('Something is wrong with Neil');
+  await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
   await context.close();
 });
 
@@ -1468,4 +1471,60 @@ test('a day is chosen from a calendar of our own, by hand and by keys', async ({
   await day('Tuesday, March 9, 2027').click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('.meta')).toContainText('March 9');
+});
+
+test('the menu of a column stays at the column until it is used', async ({ inside: page }) => {
+  // Wide enough for what is said to stand beside the text, too narrow for the count to have the corner.
+  await page.setViewportSize({ width: 1470, height: 1000 });
+  await page.goto('/p/demo-case');
+  const table = textOf(page).locator('table').first();
+  const cells = table.locator('tr').first().locator('th, td');
+  // With room for the menu below.
+  await table.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await cells.first().hover();
+  const handle = page.locator('.ed-table-col');
+  await expect(handle).toBeVisible();
+  // On the edge of the first row, and not over the caption.
+  const middle = async () => { const at = (await handle.boundingBox())!; return at.y + at.height / 2; };
+  await expect.poll(async () => Math.abs(await middle() - (await cells.first().boundingBox())!.y)).toBeLessThan(2);
+
+  await handle.click();
+  const last = page.getByRole('menuitem', { name: 'Delete column' });
+  await last.hover();
+  const near = async () => { const [menu, on] = [(await page.locator('.hang').boundingBox())!, (await handle.boundingBox())!]; return [Math.round(menu.x - on.x), Math.round(menu.y - on.y - on.height)].join(' '); };
+  await expect.poll(near).toBe('0 6');
+  // Longer than the handles wait for a pointer that has left, then over a cell of another column.
+  await page.waitForTimeout(400);
+  expect(await near()).toBe('0 6');
+  await cells.last().hover();
+  await page.waitForTimeout(400);
+  expect(await near()).toBe('0 6');
+
+  const names = await cells.allInnerTexts();
+  await last.click();
+  await expect(cells).toHaveText(names.slice(1));
+  await expect(page.locator('.hang')).toHaveCount(0);
+
+  // Pressed elsewhere, it is gone, and does not come back with the pointer.
+  await cells.first().hover();
+  await page.locator('.ed-table-row').click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Title', exact: true }).click();
+  await cells.last().hover();
+  await expect(handle).toBeVisible();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+});
+
+test('the count of the words lies over neither the text nor what is said about it', async ({ inside: page }) => {
+  await page.goto('/p/demo-case');
+  const count = page.locator('.length');
+  await expect(page.locator('.desk')).toHaveAttribute('data-notes', 'beside');
+  for (const width of [1470, 1700, 2200]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => {
+      const [at, text, notes] = [(await count.boundingBox())!, (await textOf(page).boundingBox())!, (await page.locator('.margin-in > .remark').first().boundingBox())!];
+      const right = at.x + at.width;
+      return at.x >= text.x + text.width - 1 && (right <= notes.x + 1 || at.x >= notes.x + notes.width);
+    }, `at ${width}`).toBe(true);
+  }
 });
