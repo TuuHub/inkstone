@@ -59,7 +59,7 @@ Press `@`, or type `[[`, and a part of its title. For words that are there alrea
 
 - Readers get the address the post has by then, in the language they are reading. When you change it, the links go along.
 - A post that is not published has no address yet: readers see the words and no link. It is listed before you publish.
-- `⌘` and a click on a link opens it.
+- Rest the pointer on a link to see where it leads, and click what appears to open it. `⌘` and a click on the link does the same.
 - **Linked from** in the properties lists the posts and notes that lead to this one, drafts among them.
 
 ## Write a paper

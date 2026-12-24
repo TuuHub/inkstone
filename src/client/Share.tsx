@@ -116,7 +116,7 @@ function WithPeople({ place, space, sees }: { place: string; /** The one it stan
           const note = person.seenAt ? '' : person.waits ? t('Not here yet') : t('Link expired');
           return (
             <li key={person.id}>
-              <div className="lend-one" title={place !== space && seesSpace(person, space) ? t('Sees the whole space') : undefined}>
+              <div className="lend-one" data-tip={place !== space && seesSpace(person, space) ? t('Sees the whole space') : undefined}>
                 <ByMark by={person.id} size={24} />
                 <span className="lend-name">{calledOf(person)}{note && <span>{note}</span>}</span>
                 {lent ? <LentLevel value={lent.may} label={calledOf(person)} more={more} onChange={(may) => change(person, may)} /> : <span className="lend-fixed">{person.without.length && person.spaces?.length !== 0 ? t('Custom@may') : PERSON_MAY[levelIn(person, space)]}</span>}

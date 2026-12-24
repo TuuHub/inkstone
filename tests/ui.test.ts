@@ -12,7 +12,7 @@ const BY_HAND = {
   room: [215, '--space-…'],
   shadows: [28, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [16, '--z-…'],
-  time: [61, '--quick, --base, --slow'],
+  time: [58, '--quick, --base, --slow'],
 } as const satisfies Record<string, readonly [number, string]>;
 type Kind = keyof typeof BY_HAND;
 

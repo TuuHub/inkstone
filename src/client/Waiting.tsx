@@ -90,9 +90,9 @@ export function Waiting({ post, needs: every, known }: { post: Post; needs: Need
   if (!first) return null;
   const all = needs.map(inFull);
   const shown = <><Faces of={first.by} />{!(known && first.kind === 'changes') && <span className="entry-words" aria-hidden="true">{ASKED[first.kind]}</span>}</>;
-  if (countOf(needs) === 1) return <span className="entry-need" title={all[0]}>{shown}<span className="unseen">{all[0]}</span></span>;
+  if (countOf(needs) === 1) return <span className="entry-need" data-tip={all[0]}>{shown}<span className="unseen">{all[0]}</span></span>;
   return (
-    <Pop label={t('For you')} button={(props) => <button type="button" className="entry-need" title={all.join('\n')} aria-label={listed(all)} {...props}>{shown}</button>}>
+    <Pop label={t('For you')} button={(props) => <button type="button" className="entry-need" data-tip={all.join('\n')} aria-label={listed(all)} {...props}>{shown}</button>}>
       {(close) => <Menu items={needItems(post, needs)} onDone={close} />}
     </Pop>
   );
