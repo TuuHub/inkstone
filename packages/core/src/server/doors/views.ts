@@ -46,7 +46,7 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
   /** The draft on a page of the site it is for. Null when there is none to be had. */
   async function lent(published: Published, lang: string, here: string): Promise<Response | null> {
     const { space } = store.get('post', published.id)!;
-    const filed = sites.outlet(space) !== null;
+    const filed = sites.links(space).outlet !== null;
     // A site that is given files makes its page of the Markdown in them.
     const said = (post: Published, code: string) => {
       const out = saidOf(whole(post), code);

@@ -17,6 +17,10 @@
   text-size-adjust: 100%;
   scrollbar-gutter: stable; overflow-x: clip;
 }
+:root:lang(ja) {
+  --type: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, 'Hiragino Sans', 'Noto Sans CJK JP', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, sans-serif;
+  line-break: strict; font-synthesis-style: none;
+}
 :root[data-look=light] { color-scheme: light; }
 :root[data-look=dark] { color-scheme: dark; }
 
@@ -34,6 +38,11 @@ body {
 :where(img) { display: block; max-width: 100%; height: auto; background: var(--fill); }
 svg { display: block; flex: none; }
 p { line-break: strict; text-wrap: pretty; }
+/* Lines break between phrases, kana are as wide as they are drawn, and commas hang past the end. */
+:is(h1, h2, h3, h4):lang(ja) { word-break: auto-phrase; font-feature-settings: 'palt'; }
+p:lang(ja) { hanging-punctuation: allow-end; }
+/* Safari's own way of pretty gives a Japanese paragraph lines it does not need (WebKit 332074). */
+@supports (hanging-punctuation: first) { p:lang(ja) { text-wrap: wrap; } }
 time, .meta, .n { text-autospace: no-autospace; font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
 ::selection { background: color-mix(in oklab, var(--ink) 15%, transparent); }

@@ -64,7 +64,7 @@ export const places = ({ sites, outlets, files, usage, notices, store, updates }
       return json(links(id));
     })
     // All that is out, for a site that was just connected.
-    .post('/sites/:id/outlet', runs, known, async ({ req }) => json(await outlets.sendAll(req.param('id'))))
+    .post('/sites/:id/outlet', runs, known, async (c) => { c.env.wait(); return json(await outlets.sendAll(c.req.param('id'))); })
     .put('/sites/:id/outlet', runs, known, async (c) => {
       const id = c.req.param('id');
       const input = await sent(c) as OutletInput;

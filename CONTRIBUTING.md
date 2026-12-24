@@ -59,6 +59,7 @@ The same tag puts two packages on npm, `@tuuhub/inkstone-core` and `@tuuhub/inks
 | `packages/astro`, `packages/site`, `packages/client` | What a site or a script reads the posts with, and does everything else |
 | `packages/kit` | [All of these but the core](packages/kit/README.md) as one package, `@tuuhub/inkstone`. Its `exports` say what is in it, and `build.ts` does the rest |
 | `packages/core` | [The core](packages/core/README.md), which is Inkstone without the app |
+| `packages/core/src/shared/words` | What the interface says in Chinese and Japanese. A new or changed word needs both, or it does not compile |
 | `src/manual` | The manual in English and Chinese, shown in the app and on [the website](https://inkstone.tuuhub.com/docs) |
 | `demo` | [The demo](demo/README.md) |
 

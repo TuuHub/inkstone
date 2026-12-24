@@ -25,12 +25,19 @@ type Look = Pick<SettingsFields, 'accent' | 'font'>;
 
 // The measures and colours are the editor's (ui/src/tokens.css): what is written
 // there looks the same here. `:where` lets whatever brings its own styles win.
+/** Japanese as it is set in the editor (tokens.css), and what only stands still: lines that break between phrases, and commas past their end. */
+const GOTHIC = ([[3, '300 499'], [5, '500 599'], [6, '600 900']] as const).map(([w, weights]) => `@font-face{font-family:'Japanese Gothic';src:local('HiraginoSans-W${w}'),local('Hiragino Sans W${w}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
+const JAPANESE = `${GOTHIC}
+:root:lang(ja){line-break:strict;text-autospace:normal;font-synthesis-style:none}:is(pre,code,kbd):lang(ja){text-autospace:no-autospace;text-spacing-trim:space-all}
+:is(h1,h2,h3,h4):lang(ja){font-feature-settings:'palt';letter-spacing:0;word-break:auto-phrase;text-wrap:balance}p:lang(ja){hanging-punctuation:allow-end;text-wrap:pretty}@supports (hanging-punctuation:first){p:lang(ja){text-wrap:wrap}}
+em:lang(ja){font-style:normal;font-weight:500}:is(a,u):lang(ja){text-underline-offset:.3em}`;
 const STYLE = `
 :root{color-scheme:light dark;--page:light-dark(#fefefd,#191918);--ink:light-dark(#262523,#e8e6e2);--ink-2:light-dark(#5c5954,#a8a59e);--ink-3:light-dark(#6e6b65,#908d83);--line:light-dark(rgb(38 37 35/.16),rgb(255 253 249/.16));--fill:light-dark(rgb(38 37 35/.045),rgb(255 253 249/.05));--accent:var(--ink);--on-accent:var(--page);--hair:1px;
 --sans:'Inter Variable',-apple-system,'PingFang SC','HarmonyOS Sans SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif;--code:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;--writing:var(--sans)}
+:root:lang(ja){--sans:'Inter Variable','Japanese Gothic',-apple-system,'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic UI',Meiryo,sans-serif}
 @media(min-resolution:2dppx){:root{--hair:.5px;--line:light-dark(rgb(38 37 35/.2),rgb(255 253 249/.2))}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-:root[data-font=serif]{--writing:'Source Serif 4 Variable','Songti SC','Noto Serif SC Variable',serif}:root[data-font=kai]{--writing:'LXGW WenKai','Kaiti SC',KaiTi,serif}:root[data-font=mono]{--writing:var(--code),var(--sans)}
+:root[data-font=serif]{--writing:'Source Serif 4 Variable','Songti SC','Noto Serif SC Variable',serif}:root[data-font=serif]:lang(ja){--writing:'Source Serif 4 Variable','Hiragino Mincho ProN','Noto Serif CJK JP','Noto Serif JP','Yu Mincho',serif}:root[data-font=kai]{--writing:'LXGW WenKai','Kaiti SC',KaiTi,serif}:root[data-font=mono]{--writing:var(--code),var(--sans)}
 :root[data-own]{--accent:light-dark(oklch(from var(--own) clamp(.38,l,.55) c h),oklch(from var(--own) clamp(.72,l,.84) min(c,.13) h));--on-accent:light-dark(#fff,#161615)}
 *,::before,::after{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:420 16px/1.75 var(--writing);overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;--ink-paper:var(--page);--ink-font:var(--sans);--ink-accent:var(--accent);--ink-on-accent:var(--on-accent);--ink-fill:var(--fill);--ink-line:var(--line);--ink-soft:var(--ink-3);--ink-space:1.6em}
@@ -57,6 +64,7 @@ li>p{margin:0 0 .25em}
 .prose .task-list-item>input:checked{border-color:var(--accent);background:var(--accent)}
 .prose .task-list-item>input:checked::after{content:'';display:block;height:100%;background:var(--on-accent);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13'%3E%3Cpath d='M3 6.8l2.4 2.4L10 4.2' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
 p,h1,h2,h3,h4{unicode-bidi:plaintext}pre{direction:ltr;text-align:left}
+${JAPANESE}
 blockquote{margin-inline:0;padding-inline-start:18px;border-inline-start:1px solid color-mix(in oklab,var(--ink) 32%,transparent);color:var(--ink-2)}blockquote>p{margin:0 0 .6em}blockquote>p:last-child{margin:0}
 code{padding:.12em .36em;border-radius:5px;background:var(--fill);font:.875em var(--code)}
 pre{padding:14px 16px;border-radius:10px;background:color-mix(in oklab,var(--page),var(--ink) 4%);color:light-dark(#3d3b38,#cfccc6);font:13px/1.7 var(--code);font-variant-ligatures:none;tab-size:2;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}pre code{padding:0;background:none;font:inherit}

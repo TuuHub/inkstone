@@ -148,7 +148,7 @@ function WithLink({ shared, onSend, under = false, onHelp }: { shared: Shared | 
     <div className="lend-link">
       <div className="lend-one">
         <span className="lend-mark"><Icon name="link" /></span>
-        <span className="lend-name lend-what">{t('Anyone with the link@who')}<Ask of="notes" at={t('Share by link')} onOpen={onHelp} /></span>
+        <span className="lend-name lend-what">{t('Anyone with the link@who')}<Ask of="notes" at="Share by link" onOpen={onHelp} /></span>
         <Pop label={t('Anyone with the link@who')} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${t('Anyone with the link@who')} ${names[now]}`} disabled={busy} {...props}>{names[now]}<Icon name="down" small /></Button>}>
           {(close) => (
             <Menu

@@ -6,13 +6,15 @@
   --ink-paper: var(--page); --ink-font: var(--type); --ink-serif: var(--type); --ink-accent: var(--ink); --ink-on-accent: var(--page);
   --ink-fill: var(--fill); --ink-line: var(--line); --ink-soft: var(--soft); --ink-space: 34px; --ink-radius: 10px;
 }
-/* Chinese is drawn fuller than Latin letters are, and wants to be larger and further apart. */
-.prose:lang(zh) { font-size: 17px; line-height: 31px; }
+/* Chinese and Japanese are drawn fuller than Latin letters are, and want to be larger and further apart. */
+.prose:is(:lang(zh), :lang(ja)) { font-size: 17px; line-height: 31px; }
 .prose > p + p { margin-block-start: 1.05em; }
 .prose a { color: var(--ink); text-decoration: underline 1px var(--faint); text-underline-offset: .24em; transition: text-decoration-color .15s; }
 .prose a:hover { text-decoration-color: currentColor; }
 .prose strong { font-weight: 600; color: var(--ink); }
 .prose em:lang(zh) { font-style: normal; text-emphasis: dot; text-emphasis-position: under right; }
+.prose em:lang(ja) { font-style: normal; text-emphasis: filled sesame; }
+.prose a:lang(ja) { text-underline-offset: .3em; }
 .prose mark { padding-block: .06em; border-radius: 2px; background: light-dark(#f3ebcf, #4a4227); color: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .prose u { text-decoration-thickness: 1px; text-underline-offset: .24em; }
 .prose s { text-decoration-color: var(--soft); }
@@ -160,7 +162,7 @@
   .here a:is(:hover, [aria-current]) { color: var(--ink); }
 }
 @media (max-width: 600px) {
-  .prose:lang(zh) { font-size: 16.5px; line-height: 30px; }
+  .prose:is(:lang(zh), :lang(ja)) { font-size: 16.5px; line-height: 30px; }
   .prose h2 { margin-block-start: 44px; }
   .prose pre { margin-inline: -22px; padding-inline: 22px; border-radius: 0; box-shadow: inset 0 1px var(--line), inset 0 -1px var(--line); }
   .prose :is(th, td) { padding-inline-start: 20px; }

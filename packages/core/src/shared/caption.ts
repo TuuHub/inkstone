@@ -42,7 +42,7 @@ export const plainOf = (pieces: Piece[]): string => pieces.map(({ text }) => tex
 /** Whose picture it is, in the words Unsplash asks for where it is from there. */
 export function creditOf({ name, url }: PictureBy, lang: string): Piece[] {
   const who = /^https?:/iu.test(url) ? { text: name, href: url } : { text: name };
-  return isUnsplash(url) ? [{ text: lang.startsWith('zh') ? '摄影：' : 'Photo by ' }, who, { text: ' / ' }, { text: 'Unsplash', href: UNSPLASH_HOME }] : [who];
+  return isUnsplash(url) ? [{ text: lang.startsWith('zh') ? '摄影：' : lang.startsWith('ja') ? '撮影：' : 'Photo by ' }, who, { text: ' / ' }, { text: 'Unsplash', href: UNSPLASH_HOME }] : [who];
 }
 
 export function lineOf({ caption, by }: Written, lang: string): Piece[] {

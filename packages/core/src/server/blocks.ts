@@ -77,6 +77,9 @@ export class Shelf {
     return this.kept ??= blocksOf(this.store.list('block'), this.config, this.config.songSources);
   }
 
+  /** What went out, block by block. */
+  inBlocks = (markdown: string): string[] => this.texts.inBlocks(this.texts.piece(markdown));
+
   /** What has to be asked elsewhere before these can be drawn. */
   async ready(nodes: ProseMirrorNode[]): Promise<void> {
     const wanted = new Map<string, [string, string | null]>();

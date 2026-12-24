@@ -16,7 +16,7 @@ import type { Heard } from './says.ts';
 import type { Store } from './store.ts';
 
 /** What the owner is shown: enough to tell one from another. */
-export interface SiteLinks { space: string; hook: string | null; key: boolean; /** Set here, so it can be taken away here. */ own: { hook: boolean; key: boolean }; /** The repository its pages go to. */ outlet: (Omit<Form, 'generator'> & { generator: string; address: string; branch: string }) | null }
+export interface SiteLinks { space: string; hook: string | null; key: boolean; /** Set here, so it can be taken away here. */ own: { hook: boolean; key: boolean }; /** The repository its pages go to. */ outlet: (Omit<Form, 'generator'> & { generator: string; address: string; branch: string }) | null; /** Where its Ghost is. */ ghost: string | null }
 
 interface Row { space: string; hook: string | null; key: string | null; /** The keys, as JSON. The last one made is also `key`. */ ring: string | null; outlet: string | null }
 /** `used`: whether the site ever came with it. `until`: when it stops, once a later one was used. */
@@ -80,6 +80,12 @@ export class Sites {
     return kept ? JSON.parse(kept) as Outlet : null;
   }
 
+  /** Where its posts are, as far as anybody said. */
+  places(space: string): ReturnType<typeof placesOf> {
+    const at = placesOf(this.get(space) ?? { address: '', translation: '', pages: '', draft: '', zone: '' });
+    return !at.address && space === MAIN && this.config.site ? { ...at, address: this.config.site.post, translation: this.config.site.translation } : at;
+  }
+
   setOutlet(space: string, outlet: Outlet | null): void {
     this.put(space, { outlet: outlet && JSON.stringify(outlet) });
   }
@@ -107,7 +113,7 @@ export class Sites {
     const row = this.row(space);
     const hook = this.hook(space);
     const outlet = this.outlet(space);
-    return { space, hook: hook && hint(hook), key: this.key(space) !== null, own: { hook: Boolean(row?.hook), key: Boolean(row?.key) }, outlet: outlet && { address: outlet.web, branch: outlet.branch, generator: outlet.generator, place: outlet.place, front: outlet.front } };
+    return { space, hook: hook && hint(hook), key: this.key(space) !== null, own: { hook: Boolean(row?.hook), key: Boolean(row?.key) }, ghost: outlet?.host === 'ghost' ? outlet.web : null, outlet: outlet && outlet.host !== 'ghost' ? { address: outlet.web, branch: outlet.branch, generator: outlet.generator, place: outlet.place, front: outlet.front } : null };
   }
 
   all(): SiteLinks[] {
