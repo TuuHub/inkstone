@@ -1,7 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob, type Loader } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { inkstone, type Post, type Text } from 'inkstone-astro';
+import { inkstone, type Post, type Text } from '@tuuhub/inkstone/astro';
 
 import { blog } from './blog.ts';
 
