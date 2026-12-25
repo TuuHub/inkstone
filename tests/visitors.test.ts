@@ -317,7 +317,7 @@ test('a search engine finds the first page and the manual in both languages, and
   expect(await read('/', { 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' })).toMatchObject({ lang: 'zh', at: `${site}/` });
   const astro = await read('/docs/astro');
   expect(astro).toMatchObject({ left: false, lang: 'en', title: 'Publish to Astro - Inkstone docs', at: `${site}/docs/astro` });
-  expect(astro.page).toContain('<h1 id="publish-to-astro">');
+  expect(astro.page).toContain('<h1 id="publish-to-astro" class="title">');
   expect(astro.page).toContain(`hreflang="zh" href="${site}/docs/zh/astro"`);
   expect(JSON.parse(astro.facts!)['@graph']).toHaveLength(3);
   expect(await read('/docs/zh/astro')).toMatchObject({ lang: 'zh', at: `${site}/docs/zh/astro` });

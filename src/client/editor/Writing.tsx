@@ -210,7 +210,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     editorProps: React.useMemo(() => ({
       // On a phone the page's own line and the browser's bars lie over what scrolls.
       ...(isNarrow() && { scrollThreshold: { top: 64, bottom: 32, left: 0, right: 0 }, scrollMargin: { top: 72, bottom: 48, left: 0, right: 0 } }),
-      attributes: { class: bare ? 'prose doc' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: String(spell && !/^(?:zh|ja)/u.test(lang)) },
+      attributes: { class: bare ? 'prose manual' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: String(spell && !/^(?:zh|ja)/u.test(lang)) },
     }), [lang, spell, bare]),
   }, [doc]);
 

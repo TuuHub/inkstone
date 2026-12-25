@@ -40,9 +40,9 @@ export function drawDoc({ id, tongue, doc, groups, words, pathOf }: {
             <div className="head-end glass"><button type="button" className="button button-quiet" data-early=""><Icon name="pencil" />{words.edit}</button></div>
           </header>
           <div className="scroll">
-            <div className="doc-page">
+            <div className="doc-page" lang={tongue}>
               <DocFace groups={groups} doc={id} />
-              <article className="doc" data-of={`${tongue}/${id}`} dangerouslySetInnerHTML={{ __html: tongue === 'zh' ? doc.html.replaceAll('href="/docs/', 'href="/docs/zh/') : doc.html }} />
+              <div className="doc-text"><article className="prose manual ed-first" lang={tongue} data-of={`${tongue}/${id}`} dangerouslySetInnerHTML={{ __html: tongue === 'zh' ? doc.html.replaceAll('href="/docs/', 'href="/docs/zh/') : doc.html }} /></div>
               <DocEnd groups={groups} doc={id} label={words.more} A={A} />
             </div>
           </div>
@@ -88,7 +88,7 @@ export function drawPolicy({ tongue, doc, pathOf, words }: { tongue: string; doc
             {TONGUES.map(([id, own]) => <a key={id} href={pathOf(id)} lang={id} hrefLang={id} aria-current={id === tongue ? 'page' : undefined}>{own}</a>)}
           </nav>
         </header>
-        <main><article className="doc" dangerouslySetInnerHTML={{ __html: doc.html }} /></main>
+        <main><article className="doc" dangerouslySetInnerHTML={{ __html: doc.html.replace(' class="title"', '') }} /></main>
         <footer className="maker">
           <a href="https://tuuhub.com"><MakerSign /><span>{before}<b>TuuHub</b>{after}</span></a>
           <p>{words.year}</p>

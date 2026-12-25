@@ -339,7 +339,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 @property --after { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes past { 0% { --before: 0px; --after: 28px; } 12%, 88% { --before: 28px; --after: 28px; } 100% { --before: 28px; --after: 0px; } }
 @supports (animation-timeline: scroll(self inline)) {
-  .head .tabs, .sites > div, .prose table, .doc-table { mask-image: linear-gradient(to right, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self inline); }
+  .head .tabs, .sites > div, .prose table { mask-image: linear-gradient(to right, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self inline); }
   .side-scroll { mask-image: linear-gradient(transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self); }
 }
 .tab-count { margin-left: var(--space-2); color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -1138,12 +1138,12 @@ a.use:hover { background: var(--hover); }
 /* How close lines and letters stand, for each size. */
 .title, .prose { --title: 1.36; --title-track: -0.012em; --h2: 1.45; --h2-track: -0.008em; --h3: 1.45; --h3-track: 0em; --text-track: 0em; }
 /* Latin letters are low, with white between the lines already: the larger they are, the closer both may stand.
-   As Inter's own table has it (rsms.me/inter/dynmetrics); an iPhone's letters come with it. The manual has measures of its own. */
-:is(.title, .prose:not(.doc)):is(:lang(en), :lang(es), :lang(fr), :lang(de), :lang(pt), :lang(it), :lang(nl), :lang(pl), :lang(cs), :lang(sv), :lang(da), :lang(nb), :lang(fi), :lang(hu), :lang(ro), :lang(tr), :lang(id), :lang(ms), :lang(tl)) { --title: 1.22; --title-track: -0.02em; --h2: 1.3; --h2-track: -0.018em; --h3: 1.4; --h3-track: -0.014em; --text-track: -0.011em; --text-serif: 1.0625; }
+   As Inter's own table has it (rsms.me/inter/dynmetrics); an iPhone's letters come with it. */
+:is(.title, .prose):is(:lang(en), :lang(es), :lang(fr), :lang(de), :lang(pt), :lang(it), :lang(nl), :lang(pl), :lang(cs), :lang(sv), :lang(da), :lang(nb), :lang(fi), :lang(hu), :lang(ro), :lang(tr), :lang(id), :lang(ms), :lang(tl)) { --title: 1.22; --title-track: -0.02em; --h2: 1.3; --h2-track: -0.018em; --h3: 1.4; --h3-track: -0.014em; --text-track: -0.011em; --text-serif: 1.0625; }
 /* A letter this large has room of its own at its side, and a disc looks set in: both go out by as much, so that all lines begin at one edge. */
 .column > h1 > .title { translate: -0.03em; }
 .title { font-size: calc(var(--words) * 1.75); font-weight: 600; line-height: var(--title); letter-spacing: var(--title-track); }
-@supports (-webkit-touch-callout: none) { :root :is(.title, .prose:not(.doc)) { --title-track: -0.012em; --h2-track: -0.008em; --h3-track: 0em; --text-track: 0em; } }
+@supports (-webkit-touch-callout: none) { :root :is(.title, .prose) { --title-track: -0.012em; --h2-track: -0.008em; --h3-track: 0em; --text-track: 0em; } }
 :root:not([data-font='sans']) :is(.title, .prose) { --title-track: 0em; --h2-track: 0em; --h3-track: 0em; --text-track: 0em; }
 textarea.title::placeholder { opacity: 0.45; }
 .column > h1:has(> .title) { margin-bottom: var(--space-6); }
@@ -1202,9 +1202,9 @@ textarea.title::placeholder { opacity: 0.45; }
 .meta .whose > .face { width: var(--face) !important; height: var(--face) !important; translate: none; }
 .meta .whose + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
-:root[data-font='mono'] .prose:not(.doc) { font-size: calc(var(--words) - 1px); }
+:root[data-font='mono'] .prose { font-size: calc(var(--words) - 1px); }
 /* An x of Source Serif or WenKai is a tenth lower than Inter's: a little larger, a Latin text looks its size in any of them. */
-:root:is([data-font='serif'], [data-font='kai']) .prose:not(.doc) { font-size: calc(var(--words) * var(--text-serif, 1)); }
+:root:is([data-font='serif'], [data-font='kai']) .prose { font-size: calc(var(--words) * var(--text-serif, 1)); }
 .prose > :is(p, ul, ol, blockquote) { letter-spacing: var(--text-track); }
 /* These have their own room, whatever is around them. */
 .prose :is(math, [contenteditable='false']) { letter-spacing: 0; }
@@ -1291,7 +1291,7 @@ textarea.title::placeholder { opacity: 0.45; }
 /* Its letters stay in the line however tall the field makes itself. */
 .ed-code-name > input { display: block; width: 100%; font: inherit; color: inherit; }
 .ed-code-name > input::placeholder { color: var(--ink-3); }
-.ed-code-kind { flex: none; height: var(--size-s); margin-inline: calc(var(--space-2) * -1) auto; padding: 0 var(--space-2); border-radius: calc(var(--size-s) / 4); }
+.ed-code-kind { flex: none; height: var(--size-s); line-height: var(--size-s); margin-inline: calc(var(--space-2) * -1) auto; padding: 0 var(--space-2); border-radius: calc(var(--size-s) / 4); }
 .ed-code-name ~ .ed-code-kind { margin-inline: var(--space-2) 0; }
 button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 /* What only somebody at work on it needs. */
@@ -2528,7 +2528,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
 @media (pointer: coarse) {
   /* Under 16px, iOS zooms the page into a field when it takes focus. */
-  :is(input, textarea):not(.title, .doc-title, .tag-page > .line > *, .block-page > header .line > *) { font-size: max(16px, calc(15px * var(--type))) !important; }
+  :is(input, textarea):not(.title, .tag-page > .line > *, .block-page > header .line > *) { font-size: max(16px, calc(15px * var(--type))) !important; }
   /* So what stands beside such a field over a text goes with it. */
   :is(.meta, .facts) { font: var(--font-touch-second); }
   .meta { --h: var(--size-l); --icon: 16px; }
@@ -2662,11 +2662,13 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
 .ask { color: var(--ink-3); }
 
+/* The privacy policy (demo/page.tsx). The manual is set as a post is, see below. */
 .doc { font-family: inherit; font-size: 14px; font-weight: inherit; line-height: 1.7; color: var(--ink); overflow-wrap: break-word; }
 .doc h1 { margin-bottom: 14px; font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: var(--track-title); }
 .doc h2 { margin: 32px 0 8px; font-size: 15px; font-weight: 600; line-height: 24px; scroll-margin-top: 16px; }
 .doc h3 { margin: 24px 0 8px; font-size: 1em; font-weight: 600; line-height: inherit; }
-.doc :is(p, ul, ol, pre, .doc-table) { margin: 0 0 12px; }
+.doc :is(p, ul, ol) { margin: 0 0 12px; }
+.doc li > p { margin: 0; }
 .doc ul { padding-left: 18px; list-style: disc; }
 .doc ol { padding-left: 20px; list-style: decimal; }
 .doc li { margin: 4px 0; }
@@ -2674,21 +2676,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .doc strong { font-weight: 600; }
 .doc a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .doc a:hover { text-decoration-color: currentColor; }
-/* Names and addresses are words here. Only what is run as it stands is set as code. */
 .doc code { padding: 1px 5px; border-radius: 5px; background: var(--hover); font: inherit; }
-.doc kbd { padding: 1px 6px; border: var(--hair) solid var(--line-2); border-radius: 5px; font: 450 12px / 1 var(--sans); white-space: nowrap; }
-.doc pre { padding: 12px 14px; border-radius: 9px; background: var(--hover); overflow-x: auto; scrollbar-width: thin; }
-.doc pre code { display: block; padding: 0; background: none; font: 12px / 1.65 var(--code); }
-.doc-table { overflow-x: auto; scrollbar-width: thin; }
-.doc table { width: 100%; border-collapse: collapse; }
-.doc :is(th, td) { padding: 8px 16px 8px 0; border-bottom: var(--hair) solid var(--line); text-align: start; vertical-align: top; }
-.doc :is(th, td):last-child { padding-right: 0; }
-.doc th { font-size: 12px; font-weight: 500; color: var(--ink-3); }
-.doc td:first-child { min-width: 7em; }
-.doc td code { overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
 .doc-none { padding: 24px 0; color: var(--ink-3); }
 
-.doc-page { max-width: 640px; margin: 0 auto; padding: 32px 24px 96px; }
+.doc-page:lang(en) { --fill: calc(10 / 11); }
+.doc-page { max-width: calc(var(--text) * var(--measure) * var(--fill) + 48px); margin: 0 auto; padding: 32px 24px 96px; }
 .doc-face { --icon: 22px; display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 18px; border: var(--hair) solid var(--line); border-radius: 13px; background: var(--raise); color: var(--ink-2); }
 .doc-face[data-tool] { --icon: 24px; color: var(--ink); }
 .sign { fill: currentColor; stroke: none; }
@@ -2700,22 +2693,19 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .doc-tools a { --icon: 22px; display: grid; justify-items: center; gap: 10px; padding: 18px 8px 14px; border: var(--hair) solid var(--line); border-radius: 12px; color: var(--ink-2); font-size: 13px; text-align: center; }
 .doc-tools a:hover { border-color: var(--line-2); background: var(--hover); color: var(--ink); }
 
-/* Written in by whoever reads it. Every line stays where it was. */
+/* Set as a post is, read or written in: the two lie in one place, and every line stays where it was. */
+.doc-text { display: grid; grid-template-columns: minmax(0, 1fr); }
+.doc-text > * { grid-area: 1 / 1; min-width: 0; }
+.doc-text[data-kept] > .manual, .doc-desk:not([data-drawn]) { visibility: hidden; }
+.doc-page .title { margin-bottom: var(--space-6); }
+.prose.manual > .title + * { margin-top: 0; }
+/* Names, addresses and keys are words here. Only what is run as it stands is set as code. */
+.prose.manual :is(code, kbd):not(pre *) { padding: 1px 5px; border-radius: 5px; background: var(--hover); font: inherit; }
+.prose.manual td code { overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.prose.manual td:first-child { min-width: 7em; }
+/* Room to press under the text, and none that was not there before. */
+.doc-desk .ed-rest { min-height: 40px; margin-bottom: -40px; }
 .doc-mine { padding: 0 6px; color: var(--ink-3); white-space: nowrap; }
-.doc-title { margin-bottom: 14px; color: var(--ink); font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: var(--track-title); }
-
-.prose.doc :is(li, td, th) > p { margin: 0; }
-.prose.doc pre { font: inherit; white-space: pre; }
-.prose.doc > :has(> .ed-code) { margin: 0 0 12px; }
-.prose.doc .ed-code { margin: 0; }
-.prose.doc .ed-code pre { margin: 0; padding: var(--space-1) var(--space-4) var(--space-3); background: none; }
-.prose.doc .ed-code-lines { display: none; }
-.prose.doc table { margin: 0 0 12px; font-size: inherit; line-height: inherit; }
-.prose.doc :is(td, th) { min-width: 0; padding: 8px 16px 8px 0; border-bottom-color: var(--line); }
-.prose.doc td:first-child { min-width: 7em; }
-.prose.doc th { font-size: 12px; font-weight: 500; }
-.prose.doc tr:first-child > * { border-top: 0; }
-.doc-desk .ed-rest { min-height: 40px; }
 
 .doc-near { display: flex; justify-content: space-between; margin: 40px -8px 0; color: var(--ink-2); }
 .doc-near a { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 8px; }
@@ -2726,9 +2716,9 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .doc-beside .guide-top { padding-bottom: 0; }
 .doc-space { flex: 1; }
 .doc-beside .scroll { padding: 0 22px 32px; outline: 0; }
-.doc-beside .doc { font-size: 13px; }
-.doc-beside .doc h1 { font-size: 18px; line-height: 26px; }
-.doc-beside .doc h2 { margin-top: 26px; font-size: 14px; }
+.doc-beside .manual { --words: calc(14px * var(--type)); }
+.doc-beside .manual > .title { font-size: 1.375em; margin-bottom: var(--space-4); }
+.doc-beside .manual h2 { font-size: 1.125em; }
 /* With room for both, the page moves over instead of lying under it. */
 @media (min-width: 1081px) { .app:has(~ .doc-beside) .sheet { margin-right: 416px; } }
 

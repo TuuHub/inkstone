@@ -14,19 +14,25 @@ for (const name of new Set([...Object.getOwnPropertyNames(window), ...own])) {
   if (own.includes(name) || !(name in globalThis)) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: (window as unknown as Record<string, unknown>)[name] });
 }
 
-const { createElement } = await import('react');
+const { createElement, useState } = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { Desk } = await import('../src/client/Desk.tsx');
 const main = window.document.querySelector('main')!;
 const original = { title: 'Rain', html: '<h1>Rain</h1><p>It falls.</p>', parts: [] };
 
+/** As the page has it: it takes the place of what was read once it is drawn. */
+function Page({ begun }: { begun: boolean }) {
+  const [drawn, setDrawn] = useState(false);
+  return createElement(Desk, { id: 'write', original, begun, drawn, onDrawn: () => setDrawn(true), scroller: null });
+}
+
 /** The text once it is there with its menus, or what went wrong while it was drawn. */
 async function open(begun: boolean) {
   let wrong: string | null = null;
   const root = createRoot(main, { onUncaughtError: (error) => { wrong = String(error); } });
-  root.render(createElement(Desk, { id: 'write', original, begun, scroller: null }));
+  root.render(createElement(Page, { begun }));
   // Who asked to write has the caret in the text as the last of it, and from then on what is written is kept.
-  const there = () => (begun ? window.document.activeElement?.matches('.ProseMirror') : main.querySelector('.ed-rest'));
+  const there = () => (begun ? window.document.activeElement?.matches('.ProseMirror') : main.querySelector('[data-drawn] .ed-rest'));
   for (let tries = 0; tries < 1000 && !wrong && !there(); tries += 1) await Bun.sleep(10);
   // The menus come one step after the text.
   await Bun.sleep(50);

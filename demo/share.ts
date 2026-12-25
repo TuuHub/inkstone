@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { Pages } from '#core/server/app.ts';
 import { readDoc, SHELF, TOLD, type Doc } from '../src/client/docs.ts';
 import { AS_IT_IS } from '#core/server/reader.ts';
+import { codeHtml } from '#core/shared/text/code.ts';
 import { keysOn } from '#ui/keys.ts';
 import { zh } from '#core/shared/words/zh.ts';
 import { firstOf, tellIn, TONGUES, type Tongue, type Words } from '#core/shared/words.ts';
@@ -79,7 +80,7 @@ function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) =
   const read = new Map<string, Doc>();
   const docOf = (id: string, tongue: Tongue, mac = false): Doc => {
     const key = `${tongue}/${id}${mac ? '/mac' : ''}`;
-    const doc = read.get(key) ?? readDoc(readFileSync(join(FOLDER, tongue, `${id}.md`), 'utf8'), { origin, keys: (text) => keysOn(mac, text) });
+    const doc = read.get(key) ?? readDoc(readFileSync(join(FOLDER, tongue, `${id}.md`), 'utf8'), { origin, keys: (text) => keysOn(mac, text), colour: codeHtml, words: { plain: named('Plain text', tongue), copy: named('Copy', tongue) } });
     read.set(key, doc);
     return doc;
   };
