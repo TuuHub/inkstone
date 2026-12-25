@@ -19,7 +19,9 @@ import { Writing } from './editor/Writing.tsx';
 import { makeReader, WorldProvider, type World } from './library.tsx';
 import { Area } from './parts.tsx';
 import type { Sync } from './sync/sync.ts';
-import { say } from './ui/ui.tsx';
+import { say, useLatest } from './ui/ui.tsx';
+
+export { fetchGrammars } from './editor/Code.tsx';
 
 const KEEP_AFTER_MS = 300;
 
@@ -42,14 +44,26 @@ const world = {
 function textOf({ html }: Doc): object {
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   body.querySelector('h1')?.remove();
+  for (const block of body.querySelectorAll('.node-codeBlock')) block.replaceWith(block.querySelector('pre')!);
   // There is nothing for keys in a text. Set apart they are still.
   for (const key of body.querySelectorAll('kbd')) { const code = document.createElement('code'); code.textContent = key.textContent; key.replaceWith(code); }
-  for (const code of body.querySelectorAll('pre > code')) code.textContent = code.textContent!.replace(/\n$/u, '');
+  // Its colours are the editor's to give.
+  for (const code of body.querySelectorAll('pre > code')) code.textContent = code.textContent!;
   return Reader.fromSchema(reader.schema).parse(body).toJSON() as object;
 }
 
-/** `begun`: somebody just asked to write, `spot`: by pressing there. Otherwise the page was already theirs. */
-export function Desk({ id, original, spot, begun, scroller }: { id: string; original: Doc; spot?: Spot; begun: boolean; scroller: HTMLElement | null }) {
+/** Where the first block begins that is on the screen. With the caret above it, the page would jump there at the first letter. */
+function firstSeen(view: Editor['view'], scroller: HTMLElement | null): number {
+  const top = scroller?.getBoundingClientRect().top ?? 0;
+  const block = [...view.dom.children].find((one) => one.getBoundingClientRect().top >= top);
+  return block ? view.posAtDOM(block, 0) : 0;
+}
+
+/**
+ * `begun`: somebody just asked to write, `spot`: by pressing there. Otherwise the page was already theirs.
+ * `onDrawn`: all of it is there, and from then on it is `drawn`, in the place of what was read. Until then nobody sees it.
+ */
+export function Desk({ id, original, spot, begun, drawn, onDrawn, scroller }: { id: string; original: Doc; spot?: Spot; begun: boolean; drawn: boolean; onDrawn: () => void; scroller: HTMLElement | null }) {
   const [{ doc, first, plain }] = React.useState(() => {
     const plain = { title: original.title, text: textOf(original) };
     const kept = copyOf(id);
@@ -97,20 +111,29 @@ export function Desk({ id, original, spot, begun, scroller }: { id: string; orig
     keep.current.timer = window.setTimeout(() => keep.current.run(), KEEP_AFTER_MS);
   };
 
+  const tell = useLatest(onDrawn);
   React.useEffect(() => {
-    if (!editor || !begun) return;
+    if (!editor) return undefined;
+    // Its blocks of code come one step after the text.
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => tell()); });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, tell]);
+
+  // Before the first picture of it, so that the caret comes with it.
+  React.useLayoutEffect(() => {
+    if (!editor || !begun || !drawn) return;
     const { view, state } = editor;
-    const at = spot && view.posAtCoords({ left: spot.x, top: spot.y });
-    view.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(at?.pos ?? 0))));
+    const at = spot ? view.posAtCoords({ left: spot.x, top: spot.y })?.pos : firstSeen(view, scroller);
+    view.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(at ?? 0))));
     // Where they pressed is on the screen already, and the page stays where it is.
     view.dom.focus({ preventScroll: true });
-  }, [editor, begun, spot]);
+  }, [editor, begun, drawn, spot, scroller]);
 
   return (
     <QueryClientProvider client={answers}>
       <WorldProvider value={world}>
-        <div className="doc-desk">
-          <Area ref={titled} className="doc-title" label={t('Title')} placeholder={t('Title')} lang={toldIn} value={title} onChange={rename} onDown={() => editor?.commands.focus('start')} />
+        <div className="doc-desk" data-drawn={drawn || undefined}>
+          <Area ref={titled} className="title" label={t('Title')} placeholder={t('Title')} lang={toldIn} value={title} onChange={rename} onDown={() => editor?.commands.focus('start')} />
           <Writing bare body={`doc:${id}`} doc={doc} lang={toldIn} scroller={scroller} onTop={() => titled.current?.focus()} onEditor={setEditor} />
         </div>
       </WorldProvider>

@@ -23,7 +23,7 @@ for (const [tongue, edit] of [['en', 'Edit'], ['zh', '编辑']] as const) {
     for (const id of pages) {
       test(`${id} can be read, written in, and is there again`, async ({ page }) => {
         await page.goto(`/docs/${tongue}/${id}`);
-        await expect(page.locator('.doc h1')).not.toBeEmpty();
+        await expect(page.locator('.manual h1')).not.toBeEmpty();
         // The text came with the page. Its buttons work once the app has taken it over.
         await expect(page.locator('[data-of]')).toHaveCount(0);
         await page.getByRole('button', { name: edit, exact: true }).click();
@@ -41,28 +41,71 @@ for (const [tongue, edit] of [['en', 'Edit'], ['zh', '编辑']] as const) {
 
 for (const [on, device] of [['a phone', { viewport: { width: 440, height: 836 }, hasTouch: true, isMobile: true }], ['a computer', {}]] as const) {
   test.describe(`on ${on}`, () => {
-    test.use(device);
+    test.use({ ...device, locale: 'zh-CN' });
     for (const id of pages) {
       test(`${id} looks the same while it is written in`, async ({ page }) => {
-        await page.goto(`/docs/en/${id}`);
+        await page.goto(`/docs/zh/${id}`);
+        const came = await page.evaluate(linesOf);
         await expect(page.locator('[data-of]')).toHaveCount(0);
-        const read = await page.evaluate(lettersOf);
-        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+        const read = await page.evaluate(linesOf);
+        expect(read).toEqual(came);
+        await page.getByRole('button', { name: '编辑', exact: true }).click();
         await expect(page.locator('.ProseMirror')).toBeFocused();
-        expect(await page.evaluate(lettersOf)).toEqual(read);
+        expect(await page.evaluate(linesOf)).toEqual(read);
       });
     }
   });
 }
 
-/** How the title, and every kind of line under it, is set. */
-function lettersOf(): Record<string, string[]> {
-  const found: Record<string, string[]> = {};
-  const tell = (name: string, all: Iterable<Element>) => {
-    const looks = [...all].map((one) => { const { fontFamily, fontSize, fontWeight, lineHeight } = getComputedStyle(one); return [fontFamily, fontSize, fontWeight, lineHeight].join(' '); });
-    if (looks.length > 0) found[name] = [...new Set(looks)].sort();
-  };
-  tell('title', document.querySelectorAll('.doc h1, .doc-title'));
-  for (const name of ['h2', 'h3', 'p:not(:is(li, td, th) > p)', 'li', 'strong', 'a', 'td', 'th']) tell(name, document.querySelectorAll(`.doc ${name}`));
-  return found;
+test('nothing moves or is gone for a moment when the editor comes, however far down', async ({ page }) => {
+  await page.goto('/docs/en/astro');
+  await expect(page.locator('[data-of]')).toHaveCount(0);
+  await page.evaluate(() => {
+    const scroller = document.querySelector('.scroll:has(> .doc-page)')!;
+    scroller.scrollTo({ top: 600 });
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    const look = () => {
+      const shown = [...document.querySelectorAll('.manual')].filter((one) => getComputedStyle(one).visibility === 'visible');
+      seen.add(JSON.stringify([shown.length, scroller.scrollTop, scroller.scrollHeight, shown[0]?.querySelectorAll('pre [class^="ink-"]').length]));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.locator('.ProseMirror')).toBeFocused();
+  // The editor looks once more where the caret is, a little after it was given one.
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as unknown as { seen: Set<string> }).seen.size)).toBe(1);
+  // It begins with what is on the screen.
+  await page.keyboard.type('Here');
+  expect(await page.locator('.scroll:has(> .doc-page)').evaluate((one) => one.scrollTop)).toBe(600);
+});
+
+test('code can be copied while it is read', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/docs/en/astro');
+  await expect(page.locator('[data-of]')).toHaveCount(0);
+  await page.locator('.ed-code', { hasText: 'npm install' }).getByRole('button', { name: 'Copy' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('npm install @tuuhub/inkstone');
+  await expect(page.locator('.ProseMirror')).toHaveCount(0);
+});
+
+/** Where every block and every line in it stands, and what its letters look like. */
+function linesOf(): string[] {
+  const look = (one: Element) => { const { fontFamily, fontSize, fontWeight, lineHeight, color } = getComputedStyle(one); return [fontFamily, fontSize, fontWeight, lineHeight, color].join(' '); };
+  const place = ({ x, y, width, height }: DOMRect) => [x, y, width, height].map(Math.round).join(' ');
+  const blocks = [...document.querySelectorAll('.doc-page .title, .manual > :not(.title)')];
+  return blocks.flatMap((block) => {
+    const lines: string[] = [];
+    const words = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) {
+      const around = words.currentNode.parentElement!;
+      if (!words.currentNode.textContent!.trim() || around.closest('.title, .ed-code-head')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(words.currentNode);
+      for (const line of range.getClientRects()) lines.push(`${place(line)} ${look(around)}`);
+    }
+    return [`${place(block.getBoundingClientRect())} ${look(block)}`, ...lines];
+  });
 }
