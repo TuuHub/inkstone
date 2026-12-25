@@ -65,8 +65,8 @@ parent.postMessage('inkstone:ready', editor);
 模块送到时已经画好：每种的样式只出现一次，后面是模块本身，填过的内容也写在上面，想多做点什么可以拿去用。
 
 ```html
-<style>.ink-block.ink-eatery .eatery-title{…}</style>
-<div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}">…</div>
+<style>.ink-block.ink-eatery>.ink-in .eatery-title{…}</style>
+<div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}"><div class="ink-in">…</div></div>
 ```
 
 有些模块你的网站有自己的样子，可以让它们按写下时的原文送来，比如 `<p>[!eatery name="Ah Po" score=4]</p>`，再由网站来画。在设置的网站里列出它们，或者写在请求里：

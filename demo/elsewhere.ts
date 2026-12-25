@@ -13,6 +13,9 @@ export function onlyTo(hosts: string[], ...own: Answers[]): void {
   const real = globalThis.fetch;
   globalThis.fetch = Object.assign(async (input: string | URL | Request, init?: RequestInit) => {
     const address = new URL(input instanceof Request ? input.url : input);
+    // `askOut` calls the number that a name stood for, and gives the name beside it.
+    const name = (init as { tls?: { serverName?: string } } | undefined)?.tls?.serverName;
+    if (name) address.hostname = name;
     if (address.protocol === 'https:' && hosts.includes(address.host)) return real(input, { ...init, redirect: 'manual' });
     for (const one of own) {
       const answer = await one(address, init?.method ?? (input instanceof Request ? input.method : 'GET'), new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)));

@@ -37,7 +37,7 @@ export function namedBlocks(blocks: Blocks, room: number): string {
 }
 
 export function blockTools({ change, store, config }: Pick<Desk, 'change' | 'store' | 'config'>, shelf: Shelf, releases: Releases, agent: Agent): Tool[] {
-  const own = (name: unknown): Block | undefined => store.list('block').find((block) => block.name === String(name).toLowerCase());
+  const own = (name: unknown): Block | undefined => store.get('block', String(name)) ?? store.list('block').find((block) => block.name === String(name).toLowerCase());
   const whole = (block: BlockFields) => ({ block: block.name, made: own(block.name) ? 'here' as const : 'built in' as const, file: writeBlock(block) });
   const mine = () => { if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.'); };
   const sample = (block: BlockFields) => {

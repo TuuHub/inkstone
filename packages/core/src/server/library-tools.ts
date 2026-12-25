@@ -70,10 +70,31 @@ export const nameOf = (store: Store, space: Space) => space.name || (space.id ==
 export const sees = (agent: Pick<Agent, 'spaces'>, space: string) => agent.spaces === null || agent.spaces.includes(space);
 
 /** By id or by name, among those the agent may see. */
-export function spaceOf(store: Store, name: unknown, agent: Agent): Space {
+const openTo = (store: Store, agent: Agent): Space[] => store.list('space').filter((space) => sees(agent, space.id));
+export function spaceNamed(store: Store, name: unknown, agent: Agent): Space | undefined {
   const wanted = String(name).trim().toLowerCase();
-  const open = store.list('space').filter((space) => sees(agent, space.id));
-  const found = open.find(({ id }) => id.toLowerCase() === wanted) ?? open.find((space) => nameOf(store, space).toLowerCase() === wanted);
+  const open = openTo(store, agent);
+  return open.find(({ id }) => id.toLowerCase() === wanted) ?? open.find((space) => nameOf(store, space).toLowerCase() === wanted);
+}
+export function tagNamed(store: Store, name: unknown): Models['tag'] | undefined {
+  const wanted = String(name).trim().toLowerCase();
+  const all = store.list('tag');
+  return all.find(({ id }) => id === name) ?? all.find((tag) => [tag.name, tag.slug].some((other) => other.toLowerCase() === wanted));
+}
+export function tagOf(store: Store, name: unknown): Models['tag'] {
+  const found = tagNamed(store, name);
+  if (!found) throw missing(`There is no tag "${String(name)}". list_tags shows them.`);
+  return found;
+}
+export const blockNamed = (store: Store, name: unknown): Models['block'] | undefined => store.get('block', String(name)) ?? store.list('block').find((entry) => entry.name === String(name).toLowerCase());
+export function blockOf(store: Store, name: unknown): Models['block'] {
+  const found = blockNamed(store, name);
+  if (!found) throw missing(`There is no block "${String(name)}" that was made here.`);
+  return found;
+}
+export function spaceOf(store: Store, name: unknown, agent: Agent): Space {
+  const open = openTo(store, agent);
+  const found = spaceNamed(store, name, agent);
   if (!found) throw missing(`There is no space "${String(name)}". There ${open.length === 1 ? 'is' : 'are'}: ${open.map((space) => nameOf(store, space)).join(', ') || 'none'}.`);
   return found;
 }
@@ -133,12 +154,6 @@ export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/$
 
 export function libraryTools({ store, sites, outlets, notices, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, version, backups, usage }, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
-  const tagOf = (name: unknown): Models['tag'] => {
-    const wanted = String(name).trim().toLowerCase();
-    const found = store.list('tag').find((tag) => tag.id === name || [tag.name, tag.slug].some((other) => other.toLowerCase() === wanted));
-    if (!found) throw missing(`There is no tag "${String(name)}". list_tags shows them.`);
-    return found;
-  };
   /** What it goes by, also where the owner has set that up outside. */
   const addresses = (space: Space) => {
     const { address, translation, pages } = placesOf(space);
@@ -355,7 +370,8 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         if (input.slug !== undefined) set.slug = input.slug;
         if (set.name === '') throw new Mistake('A tag needs a name.');
         // One that is there already is not made twice.
-        const known = input.tag === undefined ? store.list('tag').find(({ name }) => name.toLowerCase() === String(set.name ?? '').toLowerCase()) : tagOf(input.tag);
+        const known = input.tag === undefined ? store.list('tag').find(({ name }) => name.toLowerCase() === String(set.name ?? '').toLowerCase()) : tagOf(store, input.tag);
+        if (known && agent.spaces !== null && !posts(agent).some((entry) => entry.tags.includes(known.id)) && store.list('post').some((entry) => entry.tags.includes(known.id))) throw new Mistake('That tag is only on posts you do not see, so it is not yours to change.');
         if (!known && !set.name) throw new Mistake('A new tag needs a name in the first language.');
         const id = known?.id ?? crypto.randomUUID();
         const said = change({ model: 'tag', record: id, op: known ? 'update' : 'create', set: known ? set : { slug: slugify(String(set.name)), ...set } }, agent);
@@ -379,6 +395,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       needs: 'manage',
       properties: Object.fromEntries(Object.entries(SETTINGS).map(([name, [, about]]) => [name, about])),
       run: (input) => {
+        if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
         const set = inFields(SETTINGS, input);
         if (Array.isArray(set.authors)) {
           const looks = looksIn(store.db);
@@ -549,14 +566,14 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
           return { deleted: true, ...(store.inTrash(entry.id) ? { can_be_restored_for_days: TRASH_DAYS } : {}) };
         }
         if (model === 'tag') {
-          const { id, name: called } = tagOf(name);
+          if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
+          const { id, name: called } = tagOf(store, name);
           const used = store.list('post').filter((entry) => entry.tags.includes(id));
           if (used.length) throw new Mistake(`"${called}" is on ${used.length} ${used.length === 1 ? 'post' : 'posts'}. Take it off them first.`);
           change({ model, record: id, op: 'delete', set: {} }, agent);
         } else if (model === 'space') change({ model, record: spaceOf(store, name, agent).id, op: 'delete', set: {} }, agent);
         else if (model === 'block') {
-          const block = store.list('block').find((entry) => entry.name === String(name).toLowerCase());
-          if (!block) throw missing(`There is no block "${String(name)}" that was made here.`);
+          const block = blockOf(store, name);
           if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
           change({ model, record: block.id, op: 'delete', set: {} }, agent);
         } else {
