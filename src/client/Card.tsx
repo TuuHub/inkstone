@@ -3,9 +3,10 @@
 
 import * as React from 'react';
 
-import { CARD_THEMES, cardAddress, cardDay, type CardFacts } from '#core/shared/card.ts';
+import { CARD_THEMES, cardAddress, dayIn, type CardFacts } from '#core/shared/card.ts';
 import { authorLook } from '#core/shared/face/address.ts';
 import { authorsOf, inLang, type Post, type SettingsFields, type Space } from '#core/shared/model.ts';
+import { placesOf } from '#core/shared/says.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { siteName, usePosts, useSettings, useWorld } from './library.tsx';
@@ -18,6 +19,7 @@ const TYPED_MS = 700;
 function factsOf(world: World, settings: SettingsFields, post: Post, lang: string, excerpt: string): CardFacts {
   const [author] = authorsOf(post, settings);
   const tag = world.sync.tags.find(({ id }) => id === post.tags[0]);
+  const space = world.sync.spaces.find(({ id }) => id === post.space);
   const absolute = (address = '') => (address.startsWith('/') ? new URL(address, world.library.origin).href : address);
   return {
     title: inLang(post, 'title', lang) || t('Title'),
@@ -26,7 +28,7 @@ function factsOf(world: World, settings: SettingsFields, post: Post, lang: strin
     author: author?.name,
     avatar: author && absolute(authorLook(author, world.library.faces ?? {})),
     tag: tag && (tag[`name:${lang}`] || tag.name),
-    date: cardDay(post.publishedAt ?? new Date().toISOString(), lang),
+    date: dayIn(post.publishedAt ?? new Date().toISOString(), lang, (space && placesOf(space).zone) || undefined),
     icon: absolute(settings.logo),
     accent: settings.accent,
     lang,

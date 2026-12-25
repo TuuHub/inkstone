@@ -47,6 +47,7 @@ When your site hands out a file at `/.well-known/inkstone.json`, its address is 
 | Time zone | Only with the date in the address: where a day begins and ends. The same as on your site. |
 | Translation address | The same for a translation, with `{lang}` as well. |
 | Page address | Where your site has its [pages](publish.md#pages), such as `https://example.com/{slug}`. Empty when they are among the posts. |
+| Also public on Inkstone | Whether anybody can also read your posts on Inkstone's own pages, under `/read`, with a feed. It is there once your site has an address of its own. |
 | Draft preview | A page of your site that shows drafts. Without one, the preview puts the draft into [a page you have published](#the-preview-in-your-own-design). |
 | Share images | Draws the [picture for shared links](publish.md#the-picture-where-it-is-shared). |
 | Repository or Ghost | Where Inkstone sends the posts: the repository of a site by Hugo, Hexo and the like, or your [Ghost](ghost.md). |
@@ -66,7 +67,7 @@ Parts of the page may still speak of the other post, such as its tags and its nu
 
 Then Inkstone could not read your posts there, and shows the draft in its built-in look. The usual reasons:
 
-- **Something keeps programs out**, such as bot protection. Let requests with the user agent `inkstone` through, in Cloudflare with a custom rule that skips the others. Inkstone also needs that to see whether a post is live.
+- **Something keeps programs out**, such as bot protection. Let requests with the user agent `inkstone` through, in Cloudflare with a custom rule that skips the others. Inkstone also needs that to see whether a post is live, and for link cards of your own pages. Anybody can call themselves that. A site that has code of its own can [check that it is really your Inkstone](api.md#let-inkstone-in).
 - **The page is only made in the browser**, by scripts. Inkstone does not run them.
 
 Or give your site a page for drafts. It does without borrowing, shows every detail as readers will get it, and follows what you type. For [Astro](astro.md#see-drafts-in-your-own-design) and [Next.js](nextjs.md#see-drafts-in-your-own-design) the code is ready. For anything else that makes pages when they are asked for, hand this to a coding agent in your site's repository. The address in it has to be that of your Inkstone:

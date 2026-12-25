@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
+import { plain } from '#core/shared/find.ts';
 import { ownKey } from '#core/shared/fields.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isLent, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '#core/shared/model.ts';
 import { listed, t, titled } from '#core/shared/words.ts';
@@ -338,7 +339,7 @@ function Tags({ post, onChange }: { post: Post; onChange: (tags: string[]) => vo
   const [query, setQuery] = React.useState('');
   const mine = post.tags.flatMap((id) => tags.find((tag) => tag.id === id) ?? []);
   const words = query.trim().toLowerCase();
-  const found = tags.filter((tag) => !words || Object.entries(tag).some(([key, value]) => (key.startsWith('name') || key === 'slug') && String(value).toLowerCase().includes(words)));
+  const found = tags.filter((tag) => !words || Object.entries(tag).some(([key, value]) => (key.startsWith('name') || key === 'slug') && plain(String(value)).includes(plain(words))));
   const exact = tags.some((tag) => tag.name.toLowerCase() === words);
   const pick = (button: React.ComponentProps<typeof Pop>['button']) => (
     <Pop label={t('Add tag')} className="hang-picker" onOpen={() => setQuery('')} button={button}>

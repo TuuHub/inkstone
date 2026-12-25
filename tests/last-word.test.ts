@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { configFrom } from '#core/server/config.ts';
 import { Folder, openDatabase, start } from '#core/server/machine.ts';
 import { Schedule } from '#core/server/schedule.ts';
-import { MAIN } from '#core/shared/model.ts';
+import { hasNews, MAIN } from '#core/shared/model.ts';
 
 /** Each answer waits until it is let go. */
 const waiting: (() => void)[] = [];
@@ -78,6 +78,30 @@ test('a post that is taken back while it is published stays back', async () => {
   // And goes out again when somebody says so after that.
   await releases.publish('post-back', 'owner');
   expect(isOut('post-back')).not.toBeNull();
+});
+
+test('what was taken down is put back as readers had it', async () => {
+  isSlow = false;
+  draft('post-undo', 'What readers have.');
+  await releases.publish('post-undo', 'owner');
+  const was = isOut('post-undo')!;
+  say('post-undo', 'Not for them yet.');
+  releases.unpublish('post-undo', 'owner');
+  expect(isOut('post-undo')).toBeNull();
+  const back = releases.putBack('post-undo', 'owner')!;
+  expect(isOut('post-undo')).toEqual({ ...was, release: back.release });
+  // What was written since is still news.
+  expect(store.get('post', 'post-undo')).toMatchObject({ status: 'published', live: { release: back.release } });
+  expect(hasNews(store.get('post', 'post-undo')!, store.revisions())).toBe(true);
+  // Only once, and not over what is out.
+  expect(releases.putBack('post-undo', 'owner')).toBeNull();
+  // Nor where another post has the address by now.
+  releases.unpublish('post-undo', 'owner');
+  draft('post-other');
+  store.set('post', 'post-other', { slug: was.slug });
+  await releases.publish('post-other', 'owner');
+  expect(releases.putBack('post-undo', 'owner')).toBeNull();
+  isSlow = true;
 });
 
 test('a publish that takes long leaves alone what was published after it', async () => {

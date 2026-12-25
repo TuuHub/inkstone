@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 
-import { aroundOf, hitOf, plain, readied, type Searched } from '../src/client/search.ts';
+import { getSchema } from '@tiptap/core';
+
+import { plain, saidIn } from '#core/shared/find.ts';
+import { bareNodes } from '#core/shared/text/nodes.ts';
+import { aroundOf, hitOf, readied, type Searched } from '../src/client/search.ts';
 
 const post = (over: Partial<Omit<Searched, 'texts'>> & { text?: string } = {}) => {
   const texts = new Map([['a:content:en', over.text ?? '']]);
@@ -25,6 +29,29 @@ test('accents and wide letters make no difference', () => {
   for (const text of ['Café ﬁ İstanbul ẞ 한글 が 雨']) expect(plain(text)).toHaveLength(text.length);
 });
 
+test('simplified and traditional characters find each other', () => {
+  const traditional = { names: '尋覓', text: '波浪都從花蓮來，後來頭髮乾了，裏面和裡面都著了涼。' };
+  const simple = { names: '寻觅', text: '波浪都从花莲来，后来头发干了，里面和里面都着了凉。' };
+  for (const query of ['尋覓', '寻觅']) for (const over of [traditional, simple]) expect(hit(query, over)?.rank).toBe(6);
+  for (const query of ['都从花莲', '都從花蓮', '头发干了', '頭髮乾了', '里面', '裏面', '裡面', '着了凉', '著了涼']) for (const over of [traditional, simple]) expect(hit(query, over)?.text).toBeDefined();
+  // Shown as it is written there.
+  expect(hit('头发', traditional)?.text?.words).toBe('頭髮');
+  expect(hit('寻找', traditional)).toBeNull();
+  // Not every two that look alike are one.
+  expect(hit('好像', { text: '好多大象' })).toBeNull();
+});
+
+test('curly quotes are found with straight ones', () => {
+  expect(hit("it's \"fine\"", { text: 'She said it’s “fine” now' })?.text?.words).toBe('it’s “fine”');
+});
+
+test('the mark of a note is not in what a text says, unless it is code', () => {
+  const schema = getSchema(bareNodes([]));
+  const line = (type: string, text: string) => ({ type, content: [{ type: 'text', text }] });
+  const doc = schema.nodeFromJSON({ type: 'doc', content: [line('paragraph', '那是人生[^1]奥利奥时期。'), line('codeBlock', 's/[^a]//'), line('paragraph', '[^1]: 夹心的部分')] });
+  expect(saidIn(doc)).toBe('那是人生奥利奥时期。 s/[^a]// 夹心的部分');
+});
+
 test('a text is found by its words, with the title helping', () => {
   const over = { names: 'Stew', about: 'cooking winter', text: 'Cook half of the tomatoes at the start and the other half late.' };
   expect(hit('other half', over)?.text).toEqual({ body: 'a:content:en', words: 'other half', around: '…start and the other half late.' });
@@ -46,6 +73,13 @@ test('what is around a find has no half words', () => {
 test('what is around a find has nothing in it that is only for a block', () => {
   expect(aroundOf('[!map at="121.560,31.328"] 下雨照常', 27, 1)).toBe('…下雨照常');
   expect(aroundOf('回屋烤火 --- 07:30 被雨声吵醒 --- 11:20', 18, 1)).toBe('…烤火 07:30 被雨声吵醒 11:20');
+});
+
+test('a large library is made ready quickly', () => {
+  const texts = new Map([['a', '尋覓良藥，波浪都從花蓮來。Word after word, é. '.repeat(40_000)]]);
+  const from = performance.now();
+  readied({ names: '', about: '', texts });
+  expect(performance.now() - from).toBeLessThan(1500);
 });
 
 test('a large library is looked through quickly', () => {

@@ -40,8 +40,8 @@ function Progress({ post }: { post: Post }) {
   if (!release) return null;
   const { state, error, createdAt, liveAt } = release;
   const down = release.kind === 'unpublish';
-  // A page of our own needs nobody to be told.
-  const elsewhere = !release.url?.startsWith(`${library.origin}/`);
+  // A page of our own needs nobody to be told, and not every site has said whom to tell.
+  const elsewhere = !release.quiet && !release.url?.startsWith(`${library.origin}/`);
   const told = state === 'live' || state === 'late' || (state === 'sent' && Date.now() - Date.parse(createdAt) > 400);
   return (
     <ol className="steps">

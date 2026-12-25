@@ -143,6 +143,15 @@ CREATE TABLE IF NOT EXISTS published (
   at TEXT NOT NULL
 ) STRICT;
 
+/* What was taken down not long ago, as readers had it, for whoever wants it back at once. */
+CREATE TABLE IF NOT EXISTS taken (
+  post TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  content TEXT NOT NULL,
+  live TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
 /* Posts that were deleted, with what was said beside them, as they stood in records.
    Their texts and versions stay where they are. Under top is the one it was deleted with, or itself. */
 CREATE TABLE IF NOT EXISTS trash (

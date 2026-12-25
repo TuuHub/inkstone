@@ -426,6 +426,7 @@ export class Store {
     this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
     this.db.query('DELETE FROM addresses WHERE post = ?').run(id);
     this.db.query('DELETE FROM late WHERE post = ?').run(id);
+    this.db.query('DELETE FROM taken WHERE post = ?').run(id);
     for (const table of ['bodies', 'body_updates', 'versions', 'seen', 'words', 'leads']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
   }
 
