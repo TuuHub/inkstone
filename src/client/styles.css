@@ -1215,6 +1215,8 @@ textarea.title::placeholder { opacity: 0.45; }
 /* An x of Source Serif or WenKai is a tenth lower than Inter's: a little larger, a Latin text looks its size in any of them. */
 :root:is([data-font='serif'], [data-font='kai']) .prose:not(.doc) { font-size: calc(var(--words) * var(--text-serif, 1)); }
 .prose > :is(p, ul, ol, blockquote) { letter-spacing: var(--text-track); }
+/* These have their own room, whatever is around them. */
+.prose :is(math, [contenteditable='false']) { letter-spacing: 0; }
 .prose > * { margin: 0 0 0.9em; }
 /* The letters of a Japanese title are close already ('palt'), and lines under a link would touch them. */
 .title:lang(ja) { font-feature-settings: 'palt'; }
