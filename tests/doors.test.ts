@@ -56,6 +56,7 @@ const SAME: Record<string, string> = {
 const PEOPLE: [RegExp, string][] = [
   [/ \/api\/(?:account(?!\/prefs)|logout|devices|passkey|people|places|agents|oauth)/u, 'who gets in, and how'],
   [/ \/api\/reminders/u, 'where a person is reached, which an agent could otherwise write to'],
+  [/^POST \/api\/version$/u, 'which version runs, after which everything restarts'],
   [/ \/api\/wants\//u, 'the word an agent waits for'],
   [/ \/api\/(?:library$|texts)/u, 'the copy that a new browser keeps'],
   [/ \/api\/posts\/:id\/(?:keep|dismiss|parts|without)$/u, 'looking over what agents did'],

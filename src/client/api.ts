@@ -278,6 +278,7 @@ export const api = {
   readOut: (body: string) => post<{ ok: boolean }>(`speech/out/${encodeURIComponent(body)}`),
 
   runs: () => get<Version | null>('version'),
+  update: () => post<Version>('version'),
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),
   leaveBucket: () => ask<Storage>('DELETE', 'storage'),

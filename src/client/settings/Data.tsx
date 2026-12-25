@@ -6,18 +6,21 @@ import * as React from 'react';
 
 import { MAIN } from '#core/shared/model.ts';
 import { listed, sentence, t } from '#core/shared/words.ts';
-import { ask } from '../answers.ts';
+import { ask, heard } from '../answers.ts';
+import { api } from '../api.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
+import { sure } from '#ui/Over.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
 import { logText } from '../log.ts';
 import { dropped } from '#import/drop.ts';
 import type { Imported, Shelf } from '../outside/import.ts';
 import { Group, SetRow as Row } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
-import { late } from '../sync/renew.ts';
+import { late, renewSoon } from '../sync/renew.ts';
 import { Button, Menu, NARROW, Pic, Pics, Pop, say, SwitchRow, useMedia } from '../ui/ui.tsx';
 import { bring } from './bring.ts';
+import { failed } from './parts.tsx';
 import { Backups } from './Copies.tsx';
 import { PhotoKey } from './PhotoKey.tsx';
 import { Storage } from './Storage.tsx';
@@ -170,14 +173,38 @@ function Export() {
 /** Which version this is, and what happened here lately, for whoever looks for a fault in it. That there is a newer one is said here and nowhere else. */
 function Runs() {
   const { data } = useQuery(ask.runs);
-  const { demo } = useWorld().library;
+  const { demo, owner } = useWorld().library;
+  const { data: copies } = useQuery({ ...ask.backups, enabled: owner });
+  const now = data?.now;
+  const newer = data?.newer;
+  const offered = owner && Boolean(data?.update);
+  const under = Boolean(newer) && data?.update === 'under way';
+  const was = React.useRef({ now, under });
+  React.useEffect(() => {
+    const before = was.current;
+    was.current = { now, under };
+    if (!before.now || !now) return;
+    // What is open here is still the page of the version before.
+    if (now !== before.now) void renewSoon();
+    else if (before.under && !under) say(t('Update failed. You are still on {version}', { version: now }), { bad: true });
+  }, [now, under]);
+  const update = async () => {
+    const about = copies === null ? t('Nothing is backed up automatically here. Export your posts first') : t('Your posts are backed up first. This page reloads when it is done');
+    if (!newer || !await sure(t('Update to {version}?', { version: newer.version }), t('Update'), about, undefined, 'main')) return;
+    await api.update().then((next) => heard(ask.runs, next), failed);
+  };
   const copy = () => void navigator.clipboard.writeText(logText()).then(() => say(t('Copied')), () => say(t('Failed, try again'), { bad: true }));
   return (data || !demo) && (
     <Group name={t('Version')} about={<Ask of="server" at="Update" />}>
       {data && (
         <Row name={data.now} icon="tag">
-          {data.newer
-            ? <Button kind="plain" onClick={() => void window.open(data.newer!.url, '_blank', 'noopener')}>{t('{version} is out', { version: data.newer.version })}<Icon name="out" /></Button>
+          {newer
+            ? (
+              <>
+                <Button kind="plain" onClick={() => void window.open(newer.url, '_blank', 'noopener')}>{offered ? newer.version : t('{version} is out', { version: newer.version })}<Icon name="out" /></Button>
+                {offered && <Button kind="plain" disabled={under} onClick={() => void update()}>{under ? t('Updating') : t('Update')}</Button>}
+              </>
+            )
             : data.asked && <span className="set-aside">{t('Up to date')}</span>}
         </Row>
       )}
