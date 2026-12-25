@@ -1147,8 +1147,8 @@ a.use:hover { background: var(--hover); }
 :root:not([data-font='sans']) :is(.title, .prose) { --title-track: 0em; --h2-track: 0em; --h3-track: 0em; --text-track: 0em; }
 textarea.title::placeholder { opacity: 0.45; }
 .column > h1:has(> .title) { margin-bottom: var(--space-6); }
-/* Close to the title and well away from the text. What can be changed is a capsule, and the sign in the first, not its edge, stands under the title. */
-.meta { --h: var(--size-m); --icon: 14px; --sides: calc(var(--h) * 3 / 8); margin: calc(var(--space-3) - var(--space-6)) calc(var(--sides) * -1) var(--space-8); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* Close to the title and well away from the text. What can be changed is a capsule, and the edge that one sees of it stands under the title, not the sign in it. */
+.meta { --h: var(--size-m); --icon: 14px; --sides: calc(var(--h) * 3 / 8); margin: calc(var(--space-3) - var(--space-6)) 0 var(--space-8); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .meta:empty { display: none; }
 .title + .meta { margin-top: var(--space-3); }
 .facts { margin: calc(var(--space-3) - var(--space-6)) 0 var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); font: var(--font-ui); }
@@ -1176,7 +1176,7 @@ textarea.title::placeholder { opacity: 0.45; }
   .column:has(> .cover-add:is(:hover, :focus-visible), > .cover-add + h1:is(:hover, :focus-within)) > .cover-add { opacity: 1; }
 }
 /* In the corner, in the colour of the page for where the text comes close. */
-.length { position: absolute; z-index: 3; right: calc(var(--taken, 0px) + var(--space-4)); bottom: var(--space-3); padding: var(--space-half) var(--space-1); border-radius: var(--radius-xs); background: var(--page); color: var(--ink-3); font: var(--font-note); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; transition: right var(--slow) var(--ease), opacity var(--quick) var(--ease); }
+.length { position: absolute; z-index: 3; right: calc(var(--taken, 0px) + var(--space-3)); bottom: var(--space-3); padding: var(--space-half) var(--space-1); border-radius: var(--radius-xs); background: var(--page); color: var(--ink-3); font: var(--font-note); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; transition: right var(--slow) var(--ease), opacity var(--quick) var(--ease); }
 .cover img { --round: var(--radius-s); display: block; width: 100%; aspect-ratio: 2.35; border-radius: var(--round); background: var(--hover); object-fit: cover; }
 .cover-bad { padding: var(--space-5); border-radius: var(--radius-s); background: var(--hover); color: var(--ink-2); overflow-wrap: anywhere; }
 
@@ -1197,7 +1197,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .meta > * { display: inline-flex; align-items: center; gap: calc(var(--h) / 4); min-width: 0; max-width: 100%; min-height: var(--h); padding: 0 calc(var(--sides) + var(--space-half)) 0 var(--sides); }
 .meta > button { border-radius: calc(var(--h) / 2); background: var(--raise); box-shadow: var(--shadow-edge); color: var(--ink-2); white-space: nowrap; }
 .meta > button:is(:hover, [aria-expanded='true']) { background: linear-gradient(var(--hover), var(--hover)) var(--raise); color: var(--ink); }
-.meta > span + span { padding-inline-start: 0; }
+.meta > :is(span:first-child, span + span) { padding-inline-start: 0; }
 .meta .whose { --face: var(--icon); --over: 4px; }
 .meta .whose > .face { width: var(--face) !important; height: var(--face) !important; translate: none; }
 .meta .whose + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1783,8 +1783,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .strip { position: absolute; z-index: 3; top: 0; right: 0; width: 0; height: calc(var(--strip) + var(--space-3)); overflow: hidden; background: linear-gradient(var(--page) var(--strip), transparent); pointer-events: none; transition: width var(--slow) var(--ease), opacity var(--quick) var(--ease); }
 .desk:not([data-side='none']) > .strip { width: calc(var(--aside) - var(--hair)); }
 .desk[data-side='none'] > .strip { visibility: hidden; transition: width var(--slow) var(--ease), visibility 0s var(--slow); }
-/* Words begin where the signs under them do, and the one that is open has a ground like the row that is pointed at. */
-.strip > .segments { --pad: 0px; --in: calc(var(--space-2) + var(--space-half)); display: flex; gap: var(--space-half); width: calc(var(--aside) - var(--hair) - 2 * (var(--space-5) - var(--in))); max-width: none; margin: var(--space-2) calc(var(--space-5) - var(--in)); outline: 0; background: none; pointer-events: auto; }
+/* The one that is open has a ground like the row that is pointed at, and the edge of that stands over the signs. */
+.strip > .segments { --pad: 0px; --in: calc(var(--space-2) + var(--space-half)); display: flex; gap: var(--space-half); width: calc(var(--aside) - var(--hair) - 2 * var(--space-5)); max-width: none; margin: var(--space-2) var(--space-5) var(--space-2) calc(var(--space-5) - var(--hair)); outline: 0; background: none; pointer-events: auto; }
 .strip > .segments::before { display: none; }
 .strip > .segments button { flex: 0 1 auto; height: var(--size-m); margin-block: calc((var(--size-l) - var(--size-m)) / 2); padding-inline: var(--in); border-radius: var(--radius-full); }
 .strip > .segments button[aria-pressed='true'] { background: var(--hover); }
@@ -1956,7 +1956,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .sheet:has(> .desk[data-notes='beside']) > .agent-bar { left: var(--mid); }
 /* What is said beside the text fades out above the count, unless there is room for that beside it. */
 .desk[data-notes='beside']:has(> .length)::after {
-  --corner: calc(var(--taken, 0px) + var(--space-4));
+  --corner: calc(var(--taken, 0px) + var(--space-3));
   --clear: calc(100% - min(2 * var(--mid), var(--mid) + var(--column) / 2) + var(--space-1));
   content: '';
   position: absolute;
@@ -2015,7 +2015,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* An item stands among the others, its dot on the green too. */
 :is(ul, ol) > .ed-come-block { margin: 0 calc(var(--space-3) * -1) var(--space-1) calc(var(--space-6) * -1); padding: var(--space-half) var(--space-3) var(--space-half) var(--space-6); }
 
-.margin { --card: calc(var(--notes) - var(--space-5)); position: relative; z-index: 2; width: var(--notes); margin-left: min(100%, 50% + var(--column) / 2); animation: appear var(--slow) var(--ease); }
+/* The cards end where the button over them does. */
+.margin { --card: calc(var(--notes) - var(--space-4)); position: relative; z-index: 2; width: var(--notes); margin-left: min(100%, 50% + var(--column) / 2); animation: appear var(--slow) var(--ease); }
 /* Where there is no room beside the text, over it and under the words it is about. */
 .desk[data-notes='over'] .margin { width: 100%; margin-left: 0; pointer-events: none; }
 .desk[data-notes='over'] .margin-in > .remark { width: 320px; box-shadow: var(--shadow); background: var(--raise); pointer-events: auto; }
@@ -2129,7 +2130,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .voice b { overflow: hidden; font-weight: 550; text-overflow: ellipsis; }
 .voice small, .tries small { font-size: 12px; line-height: 18px; color: var(--ink-3); }
 .manner > .area { min-height: 72px; padding: 14px 16px 8px; font-size: 14px; line-height: 24px; }
-.manner > .pills { padding: 0 14px 14px; }
+.manner > .pills { padding: 0 var(--space-4) var(--space-4); }
 .manner-try { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-top: var(--hair) solid var(--line); }
 @media (pointer: coarse) { .manner-try { padding: 8px 8px 8px 16px; } }
 .manner-try input { flex: 1; text-overflow: ellipsis; }
@@ -2474,7 +2475,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .set-fold > .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; }
   .set-fold > .set-row:not(:lang(zh)) .segments { width: 100%; }
   /* Between the line at the top and the text, where it lies over nothing. Only while the changes are gone through does it stay at hand. */
-  .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) var(--space-5) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); translate: none; }
+  .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) max(var(--space-5), (100% - var(--column)) / 2 + var(--space-5)) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); translate: none; }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
   :root:has(.agent-bar:not(.agent-open)) .said { bottom: calc(var(--low) + max(20px, var(--foot))); }
   .dock { position: fixed; bottom: var(--low); }
