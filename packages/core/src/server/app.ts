@@ -49,7 +49,7 @@ import { Speech } from './speech/index.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
-import { Updates } from './updates.ts';
+import { Updates, type Note } from './updates.ts';
 import { Usage } from './usage.ts';
 import { Wants } from './wants.ts';
 import { Widgets } from './widgets.ts';
@@ -93,6 +93,8 @@ interface Under {
   calls?: ConstructorParameters<typeof Reminders>[8];
   /** Copies of the database, where there is somewhere to put them. */
   backups?: Backups;
+  /** For a file that asks somebody outside for an update. */
+  note?: Note;
   /** For keys that are entered in the app. Without it they are only taken from outside. */
   lock?: Lock;
   /** How many bytes of finished answers may be held, and what packs them where nobody else does. */
@@ -106,7 +108,7 @@ export type House = ReturnType<typeof build>;
 /** So much of what readers and sites ask for is held ready, where nothing else is said. */
 const ROOM = 8 * 1024 * 1024;
 
-function build(config: Config, { db: under, ground, pages, times, reach, calls, backups, lock, room = ROOM, zip }: Under) {
+function build(config: Config, { db: under, ground, pages, times, reach, calls, backups, lock, note, room = ROOM, zip }: Under) {
   const db = watch(under);
   const store = new Store(db);
   const texts = new Texts(config.songSources);
@@ -142,7 +144,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   shelf.heights = (name) => widgets.known(name);
   const usage = new Usage(store, files);
   const guests = new Guests(db, store, texts, links, config.origin);
-  const updates = new Updates(db, config);
+  const updates = new Updates(db, config, undefined, note);
   const auth = new Auth(db, config.origin, config.linkKey);
   const people = new People(store, auth);
   const prefs = new Preferences(db);

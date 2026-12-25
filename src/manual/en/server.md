@@ -31,6 +31,27 @@ On Cloudflare, download everything under **Settings, Data** first. Then open you
 
 **Settings, Data** says at its end which version runs, and when a newer one is out. When you open that page, the server looks at the [releases](https://github.com/TuuHub/inkstone/releases) on GitHub, once an hour at most, and tells them nothing of your library. While you run a trial version, such as `1.0.0-beta.4`, it also tells you of the next trial. On Cloudflare it only speaks of versions that building again would bring: with `INKSTONE_VERSION` as `1`, the default, nothing of a 2.0. `UPDATES=off` stops that. To hear of a new version by mail, choose **Watch, Custom, Releases** on GitHub.
 
+### From the settings
+
+Once this is set up, an **Update** button appears next to a new version under **Settings, Data**. Only the owner sees it.
+
+**With Docker**, add two lines to `.env` and run `docker compose up -d`:
+
+```sh
+COMPOSE_PROFILES=update
+UPDATE_HOOK=/data/update
+```
+
+If you already use the `https` profile, write `COMPOSE_PROFILES=https,update`. If your `compose.yaml` has no `update` service, download the [latest one](https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml) first.
+
+A separate container does the update, and restores the previous version if the new one does not start. It controls Docker on this machine, so it has no network access and accepts only a version number. If `INKSTONE_VERSION` is set to an exact version, it is changed to the new one.
+
+**On Cloudflare**, open your Worker in the dashboard, create a hook under **Settings, Builds, Deploy Hooks**, and add its address to the Worker as a secret named `UPDATE_HOOK`. While `INKSTONE_VERSION` holds it to one version there is no button, as building again would bring that one. There is no automatic backup, so export your posts before you update.
+
+**On Coolify**, set `UPDATE_HOOK` to the deploy webhook of the service, and `UPDATE_TOKEN` to an API token with deploy permission.
+
+**Anywhere else**, set `UPDATE_HOOK` to an address that starts an update when it receives a POST request. It can also be the path of a file: Inkstone writes the new version number to it, and your script runs `touch <path>.done` when it has finished.
+
 ### When something goes wrong
 
 **Log** beside the version copies what happened in this browser lately, to go with a [report on GitHub](https://github.com/TuuHub/inkstone/issues): which pages were opened and how, what was deleted, and errors. It has the kind of browser and the ids of posts in it, but no names and nothing that was written. It stays in the browser until you copy it.
@@ -103,6 +124,7 @@ All of these are optional. On Cloudflare they are vars and secrets.
 | `ASK_URL`, `ASK_KEY`, `ASK_MODEL` | A model that answers in the writing help. Any service with an OpenAI-style chat address. |
 | `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `UPDATES` | `off`: never look for a [newer version](#update) |
+| `UPDATE_HOOK`, `UPDATE_TOKEN` | What the [Update button](#from-the-settings) calls: an address, with an optional token, or a file path |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A [bucket](storage.md) from the start. `S3_REGION`, `S3_PREFIX` and `S3_PUBLIC_URL` if you need them. |
 
 With Docker, a variable that is not in `compose.yaml` yet has to be added there under `environment`. The values of those that are go into `.env`.

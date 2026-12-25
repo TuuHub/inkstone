@@ -2,7 +2,7 @@
 
 This is [Inkstone](https://github.com/TuuHub/inkstone) in your own Cloudflare account. There is nothing to write here: each time it is built, the newest version is taken from its [releases](https://github.com/TuuHub/inkstone/releases).
 
-**Update.** In the Cloudflare dashboard, open this Worker and run its last build again.
+**Update.** In the Cloudflare dashboard, open this Worker and run its last build again. For an Update button in Inkstone, create a deploy hook under Settings, Builds, and add its address as a secret named `UPDATE_HOOK`.
 
 **Go back.** Set the build variable `INKSTONE_VERSION` to the version you had, such as `1.2.0`, and build again.
 

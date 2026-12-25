@@ -31,6 +31,27 @@ Cloudflare 上，更新前先在**设置 › 数据**里把全部内容下载下
 
 **设置 › 数据**的最下面写着现在的版本，有新版本时也会显示在那里。打开这一页时，服务器会去 GitHub 看一眼[已发布的版本](https://github.com/TuuHub/inkstone/releases)，一小时最多一次，不会带上你的任何内容。如果现在用的是测试版（比如 `1.0.0-beta.4`），有新的测试版也会告诉你。在 Cloudflare 上，只会告诉你重新构建真能装上的版本：`INKSTONE_VERSION` 是默认的 `1` 时，不会提 2.0。设置 `UPDATES=off` 就不再查看。想用邮件收到通知，在 GitHub 上依次选 **Watch › Custom › Releases**。
 
+### 在设置里更新
+
+配置好以后，有新版本时，**设置 › 数据**里会出现**更新**按钮，只有所有者能看到。
+
+**Docker**：在 `.env` 里加上这两行，然后运行 `docker compose up -d`。
+
+```sh
+COMPOSE_PROFILES=update
+UPDATE_HOOK=/data/update
+```
+
+已经在用 `https` 的，第一行写成 `COMPOSE_PROFILES=https,update`。`compose.yaml` 里没有 `update` 服务的，先下载[最新的 compose.yaml](https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml)。
+
+更新由一个单独的容器完成，新版本无法启动时会恢复原来的版本。这个容器可以控制本机的 Docker，因此不能访问网络，也只接受版本号。如果 `INKSTONE_VERSION` 固定了某个版本，会一并改成新版本号。
+
+**Cloudflare**：在后台打开这个 Worker，到 **Settings › Builds › Deploy Hooks** 新建一个，再把它的地址添加为 Worker 的 secret，命名为 `UPDATE_HOOK`。如果用 `INKSTONE_VERSION` 固定了某个版本，按钮不会出现，因为重新构建拿到的还是那个版本。这里没有自动备份，更新前请先导出全部文章。
+
+**Coolify**：`UPDATE_HOOK` 填这个服务的 deploy webhook，`UPDATE_TOKEN` 填有部署权限的 API token。
+
+**其他平台**：`UPDATE_HOOK` 填一个地址，收到 POST 请求后开始更新。也可以填一个文件路径：Inkstone 会把新版本号写进去，你的脚本完成后执行 `touch <路径>.done`。
+
 ### 出问题时
 
 版本下面的**日志**可以复制这个浏览器最近发生的事，附在 [GitHub 的反馈](https://github.com/TuuHub/inkstone/issues)里：打开过哪些页面、怎么打开的、删除了什么、报了什么错。里面有浏览器类型和文章的 ID，没有标题和正文。在你复制之前，它只留在浏览器里。
@@ -103,6 +124,7 @@ docker compose up -d
 | `ASK_URL`、`ASK_KEY`、`ASK_MODEL` | 在写作帮助里回答问题的模型，兼容 OpenAI 聊天接口的服务都行 |
 | `SPEECH_INSIDE` | 允许[朗读](speech.md)访问的内网地址，用逗号分隔，比如 `http://kokoro:8880/v1` |
 | `UPDATES` | 设为 `off`，不再查看有没有[新版本](#更新) |
+| `UPDATE_HOOK`、`UPDATE_TOKEN` | [更新按钮](#在设置里更新)调用的地址（token 可选），或者文件路径 |
 | `S3_ENDPOINT`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` | 一开始就用[存储桶](storage.md)。需要时再加 `S3_REGION`、`S3_PREFIX`、`S3_PUBLIC_URL` |
 
 用 Docker 时，`compose.yaml` 里还没有的变量，要自己加到 `environment` 下面；已经有的，把值写进 `.env` 就行。

@@ -38,7 +38,7 @@ test('a CONFIG that will not do is named', async () => {
 });
 
 test('a variable that holds no text is named', async () => {
-  for (const name of ['UNSPLASH_ACCESS_KEY', 'UNSPLASH_ACCESS_KEY_BASE64', 'UNSPLASH_ADDRESS', 'ASK_URL', 'SITE_HOOK', 'SITE_TOKEN', 'S3_ENDPOINT', 'S3_BUCKET', 'UPDATES', 'SPEECH_GEMINI_URL', 'SPEECH_OPENAI_URL', 'SPEECH_INSIDE', 'LINK_KEY', 'ORIGIN', 'PORT']) {
+  for (const name of ['UNSPLASH_ACCESS_KEY', 'UNSPLASH_ACCESS_KEY_BASE64', 'UNSPLASH_ADDRESS', 'ASK_URL', 'SITE_HOOK', 'SITE_TOKEN', 'S3_ENDPOINT', 'S3_BUCKET', 'UPDATES', 'UPDATE_HOOK', 'UPDATE_TOKEN', 'SPEECH_GEMINI_URL', 'SPEECH_OPENAI_URL', 'SPEECH_INSIDE', 'LINK_KEY', 'ORIGIN', 'PORT']) {
     expect(await says({ [name]: { a: 1 } })).toEqual([503, expect.stringContaining(`${name} has to be text`)]);
   }
 });

@@ -3,7 +3,7 @@
 
 import * as sqlite from 'bun:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { open, rename, unlink } from 'node:fs/promises';
 import { dirname, join, normalize } from 'node:path';
 
@@ -18,6 +18,7 @@ import { inFewer } from './lines.ts';
 import { LOCK_BYTES, lockWith, type Lock } from './lock.ts';
 import { keepListIn } from './outside.ts';
 import { cutPng } from './png.ts';
+import type { Note } from './updates.ts';
 
 /** Four bytes each while it is open. */
 const MOST_PIXELS = 50_000_000;
@@ -74,6 +75,15 @@ function lockIn(folder: string): Lock {
     return readFileSync(path);
   });
 }
+
+/** Whoever waits for the file finds all of it, or none. */
+const NOTE: Note = {
+  write(path, said) {
+    writeFileSync(`${path}.new`, said);
+    renameSync(`${path}.new`, path);
+  },
+  at: (path) => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? null,
+};
 
 /** Waits until it is on the disk itself, or as near as the system can tell. */
 async function sure(path: string): Promise<void> {
@@ -487,7 +497,7 @@ export function start(config: Config, { folder = DATA, db = openDatabase(join(fo
   keepListIn(listsIn(folder));
   // What waits for somebody to come back ends with the process, as it would in memory.
   for (const table of PASSING) db.exec(`DELETE FROM ${table}`);
-  const app = createApp(config, { db, ground, pages: dist === null ? NO_PAGES : pagesFrom(dist), times, reach, backups, lock: lockIn(folder), room: 64 * 1024 * 1024, zip: (whole) => Bun.gzipSync(whole) });
+  const app = createApp(config, { db, ground, pages: dist === null ? NO_PAGES : pagesFrom(dist), times, reach, backups, lock: lockIn(folder), note: NOTE, room: 64 * 1024 * 1024, zip: (whole) => Bun.gzipSync(whole) });
   ground.sweep();
   app.files.learn(ground.list());
   const server = Bun.serve<Peer>({

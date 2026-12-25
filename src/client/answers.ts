@@ -67,7 +67,8 @@ export const ask = {
   storage: queryOptions({ queryKey: ['storage'], queryFn: api.storage, refetchInterval: ({ state }) => (state.data?.moving || state.data?.leaning ? 1000 : false) }),
   /** What takes the room there. Read anew each time somebody comes to look. */
   usage: queryOptions({ queryKey: ['usage'], queryFn: api.usage, staleTime: 0 }),
-  runs: queryOptions({ queryKey: ['runs'], queryFn: api.runs, staleTime: 5 * 60_000 }),
+  /** Again and again while a newer version is brought here, also while nobody answers because of it. */
+  runs: queryOptions({ queryKey: ['runs'], queryFn: api.runs, staleTime: 5 * 60_000, refetchInterval: ({ state }) => (state.data?.update === 'under way' && state.data.newer ? 3000 : false) }),
   backups: queryOptions({ queryKey: ['backups'], queryFn: api.backups }),
   beside: (post: string) => queryOptions({ queryKey: ['beside', post], queryFn: () => api.beside(post), staleTime: 60_000,
     // A post that has just been begun is on its way there.

@@ -599,7 +599,8 @@ const SINCE: Record<string, Record<string, string>> = {
   // How often the whole of it is copied, and how many copies stay.
   // words: how the texts were read for the words in them.
   // ran: the version that opened it last. needs: the BLOCKS of the newest that ever did.
-  about: { home: 'TEXT', copies: 'TEXT', words: 'TEXT', ran: 'TEXT', needs: 'INTEGER' },
+  // wanted: which version was here when an update was asked for, and when.
+  about: { home: 'TEXT', copies: 'TEXT', words: 'TEXT', ran: 'TEXT', needs: 'INTEGER', wanted: 'TEXT' },
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },

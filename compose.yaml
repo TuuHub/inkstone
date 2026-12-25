@@ -29,6 +29,10 @@ services:
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
       # Optional: "off" never looks for a newer version.
       UPDATES: ${UPDATES:-}
+      # Optional: what the Update button under Settings, Data calls. /data/update for the `update` service below, or an
+      # address that starts an update, with UPDATE_TOKEN as its bearer token.
+      UPDATE_HOOK: ${UPDATE_HOOK:-}
+      UPDATE_TOKEN: ${UPDATE_TOKEN:-}
       # Optional: search Unsplash. A key entered under Settings, Data goes before it.
       UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
       UNSPLASH_ACCESS_KEY_BASE64: ${UNSPLASH_ACCESS_KEY_BASE64:-}
@@ -41,6 +45,66 @@ services:
     command: caddy reverse-proxy --from ${ORIGIN:-localhost} --to inkstone:4680
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes: ["https:/data"]
+
+  # Optional: the Update button under Settings, Data. Turn it on with two lines in .env:
+  # COMPOSE_PROFILES=update        (or https,update)
+  # UPDATE_HOOK=/data/update
+  # This service controls Docker on this machine and Inkstone does not, so it has no network access and accepts only a
+  # version number. If the new version does not start, it restores the previous one.
+  update:
+    image: docker:29-cli
+    profiles: [update]
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    volumes: ["data:/data", ".:/here", "/var/run/docker.sock:/var/run/docker.sock"]
+    command:
+      - sh
+      - -c
+      - |
+        cd /here
+        label() { docker inspect -f "{{index .Config.Labels \"com.docker.compose.$$1\"}}" "$$HOSTNAME"; }
+        home=$$(label project.working_dir)
+        name=$$(label project)
+        [ -n "$$home" ] || exit 1
+        # The files it was started with, and paths in them that mean the same as outside.
+        set --
+        IFS=,
+        for file in $$(label project.config_files); do set -- "$$@" -f "/here/$${file##*/}"; done
+        unset IFS
+        dc() { docker compose --project-directory "$$home" -p "$$name" --env-file .env "$$@"; }
+        starts() { dc "$$@" up -d --no-deps --no-build --wait --wait-timeout 180 inkstone; }
+        update() {
+          new=$$(head -n 1 /data/update)
+          echo "$$new" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$$' || return
+          old=$$(dc "$$@" ps -aq inkstone)
+          image=$$(docker inspect -f '{{.Image}}' "$$old")
+          tag=$$(docker inspect -f '{{.Config.Image}}' "$$old")
+          cp -p .env /tmp/env
+          # One that stays with a version stays with the new one from now on.
+          sed -E "s/^INKSTONE_VERSION=[0-9]+\.[0-9]+\.[0-9].*/INKSTONE_VERSION=$$new/" /tmp/env > .env
+          if dc "$$@" pull --quiet inkstone; then
+            echo "Updating to $$new"
+            starts "$$@" && return
+            echo "$$new does not start, so the one before comes back"
+            dc "$$@" logs --tail 40 inkstone
+          fi
+          cat /tmp/env > .env
+          docker tag "$$image" "$$tag"
+          starts "$$@" && return
+          # The newer one changed the library: back to the copy it made before.
+          dc "$$@" stop inkstone
+          dc "$$@" run --rm --no-deps -T inkstone bun build/server/back.js < /dev/null
+          starts "$$@"
+        }
+        # What was asked for before this began is left alone.
+        touch /data/update.done
+        while sleep 2; do
+          if [ -f /data/update ] && [ -n "$$(find /data/update -newer /data/update.done)" ]; then
+            update "$$@"
+            touch /data/update.done
+          fi
+        done
 
 volumes:
   data:

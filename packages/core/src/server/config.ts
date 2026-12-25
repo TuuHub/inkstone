@@ -49,6 +49,8 @@ export interface Config {
   updates: boolean;
   /** Where only the newest of 1, or of 1.2, can be had: that one, so that no other is spoken of. */
   line?: string;
+  /** Who brings a newer version here when the owner says so: an address that is called, or a file that is made for somebody outside to find. */
+  updater: { address: string; token: string | null } | { file: string } | null;
   /** Who reads texts out, and what in this network may be asked to. */
   speech: Reach & Required<Pick<Reach, 'mayAsk'>>;
   /** Lets its owner in on the first day, and gives out links to sign in with, where there is no command line to ask. */
@@ -100,6 +102,7 @@ export function configFrom(said: ConfigFile, given: Record<string, string | unde
     bucket: env.S3_ENDPOINT ? fromEnvironment(env) : null,
     updates: !/^(?:off|no|false|0)$/iu.test(env.UPDATES?.trim() ?? ''),
     line: /^v?(\d+(?:\.\d+)?)$/u.exec(env.INKSTONE_VERSION?.trim() ?? '')?.[1],
+    updater: updaterFrom(env.UPDATE_HOOK?.trim(), env.UPDATE_TOKEN?.trim(), env.INKSTONE_VERSION?.trim()),
     speech: {
       gemini: bare(env.SPEECH_GEMINI_URL) || undefined, openai: bare(env.SPEECH_OPENAI_URL) || undefined,
       mayAsk: outOr((env.SPEECH_INSIDE ?? '').split(',').map(bare).filter(Boolean)),
@@ -116,7 +119,7 @@ export class WrongSetting extends Error {}
 /** What is read of the environment. */
 const READ = [
   'ASK_KEY', 'ASK_MODEL', 'ASK_URL', 'INKSTONE_VERSION', 'LINK_KEY', 'ORIGIN', 'PORT', 'SITE_HOOK', 'SITE_TOKEN', 'SPEECH_GEMINI_URL', 'SPEECH_INSIDE', 'SPEECH_OPENAI_URL',
-  'S3_ACCESS_KEY_ID', 'S3_BUCKET', 'S3_ENDPOINT', 'S3_PREFIX', 'S3_PUBLIC_URL', 'S3_REGION', 'S3_SECRET_ACCESS_KEY', 'UNSPLASH_ACCESS_KEY', 'UNSPLASH_ACCESS_KEY_BASE64', 'UNSPLASH_ADDRESS', 'UPDATES',
+  'S3_ACCESS_KEY_ID', 'S3_BUCKET', 'S3_ENDPOINT', 'S3_PREFIX', 'S3_PUBLIC_URL', 'S3_REGION', 'S3_SECRET_ACCESS_KEY', 'UNSPLASH_ACCESS_KEY', 'UNSPLASH_ACCESS_KEY_BASE64', 'UNSPLASH_ADDRESS', 'UPDATES', 'UPDATE_HOOK', 'UPDATE_TOKEN',
 ];
 
 /** At Cloudflare a variable may hold JSON, and then it comes as what that says, not as text. */
@@ -187,6 +190,14 @@ function keyFrom(said: string | undefined): string | null {
   const key = said?.trim();
   if (key && key.length < LEAST_KEY) throw new WrongSetting(`LINK_KEY has to be ${LEAST_KEY} characters or more`);
   return key || null;
+}
+
+function updaterFrom(said: string | undefined, token: string | undefined, version = ''): Config['updater'] {
+  if (!said) return null;
+  if (said.startsWith('/')) return { file: said };
+  if (!/^https?:\/\//iu.test(said) || !URL.canParse(said)) throw new WrongSetting('UPDATE_HOOK has to be an address that begins with https://, or a file such as /data/update');
+  // Where one version is asked for by its whole number, an address that is called brings that one again.
+  return /^v?\d+\.\d+\.\d/u.test(version) ? null : { address: said, token: token || null };
 }
 
 const bare = (address = '') => address.trim().replace(/\/+$/u, '');
