@@ -12,7 +12,7 @@ import { Writing } from './editor/Writing.tsx';
 import { GuestRoom, NOTE } from './guest.ts';
 import { Icon } from '#ui/icons.tsx';
 import { useWorld, WorldProvider, type World } from './library.tsx';
-import { useLook, writeIn } from './look.ts';
+import { useLook, useMeasure, writeIn } from './look.ts';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { Logo } from './Marks.tsx';
 import { lengthOf } from './parts.tsx';
@@ -138,6 +138,7 @@ function Note({ onTurn }: { onTurn: Turn }) {
   const speaks = React.useSyncExternalStore(room.subscribe, () => room.open);
   // As whoever wrote it has it here, also for them.
   useLook(settings, NEW_PREFS);
+  useMeasure(note.lang);
   const narrow = useMedia(NARROW);
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const [editor, setEditor] = React.useState<Editor | null>(null);

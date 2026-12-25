@@ -19,6 +19,7 @@
   .end { padding-block-start: 60px; }
 
   .head h1 { font-size: 38px; line-height: 54px; letter-spacing: 0; }
+  .head h1:is(:lang(en), :lang(es), :lang(fr), :lang(de), :lang(pt), :lang(it), :lang(nl), :lang(pl), :lang(cs), :lang(sv), :lang(da), :lang(nb), :lang(fi), :lang(hu), :lang(ro), :lang(tr), :lang(id), :lang(ms), :lang(tl)) { line-height: 1.18; letter-spacing: -.015em; }
   .meta { margin-block-start: 14px; font-size: 16px; }
   .sum { margin-block: 48px 0; padding-block: 21px 22px; border-block: 1px solid var(--line); font-size: 17px; line-height: 31px; color: var(--soft); }
   .post { margin-block-start: 44px; }

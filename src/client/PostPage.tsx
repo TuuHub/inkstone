@@ -18,6 +18,7 @@ import {
   isMe, languageName, nameOf, ownName, titleOf, useAllows, useKeptPosts, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useWorld, type Reading,
 } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
+import { useMeasure } from './look.ts';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
@@ -76,6 +77,7 @@ const ASIDE = { start: 304, least: 292, most: 480 };
 
 function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: boolean }) {
   const world = useWorld();
+  useMeasure(lang);
   const { sync } = world;
   const { name } = useSettings();
   const { count, more } = usePrefs();

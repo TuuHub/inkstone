@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import type { Font, SettingsFields } from '#core/shared/model.ts';
+import { isLatin, type Font, type SettingsFields } from '#core/shared/model.ts';
 import { MEASURES, textSize, type Prefs } from '#core/shared/prefs.ts';
 import { t } from '#core/shared/words.ts';
 import { KIND } from './screen.ts';
@@ -35,6 +35,15 @@ export async function writeIn(font: Font): Promise<void> {
     await Promise.race([letters, new Promise((resolve) => { window.setTimeout(resolve, PATIENCE_MS); })]);
   }
   if (wanted === font) root.dataset.font = font;
+}
+
+/** Tells styles.css how long a line may be, by the letters of the text that is open. */
+export function useMeasure(lang: string): void {
+  const latin = isLatin(lang);
+  React.useLayoutEffect(() => {
+    root.toggleAttribute('data-latin', latin);
+    return () => root.removeAttribute('data-latin');
+  }, [latin]);
 }
 
 /** Whether a picture is one shade of grey on nothing. Left as it is, it would be gone in one of the themes. */

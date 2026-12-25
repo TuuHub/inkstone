@@ -263,7 +263,8 @@ test('publishing is over when a reader can see it', async () => {
 
   const page = await (await fetch(`${origin}/read/yantai`)).text();
   expect(page).toContain('<title>砚</title>');
-  expect(page).toContain('墨分五色');
+  // The last two characters stand in a span that keeps them on one line.
+  expect(page).toContain('<p>墨分<span class="together">五色。</span></p>');
   const { posts } = (await (await fetch(`${origin}/api/site/posts`, { headers: { authorization: 'Bearer secret' } })).json()) as { posts: { id: string; featured: boolean }[] };
   expect(posts).toMatchObject([{ id: 'post-one-1', featured: true }]);
   expect((await tool('release_status', { post: 'yantai' })).data.state).toBe('live');

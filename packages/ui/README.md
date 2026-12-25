@@ -74,6 +74,7 @@ Safari bends no light behind an element, so the glass is blur, colour and a lit 
 6. **Say it once, and with a sign where a sign is enough.** A word takes several times the room of an icon. In a row of a list a face stands for a name, a sign for a state, and what the heading over it says is left out. The words are said while the pointer rests on it (`signOf`), and to whoever listens.
 7. **Colour is for how something stands.** `--yellow` and `--orange` are under way, `--green` is ready or done, `--blue` is on its way out, `--red` went wrong, and grey asks for nothing. They are for signs, not for words, and never the only difference: each sign has a shape of its own.
 8. **Look for a part before drawing one.** When none fits, add it here first.
+9. **Letters are set by what they are.** Latin ones stand closer the larger they are (`--track-name`, `--track-head`, `--track-title`), headings in them break into even lines and paragraphs do not end in one word alone. Han and kana fill a square each and keep it, so all of this goes by `lang` on the words themselves.
 
 ## Buttons and other controls
 

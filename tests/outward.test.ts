@@ -15,6 +15,21 @@ const kept = PROXIES.map((name) => [name, process.env[name]] as const);
 beforeAll(() => { for (const name of PROXIES) delete process.env[name]; });
 afterAll(() => { for (const [name, value] of kept) if (value !== undefined) process.env[name] = value; });
 
+/**
+ * What this file sends out, caught. Files share one process, and an app that
+ * another one left behind still asks for `/api/me` now and then: that is none of
+ * these calls, and is refused as it would be without a page.
+ */
+const catchFetch = (answer: (to: URL, init: RequestInit) => Promise<Response>) => {
+  const sent: { to: URL; init: RequestInit }[] = [];
+  const spy = spyOn(globalThis, 'fetch').mockImplementation((async (to: string | URL, init: RequestInit = {}) => {
+    if (String(to).startsWith('/')) throw new TypeError('no page to ask from');
+    sent.push({ to: new URL(to), init });
+    return answer(new URL(to), init);
+  }) as unknown as typeof fetch);
+  return { sent, mockRestore: () => spy.mockRestore() };
+};
+
 const number = (address: string) => address.split('.').reduce((sum, part) => sum * 256 + Number(part), 0);
 const written = (value: number) => [24, 16, 8, 0].map((shift) => Math.floor(value / 2 ** shift) % 256).join('.');
 const block = (name: string): [first: number, last: number] => {
@@ -62,12 +77,12 @@ const INNER = ['http://127.0.0.1/', 'http://127.1/', 'http://2130706433/', 'http
 /** Every answer sends on to the next of these, and the last is a page. What was asked for is kept. */
 async function walk(start: string, hops: string[]): Promise<{ asked: string[]; found: boolean }> {
   const asked: string[] = [];
-  const spy = spyOn(globalThis, 'fetch').mockImplementation((async (address: string, init?: RequestInit) => {
-    asked.push(address);
-    expect(init?.redirect).toBe('manual');
+  const spy = catchFetch(async ({ href }, init) => {
+    asked.push(href);
+    expect(init.redirect).toBe('manual');
     const next = hops[asked.length - 1];
     return next === undefined ? new Response('page') : new Response(null, { status: [301, 302, 303, 307, 308][asked.length % 5]!, headers: { Location: next } });
-  }) as typeof fetch);
+  });
   try {
     return { asked, found: await fetchOut(start, AbortSignal.timeout(5000), {}) !== null };
   } finally { spy.mockRestore(); }
@@ -105,29 +120,29 @@ describe('a name that changes what it says', () => {
 
   test('does not take a hook inside: what is looked up is what is called', async () => {
     const names = answer('93.184.216.34', '127.0.0.1');
-    const out = spyOn(globalThis, 'fetch').mockImplementation((async () => new Response('ok')) as unknown as typeof fetch);
+    const out = catchFetch(async () => new Response('ok'));
     try {
       expect(await sendOut('https://changes.test/hook', { 'X-Told': 'yes' }, '{}')).toEqual({ status: 200, text: 'ok' });
       // Asked once, so there is no second answer to go by.
       expect(names).toHaveBeenCalledTimes(1);
-      expect(out.mock.calls.map(([to, init]) => [String(to), init])).toMatchObject([['https://93.184.216.34/hook', { redirect: 'manual', headers: { Host: 'changes.test', 'X-Told': 'yes' }, tls: { serverName: 'changes.test' } }]]);
+      expect(out.sent.map(({ to, init }) => [to.href, init])).toMatchObject([['https://93.184.216.34/hook', { redirect: 'manual', headers: { Host: 'changes.test', 'X-Told': 'yes' }, tls: { serverName: 'changes.test' } }]]);
     } finally { names.mockRestore(); out.mockRestore(); }
   });
 
   test('is not called at all where any of what it says is inside', async () => {
     const names = spyOn(dns, 'lookup').mockImplementation((async () => [{ address: '93.184.216.34', family: 4 }, { address: '::1', family: 6 }]) as unknown as typeof dns.lookup);
-    const out = spyOn(globalThis, 'fetch');
+    const out = catchFetch(async () => new Response('ok'));
     try {
       await expect(sendOut('https://changes.test/', {}, '{}')).rejects.toThrow('connection_refused');
       expect(await fetchOut('https://changes.test/', AbortSignal.timeout(3000), {})).toBeNull();
-      expect(out).not.toHaveBeenCalled();
+      expect(out.sent).toEqual([]);
     } finally { names.mockRestore(); out.mockRestore(); }
   });
 
   test('is tried at the next of its addresses where the first does not answer, and told a thing only once', async () => {
     const names = spyOn(dns, 'lookup').mockImplementation((async () => [{ address: '2606:4700::1', family: 6 }, { address: '93.184.216.34', family: 4 }]) as unknown as typeof dns.lookup);
     const asked: string[] = [];
-    const out = spyOn(globalThis, 'fetch').mockImplementation((async (to: URL) => { asked.push(String(to)); if (to.hostname.startsWith('[')) throw new TypeError('no way there'); return new Response('ok'); }) as unknown as typeof fetch);
+    const out = catchFetch(async (to) => { asked.push(String(to)); if (to.hostname.startsWith('[')) throw new TypeError('no way there'); return new Response('ok'); });
     try {
       expect(await (await fetchOut('https://two.test/', AbortSignal.timeout(3000), {}))?.response.text()).toBe('ok');
       expect(asked).toEqual(['https://[2606:4700::1]/', 'https://93.184.216.34/']);
@@ -140,8 +155,8 @@ describe('a name that changes what it says', () => {
   test('is asked at the next as well where the first says nothing', async () => {
     const names = spyOn(dns, 'lookup').mockImplementation((async () => [{ address: '93.184.216.33', family: 4 }, { address: '93.184.216.34', family: 4 }]) as unknown as typeof dns.lookup);
     let isLeft = false;
-    const out = spyOn(globalThis, 'fetch').mockImplementation(((to: URL, { signal }: RequestInit) => (to.hostname.endsWith('34') ? Promise.resolve(new Response('ok'))
-      : new Promise((_, fail) => { signal!.addEventListener('abort', () => { isLeft = true; fail(signal!.reason as Error); }); }))) as unknown as typeof fetch);
+    const out = catchFetch((to, { signal }) => (to.hostname.endsWith('34') ? Promise.resolve(new Response('ok'))
+      : new Promise((_, fail) => { signal!.addEventListener('abort', () => { isLeft = true; fail(signal!.reason as Error); }); })));
     try {
       expect(await (await fetchOut('https://two.test/', AbortSignal.timeout(3000), {}))?.response.text()).toBe('ok');
       expect(isLeft).toBe(true);
@@ -151,14 +166,14 @@ describe('a name that changes what it says', () => {
   // Bun goes through a proxy only for addresses of its kind, and looks up all others by itself.
   test('is called by name only where a proxy does the asking', async () => {
     const names = spyOn(dns, 'lookup').mockImplementation((async () => [{ address: '93.184.216.34', family: 4 }]) as unknown as typeof dns.lookup);
-    const out = spyOn(globalThis, 'fetch').mockImplementation((async () => new Response('ok')) as unknown as typeof fetch);
+    const out = catchFetch(async () => new Response('ok'));
     const proxy = 'http://127.0.0.1:3128';
     const called = async (env: Record<string, string>, address: string) => {
       for (const name of PROXIES) delete process.env[name];
       Object.assign(process.env, env);
-      out.mockClear();
+      out.sent.length = 0;
       await fetchOut(address, AbortSignal.timeout(3000), {});
-      return new URL(String(out.mock.calls[0]![0])).hostname;
+      return out.sent[0]!.to.hostname;
     };
     try {
       expect(await called({ HTTPS_PROXY: proxy }, 'https://named.test/')).toBe('named.test');
@@ -169,7 +184,7 @@ describe('a name that changes what it says', () => {
       ] as const) {
         expect([env, await called(env, address)]).toEqual([env, '93.184.216.34']);
         // Else it would go to the proxy after all, which knows it by another name now.
-        expect((out.mock.calls[0]![1] as { proxy?: unknown }).proxy).toBe(false);
+        expect((out.sent[0]!.init as { proxy?: unknown }).proxy).toBe(false);
       }
     } finally { for (const name of PROXIES) delete process.env[name]; names.mockRestore(); out.mockRestore(); }
   });

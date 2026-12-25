@@ -11,6 +11,9 @@
   --text: 16px;
   --leading: 1.75;
   --measure: 44;
+  /* How much of that a text fills. */
+  --fill: 1;
+  --line-long: calc(var(--text) * var(--measure) * var(--fill));
   --between: normal;
   --words: calc(var(--text) * var(--system));
   /* The column on the right. */
@@ -29,6 +32,8 @@
 :root[data-scale='small'] { --liked: 0.93; }
 :root[data-scale='large'] { --liked: 1.13; }
 :root:lang(ja) { --serif: var(--serif-ja); }
+/* A Latin line is read with ease up to three alphabets long, and 44 em of Inter are more (useMeasure in look.ts). */
+:root[data-latin] { --fill: calc(10 / 11); }
 /* A text has the letters of its own language, whichever the interface is in. */
 :is(.title, .prose) { --sans: var(--sans-zh); --serif: var(--serif-zh); --writing: var(--sans); }
 :is(.title, .prose):lang(ja) { --sans: var(--sans-ja); --serif: var(--serif-ja); }
@@ -295,7 +300,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .kept:is([data-at='offline'], [data-at='here']) { color: var(--warn); }
 .kept:is([data-at='stuck'], [data-at='unkept']), .kept:is([data-at='stuck'], [data-at='unkept']):hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); font-weight: 550; }
 .kept-told { width: 264px; padding: var(--space-2); }
-.kept-told p { padding: var(--space-1) var(--space-2) var(--space-2); color: var(--ink-2); line-height: 1.55; text-wrap: pretty; }
+.kept-told p { padding: var(--space-1) var(--space-2) var(--space-2); color: var(--ink-2); line-height: 1.55; }
 /* Over whatever is open, and in nobody's way. */
 .alarm { display: grid; flex: none; grid-template-rows: 1fr; animation: alarm-in var(--slow) var(--ease); }
 @keyframes alarm-in { from { grid-template-rows: 0fr; opacity: 0; } }
@@ -603,6 +608,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entry-date span { font: var(--font-note); color: var(--ink-3); }
 .entry-text { grid-area: text; }
 .entry-title { font: var(--font-name); }
+.entry-title > a { letter-spacing: var(--track-name); }
 :is(.entry-title > a, .entry-opening) { unicode-bidi: plaintext; text-align: match-parent; }
 .entry-opening { margin-top: var(--space-half); font: var(--font-row); transition: opacity var(--slow); }
 .entry-opening[data-unread] { min-height: 20px; opacity: 0; }
@@ -632,7 +638,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 /* What was just deleted is on its way out, and nobody is told that it is gone. */
 .blank[data-late], .coming { animation: late 0s 300ms backwards; }
 .blank-ink { gap: 0; padding-top: 11vh; }
-.blank-ink h2 { margin-top: calc(var(--space-4) * -1); font: var(--font-head); font-weight: var(--weight-strong); color: var(--ink); }
+.blank-ink h2 { margin-top: calc(var(--space-4) * -1); font: var(--font-head); letter-spacing: var(--track-head); font-weight: var(--weight-strong); color: var(--ink); }
 .blank-ink .button { margin-top: var(--space-4); }
 .blank-ink a { margin-top: var(--space-4); }
 .ink { width: min(520px, 92vw); height: 320px; color: var(--ink); touch-action: pan-y; }
@@ -661,7 +667,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 }
 .tag-list li:is(:hover, :focus-within) .button, .tag-list .button[aria-expanded='true'] { opacity: 1; }
 .tag-page > .line { margin: var(--space-4) calc(var(--space-2) * -1) var(--space-2); }
-.tag-page > .line input { height: var(--size-touch); padding: 0 var(--space-2); border-radius: var(--radius-m); font: var(--font-title); letter-spacing: -0.01em; }
+.tag-page > .line input { height: var(--size-touch); padding: 0 var(--space-2); border-radius: var(--radius-m); font: var(--font-title); letter-spacing: var(--track-title); }
 .tag-page > .line input:is(:hover, :focus) { background: var(--hover); }
 .tag-fields { max-width: 420px; padding-bottom: 12px; }
 /* On a page there is so much room that an answer stays by its name. */
@@ -669,7 +675,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .tag-none { padding: 28px 0; border-top: var(--hair) solid var(--line); color: var(--ink-3); }
 
 .sets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); max-width: 688px; margin: 0 auto; padding: var(--space-3) var(--space-6) calc(var(--space-12) * 2); font: var(--font-row); }
-.sets h1 { display: flex; align-items: center; gap: 4px; min-height: 36px; font: var(--font-title); letter-spacing: -0.01em; }
+.sets h1 { display: flex; align-items: center; gap: 4px; min-height: 36px; font: var(--font-title); letter-spacing: var(--track-title); }
 [data-found] { animation: named 1.8s var(--ease); }
 @keyframes named { from, 60% { background-color: var(--accent-soft); } }
 
@@ -988,7 +994,7 @@ a.use:hover { background: var(--hover); }
 .door-ask h1:has(b) { color: var(--ink-2); font: 450 15px/22px var(--sans); }
 .door-ask h1 b { display: block; padding-top: 4px; color: var(--ink); font-family: 'Source Serif 4 Variable', 'Noto Serif SC Variable', 'Songti SC', serif; font-weight: 500; line-height: 1.3; }
 .door-ask h1:lang(ja), .door-ask h1:lang(ja) b { font-family: var(--serif-ja); }
-.door-ask p { color: var(--ink-2); text-wrap: pretty; }
+.door-ask p { color: var(--ink-2); }
 .door-field { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .door-field label { justify-self: start; padding-bottom: 6px; color: var(--ink-2); font-size: 13px; }
 .door-field > p { padding-top: 6px; font-size: 13px; }
@@ -1116,7 +1122,7 @@ a.use:hover { background: var(--hover); }
 .desk[data-beside] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 0; }
 .desk[data-beside]:is([data-side='panel'], [data-side='speech']) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--aside); }
 /* What is said about the text moves with it, so it is inside what scrolls, right behind the column of the text. */
-:is(.sheet, .guest) { --column: calc(var(--text) * var(--measure) + 112px); }
+:is(.sheet, .guest) { --column: calc(var(--line-long) + 112px); }
 .spread { display: grid; grid-template-columns: 100%; transition: grid-template-columns var(--slow) var(--ease); }
 /* The text stays in the middle where the page has room for them there, and else goes only as far as they need. */
 .desk[data-notes='beside'] > .spread { grid-template-columns: min(100%, max(100% - var(--notes), 200% - 2 * var(--notes) - var(--column))); }
@@ -1128,12 +1134,18 @@ a.use:hover { background: var(--hover); }
 .original { border-right: var(--hair) solid var(--line); }
 .original .column { color: var(--ink-2); }
 
-.column { position: relative; max-width: calc(var(--text) * var(--measure) + 112px); min-height: 100%; margin: 0 auto; padding: 44px 56px 0; }
+.column { position: relative; max-width: calc(var(--line-long) + 112px); min-height: 100%; margin: 0 auto; padding: 44px 56px 0; }
 .title, .prose { font-family: var(--writing); text-autospace: var(--between); }
+/* How close lines and letters stand, for each size. */
+.title, .prose { --title: 1.36; --title-track: -0.012em; --h2: 1.45; --h2-track: -0.008em; --h3: 1.45; --h3-track: 0em; --text-track: 0em; }
+/* Latin letters are low, with white between the lines already: the larger they are, the closer both may stand.
+   As Inter's own table has it (rsms.me/inter/dynmetrics); an iPhone's letters come with it. The manual has measures of its own. */
+:is(.title, .prose:not(.doc)):is(:lang(en), :lang(es), :lang(fr), :lang(de), :lang(pt), :lang(it), :lang(nl), :lang(pl), :lang(cs), :lang(sv), :lang(da), :lang(nb), :lang(fi), :lang(hu), :lang(ro), :lang(tr), :lang(id), :lang(ms), :lang(tl)) { --title: 1.22; --title-track: -0.02em; --h2: 1.3; --h2-track: -0.018em; --h3: 1.4; --h3-track: -0.014em; --text-track: -0.011em; --text-serif: 1.0625; }
 /* A letter this large has room of its own at its side, and a disc looks set in: both go out by as much, so that all lines begin at one edge. */
 .column > h1 > .title { translate: -0.03em; }
-.title { font-size: calc(var(--words) * 1.75); font-weight: 600; line-height: 1.36; letter-spacing: -0.012em; }
-:root:not([data-font='sans']) .title, :root:not([data-font='sans']) .prose h2 { letter-spacing: 0; }
+.title { font-size: calc(var(--words) * 1.75); font-weight: 600; line-height: var(--title); letter-spacing: var(--title-track); }
+@supports (-webkit-touch-callout: none) { :root :is(.title, .prose:not(.doc)) { --title-track: -0.012em; --h2-track: -0.008em; --h3-track: 0em; --text-track: 0em; } }
+:root:not([data-font='sans']) :is(.title, .prose) { --title-track: 0em; --h2-track: 0em; --h3-track: 0em; --text-track: 0em; }
 textarea.title::placeholder { opacity: 0.45; }
 .column > h1:has(> .title) { margin-bottom: var(--space-6); }
 /* Close to the title and well away from the text. What can be changed is a capsule, and the sign in the first, not its edge, stands under the title. */
@@ -1188,6 +1200,11 @@ textarea.title::placeholder { opacity: 0.45; }
 .meta .whose + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .prose { outline: 0; font-size: var(--words); font-weight: 420; line-height: var(--leading); caret-color: var(--accent); overflow-wrap: break-word; }
 :root[data-font='mono'] .prose:not(.doc) { font-size: calc(var(--words) - 1px); }
+/* An x of Source Serif or WenKai is a tenth lower than Inter's: a little larger, a Latin text looks its size in any of them. */
+:root:is([data-font='serif'], [data-font='kai']) .prose:not(.doc) { font-size: calc(var(--words) * var(--text-serif, 1)); }
+.prose > :is(p, ul, ol, blockquote) { letter-spacing: var(--text-track); }
+/* These have their own room, whatever is around them. */
+.prose :is(math, [contenteditable='false']) { letter-spacing: 0; }
 .prose > * { margin: 0 0 0.9em; }
 /* The letters of a Japanese title are close already ('palt'), and lines under a link would touch them. */
 .title:lang(ja) { font-feature-settings: 'palt'; }
@@ -1195,9 +1212,11 @@ textarea.title::placeholder { opacity: 0.45; }
 :is(.prose, .doc) :is(a, u):lang(ja) { text-underline-offset: 0.3em; }
 /* Between phrases, where nobody is typing. Elsewhere lines would move under the hand. */
 .doc :is(h1, h2, h3):lang(ja) { word-break: auto-phrase; text-wrap: balance; }
-.doc :is(p, li):lang(ja) { hanging-punctuation: allow-end; text-wrap: pretty; }
+.doc :is(p, li):is(:lang(zh), :lang(ja)) { hanging-punctuation: allow-end; text-wrap: pretty; }
 /* Safari's own way of pretty gives a Japanese paragraph lines it does not need (WebKit 332074). */
-@supports (hanging-punctuation: first) { .doc :is(p, li):lang(ja) { text-wrap: wrap; } }
+@supports (hanging-punctuation: first) { .doc :is(p, li):is(:lang(zh), :lang(ja)) { text-wrap: wrap; } }
+/* It breaks Chinese a tenth short of the edge, on every line. */
+@supports (hanging-punctuation: first) { :is(.entry-title:has(> :is(:lang(zh), :lang(ja))), .ed-link-text > :is(b, span):is(:lang(zh), :lang(ja))) { text-wrap-style: auto; } }
 /* One on its way: where its lines will be. */
 .coming p { display: grid; }
 .coming i { height: 0.7em; margin-block: calc((1lh - 0.7em) / 2); border-radius: var(--radius-xs); background: var(--hover); }
@@ -1217,8 +1236,8 @@ textarea.title::placeholder { opacity: 0.45; }
 :root:not([data-focus='off']) :is(.side > nav, .head, .panel, .outline) { transition: opacity var(--quick) var(--ease); }
 :root[data-quiet] :is(.side > nav, .head:not(:has([data-at='stuck'], [data-at='unkept'])), .panel, .strip, .agent-bar, .outline, .length, .cover-add, .ed-insert, .ed-tools), :root[data-quiet] .desk::after { opacity: 0; pointer-events: none; animation: none; transition: opacity calc(var(--slow) * 3) var(--ease) var(--base); }
 .prose :is(h2, h3, h4) { scroll-margin-top: 24px; font-weight: 600; line-height: 1.45; }
-.prose h2 { margin: 1.75em 0 0.5em; font-size: calc(var(--words) * 1.375); letter-spacing: -0.008em; }
-.prose h3 { margin: 1.6em 0 0.5em; font-size: calc(var(--words) * 1.125); }
+.prose h2 { margin: 1.75em 0 0.5em; font-size: calc(var(--words) * 1.375); line-height: var(--h2); letter-spacing: var(--h2-track); }
+.prose h3 { margin: 1.6em 0 0.5em; font-size: calc(var(--words) * 1.125); line-height: var(--h3); letter-spacing: var(--h3-track); }
 .prose h4 { margin: 1.4em 0 0.4em; font-size: 1em; }
 .prose > :first-child { margin-top: 0; }
 /* Every paragraph runs the way its own words do, so one in Arabic may stand in an English text. */
@@ -1251,7 +1270,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose blockquote > p:last-child { margin: 0; }
 .prose u { text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 .prose mark { padding: 0.08em 0.12em; border-radius: var(--radius-xs); background: light-dark(#fbeeb4, #5a4b1c); color: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.prose code { padding: 0.12em 0.36em; border-radius: var(--radius-xs); background: var(--hover); font: 0.875em var(--code); }
+.prose code { padding: 0.12em 0.36em; letter-spacing: 0; border-radius: var(--radius-xs); background: var(--hover); font: 0.875em var(--code); }
 .prose pre { padding: var(--space-4); border-radius: var(--radius-s); background: var(--hover); font: 13px/1.7 var(--code); font-variant-ligatures: none; tab-size: 2; overflow-x: auto; }
 /* Code runs on to the side, so that a line is a line and its number stands beside it. */
 .ed-code { --code-ink: light-dark(#3d3b38, #cfccc6); --code-back: color-mix(in oklab, var(--page), var(--ink) 4%); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); margin-block: 1.4em; border-radius: var(--radius-s); background: var(--code-back); color: var(--code-ink); }
@@ -1738,7 +1757,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 
 /* --- Outline ---------------------------------------------------------------------------------------- */
 
-.outline { position: absolute; top: 0; bottom: 0; left: calc((100cqi - min(100cqi, var(--text) * var(--measure) + 112px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
+.outline { position: absolute; top: 0; bottom: 0; left: calc((100cqi - min(100cqi, var(--line-long) + 112px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
 @container page (min-width: 900px) { .outline { display: block; } }
 .outline-in { position: sticky; top: 50dvh; display: grid; align-items: center; width: max-content; translate: 0 -50%; }
 .outline-in > * { grid-area: 1 / 1; }
@@ -2285,7 +2304,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .page { overflow-x: clip; }
   .column { padding: 20px 20px 0; }
   .title { font-size: calc(var(--words) * 1.5625); }
-  .prose { font-size: calc(var(--words) + 1px); }
+  .prose { font-size: calc(var(--words) * 1.0625); }
   .ed-changed::before { left: -11px; }
   .shelf { --icon-small: 18px; padding: var(--space-1) var(--space-5) var(--space-2); font: var(--font-touch-title); letter-spacing: -.015em; }
   .shelf button { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; margin: -4px 0; font-weight: inherit; }
@@ -2627,7 +2646,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .ask { color: var(--ink-3); }
 
 .doc { font-family: inherit; font-size: 14px; font-weight: inherit; line-height: 1.7; color: var(--ink); overflow-wrap: break-word; }
-.doc h1 { margin-bottom: 14px; font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: -0.01em; }
+.doc h1 { margin-bottom: 14px; font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: var(--track-title); }
 .doc h2 { margin: 32px 0 8px; font-size: 15px; font-weight: 600; line-height: 24px; scroll-margin-top: 16px; }
 .doc h3 { margin: 24px 0 8px; font-size: 1em; font-weight: 600; line-height: inherit; }
 .doc :is(p, ul, ol, pre, .doc-table) { margin: 0 0 12px; }
@@ -2666,7 +2685,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
 /* Written in by whoever reads it. Every line stays where it was. */
 .doc-mine { padding: 0 6px; color: var(--ink-3); white-space: nowrap; }
-.doc-title { margin-bottom: 14px; color: var(--ink); font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: -0.01em; }
+.doc-title { margin-bottom: 14px; color: var(--ink); font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: var(--track-title); }
 
 .prose.doc :is(li, td, th) > p { margin: 0; }
 .prose.doc pre { font: inherit; white-space: pre; }
