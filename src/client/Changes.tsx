@@ -19,7 +19,12 @@ import { Faces, named, needItems, touched, useNeeds, type Seeing } from './Waiti
 import { Ago, ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
 
 /** The text they are held against, and which of the changes is looked at. */
-export interface Looking { before: object; edit: number }
+export interface Looking {
+  before: object;
+  edit: number;
+  /** They were read again because somebody went on writing, which is no reason to go there. */
+  stays?: boolean;
+}
 interface One extends Part { before: object | null; added: number; removed: number; edits: number }
 interface Open { all: One; parts: One[] }
 
@@ -43,10 +48,18 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   /** Whose are marked, or null for everybody's. */
   const [whose, setWhose] = React.useState<string | null>(null);
   const [edit, setEdit] = React.useState(0);
+  /** Whether something was just kept or taken back here, and in which text they were looked at. */
+  const decided = React.useRef(false);
+  const looked = React.useRef(body);
 
   const run = (work: Promise<unknown>, done?: string) => {
     setBusy(true);
     work.then(() => { if (done) say(done); }, () => say(t('Failed, try again'), { bad: true })).finally(() => setBusy(false));
+  };
+  const settle = (work: Promise<unknown>, done?: string) => {
+    decided.current = true;
+    work.catch(() => { decided.current = false; });
+    run(work, done);
   };
   const read = async (): Promise<Open> => {
     const parts = await api.parts(post.id);
@@ -60,15 +73,15 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
     const [all, ...each] = await Promise.all([held(everybody), ...(parts.length > 1 ? parts.map((part) => held(part, part.by)) : [])]);
     return { all, parts: each.length ? each : parts.map((part) => ({ ...all, ...part })) };
   };
-  const look = (now: Open, by: string | null, at: number) => {
+  const look = (now: Open, by: string | null, at: number, stays = false) => {
     const { before } = by === null ? now.all : now.parts.find((part) => part.by === by) ?? now.all;
     setOpen(now);
     setWhose(by);
     setEdit(at);
-    onLook(before && { before, edit: at });
+    onLook(before && { before, edit: at, stays });
   };
   const close = () => { setOpen(null); setWhose(null); onLook(null); };
-  const show = () => run(read().then((all) => look(all, null, 0)));
+  const show = () => run(read().then((all) => { looked.current = body; look(all, null, 0); }));
   React.useEffect(() => { if (called && unread && editor && !open) show(); }, [called]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = open !== null;
   // Somebody changed more, or something was decided: what is open goes along, and closes with the last of it.
@@ -76,7 +89,16 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
     if (!looks) return undefined;
     let current = true;
     if (!unread) close();
-    else read().then((now) => { if (current) look(now, now.parts.length > 1 && now.parts.some(({ by }) => by === whose) ? whose : null, 0); }, () => { if (current) close(); });
+    else read().then((now) => {
+      if (!current) return;
+      const by = now.parts.length > 1 && now.parts.some((part) => part.by === whose) ? whose : null;
+      const { edits } = now.parts.find((part) => part.by === by) ?? now.all;
+      // After one's own decision comes the first of what is left, and in another language the first there.
+      const goes = decided.current || looked.current !== body;
+      decided.current = false;
+      looked.current = body;
+      look(now, by, goes ? 0 : Math.max(0, Math.min(edit, edits - 1)), !goes);
+    }, () => { if (current) close(); });
     return () => { current = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unread?.at, unread?.by.join('\n'), body]);
@@ -139,8 +161,8 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
               </button>
               {several && (
                 <span className="part-do">
-                  <Button icon="undo" label={t('Revert')} disabled={busy} onClick={() => run(api.takeBack(post.id, part.by), t('Reverted'))} />
-                  <Button icon="check" label={t('Keep')} disabled={busy} onClick={() => run(api.keep(post.id, part.by))} />
+                  <Button icon="undo" label={t('Revert')} disabled={busy} onClick={() => settle(api.takeBack(post.id, part.by), t('Reverted'))} />
+                  <Button icon="check" label={t('Keep')} disabled={busy} onClick={() => settle(api.keep(post.id, part.by))} />
                 </span>
               )}
             </div>

@@ -119,10 +119,9 @@ function goneFrom(gone: Fragment, inline: boolean, name: string, edit: string, {
   return mark;
 }
 
-function editsDrawn(before: ProseMirrorNode, doc: ProseMirrorNode, at: number, options: ChangesOptions): DecorationSet {
+interface Found { edits: Edit[]; places: number[] }
+function editsDrawn(doc: ProseMirrorNode, { edits, places }: Found, at: number, options: ChangesOptions): DecorationSet {
   const { prefix } = options;
-  const edits = findEdits(before, doc);
-  const places = placesOf(doc, edits);
   return DecorationSet.create(doc, edits.flatMap(({ from, to, gone, inline, restyled }, index) => {
     const edit = String(index);
     const here = places[index] === at ? ` ${prefix}here` : '';
@@ -171,7 +170,7 @@ export const Changes = Extension.create<ChangesOptions>({
   addProseMirrorPlugins() {
     const { options } = this;
     const { prefix, deletedBlock } = options;
-    let last: { doc: ProseMirrorNode; before: ProseMirrorNode; at?: number; set: DecorationSet } | null = null;
+    let last: { doc: ProseMirrorNode; before: ProseMirrorNode; at?: number; found?: Found; set: DecorationSet } | null = null;
     return [
       new Plugin<Shown>({
         key,
@@ -185,7 +184,13 @@ export const Changes = Extension.create<ChangesOptions>({
             if (!before) return null;
             if (last?.doc === state.doc && last.before === before && last.at === at) return last.set;
             if (at !== undefined) {
-              last = { doc: state.doc, before, at, set: editsDrawn(before, state.doc, at, options) };
+              // From one place to the next the edits are the same.
+              let found = last?.doc === state.doc && last.before === before ? last.found : undefined;
+              if (!found) {
+                const edits = findEdits(before, state.doc);
+                found = { edits, places: placesOf(state.doc, edits) };
+              }
+              last = { doc: state.doc, before, at, found, set: editsDrawn(state.doc, found, at, options) };
               return last.set;
             }
             const decorations = findChanges(before, state.doc).flatMap((change) => {

@@ -3,7 +3,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 import { t } from '#core/shared/words.ts';
-import { frameOf, onScroll } from '../scroll.ts';
+import { frameOf, glideTo, onScroll } from '../scroll.ts';
 import { paperOf } from './maths.ts';
 
 interface Heading { pos: number; level: number; number: string; text: string }
@@ -72,7 +72,7 @@ export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLEl
               aria-current={index === active || undefined}
               onClick={() => {
                 const dom = editor.view.nodeDOM(heading.pos);
-                if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                if (dom instanceof HTMLElement) glideTo(dom, 'start');
                 editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, heading.pos + 1 + heading.text.length)));
                 editor.view.dom.focus({ preventScroll: true });
               }}

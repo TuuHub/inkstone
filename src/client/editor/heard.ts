@@ -4,6 +4,8 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
+import { glideTo } from '../scroll.ts';
+
 const key = new PluginKey<DecorationSet>('heard');
 
 /** `block`: which one of the text, counted from its start. */
@@ -19,7 +21,7 @@ export function showHeard(view: EditorView, block: number | null, scroll = false
   const dom = view.nodeDOM(at);
   if (dom instanceof HTMLElement) {
     const { top, bottom } = dom.getBoundingClientRect();
-    if (top < 60 || bottom > window.innerHeight - 40) dom.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (top < 60 || bottom > window.innerHeight - 40) glideTo(dom);
   }
 }
 

@@ -12,6 +12,7 @@ import type * as Y from 'yjs';
 import type { Edit } from '#core/shared/model.ts';
 import { findPlace, makePlace, type Quoted, type Range } from '#text/places.ts';
 import { diffLine, splitHunk } from '#tiptap/diff.ts';
+import { frameOf, glide } from '../scroll.ts';
 
 /** One thread, as the text needs to know it. */
 export interface Shown extends Required<Quoted> { id: string; edit: Edit | null }
@@ -104,6 +105,18 @@ const places = (fragment: Y.XmlFragment, doc: ProseMirrorNode, shown: Shown[]) =
 // --- Doing ------------------------------------------------------------------------------
 
 export const placesOf = (view: EditorView): ReadonlyMap<string, Range> => key.getState(view.state)?.at ?? NONE.at;
+
+/** The text goes to the words of this one, unless they are well in sight. */
+export function comeTo(view: EditorView, id: string, scroller: Element): void {
+  const off = (): { top: number; height: number } | null => {
+    const at = view.isDestroyed ? undefined : placesOf(view).get(id);
+    const frame = frameOf(scroller);
+    return at ? { top: view.coordsAtPos(at.from).top - frame.top, height: frame.height } : null;
+  };
+  const now = off();
+  if (!now || (now.top >= 48 && now.top <= now.height * 0.85)) return;
+  glide(scroller, () => { const { top, height } = off() ?? { top: 0, height: 0 }; return top - height * 0.3; });
+}
 
 export function showRemarks(view: EditorView, shown: Shown[], active: string | null): void {
   const now = key.getState(view.state);
