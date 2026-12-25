@@ -3,7 +3,7 @@
 
 import * as sqlite from 'bun:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { open, rename, unlink } from 'node:fs/promises';
 import { dirname, join, normalize } from 'node:path';
 
@@ -106,6 +106,14 @@ export class Folder implements Ground {
   /** What lies there already. Names that begin with a dot were left halfway. */
   list(): { name: string; size: number; at: string }[] {
     return readdirSync(this.folder).filter((name) => !name.startsWith('.')).map((name) => { const { size, mtime } = statSync(join(this.folder, name)); return { name, size, at: mtime.toISOString() }; });
+  }
+
+  /** Takes away what was left halfway when a server stopped. Another one may be at work on what is new. */
+  sweep(): void {
+    for (const name of readdirSync(this.folder)) {
+      const path = join(this.folder, name);
+      if (/^\.[\da-f-]{36}$/u.test(name) && statSync(path).mtimeMs < Date.now() - 86_400_000) rmSync(path, { force: true });
+    }
   }
 
   async take(body: ReadableStream<Uint8Array>, limit: number): Promise<Coming | null> {
@@ -473,6 +481,7 @@ interface With { folder?: string; db?: Database; dist?: string | null; times?: {
 export function start(config: Config, { folder = DATA, db = openDatabase(join(folder, 'inkstone.db')), dist = join(import.meta.dir, '../../../../dist'), times, reach, ground = new Folder(join(folder, 'media')), port = config.port, backups }: With = {}): { app: App; server: Bun.Server<Peer> } {
   keepListIn(listsIn(folder));
   const app = createApp(config, { db, ground, pages: dist === null ? NO_PAGES : pagesFrom(dist), times, reach, backups, lock: lockIn(folder), room: 64 * 1024 * 1024, zip: (whole) => Bun.gzipSync(whole) });
+  ground.sweep();
   app.files.learn(ground.list());
   const server = Bun.serve<Peer>({
     port,
