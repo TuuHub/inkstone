@@ -28,6 +28,10 @@ export const MEDIA_LIMIT = 500 * 1024 * 1024;
 export const PREVIEW_LIMIT = 4096;
 /** A picture is looked through as a whole. A larger one is kept unread. */
 const PICTURE_LIMIT = 64 * 1024 * 1024;
+/** So much out of a bucket may be read whole before it goes out. */
+const AT_ONCE = 4 * 1024 * 1024;
+/** As long a copy of a larger one stays after it was last asked for, and as much room all of them may take. */
+const [COPY_MS, COPIES] = [60_000, 1024 * 1024 * 1024];
 /** Pictures that Ghost takes. */
 export const IN_GHOST = /\.(?:jpe?g|png|gif|webp|svg)$/u;
 /** How wide the smaller ones of a picture are, for whoever has a small screen. */
@@ -173,6 +177,10 @@ export async function answerWith(request: Request, type: string, size: number, r
     headers: { ...mediaHeaders(type), ...takenAway(type, request.url), 'Content-Length': String(to - from + 1), ...(asked ? { 'Content-Range': `bytes ${from}-${to}/${size}` } : {}) },
   });
 }
+
+/** Of a file in a bucket, on the disk for a moment. */
+interface Copy { size: number; coming: Promise<Coming>; timer?: ReturnType<typeof setTimeout> }
+type Out = { read(name: string, part?: [number, number]): Promise<BodyInit | null> };
 
 export class Files {
   private clients = new Map<string, S3>();
@@ -356,11 +364,61 @@ export class Files {
       }
       // While it is being made smaller, what was written down of it may be a moment old.
       const size = place && (file.lean === 'now' ? await place.size(name) : file.size);
-      return place && size !== null ? said(await answerWith(request, typeIn(file), size, (part) => place.read(name, part))) : new Response(null, { status: 404 });
+      return place && size !== null ? said(await answerWith(request, typeIn(file), size, (part) => (place === this.ground ? place.read(name, part) : this.fromBucket(place, name, size, part)))) : new Response(null, { status: 404 });
     } catch (error) {
       if (!(error instanceof BucketTrouble)) throw error;
       console.error('bucket', name, error.message);
       return new Response(null, { status: 502 });
+    }
+  }
+
+  private copies = new Map<string, Copy>();
+
+  /**
+   * Out of a bucket, but with its length. Bun leaves that out for what streams,
+   * and a cache in front of the server that was not told it, such as
+   * Cloudflare's, gives nobody a part of a film: Safari then plays none. So what
+   * is small is read first, and what is large goes over the disk.
+   */
+  private async fromBucket(place: Out, name: string, size: number, part?: [number, number]): Promise<BodyInit | null> {
+    if ((part ? part[1] - part[0] + 1 : size) <= AT_ONCE) {
+      const body = await place.read(name, part);
+      return body && new Uint8Array(await new Response(body).arrayBuffer());
+    }
+    // Whoever asks for a part is told where it lies, and need not wait for all of it.
+    const copy = part || this.ground.kind !== 'disk' ? null : await this.copyOf(place, name, size);
+    return copy ? copy.open() : place.read(name, part);
+  }
+
+  private async copied(place: Out, name: string, size: number): Promise<Coming> {
+    const body = await place.read(name);
+    const coming = body === null ? null : await this.ground.take(new Response(body).body!, size, size);
+    if (coming?.size === size) return coming;
+    await coming?.drop();
+    throw new Error(`${name} did not come whole`);
+  }
+
+  /** Null when it cannot be had, or there is no room for it. */
+  private async copyOf(place: Out, name: string, size: number): Promise<Coming | null> {
+    let copy = this.copies.get(name);
+    if (!copy) {
+      if ([...this.copies.values()].reduce((sum, one) => sum + one.size, size) > COPIES) return null;
+      copy = { size, coming: this.copied(place, name, size) };
+      this.copies.set(name, copy);
+    }
+    // It was made smaller since.
+    if (copy.size !== size) return null;
+    try {
+      const coming = await copy.coming;
+      clearTimeout(copy.timer);
+      copy.timer = setTimeout(() => { this.copies.delete(name); void coming.drop(); }, COPY_MS);
+      // The server does not stay up for this.
+      (copy.timer as { unref?(): void }).unref?.();
+      return coming;
+    } catch (error) {
+      if (this.copies.get(name) === copy) this.copies.delete(name);
+      console.error('copy', error instanceof Error ? error.message : error);
+      return null;
     }
   }
 

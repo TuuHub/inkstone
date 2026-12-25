@@ -3,7 +3,7 @@
 
 import { afterAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as Y from 'yjs';
@@ -132,6 +132,37 @@ test('a bucket is tried first, then takes what comes, whole and in parts', async
   expect((await read(url, 'bytes=9000001-')).status).toBe(416);
   expect((await read(`${'0'.repeat(32)}.png`)).status).toBe(404);
   expect(await new Response(await (await files.open(url.slice(7)))!.stream()).bytes()).toHaveLength(9_000_001);
+});
+
+test('what comes out of a bucket goes on with its length, so that a cache on the way can cut it', async () => {
+  const { files, keep, there, place } = room();
+  expect(await files.connect({ ...good, prefix: 'length' })).toBeNull();
+  const [film, picture] = [bytes(9_000_001), bytes(70_000)];
+  const [long, short] = [address(await keep(film, 'video/mp4')), address(await keep(picture, 'video/mp4'))];
+  const server = Bun.serve({ port: 0, fetch: (request) => files.serve(new URL(request.url).pathname.split('/').at(-1)!, request) });
+  try {
+    const ask = async (url: string, range?: string) => {
+      const answer = await fetch(new URL(url, server.url), { headers: range ? { Range: range } : {} });
+      return { status: answer.status, length: answer.headers.get('content-length'), hash: Bun.hash(await answer.bytes()) };
+    };
+    // Twice at once: one copy does for both.
+    const both = await Promise.all([ask(long), ask(long)]);
+    for (const one of both) expect(one).toEqual({ status: 200, length: '9000001', hash: Bun.hash(film) });
+    expect(there()).toHaveLength(1);
+    expect(await ask(short)).toEqual({ status: 200, length: '70000', hash: Bun.hash(picture) });
+    expect(await ask(long, 'bytes=0-1')).toEqual({ status: 206, length: '2', hash: Bun.hash(film.slice(0, 2)) });
+    expect(await ask(long, 'bytes=1-')).toMatchObject({ status: 206, hash: Bun.hash(film.slice(1)) });
+    expect(there()).toHaveLength(1);
+    // Left behind by a server that stopped, a day ago and just now.
+    const ground = new Folder(place);
+    utimesSync(join(place, there()[0]!), new Date(0), new Date(0));
+    writeFileSync(join(place, `.${crypto.randomUUID()}`), 'new');
+    ground.sweep();
+    expect(there()).toHaveLength(1);
+    expect(ground.list()).toEqual([]);
+  } finally {
+    await server.stop(true);
+  }
 });
 
 test('what a bucket does not like is said by name', async () => {

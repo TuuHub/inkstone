@@ -1183,9 +1183,9 @@ test.describe('on a phone', () => {
       await other.goto('/p/demo-lake');
       await expect(textOf(other)).toBeVisible();
       await remove(other);
-      await other.close();
       // It is said where it was open, and can be had back there.
       await expect(page.getByText(/is in the trash|No such post/u)).toBeVisible();
+      await other.close();
       await page.getByRole('button', { name: 'Open sidebar' }).tap();
       await page.locator('.side a[href="/drafts"], .side a[href="/"]').first().tap();
       await expect(page.locator('.entry').first()).toBeVisible();
@@ -1203,8 +1203,9 @@ test.describe('on a phone', () => {
       const other = await page.context().newPage();
       await other.goto('/p/demo-lake');
       await remove(other);
-      await other.close();
+      // A tab that is shut before it has told the server leaves that to the next one that opens.
       await expect(entry(page, 'demo-lake')).toHaveCount(0);
+      await other.close();
       await watch(page);
       await page.goBack();
       await expect.poll(() => at(page)).toBe('/drafts 0');
