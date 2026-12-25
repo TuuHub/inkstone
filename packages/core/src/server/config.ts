@@ -49,6 +49,8 @@ export interface Config {
   updates: boolean;
   /** Who reads texts out, and what in this network may be asked to. */
   speech: Reach & Required<Pick<Reach, 'mayAsk'>>;
+  /** Lets its owner in on the first day, and gives out links to sign in with, where there is no command line to ask. */
+  linkKey: string | null;
   /** Where browsers reach this server. */
   origin: string;
   port: number;
@@ -98,20 +100,32 @@ export function configFrom(file: ConfigFile, env: Record<string, string | undefi
       gemini: bare(env.SPEECH_GEMINI_URL) || undefined, openai: bare(env.SPEECH_OPENAI_URL) || undefined,
       mayAsk: outOr((env.SPEECH_INSIDE ?? '').split(',').map(bare).filter(Boolean)),
     },
+    linkKey: keyFrom(env.LINK_KEY),
     origin: originFrom(env.ORIGIN, port),
     port,
   };
 }
 
+/** Something in the environment that whoever set it has to put right. */
+export class WrongSetting extends Error {}
+
 /** Links, sign-ins and passkeys all hang on it, so with a wrong one it is better not to start. */
 function originFrom(said: string | undefined, port: number): string {
   const address = said?.trim();
   if (!address) return `http://localhost:${port}`;
-  const wrong = (what: string) => new Error(`ORIGIN ${what}, such as https://write.example.com. It is ${address}`);
+  const wrong = (what: string) => new WrongSetting(`ORIGIN ${what}, such as https://write.example.com. It is ${address}`);
   if (!/^https?:\/\//iu.test(address) || !URL.canParse(address)) throw wrong('has to be the whole address that is opened in the browser');
   const { origin, pathname, search, hash, username } = new URL(address);
   if (/[^/]/u.test(pathname) || search || hash || username) throw wrong('has to be a host of its own, without a path');
   return origin;
+}
+
+/** Anybody can try it, and it lets in as the owner. */
+export const LEAST_KEY = 12;
+function keyFrom(said: string | undefined): string | null {
+  const key = said?.trim();
+  if (key && key.length < LEAST_KEY) throw new WrongSetting(`LINK_KEY has to be ${LEAST_KEY} characters or more`);
+  return key || null;
 }
 
 const bare = (address = '') => address.trim().replace(/\/+$/u, '');
@@ -122,6 +136,6 @@ const outOr = (inside: string[]) => async (address: string): Promise<boolean> =>
 function fromEnvironment(env: Record<string, string | undefined>): Bucket {
   const bucket = bucketFrom({ endpoint: env.S3_ENDPOINT, bucket: env.S3_BUCKET, region: env.S3_REGION, prefix: env.S3_PREFIX, key: env.S3_ACCESS_KEY_ID, secret: env.S3_SECRET_ACCESS_KEY, public: env.S3_PUBLIC_URL });
   // Better not to start than to put files where nobody looks for them.
-  if (typeof bucket === 'string') throw new Error(`The bucket in the environment lacks something, or has it wrong: ${bucket}`);
+  if (typeof bucket === 'string') throw new WrongSetting(`The bucket in the environment lacks something, or has it wrong: ${bucket}`);
   return bucket;
 }

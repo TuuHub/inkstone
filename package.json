@@ -28,6 +28,7 @@
     "build:demo": "bun build demo/landing/client.ts --target=browser --minify --outdir=demo/landing && bun build demo/serve.ts --target=bun --outdir=demo",
     "parts": "bun src/parts/build.ts && bun src/parts/letters.ts && bun src/parts/licences.ts",
     "build": "vite build && bun run parts && bun build src/server/main.ts src/server/link.ts src/server/back.ts --target=bun --outdir=build/server --splitting --minify-whitespace --minify-syntax",
+    "build:edge": "bun src/parts/edge.ts",
     "deploy": "vite build && bun run parts && bunx wrangler deploy",
     "start": "NODE_ENV=production bun build/server/main.js",
     "link": "bun build/server/link.js",

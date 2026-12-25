@@ -70,6 +70,8 @@ const NOBODY = `${Buffer.alloc(16).toString('base64url')}.${Buffer.alloc(32).toS
 const FREE_TRIES = 5;
 const LONGEST_WAIT_MS = 15 * 60_000;
 const MOST_AT_ONCE = 4;
+/** What tries of the key are counted under. No address is without an @. */
+const KEY = 'key';
 
 interface Passkey { person: string; id: string; public_key: Uint8Array; counter: number; transports: string }
 
@@ -80,7 +82,7 @@ export class Auth {
   private checking = 0;
   private rp: { id: string; origin: string; secure: boolean };
 
-  constructor(private db: Database, origin: string) {
+  constructor(private db: Database, origin: string, private linkKey: string | null = null) {
     const url = new URL(origin);
     this.rp = { id: url.hostname, origin: url.origin, secure: url.protocol === 'https:' };
   }
@@ -135,15 +137,9 @@ export class Auth {
   async knows(email: string, password: string): Promise<{ person: string } | { wait: number } | null> {
     const address = cleanEmail(email);
     if (!address || !password || password.length > MOST_PASSWORD) return null;
-    const now = Date.now();
-    const tried = this.tries.get(address);
-    if (tried && tried.until > now) return { wait: tried.until - now };
-    if (this.checking >= MOST_AT_ONCE) return { wait: 1000 };
-    // Counted before it is looked at, so that many at once do not slip by.
-    const wrong = (tried?.wrong ?? 0) + 1;
-    this.tries.delete(address);
-    this.tries.set(address, { wrong, until: wrong < FREE_TRIES ? 0 : now + Math.min(LONGEST_WAIT_MS, 1000 * 2 ** (wrong - FREE_TRIES)) });
-    while (this.tries.size > 1000) this.tries.delete(this.tries.keys().next().value!);
+    const wait = this.waits(address) || (this.checking >= MOST_AT_ONCE ? 1000 : 0);
+    if (wait) return { wait };
+    this.count(address);
     this.checking += 1;
     try {
       const row = this.db.query<{ id: string; password: string | null }, [string]>('SELECT id, password FROM people WHERE email = ?').get(address);
@@ -156,7 +152,34 @@ export class Auth {
     }
   }
 
+  /** How long there is no use in trying again. */
+  private waits = (what: string): number => Math.max(0, (this.tries.get(what)?.until ?? 0) - Date.now());
+
+  /** As a wrong one, and before it is looked at, so that many at once do not slip by. */
+  private count(what: string): void {
+    const wrong = (this.tries.get(what)?.wrong ?? 0) + 1;
+    this.tries.delete(what);
+    this.tries.set(what, { wrong, until: wrong < FREE_TRIES ? 0 : Date.now() + Math.min(LONGEST_WAIT_MS, 1000 * 2 ** (wrong - FREE_TRIES)) });
+    while (this.tries.size > 1000) this.tries.delete(this.tries.keys().next().value!);
+  }
+
   // --- Getting in ----------------------------------------------------------------
+
+  /** Nobody has an account yet, so whoever this belongs to is still to come. */
+  isNew(): boolean {
+    return !this.passkeys() && !this.passwords();
+  }
+
+  /** Whether it is the key that whoever set this up chose, or how long to wait before asking again. */
+  fits(key: string): boolean | { wait: number } {
+    if (!this.linkKey) return false;
+    const wait = this.waits(KEY);
+    if (wait) return { wait };
+    this.count(KEY);
+    if (hash(key.trim()) !== hash(this.linkKey)) return false;
+    this.tries.delete(KEY);
+    return true;
+  }
 
   /** A way in for whoever can read the server's own output. */
   makeLink(minutes = LINK_MINUTES, person = OWNER): string {

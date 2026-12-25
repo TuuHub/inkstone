@@ -143,7 +143,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   const usage = new Usage(store, files);
   const guests = new Guests(db, store, texts, links, config.origin);
   const updates = new Updates(db, config);
-  const auth = new Auth(db, config.origin);
+  const auth = new Auth(db, config.origin, config.linkKey);
   const people = new People(store, auth);
   const prefs = new Preferences(db);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);

@@ -1,12 +1,12 @@
 # 安装
 
-先选放在哪里。两种方式装出来的 Inkstone 一样，大约都要一刻钟。
+先选放在哪里。两种方式装出来的 Inkstone 一样，几分钟就能装好。
 
-| | 用 Docker，放在服务器上 | 放在 Cloudflare |
+| | [放在 Cloudflare](#放在-cloudflare) | [用 Docker 放在服务器上](#用-docker-放在服务器上) |
 | --- | --- | --- |
-| 需要 | 一台一直开着的机器，一个域名 | Cloudflare 账号，还有 [Bun](https://bun.sh) |
-| 文章存在 | 那台机器上 | 你的 Cloudflare 账号里 |
-| 备份 | 每天一份，也可以备份到[云盘](backups.md) | 手动下载全部内容 |
+| 需要 | Cloudflare 账号，还有 GitHub 或 GitLab 账号 | 一台一直开着的机器，一个域名 |
+| 文章存在 | 你的 Cloudflare 账号里 | 那台机器上 |
+| 备份 | 手动下载全部内容 | 每天一份，也可以备份到[云盘](backups.md) |
 
 只想先看看，做完[下一步](#先在自己电脑上试试)就够了。
 
@@ -15,15 +15,14 @@
 先打开 [Docker](https://docs.docker.com/get-started/get-docker/)，再运行：
 
 ```sh
-mkdir inkstone && cd inkstone
-curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
-docker compose up -d
-docker compose exec inkstone bun build/server/link.js
+curl -fsSL https://raw.githubusercontent.com/TuuHub/inkstone/main/install.sh | sh
 ```
 
-最后一行会打印一条链接，打开就进去了。链接只能用一次，十分钟内有效，过期了再运行一次。
+问到网址时直接按回车。最后会打印一条链接，打开就进去了。链接只能用一次，一小时内有效。
 
-想在手机或家里别的电脑上打开，就在 `compose.yaml` 旁边建一个 `.env` 文件，写上这台机器在局域网里的地址，再运行一次 `docker compose up -d`：
+它会在当前位置建一个 `inkstone` 文件夹，下面的命令都在那里运行。Windows 上请在 WSL 里运行，或者[手动安装](#手动安装)。
+
+想在手机或家里别的电脑上打开，就在那里的 `.env` 文件里写上这台机器在局域网里的地址，再运行一次 `docker compose up -d`：
 
 ```sh
 ORIGIN=http://192.168.1.20:4680
@@ -36,67 +35,78 @@ LISTEN=4680
 
 页面打不开时，运行 `docker compose logs inkstone` 可以看到原因。
 
-## 用 Docker 放在服务器上
-
-1. 把一个域名指向服务器，比如 `write.example.com`。在服务器上装好 [Docker](https://docs.docker.com/engine/install/) 和 [Caddy](https://caddyserver.com/docs/install)。
-
-2. 下载 Inkstone：
-
-   ```sh
-   mkdir inkstone && cd inkstone
-   curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
-   ```
-
-3. 写好以后要打开的网址，带上 `https://`，然后启动。Inkstone 要用单独的域名，不能放在路径下，比如 `example.com/write`：
-
-   ```sh
-   echo 'ORIGIN=https://write.example.com' > .env
-   docker compose up -d
-   ```
-
-4. Inkstone 用 4680 端口，只对本机开放。让 Caddy 把它接到外面，顺便配好 HTTPS。在 `/etc/caddy/Caddyfile` 里写：
-
-   ```
-   write.example.com {
-     reverse_proxy 127.0.0.1:4680
-   }
-   ```
-
-   ```sh
-   sudo systemctl reload caddy
-   ```
-
-   换成别的网页服务器也行，只要允许 WebSocket 通过。
-
-5. 打印登录链接，打开它：
-
-   ```sh
-   docker compose exec inkstone bun build/server/link.js
-   ```
-
 ## 放在 Cloudflare
 
-先在账号里开通一次 R2，电脑上装好 Bun，然后：
+图片存在 R2 里，要先在账号里[开通一次](https://dash.cloudflare.com/?to=/:account/r2)。即使只用免费额度，Cloudflare 也会要求绑定付款方式。然后：
+
+1. 点[部署到 Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/TuuHub/inkstone/tree/main/cloudflare)。
+
+2. 登录，再连接 GitHub 或 GitLab。Cloudflare 会在那里建一个很小的仓库，用来获取 Inkstone。
+
+3. `LINK_KEY` 自己定一个至少 12 位的密码，并保存好。其他都可以不改，直接部署。
+
+4. 打开得到的网址。第一页会要这个密钥，免得别人抢先占用，同时创建你的账户。第一次部署后，网址可能有一分钟左右会报错。
+
+单个文件最大 100 MB，Business 套餐是 200 MB，这是 Cloudflare 的限制。
+
+### 用自己的域名
+
+请在添加通行密钥之前做，通行密钥只对一个网址有效。在 Cloudflare 后台打开这个 Worker，进入 **Settings**，把域名加为自定义域，再加一个名为 `ORIGIN` 的变量，填完整网址，比如 `https://write.example.com`。
+
+### 用命令行部署
+
+想改 Inkstone 本身，就从源码部署。需要 [Bun](https://bun.sh)：
 
 ```sh
 git clone https://github.com/TuuHub/inkstone
 cd inkstone
 bun install
 bunx wrangler login
+bunx wrangler r2 bucket create inkstone-media
+bun run deploy
+bunx wrangler secret put LINK_KEY
 ```
 
-把 `wrangler.jsonc` 里的 `ORIGIN` 改成以后要打开的网址，然后：
+## 用 Docker 放在服务器上
+
+1. 把一个域名指向服务器，比如 `write.example.com`。Inkstone 要用单独的域名，不能放在路径下，比如 `example.com/write`。
+
+2. 在服务器上运行这一行，换成你自己的域名：
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/TuuHub/inkstone/main/install.sh | sh -s -- write.example.com
+   ```
+
+3. 打开它打印的链接。
+
+HTTPS 由 [Caddy](https://caddyserver.com) 自动配好。没有 Docker 时，它会问你要不要装。以后在同一个位置再运行一次，就是更新。
+
+### 已经有网页服务器
+
+如果 80 或 443 端口已被占用，脚本会告诉你，HTTPS 就交给原来的网页服务器。让它把你的域名转到本机的 4680 端口，并允许 WebSocket 通过。用 Caddy 的话，在 `/etc/caddy/Caddyfile` 里写：
+
+```
+write.example.com {
+  reverse_proxy 127.0.0.1:4680
+}
+```
+
+### 手动安装
+
+不用脚本，自己来做同样的事：
 
 ```sh
-bunx wrangler r2 bucket create inkstone-media
-bunx wrangler secret put LINK_KEY      # 自己定，至少 24 个字符
-bun run deploy
-curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>'
+mkdir inkstone && cd inkstone
+curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
+echo 'ORIGIN=https://write.example.com' > .env
+echo 'COMPOSE_PROFILES=https' >> .env     # 用 Caddy 配 HTTPS，已有网页服务器就不写
+docker compose up -d
+docker compose exec inkstone bun build/server/link.js
 ```
 
-最后一行会返回登录链接。第一次部署后，地址可能有一分钟左右会报错，等一下再运行这一行即可。在地址后面加上 `?minutes=`，可以延长有效时间，最长一天。
+### 放在 Coolify、Dokploy 这类面板上
 
-单个文件最大 100 MB，Business 套餐是 200 MB，这是 Cloudflare 的限制。
+把 [compose.yaml](https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml) 交给它，端口填 4680，再设两个变量：`ORIGIN` 是带 `https://` 的完整网址，`LINK_KEY` 是自己定的、至少 12 位的密码。第一页会要这个密钥，不需要命令行。
 
 ## 第一次打开
 

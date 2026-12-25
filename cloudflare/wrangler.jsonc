@@ -1,0 +1,12 @@
+{
+  // What is yours. The rest comes with each version of Inkstone: see get.js.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "inkstone",
+  "main": "app/edge.js",
+  "compatibility_date": "2026-12-01",
+  // What you set on Cloudflare's own pages stays when a new version is deployed.
+  "keep_vars": true,
+  "durable_objects": { "bindings": [{ "name": "INKSTONE", "class_name": "Inkstone" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inkstone"] }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "inkstone-media" }]
+}
