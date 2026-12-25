@@ -620,7 +620,7 @@ export interface Operations {
     post: string;
     /** Which language of it. The post's own when left out. */
     lang?: string;
-  }, how?: How): Promise<{ url: string | null }>;
+  }, how?: How): Promise<{ url: string | null; note?: string }>;
 
   /** Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead. */
   publish_post(input: {

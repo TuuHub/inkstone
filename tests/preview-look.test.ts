@@ -20,7 +20,8 @@ const site = Bun.serve({ port: 0, fetch(request) { asked.push(request.headers.ge
 const html = (body: string, status = 200) => () => new Response(`<!doctype html><title>Rain</title><body>${body}`, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
 
 const { app, server } = start(readConfig({ PORT: String(port), ORIGIN: origin }, folder), { db: openDatabase(':memory:'), dist: folder });
-afterAll(() => { void server.stop(true); void site.stop(true); });
+// The watch over what went out would go on asking in the next file.
+afterAll(() => { app.close(); void server.stop(true); void site.stop(true); });
 
 let made = 0;
 const apply = (op: 'create' | 'update', record: string, set: Record<string, unknown>, model: 'post' | 'space' = 'post') =>
