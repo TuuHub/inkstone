@@ -9,7 +9,7 @@ import { api } from './api.ts';
 import type { World } from './library.tsx';
 import { prefs } from './prefs.ts';
 import { allows, publicUrl, titleOf } from './library.tsx';
-import { addressOf, go, openPost, to } from './route.ts';
+import { addressOf, go, openPost, tellThere, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { isNote, lastIn, moveTo, notesIn, openTo, place as put, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { deferItems, stageItems } from './stage.tsx';
@@ -76,6 +76,7 @@ export async function removePost(world: World, post: Post): Promise<void> {
     }
   }
   const here = openPost() === post.id;
+  if (here) tellThere();
   if (here) go(post.keptAs ? to.templates() : post.under ? to.post(post.under) : to.shelf('all', post.space), 'push', 'out');
   // The server takes those under it along.
   const along = below(sync.posts, post.id).map(({ id }) => id);

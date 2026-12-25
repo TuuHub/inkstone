@@ -179,6 +179,17 @@ router.subscribe('onBeforeNavigate', ({ fromLocation }) => {
   before.docs = from;
   if (!from.startsWith('/settings')) before.settings = from;
 });
+/**
+ * What just happened is told on the page that comes, and not for a moment on the one that goes, where it stands elsewhere:
+ * see `[data-goes]` in styles.css. If no page comes, it is told all the same.
+ */
+export function tellThere(): void {
+  const { dataset } = document.documentElement;
+  dataset.goes = '';
+  const come = () => { stop(); window.clearTimeout(late); delete dataset.goes; };
+  const stop = router.subscribe('onResolved', come);
+  const late = window.setTimeout(come, 1000);
+}
 /** Back to where this was opened from. For a post that is any list, not only the one it is in. */
 export const leaveTo = (place: Place): void => {
   const last = behind();

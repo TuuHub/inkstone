@@ -1083,8 +1083,20 @@ test.describe('on a phone', () => {
   });
 
   test('what just happened is told on one line with the button for a new post', async ({ inside: page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/p/demo-someday');
     await page.getByRole('button', { name: 'More', exact: true }).last().tap();
+    // Wherever it was seen, picture by picture.
+    await page.evaluate(() => {
+      const seen = new Set<number>();
+      Object.assign(window, { seen });
+      const look = () => {
+        const note = document.querySelector('.note')?.getBoundingClientRect();
+        if (note?.width) seen.add(Math.round(note.left));
+        requestAnimationFrame(look);
+      };
+      look();
+    });
     await page.locator('.hang').getByText('Delete', { exact: true }).tap();
     const note = page.locator('.note', { hasText: 'Moved to the trash' });
     await expect(note).toBeVisible();
@@ -1093,6 +1105,7 @@ test.describe('on a phone', () => {
       const [told, button] = [(await note.boundingBox())!, (await page.locator('.write-new').boundingBox())!];
       return [told.y - button.y, told.height - button.height, button.x - told.x - told.width, told.x].map(Math.round);
     }).toEqual([0, 0, 12, 20]);
+    expect(await page.evaluate(() => [...(window as unknown as { seen: Set<number> }).seen])).toEqual([20]);
   });
 
   test('a row of the list says who waits with a face, and how far along a post is with a sign behind its title', async ({ inside: page }) => {
