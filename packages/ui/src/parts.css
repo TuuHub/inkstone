@@ -300,10 +300,18 @@
 .set-box { border-radius: var(--radius-card); background: var(--raise); box-shadow: var(--shadow-edge); }
 .set-box:empty { display: none; }
 .set-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-2) var(--space-4); }
+/* What is pressed at the end of a row is as far from the side of the card as from the line above it, so the two corners run
+   side by side. Words end where all words end. One that is lower stands further in, unless there is a higher one to line up with. */
+.set-row { --end: 10px; --end-low: var(--end-all, var(--space-4)); }
+.set-row.set-tall { --end: var(--end-all, var(--space-4)); }
+.set-box:has(.set-row:not(.set-tall) > div:last-child > :is(.button, .segments, .field):last-child) { --end-all: 10px; }
+.set-row:where(:has(> :is(.button, .segments, .field):last-child, > div:last-child > :is(.button, .segments, .field):last-child)) { padding-inline-end: var(--end); }
+.set-row:where(:has(> :is(.switch, .swatch):last-child, > div:last-child > :is(.switch, .swatch, .swatches):last-child)) { padding-inline-end: var(--end-low); }
+.set-row:where(:has(> .field:first-child)) { padding-inline-start: var(--end); }
 .set-box > * + * { box-shadow: var(--shadow-over); }
 .set-row > .icon { flex: none; color: var(--ink-3); }
 .set-row > :is(span:not([class]), .field) { flex: 1 0 auto; min-width: 0; }
-.set-row:has(> .switch, > div > .switch) > span:not([class]) { flex-shrink: 1; }
+.set-row > span:not([class]):has(~ .switch, ~ div > .switch) { flex-shrink: 1; }
 .set-row > span > label { display: block; }
 /* Where that leaves no room for a name, the buttons go under it. */
 form.set-row:has(> div) { flex-wrap: wrap; }
@@ -311,7 +319,7 @@ form.set-row > input.field { flex: 1 1 calc(10 * var(--space-4)); }
 form.set-row > input.field + div { flex: none; margin-left: auto; }
 .set-row > div { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
 .set-row .button { --h: var(--size-l); }
-.set-row .button-icon { margin-right: calc(var(--space-1) * -1); }
+.set-row .button-icon:not(:last-child) { margin-right: calc(var(--space-1) * -1); }
 .set-row .switch { --thumb: 18px; flex: none; }
 @media (hover: hover) { :is(button, a).set-row:hover { background: var(--hover); } }
 :is(button, a).set-row:active { background: var(--press); }
@@ -341,7 +349,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
 .pic:hover > span { box-shadow: var(--shadow-edge-2); }
 .pic:hover > em { color: var(--ink); }
 .pic:disabled { opacity: 0.5; }
-.pic > em { overflow: hidden; padding-top: var(--space-2); font-style: normal; text-align: center; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.pic > em { overflow: hidden; padding-top: var(--space-2); font-style: normal; font-weight: inherit; text-align: center; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 .pic[aria-pressed='true'] > span { box-shadow: var(--shadow-picked); }
 .pic[aria-pressed='true'] > em { font-weight: 550; color: var(--ink); }
 .pic:focus-visible { outline: 0; }
@@ -377,10 +385,10 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   .segments button { padding-inline: var(--space-2); }
   /* An address is too long to stand beside its name: it gets a line of its own. */
   .set-row:has(.line input[placeholder*='/']) { flex-wrap: wrap; row-gap: 0; padding-block: calc(var(--space-2) + var(--space-half)) calc(var(--space-1) + var(--space-half)); }
-  .set-row:has(.line input[placeholder*='/']) > div { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
+  .set-row > div:has(.line input[placeholder*='/']) { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
   .set-row:has(> div > .line input[placeholder*='/']) .line { flex: 1 1 auto; width: 100%; }
   .set-row:has(> div > .line input[placeholder*='/']) .line input { margin: 0 calc(var(--out) * -1); width: calc(100% + 2 * var(--out)); text-align: start; text-overflow: ellipsis; }
-  .set-row .line input { --out: var(--space-3); height: var(--size-finger); border-radius: calc(var(--size-finger) / 2); }
+  .set-row .line input { height: var(--size-finger); border-radius: calc(var(--size-finger) / 2); }
   /* English words are longer. What does not fit beside its name goes under it. */
   .set-row .segments:lang(zh) button { padding-inline: var(--space-3); }
   .set-row:has(> div > :is(.segments, .swatches, .button:not(.button-icon))) { flex-wrap: wrap; }
@@ -389,8 +397,8 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   button.set-tall > .set-who:has(~ .set-aside) { flex: 1 0 auto; max-width: calc(100% - 150px); }
   button.set-tall > .set-aside { flex: 1 1 auto; white-space: normal; text-align: end; text-wrap: balance; }
   @media (max-width: 420px) {
-    .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-3); }
-    .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; margin: 0; }
+    .set-row:not(:lang(zh)):has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-3) var(--end); }
+    .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; max-width: none; margin: 0 0 0 calc(var(--end) - var(--space-4)); }
     .set-row:not(:lang(zh)) .segments { width: 100%; }
   }
 }
@@ -434,7 +442,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
 
   /* One over the other: the sheet is as high as the longer of the two. */
   .hang.hang:has(> .menu-beside) { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: min(320px, calc(0.6 * var(--tall, 100dvh))); }
-  .hang:has(> .menu-beside) > * { grid-area: 1 / 1; }
+  .hang > :is(.menu, .menu-beside) { grid-area: 1 / 1; }
   .hang.menu-beside { scroll-snap-align: none; z-index: 4; width: auto; max-height: none; margin: calc(var(--space-5) * -1) calc(var(--pad) * -1) calc((var(--pad) + var(--foot, 0px)) * -1); box-shadow: none; animation: beside-over var(--slow) var(--ease); }
   @keyframes beside-over { from { translate: 30% 0; opacity: 0; } }
   .menu-back { display: flex; flex: none; color: var(--ink-2); }
@@ -520,6 +528,8 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   /* As high as with a button in it, which may come up under a finger on a slider. */
   .set-over { min-height: calc(var(--size-finger) - var(--space-2)); }
   .set-over:has(.switch) { margin-bottom: var(--space-1); }
+  /* As small as the name it stands beside. */
+  .set-over .button { --icon: 16px; font-size: inherit; }
   /* Just what gives the letters of 16px under which iOS zooms in. */
   .field { --h: 40px; }
   /* Half as round as it is high, and its words begin where the curve ends. Of several lines, it is as round as one. */
@@ -530,11 +540,17 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   .button::before, .switch::after, .swatch::after, .pill::before { content: ''; position: absolute; inset: min(0px, calc((var(--h, 28px) - var(--size-touch)) / 2)); }
   .switch, .set-row .switch { --thumb: 24px; position: relative; }
   .swatch { width: 28px; height: 28px; }
+  .note { --round: var(--radius-card); --pad: var(--space-2); min-height: calc(var(--size-finger) + 2 * var(--pad)); padding-inline-start: var(--space-5); corner-shape: round; }
+  .note button { height: var(--size-finger); padding-inline: var(--space-4); }
   .swatches { gap: var(--space-2); }
   .slider { --thumb: 24px; height: var(--size-finger); }
   .pic > span { border-radius: var(--radius-l); }
   .set-tail .switch { --thumb: 24px; }
-  .set-row { min-height: calc(var(--size-finger) + 2 * var(--space-2)); }
+  /* 36 and 8 on every side are 52, and 18 and 8 are the 26 of the card. A switch is 28, with 12 around it. */
+  .set-row { --end: var(--space-2); --end-low: var(--end-all, var(--space-3)); min-height: calc(var(--size-finger) + 2 * var(--space-2)); }
+  .set-row.set-tall { --end: var(--end-all, calc((var(--space-16) - var(--size-finger)) / 2)); }
+  .set-box:has(.set-row:not(.set-tall) > div:last-child > :is(.button, .segments, .field):last-child) { --end-all: var(--space-2); }
+  .set-row .field { --h: var(--size-finger); }
   /* A question ends in two of one width, 12 from its edges: 22 and 12 are 34. */
   .dialog { --round: var(--radius-sheet); }
   .dialog-command .row { min-height: var(--size-touch); padding-inline: var(--space-3); }

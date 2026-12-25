@@ -3,6 +3,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { bodyId } from '#core/shared/model.ts';
 import { t, tongue } from '#core/shared/words.ts';
 import { answers } from './answers.ts';
 import { api, patiently, type Library, type Me } from './api.ts';
@@ -19,6 +20,7 @@ import { catchStray } from './stray.ts';
 import { forgetPrefs, hearPrefs, prefer, prefs, turn } from './prefs.ts';
 import { KIND, onChosen, remember } from './screen.ts';
 import { watchHere } from './reminders.ts';
+import { readyWith } from './pass.ts';
 import { root, router, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
 import { startFiles } from './sync/files.ts';
@@ -57,6 +59,14 @@ async function openWorld(library: Library, entered = false): Promise<World> {
   const world = makeWorld(library, sync, reader);
   // Markup kept from an import becomes blocks as soon as there are blocks for it.
   void import('./outside/turn.ts').then(({ keepTurning }) => keepTurning(world));
+  readyWith((id, lang) => {
+    const post = sync.posts.find((one) => one.id === id);
+    if (!post) return undefined;
+    const held = sync.open(bodyId(post, lang ?? post.lang));
+    // The page holds it by then.
+    void held.ready.finally(() => window.setTimeout(held.release, 1000));
+    return held.ready;
+  });
   await Promise.all([world.glimpses.ready, writeIn(prefs().font ?? sync.settings.font)]);
   await openFirst(world, entered);
   return world;

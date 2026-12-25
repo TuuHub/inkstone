@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
+import { isPassing, onWay } from './pass.ts';
 import { leaveTo, type Place } from './route.ts';
 import { onScroll } from './scroll.ts';
 import { useShell } from './shell.ts';
@@ -24,6 +25,47 @@ export function Head({ sideOpen, back: before, middle, end, children }: { sideOp
   );
 }
 
+const LETTERS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** As much of a name as there is room for. */
+function fit(element: HTMLElement, name: string): void {
+  element.textContent = name;
+  if (element.scrollWidth <= element.clientWidth) return;
+  // Measured in one go, on the whole of it. To try one cut after the other would lay out the page each time.
+  element.textContent = `${name}…`;
+  const range = document.createRange();
+  const wide = (from: number, to: number) => { range.setStart(element.firstChild!, from); range.setEnd(element.firstChild!, to); return range.getBoundingClientRect().width; };
+  const { paddingLeft, paddingRight } = getComputedStyle(element);
+  const room = element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - wide(name.length, name.length + 1);
+  const ends = [...LETTERS.segment(name)].map(({ index }) => index);
+  let [most, over] = [0, ends.length];
+  while (over - most > 1) {
+    const half = (most + over) >> 1;
+    if (wide(0, ends[half]!) <= room) most = half; else over = half;
+  }
+  element.textContent = `${name.slice(0, ends[most]).trimEnd()}…`;
+}
+
+/** A name in the middle of the line. The browser's own dots (`text-overflow`) leave the letter that did not fit empty at
+    the right, and what is seen then lies too far left. So the name is cut here, and what is left of it is centred. */
+export function Middled({ name, ...rest }: { name: string } & React.HTMLAttributes<HTMLSpanElement>) {
+  const span = React.useRef<HTMLSpanElement>(null);
+  React.useLayoutEffect(() => {
+    const element = span.current!;
+    let here = true;
+    const again = () => { if (here) fit(element, name); };
+    // The room it has, not what it takes of it. Other letters may still come, and are wider or narrower.
+    const around = element.parentElement!;
+    let wide = 0;
+    const watch = new ResizeObserver(() => { if (around.clientWidth !== wide) { wide = around.clientWidth; again(); } });
+    const begin = () => { if (!here) return; wide = around.clientWidth; again(); watch.observe(around); };
+    // A page that moves in begins at its top, where this is not seen yet, and to measure it would hold that page up.
+    if (isPassing()) { element.textContent = name; void onWay().then(begin); } else begin();
+    document.fonts.addEventListener('loadingdone', again);
+    return () => { here = false; watch.disconnect(); document.fonts.removeEventListener('loadingdone', again); };
+  }, [name]);
+  return <span ref={span} {...rest} />;
+}
+
 /** On a phone the name of a page stands large over it. Once it is out of sight it is said in the middle of the line at the
     top. The first is for `middle`, the second goes on what stands over the page. */
 export function useLarge(name: string): [middle: React.ReactNode, large: (node: HTMLElement | null) => void] {
@@ -35,7 +77,7 @@ export function useLarge(name: string): [middle: React.ReactNode, large: (node: 
     look();
     return onScroll(node, look);
   }, [node]);
-  return [<span className="head-now" data-shown={past || undefined} aria-hidden="true">{name}</span>, setNode];
+  return [<Middled name={name} className="head-now" data-shown={past || undefined} aria-hidden="true" />, setNode];
 }
 
 /** What closes the sidebar. Beside the page it is put away. On a phone it covers the page, and is closed. */

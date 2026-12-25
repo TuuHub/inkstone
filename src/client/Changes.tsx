@@ -23,10 +23,12 @@ export interface Looking { before: object; edit: number }
 interface One extends Part { before: object | null; added: number; removed: number; edits: number }
 interface Open { all: One; parts: One[] }
 
-export function Changes({ post, lang, editor, called, onLook, seeing }: {
+export function Changes({ post, lang, editor, comes = false, called, onLook, seeing }: {
   post: Post;
   lang: string;
   editor: Editor | null;
+  /** It is only a moment away, so nothing looks as if it could not be done. */
+  comes?: boolean;
   /** Goes up each time something else on the page asks to see them. */
   called: number;
   onLook: (looking: Looking | null) => void;
@@ -112,7 +114,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
       <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
         <Faces of={now.by} size={34} />
         <div className="agent-said" data-tip={[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}><p>{narrow ? touched(unread) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p></div>
-        <Button disabled={busy || !editor} aria-expanded={false} onClick={show}>{t('Show changes')}</Button>
+        <Button disabled={busy || (!editor && !comes)} aria-expanded={false} onClick={show}>{narrow ? t('View') : t('Show changes')}</Button>
         {decide}
         {more}
       </div>
