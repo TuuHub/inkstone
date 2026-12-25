@@ -3,13 +3,13 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { FACE_PAIRS, newFaces } from '@bunizao/blocks/face';
 import * as Y from 'yjs';
 
 import { openDatabase, readConfig, start } from '#core/server/machine.ts';
 import { Auth } from '#core/server/auth.ts';
 import { Store } from '#core/server/store.ts';
 import { looksIn, People, Sight } from '#core/server/people.ts';
-import { newFaces, PAIRS } from '#core/shared/face/number.ts';
 import { drawnIn, lookOf } from '#core/shared/face/address.ts';
 import { isPerson, MAIN, NEW_REMARK, OWNER } from '#core/shared/model.ts';
 import { RealSocket } from './fakes.ts';
@@ -392,8 +392,8 @@ test('everybody has a face from the start, and can choose another', async () => 
   expect(drawnIn(person.avatar)).toBeNumber();
   expect(faces[id]).toBe(person.avatar);
   // Nobody starts in the colours of somebody else, while there are colours left.
-  const [last, ...taken] = newFaces(PAIRS);
-  expect(newFaces(1, taken)[0]! % PAIRS).toBe(last! % PAIRS);
+  const [last, ...taken] = newFaces(FACE_PAIRS);
+  expect(newFaces(1, taken)[0]! % FACE_PAIRS).toBe(last! % FACE_PAIRS);
   const said = { name: '圆圆', email: 'face@example.com' };
   expect((await them('POST', 'account', { ...said, avatar: '/face/7.svg' })).data.person.avatar).toBe('/face/7.svg');
   // What is no face, or none given, leaves the one there is.

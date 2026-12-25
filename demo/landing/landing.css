@@ -350,7 +350,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .lend-one { display: flex; align-items: center; gap: 12px; height: 40px; }
 .lend-face { flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; clip-path: circle(50%); }
 .lend .lend-face svg { display: block; width: 100%; height: 100%; }
-.lend .lend-face .face-wash { overflow: visible; filter: blur(2.1px); }
+.lend .lend-face .drawn-face-wash { overflow: visible; filter: blur(2.1px); }
 .lend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lend-name b { font-weight: 500; }
 .lend-name span { margin-left: 8px; color: var(--ink-3); transition: opacity 300ms; }

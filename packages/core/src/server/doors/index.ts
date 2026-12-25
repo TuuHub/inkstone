@@ -1,13 +1,13 @@
 // The address of everything the server answers, and who opens. The parts behind
 // the doors know nothing of requests; what an agent asks goes to the same parts.
 
+import { drawFaceFile } from '@bunizao/blocks/face';
 import { Hono } from 'hono';
 import { methodNotAllowed } from 'hono/method-not-allowed';
 
 import type { House } from '../app.ts';
 import { mediaHeaders } from '../files.ts';
 import { drawnIn } from '../../shared/face/address.ts';
-import { faceFile } from '../../shared/face/draw.ts';
 import { answerMcp, comesFromElsewhere } from '../mcp.ts';
 import { Sight } from '../people.ts';
 import { account } from './account.ts';
@@ -81,7 +81,7 @@ export function doors(house: House): Hono<Env> {
   app.get('/media/:name', ({ req }) => files.serve(req.param('name'), req.raw));
   app.get('/face/:name', ({ req }) => {
     const face = drawnIn(`/face/${req.param('name')}`);
-    return new Response(face === null ? null : faceFile(face), { status: face === null ? 404 : 200, headers: mediaHeaders('image/svg+xml') });
+    return new Response(face === null ? null : drawFaceFile(face), { status: face === null ? 404 : 200, headers: mediaHeaders('image/svg+xml') });
   });
   app.get('/widget/:name', ({ req }) => widgets.serve(req.param('name'), req.raw));
   app.get('/health', () => new Response('ok'));

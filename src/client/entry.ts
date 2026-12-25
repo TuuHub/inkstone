@@ -5,6 +5,7 @@ import './plain.ts';
 import '@fontsource-variable/geist-mono/index.css';
 import '@fontsource-variable/inter/index.css';
 import './fonts/font-maths.css';
+import '@bunizao/blocks/face.css';
 import '#ui/style.css';
 import './styles.css';
 import './ui/pass.css';

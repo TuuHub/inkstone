@@ -133,6 +133,9 @@ const PATHS = {
 export type IconName = keyof typeof PATHS;
 export const ICONS = Object.keys(PATHS) as IconName[];
 
+/** The same as markup, for what is not made by React. */
+export const iconMarkup = (name: IconName): string => `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
+
 /** As large as the letters beside it ask for: `--icon` in tokens.css. `small` for an arrow, or a sign after a name. */
 export function Icon({ name, small }: { name: IconName; small?: boolean }) {
   return <svg className="icon" data-of={name === 'more' ? name : undefined} data-small={small ? '' : undefined} viewBox="0 0 16 16" aria-hidden="true"><path d={PATHS[name]} /></svg>;
