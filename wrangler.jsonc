@@ -6,7 +6,7 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
-    // Where your browser reaches it. Passkeys belong to this address.
+    // Only for an address of your own, such as https://write.example.com. Otherwise it is the one you first open.
     "ORIGIN": "",
     // What config.json holds on a machine.
     "CONFIG": {}

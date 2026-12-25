@@ -36,7 +36,7 @@ Somebody who can run commands on the server can make a link:
 docker compose exec inkstone bun build/server/link.js
 ```
 
-On Cloudflare, ask with the `LINK_KEY` you made up when you set it up:
+On Cloudflare, ask with the `LINK_KEY` you made up when you set it up. From any computer:
 
 ```sh
 curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>'
