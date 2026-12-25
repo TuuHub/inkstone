@@ -1164,6 +1164,31 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => getSelection()!.focusOffset)).toBe(10);
   });
 
+  test('in Safari a tap in the very moment the editor is there writes where it was', async ({ inside: page }) => {
+    await page.addInitScript(() => {
+      const asked = CSS.supports.bind(CSS);
+      CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports;
+      // Told of it before anything else has its turn.
+      const watch = new MutationObserver(() => {
+        const line = document.querySelector('.prose[contenteditable="true"] > p');
+        if (!line) return;
+        watch.disconnect();
+        const range = document.createRange();
+        range.setStart(line.firstChild!, 10);
+        range.setEnd(line.firstChild!, 11);
+        const { left, top, height } = range.getBoundingClientRect();
+        const finger = new Touch({ identifier: 1, target: line, clientX: left + 1, clientY: top + height / 2 });
+        const tell = (kind: string, touches: Touch[]) => line.dispatchEvent(new TouchEvent(kind, { touches, changedTouches: [finger], bubbles: true, cancelable: true }));
+        tell('touchstart', [finger]);
+        window.setTimeout(() => tell('touchend', []), 60);
+      });
+      watch.observe(document, { childList: true, subtree: true });
+    });
+    await page.goto('/p/demo-year');
+    await expect(textOf(page)).toBeFocused();
+    expect(await page.evaluate(() => getSelection()!.focusOffset)).toBe(10);
+  });
+
   test('in Safari a tap on a title puts the caret where the finger was', async ({ inside: page }) => {
     // Only Safari's own ways are asked for by this name.
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
