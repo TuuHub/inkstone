@@ -42,7 +42,7 @@ const isReady = (me: Me) => (me.in && !me.owner && !me.demo ? !me.person?.isNew 
 export const isNew = (me: Me) => me.in && !isReady(me);
 
 function firstStep(me: Me): Step {
-  if (!me.in) return me.passkeys > 0 || me.passwords ? 'in' : 'link';
+  if (!me.in && !me.key) return me.passkeys > 0 || me.passwords ? 'in' : 'link';
   return 'you';
 }
 
@@ -73,7 +73,7 @@ function Title({ of, children = of }: { of: string; children?: React.ReactNode }
 const Large = ({ children }: { children: string }) => <b style={{ fontSize: SIZES.find(([most]) => wideness(children) <= most)![1] }}>{children}</b>;
 
 /** What went wrong, and at which field. `all` is said over the button. */
-interface Wrong { at: 'name' | 'email' | 'password' | 'all'; words: React.ReactNode }
+interface Wrong { at: 'key' | 'name' | 'email' | 'password' | 'all'; words: React.ReactNode }
 
 /** Read out as it comes, and there until it is out of sight. */
 function Mistake({ id, children }: { id?: string; children: React.ReactNode }) {
@@ -112,6 +112,12 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const [before] = React.useState(typedBefore);
   React.useEffect(() => sessionStorage.removeItem(KEPT), []);
   const step = firstStep(me);
+  /** The first one in, who proves with the key that this is theirs. */
+  const byKey = !me.in && Boolean(me.key);
+  const isOwner = me.owner || byKey;
+  const [setup, setSetup] = React.useState('');
+  /** It was right, and lets in only once: what goes wrong after it is tried again without it. */
+  const [known, setKnown] = React.useState(false);
   const [name, setName] = React.useState(before.name || (me.person?.name ?? ''));
   const [email, setEmail] = React.useState(me.person?.email || (before.email ?? ''));
   const [picked, setPicked] = React.useState(before.avatar);
@@ -189,19 +195,21 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       const said = error instanceof Refused ? error.data : {};
       const words = said.error === 'password' && step === 'in' ? t('Wrong email or password')
         : said.error === 'wait' ? t('Too many tries. Wait {n} second|Too many tries. Wait {n} seconds', { n: Number(said.seconds) })
+        : said.error === 'key' ? t('Wrong setup key')
         : said.error === 'passkey' ? t('Unknown passkey')
         : said.error === 'email' ? t('Check the email address')
         : t('Failed, try again');
-      setWrong({ at: said.error === 'email' ? 'email' : 'all', words });
+      setWrong({ at: said.error === 'email' || said.error === 'key' ? said.error : 'all', words });
     }
   };
   /** The owner has no way to come back yet. */
-  const asksWay = step === 'you' && Boolean(me.owner) && !me.ways && !me.person?.password;
-  const missing = (byKey = false): Wrong | null => {
+  const asksWay = step === 'you' && isOwner && !me.ways && !me.person?.password;
+  const missing = (withPasskey = false): Wrong | null => {
+    if (byKey && !known && !setup.trim()) return { at: 'key', words: t('Enter the setup key') };
     if (step === 'you' && !name.trim()) return { at: 'name', words: t('Enter your name') };
-    if ((step === 'in' || (step === 'you' && me.owner)) && !email.trim()) return { at: 'email', words: t('Enter your email') };
+    if ((step === 'in' || (step === 'you' && isOwner)) && !email.trim()) return { at: 'email', words: t('Enter your email') };
     if (step === 'in' && !password) return { at: 'password', words: t('Enter your password') };
-    if (asksWay && !byKey && password.length < LEAST_PASSWORD) return { at: 'password', words: t('At least {n} characters', { n: LEAST_PASSWORD }) };
+    if (asksWay && !withPasskey && password.length < LEAST_PASSWORD) return { at: 'password', words: t('At least {n} characters', { n: LEAST_PASSWORD }) };
     return null;
   };
   const submit = (event: React.FormEvent) => {
@@ -219,7 +227,10 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       onIn();
     });
   };
-  const saveMe = () => api.saveAccount({ name, email, avatar, ...(chosenTongue() ? { lang: tongue } : {}) });
+  const saveMe = async () => {
+    if (byKey && !known) { await api.useKey(setup); setKnown(true); }
+    await api.saveAccount({ name, email, avatar, ...(chosenTongue() ? { lang: tongue } : {}) });
+  };
   const passkey = () => {
     if (busy) return;
     const first_ = step === 'you' ? missing(true) : null;
@@ -270,17 +281,18 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" key={step}>
         {step === 'you' && (
           <>
-            {me.owner
+            {isOwner
               ? <header><Title of={t('Create your account')} /><p>{t('Your name goes on posts')}</p></header>
               : <header><p className="door-host">{host && <Portrait look={me.faces?.owner} size={24} />}{!host ? t('You are invited') : reads ? t('{name} shared this with you', { name: host }) : t('{name} invites you to write', { name: host })}</p><Title of={what}><Large>{what}</Large></Title></header>}
+            {byKey && <Field label={t('Setup key')} hint={t('The LINK_KEY you chose when setting this up')} wrong={at('key')} type="password" name="key" autoComplete="off" {...NO_SECRET} value={setup} onChange={typing(setSetup)} />}
             {whoIs()}
-            {me.owner && address(t('Only to sign in with. Nothing is sent to it'))}
+            {isOwner && address(t('Only to sign in with. Nothing is sent to it'))}
             {asksWay && secret(t('Choose a password'), 'new-password', t('At least {n} characters', { n: LEAST_PASSWORD }))}
             <Mistake>{at('all')}</Mistake>
             <footer>
-              {main(me.owner ? t('Start writing') : reads ? t('Open') : t('Start writing'))}
+              {main(isOwner ? t('Start writing') : reads ? t('Open') : t('Start writing'))}
               {asksWay && able && key(t('Use a passkey instead'))}
-              {!me.owner && <p>{t('This link works only once, so add a way to sign in under Settings before you change devices')}</p>}
+              {!isOwner && <p>{t('This link works only once, so add a way to sign in under Settings before you change devices')}</p>}
             </footer>
           </>
         )}

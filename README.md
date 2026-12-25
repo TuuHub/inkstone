@@ -44,16 +44,17 @@
 
 ## Run it
 
-You need Docker. To go without a server, [put it on Cloudflare](https://inkstone.tuuhub.com/docs/install#on-cloudflare).
+**Without a server**, in your own Cloudflare account:
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/TuuHub/inkstone/tree/main/cloudflare)
+
+**On a server or your own computer**, with Docker. It asks for your address, sees to HTTPS and prints a link that signs you in:
 
 ```sh
-mkdir inkstone && cd inkstone
-curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
-docker compose up -d
-docker compose exec inkstone bun build/server/link.js
+curl -fsSL https://raw.githubusercontent.com/TuuHub/inkstone/main/install.sh | sh
 ```
 
-The last line prints a link that signs you in. [Installing Inkstone](https://inkstone.tuuhub.com/docs/install) covers a real server with HTTPS.
+[Installing Inkstone](https://inkstone.tuuhub.com/docs/install) says more about both.
 
 ## Connect it
 

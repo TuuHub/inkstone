@@ -75,6 +75,33 @@ test('the owner is not put out, given less, or handed a link by anybody', async 
   expect((await ask('GET', '/api/people', undefined, owner)).status).toBe(200);
 });
 
+// --- The key ----------------------------------------------------------------------
+
+test('the key lets in whoever set this up, until there is an account', async () => {
+  const LINK_KEY = 'rain on the roof';
+  const { app: fresh, server: its } = start(readConfig({ PORT: '0', ORIGIN: origin, LINK_KEY }, folder), { db: openDatabase(':memory:'), dist: folder });
+  const say = (path: string, body: unknown, cookie = '') => fetch(`http://localhost:${its.port}/api/${path}`, { method: 'POST', body: JSON.stringify(body), headers: { cookie } });
+  try {
+    // Somebody who guesses has to wait, and so does the owner then.
+    const guesses = [];
+    for (let count = 0; count < 6; count += 1) guesses.push((await say('login/key', { key: `guess number ${count}` })).status);
+    expect(guesses).toEqual([401, 401, 401, 401, 401, 429]);
+    expect((await say('login/key', { key: LINK_KEY })).status).toBe(429);
+    const right = await later(2000, () => say('login/key', { key: ` ${LINK_KEY} ` }));
+    expect(right.status).toBe(200);
+    const cookie = right.headers.get('set-cookie')!.split(';')[0]!;
+    await say('account', { name: 'Lin', email: 'lin@example.com' }, cookie);
+    expect(fresh.auth.isNew()).toBe(true);
+    await fresh.auth.setPassword('owner', 'correct horse');
+    expect((await say('login/key', { key: LINK_KEY })).status).toBe(401);
+  } finally { fresh.close(); void its.stop(true); }
+});
+
+test('without a key set outside, none is asked for or taken', async () => {
+  expect((await ask('GET', '/api/me')).data.key).toBeUndefined();
+  expect((await ask('POST', '/api/login/key', { key: '' })).status).toBe(401);
+});
+
 // --- Passwords -------------------------------------------------------------------
 
 const RIGHT = 'correct horse';

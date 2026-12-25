@@ -25,7 +25,9 @@ docker compose up -d
 
 新版本动数据库之前，会先按原样复制一份到 `backups/`，名字像 `2027-01-12-081500-from-1.2.0.db`，保留最近三份。磁盘放不下时，Inkstone 不会启动，原因写在 `docker compose logs inkstone` 里。
 
-Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。那里不会自动复制，更新前先在**设置 › 数据**里把全部内容下载下来。
+当初用脚本装的，在同一个位置再运行一次脚本就行。
+
+Cloudflare 上不会自动复制，更新前先在**设置 › 数据**里把全部内容下载下来。然后在后台打开这个 Worker，把上一次构建重新运行一遍，就会换成最新的 1.x。从源码部署的，用 `git pull`、`bun install`、`bun run deploy`。
 
 **设置 › 数据**的最下面写着现在的版本，有新版本时也会显示在那里。打开这一页时，服务器会去 GitHub 看一眼[已发布的版本](https://github.com/TuuHub/inkstone/releases)，一天最多一次，不会带上你的任何内容。设置 `UPDATES=off` 就不再查看。想用邮件收到通知，在 GitHub 上依次选 **Watch › Custom › Releases**。
 
@@ -35,7 +37,7 @@ Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。那里不会�
 
 ### 退回上一个版本
 
-用 Docker 的话，在 `.env` 里写上原来的版本，例如 `INKSTONE_VERSION=1.2.0`，再运行 `docker compose up -d`。通常这样就够了，写过的内容都在。想继续用最新版，删掉这一行。
+用 Docker 的话，在 `.env` 里写上原来的版本，例如 `INKSTONE_VERSION=1.2.0`，再运行 `docker compose up -d`。通常这样就够了，写过的内容都在。想继续用最新版，删掉这一行。在 Cloudflare 上，它是构建变量，设好后重新运行上一次构建。
 
 如果新版在库里放了旧版会弄坏的东西，旧版就不会启动，`docker compose logs inkstone` 里会说明。这时退回更新前的那份副本：
 
@@ -49,7 +51,7 @@ docker compose up -d
 
 ## 换网址
 
-改掉 `.env` 里的 `ORIGIN`，运行 `docker compose up -d`；Cloudflare 上改 `wrangler.jsonc`，再部署一次。图片、头像和文章之间的链接会自动换成新地址。通行密钥只对旧网址有效，要[用链接登录](account.md#登录不了)，再加一个新的。
+改掉 `.env` 里的 `ORIGIN`，运行 `docker compose up -d`；Cloudflare 上[改变量](install.md#用自己的域名)。图片、头像和文章之间的链接会自动换成新地址。通行密钥只对旧网址有效，要[用链接登录](account.md#登录不了)，再加一个新的。
 
 ## 换服务器
 

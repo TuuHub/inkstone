@@ -25,7 +25,9 @@ You get the newest 1.x. A 2.0 only comes when you ask for it, with `INKSTONE_VER
 
 Before a new version touches the library, it is copied into `backups/` as it was, such as `2027-01-12-081500-from-1.2.0.db`. The last three of these stay. If there is no room for one, Inkstone does not start, and says so in `docker compose logs inkstone`.
 
-On Cloudflare it is `git pull`, `bun install` and `bun run deploy`. Download everything under **Settings, Data** first: nothing is copied there by itself.
+Where you used the script, running it again in the same place does both.
+
+On Cloudflare, download everything under **Settings, Data** first: nothing is copied there by itself. Then open your Worker in the dashboard and run its last build again, which takes the newest 1.x. If you deployed from the source, it is `git pull`, `bun install` and `bun run deploy`.
 
 **Settings, Data** says at its end which version runs, and when a newer one is out. When you open that page, the server looks at the [releases](https://github.com/TuuHub/inkstone/releases) on GitHub, once a day at most, and tells them nothing of your library. `UPDATES=off` stops that. To hear of a new version by mail, choose **Watch, Custom, Releases** on GitHub.
 
@@ -35,7 +37,7 @@ On Cloudflare it is `git pull`, `bun install` and `bun run deploy`. Download eve
 
 ### Back to the version before
 
-With Docker, write the version you had into `.env`, such as `INKSTONE_VERSION=1.2.0`, and run `docker compose up -d`. Usually that is all, and nothing you wrote is lost. Take the line out again to go on with the newest.
+With Docker, write the version you had into `.env`, such as `INKSTONE_VERSION=1.2.0`, and run `docker compose up -d`. Usually that is all, and nothing you wrote is lost. Take the line out again to go on with the newest. On Cloudflare it is a variable of the build, and then the last build once more.
 
 If the newer version put something into the library that the older one would damage, the older one does not start, and `docker compose logs inkstone` says so. Then go back to the copy from before the update:
 
@@ -49,7 +51,7 @@ What you wrote since the update is not in it. It is kept in `backups/before.db`,
 
 ## Move to another address
 
-Change `ORIGIN` in `.env` and run `docker compose up -d`, or in `wrangler.jsonc` and deploy. Pictures, faces and links between posts get the new address by themselves. Passkeys belong to the old one: [sign in with a link](account.md#locked-out) and add a new one.
+Change `ORIGIN` in `.env` and run `docker compose up -d`, or [set it on Cloudflare](install.md#an-address-of-your-own). Pictures, faces and links between posts get the new address by themselves. Passkeys belong to the old one: [sign in with a link](account.md#locked-out) and add a new one.
 
 ## Move to another server
 

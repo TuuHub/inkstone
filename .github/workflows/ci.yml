@@ -24,6 +24,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run build
+      - run: bun run build:edge
       # Those of the drive wait for restic most of the time, and have a job of their own.
       - run: bun test --path-ignore-patterns tests/drive.test.ts
       - name: Packages
