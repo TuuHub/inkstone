@@ -29,6 +29,11 @@ export function moveIn(store: Store, origin: string): void {
     const set = Object.fromEntries(Object.entries(record).flatMap(([name, value]) => { const next = moved(value); return next === undefined ? [] : [[name, next]]; }));
     if (Object.keys(set).length) store.set(model, record.id, set);
   }
+  // Somebody may take back what stood in a field before.
+  for (const { sync, was } of db.query<{ sync: number; was: string }, []>("SELECT sync, was FROM log WHERE was LIKE '%://%'").all()) {
+    const next = here(was);
+    if (next !== was) db.query('UPDATE log SET was = ? WHERE sync = ?').run(next, sync);
+  }
   // What was deleted may come back.
   for (const { model, id, fields } of db.query<{ model: string; id: string; fields: string }, []>('SELECT model, id, fields FROM trash').all()) {
     const next = here(fields);

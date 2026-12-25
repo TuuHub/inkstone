@@ -313,6 +313,8 @@
 .set-row > :is(span:not([class]), .field) { flex: 1 0 auto; min-width: 0; }
 .set-row > span:not([class]):has(~ .switch, ~ div > .switch) { flex-shrink: 1; }
 .set-row > span > label { display: block; }
+/* A field takes what its name leaves. */
+.set-row > span ~ .field { flex: 1 1 0; }
 /* Where that leaves no room for a name, the buttons go under it. */
 form.set-row:has(> div) { flex-wrap: wrap; }
 form.set-row > input.field { flex: 1 1 calc(10 * var(--space-4)); }

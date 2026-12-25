@@ -206,6 +206,18 @@ test('a library that moved has its pictures at the new address, also in what was
   expect(store.doc('post-seen').getXmlFragment('default').toString()).toContain(`https://new.example${picture}`);
 });
 
+test('a cover from before the library moved can be taken back', () => {
+  const { store, go } = library();
+  const [first, second] = ['a', 'b'].map((letter) => `/media/${letter.repeat(32)}.png`);
+  store.db.query('UPDATE about SET home = ?').run('https://old.example');
+  go('create', 'post-cover', { title: 'Cover', shareImage: `https://old.example${first}` });
+  go('update', 'post-cover', { shareImage: `https://old.example${second}` });
+  moveIn(store, 'https://new.example');
+  const covers = store.past('post-cover').map(({ was }) => (was as { shareImage?: string }).shareImage).filter(Boolean);
+  // The move itself is no change that anybody made.
+  expect(covers).toEqual([`https://new.example${first}`]);
+});
+
 test('what came to it while it lay there is made once, however often it is sent', () => {
   const { store, go } = library();
   go('create', 'post-tags', { title: 'Rain', tags: ['tag-wet-a'] });
