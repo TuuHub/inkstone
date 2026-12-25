@@ -11,7 +11,7 @@ import type { Part } from '../shared/crop.ts';
 import { AvifWriter } from './avif.ts';
 import { createApp, NO_PAGES, type App, type Line, type Pages } from './app.ts';
 import type { Backups } from './backup.ts';
-import { configFrom, type Config, type ConfigFile } from './config.ts';
+import { configFrom, WrongSetting, type Config, type ConfigFile } from './config.ts';
 import { PASSING, prepare, type Database } from './db.ts';
 import { MEDIA_LIMIT, WIDTHS, type Coming, type Finer, type Ground } from './files.ts';
 import { inFewer } from './lines.ts';
@@ -39,7 +39,12 @@ export const DATA = process.env.DATA_DIR ?? 'data';
 
 export function readConfig(env: Record<string, string | undefined> = process.env, folder = DATA): Config {
   const path = join(folder, 'config.json');
-  return configFrom(existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as ConfigFile) : {}, env);
+  return configFrom(existsSync(path) ? parsed(path) : {}, env);
+}
+
+function parsed(path: string): ConfigFile {
+  const text = readFileSync(path, 'utf8');
+  try { return JSON.parse(text) as ConfigFile; } catch (error) { throw new WrongSetting(`${path} is not JSON (${error instanceof Error ? error.message : String(error)})`); }
 }
 
 export function openDatabase(path = join(DATA, 'inkstone.db')): Database & { close(): void } {

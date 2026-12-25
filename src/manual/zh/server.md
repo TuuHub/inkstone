@@ -29,7 +29,7 @@ docker compose up -d
 
 Cloudflare 上不会自动复制，更新前先在**设置 › 数据**里把全部内容下载下来。然后在后台打开这个 Worker，把上一次构建重新运行一遍，就会换成最新的 1.x。从源码部署的，用 `git pull`、`bun install`、`bun run deploy`。
 
-**设置 › 数据**的最下面写着现在的版本，有新版本时也会显示在那里。打开这一页时，服务器会去 GitHub 看一眼[已发布的版本](https://github.com/TuuHub/inkstone/releases)，一小时最多一次，不会带上你的任何内容。如果现在用的是测试版（比如 `1.0.0-beta.4`），有新的测试版也会告诉你。设置 `UPDATES=off` 就不再查看。想用邮件收到通知，在 GitHub 上依次选 **Watch › Custom › Releases**。
+**设置 › 数据**的最下面写着现在的版本，有新版本时也会显示在那里。打开这一页时，服务器会去 GitHub 看一眼[已发布的版本](https://github.com/TuuHub/inkstone/releases)，一小时最多一次，不会带上你的任何内容。如果现在用的是测试版（比如 `1.0.0-beta.4`），有新的测试版也会告诉你。在 Cloudflare 上，只会告诉你重新构建真能装上的版本：`INKSTONE_VERSION` 是默认的 `1` 时，不会提 2.0。设置 `UPDATES=off` 就不再查看。想用邮件收到通知，在 GitHub 上依次选 **Watch › Custom › Releases**。
 
 ### 出问题时
 

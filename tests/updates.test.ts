@@ -121,3 +121,20 @@ test('those who run it are told, and so are agents', async () => {
   expect(settings).toMatchObject({ version: '1.2.0', newer_version: { version: '1.3.0', url: url('1.3.0') } });
   at.stop();
 });
+
+test('where building again brings only one line, only that one is spoken of', async () => {
+  const entry = (version: string) => `<entry><link rel="alternate" type="text/html" href="${url(version)}"/></entry>`;
+  const out = (done: string, ...all: string[]) => { globalThis.fetch = (async (address: string) => Object.defineProperty(new Response(address.endsWith('.atom') ? all.map(entry).join('') : null), 'url', { value: address.endsWith('.atom') ? address : url(done) })) as unknown as typeof fetch; };
+  out('2.0.0', '2.0.0', '1.3.0', '1.2.0');
+  expect((await latest('1.2.0', '1'))!.version).toBe('1.3.0');
+  expect((await latest('1.2.0', '1.2'))!.version).toBe('1.2.0');
+  expect((await latest('1.2.0'))!.version).toBe('2.0.0');
+  // Building again would go back to the finished one, so the next on trial is not spoken of.
+  out('1.0.0', '1.1.0-beta.2', '1.1.0-beta.1', '1.0.0');
+  expect((await latest('1.1.0-beta.1', '1'))!.version).toBe('1.0.0');
+  expect((await latest('1.1.0-beta.1', '1.1'))!.version).toBe('1.1.0-beta.2');
+  const updates = new Updates(openDatabase(':memory:'), { updates: true, line: '1' });
+  updates.now = '1.1.0-beta.1';
+  expect((await updates.look())!.newer).toBeNull();
+  globalThis.fetch = real;
+});

@@ -156,6 +156,12 @@ function pagesFrom(assets: Fetcher): Pages {
 
 const away = (words: string) => new Response(`${words}\n`, { status: 503, headers: { 'Cache-Control': 'no-store' } });
 
+/** `CONFIG` as text. Empty is as good as none. */
+function parsed(text: string): ConfigFile {
+  if (!text.trim()) return {};
+  try { return JSON.parse(text) as ConfigFile; } catch (error) { throw new WrongSetting(`CONFIG is not JSON (${error instanceof Error ? error.message : String(error)})`); }
+}
+
 /** Where the browser is. Cloudflare has HTTPS for every address, also when somebody came without. */
 export function opened(address: string): string {
   const url = new URL(address);
@@ -192,7 +198,7 @@ export class Inkstone {
 
   private config(origin = ''): Config {
     const { CONFIG = {} } = this.env;
-    return configFrom(typeof CONFIG === 'string' ? JSON.parse(CONFIG) as ConfigFile : CONFIG, { ...this.env as Record<string, string | undefined>, ORIGIN: origin });
+    return configFrom(typeof CONFIG === 'string' ? parsed(CONFIG) : CONFIG, { ...this.env as Record<string, string | undefined>, ORIGIN: origin });
   }
 
   private open(config: Config): void {
