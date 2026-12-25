@@ -6,7 +6,7 @@ import type { Tag } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
 import { usePosts, type World } from './library.tsx';
-import { go, to } from './route.ts';
+import { go, leaveGone, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { type MenuItem } from './ui/ui.tsx';
 import { bare, remove } from './undo.ts';
@@ -22,7 +22,7 @@ export function useTagCounts(): Map<string, number> {
 
 export function removeTag({ sync }: World, tag: Tag): void {
   const here = window.location.pathname === `/tags/${tag.id}`;
-  if (here) go(to.tags(), 'replace');
+  if (here) leaveGone(to.tags());
   remove(sync, 'tag', tag.id, {
     last: () => { for (const post of sync.posts) if (post.tags.includes(tag.id)) sync.update('post', post.id, { tags: post.tags.filter((id) => id !== tag.id) }, true); },
     again: () => {

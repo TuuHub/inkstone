@@ -8,7 +8,7 @@ import { Head, useLarge } from './Head.tsx';
 import { Entries, howListed } from './Posts.tsx';
 import { Line, Row } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
-import { go, Link, to } from './route.ts';
+import { go, Link, to, useUntilLeft } from './route.ts';
 import { rowKeys, usePageKeys } from './shortcuts.ts';
 import { nameTag, tagMenu, takeNaming, useTagCounts } from './tags.ts';
 import { openMenu } from '#ui/Over.tsx';
@@ -48,7 +48,7 @@ export function Tags({ sideOpen }: { sideOpen: boolean }) {
 
 /** One tag: what it is called, and what is under it. */
 export function TagPage({ id, sideOpen }: { id: string; sideOpen: boolean }) {
-  const tag = useTags().find((entry) => entry.id === id);
+  const tag = useUntilLeft(`/tags/${id}`, useTags().find((entry) => entry.id === id));
   const status = useStatus();
   if (tag) return <Open tag={tag} sideOpen={sideOpen} />;
   return (
