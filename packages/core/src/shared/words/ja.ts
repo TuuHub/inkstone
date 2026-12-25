@@ -135,6 +135,7 @@ export const ja = {
   'Goes out {when}': '{when}に公開',
   'Did not go out on time': '予約した日時に公開できませんでした',
   'Whoever chose the time may no longer publish': '予約した人に公開の権限がなくなりました',
+  'It was tried several times and could not be published': '何度か試しましたが、公開できませんでした',
   '{by} changed it': '{by}が変更しました',
   '{by} changed it, choose the time again to confirm': '{by}が変更しました。公開するには日時をもう一度選んでください',
   'Tomorrow': '明日',

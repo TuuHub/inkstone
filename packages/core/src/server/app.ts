@@ -496,7 +496,14 @@ export function createApp(config: Config, under: Under) {
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } letters.stop(); releases.stop(); events.stop(); },
     /** When a post is to go out or somebody is to be reminded, and doing so once that is come. */
     get next() { return schedule.next === null || reminders.next === null ? schedule.next ?? reminders.next : Math.min(schedule.next, reminders.next); },
-    keepTime: async () => { reminders.run(); outlets.look(); await schedule.run(); },
+    /** Each by itself: one that fails does not keep the others from their time. */
+    keepTime: async () => {
+      const wrong: unknown[] = [];
+      for (const job of [() => reminders.run(), () => outlets.look(), () => schedule.run()]) {
+        try { await job(); } catch (error) { wrong.push(error); }
+      }
+      if (wrong.length) throw new AggregateError(wrong, 'Not all that was due got done');
+    },
     /** Whether something is going on that no request waits for. */
     get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy || notices.busy || reminders.busy; },
   };

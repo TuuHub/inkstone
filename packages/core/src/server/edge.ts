@@ -182,6 +182,8 @@ const LEAVING_MS = 500;
 
 /** Often enough that what is under way is not put to sleep. */
 const AWAKE_MS = 20_000;
+/** What could not be done when its time came is tried again after so long. */
+const AGAIN_MS = 60_000;
 
 export class Inkstone {
   private app!: App;
@@ -232,6 +234,8 @@ export class Inkstone {
     this.app = createApp(config, { db: this.db, ground: new BoundBucket(this.env.MEDIA), pages: pagesFrom(this.env.ASSETS) });
     // The sockets outlast the object: it wakes up to those that are open.
     for (const socket of this.state.getWebSockets()) this.line(socket);
+    // A Worker cannot fetch its own address, so what it serves there it asks of itself.
+    this.app.releases.atHome = async (request) => this.app.fetch(request, { upgrade: (): Response | null => null, wait: () => undefined });
     this.app.resume();
   }
 
@@ -364,13 +368,29 @@ export class Inkstone {
   private async stayAwake(): Promise<void> {
     const wake = Math.min(this.app.busy ? Date.now() + AWAKE_MS : Infinity, Math.max(Date.now(), this.app.next ?? Infinity));
     if (wake === Infinity) return;
+    await this.arm(wake);
+  }
+
+  /** There is one alarm: it is set for the earliest that anything asks for. */
+  private async arm(wake: number): Promise<void> {
     const set = await this.state.storage.getAlarm();
     if (set === null || wake < set) await this.state.storage.setAlarm(wake);
   }
 
   async alarm(): Promise<void> {
-    if (this.trouble || !this.app) return;
-    await this.app.keepTime();
+    // The platform has taken this one out. Whatever goes wrong here, there has to be another, or nothing
+    // happens until somebody comes. A setting that is wrong now may be right by then.
+    if (this.trouble) return this.arm(Date.now() + AGAIN_MS);
+    if (!this.app) return;
+    try {
+      await this.app.keepTime();
+    } catch (error) {
+      console.error('alarm', error);
+      // Not at once: what is due is still due, and would go round without end. What is still to come has its own time.
+      const later = Date.now() + (this.app.busy ? AWAKE_MS : AGAIN_MS);
+      const { next } = this.app;
+      return this.arm(next !== null && next > Date.now() ? Math.min(later, next) : later);
+    }
     await this.stayAwake();
   }
 }

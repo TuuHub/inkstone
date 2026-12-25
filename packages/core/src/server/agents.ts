@@ -184,6 +184,7 @@ const DUE_TROUBLE = {
   changed: 'Somebody who may not publish changed it since. The owner has to look at it first.',
   issues: 'Something stands in the way: check_post says what.',
   right: 'Whoever set the time may not publish any more.',
+  failed: 'It could not be published, though it was tried several times. publish_post says what goes wrong.',
 };
 
 export class Agents {

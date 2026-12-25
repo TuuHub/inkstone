@@ -100,6 +100,8 @@ export class Releases {
   onLive: (release: Release) => void = () => undefined;
   /** Hears of each that did, or did not, or not yet though it should have. */
   onSettled: (release: Release) => void = () => undefined;
+  /** How the pages under `/read/` are asked for where the address cannot be fetched from here. Without it they are fetched like any other. */
+  atHome: ((request: Request) => Promise<Response>) | null = null;
   get busy(): boolean { return this.watching.size > 0 || this.under > 0; }
   /** What `alone` has under way, such as telling a site of a post that looks different. */
   private under = 0;
@@ -467,8 +469,11 @@ export class Releases {
     // Past any cache between here and the page.
     url.searchParams.set('inkstone', release.id);
     try {
-      const response = await fetch(url, { headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'inkstone' }, signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) });
-      if (release.kind === 'unpublish') return response.status === 404 || response.status === 410;
+      const init: RequestInit = { headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'inkstone' }, signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) };
+      const own = url.origin === this.config.origin && url.pathname.startsWith('/read/') ? this.atHome : null;
+      const response = await (own ? own(new Request(url, init)) : fetch(url, init));
+      // Cloudflare's own "not found", when a Worker could not be reached, says nothing of the page.
+      if (release.kind === 'unpublish') return response.status === 410 || (response.status === 404 && !(await response.text()).startsWith('error code: '));
       return response.ok && (await response.text()).includes(release.id);
     } catch {
       return false;

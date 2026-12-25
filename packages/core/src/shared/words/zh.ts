@@ -131,6 +131,7 @@ export const zh = {
   'Goes out {when}': '将于 {when} 发布',
   'Did not go out on time': '未能按时发布',
   'Whoever chose the time may no longer publish': '设定时间的人已无发布权限',
+  'It was tried several times and could not be published': '多次尝试后仍无法发布',
   '{by} changed it': '{by} 修改过',
   '{by} changed it, choose the time again to confirm': '{by} 修改过，重新确认时间后才会发布',
   'Tomorrow': '明天',
