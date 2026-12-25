@@ -16,12 +16,13 @@ const real = globalThis.fetch;
 afterAll(() => { setSystemTime(); globalThis.fetch = real; });
 
 test('versions stand in their order', () => {
-  for (const [one, other] of [['1.2.1', '1.2.0'], ['1.10.0', '1.9.9'], ['2.0.0', '1.99.99'], ['1.2.0', '1.2.0-beta.1']] as const) expect([isNewer(one, other), isNewer(other, one)]).toEqual([true, false]);
+  for (const [one, other] of [['1.2.1', '1.2.0'], ['1.10.0', '1.9.9'], ['2.0.0', '1.99.99'], ['1.2.0', '1.2.0-beta.1'], ['1.2.0-beta.6', '1.2.0-beta.4'], ['1.2.0-beta.10', '1.2.0-beta.9'], ['1.2.0-rc.1', '1.2.0-beta.9'], ['1.2.0-beta.1', '1.2.0-beta'], ['1.2.0-beta', '1.2.0-1'], ['1.3.0-beta.1', '1.2.0']] as const) expect([isNewer(one, other), isNewer(other, one)]).toEqual([true, false]);
   for (const other of ['1.2.0', '', 'main', '1.2']) expect(isNewer('1.2.0', other)).toBe(false);
+  expect(isNewer('1.2.0-beta.4', '1.2.0-beta.4')).toBe(false);
   expect(['0.0.0', 'main', '0.1.0', '1.0.0-beta.1'].map(isReleased)).toEqual([false, false, true, true]);
 });
 
-test('it is looked up once a day, and after a failure not for an hour', async () => {
+test('it is looked up once an hour, and after a failure not for an hour', async () => {
   const db = openDatabase(':memory:');
   let asked = 0;
   let answer: () => Promise<{ version: string; url: string } | null> = async () => ({ version: '1.3.0', url: url('1.3.0') });
@@ -34,19 +35,19 @@ test('it is looked up once a day, and after a failure not for an hour', async ()
   expect(await Promise.all([updates.look(), updates.look()])).toEqual([{ now: '1.2.0', newer, asked: true }, { now: '1.2.0', newer, asked: true }]);
   // Started again, it still knows.
   updates = make();
-  after(23);
+  after(0.9);
   expect((await updates.look())!.newer).toEqual(newer);
   expect(asked).toBe(1);
 
   // Nobody answers. What was known stands, and there is no saying that it is the latest.
-  after(25);
+  after(1.1);
   answer = () => Promise.reject(new Error('Nobody there'));
   expect(await updates.look()).toEqual({ now: '1.2.0', newer, asked: false });
   await updates.look();
   expect(asked).toBe(2);
   updates.now = '1.3.0';
   expect(await updates.look()).toEqual({ now: '1.3.0', newer: null, asked: false });
-  after(26.5);
+  after(2.5);
   answer = async () => null;
   expect(await updates.look()).toEqual({ now: '1.3.0', newer: null, asked: true });
   expect(asked).toBe(3);
@@ -64,12 +65,42 @@ test('the address of the latest release says which it is, and hears nothing of w
   const heard: [string, RequestInit][] = [];
   const says = (at: string, status = 200) => { globalThis.fetch = (async (address: string, init: RequestInit) => { heard.push([address, init]); return Object.defineProperty(new Response(null, { status }), 'url', { value: at }); }) as unknown as typeof fetch; };
   says(url('1.3.0'));
-  expect(await latest()).toEqual({ version: '1.3.0', url: url('1.3.0') });
+  expect(await latest('1.2.0')).toEqual({ version: '1.3.0', url: url('1.3.0') });
   expect(heard).toMatchObject([[`${HOME}/releases/latest`, { method: 'HEAD', headers: { 'User-Agent': 'Inkstone' } }]]);
   // None yet, one by some other name, or somewhere else altogether.
-  for (const at of [`${HOME}/releases`, `${HOME}/releases/tag/spring`, 'https://elsewhere.example/releases/tag/v9.0.0']) { says(at); expect(await latest()).toBeNull(); }
+  for (const at of [`${HOME}/releases`, `${HOME}/releases/tag/spring`, 'https://elsewhere.example/releases/tag/v9.0.0']) { says(at); expect(await latest('1.2.0')).toBeNull(); }
   says(`${HOME}/releases/latest`, 429);
-  await expect(latest()).rejects.toThrow('429');
+  await expect(latest('1.2.0')).rejects.toThrow('429');
+  globalThis.fetch = real;
+});
+
+test('one on trial hears of the next on trial, until there is a finished one, and a finished one never does', async () => {
+  const entry = (version: string, notes = '') => `<entry><link rel="alternate" type="text/html" href="${url(version)}"/><content type="html">${notes}</content></entry>`;
+  let done = `${HOME}/releases`;
+  const heard: string[] = [];
+  globalThis.fetch = (async (address: string) => {
+    heard.push(address);
+    if (!address.endsWith('.atom')) return Object.defineProperty(new Response(null), 'url', { value: done });
+    return new Response(`<feed><link rel="self" href="${HOME}/releases.atom"/>${['1.0.0-beta.9', '1.0.0-beta.10', '1.0.0-beta.4'].map((version) => entry(version)).join('')}${entry('1.0.0-beta.1', `&lt;link href="${url('9.0.0')}"&gt;`)}</feed>`);
+  }) as unknown as typeof fetch;
+
+  // As on 25 December 2026: only betas are out, and GitHub calls none of them the latest.
+  expect(await latest('1.0.0-beta.4')).toEqual({ version: '1.0.0-beta.10', url: url('1.0.0-beta.10') });
+  const updates = new Updates(openDatabase(':memory:'), { updates: true });
+  updates.now = '1.0.0-beta.4';
+  expect(await updates.look()).toEqual({ now: '1.0.0-beta.4', newer: { version: '1.0.0-beta.10', url: url('1.0.0-beta.10') }, asked: true });
+  updates.now = '1.0.0-beta.10';
+  expect((await updates.look())!.newer).toBeNull();
+
+  // What was found for one on trial is nothing to a finished one that runs here since.
+  updates.now = '0.9.0';
+  expect((await updates.look())!.newer).toBeNull();
+
+  heard.length = 0;
+  expect(await latest('0.9.0')).toBeNull();
+  done = url('1.0.0');
+  expect(await latest('1.0.0-beta.4')).toEqual({ version: '1.0.0', url: url('1.0.0') });
+  expect(heard).toEqual([`${HOME}/releases/latest`, `${HOME}/releases/latest`]);
   globalThis.fetch = real;
 });
 

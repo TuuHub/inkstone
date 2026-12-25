@@ -10,14 +10,33 @@ export interface Version {
   asked: boolean;
 }
 
-const read = (version: string) => /^(\d+)\.(\d+)\.(\d+)(-.+)?$/u.exec(version);
+const read = (version: string) => /^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/u.exec(version);
 /** The number in package.json until there is a release. */
 export const isReleased = (version: string): boolean => read(version) !== null && version !== '0.0.0';
 
-/** `than`: may be one on trial, such as 1.2.0-beta.1, which comes before 1.2.0. */
+/** One such as 1.2.0-beta.1, for those who ask for it by name. */
+export const isTrial = (version: string): boolean => Boolean(read(version)?.[4]);
+
+/** 'beta.10' and 'beta.9': numbers count as numbers, and come before words. */
+function trialStep(one: string, other: string): number {
+  const [ones, others] = [one.split('.'), other.split('.')];
+  for (let at = 0; at < Math.max(ones.length, others.length); at += 1) {
+    const [a, b] = [ones[at], others[at]];
+    if (a === b) continue;
+    if (a === undefined || b === undefined) return a === undefined ? -1 : 1;
+    const [isNumber, isOther] = [/^\d+$/u.test(a), /^\d+$/u.test(b)];
+    if (isNumber && isOther) return Number(a) - Number(b);
+    if (isNumber !== isOther) return isNumber ? -1 : 1;
+    return a < b ? -1 : 1;
+  }
+  return 0;
+}
+
+/** 1.2.0-beta.1 comes before 1.2.0-beta.2, and both before 1.2.0. */
 export function isNewer(version: string, than: string): boolean {
   const [one, other] = [read(version), read(than)];
   if (!one || !other) return false;
   const step = [1, 2, 3].map((at) => Number(one[at]) - Number(other[at])).find(Boolean) ?? 0;
-  return step ? step > 0 : !one[4] && Boolean(other[4]);
+  if (step) return step > 0;
+  return one[4] && other[4] ? trialStep(one[4], other[4]) > 0 : !one[4] && Boolean(other[4]);
 }
